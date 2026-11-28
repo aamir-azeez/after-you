@@ -9,6 +9,10 @@ extends RefCounted
 ## the real pipsport in place of the world's.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
+const MODEL := "res://assets/models/marsh_rocket.glb"
+const COLORS := {"hull": "f4f1ea", "nose": "d9534f", "teal": "7fd6c4", "gold": "dca24a", "glass": "a8dce8", "inside": "4a3a30",
+	"nozzle": "8b5a44", "door": "d1b98c", "beacon": "e2626b", "pad": "cfbb94", "pad_dark": "9b8260", "ring": "e8c47a"}
+
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
 	"origin": "stamp_desk",
@@ -17,10 +21,15 @@ const DATA := {
 		"stamp": {"shape": "cylinder", "size": [0.12, 0.3], "color": "6b5038", "at": [0.0, 1.6, 0.0], "shown": false},
 		"mark": {"shape": "cylinder", "size": [0.08, 0.01], "color": "c0504d", "at": [0.0, 0.735, 0.0], "shown": false},
 		"fog": {"shape": "box", "size": [40.0, 1.8, 40.0], "color": "e8eeee", "at": [0.95, 0.7, 0.35], "alpha": 0.45},
-		"hill": {"shape": "sphere", "size": [1.0, 2.0], "color": "7fa36a", "at": [5.4, -1.6, -5.2]},
-		"rocket": {"shape": "cylinder", "size": [0.16, 0.8], "color": "f4f1ea", "at": [5.4, -0.2, -5.2], "shown": false},
-		"nose": {"shape": "cone", "size": [0.16, 0.32], "color": "d9534f", "at": [5.4, 0.36, -5.2], "shown": false},
-		"fins": {"shape": "box", "size": [0.5, 0.18, 0.06], "color": "d9534f", "at": [5.4, -0.52, -5.2], "shown": false},
+		"hill": {"shape": "sphere", "size": [3.0, 6.0], "color": "7fa36a", "at": [5.4, -3.75, -5.2]},
+		"mound": {"shape": "cylinder", "size": [2.3, 1.0], "color": "7fa36a", "at": [5.4, -0.95, -5.2], "shown": false},
+		"rocket": {"shape": "model", "model": MODEL, "part": "rocket_body", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
+		"fins": {"shape": "model", "model": MODEL, "part": "rocket_fins", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
+		"door": {"shape": "model", "model": MODEL, "part": "rocket_door", "colors": COLORS, "at": [4.945, -0.3, -4.225], "shown": false},
+		"window": {"shape": "model", "model": MODEL, "part": "rocket_window", "colors": COLORS, "at": [5.4, 1.85, -4.48], "shown": false},
+		"beacon": {"shape": "model", "model": MODEL, "part": "rocket_beacon", "colors": COLORS, "at": [5.4, 2.6, -5.2], "shown": false},
+		"pad": {"shape": "model", "model": MODEL, "part": "rocket_pad", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
+		"ring": {"shape": "model", "model": MODEL, "part": "rocket_pad_ring", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
 		"moon": {"shape": "sphere", "size": [0.45, 0.9], "color": "f3e3a3", "at": [7.2, 2.6, -7.6], "shown": false, "glow": 0.8},
 	},
 	"steps": [
@@ -61,11 +70,16 @@ const DATA := {
 		{"do": "prop", "id": "fog", "alpha": 0.0, "time": 2.4},
 		{"do": "wait", "time": 2.6},
 		# A little rocket on the hill: the next chapter.
+		{"do": "prop", "id": "mound", "show": true},
 		{"do": "prop", "id": "rocket", "show": true},
-		{"do": "prop", "id": "nose", "show": true},
 		{"do": "prop", "id": "fins", "show": true},
+		{"do": "prop", "id": "door", "show": true},
+		{"do": "prop", "id": "window", "show": true},
+		{"do": "prop", "id": "beacon", "show": true},
+		{"do": "prop", "id": "pad", "show": true},
+		{"do": "prop", "id": "ring", "show": true},
 		{"do": "prop", "id": "moon", "show": true},
-		{"do": "camera", "at": [3.4, 0.3, -2.6], "size": 5.6, "time": 1.6},
+		{"do": "camera", "at": [3.9, 0.8, -3.0], "size": 7.0, "time": 1.6},
 		{"do": "wait", "time": 1.2},
 		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 2.6},
 		{"do": "wait", "time": 2.8},
