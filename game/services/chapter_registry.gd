@@ -142,7 +142,7 @@ static func _descriptor(key: String) -> Dictionary:
 		"stage_count": level.stages.size(), "local_path": _chapter(key).local_path,
 		"summary": Emphasis.plain(str(words.get("summary", ""))),
 		"checkpoint_title": words.get("checkpoint_title", ""), "checkpoint_text": words.get("checkpoint_text", ""),
-		"completion_text": words.get("completion", "")}
+		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", ""))}
 
 ## The chapter's letter for About this chapter: {"greeting", "body" (the
 ## summary with its *emphasis* markup), "signoff", "address", "postmark",

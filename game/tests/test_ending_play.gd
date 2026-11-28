@@ -1,0 +1,368 @@
+extends SceneTree
+## A level with an ending scene (services/ending_scene.gd) plays it once when
+## its last stage is finished through the real chapter screen (relay_preview.gd)
+## under carry-over turns, then shows its finished card and leaves normally.
+## The screen read the ending from Registry.descriptor(), which never carried
+## the index's "ending", so no level's ending ever played after its last turn.
+## - Every level whose index names an ending has it in its descriptor, and
+##   the screen's ending flow finds a scene for it.
+## - Solo, Fog Marsh's last stage played turn by turn on the screen: the
+##   closing turn's first try watches the friend's turn up to the hand-off,
+##   then finishes three ways: the live pip arrives last (the friend's replay
+##   already at the lit goal); the friend's replay arrives last while the live
+##   pip dozes at the goal; and the friend's replay arrives inside Skip to end
+##   while the live pip dozes. Each blooms, reaches its review, is saved and
+##   plays the ending exactly once, then the finished card; the card's Watch
+##   the ending plays it again, and the screen leaves normally.
+## - Solo, The Falls' last stage from its witness, the same.
+## - A room (the real online session and coordinator against the carry-over
+##   server double, tests/open_turns_server.gd): the phone that plays the
+##   closing turn plays the ending once after Save turn; the friend's phone,
+##   waiting in the room, has the closing turn played back, then the same
+##   ending once, then the same card. Opening the finished room again, or
+##   watching its replays, never starts the ending by itself.
+const Registry = preload("res://services/chapter_registry.gd")
+const Index = preload("res://content/chapters/index.gd")
+const Journey = preload("res://services/relay_journey.gd")
+const Witness = preload("res://tests/chapter_witness.gd")
+const Preview = preload("res://cooperative_preview.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
+const EndingSeen = preload("res://services/ending_seen.gd")
+const TurnTries = preload("res://services/turn_tries.gd")
+const MemoryWait = preload("res://presentation/memory_wait.gd")
+const Server = preload("res://tests/open_turns_server.gd")
+const Session = preload("res://services/relay_online_session.gd")
+const Online = preload("res://tests/test_relay_online.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const Canonical = preload("res://core/v2/canonical.gd")
+const FOG := "fog-marsh@1"
+const FALLS := "the-falls@1"
+const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
+const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
+const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
+## Fog Marsh's last stage with waits put into its witness turns ([turn,
+## step, ticks]: before that step) to set who reaches the goal last, and how
+## the closing turn ends once its live pip stands at the goal: "play" (its
+## recorded inputs), "doze" (the screen's own still ticks) or "skip" (Skip to end).
+const CASES := [
+	{"label": "the live pip arrives last", "chapter": FOG, "waits": [[3, 12, 120]], "last": "live", "end": "play"},
+	{"label": "the friend's replay arrives last", "chapter": FOG, "waits": [], "last": "friend", "end": "doze"},
+	{"label": "the friend's replay arrives inside Skip to end", "chapter": FOG, "waits": [[2, 11, 900]], "last": "friend", "end": "skip"},
+	{"label": "the witness", "chapter": FALLS, "waits": [], "last": "", "end": "play"},
+]
+const FRAME := 1.0 / 30.0
+const GUARD := 20000
+
+var checks := 0
+var failures := 0
+var directory := ""
+var _identities: Array = []
+
+## The screen's ending flow, counting the scenes it starts.
+class CountingFlow extends EndingFlow:
+	var plays := 0
+	func _init(screen: Node) -> void: super(screen)
+	func play(then: Callable) -> bool:
+		var started := super.play(then)
+		if started: plays += 1
+		return started
+
+## A phone's API: the room's paths go to the server double as this player.
+class RoomApi extends Node:
+	var player_id := ""
+	var device_token := "synthetic-device-token"
+	var base_url := "https://synthetic.invalid"
+	var busy := false
+	var server: RefCounted
+	func configured() -> bool: return true
+	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
+		return _answer(method, path, body, PackedStringArray())
+	func request_json_with_headers(method: int, path: String, body: Dictionary, headers: PackedStringArray, _still: Callable = Callable()) -> Dictionary:
+		return _answer(method, path, body, headers)
+	func _answer(method: int, path: String, body: Dictionary, headers: PackedStringArray) -> Dictionary:
+		var key: String = server.chapter
+		var d := Registry.descriptor(key)
+		if path == "/v2/capabilities":
+			return {"ok": true, "status": 200, "data": {"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required",
+				"chapters": [{"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash, "premium": d.premium, "simulation_version": d.simulation_version, "recording_version": d.recording_version}]}}
+		if path == "/v2/rooms" and method == HTTPClient.METHOD_GET:
+			return {"ok": true, "status": 200, "data": {"rooms": [server.view(player_id)]}}
+		if path.begins_with("/v2/rooms/" + server.room_id):
+			return server.transport({"method": method, "path": path, "body": body, "headers": headers, "owner_player_id": player_id})
+		return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
+
+func _initialize() -> void: _run.call_deferred()
+
+func _run() -> void:
+	directory = "user://ending-play-" + Crypto.new().generate_random_bytes(6).hex_encode()
+	DirAccess.make_dir_recursive_absolute(directory)
+	_descriptors()
+	for index in range(CASES.size()): await _solo(CASES[index], index)
+	await _room()
+	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+## Every level the index gives an ending carries it to the screen.
+func _descriptors() -> void:
+	var named: Array = []
+	for key: String in Registry.keys():
+		var ending := str(Index.data(key).get("ending", ""))
+		if ending.is_empty(): continue
+		named.append(key)
+		var host := _Host.new(key)
+		var flow := EndingFlow.new(host)
+		_check(str(Registry.descriptor(key).get("ending", "")) == ending and not flow.scene().is_empty(), "%s: its descriptor names its ending %s and the screen finds the scene" % [key, ending])
+		host.free()
+	_check(FOG in named and FALLS in named, "Fog Marsh and The Falls have endings (%s)" % str(named))
+
+class _Host extends Node:
+	var chapter: Dictionary
+	var chapter_key := ""
+	func _init(key: String) -> void:
+		chapter_key = key
+		chapter = Registry.descriptor(key)
+	func _hard_on() -> bool: return false
+
+# Solo ------------------------------------------------------------------------
+
+## The case's turns, stage by stage: the witness's, with its waits put into the last stage.
+static func _routes(spec: Dictionary) -> Dictionary:
+	var chapter := str(spec.chapter)
+	var routes: Dictionary = Witness.routes(chapter).duplicate(true)
+	var last: String = Registry.definition(chapter).stages[-1].id
+	var turns: Array = Witness._turn_steps(routes[last]).duplicate(true)
+	for wait: Array in spec.waits: turns[wait[0]].insert(wait[1], ["wait", wait[2]])
+	routes[last] = {"turns": turns}
+	return routes
+
+func _solo(spec: Dictionary, index: int) -> void:
+	var chapter := str(spec.chapter)
+	var label := "%s solo, %s" % [chapter, spec.label]
+	var played := Witness.play(chapter, _routes(spec))
+	if not _check(str(played.error).is_empty(), "%s: the level plays through (%s)" % [label, played.error]): return
+	var stages: Array = played.pairs.map(func(pair: Dictionary) -> Array: return pair.turns)
+	var path := directory.path_join("solo-%d.json" % index)
+	var journey := Journey.new(path, null, chapter)
+	journey.load_data()
+	for stage in range(stages.size()):
+		for turn in range(stages[stage].size()):
+			if stage == stages.size() - 1 and turn == stages[stage].size() - 1: continue
+			if not _check(journey.accept_recording(stages[stage][turn]), "%s: Solo saves stage %d turn %d (%s)" % [label, stage + 1, turn + 1, journey.last_error]): return
+	var screen := await _open_screen(chapter, Journey.new(path, null, chapter), null, "solo-%d" % index)
+	_check(screen.mode == "ready" and not screen.journey.chapter_complete(), "%s: the screen opens on the closing turn's ready card (%s)" % [label, screen.mode])
+	await _play_closing(screen, stages[-1][-1], spec, label)
+	if not _check(screen.mode == "review", "%s: the closing turn reaches its review (%s)" % [label, screen.mode]):
+		await _close(screen)
+		return
+	screen._accept()
+	await _to_card(screen, label)
+	_check(screen.journey.chapter_complete(), "%s: the level is finished" % label)
+	await _watch_again_and_leave(screen, label)
+
+## The closing turn's first try on `screen`: it watches the friend's turn up to
+## the hand-off, then plays `closing`'s inputs, and its live pip waits at the
+## goal as `spec.end` says. Leaves the screen on its review.
+func _play_closing(screen: Node, closing: Dictionary, spec: Dictionary, label: String) -> void:
+	screen._begin()
+	_check(screen.mode == "watch", "%s: the turn first watches the friend's turn (%s)" % [label, screen.mode])
+	var guard := 0
+	while screen.mode == "watch" and guard < GUARD:
+		screen._physics_process(FRAME)
+		guard += 1
+	if screen._glancing: screen._end_glance()
+	if not _check(screen.mode == "play" and screen.running, "%s: the hand-off gives the live pip its controls (%s)" % [label, screen.mode]): return
+	var sim: RefCounted = screen.sim
+	var frames: Array = sim.get_script().expand_recording_inputs(closing)
+	var live_at := -1
+	var friend_at := -1
+	var skipped := false
+	guard = 0
+	while screen.mode == "play" and screen.running and guard < GUARD:
+		guard += 1
+		if live_at < 0 and sim._at_goal(sim.active_slot): live_at = int(sim.tick)
+		if friend_at < 0 and sim._at_goal(sim.memory_slot): friend_at = int(sim.tick)
+		var dozing: bool = screen.memory_wait.waiting()
+		if dozing and spec.end == "doze":
+			screen._physics_process(FRAME)
+		elif dozing and spec.end == "skip":
+			if not screen.memory_wait.skipping:
+				screen._skip_memory_wait()
+				skipped = screen.memory_wait.skipping
+			screen._physics_process(FRAME)
+		else:
+			var tick := int(sim.tick)
+			screen.advance_input(frames[tick] if tick < frames.size() else MemoryWait.STILL_INPUT)
+	if live_at < 0 and sim._at_goal(sim.active_slot): live_at = int(sim.tick)
+	if friend_at < 0 and sim._at_goal(sim.memory_slot): friend_at = int(sim.tick)
+	_check(sim.complete and screen._completion_live, "%s: the stage is complete the moment both pips are at the lit goal (tick %d)" % [label, int(sim.tick)])
+	match str(spec.last):
+		"live": _check(friend_at >= 0 and friend_at < live_at, "%s: the friend's replay stands at the goal first (friend %d, live %d)" % [label, friend_at, live_at])
+		"friend": _check(live_at >= 0 and live_at < friend_at and screen.memory_wait.waited, "%s: the live pip dozes at the goal first (live %d, friend %d)" % [label, live_at, friend_at])
+	if spec.end == "skip": _check(skipped, "%s: Skip to end was pressed while the live pip dozed" % label)
+	_check(screen.mode == "bloom" and screen.ending_flow.plays == 0, "%s: the finish blooms, no ending yet (%s)" % [label, screen.mode])
+	guard = 0
+	while screen.mode not in ["review", "error"] and guard < 400:
+		screen._process(0.1)
+		await process_frame
+		guard += 1
+
+## Runs the screen's frames until its finished card, playing any ending to its end.
+func _to_card(screen: Node, label: String) -> void:
+	var guard := 0
+	while screen.mode != "complete" and guard < 2000:
+		guard += 1
+		if screen.mode == "watch":
+			screen._physics_process(FRAME)
+			continue
+		if screen.ending_flow.playing():
+			_check(screen.mode == EndingFlow.MODE, "%s: the ending plays in the world" % label)
+			screen.ending_flow._player.advance(0.25)
+			continue
+		screen._process(0.1)
+		await process_frame
+	_check(screen.mode == "complete" and screen.ending_flow.plays == 1, "%s: the ending played exactly once, then the finished card (%s, %d)" % [label, screen.mode, screen.ending_flow.plays])
+
+## The card offers the ending again and plays it; drawn again, the card starts
+## nothing by itself; Back leaves the screen.
+func _watch_again_and_leave(screen: Node, label: String) -> void:
+	_check(screen._room_fact("ending", "", {}), "%s: the finished card offers Watch the ending" % label)
+	screen._show_ready()
+	await _settle(screen)
+	_check(screen.mode == "complete" and screen.ending_flow.plays == 1, "%s: the card drawn again starts no ending (%s, %d)" % [label, screen.mode, screen.ending_flow.plays])
+	screen._watch_ending()
+	_check(screen.ending_flow.playing() and screen.ending_flow.plays == 2, "%s: Watch the ending plays it again" % label)
+	while screen.ending_flow.playing(): screen.ending_flow._player.advance(0.25)
+	_check(screen.mode == "complete", "%s: then the card again" % label)
+	var buttons: Array = screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.is_visible_in_tree() and (button.name == "CardHome" or str(button.get_meta("action_id", "")) == "back"))
+	_check(not buttons.is_empty(), "%s: the card shows, with its way Home" % label)
+	if screen.online_session != null:
+		# A room's screen hands back to Main (Solo's goes Home, which this test has none of).
+		var left := [false]
+		screen.closed.connect(func() -> void: left[0] = true)
+		screen._leave()
+		_check(left[0] and screen.mode == "leaving", "%s: the finished room leaves normally" % label)
+	await _close(screen)
+
+func _settle(screen: Node) -> void:
+	var guard := 0
+	while screen.mode == "turn_wait" and guard < 400:
+		screen._process(0.1)
+		await process_frame
+		guard += 1
+
+# A room ----------------------------------------------------------------------
+
+func _room() -> void:
+	var played := Witness.play(FOG, Witness.routes(FOG))
+	if not _check(str(played.error).is_empty(), "room: the level plays through (%s)" % played.error): return
+	var stages: Array = played.pairs.map(func(pair: Dictionary) -> Array: return pair.turns)
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+	var server := Server.new(FOG, ROOM, HOST, GUEST)
+	var sessions := {}
+	for player: String in [HOST, GUEST]:
+		sessions[player] = await _session(server, player)
+		if sessions[player] == null: return
+	var closing: Dictionary = stages[-1][-1]
+	for stage in range(stages.size()):
+		for turn in range(stages[stage].size()):
+			if stage == stages.size() - 1 and turn == stages[stage].size() - 1: continue
+			var recorded: Dictionary = stages[stage][turn]
+			var mover: RefCounted = sessions[HOST if recorded.player_slot == "p0" else GUEST].coordinator
+			if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(recorded), "room: stage %d turn %d is taken (%s)" % [stage + 1, turn + 1, mover.last_code]): return
+	var closer: String = HOST if closing.player_slot == "p0" else GUEST
+	var friend: String = GUEST if closer == HOST else HOST
+	for player: String in [HOST, GUEST]: await sessions[player].coordinator.refresh()
+	var playing := await _open_screen(FOG, null, sessions[closer], "room-closer")
+	var waiting := await _open_screen(FOG, null, sessions[friend], "room-friend")
+	_check(playing.mode == "ready" and waiting.mode == "online_waiting", "room: the closer is on its ready card, the friend waits (%s, %s)" % [playing.mode, waiting.mode])
+	await _play_closing(playing, closing, {"end": "play", "last": ""}, "room closer")
+	if not _check(playing.mode == "review", "room closer: the closing turn reaches its review (%s)" % playing.mode): return
+	await playing._accept()
+	await _to_card(playing, "room closer")
+	_check(playing.journey.chapter_complete(), "room closer: the room is finished")
+	# The friend's poll finds the finished room: the closing turn plays back, then the ending.
+	_check(await waiting.journey.refresh() and waiting.journey.chapter_complete(), "room friend: the poll reads the finished room")
+	waiting._show_ready()
+	_check(waiting.mode == "watch" and waiting.ending_flow.plays == 0, "room friend: the friend's closing turn plays back first (%s)" % waiting.mode)
+	var guard := 0
+	while waiting.mode == "watch" and guard < GUARD:
+		waiting._physics_process(FRAME)
+		guard += 1
+	_check(waiting._completion_live, "room friend: the closing turn played to the stage's end")
+	await _to_card(waiting, "room friend")
+	_check(Canonical.same(waiting.sim.snapshot().get("players", {}), playing.sim.snapshot().get("players", {})), "room: both phones end on the same world")
+	await _watch_again_and_leave(waiting, "room friend")
+	await _watch_again_and_leave(playing, "room closer")
+	# Opened again later, and its replays watched: the ending waits for its button.
+	var again := await _open_screen(FOG, null, sessions[friend], "room-again")
+	await _settle(again)
+	_check(again.mode == "complete" and again.ending_flow.plays == 0, "room: the finished room opened again shows its card with no ending (%s)" % again.mode)
+	again.replay_pair_index = again._pairs().size() - 1
+	again._play_collection_pair()
+	guard = 0
+	while again.mode in ["replay", "bloom", "turn_wait"] and guard < GUARD:
+		again._physics_process(FRAME)
+		again._process(FRAME)
+		if guard % 30 == 0: await process_frame
+		guard += 1
+	await _settle(again)
+	_check(again.mode == "complete" and again.ending_flow.plays == 0, "room: its last stage replayed ends on the card, no ending by itself (%s, %d)" % [again.mode, again.ending_flow.plays])
+	await _close(again)
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+
+
+func _session(server: RefCounted, player: String) -> RefCounted:
+	var api := RoomApi.new()
+	api.player_id = player
+	api.server = server
+	root.add_child(api)
+	var identity := Online.Identity.new()
+	identity.player = player
+	_identities.append(identity)
+	var session := Session.new(api, identity.get_value, Online.MemoryStore.new())
+	var opened: bool = await session.load_lobby() and await session.open_room(ROOM)
+	if not _check(opened, "room: %s opens the room (%s)" % [player.left(1), session.last_error]): return null
+	return session
+
+# Screens ---------------------------------------------------------------------
+
+func _open_screen(chapter: String, journey: RefCounted, session: RefCounted, label: String) -> Node:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	var screen := Preview.new()
+	screen.chapter_key = chapter
+	if session != null:
+		screen.online_session = session
+		screen.reaction_photos_enabled = false
+	else:
+		screen.journey = journey
+		journey.load_data()
+	screen.turn_tries = TurnTries.new(directory.path_join("tries-%s.json" % label))
+	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false, "skip_waits": false}
+	var flow := CountingFlow.new(screen)
+	flow.seen = EndingSeen.new(directory.path_join("seen-%s.json" % label))
+	screen.ending_flow = flow
+	viewport.add_child(screen)
+	screen.set_physics_process(false)
+	for frame in range(3): await process_frame
+	var frames := 0
+	while screen._journal_loader != null and frames < 1200:
+		await process_frame
+		frames += 1
+	screen.set_process(false)
+	screen.memory_wait.skip_budget_usec = 1 << 40
+	return screen
+
+func _close(screen: Node) -> void:
+	if not is_instance_valid(screen): return
+	screen.get_parent().queue_free()
+	for frame in range(2): await process_frame
+
+func _check(condition: bool, message: String) -> bool:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error("FAIL: " + message)
+		print("FAIL: " + message)
+	return condition

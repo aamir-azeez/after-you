@@ -238,7 +238,8 @@ func _handover(setup: Dictionary) -> void:
 ## ends; then it skips. Hard runs and chapters without an ending play none.
 func _flow(setup: Dictionary) -> void:
 	var host := Host.new()
-	host.chapter = {"ending": "the_falls"}
+	# The descriptor the chapter screen reads, so a field it drops is caught here.
+	host.chapter = Registry.descriptor(host.chapter_key)
 	host.world = setup.world
 	host.sim = setup.sim
 	host.add_child(host.overlay)
