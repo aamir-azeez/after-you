@@ -1,0 +1,620 @@
+extends Control
+## The chapter browser: World > Chapter > Stage, drawn as a book in two volumes.
+## Worlds: volume one Flora and Fauna (a paper cover with chapter pictures) and
+## volume two Space (a night cover marked Coming, its pages shut), of equal size.
+## Flora and Fauna opened: a table of contents, number, name, dotted leader and
+## one dot per stage, part one Free to play, part two Full Journey, chips on top
+## keeping Space one tap away. A chosen chapter opens in place: its picture,
+## numbered stage squares and Play, which opens it as the Chapters page does;
+## every other line keeps its place. Chapter names, stage counts and access come
+## from the chapter registry through the picker's entries.
+## Reached only from a test build (main.gd). Reduce motion: no fades or wobble.
+const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
+const SafeArea = preload("res://presentation/safe_area.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const HEADING = preload("res://assets/fonts/fredoka.ttf")
+const BODY = preload("res://assets/fonts/nunito.ttf")
+const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
+const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
+
+const FLORA := "flora"
+const SPACE := "space"
+const TITLES := {"flora": "Flora & Fauna", "space": "Space"}
+const PAGE := Color("0b2224")
+const RULE := Color("1f4744")
+const MINT := Color("a6d9c4")
+const GOLD := Color("f1c48a")
+const PAPER := Color("eceddb")
+const PAPER_INK := Color("2c3b36")
+const PAPER_MUTED := Color("5d6e66")
+const NIGHT := Color("121c3c")
+const NIGHT_EDGE := Color("3e508c")
+const NIGHT_INK := Color("b0bee2")
+const CORAL := Color("f0a9a0")
+const CORAL_INK := Color("3a1f1d")
+const SELECTED_ROW := Color("1b443e")
+const MARGIN := 22
+const ROW_HEIGHT := 62.0
+
+## The player chose to leave: the owner puts the screen it came from back.
+var back: Callable
+## The Play button on a chapter: (key: String).
+var play: Callable
+var entries: Array[Dictionary] = []
+var marks: Dictionary = {}
+var reduced_motion := false
+## "worlds", "flora" (the contents) or "space".
+var state := "worlds"
+## The chapter opened in place, -1 for none.
+var selected := -1
+## The contents' rows (one per chapter), and the two covers on the worlds page.
+var rows: Array[PanelContainer] = []
+var covers: Dictionary = {}
+var _body: Control
+var _heading: Label
+var _scroll: ScrollContainer
+var _wide := false
+var _details: Dictionary = {}
+var _tween: Tween
+
+## The worlds, in order, each with the chapter keys it holds: Flora and Fauna has
+## every chapter in `chapter_entries` (the picker's card order), Space none.
+static func worlds(chapter_entries: Array[Dictionary]) -> Array[Dictionary]:
+	var keys: Array[String] = []
+	for item: Dictionary in chapter_entries: keys.append(str(item.key))
+	return [
+		{"id": FLORA, "title": TITLES[FLORA], "chapters": keys, "open": true},
+		{"id": SPACE, "title": TITLES[SPACE], "chapters": [] as Array[String], "open": false},
+	]
+
+## The cards of every chapter with a solo screen in the picker's order, from the registry alone.
+static func registry_entries() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for key: String in Registry.offered_keys():
+		if not Registry.solo_scene(key).is_empty(): result.append(ChapterPicker.entry(key))
+	return ChapterPicker.shown_order(result)
+
+## The chapters finished solo, by key.
+static func finished(chapter_entries: Array[Dictionary], chapter_marks: Dictionary) -> Dictionary:
+	var done := {}
+	for item: Dictionary in chapter_entries:
+		done[str(item.key)] = bool(chapter_marks.get(str(item.get("mark", item.key)), {}).get("solo", false))
+	return done
+
+func _init() -> void:
+	name = "WorldPicker"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _ready() -> void:
+	var ground := ColorRect.new()
+	ground.color = PAGE
+	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	SafeArea.bleed(ground)
+	add_child(ground)
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "top", "right", "bottom"]: margin.add_theme_constant_override("margin_" + side, MARGIN)
+	add_child(margin)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 10)
+	margin.add_child(column)
+	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", 14)
+	column.add_child(header)
+	var back_button := _pill(" Back", CORAL, CORAL_INK, 18)
+	back_button.name = "WorldBack"
+	back_button.icon = BACK_ICON
+	back_button.button_down.connect(_go_back)
+	header.add_child(back_button)
+	_heading = _text("", 30, PAPER, HEADING)
+	_heading.name = "WorldHeading"
+	_heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_heading)
+	var line := ColorRect.new()
+	line.color = RULE
+	line.custom_minimum_size.y = 2
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(line)
+	_body = VBoxContainer.new()
+	_body.name = "WorldBody"
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", 10)
+	column.add_child(_body)
+	_wide = _is_wide()
+	_show(state)
+
+func _is_wide() -> bool:
+	return size.x > size.y * 1.15
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready() and state == "worlds" and _is_wide() != _wide:
+		_wide = _is_wide()
+		_show.call_deferred(state)
+
+# --- Pieces ---
+
+func _text(text: String, size: int, color: Color, font: Font = BODY) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+## Small capitals with the book's letter spacing.
+func _spaced(text: String, size: int, color: Color) -> Label:
+	var font := FontVariation.new()
+	font.base_font = BODY
+	font.variation_embolden = 0.6
+	font.spacing_glyph = 3
+	return _text(text.to_upper(), size, color, font)
+
+func _flat(color: Color, border: Color = Color.TRANSPARENT, radius: int = 0, width: int = 0) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = border
+	style.set_border_width_all(width)
+	style.set_corner_radius_all(radius)
+	return style
+
+func _pill(text: String, fill: Color, ink: Color, size: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.custom_minimum_size = Vector2(0, 46)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.add_theme_font_override("font", HEADING)
+	button.add_theme_font_size_override("font_size", size)
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var style := _flat(fill.lightened(0.12) if state_name == "hover" else fill, Color.TRANSPARENT, 16)
+		style.content_margin_left = 16
+		style.content_margin_right = 18
+		style.content_margin_top = 6
+		style.content_margin_bottom = 6
+		button.add_theme_stylebox_override(state_name, style)
+	for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+		button.add_theme_color_override(color, ink)
+	return button
+
+func _swap(next: String) -> void:
+	for child: Node in _body.get_children():
+		_body.remove_child(child)
+		child.queue_free()
+	rows.clear()
+	covers.clear()
+	_details.clear()
+	selected = -1
+	state = next
+	_heading.text = "Worlds" if next == "worlds" else str(TITLES[next])
+
+func _show(next: String) -> void:
+	_swap(next)
+	match next:
+		"worlds": _build_worlds()
+		"flora": _build_contents()
+		_: _build_space()
+	if is_instance_valid(_tween): _tween.kill()
+	if not reduced_motion:
+		_body.modulate.a = 0.0
+		_tween = create_tween()
+		_tween.tween_property(_body, "modulate:a", 1.0, 0.22)
+	else:
+		_body.modulate.a = 1.0
+
+# --- Worlds ---
+
+func _build_worlds() -> void:
+	var box: BoxContainer = HBoxContainer.new() if _wide else VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 18)
+	_body.add_child(box)
+	var flora := _cover(false)
+	flora.button_down.connect(open_world.bind(FLORA))
+	covers[FLORA] = flora
+	box.add_child(flora)
+	var space := _cover(true)
+	space.button_down.connect(open_world.bind(SPACE))
+	covers[SPACE] = space
+	box.add_child(space)
+
+## A volume's cover: a book with its spine on the left. The paper one holds
+## the first chapters' pictures, the night one a planet, a rocket and Coming.
+func _cover(night: bool, pressable: bool = true) -> Button:
+	var cover := Button.new()
+	cover.name = "Cover_" + (SPACE if night else FLORA)
+	cover.focus_mode = Control.FOCUS_ALL
+	cover.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	cover.custom_minimum_size = Vector2(0, 190)
+	cover.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cover.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cover.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	if not pressable: cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := _flat(NIGHT if night else PAPER, NIGHT_EDGE if night else Color("c9cbb0"), 20, 2)
+	style.corner_radius_top_left = 8
+	style.corner_radius_bottom_left = 8
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		var shown := style.duplicate() as StyleBoxFlat
+		if state_name == "hover": shown.bg_color = shown.bg_color.lightened(0.04)
+		if state_name in ["pressed", "hover_pressed"]: shown.bg_color = shown.bg_color.darkened(0.05)
+		cover.add_theme_stylebox_override(state_name, shown)
+	var spine := ColorRect.new()
+	spine.color = Color("0c1430") if night else Color("c9cbb0")
+	spine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spine.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	spine.offset_right = 26
+	cover.add_child(spine)
+	var edge := ColorRect.new()
+	edge.color = NIGHT_EDGE if night else Color("b3b69a")
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	edge.offset_left = 26
+	edge.offset_right = 28
+	cover.add_child(edge)
+	if night:
+		var art := SpaceArt.new()
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cover.add_child(art)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override("separation", 2)
+	words.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	words.offset_left = 52
+	words.offset_top = 22
+	words.offset_right = -20
+	cover.add_child(words)
+	words.add_child(_spaced("Volume two" if night else "Volume one", 12, NIGHT_INK if night else PAPER_MUTED))
+	var title := _text("Space" if night else "Flora &\nFauna", 40, PAPER if night else PAPER_INK, HEADING)
+	title.add_theme_constant_override("line_spacing", -6)
+	words.add_child(title)
+	if night:
+		var coming := HBoxContainer.new()
+		coming.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		coming.add_theme_constant_override("separation", 6)
+		var lock := TextureRect.new()
+		lock.texture = LOCK_ICON
+		lock.custom_minimum_size = Vector2(16, 16)
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.modulate = NIGHT_INK
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		coming.add_child(lock)
+		coming.add_child(_text("Coming", 15, NIGHT_INK))
+		words.add_child(coming)
+	else:
+		words.add_child(_text("%d chapters" % entries.size(), 15, PAPER_MUTED))
+		var pictures := HBoxContainer.new()
+		pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pictures.add_theme_constant_override("separation", 10)
+		pictures.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		pictures.offset_left = 52
+		pictures.offset_right = -22
+		pictures.offset_top = -92
+		pictures.offset_bottom = -18
+		cover.add_child(pictures)
+		var tilts := [-2.0, 1.5, -1.0]
+		for i in range(mini(3, entries.size())):
+			var frame := ChapterPicker.picture_frame(Vector2(0, 68), 0)
+			frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.WHITE, 0, 3))
+			(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(str(entries[i].key))
+			frame.resized.connect(func() -> void:
+				frame.pivot_offset = frame.size * 0.5
+				frame.rotation_degrees = tilts[i])
+			pictures.add_child(frame)
+	return cover
+
+## The night cover's stars, planet with its ring, and rocket, drawn to fit.
+class SpaceArt extends Control:
+	func _draw() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		var w := size.x
+		var h := size.y
+		for i in range(46):
+			var at := Vector2(rng.randf_range(0.1, 0.97) * w, rng.randf_range(0.04, 0.96) * h)
+			draw_circle(at, rng.randf_range(1.0, 2.2), Color("e2e4f0") if i % 3 != 0 else Color("96a8d6"))
+		for at: Vector2 in [Vector2(0.62, 0.52), Vector2(0.9, 0.4), Vector2(0.14, 0.64), Vector2(0.38, 0.66)]:
+			_sparkle(Vector2(at.x * w, at.y * h), 8.0)
+		var unit := minf(w, h)
+		var planet := Vector2(w * 0.78, h * 0.2)
+		var radius := unit * 0.085
+		draw_circle(planet, radius, Color("5468a8"))
+		draw_circle(planet + Vector2(-radius * 0.25, -radius * 0.25), radius * 0.55, Color("6278ba"))
+		draw_set_transform(planet, deg_to_rad(-12.0))
+		var ring: PackedVector2Array = []
+		for step in range(41): ring.append(Vector2(cos(step / 40.0 * TAU) * radius * 1.55, sin(step / 40.0 * TAU) * radius * 0.38))
+		draw_polyline(ring, NIGHT_INK, 2.5, true)
+		draw_set_transform(Vector2.ZERO)
+		var s := unit * 0.0032
+		draw_set_transform(Vector2(w * 0.8, h * 0.74), deg_to_rad(32.0), Vector2(s, s))
+		draw_colored_polygon(PackedVector2Array([Vector2(-5, 14), Vector2(0, 34), Vector2(5, 14)]), Color("f5b978"))
+		draw_colored_polygon(PackedVector2Array([Vector2(-9, 4), Vector2(-21, 22), Vector2(-9, 15)]), Color("e8a8a0"))
+		draw_colored_polygon(PackedVector2Array([Vector2(9, 4), Vector2(21, 22), Vector2(9, 15)]), Color("e8a8a0"))
+		draw_colored_polygon(PackedVector2Array([Vector2(0, -34), Vector2(10, -12), Vector2(10, 15), Vector2(-10, 15), Vector2(-10, -12)]), Color("eceddb"))
+		draw_colored_polygon(PackedVector2Array([Vector2(0, -34), Vector2(10, -12), Vector2(-10, -12)]), Color("e8a8a0"))
+		draw_circle(Vector2(0, -2), 5.5, Color("34508a"))
+		draw_circle(Vector2(0, -2), 3.4, Color("78a0d0"))
+		draw_set_transform(Vector2.ZERO)
+
+	func _sparkle(at: Vector2, r: float) -> void:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.22, -r * 0.22), at + Vector2(r, 0), at + Vector2(r * 0.22, r * 0.22), at + Vector2(0, r), at + Vector2(-r * 0.22, r * 0.22), at + Vector2(-r, 0), at + Vector2(-r * 0.22, -r * 0.22)]), Color("e2e4f0"))
+
+# --- Contents ---
+
+func _chips(active: String) -> void:
+	var chips := HBoxContainer.new()
+	chips.name = "WorldChips"
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chips.add_theme_constant_override("separation", 8)
+	var flora := _pill("Flora & Fauna", PAPER if active == FLORA else Color("1b2f33"), Color("1d3f3a") if active == FLORA else PAPER, 15)
+	flora.name = "ChipFlora"
+	flora.custom_minimum_size.y = 36
+	flora.button_down.connect(open_world.bind(FLORA))
+	chips.add_child(flora)
+	var space := _pill("Space", NIGHT if active != SPACE else Color("1a2650"), NIGHT_INK, 15)
+	space.name = "ChipSpace"
+	space.custom_minimum_size.y = 36
+	space.icon = LOCK_ICON
+	space.add_theme_stylebox_override("normal", _flat(space.get_theme_stylebox("normal").bg_color, NIGHT_EDGE, 16, 2))
+	space.button_down.connect(open_world.bind(SPACE))
+	chips.add_child(space)
+	_body.add_child(chips)
+
+func _build_contents() -> void:
+	_chips(FLORA)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "WorldContents"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.follow_focus = false
+	_body.add_child(_scroll)
+	var gutter := MarginContainer.new()
+	gutter.mouse_filter = Control.MOUSE_FILTER_PASS
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_theme_constant_override("margin_right", 10)
+	gutter.add_theme_constant_override("margin_bottom", 16)
+	_scroll.add_child(gutter)
+	var list := VBoxContainer.new()
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	list.add_theme_constant_override("separation", 0)
+	gutter.add_child(list)
+	var done := finished(entries, marks)
+	var part := ""
+	for i in range(entries.size()):
+		var paid := bool(entries[i].get("premium", false))
+		var wanted := "paid" if paid else "free"
+		if wanted != part:
+			part = wanted
+			list.add_child(_part_header(paid, i > 0))
+		var row := _row(i, bool(done.get(str(entries[i].key), false)))
+		rows.append(row)
+		list.add_child(row)
+
+func _part_header(paid: bool, gap: bool) -> Control:
+	var holder := MarginContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_constant_override("margin_top", 22 if gap else 6)
+	holder.add_theme_constant_override("margin_bottom", 4)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 10)
+	holder.add_child(line)
+	var color := GOLD if paid else MINT
+	line.add_child(_spaced("Part two  ·  Full Journey" if paid else "Part one  ·  Free to play", 12, color))
+	var rule := ColorRect.new()
+	rule.color = Color(color, 0.45)
+	rule.custom_minimum_size.y = 2
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(rule)
+	return holder
+
+func _row(index: int, done: bool) -> PanelContainer:
+	var item := entries[index]
+	var paid := bool(item.get("premium", false))
+	var locked := bool(item.get("locked", false))
+	var row := PanelContainer.new()
+	row.name = "Chapter_" + str(item.key).get_slice("@", 0)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_theme_stylebox_override("panel", _row_style(false))
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_theme_constant_override("separation", 0)
+	row.add_child(column)
+	var head := Button.new()
+	head.name = "ChapterLine"
+	head.flat = true
+	head.focus_mode = Control.FOCUS_ALL
+	head.custom_minimum_size.y = ROW_HEIGHT
+	head.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		head.add_theme_stylebox_override(state_name, _flat(Color(1, 1, 1, 0.05) if state_name in ["hover", "pressed", "hover_pressed"] else Color.TRANSPARENT))
+	head.pressed.connect(select_chapter.bind(index))
+	column.add_child(head)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.add_theme_constant_override("separation", 10)
+	line.offset_left = 4
+	line.offset_right = -4
+	head.add_child(line)
+	var number := _text(str(index + 1), 36, Color("7fa89c"), HEADING)
+	number.name = "Number"
+	number.custom_minimum_size.x = 38
+	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(number)
+	var title := _text(str(item.get("title", item.key)), 19, PAPER, HEADING)
+	title.name = "Title"
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(title)
+	var leader := DottedLeader.new()
+	leader.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leader.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(leader)
+	var dots := StageDots.new()
+	dots.name = "Dots"
+	dots.count = maxi(int(item.get("stage_count", 1)), 1)
+	dots.filled = dots.count if done else 0
+	dots.color = GOLD if paid else MINT
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.custom_minimum_size = Vector2(dots.count * 15.0, 16)
+	dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(dots)
+	if locked: line.modulate.a = 0.6
+	var detail := VBoxContainer.new()
+	detail.name = "Detail"
+	detail.visible = false
+	detail.mouse_filter = Control.MOUSE_FILTER_PASS
+	detail.add_theme_constant_override("separation", 8)
+	column.add_child(detail)
+	_details[index] = detail
+	return row
+
+func _row_style(open: bool) -> StyleBoxFlat:
+	var style := _flat(SELECTED_ROW if open else Color.TRANSPARENT)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_bottom = 16 if open else 0
+	style.border_width_bottom = 0 if open else 1
+	style.border_color = Color("1d3f3c")
+	return style
+
+## Opens chapter `index` in place (its picture, stage squares and Play) and
+## closes the one open before; -1 closes it. Every other line keeps its place.
+func select_chapter(index: int) -> void:
+	if state != "flora" or index < -1 or index >= entries.size(): return
+	if index == selected: index = -1
+	if selected >= 0: _set_open(selected, false)
+	selected = index
+	if index >= 0:
+		_set_open(index, true)
+		_scroll.ensure_control_visible.call_deferred(rows[index])
+
+func _set_open(index: int, open: bool) -> void:
+	var row := rows[index]
+	var detail: VBoxContainer = _details[index]
+	row.add_theme_stylebox_override("panel", _row_style(open))
+	var head := row.get_child(0).get_child(0) as Button
+	var line := head.get_child(0) as HBoxContainer
+	(line.get_node("Number") as Label).add_theme_color_override("font_color", GOLD if open else Color("7fa89c"))
+	(line.get_node("Title") as Label).add_theme_font_size_override("font_size", 24 if open else 19)
+	(line.get_node("Dots") as Control).visible = not open
+	if line.get_child(2) is Control: (line.get_child(2) as Control).visible = not open
+	if open and detail.get_child_count() == 0: _fill_detail(index, detail)
+	detail.visible = open
+	if open and not reduced_motion:
+		detail.modulate.a = 0.0
+		create_tween().tween_property(detail, "modulate:a", 1.0, 0.2)
+
+func _fill_detail(index: int, detail: VBoxContainer) -> void:
+	var item := entries[index]
+	var paid := bool(item.get("premium", false))
+	var locked := bool(item.get("locked", false))
+	var stages := maxi(int(item.get("stage_count", 1)), 1)
+	var done := bool(finished(entries, marks).get(str(item.key), false))
+	var ratio := AspectRatioContainer.new()
+	ratio.ratio = 16.0 / 9.0
+	ratio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ratio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ratio.custom_minimum_size.y = 120
+	var frame := ChapterPicker.picture_frame(Vector2(0, 0), 10)
+	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color("2a5552"), 10, 2))
+	(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(str(item.key))
+	ratio.add_child(frame)
+	detail.add_child(ratio)
+	var note := str(item.get("note", ""))
+	var access := note if not note.is_empty() else "Full Journey" if paid else "Free to play"
+	var caption := _text("%s  ·  %d stage%s%s" % [access, stages, "" if stages == 1 else "s", "  ·  done" if done else ""], 14, GOLD if locked else MINT)
+	caption.name = "Caption"
+	detail.add_child(caption)
+	var squares := HFlowContainer.new()
+	squares.name = "StageSquares"
+	squares.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	squares.add_theme_constant_override("h_separation", 7)
+	squares.add_theme_constant_override("v_separation", 7)
+	for s in range(stages):
+		var square := PanelContainer.new()
+		square.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		square.custom_minimum_size = Vector2(40, 40)
+		var color := GOLD if paid else MINT
+		square.add_theme_stylebox_override("panel", _flat(color, color, 10, 2) if done else _flat(Color.TRANSPARENT, color, 10, 2))
+		var label := _text(str(s + 1), 16, Color("0f2b2b") if done else color, HEADING)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		square.add_child(label)
+		squares.add_child(square)
+	detail.add_child(squares)
+	var go := _pill("Play", PAPER, UiTokens.INK, 17)
+	go.name = "WorldPlay"
+	go.icon = preload("res://assets/ui/play-circle.svg")
+	go.add_theme_constant_override("h_separation", 8)
+	go.button_down.connect(_play_selected)
+	detail.add_child(go)
+
+func _play_selected() -> void:
+	if selected >= 0 and play.is_valid(): play.call(str(entries[selected].key))
+
+## A row of dots, one per stage, filled for the stages done.
+class StageDots extends Control:
+	var count := 1
+	var filled := 0
+	var color := Color("a6d9c4")
+	func _draw() -> void:
+		for i in range(count):
+			var at := Vector2(7.5 + i * 15.0, size.y * 0.5)
+			if i < filled: draw_circle(at, 4.5, color)
+			else: draw_arc(at, 3.6, 0.0, TAU, 20, Color(color, 0.7), 2.0, true)
+
+## The dotted line between a name and its dots.
+class DottedLeader extends Control:
+	func _draw() -> void:
+		var y := size.y * 0.5 + 6.0
+		var x := 0.0
+		while x < size.x:
+			draw_circle(Vector2(x + 1.0, y), 1.1, Color("3a6a62"))
+			x += 5.0
+
+# --- Flow ---
+
+func open_world(id: String) -> void:
+	if id == FLORA and state != "flora": _show(FLORA)
+	elif id == SPACE:
+		if state == "worlds": _shut(covers.get(SPACE) as Control)
+		else: _show(SPACE)
+
+## Space's pages stay shut from the worlds page: the cover only gives a little shake.
+func _shut(cover: Control) -> void:
+	if cover == null or reduced_motion: return
+	cover.pivot_offset = cover.size * 0.5
+	var shake := create_tween()
+	for step: float in [0.012, -0.01, 0.006, 0.0]: shake.tween_property(cover, "rotation", step, 0.07)
+
+func _build_space() -> void:
+	_chips(SPACE)
+	var cover := _cover(true, false)
+	cover.custom_minimum_size.y = 260
+	_body.add_child(cover)
+	covers[SPACE] = cover
+
+func _go_back() -> void:
+	match state:
+		"flora", "space": _show("worlds")
+		_: if back.is_valid(): back.call()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+		accept_event()
+		_go_back()

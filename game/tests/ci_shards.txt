@@ -533,5 +533,6 @@ world_fingerprint_physical 2
 world_fingerprint_tide_v2 1
 world_kit 3
 world_looks 2
+world_picker 3
 world_prewarm 3
 world_slot_looks 1
