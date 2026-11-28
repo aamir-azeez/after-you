@@ -53,6 +53,9 @@ const CASES := [
 const FRAME := 1.0 / 30.0
 const GUARD := 20000
 
+## Which of CASES a wrapper suite (test_ending_play_<n>.gd) plays, and whether it plays the room.
+var solo_cases: Array = []
+var with_room := false
 var checks := 0
 var failures := 0
 var directory := ""
@@ -91,14 +94,12 @@ class RoomApi extends Node:
 			return server.transport({"method": method, "path": path, "body": body, "headers": headers, "owner_player_id": player_id})
 		return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
 
-func _initialize() -> void: _run.call_deferred()
-
 func _run() -> void:
 	directory = "user://ending-play-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
 	_descriptors()
-	for index in range(CASES.size()): await _solo(CASES[index], index)
-	await _room()
+	for index: int in solo_cases: await _solo(CASES[index], index)
+	if with_room: await _room()
 	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
