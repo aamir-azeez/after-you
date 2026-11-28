@@ -89,6 +89,7 @@ duels 3
 duels_flow 1
 empty_state 2
 end_reactions 2
+ending_play 3
 ending_scenes 3
 explore_room 1
 face_packs 3
@@ -177,6 +178,7 @@ intro_comfort 2
 invite_links 1
 ios_free_chapters 1
 ios_platform 1
+item_spot_polish 2
 item_throws 2
 journey_corrections 3
 journey_proofs 2

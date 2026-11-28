@@ -1,7 +1,8 @@
 extends RefCounted
 ## A chapter screen's ending scene (services/ending_scene.gd): the descriptor's
 ## "ending" played in the screen's own world once its last turn is done, before
-## the completion card. The first time on this phone it plays through with no
+## the completion card; a room's other phone, open in the room as the friend's
+## closing turn lands, plays that turn back first, then the same scene. The first time on this phone it plays through with no
 ## skip (services/ending_seen.gd); after that a tap skips it, and the finished
 ## chapter's card offers it again (room action "ending"). Hard runs, replays
 ## and a finished chapter reopened later never start it by themselves.

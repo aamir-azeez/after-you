@@ -85,6 +85,8 @@ const MATERIALS: Array[Dictionary] = [
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_use_as_albedo": true},
 	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	{"albedo_texture": true, "blend_mode": BaseMaterial3D.BLEND_MODE_ADD, "cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
+	# An item spot's marching dashes outline (kit/pieces/socket.gd outline), drawn over the falls' foot and the Fog Marsh desk.
+	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 ]
 ## Which listed keys each chapter draws: "m" indices into MATERIALS, "s" into
 ## shaders(), "l" into LABELS. Kept by tests/test_gl_warmup_coverage.gd.
@@ -112,8 +114,8 @@ const CHAPTERS := {
 	"sleeping-lighthouse@1": {"m": [0, 1, 3, 6, 8, 12], "s": [0, 20, 21], "l": [2]},
 	"sleeping-lighthouse@2": {"m": [0, 1, 3, 6, 8, 12], "s": [0, 16, 20, 21], "l": [2]},
 	"sleeping-lighthouse@3": {"m": [0, 1, 5, 6, 8, 12], "s": [0, 1, 4, 7, 20, 21], "l": [0, 2]},
-	"the-falls@1": {"m": [0, 1, 5, 6, 12, 14, 15], "s": [0, 1, 7, 16, 17, 18, 20, 21, 22], "l": [0, 2]},
-	"fog-marsh@1": {"m": [0, 1, 5, 6, 12, 16], "s": [0, 1, 7, 16, 17, 19, 20, 21, 22], "l": [0, 2]},
+	"the-falls@1": {"m": [0, 1, 5, 6, 12, 14, 15, 17], "s": [0, 1, 7, 16, 17, 18, 20, 21, 22], "l": [0, 2]},
+	"fog-marsh@1": {"m": [0, 1, 5, 6, 12, 16, 17], "s": [0, 1, 7, 16, 17, 19, 20, 21, 22], "l": [0, 2]},
 }
 ## Every Label3D key the chapters draw ("msdf": the font draws from a distance field).
 const LABELS: Array[Dictionary] = [
