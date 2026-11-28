@@ -178,6 +178,7 @@ intro_comfort 2
 invite_links 1
 ios_free_chapters 1
 ios_platform 1
+item_spot_polish 2
 item_throws 2
 journey_corrections 3
 journey_proofs 2

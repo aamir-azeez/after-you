@@ -41,7 +41,7 @@ extends RefCounted
 ##       item down. An item rests on the desk's top, DESK_TOP up.
 ##   outline(): the dotted shape of the item a spot wants, lying where it goes
 ##       (an item_spot's last step, for any style); the world hides it while
-##       the item rests there.
+##       the item rests there and pulses it while the item is missing (pulse()).
 ## drawn_radius() and landing_radius() are how far from its centre each look
 ## reaches on the floor, so the level checker keeps the pieces on one floor
 ## apart as drawn (kit/prop_rules.gd control_bodies).
@@ -108,10 +108,30 @@ const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST
 ## stands on (m).
 const DESK_TOP := 0.69
 ## The dotted outline: dash length, gap, thickness and height over its floor (m).
-const DASH := Vector3(0.04, 0.006, 0.018)
-const DASH_GAP := 0.03
+## Many short dashes, as long as their gaps, in one ribbon round the footprint.
+const DASH_LENGTH := 0.0125
+const DASH_GAP := 0.0125
+const DASH_WIDTH := 0.032
+const DASH_TOP := 0.006
+## The dashes march round the outline this many metres a second (still under Reduce motion).
+const OUTLINE_MARCH := 0.04
+const DASH_TEXELS := 64
 const OUTLINE_GROW := 0.03
-const OUTLINE_COLOR := Color("f4ecd8")
+## Its colours: deep ink on the light tops (a pedestal's cream cap, a desk's
+## boards), cream on the dark ones (a planter's soil, a cradle's slate).
+const OUTLINE_INK := Color("1f2a47")
+const OUTLINE_CREAM := Color("f4ecd8")
+const OUTLINE_LIGHT_STYLES := ["planter", "cradle"]
+## It draws after the other see-through things (render priority) with the
+## depth test on and no depth write: a pip or a prop in front hides it, nothing
+## behind it ever does.
+const OUTLINE_PRIORITY := 10
+## While the item is missing the dashes pulse gently between these opacities,
+## this many radians a second (steady under Reduce motion).
+const OUTLINE_PULSE := Vector2(0.62, 1.0)
+const OUTLINE_PULSE_RATE := 3.2
+const OUTLINE_MATERIAL_META := "outline_material"
+const OUTLINE_DASH_COUNT_META := "outline_dash_count"
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 
 ## A stand under `root` (the spot's node, on its floor): a base `radius`
@@ -191,7 +211,7 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"winch": winch(root)
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
-	return outline(root, item_style, rest_height(style)) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
+	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
 static func reach(spot: Dictionary) -> float:
@@ -206,27 +226,75 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 	var inner := float(int(solid.radius_cm) + Solid.BODY_CM) / 100.0 if not solid.is_empty() else 0.0
 	Parts.ring((inner + reach(spot)) * 0.5, Parts.CREAM, Vector3(0, 0.012, 0), root)
 
-## The dotted outline of `item_style` lying `lift` metres up under `root`.
-## Returns its node, which the world hides while the item rests there.
-static func outline(root: Node3D, item_style: String, lift: float) -> Node3D:
+## The dotted outline of `item_style` lying `lift` metres up under `root`, in
+## the colour its spot's `style` shows best on. Returns its node, which the
+## world hides while the item rests there and pulses (pulse()) while it is missing.
+static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
 	var node := Node3D.new()
 	node.name = "Outline"
 	node.position = Vector3(0, lift + 0.008, 0)
 	root.add_child(node)
 	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
-	var material := Primitives.shared_material(OUTLINE_COLOR)
+	var material := Primitives.fresh_material(OUTLINE_CREAM if style in OUTLINE_LIGHT_STYLES else OUTLINE_INK, 1.0)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	material.render_priority = OUTLINE_PRIORITY
+	node.set_meta(OUTLINE_MATERIAL_META, material)
 	var corners := [Vector2(-size.x, -size.y), Vector2(size.x, -size.y), Vector2(size.x, size.y), Vector2(-size.x, size.y)]
+	var period := DASH_LENGTH + DASH_GAP
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var travelled := 0.0
 	for side in range(4):
 		var from: Vector2 = corners[side] * 0.5
 		var to: Vector2 = corners[(side + 1) % 4] * 0.5
+		var along := (to - from).normalized()
+		var across := Vector2(-along.y, along.x) * DASH_WIDTH * 0.5
 		var length := from.distance_to(to)
-		var count := maxi(1, int(length / (DASH.x + DASH_GAP)))
-		var step := length / float(count)
-		for index in range(count):
-			var middle := from.lerp(to, (float(index) + 0.5) / float(count))
-			var dash := Primitives.mesh_node(Primitives.cached_box(Vector3(minf(DASH.x, step - DASH_GAP * 0.5), DASH.y, DASH.z)), material, Vector3(middle.x, 0, middle.y), node)
-			if absf(to.y - from.y) > absf(to.x - from.x): dash.rotation.y = PI / 2.0
+		var first := points.size()
+		for end in range(2):
+			var at: Vector2 = from if end == 0 else to
+			var u := (travelled + (0.0 if end == 0 else length)) / period
+			for sign in [-1.0, 1.0]:
+				var corner: Vector2 = at + across * sign
+				points.append(Vector3(corner.x, DASH_TOP, corner.y))
+				normals.append(Vector3.UP)
+				uvs.append(Vector2(u, 0.5 + 0.5 * sign))
+		indices.append_array(PackedInt32Array([first, first + 2, first + 1, first + 1, first + 2, first + 3]))
+		travelled += length
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var image := Image.create(DASH_TEXELS, 1, false, Image.FORMAT_RGBA8)
+	var on := roundi(float(DASH_TEXELS) * DASH_LENGTH / period)
+	for texel in range(DASH_TEXELS):
+		image.set_pixel(texel, 0, Color.WHITE if texel < on else Color(1, 1, 1, 0))
+	image.generate_mipmaps()
+	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_repeat = true
+	var ribbon := Primitives.mesh_node(mesh, material, Vector3.ZERO, node)
+	ribbon.name = "Dashes"
+	node.set_meta(OUTLINE_DASH_COUNT_META, int(travelled / period))
 	return node
+
+## Pulses `outline` (outline()'s node) at `time` seconds and marches its dashes
+## round it by sliding the shared material's UV offset: steady and still when `reduced`.
+static func pulse(outline_node: Node3D, time: float, reduced: bool) -> void:
+	var material: Variant = outline_node.get_meta(OUTLINE_MATERIAL_META, null)
+	if not material is StandardMaterial3D: return
+	var wave := 1.0 if reduced else 0.5 + 0.5 * sin(time * OUTLINE_PULSE_RATE)
+	var look := material as StandardMaterial3D
+	look.albedo_color.a = lerpf(OUTLINE_PULSE.x, OUTLINE_PULSE.y, wave)
+	look.uv1_offset.x = 0.0 if reduced else fposmod(-time * OUTLINE_MARCH / (DASH_LENGTH + DASH_GAP), 1.0)
 
 ## A winch under `root`, its socket facing the camera over the spot.
 static func winch(root: Node3D) -> void:
