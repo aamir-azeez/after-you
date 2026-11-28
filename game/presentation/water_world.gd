@@ -371,6 +371,11 @@ func _build_bridge(definition: Dictionary) -> void:
 	for index in range(before, terrain.get_child_count()): built.append(terrain.get_child(index))
 	# The shared deck builder places every deck at the ground; lift all it made.
 	for node: Node in built: (node as Node3D).position.y += float(definition.get("height_cm", 0)) / 100.0
+	# A row of stones stands in its water from the build (_present_stones only
+	# sinks or lifts it), so the foam edges (kit/water_look.gd) see it before the
+	# first snapshot.
+	var id := str(definition.id)
+	if _decks.has(id) and id in _standing_routes(current_level): _decks[id].visible = true
 
 # --- Each snapshot and frame ---
 

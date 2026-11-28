@@ -81,8 +81,6 @@ const MATERIALS: Array[Dictionary] = [
 	# The static fold's palette look (kit/primitives.gd palette_material), shown and faded by the cutaway.
 	{"vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
 	{"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
-	# A shut crossing's faint outline in Turn of the Tide (tide_world.gd _ghost), writing depth so stepping stones above the water stay in view.
-	{"depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_ALWAYS, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	# A falls' rainbow (kit/gorge.gd), soft mist and spray (kit/soft_mist.gd) and lamp light under fog (its glow).
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_use_as_albedo": true},
 	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
@@ -108,14 +106,14 @@ const CHAPTERS := {
 	"long-way-home@1": {"m": [0, 1, 2, 5, 6, 8, 12, 13], "s": [0, 1, 12, 16, 20, 21], "l": [0, 2]},
 	"long-way-home@2": {"m": [0, 1, 2, 5, 6, 8, 12, 13], "s": [0, 1, 12, 16, 20, 21], "l": [0, 2]},
 	"long-way-home@3": {"m": [0, 1, 5, 6, 8, 12, 13], "s": [0, 1, 7, 16, 20, 21], "l": [0, 2]},
-	"turn-of-the-tide@1": {"m": [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14], "s": [0, 1, 7, 12, 16, 17, 20, 21], "l": [0, 1, 2]},
-	"turn-of-the-tide@2": {"m": [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14], "s": [0, 1, 7, 12, 16, 17, 20, 21], "l": [0, 1, 2]},
-	"turn-of-the-tide@3": {"m": [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14], "s": [0, 1, 7, 16, 17, 20, 21], "l": [0, 1, 2]},
+	"turn-of-the-tide@1": {"m": [0, 1, 2, 3, 4, 5, 6, 7, 12, 13], "s": [0, 1, 7, 12, 16, 17, 20, 21], "l": [0, 1, 2]},
+	"turn-of-the-tide@2": {"m": [0, 1, 2, 3, 4, 5, 6, 7, 12, 13], "s": [0, 1, 7, 12, 16, 17, 20, 21], "l": [0, 1, 2]},
+	"turn-of-the-tide@3": {"m": [0, 1, 2, 3, 4, 5, 6, 7, 12, 13], "s": [0, 1, 7, 16, 17, 20, 21], "l": [0, 1, 2]},
 	"sleeping-lighthouse@1": {"m": [0, 1, 3, 6, 8, 12], "s": [0, 20, 21], "l": [2]},
 	"sleeping-lighthouse@2": {"m": [0, 1, 3, 6, 8, 12], "s": [0, 16, 20, 21], "l": [2]},
 	"sleeping-lighthouse@3": {"m": [0, 1, 5, 6, 8, 12], "s": [0, 1, 4, 7, 20, 21], "l": [0, 2]},
-	"the-falls@1": {"m": [0, 1, 5, 6, 12, 15, 16], "s": [0, 1, 7, 16, 17, 18, 20, 21, 22], "l": [0, 2]},
-	"fog-marsh@1": {"m": [0, 1, 5, 6, 12, 17], "s": [0, 1, 7, 16, 17, 19, 20, 21, 22], "l": [0, 2]},
+	"the-falls@1": {"m": [0, 1, 5, 6, 12, 14, 15], "s": [0, 1, 7, 16, 17, 18, 20, 21, 22], "l": [0, 2]},
+	"fog-marsh@1": {"m": [0, 1, 5, 6, 12, 16], "s": [0, 1, 7, 16, 17, 19, 20, 21, 22], "l": [0, 2]},
 }
 ## Every Label3D key the chapters draw ("msdf": the font draws from a distance field).
 const LABELS: Array[Dictionary] = [
