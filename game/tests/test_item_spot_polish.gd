@@ -8,11 +8,12 @@ extends SceneTree
 ##   spot's ring still goes to the spot; away from every spot it is a hand over;
 ## - the dotted outline: ink on a light top, cream on a dark one, drawn after the
 ##   see-through things with the depth test on (a pip in front hides it),
-##   pulsing while the item is missing and steady under Reduce motion;
+##   pulsing and marching while the item is missing, steady and still under Reduce motion;
 ## - Fog Marsh's stamp desk is in the settled dressing, on the desk spot.
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
+const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const CATALOGS := {
@@ -112,19 +113,29 @@ func _start(definition: Dictionary, checkpoint: Dictionary, at: Vector2i, other:
 	sim._mechanisms.items.pipsport = CarriedItems.held(str(sim.active_slot))
 	return sim
 
+## How many dashes the first outline (0.05 m dashes, 0.034 m gaps) drew round `item`.
+func _old_dash_count(item: String) -> int:
+	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item] + Vector2.ONE * SocketKit.OUTLINE_GROW
+	return int(size.x / 0.084) * 2 + int(size.y / 0.084) * 2
+
 func _outline() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var pedestal := Node3D.new()
 	holder.add_child(pedestal)
 	var outline := SocketKit.item_spot("pedestal", pedestal, {"id": "p", "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}, "pipsport")
-	_check(outline != null and outline.get_child_count() >= 8, "A pedestal wanting the pipsport draws its dotted outline")
+	_check(outline != null and outline.get_child_count() == 1 and int(outline.get_meta(SocketKit.OUTLINE_DASH_COUNT_META)) >= 3 * _old_dash_count("pipsport"), "A pedestal wanting the pipsport draws its dotted outline in many short dashes")
 	var material := outline.get_meta(SocketKit.OUTLINE_MATERIAL_META) as StandardMaterial3D
 	var dash := outline.get_child(0) as MeshInstance3D
 	_check(dash.material_override == material and not material.no_depth_test, "The dashes use the outline's one material, with the depth test on")
 	_check(material.render_priority >= SocketKit.OUTLINE_PRIORITY and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and material.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED, "It draws after the see-through things and writes no depth")
 	_check(_luminance(SocketKit.OUTLINE_INK) < 0.2 and _luminance(Color("f4ecd8")) > 0.8, "The ink is dark enough against the cream cap")
-	_check(SocketKit.DASH.z >= 0.03 and SocketKit.DASH.y >= 0.01, "The dashes are thick")
+	_check(SocketKit.DASH_WIDTH >= 0.03 and SocketKit.DASH_GAP <= SocketKit.DASH_LENGTH * 1.1 and SocketKit.DASH_LENGTH <= 0.02, "The dashes are thick, short and as long as their gaps")
+	var marched: Array = []
+	for step in range(10):
+		SocketKit.pulse(outline, float(step) * 0.5, false)
+		marched.append(material.uv1_offset.x)
+	_check(marched.max() - marched.min() > 0.1 and not is_equal_approx(marched[1], marched[2]), "While the item is missing the dashes march round the outline")
 	var planter := Node3D.new()
 	holder.add_child(planter)
 	var light := SocketKit.item_spot("planter", planter, {"id": "q", "radius_cm": 48}, "pipsport")
@@ -136,7 +147,7 @@ func _outline() -> void:
 	_check(seen.min() >= SocketKit.OUTLINE_PULSE.x - 0.001 and seen.max() <= SocketKit.OUTLINE_PULSE.y + 0.001 and seen.max() - seen.min() > 0.3, "While the item is missing the outline pulses in its band")
 	for step in range(10):
 		SocketKit.pulse(outline, float(step) * 0.37, true)
-		_check(is_equal_approx(material.albedo_color.a, SocketKit.OUTLINE_PULSE.y), "Under Reduce motion it holds steady")
+		_check(is_equal_approx(material.albedo_color.a, SocketKit.OUTLINE_PULSE.y) and material.uv1_offset.x == 0.0, "Under Reduce motion it holds steady and the dashes stop")
 	holder.free()
 
 func _desk_dressing() -> void:
