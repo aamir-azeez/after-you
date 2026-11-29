@@ -21,9 +21,9 @@ const STYLES := {
 	"grass": {"top": Color("7fa564"), "trim": Color("94b878"), "skirt": Color("62894f"), "band": Color("8a6b4e"), "rock": Color("b49a76"), "lines": "", "worn": true,
 		"soil": Color("6f5440"), "underside": Color("533e2d"), "root": Color("4a3729")},
 	# A raised plank deck on beams, with no rock below: supports come from posts.
-	"deck": {"top": Color("a07a55"), "trim": Color("8a6b4e"), "skirt": Color("7a5c40"), "band": Color("6b5038"), "rock": Color("a88f6c"), "lines": "x", "line": Color("8f6d4d"), "spacing": 0.36, "rockless": true},
+	"deck": {"top": Color("a07a55"), "trim": Color("8a6b4e"), "skirt": Color("7a5c40"), "band": Color("6b5038"), "rock": Color("a88f6c"), "lines": "x", "line": Color("8f6d4d"), "spacing": 0.36, "rockless": true, "prints": false},
 	# Plank decking.
-	"timber": {"top": Color("a8835c"), "trim": Color("8a6b4e"), "skirt": Color("7a5c40"), "band": Color("6b5038"), "rock": Color("a88f6c"), "lines": "x", "line": Color("8f6d4d"), "spacing": 0.36},
+	"timber": {"top": Color("a8835c"), "trim": Color("8a6b4e"), "skirt": Color("7a5c40"), "band": Color("6b5038"), "rock": Color("a88f6c"), "lines": "x", "line": Color("8f6d4d"), "spacing": 0.36, "prints": false},
 	# Cream and terracotta tiles.
 	"tile": {"top": Color("d6bb98"), "trim": Color("c08a62"), "skirt": Color("b07a55"), "band": Color("9c7a5a"), "rock": Color("b49a76"), "lines": "xz", "line": Color("f0e2c8"), "spacing": 0.64},
 	# Warm sandstone flags.
@@ -42,7 +42,7 @@ const STYLES := {
 	# Fog Marsh: weathered boardwalk planks, every other one a shade darker,
 	# with butt joints staggered along them ("alt", "joints"), and a reedy mud bank.
 	"boardwalk": {"top": Color("c2a77f"), "trim": Color("8c7656"), "skirt": Color("7a6548"), "band": Color("5f4f3b"), "rock": Color("8a7d63"), "lines": "x", "line": Color("7f694b"), "spacing": 0.3,
-		"alt": Color("b0956c"), "joints": 1.4},
+		"alt": Color("b0956c"), "joints": 1.4, "prints": false},
 	"reed_bank": {"top": Color("aaa27e"), "trim": Color("8f8a64"), "skirt": Color("7f7a58"), "band": Color("6f6548"), "rock": Color("7f7660"), "lines": "", "worn": true},
 }
 
@@ -69,7 +69,7 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	# rectangle's corner, where the pieces laid on the floor are placed from.
 	var origin := Vector2(float(island.rect_cm[0]), float(island.rect_cm[1])) / 100.0
 	# One ground over the whole drawn shape, its shade only over the pieces.
-	ContactShadows.ground_cm(parent, shape, 0.0, bool(style.get("worn", false)))
+	ContactShadows.ground_cm(parent, shape, 0.0, bool(style.get("worn", false)), bool(style.get("prints", true)))
 	for index in range(shape.size()):
 		var r: Array = shape[index]
 		# Each side: on the whole shape's bounds (1), met by another piece (0),
