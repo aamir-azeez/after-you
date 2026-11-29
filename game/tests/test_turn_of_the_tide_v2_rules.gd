@@ -30,6 +30,10 @@ const SET := "set-the-tide"
 const SLACK := "slack-water"
 ## From the beach start to the middle of the sand bar (x -128..0, z 288..416).
 const ON_THE_BAR := [["w", [-320, 352]], ["w", [-60, 352]]]
+## Tide @3's beach start to the first mill steps: Tide.APPROACH moved by the
+## floor spread (core/journey/turn_of_the_tide_v3_catalog.gd _dx_point: the walk
+## points at x 96 and 192 each move 64 cm east).
+const V3_APPROACH := [["w", [-320, 352]], ["w", [160, 352]], ["w", [160, -352]], ["w", [256, -352]]]
 const REMOVED_V2 := "df0c4209c74b93d547cc5cdc8ca049944f810fbce42dccc6e57e305122de390c"
 var checks := 0
 var failures := 0
@@ -241,13 +245,13 @@ func _left_high() -> void:
 	var start := Registry.initial_checkpoint(key)
 	var a := Simulation.new()
 	a.reset(open_level, SET, start, {}, "a")
-	var trouble := Tide.play(a, Tide.APPROACH + [Tide.T, ["n", 420], Tide.T, Tide.T, ["n", 90]])
+	var trouble := Tide.play(a, V3_APPROACH + [Tide.T, ["n", 420], Tide.T, Tide.T, ["n", 90]])
 	_check(trouble.is_empty() and a._mechanisms.controls.tide == "low" and a.can_commit(), "The memory turns the tide to half, waits, then turns it high and low (%s)" % trouble)
 	var first: Dictionary = a.export_recording()
 	var b := Simulation.new()
 	b.reset(open_level, SET, start, first, "b")
 	while not b.finished and not bool(b._routes.get("stones-1", false)): b.step({})
-	trouble = Tide.play(b, [["w", [-176, 416]], ["w", [-176, 0]], ["w", [-64, 0]]])
+	trouble = Tide.play(b, [["w", [-176, 416]], ["w", [-176, 0]], ["w", [0, 0]]])
 	_check(trouble.is_empty() and str(b._players.p1.surface_id) == "stones-1", "The live pip walks onto the first stones at half tide (%s)" % trouble)
 	var stood: Dictionary = b._players.p1.duplicate()
 	while not b.finished and not b._high.has("p1"): b.step({})
@@ -264,11 +268,11 @@ func _left_high() -> void:
 	_check(again.finished and again.snapshot().drowned == fell and again.state_hash() == b.state_hash(), "The fall replays exactly from its recording (Retry and Preview see the same ending)")
 	var memory := Simulation.new()
 	memory.reset(open_level, SET, start, {}, "a")
-	trouble = Tide.play(memory, Tide.APPROACH + [Tide.T, ["w", [96, -352]], ["w", [96, 0]], ["w", [-64, 0]], ["n", 120], ["w", [-250, 0]]])
+	trouble = Tide.play(memory, V3_APPROACH + [Tide.T, ["w", [160, -352]], ["w", [160, 0]], ["w", [0, 0]], ["n", 120], ["w", [-250, 0]]])
 	_check(trouble.is_empty() and memory.can_commit(), "The memory turns the tide to half and crosses the first stones, resting on them (%s)" % trouble)
 	var c := Simulation.new()
 	c.reset(open_level, SET, start, memory.export_recording(), "b")
-	while not c.finished and not (str(c._players.p0.surface_id) == "stones-1" and int(c._players.p0.x) <= -63): c.step({})
+	while not c.finished and not (str(c._players.p0.surface_id) == "stones-1" and int(c._players.p0.x) <= 1): c.step({})
 	# The live pip's tide falls under the memory (its own wheel turn, as a control the memory never touches again).
 	c._mechanisms.controls["tide"] = "low"
 	var rested: Dictionary = {}
