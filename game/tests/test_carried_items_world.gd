@@ -141,6 +141,18 @@ func _drift_raft(holder: Node3D) -> void:
 	_check((piece.seat("pipsport") as Vector3).is_equal_approx(seat) and not piece.moving(), "An immediate present snaps it to its end")
 	piece.carry("pipsport", "")
 	_check(piece.seat("pipsport") == null, "Held, the item leaves the raft")
+	piece.reduced_motion = false
+	piece.carry("pipsport", "a", true)
+	piece.carry("pipsport", "b")
+	for _frame in range(10): piece.advance(1.0 / 60.0)
+	var raft_root: Node3D = piece._rafts.pipsport.piece.root
+	piece.carry("pipsport", "")
+	_check(piece.seat("pipsport") == null and piece.moving() and raft_root.visible, "Picked up mid-glide, the item leaves and the empty raft sails on")
+	for _frame in range(600):
+		if not piece.moving(): break
+		piece.advance(1.0 / 60.0)
+		if not raft_root.visible: break
+	_check(not raft_root.visible and (piece._rafts.pipsport.at as Vector3).is_equal_approx(end), "The empty raft finishes its glide, then fades out")
 
 ## The hoist: a bucket at the leg's start goes up off it, across and down onto
 ## the end while its wheel shows the leg's value (snapped on an immediate

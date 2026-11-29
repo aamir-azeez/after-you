@@ -33,8 +33,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## leg's end spot is drawn on a little log raft, and when the snapshot has it
 ## at another end spot the raft glides there in a straight line along the leg
 ## at RAFT_SPEED, never jumping. Over open water it bobs, its deck clear of the
-## water (kit/floats.gd); on dry ground it is not drawn and the item rests on
-## the floor. An immediate present snaps it, so live play, the memory and a
+## water (kit/floats.gd); on dry ground the item eases down onto the floor and
+## the raft fades out. Taken off mid-glide, the empty raft finishes its glide
+## and fades. An immediate present snaps it, so live play, the memory and a
 ## replay show it the same.
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -79,6 +80,8 @@ const SEAT := 0.02
 const RING := 0.3
 ## How fast a raft drifts along its leg (m/s).
 const RAFT_SPEED := 2.4
+## How long the item eases down and the raft fades out on dry ground (s).
+const SETTLE := 0.3
 
 ## [{"control", "value", "live": Node3D, "faint": Node3D}] per marks leg;
 ## [{"control", "value", "when", "stop", "from_id", "to_id", "start", "end",
@@ -270,7 +273,7 @@ func seat(id: String) -> Variant:
 	return (_legs[int(_riders[id])].bucket as Node3D).position + Vector3(0, SEAT, 0)
 
 func moving() -> bool:
-	if style != "bucket": return _rafts.values().any(func(raft: Dictionary) -> bool: return bool(raft.on) and (not reduced_motion or raft.at != raft.target))
+	if style != "bucket": return _rafts.values().any(func(raft: Dictionary) -> bool: return (bool(raft.on) or bool(raft.ghost)) and (not reduced_motion or raft.at != raft.target))
 	return style == "bucket" and _legs.any(func(leg: Dictionary) -> bool: return not is_equal_approx(float(leg.shown), float(leg.target)))
 
 ## A frame: each bucket runs on along its path toward where it is sent.
@@ -278,9 +281,9 @@ func advance(delta: float) -> void:
 	if style != "bucket":
 		_clock += delta
 		for raft: Dictionary in _rafts.values():
-			if bool(raft.on):
+			if bool(raft.on) or bool(raft.ghost):
 				raft.at = (raft.at as Vector3).move_toward(raft.target, delta * RAFT_SPEED)
-				_pose_raft(raft)
+				_pose_raft(raft, false, delta)
 		return
 	for leg: Dictionary in _legs:
 		var runs_m := _path(leg)
@@ -324,47 +327,69 @@ func add_rafts(ids: Array, parent: Node3D) -> void:
 	for id: Variant in ids:
 		var piece: RefCounted = CarriedItemKit.build("raft", Vector3.ZERO, parent, {"id": "current_" + str(id)})
 		piece.root.visible = false
-		_rafts[str(id)] = {"piece": piece, "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false}
+		var meshes: Array = piece.root.find_children("*", "MeshInstance3D", true, false)
+		_rafts[str(id)] = {"piece": piece, "meshes": meshes, "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "ghost": false, "deck": 0.0, "fade": 0.0, "top_y": 0.0}
 
 ## Item `id`, resting at `spot` (empty while held): on its raft at that end spot,
-## the raft drifting there from where it was, else null.
+## the raft drifting there from where it was, else null. Taken off it, the
+## empty raft finishes its glide and fades.
 func _carry_raft(id: String, spot: String, immediate: bool) -> Variant:
 	if not _rafts.has(id): return null
 	var raft: Dictionary = _rafts[id]
 	if spot.is_empty() or not _spots.has(spot):
-		raft.on = false
-		(raft.piece as RefCounted).root.visible = false
+		if bool(raft.on):
+			raft.on = false
+			raft.ghost = not immediate and not reduced_motion and float(raft.fade) > 0.0
+			_pose_raft(raft, immediate)
 		return null
 	raft.target = _spots[spot]
-	if not bool(raft.on) or immediate: raft.at = raft.target
+	if immediate or not (bool(raft.on) or bool(raft.ghost)): raft.at = raft.target
 	raft.on = true
-	_pose_raft(raft)
+	raft.ghost = false
+	_pose_raft(raft, immediate)
 	return _raft_seat(id)
 
 ## Whether open water is under `at`: as the world says, else anywhere.
 func _afloat(at: Vector3) -> bool:
 	return not _keep.is_valid() or bool(_keep.call(at))
 
-## Sets the raft's body: drawn while it drifts or floats on open water; its
-## keel its draft under the surface over water (bobbing), on the ground else.
-func _pose_raft(raft: Dictionary) -> void:
+## Sets the raft's body. It is drawn while it carries the item over open water
+## or along its leg, or while an emptied raft finishes its glide; its keel its
+## draft under the surface over water (bobbing), on the ground else. Arriving
+## on dry ground the item eases down off the deck and the raft fades out over
+## SETTLE seconds (at once when `snap` or Reduce motion).
+func _pose_raft(raft: Dictionary, snap: bool = false, delta: float = 0.0) -> void:
 	var at: Vector3 = raft.at
 	var afloat := _afloat(at)
-	var shown: bool = at != (raft.target as Vector3) or afloat
+	var drifting: bool = at != (raft.target as Vector3)
+	var carrying: bool = bool(raft.on)
+	var deck_to := 1.0 if carrying and (drifting or afloat) else 0.0
+	var fade_to := 1.0 if (carrying and (drifting or afloat)) or (bool(raft.ghost) and drifting) else 0.0
+	if snap or reduced_motion:
+		raft.deck = deck_to
+		raft.fade = fade_to
+	else:
+		raft.deck = move_toward(float(raft.deck), deck_to, delta / SETTLE)
+		raft.fade = move_toward(float(raft.fade), fade_to, delta / SETTLE)
+	if bool(raft.ghost) and float(raft.fade) <= 0.0 and not drifting: raft.ghost = false
 	var piece: RefCounted = raft.piece
-	piece.root.visible = shown
-	if not shown: return
-	piece.place(Vector3(at.x, Floats.keel("raft", at.y, _clock, 0.0, reduced_motion) if afloat else at.y, at.z))
+	var seen: bool = float(raft.fade) > 0.0
+	piece.root.visible = seen
+	var keel := Floats.keel("raft", at.y, _clock, 0.0, reduced_motion) if afloat else at.y
+	raft.top_y = keel + float(Floats.kind("raft").top)
+	if not seen: return
+	piece.place(Vector3(at.x, keel, at.z))
+	var alpha := 1.0 - float(raft.fade)
+	for mesh: MeshInstance3D in raft.meshes:
+		if not is_equal_approx(mesh.transparency, alpha): mesh.transparency = alpha
 
-## Where the item rides: on the raft's deck, or on the floor once it rests on
-## dry ground.
+## Where the item rides: on the raft's deck, eased down to the floor as it
+## comes to rest on dry ground.
 func _raft_seat(id: String) -> Variant:
 	if not _rafts.has(id) or not bool(_rafts[id].on): return null
 	var raft: Dictionary = _rafts[id]
 	var at: Vector3 = raft.at
-	var piece: RefCounted = raft.piece
-	if not piece.root.visible: return at
-	return Vector3(at.x, piece.root.position.y + float(Floats.kind("raft").top), at.z)
+	return Vector3(at.x, lerpf(at.y, float(raft.top_y), float(raft.deck)), at.z)
 
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = []
