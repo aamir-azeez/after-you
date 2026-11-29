@@ -107,7 +107,7 @@ func _one_primary() -> void:
 	var card: VBoxContainer = controls.card("Your turn is saved", "")
 	card.add_child(controls.button_for("resume", func(): pass))
 	card.add_child(controls.button_for("record", func(): pass))
-	card.add_child(controls.button("Redo last turn", func(): pass))
+	card.add_child(controls.button("Play last turn again", func(): pass))
 	card.add_child(controls.button_for("replays", func(): pass))
 	await _settle()
 	var primaries := _primaries(card)

@@ -900,7 +900,7 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"safety": return _safety_available()
 		"partner_addable": return _partner_friend_state() == PartnerFriends.ADDABLE
 		"partner_requested": return _partner_friend_state() == PartnerFriends.REQUESTED
-		"options": return not RoomActions.option_ids(state, _room_fact.bind(known)).is_empty()
+		"options": return RoomActions.option_ids(state, _room_fact.bind(known)).size() > 1
 	push_error("Unknown room action fact: " + name)
 	return false
 
@@ -966,7 +966,10 @@ func _room_action_handler(id: String) -> Callable:
 func _room_action_button(id: String, facts: Callable, cream: bool) -> Button:
 	var row: Dictionary = RoomActions.ACTIONS[id]
 	var run := _room_action_handler(id)
-	if row.has("button"): return _action_button(str(row.button), run, cream)
+	if row.has("button"):
+		var shared := _action_button(str(row.button), run, cream)
+		shared.text = RoomActions.label(id, facts)
+		return shared
 	return _button(RoomActions.label(id, facts), run, cream)
 
 ## One slot of a room state, in the table's order and its slot's look.
@@ -1658,7 +1661,7 @@ func _ordinary_redo_available() -> bool:
 	return online_session != null and journey != null
 
 ## The redo rows on a card outside the room panel: the review card's, or
-## (`ids`) the pause card's, which adds Redo last turn as a turn ending's does.
+## (`ids`) the pause card's, which adds Play last turn again as a turn ending's does.
 func _add_redo_action(card: VBoxContainer, ids: Array = RoomActions.REDO_ACTIONS) -> void:
 	_add_redo_actions_to(card, ids)
 

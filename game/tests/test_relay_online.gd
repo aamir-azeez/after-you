@@ -501,7 +501,7 @@ func _real_ui_flow() -> void:
 	_check(Session.verified_invitation(wrong_invite,HOST).is_empty() and Session.verified_invitation(preview.journey.snapshot(),GUEST).is_empty(),"Mismatched room and non-host values cannot become clipboard invitations")
 	await _recent_room_recovery(app, api, store)
 	preview = await RoomEntry.built(self, app)
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Resume", "Record"],"A saved rehearsal adds Resume beside Record %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Resume", "Record again"],"A saved rehearsal adds Resume beside Record again %s" % [str(_panel_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn with a saved rehearsal before the friend joins")
 	api.drop_next = true
 	await _play(preview,"relay-a")
@@ -524,7 +524,7 @@ func _real_ui_flow() -> void:
 	await _check_waiting_layout(preview,viewport,"host waiting before the friend joins")
 	var creams: Array = _visible_buttons(preview).filter(_is_cream).map(func(button: Button): return button.text)
 	_check(creams == ["Share current room"],"Before the friend joins, Share holds the waiting panel's one cream action %s" % [str(creams)])
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Room options", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Room options (Notify is not on screen yet), Your rooms %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns", "Photo for your last contribution", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify and the one option left (Photo) as their own buttons, Your rooms, with no Room options sheet %s" % [str(_panel_texts(preview))])
 	var waiting_copy: Label = preview.overlay.find_child("RelayCopyStatus",true,false)
 	preview.clipboard_copy = func(_text: String): return true
 	if waiting_copy != null: preview._copy_invitation(waiting_copy)
@@ -789,6 +789,13 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 		if preview._camera_tween == null or not preview._camera_tween.is_running(): break
 		await process_frame
 	var options := _button_named(preview,"Room options")
+	var listed := 0
+	for column: Array in RoomActions.option_columns(preview._room_state,preview._room_facts()):
+		for group: Dictionary in column: listed += group.ids.size()
+	# A sheet never holds one row: fewer than two rows means no Room options button.
+	if listed < 2:
+		_check(options == null,"One option or none has no Room options button: "+context)
+		return
 	_check(options != null and options.is_visible_in_tree(),"Room options is on the waiting panel: "+context)
 	if options == null: return
 	options.pressed.emit()

@@ -156,15 +156,16 @@ const LAYOUT := {
 		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
 		"pair": ["room_options", "your_rooms"],
 		"last": ["start_over", "start_over_status"],
-		"options": ["share", "notify", "replays", "photo", "add_friend", "friend_requested", "safety"],
+		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"waiting_panel_invite": {
 		"header": ["refresh"],
 		"status": ["alerts"],
 		"invite": ["copy_code"],
 		"primary": ["share"],
+		"turn": ["notify"],
 		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "notify", "photo"],
+		"options": ["copy_code", "share", "photo"],
 	},
 	"waiting_panel_pending": {
 		"invite": ["copy_code"],
@@ -197,7 +198,7 @@ const LAYOUT := {
 ## Cards outside the room panel (pause, review) add these rows when they apply.
 const REDO_ACTIONS := ["redo", "redo_status", "redo_retry"]
 ## A turn stopped before it was kept (the pause card, a turn ending's card)
-## adds them too, and Redo last turn: the turn before it may be what has to change.
+## adds them too, and Play last turn again: the turn before it may be what has to change.
 const TURN_REDO_ACTIONS := REDO_ACTIONS + ["redo_self"]
 ## A stage whose last turn ended unfinished (turn_endings.gd "last_turn") offers Start over too.
 const START_OVER_ACTIONS := ["start_over", "start_over_status"]
@@ -246,13 +247,20 @@ static func lead(state: String, fact: Callable) -> String:
 static func shown(state: String, slot: String, fact: Callable) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in LAYOUT.get(state, {}).get(slot, []):
+		if id == "room_options":
+			# One option left is no sheet: it shows as a normal button here instead.
+			var left := option_ids(state, fact)
+			if left.size() == 1:
+				ids.append(left[0])
+				continue
 		if applies(id, fact, state): ids.append(id)
 	return ids
 
 ## The rows Room options lists for a state: its options slot that apply now and
 ## are not already a visible button on the screen (a row the panel or card
 ## draws itself is never repeated in the sheet), so a state whose options are
-## all on screen has no Room options button.
+## all on screen has no Room options button. A sheet never holds one row: that
+## row shows as its own button in the room_options place (see shown).
 static func option_ids(state: String, fact: Callable) -> Array[String]:
 	var visible := {}
 	for slot: String in ["header"] + DRAW_ORDER:
@@ -279,6 +287,8 @@ static func applies(id: String, fact: Callable, state: String = "") -> bool:
 	return true
 
 static func label(id: String, fact: Callable = Callable()) -> String:
+	# A saved draft's record is a second go at a turn already begun.
+	if id == "record" and fact.is_valid() and bool(fact.call("draft", "")): return "Record again"
 	var row: Dictionary = ACTIONS[id]
 	return str(ActionButtons.DEFINITIONS[row.button].label) if row.has("button") else str(row.text)
 
