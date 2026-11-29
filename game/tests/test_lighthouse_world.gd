@@ -85,7 +85,7 @@ func _run() -> void:
 	await _frame("03-first-bell-rest-rock")
 	while screen.sim.snapshot().sequence.phase != "second" and not screen.sim.finished: screen.advance_input({})
 	_check(screen.world._memory_markers["court-rest"].visible and screen.world._crossing_shown("court-rest"), "An occupied route remains visibly remembered after its light changes")
-	_check(not screen.world._memory_markers["rest-tower"].visible, "A newly powered but unvisited route has no invented footsteps")
+	_check(not screen.world._memory_markers["rest-tower"].visible, "A newly powered but unvisited route shows no kept mark")
 	_check(screen.controls.progress_label.text == PlayerCopy.LIGHTHOUSE_PREVIEW_D7AE1ED2893C, "Crossing guidance changes only when the second window is active")
 	var receiver_snapshot: Dictionary = screen.sim.snapshot()
 	# A combined replay can be opened while the screen's live journal waits on

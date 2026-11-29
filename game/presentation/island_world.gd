@@ -56,8 +56,11 @@ var _surface_nodes: Dictionary = {}
 var _fireflies: Array[MeshInstance3D] = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 ## The world's soft contact shadows (kit/contact_shadows.gd).
 var contact_shadows: Node3D
+## The prints pips leave on the ground (kit/footprint_trail.gd).
+var footprints: Node3D
 ## Every world camera writes its size through this (tall screens keep the authored width).
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 var _motion_quality := "balanced"
@@ -186,6 +189,9 @@ func _ready() -> void:
 	contact_shadows = ContactShadows.new()
 	contact_shadows.set_quality(_motion_quality)
 	add_child(contact_shadows)
+	footprints = FootprintTrail.new()
+	footprints.set_quality(_motion_quality)
+	add_child(footprints)
 	relight("day")
 	get_tree().process_frame.connect(_on_tree_frame)
 
@@ -205,6 +211,7 @@ func graphics_quality() -> String:
 func apply_graphics_quality(quality: String) -> void:
 	_motion_quality = GraphicsPolicy.normalize(quality)
 	if is_instance_valid(contact_shadows): contact_shadows.set_quality(_motion_quality)
+	if is_instance_valid(footprints): footprints.set_quality(_motion_quality)
 	for trail: Node3D in _motion_trails:
 		if is_instance_valid(trail): trail.set_quality(_motion_quality)
 	if not is_node_ready(): return
@@ -677,7 +684,8 @@ func _create_spirit(color: Color, slot_id: String = "") -> Node3D:
 	spirit.stepped.connect(func():
 		# Name the spirit by its slot so each one keeps its own step sounds.
 		var slot: Variant = actors.find_key(spirit)
-		if spirit.visible: footstep.emit("" if slot == null else str(slot)))
+		if spirit.visible: footstep.emit("" if slot == null else str(slot))
+		if is_instance_valid(footprints): footprints.step(spirit))
 	spirit.reunion_started.connect(func():
 		if spirit.visible: _reunion_pending=true)
 	return spirit

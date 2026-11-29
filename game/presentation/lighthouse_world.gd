@@ -357,21 +357,10 @@ func _build_bridge(definition: Dictionary) -> void:
 	var span := _open_span(definition, across_x)
 	var low: float = span[0]
 	var high: float = span[1]
-	var length := high - low
-	var middle := (low + high) * 0.5
 	_lay_deck(definition, _deck, width, depth, across_x, low, high)
 	var memories := Node3D.new()
-	memories.name = "RememberedFootsteps"
+	memories.name = "KeptMarks"
 	_deck.add_child(memories)
-	# Clear of the span's ends, and of any floor drawn under the crossing,
-	# where a floor's trim runs.
-	for index in range(3):
-		var along := middle + ((float(index) + 0.5) / 3.0 - 0.5) * maxf(length - 0.20, 0.0)
-		for side in [-1, 1]:
-			var at := Vector3(along + side * 0.05, 0.011, side * 0.11) if across_x else Vector3(side * 0.11, 0.011, along + side * 0.05)
-			if _over_floor(Vector2(_deck.position.x + at.x, _deck.position.z + at.z) * 100.0, 6.0): continue
-			var footprint := cylinder(0.038, 0.005, Color("a68c60"), at, memories)
-			footprint.scale = Vector3(1.6, 1, 1) if across_x else Vector3(1, 1, 1.6)
 	memories.visible = false
 	_memory_markers[definition.id] = memories
 	_deck.visible = false
@@ -393,15 +382,8 @@ func _crossing_shown(id: String) -> bool:
 	if crossing_pieces.has(id): return crossing_pieces[id].is_open()
 	return _decks.has(id) and _decks[id].visible
 
-## Whether a floor of the shown plan is drawn within `margin` cm of `at` (cm).
-func _over_floor(at: Vector2, margin: float) -> bool:
-	for island: Dictionary in current_level.get("islands", []):
-		for piece: Array in drawn_pieces(island):
-			if Rect2(float(piece[0]), float(piece[1]), float(piece[2] - piece[0]), float(piece[3] - piece[1])).grow(margin).has_point(at): return true
-	return false
-
 ## Lays a crossing's deck under `deck` (a crossing width by depth metres
-## across x and z), before its remembered-footsteps marker: planks about a
+## across x and z), before its kept-crossing marks: planks about a
 ## quarter metre wide (eight over two metres) with seams and a lit edge each
 ## side over the open span low..high (deck-local metres along the crossing).
 ## A short span gets few wide planks, so no plank's end lies just past a

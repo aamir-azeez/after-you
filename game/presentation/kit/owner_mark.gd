@@ -19,8 +19,7 @@ extends RefCounted
 ## owner_marks) and starts it over with each stage.
 ##
 ## Heights: a mark's top stays under a spirit's ground shadow
-## (SpiritVisual.SHADOW_TOP) and clear of a crossing's remembered footsteps
-## and of a cable meeting it, at least 3 mm from either (test_dressing_lint
+## (SpiritVisual.SHADOW_TOP) and clear of a cable meeting it, at least 3 mm from either (test_dressing_lint
 ## COPLANAR), so nothing z-fights.
 ##
 ## Presentation only: built from the hashed stage, and nothing here feeds the
