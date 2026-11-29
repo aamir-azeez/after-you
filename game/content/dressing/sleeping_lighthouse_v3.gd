@@ -38,6 +38,6 @@ const DATA := {
 	"picks": V1.DATA.picks,
 	"edging": V1.DATA.edging,
 	"edged": V1.DATA.edged,
-	"camera": {"follow": {"size": 5.8, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7], "from": [6.0, 12.0, 20.0]}},
+	"camera": {"follow": {"size": 5.8, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
 	"props": {"*": V1.DATA.props["*"] + NORTH + SOUTH + TOWER},
 }
