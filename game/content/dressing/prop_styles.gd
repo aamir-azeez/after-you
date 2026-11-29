@@ -112,7 +112,7 @@ const SLOTS := {
 	# same in every style; only its look changes.
 	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}},
 	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}},
-	"pad": {"board": {}, "crank_board": {}, "pan": {}},
+	"pad": {"board": {}, "crank_board": {}, "gate_board": {}, "pan": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
 	"lift": {"plain": {}, "rope_tower": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
@@ -138,7 +138,7 @@ const SLOTS := {
 	"mirror": {"post": {}, "wood_frame": {}, "stone_pillar": {}, "tripod": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
-	"current": {"ripples": {}, "chevrons": {}, "bucket": {}},
+	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}},
 	# A swing (core/physical/swings.gd, kit/pieces/swing.gd): what hangs and
 	# swings across its lane, and what it hangs from.
 	"swing": {"crane_bucket": {}},

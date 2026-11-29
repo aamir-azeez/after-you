@@ -12,7 +12,7 @@ extends RefCounted
 ##   water:  the badge's spirit sits half under water.
 ##   rows:   the card's buttons, row by row: shared action ids
 ##           (action_buttons.gd), "redo" for the screen's redo actions
-##           (Redo last turn, or a friend room's request) and "start_over"
+##           (Play last turn again, or a friend room's request) and "start_over"
 ##           for its Start over.
 ##           Its way home is the card's Home square, as on every card.
 ##   beat:   physics frames of the beat (badge and line over the dimmed world)
