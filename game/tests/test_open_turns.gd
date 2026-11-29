@@ -77,9 +77,11 @@ var _stage_checkpoint: Dictionary = {}
 var _turn_one: Dictionary = {}
 ## The first pip's way from where turn 1 leaves it (on the bollard pad) to the
 ## goal, turning the tide to half and the sluice and lock on the way; and the
-## second pip's last steps from the stone bar to the goal.
-const P0_TO_GOAL := [["walk", [320, -400]], ["walk", [192, -400]], ["walk", [192, -340]], ["tap"], ["tap"], ["walk", [96, -340]], ["walk", [96, 0]], ["walk", [704, 0]], ["walk", [704, 72]], ["tap"], ["walk", [704, 52]], ["walk", [856, 52]], ["tap"], ["walk", [1470, 52]], ["walk", [1470, 0]]]
-const P1_TO_GOAL := [["walk", [1500, 64]], ["walk", [1500, 0]]]
+## second pip's last steps from the stone bar to the goal. Both are on Tide@3's
+## spread-out floors (the goal at x 1746, 256 east of @2's; the same as the
+## checked-in route, game/tests/routes/turn-of-the-tide@3.json).
+const P0_TO_GOAL := [["walk", [384, -400]], ["walk", [256, -400]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [768, 0]], ["walk", [768, 72]], ["tap"], ["walk", [768, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
+const P1_TO_GOAL := [["walk", [1756, 64]], ["walk", [1756, 0]]]
 
 ## The chapter screen with its saves, review and turn check left out: it
 ## notes how the turn ended.
