@@ -38,9 +38,9 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _preservation(evidence: Dictionary) -> void:
-	_check(Canonical.digest(Catalog.definition("high-and-low")) == "3b6576badcdd214630373a0f51040706e014845d9b8bc17483bd887f04a9ff40", "Published free chapter definition remains unchanged")
-	_check(Canonical.digest(Catalog.definition("rolling-home")) == "3362e8afd9fb3504868ab4b8b436050f62fe601e5c7ff8fea995424064f2dbff", "Published paid chapter definition remains unchanged")
-	_check(Canonical.digest(Catalog.definition("a-house-for-two")) == "f14fb0abf330fa46afdb61078a8e8e99cee4cc2ade845304508cc90b05d27995", "Published house definition remains unchanged")
+	_check(Canonical.digest(Catalog.definition("high-and-low")) == "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f", "Published free chapter definition remains unchanged")
+	_check(Canonical.digest(Catalog.definition("rolling-home")) == "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3", "Published paid chapter definition remains unchanged")
+	_check(Canonical.digest(Catalog.definition("a-house-for-two")) == "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac", "Published house definition remains unchanged")
 	var level: Dictionary = evidence.definition
 	_check(level.schema_version == 6 and level.simulation_version == 9 and level.stages.size() == 2 and not level.premium, "The well composes the simulation6 schema on comfort rules 9, free to host")
 	_check(Canonical.same(level, Catalog.definition("the-wishing-well@1")) and Catalog.known(level), "The catalog knows the pinned definition by key")
@@ -282,8 +282,8 @@ func _receiver_never_stranded(evidence: Dictionary) -> void:
 	Witness.wait_for_route(sim, "long-stair")
 	var opened_at: int = sim.tick
 	var open_after := true
-	Walk.walk(sim, [976,-96])
-	Walk.walk(sim, [1160,-96])
+	Walk.walk(sim, [976,-128])
+	Walk.walk(sim, [1116,-128])
 	Walk.tap(sim)
 	while not sim.finished:
 		open_after = open_after and bool(sim.snapshot().bridges["long-stair"])
@@ -323,7 +323,7 @@ func _long_receiver(evidence: Dictionary) -> void:
 	var sim := Simulation.new()
 	sim.reset(level, "back-for-you", evidence.checkpoints[1], evidence.pairs[1].a, "b")
 	Walk.wait_ticks(sim, 930)
-	Walk.walk(sim, [1180,16]); Walk.walk(sim, [1592,16]); Walk.tap(sim)
+	Walk.walk(sim, [1180,16]); Walk.walk(sim, [1650,16]); Walk.tap(sim)
 	Witness.wait_for_completion(sim)
 	var record: Dictionary = sim.export_recording()
 	_check(sim.complete and int(record.duration_ticks) > 900 and Simulation.verify_recording(level, _json(record), _json(evidence.checkpoints[1]), _json(evidence.pairs[1].a)).valid, "A rules 9 receiver turn longer than 900 ticks verifies (%d ticks)" % int(record.get("duration_ticks", 0)))

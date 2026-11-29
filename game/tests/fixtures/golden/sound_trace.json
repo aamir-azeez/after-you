@@ -255,8 +255,8 @@
 					"465 bridge_opened bridge_opened:sea-gate-out|bridge_opened:sea-gate-out",
 					"465 valve_turned selector:chamber|selector:chamber",
 					"465 water_fall water:chamber|water",
-					"496 bell_rung b|bell",
-					"496 island_bloomed b|stage_complete"
+					"498 bell_rung b|bell",
+					"498 island_bloomed b|stage_complete"
 				],
 				"stage_id": "slack-water"
 			}

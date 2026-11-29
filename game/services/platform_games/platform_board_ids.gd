@@ -14,14 +14,14 @@ extends RefCounted
 const BOARDS := {
 	"first-steps@1": {"game_center": "afteryou.first_steps.v1", "play_games": "CgkIyOW9iLATEAIQAw"},
 	"relay-isles@2": {"game_center": "afteryou.relay_isles.v2", "play_games": "CgkIyOW9iLATEAIQBA"},
-	"high-and-low-3b6576ba@1": {"game_center": "afteryou.high_and_low.v1", "play_games": "CgkIyOW9iLATEAIQBQ"},
-	"the-wishing-well-14cfffbd@1": {"game_center": "afteryou.the_wishing_well.v1", "play_games": "CgkIyOW9iLATEAIQBg"},
-	"turn-of-the-tide-8e29d35f@2": {"game_center": "afteryou.turn_of_the_tide.v2", "play_games": "CgkIyOW9iLATEAIQBw"},
+	"high-and-low-233aed81@1": {"game_center": "afteryou.high_and_low.v1", "play_games": "CgkIyOW9iLATEAIQBQ"},
+	"the-wishing-well-d7a4fe1b@1": {"game_center": "afteryou.the_wishing_well.v1", "play_games": "CgkIyOW9iLATEAIQBg"},
+	"turn-of-the-tide-0d4e986d@2": {"game_center": "afteryou.turn_of_the_tide.v2", "play_games": "CgkIyOW9iLATEAIQBw"},
 	"sleeping-lighthouse-925adf59@2": {"game_center": "afteryou.sleeping_lighthouse.v2", "play_games": "CgkIyOW9iLATEAIQCA"},
-	"rolling-home-3362e8af@1": {"game_center": "afteryou.rolling_home.v1", "play_games": "CgkIyOW9iLATEAIQCQ"},
-	"a-house-for-two-f14fb0ab@1": {"game_center": "afteryou.a_house_for_two.v1", "play_games": "CgkIyOW9iLATEAIQCg"},
-	"conservatory-5e474141@1": {"game_center": "afteryou.conservatory.v1", "play_games": "CgkIyOW9iLATEAIQCw"},
-	"long-way-home-9d91b918@2": {"game_center": "afteryou.long_way_home.v2", "play_games": "CgkIyOW9iLATEAIQDA"},
+	"rolling-home-a329a471@1": {"game_center": "afteryou.rolling_home.v1", "play_games": "CgkIyOW9iLATEAIQCQ"},
+	"a-house-for-two-0a42185e@1": {"game_center": "afteryou.a_house_for_two.v1", "play_games": "CgkIyOW9iLATEAIQCg"},
+	"conservatory-c680ff2a@1": {"game_center": "afteryou.conservatory.v1", "play_games": "CgkIyOW9iLATEAIQCw"},
+	"long-way-home-3c8cc4e1@2": {"game_center": "afteryou.long_way_home.v2", "play_games": "CgkIyOW9iLATEAIQDA"},
 }
 
 ## The platform's id for our board `board` on `kind` (games_provider.gd PLAY_GAMES or GAME_CENTER), or "".

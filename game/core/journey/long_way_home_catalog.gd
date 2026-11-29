@@ -1,6 +1,8 @@
 extends RefCounted
 ## Authored untimed route choices and the two-window homecoming.
 
+const GoalPlate = preload("res://core/goal_plate.gd")
+
 static func definition() -> Dictionary:
 	return {"schema_version":7,"simulation_version":7,"id":"long-way-home","version":1,"title":"Long Way Home","premium":true,
 		"starts":{"p0":{"position_cm":[-528,64],"height_cm":0,"surface_id":"source-court"},"p1":{"position_cm":[-416,400],"height_cm":0,"surface_id":"partner-bank"}},"props":[],
@@ -39,7 +41,7 @@ static func _leave_a_path() -> Dictionary:
 			{"route_id":"home-shortcut","when":{"any":[{"control_id":"path-selector","value":"home"},{"control_id":"return-selector","value":"garden"}]}}],
 		"entry_latch_routes":["friend-crossing","home-shortcut"],
 		"source_policy":{"kind":"route_endpoint","when":{"control_id":"path-selector","value":"friend"},"endpoint":_point("garden-wait",[640,32],"garden","p0",64)},
-		"goal_policy":{"kind":"ring","when":{"control_id":"return-selector","value":"garden"}},"goal":_point("garden-window",[640,224],"garden","p1",28),
+		"goal_policy":{"kind":"ring","when":{"control_id":"return-selector","value":"garden"}},"goal":GoalPlate.plated(_point("garden-window",[640,224],"garden","p1",28)),
 		"receiver_route_cm":[[-416,304],[-16,304],[128,224],[128,80],[512,80],[640,224]],"receiver_action_ticks":2,
 		"hint_a":"Leave a trail for your partner and then go to the garden on your own.","hint_b":"Reach the garden."}
 
@@ -54,7 +56,7 @@ static func _welcome_home() -> Dictionary:
 			{"route_id":"porch-door","when":{"all":[{"pad_id":"near-window"},{"lever_id":"porch-shutter"}]}},
 			{"route_id":"garden-arch","when":{"pad_id":"garden-window"}},{"route_id":"garden-door","when":{"pad_id":"garden-window"}}],
 		"entry_latch_routes":["near-crossing","porch-door","garden-arch","garden-door"],
-		"source_policy":{"kind":"choice_pad","branches":[near,garden]},"goal_policy":{"kind":"ring"},"goal":_point("second-window",[1408,96],"home-room","p0",28),
+		"source_policy":{"kind":"choice_pad","branches":[near,garden]},"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_point("second-window",[1408,96],"home-room","p0",28)),
 		"receiver_route_cm":near.receiver_route_cm,"receiver_action_ticks":2,
 		"hint_a":"Pick a window to greet your partner when they come home.","hint_b":"Follow the open path and light the second window."}
 
@@ -77,7 +79,7 @@ static func _welcome_home_v2() -> Dictionary:
 		"entry_latch_routes":["near-crossing","porch-door","garden-arch","garden-door"],
 		"source_policy":{"kind":"route_endpoint","when":{"any":[{"pad_id":"near-window"},{"all":[{"pad_id":"garden-window"},lamp_on.duplicate(true)]}]}},
 		"goal_policy":{"kind":"ring","when":{"any":[{"all":[{"pad_id":"near-window"},{"control_id":"porch-shutter","value":"up"}]},code.duplicate(true)]}},
-		"goal":_point("second-window",[1408,96],"home-room","p0",28),
+		"goal":GoalPlate.plated(_point("second-window",[1408,96],"home-room","p0",28)),
 		"receiver_route_cm":[[736,32],[736,288],[736,448],[800,448],[1152,448],[1152,272],[1408,272],[1408,96]],"receiver_action_ticks":4,
 		"hint_a":"Wait at the porch window or light the hall lamp and wait at the garden window.",
 		"hint_b":"Follow the trail they left behind. Match the gate to the lamp and light the second window."}

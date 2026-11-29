@@ -567,9 +567,11 @@ func _build_bell(goal: Dictionary) -> void:
 	_court_light = _goal_piece.light
 
 ## Whether an owned goal's cradle carries its owner's mark (kit/owner_mark.gd):
-## its style says (kit/pieces/goal.gd MARKED).
+## its style says (kit/pieces/goal.gd MARKED). A plate goal (core/goal_plate.gd)
+## carries none: its two halves already wear both pips' colours, and a single
+## ring beside it would hang loose from the plate.
 func _marks_goal(goal: Dictionary) -> bool:
-	return _piece_style("goal", str(goal.get("id", ""))) in GoalPiece.MARKED
+	return not bool(goal.get("plate", false)) and _piece_style("goal", str(goal.get("id", ""))) in GoalPiece.MARKED
 
 ## A light receiver's lamp post, for its pair tag's plaque (kit/pair_tags.gd):
 ## {top (the height its lamp head sits at), radius}.

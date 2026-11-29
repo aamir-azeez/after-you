@@ -1,6 +1,8 @@
 extends RefCounted
 ## Authored light circuits and shared physical routes for Conservatory.
 
+const GoalPlate = preload("res://core/goal_plate.gd")
+
 static func definition() -> Dictionary:
 	return {"schema_version":7,"simulation_version":7,"id":"conservatory","version":1,"title":"Conservatory","premium":true,
 		"starts":{"p0":{"position_cm":[-528,144],"height_cm":0,"surface_id":"court"},"p1":{"position_cm":[-208,-256],"height_cm":0,"surface_id":"court"}},"props":[],
@@ -20,7 +22,7 @@ static func _first() -> Dictionary:
 	return {"id":"a-light-above","version":1,"title":"A Light Above","first_player_slot":"p0","kind":"signal_route","controls":controls,"optical_field":field,"levers":[],"pressure_pads":[],"ball_pads":[],
 		"gates":[{"route_id":"high-stair","when":{"signal_id":"high-light"}},{"route_id":"recovery-stair"},{"route_id":"garden-door","when":{"signal_id":"garden-light"}}],
 		"entry_latch_routes":["high-stair","garden-door"],"source_policy":{"kind":"signal_route","when":{"signal_id":"high-light"}},
-		"goal_policy":{"kind":"ring","when":{"all":[{"signal_id":"high-light"},{"signal_id":"garden-light"}]}},"goal":_point("first-garden",[752,160],"garden","p1",28),
+		"goal_policy":{"kind":"ring","when":{"all":[{"signal_id":"high-light"},{"signal_id":"garden-light"}]}},"goal":GoalPlate.plated(_point("first-garden",[752,160],"garden","p1",28)),
 		"receiver_route_cm":[[-208,-256],[384,-256],[384,-192],[416,-192],[416,-240],[416,16],[752,16],[752,160]],"receiver_action_ticks":2,
 		"hint_a":"Point the light at the top steps.","hint_b":"Reach the garden."}
 
@@ -32,7 +34,7 @@ static func _second() -> Dictionary:
 		"levers":[_point("return-shutter",[352,64],"lower-room","p0",28)],
 		"gates":[{"route_id":"lower-crossing","when":{"signal_id":"crossing-light"}},{"route_id":"court-return","when":{"lever_id":"return-shutter"}},{"route_id":"room-return","when":{"lever_id":"return-shutter"}}],
 		"entry_latch_routes":["lower-crossing"],"source_policy":{"kind":"signal_route","when":{"signal_id":"crossing-light"},"endpoint":_point("garden-wait",[656,64],"garden","p1",96)},
-		"goal_policy":{"kind":"ring","when":{"all":[{"signal_id":"crossing-light"},{"signal_id":"second-light"}]}},"goal":_point("two-lights",[752,64],"garden","p0",28),
+		"goal_policy":{"kind":"ring","when":{"all":[{"signal_id":"crossing-light"},{"signal_id":"second-light"}]}},"goal":GoalPlate.plated(_point("two-lights",[752,64],"garden","p0",28)),
 		"receiver_route_cm":[[-304,208],[384,208],[352,64],[0,64],[0,0],[0,64],[384,64],[384,16],[752,16],[752,64]],"receiver_action_ticks":3,
 		"hint_a":"Leave the lower crossing lit and wait in the garden.","hint_b":"Open the return shutter and bring both lights to the garden."}
 

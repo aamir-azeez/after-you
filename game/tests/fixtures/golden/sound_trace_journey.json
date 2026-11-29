@@ -4,35 +4,35 @@
 			{
 				"a": [
 					"14 switch_set selector:court-fork|selector:court-fork",
-					"95 bridge_opened bridge_opened:high-stair|bridge_opened:high-stair",
-					"95 switch_set selector:high-return|selector:high-return"
+					"99 bridge_opened bridge_opened:high-stair|bridge_opened:high-stair",
+					"99 switch_set selector:high-return|selector:high-return"
 				],
 				"b": [
 					"14 switch_set selector:court-fork|selector:court-fork",
-					"95 bridge_opened bridge_opened:high-stair|bridge_opened:high-stair",
-					"95 switch_set selector:high-return|selector:high-return",
-					"170 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
-					"170 switch_set selector:garden-return|selector:garden-return",
-					"171 seed_landed b|drop",
-					"270 bell_rung b|bell",
-					"270 island_bloomed b|stage_complete"
+					"99 bridge_opened bridge_opened:high-stair|bridge_opened:high-stair",
+					"99 switch_set selector:high-return|selector:high-return",
+					"174 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
+					"174 switch_set selector:garden-return|selector:garden-return",
+					"175 seed_landed b|drop",
+					"274 bell_rung b|bell",
+					"274 island_bloomed b|stage_complete"
 				],
 				"stage_id": "a-light-above"
 			},
 			{
 				"a": [
-					"65 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
-					"65 switch_set selector:crossing-return|selector:crossing-return"
+					"69 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
+					"69 switch_set selector:crossing-return|selector:crossing-return"
 				],
 				"b": [
-					"65 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
-					"65 switch_set selector:crossing-return|selector:crossing-return",
-					"190 bridge_opened bridge_opened:court-return|bridge_opened:court-return",
-					"190 bridge_opened bridge_opened:room-return|bridge_opened:room-return",
-					"190 lever_pulled lever:return-shutter|lever:return-shutter",
-					"256 switch_set selector:final-mirror|selector:final-mirror",
-					"378 bell_rung b|bell",
-					"378 island_bloomed b|stage_complete"
+					"69 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
+					"69 switch_set selector:crossing-return|selector:crossing-return",
+					"186 bridge_opened bridge_opened:court-return|bridge_opened:court-return",
+					"186 bridge_opened bridge_opened:room-return|bridge_opened:room-return",
+					"186 lever_pulled lever:return-shutter|lever:return-shutter",
+					"252 switch_set selector:final-mirror|selector:final-mirror",
+					"375 bell_rung b|bell",
+					"375 island_bloomed b|stage_complete"
 				],
 				"stage_id": "the-way-light-returns"
 			}
@@ -51,7 +51,7 @@
 					"88 bridge_closed bridge_opened:home-shortcut|bridge_closed",
 					"140 bridge_opened bridge_opened:home-shortcut|bridge_opened:home-shortcut",
 					"140 switch_set selector:return-selector|selector:return-selector",
-					"261 bell_rung b|bell",
+					"269 bell_rung b|bell",
 					"277 seed_landed a|drop",
 					"324 island_bloomed b|stage_complete"
 				],
@@ -177,8 +177,8 @@
 					"599 bridge_opened bridge_opened:sea-gate-out|bridge_opened:sea-gate-out",
 					"599 valve_turned selector:chamber|selector:chamber",
 					"599 water_fall water:chamber|water",
-					"630 bell_rung b|bell",
-					"630 island_bloomed b|stage_complete"
+					"633 bell_rung b|bell",
+					"633 island_bloomed b|stage_complete"
 				],
 				"stage_id": "slack-water"
 			}

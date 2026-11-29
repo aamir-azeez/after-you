@@ -4,6 +4,8 @@ extends RefCounted
 ## Garden 0 cm, cliff 160 cm, and a sunken well floor at 0 cm under the cliff's
 ## east lip. The friend who drops in holds the rope that opens both later routes.
 
+const GoalPlate = preload("res://core/goal_plate.gd")
+
 static func definition() -> Dictionary:
 	return {
 		"schema_version": 6, "simulation_version": 9, "id": "the-wishing-well", "version": 1,
@@ -52,8 +54,8 @@ static func _go_on_ahead() -> Dictionary:
 			{"route_id": "cliff-steps", "pad_id": "", "lever_id": "garden-gate", "ball_pad_id": ""},
 			{"route_id": "long-stair", "pad_id": "bucket-rope", "lever_id": "", "ball_pad_id": ""}],
 		"source_policy": {"kind": "hold_switch", "pad_id": "bucket-rope", "lever_id": "garden-gate", "minimum_hold_ticks": 15},
-		"goal_policy": {"kind": "ring"}, "goal": _goal("lookout-bell", [1160,-96], "cliff", "p1"),
-		"receiver_route_cm": [[-1168,180],[-608,180],[-608,256],[-224,256],[-224,180],[160,180],[160,256],[544,256],[544,180],[976,180],[976,-96],[1160,-96]],
+		"goal_policy": {"kind": "ring"}, "goal": GoalPlate.plated(_goal("lookout-bell", [1112,-128], "cliff", "p1")),
+		"receiver_route_cm": [[-1168,180],[-608,180],[-608,256],[-224,256],[-224,180],[160,180],[160,256],[544,256],[544,180],[976,180],[976,-128],[1116,-128]],
 		"receiver_action_ticks": 1,
 		"hint_a": "Hop down and hold the rope.",
 		"hint_b": "Go on ahead."}
@@ -74,8 +76,8 @@ static func _back_for_you() -> Dictionary:
 			{"route_id": "rope-walk-east", "pad_id": "", "lever_id": "winch-lever", "ball_pad_id": ""},
 			{"route_id": "well-ladder", "pad_id": "", "lever_id": "winch-lever", "ball_pad_id": ""}],
 		"source_policy": {"kind": "hold_switch", "pad_id": "tower-step", "lever_id": "winch-lever", "minimum_hold_ticks": 15},
-		"goal_policy": {"kind": "ring"}, "goal": _goal("reunion-bell", [1616,16], "tower", "p0"),
-		"receiver_route_cm": [[1180,16],[1592,16]],
+		"goal_policy": {"kind": "ring"}, "goal": GoalPlate.plated(_goal("reunion-bell", [1690,16], "tower", "p0")),
+		"receiver_route_cm": [[1180,16],[1650,16]],
 		"receiver_action_ticks": 1,
 		"hint_a": "They're still holding on. Bring the ladder down.",
 		"hint_b": "Get out of the well and sound the bell."}
