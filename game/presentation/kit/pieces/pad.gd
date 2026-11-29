@@ -233,7 +233,8 @@ func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
 		return
 	if style != "crank_board": return
 	var frame_z := -size.y * 0.5 - 0.1
-	for x: float in [-0.18, 0.18]: Parts.box(Vector3(0.05, 0.42, 0.05), Parts.TIMBER_DARK, Vector3(x, 0.21, frame_z), root)
+	# The posts stand 1.5 cm in, so their outer faces clear the deck's planks.
+	for x: float in [-0.165, 0.165]: Parts.box(Vector3(0.05, 0.42, 0.05), Parts.TIMBER_DARK, Vector3(x, 0.21, frame_z), root)
 	_drum = Node3D.new()
 	_drum.position = Vector3(0, 0.36, frame_z)
 	root.add_child(_drum)
@@ -250,4 +251,5 @@ func _make_gate(size: Vector2) -> void:
 	_drum.position = Vector3(0, GATE_SHUT, gate_z)
 	root.add_child(_drum)
 	Parts.box(Vector3(0.44, 0.3, 0.03), Color("6f9fb0"), Vector3.ZERO, _drum)
-	Parts.box(Vector3(0.44, 0.03, 0.04), Color("d7e8ea"), Vector3(0, 0.06, 0), _drum)
+	# The cream lip stops 1.5 cm short of each end of the blue plank, so no end face is level with it.
+	Parts.box(Vector3(0.41, 0.03, 0.04), Color("d7e8ea"), Vector3(0, 0.06, 0), _drum)

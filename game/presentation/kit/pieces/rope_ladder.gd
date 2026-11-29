@@ -138,6 +138,9 @@ func _make_wheel(bottom: Vector3, top: Vector3, side: Vector3, _along_x: bool) -
 	origin.name = "RideFrame"
 	origin.transform = Transform3D(frame, hub)
 	root.add_child(origin)
+	# The posts stop 1.5 cm under each rail (the rail's bottom dips with the slope),
+	# so no two parts in the same side plane share a face.
+	var post_top := 0.34 - 0.0225 - 0.015 - 0.025 * absf(chord.y / maxf(chord.x, 0.01))
 	# The still lower rim, a bar each side, and the rails along the stair.
 	for edge: float in [-1.0, 1.0]:
 		var z := edge * width * 0.5
@@ -151,7 +154,7 @@ func _make_wheel(bottom: Vector3, top: Vector3, side: Vector3, _along_x: bool) -
 		var head_p := Vector3(_loop.head.x, _loop.head.y, z)
 		_bar_in(foot_p + Vector3(0, 0.34, 0), head_p + Vector3(0, 0.34, 0), 0.045, Parts.TIMBER, origin)
 		for t: float in [0.0, 0.5, 1.0]:
-			Parts.box(Vector3(0.05, 0.36, 0.05), Parts.TIMBER_DARK, foot_p.lerp(head_p, t) + Vector3(0, 0.17, 0), origin)
+			Parts.box(Vector3(0.05, post_top + 0.01, 0.05), Parts.TIMBER_DARK, foot_p.lerp(head_p, t) + Vector3(0, (post_top - 0.01) * 0.5, 0), origin)
 	# The turning hub with its axle and spokes.
 	_wheel = Node3D.new()
 	_wheel.name = "RideWheel"
@@ -160,7 +163,8 @@ func _make_wheel(bottom: Vector3, top: Vector3, side: Vector3, _along_x: bool) -
 	for index in range(SPOKES):
 		var turn := TAU * float(index) / float(SPOKES)
 		for edge: float in [-1.0, 1.0]:
-			var spoke := Parts.box(Vector3(radius * 0.92, 0.05, 0.05), Parts.TIMBER_DARK, Vector3(cos(turn), sin(turn), 0) * radius * 0.46 + Vector3(0, 0, edge * width * 0.5), _wheel)
+			# Set 6.25 cm in from the rails: rail half (2.25) + 1.5 cm gap + spoke half (2.5).
+			var spoke := Parts.box(Vector3(radius * 0.92, 0.05, 0.05), Parts.TIMBER_DARK, Vector3(cos(turn), sin(turn), 0) * radius * 0.46 + Vector3(0, 0, edge * (width * 0.5 - 0.0625)), _wheel)
 			spoke.rotation.z = turn
 	_belt = Node3D.new()
 	_belt.name = "RideBoards"
