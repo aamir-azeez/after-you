@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Driver = preload("res://tests/world_picker_driver.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Storage = preload("res://services/local_save.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Purchases = preload("res://services/purchases.gd")
@@ -341,10 +343,10 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.journey_flow.show_journey()
 	# The chooser card names the chapter once and its play button opens it solo;
 	# its visible Full Journey line stays gold while the chapter is locked.
-	var lighthouse_card: Node = app.overlay.find_child("PaidLevel_sleeping_lighthouse",true,false)
-	var locked: Button = _card_target(lighthouse_card)
-	var marker: Label = lighthouse_card.find_child("ChapterAccess",true,false) if lighthouse_card != null else null
-	_check(locked != null and _find_label(lighthouse_card,"Sleeping Lighthouse") != null and marker != null and marker.text == "Full Journey" and marker.get_meta("full_journey_locked",false) and marker.is_visible_in_tree(),"Unowned Lighthouse is marked as Full Journey in the actual chooser")
+	var locked: Button = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE_V2)
+	var lighthouse_card: Node = app.journey_flow.picker.row_for(Main.ChapterRegistry.LIGHTHOUSE_V2)
+	var marker: Label = lighthouse_card.find_child("Caption",true,false) if lighthouse_card != null else null
+	_check(locked != null and _find_label(lighthouse_card,"Sleeping Lighthouse") != null and marker != null and marker.text.begins_with("Full Journey") and lighthouse_card.get_meta("full_journey_locked",false) and marker.is_visible_in_tree(),"Unowned Lighthouse is marked as Full Journey in the actual chooser")
 	locked.pressed.emit()
 	_check(app.mode == "paywall" and _find_label(app.overlay,"Full Journey") != null,"Lighthouse opens the purchase offer instead of loading saved premium content")
 	app.store_flow.purchase_completed("offer","get_offerings",{"current_id":"journey","offerings":[{"id":"journey","packages":[{"id":"$rc_monthly","type":"MONTHLY","product_id":"after_you_full_journey_monthly:monthly","price":"€0.99"},{"id":"$rc_annual","type":"ANNUAL","product_id":"after_you_full_journey_yearly:yearly","price":"€9.99"}]}]})
@@ -369,9 +371,10 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.store_flow._buy_full_journey(yearly)
 	_check(probe.buys.size() == 2,"Already entitled users are never sent to another purchase")
 	app.journey_flow.show_journey()
-	lighthouse_card = app.overlay.find_child("PaidLevel_sleeping_lighthouse",true,false)
-	marker = lighthouse_card.find_child("ChapterAccess",true,false) if lighthouse_card != null else null
-	_check(lighthouse_card != null and _card_target(lighthouse_card) != null and marker != null and not marker.get_meta("full_journey_locked",true) and marker.get_theme_color("font_color") != app.GOLD,"Owned Lighthouse has no locked marker")
+	locked = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE_V2)
+	lighthouse_card = app.journey_flow.picker.row_for(Main.ChapterRegistry.LIGHTHOUSE_V2)
+	marker = lighthouse_card.find_child("Caption",true,false) if lighthouse_card != null else null
+	_check(lighthouse_card != null and locked != null and marker != null and not lighthouse_card.get_meta("full_journey_locked",true) and marker.get_theme_color("font_color") != ChapterArt.GOLD,"Owned Lighthouse has no locked marker")
 	probe.active = false
 	app.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE_V2)
 	_check(app.mode == "paywall","A previously unlocked entry checks entitlement again after revocation")
@@ -648,13 +651,6 @@ func _find_label(node: Node, text: String) -> Label:
 		if found!=null:
 			return found
 	return null
-
-func _card_target(card: Node) -> Button:
-	## A Play Solo chapter card's single target: its square play button.
-	if card == null: return null
-	var targets: Array[Node] = card.find_children("*","Button",true,false)
-	if targets.size() != 1 or targets[0].name != "ChapterOpen" or not targets[0].text.is_empty() or targets[0].focus_mode != Control.FOCUS_ALL or targets[0].get_meta("completion_variant","") != "solo": return null
-	return targets[0]
 
 ## A button by its text, or a Settings row by the label it reads out.
 func _find_button(node: Node, text: String) -> Button:

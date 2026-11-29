@@ -9,6 +9,7 @@ extends SceneTree
 ## An iPhone that sells does the same while the server says it takes no App Store
 ## purchases (services/store_support.gd), and shows everything again once it does.
 
+const Driver = preload("res://tests/world_picker_driver.gd")
 const Main = preload("res://tests/unlocked_main.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const Purchases = preload("res://services/purchases.gd")
@@ -126,9 +127,9 @@ func _run() -> void:
 		_check(free.summary == PlayerCopy.SETTINGS_ACCOUNT_SUMMARY_FREE, "Account's summary drops purchases" + label)
 		_check(not free.grant_card, "The monthly Full Journey Pollen card never shows" + label)
 		# Free places: the chapters Play Solo lists.
-		var free_places: Array = Catalog.all().filter(func(item: Dictionary) -> bool: return "FreeChapter_" + str(item.family).replace("-", "_") in free.free_card_names)
+		var free_places: Array = Catalog.all().filter(func(item: Dictionary) -> bool: return "free_chapter_" + str(item.family).replace("-", "_") in free.free_card_names)
 		var free_total: int = free_places.reduce(func(total: int, item: Dictionary) -> int: return total + (2 if item.friend_available else 1), 0)
-		var free_hard: int = HardMode.eligible_keys().filter(func(key: String) -> bool: return "FreeChapter_" + key.get_slice("@", 0).replace("-", "_") in free.free_card_names).size()
+		var free_hard: int = HardMode.eligible_keys().filter(func(key: String) -> bool: return "free_chapter_" + key.get_slice("@", 0).replace("-", "_") in free.free_card_names).size()
 		_check(free_total == 16 and free_hard == 4, "The free chapters hold 16 keepsake places and 4 hard chapters" + label)
 		var free_upgrades: int = States.states(States.entries(true), [], {}, app.hard_together()).upgrades[1]
 		_check(free.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 4], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, free_upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, free_hard]]), "Home counts only the free keepsakes and their upgrades, leaving out a paid place earned with a friend: " + free.keepsakes + label)
@@ -145,8 +146,9 @@ func _run() -> void:
 		app.journey_flow.hard = true
 		app.journey_flow.show_journey()
 		await _settle()
-		var hard_grid: GridContainer = app.overlay.find_child("JourneyChapters", true, false) as GridContainer
-		_check(hard_grid != null and hard_grid.get_children().all(func(card: Node) -> bool: return not str(card.name).begins_with("PaidLevel_")), "Hard in Play Solo lists no paid chapter either" + label)
+		var hard_picker: Control = app.journey_flow.picker
+		Driver.contents(hard_picker)
+		_check(hard_picker != null and hard_picker.rows.all(func(row: Node) -> bool: return not Registry.descriptor(str(row.get_meta("chapter_key"))).premium), "Hard in Play Solo lists no paid chapter either" + label)
 		app.journey_flow.hard = false
 
 
@@ -313,13 +315,15 @@ func _surfaces(app: Node, platform: String, config: Dictionary) -> Dictionary:
 	app.journey_flow.hard = false
 	app.journey_flow.show_journey()
 	await _settle()
-	var grid: GridContainer = app.overlay.find_child("JourneyChapters", true, false) as GridContainer
-	var cards: Array = grid.get_children() if grid != null else []
-	seen.paid_cards = cards.filter(func(card: Node) -> bool: return str(card.name).begins_with("PaidLevel_")).size()
-	seen.free_card_names = cards.map(func(card: Node) -> String: return str(card.name)).filter(func(card_name: String) -> bool: return card_name.begins_with("FreeChapter_"))
+	var picker: Control = app.journey_flow.picker
+	Driver.contents(picker)
+	await _settle()
+	var cards: Array = picker.rows if picker != null else []
+	seen.paid_cards = cards.filter(func(card: Node) -> bool: return Registry.descriptor(str(card.get_meta("chapter_key"))).premium).size()
+	seen.free_card_names = cards.filter(func(card: Node) -> bool: return not Registry.descriptor(str(card.get_meta("chapter_key"))).premium).map(func(card: Node) -> String: return "free_chapter_" + str(card.get_meta("chapter_key")).get_slice("@", 0).replace("-", "_"))
 	seen.free_cards = seen.free_card_names.size()
 	seen.locked_cards = cards.filter(func(card: Node) -> bool: return bool(card.get_meta("full_journey_locked", false))).size()
-	seen.columns = grid.columns if grid != null else 0
+	seen.columns = 1
 	# A grid reflows over its visible cards; a card left in but hidden would leave a hole.
 	seen.hidden_cards = cards.filter(func(card: Node) -> bool: return not (card as Control).visible).size()
 	var together: Array[Dictionary] = app.room_hub_flow.together_chapters()

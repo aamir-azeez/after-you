@@ -57,7 +57,6 @@ var solo_button: Button
 var friends_button: Button
 ## Duels, under Friends: hidden until the server says duels are on (show_duels).
 var duels_button: Button
-var worlds_button: Button
 var replays_button: Button
 var wardrobe_button: Button
 var _wardrobe_pip: Control
@@ -137,7 +136,6 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	_gaps.append(_gap(column))
 	solo_button = _row(column, "Play Solo", preload("res://assets/ui/social/user.svg"), actions.solo, "HomeSolo")
 	# The world picker prototype, in the owner's test build only (main.gd).
-	if actions.get("worlds", Callable()).is_valid(): worlds_button = _row(column, "Worlds (test)", preload("res://assets/ui/social/compass.svg"), actions.worlds, "HomeWorlds")
 	friends_button = _row(column, "Friends", preload("res://assets/ui/social/users.svg"), actions.friends, "HomeFriends")
 	friends_button.tooltip_text = "Friends"
 	friends_button.accessibility_name = "Friends"
@@ -382,7 +380,7 @@ func _apply(density_name: String) -> void:
 	for index in range(_gaps.size()): _gaps[index].custom_minimum_size.y = density.gaps[index]
 	play_button.custom_minimum_size.y = density.play
 	play_button.add_theme_font_size_override("font_size", int(density.play_font))
-	for row: Button in [solo_button, worlds_button, friends_button, duels_button, replays_button, wardrobe_button, whats_new_button]:
+	for row: Button in [solo_button, friends_button, duels_button, replays_button, wardrobe_button, whats_new_button]:
 		if row == null: continue
 		row.custom_minimum_size.y = density.row
 		row.add_theme_font_size_override("font_size", int(density.row_font) - (2 if row == whats_new_button else 0))

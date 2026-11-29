@@ -144,7 +144,7 @@ static func reason(key: String, state: Dictionary, note: bool = false) -> String
 	if fruit_offered(key, state): return PlayerCopy.LEVEL_UNLOCK_NOTE % PollenMoney.grouped(price(key))
 	return PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
 
-## Locks a picker entry (ChapterPicker.entry) the chain has not reached: its
+## Locks a picker entry (ChapterArt.entry) the chain has not reached: its
 ## card shows the lock and the short reason, and "unlock_reason" carries the
 ## sentence for a tap. True when it locked it.
 ## A chapter reached but locked by its Fruit price is locked the same way, its

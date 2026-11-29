@@ -4,7 +4,12 @@ extends SceneTree
 ## and Space has none and is only teased; the flights, the chapter's stage lamps
 ## and Play follow a tap, with Reduce motion cutting rather than flying.
 const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const HardMode = preload("res://services/hard_mode.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const Driver = preload("res://tests/world_picker_driver.gd")
 var checks := 0
 var failures := 0
 var played: Array[String] = []
@@ -16,6 +21,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	_lists()
 	await _flow()
+	await _behaviours()
 	print("world_picker: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -44,12 +50,13 @@ func _lists() -> void:
 	_check(not free_seen_after_paid, "Free chapters come before the Full Journey")
 
 func _open(reduced: bool) -> Control:
-	var picker: Control = WorldPicker.new()
-	picker.entries = WorldPicker.registry_entries()
-	picker.marks = {str(picker.entries[0].mark): {"solo": true}}
-	picker.reduced_motion = reduced
-	picker.play = func(key: String) -> void: played.append(key)
-	picker.back = func() -> void: left += 1
+	var config := WorldPickerConfig.new()
+	config.entries = WorldPicker.registry_entries()
+	config.marks = {str(config.entries[0].mark): {"solo": true}}
+	config.reduced_motion = reduced
+	config.play = func(key: String) -> void: played.append(key)
+	config.back = func() -> void: left += 1
+	var picker: Control = WorldPicker.new(config)
 	root.add_child(picker)
 	return picker
 
@@ -100,6 +107,120 @@ func _flow() -> void:
 	await process_frame
 	_check(moving.state == "flora", "With motion on it opens the same")
 	moving.free()
+
+## A picker for `mode` on the contents page, over copies of the registry's entries.
+func _configured(mode: String, setup: Callable = Callable()) -> Control:
+	var config := WorldPickerConfig.new()
+	config.mode = mode
+	config.entries = WorldPicker.registry_entries()
+	config.start = WorldPicker.FLORA
+	config.reduced_motion = true
+	config.play = func(key: String) -> void: played.append(key)
+	config.back = func() -> void: left += 1
+	if setup.is_valid(): setup.call(config)
+	var picker: Control = WorldPicker.new(config)
+	root.add_child(picker)
+	return picker
+
+## What every flow gets from the one picker: ticks, locks, Hard, the closing line,
+## Back, and a visible line above an opened one.
+func _behaviours() -> void:
+	# Ticks follow the mode's own progress and restyle in place.
+	var solo := _configured(WorldPickerConfig.SOLO, func(config: WorldPickerConfig) -> void:
+		config.marks = {str(config.entries[0].mark): {"solo": true, "friend": false}})
+	await process_frame
+	await process_frame
+	var first_tick := solo.rows[0].find_child("ChapterDone", true, false) as Control
+	var second_tick := solo.rows[1].find_child("ChapterDone", true, false) as Control
+	var dots: Control = solo.rows[0].find_child("Dots", true, false)
+	_check(first_tick.visible and not second_tick.visible and dots.filled == dots.count and (solo.rows[1].find_child("Dots", true, false)).filled == 0, "A chapter done solo shows a tick and full dots; others show neither")
+	var title := solo.rows[1].find_child("Title", true, false) as Control
+	var where := title.get_global_rect()
+	var row_before: Control = solo.rows[1]
+	solo.refresh_marks({str(solo.entries[1].mark): {"solo": true}})
+	await process_frame
+	_check(not first_tick.visible and second_tick.visible and solo.rows[1] == row_before and title.get_global_rect().is_equal_approx(where), "New marks move the tick in place without rebuilding or reflowing the name")
+	var friend_marks := {str(solo.entries[2].mark): {"solo": false, "friend": true}}
+	solo.free()
+	var friends := _configured(WorldPickerConfig.FRIEND, func(config: WorldPickerConfig) -> void: config.marks = friend_marks)
+	await process_frame
+	_check((friends.rows[2].find_child("ChapterDone", true, false) as Control).visible and not (friends.rows[0].find_child("ChapterDone", true, false) as Control).visible, "Hosting reads the friend progress, not the solo one")
+	var host_button := Driver.button(friends, str(friends.entries[0].key))
+	await process_frame
+	_check(host_button.text == "Host" and host_button.get_meta("completion_variant") == "friend" and host_button.accessibility_name.ends_with(" · Host a room"), "A hosting picker says Host and names the action")
+	friends.free()
+	# Locks: a lock beside the name, the reason in the opened line, a dimmed picture, and Play still reports.
+	var locked := _configured(WorldPickerConfig.SOLO, func(config: WorldPickerConfig) -> void:
+		config.entries[1].locked = true
+		config.entries[1].note = "Finish First Steps to open this chapter")
+	await process_frame
+	var key := str(locked.entries[1].key)
+	var lock_button := Driver.button(locked, key)
+	await process_frame
+	var lock_row: Control = locked.row_for(key)
+	var caption := lock_row.find_child("Caption", true, false) as Label
+	var art := lock_row.find_child("LevelPicture", true, false) as CanvasItem
+	_check(lock_row.find_child("RowLock", true, false) != null and locked.rows[0].find_child("RowLock", true, false) == null, "Only the locked chapter carries a lock")
+	_check(caption.text.begins_with("Finish First Steps") and caption.get_theme_color("font_color") == ChapterArt.GOLD and lock_button.accessibility_name.contains("Finish First Steps"), "Its opened line says why in gold, and its button names the reason")
+	_check(art.self_modulate == ChapterArt.LOCKED_PICTURE_TINT and art.material != null, "Its picture is dimmed and desaturated")
+	played.clear()
+	lock_button.pressed.emit()
+	_check(played == [key], "A locked chapter is still reported on Play, so the screen can say why or offer it")
+	locked.free()
+	# Hard: its chip, its marks after the tick, and no Hard in a duel.
+	var toggled: Array[bool] = []
+	var hard := _configured(WorldPickerConfig.SOLO, func(config: WorldPickerConfig) -> void:
+		config.hard = HardMode.SOLO
+		config.hard_chip = true
+		config.hard_states = {str(config.entries[0].key): {"solo": HardMode.OPEN, "together": HardMode.LOCKED}}
+		config.on_hard = func(on: bool) -> void: toggled.append(on))
+	await process_frame
+	var hard_mark: Control = hard.rows[0].find_child("HardMark", true, false)
+	_check(hard._hard_chip != null and hard_mark != null and hard_mark.look == HardMode.OPEN and hard.rows[1].find_child("HardMark", true, false) == null, "Hard has its chip, and a line shows the mark only once that hard play is open")
+	hard._hard_chip.button_pressed = true
+	_check(toggled == [true] and hard.config.hard_on, "The Hard chip tells the screen, which hands back its chapters")
+	hard.refresh_hard({str(hard.entries[0].key): {"solo": HardMode.DONE, "together": HardMode.LOCKED}})
+	_check(hard_mark.look == HardMode.DONE, "Hard marks restyle in place")
+	hard.free()
+	var duel := _configured(WorldPickerConfig.DUEL, func(config: WorldPickerConfig) -> void:
+		config.hard = HardMode.SOLO
+		config.hard_chip = true
+		config.hard_states = {str(config.entries[0].key): {"solo": HardMode.OPEN}})
+	await process_frame
+	var pick := Driver.button(duel, str(duel.entries[0].key))
+	_check(duel._hard_chip == null and duel.rows[0].find_child("HardMark", true, false) == null and pick.text == "Pick", "A duel has no Hard chip or marks, and says Pick")
+	duel.free()
+	# The closing line, and no world labels in the pictures.
+	var listed := _configured(WorldPickerConfig.SOLO)
+	await process_frame
+	_check(listed.coming_soon != null and listed.coming_soon.visible and listed.coming_soon.text == PlayerCopy.CHAPTERS_COMING_SOON, "The list closes with the more chapters line")
+	var none := _configured(WorldPickerConfig.SOLO, func(config: WorldPickerConfig) -> void: config.entries = [] as Array[Dictionary])
+	await process_frame
+	_check(not none.coming_soon.visible, "A picker with no chapters shows no more chapters line")
+	none.free()
+	# An opened line keeps the whole line above it in view.
+	var last: int = listed.rows.size() - 1
+	listed.select_chapter(last)
+	for step in range(4): await process_frame
+	var scroll: ScrollContainer = listed._scroll
+	var above: Control = listed.rows[last - 1]
+	var opened_top: float = listed.rows[last].get_global_rect().position.y
+	_check(scroll.get_global_rect().grow(1.0).encloses(above.get_global_rect()) and opened_top >= scroll.get_global_rect().position.y and opened_top < scroll.get_global_rect().end.y, "Opening a line keeps the line above it whole in view, and its own top")
+	listed.select_chapter(-1)
+	for step in range(4): await process_frame
+	var shut: Control = listed.rows[last]
+	_check(shut.size.y < 100.0, "A closed line goes back to its own height")
+	# Back: the weight comes from the shared theme; Back from the contents leaves a direct picker.
+	var back_button := listed.find_child("WorldBack", true, false) as Button
+	_check(not back_button.has_theme_font_override("font"), "The Back button takes its font weight from the shared theme")
+	left = 0
+	listed.config.direct = true
+	listed._go_back()
+	_check(left == 1, "Back from the contents of a direct picker leaves it")
+	listed.config.direct = false
+	listed._go_back()
+	_check(left == 1 and listed.state == "worlds", "Back from the contents of a Play Solo picker goes to the worlds first")
+	listed.free()
 
 func _check(value: bool, label: String) -> bool:
 	checks += 1

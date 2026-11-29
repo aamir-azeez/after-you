@@ -10,6 +10,7 @@ extends SceneTree
 ## refreshing under a finger, the shared chapter picker, Home, dialogs, a long
 ## frame between press and release, and focus held elsewhere.
 
+const Driver = preload("res://tests/world_picker_driver.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const FakeApi = preload("res://tests/fake_rooms_api.gd")
@@ -275,10 +276,12 @@ func _hub() -> void:
 	hub.open_chapter_picker()
 	await _settle()
 	await _settle()
-	var picker: ScrollContainer = hub._picker
-	_check(picker != null and picker.scroll_deadzone >= TouchInput.MIN_DEADZONE, "The chapter picker has a finger's slop")
+	var picker: Control = hub._picker
+	_check(picker != null and picker._scroll.scroll_deadzone >= TouchInput.MIN_DEADZONE, "The chapter picker has a finger's slop")
 	if picker != null:
-		var open := (picker.grid.get_child(0) as Control).find_child("ChapterOpen", true, false) as Button
+		var open := Driver.button(picker, str(picker.entries[0].key))
+		await process_frame
+		await process_frame
 		_check(open != null, "The first chapter card has its open button")
 		if open != null:
 			await _tap(root, open.get_global_rect().get_center(), WOBBLES[2])
@@ -562,11 +565,12 @@ func _home() -> void:
 	app.journey_flow.show_journey()
 	await _settle()
 	await _settle()
-	var picker: ScrollContainer = app.journey_flow.picker
+	var picker: Control = app.journey_flow.picker
 	var open: Button = null
 	if picker != null:
-		open = (picker.grid.get_child(0) as Control).find_child("ChapterOpen", true, false) as Button
-		if picker.chosen.is_connected(app.journey_flow.open_solo_chapter): picker.chosen.disconnect(app.journey_flow.open_solo_chapter)
+		open = Driver.button(picker, str(picker.entries[0].key))
+		await _settle()
+		picker.config.play = Callable()
 	_check(open != null, "Play Solo shows a chapter card")
 	if open != null:
 		var opens := [0]

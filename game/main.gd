@@ -90,8 +90,7 @@ const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 const SCREEN_BACK := &"screen_back"
 const Changelog = preload("res://services/changelog.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
-const WorldPicker = preload("res://presentation/world_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Toast = preload("res://presentation/toast.gd")
 const FriendPlayIcon = preload("res://presentation/friend_play_icon.gd")
@@ -735,7 +734,7 @@ func _show_home() -> void:
 	var menu := HomeMenu.new()
 	overlay.add_child(menu)
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
-	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"worlds":_show_world_picker if _world_picker_offered() else Callable(),"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
+	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
 	home_menu_view = menu
 	# Playing with a friend and Duels need the server: greyed while offline, back on their own.
 	OfflineHold.hold(menu.play_button)
@@ -907,9 +906,6 @@ func _screen_shell(title: String, back_callback: Callable) -> Dictionary:
 	outer.add_child(header)
 	return {"margin":margin,"outer":outer,"header":header}
 
-## Locked Full Journey art is dimmed and desaturated by the shared chapter picker.
-const LOCKED_PICTURE_TINT := ChapterPicker.LOCKED_PICTURE_TINT
-
 ## Every chapter's hard marks (HardMode.states); together ones only where
 ## the server has said it hosts hard rooms (`together`, or the relay session
 ## when null).
@@ -1028,22 +1024,6 @@ func _open_premium_chapter(scene: String, replay_context: Dictionary = {}, hard:
 func _yield_keepsake_check() -> void:
 	home_keepsakes.stop_worker()
 
-## The world picker prototype (presentation/world_picker.gd) is offered only in
-## the owner's test build, which has its own save folder.
-static func _world_picker_offered() -> bool:
-	return str(ProjectSettings.get_setting("application/config/custom_user_dir_name","")) == "AfterYou-Test"
-
-func _show_world_picker() -> void:
-	mode=JourneyFlow.MODE_JOURNEY
-	_clear_overlay()
-	var picker := WorldPicker.new()
-	picker.entries=ChapterPicker.shown_order(journey_flow.entries(_full_journey_access()))
-	picker.marks=_chapter_marks()
-	picker.reduced_motion=bool(saves.data.settings.get("reduced_motion",false))
-	picker.back=_show_home
-	picker.play=journey_flow.open_solo_chapter
-	overlay.add_child(picker)
-
 func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard: Dictionary = {}) -> void:
 	if is_instance_valid(_chapter_opening): return
 	# The chapter's own open proves what the warm-up has not reached yet.
@@ -1108,8 +1088,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			else: _show_home()
 
 func _replay_preview_thumb(key: String, min_size: Vector2, radius: int) -> Control:
-	# One framed picture for every chapter view; the chapter picker owns it.
-	return ChapterPicker.thumbnail(key,min_size,radius)
+	# One framed picture for every chapter view; chapter_art.gd owns it.
+	return ChapterArt.thumbnail(key,min_size,radius)
 
 func _open_photo_transfer() -> void:
 	if _online_gated() or _offline_blocked(): return

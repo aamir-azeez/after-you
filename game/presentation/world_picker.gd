@@ -8,8 +8,15 @@ extends Control
 ## its stage count and a wide Play, which opens it as the Chapters page does;
 ## every other line keeps its place. Chapter names, stage counts and access come
 ## from the chapter registry through the picker's entries.
-## Reached only from a test build (main.gd). Reduce motion: no fades or wobble.
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+## The one chapter picker of every flow (Play Solo, hosting a room, a duel):
+## the screen hands it a WorldPickerConfig for its mode, chapters, progress, Play
+## and Hard. Locked chapters carry a lock and say why; a done chapter shows a
+## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
+const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
+const HardMode = preload("res://services/hard_mode.gd")
+const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -18,6 +25,7 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 static var HEADING: Font = _weighted(preload("res://assets/fonts/fredoka.ttf"))
 static var BODY: Font = _weighted(preload("res://assets/fonts/nunito.ttf"))
 const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
+const CHECK_ICON = preload("res://assets/ui/check.svg")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
@@ -44,13 +52,13 @@ const ROW_HEIGHT := 74.0
 ## Icons on a button never draw larger than this, whatever size their texture is.
 const ICON_SIZE := 22
 
-## The player chose to leave: the owner puts the screen it came from back.
-var back: Callable
-## The Play button on a chapter: (key: String).
-var play: Callable
+var config: WorldPickerConfig
+## The chapters shown, one line each, in the picker's order.
 var entries: Array[Dictionary] = []
 var marks: Dictionary = {}
 var reduced_motion := false
+## The line under the last chapter saying more are coming.
+var coming_soon: Label
 ## "worlds", "flora" (the contents) or "space".
 var state := "worlds"
 ## The chapter opened in place, -1 for none.
@@ -61,6 +69,7 @@ var covers: Dictionary = {}
 var _body: Control
 var _heading: Label
 var _scroll: ScrollContainer
+var _hard_chip: Button
 var _wide := false
 var _details: Dictionary = {}
 var _tween: Tween
@@ -86,8 +95,8 @@ static func worlds(chapter_entries: Array[Dictionary]) -> Array[Dictionary]:
 static func registry_entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for key: String in Registry.offered_keys():
-		if not Registry.solo_scene(key).is_empty(): result.append(ChapterPicker.entry(key))
-	return one_per_chapter(ChapterPicker.shown_order(result))
+		if not Registry.solo_scene(key).is_empty(): result.append(ChapterArt.entry(key))
+	return one_per_chapter(ChapterArt.shown_order(result))
 
 ## One line per chapter, as a player counts them: of a chapter's versions the
 ## newest offered one, standing where the family first appears.
@@ -103,20 +112,37 @@ static func one_per_chapter(chapter_entries: Array[Dictionary]) -> Array[Diction
 		result.append(newest[family])
 	return result
 
-## The chapters finished solo, by key.
-static func finished(chapter_entries: Array[Dictionary], chapter_marks: Dictionary) -> Dictionary:
+## The chapters finished in `variant` ("solo" or "friend"), by key.
+static func finished(chapter_entries: Array[Dictionary], chapter_marks: Dictionary, variant: String = "solo") -> Dictionary:
 	var done := {}
 	for item: Dictionary in chapter_entries:
-		done[str(item.key)] = bool(chapter_marks.get(str(item.get("mark", item.key)), {}).get("solo", false))
+		done[str(item.key)] = bool(chapter_marks.get(str(item.get("mark", item.key)), {}).get(variant, false))
 	return done
 
-func _init() -> void:
+func _init(setup: WorldPickerConfig = null) -> void:
 	name = "WorldPicker"
+	config = setup if setup != null else WorldPickerConfig.new()
+	entries = _arranged(config.entries)
+	marks = config.marks
+	reduced_motion = config.reduced_motion
+	state = config.start
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+## Every flow shows the same order and one line per chapter.
+static func _arranged(items: Array[Dictionary]) -> Array[Dictionary]:
+	return one_per_chapter(ChapterArt.shown_order(items))
+
+## Draws `items` (a changed chapter list) on the page shown, keeping the open line.
+func set_entries(items: Array[Dictionary]) -> void:
+	var open_key := str(entries[selected].key) if selected >= 0 and selected < entries.size() else ""
+	config.entries = items
+	entries = _arranged(items)
+	if not is_node_ready(): return
+	_show(state)
+	if state == FLORA and _index_of(open_key) >= 0: select_chapter(_index_of(open_key))
+
 func _ready() -> void:
-	entries = one_per_chapter(entries)
 	var ground := ColorRect.new()
 	ground.color = PAGE
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,7 +152,7 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "top", "right", "bottom"]: margin.add_theme_constant_override("margin_" + side, MARGIN)
+	for side: String in ["left", "top", "right", "bottom"]: margin.add_theme_constant_override("margin_" + side, 0 if config.embedded else MARGIN)
 	add_child(margin)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,10 +167,9 @@ func _ready() -> void:
 	back_button.text = PlayerCopy.LEADERBOARD_BACK
 	back_button.custom_minimum_size = Vector2(120, 48)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	back_button.add_theme_font_override("font", HEADING)
 	back_button.add_theme_font_size_override("font_size", 20)
 	ThemeRules.danger(back_button, BACK_ICON)
-	back_button.button_down.connect(_go_back)
+	_on_tap(back_button, _go_back)
 	header.add_child(back_button)
 	_heading = _text("", 36, PAPER, HEADING)
 	_heading.name = "WorldHeading"
@@ -163,11 +188,27 @@ func _ready() -> void:
 	column.add_child(_body)
 	_wide = _is_wide()
 	_show(state)
+	if not config.open_key.is_empty(): open_chapter(config.open_key)
+
+## Runs `action` on the press, so a first tap registers, and on a pressed signal
+## nothing pressed (Main's Android Back emits it), never twice for one tap.
+func _on_tap(button: Button, action: Callable) -> void:
+	var down := [false]
+	button.button_down.connect(func() -> void:
+		down[0] = true
+		action.call())
+	button.pressed.connect(func() -> void:
+		if down[0]: down[0] = false
+		else: action.call())
 
 func _is_wide() -> bool:
 	return size.x > size.y * 1.15
 
 func _notification(what: int) -> void:
+	# Android Back. Deferred: the owner may rebuild its screen, which the tree
+	# refuses while it is still delivering this notification.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and config.android_back and is_visible_in_tree():
+		_go_back.call_deferred()
 	if what == NOTIFICATION_RESIZED and is_node_ready() and state == "worlds" and _is_wide() != _wide:
 		_wide = _is_wide()
 		_show.call_deferred(state)
@@ -341,10 +382,10 @@ func _cover(night: bool, pressable: bool = true) -> Button:
 		var tilts := [-2.0, 1.5, -1.0]
 		var shown := _cover_chapters()
 		for i in range(shown.size()):
-			var frame := ChapterPicker.picture_frame(Vector2(0, 110), 0)
+			var frame := ChapterArt.picture_frame(Vector2(0, 110), 0)
 			frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.WHITE, 0, 3))
-			(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(shown[i])
+			ThumbnailShelf.fill(frame.get_child(0) as TextureRect, Thumbnails.path(shown[i]))
 			frame.resized.connect(func() -> void:
 				frame.pivot_offset = frame.size * 0.5
 				frame.rotation_degrees = tilts[i])
@@ -387,6 +428,14 @@ func _chips(active: String) -> void:
 	space.add_theme_stylebox_override("normal", _flat(space.get_theme_stylebox("normal").bg_color, NIGHT_EDGE, 16, 2))
 	space.button_down.connect(open_world.bind(SPACE))
 	chips.add_child(space)
+	if config.hard_chip and config.has_hard() and active == FLORA:
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chips.add_child(spacer)
+		_hard_chip = HardModeView.chip(config.hard_on)
+		_hard_chip.toggled.connect(_hard_toggled)
+		chips.add_child(_hard_chip)
 	_body.add_child(chips)
 
 func _build_contents() -> void:
@@ -397,6 +446,7 @@ func _build_contents() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.follow_focus = false
 	_body.add_child(_scroll)
+	ThemeRules.touch_scroll(_scroll)
 	var gutter := MarginContainer.new()
 	gutter.mouse_filter = Control.MOUSE_FILTER_PASS
 	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -407,7 +457,7 @@ func _build_contents() -> void:
 	list.mouse_filter = Control.MOUSE_FILTER_PASS
 	list.add_theme_constant_override("separation", 0)
 	gutter.add_child(list)
-	var done := finished(entries, marks)
+	var done := finished(entries, marks, config.variant())
 	var part := ""
 	for i in range(entries.size()):
 		var paid := bool(entries[i].get("premium", false))
@@ -418,6 +468,18 @@ func _build_contents() -> void:
 		var row := _row(i, bool(done.get(str(entries[i].key), false)))
 		rows.append(row)
 		list.add_child(row)
+	# One quiet closing line that scrolls with the chapters.
+	coming_soon = _text(PlayerCopy.CHAPTERS_COMING_SOON, 18, Color("9dbeb4"))
+	coming_soon.name = "ChaptersComingSoon"
+	coming_soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coming_soon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coming_soon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coming_soon.visible = not entries.is_empty()
+	var closing := MarginContainer.new()
+	closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	closing.add_theme_constant_override("margin_top", 22)
+	closing.add_child(coming_soon)
+	list.add_child(closing)
 
 func _part_header(paid: bool, gap: bool) -> Control:
 	var holder := MarginContainer.new()
@@ -445,6 +507,8 @@ func _row(index: int, done: bool) -> PanelContainer:
 	var locked := bool(item.get("locked", false))
 	var row := PanelContainer.new()
 	row.name = "Chapter_" + str(item.key).get_slice("@", 0)
+	row.set_meta("chapter_key", str(item.key))
+	row.set_meta("full_journey_locked", locked)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_theme_stylebox_override("panel", _row_style(false))
 	var column := VBoxContainer.new()
@@ -477,7 +541,32 @@ func _row(index: int, done: bool) -> PanelContainer:
 	title.name = "Title"
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(title)
+	# A locked chapter keeps its lock beside the name; the opened line says why.
+	if locked:
+		var lock := TextureRect.new()
+		lock.name = "RowLock"
+		lock.texture = LOCK_ICON
+		lock.custom_minimum_size = Vector2(20, 20)
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lock.self_modulate = GOLD
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(lock)
+	# The done tick, then the Hard mark (_hard_mark): both follow the name.
+	var tick := TextureRect.new()
+	tick.name = "ChapterDone"
+	tick.texture = CHECK_ICON
+	tick.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tick.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tick.custom_minimum_size = Vector2(24, 24)
+	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tick.self_modulate = MINT
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tick.visible = done
+	line.add_child(tick)
 	var leader := DottedLeader.new()
+	leader.name = "Leader"
 	leader.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	leader.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(leader)
@@ -498,6 +587,7 @@ func _row(index: int, done: bool) -> PanelContainer:
 	detail.add_theme_constant_override("separation", 8)
 	column.add_child(detail)
 	_details[index] = detail
+	_hard_mark(row, str(item.key))
 	return row
 
 func _row_style(open: bool) -> StyleBoxFlat:
@@ -518,7 +608,107 @@ func select_chapter(index: int) -> void:
 	selected = index
 	if index >= 0:
 		_set_open(index, true)
-		_scroll.ensure_control_visible.call_deferred(rows[index])
+		_reveal_row.call_deferred(rows[index])
+
+## The line of `key`, if shown.
+func row_for(key: String) -> PanelContainer:
+	for row: PanelContainer in rows:
+		if str(row.get_meta("chapter_key", "")) == key: return row
+	return null
+
+## Opens `key`'s line, scrolls it into view and gives its head focus, so the
+## current choice is where the list opens and a keyboard can reach it at once.
+func open_chapter(key: String) -> void:
+	if state != FLORA: return
+	var index := _index_of(key)
+	if index < 0: return
+	if selected != index: select_chapter(index)
+	await get_tree().process_frame
+	if not is_instance_valid(self) or index >= rows.size() or not is_visible_in_tree(): return
+	await _reveal_row(rows[index])
+	if index >= rows.size(): return
+	var head := rows[index].find_child("ChapterLine", true, false) as Control
+	if head != null: head.grab_focus()
+
+func _index_of(key: String) -> int:
+	for i in range(entries.size()):
+		if str(entries[i].key) == key: return i
+	return -1
+
+## Brings an opened line into view with the whole line above it still showing,
+## so the list never starts on a cut-off line. When both cannot fit, the opened
+## line wins its top.
+func _reveal_row(row: Control) -> void:
+	if not is_instance_valid(row) or not is_instance_valid(_scroll) or not row.is_inside_tree(): return
+	await get_tree().process_frame
+	if not is_instance_valid(row) or not is_instance_valid(_scroll): return
+	var top := row.global_position.y - _scroll.global_position.y + float(_scroll.scroll_vertical)
+	var bottom := top + row.size.y
+	var page := _scroll.size.y
+	# The line above starts at the previous chapter's top (a part header may sit between).
+	var at := rows.find(row)
+	var above := top - ROW_HEIGHT
+	if at > 0: above = rows[at - 1].global_position.y - _scroll.global_position.y + float(_scroll.scroll_vertical)
+	var view := float(_scroll.scroll_vertical)
+	if above < view: _scroll.scroll_vertical = maxi(0, int(above))
+	elif bottom > view + page: _scroll.scroll_vertical = maxi(0, int(minf(bottom - page, above)))
+
+## The button that starts `key`'s chapter: its Play once the line is open, else
+## the line's head (a confirm card returns focus to it).
+func opener_for(key: String) -> Control:
+	var row := row_for(key)
+	if row == null: return null
+	var play := row.find_child("WorldPlay", true, false) as Control
+	return play if play != null and play.is_visible_in_tree() else row.find_child("ChapterLine", true, false) as Control
+
+## Completion ticks and dots from ChapterCompletion.chapters(), restyled in
+## place: nothing is rebuilt, since Play Solo refreshes on a timer.
+func refresh_marks(chapter_marks: Dictionary) -> void:
+	marks = chapter_marks
+	var done := finished(entries, marks, config.variant())
+	for index in range(rows.size()):
+		var item := entries[index]
+		var complete := bool(done.get(str(item.key), false))
+		var row := rows[index]
+		(row.find_child("ChapterDone", true, false) as Control).visible = complete
+		var dots := row.find_child("Dots", true, false) as StageDots
+		dots.filled = dots.count if complete else 0
+		dots.queue_redraw()
+		var caption := row.find_child("Caption", true, false) as Label
+		if caption != null: caption.text = _caption(item, complete)
+		var play := row.find_child("WorldPlay", true, false) as Button
+		if play != null: play.set_meta("chapter_complete", complete)
+
+## Hard marks from HardMode.states(), restyled in place.
+func refresh_hard(states: Dictionary) -> void:
+	config.hard_states = states.duplicate(true)
+	for row: PanelContainer in rows: _hard_mark(row, str(row.get_meta("chapter_key")))
+
+## The Hard mark beside a line's tick: shown once that hard play is open or
+## done, gone while it is locked (or where the flow has no Hard).
+func _hard_mark(row: PanelContainer, key: String) -> void:
+	var line := row.find_child("ChapterLine", true, false).get_child(0) as HBoxContainer
+	var mark := line.get_node_or_null("HardMark") as HardModeView.Mark
+	var shown := ""
+	if config.has_hard() and config.hard_states.get(key) is Dictionary:
+		shown = str(config.hard_states[key].get(config.hard, HardMode.LOCKED))
+	if shown.is_empty() or shown == HardMode.LOCKED:
+		if mark != null:
+			line.remove_child(mark)
+			mark.queue_free()
+		return
+	if mark == null:
+		mark = HardModeView.mark(config.hard, shown, 24.0)
+		mark.name = "HardMark"
+		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(mark)
+		line.move_child(mark, line.get_node("ChapterDone").get_index() + 1)
+	else:
+		mark.set_look(shown)
+
+func _hard_toggled(on: bool) -> void:
+	config.hard_on = on
+	if config.on_hard.is_valid(): config.on_hard.call(on)
 
 func _set_open(index: int, open: bool) -> void:
 	var row := rows[index]
@@ -529,7 +719,7 @@ func _set_open(index: int, open: bool) -> void:
 	(line.get_node("Number") as Label).add_theme_color_override("font_color", GOLD if open else Color("7fa89c"))
 	(line.get_node("Title") as Label).add_theme_font_size_override("font_size", 30 if open else 24)
 	(line.get_node("Dots") as Control).visible = not open
-	if line.get_child(2) is Control: (line.get_child(2) as Control).visible = not open
+	(line.get_node("Leader") as Control).visible = not open
 	if open and detail.get_child_count() == 0: _fill_detail(index, detail)
 	detail.visible = open
 	if open and not reduced_motion:
@@ -538,20 +728,23 @@ func _set_open(index: int, open: bool) -> void:
 
 func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	var item := entries[index]
-	var paid := bool(item.get("premium", false))
 	var locked := bool(item.get("locked", false))
-	var stages := maxi(int(item.get("stage_count", 1)), 1)
-	var done := bool(finished(entries, marks).get(str(item.key), false))
-	var frame := ChapterPicker.picture_frame(Vector2(0, clampf(size.y * 0.4, 150.0, 340.0)), 12)
+	var done := bool(finished(entries, marks, config.variant()).get(str(item.key), false))
+	var frame := ChapterArt.picture_frame(Vector2(0, clampf(size.y * 0.4, 150.0, 340.0)), 12)
 	frame.name = "Picture"
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color("2a5552"), 12, 2))
-	(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(str(item.key))
+	var art := frame.get_child(0) as TextureRect
+	art.name = "LevelPicture"
+	ThumbnailShelf.fill(art, Thumbnails.path(str(item.key)))
+	# A locked chapter's picture is dimmed and mostly grey, never brighter than owned art.
+	if locked:
+		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT
+		art.material = ChapterArt.locked_picture_material()
 	detail.add_child(frame)
-	var note := str(item.get("note", ""))
-	var access := note if not note.is_empty() else "Full Journey" if paid else "Free to play"
-	var caption := _text("%s  ·  %d stage%s%s" % [access, stages, "" if stages == 1 else "s", "  ·  done" if done else ""], 18, GOLD if locked else MINT)
+	var caption := _text(_caption(item, done), 18, GOLD if locked else MINT)
 	caption.name = "Caption"
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var line := HBoxContainer.new()
@@ -560,14 +753,19 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	line.add_child(caption)
 	if not Registry.letter(str(item.key)).is_empty(): line.add_child(_letter_button(index))
 	detail.add_child(line)
-	var go := _pill("Play", PAPER, UiTokens.INK, 26)
+	var go := _pill(config.button_text(), Color("c9cbb0") if locked else PAPER, UiTokens.INK, 26)
 	go.name = "WorldPlay"
-	go.icon = preload("res://assets/ui/play-circle.svg")
+	go.icon = LOCK_ICON if locked else preload("res://assets/ui/play-circle.svg")
 	go.add_theme_constant_override("icon_max_width", 30)
 	go.add_theme_constant_override("h_separation", 10)
 	go.custom_minimum_size = Vector2(0, 68)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	go.button_down.connect(_play_selected)
+	go.accessibility_name = str(item.get("title", item.key)) + " · " + (_access(item) if locked else config.action_text())
+	go.set_meta("completion_chapter", str(item.get("mark", item.key)))
+	go.set_meta("completion_variant", config.variant())
+	go.set_meta("chapter_complete", done)
+	# Acts on release, so a drag that starts on it scrolls the list instead.
+	go.pressed.connect(_play_selected)
 	detail.add_child(go)
 
 ## The envelope beside the stage line: the chapter's letter, as About this chapter shows it.
@@ -594,7 +792,6 @@ func open_letter(index: int) -> void:
 	var key := str(entries[index].key)
 	var back_tag := Button.new()
 	back_tag.text = PlayerCopy.LEADERBOARD_BACK
-	back_tag.add_theme_font_override("font", HEADING)
 	ThemeRules.danger(back_tag, BACK_ICON)
 	var letter := LetterView.new()
 	letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -607,8 +804,18 @@ func close_letter() -> void:
 	if is_instance_valid(_letter): _letter.queue_free()
 	_letter = null
 
+## The words naming a chapter's access: the screen's own note, else Full Journey or Free to play.
+func _access(item: Dictionary) -> String:
+	var note := str(item.get("note", ""))
+	return note if not note.is_empty() else "Full Journey" if bool(item.get("premium", false)) else "Free to play"
+
+## The opened line's caption: access, stage count and done.
+func _caption(item: Dictionary, done: bool) -> String:
+	var stages := maxi(int(item.get("stage_count", 1)), 1)
+	return "%s%s  ·  %d stage%s%s" % [_access(item), str(item.get("tag", "")), stages, "" if stages == 1 else "s", "  ·  done" if done else ""]
+
 func _play_selected() -> void:
-	if selected >= 0 and play.is_valid(): play.call(str(entries[selected].key))
+	if selected >= 0 and config.play.is_valid(): config.play.call(str(entries[selected].key))
 
 ## A small envelope, the stand-in for About this chapter.
 class EnvelopeMark extends Control:
@@ -665,10 +872,18 @@ func _go_back() -> void:
 		close_letter()
 		return
 	match state:
-		"flora", "space": _show("worlds")
-		_: if back.is_valid(): back.call()
+		"space": _show(FLORA if config.direct else "worlds")
+		"flora":
+			if config.direct: _leave()
+			else: _show("worlds")
+		_: _leave()
 
-func _unhandled_input(event: InputEvent) -> void:
+## Leaves the picker: the screen it came from puts itself back.
+func _leave() -> void:
+	if config.back.is_valid(): config.back.call()
+
+## Escape, taken before Main's own Escape handling, which would otherwise go Home.
+func _input(event: InputEvent) -> void:
 	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
-		accept_event()
+		get_viewport().set_input_as_handled()
 		_go_back()

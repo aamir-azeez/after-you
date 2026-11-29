@@ -46,7 +46,6 @@ chapter_loading_card 1
 chapter_manifest 1
 chapter_navigation 3
 chapter_open_wait 1
-chapter_picker 3
 chapter_registry 1
 chapter_settings_compatibility 1
 chapter_thumbnail_catalog 2
@@ -313,6 +312,7 @@ photo_resume_after_restart 3
 photo_transfer_client 2
 photo_transfer_screen 1
 physical_runtime 3
+picker_flows 3
 piece_styles 3
 pieces 1
 pieces_world 2

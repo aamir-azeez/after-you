@@ -86,7 +86,7 @@ static func leads_picker(key: String) -> bool:
 
 ## Where a chapter sits in every picker, lowest first: free chapters lead and
 ## Full Journey ones follow; within each, chapters that lead the pickers come
-## first. Equal ranks keep the order given (offered_keys()). The pickers (ChapterPicker.shown_order)
+## first. Equal ranks keep the order given (offered_keys()). The world picker (ChapterArt.shown_order)
 ## and the unlock chain (services/chapter_unlocks.gd) both sort by this.
 static func picker_rank(key: String, premium: bool) -> int:
 	return int(premium) * 2 + int(not leads_picker(key))
