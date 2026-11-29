@@ -797,6 +797,11 @@ func _carry(role: String, actor: Node3D) -> Vector3:
 	target.z = clampf(target.z, root.position.z - room.y, root.position.z + room.y)
 	return target - (actor_targets[role] as Vector3)
 
+## All the level's fog faded by `share` (0 whole, 1 gone); an ending's player
+## sets it from the scene's clock (ending_player.gd FOG_FADE).
+func set_fog_clear(share: float) -> void:
+	if new_pieces != null: new_pieces.set_fog_clear(share)
+
 func _advance_camera(delta: float) -> void:
 	drowning.advance(delta)
 	if new_pieces != null and not reduced_motion: new_pieces.drift(time)
