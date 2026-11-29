@@ -145,7 +145,7 @@ static func _turn_to(angle: float) -> float:
 	return fposmod(-PI / 2 - angle, TAU) / TAU
 
 ## The pip's way out to the bucket: along the plank (or the Hard bridge's
-## deck) from where it stood, each piece [callable, seconds].
+## deck) from where it stood, each piece [callable, seconds], [from, to, seconds] (a walk) or [points, seconds] (steps).
 static func approach(state: Dictionary, from: Vector3) -> Array:
 	var bucket := _seat(0.0)
 	if state.get("hard", false):
@@ -156,13 +156,13 @@ static func approach(state: Dictionary, from: Vector3) -> Array:
 			var along := (BRIDGE_NEAR - z) / (BRIDGE_NEAR - BRIDGE_FAR)
 			return Vector3(0, BRIDGE_END - BRIDGE_SAG * sin(clampf(along, 0.0, 1.0) * PI), z)
 		var onto := func(t: float) -> Vector3: return footing.lerp(deck.call(0.0), t)
-		return [[func(t: float) -> Vector3: return from.lerp(below, t), 0.15], [Anim.hop_leg(below, footing, 0.14), HOP], [onto, 0.05],
-			[deck, 0.25], [Anim.hop_leg(deck.call(1.0), bucket, 0.12), HOP]]
+		return [[from, below, 0.15], [Anim.hop_leg(below, footing, 0.14), HOP], [onto, 0.05],
+			[[deck.call(0.0), deck.call(0.5), deck.call(1.0)], 0.25], [Anim.hop_leg(deck.call(1.0), bucket, 0.12), HOP]]
 	var foot := Vector3(0, 0, 1.5)
 	var board := Vector3(0, PLANK_TOP, 1.12)
 	var end := Vector3(0, PLANK_TOP, 0.95)
-	return [[func(t: float) -> Vector3: return from.lerp(foot, t), 0.3], [Anim.hop_leg(foot, board, 0.14), HOP],
-		[func(t: float) -> Vector3: return board.lerp(end, t), 0.15], [Anim.hop_leg(end, bucket, 0.12), HOP]]
+	return [[from, foot, 0.3], [Anim.hop_leg(foot, board, 0.14), HOP],
+		[board, end, 0.15], [Anim.hop_leg(end, bucket, 0.12), HOP]]
 
 ## A hop down one step: out over the edge first, then down, so the step it
 ## leaves stays in front of the pip's middle; it touches down at the hop's
@@ -198,13 +198,21 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			# The pip walks out, steps in, rides up to the ledge and hops down the steps.
 			var t := 0.0
 			for leg: Array in approach(state, anim.rider_from):
+				if leg[0] is Vector3:
+					anim.walk_to(leg[0], leg[1], t, leg[2])
+					t += float(leg[2])
+					continue
+				if leg[0] is Array:
+					anim.hop_steps(leg[0], t, float(leg[1]) / (leg[0].size() - 1), Anim.STEP_HEIGHT)
+					t += float(leg[1])
+					continue
 				anim.carry(leg[0], t, leg[1])
 				if leg[1] == HOP: anim.rider_call(&"play_hop", [HOP, Anim.HOP_CONTACT], t)
 				t += float(leg[1])
 			var off := step_off()
 			anim.carry(func(u: float) -> Vector3: return _seat(u * off), APPROACH, WHEEL_TIME * off)
 			var landed: float = anim.hop_steps([_seat(off), LEDGE_SPOT], APPROACH + WHEEL_TIME * off, HOP, 0.15)
-			anim.carry(func(u: float) -> Vector3: return LEDGE_SPOT.lerp(LEDGE_EDGE, u), landed, 0.15)
+			anim.walk_to(LEDGE_SPOT, LEDGE_EDGE, landed, 0.15)
 			var down := climb_down()
 			for index in range(down.size() - 1):
 				var at := landed + 0.15 + index * STEP_HOP
