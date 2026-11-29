@@ -21,6 +21,7 @@ extends RefCounted
 ## Every part stays inside the crossing's rectangle and at or under its walk,
 ## except the handrails, which stand on its long edges.
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
+const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const STYLES := ["rope", "stones", "falls_path"]
 const ROPE := Color("c9b48a")
 const SLAT := Color("a98a64")
@@ -78,7 +79,9 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 			for index in range(count):
 				var along := low + (float(index) + 0.5) * length / float(count)
 				Parts.disc(radius, drop - 0.03, STONE_WET, _on(across_x, along, -0.03 - (drop - 0.03) * 0.5, 0.0), deck, radius * 0.9)
-				Parts.disc(radius * 0.92, 0.06, STONE, _on(across_x, along, -0.03, 0.0), deck, radius * 0.8)
+				var top := Parts.disc(radius * 0.92, 0.06, STONE, _on(across_x, along, -0.03, 0.0), deck, radius * 0.8)
+				# A pip hops from this stone to the next (kit/stone_hops.gd).
+				StoneHops.mark(top, "stone", radius)
 
 ## A "rope" crossing's end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
