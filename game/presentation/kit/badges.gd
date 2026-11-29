@@ -11,6 +11,7 @@ extends RefCounted
 
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
+const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const CREAM := Color("e9edd6")
 const OUTLINE := Color("102133")
 const FONT_SIZE := 48
@@ -20,10 +21,11 @@ const OUTLINE_SIZE := 12
 ## clear of the head and anything carried.
 const ANCHOR_Y := 1.42
 
-## A badge added under spirit. Depth flags keep it readable when scenery
+## A badge added under spirit. Badges that would cover each other rise apart
+## (badge_label.gd). Depth flags keep it readable when scenery
 ## crosses its anchor; reaction photos hide it by its meta.
 static func make(spirit: Node3D) -> Label3D:
-	var badge := Label3D.new()
+	var badge := BadgeLabel.new()
 	badge.set_meta("replay_role_badge", true)
 	badge.no_depth_test = true
 	badge.outline_render_priority = 1

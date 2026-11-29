@@ -14,6 +14,7 @@ const HostingAccessRegistry = preload("res://services/chapter_registry.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const NAMES_PATH := "user://friend_nicknames_relay_online_test.json"
 const ROOM := "40173cc9d5bee436613f7a"
 
@@ -382,10 +383,20 @@ func _check_waiting_viewer(preview, api: FakeApi, store: MemoryStore, viewer: St
 		var scope: Dictionary = preview.online_session.nickname_scope()
 		var names = FriendNicknames.new(NAMES_PATH)
 		_check(names.set_nickname(str(scope.get("server","")),str(scope.get("owner","")),partner,"Sam"),"A nickname saves for the waiting card: "+context)
+		_check(preview._letter_names().is_empty(),"Without a friend's name or the player's own name chosen, the chapter letter keeps its own words: "+context)
 		preview.nickname_store = names
 		preview._show_online_waiting()
 		texts = _visible_labels(preview).map(func(label: Label): return label.text)
 		_check(texts.any(func(text: String): return text.contains("Waiting for Sam's turn")),"The waiting card names the friend by their nickname: "+context+" "+str(texts))
+		# A friends room's letter is from the friend, and written to the player by their own shown name.
+		var own_names := DisplayNames.new(NAMES_PATH + ".own")
+		own_names.set_enabled(str(scope.get("server","")),str(scope.get("owner","")),true)
+		own_names.choose(str(scope.get("server","")),str(scope.get("owner","")),"typed","Alex")
+		DisplayNames.use_shared(own_names)
+		var letter_names: Dictionary = preview._letter_names()
+		_check(letter_names.get("from","") == "Sam" and letter_names.get("to","") == "Alex","A friends room's letter is signed by the friend and addressed to the player's own name: "+context+" "+str(letter_names))
+		DisplayNames.use_shared(null)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(NAMES_PATH + ".own"))
 		preview.nickname_store = null
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(NAMES_PATH))
 	var joined: bool = preview.journey.snapshot().get("guest_id") != null
@@ -459,7 +470,7 @@ func _real_ui_flow() -> void:
 	_check(app.soundscape.covered and not app.soundscape.ambience.playing and not preview.soundscape.backgrounded,"Android resume keeps retained parent's audio suspended while child owns sound")
 	_check(not app.world.is_processing(),"Android resume keeps the hidden parent world suspended")
 	_check(preview.journey==app.relay_session.coordinator and preview.mode=="ready","Online presentation uses tested room coordinator instead of solo save")
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record", "Room options"] and _header_texts(preview) == ["[icon] Back", "[icon] Refresh"],"The host's ready panel before the friend joins: Copy, Share current room, Record, Room options, with Refresh in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record"] and _header_texts(preview) == ["[icon] Back", "[icon] Refresh"],"The host's ready panel before the friend joins: Copy, Share current room, Record (no Room options: its rows are already buttons), with Refresh in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn before the friend joins")
 	var clipboard := {"calls":0,"text":"unchanged","works":true}
 	preview.clipboard_copy = func(text: String):
@@ -490,7 +501,7 @@ func _real_ui_flow() -> void:
 	_check(Session.verified_invitation(wrong_invite,HOST).is_empty() and Session.verified_invitation(preview.journey.snapshot(),GUEST).is_empty(),"Mismatched room and non-host values cannot become clipboard invitations")
 	await _recent_room_recovery(app, api, store)
 	preview = await RoomEntry.built(self, app)
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Resume", "Record", "Room options"],"A saved rehearsal adds Resume beside Record %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Resume", "Record again"],"A saved rehearsal adds Resume beside Record again %s" % [str(_panel_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn with a saved rehearsal before the friend joins")
 	api.drop_next = true
 	await _play(preview,"relay-a")
@@ -513,7 +524,7 @@ func _real_ui_flow() -> void:
 	await _check_waiting_layout(preview,viewport,"host waiting before the friend joins")
 	var creams: Array = _visible_buttons(preview).filter(_is_cream).map(func(button: Button): return button.text)
 	_check(creams == ["Share current room"],"Before the friend joins, Share holds the waiting panel's one cream action %s" % [str(creams)])
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Room options", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Room options, Your rooms %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns", "Photo for your last contribution", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify and the one option left (Photo) as their own buttons, Your rooms, with no Room options sheet %s" % [str(_panel_texts(preview))])
 	var waiting_copy: Label = preview.overlay.find_child("RelayCopyStatus",true,false)
 	preview.clipboard_copy = func(_text: String): return true
 	if waiting_copy != null: preview._copy_invitation(waiting_copy)
@@ -533,7 +544,7 @@ func _real_ui_flow() -> void:
 	preview.set_process(false)
 	_check(preview.role=="b" and preview.journey.my_turn(),"Joined friend receives exact earlier ghost as B")
 	await _check_panel_fits(preview,viewport,"guest's turn")
-	await _check_option_round_trip(preview,"ready","guest's turn")
+	await _check_chapter_letter(preview,"guest's turn")
 	_check(preview.overlay.find_child("RelayCopyStatus",true,false)==null,"Guest presentation never offers host-only invitation copy")
 	await _play(preview,"relay-b")
 	_check(preview.mode in ["ready","online_waiting"] and preview.journey.stage_id()=="garden" and preview.overlay.find_child("TurnNewsHeading",true,false)!=null,"Online B advances the verified checkpoint, and the kept stage heads the next page")
@@ -778,12 +789,19 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 		if preview._camera_tween == null or not preview._camera_tween.is_running(): break
 		await process_frame
 	var options := _button_named(preview,"Room options")
+	var listed := 0
+	for column: Array in RoomActions.option_columns(preview._room_state,preview._room_facts()):
+		for group: Dictionary in column: listed += group.ids.size()
+	# A sheet never holds one row: fewer than two rows means no Room options button.
+	if listed < 2:
+		_check(options == null,"One option or none has no Room options button: "+context)
+		return
 	_check(options != null and options.is_visible_in_tree(),"Room options is on the waiting panel: "+context)
 	if options == null: return
 	options.pressed.emit()
 	var modal: Node = preview.ui.find_child("RoomOptionsModal",true,false)
 	var labels: Array = _option_rows(preview).map(func(button: Button): return button.accessibility_name)
-	_check(labels.has("About this chapter") and _header_texts(preview).has("[icon] Refresh"),"Room options keeps chapter details and Refresh sits in the title row: "+context)
+	_check(not labels.has("About this chapter") and _header_texts(preview).has("[icon] Refresh"),"Room options has no chapter details row and Refresh sits in the title row: "+context)
 	var facts: Callable = preview._room_facts()
 	var table: Array = []
 	for column: Array in RoomActions.option_columns(preview._room_state,facts):
@@ -794,32 +812,29 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 	preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
 	_check(preview.mode=="online_waiting" and not is_instance_valid(preview._room_options_modal),"Android Back closes Room options before leaving the room: "+context)
-	await _check_option_round_trip(preview,"online_waiting",context)
 
-## A Room options row closes the sheet and runs; its card's Back returns to
-## the same room panel.
-func _check_option_round_trip(preview, expected_mode: String, context: String) -> void:
-	preview._open_room_options()
-	var about: Button = null
-	for row: Button in _option_rows(preview):
-		if row.accessibility_name == "About this chapter": about = row
-	_check(about != null,"Room options offers About this chapter: "+context)
-	if about == null:
-		preview._close_room_options()
-		return
-	about.pressed.emit()
+## The envelope on the play screen opens the chapter letter over the pause card;
+## its Back tag and Android Back return to the pause card, never the room.
+func _check_chapter_letter(preview, context: String) -> void:
+	preview._begin()
 	await process_frame
-	_check(preview.mode == "room_details" and not is_instance_valid(preview._room_options_modal),"About closes Room options and opens the chapter details: "+context)
+	_check(preview.mode == "play" and preview.controls.letter_button.visible,"The envelope is on the play screen: "+context)
+	preview.controls.letter_button.pressed.emit()
+	await process_frame
+	_check(preview.mode == "room_details" and preview.overlay.find_child("ChapterLetter",true,false) != null,"The envelope opens the chapter letter: "+context)
 	var back := _button_named(preview,"Back")
 	if back != null: back.pressed.emit()
 	await process_frame
-	_check(preview.mode == expected_mode and preview._room_state_current() and preview.overlay.find_child("RoomActionsPanel",true,false) != null,"Back from the chapter details returns to the room panel: "+context)
-	# Android Back does the same, and does not leave the room.
-	preview._show_waiting_details()
-	_check(preview.mode == "room_details","About opens again: "+context)
+	_check(preview.mode == "paused","Back from the letter returns to the pause card: "+context)
+	preview._start_play()
+	preview.controls.letter_requested.emit()
+	await process_frame
+	_check(preview.mode == "room_details","The envelope opens the letter again after Resume: "+context)
 	preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
-	_check(preview.mode == expected_mode and preview._room_state_current() and not preview._leaving,"Android Back from the chapter details returns to the room panel: "+context)
+	_check(preview.mode == "paused" and not preview._leaving,"Android Back from the letter returns to the pause card: "+context)
+	preview._show_ready()
+	await process_frame
 
 ## Room options' rows, column by column, as drawn.
 func _option_rows(preview) -> Array:
