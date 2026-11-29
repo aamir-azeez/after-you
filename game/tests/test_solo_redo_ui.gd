@@ -81,7 +81,7 @@ func _stage_kept() -> void:
 	await _play(app, _fixture("relay-b"))
 	await _tap(app, "Save turn")
 	_check(app.mode == "ready" and app.role == "a" and app.stage.id == "garden" and _heading(app) == str(app.chapter.checkpoint_title) and _card_text(app).contains(str(app.chapter.checkpoint_text)), "A kept stage heads the next stage's panel, its line under it")
-	_check(_texts(app) == ["Record", AGAIN, OVER, "Replays"], "Record, Play my turn again, Start over and Replays: " + str(_texts(app)))
+	_check(_texts(app) == ["Record", AGAIN, "Replays", OVER], "Record, Play my turn again, Replays, then Start over last: " + str(_texts(app)))
 	var bytes := _save_bytes(path)
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "relay" and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE and Canonical.same(app.journey.prior_recording(), _fixture("relay-a")) and Canonical.same(bytes, _save_bytes(path)), "Play my turn again reopens stage one at its second turn, writing nothing")
@@ -90,21 +90,21 @@ func _stage_kept() -> void:
 	_check(app.mode == "ready" and app.stage.id == "garden" and app.journey.pairs().size() == 1 and app.journey.archived_attempts().size() == 1, "Saving it again keeps the old attempt in Replays")
 	await _close(app)
 
-## Pause matches the room's card and offers Redo last turn after a saved turn;
+## Pause matches the room's card and offers Play last turn again after a saved turn;
 ## a turn played again is paused and resumed in memory, writing nothing.
 func _pause_and_review() -> void:
 	var path := _seeded("pause")
 	var app := _open(Registry.RELAY, path)
 	_check(app.journey.accept_recording(_fixture("relay-a")), "Pause fixture accepts the first turn")
 	app._show_ready()
-	# A turn paused after a saved one offers Redo last turn, as a turn ending's card does.
+	# A turn paused after a saved one offers Play last turn again, as a turn ending's card does.
 	app._begin()
 	for input: Dictionary in app._simulation.expand_recording_inputs(_fixture("relay-b")).slice(0, 20): app.advance_input(input)
 	app._pause()
-	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN] and _home_corner(app), "Pause offers Redo last turn, and Home at its top left in place of Back: " + str(_texts(app)))
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN] and _home_corner(app), "Pause offers Play last turn again, and Home at its top left in place of Back: " + str(_texts(app)))
 	var paused := _save_bytes(path)
 	await _tap(app, AGAIN)
-	_check(app.mode == "ready" and app.role == "a" and app.journey.replacing() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE and Canonical.same(paused, _save_bytes(path)), "Redo last turn from Pause reopens the saved turn, writing nothing")
+	_check(app.mode == "ready" and app.role == "a" and app.journey.replacing() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE and Canonical.same(paused, _save_bytes(path)), "Play last turn again from Pause reopens the saved turn, writing nothing")
 	await _tap(app, KEEP)
 	_check(app.mode == "ready" and app.role == "b" and not app.journey.replacing() and app.journey.has_draft(), "Keep it as it is goes back to the paused turn")
 	var bytes := _save_bytes(path)
@@ -129,7 +129,7 @@ func _finished_chapter() -> void:
 		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
 	app._show_ready()
 	_check(app.mode == "complete" and _panel(app) != null and _heading(app) == PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF and _card_text(app).contains(str(app.chapter.completion_text)), "The chapter end heads the panel with its own lines")
-	_check(_texts(app) == [AGAIN, OVER, "Replays"], "Play my turn again, Start over and Replays: " + str(_texts(app)))
+	_check(_texts(app) == [AGAIN, "Replays", OVER], "Play my turn again, Replays, then Start over last: " + str(_texts(app)))
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "garden" and not app.journey.chapter_complete() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE, "Play my turn again reopens the last stage at its second turn")
 	await _tap(app, KEEP)
