@@ -17,7 +17,8 @@ const RAMP_RAISED := 0.95
 const RAMP_RATE := 1.6
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
-## The sea gates' leaves stand across both ends of the harbour mouth.
+## The sea gates' leaves stand across both ends of the harbour mouth: from the
+## mole's east edge to the west terrace's west edge (cm, in the first versions).
 const MOUTH_X := [-704, -512]
 const SEA_GATE_Z := 5.20
 ## The sea chamber (the water block's "chamber" body) stands in walls to here.
@@ -204,7 +205,12 @@ func _aqueduct_piers(island: Dictionary, raised: Node3D) -> void:
 	var piers: Array = []
 	if island.id == "aq-span": piers = [[300, 288], [470, 288], [560, 288]]
 	else: piers = [[320, 200]]
+	# Where the aqueduct stands east of the first versions' spot (cm).
+	var along := 0
+	for other: Dictionary in chapter_definition.islands:
+		if other.id == "aq-span": along = int(other.rect_cm[0]) - 288
 	for at: Array in piers:
+		at = [at[0] + along, at[1]]
 		var size := Vector3(0.18 if island.id == "aq-span" else float(r[2] - r[0]) / 100.0 - 0.04, -0.20 - bottom, 0.50 if island.id == "aq-span" else 0.18)
 		box(size, STONE, Vector3(float(at[0]) / 100.0, (bottom - 0.20) * 0.5, float(at[1]) / 100.0), raised).name = "AqueductPier"
 
@@ -706,10 +712,20 @@ func _build_chamber() -> void:
 		# A lamp on each inner corner glows while the chamber matches the harbour.
 		_chamber_lamps.append(_status_lamp(Vector3(east, CHAMBER_WALL_TOP, z), CHAMBER_LAMP, "ChamberMatched"))
 
+## The harbour mouth's two ends, read off the floors on either side of it.
+func _mouth_x() -> Array:
+	var mole := MOUTH_X[0]
+	var west := MOUTH_X[1]
+	for island: Dictionary in chapter_definition.islands:
+		if island.id == "mole-terrace": mole = int(island.rect_cm[2])
+		elif island.id == "w-terrace": west = int(island.rect_cm[0])
+	return [mole, west]
+
 func _build_sea_gates() -> void:
 	# Leaves across both ends of the harbour mouth: closed while the sea is shut.
-	var west := float(MOUTH_X[0]) / 100.0
-	var east := float(MOUTH_X[1]) / 100.0
+	var mouth := _mouth_x()
+	var west := float(mouth[0]) / 100.0
+	var east := float(mouth[1]) / 100.0
 	var span := (east - west) * 0.5
 	for z: float in [-SEA_GATE_Z, SEA_GATE_Z]:
 		for side: int in [-1, 1]:
@@ -820,13 +836,23 @@ func _build_foreshore() -> void:
 		var r: Array = ground.rect_cm
 		var top := float(ground.height_cm) / 100.0
 		box(Vector3(float(r[2] - r[0]) / 100.0, 0.40, float(r[3] - r[1]) / 100.0), Color("b7a27a"), Vector3(float(r[0] + r[2]) / 200.0, top - 0.20, float(r[1] + r[3]) / 200.0), root).name = "WetSand"
-	var shallow := Primitives.mesh_node(Primitives.box_mesh(Vector3(27.2, 0.06, 0.80)), Primitives.fresh_material(Color(0.36, 0.55, 0.58, 0.55), 0.3), Vector3(3.84, -0.27, 6.00), root)
+	# The first versions' foreshore runs from -976 to 1744 cm; a wider one stretches its sea line and shells.
+	var shore_width := 27.2
+	var shore_middle := 3.84
+	var shore_start := -9.2
+	for ground: Dictionary in _water_block().get("grounds", []):
+		if str(ground.id) != "foreshore": continue
+		shore_width = float(ground.rect_cm[2] - ground.rect_cm[0]) / 100.0
+		shore_middle = float(ground.rect_cm[0] + ground.rect_cm[2]) / 200.0
+		shore_start = -9.2 + (float(ground.rect_cm[0]) + 976.0) / 100.0
+	var shore_stretch := shore_width / 27.2
+	var shallow := Primitives.mesh_node(Primitives.box_mesh(Vector3(shore_width, 0.06, 0.80)), Primitives.fresh_material(Color(0.36, 0.55, 0.58, 0.55), 0.3), Vector3(shore_middle, -0.27, 6.00), root)
 	shallow.name = "Shallows"
 	shallow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box(Vector3(27.2, 0.012, 0.05), Color("eef2e6"), Vector3(3.84, -0.235, 5.62), root).name = "SurfLine"
+	box(Vector3(shore_width, 0.012, 0.05), Color("eef2e6"), Vector3(shore_middle, -0.235, 5.62), root).name = "SurfLine"
 	# Shells and a darker wet edge along the sand.
 	for index in range(18):
-		var x := -9.2 + float(index) * 1.49
+		var x := shore_start + float(index) * 1.49 * shore_stretch
 		cylinder(0.035, 0.01, Color("f1e4d0") if index % 3 else Color("e7c0b0"), Vector3(x, -0.295, 5.05 + 0.18 * float(index % 4)), root)
 
 ## Each ramp crossing (kit/ramp_rules.gd) gets a timber ramp on a hinge at its

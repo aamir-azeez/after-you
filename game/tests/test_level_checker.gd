@@ -131,13 +131,6 @@ const KNOWN_SPAN := {
 	"turn-of-the-tide@2 bridge sea-gate-in spans": SPAN_PUBLISHED,
 	"turn-of-the-tide@2 bridge sea-gate-out spans": SPAN_PUBLISHED,
 	"turn-of-the-tide@2 bridge stones-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@3 bridge jetty-1 spans": SPAN_OPEN,
-	"turn-of-the-tide@3 bridge lock-east spans": SPAN_OPEN,
-	"turn-of-the-tide@3 bridge lock-west spans": SPAN_OPEN,
-	"turn-of-the-tide@3 bridge sand-1 spans": SPAN_OPEN,
-	"turn-of-the-tide@3 bridge sea-gate-in spans": SPAN_OPEN,
-	"turn-of-the-tide@3 bridge sea-gate-out spans": SPAN_OPEN,
-	"turn-of-the-tide@3 bridge stones-1 spans": SPAN_OPEN,
 }
 ## Published one-pip spots the other pip can reach, each shown by the route
 ## barriers (a gate, a stair's chain, a zone's rope or a lock) rather than

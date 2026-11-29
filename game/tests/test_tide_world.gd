@@ -788,7 +788,7 @@ func _ramp_waits_for_pad() -> void:
 		var opening := start.duplicate(true)
 		opening.mechanisms.controls.merge({"tide": "low", "winch": "slip"}, true)
 		opening.mechanisms.get_or_add("levers", {})["sluice"] = true
-		if held: opening.players.p0 = {"x": 192, "z": -512, "height": 96, "surface_id": "wheel-step"}
+		if held: opening.players.p0 = {"x": 256, "z": -512, "height": 96, "surface_id": "wheel-step"}
 		var sim := Simulation.new()
 		sim.simulation_version = 19
 		sim._reset_trusted(level, "set-the-tide", opening, {}, "a")

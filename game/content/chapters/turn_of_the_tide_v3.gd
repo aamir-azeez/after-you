@@ -34,8 +34,8 @@ const DATA := {
 		},
 	},
 	"thumbnail": "res://assets/chapter_thumbnails/turn-of-the-tide.png",
-	"dressing": "res://content/dressing/turn_of_the_tide.gd",
-	"water": "res://content/water/turn_of_the_tide.gd",
+	"dressing": "res://content/dressing/turn_of_the_tide_v3.gd",
+	"water": "res://content/water/turn_of_the_tide_v3.gd",
 	# Each turn's end spots (the steps, posts, bell and lantern) carry a beacon.
 	"goal_beacon": true,
 	"water_levels": {"tide": ["low", "half", "high"], "basin": ["shut", "low", "half", "high"], "chamber": ["low", "half", "high"]},
