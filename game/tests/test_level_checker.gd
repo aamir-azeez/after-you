@@ -117,8 +117,6 @@ const KNOWN_SPAN := {
 	"long-way-home@2 bridge garden-door spans": SPAN_PUBLISHED,
 	"long-way-home@2 bridge near-crossing spans": SPAN_PUBLISHED,
 	"long-way-home@2 bridge porch-door spans": SPAN_PUBLISHED,
-	"the-wishing-well@2 bridge rope-walk-east spans": SPAN_OPEN,
-	"the-wishing-well@2 bridge rope-walk-west spans": SPAN_OPEN,
 	"turn-of-the-tide@1 bridge jetty-1 spans": SPAN_PUBLISHED,
 	"turn-of-the-tide@1 bridge lock-east spans": SPAN_PUBLISHED,
 	"turn-of-the-tide@1 bridge lock-west spans": SPAN_PUBLISHED,
