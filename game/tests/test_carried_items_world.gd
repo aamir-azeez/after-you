@@ -41,6 +41,7 @@ func _run() -> void:
 		var piece: RefCounted = CurrentKit.build(style, [{"from": Vector3.ZERO, "to": Vector3(2, 0, 0), "control_id": "c", "value": "v"}], holder)
 		_check(piece.style == style and piece.moving_parts().size() == 2 and _meshes(piece.root) == 2 and (piece.moving_parts()[0].get_child(0) as MeshInstance3D).mesh.get_faces().size() >= 6 * 36, "Current %s lays its marks in a bright row and a faint one, one mesh a row" % style)
 	_hoist(holder)
+	_drift_raft(holder)
 	for style: String in PadKit.STYLES:
 		for held: bool in [false, true]:
 			var pad: RefCounted = PadKit.build(style, Vector3(1, 0.5, 2), 0.3, holder)
@@ -111,6 +112,47 @@ func _world() -> void:
 		_check(board != null and pieces.pipsport.root.visible and is_equal_approx(y, floor_y + board.top()) and y > floor_y + 0.02, "Set down on the board%s, the pipsport rests on top of it (%.3f over the floor)" % [" held" if pressed else "", y - floor_y])
 	world.queue_free()
 	await process_frame
+
+## The raft: an item at a leg's end spot rides a raft that glides to the other
+## end along the leg, frame by frame and never in one jump, and an immediate
+## present snaps it there (the memory and a replay).
+func _drift_raft(holder: Node3D) -> void:
+	var start := Vector3(1, 0.5, 1)
+	var end := Vector3(1, 0.5, -3)
+	var piece: RefCounted = CurrentKit.build("chevrons", [{"from": start, "to": end, "control_id": "pool", "value": "HIGH", "from_id": "a", "to_id": "b"}], holder)
+	piece.add_rafts(["pipsport"], holder)
+	piece.reduced_motion = true
+	_check(piece.carry("pipsport", "elsewhere") == null and not piece.moving(), "An item off the current's spots rides no raft")
+	var seat: Vector3 = piece.carry("pipsport", "a", true)
+	_check(seat.is_equal_approx(Vector3(start.x, start.y - 0.075 + 0.169, start.z)) and not piece.moving(), "At a leg's start the item sits on the raft's deck, the raft still")
+	piece.carry("pipsport", "b")
+	_check(piece.moving() and (piece.seat("pipsport") as Vector3).is_equal_approx(seat), "Sent to the end, the raft sets off from where it was")
+	var last := (piece.seat("pipsport") as Vector3).z
+	var biggest := 0.0
+	for _frame in range(600):
+		if not piece.moving(): break
+		piece.advance(1.0 / 60.0)
+		var z := (piece.seat("pipsport") as Vector3).z
+		biggest = maxf(biggest, last - z)
+		_check(z <= last + 0.0001, "The raft never turns back")
+		last = z
+	_check(is_equal_approx(last, end.z) and biggest <= CurrentKit.RAFT_SPEED / 60.0 + 0.001 and biggest > 0.01, "It drifts the whole leg in small steps of at most the raft's speed (%.3f m a frame)" % biggest)
+	piece.carry("pipsport", "a", true)
+	_check((piece.seat("pipsport") as Vector3).is_equal_approx(seat) and not piece.moving(), "An immediate present snaps it to its end")
+	piece.carry("pipsport", "")
+	_check(piece.seat("pipsport") == null, "Held, the item leaves the raft")
+	piece.reduced_motion = false
+	piece.carry("pipsport", "a", true)
+	piece.carry("pipsport", "b")
+	for _frame in range(10): piece.advance(1.0 / 60.0)
+	var raft_root: Node3D = piece._rafts.pipsport.piece.root
+	piece.carry("pipsport", "")
+	_check(piece.seat("pipsport") == null and piece.moving() and raft_root.visible, "Picked up mid-glide, the item leaves and the empty raft sails on")
+	for _frame in range(600):
+		if not piece.moving(): break
+		piece.advance(1.0 / 60.0)
+		if not raft_root.visible: break
+	_check(not raft_root.visible and (piece._rafts.pipsport.at as Vector3).is_equal_approx(end), "The empty raft finishes its glide, then fades out")
 
 ## The hoist: a bucket at the leg's start goes up off it, across and down onto
 ## the end while its wheel shows the leg's value (snapped on an immediate
