@@ -7,7 +7,6 @@ const LIGHT_COLOR := Parts.LIGHT
 const SLEEP_COLOR := Color("536979")
 const StageCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 ## A held or toggled crossing's deck hangs slack while shut.
-const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 ## The kit bell, for an earlier stage's rung bell left resting (present_history).
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
 ## Two lights, two receivers or two mirrors this close (cm) overlap: their
