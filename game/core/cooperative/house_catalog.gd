@@ -2,6 +2,8 @@ extends RefCounted
 ## A new composition of the unchanged simulation-6 physical rules.
 ## Existing chapters retain their definitions and deterministic rules.
 
+const GoalPlate = preload("res://core/goal_plate.gd")
+
 static func definition() -> Dictionary:
 	return {
 		"schema_version": 6, "simulation_version": 6, "id": "a-house-for-two", "version": 1,
@@ -39,7 +41,7 @@ static func _open_house() -> Dictionary:
 			_gate("loft-stairs", "stair-weight", "workshop-lever")],
 		"source_policy": {"kind": "weight_switch", "ball_pad_id": "stair-weight", "prop_id": "house-ball",
 			"lever_id": "workshop-lever", "minimum_hold_ticks": 15},
-		"goal_policy": {"kind": "ring"}, "goal": _goal("loft-bell", [576,-128], "loft", "p1"),
+		"goal_policy": {"kind": "ring"}, "goal": GoalPlate.plated(_goal("loft-bell", [576,-128], "loft", "p1")),
 		"receiver_route_cm": [[-528,-112],[-528,-192],[-240,-192],[-240,-112],[128,-112],[576,-112],[576,-128]],
 		"receiver_action_ticks": 1,
 		"hint_a": "There's more than one way through the workshop.",
@@ -53,7 +55,7 @@ static func _room_below() -> Dictionary:
 		"gates": [_gate("lower-hall-passage", "", "loft-lever"), _gate("sunroom-entry", "sunroom-weight")],
 		"source_policy": {"kind": "offer_ball", "prop_id": "house-ball", "lever_id": "loft-lever", "release_socket_id": "lower-hall-handoff"},
 		"handoff": {"id": "lower-hall-handoff", "position_cm": [464,0], "surface_id": "lower-hall", "radius_cm": 36, "owner_slot": "p1"},
-		"goal_policy": {"kind": "ring"}, "goal": _goal("sunroom-bell", [960,112], "sunroom", "p0"),
+		"goal_policy": {"kind": "ring"}, "goal": GoalPlate.plated(_goal("sunroom-bell", [960,112], "sunroom", "p0")),
 		"receiver_route_cm": [[416,0],[560,0],[560,96],[656,96],[656,0],[960,0],[960,112]],
 		"receiver_action_ticks": 2,
 		"hint_a": "Look for a way down and retrieve the ball.",

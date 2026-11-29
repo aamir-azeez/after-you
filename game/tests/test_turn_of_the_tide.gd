@@ -115,7 +115,7 @@ func _stage_one() -> Dictionary:
 	if not pair.error.is_empty(): return {}
 	var a: RefCounted = pair.a_sim
 	var b: RefCounted = pair.b_sim
-	_check(a.source_budget_ticks() == Witness.MODEL_STAGE_ONE.budget.low and a._hold_start <= Witness.MODEL_STAGE_ONE.deadline.low and a.receiver_deadline() == B_TICKS, "Low branch budget 460, held before its deadline 2539")
+	_check(a.source_budget_ticks() == Witness.MODEL_STAGE_ONE.budget.low and a._hold_start <= Witness.MODEL_STAGE_ONE.deadline.low and a.receiver_deadline() == B_TICKS, "Low branch budget 461, held before its deadline 2539")
 	_check(pair.a.simulation_version == RULES and pair.a.level_version == 1 and pair.a.stage_version == 1 and pair.b.simulation_version == RULES, "Both turns record rules 9, level 1, stage 1")
 	_upper("stage 1 low A ticks", pair.a.duration_ticks, Witness.MODEL_STAGE_ONE.a_ticks.low)
 	_upper("stage 1 low B real ticks", Witness.active_ticks(b), Witness.MODEL_STAGE_ONE.b_real.low)

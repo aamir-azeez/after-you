@@ -167,11 +167,16 @@
 			"goal": {
 				"id": "far-bell",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					896,
 					96
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "far-bank"
 			},
 			"goal_policy": {

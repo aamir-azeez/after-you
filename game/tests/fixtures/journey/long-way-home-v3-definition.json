@@ -354,11 +354,16 @@
 				"height_cm": 0,
 				"id": "garden-window",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					640,
 					224
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {
@@ -600,11 +605,16 @@
 				"height_cm": 0,
 				"id": "second-window",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					1408,
 					96
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "home-room"
 			},
 			"goal_policy": {

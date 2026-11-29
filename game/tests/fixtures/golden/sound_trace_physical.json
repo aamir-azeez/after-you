@@ -114,21 +114,21 @@
 					"13 winch_wound lever:garden-gate|lever:garden-gate",
 					"406 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair",
 					"406 well_plunk a|drop",
-					"464 bell_rung b|bell",
-					"464 island_bloomed b|stage_complete"
+					"463 bell_rung b|bell",
+					"463 island_bloomed b|stage_complete"
 				],
 				"stage_id": "go-on-ahead"
 			},
 			{
 				"a": [
-					"229 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
-					"229 winch_wound lever:winch-lever|lever:winch-lever"
+					"231 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
+					"231 winch_wound lever:winch-lever|lever:winch-lever"
 				],
 				"b": [
-					"229 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
-					"229 winch_wound lever:winch-lever|lever:winch-lever",
-					"292 bell_rung b|bell",
-					"392 island_bloomed b|stage_complete"
+					"231 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
+					"231 winch_wound lever:winch-lever|lever:winch-lever",
+					"301 bell_rung b|bell",
+					"394 island_bloomed b|stage_complete"
 				],
 				"stage_id": "back-for-you"
 			}

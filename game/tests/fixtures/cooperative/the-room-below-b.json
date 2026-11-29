@@ -110,11 +110,11 @@
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "0a0d0c6d1ee09aea41dc7e5f9488c3486340190dc15db59a98a4ef36b2883024",
+	"checkpoint_hash": "55ca5c119fb605027722c20b42ebcad8e4859e3c4246d5f8226091d58ea19502",
 	"completed": true,
-	"definition_hash": "f14fb0abf330fa46afdb61078a8e8e99cee4cc2ade845304508cc90b05d27995",
+	"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
 	"duration_ticks": 446,
-	"final_state_hash": "44e6729afcf0a9f5c4f50370c97cf43932c55a11d6408b5986997fa4c4fe38ec",
+	"final_state_hash": "6809c4b3fc83082dba3a2a0a920063597702f5f42f2a8a4dbd260c333f76c604",
 	"level_id": "a-house-for-two",
 	"level_version": 1,
 	"outcome": {
@@ -122,73 +122,73 @@
 		"source_ready": true
 	},
 	"player_slot": "p0",
-	"recording_hash": "9aea295e94afe067e189152b744c2fc5ce83f1d83b531913ca20c35c17d64899",
+	"recording_hash": "b99e40045e6c3a63ac9d7f68d6b4790c907132981e94ec72b69d05b8605d3d8f",
 	"replay_checks": [
 		{
-			"state_hash": "4c58ac04dbbebdd390e43608b807421c632bf3773365efa347b49459525fa791",
+			"state_hash": "b5ea4c99406d552af7d2accd80334a8a4556d181f4922f6416a90f01c95dfd88",
 			"tick": 30
 		},
 		{
-			"state_hash": "338448e0ff52abca693ecb5258a41d8d22f4cb00360c56fcb72ca34ca46aaa0a",
+			"state_hash": "05c54ca507a2dcf347c00493bad079d58be31e5c1841ca646e8bc8f57f366a01",
 			"tick": 60
 		},
 		{
-			"state_hash": "327bf4582c346ba288d4a8b60b7a1ce29e0b88236ba1c32f185291c38eda35e1",
+			"state_hash": "19b501472df6bb986fc8cae37d6fd0db109c7b240c66af7ec322dff3faccf8d1",
 			"tick": 90
 		},
 		{
-			"state_hash": "7230630307f83263669627d834c914c85cce29f4280de4f78e21ddf74ec45275",
+			"state_hash": "8c6fcf9fa3028be4d66f12c8af3ecf8c6eb7087362adb95e357bf6668ab9987a",
 			"tick": 120
 		},
 		{
-			"state_hash": "55cb5d4f0ff39950d047c39f547b83252c10c51a38c72c26bec40551e2da1c9d",
+			"state_hash": "ef92ae50d6007cea33c01a274c8f182edef4311d87fb94a96d369be1881dd8f0",
 			"tick": 150
 		},
 		{
-			"state_hash": "2736c30e8f007ccef89fa0f296401335d8ad1e3548ec95c3bf9195d84ac143bd",
+			"state_hash": "a8349cc4dcf0b80e0a6656e7c63bb300f3d5ca3c7f0bfb07fb04740f107537fc",
 			"tick": 180
 		},
 		{
-			"state_hash": "3612fb47438ab0819a14df44f7fa1302c59d18a20edb0c843f60b0db535f9a46",
+			"state_hash": "4634540eaf3347587847a7e46c45dcd57aa68a2c473b7720aa23fc64fb8e46ba",
 			"tick": 210
 		},
 		{
-			"state_hash": "b02c05fb98e0ba172e26b2ee128000ff0e0ff45d674324585040a2862aae10f7",
+			"state_hash": "1de55a2bc652fc46662cfa448f1e14600258b355cd0767532d919a8e4363c61e",
 			"tick": 240
 		},
 		{
-			"state_hash": "d59893a49e24a6779387db0295499a5f5761e66f961df964ae2b6748c2eb39ae",
+			"state_hash": "dded02d8d87f383a55ab8f9109004e83d9822dbb68cc423d3d4eecfce0fe6c4c",
 			"tick": 270
 		},
 		{
-			"state_hash": "06534499c95813f5c0619db2fc4bdb990220ce46c0419eb89b08d98e041743b6",
+			"state_hash": "77c6224db11ebb563c6594753dcec8e840f2086cbe96f3962866937a5c03ff65",
 			"tick": 300
 		},
 		{
-			"state_hash": "d1664389aa0c5ef15c2a91c4b508d62113cf3ff16674b9d185cd5938f6a2a18c",
+			"state_hash": "619be1d0eea48d05bdc3a9178a98e5d1c4836836f9f5c348fabfaf46cb909a61",
 			"tick": 330
 		},
 		{
-			"state_hash": "95f0f816ec19a4dcc3c5685408471f2d834a55d8d3d6f54184e8a3753708ff75",
+			"state_hash": "08548a60577c06cde228d7601dd450a336f362e8e0efda44451af3ea8972f09e",
 			"tick": 360
 		},
 		{
-			"state_hash": "448931e37f01e2c09efc807427dabe094e94432be4625b71262a1a6cec405488",
+			"state_hash": "42fee061ee7de31b1ca35b716454a2fbae65ba0b7d1462c995d15e862f2e0108",
 			"tick": 390
 		},
 		{
-			"state_hash": "aa6ceae1c66fd3571fcba30a4e428bb52ebc8d5e56c9e48a6ee7e6fb3da238f0",
+			"state_hash": "21ccb021ffff97e585d4157cf962a37863911fac320212cbf02ffae2c11b4112",
 			"tick": 420
 		},
 		{
-			"state_hash": "44e6729afcf0a9f5c4f50370c97cf43932c55a11d6408b5986997fa4c4fe38ec",
+			"state_hash": "6809c4b3fc83082dba3a2a0a920063597702f5f42f2a8a4dbd260c333f76c604",
 			"tick": 446
 		}
 	],
 	"role": "b",
 	"schema_version": 6,
 	"simulation_version": 6,
-	"source_recording_hash": "1a0f956462bf511b2735fed8b9856a5dce3bf999b4ff4af1c886fa8a18d9ff81",
+	"source_recording_hash": "24b3db860b8921a48e61bf14804ae596b927aff33971f4185e18a7ab5dd4d1f6",
 	"stage_id": "the-room-below",
 	"stage_version": 1,
 	"tick_rate": 30

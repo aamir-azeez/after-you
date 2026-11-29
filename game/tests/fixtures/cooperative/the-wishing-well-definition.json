@@ -235,11 +235,16 @@
 			"goal": {
 				"id": "lookout-bell",
 				"owner_slot": "p1",
-				"position_cm": [
-					1160,
-					-96
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
 				],
-				"radius_cm": 28,
+				"position_cm": [
+					1112,
+					-128
+				],
+				"radius_cm": 60,
 				"surface_id": "cliff"
 			},
 			"goal_policy": {
@@ -321,11 +326,11 @@
 				],
 				[
 					976,
-					-96
+					-128
 				],
 				[
-					1160,
-					-96
+					1116,
+					-128
 				]
 			],
 			"source_policy": {
@@ -375,11 +380,16 @@
 			"goal": {
 				"id": "reunion-bell",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
-					1616,
+					1690,
 					16
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "tower"
 			},
 			"goal_policy": {
@@ -434,7 +444,7 @@
 					16
 				],
 				[
-					1592,
+					1650,
 					16
 				]
 			],

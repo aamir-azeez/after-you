@@ -22,23 +22,23 @@ const T := ["t"]
 ## the latest hold_start: the receiver's 3,000-tick turn, less one, less the
 ## budget. Every one is before the first turn's 2,700-tick cap.
 const MODEL_STAGE_ONE := {
-	"budget": {"low": 460, "half": 418, "high": 494},
-	"deadline": {"low": 2539, "half": 2581, "high": 2505},
+	"budget": {"low": 461, "half": 419, "high": 495},
+	"deadline": {"low": 2538, "half": 2580, "high": 2504},
 	# low: 503 and high: 427 (b_real high: 380) since the tide wheel and levers are
 	# solid (2026-11-20), low-half-first: 623 and half-via-high: 470 since every
 	# control is (2026-11-21): the witness walks round them between presses (the
 	# model's straight lines still say 462, 418, 364, 618 and 454).
 	"a_ticks": {"low": 503, "low-half-first": 623, "half": 464, "half-via-high": 470, "high": 427},
-	"b_real": {"low": 330, "half": 288, "high": 380},
+	"b_real": {"low": 330, "half": 288, "high": 383},
 }
 ## history -> way -> budget, deadline (latest hold_start), p0 presses, p0 real
 ## ticks, p1 presses and p1 optimum ticks, from the same model; half sea-lock
 ## and high boom p1 ticks walk round the solid levers (2026-11-20; the model
 ## says 334 and 494).
 const MODEL_CELLS := {
-	"low": {"boom": [564,2435,4,425,4,410], "sea-lock": [644,2355,5,478,3,406], "punt": [528,2471,2,367,5,499]},
-	"half": {"boom": [580,2419,3,417,5,412], "sea-lock": [628,2371,4,430,8,346], "punt": [544,2455,4,381,6,411]},
-	"high": {"boom": [548,2451,2,379,8,496], "sea-lock": [660,2339,6,518,7,376], "punt": [544,2455,3,385,5,403]},
+	"low": {"boom": [564,2435,4,425,4,410], "sea-lock": [645,2354,5,478,3,406], "punt": [528,2471,2,367,5,499]},
+	"half": {"boom": [580,2419,3,417,5,412], "sea-lock": [629,2370,4,430,8,349], "punt": [544,2455,4,381,6,411]},
+	"high": {"boom": [548,2451,2,379,8,496], "sea-lock": [661,2338,6,518,7,376], "punt": [544,2455,3,385,5,403]},
 }
 
 ## Stage 1, A (p0). From the beach start over sand-1 at low water, up the
@@ -75,19 +75,19 @@ static func b_routes() -> Dictionary:
 		# Low by the jetties in the high window, then east steps and boathouse steps to the slipway.
 		"low-jetty": [["w",[-212,416]],["w",[-212,-326]],["u","route:jetty-1"],["w",[700,-326]],["w",[700,300]],["u","route:slipway"],["w",[1440,300]],["w",[1440,26]],T],
 		# Stepping stones at half, B's own lock turned east, stones-3 at half + sluice.
-		"half": [["w",[-212,416]],["w",[-212,52]],["u","route:stones-1"],["w",[856,52]],T,["w",[1120,52]],["u","route:stones-3"],["w",[1414,0]],T],
+		"half": [["w",[-212,416]],["w",[-212,52]],["u","route:stones-1"],["w",[856,52]],T,["w",[1120,52]],["u","route:stones-3"],["w",[1444,0]],T],
 		# Half reached through high water: wait on the west terrace for the last half.
-		"half-late": [["w",[-212,416]],["w",[-212,52]],["u","route:stones-3"],["w",[856,52]],T,["w",[1414,0]],T],
+		"half-late": [["w",[-212,416]],["w",[-212,52]],["u","route:stones-3"],["w",[856,52]],T,["w",[1444,0]],T],
 		# The sand bar at the first low water, then the stones from the mill side.
-		"half-early-sand": [["w",[-320,404]],["w",[96,404]],["w",[96,52]],["u","route:stones-2"],["w",[856,52]],T,["w",[1120,52]],["u","route:stones-3"],["w",[1414,0]],T],
+		"half-early-sand": [["w",[-320,404]],["w",[96,404]],["w",[96,52]],["u","route:stones-2"],["w",[856,52]],T,["w",[1120,52]],["u","route:stones-3"],["w",[1444,0]],T],
 		# Jetties at high, B's gangway, jetty-3 while the spirit holds the bollard step.
-		"high": [["w",[-212,416]],["w",[-212,-326]],["u","route:jetty-1"],["w",[1104,-326]],T,["u","route:jetty-3"],["w",[1414,-326]],["w",[1414,0]],T],
+		"high": [["w",[-212,416]],["w",[-212,-326]],["u","route:jetty-1"],["w",[1104,-326]],T,["u","route:jetty-3"],["w",[1444,-326]],["w",[1444,0]],T],
 		# Over the sand bar early and back over the kept bar, then the jetties.
 		"high-early-sand": [["w",[-320,404]],["w",[96,404]],["w",[-212,404]],["w",[-212,-326]],["u","route:jetty-1"],["w",[1104,-326]],T,["u","route:jetty-3"],
-			["w",[1414,-326]],["w",[1414,0]],T],
+			["w",[1444,-326]],["w",[1444,0]],T],
 		# High after the sluice misplay: the spout, boathouse and east steps, the gangway and jetty-3.
 		"high-spout": [["w",[-320,404]],["w",[96,404]],["w",[96,116]],["w",[320,116]],["w",[320,288]],["w",[560,288]],["u","lever:sluice"],["w",[688,288]],
-			["w",[688,-326]],["w",[1104,-326]],T,["u","route:jetty-3"],["w",[1414,-326]],["w",[1414,0]],T],
+			["w",[688,-326]],["w",[1104,-326]],T,["u","route:jetty-3"],["w",[1444,-326]],["w",[1444,0]],T],
 	}
 
 ## Stage-1 pairs: name -> [A route, B route, history].
@@ -263,7 +263,7 @@ const LADDER_UP := [["w",[64,-236]],["d",WHEEL_LADDER]]
 ## From the quay at half water: touch the sea gate, raise the harbour, and
 ## turn the chamber high then low inside.
 const SEA_TAIL := LADDER_DOWN + [["d",[-500,-48]],["u","route:sea-gate-in"],["w",[12,-48]],["d",[64,-116]]] + LADDER_UP + [T] + LADDER_DOWN + \
-	[["d",[-596,36]],T,T,["u","route:sea-gate-out"],["d",[-820,20]],T]
+	[["d",[-596,36]],T,T,["u","route:sea-gate-out"],["d",[-840,20]],T]
 
 ## From the quay at low water: the line on the race stage, half water, and
 ## the punt over to the mole.
@@ -302,7 +302,7 @@ static func p0_greedy(history: String, way: String) -> Array:
 	var key: Array = [["d",[KEY_STAND[0],LANE]]] + _fetch(KEY_STAND).slice(1)
 	# Into the chamber while it matches the harbour; the chamber turned to low.
 	var chamber: Array = LADDER_DOWN + [["d",[-500,36]],["u","route:sea-gate-in"],["d",[-596,36]],T,T,["?","keyless"],["w",[12,36]],["d",[64,-116]]] + LADDER_UP
-	var gate_out: Array = LADDER_DOWN + [["d",[-596,36]],["u","route:sea-gate-out"],["d",[-820,20]],T]
+	var gate_out: Array = LADDER_DOWN + [["d",[-596,36]],["u","route:sea-gate-out"],["d",[-840,20]],T]
 	# The race stage at low water for the line, then half for the punt.
 	var line: Array = [["d",[128,-236]],["w",[128,-116]],["w",[212,-116]],["w",[212,-140]],T,["w",[212,-116]],["w",[128,-116]],["w",[128,-236]],["d",WHEEL_LADDER],T]
 	var ferry: Array = PUNT_TAIL.slice(PUNT_TAIL.size() - 10)

@@ -78,8 +78,8 @@ var _turn_one: Dictionary = {}
 ## The first pip's way from where turn 1 leaves it (on the bollard pad) to the
 ## goal, turning the tide to half and the sluice and lock on the way; and the
 ## second pip's last steps from the stone bar to the goal.
-const P0_TO_GOAL := [["walk", [320, -400]], ["walk", [192, -400]], ["walk", [192, -340]], ["tap"], ["tap"], ["walk", [96, -340]], ["walk", [96, 0]], ["walk", [704, 0]], ["walk", [704, 72]], ["tap"], ["walk", [704, 52]], ["walk", [856, 52]], ["tap"], ["walk", [1428, 52]], ["walk", [1428, 0]]]
-const P1_TO_GOAL := [["walk", [1452, 64]], ["walk", [1452, 0]]]
+const P0_TO_GOAL := [["walk", [320, -400]], ["walk", [192, -400]], ["walk", [192, -340]], ["tap"], ["tap"], ["walk", [96, -340]], ["walk", [96, 0]], ["walk", [704, 0]], ["walk", [704, 72]], ["tap"], ["walk", [704, 52]], ["walk", [856, 52]], ["tap"], ["walk", [1470, 52]], ["walk", [1470, 0]]]
+const P1_TO_GOAL := [["walk", [1500, 64]], ["walk", [1500, 0]]]
 
 ## The chapter screen with its saves, review and turn check left out: it
 ## notes how the turn ended.

@@ -104,11 +104,16 @@
 			"goal": {
 				"id": "loft-bell",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					160,
 					-128
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "loft"
 			},
 			"goal_policy": {
@@ -189,11 +194,16 @@
 			"goal": {
 				"id": "garden-bell",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					912,
 					0
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {

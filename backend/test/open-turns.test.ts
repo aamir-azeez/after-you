@@ -108,7 +108,9 @@ async function later(fixtureB: Rec, first: string, turns: Rec[], closes: boolean
  */
 async function closing(fixtureEnd: Rec, previous: Rec, turns: Rec[], together = true): Promise<Rec> {
   const { a_recording_hash: _a, b_recording_hash: _b, proof: _proof, ...rest } = structuredClone(fixtureEnd); void _a; void _b; void _proof;
-  const goalPip = rest.players[other(fixtureEnd === setEnd ? setA.player_slot : slackA.player_slot)];
+  // Both pips stand on the middle line of the stage's plate goal (Tide@3's harbour bell, then its lantern), which is both pips' half.
+  const [goalX, goalZ] = fixtureEnd === setEnd ? [1490, 0] : [-880, 0];
+  const goalPip = { ...rest.players[other(fixtureEnd === setEnd ? setA.player_slot : slackA.player_slot)], x: goalX, z: goalZ };
   // Apart: the first pip back where the stage started it, away from the goal.
   rest.players = together ? { p0: { ...goalPip }, p1: { ...goalPip } } : { ...rest.players, [turns[0].player_slot]: structuredClone(previous.players[turns[0].player_slot]) };
   return sealed({ ...rest, schema_version: OPEN_CHECKPOINT_SCHEMA, previous_checkpoint_hash: previous.checkpoint_hash, turn_hashes: turns.map(turn => turn.recording_hash), next_first_slot: other(turns.at(-1)!.player_slot) });
@@ -880,24 +882,24 @@ describe("carry-over turns", () => {
     expect(joined).toMatchObject({ first_player_id: host.player_id, active_player_id: host.player_id, active_role: "a" });
     // A first turn is its own next start.
     await failure(call(`/v2/rooms/${joined.room_id}/turns`, "POST", host, { base_revision: joined.revision, branch: 0, idempotency_key: key(),
-      recording: await carryTurn(setA as Rec, start, "p0", [], 577, false, turn => { turn.handoff_hash = "a".repeat(64); }) }), 422, "invalid_handoff");
-    const t1 = await carryTurn(setA as Rec, start, "p0", [], 577);
+      recording: await carryTurn(setA as Rec, start, "p0", [], 570, false, turn => { turn.handoff_hash = "a".repeat(64); }) }), 422, "invalid_handoff");
+    const t1 = await carryTurn(setA as Rec, start, "p0", [], 570);
     let current = (await send(joined, host, t1)).room;
     // Turn 2 starts from turn 1's start world, at its tick 0.
     await refused(current, guest, await carryTurn(setB as Rec, start, "p1", [t1], 1300, false, turn => { turn.start_hash = "b".repeat(64); }), "source_recording_mismatch");
     await refused(current, guest, await carryTurn(setB as Rec, start, "p1", [t1], 1300, false, turn => { turn.handoff_tick = 1; }), "source_recording_mismatch");
     const t2 = await carryTurn(setB as Rec, start, "p1", [t1], 1300);
     current = (await send(current, guest, t2)).room;
-    // Turn 3 takes over at turn 1's length (577) and, as a pass, outlasts the rest of turn 2 (723 ticks).
+    // Turn 3 takes over at turn 1's length (570) and, as a pass, outlasts the rest of turn 2 (730 ticks).
     expect(t2.handoff_hash).not.toBe(t1.handoff_hash);
     await refused(current, host, await carryTurn(setB as Rec, start, "p0", [t1, t2], 722), "source_recording_mismatch");
     await refused(current, host, await carryTurn(setB as Rec, start, "p0", [t1, t2], 1400, false, turn => { turn.handoff_tick = 0; }), "source_recording_mismatch");
     await refused(current, host, await carryTurn(setB as Rec, start, "p0", [t1, t2], 1400, false, turn => { turn.start_hash = t1.handoff_hash; }), "source_recording_mismatch");
     const t3 = await carryTurn(setB as Rec, start, "p0", [t1, t2], 1400);
     current = (await send(current, host, t3)).room;
-    // Turn 4 hands off at 723 with 677 ticks of turn 3 left, and closes the stage sooner: the rest of the replay is dropped.
+    // Turn 4 hands off at 730 with 670 ticks of turn 3 left, and closes the stage sooner: the rest of the replay is dropped.
     const t4 = await carryTurn(setB as Rec, start, "p1", [t1, t2, t3], (setB as Rec).duration_ticks, true);
-    expect([t4.handoff_tick, t3.duration_ticks - t4.handoff_tick]).toEqual([723, 677]);
+    expect([t4.handoff_tick, t3.duration_ticks - t4.handoff_tick]).toEqual([730, 670]);
     await failure(call(`/v2/rooms/${joined.room_id}/turns`, "POST", guest, { base_revision: current.revision, branch: 0, idempotency_key: key(), recording: t4,
       checkpoint: await carryClosing(setEnd as Rec, start, [t1, t2, t3, t4], "p1") }), 422, "checkpoint_recording_mismatch");
     const stageOne = await carryClosing(setEnd as Rec, start, [t1, t2, t3, t4]);
@@ -908,12 +910,12 @@ describe("carry-over turns", () => {
     expect(current).toMatchObject({ stage_index: 1, checkpoint: stageOne, first_player_id: host.player_id, active_player_id: host.player_id, active_role: "a" });
     const status = async (who: Account) => (await json<{ rooms: { room_id: string; status: string }[] }>(call("/v1/room-inbox", "GET", who))).rooms.find(row => row.room_id === joined.room_id)?.status;
     expect([await status(host), await status(guest)]).toEqual(["your_turn", "waiting_for_their_turn"]);
-    await refused(current, guest, await carryTurn(slackA as Rec, stageOne, "p1", [], 557), "wrong_turn");
-    await refused(current, host, await carryTurn(slackA as Rec, stageOne, "p1", [], 557), "wrong_turn");
-    const s1 = await carryTurn(slackA as Rec, stageOne, "p0", [], 557);
+    await refused(current, guest, await carryTurn(slackA as Rec, stageOne, "p1", [], 562), "wrong_turn");
+    await refused(current, host, await carryTurn(slackA as Rec, stageOne, "p1", [], 562), "wrong_turn");
+    const s1 = await carryTurn(slackA as Rec, stageOne, "p0", [], 562);
     current = (await send(current, host, s1)).room;
     expect([await status(host), await status(guest)]).toEqual(["waiting_for_their_turn", "your_turn"]);
-    const s2 = await carryTurn(slackB as Rec, stageOne, "p1", [s1], 827, true), stageTwo = await carryClosing(slackEnd as Rec, stageOne, [s1, s2]);
+    const s2 = await carryTurn(slackB as Rec, stageOne, "p1", [s1], 835, true), stageTwo = await carryClosing(slackEnd as Rec, stageOne, [s1, s2]);
     current = (await send(current, guest, s2, stageTwo)).room;
     expect(current).toMatchObject({ stage_index: 2, active_role: "complete", checkpoint: stageTwo });
     expect(stageTwo.next_first_slot).toBe("p0");
@@ -924,12 +926,12 @@ describe("carry-over turns", () => {
     const offered = await stub(current).replayTransfer(host.player_id);
     expect(offered).toMatchObject({ ok: true });
     const archive = (offered as { value: { archive: { turns: { recording: Rec }[] } } }).value.archive;
-    expect(archive.turns.map(turn => turn.recording.handoff_tick)).toEqual(expect.arrayContaining([0, 0, 577, 723]));
+    expect(archive.turns.map(turn => turn.recording.handoff_tick)).toEqual(expect.arrayContaining([0, 0, 570, 730]));
     expect(archive.turns.every(turn => isFingerprint(turn.recording))).toBe(true);
   });
 
   it("keeps the hand-off fields under each turn's hash and in its fingerprint", async () => {
-    const start = initialCheckpoint(CARRY) as unknown as Rec, t1 = await carryTurn(setA as Rec, start, "p0", [], 577);
+    const start = initialCheckpoint(CARRY) as unknown as Rec, t1 = await carryTurn(setA as Rec, start, "p0", [], 570);
     const t2 = await carryTurn(setB as Rec, start, "p1", [t1], 700);
     for (const turn of [t1, t2]) expect(await adapter.recording(turn)).toBeTruthy();
     expect(await adapter.recording(print(t2), true)).toMatchObject({ handoff_tick: 0, start_hash: t1.handoff_hash, handoff_hash: t2.handoff_hash });

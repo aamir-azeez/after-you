@@ -7,6 +7,7 @@ const WishingWellCatalog = preload("res://core/cooperative/wishing_well_catalog.
 const HighAndLowV2Catalog = preload("res://core/cooperative/high_and_low_v2_catalog.gd")
 const RollingHomeV2Catalog = preload("res://core/cooperative/rolling_home_v2_catalog.gd")
 const HouseV2Catalog = preload("res://core/cooperative/a_house_for_two_v2_catalog.gd")
+const GoalPlate = preload("res://core/goal_plate.gd")
 const KEYS := ["high-and-low@1", "rolling-home@1", "a-house-for-two@1", "the-wishing-well@1", "high-and-low@2", "rolling-home@2", "a-house-for-two@2"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
@@ -76,7 +77,7 @@ static func _high_and_low() -> Dictionary:
 			"pressure_pads":[_pad("lower-switch",[-448,-128],"shore","p0")],
 			"gates":[{"route_id":"blue-stair","pad_id":"lower-switch","lever_id":"shore-lever","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-switch","lever_id":"shore-lever","minimum_hold_ticks":15},
-			"goal_policy":{"kind":"ring"},"goal":_goal("loft-bell",[160,-128],"loft","p1"),
+			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_goal("loft-bell",[160,-128],"loft","p1")),
 			"receiver_route_cm":[[-288,0],[160,0],[160,-128]],"receiver_action_ticks":1,
 			"hint_a":"Help your partner reach the loft.",
 			"hint_b":"Reach the bell above."
@@ -86,7 +87,7 @@ static func _high_and_low() -> Dictionary:
 			"pressure_pads":[_pad("lower-ledge-switch",[448,48],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"loft-lever","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"loft-lever","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"loft-lever","minimum_hold_ticks":15},
-			"goal_policy":{"kind":"ring"},"goal":_goal("garden-bell",[912,0],"garden","p0"),
+			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_goal("garden-bell",[912,0],"garden","p0")),
 			"receiver_route_cm":[[-448,144],[448,144],[448,0],[912,0]],"receiver_action_ticks":1,
 			"hint_a":"Open a way through the lower islands.",
 			"hint_b":"Reach the garden bell."
@@ -105,7 +106,7 @@ static func _rolling_home() -> Dictionary:
 			"ball_pads":[{"id":"heavy-pad","position_cm":[-304,96],"surface_id":"shore","radius_cm":36,"prop_id":"round-ball"}],
 			"gates":[{"route_id":"shore-middle","pad_id":"","lever_id":"","ball_pad_id":"heavy-pad"},{"route_id":"middle-far","pad_id":"","lever_id":"middle-lever","ball_pad_id":"heavy-pad"}],
 			"source_policy":{"kind":"weight_switch","ball_pad_id":"heavy-pad","prop_id":"round-ball","minimum_hold_ticks":15},
-			"goal_policy":{"kind":"ring"},"goal":_goal("far-bell",[896,96],"far-bank","p1"),
+			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_goal("far-bell",[896,96],"far-bank","p1")),
 			"receiver_route_cm":[[-400,0],[192,0],[192,112],[192,0],[608,0],[608,128],[896,128],[896,96]],"receiver_action_ticks":2,
 			"hint_a":"Help your partner cross with the ball's weight.",
 			"hint_b":"Find what keeps both crossings open."

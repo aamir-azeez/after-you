@@ -26,7 +26,8 @@ const Canonical = preload("res://core/v2/canonical.gd")
 ## Kinds that mark one thing once.
 const SINGLE := [&"lever", &"mirror", &"stair", &"ladder", &"pad", &"bucket"]
 ## Goals whose world marks their cradle, by level id: the tide's harbour
-## lantern and every Long Way Home window ("*").
+## lantern and every Long Way Home window ("*"), unless the goal is a plate goal
+## (core/goal_plate.gd), whose halves wear both pips' colours and which carries none.
 const MARKED_GOALS := {"turn-of-the-tide": ["harbour-lantern"], "long-way-home": ["*"]}
 ## How far outside its floors a mark may lie (a stair's foot mark, a crossing's end).
 const FLOOR_MARGIN := 0.3
@@ -112,7 +113,7 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 				_check(marks.size() == expected, "%s: zone %s has a mark every %d cm (%d of %d)" % [where, id, OwnerMark.ZONE_STEP_CM, marks.size(), expected])
 			"goal":
 				var marked: Array = MARKED_GOALS.get(key.get_slice("@", 0), [])
-				var expected := 1 if "*" in marked or id in marked else 0
+				var expected := 1 if ("*" in marked or id in marked) and not bool(owned.entity.get("plate", false)) else 0
 				_check(marks.size() == expected and marks.all(func(m: Dictionary) -> bool: return m.kind == &"goal"), "%s: the goal %s has %d marks (%d)" % [where, id, expected, marks.size()])
 			"endpoint":
 				_check(marks.size() == 1 and marks[0].kind == &"endpoint", "%s: the source's waiting region %s has one mark (%d)" % [where, id, marks.size()])

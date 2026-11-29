@@ -37,6 +37,10 @@ const LINE := {"position_cm": [1024, -448]}
 ## The basin valve stands 80 cm east of @2's spot, so its dial no longer
 ## stands over the gate bar and its lamp on the catwalk behind it.
 const BASIN := {"position_cm": [-232, -64]}
+## The goals stand 50 cm and 48 cm farther from the levers beside them than @2's
+## spots, so the stone bar and the sea key no longer draw into the plate goals'
+## frames on screen (tests/test_level_checker.gd, controls drawn into each other).
+const GOALS := {"set-the-tide": [1490, 0], "slack-water": [-880, 0]}
 ## A closing crossing keeps its floor for the one grace every open turns level
 ## plays (core/physical/runtime.gd CLOSING_GRACE_TICKS, which the engine reads),
 ## not @2's longer 45 ticks.
@@ -64,6 +68,7 @@ static func definition() -> Dictionary:
 		if lever.id == "line": lever.merge(LINE, true)
 	for lever: Dictionary in level.stages[1].levers:
 		if lever.id == "sea-key": lever.merge(SEA_KEY, true)
+	for stage: Dictionary in level.stages: stage.goal.position_cm = GOALS[stage.id].duplicate()
 	for control: Dictionary in level.stages[1].controls:
 		if control.id == "basin": control.merge(BASIN, true)
 	return level
