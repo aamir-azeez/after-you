@@ -1,4 +1,4 @@
-extends "res://tests/test_chapter_exit.gd"
+extends "res://tests/chapter_exit_case.gd"
 const Presence = preload("res://services/friend_presence.gd")
 const PresenceTests = preload("res://tests/test_friend_presence.gd")
 const LiveTick = preload("res://services/relay_journey.gd")
