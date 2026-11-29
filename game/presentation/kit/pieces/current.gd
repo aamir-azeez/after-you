@@ -6,7 +6,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##
 ##   "ripples": short flat dashes on the water along each leg (the default).
 ##   "chevrons": small arrowheads pointing the way the leg carries.
-##   "bucket": a hoist for a leg that lifts an item up to another floor (a
+##   "bucket" and "sack": a hoist for a leg that lifts an item up to another floor (a
 ##       wheel winding a bucket up to a ledge): a rope line overhead from a
 ##       post beside the leg's start to one beside its end, a cream ring on
 ##       the floor at the start where the item goes in, and a wide bucket
@@ -14,7 +14,10 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       the leg runs (its wheel shows its value, its `when` holds and its
 ##       `stop` does not) the bucket is wound up off the start, across under
 ##       the line and set down at the end; otherwise it rides back down to
-##       the start. An item resting in it rides with it (carry).
+##       the start. An item resting in it rides with it (carry). "sack" is
+##       the same hoist with a burlap sling (models/hoist_sack.py) hung from
+##       the trolley's iron hook, and a hook post at the start: the sack lift
+##       the old mill's winding board and gate board haul.
 ##
 ## Each marks leg is a row of marks from its start to its end, laid on the water
 ## only: never on a floor, a crossing or a wall it passes over (the world's
@@ -32,7 +35,13 @@ extends "res://presentation/kit/pieces/piece.gd"
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
-const STYLES := ["ripples", "chevrons", "bucket"]
+const STYLES := ["ripples", "chevrons", "bucket", "sack"]
+## The styles that are a hoist, each with the model and part that hangs from
+## the trolley and the colours of the model's slots.
+const HOISTS := {
+	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Color("4f5458"), "wood": Color("7a5d45")}},
+	"sack": {"model": "res://assets/models/hoist_sack.glb", "part": "hoist_sack", "colors": {"sack": Color("b99d6a"), "rope": Color("8a6a43")}},
+}
 ## The styles that lay marks on the water.
 const MARKS := ["ripples", "chevrons"]
 ## How far apart the marks stand along a leg (m), and how far in from its ends.
@@ -104,7 +113,7 @@ func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 	for index in range(legs.size()):
 		var leg: Dictionary = legs[index]
 		var entry := {"control": str(leg.control_id), "value": str(leg.value)}
-		if style == "bucket":
+		if style in HOISTS:
 			_legs.append(_hoist(index, leg, entry))
 			continue
 		for shade: String in ["live", "faint"]:
@@ -150,10 +159,12 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 		line.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 	# The cream ring where the item goes in.
 	Parts.ring(float(leg.get("radius", RING)), Parts.CREAM, start + Vector3(0, 0.03, 0), rig)
+	if style == "sack": _hook_post(start, side, rig)
 	var trolley := Models.moving(HOIST, "hoist_trolley", HOIST_COLORS, root, false)
 	trolley.name = "HoistTrolley%d" % index
 	trolley.basis = Basis(Vector3.UP, atan2(along.x, along.z))
-	var bucket := Models.moving(HOIST, "hoist_bucket", HOIST_COLORS, root, false)
+	var hung: Dictionary = HOISTS[style]
+	var bucket := Models.moving(str(hung.model), str(hung.part), hung.colors, root, false)
 	# Its bail across the screen, the way a bucket is drawn.
 	bucket.name = "HoistBucket%d" % index
 	var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_RADIUS, 1.0, ROPE_RADIUS), Primitives.shared_material(ROPE), Vector3.ZERO, root)
@@ -161,6 +172,15 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	entry.merge({"trolley": trolley, "bucket": bucket, "rope": rope})
 	_pose(entry)
 	return entry
+
+## The sack lift's hook post, a short timber post with an iron crook standing
+## beside the ring where the item goes in, so the start reads as the hook.
+func _hook_post(start: Vector3, side: Vector3, rig: Node3D) -> void:
+	var foot := start - side * POST_SIDE * 0.9
+	Parts.box(Vector3(0.1, 0.5, 0.1), Parts.TIMBER, foot + Vector3(0, 0.25, 0), rig)
+	var crook := Parts.rod(0.02, 0.26, Parts.IRON, foot + side * 0.13 + Vector3(0, 0.46, 0), rig)
+	crook.basis = Basis(Quaternion(Vector3.UP, side))
+	Parts.rod(0.02, 0.12, Parts.IRON, foot + side * 0.26 + Vector3(0, 0.4, 0), rig)
 
 ## The marks of one leg along `from` to `to`, each turned along the leg: one
 ## mesh a row (a mark is a few boxes), so a long current is one node and one
@@ -195,12 +215,12 @@ func _lay(row: Node3D, from: Vector3, to: Vector3, color: Color, lift: float) ->
 ## Leg `index`'s marks onto water standing at `level` (m, the parent's space);
 ## a bucket rides no water.
 func set_level(level: float, index: int) -> void:
-	if style == "bucket": return
+	if style in HOISTS: return
 	for shade: String in ["live", "faint"]: (_legs[index][shade] as Node3D).position.y = level
 
 ## Each marks leg bright while its control shows its value, faint otherwise.
 func set_controls(controls: Dictionary) -> void:
-	if style == "bucket": return
+	if style in HOISTS: return
 	for leg: Dictionary in _legs:
 		var live := str(controls.get(leg.control, "")) == str(leg.value)
 		(leg.live as Node3D).visible = live
@@ -210,7 +230,7 @@ func set_controls(controls: Dictionary) -> void:
 ## its leg runs and back down while it does not; an immediate call snaps.
 func present(state: Dictionary, immediate: bool = false) -> void:
 	set_controls(state.get("controls", {}))
-	if style != "bucket": return
+	if not style in HOISTS: return
 	for leg: Dictionary in _legs:
 		leg.target = 1.0 if runs(leg, state) else 0.0
 		if immediate: leg.shown = leg.target
@@ -233,7 +253,7 @@ func runs(leg: Dictionary, state: Dictionary) -> bool:
 ## the item (it rode from the start). An item already resting at the end when
 ## the leg starts to run waits on the floor there until the bucket arrives.
 func carry(id: String, spot: String, immediate: bool = false) -> Variant:
-	if style == "bucket" and not spot.is_empty():
+	if style in HOISTS and not spot.is_empty():
 		for index in range(_legs.size()):
 			var leg: Dictionary = _legs[index]
 			var riding := spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) == 1.0 and (float(leg.shown) >= 1.0 or (not immediate and int(_riders.get(id, -1)) == index)))
@@ -249,7 +269,7 @@ func seat(id: String) -> Variant:
 	return (_legs[int(_riders[id])].bucket as Node3D).position + Vector3(0, SEAT, 0)
 
 func moving() -> bool:
-	return style == "bucket" and _legs.any(func(leg: Dictionary) -> bool: return not is_equal_approx(float(leg.shown), float(leg.target)))
+	return style in HOISTS and _legs.any(func(leg: Dictionary) -> bool: return not is_equal_approx(float(leg.shown), float(leg.target)))
 
 ## A frame: each bucket runs on along its path toward where it is sent.
 func advance(delta: float) -> void:
