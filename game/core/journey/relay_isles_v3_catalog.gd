@@ -3,7 +3,8 @@ extends RefCounted
 ## turns with the new pieces (core/physical/pieces_rules.gd: 16), so a stage
 ## passes back and forth until both pips end a turn at its goal, up to its cap.
 ## relay-isles@2 keeps its own engine (core/v2/) and replays unchanged. The
-## same three isles in cm: the west shore, the plank relay isle in the middle
+## same three isles in cm, spread out so each bridge spans 192 cm (2026-11-28;
+## a slack bridge needs 160 to read): the west shore, the plank relay isle in the middle
 ## (as deep as the shores, so its pieces stand apart as drawn:
 ## tests/test_level_checker.gd) and the east garden, with @2's bridges
 ## between them. Either pip holds a
@@ -38,8 +39,8 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 ## Turns a stage may take: the first teaches the plates, ten; the ending, twenty.
 const CAPS := {"relay": 10, "garden": 20}
 ## Each stage's goal: the relay isle's bell, the garden's lamp.
-const BELL := [-60, 160]
-const LAMP := [720, 40]
+const BELL := [12, 160]
+const LAMP := [864, 40]
 
 static func definition() -> Dictionary:
 	return PiecesRules.pin(StageBlocks.expand(source()), CAPS)
@@ -54,15 +55,15 @@ static func source() -> Dictionary:
 		# 20 cm off the drum's edge, on any side. The landings keep @2's rings.
 		"item_spots": [
 			{"id": "seed-pedestal", "surface_id": "west", "position_cm": [-620, 40], "height_cm": 0, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}},
-			{"id": "relay-socket", "surface_id": "relay", "position_cm": [130, 110], "height_cm": 0, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}},
-			{"id": "relay-landing", "surface_id": "relay", "position_cm": [-10, 0], "height_cm": 0, "radius_cm": 66},
-			{"id": "garden", "surface_id": "east", "position_cm": [620, 120], "height_cm": 0, "radius_cm": 55},
-			{"id": "garden-landing", "surface_id": "east", "position_cm": [420, 0], "height_cm": 0, "radius_cm": 66}],
+			{"id": "relay-socket", "surface_id": "relay", "position_cm": [202, 110], "height_cm": 0, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}},
+			{"id": "relay-landing", "surface_id": "relay", "position_cm": [62, 0], "height_cm": 0, "radius_cm": 66},
+			{"id": "garden", "surface_id": "east", "position_cm": [764, 120], "height_cm": 0, "radius_cm": 55},
+			{"id": "garden-landing", "surface_id": "east", "position_cm": [564, 0], "height_cm": 0, "radius_cm": 66}],
 		"islands": [{"id": "west", "rect_cm": [-720, -220, -260, 220], "height_cm": 0},
-			{"id": "relay", "rect_cm": [-140, -220, 220, 220], "height_cm": 0},
-			{"id": "east", "rect_cm": [340, -220, 780, 220], "height_cm": 0}],
-		"bridges": [{"id": "west-relay", "rect_cm": [-260, -65, -140, 65], "from_surface": "west", "to_surface": "relay", "height_cm": 0},
-			{"id": "relay-east", "rect_cm": [220, -65, 340, 65], "from_surface": "relay", "to_surface": "east", "height_cm": 0}],
+			{"id": "relay", "rect_cm": [-68, -220, 292, 220], "height_cm": 0},
+			{"id": "east", "rect_cm": [484, -220, 924, 220], "height_cm": 0}],
+		"bridges": [{"id": "west-relay", "rect_cm": [-260, -65, -68, 65], "from_surface": "west", "to_surface": "relay", "height_cm": 0},
+			{"id": "relay-east", "rect_cm": [292, -65, 484, 65], "from_surface": "relay", "to_surface": "east", "height_cm": 0}],
 		"stairs": [],
 		"stages": [_relay(), _garden()]}
 
@@ -73,7 +74,7 @@ static func _relay() -> Dictionary:
 	stage.throws = [{"id": "relay-throw", "mark": {"position_cm": [-360, 110], "surface_id": "west", "height_cm": 0, "radius_cm": 30}, "to": "relay-landing", "flight_ticks": 90, "catch_cm": 100}]
 	stage.blocks = [
 		{"block": "hold_door", "pad": _plate("west-plate", [-500, -60], "west"), "routes": ["west-relay"]},
-		{"block": "hold_door", "pad": _plate("relay-plate", [140, -60], "relay"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("relay-plate", [212, -60], "relay"), "routes": ["west-relay"]},
 		{"block": "ring_bell", "id": "relay-bell", "at": BELL, "surface": "relay", "owner": "p1", "height": 0, "radius": 60, "plate": true, "style": "bell",
 			"when": {"item_id": "seed", "spot_id": "relay-socket"}}]
 	return stage
@@ -82,11 +83,11 @@ static func _relay() -> Dictionary:
 ## garden.
 static func _garden() -> Dictionary:
 	var stage := _stage("garden", "p1", LAMP)
-	stage.throws = [{"id": "garden-throw", "mark": {"position_cm": [140, -80], "surface_id": "relay", "height_cm": 0, "radius_cm": 30}, "to": "garden-landing", "flight_ticks": 120, "catch_cm": 100}]
+	stage.throws = [{"id": "garden-throw", "mark": {"position_cm": [212, -80], "surface_id": "relay", "height_cm": 0, "radius_cm": 30}, "to": "garden-landing", "flight_ticks": 120, "catch_cm": 100}]
 	stage.blocks = [
 		{"block": "crank_bridge", "pads": [
-			{"id": "relay-crank", "at": [-60, -130], "surface": "relay", "owner": "p0", "height": 0, "radius": 32},
-			{"id": "garden-crank", "at": [640, -60], "surface": "east", "owner": "p0", "height": 0, "radius": 32}], "routes": ["relay-east"]},
+			{"id": "relay-crank", "at": [12, -130], "surface": "relay", "owner": "p0", "height": 0, "radius": 32},
+			{"id": "garden-crank", "at": [784, -60], "surface": "east", "owner": "p0", "height": 0, "radius": 32}], "routes": ["relay-east"]},
 		{"block": "ring_bell", "id": "garden-lamp", "at": LAMP, "surface": "east", "owner": "p1", "height": 0, "radius": 60, "plate": true, "style": "crest",
 			"when": {"item_id": "seed", "spot_id": "garden"}}]
 	return stage

@@ -101,6 +101,37 @@ const KNOWN := {
 	"first-steps@1 a-place-to-grow controls seed-pedestal and loft-bell": "published before pieces were judged as drawn (2026-11-21): the loft bell's frame stands beside the seed's pedestal on the loft",
 	"the-wishing-well@1 back-for-you controls tower-step and reunion-bell": "published before pieces were judged as drawn (2026-11-21): the tower step stands under the reunion bell's frame",
 }
+## Gated plank and rope crossings under MIN_SPAN_CM (the rule is _spans below).
+## Published versions keep their layout; the open version of the level spreads
+## it out (long-way-home@3 did). An entry that stops failing fails the suite.
+const SPAN_PUBLISHED := "published: the layout of a published version never changes, its open version is spread out instead (2026-11-28)"
+const SPAN_OPEN := "unreleased and not spread out yet: its routes, solver counts and scenery are laid for these gaps (a follow-up per level; the water levels also need their baked locks redrawn)"
+const KNOWN_SPAN := {
+	"conservatory@1 bridge court-return spans": SPAN_PUBLISHED,
+	"conservatory@1 bridge garden-door spans": SPAN_PUBLISHED,
+	"long-way-home@1 bridge garden-arch spans": SPAN_PUBLISHED,
+	"long-way-home@1 bridge garden-door spans": SPAN_PUBLISHED,
+	"long-way-home@1 bridge near-crossing spans": SPAN_PUBLISHED,
+	"long-way-home@1 bridge porch-door spans": SPAN_PUBLISHED,
+	"long-way-home@2 bridge garden-arch spans": SPAN_PUBLISHED,
+	"long-way-home@2 bridge garden-door spans": SPAN_PUBLISHED,
+	"long-way-home@2 bridge near-crossing spans": SPAN_PUBLISHED,
+	"long-way-home@2 bridge porch-door spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge jetty-1 spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge lock-east spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge lock-west spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge sand-1 spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge sea-gate-in spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge sea-gate-out spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@1 bridge stones-1 spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge jetty-1 spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge lock-east spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge lock-west spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge sand-1 spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge sea-gate-in spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge sea-gate-out spans": SPAN_PUBLISHED,
+	"turn-of-the-tide@2 bridge stones-1 spans": SPAN_PUBLISHED,
+}
 ## Published one-pip spots the other pip can reach, each shown by the route
 ## barriers (a gate, a stair's chain, a zone's rope or a lock) rather than
 ## rebuilt. A new level fixes its own; an entry that stops failing fails the suite.
@@ -314,6 +345,7 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	_share_rule()
 	_controls_rule()
+	_span_rule()
 	var covered := 0
 	var skipped: Array[String] = []
 	for key: String in Registry.keys():
@@ -328,12 +360,15 @@ func _run() -> void:
 		_kept_crossings(key)
 		_props(key)
 		_controls_apart(key)
+		_spans(key)
 		_pieces(key, Registry.definition(key))
 		covered += 1
 		print("LEVEL CHECKER: %s in %d ms" % [key, Time.get_ticks_msec() - started])
 	_check(covered >= 11, "The checker walks every chapter (%d)" % covered)
 	for id: String in KNOWN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN[id]])
+	for id: String in KNOWN_SPAN:
+		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN_SPAN[id]])
 	for id: String in KNOWN_OWNERSHIP:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, OWNERSHIP_WHY])
 	for id: String in KNOWN_LAID_OUT:
@@ -358,8 +393,8 @@ func _expect(ok: bool, id: String, message: String) -> void:
 	if not ok:
 		_found[id] = true
 		var carried := _carried_ownership(id)
-		if KNOWN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
-			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried)])
+		if KNOWN.has(id) or KNOWN_SPAN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
+			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, KNOWN_SPAN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried))])
 			ok = true
 		else: print("FAILURE ID: %s" % id)
 	_check(ok, message)
@@ -777,6 +812,50 @@ func _controls_apart(key: String) -> void:
 				if one.id == two.id or not PropRules.bodies_touch(one, two): continue
 				var id := "%s %s controls %s and %s" % [key, item.stage.id, one.id, two.id]
 				_expect(false, id, "%s %s: the %s at %s and the %s at %s draw into each other on screen" % [key, item.stage.id, one.id, _cm([one.at.x * 100.0, one.at.y * 100.0]), two.id, _cm([two.at.x * 100.0, two.at.y * 100.0])])
+
+## The crossings' length. A plank or rope bridge hangs slack while shut and is
+## pulled taut as it opens (kit/pieces/taut_bridge.gd sags it a share of its
+## gap, and only while a gate holds it shut), so a gap shorter than MIN_SPAN_CM leaves it too short to read as a
+## bridge at all. A crossing's span is the clear gap between the two floors it
+## joins, along the axis they are apart on.
+const MIN_SPAN_CM := 160
+
+static func span_cm(bridge: Dictionary, islands: Dictionary) -> int:
+	var from: Variant = islands.get(str(bridge.get("from_surface", "")))
+	var to: Variant = islands.get(str(bridge.get("to_surface", "")))
+	if from == null or to == null: return -1
+	var a: Array = from.rect_cm
+	var b: Array = to.rect_cm
+	var gap_x := maxi(int(a[0]), int(b[0])) - mini(int(a[2]), int(b[2]))
+	var gap_z := maxi(int(a[1]), int(b[1])) - mini(int(a[3]), int(b[3]))
+	return maxi(gap_x, gap_z) if maxi(gap_x, gap_z) > 0 else -1
+
+func _spans(key: String) -> void:
+	var descriptor := Index.data(key)
+	var dressing := Dressing.for_key(key)
+	var seen: Dictionary = {}
+	for item: Dictionary in _stages_of(key):
+		var islands: Dictionary = {}
+		for island: Dictionary in item.view.get("islands", []): islands[str(island.id)] = island
+		var shut: Dictionary = {}
+		for gate: Dictionary in item.stage.get("gates", []):
+			if gate.has("when"): shut[str(gate.route_id)] = true
+		for bridge: Dictionary in item.view.get("bridges", []):
+			var id := str(bridge.id)
+			if seen.has(id) or not shut.has(id): continue
+			if PieceStyles.style("deck", id, descriptor, dressing) not in ["plank", "rope"]: continue
+			seen[id] = true
+			var span := span_cm(bridge, islands)
+			if span < 0: continue
+			print("SPAN %s %s %d" % [key, id, span])
+			_expect(span >= MIN_SPAN_CM, "%s bridge %s spans" % [key, id], "%s: the bridge %s spans only %d cm between its floors (at least %d)" % [key, id, span, MIN_SPAN_CM])
+
+## The span rule on small cases, so it can fail at all.
+func _span_rule() -> void:
+	var floors := {"a": {"rect_cm": [0, 0, 100, 100]}, "b": {"rect_cm": [164, 0, 300, 100]}, "c": {"rect_cm": [0, 292, 100, 400]}}
+	_check(span_cm({"from_surface": "a", "to_surface": "b"}, floors) == 64, "A bridge's span is the clear gap between its floors, along the axis they stand apart on")
+	_check(span_cm({"from_surface": "a", "to_surface": "c"}, floors) == 192 and span_cm({"from_surface": "a", "to_surface": "zz"}, floors) == -1, "A gap across z counts too, and an unknown floor has no span")
+	_check(64 < MIN_SPAN_CM and 192 >= MIN_SPAN_CM, "A 64 cm gap is too short for a slack bridge and 192 cm is long enough")
 
 ## The control rule on small cases: Tide@3's line and gangway as they stood
 ## (97 cm apart, the gangway's lamp in front of the line) draw into each

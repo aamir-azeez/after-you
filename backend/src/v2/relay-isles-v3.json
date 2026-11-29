@@ -7,7 +7,7 @@
 			"rect_cm": [
 				-260,
 				-65,
-				-140,
+				-68,
 				65
 			],
 			"to_surface": "relay"
@@ -18,9 +18,9 @@
 			"height_cm": 0,
 			"id": "relay-east",
 			"rect_cm": [
-				220,
+				292,
 				-65,
-				340,
+				484,
 				65
 			],
 			"to_surface": "east"
@@ -44,9 +44,9 @@
 			"height_cm": 0,
 			"id": "relay",
 			"rect_cm": [
-				-140,
+				-68,
 				-220,
-				220,
+				292,
 				220
 			]
 		},
@@ -54,9 +54,9 @@
 			"height_cm": 0,
 			"id": "east",
 			"rect_cm": [
-				340,
+				484,
 				-220,
-				780,
+				924,
 				220
 			]
 		}
@@ -80,7 +80,7 @@
 			"height_cm": 0,
 			"id": "relay-socket",
 			"position_cm": [
-				130,
+				202,
 				110
 			],
 			"radius_cm": 30,
@@ -94,7 +94,7 @@
 			"height_cm": 0,
 			"id": "relay-landing",
 			"position_cm": [
-				-10,
+				62,
 				0
 			],
 			"radius_cm": 66,
@@ -104,7 +104,7 @@
 			"height_cm": 0,
 			"id": "garden",
 			"position_cm": [
-				620,
+				764,
 				120
 			],
 			"radius_cm": 55,
@@ -114,7 +114,7 @@
 			"height_cm": 0,
 			"id": "garden-landing",
 			"position_cm": [
-				420,
+				564,
 				0
 			],
 			"radius_cm": 66,
@@ -161,7 +161,7 @@
 					30
 				],
 				"position_cm": [
-					-60,
+					12,
 					160
 				],
 				"radius_cm": 60,
@@ -192,7 +192,7 @@
 					"height_cm": 0,
 					"id": "relay-plate",
 					"position_cm": [
-						140,
+						212,
 						-60
 					],
 					"radius_cm": 32,
@@ -202,7 +202,7 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					-60,
+					12,
 					160
 				]
 			],
@@ -260,7 +260,7 @@
 					30
 				],
 				"position_cm": [
-					720,
+					864,
 					40
 				],
 				"radius_cm": 60,
@@ -281,7 +281,7 @@
 					"height_cm": 0,
 					"id": "relay-crank",
 					"position_cm": [
-						-60,
+						12,
 						-130
 					],
 					"radius_cm": 32,
@@ -291,7 +291,7 @@
 					"height_cm": 0,
 					"id": "garden-crank",
 					"position_cm": [
-						640,
+						784,
 						-60
 					],
 					"radius_cm": 32,
@@ -301,7 +301,7 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					720,
+					864,
 					40
 				]
 			],
@@ -317,7 +317,7 @@
 					"mark": {
 						"height_cm": 0,
 						"position_cm": [
-							140,
+							212,
 							-80
 						],
 						"radius_cm": 30,

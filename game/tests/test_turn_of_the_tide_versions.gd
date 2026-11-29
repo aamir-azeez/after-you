@@ -15,8 +15,8 @@ const Main = preload("res://main.gd")
 const V1 := "turn-of-the-tide@1"
 const V2 := "turn-of-the-tide@2"
 ## The hashes the server pins (backend/src/v2/protocol-journey.ts).
-const HASH_V1 := "bddd92903e047286630ebe9f71a0e20946b929a9bb50952d34157fe45b16d5d0"
-const HASH_V2 := "8e29d35f0f968b3a4f056802794437787c1077883fafc316d285b5edf40edb80"
+const HASH_V1 := "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574"
+const HASH_V2 := "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841"
 const PLACES := ["turn-of-the-tide/set-the-tide", "turn-of-the-tide/slack-water"]
 var checks := 0
 var failures := 0

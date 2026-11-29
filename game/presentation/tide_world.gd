@@ -17,7 +17,8 @@ const RAMP_RAISED := 0.95
 const RAMP_RATE := 1.6
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
-## The sea gates' leaves stand across both ends of the harbour mouth.
+## The sea gates' leaves stand across both ends of the harbour mouth: from the
+## mole's east edge to the west terrace's west edge (cm, in the first versions).
 const MOUTH_X := [-704, -512]
 const SEA_GATE_Z := 5.20
 ## The sea chamber (the water block's "chamber" body) stands in walls to here.
@@ -85,8 +86,6 @@ var _chamber_lamps: Array[MeshInstance3D] = []
 var _spout: Node3D
 var _spout_streaks: Array[MeshInstance3D] = []
 var _history_tide := ""
-## Shut crossings stay in view as faint outlines: id -> ghost node.
-var _ghosts: Dictionary = {}
 ## Ramps built for the shown stage: crossing id -> its hinge (Node3D, meta
 ## "target"), and what lowers each: crossing id -> [selector id, value,
 ## the water selector its gate names].
@@ -142,7 +141,6 @@ func _forget_stage() -> void:
 	_spout = null
 	_spout_streaks.clear()
 	_history_tide = ""
-	_ghosts.clear()
 	_ramps.clear()
 	_ramp_on.clear()
 	_owners = _mechanism_owners()
@@ -207,7 +205,12 @@ func _aqueduct_piers(island: Dictionary, raised: Node3D) -> void:
 	var piers: Array = []
 	if island.id == "aq-span": piers = [[300, 288], [470, 288], [560, 288]]
 	else: piers = [[320, 200]]
+	# Where the aqueduct stands east of the first versions' spot (cm).
+	var along := 0
+	for other: Dictionary in chapter_definition.islands:
+		if other.id == "aq-span": along = int(other.rect_cm[0]) - 288
 	for at: Array in piers:
+		at = [at[0] + along, at[1]]
 		var size := Vector3(0.18 if island.id == "aq-span" else float(r[2] - r[0]) / 100.0 - 0.04, -0.20 - bottom, 0.50 if island.id == "aq-span" else 0.18)
 		box(size, STONE, Vector3(float(at[0]) / 100.0, (bottom - 0.20) * 0.5, float(at[1]) / 100.0), raised).name = "AqueductPier"
 
@@ -218,10 +221,11 @@ func _route(id: String) -> Dictionary:
 
 # --- Crossings: decks at their own height ---
 
-## The tide's decks show the water: dry and laid, or flooded with their ghost
-## (_present_water). None hangs slack.
-func _pulls_deck(_definition: Dictionary) -> bool:
-	return false
+## Every crossing hangs slack, sinking into its water, while the tide or a gate
+## shuts it and is pulled taut as it opens (kit/pieces/taut_bridge.gd, the
+## shared rule: cooperative_world _pulls_deck). The stepping stones sink and
+## rise on their own (_present_stones). A catwalk opens by the remembered tide
+## (_present_water), the rest by the snapshot (_present_crossings).
 
 func _build_bridge(definition: Dictionary) -> void:
 	# The water world lifts the deck to its height.
@@ -230,7 +234,6 @@ func _build_bridge(definition: Dictionary) -> void:
 	_kept_pennant(definition)
 	if id.begins_with("jetty") or id == "boom-jetty": _piles(definition)
 	if _is_stub(definition): _stub_frame(definition)
-	else: _ghost(definition)
 
 ## A stub shows its owner on its own pads and levers; a route this stage never
 ## gates needs no ownership mark at all.
@@ -292,7 +295,10 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 			for index in range(count):
 				var along := (float(index) + 0.5) / float(count) * length - length * 0.5
 				var at := Vector3(along, -column * 0.5, 0) if across_x else Vector3(0, -column * 0.5, along)
-				cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck).name = "SteppingStone"
+				var stone := cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck)
+				stone.name = "SteppingStone"
+				# A pip hops from this stone to the next (kit/stone_hops.gd).
+				StoneHops.mark(stone, "stone", radius)
 				cylinder(radius * 0.8, 0.012, STONE.lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
 		"towpath":
 			box(Vector3(width, 0.10, depth), COPING.darkened(0.08), Vector3(0, -0.05, 0), deck)
@@ -328,51 +334,9 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 	var shift := Vector3((low + high) * 0.5, 0, 0) if across_x else Vector3(0, 0, (low + high) * 0.5)
 	for index in range(before, deck.get_child_count()): (deck.get_child(index) as Node3D).position += shift
 
-## A shut crossing the tide covers stays in view as a faint outline under the
-## water, so the other ways can be read. One standing over the water shows
-## nothing in its gap (_under_water): an outline in the air reads as a glass
-## bridge to walk on; a jetty's piles still show where it goes.
-func _ghost(route: Dictionary) -> void:
-	var id := str(route.id)
-	var deck: Node3D = _decks.get(id)
-	if deck == null: return
-	# The outline leaves out the remembered-footsteps marker (footprints and
-	# pennant): it is set aside while the deck is copied, not copied and freed.
-	var memories := deck.find_child("RememberedFootsteps", false, false)
-	var memories_at := memories.get_index() if memories != null else -1
-	if memories != null: deck.remove_child(memories)
-	var ghost := deck.duplicate() as Node3D
-	if memories != null:
-		deck.add_child(memories)
-		deck.move_child(memories, memories_at)
-	ghost.name = "ShutCrossing_" + id
-	var faint := Primitives.fresh_material(Color(CREAM, 0.30))
-	faint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	# Drawn before the water and writing depth: the water then covers only
-	# what of the outline sits under it, and what stands above it (stepping
-	# stones over half tide) stays in view.
-	faint.render_priority = -3
-	faint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-	for node: Node in ghost.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).material_override = faint
-		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	terrain.add_child(ghost)
-	ghost.visible = not deck.visible
-	_ghosts[id] = ghost
-
-## Whether crossing `id`'s outline lies under its water at the level
-## `controls` set (its body's rest level while no control moves it).
-func _under_water(id: String, controls: Dictionary) -> bool:
-	var body := waters.body_of(_route_rect(id))
-	if body.is_empty(): return false
-	var data: Dictionary = waters.body_data(body)
-	var levels: Dictionary = data.get("levels", {})
-	var level := float(levels.get(str(controls.get(str(data.get("selector", "")), data.get("rest", ""))), waters.rest_level(body)))
-	return float((_ghosts[id] as Node3D).position.y) < level
-
 ## A mooring post with a pennant, and a gold edge along both sides of the deck,
-## show a crossing kept for good. They belong to the deck's remembered-footsteps
-## marker, so they show only while kept. The post and its knob cast no shadow,
+## show a crossing kept for good. They belong to the deck's kept-crossing
+## marks, so they show only while kept. The post and its knob cast no shadow,
 ## so nothing dims the pennant. The post is built once, tall enough that the
 ## pennant stands MAST_CLEARANCE over the highest water over its crossing, and
 ## never changes size (water: fixed-size pieces, never stretched).
@@ -390,8 +354,7 @@ func _kept_pennant(route: Dictionary) -> void:
 	var width := length if across_x else float(r[2] - r[0]) / 100.0
 	var depth := float(r[3] - r[1]) / 100.0 if across_x else length
 	var shift := Vector3(middle, 0, 0) if across_x else Vector3(0, 0, middle)
-	# Ten and a half centimetres in from the deck's west end, clear of the seam
-	# by it and of a remembered route's marker.
+	# Ten and a half centimetres in from the deck's west end, clear of the seam.
 	var at := Vector3(-width / 2.0 + 0.105, 0, depth / 2.0 - 0.10) + shift
 	# The water over its crossing (the first body's off the water) at its highest.
 	var body := waters.body_of(route.rect_cm)
@@ -751,10 +714,20 @@ func _build_chamber() -> void:
 		# A lamp on each inner corner glows while the chamber matches the harbour.
 		_chamber_lamps.append(_status_lamp(Vector3(east, CHAMBER_WALL_TOP, z), CHAMBER_LAMP, "ChamberMatched"))
 
+## The harbour mouth's two ends, read off the floors on either side of it.
+func _mouth_x() -> Array:
+	var mole := MOUTH_X[0]
+	var west := MOUTH_X[1]
+	for island: Dictionary in chapter_definition.islands:
+		if island.id == "mole-terrace": mole = int(island.rect_cm[2])
+		elif island.id == "w-terrace": west = int(island.rect_cm[0])
+	return [mole, west]
+
 func _build_sea_gates() -> void:
 	# Leaves across both ends of the harbour mouth: closed while the sea is shut.
-	var west := float(MOUTH_X[0]) / 100.0
-	var east := float(MOUTH_X[1]) / 100.0
+	var mouth := _mouth_x()
+	var west := float(mouth[0]) / 100.0
+	var east := float(mouth[1]) / 100.0
 	var span := (east - west) * 0.5
 	for z: float in [-SEA_GATE_Z, SEA_GATE_Z]:
 		for side: int in [-1, 1]:
@@ -865,13 +838,23 @@ func _build_foreshore() -> void:
 		var r: Array = ground.rect_cm
 		var top := float(ground.height_cm) / 100.0
 		box(Vector3(float(r[2] - r[0]) / 100.0, 0.40, float(r[3] - r[1]) / 100.0), Color("b7a27a"), Vector3(float(r[0] + r[2]) / 200.0, top - 0.20, float(r[1] + r[3]) / 200.0), root).name = "WetSand"
-	var shallow := Primitives.mesh_node(Primitives.box_mesh(Vector3(27.2, 0.06, 0.80)), Primitives.fresh_material(Color(0.36, 0.55, 0.58, 0.55), 0.3), Vector3(3.84, -0.27, 6.00), root)
+	# The first versions' foreshore runs from -976 to 1744 cm; a wider one stretches its sea line and shells.
+	var shore_width := 27.2
+	var shore_middle := 3.84
+	var shore_start := -9.2
+	for ground: Dictionary in _water_block().get("grounds", []):
+		if str(ground.id) != "foreshore": continue
+		shore_width = float(ground.rect_cm[2] - ground.rect_cm[0]) / 100.0
+		shore_middle = float(ground.rect_cm[0] + ground.rect_cm[2]) / 200.0
+		shore_start = -9.2 + (float(ground.rect_cm[0]) + 976.0) / 100.0
+	var shore_stretch := shore_width / 27.2
+	var shallow := Primitives.mesh_node(Primitives.box_mesh(Vector3(shore_width, 0.06, 0.80)), Primitives.fresh_material(Color(0.36, 0.55, 0.58, 0.55), 0.3), Vector3(shore_middle, -0.27, 6.00), root)
 	shallow.name = "Shallows"
 	shallow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box(Vector3(27.2, 0.012, 0.05), Color("eef2e6"), Vector3(3.84, -0.235, 5.62), root).name = "SurfLine"
+	box(Vector3(shore_width, 0.012, 0.05), Color("eef2e6"), Vector3(shore_middle, -0.235, 5.62), root).name = "SurfLine"
 	# Shells and a darker wet edge along the sand.
 	for index in range(18):
-		var x := -9.2 + float(index) * 1.49
+		var x := shore_start + float(index) * 1.49 * shore_stretch
 		cylinder(0.035, 0.01, Color("f1e4d0") if index % 3 else Color("e7c0b0"), Vector3(x, -0.295, 5.05 + 0.18 * float(index % 4)), root)
 
 ## Each ramp crossing (kit/ramp_rules.gd) gets a timber ramp on a hinge at its
@@ -953,6 +936,14 @@ func present_history(checkpoint: Dictionary) -> void:
 	super.present_history(checkpoint)
 	_history_tide = str(checkpoint.get("mechanisms", {}).get("controls", {}).get("tide", ""))
 
+## A catwalk opens by the remembered tide, not the snapshot's bridges
+## (_present_water): left as it stands here.
+func _present_crossings(bridges: Dictionary, immediate: bool) -> void:
+	var held := bridges.duplicate()
+	for id: String in _catwalks:
+		if crossing_pieces.has(id): held[id] = crossing_pieces[id].is_open()
+	super._present_crossings(held, immediate)
+
 func _present_water(state: Dictionary, immediate: bool) -> void:
 	var controls: Dictionary = state.get("controls", {})
 	var levers: Dictionary = state.get("levers", {})
@@ -997,9 +988,8 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 	var kept_now: Array = state.get("route_progress", {}).get("entered_routes", [])
 	for id: String in _catwalks:
 		if not _decks.has(id): continue
-		_decks[id].visible = dry or id in _latched_bridge_ids
-		_memory_markers[id].visible = _decks[id].visible and (id in _latched_bridge_ids or id in kept_now)
-		_decks[id].set_meta("dry", dry)
+		if crossing_pieces.has(id): _open_crossing(id, dry or id in _latched_bridge_ids, immediate)
+		_memory_markers[id].visible = _crossing_shown(id) and (id in _latched_bridge_ids or id in kept_now)
 	for mark: MeshInstance3D in _slack_marks: _glow(mark, TEAL, 0.9 if dry else 0.0)
 	var routes: Dictionary = state.get("bridges", {})
 	for id: String in _dry_marks:
@@ -1010,9 +1000,7 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 	for id: String in _post_marks:
 		var at_value: bool = basin == _post_marks[id].value
 		for band: MeshInstance3D in _post_marks[id].bands: _glow(band, TEAL, 0.9 if at_value else 0.0)
-	for id: String in _ghosts:
-		if is_instance_valid(_ghosts[id]) and _decks.has(id): _ghosts[id].visible = not _decks[id].visible and _under_water(id, controls)
-	waters.show_floods(_decks)
+	waters.show_floods(_crossing_shown)
 	# Water rising past a closing crossing's deck reaches it as the crossing
 	# shuts, then goes on at its usual rate (it blinks: kit/closing_warning.gd).
 	waters.pace_closing(state.get("route_progress", {}).get("closing", {}))
@@ -1040,8 +1028,7 @@ func _lift_bubbles() -> void:
 var _bubbles_placed := false
 
 ## Everything that moves, shows, hides or glows with the tide stays whole
-## (_static_keep): crossing decks (rebuilt and copied for their ghosts at
-## build), water, walled stubs' floods, ghosts, kept marks and masts, sea gates, the
+## (_static_keep): crossing decks, water, walled stubs' floods, kept marks and masts, sea gates, the
 ## spout, wheels, gauges, levers and lamps, and the remembered routes (found by
 ## index). The island floors fold like every world's (cooperative_world).
 func _folds_static_scenery() -> bool:
@@ -1049,7 +1036,7 @@ func _folds_static_scenery() -> bool:
 
 func _static_keep() -> Array:
 	var keep := super._static_keep()
-	for group: Dictionary in [_decks, _memory_markers, _ghosts]: keep.append_array(group.values())
+	for group: Dictionary in [_decks, _memory_markers]: keep.append_array(group.values())
 	for wheel: Dictionary in _wheels.values(): keep.append(wheel.wheel)
 	for gauge: Dictionary in _gauges.values(): keep.append_array([gauge.post, gauge.icon] + gauge.bands)
 	for lamp: Dictionary in _lever_lamps.values(): keep.append(lamp.lamp)

@@ -123,6 +123,14 @@ var world: Node3D
 var soundscape: Node
 ## The chapter finished on this visit (_begin_completion), played or watched.
 var _completion_live := false
+## The chapter's ending scene plays before its card: the chapter finished in
+## this screen's own live turn, or (a room) the friend's closing turn landed
+## while this screen had the room open and was played back here. A replay's
+## completion never sets it (presentation/ending_flow.gd).
+var _ending_due := false
+## A room this screen showed unfinished: a completion it reads later landed
+## while it was open, so the friend's closing turn plays back here first.
+var _saw_unfinished := false
 ## The worn Bell sound has played on this screen (_ring_bell_sound), and
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
@@ -779,6 +787,7 @@ func _show_ready() -> void:
 	if journey.chapter_complete():
 		_show_completed()
 		return
+	_saw_unfinished = true
 	if online_session != null and not journey.my_turn():
 		_show_online_waiting()
 		return
@@ -1984,14 +1993,22 @@ var _watch_state: Dictionary = {}
 ## is nothing to watch.
 func _start_watch() -> bool:
 	if _live_tries != 1 or not journey.has_method("playback"): return false
-	var shown: Dictionary = journey.playback()
+	return _watch_turn(journey.playback(), false)
+
+## Plays `shown` (a playback(): {turns, ticks, stage_id, checkpoint}) as the
+## friend's turn; `closing`: a finished room's closing turn, which ends on the
+## completion (_closing_watched) instead of a hand-off. False when there is
+## nothing to watch.
+func _watch_turn(shown: Dictionary, closing: bool) -> bool:
 	if shown.is_empty(): return false
 	var turns: Array = shown.turns
 	var watched: Dictionary = turns[-1]
 	var replay: RefCounted = _simulation.new()
 	if not Registry.reset_simulation(replay, chapter_key, definition, str(shown.stage_id), shown.checkpoint, turns[-2], str(watched.role), watched, turns.slice(0, turns.size() - 2)): return false
-	_watch = {"live": sim, "stage": str(shown.stage_id)}
+	_watch = {"live": sim, "stage": str(shown.stage_id), "closing": closing}
 	sim = replay
+	# A finished room's screen may never have set up a turn: its HUD counts the stage played back.
+	if closing: checkpoint = shown.checkpoint.duplicate(true)
 	_begin_sound_turn()
 	# The friend's reactions show as their turn plays, each on its tick.
 	_begin_run_reactions(false, watched, turns[-2])
@@ -2035,6 +2052,9 @@ func _advance_watch(_input: Dictionary) -> void:
 ## hand-off, takes over in that same world. The friend's pip becomes the
 ## memory beside this one's, which turns live.
 func _hand_off() -> void:
+	if _watch.get("closing", false):
+		_closing_watched()
+		return
 	var stage_changed: bool = str(_watch.get("stage", "")) != journey.stage_id()
 	sim = _watch.live
 	_watch = {}
@@ -2046,6 +2066,29 @@ func _hand_off() -> void:
 	_wait().show(sim.snapshot(), stage_changed)
 	_start_play()
 	_glance_at_goal()
+
+## A finished room's closing turn has played back: its ending, then the card.
+func _closing_watched() -> void:
+	sim = _watch.live
+	_watch = {}
+	_watch_state = {}
+	running = false
+	_show_completed()
+
+## The closing turn of a finished chapter as playback() gives a later
+## stage's first turn: the last stage's closing turn whole, from the
+## checkpoint before it. {} when it cannot be shown.
+func _closing_playback() -> Dictionary:
+	var pairs: Array = _pairs()
+	var final: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+	if pairs.is_empty() or not pairs[-1] is Dictionary: return {}
+	var shown := OpenTurnStore.playback([], OpenTurns.pair_turns(pairs[-1]))
+	var start := Registry.previous_checkpoint(chapter_key, final)
+	if shown.is_empty() or start.is_empty(): return {}
+	shown = shown.duplicate(true)
+	shown["stage_id"] = str(shown.turns[-1].get("stage_id", ""))
+	shown["checkpoint"] = start
+	return shown
 
 ## Pause over the playback: Resume goes on watching where it was.
 func _resume_watch() -> void:
@@ -2678,6 +2721,7 @@ func _finish() -> void:
 func _begin_completion(from_replay: bool) -> void:
 	# The chapter finishes on this visit, played or watched as a memory: its end card rings the Bell sound.
 	_completion_live = true
+	if not from_replay: _ending_due = true
 	running = false
 	mode = "bloom"
 	_update_run_pill(Journey.tick_of(sim))
@@ -3353,6 +3397,13 @@ func _clear_reaction_view() -> void:
 
 func _show_completed() -> void:
 	_clear_reaction_view()
+	# A room the friend finished while this screen had it open finished on this
+	# visit too: their closing turn plays back first (when it can), then the
+	# ending, as on the phone that played it.
+	if online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
+		_completion_live = true
+		_ending_due = true
+		if _watch_turn(_closing_playback(), true): return
 	# A reopened chapter has no live simulation yet. Rebuild its final scene from
 	# the verified recording chain before presenting the completion card.
 	var pairs: Array = _pairs()
@@ -3389,7 +3440,7 @@ func _show_completed() -> void:
 		world.present(sim.snapshot(), true)
 	mode = "complete"
 	# A chapter finished just now plays its ending first, then its card.
-	if finished_now and ending_flow.play_once(_draw_completed.bind(true)): return
+	if _ending_due and ending_flow.play_once(_draw_completed.bind(true)): return
 	_draw_completed(finished_now)
 
 ## The finished chapter's card (after its ending scene, when it has one).

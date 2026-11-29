@@ -4,7 +4,7 @@ extends RefCounted
 ## stage passes back and forth until both pips end a turn at its bell, up to
 ## its cap, and thrown and carried items play. the-wishing-well@1 keeps the
 ## cooperative engine and replays unchanged. Same well, rope and story in
-## shorter walks: the west end is 7.2 m further in (the cliff steps, the gate
+## shorter walks (the rope-walks span 192 cm since 2026-11-28, so they hang long enough to read): the west end is 7.2 m further in (the cliff steps, the gate
 ## step and the starts move with it), the tower ends just past the winch, and
 ## the garden has a stream with a plank over it.
 ##   1 go-on-ahead (the host's pip first): a step in the garden holds the cliff
@@ -37,7 +37,7 @@ const CLIFF := 160
 ## board and the bell's frame stand clear of each other.
 const LOOKOUT := [1172, -96]
 const LADDER_STEP := [1060, -96]
-const REUNION := [1690, 16]
+const REUNION := [1786, 16]
 ## The garden plank over the stream, and the stretch of it the crane's bucket
 ## sweeps: the bucket's own width either side of the crane's line, and a
 ## pip's half width more.
@@ -55,31 +55,31 @@ static func source() -> Dictionary:
 		"items": [{"id": "handle", "at": "well-bottom"}],
 		"item_spots": [
 			{"id": "well-bottom", "surface_id": "well-floor", "position_cm": [1180, 28], "height_cm": 0, "radius_cm": 24},
-			{"id": "winch-landing", "surface_id": "tower", "position_cm": [2060, -40], "height_cm": CLIFF, "radius_cm": 66},
+			{"id": "winch-landing", "surface_id": "tower", "position_cm": [2156, -40], "height_cm": CLIFF, "radius_cm": 66},
 			# The winch is solid: a pip fits the handle from beside it, on any side.
-			{"id": "winch", "surface_id": "tower", "position_cm": [2140, -144], "height_cm": CLIFF, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}}],
+			{"id": "winch", "surface_id": "tower", "position_cm": [2236, -144], "height_cm": CLIFF, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}}],
 		"islands": [
 			_island("garden", [-560, 144, 150, 288], 0),
 			_island("garden-east", [250, 144, 1040, 288], 0),
 			_island("cliff", [-560, -208, 1232, -16], CLIFF),
 			_island("well-floor", [1120, -48, 1200, 48], 0),
-			_island("rope-rock", [1376, -192, 1424, -96], CLIFF),
-			_island("tower", [1568, -208, 2240, 48], CLIFF)],
+			_island("rope-rock", [1424, -192, 1472, -96], CLIFF),
+			_island("tower", [1664, -208, 2336, 48], CLIFF)],
 		"bridges": [
 			{"id": "garden-plank", "rect_cm": PLANK, "from_surface": "garden", "to_surface": "garden-east", "height_cm": 0},
-			_rope("rope-walk-west", [1232, -176, 1376, -112], "cliff", "rope-rock"),
-			_rope("rope-walk-east", [1424, -176, 1568, -112], "rope-rock", "tower")],
+			_rope("rope-walk-west", [1232, -176, 1424, -112], "cliff", "rope-rock"),
+			_rope("rope-walk-east", [1472, -176, 1664, -112], "rope-rock", "tower")],
 		"stairs": [
 			_stair("cliff-steps", [-528, -16, -464, 144], "z", "cliff", "garden", CLIFF, 0),
 			_stair("long-stair", [944, -16, 1008, 144], "z", "cliff", "garden-east", CLIFF, 0),
 			# The rope ladder out of the well needs both hands.
-			_stair("well-ladder", [1200, -8, 1568, 40], "x", "well-floor", "tower", 0, CLIFF).merged({"hands": true})],
+			_stair("well-ladder", [1200, -8, 1664, 40], "x", "well-floor", "tower", 0, CLIFF).merged({"hands": true})],
 		# Every centre inside the mouth lands fully on the well floor below.
 		"drops": [{"id": "well-mouth", "rect_cm": [1132, -36, 1188, -28], "surface_id": "cliff", "destination_surface": "well-floor", "height_cm": 0}],
 		"obstacles": [
 			{"id": "standing-stone-4", "rect_cm": [704, -208, 768, -88], "surface_id": "cliff"},
 			{"id": "garden-bed-4", "rect_cm": [576, 208, 640, 288], "surface_id": "garden-east"},
-			{"id": "rope-drum-1", "rect_cm": [1920, -208, 1984, -64], "surface_id": "tower"}],
+			{"id": "rope-drum-1", "rect_cm": [2016, -208, 2080, -64], "surface_id": "tower"}],
 		"stages": [_go_on_ahead(), _back_for_you()]}
 
 ## Both start in the garden; the lookout bell is on the cliff over the well.

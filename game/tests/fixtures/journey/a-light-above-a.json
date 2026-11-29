@@ -98,7 +98,43 @@
 		},
 		{
 			"action": false,
-			"ticks": 58,
+			"ticks": 5,
+			"x": 0,
+			"z": -100
+		},
+		{
+			"action": false,
+			"ticks": 1,
+			"x": 100,
+			"z": 0
+		},
+		{
+			"action": false,
+			"ticks": 1,
+			"x": 0,
+			"z": -100
+		},
+		{
+			"action": false,
+			"ticks": 1,
+			"x": 100,
+			"z": 0
+		},
+		{
+			"action": false,
+			"ticks": 1,
+			"x": 0,
+			"z": -100
+		},
+		{
+			"action": false,
+			"ticks": 2,
+			"x": 100,
+			"z": 0
+		},
+		{
+			"action": false,
+			"ticks": 51,
 			"x": 0,
 			"z": -100
 		},
@@ -116,11 +152,11 @@
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "2b9b23ff1a3bd9e6c33b4faae3236a2655338861896793b093e9b0c2833a0a38",
+	"checkpoint_hash": "db70e84595ae8d7bba9849fd153a75f2270e5e596c245ff9998e005f81c06c37",
 	"completed": false,
-	"definition_hash": "5e4741419609acd603db2066a0e799c8ab92182ca08f9df3aa54d410760551a3",
-	"duration_ticks": 95,
-	"final_state_hash": "50ed0eef022040959df00bd4b74fced3e5bfab4b133471991df56f3473a421e9",
+	"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+	"duration_ticks": 99,
+	"final_state_hash": "52f4c6fbf8453de1305c467ca9f02000ea5d506040295a99460a5e549bc8d2b0",
 	"level_id": "conservatory",
 	"level_version": 1,
 	"outcome": {
@@ -128,23 +164,23 @@
 		"source_ready": true
 	},
 	"player_slot": "p0",
-	"recording_hash": "f998bbe0d288ed4c184f1894825fb40c48cc9dfe0474fb637807cb9b71fe863c",
+	"recording_hash": "66627053b695f22f7fe9539240f6e709ebdc3d9a817a9fe8e49c9c94426d4fdb",
 	"replay_checks": [
 		{
-			"state_hash": "434496f33672ab3944f183884e4fcc2a77933be8f2d915d4bd6d3c2f7762a768",
+			"state_hash": "42e099acf2794c0b763a69e7ecd1be1d2c4527c0d381c3107c836411a1beac8c",
 			"tick": 30
 		},
 		{
-			"state_hash": "9000545c55091afafeef4b2c111edad01bea91f9a6c08aaf426c0f42ae7244dc",
+			"state_hash": "68bec77053980ca87e08c3ab8e5732a9b03f7ec24d54e69d0011d80565a3aaba",
 			"tick": 60
 		},
 		{
-			"state_hash": "c83202990a17ad11bb90267baff8ac5bbc0819178996edd00684793077a4642f",
+			"state_hash": "bc4065fdca3dcde77a39602fec68882b012fa5fd99a1431e4fcac86ba270b20f",
 			"tick": 90
 		},
 		{
-			"state_hash": "50ed0eef022040959df00bd4b74fced3e5bfab4b133471991df56f3473a421e9",
-			"tick": 95
+			"state_hash": "52f4c6fbf8453de1305c467ca9f02000ea5d506040295a99460a5e549bc8d2b0",
+			"tick": 99
 		}
 	],
 	"role": "a",

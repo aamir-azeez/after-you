@@ -85,7 +85,7 @@ func _replay(key: String, data: Dictionary) -> void:
 	var world := _world(key)
 	var lift := clampf(float(data.get("lift", 0.0)), 0.0, 1.0)
 	var from: Vector3 = world.camera_from()
-	_check(from == ViewFit.camera_from(world.dressing) and from != ViewFit.CAMERA_FROM, "%s: the level's own angle" % key)
+	_check(from == ViewFit.camera_from(world.dressing) and (from != ViewFit.CAMERA_FROM) == data.has("from"), "%s: the level's own angle only when its data sets one" % key)
 	var seen := {"angle": true, "low": INF, "high": -INF, "left": INF, "right": -INF, "lag": 0.0}
 	var memory := str(level.stages[best].first_player_slot)
 	_memory_moves(key, level, best, evidence, func(state: Dictionary, live: String) -> void:

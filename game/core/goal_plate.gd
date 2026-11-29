@@ -22,6 +22,17 @@ static func half_cm(radius_cm: int) -> Vector2i:
 	var scale := float(radius_cm) / _reach()
 	return Vector2i(roundi(UNIT.x * scale), roundi(UNIT.y * scale))
 
+## `goal` (a stage's goal marker) made a plate goal: its radius MIN_RADIUS_CM at
+## least, "plate" and the plate's whole half extents (plate_cm) written in. One
+## place for every catalog that writes its goal by hand; a puzzle block's goal
+## (core/blocks/stage_blocks.gd) writes the same fields itself.
+static func plated(goal: Dictionary) -> Dictionary:
+	goal["radius_cm"] = maxi(int(goal.radius_cm), MIN_RADIUS_CM)
+	goal["plate"] = true
+	var plate := half_cm(int(goal.radius_cm))
+	goal["plate_cm"] = [plate.x, plate.y]
+	return goal
+
 ## How far from its centre the unit-proportioned squircle of reach 1 scale reaches.
 static func _reach() -> float:
 	var reach := 0.0

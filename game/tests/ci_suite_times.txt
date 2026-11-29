@@ -36,7 +36,6 @@ changelog 0
 chapter_access 4
 chapter_controls 5
 chapter_descriptors 3
-chapter_exit 45
 chapter_footsteps 6
 chapter_loading_card 18
 chapter_manifest 6

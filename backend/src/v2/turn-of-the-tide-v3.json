@@ -4,9 +4,9 @@
 			"id": "spout-lip",
 			"owner_slot": "p1",
 			"rect_cm": [
-				552,
+				616,
 				256,
-				672,
+				736,
 				320
 			],
 			"surface_id": "aq-span"
@@ -20,7 +20,7 @@
 			"rect_cm": [
 				-128,
 				288,
-				0,
+				64,
 				416
 			],
 			"to_surface": "m-beach"
@@ -32,7 +32,7 @@
 			"rect_cm": [
 				-128,
 				-64,
-				0,
+				64,
 				64
 			],
 			"to_surface": "m-terrace"
@@ -44,7 +44,7 @@
 			"rect_cm": [
 				-128,
 				-416,
-				0,
+				64,
 				-288
 			],
 			"to_surface": "m-quay"
@@ -54,9 +54,9 @@
 			"height_cm": 48,
 			"id": "stones-2",
 			"rect_cm": [
-				384,
+				448,
 				-64,
-				576,
+				640,
 				64
 			],
 			"to_surface": "e-terrace-west"
@@ -66,9 +66,9 @@
 			"height_cm": 96,
 			"id": "jetty-2",
 			"rect_cm": [
-				384,
+				448,
 				-416,
-				576,
+				640,
 				-288
 			],
 			"to_surface": "e-quay"
@@ -78,9 +78,9 @@
 			"height_cm": 48,
 			"id": "lock-west",
 			"rect_cm": [
-				768,
-				-64,
 				832,
+				-64,
+				992,
 				64
 			],
 			"to_surface": "lock-chamber"
@@ -90,9 +90,9 @@
 			"height_cm": 48,
 			"id": "lock-east",
 			"rect_cm": [
-				928,
+				1088,
 				-64,
-				992,
+				1248,
 				64
 			],
 			"to_surface": "e-terrace-east"
@@ -102,9 +102,9 @@
 			"height_cm": 0,
 			"id": "slipway",
 			"rect_cm": [
-				1152,
+				1408,
 				288,
-				1344,
+				1600,
 				416
 			],
 			"to_surface": "r-beach"
@@ -114,9 +114,9 @@
 			"height_cm": 48,
 			"id": "stones-3",
 			"rect_cm": [
-				1152,
+				1408,
 				-64,
-				1344,
+				1600,
 				64
 			],
 			"to_surface": "r-terrace"
@@ -126,9 +126,9 @@
 			"height_cm": 96,
 			"id": "jetty-3",
 			"rect_cm": [
-				1152,
+				1408,
 				-416,
-				1344,
+				1600,
 				-288
 			],
 			"to_surface": "r-quay"
@@ -138,9 +138,9 @@
 			"height_cm": 96,
 			"id": "quay-step",
 			"rect_cm": [
-				32,
-				-544,
 				96,
+				-544,
+				160,
 				-480
 			],
 			"to_surface": "quay-step"
@@ -150,9 +150,9 @@
 			"height_cm": 96,
 			"id": "wheel-step",
 			"rect_cm": [
-				160,
-				-544,
 				224,
+				-544,
+				288,
 				-480
 			],
 			"to_surface": "wheel-step"
@@ -162,9 +162,9 @@
 			"height_cm": 96,
 			"id": "bollard-step",
 			"rect_cm": [
-				288,
-				-544,
 				352,
+				-544,
+				416,
 				-480
 			],
 			"to_surface": "bollard-step"
@@ -174,9 +174,9 @@
 			"height_cm": 0,
 			"id": "towpath",
 			"rect_cm": [
-				192,
+				256,
 				368,
-				576,
+				640,
 				448
 			],
 			"to_surface": "e-beach"
@@ -186,7 +186,7 @@
 			"height_cm": 96,
 			"id": "boom-jetty",
 			"rect_cm": [
-				-704,
+				-896,
 				-416,
 				-512,
 				-288
@@ -198,7 +198,7 @@
 			"height_cm": 48,
 			"id": "sea-gate-in",
 			"rect_cm": [
-				-576,
+				-672,
 				-64,
 				-512,
 				64
@@ -210,9 +210,9 @@
 			"height_cm": 48,
 			"id": "sea-gate-out",
 			"rect_cm": [
-				-704,
+				-896,
 				-64,
-				-640,
+				-736,
 				64
 			],
 			"to_surface": "mole-terrace"
@@ -222,7 +222,7 @@
 			"height_cm": 0,
 			"id": "punt-ferry",
 			"rect_cm": [
-				-704,
+				-896,
 				288,
 				-512,
 				416
@@ -234,9 +234,9 @@
 			"height_cm": 48,
 			"id": "race-stage",
 			"rect_cm": [
-				192,
-				-192,
 				256,
+				-192,
+				320,
 				-128
 			],
 			"to_surface": "race-stage"
@@ -333,9 +333,9 @@
 			"height_cm": 0,
 			"id": "spout",
 			"rect_cm": [
-				600,
+				664,
 				268,
-				648,
+				712,
 				308
 			],
 			"requires_lever": "sluice",
@@ -348,9 +348,9 @@
 			"height_cm": 0,
 			"id": "mole-beach",
 			"rect_cm": [
-				-960,
+				-1152,
 				224,
-				-704,
+				-896,
 				480
 			]
 		},
@@ -358,9 +358,9 @@
 			"height_cm": 48,
 			"id": "mole-terrace",
 			"rect_cm": [
-				-960,
+				-1152,
 				-128,
-				-704,
+				-896,
 				128
 			]
 		},
@@ -368,9 +368,9 @@
 			"height_cm": 96,
 			"id": "mole-quay",
 			"rect_cm": [
-				-960,
+				-1152,
 				-480,
-				-704,
+				-896,
 				-224
 			]
 		},
@@ -378,9 +378,9 @@
 			"height_cm": 48,
 			"id": "sea-chamber",
 			"rect_cm": [
-				-640,
+				-736,
 				-96,
-				-576,
+				-672,
 				96
 			]
 		},
@@ -418,9 +418,9 @@
 			"height_cm": 0,
 			"id": "m-beach",
 			"rect_cm": [
-				0,
+				64,
 				224,
-				192,
+				256,
 				480
 			]
 		},
@@ -428,9 +428,9 @@
 			"height_cm": 48,
 			"id": "m-terrace",
 			"rect_cm": [
-				0,
+				64,
 				-128,
-				384,
+				448,
 				128
 			]
 		},
@@ -438,9 +438,9 @@
 			"height_cm": 96,
 			"id": "m-quay",
 			"rect_cm": [
-				0,
+				64,
 				-480,
-				384,
+				448,
 				-224
 			]
 		},
@@ -448,9 +448,9 @@
 			"height_cm": 48,
 			"id": "aq-feeder",
 			"rect_cm": [
-				288,
-				128,
 				352,
+				128,
+				416,
 				320
 			]
 		},
@@ -458,9 +458,9 @@
 			"height_cm": 48,
 			"id": "aq-span",
 			"rect_cm": [
-				288,
+				352,
 				256,
-				672,
+				736,
 				320
 			]
 		},
@@ -468,9 +468,9 @@
 			"height_cm": 0,
 			"id": "e-beach",
 			"rect_cm": [
-				576,
+				640,
 				224,
-				1152,
+				1408,
 				480
 			]
 		},
@@ -478,9 +478,9 @@
 			"height_cm": 48,
 			"id": "e-terrace-west",
 			"rect_cm": [
-				576,
+				640,
 				-128,
-				768,
+				832,
 				128
 			]
 		},
@@ -488,9 +488,9 @@
 			"height_cm": 48,
 			"id": "lock-chamber",
 			"rect_cm": [
-				832,
+				992,
 				-96,
-				928,
+				1088,
 				96
 			]
 		},
@@ -498,9 +498,9 @@
 			"height_cm": 48,
 			"id": "e-terrace-east",
 			"rect_cm": [
-				992,
+				1248,
 				-128,
-				1152,
+				1408,
 				128
 			]
 		},
@@ -508,9 +508,9 @@
 			"height_cm": 96,
 			"id": "e-quay",
 			"rect_cm": [
-				576,
+				640,
 				-480,
-				1152,
+				1408,
 				-224
 			]
 		},
@@ -518,9 +518,9 @@
 			"height_cm": 0,
 			"id": "r-beach",
 			"rect_cm": [
-				1344,
+				1600,
 				224,
-				1728,
+				1984,
 				480
 			]
 		},
@@ -528,9 +528,9 @@
 			"height_cm": 48,
 			"id": "r-terrace",
 			"rect_cm": [
-				1344,
+				1600,
 				-128,
-				1728,
+				1984,
 				128
 			]
 		},
@@ -538,9 +538,9 @@
 			"height_cm": 96,
 			"id": "r-quay",
 			"rect_cm": [
-				1344,
+				1600,
 				-480,
-				1728,
+				1984,
 				-224
 			]
 		}
@@ -559,7 +559,7 @@
 					"initial": "low",
 					"kind": "selector",
 					"position_cm": [
-						192,
+						256,
 						-352
 					],
 					"radius_cm": 28,
@@ -580,7 +580,7 @@
 					"initial": "stowed",
 					"kind": "selector",
 					"position_cm": [
-						624,
+						688,
 						-448
 					],
 					"radius_cm": 28,
@@ -600,7 +600,7 @@
 					"initial": "west",
 					"kind": "selector",
 					"position_cm": [
-						880,
+						1040,
 						48
 					],
 					"radius_cm": 28,
@@ -790,11 +790,16 @@
 				"height_cm": 48,
 				"id": "harbour-bell",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
-					1440,
+					1746,
 					0
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "r-terrace"
 			},
 			"goal_policy": {
@@ -807,7 +812,7 @@
 					"height_cm": 48,
 					"id": "sluice",
 					"position_cm": [
-						704,
+						768,
 						96
 					],
 					"radius_cm": 28,
@@ -821,7 +826,7 @@
 					"height_cm": 96,
 					"id": "line",
 					"position_cm": [
-						1024,
+						1280,
 						-448
 					],
 					"radius_cm": 28,
@@ -835,7 +840,7 @@
 					"height_cm": 96,
 					"id": "gangway",
 					"position_cm": [
-						1104,
+						1360,
 						-352
 					],
 					"radius_cm": 28,
@@ -849,7 +854,7 @@
 					"height_cm": 48,
 					"id": "stone-bar",
 					"position_cm": [
-						1370,
+						1626,
 						96
 					],
 					"radius_cm": 28,
@@ -865,7 +870,7 @@
 					"height_cm": 96,
 					"id": "wheel-step-pad",
 					"position_cm": [
-						192,
+						256,
 						-512
 					],
 					"radius_cm": 20,
@@ -875,7 +880,7 @@
 					"height_cm": 96,
 					"id": "quay-step-pad",
 					"position_cm": [
-						64,
+						128,
 						-512
 					],
 					"radius_cm": 20,
@@ -885,7 +890,7 @@
 					"height_cm": 96,
 					"id": "bollard-pad",
 					"position_cm": [
-						320,
+						384,
 						-512
 					],
 					"radius_cm": 20,
@@ -895,11 +900,11 @@
 			"receiver_action_ticks": 4,
 			"receiver_route_cm": [
 				[
-					1344,
+					1600,
 					-352
 				],
 				[
-					1440,
+					1700,
 					0
 				]
 			],
@@ -911,15 +916,15 @@
 						"receiver_action_ticks": 2,
 						"receiver_route_cm": [
 							[
-								320,
+								384,
 								128
 							],
 							[
-								1344,
+								1600,
 								352
 							],
 							[
-								1440,
+								1700,
 								0
 							]
 						]
@@ -930,15 +935,15 @@
 						"receiver_action_ticks": 4,
 						"receiver_route_cm": [
 							[
-								832,
+								992,
 								0
 							],
 							[
-								880,
+								1040,
 								48
 							],
 							[
-								1440,
+								1700,
 								0
 							]
 						]
@@ -949,11 +954,11 @@
 						"receiver_action_ticks": 4,
 						"receiver_route_cm": [
 							[
-								1344,
+								1600,
 								-352
 							],
 							[
-								1440,
+								1700,
 								0
 							]
 						]
@@ -973,7 +978,7 @@
 					"initial": "low",
 					"kind": "selector",
 					"position_cm": [
-						192,
+						256,
 						-352
 					],
 					"radius_cm": 28,
@@ -994,7 +999,7 @@
 					"initial": "west",
 					"kind": "selector",
 					"position_cm": [
-						880,
+						1040,
 						48
 					],
 					"radius_cm": 28,
@@ -1010,7 +1015,7 @@
 					"initial": "half",
 					"kind": "selector",
 					"position_cm": [
-						-608,
+						-704,
 						48
 					],
 					"radius_cm": 28,
@@ -1507,11 +1512,16 @@
 				"height_cm": 48,
 				"id": "harbour-lantern",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
-					-832,
+					-1072,
 					0
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "mole-terrace"
 			},
 			"goal_policy": {
@@ -1564,7 +1574,7 @@
 					"height_cm": 48,
 					"id": "punt-line",
 					"position_cm": [
-						224,
+						288,
 						-160
 					],
 					"radius_cm": 28,
@@ -1574,7 +1584,7 @@
 					"height_cm": 96,
 					"id": "boom-pin",
 					"position_cm": [
-						64,
+						128,
 						-512
 					],
 					"radius_cm": 28,
@@ -1584,7 +1594,7 @@
 					"height_cm": 48,
 					"id": "sea-key",
 					"position_cm": [
-						-768,
+						-960,
 						80
 					],
 					"radius_cm": 28,
@@ -1630,11 +1640,11 @@
 			"receiver_action_ticks": 14,
 			"receiver_route_cm": [
 				[
-					320,
+					384,
 					-512
 				],
 				[
-					192,
+					256,
 					-352
 				],
 				[
@@ -1642,15 +1652,15 @@
 					0
 				],
 				[
-					192,
+					256,
 					-352
 				],
 				[
-					-608,
+					-704,
 					48
 				],
 				[
-					-832,
+					-1028,
 					0
 				]
 			],
@@ -1662,11 +1672,11 @@
 						"receiver_action_ticks": 26,
 						"receiver_route_cm": [
 							[
-								64,
+								128,
 								-512
 							],
 							[
-								192,
+								256,
 								-352
 							],
 							[
@@ -1674,15 +1684,15 @@
 								-352
 							],
 							[
-								192,
+								256,
 								-352
 							],
 							[
-								-864,
+								-1056,
 								-128
 							],
 							[
-								-832,
+								-1028,
 								0
 							]
 						]
@@ -1693,11 +1703,11 @@
 						"receiver_action_ticks": 14,
 						"receiver_route_cm": [
 							[
-								320,
+								384,
 								-512
 							],
 							[
-								192,
+								256,
 								-352
 							],
 							[
@@ -1705,15 +1715,15 @@
 								0
 							],
 							[
-								192,
+								256,
 								-352
 							],
 							[
-								-608,
+								-704,
 								48
 							],
 							[
-								-832,
+								-1028,
 								0
 							]
 						]
@@ -1724,35 +1734,35 @@
 						"receiver_action_ticks": 10,
 						"receiver_route_cm": [
 							[
-								192,
+								256,
 								-352
 							],
 							[
-								120,
+								184,
 								-128
 							],
 							[
-								208,
+								272,
 								-144
 							],
 							[
-								120,
+								184,
 								-128
 							],
 							[
-								192,
+								256,
 								-352
 							],
 							[
-								-704,
+								-896,
 								352
 							],
 							[
-								-864,
+								-1056,
 								128
 							],
 							[
-								-832,
+								-1028,
 								0
 							]
 						]
@@ -1799,9 +1809,9 @@
 			"from_surface": "m-terrace",
 			"id": "mill-steps",
 			"rect_cm": [
-				48,
+				112,
 				128,
-				144,
+				208,
 				224
 			],
 			"to_height_cm": 0,
@@ -1813,9 +1823,9 @@
 			"from_surface": "m-quay",
 			"id": "mill-ladder",
 			"rect_cm": [
-				48,
+				112,
 				-224,
-				144,
+				208,
 				-128
 			],
 			"to_height_cm": 48,
@@ -1827,9 +1837,9 @@
 			"from_surface": "e-quay",
 			"id": "east-steps",
 			"rect_cm": [
-				672,
+				736,
 				-224,
-				768,
+				832,
 				-128
 			],
 			"to_height_cm": 48,
@@ -1841,9 +1851,9 @@
 			"from_surface": "e-terrace-west",
 			"id": "boathouse-steps",
 			"rect_cm": [
-				640,
+				704,
 				128,
-				736,
+				800,
 				224
 			],
 			"to_height_cm": 0,
@@ -1855,9 +1865,9 @@
 			"from_surface": "r-terrace",
 			"id": "rock-steps-low",
 			"rect_cm": [
-				1392,
+				1648,
 				128,
-				1488,
+				1744,
 				224
 			],
 			"to_height_cm": 0,
@@ -1869,9 +1879,9 @@
 			"from_surface": "r-quay",
 			"id": "rock-steps-high",
 			"rect_cm": [
-				1392,
+				1648,
 				-224,
-				1488,
+				1744,
 				-128
 			],
 			"to_height_cm": 48,
@@ -1883,9 +1893,9 @@
 			"from_surface": "mole-quay",
 			"id": "mole-steps",
 			"rect_cm": [
-				-912,
+				-1104,
 				-224,
-				-816,
+				-1008,
 				-128
 			],
 			"to_height_cm": 48,
@@ -1897,9 +1907,9 @@
 			"from_surface": "mole-terrace",
 			"id": "mole-slip",
 			"rect_cm": [
-				-912,
+				-1104,
 				128,
-				-816,
+				-1008,
 				224
 			],
 			"to_height_cm": 0,

@@ -18,16 +18,16 @@ import rollingV2Initial from "./rolling-home-v2-initial.json";
 import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
 
-export const HIGH_AND_LOW_HASH = "3b6576badcdd214630373a0f51040706e014845d9b8bc17483bd887f04a9ff40";
-export const ROLLING_HOME_HASH = "3362e8afd9fb3504868ab4b8b436050f62fe601e5c7ff8fea995424064f2dbff";
-export const HOUSE_HASH = "f14fb0abf330fa46afdb61078a8e8e99cee4cc2ade845304508cc90b05d27995";
-export const WISHING_WELL_HASH = "14cfffbdd9b23cee06056548f29bbae7f1e95c348315ff3ff0098b7190ee5f3e";
-export const HIGH_AND_LOW_V2_HASH = "79593b0e7e0b2a8fb055643dafb74734e332d26c8814e33415e233d186e80a58";
-export const ROLLING_HOME_V2_HASH = "6d8c6e7f2cdf75cabc49b48d9e72451f7f7b12c1c3cb13f6d00e489ff34f51b8";
-export const HOUSE_V2_HASH = "f3df2ecdb01a9b02ce3a3dfd4f3ba649d061ff7cfbf1f184ee312d4ea4202270";
+export const HIGH_AND_LOW_HASH = "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f";
+export const ROLLING_HOME_HASH = "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3";
+export const HOUSE_HASH = "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac";
+export const WISHING_WELL_HASH = "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06";
+export const HIGH_AND_LOW_V2_HASH = "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22";
+export const ROLLING_HOME_V2_HASH = "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868";
+export const HOUSE_V2_HASH = "713a33b8bbf1dc83693610b4110022761fafe3ea8bdcd8aeb9a32f050174dd2a";
 
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
-type Marker = { id: string; position_cm: number[]; surface_id: string; radius_cm: number; owner_slot?: string; prop_id?: string };
+type Marker = { id: string; position_cm: number[]; surface_id: string; radius_cm: number; owner_slot?: string; prop_id?: string; plate?: boolean; plate_cm?: number[] };
 type Definition = {
   id: string; version: number; simulation_version: number; premium: boolean; turn_limits?: unknown; islands: Surface[]; bridges: Surface[]; stairs: Surface[];
   props: (Marker & { kind: string })[];
@@ -41,6 +41,15 @@ function inside(p: Record<string, unknown>, marker: Marker, radius = marker.radi
   return p.surface_id === marker.surface_id && (Number(p.x) - marker.position_cm[0]) ** 2 + (Number(p.z) - marker.position_cm[1]) ** 2 <= radius ** 2;
 }
 
+/** A player at the stage goal: inside its radius, or on its own half (p0 west, p1 east) of the goal's squircle plate
+ * (|x/a|^4 + |z/b|^4 <= 1, whole centimetres, a and b in plate_cm) when the goal counts one (the client's core/goal_plate.gd). */
+function atGoal(p: Record<string, unknown>, goal: Marker, slot: string): boolean {
+  if (!goal.plate) return inside(p, goal);
+  const dx = Number(p.x) - goal.position_cm[0], dz = Number(p.z) - goal.position_cm[1];
+  if (slot === "p0" ? dx > 0 : dx < 0) return false;
+  const a4 = BigInt(goal.plate_cm![0]) ** 4n, b4 = BigInt(goal.plate_cm![1]) ** 4n;
+  return p.surface_id === goal.surface_id && BigInt(dx) ** 4n * b4 + BigInt(dz) ** 4n * a4 <= a4 * b4;
+}
 
 /** One bounded structural adapter for the shared native physical simulation.
  * Proof bytes are retained for native deterministic replay; the server does not simulate physics. */
@@ -76,7 +85,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
     for (const [slot, value] of Object.entries(players)) { exact(object(value), ["x", "z", "height", "surface_id"]); surfacePosition(value, slot); }
     const first = object(players[stage.first_player_slot]), second = object(players[stage.first_player_slot === "p0" ? "p1" : "p0"]);
     // A pushed ball reaches its cradle before the player behind it does.
-    if (stage.goal_policy.kind !== "ball_home") need(inside(second, stage.goal), "checkpoint_goal_mismatch");
+    if (stage.goal_policy.kind !== "ball_home") need(atGoal(second, stage.goal, stage.first_player_slot === "p0" ? "p1" : "p0"), "checkpoint_goal_mismatch");
     if (stage.source_policy.kind === "hold_switch") {
       // Open controls (12): the pad holds for either player.
       const pad = stage.pressure_pads.find(pad => pad.id === stage.source_policy.pad_id)!;
@@ -139,7 +148,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
     for (const [slot, player] of Object.entries(players)) { exact(object(player), ["x", "z", "height", "surface_id"]); onSurface(player, routes, slot); }
     const props = object(mechanisms.props); exact(props, definition.props.map(prop => prop.id));
     const ball = sharedBall(pinned), home = ball && stage.goal_policy.kind === "ball_home";
-    need((stage.goal_policy.kind === "ring" || home) && openStageEnds(slot => home ? object(players[slot]).surface_id === stage.goal.surface_id : inside(object(players[slot]), stage.goal), true), "checkpoint_goal_mismatch");
+    need((stage.goal_policy.kind === "ring" || home) && openStageEnds(slot => home ? object(players[slot]).surface_id === stage.goal.surface_id : atGoal(object(players[slot]), stage.goal, slot), true), "checkpoint_goal_mismatch");
     need(ball || definition.props.length === 0, "checkpoint_prop_mismatch");
     if (ball) {
       const problem = openBallProblem(props, object(prior.props), definition.props, stage, value => {

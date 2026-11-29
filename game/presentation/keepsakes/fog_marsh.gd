@@ -48,13 +48,11 @@ const MIST: Array = [[Vector3(-0.55, 0, -0.75), Vector2(1.0, 0.6)], [Vector3(0.5
 	[Vector3(0.48, 0, 0.45), Vector2(0.8, 0.5)]]
 ## Where the mist gathers as it rolls back: toward the far bank.
 const ROLLED := Vector3(0, 0, -0.95)
-const ROLLED_SIZE := Vector3(0.5, 1.0, 0.3)
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	for part: String in ["marsh_pond", "marsh_walk", "marsh_post"]: Models.still(MODEL, part, COLORS, root)
 	var glass := Models.moving(MODEL, "marsh_glass", COLORS, root)
-	var frog := _on_pond(root, "marsh_frog", "Frog")
-	var parts := {"glass": glass, "frog": frog, "fog": _mist(root), "glass_look": glass.material_override}
+	var parts := {"glass": glass, "frog": _frog(root), "fog": _mist(root), "glass_look": glass.material_override}
 	if state.get("together", false):
 		parts.raft = _on_pond(root, "marsh_raft", "Raft")
 	if state.get("hard", false):
@@ -73,7 +71,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		parts.top = moon
 	return parts
 
-## A piece out on the pond (the frog, the raft), held from the pond's middle
+## A piece out on the pond (the raft), held from the pond's middle
 ## as the mist is, so it moves as the pond's own: its play moves it by how far
 ## it goes from where it was modelled.
 func _on_pond(root: Node3D, part: String, label: String) -> Node3D:
@@ -81,17 +79,27 @@ func _on_pond(root: Node3D, part: String, label: String) -> Node3D:
 	Models.moving(MODEL, part, COLORS, pivot).position -= POND
 	return pivot
 
+## The frog: held from the pond's middle as the others are, so its hops move
+## it as the pond's own, and it turns on the spot round its own middle: a
+## child "Turn" pivot at the frog's middle, which the play turns.
+func _frog(root: Node3D) -> Node3D:
+	var pivot := P.pivot(root, POND, "Frog")
+	var turn := P.pivot(pivot, FROG - POND, "Turn")
+	Models.moving(MODEL, "marsh_frog", COLORS, turn).position -= FROG
+	return pivot
+
 ## The mist: long flat blots of the marsh's own haze lying low over the water,
 ## in its look (kit/fog.gd COLOR), one mesh. It moves as one from the pond's
-## middle.
-func _mist(root: Node3D) -> Node3D:
-	var mist := P.pivot(root, POND, "Mist")
+## middle; its blots sit at the pond's middle and it fades by its own
+## transparency (no look copies, no scale).
+func _mist(root: Node3D) -> MeshInstance3D:
 	var blots: Array = []
 	for index in range(MIST.size()):
 		var blot: Array = MIST[index]
 		var layer: float = Fog.LAYERS[index % Fog.LAYERS.size()]
 		blots.append([(blot[0] as Vector3) - POND + Vector3(0, WATER + layer, 0), blot[1], "up"])
-	SoftMist.build(blots, Fog.COLOR, mist)
+	var mist := SoftMist.build(blots, Fog.COLOR, root)
+	mist.position = POND
 	return mist
 
 func base_time() -> float:
@@ -100,37 +108,36 @@ func base_time() -> float:
 func upgrade_time(_beat: String) -> float:
 	return 0.6
 
-## The pip's walk out along the planks and back to the grass, each piece
-## [callable, seconds, hop].
-static func walk(from: Vector3) -> Array:
-	return [[func(t: float) -> Vector3: return from.lerp(FOOT, t), 0.2, false], [Anim.hop_leg(FOOT, ON_DECK, 0.12), 0.3, true],
-		[func(t: float) -> Vector3: return ON_DECK.lerp(OUT, t), 0.75, false], [func(_t: float) -> Vector3: return OUT, 1.05, false],
-		[func(t: float) -> Vector3: return OUT.lerp(ON_DECK, t), 0.7, false], [Anim.hop_leg(ON_DECK, FOOT, 0.12), 0.3, true]]
-
 func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) -> void:
 	var sounds: Dictionary = state.get("sounds", {})
 	match beat:
 		"base":
-			var t := 0.0
-			for leg: Array in walk(anim.rider_from):
-				anim.carry(leg[0], t, leg[1])
-				if leg[2]: anim.rider_call(&"play_hop", [leg[1], Anim.HOP_CONTACT], t)
-				t += float(leg[1])
+			# The pip steps out along the planks, waits at the end and steps back.
+			var t: float = anim.walk_to(anim.rider_from, FOOT, 0.0, 0.2)
+			t = anim.hop_steps([FOOT, ON_DECK], t, 0.3, 0.12)
+			t = anim.walk_to(ON_DECK, OUT, t, 0.75)
+			t = anim.walk_to(OUT, ON_DECK, t + 1.05, 0.7)
+			anim.hop_steps([ON_DECK, FOOT], t, 0.3, 0.12)
+			# The pip stays put at the end of the planks while the lantern lights.
+			anim.carry(func(_t: float) -> Vector3: return OUT, 1.25, 1.05)
 			# The lantern lights as the pip nears the end, and its light glows round it.
 			anim.set_at(parts.glass, "material_override", P.glow(P.LAMP, 2.4), 1.0)
 			var glow: MeshInstance3D = anim.spawn(anim.fx, SoftMist.cluster([[Vector3.ZERO, Vector2(1.3, 1.3), "front"]]), SoftMist.look(Color(1.0, 0.85, 0.5, 0.55), false, true), LAMP)
 			anim.set_at(glow, "visible", true, 1.0)
 			anim.sound(str(sounds.get("base", "")), 1.0)
 			# The mist rolls back off the water to the far bank.
-			var mist: Node3D = parts.fog
+			var mist: MeshInstance3D = parts.fog
 			anim.move(mist, "position", ROLLED, 1.1, 0.9, Tween.TRANS_QUAD, Tween.EASE_OUT)
-			anim.move(mist, "scale", ROLLED_SIZE, 1.1, 0.9, Tween.TRANS_QUAD, Tween.EASE_OUT)
-			# The frog hops onto a lily pad, and home again as the mist comes back.
-			anim.path(parts.frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * u + Vector3(0, sin(u * PI) * 0.3, 0), 1.9, 0.45)
+			anim.move(mist, "transparency", 1.0, 1.1, 0.9, Tween.TRANS_QUAD, Tween.EASE_OUT)
+			# The frog turns to face the lily pad, then hops onto it, and home again as the mist comes back.
+			var frog: Node3D = parts.frog
+			anim.move(frog.get_node("Turn"), "rotation:y", atan2(PAD.x - FROG.x, PAD.z - FROG.z), 1.6, 0.3)
+			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * u + Vector3(0, sin(u * PI) * 0.3, 0), 1.9, 0.45)
 			anim.sound("drip", 2.3)
 			anim.move(mist, "position", POND, 2.45, 0.95)
-			anim.move(mist, "scale", Vector3.ONE, 2.45, 0.95)
-			anim.path(parts.frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * (1.0 - u) + Vector3(0, sin(u * PI) * 0.25, 0), 2.95, 0.4)
+			anim.move(mist, "transparency", 0.0, 2.45, 0.95)
+			anim.move(frog.get_node("Turn"), "rotation:y", atan2(FROG.x - PAD.x, FROG.z - PAD.z), 2.65, 0.3)
+			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * (1.0 - u) + Vector3(0, sin(u * PI) * 0.25, 0), 2.95, 0.4)
 			anim.set_at(glow, "visible", false, 3.2)
 			anim.set_at(parts.glass, "material_override", parts.glass_look, 3.2)
 		"together":

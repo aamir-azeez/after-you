@@ -86,7 +86,8 @@ async function closing(index: number, previous: Rec, turns: Rec[]): Promise<Rec>
   const stage = stages()[index], { proof: _p, a_recording_hash: _a, b_recording_hash: _b, next_first_slot: _n, ...end } = structuredClone((index % 2 ? slackEnd : setEnd) as Rec); void _p; void _a; void _b; void _n;
   const own = (values: Rec, ids: string[]) => Object.fromEntries(Object.entries(values).filter(([id]) => ids.includes(id)));
   // Both pips where the fixture's goal pip ended (a stage may start with either pip).
-  const goal = end.players[(index % 2 ? slackA : setA).player_slot === "p0" ? "p1" : "p0"];
+  // On the middle line of the stage's plate goal, which is both pips' half (Tide@3: the harbour bell, then its lantern).
+  const goal = { ...end.players[(index % 2 ? slackA : setA).player_slot === "p0" ? "p1" : "p0"], x: index % 2 ? -1072 : 1746, z: 0 };
   return sealed({ ...end, schema_version: 9, next_first_slot: turns.at(-1)!.player_slot === "p0" ? "p1" : "p0",
     level_version: FIVE.level_version, definition_hash: FIVE.definition_hash, stage_index: index + 1, completed_stage_id: stage.id,
     next_stage_id: stages()[index + 1]?.id ?? "", previous_checkpoint_hash: previous.checkpoint_hash, turn_hashes: turns.map(t => t.recording_hash), players: { p0: { ...goal }, p1: { ...goal } },

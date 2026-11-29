@@ -51,15 +51,57 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 ## Turns a stage may take: ten on the first four, twenty on the last two.
 const CAPS := {"borrowed-light": 10, "missing-piece": 10, "two-promises": 10, "after-the-first-bell": 10, "what-carried-you": 20, "a-welcome-left-on": 20}
 ## The light's plane, over every isle.
-const BOUNDS := [-900, -560, 900, 560]
+const BOUNDS := [-900, -660, 1100, 660]
 const LENS := "lens"
 
 static func definition() -> Dictionary:
 	return PiecesRules.pin(StageBlocks.expand(source()), CAPS)
 
+## The isles spread out (2026-11-28): a bridge that light holds up hangs slack
+## while it is shut, and 90 to 110 cm gaps left it too short to read, so every
+## bridge spans at least 160 cm (192 on the court's four, 190 to Rest Rock).
+## The north and south isles moved 80 cm out, Rest Rock 100 cm and the tower
+## 180 cm east; everything laid on a moved isle (spots, lamps, mirrors,
+## receivers, pads, goals and walks, found by where each stands) moved with it,
+## so every beam still runs along its row or column.
+const ISLES := {"north": [-250, -580, 150, -320], "south": [-250, 320, 150, 580], "rest-rock": [340, -100, 440, 100], "tower": [630, -180, 1030, 180]}
+const SPANS := {"court-north": [-100, -320, 0, -130], "court-south": [-100, 130, 0, 320], "court-rest": [150, -50, 340, 50], "rest-tower": [440, -50, 630, 50]}
+
+## Where a point laid for the first spread's isles moves to.
+static func _moved(at: Array) -> Array:
+	var x := int(at[0])
+	var z := int(at[1])
+	if z < -240: return [x, z - 80]
+	if z > 240: return [x, z + 80]
+	if x >= 450: return [x + 180, z]
+	if x >= 240: return [x + 100, z]
+	return [x, z]
+
+## Every `at`, `position_cm` and walk point under `node`.
+static func _spread(node: Variant) -> void:
+	if node is Array:
+		for item: Variant in node: _spread(item)
+	elif node is Dictionary:
+		for key: String in node:
+			var value: Variant = node[key]
+			if key in ["at", "position_cm"] and value is Array and value.size() == 2 and value[0] is int: node[key] = _moved(value)
+			elif key == "receiver_route_cm":
+				for index in range(value.size()): value[index] = _moved(value[index])
+			else: _spread(value)
+
 static func source() -> Dictionary:
+	var level := _source()
+	for island: Dictionary in level.islands:
+		if ISLES.has(island.id): island.rect_cm = ISLES[island.id].duplicate()
+	for bridge: Dictionary in level.bridges:
+		if SPANS.has(bridge.id): bridge.rect_cm = SPANS[bridge.id].duplicate()
+	for spot: Dictionary in level.item_spots: _spread(spot)
+	_spread(level.stages)
+	return level
+
+static func _source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "sleeping-lighthouse", "version": 3, "premium": true, "closing_ticks": 30,
-		"turn_limits": {"a_ticks":2550,"b_ticks":2550},
+		"turn_limits": {"a_ticks":2700,"b_ticks":2700},
 		"starts": {"p0": {"position_cm": [-760, 0], "height_cm": 0, "surface_id": "harbour"}, "p1": {"position_cm": [-520, 80], "height_cm": 0, "surface_id": "harbour"}},
 		"props": [], "drops": [], "stairs": [],
 		# Away until the lens appears on the north isle.

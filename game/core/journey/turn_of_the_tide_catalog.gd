@@ -16,6 +16,8 @@ extends RefCounted
 ## terraces' height: at half tide the water stands just under them and they
 ## open; at high tide it covers them; at low tide it has fallen away and they
 ## stand too tall to step on (stage_catalog.gd tall_stones, every version).
+const GoalPlate = preload("res://core/goal_plate.gd")
+
 const LOW_TIDE := {"control_id": "tide", "value": "low"}
 const TALL_STONES := {"stones-1": LOW_TIDE, "stones-2": LOW_TIDE, "stones-3": LOW_TIDE}
 
@@ -79,9 +81,9 @@ static func _lock() -> Dictionary:
 	return _selector("lock",[880,48],"lock-chamber",48,"p1",["west","east"],"west")
 
 static func _set_the_tide() -> Dictionary:
-	var low: Dictionary={"id":"low","pad_id":"wheel-step-pad","receiver_route_cm":[[320,128],[1344,352],[1440,0]],"receiver_action_ticks":2}
-	var half: Dictionary={"id":"half","pad_id":"quay-step-pad","receiver_route_cm":[[832,0],[880,48],[1440,0]],"receiver_action_ticks":4}
-	var high: Dictionary={"id":"high","pad_id":"bollard-pad","receiver_route_cm":[[1344,-352],[1440,0]],"receiver_action_ticks":4}
+	var low: Dictionary={"id":"low","pad_id":"wheel-step-pad","receiver_route_cm":[[320,128],[1344,352],[1444,0]],"receiver_action_ticks":2}
+	var half: Dictionary={"id":"half","pad_id":"quay-step-pad","receiver_route_cm":[[832,0],[880,48],[1444,0]],"receiver_action_ticks":4}
+	var high: Dictionary={"id":"high","pad_id":"bollard-pad","receiver_route_cm":[[1344,-352],[1444,0]],"receiver_action_ticks":4}
 	return {"id":"set-the-tide","version":1,"title":"Set the Tide","first_player_slot":"p0","kind":"choice_pad","ball_pads":[],
 		"controls":[_tide(),_selector("winch",[624,-448],"e-quay",96,"p0",["stowed","slip"],"stowed"),_lock()],
 		"levers":[_point("sluice",[704,96],"e-terrace-west",48,"p0",28),_point("line",[1088,-448],"e-quay",96,"p0",28),_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
@@ -103,15 +105,15 @@ static func _set_the_tide() -> Dictionary:
 			{"route_id":"bollard-step","when":{"all":[{"control_id":"tide","value":"high"},{"lever_id":"line"}]}}],
 		"entry_latch_routes":["sand-1","stones-1","jetty-1","stones-2","jetty-2","slipway","stones-3","jetty-3"],
 		"source_policy":{"kind":"choice_pad","branches":[low,half,high]},
-		"goal_policy":{"kind":"ring"},"goal":_point("harbour-bell",[1440,0],"r-terrace",48,"p1",28),
+		"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_point("harbour-bell",[1440,0],"r-terrace",48,"p1",28)),
 		"receiver_route_cm":high.receiver_route_cm,"receiver_action_ticks":4,
 		"hint_a":"Turn the tide to open a way for your partner, then wait on a step by the wheel.",
 		"hint_b":"Cross when the tide is right and ring the harbour bell."}
 
 static func _slack_water() -> Dictionary:
-	var boom: Dictionary={"id":"boom","pad_id":"boom-post-pad","receiver_route_cm":[[320,-512],[192,-352],[-512,-352],[192,-352],[-864,-128],[-832,0]],"receiver_action_ticks":26}
-	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[64,-512],[192,-352],[-512,0],[192,-352],[-608,48],[-832,0]],"receiver_action_ticks":14}
-	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[192,-352],[120,-128],[208,-144],[120,-128],[192,-352],[-704,352],[-864,128],[-832,0]],"receiver_action_ticks":10}
+	var boom: Dictionary={"id":"boom","pad_id":"boom-post-pad","receiver_route_cm":[[320,-512],[192,-352],[-512,-352],[192,-352],[-864,-128],[-836,0]],"receiver_action_ticks":26}
+	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[64,-512],[192,-352],[-512,0],[192,-352],[-608,48],[-836,0]],"receiver_action_ticks":14}
+	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[192,-352],[120,-128],[208,-144],[120,-128],[192,-352],[-704,352],[-864,128],[-836,0]],"receiver_action_ticks":10}
 	return {"id":"slack-water","version":1,"title":"Slack Water","first_player_slot":"p1","kind":"choice_pad","ball_pads":[],
 		"controls":[_tide(),_lock(),_selector("chamber",[-608,48],"sea-chamber",48,"p0",["low","half","high"],"half"),
 			_selector("basin",[-312,-64],"w-terrace",48,"p1",["shut","low","half","high"],"shut")],
@@ -148,7 +150,7 @@ static func _slack_water() -> Dictionary:
 			{"route_id":"punt-post","when":{"all":[{"lever_id":"punt-chain"},{"lever_id":"sea-bar"},{"control_id":"basin","value":"high"}]}}],
 		"entry_latch_routes":["sand-1","stones-1","jetty-1","stones-2","jetty-2","lock-west","lock-east","towpath","boom-jetty","mole-steps","sea-gate-in","sea-gate-out","race-stage","punt-ferry"],
 		"source_policy":{"kind":"choice_pad","branches":[boom,sea_lock,punt]},
-		"goal_policy":{"kind":"ring"},"goal":_point("harbour-lantern",[-832,0],"mole-terrace",48,"p0",28),
+		"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_point("harbour-lantern",[-832,0],"mole-terrace",48,"p0",28)),
 		"receiver_route_cm":sea_lock.receiver_route_cm,"receiver_action_ticks":14,
 		"hint_a":"Some moorings only catch while the sea is shut, so do those first. Then turn the sea, moor the rest, set your post's mark and wait there.",
 		"hint_b":"Fetch the pin, key or line at the mill. Any crossing stays open once you step onto it, so take the tides in the right order, then light the lantern."}

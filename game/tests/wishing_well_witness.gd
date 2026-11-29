@@ -58,11 +58,11 @@ static func receiver(level: Dictionary, stage_id: String, checkpoint: Dictionary
 	if stage_id == "go-on-ahead":
 		_route(sim, GARDEN_PATH)
 		wait_for_route(sim, "long-stair")
-		_route(sim, [[976,-96],[1160,-96]])
+		_route(sim, [[976,-128],[1116,-128]])
 		Walk.tap(sim)
 	elif stage_id == "back-for-you":
 		wait_for_route(sim, "well-ladder")
-		_route(sim, [[1180,16],[1592,16]])
+		_route(sim, [[1180,16],[1650,16]])
 		Walk.tap(sim)
 	wait_for_completion(sim)
 	return sim
