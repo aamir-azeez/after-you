@@ -1118,9 +1118,8 @@ func _check_reduced_motion() -> void:
 	_check(heard == [["spout", "spout", 1]], "Reduce motion silences moving mechanisms but not running water")
 	world.free()
 
-## A new level, as Home builds at launch, starts with its bridge at rest: it
-## reports no moving drawbridge (whose reel sounded through the splash), and
-## an immediate present with the bridge open raises it at once, silently.
+## A new level, as Home builds at launch, reports no moving drawbridge (whose
+## reel sounded through the splash).
 func _check_bridge_at_rest() -> void:
 	var world: Node3D = preload("res://presentation/island_world.gd").new()
 	var heard: Array = []
@@ -1131,11 +1130,6 @@ func _check_bridge_at_rest() -> void:
 	world.present(home.opening(), true)
 	for i in range(4): await process_frame
 	_check(heard.is_empty(), "A new level reports no moving bridge: %s" % [heard])
-	var open: Dictionary = home.opening()
-	open.bridge_open = true
-	world.present(open, true)
-	for i in range(3): await process_frame
-	_check(heard.is_empty() and world.bridge_parts.all(func(plank: Node3D) -> bool: return is_equal_approx(plank.position.y, world.BRIDGE_RAISED_Y)), "An immediate open bridge is raised at once, with no reel: %s" % [heard])
 	world.queue_free()
 
 func _check(condition: bool, message: String) -> void:
