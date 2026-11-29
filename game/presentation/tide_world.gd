@@ -295,7 +295,10 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 			for index in range(count):
 				var along := (float(index) + 0.5) / float(count) * length - length * 0.5
 				var at := Vector3(along, -column * 0.5, 0) if across_x else Vector3(0, -column * 0.5, along)
-				cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck).name = "SteppingStone"
+				var stone := cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck)
+				stone.name = "SteppingStone"
+				# A pip hops from this stone to the next (kit/stone_hops.gd).
+				StoneHops.mark(stone, "stone", radius)
 				cylinder(radius * 0.8, 0.012, STONE.lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
 		"towpath":
 			box(Vector3(width, 0.10, depth), COPING.darkened(0.08), Vector3(0, -0.05, 0), deck)
@@ -332,8 +335,8 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 	for index in range(before, deck.get_child_count()): (deck.get_child(index) as Node3D).position += shift
 
 ## A mooring post with a pennant, and a gold edge along both sides of the deck,
-## show a crossing kept for good. They belong to the deck's remembered-footsteps
-## marker, so they show only while kept. The post and its knob cast no shadow,
+## show a crossing kept for good. They belong to the deck's kept-crossing
+## marks, so they show only while kept. The post and its knob cast no shadow,
 ## so nothing dims the pennant. The post is built once, tall enough that the
 ## pennant stands MAST_CLEARANCE over the highest water over its crossing, and
 ## never changes size (water: fixed-size pieces, never stretched).
@@ -351,8 +354,7 @@ func _kept_pennant(route: Dictionary) -> void:
 	var width := length if across_x else float(r[2] - r[0]) / 100.0
 	var depth := float(r[3] - r[1]) / 100.0 if across_x else length
 	var shift := Vector3(middle, 0, 0) if across_x else Vector3(0, 0, middle)
-	# Ten and a half centimetres in from the deck's west end, clear of the seam
-	# by it and of a remembered route's marker.
+	# Ten and a half centimetres in from the deck's west end, clear of the seam.
 	var at := Vector3(-width / 2.0 + 0.105, 0, depth / 2.0 - 0.10) + shift
 	# The water over its crossing (the first body's off the water) at its highest.
 	var body := waters.body_of(route.rect_cm)

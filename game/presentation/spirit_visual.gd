@@ -131,6 +131,11 @@ var land_age := MOTION_EVENT_END
 var _land_amount := 0.0
 var _drop := 0.0
 var _walking := false
+## How far the body is lifted over where it stands, for a hop from one
+## stepping stone or log to the next (kit/stone_hops.gd). A world sets it each
+## frame from the drawn position; the root, shadow and ring never move, and
+## Reduce motion draws none.
+var hop_lift := 0.0
 var facing_target := 0.0
 ## Where the world's recorded movement has the spirit now, in its parent's
 ## space (a world sets it each frame, from the simulation's tick positions,
@@ -335,6 +340,7 @@ func reset_motion() -> void:
 	land_age=MOTION_EVENT_END
 	_drop=0.0
 	_walking=false
+	hop_lift=0.0
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -655,6 +661,7 @@ func _apply_pose(amount: float) -> void:
 		launch=0.0
 		reunion=0.0
 		lean=Vector2.ZERO
+	facing.position.y=0.0 if _reduced_motion else hop_lift
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
 	# Positive X pitch leans +Z; negative Z roll leans +X in the facing pivot.
 	upper_body.rotation=Vector3(0.035*amount+lean.y,sway*0.14,cos(stride_phase+expression_phase*0.18)*0.032*amount-lean.x+sway*0.24-turn_lean())
