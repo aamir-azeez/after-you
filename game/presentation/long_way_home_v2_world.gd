@@ -20,8 +20,11 @@ func _selector_bubble_shift(control: Dictionary) -> float:
 ## The arch B walks through carries the hall lamp's colour, so the lamp can be
 ## read from the garden side as well as from the landing.
 func _garden_arch() -> void:
-	# Doorway posts stand on the walk's edge, either side of the arch's opening.
+	# Doorway posts stand on the walk's edge, either side of the arch's opening:
+	# the arch bridge's middle across, its far end along.
 	var middle := Vector3(7.36,0,3.88)
+	for route: Dictionary in chapter_definition.bridges:
+		if route.id == "garden-arch": middle = Vector3(float(route.rect_cm[0] + route.rect_cm[2]) / 200.0, 0, float(route.rect_cm[3]) / 100.0 + 0.04)
 	for x: float in [7.08,7.64]:
 		box(Vector3(0.08,1.34,0.08),POST,Vector3(x,0.67,middle.z),terrain)
 	box(Vector3(0.70,0.08,0.12),POST,Vector3(middle.x,1.36,middle.z),terrain)
