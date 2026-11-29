@@ -5,7 +5,7 @@ extends Control
 ## Flora and Fauna opened: a table of contents, number, name, dotted leader and
 ## one dot per stage, part one Free to play, part two Full Journey, chips on top
 ## keeping Space one tap away. A chosen chapter opens in place: its picture,
-## numbered stage squares and Play, which opens it as the Chapters page does;
+## its stage count and a wide Play, which opens it as the Chapters page does;
 ## every other line keeps its place. Chapter names, stage counts and access come
 ## from the chapter registry through the picker's entries.
 ## Reached only from a test build (main.gd). Reduce motion: no fades or wobble.
@@ -14,13 +14,19 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
-const HEADING = preload("res://assets/fonts/fredoka.ttf")
-const BODY = preload("res://assets/fonts/nunito.ttf")
+## The game's weights (Main builds the same two): Fredoka and Nunito at 600.
+static var HEADING: Font = _weighted(preload("res://assets/fonts/fredoka.ttf"))
+static var BODY: Font = _weighted(preload("res://assets/fonts/nunito.ttf"))
 const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
+const ThemeRules = preload("res://presentation/control_theme.gd")
+const LetterView = preload("res://presentation/letter/letter_view.gd")
+const CoverArt = preload("res://presentation/kit/world_cover_art.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const FLORA := "flora"
 const SPACE := "space"
+## The one place a world's display name lives: the cover, the chips and the page title read it.
 const TITLES := {"flora": "Flora & Fauna", "space": "Space"}
 const PAGE := Color("0b2224")
 const RULE := Color("1f4744")
@@ -32,11 +38,11 @@ const PAPER_MUTED := Color("5d6e66")
 const NIGHT := Color("121c3c")
 const NIGHT_EDGE := Color("3e508c")
 const NIGHT_INK := Color("b0bee2")
-const CORAL := Color("f0a9a0")
-const CORAL_INK := Color("3a1f1d")
 const SELECTED_ROW := Color("1b443e")
 const MARGIN := 22
-const ROW_HEIGHT := 62.0
+const ROW_HEIGHT := 74.0
+## Icons on a button never draw larger than this, whatever size their texture is.
+const ICON_SIZE := 22
 
 ## The player chose to leave: the owner puts the screen it came from back.
 var back: Callable
@@ -58,6 +64,13 @@ var _scroll: ScrollContainer
 var _wide := false
 var _details: Dictionary = {}
 var _tween: Tween
+var _letter: Control
+
+static func _weighted(base: Font) -> Font:
+	var font := FontVariation.new()
+	font.base_font = base
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
+	return font
 
 ## The worlds, in order, each with the chapter keys it holds: Flora and Fauna has
 ## every chapter in `chapter_entries` (the picker's card order), Space none.
@@ -74,7 +87,21 @@ static func registry_entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for key: String in Registry.offered_keys():
 		if not Registry.solo_scene(key).is_empty(): result.append(ChapterPicker.entry(key))
-	return ChapterPicker.shown_order(result)
+	return one_per_chapter(ChapterPicker.shown_order(result))
+
+## One line per chapter, as a player counts them: of a chapter's versions the
+## newest offered one, standing where the family first appears.
+static func one_per_chapter(chapter_entries: Array[Dictionary]) -> Array[Dictionary]:
+	var newest := {}
+	for item: Dictionary in chapter_entries: newest[str(item.get("level_key", str(item.key).get_slice("@", 0)))] = item
+	var result: Array[Dictionary] = []
+	var placed := {}
+	for item: Dictionary in chapter_entries:
+		var family := str(item.get("level_key", str(item.key).get_slice("@", 0)))
+		if placed.has(family): continue
+		placed[family] = true
+		result.append(newest[family])
+	return result
 
 ## The chapters finished solo, by key.
 static func finished(chapter_entries: Array[Dictionary], chapter_marks: Dictionary) -> Dictionary:
@@ -89,6 +116,7 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _ready() -> void:
+	entries = one_per_chapter(entries)
 	var ground := ColorRect.new()
 	ground.color = PAGE
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -108,12 +136,17 @@ func _ready() -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_theme_constant_override("separation", 14)
 	column.add_child(header)
-	var back_button := _pill(" Back", CORAL, CORAL_INK, 18)
+	var back_button := Button.new()
 	back_button.name = "WorldBack"
-	back_button.icon = BACK_ICON
+	back_button.text = PlayerCopy.LEADERBOARD_BACK
+	back_button.custom_minimum_size = Vector2(120, 48)
+	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back_button.add_theme_font_override("font", HEADING)
+	back_button.add_theme_font_size_override("font_size", 20)
+	ThemeRules.danger(back_button, BACK_ICON)
 	back_button.button_down.connect(_go_back)
 	header.add_child(back_button)
-	_heading = _text("", 30, PAPER, HEADING)
+	_heading = _text("", 36, PAPER, HEADING)
 	_heading.name = "WorldHeading"
 	_heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_heading)
@@ -175,6 +208,7 @@ func _pill(text: String, fill: Color, ink: Color, size: int) -> Button:
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.add_theme_font_override("font", HEADING)
 	button.add_theme_font_size_override("font_size", size)
+	button.add_theme_constant_override("icon_max_width", ICON_SIZE)
 	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		var style := _flat(fill.lightened(0.12) if state_name == "hover" else fill, Color.TRANSPARENT, 16)
 		style.content_margin_left = 16
@@ -261,21 +295,22 @@ func _cover(night: bool, pressable: bool = true) -> Button:
 	edge.offset_left = 26
 	edge.offset_right = 28
 	cover.add_child(edge)
-	if night:
-		var art := SpaceArt.new()
-		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cover.add_child(art)
+	var art := CoverArt.new()
+	art.night = night
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(art)
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_theme_constant_override("separation", 2)
 	words.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	words.offset_left = 52
-	words.offset_top = 22
+	words.offset_top = 26
 	words.offset_right = -20
 	cover.add_child(words)
-	words.add_child(_spaced("Volume two" if night else "Volume one", 12, NIGHT_INK if night else PAPER_MUTED))
-	var title := _text("Space" if night else "Flora &\nFauna", 40, PAPER if night else PAPER_INK, HEADING)
+	words.add_child(_spaced("Volume two" if night else "Volume one", 14, NIGHT_INK if night else PAPER_MUTED))
+	var title := _text(str(TITLES[SPACE if night else FLORA]), 46, PAPER if night else PAPER_INK, HEADING)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_constant_override("line_spacing", -6)
 	words.add_child(title)
 	if night:
@@ -290,66 +325,48 @@ func _cover(night: bool, pressable: bool = true) -> Button:
 		lock.modulate = NIGHT_INK
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		coming.add_child(lock)
-		coming.add_child(_text("Coming", 15, NIGHT_INK))
+		coming.add_child(_text("Coming", 18, NIGHT_INK))
 		words.add_child(coming)
 	else:
-		words.add_child(_text("%d chapters" % entries.size(), 15, PAPER_MUTED))
+		words.add_child(_text("%d chapters" % entries.size(), 18, PAPER_MUTED))
 		var pictures := HBoxContainer.new()
 		pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pictures.add_theme_constant_override("separation", 10)
 		pictures.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		pictures.offset_left = 52
 		pictures.offset_right = -22
-		pictures.offset_top = -92
-		pictures.offset_bottom = -18
+		pictures.offset_top = -150
+		pictures.offset_bottom = -26
 		cover.add_child(pictures)
 		var tilts := [-2.0, 1.5, -1.0]
-		for i in range(mini(3, entries.size())):
-			var frame := ChapterPicker.picture_frame(Vector2(0, 68), 0)
+		var shown := _cover_chapters()
+		for i in range(shown.size()):
+			var frame := ChapterPicker.picture_frame(Vector2(0, 110), 0)
 			frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.WHITE, 0, 3))
-			(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(str(entries[i].key))
+			(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(shown[i])
 			frame.resized.connect(func() -> void:
 				frame.pivot_offset = frame.size * 0.5
 				frame.rotation_degrees = tilts[i])
 			pictures.add_child(frame)
 	return cover
 
-## The night cover's stars, planet with its ring, and rocket, drawn to fit.
-class SpaceArt extends Control:
-	func _draw() -> void:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 11
-		var w := size.x
-		var h := size.y
-		for i in range(46):
-			var at := Vector2(rng.randf_range(0.1, 0.97) * w, rng.randf_range(0.04, 0.96) * h)
-			draw_circle(at, rng.randf_range(1.0, 2.2), Color("e2e4f0") if i % 3 != 0 else Color("96a8d6"))
-		for at: Vector2 in [Vector2(0.62, 0.52), Vector2(0.9, 0.4), Vector2(0.14, 0.64), Vector2(0.38, 0.66)]:
-			_sparkle(Vector2(at.x * w, at.y * h), 8.0)
-		var unit := minf(w, h)
-		var planet := Vector2(w * 0.78, h * 0.2)
-		var radius := unit * 0.085
-		draw_circle(planet, radius, Color("5468a8"))
-		draw_circle(planet + Vector2(-radius * 0.25, -radius * 0.25), radius * 0.55, Color("6278ba"))
-		draw_set_transform(planet, deg_to_rad(-12.0))
-		var ring: PackedVector2Array = []
-		for step in range(41): ring.append(Vector2(cos(step / 40.0 * TAU) * radius * 1.55, sin(step / 40.0 * TAU) * radius * 0.38))
-		draw_polyline(ring, NIGHT_INK, 2.5, true)
-		draw_set_transform(Vector2.ZERO)
-		var s := unit * 0.0032
-		draw_set_transform(Vector2(w * 0.8, h * 0.74), deg_to_rad(32.0), Vector2(s, s))
-		draw_colored_polygon(PackedVector2Array([Vector2(-5, 14), Vector2(0, 34), Vector2(5, 14)]), Color("f5b978"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-9, 4), Vector2(-21, 22), Vector2(-9, 15)]), Color("e8a8a0"))
-		draw_colored_polygon(PackedVector2Array([Vector2(9, 4), Vector2(21, 22), Vector2(9, 15)]), Color("e8a8a0"))
-		draw_colored_polygon(PackedVector2Array([Vector2(0, -34), Vector2(10, -12), Vector2(10, 15), Vector2(-10, 15), Vector2(-10, -12)]), Color("eceddb"))
-		draw_colored_polygon(PackedVector2Array([Vector2(0, -34), Vector2(10, -12), Vector2(-10, -12)]), Color("e8a8a0"))
-		draw_circle(Vector2(0, -2), 5.5, Color("34508a"))
-		draw_circle(Vector2(0, -2), 3.4, Color("78a0d0"))
-		draw_set_transform(Vector2.ZERO)
-
-	func _sparkle(at: Vector2, r: float) -> void:
-		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.22, -r * 0.22), at + Vector2(r, 0), at + Vector2(r * 0.22, r * 0.22), at + Vector2(0, r), at + Vector2(-r * 0.22, r * 0.22), at + Vector2(-r, 0), at + Vector2(-r * 0.22, -r * 0.22)]), Color("e2e4f0"))
+## Three different chapters for the paper cover's pictures, spread through the book.
+func _cover_chapters() -> Array[String]:
+	var seen := {}
+	var distinct: Array[String] = []
+	for item: Dictionary in entries:
+		var key := str(item.key)
+		var picture := Thumbnails.path(key)
+		if picture.is_empty() or seen.has(picture): continue
+		seen[picture] = true
+		distinct.append(key)
+	var result: Array[String] = []
+	if distinct.size() <= 3:
+		result.assign(distinct)
+		return result
+	for step in range(3): result.append(distinct[int(round(step * (distinct.size() - 1) / 2.0))])
+	return result
 
 # --- Contents ---
 
@@ -358,14 +375,14 @@ func _chips(active: String) -> void:
 	chips.name = "WorldChips"
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chips.add_theme_constant_override("separation", 8)
-	var flora := _pill("Flora & Fauna", PAPER if active == FLORA else Color("1b2f33"), Color("1d3f3a") if active == FLORA else PAPER, 15)
+	var flora := _pill(str(TITLES[FLORA]), PAPER if active == FLORA else Color("1b2f33"), Color("1d3f3a") if active == FLORA else PAPER, 18)
 	flora.name = "ChipFlora"
-	flora.custom_minimum_size.y = 36
+	flora.custom_minimum_size.y = 42
 	flora.button_down.connect(open_world.bind(FLORA))
 	chips.add_child(flora)
-	var space := _pill("Space", NIGHT if active != SPACE else Color("1a2650"), NIGHT_INK, 15)
+	var space := _pill(str(TITLES[SPACE]), NIGHT if active != SPACE else Color("1a2650"), NIGHT_INK, 18)
 	space.name = "ChipSpace"
-	space.custom_minimum_size.y = 36
+	space.custom_minimum_size.y = 42
 	space.icon = LOCK_ICON
 	space.add_theme_stylebox_override("normal", _flat(space.get_theme_stylebox("normal").bg_color, NIGHT_EDGE, 16, 2))
 	space.button_down.connect(open_world.bind(SPACE))
@@ -412,7 +429,7 @@ func _part_header(paid: bool, gap: bool) -> Control:
 	line.add_theme_constant_override("separation", 10)
 	holder.add_child(line)
 	var color := GOLD if paid else MINT
-	line.add_child(_spaced("Part two  ·  Full Journey" if paid else "Part one  ·  Free to play", 12, color))
+	line.add_child(_spaced("Part two  ·  Full Journey" if paid else "Part one  ·  Free to play", 14, color))
 	var rule := ColorRect.new()
 	rule.color = Color(color, 0.45)
 	rule.custom_minimum_size.y = 2
@@ -451,12 +468,12 @@ func _row(index: int, done: bool) -> PanelContainer:
 	line.offset_left = 4
 	line.offset_right = -4
 	head.add_child(line)
-	var number := _text(str(index + 1), 36, Color("7fa89c"), HEADING)
+	var number := _text(str(index + 1), 40, Color("7fa89c"), HEADING)
 	number.name = "Number"
-	number.custom_minimum_size.x = 38
+	number.custom_minimum_size.x = 46
 	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(number)
-	var title := _text(str(item.get("title", item.key)), 19, PAPER, HEADING)
+	var title := _text(str(item.get("title", item.key)), 24, PAPER, HEADING)
 	title.name = "Title"
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(title)
@@ -492,7 +509,7 @@ func _row_style(open: bool) -> StyleBoxFlat:
 	style.border_color = Color("1d3f3c")
 	return style
 
-## Opens chapter `index` in place (its picture, stage squares and Play) and
+## Opens chapter `index` in place (its picture, stage count and Play) and
 ## closes the one open before; -1 closes it. Every other line keeps its place.
 func select_chapter(index: int) -> void:
 	if state != "flora" or index < -1 or index >= entries.size(): return
@@ -510,7 +527,7 @@ func _set_open(index: int, open: bool) -> void:
 	var head := row.get_child(0).get_child(0) as Button
 	var line := head.get_child(0) as HBoxContainer
 	(line.get_node("Number") as Label).add_theme_color_override("font_color", GOLD if open else Color("7fa89c"))
-	(line.get_node("Title") as Label).add_theme_font_size_override("font_size", 24 if open else 19)
+	(line.get_node("Title") as Label).add_theme_font_size_override("font_size", 30 if open else 24)
 	(line.get_node("Dots") as Control).visible = not open
 	if line.get_child(2) is Control: (line.get_child(2) as Control).visible = not open
 	if open and detail.get_child_count() == 0: _fill_detail(index, detail)
@@ -525,47 +542,81 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	var locked := bool(item.get("locked", false))
 	var stages := maxi(int(item.get("stage_count", 1)), 1)
 	var done := bool(finished(entries, marks).get(str(item.key), false))
-	var ratio := AspectRatioContainer.new()
-	ratio.ratio = 16.0 / 9.0
-	ratio.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ratio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ratio.custom_minimum_size.y = 120
-	var frame := ChapterPicker.picture_frame(Vector2(0, 0), 10)
-	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color("2a5552"), 10, 2))
+	var frame := ChapterPicker.picture_frame(Vector2(0, clampf(size.y * 0.4, 150.0, 340.0)), 12)
+	frame.name = "Picture"
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color("2a5552"), 12, 2))
 	(frame.get_child(0) as TextureRect).texture = Thumbnails.texture(str(item.key))
-	ratio.add_child(frame)
-	detail.add_child(ratio)
+	detail.add_child(frame)
 	var note := str(item.get("note", ""))
 	var access := note if not note.is_empty() else "Full Journey" if paid else "Free to play"
-	var caption := _text("%s  ·  %d stage%s%s" % [access, stages, "" if stages == 1 else "s", "  ·  done" if done else ""], 14, GOLD if locked else MINT)
+	var caption := _text("%s  ·  %d stage%s%s" % [access, stages, "" if stages == 1 else "s", "  ·  done" if done else ""], 18, GOLD if locked else MINT)
 	caption.name = "Caption"
-	detail.add_child(caption)
-	var squares := HFlowContainer.new()
-	squares.name = "StageSquares"
-	squares.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	squares.add_theme_constant_override("h_separation", 7)
-	squares.add_theme_constant_override("v_separation", 7)
-	for s in range(stages):
-		var square := PanelContainer.new()
-		square.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		square.custom_minimum_size = Vector2(40, 40)
-		var color := GOLD if paid else MINT
-		square.add_theme_stylebox_override("panel", _flat(color, color, 10, 2) if done else _flat(Color.TRANSPARENT, color, 10, 2))
-		var label := _text(str(s + 1), 16, Color("0f2b2b") if done else color, HEADING)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		square.add_child(label)
-		squares.add_child(square)
-	detail.add_child(squares)
-	var go := _pill("Play", PAPER, UiTokens.INK, 17)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 12)
+	line.add_child(caption)
+	if not Registry.letter(str(item.key)).is_empty(): line.add_child(_letter_button(index))
+	detail.add_child(line)
+	var go := _pill("Play", PAPER, UiTokens.INK, 26)
 	go.name = "WorldPlay"
 	go.icon = preload("res://assets/ui/play-circle.svg")
-	go.add_theme_constant_override("h_separation", 8)
+	go.add_theme_constant_override("icon_max_width", 30)
+	go.add_theme_constant_override("h_separation", 10)
+	go.custom_minimum_size = Vector2(0, 68)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.button_down.connect(_play_selected)
 	detail.add_child(go)
 
+## The envelope beside the stage line: the chapter's letter, as About this chapter shows it.
+func _letter_button(index: int) -> Button:
+	var button := Button.new()
+	button.name = "ChapterLetterButton"
+	button.tooltip_text = "About this chapter"
+	button.accessibility_name = "About this chapter"
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.custom_minimum_size = Vector2(64, 46)
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		button.add_theme_stylebox_override(state_name, _flat(Color("f0e9d8").lightened(0.06) if state_name == "hover" else Color("f0e9d8"), Color.TRANSPARENT, 12))
+	var mark := EnvelopeMark.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(mark)
+	button.pressed.connect(open_letter.bind(index))
+	return button
+
+## Lays chapter `index`'s letter over the picker; its Back tag takes it away again.
+func open_letter(index: int) -> void:
+	if index < 0 or index >= entries.size() or is_instance_valid(_letter): return
+	var key := str(entries[index].key)
+	var back_tag := Button.new()
+	back_tag.text = PlayerCopy.LEADERBOARD_BACK
+	back_tag.add_theme_font_override("font", HEADING)
+	ThemeRules.danger(back_tag, BACK_ICON)
+	var letter := LetterView.new()
+	letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(letter)
+	_letter = letter
+	letter.configure(str(entries[index].get("title", key)), Registry.letter(key), HEADING, reduced_motion, back_tag)
+	back_tag.pressed.connect(close_letter)
+
+func close_letter() -> void:
+	if is_instance_valid(_letter): _letter.queue_free()
+	_letter = null
+
 func _play_selected() -> void:
 	if selected >= 0 and play.is_valid(): play.call(str(entries[selected].key))
+
+## A small envelope, the stand-in for About this chapter.
+class EnvelopeMark extends Control:
+	func _draw() -> void:
+		var box := Rect2(size * Vector2(0.28, 0.26), size * Vector2(0.44, 0.48))
+		var ink := Color("6e746c")
+		draw_rect(box, ink, false, 2.0)
+		draw_polyline(PackedVector2Array([box.position, box.position + Vector2(box.size.x * 0.5, box.size.y * 0.58), box.position + Vector2(box.size.x, 0)]), ink, 2.0, true)
 
 ## A row of dots, one per stage, filled for the stages done.
 class StageDots extends Control:
@@ -610,6 +661,9 @@ func _build_space() -> void:
 	covers[SPACE] = cover
 
 func _go_back() -> void:
+	if is_instance_valid(_letter):
+		close_letter()
+		return
 	match state:
 		"flora", "space": _show("worlds")
 		_: if back.is_valid(): back.call()

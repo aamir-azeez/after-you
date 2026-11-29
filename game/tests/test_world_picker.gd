@@ -25,14 +25,16 @@ func _lists() -> void:
 	var worlds := WorldPicker.worlds(entries)
 	_check(worlds.size() == 2 and worlds[0].id == WorldPicker.FLORA and worlds[1].id == WorldPicker.SPACE, "Two worlds, Flora and Fauna then Space")
 	var wanted: Array[String] = []
+	var families := {}
 	for key: String in Registry.offered_keys():
-		if not Registry.solo_scene(key).is_empty(): wanted.append(key)
+		if not Registry.solo_scene(key).is_empty(): families[key.get_slice("@", 0)] = true
+	for family: String in families: wanted.append(family)
 	var listed: Array[String] = []
-	listed.assign(worlds[0].chapters)
+	for key: String in worlds[0].chapters: listed.append(key.get_slice("@", 0))
 	wanted.sort()
 	var sorted_listed := listed.duplicate()
 	sorted_listed.sort()
-	_check(sorted_listed == wanted, "Flora and Fauna lists every chapter the registry offers")
+	_check(sorted_listed == wanted, "Flora and Fauna lists each chapter the registry offers once, however many versions it has")
 	_check(worlds[1].chapters.is_empty() and not worlds[1].open and worlds[0].open, "Space has no chapters and is not open")
 	var free_seen_after_paid := false
 	var paid := false
@@ -68,8 +70,13 @@ func _flow() -> void:
 	_check(dots.count == maxi(int(picker.entries[1].stage_count), 1), "A line has one dot per stage")
 	picker.select_chapter(1)
 	await process_frame
-	var squares: Control = picker.rows[1].find_child("StageSquares", true, false)
-	_check(picker.selected == 1 and squares != null and squares.get_child_count() == dots.count, "The chosen line opens in place with numbered stage squares")
+	var play_button: Control = picker.rows[1].find_child("WorldPlay", true, false)
+	var picture: Control = picker.rows[1].find_child("Picture", true, false)
+	_check(picker.selected == 1 and picture != null and picker.rows[1].find_child("StageSquares", true, false) == null, "The chosen line opens in place with its picture and no stage squares")
+	_check(play_button.size.x >= picture.size.x - 2.0 and play_button.size.y >= 60.0, "Play spans the opened line and is tall")
+	_check(picture.size.x >= picker.rows[1].size.x * 0.9, "The picture spans the row")
+	var back_button: Control = picker.find_child("WorldBack", true, false)
+	_check(back_button.size.y < 80.0 and back_button.size.x < 260.0, "The back button is a small pill, not its icon's size")
 	_check(picker.rows[0].size.y < 100.0 and picker.rows[2].size.y < 100.0, "Every other line keeps its size")
 	picker._play_selected()
 	_check(played == [str(picker.entries[1].key)], "Play opens the chosen chapter")
