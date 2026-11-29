@@ -101,37 +101,6 @@ const KNOWN := {
 	"first-steps@1 a-place-to-grow controls seed-pedestal and loft-bell": "published before pieces were judged as drawn (2026-11-21): the loft bell's frame stands beside the seed's pedestal on the loft",
 	"the-wishing-well@1 back-for-you controls tower-step and reunion-bell": "published before pieces were judged as drawn (2026-11-21): the tower step stands under the reunion bell's frame",
 }
-## Gated plank and rope crossings under MIN_SPAN_CM (the rule is _spans below).
-## Published versions keep their layout; the open version of the level spreads
-## it out (long-way-home@3 did). An entry that stops failing fails the suite.
-const SPAN_PUBLISHED := "published: the layout of a published version never changes, its open version is spread out instead (2026-11-28)"
-const SPAN_OPEN := "unreleased and not spread out yet: its routes, solver counts and scenery are laid for these gaps (a follow-up per level; the water levels also need their baked locks redrawn)"
-const KNOWN_SPAN := {
-	"conservatory@1 bridge court-return spans": SPAN_PUBLISHED,
-	"conservatory@1 bridge garden-door spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge garden-arch spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge garden-door spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge near-crossing spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge porch-door spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge garden-arch spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge garden-door spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge near-crossing spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge porch-door spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge jetty-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge lock-east spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge lock-west spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge sand-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge sea-gate-in spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge sea-gate-out spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge stones-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge jetty-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge lock-east spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge lock-west spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge sand-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge sea-gate-in spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge sea-gate-out spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge stones-1 spans": SPAN_PUBLISHED,
-}
 ## Published one-pip spots the other pip can reach, each shown by the route
 ## barriers (a gate, a stair's chain, a zone's rope or a lock) rather than
 ## rebuilt. A new level fixes its own; an entry that stops failing fails the suite.
@@ -367,8 +336,6 @@ func _run() -> void:
 	_check(covered >= 11, "The checker walks every chapter (%d)" % covered)
 	for id: String in KNOWN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN[id]])
-	for id: String in KNOWN_SPAN:
-		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN_SPAN[id]])
 	for id: String in KNOWN_OWNERSHIP:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, OWNERSHIP_WHY])
 	for id: String in KNOWN_LAID_OUT:
@@ -393,8 +360,8 @@ func _expect(ok: bool, id: String, message: String) -> void:
 	if not ok:
 		_found[id] = true
 		var carried := _carried_ownership(id)
-		if KNOWN.has(id) or KNOWN_SPAN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
-			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, KNOWN_SPAN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried))])
+		if KNOWN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
+			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried)])
 			ok = true
 		else: print("FAILURE ID: %s" % id)
 	_check(ok, message)
@@ -831,6 +798,9 @@ static func span_cm(bridge: Dictionary, islands: Dictionary) -> int:
 	return maxi(gap_x, gap_z) if maxi(gap_x, gap_z) > 0 else -1
 
 func _spans(key: String) -> void:
+	# Only a level's latest version is laid out (owner, 2026-11-29): older copies keep their layout.
+	var id_of := key.get_slice("@", 0)
+	if Index.keys().any(func(other: String) -> bool: return other.get_slice("@", 0) == id_of and int(other.get_slice("@", 1)) > int(key.get_slice("@", 1))): return
 	var descriptor := Index.data(key)
 	var dressing := Dressing.for_key(key)
 	var seen: Dictionary = {}

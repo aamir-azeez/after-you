@@ -1771,7 +1771,8 @@ func _build_crossings(bridges: Array) -> void:
 		var rect: Array = drawn_rect(bridge)
 		var width := float(rect[2] - rect[0]) / 100.0
 		var depth := float(rect[3] - rect[1]) / 100.0
-		var across_x := width >= depth
+		var ends := OwnerMark.route_ends_of(bridge, _route_islands())
+		var across_x := absf(ends[1].x - ends[0].x) >= absf(ends[1].z - ends[0].z)
 		var deck := Node3D.new()
 		deck.name = str(bridge.id)
 		deck.position = Vector3(float(rect[0] + rect[2]) / 200.0, float(bridge.get("height_cm", 0)) / 100.0, float(rect[1] + rect[3]) / 200.0)
