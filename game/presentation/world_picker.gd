@@ -142,8 +142,11 @@ func set_entries(items: Array[Dictionary]) -> void:
 	_show(state)
 	if state == FLORA and _index_of(open_key) >= 0: select_chapter(_index_of(open_key))
 
+## The page's full-screen ground: Main freezes the world behind it (overlay_shade).
+var ground: ColorRect
+
 func _ready() -> void:
-	var ground := ColorRect.new()
+	ground = ColorRect.new()
 	ground.color = PAGE
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -77,6 +77,8 @@ func show_journey() -> void:
 	config.android_back = false
 	picker = WorldPicker.new(config)
 	host.overlay.add_child(picker)
+	# The page's ground is the shade Main freezes the world behind.
+	host.overlay_shade = picker.ground
 	var back_button := picker.find_child("WorldBack",true,false)
 	if back_button != null: back_button.set_meta(host.SCREEN_BACK,true)
 

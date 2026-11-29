@@ -254,19 +254,26 @@ func _journey_rows(app: Node, viewport: SubViewport, can_drag: bool) -> void:
 				_check(retained, "Dragging a chapter line leaves the real chapter menu open: " + part)
 				if not retained: return
 				_check(scroll.scroll_vertical != previous and picker.selected == -1, "Each chapter line routes an actual viewport drag into native scrolling without opening: " + part)
-		# The peeking line is where a drag naturally starts. Pressing it must not
-		# jump the list before the finger moves.
+		# A peeking line is where a drag naturally starts. Pressing it must not
+		# jump the list before the finger moves. A part header can sit at the
+		# fold at the top of the list, so the list is moved until a line is cut.
 		scroll.scroll_vertical = 0
 		await _settle()
 		var peeking: Control = null
 		for row: Control in lines:
 			var rect := row.get_global_rect()
-			if rect.intersects(scroll.get_global_rect()) and not scroll.get_global_rect().grow(0.5).encloses(rect): peeking = row
+			if rect.position.y > scroll.get_global_rect().end.y - 30.0:
+				scroll.scroll_vertical = int(rect.position.y + 30.0 - scroll.get_global_rect().end.y)
+				await _settle()
+				peeking = row
+				break
+		_check(peeking != null and peeking.get_global_rect().intersects(scroll.get_global_rect()) and not scroll.get_global_rect().grow(0.5).encloses(peeking.get_global_rect()), "A chapter line peeks below the visible lines")
 		if peeking != null:
+			var base := scroll.scroll_vertical
 			var start := Vector2(peeking.get_global_rect().get_center().x, scroll.get_global_rect().end.y - 12.0)
 			_pointer(viewport, start, true)
 			await _settle()
-			_check(scroll.scroll_vertical == 0, "Pressing a peeking line leaves the list where it was")
+			_check(scroll.scroll_vertical == base, "Pressing a peeking line leaves the list where it was")
 			for step: int in range(1, 9):
 				var motion := InputEventMouseMotion.new()
 				motion.position = start + Vector2(0, -15.0 * step)
@@ -276,7 +283,7 @@ func _journey_rows(app: Node, viewport: SubViewport, can_drag: bool) -> void:
 				viewport.push_input(motion, true)
 			_pointer(viewport, start + Vector2(0, -120), false)
 			await _settle()
-			_check(app.mode == "journey" and app.relay_child == null and scroll.scroll_vertical > 0 and picker.selected == -1, "Dragging up from the peeking line scrolls without opening it")
+			_check(app.mode == "journey" and app.relay_child == null and scroll.scroll_vertical > base and picker.selected == -1, "Dragging up from the peeking line scrolls without opening it")
 
 ## Together with nothing saved yet: its empty state, read from this phone alone,
 ## and a refresh that finds no rooms.
