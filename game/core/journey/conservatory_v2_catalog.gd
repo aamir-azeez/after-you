@@ -80,4 +80,53 @@ static func definition() -> Dictionary:
 	returns.pressure_pads.append(COURT_SHUTTER.duplicate(true))
 	for gate: Dictionary in returns.gates:
 		if gate.get("when", {}) == {"lever_id": SHUTTER.id}: gate.when = {"pad_id": COURT_SHUTTER.id if gate.route_id == "court-return" else SHUTTER.id}
+	_spread(level)
 	return level
+
+## The floors spread out (2026-11-28): a plank bridge that a gate holds shut
+## hangs slack, and @1's 64 and 96 cm gaps left it too short to read, so every
+## gated crossing spans at least 160 cm. The mirror room moved east 96 cm, the
+## lower room 64 and the garden 128; everything placed on them moved with them.
+const SPREAD_CM := {"mirror-room": [96, 0], "lower-room": [64, 0], "garden": [128, 0]}
+const CROSSINGS := {
+	"court-return": [-160, 16, 0, 96], "room-return": [192, 16, 384, 96], "garden-door": [512, -32, 672, 64],
+	"lower-crossing": [-160, 160, 384, 256],
+}
+const HATCH_CM := [456, -264, 504, -216]
+## Light and walks laid by hand (cm), for what stands on the moved floors.
+const FIELD_SHIFT := {"return-lamp": 96, "final-mirror": 96, "second-light": 96, "room-warm": 96,
+	"garden-lamp": 128, "crossing-light": 128, "south-warm": 128, "lower-fork": 128, "crossing-return": 128}
+const ROUTES := {
+	"a-light-above": [[-208, -256], [384, -256], [384, -192], [480, -192], [480, -240], [480, 16], [880, 16], [880, 160]],
+	"the-way-light-returns": [[-304, 208], [448, 208], [416, 64], [96, 64], [96, 0], [96, 64], [448, 64], [448, 16], [880, 16], [880, 64]],
+}
+
+static func _spread(level: Dictionary) -> void:
+	for island: Dictionary in level.islands:
+		if SPREAD_CM.has(island.id): island.rect_cm = [island.rect_cm[0] + SPREAD_CM[island.id][0], island.rect_cm[1], island.rect_cm[2] + SPREAD_CM[island.id][0], island.rect_cm[3]]
+	for route: Dictionary in level.bridges:
+		if CROSSINGS.has(route.id): route.rect_cm = CROSSINGS[route.id].duplicate()
+	for route: Dictionary in level.stairs:
+		if route.id == "recovery-stair": route.rect_cm = [128, -96, 384, 0]
+	for drop: Dictionary in level.drops:
+		if drop.id == "gallery-hatch": drop.rect_cm = HATCH_CM.duplicate()
+	for stage: Dictionary in level.stages:
+		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]:
+			for spot: Dictionary in stage.get(field, []): _shift(spot)
+		_shift(stage.goal)
+		_shift(stage.source_policy.get("endpoint", {}))
+		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)
+		var shifts: Dictionary = {}
+		for control: Dictionary in stage.controls:
+			if SPREAD_CM.has(control.surface_id): shifts[control.id] = SPREAD_CM[control.surface_id][0]
+		var field: Dictionary = stage.optical_field
+		field.bounds_cm = [-704, -512, 1056, 384]
+		for mirror: Dictionary in field.mirrors:
+			if shifts.has(mirror.id): mirror.position_cm = [mirror.position_cm[0] + shifts[mirror.id], mirror.position_cm[1]]
+		for list: String in ["emitters", "receivers"]:
+			for item: Dictionary in field[list]:
+				if FIELD_SHIFT.has(item.id): item.position_cm = [item.position_cm[0] + FIELD_SHIFT[item.id], item.position_cm[1]]
+
+static func _shift(spot: Dictionary) -> void:
+	if not SPREAD_CM.has(spot.get("surface_id", "")): return
+	spot.position_cm = [int(spot.position_cm[0]) + int(SPREAD_CM[spot.surface_id][0]), int(spot.position_cm[1])]

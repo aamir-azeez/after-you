@@ -109,8 +109,6 @@ const SPAN_OPEN := "unreleased and not spread out yet: its routes, solver counts
 const KNOWN_SPAN := {
 	"conservatory@1 bridge court-return spans": SPAN_PUBLISHED,
 	"conservatory@1 bridge garden-door spans": SPAN_PUBLISHED,
-	"conservatory@2 bridge court-return spans": SPAN_OPEN,
-	"conservatory@2 bridge garden-door spans": SPAN_OPEN,
 	"long-way-home@1 bridge garden-arch spans": SPAN_PUBLISHED,
 	"long-way-home@1 bridge garden-door spans": SPAN_PUBLISHED,
 	"long-way-home@1 bridge near-crossing spans": SPAN_PUBLISHED,
