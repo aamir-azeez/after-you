@@ -289,7 +289,10 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 			for index in range(count):
 				var along := (float(index) + 0.5) / float(count) * length - length * 0.5
 				var at := Vector3(along, -column * 0.5, 0) if across_x else Vector3(0, -column * 0.5, along)
-				cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck).name = "SteppingStone"
+				var stone := cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck)
+				stone.name = "SteppingStone"
+				# A pip hops from this stone to the next (kit/stone_hops.gd).
+				StoneHops.mark(stone, "stone", radius)
 				cylinder(radius * 0.8, 0.012, STONE.lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
 		"towpath":
 			box(Vector3(width, 0.10, depth), COPING.darkened(0.08), Vector3(0, -0.05, 0), deck)

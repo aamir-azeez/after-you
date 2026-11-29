@@ -94,6 +94,7 @@ func load_level(definition: Dictionary) -> void:
 	_cable.clear()
 	_badges.clear()
 	_decks.clear()
+	stone_hops.clear()
 	crossing_pieces.clear()
 	_mirror_nodes.clear()
 	_source_nodes.clear()
@@ -358,6 +359,7 @@ func _build_bridge(definition: Dictionary) -> void:
 	var low: float = span[0]
 	var high: float = span[1]
 	_lay_deck(definition, _deck, width, depth, across_x, low, high)
+	stone_hops.add_row(_deck, across_x, low, high)
 	var memories := Node3D.new()
 	memories.name = "KeptMarks"
 	_deck.add_child(memories)
