@@ -55,6 +55,7 @@ const FRAMING_EASE := 0.6
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
@@ -236,6 +237,8 @@ var notification_offer: Button
 var _waiting_notify_section := false
 var _waiting_notify_offered := false
 var _room_options_modal: Control
+## Where Back from the chapter letter goes (_show_chapter_letter).
+var _letter_back := Callable()
 ## The room action table state drawn now ("" for any other card), and the mode
 ## it was drawn in. Room options act only while both still hold.
 var _room_state := ""
@@ -629,6 +632,8 @@ func _build_ui() -> void:
 	hint_label=controls.hint_label
 	title_font=controls.title_font
 	controls.pause_requested.connect(_pause)
+	controls.letter_requested.connect(_show_chapter_letter)
+	controls.offer_letter(chapter_key)
 	controls.redo_chip_pressed.connect(func() -> void: redo_flow.ask(controls.redo_chip))
 	controls.watch_view(world)
 	controls.action_requested.connect(_request_action)
@@ -693,8 +698,8 @@ func _label(text: String, size: int = 20) -> Label:
 	return label
 
 
-func _action_button(action_id: String, callback: Callable) -> Button:
-	var button: Button = controls.button_for(action_id, callback)
+func _action_button(action_id: String, callback: Callable, primary: Variant = null) -> Button:
+	var button: Button = controls.button_for(action_id, callback, primary)
 	# A hard run never offers a way to play a turn again (services/hard_mode.gd).
 	if not hard_flow.offers(action_id):
 		button.visible = false
@@ -892,11 +897,10 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"start_over_answered": return _bound_redo() and not redo_flow.start_over_line().is_empty()
 		"my_turn": return journey.my_turn()
 		"photo": return not _recent_photo_receipt().is_empty()
-		"about": return not _waiting_details_stage().is_empty()
 		"safety": return _safety_available()
 		"partner_addable": return _partner_friend_state() == PartnerFriends.ADDABLE
 		"partner_requested": return _partner_friend_state() == PartnerFriends.REQUESTED
-		"options": return not RoomActions.shown(state, "options", _room_fact.bind(known)).is_empty()
+		"options": return not RoomActions.option_ids(state, _room_fact.bind(known)).is_empty()
 	push_error("Unknown room action fact: " + name)
 	return false
 
@@ -943,7 +947,6 @@ func _room_action_hooks() -> Dictionary:
 		"new_room": {"run": _create_another_room, "drawn": _track_new_room_button},
 		"add_friend": {"run": _add_partner_friend},
 		"friend_requested": {"run": _partner_friend_requested},
-		"about": {"run": _show_waiting_details},
 		"safety": {"run": _open_safety},
 		"room_options": {"widget": _add_room_options_button},
 		"your_rooms": {"run": _leave},
@@ -963,7 +966,7 @@ func _room_action_handler(id: String) -> Callable:
 func _room_action_button(id: String, facts: Callable, cream: bool) -> Button:
 	var row: Dictionary = RoomActions.ACTIONS[id]
 	var run := _room_action_handler(id)
-	if row.has("button"): return _action_button(str(row.button), run)
+	if row.has("button"): return _action_button(str(row.button), run, cream)
 	return _button(RoomActions.label(id, facts), run, cream)
 
 ## One slot of a room state, in the table's order and its slot's look.
@@ -989,6 +992,10 @@ func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
 	_add_room_actions(line, state, "pair", facts)
 	# A page with nothing on its last line keeps no gap for it.
 	line.visible = line.get_child_count() > 0
+	# A destructive action (Start over) comes last and set apart.
+	if not RoomActions.shown(state, "last", facts).is_empty():
+		card.add_child(HSeparator.new())
+		_add_room_actions(card, state, "last", facts)
 	_add_room_actions(_room_ready_panel.header, state, "header", facts)
 
 ## Adds one table row when it applies, drawn in `look` (RoomActions.look), and
@@ -999,7 +1006,9 @@ func _add_room_action(parent: Container, id: String, facts: Callable = Callable(
 	if not RoomActions.applies(id, facts, _room_state): return null
 	var row: Dictionary = RoomActions.ACTIONS[id]
 	var hooks: Dictionary = _room_action_hooks()[id]
-	var cream: bool = look.get("cream", row.get("primary", false))
+	# One white row per state: the first that wants it (RoomActions.lead).
+	var cream: bool = RoomActions.wants_primary(id, look) and RoomActions.lead(_room_state, facts) == id
+	if look.has("cream") and not cream: look = look.merged({"cream": false})
 	if look.get("heading", false) and row.get("heading", false):
 		var divider := HSeparator.new()
 		divider.name = "RoomRowDivider"
@@ -1019,6 +1028,7 @@ func _add_room_action(parent: Container, id: String, facts: Callable = Callable(
 	elif look.get("icon", false): RoomPageBuilder.panel_row_look(button, RoomActions.icon(id), cream)
 	if look.get("icon", false) and row.get("alert", false): RoomPageBuilder.alert_outline(button)
 	if row.get("danger", false): ControlTheme.danger(button, RoomActions.icon(id))
+	elif row.get("quiet", false): ControlTheme.danger_quiet(button, RoomActions.icon(id))
 	if look.has("height"): button.custom_minimum_size.y = look.height
 	if look.get("fill", false): button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if hooks.has("drawn"): hooks.drawn.call(button)
@@ -1378,23 +1388,33 @@ func _viewer_saved_turn(room: Dictionary) -> bool:
 	return not room.is_empty() and str(room.get("active_role", "")) == "b" and _viewer_is_first(room)
 
 
-func _waiting_details_stage() -> Dictionary:
-	var room: Dictionary = journey.snapshot()
-	if room.is_empty() or int(room.get("stage_index", definition.stages.size())) >= definition.stages.size(): return {}
-	return _simulation.stage_by_id(definition, str(room.get("stage_id", "")))
-
-
-## About this chapter: the chapter's letter in its envelope
-## (presentation/letter/letter_view.gd). The turn's hint stays on the turn card.
-func _show_waiting_details() -> void:
-	if _waiting_details_stage().is_empty(): return
+## The envelope on the play screen: the chapter's letter over the pause card, whose
+## Back returns to the pause card (ChapterControls.show_letter).
+func _show_chapter_letter() -> void:
+	var previous := mode
+	if previous not in ["play", "watch", "replay", "bloom"]: return
+	if previous == "play" and not _persist_draft(): return
+	_show_paused(previous)
+	_letter_back = _show_paused.bind(previous)
 	mode = "room_details"
-	_leave_room_page()
-	var letter := LetterView.new()
-	controls.show_card_layer(letter)
+	controls.show_letter(str(chapter.title), chapter_key, _letter_back, _letter_names())
 	modal_shade = controls.modal_shade
-	letter.configure(str(chapter.title), Registry.letter(chapter_key), controls.title_font, bool(settings.get("reduced_motion", false)), _action_button("back", _show_ready))
 
+
+## A friends room's letter is from the friend: the player's own and the
+## friend's names (the shared display-name path; a nickname first for the
+## friend). Solo play, hard solo and duels keep the letter's own words, as does a
+## missing name.
+func _letter_names() -> Dictionary:
+	if online_session == null or _duel_room(): return {}
+	var scope: Dictionary = online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
+	if scope.is_empty(): return {}
+	var names: Dictionary = {}
+	var display := DisplayNames.shared()
+	if display.enabled(str(scope.server), str(scope.owner)): names.to = display.own_shown(str(scope.server), str(scope.owner))
+	var friend := _waiting_partner_name(journey.snapshot())
+	if not friend.is_empty() and friend != FriendNicknames.FALLBACK: names["from"] = friend
+	return names
 
 func _share_available() -> bool:
 	return online_session != null and not online_session.invitation_code().is_empty() and share_current_room.is_valid()
@@ -1578,7 +1598,7 @@ func _open_room_options(opener: Control = null) -> void:
 	for side in range(columns.size()):
 		for group: Dictionary in columns[side]:
 			var section: Dictionary = RoomActions.SECTIONS[group.section]
-			sheet.heading(side, section.title)
+			if not group.get("bare", false): sheet.heading(side, section.title)
 			for id: String in group.ids:
 				_wire_room_option(sheet.row(side, RoomActions.icon(id), RoomActions.label(id, facts), section.get("danger", false)), id)
 
@@ -3898,9 +3918,9 @@ func _notification(what: int) -> void:
 		if is_instance_valid(_room_options_modal):
 			_close_room_options()
 			return
-		# Back from the chapter details returns to the room panel it came from.
+		# Back from the chapter letter returns to the pause card it came from.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
-			_show_ready()
+			_letter_back.call()
 			return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(run_reactions) and run_reactions.faces_open():
 			run_reactions.close_faces()

@@ -1592,7 +1592,6 @@ const PHOTO_RESUME_OPEN := "Open room"
 # Room options section headings (owner approved 2026-10-18).
 const ROOM_OPTIONS_INVITE := "Invite"
 const ROOM_OPTIONS_TURNS := "Turns"
-const ROOM_OPTIONS_CHAPTER := "Chapter"
 const ROOM_OPTIONS_SAFETY := "Safety"
 ## The way to report or block a room partner: the Room options row and the pause cards' flag.
 const REPORT_OR_BLOCK := "Report or block player"
@@ -1805,6 +1804,9 @@ const LIGHTHOUSE_SUMMARY := "The striped lighthouse over the water has been dark
 # envelope's address, postmark and sign-off from these.
 const LETTER_GREETING := "To my favourite pip,"
 const LETTER_TO := "To my favourite pip"
+# A friends room's letter: the player's own name on the greeting and the address.
+const LETTER_GREETING_NAMED := "To %s,"
+const LETTER_TO_NAMED := "To %s"
 const LETTER_OPEN := "Open the letter"
 const LETTER_SEE_YOU_SOON := "See you soon!"
 const LETTER_BACK_IN_A_BIT := "Back in a bit!"

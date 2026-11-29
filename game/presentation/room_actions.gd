@@ -39,6 +39,7 @@ const RETRY_ICON := preload("res://assets/ui/retry.svg")
 ##   with_receipt: the handler also takes the turn receipt the row was drawn for.
 ##   line: a line under the row where its slot's look shows lines.
 ##   alert: on the panel, a coral edge while the row waits for an answer.
+##   quiet: a destructive row kept out of the way (ControlTheme.danger_quiet), listed last.
 ##   danger: the coral button of an action that removes things (ControlTheme.danger).
 ##   heading: where its slot's look shows headings, its label heads it, above
 ##   a divider.
@@ -73,7 +74,7 @@ const ACTIONS := {
 	# Start over (redo_flow.gd): either player asks; then the row says what became of it
 	# (start_over_status), and the friend asked agrees or keeps playing. Solo, it asks
 	# itself and the chapter goes back to its first stage.
-	"start_over": {"text": PlayerCopy.START_OVER_ASK, "icon": RETRY_ICON, "danger": true, "when": ["!hard", "start_over_ask"]},
+	"start_over": {"text": PlayerCopy.START_OVER_ASK, "icon": RETRY_ICON, "quiet": true, "when": ["!hard", "start_over_ask"]},
 	"start_over_status": {"text": PlayerCopy.START_OVER_ASK, "when": ["!hard", "start_over_answered"]},
 	"start_over_agree": {"text": PlayerCopy.START_OVER_AGREE, "primary": true, "icon": RETRY_ICON, "danger": true, "when": ["!hard", "start_over_answer"]},
 	"start_over_keep": {"text": PlayerCopy.START_OVER_KEEP, "when": ["!hard", "start_over_answer"]},
@@ -87,7 +88,6 @@ const ACTIONS := {
 	# (services/partner_friends.gd), then "Request sent" until they answer.
 	"add_friend": {"text": PlayerCopy.ROOM_ADD_FRIEND, "icon": preload("res://assets/ui/social/plus.svg"), "section": "partner", "when": ["online", "partner_addable"]},
 	"friend_requested": {"text": PlayerCopy.ROOM_FRIEND_REQUESTED, "icon": preload("res://assets/ui/check.svg"), "section": "partner", "when": ["online", "partner_requested"]},
-	"about": {"text": "About this chapter", "icon": preload("res://assets/ui/social/info.svg"), "section": "chapter", "when": ["online", "about"]},
 	"safety": {"text": PlayerCopy.REPORT_OR_BLOCK, "icon": Icons.REPORT, "section": "safety", "when": ["online", "safety"]},
 	"room_options": {"text": "Room options", "icon": preload("res://assets/ui/room/dots.svg"), "when": ["options"]},
 	"your_rooms": {"text": "Your rooms", "icon": preload("res://assets/ui/room/door-exit.svg"), "when": []},
@@ -100,7 +100,6 @@ const SECTIONS := {
 	"invite": {"title": PlayerCopy.ROOM_OPTIONS_INVITE, "column": 0},
 	"turns": {"title": PlayerCopy.ROOM_OPTIONS_TURNS, "column": 1},
 	"partner": {"title": PlayerCopy.ROOM_OPTIONS_PARTNER, "column": 0},
-	"chapter": {"title": PlayerCopy.ROOM_OPTIONS_CHAPTER, "column": 0},
 	"safety": {"title": PlayerCopy.ROOM_OPTIONS_SAFETY, "column": 1, "danger": true},
 }
 
@@ -119,6 +118,7 @@ const LOOKS := {
 	"primary": {"icon": true, "cream": true, "height": [64, 54]},
 	"turn": {"icon": true, "cream": false, "height": [52, 52]},
 	"pair": {"icon": true, "cream": false, "fill": true, "height": [52, 52]},
+	"last": {"icon": true, "cream": false, "height": [52, 52]},
 }
 
 ## state: {slot: action ids in screen order}. A state is drawn slot by slot.
@@ -137,24 +137,26 @@ const LAYOUT := {
 	"ready_panel": {
 		"header": ["refresh"],
 		"primary": ["start_over_agree", "resume", "record"],
-		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "start_over", "start_over_status", "redo_retry"],
+		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "redo_retry"],
 		"pair": ["room_options", "local_replays"],
-		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "about", "safety"],
+		"last": ["start_over", "start_over_status"],
+		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"ready_panel_invite": {
 		"header": ["refresh"],
 		"invite": ["copy_code", "share"],
 		"primary": ["resume", "record"],
 		"pair": ["room_options"],
-		"options": ["copy_code", "share", "photo", "about"],
+		"options": ["copy_code", "share", "photo"],
 	},
 	"waiting_panel": {
 		"header": ["refresh"],
 		"status": ["alerts"],
 		"primary": ["redo_play", "start_over_agree", "redo_self", "notify"],
-		"turn": ["redo_keep", "start_over_keep", "start_over", "start_over_status", "redo_retry"],
+		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
 		"pair": ["room_options", "your_rooms"],
-		"options": ["share", "notify", "replays", "photo", "add_friend", "friend_requested", "about", "safety"],
+		"last": ["start_over", "start_over_status"],
+		"options": ["share", "notify", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"waiting_panel_invite": {
 		"header": ["refresh"],
@@ -162,32 +164,33 @@ const LAYOUT := {
 		"invite": ["copy_code"],
 		"primary": ["share"],
 		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "notify", "photo", "about"],
+		"options": ["copy_code", "share", "notify", "photo"],
 	},
 	"waiting_panel_pending": {
 		"invite": ["copy_code"],
 		"primary": ["check_saved"],
 		"turn": ["keep_held"],
 		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "replays", "add_friend", "friend_requested", "about", "safety"],
+		"options": ["copy_code", "share", "replays", "add_friend", "friend_requested", "safety"],
 	},
 	"ready_card": {
 		"invite": ["copy_code_button", "share"],
-		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "start_over", "start_over_status", "redo_retry", "refresh", "local_replays", "add_friend", "friend_requested", "safety", "photo", "back"],
+		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "refresh", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"waiting_card": {
 		"invite": ["copy_code"],
-		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "start_over", "start_over_status", "redo_retry", "alerts", "notify", "refresh", "share"],
-		"more": ["replays", "add_friend", "friend_requested", "safety", "photo", "back"],
+		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "refresh", "share"],
+		"more": ["replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"complete_panel": {
 		"primary": ["hard_again", "new_room"],
-		"turn": ["ending", "redo_self", "start_over"],
+		"turn": ["ending", "redo_self"],
 		"pair": ["replays", "local_replays", "room_options"],
+		"last": ["start_over"],
 		"options": ["photo", "add_friend", "friend_requested", "safety"],
 	},
 	"complete": {
-		"turn": ["hard_again", "ending", "redo_self", "start_over", "replays", "local_replays", "new_room", "add_friend", "friend_requested", "safety", "photo", "back"],
+		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 
@@ -216,6 +219,27 @@ static func look(state: String, slot: String, short: bool) -> Dictionary:
 	for key: String in source: resolved[key] = source[key][1 if short else 0] if source[key] is Array else source[key]
 	return resolved
 
+## The slots a state draws, in screen order: the first primary-looking row
+## among them is the one white action.
+const DRAW_ORDER := ["invite", "status", "primary", "turn", "more", "pair", "last"]
+
+## Whether a row wants the primary (white) look in `look`: its slot's cream, or
+## its own (a shared button's, or the row's primary).
+static func wants_primary(id: String, look: Dictionary) -> bool:
+	if look.has("cream"): return bool(look.cream)
+	var row: Dictionary = ACTIONS[id]
+	if row.has("button"): return bool(ActionButtons.DEFINITIONS[row.button].primary)
+	return bool(row.get("primary", false))
+
+## The one row of a state drawn white: the first that wants it, in screen
+## order, so the likeliest action leads and the rest stay quiet.
+static func lead(state: String, fact: Callable) -> String:
+	for slot: String in DRAW_ORDER:
+		var slot_look := look(state, slot, false)
+		for id: String in shown(state, slot, fact):
+			if wants_primary(id, slot_look): return id
+	return ""
+
 ## The ids of one slot of one state that apply now. `fact(name, state)`
 ## answers a fact with a bool; facts are read in row order and only as far as
 ## needed.
@@ -225,12 +249,25 @@ static func shown(state: String, slot: String, fact: Callable) -> Array[String]:
 		if applies(id, fact, state): ids.append(id)
 	return ids
 
+## The rows Room options lists for a state: its options slot that apply now and
+## are not already a visible button on the screen (a row the panel or card
+## draws itself is never repeated in the sheet), so a state whose options are
+## all on screen has no Room options button.
+static func option_ids(state: String, fact: Callable) -> Array[String]:
+	var visible := {}
+	for slot: String in ["header"] + DRAW_ORDER:
+		for id: String in LAYOUT.get(state, {}).get(slot, []):
+			if id != "room_options" and applies(id, fact, state): visible[id] = true
+	return shown(state, "options", fact).filter(func(id: String) -> bool: return not visible.has(id))
+
 ## Room options for one state: two columns, each a list of
 ## {"section": name, "ids": [...]}, sections in SECTIONS order and rows in the
 ## state's options order. Empty sections are left out.
 static func option_columns(state: String, fact: Callable) -> Array:
-	var ids := shown(state, "options", fact)
+	var ids := option_ids(state, fact)
 	var columns := [[], []]
+	# Two rows share one row: one in each column, with no headings.
+	if ids.size() == 2: return [[{"section": ACTIONS[ids[0]].get("section", ""), "ids": [ids[0]], "bare": true}], [{"section": ACTIONS[ids[1]].get("section", ""), "ids": [ids[1]], "bare": true}]]
 	for section: String in SECTIONS:
 		var rows := ids.filter(func(id: String): return ACTIONS[id].get("section", "") == section)
 		if not rows.is_empty(): columns[SECTIONS[section].column].append({"section": section, "ids": rows})

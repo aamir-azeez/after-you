@@ -34,6 +34,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _shared_buttons()
+	await _one_primary()
+	await _letter_button()
 	await _relay_scene(Registry.RELAY, "v2", "relay", "garden-a")
 	await _relay_scene(Registry.FIRST_STEPS, "first_steps", "a-little-lift", "a-place-to-grow-a")
 	await _lighthouse_scene()
@@ -89,6 +91,85 @@ func _shared_buttons() -> void:
 	factory_button.free()
 	viewport.queue_free()
 	await _settle()
+
+
+## Every card has exactly one primary (white) action, the first that wants it:
+## no card of the shared buttons shows two.
+func _one_primary() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	root.add_child(viewport)
+	var controls := ChapterControls.new()
+	controls.settings = {"reduced_motion": true}
+	viewport.add_child(controls)
+	await _settle()
+	# The saved-turn card of the owner's screenshot: Resume leads, Record and the plain Redo row go quiet.
+	var card: VBoxContainer = controls.card("Your turn is saved", "")
+	card.add_child(controls.button_for("resume", func(): pass))
+	card.add_child(controls.button_for("record", func(): pass))
+	card.add_child(controls.button("Redo last turn", func(): pass))
+	card.add_child(controls.button_for("replays", func(): pass))
+	await _settle()
+	var primaries := _primaries(card)
+	_check(primaries.size() == 1 and primaries[0].get_meta("action_id", "") == "resume", "A card with Resume and Record shows one white action, Resume")
+	_check(_fill(card, "record") != Actions.PRIMARY_FILL and _fill(card, "resume") == Actions.PRIMARY_FILL, "Record is drawn as an ordinary action under Resume")
+	# Every shared action together on one card still has one primary; every card a screen builds from them does too.
+	card = controls.card("Every action", "")
+	for action_id: String in Actions.DEFINITIONS: card.add_child(controls.button_for(action_id, func(): pass))
+	await _settle()
+	_check(_primaries(card).size() == 1, "Every shared action on one card: exactly one primary")
+	# Without a Resume, Record is the primary.
+	card = controls.card("No draft", "")
+	card.add_child(controls.button_for("record", func(): pass))
+	card.add_child(controls.button_for("replays", func(): pass))
+	await _settle()
+	_check(_primaries(card).size() == 1 and _primaries(card)[0].get_meta("action_id", "") == "record", "Record leads a card with no Resume")
+	# A hidden button never takes the primary from the one on screen.
+	card = controls.card("Hidden", "")
+	var hidden: Button = controls.button_for("resume", func(): pass)
+	hidden.visible = false
+	card.add_child(hidden)
+	card.add_child(controls.button_for("record", func(): pass))
+	await _settle()
+	_check(_primaries(card).size() == 1 and _primaries(card)[0].get_meta("action_id", "") == "record", "A hidden action does not count as the card's primary")
+	viewport.queue_free()
+	await _settle()
+
+func _primaries(card: Control) -> Array:
+	return card.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.visible and bool(button.get_meta("primary", false)))
+
+func _fill(card: Control, action_id: String) -> Color:
+	for button: Button in card.find_children("*", "Button", true, false):
+		if button.get_meta("action_id", "") == action_id: return (button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+	return Color.TRANSPARENT
+
+## The chapter letter's envelope on the play screen: bottom left, inside the safe
+## area and clear of the stick, the action buttons and the hint line (both hands).
+func _letter_button() -> void:
+	for left_handed in [false, true]:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(1280, 720)
+		root.add_child(viewport)
+		var controls := ChapterControls.new()
+		controls.settings = {"reduced_motion": true, "left_handed": left_handed}
+		viewport.add_child(controls)
+		await _settle()
+		var button: Button = controls.letter_button
+		_check(not button.visible, "The envelope stays away from a chapter with no letter until it is offered")
+		controls.offer_letter(Registry.RELAY)
+		controls.show_play()
+		await _settle()
+		var rect := button.get_global_rect()
+		_check(button.visible and button.is_visible_in_tree() and rect.position.x < 120.0 and rect.end.y > 360.0 and rect.size.x >= 44.0, "The envelope sits at the bottom left (left handed %s): %s" % [left_handed, str(rect)])
+		_check(controls.ui.get_global_rect().encloses(rect), "The envelope stays inside the safe area (left handed %s)" % left_handed)
+		for other: Control in [controls.stick, controls.action_button, controls.finish_button, controls.hint_label, controls.pause_button]:
+			_check(not rect.intersects(other.get_global_rect()), "The envelope clears %s (left handed %s)" % [other.name, left_handed])
+		var asked := {"count": 0}
+		controls.letter_requested.connect(func(): asked.count += 1)
+		button.pressed.emit()
+		_check(asked.count == 1, "Tapping the envelope asks for the letter")
+		viewport.queue_free()
+		await _settle()
 
 
 func _relay_scene(chapter: String, fixture_directory: String, first_stage: String, next_recording: String) -> void:

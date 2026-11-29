@@ -5,6 +5,7 @@ extends SceneTree
 ## its Back tag, a long letter scrolling under the title, emphasis leaning and
 ## underlined, and reduced motion showing the letter at once.
 const LetterView = preload("res://presentation/letter/letter_view.gd")
+const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -32,6 +33,7 @@ func _run() -> void:
 	for screen: String in SCREENS:
 		await _closed_then_open(screen, SCREENS[screen])
 	await _reduced_motion()
+	await _names()
 	_pen_has_every_letter()
 	_every_stamp_draws()
 	print("AFTER YOU LETTER VIEW: %d checks, %d failures" % [checks, failures])
@@ -89,6 +91,36 @@ func _reduced_motion() -> void:
 	_check(not view.body.placed().any(func(item: Dictionary) -> bool: return str(item.text).contains("*")), "No asterisk is drawn")
 	view.get_parent().queue_free()
 	await process_frame
+
+## A friends room's letter is from the friend: the player's own name on the
+## greeting and the address, the friend's in pen under the sign-off. Solo play
+## and a missing name keep the letter's own words; a long name wraps or shrinks
+## and never leaves the paper.
+func _names() -> void:
+	var plain := Registry.letter(SHORT_KEY)
+	var solo := await _view(ChapterControls.with_names(plain, {}), SCREENS.phone, true)
+	_check(_labels(solo).has(PlayerCopy.LETTER_GREETING) and solo.envelope.letter.get("to", PlayerCopy.LETTER_TO) == PlayerCopy.LETTER_TO and solo.find_child("LetterFrom", true, false) == null, "Solo play keeps the letter's own greeting, address and sign-off")
+	solo.get_parent().queue_free()
+	var missing := await _view(ChapterControls.with_names(plain, {"to": "", "from": "  "}), SCREENS.phone, true)
+	_check(_labels(missing).has(PlayerCopy.LETTER_GREETING) and missing.find_child("LetterFrom", true, false) == null, "A missing name falls back to the current text")
+	missing.get_parent().queue_free()
+	var named := await _view(ChapterControls.with_names(plain, {"to": "Alex", "from": "Sam"}), SCREENS.phone, true)
+	var written: Label = named.find_child("LetterFrom", true, false)
+	_check(_labels(named).has("To Alex,") and named.envelope.letter.to == "To Alex", "The greeting and the address use the player's own name")
+	_check(written != null and written.text == "Sam" and written.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT, "The friend's name is written under the sign-off")
+	var order := written.get_parent().get_children()
+	_check(order.find(written) == order.size() - 1 and (order[order.size() - 2] as Label).text == plain.signoff, "The name sits on the line right after the sign-off")
+	named.get_parent().queue_free()
+	var long_name := "Bartholomew-Wolfeschlegelstein"
+	var long := await _view(ChapterControls.with_names(plain, {"to": long_name, "from": long_name}), SCREENS.phone, true)
+	var long_from: Label = long.find_child("LetterFrom", true, false)
+	var sheet: Control = long_from.get_parent().get_parent()
+	_check(long_from.autowrap_mode != TextServer.AUTOWRAP_OFF and long_from.size.x <= sheet.size.x + 0.5 and long_from.get_global_rect().end.x <= sheet.get_global_rect().end.x + 1.0, "A long name wraps inside the paper")
+	long.get_parent().queue_free()
+	await process_frame
+
+func _labels(view: Control) -> Array:
+	return view.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 
 ## Every character of every chapter's letter and envelope is in the pen subset.
 func _pen_has_every_letter() -> void:
