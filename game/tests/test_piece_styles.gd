@@ -19,7 +19,6 @@ const Squircle = preload("res://presentation/kit/squircle.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const Pulley = preload("res://presentation/kit/pieces/pulley.gd")
-const BridgeKit = preload("res://presentation/kit/pieces/bridge.gd")
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
@@ -272,35 +271,10 @@ func _top(node: Node3D) -> float:
 	return top
 
 ## Every mesh's transform under `node`, rounded to 0.1 mm.
-## Arrivals (Motion.arrival through piece.gd): a crossing gate thudding shut
-## runs past its stop and settles back to exactly where a snap puts it, and
-## with reduced motion it never passes its stop; a raft, a lift and a pressed
-## pad do the same, each resting exactly as before.
+## Arrivals (Motion.arrival through piece.gd): a raft, a lift and a pressed
+## pad run past their stop and settle back to exactly where a snap puts it,
+## and with reduced motion never pass it, each resting exactly as before.
 func _check_arrivals(holder: Node3D) -> void:
-	var crossing := {"id": "gate", "rect_cm": [0, 0, 120, 60], "height_cm": 40}
-	for reduced: bool in [false, true]:
-		var gate: RefCounted = BridgeKit.build(crossing, holder)
-		gate.reduced_motion = reduced
-		gate.set_open(true, true)
-		var open := _pose(gate.root)
-		var snapped: RefCounted = BridgeKit.build(crossing, holder)
-		snapped.set_open(false, true)
-		gate.set_open(false)
-		var rest: float = snapped.root.position.y
-		var lowest := INF
-		var frames := 0
-		while gate.moving() and frames < 600:
-			gate.advance(1.0 / 60.0)
-			lowest = minf(lowest, gate.root.position.y)
-			frames += 1
-		var past := rest - lowest
-		var settled: bool = frames < 600 and not gate.moving() and gate.root.position.y == rest and _pose(gate.root) == _pose(snapped.root)
-		if reduced: _check(settled and past <= 0.0, "With reduced motion a shutting gate stops at its rest and never passes it (%.4f)" % past)
-		else: _check(settled and past > 0.5 * BridgeKit.OVER and past < 2.0 * BridgeKit.OVER, "A shutting gate thuds past its rest (%.4f m) and settles exactly where a snap puts it" % past)
-		gate.set_open(true, true)
-		_check(_pose(gate.root) == open and not gate.moving(), "An immediate open puts the gate back as it was")
-		gate.root.free()
-		snapped.root.free()
 	var stops: Array[Vector3] = [Vector3(0, 0.3, 0), Vector3(1.5, 0.3, 0)]
 	var raft: RefCounted = Raft.build("logs", stops, Vector2(0.8, 0.8), holder)
 	raft.set_value(1)

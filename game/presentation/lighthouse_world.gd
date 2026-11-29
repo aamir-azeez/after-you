@@ -949,8 +949,6 @@ func _fold_key() -> String:
 ## Beams resize their parts by child index (_present_beams).
 func _static_keep() -> Array:
 	var keep := super._static_keep()
-	# A pulled deck's planks and ropes move as the crossing opens and shuts.
-	for piece: RefCounted in crossing_pieces.values(): keep.append_array(piece.moving_parts())
 	keep.append_array(_beam_roots)
 	return keep
 

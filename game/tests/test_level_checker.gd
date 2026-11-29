@@ -815,7 +815,7 @@ func _controls_apart(key: String) -> void:
 
 ## The crossings' length. A plank or rope bridge hangs slack while shut and is
 ## pulled taut as it opens (kit/pieces/taut_bridge.gd sags it a share of its
-## gap, and only while a gate holds it shut), so a gap shorter than MIN_SPAN_CM leaves it too short to read as a
+## gap, and only while a gate (a `when`, a pad, a lever or a ball) holds it shut), so a gap shorter than MIN_SPAN_CM leaves it too short to read as a
 ## bridge at all. A crossing's span is the clear gap between the two floors it
 ## joins, along the axis they are apart on.
 const MIN_SPAN_CM := 160
@@ -839,7 +839,7 @@ func _spans(key: String) -> void:
 		for island: Dictionary in item.view.get("islands", []): islands[str(island.id)] = island
 		var shut: Dictionary = {}
 		for gate: Dictionary in item.stage.get("gates", []):
-			if gate.has("when"): shut[str(gate.route_id)] = true
+			if gate.has("when") or not (str(gate.get("pad_id", "")) + str(gate.get("lever_id", "")) + str(gate.get("ball_pad_id", ""))).is_empty(): shut[str(gate.route_id)] = true
 		for bridge: Dictionary in item.view.get("bridges", []):
 			var id := str(bridge.id)
 			if seen.has(id) or not shut.has(id): continue

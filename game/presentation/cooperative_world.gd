@@ -461,15 +461,13 @@ func _stepping_stones() -> Array:
 	if new_pieces == null: return []
 	return current_level.get("bridges", []).map(func(route: Dictionary) -> String: return str(route.id)).filter(func(id: String) -> bool: return new_pieces.deck_style(id) == "stones")
 
-## Every plank or rope crossing a gate on the shown stage opens and shuts
-## hangs slack while shut and is pulled taut as it opens
-## (kit/pieces/taut_bridge.gd): a pad, plate, crank or lever holds or works
-## it. Stones, the path behind the falls and a platform's stops show their own
-## cause; a crossing with no gate here stays as it is all stage.
+## Every plank or rope crossing hangs slack while shut and is pulled taut as
+## it opens (kit/pieces/taut_bridge.gd), gated on the shown stage or not: a
+## crossing this stage never opens still hangs in view, never missing. Stones,
+## the path behind the falls and a platform's stops show their own cause.
 func _pulls_deck(definition: Dictionary) -> bool:
 	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else "plank"
-	if style not in ["plank", "rope"]: return false
-	return current_level.get("gates", []).any(func(gate: Dictionary) -> bool: return str(gate.get("route_id", "")) == str(definition.id))
+	return style in ["plank", "rope"]
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.

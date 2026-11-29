@@ -17,6 +17,6 @@ const DATA := {
 	"letter": {"stamp": "house", "address": [PlayerCopy.LETTER_NEW_HOUSE, PlayerCopy.LETTER_NEW_HOUSE_LINE],
 		"postmark": PlayerCopy.LETTER_POST_HOUSE, "signoff": PlayerCopy.LETTER_BACK_IN_A_BIT},
 	"thumbnail": "res://assets/paid_levels/a-house-for-two.png",
-	"dressing": "res://content/dressing/house.gd",
+	"dressing": "res://content/dressing/a_house_for_two_v2.gd",
 	"server": {"flag": "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", "max_branches": 7},
 }
