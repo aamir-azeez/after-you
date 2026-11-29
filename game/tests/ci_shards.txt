@@ -38,7 +38,9 @@ changelog 3
 chapter_access 2
 chapter_controls 1
 chapter_descriptors 3
-chapter_exit 2
+chapter_exit_1 1
+chapter_exit_2 2
+chapter_exit_3 3
 chapter_footsteps 3
 chapter_loading_card 1
 chapter_manifest 1
@@ -89,6 +91,9 @@ duels 3
 duels_flow 1
 empty_state 2
 end_reactions 2
+ending_play_1 3
+ending_play_2 3
+ending_play_3 3
 ending_scenes 3
 explore_room 1
 face_packs 3
@@ -116,6 +121,7 @@ fold_present_tide 1
 fold_untouched 2
 follow_camera 1
 footing 1
+footprint_trail 1
 frame_policy 1
 friend_nicknames 3
 friend_play_icon 3
@@ -177,6 +183,7 @@ intro_comfort 2
 invite_links 1
 ios_free_chapters 1
 ios_platform 1
+item_spot_polish 2
 item_throws 2
 journey_corrections 3
 journey_proofs 2
@@ -457,6 +464,7 @@ staged_build_water 3
 start_over 1
 static_batch 1
 step_seats 3
+stone_hops 1
 store_loading_feedback 2
 string_line_breaks 1
 subclass_statics 2

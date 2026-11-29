@@ -110,7 +110,31 @@
 		},
 		{
 			"action": false,
-			"ticks": 20,
+			"ticks": 6,
+			"x": 0,
+			"z": -100
+		},
+		{
+			"action": false,
+			"ticks": 1,
+			"x": -100,
+			"z": 0
+		},
+		{
+			"action": false,
+			"ticks": 1,
+			"x": 0,
+			"z": -100
+		},
+		{
+			"action": false,
+			"ticks": 3,
+			"x": -100,
+			"z": 0
+		},
+		{
+			"action": false,
+			"ticks": 13,
 			"x": 0,
 			"z": -100
 		},
@@ -122,7 +146,7 @@
 		},
 		{
 			"action": false,
-			"ticks": 60,
+			"ticks": 64,
 			"x": 100,
 			"z": 0
 		},
@@ -146,17 +170,17 @@
 		},
 		{
 			"action": false,
-			"ticks": 63,
+			"ticks": 55,
 			"x": 0,
 			"z": 0
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "13120093c52ffa4bafff220d965ad1e6a090e25478b0904e6c77363a3592ed92",
+	"checkpoint_hash": "dcef55b693a2f05a436b685032677d654d212f616858cddf206440f8a1e3dfc9",
 	"completed": true,
-	"definition_hash": "79ea6a353b52459acc508c2a74baea488a4afe0c62079a07f7fb479e57193932",
+	"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
 	"duration_ticks": 324,
-	"final_state_hash": "45be65695d978c3532e612fc9c79187104395982c30bbb91a896c12eb32c660e",
+	"final_state_hash": "fe2b5963eaf2f8e60dbfc30fb9260a7812f19e03a22ccad9ab6b11ed7b67fc60",
 	"level_id": "long-way-home",
 	"level_version": 1,
 	"outcome": {
@@ -164,57 +188,57 @@
 		"source_ready": true
 	},
 	"player_slot": "p1",
-	"recording_hash": "32dd601084d54cd9d0dacd4af8f5ed292111e1517390ae7d6ca5550bbab35e16",
+	"recording_hash": "8bb8c984417384df9acda2d6a7a5c194c6b87de9ad638dddff6f461d0a9f06f3",
 	"replay_checks": [
 		{
-			"state_hash": "14a4d7cb6a75d753ee90a3bb54f39e51a5e62357c5a6d87098608705d1f9a046",
+			"state_hash": "a96a5fecea4dec39b725d37ee7e21039ec2dcdc285c867f463d46e98a7367b50",
 			"tick": 30
 		},
 		{
-			"state_hash": "c02c83f663d68e1560283c94e2511f7630cb4fb550b3275d727c54b2f8606f1e",
+			"state_hash": "401630e13ed0ab8fc4c390179074544c22d599191e3cc71138420676a3ecab0e",
 			"tick": 60
 		},
 		{
-			"state_hash": "bd29889203c912d8555c160f6b4fabf28e100437237144f4980e9025ead4545b",
+			"state_hash": "42618044a707928fdae2ef6bc16d15ca49a6a38f1651b9f1d9b578f0bc477a1c",
 			"tick": 90
 		},
 		{
-			"state_hash": "add7349305bf9d0745f55ac2442480c96e1e42c5cc27f19d1089776d631b77e7",
+			"state_hash": "c2d4c64f5eff4fc7a092e3d5a4539227af80fcad481e0d24de94a77191105cfd",
 			"tick": 120
 		},
 		{
-			"state_hash": "60a9bab230f594c0ba92d88fcf88734a1fe2e1a8745ea51c5bece297ac9787fe",
+			"state_hash": "003fa1299997aff4cb99d19a322e6fbbf36fac28e0b5be5589485b74254d494b",
 			"tick": 150
 		},
 		{
-			"state_hash": "0d15818cde17a133c922eb3f2b2bdc913dc529ff4647b7e835ec5fb17f70eb94",
+			"state_hash": "5b70afcd3f82a8b3eb7928cd1e3a879433c83855e116d39c96a7cc1e169ae385",
 			"tick": 180
 		},
 		{
-			"state_hash": "2c82eb8418df0d6e5c1ff7436ce1fde703b85e547d0a3c2e7f253008e8f8ccc3",
+			"state_hash": "4c5b5846f7e0893749f412e60510bb6d0c87176c446deb3f046ae4f0f4e40fd9",
 			"tick": 210
 		},
 		{
-			"state_hash": "d0237b6590eb622149b34cf1d70121e52383c1d9225e26223772cb2539187f1e",
+			"state_hash": "2db4db09ef77210644447619b9950c5aee7cbede3fbef77d2511906891515c0a",
 			"tick": 240
 		},
 		{
-			"state_hash": "87d94605760104fa368485f2aab0f95dbf2d4a16411799cf23ed8a862884ceeb",
+			"state_hash": "dbeccad1bc4435d508108fbd3a5ccfe67f783b383b520e9aacbb8f80407acf79",
 			"tick": 270
 		},
 		{
-			"state_hash": "0e5e24214035402fe84eb0df5ea178076e78e185e0f23ecb83bce657b4f07550",
+			"state_hash": "514c698acdb07eeb508128eb27696aceaaf9667347099f5542d2110843274ff3",
 			"tick": 300
 		},
 		{
-			"state_hash": "45be65695d978c3532e612fc9c79187104395982c30bbb91a896c12eb32c660e",
+			"state_hash": "fe2b5963eaf2f8e60dbfc30fb9260a7812f19e03a22ccad9ab6b11ed7b67fc60",
 			"tick": 324
 		}
 	],
 	"role": "b",
 	"schema_version": 7,
 	"simulation_version": 7,
-	"source_recording_hash": "69d220e9e867b007fd99538724e53a0b929dc85910c8f29f636c48d7251cf491",
+	"source_recording_hash": "0668248c3dfce9db93201ca0cbaf2d341da46792a0d9788fee74c305c3c85a4b",
 	"stage_id": "the-path-you-leave",
 	"stage_version": 1,
 	"tick_rate": 30

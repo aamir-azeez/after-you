@@ -23,7 +23,7 @@ const BOOM_TAIL := [["d",[104,-304]],["w",[-500,-304]],["u","route:boom-jetty"],
 ## From the quay at half water: down the ladder, over the stones to the sea
 ## gate, into the chamber while it matches the harbour, the chamber turned
 ## high then low to meet the sea, and out onto the mole.
-const SEA_TAIL := [["d",[64,-236]],["w",[64,-116]],["d",[-500,-48]],["u","route:sea-gate-in"],["d",[-596,36]],T,T,["u","route:sea-gate-out"],["d",[-820,20]],T]
+const SEA_TAIL := [["d",[64,-236]],["w",[64,-116]],["d",[-500,-48]],["u","route:sea-gate-in"],["d",[-596,36]],T,T,["u","route:sea-gate-out"],["d",[-840,20]],T]
 ## How far west the memory has to be before the tide may turn: past sand-1,
 ## stones-1 and jetty-1 (x -128..0), its last tide crossings on the way home.
 const HOME_X := -140

@@ -26,11 +26,11 @@
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "bafa20959ceaa5e451818b1763270d229154bbab240319b290289857dd3bcc95",
+	"checkpoint_hash": "282f6b0f8bbe682449e0fcb6759e68808d9bd26987d3b7ede9d434ab4f9eba7b",
 	"completed": false,
-	"definition_hash": "79ea6a353b52459acc508c2a74baea488a4afe0c62079a07f7fb479e57193932",
+	"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
 	"duration_ticks": 106,
-	"final_state_hash": "24ab1244c6ca7bce697b94ee1e696e3760e9d065b336d61def49e65e2dcb9d9c",
+	"final_state_hash": "5be81ff2075eda00ddb223618200c6500e0c7f174d4bdaff901939906adf2f6e",
 	"level_id": "long-way-home",
 	"level_version": 1,
 	"outcome": {
@@ -38,22 +38,22 @@
 		"source_ready": true
 	},
 	"player_slot": "p1",
-	"recording_hash": "958098874850df421b347ee37826354ed6247e649f42789eeaa0211251de3a93",
+	"recording_hash": "a07d5670a64dc9410043d9d6b342fc314a8308f5dc5f754c4594ded6c2d0a626",
 	"replay_checks": [
 		{
-			"state_hash": "309be6fac9b950408587b972fc51f7c4035ea5adea8a2d2b58a7cda7281cfbe0",
+			"state_hash": "015ada29725afc12f877444bc2ac358099ab0379849a993bd1ca7828da303880",
 			"tick": 30
 		},
 		{
-			"state_hash": "2b7d90fb71a778685e5059f13ba347875bd462c6181cff54cf2ee88595aa8f17",
+			"state_hash": "f9c46276f9e00077435c8f442854af2420d1cdcacf758b52e6b1e6eec25cc2de",
 			"tick": 60
 		},
 		{
-			"state_hash": "7da11b20b09af8d4f3c96b317daee460842f95c8d8045cb497a68b9d50799d23",
+			"state_hash": "aefb32c49053272782cec082891a9c8b894f4e12ce49475f10d60a3b44d4f57d",
 			"tick": 90
 		},
 		{
-			"state_hash": "24ab1244c6ca7bce697b94ee1e696e3760e9d065b336d61def49e65e2dcb9d9c",
+			"state_hash": "5be81ff2075eda00ddb223618200c6500e0c7f174d4bdaff901939906adf2f6e",
 			"tick": 106
 		}
 	],

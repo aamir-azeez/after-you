@@ -1,6 +1,8 @@
 extends "res://tests/test_relay_online.gd"
 ## Exercise real scene exit, retained session and durable coordinator requests.
 ## Only HTTP and storage are the same controlled doubles as the online suite.
+## The case body shared by test_chapter_exit_1/_2/_3 (each runs a third of the
+## chapters) and test_friend_presence_ui; this file is not a CI suite itself.
 const Registry = preload("res://services/chapter_registry.gd")
 const StopRequest = preload("res://services/stop_request.gd")
 const LogWatch = preload("res://tests/log_watch.gd")
@@ -12,8 +14,20 @@ const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const WATCHED := ["already connected", "Parse JSON failed", "is_inside_tree()"]
 
 func _run() -> void:
+	await _run_chapters(Registry.keys())
+
+## test_chapter_exit_1/_2/_3 each take a third of the chapters by index (see
+## _part_keys), so every suite finishes well inside CI's 120 s limit.
+func _part_keys(part: int) -> Array:
+	var all: Array[String] = Registry.keys()
+	var picked: Array = []
+	for index: int in all.size():
+		if index % 3 == part: picked.append(all[index])
+	return picked
+
+func _run_chapters(keys: Array) -> void:
 	var watch: LogWatch = LogWatch.start(WATCHED)
-	for key: String in Registry.keys():
+	for key: String in keys:
 		_load_chapter(key)
 		await _leave_during_read(key)
 		await _leave_during_submission(key, false)

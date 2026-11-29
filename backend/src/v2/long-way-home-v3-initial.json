@@ -1,9 +1,9 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "8d6207dee7c520d8178b6d6c8c8028df6599c2ce1607638304bcd682eb181810",
+	"checkpoint_hash": "0623584bb29b6ac6b3d6b1ed09c38b6d0669976140ff5f573b5439595c2679ce",
 	"completed_stage_id": "",
-	"definition_hash": "a6320deb49d769a2eda26d1ff53594977599b20c99c103f9915ba170d527ec8d",
+	"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 	"level_id": "long-way-home",
 	"level_version": 3,
 	"mechanisms": {
@@ -30,7 +30,7 @@
 			"height": 0,
 			"surface_id": "partner-bank",
 			"x": -416,
-			"z": 400
+			"z": 528
 		}
 	},
 	"previous_checkpoint_hash": "",

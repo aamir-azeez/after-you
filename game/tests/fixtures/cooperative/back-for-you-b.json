@@ -2,7 +2,7 @@
 	"actions": [
 		{
 			"action": false,
-			"ticks": 229,
+			"ticks": 231,
 			"x": 0,
 			"z": 0
 		},
@@ -32,14 +32,14 @@
 		},
 		{
 			"action": false,
-			"ticks": 51,
+			"ticks": 58,
 			"x": 100,
 			"z": 0
 		},
 		{
 			"action": false,
 			"ticks": 1,
-			"x": 50,
+			"x": 75,
 			"z": 0
 		},
 		{
@@ -56,17 +56,17 @@
 		},
 		{
 			"action": false,
-			"ticks": 100,
+			"ticks": 93,
 			"x": 0,
 			"z": 0
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "fc9a86f900c1812f1f6e7ff240f7a2158432e879ed85750a3d56aab4b7f5c006",
+	"checkpoint_hash": "91c471d03ce4113e253e551ec44bfdff8a83e7108fcd2cb85378c27697663bbf",
 	"completed": true,
-	"definition_hash": "14cfffbdd9b23cee06056548f29bbae7f1e95c348315ff3ff0098b7190ee5f3e",
-	"duration_ticks": 392,
-	"final_state_hash": "266aae89aea2ec2bda55401bdc5b8a4358cc436a1a8f1d3f81b29b89aa90a791",
+	"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+	"duration_ticks": 394,
+	"final_state_hash": "9581e22bda3deed21672cb233d94362eecef7f5ad8735f8e4edfd02e05149a58",
 	"level_id": "the-wishing-well",
 	"level_version": 1,
 	"outcome": {
@@ -74,69 +74,69 @@
 		"source_ready": true
 	},
 	"player_slot": "p0",
-	"recording_hash": "5656e3ba01156e656a6d67e0b98d129a4fc1f3ccfaea0bf58e69550d67dfadb8",
+	"recording_hash": "b348e48cfd160e20a34a421401102a71009b59d33487406137c5c1a91354683a",
 	"replay_checks": [
 		{
-			"state_hash": "0f73b6199de3e3b8f9668ef7d79576564535b79f629aa42ad79ee21219c38b9f",
+			"state_hash": "6124c63a8820cb7f7c9db23670df00144eede86ea12bc5fd35879e713f226346",
 			"tick": 30
 		},
 		{
-			"state_hash": "e2f16ebf8ce2cb8eeae698828030743a99e1e9819ba0d747cd1c8d6781a35f41",
+			"state_hash": "d0625746fd24c4934eefeafab8c18ebb6471025a42fd1ea03e469c0143ccb241",
 			"tick": 60
 		},
 		{
-			"state_hash": "ec9a98f81e66064fa4480a424a54bf81a96652fd0dbfc3e65e42bfa27acf929e",
+			"state_hash": "b9aec6a27521988d9b3041b94ad7e594260576f23403ccd61e335225020110bb",
 			"tick": 90
 		},
 		{
-			"state_hash": "c01e0e6d67b6f3f41b78833dbd9d0bf5cd0477523ecd4d1a23ddbc70ff01e40b",
+			"state_hash": "88056b5c491b38a423fb5fb1bc67d01fb923f366cfed0f2974db56cc8073dad6",
 			"tick": 120
 		},
 		{
-			"state_hash": "8b1e969c8efb767c1e6df24f820741f7029f85c816a2260ebf5690bf5ab7af79",
+			"state_hash": "debf7781de971e0ef93935407088c876bb578ce434c02ed0cde06e67462fd1b2",
 			"tick": 150
 		},
 		{
-			"state_hash": "1763a904eb818bcbf70332927f9c3316bfecae316ffe3dfaae9ce425d4e35d2c",
+			"state_hash": "60f53d12e2e4d778a5b216e611041453468fa769efa0b02b64665da2fde95754",
 			"tick": 180
 		},
 		{
-			"state_hash": "9bf338470c3c244e4ac77ddfe462520d3c08547f27fe3c4fc61d1c290b2ad71c",
+			"state_hash": "ce8337c8f71a30c4ce83dd925bf574eeb300f4571bddcad11f222912b291a233",
 			"tick": 210
 		},
 		{
-			"state_hash": "40fb0ec62080d41c8e5d222c8ade0901fa2f715eb57a3d52ae349f9aef8befbe",
+			"state_hash": "b99c1dbc01b11396bc2f851153b1604e62f055724bbc1870fcadef3f52f7f31a",
 			"tick": 240
 		},
 		{
-			"state_hash": "53fac5e873691abf6834fd73a31d550791c5f79310bbe9161796a15139f2fc4c",
+			"state_hash": "0fd3adb95e11830d2270e8431b066f1149ccea16d08742f0a4de82461178d5b7",
 			"tick": 270
 		},
 		{
-			"state_hash": "6457baabb5fa15d8beac93c9baee5f60f3e0391839c5581ec1e5a8085266c060",
+			"state_hash": "89704f4e18f72131326e60909540721541f621b9e93e151b3b9d4cecea16231a",
 			"tick": 300
 		},
 		{
-			"state_hash": "590aff4f7bc91de8936a7c5a7093fc93315fb835ad81170c2b3b10d040cb00e9",
+			"state_hash": "4e203ff860b111d43df77ede23942a95c8f371408d6f948401c9274dcb5ea38e",
 			"tick": 330
 		},
 		{
-			"state_hash": "a15bcc331bb65b112a75e4e3f8fa3b93f5271f0c7e500034a1c2e9f0b1013a2f",
+			"state_hash": "ecf1924973179390f5c3065bc41fef43f86552e8995d5b7c685adf58170b0d49",
 			"tick": 360
 		},
 		{
-			"state_hash": "4e87151ca42ebde2320256b4c75fc6b6906bbd859a66843d35105e2a836c50ed",
+			"state_hash": "8b430b7defaf1f54a32c5086b3e674a99230ba82510999caeb219f6151c8ccfd",
 			"tick": 390
 		},
 		{
-			"state_hash": "266aae89aea2ec2bda55401bdc5b8a4358cc436a1a8f1d3f81b29b89aa90a791",
-			"tick": 392
+			"state_hash": "9581e22bda3deed21672cb233d94362eecef7f5ad8735f8e4edfd02e05149a58",
+			"tick": 394
 		}
 	],
 	"role": "b",
 	"schema_version": 6,
 	"simulation_version": 9,
-	"source_recording_hash": "b4b962a0dbbea3a760ddfdd639fc1bfef305bb799e17287e124b36d51588fa85",
+	"source_recording_hash": "ec4d655d7252fdd9ec21a82ab6eee6b281b75127ee45cc4bbb57d72278c06eac",
 	"stage_id": "back-for-you",
 	"stage_version": 1,
 	"tick_rate": 30

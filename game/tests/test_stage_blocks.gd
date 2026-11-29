@@ -157,12 +157,12 @@ func _high_and_low() -> Dictionary:
 	level.stages[0] = _rewrite(level.stages[0], [
 		{"block": "hold_door", "pad": {"id": "lower-switch", "at": [-448, -128], "surface": "shore", "owner": "p0"},
 			"lever": {"id": "shore-lever", "at": [-544, 112], "surface": "shore", "owner": "p0"}, "routes": ["blue-stair"], "finish": 15},
-		{"block": "ring_bell", "id": "loft-bell", "at": [160, -128], "surface": "loft", "owner": "p1"}], ["source_policy"])
+		{"block": "ring_bell", "id": "loft-bell", "at": [160, -128], "surface": "loft", "owner": "p1", "radius": 60, "plate": true}], ["source_policy"])
 	level.stages[1] = _rewrite(level.stages[1], [
 		{"block": "hold_door", "pad": {"id": "lower-ledge-switch", "at": [448, 48], "surface": "lower-ledge", "owner": "p1"},
 			"lever": {"id": "loft-lever", "at": [240, -128], "surface": "loft", "owner": "p1"}, "routes": ["lower-causeway", "red-passage"], "finish": 15},
 		{"block": "one_way_drop", "id": "loft-hole", "rect": [216, 24, 264, 72], "from": "loft", "to": "lower-ledge", "lever": "loft-lever"},
-		{"block": "ring_bell", "id": "garden-bell", "at": [912, 0], "surface": "garden", "owner": "p0"}], ["source_policy"])
+		{"block": "ring_bell", "id": "garden-bell", "at": [912, 0], "surface": "garden", "owner": "p0", "radius": 60, "plate": true}], ["source_policy"])
 	level.stages[1].blocks.push_front({"block": "raw", "ball_pads": []})
 	level.stages[0].blocks.push_front({"block": "raw", "ball_pads": []})
 	return level
@@ -175,13 +175,13 @@ func _house() -> Dictionary:
 		{"block": "weight_pad", "id": "entry-weight", "at": [-288, 112], "surface": "foyer", "ball": "house-ball", "routes": ["workshop-entry"]},
 		{"block": "relay_lever", "lever": {"id": "workshop-lever", "at": [32, 144], "surface": "workshop", "owner": "p0"}, "routes": ["workshop-entry", "workshop-return"]},
 		{"block": "weight_pad", "id": "stair-weight", "at": [-352, -112], "surface": "foyer", "ball": "house-ball", "routes": ["loft-stairs"], "lever": "workshop-lever"},
-		{"block": "ring_bell", "id": "loft-bell", "at": [576, -128], "surface": "loft", "owner": "p1"}])
+		{"block": "ring_bell", "id": "loft-bell", "at": [576, -128], "surface": "loft", "owner": "p1", "radius": 60, "plate": true}])
 	level.stages[1] = _rewrite(level.stages[1], [
 		{"block": "raw", "pressure_pads": []},
 		{"block": "relay_lever", "lever": {"id": "loft-lever", "at": [560, 80], "surface": "loft", "owner": "p1"}, "routes": ["lower-hall-passage"]},
 		{"block": "weight_pad", "id": "sunroom-weight", "at": [592, 0], "surface": "lower-hall", "ball": "house-ball", "routes": ["sunroom-entry"]},
 		{"block": "one_way_drop", "id": "loft-hatch", "rect": [464, 64, 528, 128], "from": "loft", "to": "lower-hall", "lever": "loft-lever"},
-		{"block": "ring_bell", "id": "sunroom-bell", "at": [960, 112], "surface": "sunroom", "owner": "p0"}])
+		{"block": "ring_bell", "id": "sunroom-bell", "at": [960, 112], "surface": "sunroom", "owner": "p0", "radius": 60, "plate": true}])
 	return level
 
 func _tide() -> Dictionary:
@@ -207,7 +207,7 @@ func _tide() -> Dictionary:
 		{"block": "raw", "gates": gates.slice(18)},
 		{"block": "one_way_drop", "id": "spout", "rect": [600, 268, 648, 308], "from": "aq-span", "to": "e-beach", "lever": "sluice",
 			"lip": {"id": "spout-lip", "rect": [552, 256, 672, 320], "owner": "p1"}},
-		{"block": "ring_bell", "id": "harbour-bell", "at": [1440, 0], "surface": "r-terrace", "height": 48, "owner": "p1"}])
+		{"block": "ring_bell", "id": "harbour-bell", "at": [1440, 0], "surface": "r-terrace", "height": 48, "owner": "p1", "radius": 60, "plate": true}])
 	return level
 
 ## Long Way Home's homecoming: windows that hold crossings open, one only
@@ -222,7 +222,7 @@ func _long_way_home() -> Dictionary:
 		{"block": "hold_door", "pad": "near-window", "lever": {"id": "porch-shutter", "at": [960, 224], "surface": "near-porch", "owner": "p0"}, "routes": ["porch-door"]},
 		{"block": "hold_door", "pad": {"id": "garden-window", "at": [1200, 144], "surface": "home-room", "owner": "p1", "radius": 36}, "routes": ["garden-arch", "garden-door"]},
 		{"block": "one_way_drop", "id": "garden-descent", "rect": [536, -264, 584, -216], "from": "upper-lane", "to": "drop-landing"},
-		{"block": "ring_bell", "id": "second-window", "at": [1408, 96], "surface": "home-room", "owner": "p0"}])
+		{"block": "ring_bell", "id": "second-window", "at": [1408, 96], "surface": "home-room", "owner": "p0", "radius": 60, "plate": true}])
 	return level
 
 ## Version 2's homecoming: a lamp that opens the arch at either colour and a
@@ -245,7 +245,7 @@ func _long_way_home_v2() -> Dictionary:
 		{"block": "selector_gate", "selector": "hall-lamp", "routes": {"garden-arch": ["rose", "moss"]}},
 		{"block": "match_selectors", "selector": "hall-lamp", "matches": "walk-gate", "values": ["rose", "moss"], "routes": ["garden-door"]},
 		{"block": "one_way_drop", "id": "garden-descent", "rect": [536, -264, 584, -216], "from": "upper-lane", "to": "drop-landing"},
-		{"block": "ring_bell", "id": "second-window", "at": [1408, 96], "surface": "home-room", "owner": "p0",
+		{"block": "ring_bell", "id": "second-window", "at": [1408, 96], "surface": "home-room", "owner": "p0", "radius": 60, "plate": true,
 			"when": {"any": [{"all": [{"pad_id": "near-window"}, {"control_id": "porch-shutter", "value": "up"}]}, code]}}])
 	return level
 
@@ -259,5 +259,5 @@ func _conservatory() -> Dictionary:
 		{"block": "raw", "gates": [stage.gates[0]]},
 		{"block": "relay_lever", "lever": {"id": "return-shutter", "at": [352, 64], "surface": "lower-room", "owner": "p0"}, "routes": ["court-return", "room-return"]},
 		{"block": "one_way_drop", "id": "gallery-hatch", "rect": [392, -264, 440, -216], "from": "gallery", "to": "lower-room"},
-		{"block": "ring_bell", "id": "two-lights", "at": [752, 64], "surface": "garden", "owner": "p0", "when": stage.goal_policy.when}])
+		{"block": "ring_bell", "id": "two-lights", "at": [752, 64], "surface": "garden", "owner": "p0", "radius": 60, "plate": true, "when": stage.goal_policy.when}])
 	return level

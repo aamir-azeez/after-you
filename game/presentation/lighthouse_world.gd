@@ -94,6 +94,7 @@ func load_level(definition: Dictionary) -> void:
 	_cable.clear()
 	_badges.clear()
 	_decks.clear()
+	stone_hops.clear()
 	crossing_pieces.clear()
 	_mirror_nodes.clear()
 	_source_nodes.clear()
@@ -357,21 +358,11 @@ func _build_bridge(definition: Dictionary) -> void:
 	var span := _open_span(definition, across_x)
 	var low: float = span[0]
 	var high: float = span[1]
-	var length := high - low
-	var middle := (low + high) * 0.5
 	_lay_deck(definition, _deck, width, depth, across_x, low, high)
+	stone_hops.add_row(_deck, across_x, low, high)
 	var memories := Node3D.new()
-	memories.name = "RememberedFootsteps"
+	memories.name = "KeptMarks"
 	_deck.add_child(memories)
-	# Clear of the span's ends, and of any floor drawn under the crossing,
-	# where a floor's trim runs.
-	for index in range(3):
-		var along := middle + ((float(index) + 0.5) / 3.0 - 0.5) * maxf(length - 0.20, 0.0)
-		for side in [-1, 1]:
-			var at := Vector3(along + side * 0.05, 0.011, side * 0.11) if across_x else Vector3(side * 0.11, 0.011, along + side * 0.05)
-			if _over_floor(Vector2(_deck.position.x + at.x, _deck.position.z + at.z) * 100.0, 6.0): continue
-			var footprint := cylinder(0.038, 0.005, Color("a68c60"), at, memories)
-			footprint.scale = Vector3(1.6, 1, 1) if across_x else Vector3(1, 1, 1.6)
 	memories.visible = false
 	_memory_markers[definition.id] = memories
 	_deck.visible = false
@@ -381,20 +372,20 @@ func _build_bridge(definition: Dictionary) -> void:
 		crossing_pieces[str(definition.id)] = TautBridge.build(_deck, across_x, low, high)
 
 ## Whether crossing `definition`'s deck hangs slack while shut and is pulled
-## taut as it opens (kit/pieces/taut_bridge.gd). The Lighthouse's beam-lit
-## decks do not; the cooperative worlds' held and toggled crossings do.
+## taut as it opens (kit/pieces/taut_bridge.gd): every one here, so a beam-lit
+## deck never just shows up. The cooperative worlds narrow it (stones, a
+## platform's stops and the like show their own cause).
 func _pulls_deck(_definition: Dictionary) -> bool:
-	return false
+	return true
 
-## Whether a floor of the shown plan is drawn within `margin` cm of `at` (cm).
-func _over_floor(at: Vector2, margin: float) -> bool:
-	for island: Dictionary in current_level.get("islands", []):
-		for piece: Array in drawn_pieces(island):
-			if Rect2(float(piece[0]), float(piece[1]), float(piece[2] - piece[0]), float(piece[3] - piece[1])).grow(margin).has_point(at): return true
-	return false
+## Whether crossing `id` stands open as presented: a pulled deck by its piece,
+## any other by whether its deck shows.
+func _crossing_shown(id: String) -> bool:
+	if crossing_pieces.has(id): return crossing_pieces[id].is_open()
+	return _decks.has(id) and _decks[id].visible
 
 ## Lays a crossing's deck under `deck` (a crossing width by depth metres
-## across x and z), before its remembered-footsteps marker: planks about a
+## across x and z), before its kept-crossing marks: planks about a
 ## quarter metre wide (eight over two metres) with seams and a lit edge each
 ## side over the open span low..high (deck-local metres along the crossing).
 ## A short span gets few wide planks, so no plank's end lies just past a
@@ -407,20 +398,36 @@ func _lay_deck(_definition: Dictionary, deck: Node3D, width: float, depth: float
 	var timber := str(dressing.get("bridges", "")) == "timber"
 	var plank := Props.TIMBER_LIGHT if timber else Color("bdc9c1")
 	var seam := Props.TIMBER_DARK if timber else Color("637886")
-	var count := maxi(1, roundi(length / 0.25))
-	for index in range(count):
-		var offset := low + (index + 0.5) * length / float(count)
-		var board := Vector3(length / float(count), 0.10, depth) if across_x else Vector3(width, 0.10, length / float(count))
+	var cuts := _deck_cuts(deck, across_x, low, high)
+	for index in range(cuts.size() - 1):
+		var size_along: float = cuts[index + 1] - cuts[index]
+		var offset: float = (cuts[index] + cuts[index + 1]) * 0.5
+		var board := Vector3(size_along, 0.10, depth) if across_x else Vector3(width, 0.10, size_along)
 		var at := Vector3(offset, -0.05, 0) if across_x else Vector3(0, -0.05, offset)
 		box(board, plank.darkened(0.05 * float(index % 2)) if timber else plank, at, deck)
+		if index == cuts.size() - 2 and not _deck_seam_at_end(): continue
 		var seam_size := Vector3(0.016, 0.005, depth - 0.06) if across_x else Vector3(width - 0.06, 0.005, 0.016)
-		var seam_at := Vector3(offset + length / float(2 * count) - 0.012, 0.003, 0) if across_x else Vector3(0, 0.003, offset + length / float(2 * count) - 0.012)
+		var seam_at := Vector3(cuts[index + 1] - 0.012, 0.003, 0) if across_x else Vector3(0, 0.003, cuts[index + 1] - 0.012)
 		box(seam_size, seam, seam_at, deck)
 	for side in [-1, 1]:
 		var trim_size := Vector3(length, 0.025, 0.035) if across_x else Vector3(0.035, 0.025, length)
 		var trim_at := Vector3(middle, 0.015, side * (depth / 2.0 - 0.025)) if across_x else Vector3(side * (width / 2.0 - 0.025), 0.015, middle)
 		var trim := box(trim_size, LIGHT_COLOR, trim_at, deck)
 		_glow(trim, LIGHT_COLOR, 0.65)
+
+## Where a deck's boards end along its run, low..high (deck-local metres,
+## both ends included): even boards about a quarter metre wide. A world whose
+## floors carry plank lines in world space returns cuts on those lines, so a
+## crossing's boards carry on from the floor's.
+func _deck_cuts(_deck_node: Node3D, _across_x: bool, low: float, high: float) -> Array:
+	var count := maxi(1, roundi((high - low) / 0.25))
+	var cuts: Array = []
+	for index in range(count + 1): cuts.append(lerpf(low, high, float(index) / float(count)))
+	return cuts
+
+## Whether the deck's last board ends in a seam (false where its end is a floor's edge).
+func _deck_seam_at_end() -> bool:
+	return true
 
 ## The part of a route's crossing axis (deck-local metres, from its drawn
 ## centre) not already covered by a floor at the route's height: where a floor
@@ -560,9 +567,11 @@ func _build_bell(goal: Dictionary) -> void:
 	_court_light = _goal_piece.light
 
 ## Whether an owned goal's cradle carries its owner's mark (kit/owner_mark.gd):
-## its style says (kit/pieces/goal.gd MARKED).
+## its style says (kit/pieces/goal.gd MARKED). A plate goal (core/goal_plate.gd)
+## carries none: its two halves already wear both pips' colours, and a single
+## ring beside it would hang loose from the plate.
 func _marks_goal(goal: Dictionary) -> bool:
-	return _piece_style("goal", str(goal.get("id", ""))) in GoalPiece.MARKED
+	return not bool(goal.get("plate", false)) and _piece_style("goal", str(goal.get("id", ""))) in GoalPiece.MARKED
 
 ## A light receiver's lamp post, for its pair tag's plaque (kit/pair_tags.gd):
 ## {top (the height its lamp head sits at), radius}.

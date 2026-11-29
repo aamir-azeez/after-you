@@ -32,11 +32,11 @@
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "0808f413664270a5a4bb6abed526b34725504bca285ddcfea80b0058e6e0d5fc",
+	"checkpoint_hash": "ae492157f9a91ef5408a0dfdf732ded844b6b2107481c7b3fd9a85fa3fa159ff",
 	"completed": true,
-	"definition_hash": "3b6576badcdd214630373a0f51040706e014845d9b8bc17483bd887f04a9ff40",
+	"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
 	"duration_ticks": 133,
-	"final_state_hash": "880318533ee088f6783519003dd5b807fc988c26658c01f5f416dc52b2fc3667",
+	"final_state_hash": "9301582d7f64e7bf00db38c07ac767ef601e7b9b14d8f8a64802eb3170a0a3d7",
 	"level_id": "high-and-low",
 	"level_version": 1,
 	"outcome": {
@@ -44,33 +44,33 @@
 		"source_ready": true
 	},
 	"player_slot": "p1",
-	"recording_hash": "d0ad843ae426416f0fb2e04faf418d0ec2c26518d77f714f210424c1f41afa8e",
+	"recording_hash": "2d789a1c7a84f8ad60d5bdec9411f3edd97c62902a0bd804023ca42d2c2f3e00",
 	"replay_checks": [
 		{
-			"state_hash": "dedac256bcfe0c8a52002f85073d1d66542f63d5b206abcb2b2087e853ce9928",
+			"state_hash": "edc2d2fc6775c1d896e9f9ca0f21de328545fcf2b90551eb0fddbbdb38ec07e0",
 			"tick": 30
 		},
 		{
-			"state_hash": "289857032916a2291de12290e8871d6db1ecb986fbd9212fcc2615aed09f078a",
+			"state_hash": "72f8a86710f19cb4c8713802bcc76368d63ab04d32a9250005107378138e931b",
 			"tick": 60
 		},
 		{
-			"state_hash": "d8a3cd52dc48d97163dc6e31cf58c715867d783bee70e9fda8141f9969cbf0e0",
+			"state_hash": "2df5616ab9a052934ccf14b080b49817d145ed2d9c79643b47203b450e424012",
 			"tick": 90
 		},
 		{
-			"state_hash": "67115cd387a91640729c5708f20c6a72ad0f211523b21082a1e6f7dd229b8ab4",
+			"state_hash": "cd3d6b32c1d10965e4ff8f6e692bbb18be90799cdd90ab4d2f45886aecf3f0f0",
 			"tick": 120
 		},
 		{
-			"state_hash": "880318533ee088f6783519003dd5b807fc988c26658c01f5f416dc52b2fc3667",
+			"state_hash": "9301582d7f64e7bf00db38c07ac767ef601e7b9b14d8f8a64802eb3170a0a3d7",
 			"tick": 133
 		}
 	],
 	"role": "b",
 	"schema_version": 6,
 	"simulation_version": 6,
-	"source_recording_hash": "9c2be6beb993104c6b4ba87788aff3b81294bf33c7ba4a551e3e45aad074046c",
+	"source_recording_hash": "1a2747650c21e2da8a7503b7eebd36441500e1c9519bd853673e60b6306cfe7b",
 	"stage_id": "upper-path",
 	"stage_version": 1,
 	"tick_rate": 30

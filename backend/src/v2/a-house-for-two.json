@@ -202,11 +202,16 @@
 			"goal": {
 				"id": "loft-bell",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					576,
 					-128
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "loft"
 			},
 			"goal_policy": {
@@ -305,11 +310,16 @@
 			"goal": {
 				"id": "sunroom-bell",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					960,
 					112
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "sunroom"
 			},
 			"goal_policy": {

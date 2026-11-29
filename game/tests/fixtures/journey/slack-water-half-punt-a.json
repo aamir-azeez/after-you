@@ -14,14 +14,8 @@
 		},
 		{
 			"action": false,
-			"ticks": 58,
+			"ticks": 62,
 			"x": -100,
-			"z": 0
-		},
-		{
-			"action": false,
-			"ticks": 1,
-			"x": -38,
 			"z": 0
 		},
 		{
@@ -45,7 +39,7 @@
 		{
 			"action": false,
 			"ticks": 1,
-			"x": -50,
+			"x": -63,
 			"z": 0
 		},
 		{
@@ -272,11 +266,11 @@
 		}
 	],
 	"catch_assistance": true,
-	"checkpoint_hash": "28d3aa85c1ba010c0e9cacbbe26b18354b179312318b75581432ed856fe95e50",
+	"checkpoint_hash": "b6d0fe56573e65b7c3636f4fd9df7a09a8926c191adca1c162e4c80641bf68ad",
 	"completed": false,
-	"definition_hash": "bddd92903e047286630ebe9f71a0e20946b929a9bb50952d34157fe45b16d5d0",
-	"duration_ticks": 401,
-	"final_state_hash": "0c193fbd1c91886383e73fa5de4390f36832230f32698250d60fd56d16ac8aca",
+	"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+	"duration_ticks": 404,
+	"final_state_hash": "0f567158a510e992f7b372853377d5b455d4eb9a344235c5bd9bfc5f159ef900",
 	"level_id": "turn-of-the-tide",
 	"level_version": 1,
 	"outcome": {
@@ -284,63 +278,63 @@
 		"source_ready": true
 	},
 	"player_slot": "p1",
-	"recording_hash": "dcf1af40de610481fd5086e00d7abf4b9708d151c61bb530d701147783440e2e",
+	"recording_hash": "be431b725387d9527132a620d507011d605622b3c3b0141cbff9b01867076379",
 	"replay_checks": [
 		{
-			"state_hash": "62550b375aae3f4eb430f958fc724a611cb884d5dbd14b8948ce4a6d3988c9d0",
+			"state_hash": "7939d18843f55945776596c52766d37d5fcce1aee6c4a1de2e2ea2f5f8c656a6",
 			"tick": 30
 		},
 		{
-			"state_hash": "4c7ed37cf3ea6d38ac6beb8df2a6e92be91572cf0713f68fb9b651d975825c76",
+			"state_hash": "62c7542d25497c48bdb07c5e9c76310288de0b3d328e9e8233f805bf35bc83d2",
 			"tick": 60
 		},
 		{
-			"state_hash": "a6b74bc657311b8a48a38a076dcdd6cee48cadc22c0a508d2efe9b287f3c6151",
+			"state_hash": "edf270c02db8abfd54046958839ff7a3d4937bbcef06b129f745040add9c323d",
 			"tick": 90
 		},
 		{
-			"state_hash": "5d32bb88182e406e0c5bd10cac226feb337fc8456057b958d09466642bf105ad",
+			"state_hash": "043613bad6a9b5989a067c4ed2e69a47f10ac2a6a2bc4eeda87167d52e5bfaf9",
 			"tick": 120
 		},
 		{
-			"state_hash": "530592863dcba04329b782cae1e1e2418a3a617191e781fac88a244e1a564424",
+			"state_hash": "0b97041d0b685312f2109e5e66a54279f9423ea03d4e447ddb3057358512646a",
 			"tick": 150
 		},
 		{
-			"state_hash": "bd500c0d7cdc94677545bb2b178537197f44e49c83625de1f9f512208397f516",
+			"state_hash": "3a067f087d7b41d9922a618ef95546837ac0e7850ca8f228693b0171ee8f1548",
 			"tick": 180
 		},
 		{
-			"state_hash": "a8d215558a68f86f317a48efcda7f62f97f47cfd06fe833d3adb0541de9c37ea",
+			"state_hash": "2dc7c939bae98f6cfdc7747402bdcd8bc99eb6997f2ce3b480ef3a9a8e6d3281",
 			"tick": 210
 		},
 		{
-			"state_hash": "aa952e12ae4231a77a9c56e0ebd1b39144270d6d2465aab4a77563256a4a7db1",
+			"state_hash": "4117dae6f814e3ffba2d3b4f6ef5d4d4b263efd6d6b520897c8fe6445d311df0",
 			"tick": 240
 		},
 		{
-			"state_hash": "481b74e44ff3eeea40c226a059ed2da41ae7403ae75bc9f9c87537d4ef9e7f9f",
+			"state_hash": "87bf4244a30f4d1bf2e0b23cb73548c34da4448a6349af2e8b53b63b66800231",
 			"tick": 270
 		},
 		{
-			"state_hash": "9246133a7a753e102e175e6b16e8e9e6929dfe63a5819a392a473a42d626fd77",
+			"state_hash": "14b9f57d8bb357244727ed691b0d58010c1e8bb6c36ff89fa708d8f51d2bcaed",
 			"tick": 300
 		},
 		{
-			"state_hash": "16c1ce45af0fef45c31433f7280849e7dca33db962bbc58feafe817387b1406f",
+			"state_hash": "b452517c71828080b88b61412ed392426406d629be39badae29cc1ac2e5f59f2",
 			"tick": 330
 		},
 		{
-			"state_hash": "0abc8cbf90db8a5688967bdffd170f27d2c38267d32bd0b1b80d0a1070b99a01",
+			"state_hash": "e118fcbb893c09c0f567c03be161c927767f47582cebac23c24a117dec511b70",
 			"tick": 360
 		},
 		{
-			"state_hash": "d68989cf6587ec4ad71826bca18a30f677d29d00ed9566813ac59a8d551efb25",
+			"state_hash": "eaca47eb8302432fcc3f6eaf72f50f15ed2e41e5ebd1c20e68fe897ea81b1e9a",
 			"tick": 390
 		},
 		{
-			"state_hash": "0c193fbd1c91886383e73fa5de4390f36832230f32698250d60fd56d16ac8aca",
-			"tick": 401
+			"state_hash": "0f567158a510e992f7b372853377d5b455d4eb9a344235c5bd9bfc5f159ef900",
+			"tick": 404
 		}
 	],
 	"role": "a",

@@ -36,6 +36,12 @@ const BOUNCE := 0.04
 const LONG := 0.5
 const BEND := 0.2
 const BENDS := 8
+## A bent length of an edge trim (BEND_TRIM to BEND_LINE across; a rope is already slimmer) is drawn
+## BEND_THIN as wide, about its middle: sagged, it hangs through whatever stands under the
+## deck, and a full width face would lie flat with that frame's faces.
+const BEND_LINE := 0.06
+const BEND_TRIM := 0.03
+const BEND_THIN := 0.7
 
 ## The deck this pulls (its node never moves; its parts do).
 var deck: Node3D
@@ -261,6 +267,12 @@ func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: floa
 		var squeeze := Basis.from_scale(Vector3(1.0 / float(count), 1.0, 1.0) if _across_x else Vector3(1.0, 1.0, 1.0 / float(count)))
 		var shift := start - from / float(count)
 		var rest := Transform3D(squeeze, Vector3(shift, 0.0, 0.0) if _across_x else Vector3(0.0, 0.0, shift)) * placed
+		var line: AABB = rest * mesh.get_aabb()
+		var across := line.size.z if _across_x else line.size.x
+		if across >= BEND_TRIM and across <= BEND_LINE:
+			var middle := line.get_center().z if _across_x else line.get_center().x
+			var thin := Basis.from_scale(Vector3(1.0, 1.0, BEND_THIN) if _across_x else Vector3(BEND_THIN, 1.0, 1.0))
+			rest = Transform3D(thin, Vector3(0.0, 0.0, middle * (1.0 - BEND_THIN)) if _across_x else Vector3(middle * (1.0 - BEND_THIN), 0.0, 0.0)) * rest
 		var length := MeshInstance3D.new()
 		length.name = "Bend%d_%d" % [which, index]
 		length.mesh = mesh.mesh

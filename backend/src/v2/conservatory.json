@@ -270,11 +270,16 @@
 				"height_cm": 0,
 				"id": "first-garden",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					752,
 					160
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {
@@ -546,11 +551,16 @@
 				"height_cm": 0,
 				"id": "two-lights",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					752,
 					64
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {

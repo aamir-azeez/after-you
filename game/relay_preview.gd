@@ -55,6 +55,7 @@ const FRAMING_EASE := 0.6
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
@@ -123,6 +124,14 @@ var world: Node3D
 var soundscape: Node
 ## The chapter finished on this visit (_begin_completion), played or watched.
 var _completion_live := false
+## The chapter's ending scene plays before its card: the chapter finished in
+## this screen's own live turn, or (a room) the friend's closing turn landed
+## while this screen had the room open and was played back here. A replay's
+## completion never sets it (presentation/ending_flow.gd).
+var _ending_due := false
+## A room this screen showed unfinished: a completion it reads later landed
+## while it was open, so the friend's closing turn plays back here first.
+var _saw_unfinished := false
 ## The worn Bell sound has played on this screen (_ring_bell_sound), and
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
@@ -228,6 +237,8 @@ var notification_offer: Button
 var _waiting_notify_section := false
 var _waiting_notify_offered := false
 var _room_options_modal: Control
+## Where Back from the chapter letter goes (_show_chapter_letter).
+var _letter_back := Callable()
 ## The room action table state drawn now ("" for any other card), and the mode
 ## it was drawn in. Room options act only while both still hold.
 var _room_state := ""
@@ -621,6 +632,8 @@ func _build_ui() -> void:
 	hint_label=controls.hint_label
 	title_font=controls.title_font
 	controls.pause_requested.connect(_pause)
+	controls.letter_requested.connect(_show_chapter_letter)
+	controls.offer_letter(chapter_key)
 	controls.redo_chip_pressed.connect(func() -> void: redo_flow.ask(controls.redo_chip))
 	controls.watch_view(world)
 	controls.action_requested.connect(_request_action)
@@ -685,8 +698,8 @@ func _label(text: String, size: int = 20) -> Label:
 	return label
 
 
-func _action_button(action_id: String, callback: Callable) -> Button:
-	var button: Button = controls.button_for(action_id, callback)
+func _action_button(action_id: String, callback: Callable, primary: Variant = null) -> Button:
+	var button: Button = controls.button_for(action_id, callback, primary)
 	# A hard run never offers a way to play a turn again (services/hard_mode.gd).
 	if not hard_flow.offers(action_id):
 		button.visible = false
@@ -779,6 +792,7 @@ func _show_ready() -> void:
 	if journey.chapter_complete():
 		_show_completed()
 		return
+	_saw_unfinished = true
 	if online_session != null and not journey.my_turn():
 		_show_online_waiting()
 		return
@@ -883,11 +897,10 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"start_over_answered": return _bound_redo() and not redo_flow.start_over_line().is_empty()
 		"my_turn": return journey.my_turn()
 		"photo": return not _recent_photo_receipt().is_empty()
-		"about": return not _waiting_details_stage().is_empty()
 		"safety": return _safety_available()
 		"partner_addable": return _partner_friend_state() == PartnerFriends.ADDABLE
 		"partner_requested": return _partner_friend_state() == PartnerFriends.REQUESTED
-		"options": return not RoomActions.shown(state, "options", _room_fact.bind(known)).is_empty()
+		"options": return RoomActions.option_ids(state, _room_fact.bind(known)).size() > 1
 	push_error("Unknown room action fact: " + name)
 	return false
 
@@ -934,7 +947,6 @@ func _room_action_hooks() -> Dictionary:
 		"new_room": {"run": _create_another_room, "drawn": _track_new_room_button},
 		"add_friend": {"run": _add_partner_friend},
 		"friend_requested": {"run": _partner_friend_requested},
-		"about": {"run": _show_waiting_details},
 		"safety": {"run": _open_safety},
 		"room_options": {"widget": _add_room_options_button},
 		"your_rooms": {"run": _leave},
@@ -954,7 +966,10 @@ func _room_action_handler(id: String) -> Callable:
 func _room_action_button(id: String, facts: Callable, cream: bool) -> Button:
 	var row: Dictionary = RoomActions.ACTIONS[id]
 	var run := _room_action_handler(id)
-	if row.has("button"): return _action_button(str(row.button), run)
+	if row.has("button"):
+		var shared := _action_button(str(row.button), run, cream)
+		shared.text = RoomActions.label(id, facts)
+		return shared
 	return _button(RoomActions.label(id, facts), run, cream)
 
 ## One slot of a room state, in the table's order and its slot's look.
@@ -980,6 +995,10 @@ func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
 	_add_room_actions(line, state, "pair", facts)
 	# A page with nothing on its last line keeps no gap for it.
 	line.visible = line.get_child_count() > 0
+	# A destructive action (Start over) comes last and set apart.
+	if not RoomActions.shown(state, "last", facts).is_empty():
+		card.add_child(HSeparator.new())
+		_add_room_actions(card, state, "last", facts)
 	_add_room_actions(_room_ready_panel.header, state, "header", facts)
 
 ## Adds one table row when it applies, drawn in `look` (RoomActions.look), and
@@ -990,7 +1009,9 @@ func _add_room_action(parent: Container, id: String, facts: Callable = Callable(
 	if not RoomActions.applies(id, facts, _room_state): return null
 	var row: Dictionary = RoomActions.ACTIONS[id]
 	var hooks: Dictionary = _room_action_hooks()[id]
-	var cream: bool = look.get("cream", row.get("primary", false))
+	# One white row per state: the first that wants it (RoomActions.lead).
+	var cream: bool = RoomActions.wants_primary(id, look) and RoomActions.lead(_room_state, facts) == id
+	if look.has("cream") and not cream: look = look.merged({"cream": false})
 	if look.get("heading", false) and row.get("heading", false):
 		var divider := HSeparator.new()
 		divider.name = "RoomRowDivider"
@@ -1010,6 +1031,7 @@ func _add_room_action(parent: Container, id: String, facts: Callable = Callable(
 	elif look.get("icon", false): RoomPageBuilder.panel_row_look(button, RoomActions.icon(id), cream)
 	if look.get("icon", false) and row.get("alert", false): RoomPageBuilder.alert_outline(button)
 	if row.get("danger", false): ControlTheme.danger(button, RoomActions.icon(id))
+	elif row.get("quiet", false): ControlTheme.danger_quiet(button, RoomActions.icon(id))
 	if look.has("height"): button.custom_minimum_size.y = look.height
 	if look.get("fill", false): button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if hooks.has("drawn"): hooks.drawn.call(button)
@@ -1369,23 +1391,33 @@ func _viewer_saved_turn(room: Dictionary) -> bool:
 	return not room.is_empty() and str(room.get("active_role", "")) == "b" and _viewer_is_first(room)
 
 
-func _waiting_details_stage() -> Dictionary:
-	var room: Dictionary = journey.snapshot()
-	if room.is_empty() or int(room.get("stage_index", definition.stages.size())) >= definition.stages.size(): return {}
-	return _simulation.stage_by_id(definition, str(room.get("stage_id", "")))
-
-
-## About this chapter: the chapter's letter in its envelope
-## (presentation/letter/letter_view.gd). The turn's hint stays on the turn card.
-func _show_waiting_details() -> void:
-	if _waiting_details_stage().is_empty(): return
+## The envelope on the play screen: the chapter's letter over the pause card, whose
+## Back returns to the pause card (ChapterControls.show_letter).
+func _show_chapter_letter() -> void:
+	var previous := mode
+	if previous not in ["play", "watch", "replay", "bloom"]: return
+	if previous == "play" and not _persist_draft(): return
+	_show_paused(previous)
+	_letter_back = _show_paused.bind(previous)
 	mode = "room_details"
-	_leave_room_page()
-	var letter := LetterView.new()
-	controls.show_card_layer(letter)
+	controls.show_letter(str(chapter.title), chapter_key, _letter_back, _letter_names())
 	modal_shade = controls.modal_shade
-	letter.configure(str(chapter.title), Registry.letter(chapter_key), controls.title_font, bool(settings.get("reduced_motion", false)), _action_button("back", _show_ready))
 
+
+## A friends room's letter is from the friend: the player's own and the
+## friend's names (the shared display-name path; a nickname first for the
+## friend). Solo play, hard solo and duels keep the letter's own words, as does a
+## missing name.
+func _letter_names() -> Dictionary:
+	if online_session == null or _duel_room(): return {}
+	var scope: Dictionary = online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
+	if scope.is_empty(): return {}
+	var names: Dictionary = {}
+	var display := DisplayNames.shared()
+	if display.enabled(str(scope.server), str(scope.owner)): names.to = display.own_shown(str(scope.server), str(scope.owner))
+	var friend := _waiting_partner_name(journey.snapshot())
+	if not friend.is_empty() and friend != FriendNicknames.FALLBACK: names["from"] = friend
+	return names
 
 func _share_available() -> bool:
 	return online_session != null and not online_session.invitation_code().is_empty() and share_current_room.is_valid()
@@ -1569,7 +1601,7 @@ func _open_room_options(opener: Control = null) -> void:
 	for side in range(columns.size()):
 		for group: Dictionary in columns[side]:
 			var section: Dictionary = RoomActions.SECTIONS[group.section]
-			sheet.heading(side, section.title)
+			if not group.get("bare", false): sheet.heading(side, section.title)
 			for id: String in group.ids:
 				_wire_room_option(sheet.row(side, RoomActions.icon(id), RoomActions.label(id, facts), section.get("danger", false)), id)
 
@@ -1629,7 +1661,7 @@ func _ordinary_redo_available() -> bool:
 	return online_session != null and journey != null
 
 ## The redo rows on a card outside the room panel: the review card's, or
-## (`ids`) the pause card's, which adds Redo last turn as a turn ending's does.
+## (`ids`) the pause card's, which adds Play last turn again as a turn ending's does.
 func _add_redo_action(card: VBoxContainer, ids: Array = RoomActions.REDO_ACTIONS) -> void:
 	_add_redo_actions_to(card, ids)
 
@@ -1984,14 +2016,22 @@ var _watch_state: Dictionary = {}
 ## is nothing to watch.
 func _start_watch() -> bool:
 	if _live_tries != 1 or not journey.has_method("playback"): return false
-	var shown: Dictionary = journey.playback()
+	return _watch_turn(journey.playback(), false)
+
+## Plays `shown` (a playback(): {turns, ticks, stage_id, checkpoint}) as the
+## friend's turn; `closing`: a finished room's closing turn, which ends on the
+## completion (_closing_watched) instead of a hand-off. False when there is
+## nothing to watch.
+func _watch_turn(shown: Dictionary, closing: bool) -> bool:
 	if shown.is_empty(): return false
 	var turns: Array = shown.turns
 	var watched: Dictionary = turns[-1]
 	var replay: RefCounted = _simulation.new()
 	if not Registry.reset_simulation(replay, chapter_key, definition, str(shown.stage_id), shown.checkpoint, turns[-2], str(watched.role), watched, turns.slice(0, turns.size() - 2)): return false
-	_watch = {"live": sim, "stage": str(shown.stage_id)}
+	_watch = {"live": sim, "stage": str(shown.stage_id), "closing": closing}
 	sim = replay
+	# A finished room's screen may never have set up a turn: its HUD counts the stage played back.
+	if closing: checkpoint = shown.checkpoint.duplicate(true)
 	_begin_sound_turn()
 	# The friend's reactions show as their turn plays, each on its tick.
 	_begin_run_reactions(false, watched, turns[-2])
@@ -2035,6 +2075,9 @@ func _advance_watch(_input: Dictionary) -> void:
 ## hand-off, takes over in that same world. The friend's pip becomes the
 ## memory beside this one's, which turns live.
 func _hand_off() -> void:
+	if _watch.get("closing", false):
+		_closing_watched()
+		return
 	var stage_changed: bool = str(_watch.get("stage", "")) != journey.stage_id()
 	sim = _watch.live
 	_watch = {}
@@ -2046,6 +2089,29 @@ func _hand_off() -> void:
 	_wait().show(sim.snapshot(), stage_changed)
 	_start_play()
 	_glance_at_goal()
+
+## A finished room's closing turn has played back: its ending, then the card.
+func _closing_watched() -> void:
+	sim = _watch.live
+	_watch = {}
+	_watch_state = {}
+	running = false
+	_show_completed()
+
+## The closing turn of a finished chapter as playback() gives a later
+## stage's first turn: the last stage's closing turn whole, from the
+## checkpoint before it. {} when it cannot be shown.
+func _closing_playback() -> Dictionary:
+	var pairs: Array = _pairs()
+	var final: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+	if pairs.is_empty() or not pairs[-1] is Dictionary: return {}
+	var shown := OpenTurnStore.playback([], OpenTurns.pair_turns(pairs[-1]))
+	var start := Registry.previous_checkpoint(chapter_key, final)
+	if shown.is_empty() or start.is_empty(): return {}
+	shown = shown.duplicate(true)
+	shown["stage_id"] = str(shown.turns[-1].get("stage_id", ""))
+	shown["checkpoint"] = start
+	return shown
 
 ## Pause over the playback: Resume goes on watching where it was.
 func _resume_watch() -> void:
@@ -2678,6 +2744,7 @@ func _finish() -> void:
 func _begin_completion(from_replay: bool) -> void:
 	# The chapter finishes on this visit, played or watched as a memory: its end card rings the Bell sound.
 	_completion_live = true
+	if not from_replay: _ending_due = true
 	running = false
 	mode = "bloom"
 	_update_run_pill(Journey.tick_of(sim))
@@ -3353,6 +3420,13 @@ func _clear_reaction_view() -> void:
 
 func _show_completed() -> void:
 	_clear_reaction_view()
+	# A room the friend finished while this screen had it open finished on this
+	# visit too: their closing turn plays back first (when it can), then the
+	# ending, as on the phone that played it.
+	if online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
+		_completion_live = true
+		_ending_due = true
+		if _watch_turn(_closing_playback(), true): return
 	# A reopened chapter has no live simulation yet. Rebuild its final scene from
 	# the verified recording chain before presenting the completion card.
 	var pairs: Array = _pairs()
@@ -3389,7 +3463,7 @@ func _show_completed() -> void:
 		world.present(sim.snapshot(), true)
 	mode = "complete"
 	# A chapter finished just now plays its ending first, then its card.
-	if finished_now and ending_flow.play_once(_draw_completed.bind(true)): return
+	if _ending_due and ending_flow.play_once(_draw_completed.bind(true)): return
 	_draw_completed(finished_now)
 
 ## The finished chapter's card (after its ending scene, when it has one).
@@ -3847,9 +3921,9 @@ func _notification(what: int) -> void:
 		if is_instance_valid(_room_options_modal):
 			_close_room_options()
 			return
-		# Back from the chapter details returns to the room panel it came from.
+		# Back from the chapter letter returns to the pause card it came from.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
-			_show_ready()
+			_letter_back.call()
 			return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(run_reactions) and run_reactions.faces_open():
 			run_reactions.close_faces()

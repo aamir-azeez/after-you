@@ -6,6 +6,8 @@ const HOME_TIMBER := Parts.HOME_TIMBER
 const HOME_FRAME := Parts.HOME_FRAME
 const HOME_PLASTER := Parts.HOME_PLASTER
 const POST := Parts.POST
+## Where version 1 put the house's west wall (cm); the hand placed window, light and garden bed stand relative to it.
+const HOME_WEST_CM := 1120
 var _greeting_window: Dictionary = {}
 var _greeting_light: OmniLight3D
 
@@ -17,7 +19,7 @@ func show_stage(stage: Dictionary) -> void:
 	if stage.id == "a-place-beside-you" and is_instance_valid(keepsake_landmark):
 		# The second pair starts in the garden, so its keepsake belongs along
 		# the visible homeward route rather than back at the first court.
-		keepsake_landmark.position = Vector3(14.40,0,-0.35)
+		keepsake_landmark.position = Vector3(14.40+_home_along(),0,-0.35)
 	if stage.id == "a-place-beside-you": _front_planter()
 
 func _has_completion_garden(stage_id: String) -> bool:
@@ -50,10 +52,11 @@ func _surface_built(island: Dictionary, surface: Node3D) -> void:
 	var peak := Vector3(middle.x,2.05,float(r[1])/100)
 	_bar_between(Vector3(float(r[0])/100,1.32,float(r[1])/100),peak,0.065,HOME_FRAME,surface)
 	_bar_between(peak,Vector3(float(r[2])/100,1.32,float(r[1])/100),0.065,HOME_FRAME,surface)
-	_greeting_window = WindowVisual.build(surface,Vector3(12.00,0,-0.64),0.88,HOME_FRAME,Parts.GLASS,CREAM)
+	var along := float(island.rect_cm[0]-HOME_WEST_CM)/100.0
+	_greeting_window = WindowVisual.build(surface,Vector3(12.00+along,0,-0.64),0.88,HOME_FRAME,Parts.GLASS,CREAM)
 	_greeting_window.pane.name = "GreetingWindow"
 	_greeting_light = OmniLight3D.new()
-	_greeting_light.position = Vector3(12.00,0.82,-0.30)
+	_greeting_light.position = Vector3(12.00+along,0.82,-0.30)
 	_greeting_light.light_color = GOLD
 	_greeting_light.light_energy = 0.0
 	_greeting_light.omni_range = 3.0
@@ -64,17 +67,24 @@ func _surface_built(island: Dictionary, surface: Node3D) -> void:
 ## a margin inside the box (the bed point margin is 0.48 m).
 func _find_garden_bounds() -> void:
 	super._find_garden_bounds()
-	_garden_bed_bounds = Rect2(13.65-1.53,4.00-0.73,3.06,1.46)
+	_garden_bed_bounds = Rect2(13.65+_home_along()-1.53,4.00-0.73,3.06,1.46)
 	_garden_has_bounds = true
 
 func _completion_garden_position(_goal: Dictionary) -> Vector3:
-	return Vector3(13.65,0,4.00)
+	return Vector3(13.65+_home_along(),0,4.00)
+
+## How far the house stands east of where version 1 put it (m), for the
+## things this world places by hand; version 3 spreads the floors out.
+func _home_along() -> float:
+	for island: Dictionary in chapter_definition.islands:
+		if island.id == "home-room": return float(island.rect_cm[0]-HOME_WEST_CM)/100.0
+	return 0.0
 
 func _completion_garden_scale_vector() -> Vector3:
 	return Vector3(0.80,0.75,0.26)
 
 func _front_planter() -> void:
-	var at := Vector3(13.65,0,4.00)
+	var at := Vector3(13.65+_home_along(),0,4.00)
 	box(Vector3(2.62,0.36,1.02),Color("6b5134"),at+Vector3(0,-0.18,0),terrain)
 	for z: float in [-0.48,0.48]: box(Vector3(2.62,0.10,0.07),POST,at+Vector3(0,0.05,z),terrain)
 	for x: float in [-1.28,1.28]: box(Vector3(0.07,0.10,1.02),POST,at+Vector3(x,0.05,0),terrain)
@@ -89,8 +99,8 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	_world_label("PORCH" if pad.id == "near-window" else "GARDEN",at+PAD_TOP,terrain)
 	# Both pads visibly feed the same first window. They select a route, not
 	# extra windows or another completion objective.
-	var end := Vector3(12.00,0.02,-0.30)
-	var elbow := Vector3(11.50,0.02,at.z)
+	var end := Vector3(12.00+_home_along(),0.02,-0.30)
+	var elbow := Vector3(11.50+_home_along(),0.02,at.z)
 	_bar_between(at+Vector3(0,0.02,0),elbow,0.016,TEAL.darkened(0.2),terrain)
 	_bar_between(elbow,Vector3(elbow.x,0.02,end.z),0.016,TEAL.darkened(0.2),terrain)
 	_bar_between(Vector3(elbow.x,0.02,end.z),end,0.016,TEAL.darkened(0.2),terrain)

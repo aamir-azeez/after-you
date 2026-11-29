@@ -33,6 +33,28 @@ const BANK_STEPS := {"id": "bank-steps", "rect_cm": [-544, 160, -448, 224], "fro
 const COURT_GATE := {"id": "court-gate", "position_cm": [-400, 112], "radius_cm": 28, "surface_id": "source-court", "height_cm": 0}
 const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"}, {"control_id": "walk-gate", "value": "rose"}]}, {"all": [{"control_id": "hall-lamp", "value": "moss"}, {"control_id": "walk-gate", "value": "moss"}]}]}
 
+## The floors and crossings spread out (2026-11-28): a plank bridge that a gate
+## holds shut hangs slack, and the 64 to 128 cm gaps of @2 left it too short to
+## read, so every gated crossing spans at least 192 cm (tests/test_level_checker.gd
+## MIN_SPAN_CM asks 160). New rects of what moved, then the shift of everything
+## placed on a moved floor (points: the surface they stand on). The garden walk
+## is also wider: 224 cm deep, 96 before.
+const ISLANDS := {
+	"partner-bank": [-640, 352, -256, 672], "selector-landing": [-64, -64, 192, 448], "near-porch": [960, 160, 1088, 288],
+	"service-landing": [928, -128, 1088, 64], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
+}
+const CROSSINGS := {
+	"friend-crossing": [-256, 352, -64, 448], "near-crossing": [768, 176, 960, 272], "porch-door": [1088, 176, 1280, 272],
+	"garden-arch": [704, 320, 768, 512], "garden-door": [1280, 320, 1344, 512], "bank-steps": [-544, 160, -448, 352],
+	"service-up": [768, -64, 928, 32], "service-down": [1088, -64, 1280, 32],
+}
+const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
+## The partner's walk, one leg at a time through the new crossings.
+const ROUTES := {
+	"the-path-you-leave": [[-416, 432], [-16, 432], [128, 224], [128, 80], [512, 80], [640, 224]],
+	"a-place-beside-you": [[736, 32], [736, 288], [736, 624], [800, 624], [1312, 624], [1312, 272], [1568, 272], [1568, 96]],
+}
+
 static func definition() -> Dictionary:
 	var level: Dictionary = Earlier.definition_v2().duplicate(true)
 	level.version = 3
@@ -50,4 +72,22 @@ static func definition() -> Dictionary:
 	for gate: Dictionary in path.gates:
 		if gate.route_id == "friend-crossing": gate.when.all.append({"lever_id": BANK_GATE.id})
 	level.stages[1].goal_policy.when = {"all": [{"control_id": "porch-shutter", "value": "down"}, MATCHED.duplicate(true)]}
+	_spread(level)
 	return level
+
+static func _spread(level: Dictionary) -> void:
+	for island: Dictionary in level.islands:
+		if ISLANDS.has(island.id): island.rect_cm = ISLANDS[island.id].duplicate()
+	for route: Dictionary in level.bridges + level.stairs:
+		if CROSSINGS.has(route.id): route.rect_cm = CROSSINGS[route.id].duplicate()
+	for start: Dictionary in level.starts.values(): _shift(start)
+	for stage: Dictionary in level.stages:
+		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]:
+			for spot: Dictionary in stage.get(field, []): _shift(spot)
+		_shift(stage.goal)
+		_shift(stage.source_policy.get("endpoint", {}))
+		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)
+
+static func _shift(spot: Dictionary) -> void:
+	if not SHIFT.has(spot.get("surface_id", "")): return
+	spot.position_cm = [int(spot.position_cm[0]) + int(SHIFT[spot.surface_id][0]), int(spot.position_cm[1]) + int(SHIFT[spot.surface_id][1])]

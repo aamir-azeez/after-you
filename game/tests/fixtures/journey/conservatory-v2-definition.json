@@ -5,9 +5,9 @@
 			"height_cm": 0,
 			"id": "garden-door",
 			"rect_cm": [
-				448,
+				512,
 				-32,
-				544,
+				672,
 				64
 			],
 			"to_surface": "garden"
@@ -19,7 +19,7 @@
 			"rect_cm": [
 				-160,
 				160,
-				320,
+				384,
 				256
 			],
 			"to_surface": "lower-room"
@@ -31,7 +31,7 @@
 			"rect_cm": [
 				-160,
 				16,
-				-96,
+				0,
 				96
 			],
 			"to_surface": "mirror-room"
@@ -41,9 +41,9 @@
 			"height_cm": 0,
 			"id": "room-return",
 			"rect_cm": [
-				96,
+				192,
 				16,
-				320,
+				384,
 				96
 			],
 			"to_surface": "lower-room"
@@ -55,9 +55,9 @@
 			"height_cm": 0,
 			"id": "gallery-hatch",
 			"rect_cm": [
-				392,
+				456,
 				-264,
-				440,
+				504,
 				-216
 			],
 			"surface_id": "gallery"
@@ -112,9 +112,9 @@
 			"height_cm": 0,
 			"id": "lower-room",
 			"rect_cm": [
-				320,
+				384,
 				-320,
-				448,
+				512,
 				320
 			]
 		},
@@ -122,9 +122,9 @@
 			"height_cm": 0,
 			"id": "garden",
 			"rect_cm": [
-				544,
+				672,
 				-128,
-				864,
+				992,
 				320
 			]
 		},
@@ -132,9 +132,9 @@
 			"height_cm": 0,
 			"id": "mirror-room",
 			"rect_cm": [
+				0,
 				-96,
-				-96,
-				96,
+				192,
 				96
 			]
 		},
@@ -338,11 +338,16 @@
 				"height_cm": 0,
 				"id": "first-garden",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
-					752,
+					880,
 					160
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {
@@ -381,7 +386,7 @@
 				"bounds_cm": [
 					-704,
 					-512,
-					928,
+					1056,
 					384
 				],
 				"emitters": [
@@ -503,23 +508,23 @@
 					-192
 				],
 				[
-					416,
+					480,
 					-192
 				],
 				[
-					416,
+					480,
 					-240
 				],
 				[
-					416,
+					480,
 					16
 				],
 				[
-					752,
+					880,
 					16
 				],
 				[
-					752,
+					880,
 					160
 				]
 			],
@@ -552,7 +557,7 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						592,
+						720,
 						160
 					],
 					"radius_cm": 28,
@@ -572,7 +577,7 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						592,
+						720,
 						-64
 					],
 					"radius_cm": 28,
@@ -592,7 +597,7 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						0,
+						96,
 						0
 					],
 					"radius_cm": 28,
@@ -635,11 +640,16 @@
 				"height_cm": 0,
 				"id": "two-lights",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
-					752,
+					880,
 					64
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {
@@ -663,7 +673,7 @@
 				"bounds_cm": [
 					-704,
 					-512,
-					928,
+					1056,
 					384
 				],
 				"emitters": [
@@ -672,7 +682,7 @@
 						"enabled": true,
 						"id": "garden-lamp",
 						"position_cm": [
-							784,
+							912,
 							160
 						]
 					},
@@ -681,7 +691,7 @@
 						"enabled": true,
 						"id": "return-lamp",
 						"position_cm": [
-							-48,
+							48,
 							0
 						]
 					}
@@ -692,7 +702,7 @@
 						"id": "lower-fork",
 						"orientation": "backslash",
 						"position_cm": [
-							592,
+							720,
 							160
 						]
 					},
@@ -701,7 +711,7 @@
 						"id": "crossing-return",
 						"orientation": "backslash",
 						"position_cm": [
-							592,
+							720,
 							-64
 						]
 					},
@@ -710,7 +720,7 @@
 						"id": "final-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							0,
+							96,
 							0
 						]
 					}
@@ -720,7 +730,7 @@
 						"enabled": true,
 						"id": "crossing-light",
 						"position_cm": [
-							784,
+							912,
 							-64
 						]
 					},
@@ -728,7 +738,7 @@
 						"enabled": true,
 						"id": "south-warm",
 						"position_cm": [
-							592,
+							720,
 							288
 						]
 					},
@@ -736,7 +746,7 @@
 						"enabled": true,
 						"id": "second-light",
 						"position_cm": [
-							0,
+							96,
 							-80
 						]
 					},
@@ -744,7 +754,7 @@
 						"enabled": true,
 						"id": "room-warm",
 						"position_cm": [
-							0,
+							96,
 							64
 						]
 					}
@@ -756,7 +766,7 @@
 					"height_cm": 0,
 					"id": "return-shutter",
 					"position_cm": [
-						400,
+						464,
 						224
 					],
 					"radius_cm": 28,
@@ -780,39 +790,39 @@
 					208
 				],
 				[
-					384,
+					448,
 					208
 				],
 				[
-					352,
+					416,
 					64
 				],
 				[
-					0,
+					96,
 					64
 				],
 				[
-					0,
+					96,
 					0
 				],
 				[
-					0,
+					96,
 					64
 				],
 				[
-					384,
+					448,
 					64
 				],
 				[
-					384,
+					448,
 					16
 				],
 				[
-					752,
+					880,
 					16
 				],
 				[
-					752,
+					880,
 					64
 				]
 			],
@@ -822,7 +832,7 @@
 					"id": "garden-wait",
 					"owner_slot": "p1",
 					"position_cm": [
-						656,
+						784,
 						64
 					],
 					"radius_cm": 96,
@@ -860,7 +870,7 @@
 			"rect_cm": [
 				128,
 				-96,
-				320,
+				384,
 				0
 			],
 			"to_height_cm": 0,

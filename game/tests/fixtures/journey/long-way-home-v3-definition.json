@@ -18,9 +18,9 @@
 			"id": "friend-crossing",
 			"rect_cm": [
 				-256,
-				224,
+				352,
 				-64,
-				320
+				448
 			],
 			"to_surface": "selector-landing"
 		},
@@ -55,7 +55,7 @@
 			"rect_cm": [
 				768,
 				176,
-				896,
+				960,
 				272
 			],
 			"to_surface": "near-porch"
@@ -65,9 +65,9 @@
 			"height_cm": 0,
 			"id": "porch-door",
 			"rect_cm": [
-				1024,
+				1088,
 				176,
-				1120,
+				1280,
 				272
 			],
 			"to_surface": "home-room"
@@ -80,7 +80,7 @@
 				704,
 				320,
 				768,
-				384
+				512
 			],
 			"to_surface": "garden-walk"
 		},
@@ -89,10 +89,10 @@
 			"height_cm": 0,
 			"id": "garden-door",
 			"rect_cm": [
-				1120,
+				1280,
 				320,
-				1184,
-				384
+				1344,
+				512
 			],
 			"to_surface": "home-room"
 		},
@@ -104,7 +104,7 @@
 				-544,
 				160,
 				-448,
-				224
+				352
 			],
 			"to_surface": "partner-bank"
 		}
@@ -140,9 +140,9 @@
 			"id": "partner-bank",
 			"rect_cm": [
 				-640,
-				224,
+				352,
 				-256,
-				544
+				672
 			]
 		},
 		{
@@ -152,7 +152,7 @@
 				-64,
 				-64,
 				192,
-				320
+				448
 			]
 		},
 		{
@@ -199,9 +199,9 @@
 			"height_cm": 96,
 			"id": "service-landing",
 			"rect_cm": [
-				864,
+				928,
 				-128,
-				1024,
+				1088,
 				64
 			]
 		},
@@ -209,9 +209,9 @@
 			"height_cm": 0,
 			"id": "near-porch",
 			"rect_cm": [
-				896,
+				960,
 				160,
-				1024,
+				1088,
 				288
 			]
 		},
@@ -220,18 +220,18 @@
 			"id": "garden-walk",
 			"rect_cm": [
 				704,
-				384,
-				1184,
-				480
+				512,
+				1344,
+				736
 			]
 		},
 		{
 			"height_cm": 0,
 			"id": "home-room",
 			"rect_cm": [
-				1120,
+				1280,
 				-96,
-				1504,
+				1664,
 				320
 			]
 		}
@@ -354,11 +354,16 @@
 				"height_cm": 0,
 				"id": "garden-window",
 				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
 					640,
 					224
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "garden"
 			},
 			"goal_policy": {
@@ -376,7 +381,7 @@
 					"id": "bank-gate",
 					"position_cm": [
 						-320,
-						336
+						464
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -405,11 +410,11 @@
 			"receiver_route_cm": [
 				[
 					-416,
-					304
+					432
 				],
 				[
 					-16,
-					304
+					432
 				],
 				[
 					128,
@@ -458,7 +463,7 @@
 					"initial": "off",
 					"kind": "selector",
 					"position_cm": [
-						944,
+						1008,
 						-96
 					],
 					"radius_cm": 28,
@@ -479,7 +484,7 @@
 					"initial": "up",
 					"kind": "selector",
 					"position_cm": [
-						960,
+						1024,
 						224
 					],
 					"radius_cm": 28,
@@ -500,7 +505,7 @@
 					"kind": "selector",
 					"position_cm": [
 						800,
-						448
+						624
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -600,11 +605,16 @@
 				"height_cm": 0,
 				"id": "second-window",
 				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
 				"position_cm": [
-					1408,
+					1568,
 					96
 				],
-				"radius_cm": 28,
+				"radius_cm": 60,
 				"surface_id": "home-room"
 			},
 			"goal_policy": {
@@ -654,7 +664,7 @@
 					"height_cm": 0,
 					"id": "near-window",
 					"position_cm": [
-						1200,
+						1360,
 						32
 					],
 					"radius_cm": 36,
@@ -664,7 +674,7 @@
 					"height_cm": 0,
 					"id": "garden-window",
 					"position_cm": [
-						1200,
+						1360,
 						144
 					],
 					"radius_cm": 36,
@@ -683,26 +693,26 @@
 				],
 				[
 					736,
-					448
+					624
 				],
 				[
 					800,
-					448
+					624
 				],
 				[
-					1152,
-					448
+					1312,
+					624
 				],
 				[
-					1152,
+					1312,
 					272
 				],
 				[
-					1408,
+					1568,
 					272
 				],
 				[
-					1408,
+					1568,
 					96
 				]
 			],
@@ -776,7 +786,7 @@
 			"rect_cm": [
 				768,
 				-64,
-				864,
+				928,
 				32
 			],
 			"to_height_cm": 96,
@@ -788,9 +798,9 @@
 			"from_surface": "service-landing",
 			"id": "service-down",
 			"rect_cm": [
-				1024,
+				1088,
 				-64,
-				1120,
+				1280,
 				32
 			],
 			"to_height_cm": 0,
@@ -810,7 +820,7 @@
 			"height_cm": 0,
 			"position_cm": [
 				-416,
-				400
+				528
 			],
 			"surface_id": "partner-bank"
 		}

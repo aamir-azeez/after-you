@@ -15,7 +15,7 @@ const COURT_BACK := [
 ## Hung over the court's west side (version 2 hangs it further west, clear of its balcony).
 const WEST_BASKET := {"kind": "basket", "at": [-520, -436], "surface": "court", "y": 150, "wall": true}
 ## The rest of the court, the gallery and the garden.
-const REST := [
+const COURT_AND_GALLERY := [
 	{"kind": "basket", "at": [-300, -436], "surface": "court", "y": 150, "wall": true},
 	{"kind": "bank", "rect": [-730, -448, -640, 330], "surface": "court", "height": 14, "side": "b97b5a", "top": "6b5240"},
 	{"kind": "row", "of": {"kind": "pot", "size": 1.1}, "from": [-686, -380], "to": [-686, 260], "count": 5, "surface": "court", "y": 14, "vary": true},
@@ -31,7 +31,9 @@ const REST := [
 	{"kind": "fern", "at": [610, -496], "surface": "gallery", "y": 14},
 	{"kind": "basket", "at": [130, -436], "surface": "gallery", "y": 150, "wall": true},
 	{"kind": "basket", "at": [560, -436], "surface": "gallery", "y": 150, "wall": true},
-	# Garden: trees behind, a hedge to the east, flowers in front.
+]
+## Garden: trees behind, a hedge to the east, flowers in front.
+const GARDEN := [
 	{"kind": "bank", "rect": [672, -270, 880, -128], "surface": "garden", "height": 12},
 	{"kind": "bank", "rect": [864, -128, 950, 330], "surface": "garden", "height": 12},
 	{"kind": "bank", "rect": [680, 320, 864, 350], "surface": "garden", "height": 6},
@@ -40,6 +42,7 @@ const REST := [
 	{"kind": "hedge", "from": [912, -100], "to": [912, 300], "surface": "garden", "y": 12},
 	{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [710, 336], "to": [840, 336], "count": 3, "surface": "garden", "y": 6, "vary": true},
 ]
+const REST := COURT_AND_GALLERY + GARDEN
 
 const DATA := {
 	"look": "meadow",

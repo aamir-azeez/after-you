@@ -80,7 +80,8 @@ static func walking_areas(plan: Dictionary) -> Array:
 ## anywhere in it with a position_cm, as {id, kind (the list or field it
 ## sits in), position_cm, radius_cm, surface_id, height_cm (its own when it
 ## has one, as a raised pad does, else its floor's), solid (it gives a solid
-## footprint, core/solid_footprint.gd)}, then each start (kind "start").
+## footprint, core/solid_footprint.gd), plate_cm (a plate goal's half extents,
+## core/goal_plate.gd, else [])}, then each start (kind "start").
 ## Floors and crossings are walking_areas().
 static func spots(plan: Dictionary) -> Array:
 	var heights: Dictionary = {}
@@ -115,7 +116,7 @@ static func _collect(value: Variant, heights: Dictionary, found: Array, kind: St
 	if value is Dictionary:
 		if value.get("position_cm") is Array and value.position_cm.size() == 2:
 			var surface := str(value.get("surface_id", ""))
-			found.append({"id": str(value.get("id", "")), "kind": kind, "position_cm": value.position_cm, "radius_cm": int(value.get("radius_cm", SPOT_RADIUS_CM)), "surface_id": surface, "height_cm": int(value.get("height_cm", heights.get(surface, 0))), "solid": value.has("solid")})
+			found.append({"id": str(value.get("id", "")), "kind": kind, "position_cm": value.position_cm, "radius_cm": int(value.get("radius_cm", SPOT_RADIUS_CM)), "surface_id": surface, "height_cm": int(value.get("height_cm", heights.get(surface, 0))), "solid": value.has("solid"), "plate_cm": value.get("plate_cm", [])})
 		for child: Variant in value:
 			if str(child) != "starts": _collect(value[child], heights, found, str(child))
 	elif value is Array:

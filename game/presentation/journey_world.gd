@@ -270,6 +270,10 @@ func _idle_card_frame() -> void:
 ## After the spirits have moved: a carried item follows its carrier's head, a
 ## float bobs (not with Reduce motion), a pick-up or set-down eases on.
 func _advance_items(delta: float) -> void:
+	# The dotted outlines of the items the stage still wants pulse gently.
+	for spot_id: String in _spot_outlines:
+		var outline: Node3D = _spot_outlines[spot_id]
+		if outline.visible: SocketKit.pulse(outline, time, reduced_motion)
 	# A hoist's bucket runs on first, and an item in it rides along.
 	if _current_piece != null and _current_piece.moving():
 		_current_piece.advance(delta)
@@ -904,6 +908,7 @@ func _build_items(stage: Dictionary) -> void:
 		var look := PieceStyles.pinned_style("current", str(first.from), _descriptor())
 		_current_piece = CurrentKit.build(look if not look.is_empty() else _piece_style("current", str(first.get("control_id", ""))), legs, terrain, _current_water.bind(view), view)
 		_ride_current(legs)
+		_current_piece.add_rafts(_item_pieces.keys(), terrain)
 	await _build_step()
 	var hands := CarriedItems.hands_routes(view)
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []):
@@ -1047,16 +1052,17 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		if not piece.root.visible: continue
 		var holder := str(item_state.holder)
 		piece.reduced_motion = reduced_motion
+		# In a hoist's bucket or on a current's raft: riding with it.
+		if _current_piece != null: _current_piece.reduced_motion = reduced_motion
+		var seat: Variant = _current_piece.carry(id, str(item_state.spot) if holder.is_empty() else "", immediate) if _current_piece != null else null
 		if not holder.is_empty() and actors.has(holder): piece.carry(actors[holder], immediate)
 		else:
 			var flying := CarriedItems.in_flight(item_state)
 			if not immediate and is_instance_valid(piece.holder):
 				if flying: piece.holder.play_throw()
 				else: piece.holder.play_carry_release()
-			piece.rest(_item_point(item_state), terrain, str(item_state.surface_id).is_empty() and not flying, flying, immediate)
+			piece.rest(_item_point(item_state), terrain, str(item_state.surface_id).is_empty() and not flying and not seat is Vector3, flying, immediate)
 			if new_pieces != null and not new_pieces.ride(str(item_state.surface_id)).is_empty(): _item_decks[id] = [_item_point(item_state), str(item_state.surface_id)]
-		# In a hoist's bucket: on its floor, riding with it.
-		var seat: Variant = _current_piece.carry(id, str(item_state.spot) if holder.is_empty() else "", immediate) if _current_piece != null else null
 		if seat is Vector3: piece.place(seat)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
 		piece.fit(holder.is_empty() and Solid.solids(chapter_definition.get("item_spots", [])).any(func(spot: Dictionary) -> bool: return str(spot.id) == str(item_state.spot)))

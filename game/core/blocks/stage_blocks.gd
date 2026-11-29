@@ -350,7 +350,7 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 			# "plate": true counts a pip at the goal on its own half of the squircle plate
 			# (core/goal_plate.gd) instead of in the radius circle; the goal is big enough for it.
 			if block.get("plate", false):
-				assert(family == JOURNEY and int(stage.goal.radius_cm) >= GoalPlate.MIN_RADIUS_CM, "A plate goal is a journey goal %d cm across or more" % GoalPlate.MIN_RADIUS_CM)
+				assert(int(stage.goal.radius_cm) >= GoalPlate.MIN_RADIUS_CM, "A plate goal is %d cm across or more" % GoalPlate.MIN_RADIUS_CM)
 				stage.goal["plate"] = true
 				var plate := GoalPlate.half_cm(int(stage.goal.radius_cm))
 				stage.goal["plate_cm"] = [plate.x, plate.y]
