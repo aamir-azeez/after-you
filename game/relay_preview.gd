@@ -13,12 +13,9 @@ const LetterView = preload("res://presentation/letter/letter_view.gd")
 const ForgivingCatches = preload("res://services/forgiving_catches.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
 const Journey = preload("res://services/relay_journey.gd")
-const World = preload("res://presentation/relay_world.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
@@ -32,10 +29,7 @@ const LeaderboardCelebration = preload("res://presentation/leaderboard_celebrati
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 ## Where a tick's input meets a barrier, or a control its pip may not work.
 const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
-const LighthouseHud = preload("res://presentation/lighthouse_hud.gd")
-const JournalLoader = preload("res://services/lighthouse_loader.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
-const LighthouseMigration = preload("res://services/lighthouse_migration.gd")
 const ReactionPhotos = preload("res://presentation/reaction_photo_flow.gd")
 const ReactionStrip = preload("res://presentation/reaction_photo_strip.gd")
 const SafetyScreen = preload("res://presentation/safety_screen.gd")
@@ -92,7 +86,7 @@ const CHIP_FILL := Color("1d4b44")
 
 @export var chapter_key := Registry.RELAY
 var chapter: Dictionary = {}
-var _simulation: Script = Simulation
+var _simulation: Script
 var journey: RefCounted = Journey.new()
 var online_session: RefCounted
 var friend_presence: Node
@@ -117,8 +111,8 @@ var reaction_photos: Node
 var photo_native: Object
 var reaction_strip: Control
 var clipboard_copy: Callable = _copy_with_display_server
-var definition: Dictionary = Catalog.relay_isles()
-var sim: RefCounted = Simulation.new()
+var definition: Dictionary = {}
+var sim: RefCounted
 var world: Node3D
 var soundscape: Node
 ## The chapter finished on this visit (_begin_completion), played or watched.
@@ -320,8 +314,6 @@ var _sound_seen: Dictionary = {}
 ## This turn's refusal finder: its pushes and locked controls ride each tick's
 ## snapshot into the tick's sounds and the world.
 var _refusals := BarrierRefusals.new()
-## The Lighthouse's last stage ends on its lit beacon, held until the player moves on.
-var _moment_replay := false
 var title_font: Font
 var modal_shade: ColorRect
 ## A replay whose room changed under it locks this screen with an error.
@@ -364,7 +356,7 @@ func _ready() -> void:
 		# read, parse and check held the scene-change frame (tens of ms here).
 		if _loads_threaded() or staged:
 			_journal_loader = JournalLoader.new()
-			if _journal_loader.start(journey, _journal_preparation()) != OK: _journal_loader = null
+			if _journal_loader.start(journey) != OK: _journal_loader = null
 		if _journal_loader == null: journey.load_data()
 	soundscape = Soundscape.new()
 	soundscape.configure(settings)
@@ -551,18 +543,10 @@ func _show_journal_loading() -> void:
 		card.add_child(_loading_label)
 	_card_home()
 
-## Work the journal worker does first: the Lighthouse carries an unconverted
-## solo @1 journey into @2 the first time @2 opens (lighthouse_migration.gd),
-## never into a hard run's own journal.
-func _journal_preparation() -> Callable:
-	if Registry.is_lighthouse(chapter_key) and not _hard_on() and LighthouseMigration.plan() == "migrate": return Callable(LighthouseMigration, "convert_v1")
-	return Callable()
-
 ## Joins the journal worker once it ends; the journal is used only after that.
 func _poll_journal_load() -> void:
 	if _journal_loader == null or not _journal_loader.ready(): return
 	var loaded: RefCounted = _journal_loader.take_result()
-	var prepared: Variant = _journal_loader.prepared
 	_journal_loader = null
 	if _leave_after_load:
 		_leave()
@@ -571,32 +555,7 @@ func _poll_journal_load() -> void:
 		_show_error(PlayerCopy.LIGHTHOUSE_PREVIEW_E51024E31751)
 		return
 	journey = loaded
-	if prepared is Dictionary and not _adopt_migration(prepared): return
 	_show_ready()
-
-## False when this screen hands over to the solo @1 screen instead, or shows
-## that the carried-over journey could not be saved.
-func _adopt_migration(converted: Dictionary) -> bool:
-	match str(converted.get("status", "")):
-		"converted":
-			match LighthouseMigration.carry(journey, converted):
-				"adopted": return true
-				"unsaved":
-					# Nothing is remembered: the next open converts it again.
-					_show_error(journey.last_error)
-					return false
-			LighthouseMigration.remember("fallback" if not converted.get("complete", false) else "fresh")
-		"fallback":
-			LighthouseMigration.remember("fallback" if not converted.get("complete", false) else "fresh")
-		_:
-			return true
-	if converted.get("complete", false): return true
-	# Keep playing the unfinished @1 journey in its own screen.
-	_leaving = true
-	mode = "leaving"
-	ScreenSwitch.to_file(get_tree(), LighthouseMigration.V1_SCENE)
-	return false
-
 
 ## What a solo replay hand-off must hold for this chapter (services/solo_replay_launch.gd):
 ## every accepted pair rebuilds its stage's checkpoint from the chapter's start.
@@ -2373,9 +2332,7 @@ func advance_input(input: Dictionary) -> void:
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
-		if Registry.is_lighthouse(chapter_key) and state.get("beacon", {}).get("lit", false):
-			_show_final_moment()
-		elif mode == "replay":
+		if mode == "replay":
 			_finish_replay_playback()
 		elif not state.get("drowned", {}).is_empty():
 			_begin_drown_beat()
@@ -2462,26 +2419,6 @@ func _end_drown_beat() -> void:
 	_drown_frames = 0
 	mode = "play"
 	_finish()
-
-
-## The lit beacon stays on screen, as in the solo Lighthouse, until the
-## player continues; a played turn is saved as a draft first.
-func _show_final_moment() -> void:
-	_hide_race_ghost()
-	_moment_replay = mode == "replay"
-	if not _moment_replay and not _persist_draft("review"): return
-	# The moment holds the world still: a ring waiting for the wake sounds now.
-	memory_wait.ring_now()
-	running = false
-	action_pressed = false
-	mode = "moment"
-	controls.show_moment("back" if _moment_replay else "review")
-	_update_run_pill(Journey.tick_of(sim))
-
-func _continue_final_moment() -> void:
-	mode = "replay" if _moment_replay else "play"
-	if _moment_replay: _finish_replay_playback()
-	else: _finish()
 
 
 ## Maps one tick's simulation events to sound cues and who caused each one,
@@ -2623,11 +2560,6 @@ func _update_hud(state: Dictionary) -> void:
 	var title := "%s · %d / %d · %s" % [chapter.title, index+1, definition.stages.size(), turn]
 	var display := state
 	match Registry.stage_hud(chapter_key):
-		"native":
-			# The same HUD as the solo Lighthouse, from the native stage.
-			var native: Dictionary = definition.stages[index].native
-			title = "%s · %d / %d · %s" % [str(native.title), index+1, definition.stages.size(), turn]
-			display = LighthouseHud.display(state, native)
 		"stage_copy":
 			var presentation := Registry.stage_presentation(chapter_key,definition.stages[index])
 			var displayed_role := str(state.get("role",role))
@@ -2700,9 +2632,6 @@ func _finish() -> void:
 		_end_turn_early()
 		return
 	_hide_race_ghost()
-	if mode == "moment":
-		_continue_final_moment()
-		return
 	# Open turns: a later turn the stage has not closed ends as a pass, once its memory is over.
 	if not sim.snapshot().get("complete", false) and sim.has_method("can_pass") and sim.can_pass(): sim.pass_turn()
 	_take_review()
@@ -3858,7 +3787,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "moment", "drowning"]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning"]: return Frames.ACTIVE
 	return Frames.CALM
 
 

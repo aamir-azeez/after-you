@@ -34,7 +34,7 @@ extends RefCounted
 ##   cradle(): a lens cradle (light pieces, core/physical/light_pieces.gd: a
 ##       spot where a resting lens lights a lamp): a low slate drum with a
 ##       ring the colour the world gives and three brass notches round where
-##       the lens stands on its edge, CRADLE_TOP up (lighthouse_world.gd's).
+##       the lens stands on its edge, CRADLE_TOP up (light_world.gd's).
 ##   desk(): a ring on the floor round a solid spot (the stamp desk, drawn by
 ##       the dressing) exactly where the game counts a put down: between the
 ##       solid circle and its reach, so a pip standing on the ring sets the

@@ -14,7 +14,7 @@ extends Node
 ##   lifecycle_generation, _retry_cancel, ui, overlay,
 ##   overlay_shade, _clear_overlay, _bounded_card_scroll,
 ##   _bounded_card_stack, _set_world_visible, soundscape, title_font
-## - play: relay_child, LIGHTHOUSE_SCENE, _open_chapter_preview, _open_premium_chapter
+## - play: relay_child, _open_chapter_preview, _open_premium_chapter
 ## - Together viewer: shared_replay_child (this flow adds it to Main and removes it)
 ## - card kit: _card, _label, _paragraph, _button, _list_button, _back_button,
 ##   _scroll_list, _style, _fit_icon_button, _replay_preview_thumb, _toast
@@ -926,8 +926,7 @@ static func _solo_replay_context_from_rows(chapter_key: String, rows: Array, sel
 	# Build the replay-only playback context from the accepted prefix of a
 	# discovered attempt. Pure (no scene or disk side effects) so the exact
 	# bytes the preview scene later consumes can be verified end to end.
-	# The solo Lighthouse is outside the registry; its own scene checks the pairs.
-	if ChapterRegistry.descriptor(chapter_key).is_empty() and chapter_key != SoloReplayCollection.LIGHTHOUSE_KEY: return {}
+	if ChapterRegistry.descriptor(chapter_key).is_empty(): return {}
 	var ordered := rows.duplicate(true)
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.stage_index)<int(b.stage_index))
 	var index := int(selected.get("stage_index",-1))
@@ -951,10 +950,9 @@ func _launch_modern_solo_replay(selected: Dictionary, start: int = -1) -> void:
 	var context := _solo_replay_context_from_rows(chapter_key,_selected_solo_attempt.get("playback_rows",[]),selected)
 	if context.is_empty(): return
 	if start >= 0 and start <= int(context.selected_stage_index): context["start_stage_index"] = start
-	var lighthouse := chapter_key == SoloReplayCollection.LIGHTHOUSE_KEY
-	var scene: String = host.LIGHTHOUSE_SCENE if lighthouse else ChapterRegistry.solo_scene(chapter_key)
+	var scene: String = ChapterRegistry.solo_scene(chapter_key)
 	if scene.is_empty(): return
-	if lighthouse or ChapterRegistry.descriptor(chapter_key).premium:
+	if ChapterRegistry.descriptor(chapter_key).premium:
 		await host._open_premium_chapter(scene,context)
 	else:
 		host._open_chapter_preview(scene,context)

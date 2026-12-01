@@ -94,7 +94,7 @@ func run_export() -> bool:
 ## Keepsake places as Home reads them: `real` is HomeKeepsakes.earned_descriptors().
 func earned(real: Array[Dictionary]) -> Array[Dictionary]:
 	match keepsakes():
-		ALL: return _descriptors(func(item: Dictionary) -> Dictionary: return {"solo": true, "friend": bool(item.get("friend_available", true))})
+		ALL: return _descriptors(func(item: Dictionary) -> Dictionary: return {"solo": true, "friend": true})
 		FRESH:
 			var marks: Dictionary = _entry(_current_key()).get("earned", {})
 			return _descriptors(func(item: Dictionary) -> Dictionary: return marks.get(item.id, {}))
@@ -115,7 +115,7 @@ static func _descriptors(mark_of: Callable) -> Array[Dictionary]:
 	for item: Dictionary in Catalog.all():
 		var mark: Dictionary = mark_of.call(item)
 		var solo: bool = mark.get("solo", false) == true
-		var friend: bool = mark.get("friend", false) == true and bool(item.get("friend_available", true))
+		var friend: bool = mark.get("friend", false) == true
 		if not solo and not friend: continue
 		item.solo = solo
 		item.friend = friend
@@ -193,7 +193,7 @@ func note_hard(chapter_key: String, mode: String) -> void:
 	if entry.get("keepsakes", "") != FRESH or not mode in HardMode.MODES or chapter_key.length() > MAX_KEY: return
 	var next := entry.duplicate(true)
 	var marks: Dictionary = next.get("hard", {})
-	var offered := Registry.offered_key(chapter_key)
+	var offered := Registry.latest_key(chapter_key)
 	var mark: Dictionary = marks.get(offered, {HardMode.SOLO: false, HardMode.TOGETHER: false})
 	mark[mode] = true
 	marks[offered] = mark

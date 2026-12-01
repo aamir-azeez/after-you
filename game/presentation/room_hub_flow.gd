@@ -422,8 +422,8 @@ func known_rooms() -> Dictionary:
 	return {"chapters": chapters, "finished": finished}
 
 ## Chapter picker entries for Play with a friend. The hub lists offered chapters
-## and hosts through hosting_key; once the server's chapters are known, a
-## chapter it cannot create at any version is tagged unavailable online.
+## and hosts them; once the server's chapters are known, a chapter it cannot
+## create is tagged unavailable online.
 ## Locks follow hosting access, which a Test Store purchase alone does not give.
 ## A build that sells nothing lists only the free chapters to host; joining a
 ## friend's room by code is unchanged. A chapter the chain has not reached
@@ -439,7 +439,7 @@ func together_chapters() -> Array[Dictionary]:
 		var item := ChapterPicker.entry(offered)
 		if free_only and item.premium: continue
 		var tag := ""
-		if known and not host.relay_session.supports_creation(ChapterRegistry.hosting_key(offered,host.relay_session.supports_creation)): tag = " · unavailable online"
+		if known and not host.relay_session.supports_creation(offered): tag = " · unavailable online"
 		item.locked = item.premium and not reason.is_empty()
 		item.tag = tag
 		if not ChapterUnlocks.lock_entry(item, unlocks) and item.locked:
@@ -636,9 +636,8 @@ func _host_room_now(chapter_key: String, hard: bool = false) -> void:
 	_leave()
 	await host.relay_lobby_flow.open_lobby(chapter_key)
 	if host.mode != RelayLobbyFlow.MODE_LOBBY or host.relay_session == null: return
-	var host_key := ChapterRegistry.hosting_key(ChapterRegistry.offered_key(chapter_key),host.relay_session.supports_creation)
-	if host.relay_session.supports_creation(host_key):
-		await host.relay_lobby_flow.lobby_action("create",host_key,hard)
+	if host.relay_session.supports_creation(chapter_key):
+		await host.relay_lobby_flow.lobby_action("create",chapter_key,hard)
 	else:
 		host._return_to_room_hub(host.relay_session.last_error if not host.relay_session.last_error.is_empty() else PlayerCopy.MAIN_73FEF220EAF1)
 

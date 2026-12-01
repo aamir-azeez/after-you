@@ -27,14 +27,6 @@ extends RefCounted
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const ROWS := {
-	"relay": {"cooperative": false, "simulation": "res://core/v2/simulation_v2.gd",
-		"initial": ["res://core/v2/stage_catalog.gd", true], "rules": [2, 8], "pinned_rules": false,
-		"checkpoint_field": "previous_checkpoint", "stage_hud": "authored", "checkpoint_copy": {}, "fixture_dir": "v2", "layout": "res://core/v2/layout.gd",
-		"catch_assistance": true},
-	"first-steps": {"cooperative": false, "simulation": "res://core/first_steps/simulation.gd",
-		"initial": ["res://core/first_steps/stage_catalog.gd", false], "rules": [4, 5, 8], "pinned_rules": false,
-		"checkpoint_field": "checkpoint", "stage_hud": "authored", "checkpoint_copy": {}, "fixture_dir": "first_steps", "layout": "res://core/first_steps/layout.gd",
-		"catch_assistance": true},
 	"cooperative": {"cooperative": true, "simulation": "res://core/cooperative/simulation.gd",
 		"initial": ["res://core/cooperative/stage_catalog.gd", true], "rules": [6, 8], "pinned_rules": true,
 		"checkpoint_field": "checkpoint", "stage_hud": "authored",
@@ -45,12 +37,6 @@ const ROWS := {
 		"checkpoint_field": "checkpoint", "stage_hud": "stage_copy",
 		"checkpoint_copy": {"checkpoint_title": "A path kept", "checkpoint_text": PlayerCopy.COOPERATIVE_CHECKPOINT}, "fixture_dir": "journey", "layout": "res://core/cooperative/layout.gd",
 		"catch_assistance": true},
-	"lighthouse-room": {"cooperative": false, "simulation": "res://core/lighthouse/room_simulation.gd",
-		"initial": ["res://core/lighthouse/room_catalog.gd", true], "rules": [11], "pinned_rules": false,
-		"checkpoint_field": "checkpoint", "stage_hud": "native",
-		"checkpoint_copy": {"checkpoint_title": "A path kept", "checkpoint_text": PlayerCopy.COOPERATIVE_CHECKPOINT}, "fixture_dir": "lighthouse", "layout": "res://core/lighthouse/layout.gd",
-		# The Lighthouse has no catch to assist; its records always say false.
-		"catch_assistance": false},
 }
 
 static func row(family: String) -> Dictionary:

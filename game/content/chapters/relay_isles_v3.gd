@@ -11,8 +11,6 @@ const DATA := {
 	"world": "res://presentation/journey_world.gd",
 	"scene": "res://relay_isles_v3.tscn",
 	"local_path": "user://relay-isles-journey-v3.json",
-	"version_of": "relay-isles@2",
-	"released": false,
 	"copy": {
 		"title": PlayerCopy.RELAY_ISLES_TITLE,
 		"summary": PlayerCopy.CHAPTER_REGISTRY_F78F85CE3DE5,
@@ -37,5 +35,28 @@ const DATA := {
 	# The seed is the seed every world draws, its pedestal First Steps' stone drum,
 	# its nest @2's relay socket and the garden @2's planter (kit/pieces/socket.gd).
 	"piece_styles": {"seed": "seed", "seed-pedestal": "pedestal", "relay-socket": "nest", "garden": "planter"},
+	"keepsakes": [
+		{"stage_id": "relay", "title": "The Relay"},
+		{"stage_id": "garden", "title": "The Garden"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/relay_masts.gd",
+		"island": "right",
+		"slot": [0.2, -1.7],
+		# Turned about, so its basket and first mast stand clear of the Bell
+		# Arch and the pip walks straight on from the Home bridge.
+		"yaw": PI,
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_RELAY_MASTS_NAME,
+			"action": PlayerCopy.KEEPSAKE_RELAY_MASTS_ACTION,
+			"together": PlayerCopy.KEEPSAKE_RELAY_MASTS_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_RELAY_MASTS_HARD,
+			"top": PlayerCopy.KEEPSAKE_RELAY_MASTS_TOP,
+		},
+		"sounds": {"base": "handoff_offered", "together": "seed_caught", "hard": "switch_set", "top": "receivers_joined"},
+	},
+	"letter": {"stamp": "bench", "address": [PlayerCopy.LETTER_BENCH, PlayerCopy.LETTER_BENCH_LINE],
+		"postmark": PlayerCopy.LETTER_POST_ISLAND, "signoff": PlayerCopy.LETTER_BACK_IN_A_BIT},
 	"server": {"flag": "RELAY_ISLES_V3_CHAPTER_ENABLED", "max_branches": 7},
 }

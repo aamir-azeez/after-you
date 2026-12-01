@@ -70,7 +70,6 @@ func _init(path: String = PATH, storage: RefCounted = null, source_paths: Dictio
 	# Load bundled code during service construction, before the home view opens.
 	# First-use script compilation must not land in an otherwise cheap UI poll.
 	_solo_scripts["relay"] = load("res://services/relay_journey.gd")
-	_solo_scripts["lighthouse"] = load("res://services/lighthouse_journey.gd")
 
 func activate() -> void:
 	_ensure_loaded()
@@ -250,7 +249,7 @@ func advance_backfill(max_sources: int = 1) -> bool:
 			return okay
 		# Instantiate on the main thread. The worker receives a private pure
 		# validator and immutable bytes; it never calls journey.load_data().
-		var validator: RefCounted = _solo_scripts.lighthouse.new(job.path) if job.chapter == Catalog.LIGHTHOUSE else _solo_scripts.relay.new(job.path, null, job.chapter)
+		var validator: RefCounted = _solo_scripts.relay.new(job.path, null, job.chapter)
 		job.generation = _work_generation
 		return _start_worker(job, snapshot, validator) and okay
 	if _friend_pending and _friend_collection != null:
@@ -316,7 +315,7 @@ static func _verify_source_snapshot(snapshot: Dictionary, validator: RefCounted,
 	# The proof cache (journey_proofs.gd) is the one shared store it reads and
 	# adds to, exactly as the chapter's own load does.
 	if snapshot.kind == "friend": return validator.verify_keepsake_snapshot(snapshot)
-	var field := "lighthouse" if snapshot.chapter == Catalog.LIGHTHOUSE else "relay"
+	var field := "relay"
 	var selected: Dictionary = {}
 	var generation := -1
 	var verified: Dictionary = {}
@@ -352,8 +351,7 @@ static func _verify_source_snapshot(snapshot: Dictionary, validator: RefCounted,
 ## places come from accepted pairs alone. A stop request ends it between
 ## stages: {"stopped": true}. Only the live save (remember) adds to the proof
 ## cache: it keeps a few entries a chapter, and up to 32 archived attempts
-## would push out the proof the next open needs. The Lighthouse @1 journal
-## keeps its full check.
+## would push out the proof the next open needs.
 static func _check_state(validator: RefCounted, state: Dictionary, stop: StopRequest, remember: bool) -> Dictionary:
 	if validator == null or validator.get_script() != RelayJourney: return validator._validate_state(state)
 	return Proofs.validate(validator, state, Callable(stop, "stopped") if stop != null else Callable(), remember)
@@ -379,7 +377,7 @@ static func _dispatch(ids: Array, variant: String) -> void:
 		return
 	for id: String in ids:
 		var item := Catalog.by_id(id)
-		if item.is_empty() or (variant == "friend" and not item.friend_available): continue
+		if item.is_empty(): continue
 		_merge_mark(_unclaimed, id, {variant: true})
 
 ## The places `count` finished stages of `chapter` earn, a place a stage in
@@ -414,7 +412,7 @@ func adopt_earned(marks: Dictionary) -> bool:
 		if not id is String or not mark is Dictionary: continue
 		var item := Catalog.by_id(id)
 		if item.is_empty(): continue
-		var value := {"solo": mark.get("solo") == true, "friend": mark.get("friend") == true and item.friend_available}
+		var value := {"solo": mark.get("solo") == true, "friend": mark.get("friend") == true}
 		if value.solo or value.friend: _merge_mark(_pending_awards, id, value)
 	return _flush_pending()
 
@@ -424,7 +422,7 @@ func _award(ids: Array, variant: String) -> bool:
 	for id: Variant in ids:
 		if not id is String: continue
 		var item := Catalog.by_id(id)
-		if item.is_empty() or (variant == "friend" and not item.friend_available): continue
+		if item.is_empty(): continue
 		_merge_mark(_pending_awards, id, {variant: true})
 	return _flush_pending()
 
@@ -555,8 +553,8 @@ static func _valid_envelope(value: Variant) -> bool:
 		if not id is String: return false
 		var item := Catalog.by_id(id)
 		var mark: Variant = state.earned[id]
-		if item.is_empty() and id.begins_with(Catalog.RETIRED_PREFIX): item = {"friend_available": true}
-		if item.is_empty() or not mark is Dictionary or mark.size() != 2 or not mark.get("solo") is bool or not mark.get("friend") is bool or (not mark.solo and not mark.friend) or (mark.friend and not item.friend_available): return false
+		if item.is_empty() and id.begins_with(Catalog.RETIRED_PREFIX): item = {"retired": true}
+		if item.is_empty() or not mark is Dictionary or mark.size() != 2 or not mark.get("solo") is bool or not mark.get("friend") is bool or (not mark.solo and not mark.friend): return false
 	return true
 
 func _preserve_unreadable(path: String) -> bool:

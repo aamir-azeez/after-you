@@ -23,8 +23,6 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const JourneySimulation = preload("res://core/journey/simulation.gd")
 const CooperativeSimulation = preload("res://core/cooperative/simulation.gd")
-const LighthouseSimulation = preload("res://core/lighthouse/room_simulation.gd")
-const LighthouseProof = preload("res://core/lighthouse/room_proof.gd")
 const Typed = preload("res://services/typed_values.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -66,7 +64,6 @@ const DRAFT_CHECK_ESTIMATE_USEC := 1000000
 ## stages and the result is {"valid": false, "stopped": true}; remember_proof
 ## false checks without adding to the cache (an archived attempt).
 static func validate(journey: RefCounted, value: Variant, cancelled: Callable = Callable(), remember_proof: bool = true) -> Dictionary:
-	prepare_memo(str(journey._chapter_key))
 	var accepted: Variant = _without_draft(value)
 	var trusted := recall(journey, accepted)
 	var checked: Dictionary = {}
@@ -119,7 +116,7 @@ static func _draft_shape(journey: RefCounted, value: Variant, checked: Dictionar
 	if draft.is_empty(): return checked
 	var next_stage := str(checked.checkpoint.get("next_stage_id", ""))
 	var fits: bool = not next_stage.is_empty() and Typed.equal(draft.get("stage_id"), next_stage) and Typed.equal(draft.get("role"), ("a" if value.a.is_empty() else "b"))
-	if str(journey._chapter_key) != Registry.FIRST_STEPS and not Typed.equal(draft.get("simulation_version"), value.simulation_version): fits = false
+	if not Typed.equal(draft.get("simulation_version"), value.simulation_version): fits = false
 	if fits: return checked
 	var full: Dictionary = journey._validate_state(value)
 	return full if not full.get("valid", false) else journey._invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_2A6C3206C0FC)
@@ -188,7 +185,6 @@ static func remember(journey: RefCounted, value: Variant, checkpoint: Dictionary
 	while entries.size() > ENTRIES_PER_CHAPTER: entries.remove_at(0)
 	_write(chapter, entries)
 	_mutex.unlock()
-	save_memo(chapter)
 
 
 ## A draft's rehearsal from a checkpoint this journey has proven: its own
@@ -215,26 +211,23 @@ static func reset_live(simulation: RefCounted, job: Dictionary) -> bool:
 	var prior: Dictionary = job.prior
 	var role := str(job.role)
 	var saved: Dictionary = job.saved
-	var lighthouse := Registry.is_lighthouse(chapter)
 	# The rules Registry.reset_simulation hands both runtime facades.
 	var rules := Typed.as_int(saved.get("simulation_version", prior.get("simulation_version", Registry.preferred_rules(chapter))), -1)
 	var family: Script = job.family
-	# The Lighthouse facade plays only its chapter's pinned rules.
-	var allowed: bool = (rules in Registry.supported_rules(chapter) if lighthouse else family.rules_allowed(level, rules)) and not (role == "b" and not Typed.equal(prior.get("simulation_version"), rules))
+	var allowed: bool = family.rules_allowed(level, rules) and not (role == "b" and not Typed.equal(prior.get("simulation_version"), rules))
 	var fits: bool = role in ["a", "b"] and not stage.is_empty() and stage == checkpoint.get("next_stage_id") and not (role == "a" and not prior.is_empty())
 	if allowed and fits:
 		simulation.simulation_version = rules
 		if chain.is_empty(): simulation._reset_trusted(level, stage, checkpoint, prior, role)
 		else: simulation._reset_trusted(level, stage, checkpoint, prior, role, chain)
-		# The facade reports a stage requirement it refuses; the full reset names it.
-		if not lighthouse or str(simulation.get("error")).is_empty(): return true
+		return true
 	return Registry.reset_simulation(simulation, chapter, level, stage, checkpoint, prior, role, saved, chain)
 
 ## Whether reset_live may take job's checkpoint and partner turn as proven:
 ## a journey's job (proven) under the shared runtime rules.
 static func _trusted_setup(job: Dictionary) -> bool:
 	var chapter := str(job.get("chapter", ""))
-	return job.get("proven", false) == true and _runtime_family(job.get("family")) and (Registry.is_cooperative(chapter) or Registry.is_lighthouse(chapter))
+	return job.get("proven", false) == true and _runtime_family(job.get("family")) and Registry.is_cooperative(chapter)
 
 ## Whether setting job's turn up replays a recorded turn: a partner turn that
 ## reset_live cannot take as proven.
@@ -291,32 +284,15 @@ static func _summary(value: Variant, checkpoint: Dictionary) -> String:
 	if not value is Dictionary or not value.get("pairs") is Array or not value.get("a") is Dictionary: return ""
 	var last: Variant = value.pairs[-1] if not value.pairs.is_empty() else {}
 	var closing: String = str(last.get("b", {}).get("recording_hash", "")) if last is Dictionary and last.get("b") is Dictionary else ""
-	return "%d|%s|%s|%s" % [value.pairs.size(), str(value.a.get("recording_hash", "")), closing, str(checkpoint.get("checkpoint_hash", ""))]
+	# Open turns: each pass the stage holds is a new state with the same first turn and checkpoint.
+	var passes: Variant = value.get("passes")
+	var held := ""
+	if passes is Array and not passes.is_empty() and passes[-1] is Dictionary: held = "%d:%s" % [passes.size(), str(passes[-1].get("recording_hash", ""))]
+	return "%d|%s|%s|%s|%s" % [value.pairs.size(), str(value.a.get("recording_hash", "")), closing, str(checkpoint.get("checkpoint_hash", "")), held]
 
 static func _runtime_family(family: Variant) -> bool:
-	return family == JourneySimulation or family == CooperativeSimulation or family == LighthouseSimulation
+	return family == JourneySimulation or family == CooperativeSimulation
 
-
-## sleeping-lighthouse@2 checks a checkpoint by replaying every nested stage;
-## its proof (core/lighthouse/room_proof.gd) remembers checkpoints it verified.
-## That memo is kept here, next to the solo proofs, so a restart re-checks only
-## checkpoints it has not seen: solo journeys, rooms and shared replays alike.
-const MEMO_FILE := "sleeping-lighthouse-v2-verified.json"
-## directory -> memo size at its last load or save.
-static var _memo_sizes: Dictionary = {}
-
-static func _memo_chapter(chapter: String) -> bool:
-	return Registry.simulation_script(chapter) == LighthouseSimulation
-
-## Loads the persisted memo once per process (and per proofs directory).
-static func prepare_memo(chapter: String) -> void:
-	if not _memo_chapter(chapter): return
-	_mutex.lock()
-	var path := directory.path_join(MEMO_FILE)
-	if not _memo_sizes.has(path):
-		LighthouseProof.load_index(path)
-		_memo_sizes[path] = LighthouseProof.memo_size()
-	_mutex.unlock()
 
 ## Open turns: checked turns persist beside the proofs, so a restart plays a
 ## stage's latest memory back instead of replaying every turn before it.
@@ -327,19 +303,6 @@ static func prepare_traces() -> void:
 	TraceStore.attach(folder)
 	# Where each checked turn's pip walked, for a fog cover's history, beside them.
 	PathsStore.attach(folder)
-
-## Writes the memo when it holds checkpoints the file does not; small (128 KiB at most).
-static func save_memo(chapter: String) -> void:
-	if not _memo_chapter(chapter): return
-	prepare_memo(chapter)
-	_mutex.lock()
-	var path := directory.path_join(MEMO_FILE)
-	var size := LighthouseProof.memo_size()
-	if size != int(_memo_sizes.get(path, -1)):
-		DirAccess.make_dir_recursive_absolute(directory)
-		if LighthouseProof.save_index(path): _memo_sizes[path] = size
-	_mutex.unlock()
-
 
 ## The exact accepted turns under this build's rules for the chapter; the
 ## draft is left out, so a draft never makes anything trusted.

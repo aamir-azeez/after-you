@@ -1,19 +1,12 @@
 extends "res://presentation/island_world.gd"
-## The Lighthouse's view only. Every beam endpoint and gate state comes from
+## The light puzzles' view: beams, mirrors, receivers, decks and the goal bell. Every beam endpoint and gate state comes from
 ## the simulation; no collider, interaction or chapter progression lives here.
 
 const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
 const SLEEP_COLOR := Color("536979")
-const StageCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 ## A held or toggled crossing's deck hangs slack while shut.
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
-## The kit bell, for an earlier stage's rung bell left resting (present_history).
-const Bell = preload("res://presentation/kit/pieces/bell.gd")
-## Two lights, two receivers or two mirrors this close (cm) overlap: their
-## widest tops reach 22 cm from their centres at the same heights, so they
-## would z-fight. A later one of the kind stands in for a remembered one.
-const FIXTURE_CLEARANCE_CM := 45.0
 var _tower_lamp: MeshInstance3D
 var _deck: Node3D
 var _mirror_pivot: Node3D
@@ -32,14 +25,6 @@ var _mirror_target := -PI / 4.0
 var _wake := false
 var _view_center := Vector3(-3.8, 0.1, 0)
 var _view_size := 7.5
-## From the third stage the archipelago is too wide to fit with readable
-## spirits: the follow camera (island_world's) takes the active spirit until
-## the stage is solved, when it shows the whole archipelago again.
-const FOLLOW_FROM_STAGE := 2
-## The follow camera's centre stays this far (metres, x then z) inside the
-## floors.
-const FOLLOW_MARGIN := Vector2(3.0, 0.6)
-var _stage_follow := false
 var _decks: Dictionary = {}
 var _mirror_nodes: Dictionary = {}
 var _source_nodes: Dictionary = {}
@@ -47,7 +32,6 @@ var _receiver_nodes: Dictionary = {}
 var _receiver_cables: Dictionary = {}
 var _prop_nodes: Dictionary = {}
 var _socket_nodes: Dictionary = {}
-var _history_root: Node3D
 var _memory_markers: Dictionary = {}
 var _selector_nodes: Dictionary = {}
 var _frame_points: Array[Vector3] = []
@@ -102,7 +86,6 @@ func load_level(definition: Dictionary) -> void:
 	_receiver_cables.clear()
 	_prop_nodes.clear()
 	_socket_nodes.clear()
-	_history_root = null
 	_latched_bridge_ids.clear()
 	_memory_markers.clear()
 	_selector_nodes.clear()
@@ -170,19 +153,14 @@ func load_level(definition: Dictionary) -> void:
 		actor_targets[slot] = spirit.position
 		_badges[slot] = Badges.make(spirit)
 		await _build_step()
-	if definition.stage_id == "borrowed-light" and _native(definition):
-		_view_center = Vector3(-3.8, 0.1, 0)
-		_view_size = 7.5
-	else:
-		var bounds: Array = definition.islands[0].rect_cm.duplicate()
-		for island: Dictionary in definition.islands:
-			bounds[0] = mini(bounds[0], island.rect_cm[0])
-			bounds[1] = mini(bounds[1], island.rect_cm[1])
-			bounds[2] = maxi(bounds[2], island.rect_cm[2])
-			bounds[3] = maxi(bounds[3], island.rect_cm[3])
-		_view_center = point([(bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0])
-		_view_size = maxf(7.5, float(bounds[3] - bounds[1]) / 100.0 * 0.85 + 3.0)
-	_stage_follow = _follows_stage(str(definition.get("stage_id", "")))
+	var span: Array = definition.islands[0].rect_cm.duplicate()
+	for island: Dictionary in definition.islands:
+		span[0] = mini(span[0], island.rect_cm[0])
+		span[1] = mini(span[1], island.rect_cm[1])
+		span[2] = maxi(span[2], island.rect_cm[2])
+		span[3] = maxi(span[3], island.rect_cm[3])
+	_view_center = point([(span[0] + span[2]) / 2.0, (span[1] + span[3]) / 2.0])
+	_view_size = maxf(7.5, float(span[3] - span[1]) / 100.0 * 0.85 + 3.0)
 	for island: Dictionary in definition.islands:
 		var bounds: Array = island.rect_cm
 		for x in [bounds[0], bounds[2]]:
@@ -195,15 +173,6 @@ func load_level(definition: Dictionary) -> void:
 	show_keepsake_landmark(str(definition.get("stage_id", "")))
 	_frame_camera()
 
-## Whether `stage` is one of the Lighthouse's own stages (core/lighthouse,
-## schema 3), not a journey stage that shares its id (sleeping-lighthouse@3).
-static func _native(stage: Dictionary) -> bool:
-	return int(stage.get("schema_version", 0)) == 3
-
-## The registry-style key this world's dressing is filed under.
-func _chapter_key() -> String:
-	return "sleeping-lighthouse@1"
-
 ## The lighthouse lamp sleeps until the beacon is lit.
 func _dressed_prop(prop: Node3D) -> void:
 	var lamp := prop.find_child("TowerLamp", true, false) as MeshInstance3D
@@ -211,87 +180,6 @@ func _dressed_prop(prop: Node3D) -> void:
 	_tower_lamp = lamp
 	Primitives.own_material(lamp)
 	_glow(lamp, LIGHT_COLOR, 0.0)
-
-## Supply the checkpoint already verified by the chapter coordinator. Archived
-## mechanisms are landmarks only: they add no controls, beams or collision.
-func present_history(checkpoint: Dictionary) -> void:
-	_latched_bridge_ids.clear()
-	if is_instance_valid(_history_root):
-		terrain.remove_child(_history_root)
-		_history_root.queue_free()
-	_history_root = Node3D.new()
-	_history_root.name = "RememberedMechanisms"
-	terrain.add_child(_history_root)
-	if checkpoint.get("level_id", "") != current_level.get("id", ""):
-		return
-	var stage_index := StageCatalog.STAGE_IDS.find(str(current_level.get("stage_id", "")))
-	if stage_index <= 0 or int(checkpoint.get("stage_index", -1)) != stage_index:
-		return
-	var mechanisms: Dictionary = checkpoint.get("mechanisms", {})
-	_latched_bridge_ids = mechanisms.get("latched_bridges", []).duplicate()
-	var remembered_mirrors: Dictionary = mechanisms.get("mirrors", {})
-	var drawn: Dictionary = {}
-	# A remembered fixture never overlaps a later one of its kind (_superseded).
-	var later := _fixture_spots(stage_index)
-	for index in range(stage_index):
-		var earlier: Dictionary = StageCatalog.definition(StageCatalog.STAGE_IDS[index])
-		for control: Dictionary in StageCatalog.controls(StageCatalog.STAGE_IDS[index]):
-			var id := str(control.get("optical_id", control.id))
-			if _mirror_nodes.has(id) or drawn.has(id) or _superseded(later.mirror, index, control.position_cm) or not remembered_mirrors.has(id):
-				continue
-			drawn[id] = true
-			var pivot := _mirror_body(point(control.position_cm), 0.0, _history_root, true)
-			pivot.rotation.y = PI / 4.0 if remembered_mirrors[id] == "slash" else -PI / 4.0
-			pivot.set_meta("mirror_id", id)
-			pivot.set_meta("orientation", remembered_mirrors[id])
-		for emitter: Dictionary in earlier.optics.emitters:
-			if _source_nodes.has(emitter.id) or drawn.has(emitter.id) or _superseded(later.light, index, emitter.position_cm):
-				continue
-			drawn[emitter.id] = true
-			_source_body(point(emitter.position_cm), 0.0, _history_root, true)
-		for receiver: Dictionary in earlier.optics.receivers:
-			if _receiver_nodes.has(receiver.id) or drawn.has(receiver.id) or _superseded(later.receiver, index, receiver.position_cm):
-				continue
-			drawn[receiver.id] = true
-			_receiver_body(point(receiver.position_cm), 0.0, _history_root, true)
-		if earlier.has("plate"):
-			var pad: Dictionary = earlier.plate
-			if not drawn.has(pad.id):
-				drawn[pad.id] = true
-				cylinder(float(pad.radius_cm) / 100.0, 0.035, Color("7e8b83"), point(pad.position_cm) + Vector3(0, 0.018, 0), _history_root)
-		if earlier.has("goal") and not current_level.has("goal"):
-			var goal: Dictionary = earlier.goal
-			if not drawn.has(goal.id):
-				drawn[goal.id] = true
-				# A rung bell rests below the new Court beam; the familiar location
-				# remains marked without adding an apparent obstacle to its ray.
-				var at := point(goal.position_cm)
-				cylinder(0.34, 0.065, Color("697b8e"), at + Vector3(0, 0.033, 0), _history_root)
-				var bell: MeshInstance3D = Bell.build(_history_root, at + Vector3(0, 0.065, 0), Vector2(0.6, 0.46), "none").body
-				_glow(bell, LIGHT_COLOR, 0.25)
-	_history_root.set_meta("checkpoint_hash", checkpoint.get("checkpoint_hash", ""))
-
-## Where each stage up to this one (stage_index) puts its lights, receivers
-## and mirrors: {light, receiver, mirror: [[stage index, cm]]}.
-func _fixture_spots(stage_index: int) -> Dictionary:
-	var spots := {"light": [], "receiver": [], "mirror": []}
-	for index in range(stage_index + 1):
-		var level: Dictionary = current_level if index == stage_index else StageCatalog.definition(StageCatalog.STAGE_IDS[index])
-		for kind: String in spots:
-			var fixtures: Array = level.optics.emitters if kind == "light" else level.optics.receivers if kind == "receiver" else StageCatalog.controls(StageCatalog.STAGE_IDS[index])
-			for fixture: Dictionary in fixtures:
-				spots[kind].append([index, Vector2(float(fixture.position_cm[0]), float(fixture.position_cm[1]))])
-	return spots
-
-## A remembered fixture from stage `index` at `position_cm` is left out where
-## one of its kind from a later stage, this one's own included, stands within
-## FIXTURE_CLEARANCE_CM: the later one stands for it. Other kinds never hide
-## it, so a remembered mirror always shows its kept orientation.
-static func _superseded(spots: Array, index: int, position_cm: Array) -> bool:
-	var at := Vector2(float(position_cm[0]), float(position_cm[1]))
-	for spot: Array in spots:
-		if int(spot[0]) > index and (spot[1] as Vector2).distance_to(at) < FIXTURE_CLEARANCE_CM: return true
-	return false
 
 func _shore(island: Dictionary, color: Color) -> void:
 	if _dressed_ground(island, terrain): return
@@ -569,26 +457,23 @@ func _piece_style(slot: String, id: String) -> String:
 
 func _build_receiver_cable(receiver: Dictionary, bridges: Array) -> void:
 	var route: Array[Vector3] = []
-	if current_level.stage_id == "borrowed-light" and _native(current_level):
-		route = [Vector3(-5.6, 0.045, -1.6), Vector3(-4.75, 0.045, -1.6), Vector3(-4.75, 0.045, -0.47)]
-	else:
-		for bridge_definition: Dictionary in bridges:
-			if bridge_definition.get("receiver_id", "") != receiver.id:
-				continue
-			var adjacent := false
-			for island: Dictionary in current_level.islands:
-				if island.id not in [bridge_definition.from_surface, bridge_definition.to_surface]: continue
-				var floor: Array = island.rect_cm
-				var receiver_at: Array = receiver.position_cm
-				if receiver_at[0] >= floor[0] and receiver_at[0] <= floor[2] and receiver_at[1] >= floor[1] and receiver_at[1] <= floor[3]: adjacent = true
-			# A distant selector can control another island, but its decorative
-			# surface wire must not invent an unsupported rectangle over the void.
-			if not adjacent: break
-			var rect: Array = bridge_definition.rect_cm
-			var at := point(receiver.position_cm) + Vector3(0, 0.045, 0)
-			var edge := point([clampf(receiver.position_cm[0], rect[0], rect[2]), clampf(receiver.position_cm[1], rect[1], rect[3])]) + Vector3(0, 0.045, 0)
-			route = [at, Vector3(edge.x, at.y, at.z), edge]
-			break
+	for bridge_definition: Dictionary in bridges:
+		if bridge_definition.get("receiver_id", "") != receiver.id:
+			continue
+		var adjacent := false
+		for island: Dictionary in current_level.islands:
+			if island.id not in [bridge_definition.from_surface, bridge_definition.to_surface]: continue
+			var floor: Array = island.rect_cm
+			var receiver_at: Array = receiver.position_cm
+			if receiver_at[0] >= floor[0] and receiver_at[0] <= floor[2] and receiver_at[1] >= floor[1] and receiver_at[1] <= floor[3]: adjacent = true
+		# A distant selector can control another island, but its decorative
+		# surface wire must not invent an unsupported rectangle over the void.
+		if not adjacent: break
+		var rect: Array = bridge_definition.rect_cm
+		var at := point(receiver.position_cm) + Vector3(0, 0.045, 0)
+		var edge := point([clampf(receiver.position_cm[0], rect[0], rect[2]), clampf(receiver.position_cm[1], rect[1], rect[3])]) + Vector3(0, 0.045, 0)
+		route = [at, Vector3(edge.x, at.y, at.z), edge]
+		break
 	var cables: Array[MeshInstance3D] = []
 	for index in range(1, route.size()):
 		if route[index - 1].distance_to(route[index]) < 0.005:
@@ -882,19 +767,6 @@ func _bar_between(from: Vector3, to: Vector3, width: float, color: Color, parent
 
 func _glow(node: MeshInstance3D, color: Color, energy: float) -> void:
 	Parts.glow(node, color, energy)
-
-func _follows_stage(stage_id: String) -> bool:
-	return StageCatalog.STAGE_IDS.find(stage_id) >= FOLLOW_FROM_STAGE
-
-## The camera follows the active spirit now (not the whole-archipelago frame).
-func _uses_scrolling_camera() -> bool:
-	return _stage_follow and not _wake and actors.has(_active_player)
-
-## Inside the floors by FOLLOW_MARGIN, across x and z.
-func _follow_limits() -> Array[Vector2]:
-	var floors := _floors_rect()
-	var low := floors.position + FOLLOW_MARGIN
-	return [low, (floors.end - FOLLOW_MARGIN).max(low)]
 
 func _frame_camera() -> void:
 	if not is_instance_valid(camera):

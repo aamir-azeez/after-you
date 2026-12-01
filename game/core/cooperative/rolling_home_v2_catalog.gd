@@ -21,8 +21,8 @@ extends RefCounted
 ## levers that opened the home bridge are gone (either pip could pull both),
 ## and so are the far bank's two pip lanes (hidden per-pip ownership) and the
 ## hand-off mark (no offer or claim on the shared ball).
-## The family catalog preloads this one, so @1's definition is loaded here, not preloaded.
-const EARLIER := "res://core/cooperative/stage_catalog.gd"
+const Shapes = preload("res://core/cooperative/shapes.gd")
+const GoalPlate = preload("res://core/goal_plate.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 ## No crossing is kept owned: no stage can be finished by one pip whatever it reaches.
@@ -35,7 +35,7 @@ const FAR_STEP := {"id": "far-step", "position_cm": [608, 160], "surface_id": "f
 const HOME_PAD := {"id": "home-pad", "position_cm": [1232, 128], "surface_id": "home", "radius_cm": 36, "prop_id": "round-ball"}
 
 static func definition() -> Dictionary:
-	var level: Dictionary = load(EARLIER).definition("rolling-home@1").duplicate(true)
+	var level: Dictionary = _base()
 	level.version = 2
 	OpenTurns.pin(level, CAPS)
 	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
@@ -57,3 +57,34 @@ static func definition() -> Dictionary:
 
 static func _gate(route: String, pad: String, ball_pad: String = "") -> Dictionary:
 	return {"route_id": route, "pad_id": pad, "lever_id": "", "ball_pad_id": ball_pad}
+
+# The authored base this chapter is built from.
+static func _base() -> Dictionary:
+	return {"schema_version":6,"simulation_version":6,"id":"rolling-home","version":1,"title":"Rolling Home","premium":true,
+		"starts":{"p0":[-528,0],"p1":[-528,144]},"stairs":[],"drops":[],
+		"obstacles":[{"id":"garden-bed","rect_cm":[656,-64,816,64],"surface_id":"far-bank"}],
+		"access_zones":[{"id":"upper-lane","rect_cm":[656,64,816,208],"surface_id":"far-bank","owner_slot":"p1"},{"id":"lower-lane","rect_cm":[656,-208,816,-64],"surface_id":"far-bank","owner_slot":"p0"}],
+		"islands":[Shapes.island("shore",[-640,-208,-240,208],0),Shapes.island("middle",[-80,-208,400,208],0),Shapes.island("far-bank",[560,-208,960,208],0),Shapes.island("home",[1120,-208,1520,208],0)],
+		"bridges":[Shapes.bridge("shore-middle",[-240,-56,-80,56],"shore","middle"),Shapes.bridge("middle-far",[400,-56,560,56],"middle","far-bank"),Shapes.bridge("far-home",[960,-56,1120,56],"far-bank","home")],
+		"props":[{"id":"round-ball","kind":"ball","position_cm":[-464,0],"surface_id":"shore","radius_cm":20}],
+		"stages":[{
+			"id":"weight-of-a-friend","version":1,"first_player_slot":"p0","kind":"weight_switch","levers":[Shapes.goal("middle-lever",[192,112],"middle","p1")],"pressure_pads":[],
+			"ball_pads":[{"id":"heavy-pad","position_cm":[-304,96],"surface_id":"shore","radius_cm":36,"prop_id":"round-ball"}],
+			"gates":[{"route_id":"shore-middle","pad_id":"","lever_id":"","ball_pad_id":"heavy-pad"},{"route_id":"middle-far","pad_id":"","lever_id":"middle-lever","ball_pad_id":"heavy-pad"}],
+			"source_policy":{"kind":"weight_switch","ball_pad_id":"heavy-pad","prop_id":"round-ball","minimum_hold_ticks":15},
+			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("far-bell",[896,96],"far-bank","p1")),
+			"receiver_route_cm":[[-400,0],[192,0],[192,112],[192,0],[608,0],[608,128],[896,128],[896,96]],"receiver_action_ticks":2,
+			"hint_a":"Help your partner cross with the ball's weight.",
+			"hint_b":"Find what keeps both crossings open."
+		},{
+			"id":"bring-it-home","version":1,"first_player_slot":"p1","kind":"offer_ball","pressure_pads":[],"ball_pads":[],
+			"levers":[Shapes.goal("home-lever",[896,96],"far-bank","p1"),Shapes.goal("route-lever",[240,128],"middle","p0")],
+			"gates":[{"route_id":"far-home","pad_id":"","lever_id":"home-lever","second_lever_id":"route-lever","ball_pad_id":""}],
+			"source_policy":{"kind":"offer_ball","prop_id":"round-ball","lever_id":"home-lever","release_socket_id":"handoff-mark"},
+			"handoff":{"id":"handoff-mark","position_cm":[240,0],"surface_id":"middle","radius_cm":36,"owner_slot":"p1"},
+			"goal_policy":{"kind":"ball_home","prop_id":"round-ball","socket_id":"home-cradle"},
+			"goal":{"id":"home-cradle","position_cm":[1376,0],"surface_id":"home","radius_cm":36,"owner_slot":"p0"},
+			"receiver_route_cm":[[208,0],[208,128],[240,128],[208,128],[208,0],[608,0],[608,-128],[864,-128],[864,0],[1376,0]],"receiver_action_ticks":2,
+			"hint_a":"Bring the ball back for your partner.",
+			"hint_b":"Roll the ball home."
+		}]}

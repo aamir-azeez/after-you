@@ -96,7 +96,7 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 		_curtains[str(definition.id)] = FallsCurtain.build(_rect(_world.drawn_rect(definition)), deck.position.y, deck.get_parent() as Node3D)
 	elif style == "rope":
 		# The posts stand for good; shut, the deck hangs slack between them
-		# (lighthouse_world _pulls_deck, kit/pieces/taut_bridge.gd).
+		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).
 		Deck.rope_ends(deck.get_parent() as Node3D, deck.position, width, depth, across_x, low, high)
 
 ## A one way stair's ladder, in place of the world's treads.

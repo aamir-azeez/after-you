@@ -1048,11 +1048,9 @@ func _greeting_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
 ## terrain. Home folds its island itself (home_stage.gd).
 ## A registered chapter says so in its descriptor ("fold_static").
 static var STATIC_FOLD_CHAPTERS: Array[String] = _static_fold_chapters()
-## Folded keys that are not registered chapters.
-const OTHER_STATIC_FOLD_CHAPTERS: Array[String] = ["sleeping-lighthouse@1"]
 
 static func _static_fold_chapters() -> Array[String]:
-	var result: Array[String] = OTHER_STATIC_FOLD_CHAPTERS.duplicate()
+	var result: Array[String] = []
 	for key: String in ChapterIndex.keys():
 		if ChapterIndex.data(key).fold_static: result.append(key)
 	result.make_read_only()

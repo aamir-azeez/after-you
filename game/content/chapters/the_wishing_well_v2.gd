@@ -12,8 +12,6 @@ const DATA := {
 	"scene": "res://the_wishing_well_v2.tscn",
 	"stair_gates": false,
 	"local_path": "user://the-wishing-well-journey-v2.json",
-	"version_of": "the-wishing-well@1",
-	"released": false,
 	# Scenery: lit windows down the cliff.
 	"dressing": "res://content/dressing/the_wishing_well_v2.gd",
 	# The winch handle, the winch it fits and the old crane's bucket.
@@ -43,5 +41,23 @@ const DATA := {
 	"sound_cues": {"drop": "well_plunk"},
 	# Drops falling down the shaft while the well is on screen.
 	"beds": ["well_drips"],
+	"keepsakes": [
+		{"stage_id": "go-on-ahead", "title": "Go On Ahead"},
+		{"stage_id": "back-for-you", "title": "Back for You"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/wishing_well.gd",
+		"island": "right",
+		"slot": [0.6, 0.6],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_WISHING_WELL_NAME,
+			"action": PlayerCopy.KEEPSAKE_WISHING_WELL_ACTION,
+			"together": PlayerCopy.KEEPSAKE_WISHING_WELL_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_WISHING_WELL_HARD,
+			"top": PlayerCopy.KEEPSAKE_WISHING_WELL_TOP,
+		},
+		"sounds": {"base": "well_plunk", "together": "seed_caught", "hard": "seed_landed", "top": "receivers_joined"},
+	},
 	"server": {"flag": "THE_WISHING_WELL_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

@@ -16,9 +16,8 @@ extends RefCounted
 ##   "copy":         title, summary, completion, checkpoint_title, checkpoint_text.
 ##                   No title = the definition's title; no checkpoint copy = the family's.
 ##   "thumbnail":    the picker image
-##   "server":       {flag: the backend var gating creation, max_branches}. Only
-##                   Relay may have flag "" (always creatable).
-## The chapter's one keepsake on Home is its offered version's "home_keepsake"
+##   "server":       {flag: the backend var gating creation, max_branches}.
+## The chapter's one keepsake on Home is its "home_keepsake"
 ## (below); services/home_keepsake_states.gd decides what it shows.
 ## Optional fields, with the value a descriptor gets when it leaves one out:
 const OPTIONAL := {
@@ -34,13 +33,8 @@ const OPTIONAL := {
 	## one. The definition, its hash, room pins and the server's advertised
 	## "premium" keep the published flag; every gate reads the registry
 	## descriptor's "premium", which this turns on, and the server's own gates
-	## read its row's full_journey (backend/src/v2/chapters.ts paid()). Set it on
-	## every version of the level.
+	## read its row's full_journey (backend/src/v2/chapters.ts paid()).
 	"full_journey": false,
-	## The newer version offered in this one's place.
-	"superseded_by": "",
-	## The earlier version whose keepsake places this one earns.
-	"version_of": "",
 	## Journey stages' {stage_id: {title, hint_a, hint_b}}, and optionally
 	## goal_a or goal_b: where that turn ends, shown on the goal card.
 	"stage_copy": {},
@@ -53,11 +47,9 @@ const OPTIONAL := {
 	## {"stamp": a kind of presentation/letter/stamp_art.gd KINDS, "address":
 	## [place, the line under it], "postmark": the post office's name,
 	## "signoff"}, words as PlayerCopy constants. The letter itself is the
-	## copy's summary. {} uses the letter of the first version of the same level
-	## that has one, so only a version that tells its own story declares one.
+	## copy's summary.
 	"letter": {},
-	## The chapter's keepsake on Home, on its offered version only (one per
-	## level id): {"builder": a presentation/keepsakes/ script, "island": the
+	## The chapter's keepsake on Home (one per level id): {"builder": a presentation/keepsakes/ script, "island": the
 	## island it stands on ("left" or "right", the Home islands, or a keepsake
 	## isle of presentation/keepsakes/home_isles.gd; never worked out from the
 	## price), "slot": [x, z] metres from that island's middle, optionally
@@ -128,17 +120,12 @@ const OPTIONAL := {
 	## closed stair never rattles (presentation/kit/route_barriers.gd). Owner
 	## gates stay.
 	"stair_gates": true,
-	## [script, static method]: the scene a Solo card opens instead of "scene"
-	## while an earlier version's journey still continues in its own screen,
-	## or "" when none does (the Lighthouse @1: services/lighthouse_migration.gd).
-	"continues_earlier": [],
 	## true lists the chapter first among its kind (free or Full Journey) in
 	## every chapter picker. The registry order above is published, so it stays.
 	"leads_picker": false,
 	## A level id: every chapter list (the pickers, the unlock chain, Home)
 	## shows this chapter's level right after that one, within its kind
-	## (shown_keys()). "" keeps it where its level is registered. Any
-	## version may say it; the first that does counts.
+	## (shown_keys()). "" keeps it where its level is registered.
 	"shown_after": "",
 	## [catalog script, static method]: the definition written with puzzle
 	## blocks (core/blocks/stage_blocks.gd) before it is expanded. Its blocks'
@@ -163,30 +150,18 @@ const BlockDefaults = preload("res://content/blocks/defaults.gd")
 const REQUIRED := ["key", "family", "definition", "world", "scene", "local_path", "copy", "thumbnail", "server"]
 
 const CHAPTERS := [
-	preload("res://content/chapters/first_steps.gd"),
-	preload("res://content/chapters/relay_isles.gd"),
-	preload("res://content/chapters/high_and_low.gd"),
-	preload("res://content/chapters/rolling_home.gd"),
-	preload("res://content/chapters/a_house_for_two.gd"),
-	preload("res://content/chapters/conservatory.gd"),
-	preload("res://content/chapters/long_way_home.gd"),
-	preload("res://content/chapters/the_wishing_well.gd"),
-	preload("res://content/chapters/long_way_home_v2.gd"),
-	preload("res://content/chapters/turn_of_the_tide.gd"),
-	preload("res://content/chapters/sleeping_lighthouse_v2.gd"),
-	preload("res://content/chapters/turn_of_the_tide_v2.gd"),
-	preload("res://content/chapters/long_way_home_v3.gd"),
-	preload("res://content/chapters/turn_of_the_tide_v3.gd"),
-	preload("res://content/chapters/conservatory_v2.gd"),
-	preload("res://content/chapters/high_and_low_v2.gd"),
-	preload("res://content/chapters/the_wishing_well_v2.gd"),
 	preload("res://content/chapters/first_steps_v2.gd"),
+	preload("res://content/chapters/relay_isles_v3.gd"),
+	preload("res://content/chapters/high_and_low_v2.gd"),
 	preload("res://content/chapters/rolling_home_v2.gd"),
 	preload("res://content/chapters/a_house_for_two_v2.gd"),
+	preload("res://content/chapters/conservatory_v2.gd"),
+	preload("res://content/chapters/the_wishing_well_v2.gd"),
+	preload("res://content/chapters/long_way_home_v3.gd"),
+	preload("res://content/chapters/sleeping_lighthouse_v3.gd"),
+	preload("res://content/chapters/turn_of_the_tide_v3.gd"),
 	preload("res://content/chapters/the_falls.gd"),
 	preload("res://content/chapters/fog_marsh.gd"),
-	preload("res://content/chapters/relay_isles_v3.gd"),
-	preload("res://content/chapters/sleeping_lighthouse_v3.gd"),
 ]
 
 ## Worked out once when this file loads, then only read (workers read it too).
@@ -198,16 +173,14 @@ static var _shown: Array[String] = _shown_order()
 static func keys() -> Array[String]:
 	return _keys.duplicate()
 
-## Registered keys in the order every chapter list shows them: each level where
-## its first version not superseded is registered, with all its versions
-## together in registry order, then moved right after its "shown_after" level.
-## A copy.
+## Registered keys in the order every chapter list shows them: registry order,
+## each level then moved right after its "shown_after" level. A copy.
 static func shown_keys() -> Array[String]:
 	return _shown.duplicate()
 
 ## A chapter's keepsake on Home by its level id (the part of a key before
 ## "@"): {"key": the descriptor holding it, "keepsake": its home_keepsake}, or
-## {} when no version of that chapter has one.
+## {} when the chapter has none.
 static func home_keepsake(level: String) -> Dictionary:
 	for key: String in _keys:
 		if key.get_slice("@", 0) == level and not _data[key].home_keepsake.is_empty(): return {"key": key, "keepsake": _data[key].home_keepsake}
@@ -229,8 +202,7 @@ static func _shown_order() -> Array[String]:
 	var after: Dictionary = {}
 	for key: String in _keys:
 		var level := key.get_slice("@", 0)
-		# A superseded version names a later one, which places the level.
-		if not level in levels and str(_data[key].superseded_by).is_empty(): levels.append(level)
+		if not level in levels: levels.append(level)
 		if not after.has(level) and not str(_data[key].shown_after).is_empty(): after[level] = str(_data[key].shown_after)
 	# Placed once its anchor is, so one moved level may follow another.
 	var placed: Array = levels.filter(func(level: String) -> bool: return not after.has(level))

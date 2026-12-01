@@ -41,7 +41,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## (the empty half, an unmet token) blinks red with the closing warning's beat
 ## (present_missing); an unmet token stays plain otherwise.
 ##
-## The handles the world lights (lighthouse_world present): `bell` (the
+## The handles the world lights (light_world present): `bell` (the
 ## lantern, the lamp or the window pane), `ring`, and `light`, an omni light
 ## the world brightens, stood in the parent's space beside the goal. A window
 ## style also keeps `window` for house_window.gd present.

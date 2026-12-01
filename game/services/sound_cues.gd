@@ -245,11 +245,10 @@ const MOTION := {
 }
 
 ## Background layers under the shared ambience (a LOOPS or a CALLS name), per
-## place that is not a registered chapter: "home" for the Home island, and the Lighthouse @1. A
+## place that is not a registered chapter: "home" for the Home island. A
 ## registered chapter's are its descriptor's "beds" (content/chapters/index.gd).
 ## They play only while that world is on screen.
 const BEDS := {
-	"sleeping-lighthouse@1": ["water_far", "shore"],
 	"home": ["birds"],
 }
 

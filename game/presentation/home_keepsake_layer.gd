@@ -542,8 +542,8 @@ func selected_item() -> Dictionary:
 	var entry := _entry(id)
 	var item: Dictionary = _items[id]
 	return {"id": id, "name": entry.keepsake.copy.name, "line": Card.line(entry, item, together_hard), "look": item.look,
-		"together": item.together, "hard": item.hard, "top": item.top, "has_together": entry.together, "has_hard": entry.hard,
-		"top_offered": entry.hard and entry.together and (together_hard or item.top), "action": _action(entry.keepsake.copy, id), "playable": playable(id)}
+		"together": item.together, "hard": item.hard, "top": item.top, "has_hard": entry.hard,
+		"top_offered": entry.hard and (together_hard or item.top), "action": _action(entry.keepsake.copy, id), "playable": playable(id)}
 
 ## The Explore button's words: its words for while it is on, when it has them.
 func _action(copy: Dictionary, id: String) -> String:

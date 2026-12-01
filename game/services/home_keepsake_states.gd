@@ -31,8 +31,7 @@ static var _entries: Dictionary = {}
 ## nothing) keeps the free ones.
 ## Each: {"id": level id, "key": the chapter key holding its home_keepsake,
 ## "keepsake": that field, "title": the chapter's title, "paid", "places": its
-## keepsake ledger place ids, "friendly": whether each place has a together
-## variant, "together": a friend can play it, "hard": it has Hard plays}.
+## keepsake ledger place ids, "hard": it has Hard plays}.
 ## Worked out once per build kind; read-only.
 static func entries(free_only: bool = false) -> Array:
 	if _entries.has(free_only): return _entries[free_only]
@@ -50,8 +49,7 @@ static func entries(free_only: bool = false) -> Array:
 		if free_only and is_paid: continue
 		var keepsake: Dictionary = Index.data(key).home_keepsake
 		(paid if is_paid else free).append({"id": level, "key": key, "keepsake": keepsake, "title": str(Registry.descriptor(key).get("title", "")),
-			"paid": is_paid, "places": places, "friendly": _friendly(places),
-			"together": _friendly(places).has(true), "hard": HardMode.eligible(key)})
+			"paid": is_paid, "places": places, "hard": HardMode.eligible(key)})
 	var result: Array = free
 	result.append_array(paid)
 	for entry: Dictionary in result: entry.make_read_only()
@@ -63,10 +61,6 @@ static func entries(free_only: bool = false) -> Array:
 ## (its offered version), or "".
 static func keepsake_key(level: String) -> String:
 	return str(Index.home_keepsake(level).get("key", ""))
-
-## Whether each place has a together variant.
-static func _friendly(places: Array) -> Array:
-	return places.map(func(id: String) -> bool: return bool(Catalog.by_id(id).get("friend_available", true)))
 
 ## The ledger's places of a level id, in stage order.
 static func _places(level: String) -> Array:
@@ -105,9 +99,8 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		for index in range(entry.places.size()):
 			var id: String = entry.places[index]
 			var mark: Dictionary = marks.get(id, {})
-			var friend_ok: bool = entry.together and entry.friendly[index]
 			var solo: bool = mark.get("solo", false) == true
-			var friend: bool = friend_ok and mark.get("friend", false) == true
+			var friend: bool = mark.get("friend", false) == true
 			stages.append([solo, friend])
 			any_stage = any_stage or solo or friend
 			all_solo = all_solo and solo
@@ -117,7 +110,7 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		item.hard = hard_mark.get("solo", false)
 		item.top = hard_mark.get("together", false)
 		item.base = all_solo or all_friend or item.hard or item.top
-		item.together = entry.together and (all_friend or item.top)
+		item.together = all_friend or item.top
 		if item.base: item.look = "keepsake"
 		elif any_stage: item.look = "started"
 		elif not next_found:
@@ -126,9 +119,9 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		items.append(item)
 		counts.keepsakes[1] += 1
 		counts.keepsakes[0] += int(item.base)
-		var top_counts: bool = entry.hard and entry.together and together_hard
-		counts.upgrades[1] += int(entry.together) + int(entry.hard) + int(top_counts)
-		counts.upgrades[0] += int(item.together and entry.together) + int(item.hard) + int(item.top and top_counts)
+		var top_counts: bool = entry.hard and together_hard
+		counts.upgrades[1] += 1 + int(entry.hard) + int(top_counts)
+		counts.upgrades[0] += int(item.together) + int(item.hard) + int(item.top and top_counts)
 		if entry.hard:
 			counts.hard[1] += 1
 			counts.hard[0] += int(item.hard)

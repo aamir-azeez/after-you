@@ -7,7 +7,7 @@ extends RefCounted
 ## inputs through the same code as the live pip.
 const Navigation = preload("res://core/cooperative/navigation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const Controls = preload("res://core/first_steps/simulation.gd")
+const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
@@ -91,7 +91,7 @@ const FELL_FRIEND := "Your friend fell! Try again?"
 ## The card names both in the world's own words (presentation/turn_endings.gd).
 const DROPPED_YOU := "You dropped the %s. It's hard to hold onto it on a %s."
 const DROPPED_FRIEND := "Your friend dropped the %s. It's hard to hold onto it on a %s."
-const RECORD_KEYS := Controls.RECORD_KEYS
+const RECORD_KEYS := RecordingPrimitives.RECORD_KEYS
 const OUTCOME_KEYS := ["source_ready", "objective_complete"]
 const CHECKPOINT_KEYS := ["schema_version", "level_id", "level_version", "definition_hash", "stage_index", "completed_stage_id", "next_stage_id", "players", "mechanisms", "previous_checkpoint_hash", "a_recording_hash", "b_recording_hash", "checkpoint_hash", "proof"]
 
@@ -292,7 +292,7 @@ func step(input: Dictionary = {}) -> Dictionary:
 ## One tick without building a snapshot: what a memory and a check play.
 func _tick(input: Dictionary = {}) -> void:
 	if finished or not error.is_empty() or level.is_empty(): return
-	if not Controls._valid_input(input):
+	if not RecordingPrimitives.valid_input(input):
 		error = "Unsupported control input."
 		return
 	_events = []
@@ -941,13 +941,13 @@ static func stage_by_id(definition: Dictionary, stage_id: String) -> Dictionary:
 	return _entity(definition.get("stages", []), stage_id).duplicate(true)
 
 static func quantize_input(input: Dictionary) -> Dictionary:
-	return Controls.quantize_input(input)
+	return RecordingPrimitives.quantize_input(input)
 
 static func expand_recording_inputs(recording: Dictionary) -> Array:
-	return Controls.expand_recording_inputs(recording)
+	return RecordingPrimitives.expand_recording_inputs(recording)
 
 static func recording_hash(recording: Dictionary) -> String:
-	return Controls.recording_hash(recording)
+	return RecordingPrimitives.recording_hash(recording)
 
 static func _entity(entities: Array, id: String) -> Dictionary:
 	for item: Dictionary in entities:
