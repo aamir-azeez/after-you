@@ -78,6 +78,9 @@ var actors: Dictionary = {}
 ## The hop between stepping stones and logs (kit/stone_hops.gd), drawn on each pip's body.
 var stone_hops := StoneHops.new()
 var actor_targets: Dictionary = {}
+## Per role: the last tick target seen, and seconds since it last moved (planar).
+var _last_target: Dictionary = {}
+var _target_age: Dictionary = {}
 var seed: MeshInstance3D
 var _seed_holder := ""
 var _seed_status := ""
@@ -898,6 +901,9 @@ func present(snapshot: Dictionary, immediate: bool=false) -> void:
 		if immediate:
 			actors[role].position=actor_targets[role]
 			actors[role].reset_motion()
+			# A placement is not a walk: the next frame starts from the new target.
+			_last_target.erase(role)
+			_target_age.erase(role)
 		actors[role].visible=not (role=="b" and snapshot.role=="a")
 	_present_seed(snapshot.seed,immediate)
 	Primitives.own_material(plate).albedo_color=Color("f5d990") if snapshot.plate_active else Color("b5a06e")
@@ -1164,6 +1170,26 @@ func _fold_static_scenery() -> Dictionary:
 	if StaticBatch.step(job, _fold_slice_usec()): _fold_job = {}
 	return job
 
+## A tick target counts as walking for this long after it last moved. Ticks come
+## 30 a second, so this is a tick and a half: a frame between two ticks never
+## reads as a stop, and a stop lands about one tick after the target stops.
+const TARGET_HOLD := 0.05
+## Planar move of a tick target that counts as moving (speed counts the same way).
+const TARGET_MOVE := 0.001
+
+## Whether a level pip's tick target is still walking (planar, as the drawn speed
+## is). Carried motion is left out: a ride is not a walk. A pip whose target has
+## never moved, or was just placed, does not walk.
+func _target_walking(role: String, target: Vector3, delta: float) -> bool:
+	var age: float = _target_age.get(role, INF)
+	if _last_target.has(role):
+		var last: Vector3 = _last_target[role]
+		if Vector2(target.x-last.x,target.z-last.z).length()>TARGET_MOVE: age=0.0
+		else: age+=delta
+	_last_target[role]=target
+	_target_age[role]=age
+	return age<TARGET_HOLD
+
 func _process(delta: float) -> void:
 	_fold_static_scenery_once()
 	# A full frame may move anything; the next card settles again.
@@ -1188,7 +1214,7 @@ func _process(delta: float) -> void:
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
 		actor.hop_lift=stone_hops.lift(Vector2(actor.position.x,actor.position.z)) if stone_hops.active() else 0.0
-		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion)
+		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
 	# Thrown things fly on (the seed among them), then the seed rests or rides.
