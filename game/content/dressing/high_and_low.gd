@@ -69,6 +69,7 @@ const DATA := {
 	"seabed": "sand",
 	"item_spot": "none",
 	"swing": "crane_bucket",
+	"link": "pipe",
 	"bridges": "timber",
 	"props": {"*": SHORE_BACK + [SHORE_HEDGE] + REST},
 }

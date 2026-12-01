@@ -77,6 +77,10 @@ var _style := DEFAULT_STYLE
 ## The stage plan waiting to be laid (prepare): the pipes are laid at the first
 ## look, after the world has drawn everything else of the stage.
 var _view: Dictionary = {}
+## The boxes of the meshes and of the water kit's walls drawn before the
+## scenery folded (before_fold).
+var _unfolded: Array[AABB] = []
+var _unfolded_walls: Array = []
 var reduced_motion := false
 
 func _init(world: Node3D = null) -> void:
@@ -99,6 +103,14 @@ func clear() -> void:
 ## The nodes this kit drew (the static fold leaves them whole).
 func made() -> Array[Node]:
 	return _made.duplicate()
+
+## The scenery is about to fold into batches while the pipes still wait for
+## the first look: notes the boxes of the meshes it draws now, which the
+## batches no longer show apart (_mesh_blocks).
+func before_fold() -> void:
+	if _view.is_empty() or _world == null or _world.get("terrain") == null: return
+	_unfolded = _mesh_boxes()
+	_unfolded_walls = _walls()
 
 ## The pipes laid this stage: {control, gate, pts (the centre line), under
 ## (1 where the pipe runs under a deck), length, group, kind, radius, walls}.
@@ -143,6 +155,8 @@ static func _lies_on_floor(link: Dictionary, at: Vector3) -> bool:
 ## and landings count as ground a pipe keeps off.
 func prepare(view: Dictionary) -> void:
 	clear()
+	_unfolded.clear()
+	_unfolded_walls.clear()
 	_view = view
 
 func _ensure_built() -> void:
@@ -211,13 +225,14 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 ## The boxes of the walls, parapets and fenders the water kit built round the
 ## floors (kit/water_bodies.gd), in terrain space.
 func _walls() -> Array:
-	var found: Array = []
+	var found: Array = _unfolded_walls.duplicate()
+	var folded := not _unfolded.is_empty()
 	for name: String in WALL_ROOTS:
 		var root: Node = _world.terrain.get_node_or_null(name)
 		if root == null: continue
 		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 			var mesh := node as MeshInstance3D
-			if mesh.mesh != null: found.append(mesh.global_transform * mesh.get_aabb())
+			if mesh.mesh != null and not (folded and str(node.name).begins_with("StaticBatch")): found.append(mesh.global_transform * mesh.get_aabb())
 	return found
 
 static func _rect(r: Array) -> Rect2:
@@ -250,9 +265,19 @@ func _blocks(view: Dictionary, radius: float) -> Array:
 
 ## The boxes of the meshes the world drew that stand over a floor (a prop, a
 ## pad, a pulley, a landing), whatever drew them, by height; the water, the
-## walls (_walls), fog and this kit's own nodes are left out.
+## walls (_walls), fog and this kit's own nodes are left out. Once the scenery
+## has folded, its meshes are the boxes noted by before_fold and the pieces
+## drawn since.
 func _mesh_blocks(radius: float) -> Array:
 	var found: Array = []
+	for box: AABB in _unfolded + _mesh_boxes(not _unfolded.is_empty()):
+		found.append({"owner": "", "rect": Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(radius + MESH_MARGIN), "low": box.position.y, "high": box.end.y})
+	return found
+
+## The boxes of the visible meshes under the terrain, without the batches the
+## fold made when `unbatched`.
+func _mesh_boxes(unbatched := false) -> Array[AABB]:
+	var found: Array[AABB] = []
 	var skip: Array = _made.duplicate()
 	var waters: Variant = _world.get("waters")
 	if waters != null:
@@ -263,12 +288,12 @@ func _mesh_blocks(radius: float) -> Array:
 	for node: Node in _world.terrain.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null or not mesh_node.is_visible_in_tree() or str(node.name).begins_with("FogCover"): continue
+		if unbatched and str(node.name).begins_with("StaticBatch"): continue
 		var excluded := false
 		for holder: Node in skip:
 			if is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node)): excluded = true
 		if excluded: continue
-		var box := mesh_node.global_transform * mesh_node.get_aabb()
-		found.append({"owner": "", "rect": Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(radius + MESH_MARGIN), "low": box.position.y, "high": box.end.y})
+		found.append(mesh_node.global_transform * mesh_node.get_aabb())
 	return found
 
 ## Lays the pipe for control `pair` and crossing `route`, or names why not.

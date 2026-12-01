@@ -30,6 +30,7 @@ const DATA := {
 	"seabed": V1.DATA.seabed,
 	"item_spot": V1.DATA.item_spot,
 	"swing": V1.DATA.swing,
+	"link": V1.DATA.link,
 	"props": {"*": [
 		{"kind": "rug", "at": [-520, 0], "surface": "foyer", "width": 80, "depth": 60, "color": "b5654a"},
 		{"kind": "shelf", "at": [-520, -240], "surface": "foyer", "y": 120, "wall": true},

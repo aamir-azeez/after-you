@@ -1151,6 +1151,9 @@ func _fold_static_scenery() -> Dictionary:
 		var holder := get_parent()
 		while holder != null and holder.get_script() == null: holder = holder.get_parent()
 		if holder != null: owners.append(holder)
+		# Pipes still to be laid at the first present read the boxes of the
+		# meshes the terrain draws now, before they fold into batches.
+		control_links.before_fold()
 		_fold_job = StaticBatch.start(terrain, owners, _fold_options())
 		if _fold_job.is_empty(): return {}
 		_fold_held_usec = frame_budget_usec(DisplayServer.screen_get_refresh_rate(), 0)
