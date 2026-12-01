@@ -38,7 +38,6 @@ func load_level(definition: Dictionary) -> void:
 	actors.clear()
 	actor_targets.clear()
 	actor_badges.clear()
-	bridge_parts.clear()
 	flowers.clear()
 	garden_petals.clear()
 	garden = null
