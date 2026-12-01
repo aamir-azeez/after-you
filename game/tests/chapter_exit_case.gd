@@ -3,11 +3,8 @@ extends "res://tests/test_relay_online.gd"
 ## Only HTTP and storage are the same controlled doubles as the online suite.
 ## The case body shared by test_chapter_exit_1/_2/_3 (each runs a third of the
 ## chapters) and test_friend_presence_ui; this file is not a CI suite itself.
-const Registry = preload("res://services/chapter_registry.gd")
 const StopRequest = preload("res://services/stop_request.gd")
 const LogWatch = preload("res://tests/log_watch.gd")
-const OpenTurns = preload("res://core/physical/open_turns.gd")
-const OpenTurnStore = preload("res://services/open_turn_store.gd")
 ## Errors leaving a chapter must never log: a store wired twice when Main is
 ## built again, a missing file read as damaged JSON, and the room camera read
 ## after it left the tree.
@@ -45,51 +42,12 @@ func _run_chapters(keys: Array) -> void:
 
 func _load_chapter(key: String) -> void:
 	level = Registry.definition(key)
-	var names := ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]
-	var files := names if key == Registry.RELAY else ["a-little-lift-a", "a-little-lift-b", "a-place-to-grow-a", "a-place-to-grow-b", "initial-checkpoint", "lift-checkpoint", "final-checkpoint"]
-	var folder := "v2" if key == Registry.RELAY else "first_steps"
-	if Registry.is_lighthouse(key):
-		# Its first two stages from the six-stage chain, in the same named slots.
-		var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/lighthouse/v2-chain.json"))
-		var picked := [chain.pairs[0].a, chain.pairs[0].b, chain.pairs[1].a, chain.pairs[1].b, chain.initial, chain.checkpoints[1], chain.checkpoints[2]]
-		for index: int in names.size(): fixtures[names[index]] = picked[index]
-		return
-	if Registry.is_cooperative(key):
-		folder = "journey" if Registry.is_journey(key) else "cooperative"
-		# A later version of a chapter keeps its fixtures under its own versioned name.
-		var name: String = level.id if int(level.version) == 1 else "%s-v%d" % [level.id, int(level.version)]
-		var stage := "" if int(level.version) == 1 else name + "-"
-		# On open turns a stage's closing turn is its last turn file (-b, -c, ...).
-		files = [stage + level.stages[0].id + "-a", _closing(folder, stage + level.stages[0].id), stage + level.stages[1].id + "-a", _closing(folder, stage + level.stages[1].id), name + "-initial-checkpoint", stage + level.stages[0].id + "-checkpoint", name + "-final-checkpoint"]
-	for index: int in names.size():
-		fixtures[names[index]] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + folder + "/" + files[index] + ".json"))
-
-## A stage's closing turn fixture: its last turn by letter (open_turns.gd LETTERS).
-static func _closing(folder: String, prefix: String) -> String:
-	var last := prefix + "-b"
-	for letter: String in "cdefghijklmnopqrst":
-		if not FileAccess.file_exists("res://tests/fixtures/%s/%s-%s.json" % [folder, prefix, letter]): break
-		last = prefix + "-" + letter
-	return last
-
-func _snapshot(api: FakeApi, owner: String) -> Dictionary:
-	var value := super._snapshot(api, owner)
-	value.level_id = level.id
-	value.level_version = level.version
-	if Registry.is_cooperative(Registry.resolve(value)):
-		# This room contains retained native fixtures, not a freshly created room
-		# using the registry's preferred rules. Keep its original recording pin.
-		value["simulation_version"] = int(fixtures["relay-a"].simulation_version)
-	# Open turns (core/physical/open_turns.gd): the room says how far its stage has gone, no passes yet.
-	# Fingerprints (services/open_turn_store.gd): turn 1 comes as its fingerprint, and in full as the newest.
-	if OpenTurns.rules(int(value.get("simulation_version", level.get("simulation_version", 0)))):
-		var stage_index := int(value.stage_index)
-		var done: bool = stage_index >= level.stages.size()
-		var first: Variant = value.recording_a
-		value["open_turns"] = {"turn": 0 if done else (1 if first == null else 2), "cap": 0 if done else OpenTurns.cap(level.stages[stage_index]), "must_finish": false, "pass_bytes": 0,
-			"turn_hashes": [first.recording_hash] if first is Dictionary else [], "newest": first, "closing": null}
-		if first is Dictionary: value.recording_a = OpenTurnStore.strip(first)
-	return value
+	var folder := "journey" if Registry.is_journey(key) else "cooperative"
+	# A later version of a chapter keeps its fixtures under its own versioned name.
+	var name: String = level.id if int(level.version) == 1 else "%s-v%d" % [level.id, int(level.version)]
+	var stage := "" if int(level.version) == 1 else name + "-"
+	# The host's first turn of the chapter's first stage.
+	fixtures["relay-a"] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/%s/%s%s-a.json" % [folder, stage, level.stages[0].id]))
 
 func _open_case(key: String) -> Dictionary:
 	var viewport := SubViewport.new()
@@ -119,7 +77,7 @@ func _open_case(key: String) -> Dictionary:
 	app.relay_session = session
 	api.exists = true
 	api.joined = true
-	api.revision = 1
+	api.server = RoomServer.new(key, ROOM, HOST, GUEST)
 	_check(await session.open_room(ROOM), "Authenticated room read accepts the native chapter fixtures: " + key)
 	_check(session.coordinator.snapshot().get("simulation_version", level.simulation_version) == fixtures["relay-a"].simulation_version, "Retained room keeps the exact native fixture rule version: " + key)
 	session.capabilities = {"mutations_enabled": true}

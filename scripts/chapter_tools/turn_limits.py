@@ -57,7 +57,7 @@ class Rules:
         self.grace = _constant(runtime, r"^const RECEIVER_GRACE_TICKS := (\d+)$", "RECEIVER_GRACE_TICKS")
         v2 = root / "backend/src/v2"
         recording = v2 / "protocol-physical-recording.ts"
-        self.checkpoint_bytes = _constant(v2 / "protocol-relay.ts", r"^export const MAX_CHECKPOINT_BYTES = ([\d_]+);$", "MAX_CHECKPOINT_BYTES")
+        self.checkpoint_bytes = _constant(v2 / "protocol-bounds.ts", r"^export const MAX_CHECKPOINT_BYTES = ([\d_]+);$", "MAX_CHECKPOINT_BYTES")
         self.row_bytes = _constant(v2 / "row-bound.ts", r"^export const MAX_ROW_BYTES = ([\d_ *]+);$", "MAX_ROW_BYTES")
         self.envelope_bytes = _constant(recording, r"^export const ROW_ENVELOPE_BYTES = ([\d_]+);$", "ROW_ENVELOPE_BYTES")
         self.published_a = _constant(recording, r"^const MAX_TICKS = ([\d_]+),", "MAX_TICKS")

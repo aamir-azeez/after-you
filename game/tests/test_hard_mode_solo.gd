@@ -1,8 +1,8 @@
 extends SceneTree
 ## A solo hard run on the chapter screen (relay_preview.gd with
 ## services/hard_run.gd): no way to play a turn again is offered; a second
-## start, a turn that cannot be kept or a drowning ends the run, keeps it up
-## to the slip and starts again from stage 1; pause and an app kill resume the
+## start or a drowning ends the run, keeps it up to the slip and starts again
+## from stage 1; pause and an app kill resume the
 ## same try (a turn's first tick is saved at once); a finished run marks the
 ## chapter and shows its end card hook; a kept run plays back from its slip,
 ## its earlier stages too.
@@ -13,27 +13,27 @@ const HardMode = preload("res://services/hard_mode.gd")
 const HardRun = preload("res://services/hard_run.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
-const TideSimulation = preload("res://core/journey/simulation.gd")
-const Tide = preload("res://tests/turn_of_the_tide_witness.gd")
-const TideV2 = preload("res://tests/turn_of_the_tide_v2_witness.gd")
+const Witness = preload("res://tests/chapter_witness.gd")
+const Walk = preload("res://tests/cooperative_witness.gd")
 const EndReactionScreen = preload("res://presentation/end_reaction_screen.gd")
 const ReactionStore = preload("res://services/end_reaction_store.gd")
-const KEY := "relay-isles@2"
-const TIDE := "turn-of-the-tide@2"
+const KEY := Registry.RELAY
+const TIDE := "turn-of-the-tide@3"
 var checks := 0
 var failures := 0
 var fixtures: Dictionary = {}
+## Turn of the Tide played through by its witness: every stage's turns in order.
+var _tide: Dictionary = {}
 var _paths: Array[String] = []
 
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
+		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
 	await _nothing_to_retry_and_second_start()
 	await _failed_turn()
 	await _pause_and_kill()
@@ -41,7 +41,7 @@ func _run() -> void:
 	await _watch_a_slip()
 	await _slip_reaction()
 	await _drowning()
-	await _goal_glance()
+	await _hand_off_pause()
 	_clear(KEY)
 	_clear(TIDE)
 	for path: String in _paths:
@@ -84,9 +84,33 @@ func _close(app: Node3D) -> void:
 	await process_frame
 	HardModeView.ending_extras_provider = Callable()
 
+## A later turn first plays the friend's turn back up to where its live pip takes over.
+func _hand_off(app: Node3D) -> void:
+	var guard := 0
+	if app.mode != "watch": return
+	while app.mode == "watch" and guard < 6000:
+		app._physics_process(1.0 / 30.0)
+		guard += 1
+
+## Plays the turn's recorded inputs (the first `ticks` of them when given) from
+## where its live pip takes over: a later turn first watches the friend's turn.
 func _play(app: Node3D, name: String, ticks: int = -1) -> void:
-	var inputs: Array = Simulation.expand_recording_inputs(fixtures[name])
-	for index in range(inputs.size() if ticks < 0 else mini(ticks, inputs.size())): app.advance_input(inputs[index])
+	_hand_off(app)
+	var inputs: Array = Registry.simulation_script(KEY).expand_recording_inputs(fixtures[name])
+	var start := int(app.sim.tick)
+	var stop := inputs.size() if ticks < 0 else mini(start + ticks, inputs.size())
+	var guard := 0
+	while app.mode == "play" and int(app.sim.tick) < stop and guard < 6000:
+		guard += 1
+		# A pip dozing at the goal keeps the recorded inputs, so the turn stays the fixture's own.
+		app.advance_input(inputs[int(app.sim.tick)])
+
+## Starts a turn over after `ticks` of it: the second start ends the hard run, keeping the turn up to the slip.
+func _slip(app: Node3D, name: String, ticks: int) -> void:
+	_play(app, name, ticks)
+	app._pause()
+	app._begin()
+	await process_frame
 
 func _visible_texts(node: Node, texts: Array = []) -> Array:
 	if node is Button and node.is_visible_in_tree(): texts.append(node.text)
@@ -143,58 +167,70 @@ func _nothing_to_retry_and_second_start() -> void:
 	await _close(app)
 
 ## The chapter's kept runs once every write in flight has landed.
-## A real glance at the goal (motion on, physics running) on Turn of the
-## Tide @2's second stage, whose posts start off screen: a pause during it
+## A later stage's first turn on Turn of the Tide @3 watches the friend's turn
+## to its hand-off, where the live turn waits for its first tick: a pause there
 ## then Resume, or a pause, close and Record again, goes on as the same first
 ## try and the turn's clock starts.
-func _goal_glance() -> void:
+func _hand_off_pause() -> void:
 	var key := TIDE
-	_marks = _path("glance-marks")
-	_counts = _path("glance-counts")
+	_marks = _path("hand-off-marks")
+	_counts = _path("hand-off-counts")
 	_seed_tide_stage_one()
-	var app := _glance_screen(key)
+	var app := _tide_screen(key)
 	await process_frame
 	app._begin()
-	_check(app._glancing and app.mode == "play", "The first try opens with the glance at the goal")
-	for frame in range(5): await process_frame
+	_hand_off(app)
+	_check(app.mode == "play" and app.sim.tick == 0 and app._live_tries == 1, "The first try hands over to play with no tick yet (%s, tick %d)" % [app.mode, app.sim.tick])
 	app._pause()
-	_check(app.mode == "paused" and app.sim.tick == 0, "A pause during the glance shows the pause card before any tick")
+	_check(app.mode == "paused" and app.sim.tick == 0, "A pause at the hand-off shows the pause card before any tick")
 	_no_retry(app, "The pause card after a kept stage")
 	var resume: Button = null
 	for node: Node in app.overlay.find_children("*", "Button", true, false):
 		if (node as Button).text == "Resume" and (node as Button).is_visible_in_tree(): resume = node
 	if resume != null: resume.pressed.emit()
-	_check(await _ticks(app), "Resume finishes the glance and the turn's clock starts (tick %d)" % app.sim.tick)
+	app.set_physics_process(true)
+	_check(await _ticks(app), "Resume starts the turn's clock (tick %d)" % app.sim.tick)
 	_check(app._live_tries == 1 and app.hard.last_run.is_empty(), "...as the same first try")
 	await _close(app)
 	_seed_tide_stage_one()
-	app = _glance_screen(key)
+	app = _tide_screen(key)
 	await process_frame
 	app._begin()
+	_hand_off(app)
 	app._pause()
 	await _close(app)
-	app = _glance_screen(key)
+	app = _tide_screen(key)
 	await process_frame
 	app._begin()
-	_check(app.mode == "play" and app._live_tries == 1 and app._glancing, "Closed during the glance, Record starts the same first try with a new glance")
+	_hand_off(app)
+	_check(app.mode == "play" and app._live_tries == 1, "Closed at the hand-off, Record starts the same first try")
+	app.set_physics_process(true)
 	_check(await _ticks(app) and app.hard.last_run.is_empty(), "...and its clock starts (tick %d)" % app.sim.tick)
 	await _close(app)
+
+## The chapter played through by its witness once, for every test that needs a Tide turn.
+func _tide_run() -> Dictionary:
+	if _tide.is_empty(): _tide = Witness.play(TIDE, Witness.routes(TIDE))
+	return _tide
 
 ## A hard Tide run with its first stage played, waiting on stage two's first turn.
 func _seed_tide_stage_one() -> void:
 	_clear(TIDE)
-	var level := Registry.definition(TIDE)
-	var one: Dictionary = TideV2.pair(level, "set-the-tide", Registry.initial_checkpoint(TIDE), Tide.a_routes()["low"], Tide.b_routes()["low"])
+	var played := _tide_run()
 	var journal := Journey.new(HardMode.journal_path(TIDE), null, TIDE)
 	journal.load_data()
-	_check(one.get("error", "x").is_empty() and journal.accept_recording(one.a) and journal.accept_recording(one.b), "A hard Tide run has its first stage: " + journal.last_error)
+	var kept: bool = str(played.error).is_empty() and not played.pairs.is_empty()
+	if kept:
+		for turn: Dictionary in played.pairs[0].turns: kept = kept and journal.accept_recording(turn)
+	_check(kept, "A hard Tide run has its first stage: " + str(played.error) + journal.last_error)
 
-func _glance_screen(key: String) -> Node:
+func _tide_screen(key: String) -> Node:
 	var app: Node = load(Index.data(key).scene).instantiate()
 	app.hard = HardRun.solo(key, _marks)
 	app.turn_tries = TurnTries.new(_counts)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": false, "assistance": true, "left_handed": false}
+	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(app)
+	app.set_physics_process(false)
 	return app
 
 ## Waits up to five seconds for the turn's first tick through the physics path.
@@ -219,10 +255,8 @@ func _failed_turn() -> void:
 	await process_frame
 	app._begin()
 	await process_frame
-	_play(app, "relay-a", 3)
-	app._finish()
-	await process_frame
-	_check(app.mode == "hard_failed" and app.hard.last_run.reason == "failed_turn", "A turn that cannot be kept ends the run at once, with no review")
+	await _slip(app, "relay-a", 3)
+	_check(app.mode == "hard_failed" and app.hard.last_run.reason == "retry", "A turn started again ends the run at once, with no review")
 	var run: Dictionary = _runs(KEY)[0] if not _runs(KEY).is_empty() else {}
 	_check(not run.is_empty() and not run.slip.is_empty() and run.slip.recording.stage_id == "relay" and run.slip.checkpoint.stage_index == 0, "The slipped turn is kept up to the slip")
 	_check(HardMode.watchable(run), "The failed run can be watched")
@@ -244,7 +278,7 @@ func _pause_and_kill() -> void:
 	app._resume_draft()
 	await process_frame
 	_check(app.mode == "play" and app._live_tries == 1, "Resuming the draft is the same try")
-	var inputs: Array = Simulation.expand_recording_inputs(fixtures["relay-a"])
+	var inputs: Array = Registry.simulation_script(KEY).expand_recording_inputs(fixtures["relay-a"])
 	for index in range(40, inputs.size()): app.advance_input(inputs[index])
 	app._finish()
 	_check(app.mode == "review" and _button(app.overlay, "Save turn") != null, "The resumed turn reaches its review")
@@ -267,9 +301,8 @@ func _pause_and_kill() -> void:
 	await process_frame
 	_check(app.mode == "play" and app._live_tries == 1, "The early turn resumes as the same try")
 	await _close(app)
-	# Stopped before its first tick (closed, or paused then Back, during the
-	# glance at the goal): the run has not started, so starting again is the
-	# same first try and the run goes on.
+	# Stopped before its first tick (closed, or paused then Back): the run has
+	# not started, so starting again is the same first try and the run goes on.
 	_fresh()
 	app = _screen()
 	await process_frame
@@ -282,7 +315,7 @@ func _pause_and_kill() -> void:
 	await process_frame
 	_check(app.mode == "play" and app._live_tries == 1 and app.hard.last_run.is_empty(), "Starting that turn again is still its first try and the run goes on")
 	app._pause()
-	_check(app.mode == "paused", "A pause during the glance shows the pause card")
+	_check(app.mode == "paused", "A pause before the first tick shows the pause card")
 	await _close(app)
 	app = _screen()
 	await process_frame
@@ -301,11 +334,11 @@ func _whole_run() -> void:
 	var seen: Array = []
 	var app := _screen(func(extras: VBoxContainer, context: Dictionary) -> void: seen.append([str(extras.name), str(context.kind), bool(context.together)]))
 	await process_frame
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		app._show_ready()
 		app._begin()
 		_play(app, name)
-		app._finish()
+		if app.mode == "play": app._finish()
 		if app.mode == "bloom": app._show_review()
 		_check(app.mode == "review", name + " reaches its review")
 		app._accept()
@@ -335,14 +368,13 @@ func _watch_a_slip() -> void:
 	await process_frame
 	app._begin()
 	_play(app, "relay-a")
-	app._finish()
+	if app.mode == "play": app._finish()
 	app._accept()
 	app._show_ready()
 	app._begin()
-	_play(app, "relay-b", 20)
-	app._finish()
+	await _slip(app, "relay-b", 20)
 	_check(app.mode == "hard_failed" and app.hard.last_run.role == "b", "A slip on the second turn ends the run")
-	var run: Dictionary = _runs(KEY)[0]
+	var run: Dictionary = _runs(KEY)[0] if not _runs(KEY).is_empty() else {}
 	await _close(app)
 	HardMode.hand_over({"chapter_key": KEY, "kind": "watch", "run": run})
 	var viewer := Preview.new()
@@ -396,17 +428,16 @@ func _watch_later_stage() -> void:
 	_fresh()
 	var app := _screen()
 	await process_frame
-	for name: String in ["relay-a", "relay-b"]:
+	for name: String in ["relay-a", "relay-b", "relay-c"]:
 		app._show_ready()
 		app._begin()
 		_play(app, name)
-		app._finish()
+		if app.mode == "play": app._finish()
 		if app.mode == "bloom": app._show_review()
 		app._accept()
 	app._show_ready()
 	app._begin()
-	_play(app, "garden-a", 3)
-	app._finish()
+	await _slip(app, "garden-a", 3)
 	_check(app.mode == "hard_failed" and int(app.hard.last_run.stage_index) == 1, "A slip on stage 2 ends the run: %s %s" % [app.mode, str(app.hard.last_run.get("stage_index", -1))])
 	var run: Dictionary = _runs(KEY)[0] if not _runs(KEY).is_empty() else {}
 	var summary := HardMode.summaries()[0] if not HardMode.summaries().is_empty() else {}
@@ -425,8 +456,7 @@ func _watch_first_turn() -> void:
 	var app := _screen()
 	await process_frame
 	app._begin()
-	_play(app, "relay-a", 3)
-	app._finish()
+	await _slip(app, "relay-a", 3)
 	var run: Dictionary = _runs(KEY)[0] if not _runs(KEY).is_empty() else {}
 	_check(app.mode == "hard_failed" and not run.is_empty() and run.slip.prior.is_empty(), "A first-turn slip is kept with no memory")
 	_check(_button(app.overlay, PlayerCopy.HARD_WATCH_SLIP) != null, "The failure card offers Watch the slip")
@@ -452,9 +482,7 @@ func _slip_reaction() -> void:
 	await process_frame
 	app._begin()
 	await process_frame
-	_play(app, "relay-a", 3)
-	app._finish()
-	await process_frame
+	await _slip(app, "relay-a", 3)
 	var extras: Node = app.overlay.find_child("EndingExtras", true, false)
 	var row: Node = extras.find_child("EndReactions", true, false) if extras != null else null
 	_check(app.mode == "hard_failed" and row != null and is_instance_valid(row.pill) and row.context.note == PlayerCopy.END_REACTIONS_SOLO_NOTE, "The failure card offers end reactions, kept with the replay")
@@ -481,17 +509,18 @@ func _drowning() -> void:
 	_clear(TIDE)
 	_marks = _path("tide-marks")
 	_counts = _path("tide-counts")
+	var played := _tide_run()
+	if not _check(str(played.error).is_empty() and not played.pairs.is_empty(), "The Tide witness plays through: " + str(played.error)): return
 	var level := Registry.definition(TIDE)
-	var initial := Registry.initial_checkpoint(TIDE)
-	var a := TideSimulation.new()
-	a.reset(level, "set-the-tide", initial, {}, "a")
-	Tide.play(a, Tide.a_routes()["low"])
-	var first: Dictionary = a.export_recording()
-	var b := TideSimulation.new()
-	b.reset(level, "set-the-tide", initial, first, "b")
-	Tide.play(b, [["w", [-320, 352]], ["w", [-60, 352]]])
+	var first: Dictionary = played.pairs[0].turns[0]
+	# The second pip walks east along the beach onto the sand crossing before the tide has opened it.
+	var b: RefCounted = Registry.simulation_script(TIDE).new()
+	_check(Registry.reset_simulation(b, TIDE, level, "set-the-tide", Registry.initial_checkpoint(TIDE), first, "b"), "The second turn starts over the first")
+	Walk.walk(b, [-320, 352])
+	Walk.walk(b, [-60, 352])
 	while not b.finished: b.step({})
-	var frames: Array = TideSimulation.expand_recording_inputs(b.export_recording())
+	_check(not b.snapshot().get("drowned", {}).is_empty(), "The second pip goes under on the sand crossing")
+	var frames: Array = b.get_script().expand_recording_inputs(b.export_recording())
 	var journal := Journey.new(HardMode.journal_path(TIDE), null, TIDE)
 	journal.load_data()
 	_check(journal.accept_recording(first), "The memory's turn is kept in the hard run: " + journal.last_error)
@@ -505,6 +534,7 @@ func _drowning() -> void:
 	await process_frame
 	_check(screen._hard_on() and screen.journey.role() == "b", "The hard Tide run waits on its second turn")
 	screen._begin()
+	_hand_off(screen)
 	for input: Dictionary in frames:
 		if screen.mode != "play": break
 		screen.advance_input(input)
@@ -515,12 +545,14 @@ func _drowning() -> void:
 	_check(_label_text(screen, "HardLine") == PlayerCopy.HARD_YOU_WENT_UNDER % 1, "The card says you went under")
 	var run: Dictionary = _runs(TIDE)[0] if not _runs(TIDE).is_empty() else {}
 	_check(not run.is_empty() and run.slip.recording.role == "b" and run.slip.prior.recording_hash == first.recording_hash, "The drowned turn is kept only inside the failed run, beside its memory")
+	_check(HardMode.watchable(run), "The drowned run can be watched")
 	_check(screen.journey.pairs().is_empty() and screen.journey.role() == "a" and not screen.journey.has_draft(), "The run starts again and no draft of the drowned turn remains")
 	screen.queue_free()
 	await process_frame
 
-func _check(condition: bool, message: String) -> void:
+func _check(condition: bool, message: String) -> bool:
 	checks += 1
 	if not condition:
 		failures += 1
 		push_error(message)
+	return condition

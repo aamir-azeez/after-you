@@ -18,7 +18,7 @@ const RAMP_RATE := 1.6
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
 ## The sea gates' leaves stand across both ends of the harbour mouth: from the
-## mole's east edge to the west terrace's west edge (cm, in the first versions).
+## mole's east edge to the west terrace's west edge (cm).
 const MOUTH_X := [-704, -512]
 const SEA_GATE_Z := 5.20
 ## The sea chamber (the water block's "chamber" body) stands in walls to here.
@@ -194,7 +194,7 @@ func _aqueduct_piers(island: Dictionary, raised: Node3D) -> void:
 	var piers: Array = []
 	if island.id == "aq-span": piers = [[300, 288], [470, 288], [560, 288]]
 	else: piers = [[320, 200]]
-	# Where the aqueduct stands east of the first versions' spot (cm).
+	# How far east the aqueduct stands from its base spot (cm).
 	var along := 0
 	for other: Dictionary in chapter_definition.islands:
 		if other.id == "aq-span": along = int(other.rect_cm[0]) - 288
@@ -808,7 +808,7 @@ func _build_foreshore() -> void:
 		var r: Array = ground.rect_cm
 		var top := float(ground.height_cm) / 100.0
 		box(Vector3(float(r[2] - r[0]) / 100.0, 0.40, float(r[3] - r[1]) / 100.0), Color("b7a27a"), Vector3(float(r[0] + r[2]) / 200.0, top - 0.20, float(r[1] + r[3]) / 200.0), root).name = "WetSand"
-	# The first versions' foreshore runs from -976 to 1744 cm; a wider one stretches its sea line and shells.
+	# The base foreshore runs from -976 to 1744 cm; a wider one stretches its sea line and shells.
 	var shore_width := 27.2
 	var shore_middle := 3.84
 	var shore_start := -9.2

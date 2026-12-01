@@ -7,13 +7,14 @@ import { SafetyProfile } from "../src/safety";
 import { RoomV2 } from "../src/v2/room";
 import { UnblockedPairMemo } from "../src/v2/block-memo";
 import { digest } from "../src/protocol";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import { call, relayPair, type Account } from "./history-http";
 import { countingEnv } from "./meter";
 import { runInDurableObject } from "./room-objects";
 
-// A Relay room remembers that its two players are not blocking each other, per player safety token,
+// A relay-isles room remembers that its two players are not blocking each other, per player safety token,
 // so a poll stops asking both SafetyProfiles. A block gives both players a new token before it answers.
 
 afterEach(async () => { vi.restoreAllMocks(); await reset(); });
@@ -22,8 +23,8 @@ const poll = (who: Account, room: { room_id: string; revision: number; branch: n
   call(`/v2/rooms/${room.room_id}`, "GET", who, undefined, {}, { "X-AfterYou-Known-Room": `${room.revision}.${room.branch}` });
 const block = (by: Account, room: { room_id: string }) => call("/v1/safety/block", "POST", by, { schema_version: 1, room_family: "relay", room_id: room.room_id });
 async function secondRoom(host: Account, guest: Account): Promise<RoomSnapshotV2> {
-  const created = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code });
+  const created = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY });
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS });
   expect(joined.status).toBe(200);
   return joined.json<RoomSnapshotV2>();
 }

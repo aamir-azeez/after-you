@@ -11,8 +11,6 @@ const Reaper = preload("res://services/worker_reaper.gd")
 ## The caller must invalidate_identity() before recovery/deletion/account change.
 
 const Registry = preload("res://services/chapter_registry.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const RoomStages = preload("res://services/room_stages.gd")
@@ -46,7 +44,7 @@ const EARLIER_STAGES := "earlier-stages"
 ## Turns one send-back request carries (WIRE.md section 9).
 const SEND_BACK_TURNS := 16
 ## JSON bytes one send-back carries: the smallest turn body any server route
-## takes (backend src/v2/protocol-relay.ts MAX_V2_BODY_BYTES) less room for the
+## takes (backend src/v2/ MAX_V2_BODY_BYTES) less room for the
 ## envelope. A wider turn goes alone; it came in a turn body of its own.
 const SEND_BACK_BYTES := 327680 - 1024
 ## Whole-journal bytes, the same as RelayOnlineStore.VALUE_BYTES.
@@ -62,7 +60,7 @@ const JOURNAL_NODES_PER_TWO_STAGES := 140000
 const MAX_PAIR_BYTES := 2097152
 const MAX_PAIR_NODES := 220000
 ## Highest room rules number this build understands (9 = comfort alias,
-## 11 = sleeping-lighthouse@2, 12 and 13 = open controls, 18 and 19 = carry-over
+## 11 = no chapter plays it now but it stays listed, 12 and 13 = open controls, 18 and 19 = carry-over
 ## open turns, 20 = the new pieces, 21 = the shared ball). A room is still held
 ## to its chapter's own rules.
 const MAX_SIMULATION_VERSION := 21
@@ -301,7 +299,6 @@ func _sync_chapter() -> void:
 	# snapshot. Candidate verifiers use local descriptors and never mutate this.
 	_chapter_key = Registry.resolve(_state.get("snapshot"))
 	# A chapter whose proof remembers verified checkpoints keeps them for restarts.
-	Proofs.save_memo(_chapter_key)
 	Proofs.prepare_traces()
 	_level = Registry.definition(_chapter_key)
 	_simulation = Registry.simulation_script(_chapter_key)
@@ -1326,7 +1323,6 @@ func _request(method: int, path: String, body: Dictionary = {}, headers: PackedS
 	var request := {"method": method, "path": path, "body": body.duplicate(true), "owner_player_id": owner, "identity_epoch": epoch}
 	if not headers.is_empty(): request["headers"] = headers
 	var response: Variant = await _transport.call(request)
-	await _prove_room_ahead(response)
 	if _busy == request_id:
 		_busy = 0
 	var identity := _current_identity()
@@ -1336,31 +1332,6 @@ func _request(method: int, path: String, body: Dictionary = {}, headers: PackedS
 		invalidate_identity()
 		return {"ignored": true}
 	return response if response is Dictionary else {"ok": false, "status": 0, "code": "invalid_response"}
-
-
-## A late joiner's first look at a long Lighthouse room proves its whole chain
-## of stages once: seconds on this thread for a fresh install at stage five or
-## six. Prove the room's checkpoint on a worker first; the full check that
-## follows here then finds each stage in the shared proof memo
-## (core/lighthouse/room_proof.gd, mutex-guarded). Never decides anything:
-## the checks after it run exactly as before.
-func _prove_room_ahead(response: Variant) -> void:
-	if not response is Dictionary or not response.get("data") is Dictionary: return
-	var data: Dictionary = response.data
-	var room: Variant = data.get("room") if data.get("room") is Dictionary else data
-	if not room is Dictionary or not room.get("checkpoint") is Dictionary or not _bounded(room): return
-	# The stored snapshot's checkpoint was proved when it was accepted.
-	if not _state.is_empty() and Typed.same(room, _state.get("snapshot", {})): return
-	var stage: Variant = room.checkpoint.get("stage_index")
-	if not _range(stage, 2, 64): return
-	var chapter := Registry.resolve(room)
-	if chapter.is_empty() or not Proofs._memo_chapter(chapter): return
-	Proofs.prepare_memo(chapter)
-	if Engine.get_main_loop() == null: return
-	await Reaper.run(Callable(get_script(), "_prove_checkpoint").bind(Registry.simulation_script(chapter), Registry.definition(chapter), room.checkpoint.duplicate(true)))
-
-static func _prove_checkpoint(engine: Script, level: Dictionary, checkpoint: Dictionary) -> bool:
-	return engine.verify_checkpoint(level, checkpoint).get("valid", false)
 
 
 func _network_error(response: Dictionary, definitive_rejection: bool = false) -> bool:
@@ -1500,7 +1471,6 @@ func _valid_snapshot(value: Variant) -> bool:
 	var chapter := Registry.resolve(value)
 	var level := Registry.definition(chapter)
 	var engine := Registry.simulation_script(chapter)
-	Proofs.prepare_memo(chapter)
 	var keys := SNAPSHOT_KEYS.duplicate()
 	if value.has("invite_code"):
 		keys.append("invite_code")
@@ -1698,7 +1668,6 @@ func turn_check_job(recording: Dictionary) -> Dictionary:
 	var known: Dictionary = _proven_turns.get(key, {})
 	if not known.is_empty() and (not second or not known.derived.is_empty()): return {}
 	# The checkpoint's proofs are remembered across threads (the room's proof memo).
-	Proofs.prepare_memo(chapter)
 	return {"key": key, "family": Registry.simulation_script(chapter), "level": Registry.definition(chapter), "checkpoint": origin.checkpoint.duplicate(true),
 		"prior": prior.duplicate(true), "chain": memory.chain.duplicate(true), "first": memory.first.duplicate(true),
 		"recording": recording.duplicate(true), "second": second}

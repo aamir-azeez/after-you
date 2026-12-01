@@ -8,16 +8,17 @@ import { CHAINS, fork, newRoom, open, play, playA } from "./history-chains";
 afterEach(async () => { await reset(); });
 
 describe("fork from the checkpoint nested in the live checkpoint", () => {
-  it("unwraps every adapter's final checkpoint to each earlier stage exactly", () => {
+  it("reads a flat open turns checkpoint only at its own stage, since it nests nothing", () => {
     for (const chain of CHAINS) {
       const final = chain.stages.at(-1)!.checkpoint as CheckpointV2;
-      for (let k = 1; k <= chain.stages.length; k++) expect(canonicalJson(checkpointAt(final, k)), `${chain.name} stage ${k}`).toBe(canonicalJson(chain.stages[k - 1].checkpoint));
-      expect(checkpointAt(final, 0).stage_index).toBe(0);
-      expect(() => checkpointAt(chain.stages[0].checkpoint as CheckpointV2, 2)).toThrow();
+      expect(final).not.toHaveProperty("proof");
+      expect(canonicalJson(checkpointAt(final, chain.stages.length)), chain.name).toBe(canonicalJson(final));
+      for (let k = 0; k < chain.stages.length; k++) expect(() => checkpointAt(final, k), `${chain.name} stage ${k}`).toThrow("checkpoint_chain_broken");
+      chain.stages.forEach((stage, index) => expect(canonicalJson(checkpointAt(stage.checkpoint as CheckpointV2, index + 1))).toBe(canonicalJson(stage.checkpoint)));
     }
   });
 
-  it("gives every fork the same stored checkpoint bytes as the pair row it used to read", async () => {
+  it("gives every fork the same stored checkpoint bytes as the pair row it reads", async () => {
     for (const chain of CHAINS) {
       for (let k = 1; k < chain.stages.length; k++) {
         const room = newRoom();

@@ -31,7 +31,7 @@ const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const NOOR := "NNNNNNNNNNNNNNNNNNNNNN"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
 ## The Lighthouse's current board (its mirrors went solid, so it opened again by definition).
-var BOARD := Runs.board_key(Registry.LIGHTHOUSE_V2)
+var BOARD := Runs.board_key(Registry.LIGHTHOUSE)
 const SAVE_PATH := "user://duels-test.json"
 const DUEL := "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
 
@@ -205,7 +205,7 @@ func _their_run() -> void:
 	var ghost := Client.valid_view(_wire("decided", {"kind": "ghost", "ghost": {"source": "developer", "ticks": 3000, "rank": null, "names": null}, "sides": [_wire().sides[0].merged({"finished": true}, true), null]}))
 	_check(not ghost.is_empty() and not DuelModel.their_run_ready(ghost), "a ghost race has no other pair's run")
 	# A real whole run of the board's chapter, as the server sends it.
-	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/lighthouse/v2-chain.json")).checkpoints[6]
+	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
 	var bytes := JSON.stringify(final).to_utf8_buffer()
 	var answer := {"schema_version": 1, "duel_id": DUEL, "board": BOARD, "digest": BlobCodec.digest(bytes), "byte_length": bytes.size(),
 		"body": Marshalls.raw_to_base64(PackedByteArray([BlobCodec.ENCODING_DEFLATE]) + bytes.compress(FileAccess.COMPRESSION_DEFLATE))}
@@ -264,7 +264,7 @@ func _their_run() -> void:
 ## services/duel_hint_reads.gd: which read a duel hint asks of the lobby, and the duels waiting for their own.
 func _hint_reads() -> void:
 	var other := "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
-	var kept := {"duels": [_wire("running", {"updated_ms": 500}), _wire("running", {"duel_id": other, "board": "first-steps@1", "updated_ms": 500})]}
+	var kept := {"duels": [_wire("running", {"updated_ms": 500}), _wire("running", {"duel_id": other, "board": Registry.FIRST_STEPS, "updated_ms": 500})]}
 	_check(HintReads.route(kept, "", 600) == HintReads.LOBBY, "a party hint reads the lobby")
 	_check(HintReads.route(kept, "f".repeat(32), 600) == HintReads.LOBBY, "a hint for a duel the lobby lacks (a new challenge) reads the lobby")
 	_check(HintReads.route(kept, DUEL, 500) == HintReads.NONE and HintReads.route(kept, DUEL, 400) == HintReads.NONE, "a hint the lobby already shows reads nothing")
@@ -493,7 +493,7 @@ func _pages() -> void:
 	# Start a duel: Send waits for both choices.
 	var challenge := ChallengePage.new()
 	challenge.friends = [{"id": FINN, "name": "Finn"}]
-	challenge.chapters = [Registry.FIRST_STEPS, Registry.LIGHTHOUSE_V2]
+	challenge.chapters = [Registry.FIRST_STEPS, Registry.LIGHTHOUSE]
 	lobby.open_overlay(challenge)
 	await process_frame
 	var send: Button = challenge.find_child("DuelSend", true, false)
@@ -505,14 +505,14 @@ func _pages() -> void:
 	var duel_picker: Control = challenge._picker
 	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker.config.button_text() == "Pick" and duel_picker._hard_chip == null and challenge.back_held(), "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
 	_check(duel_picker.entries.size() == 2, "It offers the chapters open to the player")
-	Driver.button(duel_picker, Registry.LIGHTHOUSE_V2).pressed.emit()
+	Driver.button(duel_picker, Registry.LIGHTHOUSE).pressed.emit()
 	await process_frame
-	_check(challenge._picker == null and (challenge.find_child("ChapterChoice", true, false) as Button).text == challenge._chapter_title(Registry.LIGHTHOUSE_V2), "Picking returns to the page with the chapter named on its button")
+	_check(challenge._picker == null and (challenge.find_child("ChapterChoice", true, false) as Button).text == challenge._chapter_title(Registry.LIGHTHOUSE), "Picking returns to the page with the chapter named on its button")
 	_check(not send.disabled, "then it is ready")
 	var sent: Array = []
 	challenge.send_requested.connect(func(friend: String, chapter: String, _control: Control) -> void: sent.append([friend, chapter]))
 	send.pressed.emit()
-	_check(sent == [[FINN, Registry.LIGHTHOUSE_V2]], "Send names both")
+	_check(sent == [[FINN, Registry.LIGHTHOUSE]], "Send names both")
 	challenge.close()
 	# Race a recorded run.
 	var ghosts := GhostPage.new()

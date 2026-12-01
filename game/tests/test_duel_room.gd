@@ -4,11 +4,9 @@ extends "res://tests/test_relay_room_coordinator.gd"
 ## started in it plays with Forgiving catches, whatever the player's setting
 ## (services/forgiving_catches.gd); the server refuses an assisted turn there.
 const ForgivingCatches = preload("res://services/forgiving_catches.gd")
-const Registry = preload("res://services/chapter_registry.gd")
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	await _duel_view()
 	_rule()
 	print("Duel room: %d checks, %d failures" % [checks, failures])
@@ -38,6 +36,5 @@ func _rule() -> void:
 	_check(ForgivingCatches.on(true, relay, false), "Forgiving catches follow the setting in an ordinary room")
 	_check(not ForgivingCatches.on(false, relay, false), "and stay off when the setting is off")
 	_check(not ForgivingCatches.on(true, relay, true), "A duel's room never uses them, whatever the setting")
-	_check(not ForgivingCatches.on(true, Registry.LIGHTHOUSE_V2, false), "A chapter with no catch to forgive never records them")
 	var preview := FileAccess.get_file_as_string("res://relay_preview.gd")
 	_check(preview.contains("ForgivingCatches.on(bool(settings.get(\"assistance\", true)), chapter_key, _duel_room())") and preview.contains("online_session.coordinator.duel_room()") and not preview.contains("Registry.catch_assistance(chapter_key)"), "A new turn takes its Forgiving catches from the one rule")

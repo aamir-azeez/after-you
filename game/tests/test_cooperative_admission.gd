@@ -7,6 +7,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
 const Integration = preload("res://tests/test_cooperative_integration.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
+const FREE := "high-and-low@2"
 var checks := 0
 var failures := 0
 var directory := "user://cooperative-admission-" + Crypto.new().generate_random_bytes(8).hex_encode()
@@ -24,19 +25,16 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	DirAccess.make_dir_recursive_absolute(directory)
 	await _free_entry()
-	await _paid_preservation(Registry.ROLLING_HOME)
-	await _paid_preservation(Registry.HOUSE)
-	await _paid_preservation(Registry.CONSERVATORY)
-	await _paid_preservation(Registry.LONG_WAY_HOME)
+	for key: String in ["rolling-home@2", "a-house-for-two@2", "conservatory@2", "long-way-home@3"]: await _paid_preservation(key)
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
 	DirAccess.remove_absolute(directory)
 	print("COOPERATIVE ADMISSION: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 func _free_entry() -> void:
-	var journal := TrackedJournal.new(directory.path_join("free.json"), null, Registry.HIGH_AND_LOW)
+	var journal := TrackedJournal.new(directory.path_join("free.json"), null, FREE)
 	var screen := Preview.new()
-	screen.chapter_key = Registry.HIGH_AND_LOW
+	screen.chapter_key = FREE
 	screen.journey = journal
 	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true}
 	root.add_child(screen)
@@ -50,7 +48,7 @@ func _free_entry() -> void:
 	# Android Back through the engine, which runs _notification at every script level.
 	screen.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(screen.mode == "paused" and not screen._leaving and screen.is_inside_tree(), "One Back during play pauses the cooperative chapter and stays in it")
-	var resumed := Journey.new(directory.path_join("free.json"), null, Registry.HIGH_AND_LOW)
+	var resumed := Journey.new(directory.path_join("free.json"), null, FREE)
 	resumed.load_data()
 	_check(screen.sim.tick == 30 and not screen._admission_save_failed and Canonical.same(resumed.draft(), screen.sim.export_recording()), "The inherited thirty-tick periodic save survives the cooperative admission override and cold journal reload")
 	root.remove_child(screen)
@@ -61,8 +59,8 @@ func _paid_preservation(key: String) -> void:
 	var stage: String = Registry.definition(key).stages[0].id
 	var path := directory.path_join(stage + ".json")
 	var folder := "journey" if Registry.is_journey(key) else "cooperative"
-	var a: Dictionary = _fixture(stage + "-a",folder)
-	var b: Dictionary = _fixture(stage + "-b",folder)
+	var a: Dictionary = _fixture("%s-%s-a" % [key.replace("@", "-v"), stage], folder)
+	var b: Dictionary = _fixture("%s-%s-b" % [key.replace("@", "-v"), stage], folder)
 	if a.is_empty() or b.is_empty(): return
 	_check(Retained.seed(path,key),"Paid preservation starts with the exact retained journal version")
 	var seed := Journey.new(path, null, key)

@@ -12,6 +12,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Preview = preload("res://cooperative_preview.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
+const WELL := "the-wishing-well@2"
 
 var checks := 0
 var failures := 0
@@ -30,16 +31,16 @@ func _run() -> void:
 	# [completed stages, role]; a finished chapter (2, "a") proves its later
 	# stage from the checkpoint built just before it.
 	for spec: Array in [
-		[Registry.WISHING_WELL, [[0, "a"], [0, "b"], [1, "b"], [2, "a"]]],
+		[WELL, [[0, "a"], [0, "b"], [1, "b"], [2, "a"]]],
 		# One Tide replay costs about a second; its first stage covers its family.
-		[Registry.TURN_OF_THE_TIDE, [[0, "b"]]],
-		[Registry.LONG_WAY_HOME_V2, [[1, "b"], [2, "a"]]],
+		["turn-of-the-tide@3", [[0, "b"]]],
+		["long-way-home@3", [[1, "b"], [2, "a"]]],
 	]:
 		if not Registry.keys().has(str(spec[0])): continue
 		var started := Time.get_ticks_msec()
 		if _chapter(str(spec[0]), spec[1]): covered += 1
 		print("%s: %d ms" % [spec[0], Time.get_ticks_msec() - started])
-	_check(covered == 3, "Wishing Well, Turn of the Tide and Long Way Home @2 are covered (%d)" % covered)
+	_check(covered == 3, "Wishing Well, Turn of the Tide and Long Way Home are covered (%d)" % covered)
 	var started := Time.get_ticks_msec()
 	await _drafts_and_damage()
 	_backup_shares_stages()
@@ -81,7 +82,7 @@ func _chapter(chapter: String, openings: Array) -> bool:
 			warm.load_data()
 			_check(not warm.read_only and _bytes(warm._checkpoint) == _bytes(full.checkpoint) and _bytes(warm._state) == _bytes(cold._state), label + ": reopening reuses the remembered proof with the same bytes")
 			# The refusals use the full reset and run once, on a later stage.
-			if not warm.chapter_complete(): _live_equals_reset(warm, label, chapter == Registry.WISHING_WELL and prefix == 1 and role == "b")
+			if not warm.chapter_complete(): _live_equals_reset(warm, label, chapter == WELL and prefix == 1 and role == "b")
 	return true
 
 ## The live turn set up from the proven checkpoint equals the family's own
@@ -134,7 +135,7 @@ func _live_equals_reset(journey: RefCounted, label: String, refusals: bool) -> v
 ## Drafts are replayed on every load; changed bytes and damaged proofs are
 ## checked in full, with the same verdict as before.
 func _drafts_and_damage() -> void:
-	var chapter := Registry.WISHING_WELL
+	var chapter := WELL
 	var level := Registry.definition(chapter)
 	var label := "Wishing Well stage 1 b"
 	var state := _state(chapter, 0, "b")
@@ -204,7 +205,7 @@ func _drafts_and_damage() -> void:
 	_check(not Proofs.recall(journey, state).is_empty(), label + ": the proof file is rewritten by that open")
 	# Another build's rules never inherit a proof.
 	var other := Proofs._key(journey, state)
-	var other_chapter := Journey.new(_path(Registry.HIGH_AND_LOW, "other"), null, Registry.HIGH_AND_LOW)
+	var other_chapter := Journey.new(_path("high-and-low@2", "other"), null, "high-and-low@2")
 	_check(not other.is_empty() and Proofs._key(other_chapter, state) != other, label + ": a proof is bound to its chapter and rules")
 
 ## The real screen: Resume shows the wait card first, then refuses a damaged
@@ -235,7 +236,7 @@ func _resume_on_screen(chapter: String, state: Dictionary) -> void:
 ## A save and its backup share their earlier stages: each stage is replayed
 ## once, and both generations get the full check's checkpoint bytes.
 func _backup_shares_stages() -> void:
-	var chapter := Registry.WISHING_WELL
+	var chapter := WELL
 	var label := "Wishing Well save and backup"
 	var older := _state(chapter, 1, "a")
 	var newer := _state(chapter, 1, "b")
@@ -257,7 +258,7 @@ func _backup_shares_stages() -> void:
 ## A turn this device saves is remembered at once, so the next open of that
 ## save replays nothing.
 func _written_turns_are_remembered() -> void:
-	var chapter := Registry.WISHING_WELL
+	var chapter := WELL
 	var level := Registry.definition(chapter)
 	_forget()
 	var journey := Journey.new(_path(chapter, "written"), null, chapter)
@@ -272,11 +273,10 @@ func _state(chapter: String, prefix: int, role: String) -> Dictionary:
 	var journey := Journey.new(_path(chapter, "state"), null, chapter)
 	var state: Dictionary = journey._empty_state()
 	for index in range(prefix):
-		var stage := str(level.stages[index].id)
-		var first := _fixture(chapter, stage, "a")
-		var second := _fixture(chapter, stage, "b")
-		if first.is_empty() or second.is_empty(): return {}
-		state.pairs.append({"a": first, "b": second})
+		var turns := _turns(chapter, str(level.stages[index].id))
+		if turns.size() < 2: return {}
+		state.pairs.append({"a": turns[0], "b": turns[-1]})
+		if turns.size() > 2: state.pairs[-1]["passes"] = turns.slice(1, turns.size() - 1)
 	if role == "b":
 		state.a = _fixture(chapter, str(level.stages[prefix].id), "a")
 		if state.a.is_empty(): return {}
@@ -302,15 +302,21 @@ func _forget() -> void:
 func _path(chapter: String, label: String) -> String:
 	return directory.path_join((chapter + "-" + label).validate_filename() + ".json")
 
-func _fixture(chapter: String, stage: String, role: String) -> Dictionary:
-	var level := Registry.definition(chapter)
-	var prefixes := [""]
-	if int(level.get("version", 1)) > 1: prefixes.push_front("%s-v%d-" % [level.id, int(level.version)])
+## One recorded turn of a stage by its letter (a, b, c ...), or {}.
+func _fixture(chapter: String, stage: String, letter: String) -> Dictionary:
 	for folder: String in ["cooperative", "journey"]:
-		for prefix: String in prefixes:
-			var path := "res://tests/fixtures/%s/%s%s-%s.json" % [folder, prefix, stage, role]
-			if FileAccess.file_exists(path): return JSON.parse_string(FileAccess.get_file_as_string(path))
+		var path := "res://tests/fixtures/%s/%s-%s-%s.json" % [folder, chapter.replace("@", "-v"), stage, letter]
+		if FileAccess.file_exists(path): return JSON.parse_string(FileAccess.get_file_as_string(path))
 	return {}
+
+## A stage's recorded turns in order.
+func _turns(chapter: String, stage: String) -> Array:
+	var turns: Array = []
+	for letter: String in "abcdefgh":
+		var turn := _fixture(chapter, stage, letter)
+		if turn.is_empty(): break
+		turns.append(turn)
+	return turns
 
 ## Every script variable, with a partner engine expanded in place.
 static func _dump(object: Object, depth: int = 0) -> Dictionary:

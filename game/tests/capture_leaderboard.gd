@@ -106,7 +106,7 @@ func _run() -> void:
 	quit(0)
 
 static func _board() -> String:
-	return Runs.board_key(Registry.LIGHTHOUSE_V2)
+	return Runs.board_key(Registry.LIGHTHOUSE)
 
 func _board_captures() -> void:
 	var api := FakeApi.new()
@@ -131,7 +131,7 @@ func _screen(api: Node) -> CanvasLayer:
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER, "user://capture-leaderboard-name.json")
 	screen.player_id = OWNER
-	screen.chapter_key = Registry.LIGHTHOUSE_V2
+	screen.chapter_key = Registry.LIGHTHOUSE
 	screen.reduced_motion = true
 	_stage.add_child(screen)
 	return screen

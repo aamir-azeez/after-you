@@ -38,9 +38,6 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
 const FloorSpots = preload("res://presentation/kit/floor_spots.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
-## The Lighthouse room's dressing key: its stages come from its own catalog.
-const LIGHTHOUSE := "sleeping-lighthouse@1"
-const LIGHTHOUSE_ROOM := "sleeping-lighthouse@2"
 const EDGES := ["back", "front", "left", "right"]
 ## Fields that say where a prop goes; never passed on to the kit.
 const FIELDS := ["floor", "edge", "along", "spacing", "out", "inset", "span", "gap", "slot"]
@@ -60,14 +57,9 @@ const INSET := 20.0
 # descriptor's "definition"), never through the chapter registry: the
 # registry loads every world, and the worlds load the dressing catalog.
 
-## The chapter whose plans a dressing key's stages are: the unregistered
-## Lighthouse @1 dresses the six stages the room chapter (@2) lays out.
-static func layout_key(key: String) -> String:
-	return LIGHTHOUSE_ROOM if key == LIGHTHOUSE else key
-
 ## A chapter's definition, as Registry.definition(key) gives it.
 static func definition(key: String) -> Dictionary:
-	var source: Array = ChapterIndex.data(layout_key(key)).get("definition", [])
+	var source: Array = ChapterIndex.data(key).get("definition", [])
 	if source.is_empty(): return {}
 	return Solid.with_hands(load(str(source[0])).callv(str(source[1]), source.slice(2)))
 
@@ -77,14 +69,14 @@ static func stage_ids(key: String, level: Dictionary = {}) -> Array:
 
 ## One stage's plan: floors (islands), crossings, stairs and every spot.
 static func stage_view(key: String, stage_id: String, level: Dictionary = {}) -> Dictionary:
-	var view: Dictionary = LevelLayout.plan(LevelLayout.family_of(layout_key(key)), level if not level.is_empty() else definition(key), stage_id)
+	var view: Dictionary = LevelLayout.plan(LevelLayout.family_of(key), level if not level.is_empty() else definition(key), stage_id)
 	# A level that stands its camera elsewhere (its follow data's "from") is
 	# judged from there (PropRules.sweep).
 	var from: Vector3 = load("res://presentation/kit/view_fit.gd").camera_from(load("res://content/dressing/catalog.gd").raw(key))
 	if from != load("res://presentation/kit/view_fit.gd").CAMERA_FROM: view["camera_from"] = from
 	# Its water (the descriptor's water block), so a prop by an edge with no
 	# ground under it may stand in the water down to its bed.
-	var water := str(ChapterIndex.data(layout_key(key)).get("water", ""))
+	var water := str(ChapterIndex.data(key).get("water", ""))
 	if not water.is_empty():
 		view["water"] = load(water).DATA
 		view["grounds"] = view.water.get("grounds", [])

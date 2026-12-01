@@ -4,6 +4,7 @@ const Store = preload("res://services/shared_replay_store.gd")
 const Cleanup = preload("res://services/deleted_identity_cache_cleanup.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Fixture = preload("res://tests/replay_transfer_fixture.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const Memory = Fixture.Memory
@@ -53,7 +54,7 @@ func _download(archive: Dictionary, manifest: Dictionary) -> Dictionary:
 	return _ok(value)
 
 func _run() -> void:
-	var archive := _archive(Registry.RELAY, _fixture("v2/final-checkpoint"))
+	var archive := _archive(Registry.RELAY, _fixture("journey/relay-isles-v3-final-checkpoint"))
 	var manifest := _manifest(archive)
 	_native_archives()
 	_malformed(archive, manifest)
@@ -66,42 +67,38 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _native_archives() -> void:
-	var paths := {Registry.RELAY: "v2/final-checkpoint", Registry.FIRST_STEPS: "first_steps/final-checkpoint", Registry.HIGH_AND_LOW: "cooperative/high-and-low-final-checkpoint", Registry.ROLLING_HOME: "cooperative/rolling-home-final-checkpoint", Registry.HOUSE: "cooperative/a-house-for-two-final-checkpoint", Registry.CONSERVATORY: "journey/conservatory-final-checkpoint", Registry.LONG_WAY_HOME: "journey/long-way-home-final-checkpoint"}
+	var paths := {Registry.RELAY: "journey/relay-isles-v3-final-checkpoint", Registry.FIRST_STEPS: "journey/first-steps-v2-final-checkpoint", "high-and-low@2": "cooperative/high-and-low-v2-final-checkpoint", "rolling-home@2": "cooperative/rolling-home-v2-final-checkpoint", "a-house-for-two@2": "cooperative/a-house-for-two-v2-final-checkpoint", "conservatory@2": "journey/conservatory-v2-final-checkpoint", "long-way-home@3": "journey/long-way-home-v3-final-checkpoint"}
 	for chapter: String in paths:
 		var archive := _archive(chapter, _fixture(paths[chapter]))
 		var checked := Transfer.verify_archive(archive, _manifest(archive), HOST, ROOM)
 		_check(checked.get("ok", false) and checked.get("entries", []).size() == 2, "Published native recordings remain transferable: " + chapter + ": " + str(checked.get("code", "ok")))
-	var comfort := _fixture("comfort8/recordings")
-	for chapter: String in [Registry.RELAY, Registry.HIGH_AND_LOW, Registry.ROLLING_HOME, Registry.HOUSE, Registry.CONSERVATORY, Registry.LONG_WAY_HOME]:
-		var key := "relay" if chapter == Registry.RELAY else chapter.get_slice("@", 0)
-		var archive := _archive(chapter, comfort[key].checkpoints[2])
-		_check(Transfer.verify_archive(archive, _manifest(archive), GUEST, ROOM).get("ok", false), "Current comfort recordings retain guest access: " + chapter)
-	var steps := _fixture("comfort8/first-steps")
-	var current_steps := _archive(Registry.FIRST_STEPS, steps.pairs[1].checkpoint)
-	_check(Transfer.verify_archive(current_steps, _manifest(current_steps), HOST, ROOM).get("ok", false), "Current First Steps recordings use their native compatibility path")
-	var forked := _archive(Registry.RELAY, _fixture("v2/final-checkpoint"))
-	# Replay identical native inputs on a later accepted fork, retaining an A
-	# from the abandoned branch. No fixture proof is edited or manufactured.
+		_check(Transfer.verify_archive(archive, _manifest(archive), GUEST, ROOM).get("ok", false), "Current recordings retain guest access: " + chapter)
+	var forked := _archive(Registry.RELAY, _fixture("journey/relay-isles-v3-final-checkpoint"))
+	# Replay identical native inputs on a later accepted fork, retaining a first
+	# turn from the abandoned branch. No fixture proof is edited or manufactured.
 	var orphan: Dictionary = forked.turns[0].duplicate(true)
 	orphan.turn_id = "t1-0-a"
-	orphan.accepted_revision = 7
+	orphan.accepted_revision = 9
 	forked.turns.append(orphan)
+	var revision := 10
 	for index in range(2):
 		var pair: Dictionary = forked.pairs[index].duplicate(true)
 		pair.pair_id = "p2-%d" % index
 		pair.branch = 2
 		forked.pairs.append(pair)
-		for role: String in ["a", "b"]:
-			var record: Dictionary = pair[role]
-			forked.turns.append({"turn_id": "t2-%d-%s" % [index, role], "player_id": HOST if record.player_slot == "p0" else GUEST, "accepted_revision": 9 + index * 2 + (1 if role == "b" else 0), "recording": record.duplicate(true)})
+		var stage_turns := OpenTurns.proof_turns(pair.checkpoint.proof)
+		for number in stage_turns.size():
+			var record: Dictionary = stage_turns[number]
+			forked.turns.append({"turn_id": OpenTurns.turn_id(2, index, number + 1), "player_id": HOST if record.player_slot == "p0" else GUEST, "accepted_revision": revision, "recording": record.duplicate(true)})
+			revision += 1
 	forked.room.branch = 2
-	forked.room.revision = 12
+	forked.room.revision = revision - 1
 	forked.room.completed_pair_ids = ["p2-0", "p2-1"]
 	forked = JSON.parse_string(JSON.stringify(forked))
 	var checked := Transfer.verify_archive(forked, _manifest(forked), HOST, ROOM)
-	_check(checked.get("ok", false) and checked.get("entries", []).size() == 4 and forked.turns.size() == 9, "All historical pairs and a native orphan A survive archive verification")
+	_check(checked.get("ok", false) and checked.get("entries", []).size() == 4 and forked.turns.size() == 13, "All historical pairs and a native orphan first turn survive archive verification")
 	var damaged := forked.duplicate(true)
-	damaged.turns[4].recording.actions[0].x = 73
+	damaged.turns[6].recording.final_state_hash = "0".repeat(64)
 	_check(not Transfer.verify_archive(damaged, _manifest(damaged), HOST, ROOM).get("ok", false), "An orphan turn must replay natively even with a newly recomputed archive hash")
 
 func _malformed(archive: Dictionary, manifest: Dictionary) -> void:
@@ -114,7 +111,7 @@ func _malformed(archive: Dictionary, manifest: Dictionary) -> void:
 	var native_numbers := manifest.duplicate(true)
 	native_numbers.room.simulation_version = int(native_numbers.room.simulation_version)
 	_check(Transfer.valid_transfer(_transfer(native_numbers), HOST, ROOM), "Native integer rules and JSON numeric rules are equivalent")
-	for change: String in ["foreign", "room", "duplicate_ack", "false_transfer", "future", "turn_player", "turn_revision", "pair_hash", "invite", "incomplete", "unknown_rules", "fractional_rules", "bad_date", "active_branch", "current_orphan", "orphan_b"]:
+	for change: String in ["foreign", "room", "duplicate_ack", "false_transfer", "future", "turn_player", "turn_revision", "pair_hash", "invite", "incomplete", "unknown_rules", "fractional_rules", "bad_date", "active_branch", "current_orphan"]:
 		var value := _transfer(manifest)
 		if change == "duplicate_ack": value.acked_player_ids = [HOST, HOST]
 		elif change == "false_transfer": value.transferred = true
@@ -130,27 +127,14 @@ func _malformed(archive: Dictionary, manifest: Dictionary) -> void:
 		elif change == "active_branch": value.manifest.room.branch = 1
 		elif change == "current_orphan":
 			value.manifest.room.branch = 1
-			value.manifest.room.revision = 7
+			value.manifest.room.revision = 8
 			value.manifest.pairs[1].pair_id = "p1-1"
 			value.manifest.pairs[1].branch = 1
 			value.manifest.room.completed_pair_ids[1] = "p1-1"
-			value.manifest.turns[2].turn_id = "t1-1-a"
-			value.manifest.turns[3].turn_id = "t1-1-b"
+			for number in range(3): value.manifest.turns[3 + number].turn_id = OpenTurns.turn_id(1, 1, number + 1)
 			var orphan: Dictionary = value.manifest.turns[0].duplicate()
 			orphan.turn_id = "t1-0-a"
-			orphan.accepted_revision = 7
-			value.manifest.turns.append(orphan)
-		elif change == "orphan_b":
-			value.manifest.room.branch = 2
-			value.manifest.room.revision = 6
-			value.manifest.pairs[1].pair_id = "p2-1"
-			value.manifest.pairs[1].branch = 2
-			value.manifest.room.completed_pair_ids[1] = "p2-1"
-			value.manifest.turns[2].turn_id = "t2-1-a"
-			value.manifest.turns[3].turn_id = "t2-1-b"
-			var orphan: Dictionary = value.manifest.turns[3].duplicate()
-			orphan.turn_id = "t1-1-b"
-			orphan.accepted_revision = 6
+			orphan.accepted_revision = 8
 			value.manifest.turns.append(orphan)
 		_check(not Transfer.valid_transfer(value, OTHER if change == "foreign" else HOST, OTHER if change == "room" else ROOM), "Malformed metadata cannot authorize transfer: " + change)
 	var changed := archive.duplicate(true)

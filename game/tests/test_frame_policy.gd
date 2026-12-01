@@ -155,7 +155,7 @@ func _run() -> void:
 	_check(preview.frame_demand() == Frames.CALM, "A running turn in the background is not")
 	preview.backgrounded = false
 	preview.running = false
-	for name: String in ["play", "replay", "bloom", "moment"]:
+	for name: String in ["play", "replay", "bloom"]:
 		preview.mode = name
 		_check(preview.frame_demand() == Frames.ACTIVE, "Chapter %s is full rate" % name)
 	for name: String in ["ready", "review", "online_waiting", "turn_wait", "paused", "complete", "replay_collection", "error", "access", "room_gone"]:

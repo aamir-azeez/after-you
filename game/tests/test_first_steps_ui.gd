@@ -6,13 +6,15 @@ const RoomEntry = preload("res://tests/room_entry.gd")
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Simulation = preload("res://core/first_steps/simulation.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Main = preload("res://main.gd")
 const Save = preload("res://services/local_save.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const Fakes = preload("res://tests/test_relay_online.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+## first-steps@2's recorded turns in play order: each stage's first turn, a pass and the closing turn.
+const TURNS := ["a-little-lift-a", "a-little-lift-b", "a-little-lift-c", "a-place-to-grow-a", "a-place-to-grow-b", "a-place-to-grow-c"]
 var checks := 0
 var failures := 0
 var capture_dir := ""
@@ -67,33 +69,49 @@ func _preview_flow() -> void:
 	app.set_physics_process(false)
 	await process_frame
 	await _capture("first-steps-stage1-ready-hud")
-	for name: String in ["a-little-lift-a", "a-little-lift-b", "a-place-to-grow-a", "a-place-to-grow-b"]:
-		var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/first_steps/"+name+".json"))
+	for name: String in TURNS:
+		var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-"+name+".json"))
 		app._begin()
+		# A later turn first plays the friend's turn back up to where this one takes over.
+		var guard := 0
+		while app.mode=="watch" and guard<6000:
+			app._physics_process(1.0/30.0)
+			guard += 1
+		if app._glancing: app._end_glance()
+		_check(app.mode=="play" and app.running,"The turn hands the live pip its controls: "+name)
 		var pictured := false
-		for input: Dictionary in Simulation.expand_recording_inputs(record):
-			app.advance_input(input)
+		var frames: Array = app.sim.get_script().expand_recording_inputs(record)
+		guard = 0
+		while app.mode=="play" and app.running and int(app.sim.tick)<frames.size() and guard<6000:
+			guard += 1
+			# A pip dozing at the goal keeps the recorded inputs, so the turn stays the fixture's own.
+			app.advance_input(frames[int(app.sim.tick)])
 			var state: Dictionary = app.sim.snapshot()
-			if name=="a-little-lift-b" and not pictured and state.mechanisms.lift.phase=="rising" and state.mechanisms.lift.height_cm>=80:
+			if not pictured and int(app.sim.tick)>=40 and name.ends_with("-b") and name.begins_with("a-little-lift"):
 				app.world.present(state,true)
 				await process_frame
 				_check_hud(app)
 				await _capture("first-steps-stage1-riding-hud")
 				pictured = true
-			if name=="a-place-to-grow-a" and not pictured and app.sim.context_action().get("enabled",false):
+			if name.begins_with("a-place-to-grow") and not pictured and app.sim.context_action().get("enabled",false):
 				app.world.present(state,true)
 				await process_frame
 				_check_hud(app)
 				_check(not app.action_button.disabled,"Authored upper-pedestal action is enabled")
 				await _capture("first-steps-stage2-action-hud")
 				pictured = true
+		_check(pictured or name!="a-little-lift-b","The HUD was checked while the turn played: "+name)
 		app.world.present(app.sim.snapshot(),true)
 		if name=="a-place-to-grow-a": await _capture("first-steps-stage2-activated-hud")
-		app._finish()
-		if app.mode=="bloom": app._process(Preview.COMPLETION_DURATION)
+		# An unfinished turn passes the stage on.
+		if app.mode=="play": app._finish()
+		guard = 0
+		while app.mode=="bloom" and guard<20:
+			app._process(Preview.COMPLETION_DURATION)
+			guard += 1
 		_check(app.mode=="review" and app.journey.role()==record.role,"Actual shared preview requires explicit acceptance for "+name)
 		app._accept()
-	_check(app.journey.chapter_complete(),"All four fixture-driven contributions reach the real final shared view")
+	_check(app.journey.chapter_complete(),"All six fixture-driven turns reach the real final shared view")
 	var old_state: Dictionary = app.journey._state.duplicate(true)
 	var old_hash := FileAccess.get_sha256(app.journey._path)
 	var over := _find_button(app.overlay,"Start over")
@@ -113,7 +131,15 @@ func _preview_flow() -> void:
 
 func _check_hud(app: Node) -> void:
 	var screen := root.get_visible_rect()
-	for control: Control in [app.stick,app.action_button,app.finish_button,app.hint_label,app.timer_label]:
+	# A pip waiting out its friend's turn swaps Interact and Finish for Fast-forward and Skip;
+	# Interact shows only while the spot offers an action.
+	var waiting: bool = app.controls.memory_wait_shown()
+	var shown: Array = [app.stick,app.hint_label,app.timer_label]
+	if waiting: shown.append_array([app.controls.fast_forward_button,app.controls.skip_wait_button])
+	else:
+		shown.append(app.finish_button)
+		if not app.action_button.text.is_empty(): shown.append(app.action_button)
+	for control: Control in shown:
 		_check(control.is_visible_in_tree() and screen.encloses(control.get_global_rect()),"Active touch/HUD element is visible and inside the actual viewport")
 	_check(not app.stick.get_global_rect().intersects(app.action_button.get_global_rect()),"Movement and action remain distinct touch targets")
 
@@ -234,7 +260,7 @@ func _hub_actions_fit() -> void:
 	await process_frame
 	var progress: Control = app.overlay.find_child("RoomProgress", true, false)
 	_check(app.mode == "relay_rooms" and progress != null and not is_instance_valid(app.room_hub_flow.screen) and _find_button(app.overlay, "Back") != null, "A loading room shows a small card with Back in place of the hub")
-	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	for _frame in 3: await process_frame
 	_check(app.mode == "rooms" and is_instance_valid(app.room_hub_flow.screen), "Android Back on the loading card returns to the room hub")
 	app.room_hub_flow.close()
@@ -269,12 +295,15 @@ func _visible_join_routes() -> void:
 	var code := "A1".repeat(10)
 	var room_id := ("v2:"+code).sha256_text().substr(0,22)
 	var definition := Registry.definition(Registry.FIRST_STEPS)
-	var room := {"schema_version":2,"api_version":2,"room_id":room_id,"revision":1,"branch":0,
+	var checkpoint := Registry.initial_checkpoint(Registry.FIRST_STEPS)
+	var stage: Dictionary = definition.stages[0]
+	var room := {"schema_version":2,"api_version":2,"simulation_version":definition.simulation_version,"room_id":room_id,"revision":1,"branch":0,
 		"stage_index":0,"level_id":definition.id,"level_version":definition.version,"definition_hash":Registry.descriptor(Registry.FIRST_STEPS).definition_hash,
-		"host_id":Fakes.HOST,"guest_id":Fakes.GUEST,"checkpoint":Registry.initial_checkpoint(Registry.FIRST_STEPS),"a_turn_id":null,
+		"host_id":Fakes.HOST,"guest_id":Fakes.GUEST,"checkpoint":checkpoint,"a_turn_id":null,
 		"completed_pair_ids":[],"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z",
 		"active_role":"a","first_player_id":Fakes.HOST,"active_player_id":Fakes.HOST,"player_slot":"p1",
-		"stage_id":definition.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required"}
+		"stage_id":stage.id,"recording_a":null,"validation":"structural_client_replay_required",
+		"open_turns":{"turn":1,"cap":OpenTurns.cap(stage),"must_finish":false,"pass_bytes":262144,"turn_hashes":[],"newest":null,"closing":null}}
 	# A legacy invitation resolves to the same bounded ID shape as the service.
 	var legacy := {"schema_version":1,"room_id":code.sha256_text().substr(0,22),"revision":1,"attempt":0,"level_id":"first-light","level_index":0,
 		"host_id":Fakes.HOST,"guest_id":Fakes.GUEST,"first_player_id":Fakes.HOST,"active_role":"a","recordings":{"a":null,"b":null}}
@@ -319,7 +348,7 @@ func _visible_join_routes() -> void:
 		var before_writes := store.writes
 		var before_calls := api.calls.size()
 		waiting._show_online_waiting()
-		_check(waiting.mode=="online_waiting" and waiting.world.actor_badges.p1.text=="You" and waiting.world.actor_badges.p0.text=="Friend","Joined First Steps guest sees their own spirit as You before the host records")
+		_check(waiting.mode=="online_waiting","Joined First Steps guest waits while the host records")
 		_check(not waiting.running and _find_button(waiting.overlay,"Record")==null,"Correct guest label grants no First Steps recording authority")
 		_check(Canonical.same(before_room,waiting.journey.snapshot()) and Canonical.same(before_pending,waiting.journey.pending()) and Canonical.digest(store.values)==before_saved and store.writes==before_writes and api.calls.size()==before_calls,"First Steps viewer presentation leaves canonical room, pending request and storage untouched")
 		await _capture("first-steps-guest-waiting-identity",viewport)

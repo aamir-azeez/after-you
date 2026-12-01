@@ -10,9 +10,16 @@ extends Node
 ## - every room ends completed, closed or deleted on both phones (finish()).
 const FakeServer = preload("res://tests/online_harness/fake_server.gd")
 const Device = preload("res://tests/online_harness/device.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
 const RelayStore = preload("res://services/relay_online_store.gd")
-const RELAY := "relay-isles@2"
+const Registry = preload("res://services/chapter_registry.gd")
+const RELAY := Registry.RELAY
+## Each stage's turns in play order: a first turn, a pass, then the closing turn.
+## A stage starts with the pip its checkpoint names and the turns alternate, so
+## the host plays relay-a and relay-c, the guest relay-b, and the guest opens
+## the garden (garden-a, garden-c) with the host between (garden-b).
+const TURNS := [["relay-a", "relay-b", "relay-c"], ["garden-a", "garden-b", "garden-c"]]
+const CHECKPOINTS := ["initial-checkpoint", "relay-checkpoint", "garden-checkpoint", "final-checkpoint"]
+const FRAME := 1.0 / 30.0
 const IDLE_FRAMES := 3
 const SETTLE_MS := 30000
 ## Requests one phone may send within one step, and POSTs to one path: more
@@ -24,6 +31,7 @@ var server: RefCounted
 var host: Node
 var guest: Node
 var devices: Array[Node] = []
+## The six turns above and the four checkpoints, by name (relay-isles-v3 fixtures).
 var fixtures: Dictionary = {}
 var checks := 0
 var failures := 0
@@ -49,8 +57,8 @@ func print_slowest(count: int = 12) -> void:
 var _user_files_before: Dictionary = {}
 
 func _ready() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	for name: String in TURNS[0] + TURNS[1] + CHECKPOINTS:
+		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
 
 func check(condition: bool, message: String) -> bool:
 	checks += 1
@@ -101,12 +109,13 @@ func frames(count: int) -> void:
 ## physics clock would add still ticks, as many as the machine's speed allows,
 ## and a turn that drifts from its recording no longer fits the friend's
 ## recorded reply. Play can begin inside the room's own _process (a Resume
-## held for a busy session), so the clock runs only in a replay, the one other
-## mode it moves. This also leaves out the memory wait's Skip and fast-forward
-## during play, which no scenario uses.
+## held for a busy session), so the clock runs only in a replay and in the
+## watch of the friend's turn before a later turn, the two modes it moves. The
+## memory wait's dozing is stepped by play_turn itself; its Skip and
+## fast-forward are left out, which no scenario uses.
 static func _hold_play_clock(device: Node) -> void:
 	var child: Node = device.child()
-	if child != null: child.set_physics_process(child.mode == "replay")
+	if child != null: child.set_physics_process(child.mode in ["replay", "watch"])
 
 ## Waits until both phones are quiet: no request in flight and nothing busy.
 ## Bounded by wall-clock time: the app's own waits (a queued request, a quiet
@@ -280,7 +289,7 @@ func open_hub(device: Node) -> void:
 	if device.app.mode != "home": device.app._show_home()
 	press(device, "Play with your friend")
 
-## Hub: choose relay-isles@2 and press Host a room (`times` presses).
+## Hub: choose relay-isles@3 and press Host a room (`times` presses).
 func host_room(device: Node, visibility: String = "friends", times: int = 1) -> bool:
 	var hub: Node = device.hub()
 	if hub == null: return false
@@ -354,48 +363,69 @@ func current_room(device: Node) -> String:
 	var child: Node = device.child()
 	return str(child.journey.snapshot().get("room_id", "")) if child != null else ""
 
-## The fixture this player records now, from the room's stage and role.
+## The fixture this player records now: the room's stage and the turn it is on.
 func fixture_for(child: Node) -> String:
-	var stage: String = child.journey.stage_id()
-	var role: String = child.journey.role()
-	return ("relay-" if stage == "relay" else "garden-") + role
+	var open: Dictionary = child.journey.open_turns()
+	var stage := int(open.get("stage_index", -1))
+	var turn := int(open.get("turn", 0))
+	return TURNS[stage][turn - 1] if stage >= 0 and stage < TURNS.size() and turn >= 1 and turn <= TURNS[stage].size() else ""
 
 ## Starts a turn and plays `fraction` of its inputs (1.0 plays it to the end).
+## A later turn first watches the friend's turn up to the hand-off, then the
+## live pip takes over; a turn that ends unfinished is passed on.
 func play_turn(device: Node, fraction: float = 1.0) -> bool:
 	var child: Node = device.child()
 	if child == null or child.mode != "ready" or not child.journey.my_turn(): return false
-	var recording: Dictionary = fixtures[fixture_for(child)]
+	var named := fixture_for(child)
+	if named.is_empty(): return false
 	if not press(device, "record"): return false
+	_watch_friend(child)
 	if child.mode != "play": return false
-	var inputs: Array = Simulation.expand_recording_inputs(recording)
-	var count := inputs.size() if fraction >= 1.0 else int(inputs.size() * fraction)
-	for index in count:
-		child.advance_input(inputs[index])
-		if child.mode != "play": break
-	if fraction >= 1.0: await _to_review(child)
+	var inputs: Array = child.sim.get_script().expand_recording_inputs(fixtures[named])
+	_feed(child, inputs, inputs.size() if fraction >= 1.0 else int(inputs.size() * fraction))
+	if fraction >= 1.0: await _to_review(child, inputs.size())
 	return true
 
 ## Plays the rest of a turn started by play_turn(fraction < 1).
 func finish_turn(device: Node) -> void:
 	var child: Node = device.child()
-	if child == null or child.mode != "play": return
-	var inputs: Array = Simulation.expand_recording_inputs(fixtures[fixture_for(child)])
-	for index in range(int(child.sim.snapshot().tick), inputs.size()):
-		child.advance_input(inputs[index])
-		if child.mode != "play": break
-	await _to_review(child)
+	if child == null or child.mode not in ["watch", "play"]: return
+	var named := fixture_for(child)
+	if named.is_empty(): return
+	_watch_friend(child)
+	var inputs: Array = child.sim.get_script().expand_recording_inputs(fixtures[named])
+	_feed(child, inputs, inputs.size())
+	await _to_review(child, inputs.size())
+
+## Runs the watch of the friend's turn to the hand-off (a first turn has none).
+func _watch_friend(child: Node) -> void:
+	var guard := 0
+	while child.mode == "watch" and guard < 6000:
+		child._physics_process(FRAME)
+		guard += 1
+	if child._glancing: child._end_glance()
+
+## Feeds the turn's inputs up to tick `stop`. A pip dozing at the goal keeps the recorded
+## inputs too, so the turn stays the fixture's own while the friend's turn plays on.
+func _feed(child: Node, inputs: Array, stop: int) -> void:
+	var guard := 0
+	while child.mode == "play" and child.running and int(child.sim.tick) < stop and guard < 6000:
+		guard += 1
+		child.advance_input(inputs[int(child.sim.tick)])
 
 ## Bounded by the clock, like settle(): a loaded machine may take many frames.
-func _to_review(child: Node) -> void:
+func _to_review(child: Node, length: int) -> void:
 	var deadline := Time.get_ticks_msec() + SETTLE_MS
 	while is_instance_valid(child) and Time.get_ticks_msec() < deadline:
-		# A first turn ends when the player presses Finish.
-		if child.mode == "play" and not child.finish_button.disabled: child.finish_button.pressed.emit()
+		if child.mode == "play":
+			# A turn that played to its end without finishing the stage is passed on.
+			if int(child.sim.tick) >= length: child._finish()
+			else: return
 		# The completion bloom plays out at once; the review follows it.
 		if child.mode == "bloom": child._process(child.COMPLETION_DURATION)
-		if child.mode not in ["bloom", "turn_wait"]: return
+		if child.mode not in ["play", "bloom", "turn_wait"]: return
 		await frames(1)
-	check(not is_instance_valid(child) or child.mode not in ["bloom", "turn_wait"], "a played turn reaches its review (still %s)" % [child.mode if is_instance_valid(child) else "gone"])
+	check(not is_instance_valid(child) or child.mode not in ["play", "bloom", "turn_wait"], "a played turn reaches its review (still %s)" % [child.mode if is_instance_valid(child) else "gone"])
 
 ## Review -> Save turn, then past the optional photo and the checkpoint card.
 func save_turn(device: Node, times: int = 1) -> bool:
@@ -490,7 +520,7 @@ func hosted_and_joined() -> String:
 
 ## Plays every remaining turn in order, each player when it is their turn.
 func play_out(room: String) -> void:
-	for turn in 4:
+	for turn in 6:
 		if server.room_state(room) != "in_play": return
 		var active: Variant = server.active_player(room)
 		var device: Node = host if active == host.player_id else guest

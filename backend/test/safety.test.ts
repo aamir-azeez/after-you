@@ -6,9 +6,9 @@ import worker from "../src/index";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { TERMS_VERSION } from "../src/public-policy";
 import { ERASED_REPORTER, REPORT_TTL, type SafetyReport, type ReportBody } from "../src/safety";
-import { RELAY_KEY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { RoomSnapshotV2 } from "../src/v2/room";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
+const firstA = RELAY_STAGES[0].a;
 import { withConfig } from "./config";
 type Account = { player_id: string; device_token: string; recovery_code: string };
 let address = 0;
@@ -24,7 +24,7 @@ async function operator(path: string, body?: unknown, token = "o".repeat(43)) {
 async function pair(family = "relay") {
   const host = await create(), guest = await create(); const prefix = family === "relay" ? "/v2/rooms" : "/v1/rooms";
   const room = await (await call(prefix, "POST", host, { idempotency_key: crypto.randomUUID(), ...(family === "relay" ? RELAY_KEY : {}) })).json<RoomSnapshotV2>();
-  expect((await call(prefix + "/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+  expect((await call(prefix + "/join", "POST", guest, { invite_code: room.invite_code, ...(family === "relay" ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
   return { host, guest, room, path: prefix + "/" + room.room_id, target: { schema_version: 1, room_family: family, room_id: room.room_id } };
 }
 let reportSerial = 0;
@@ -90,7 +90,7 @@ describe("public policies and authenticated safety", () => {
     const outsider = await create(); expect((await call("/v1/safety/block", "POST", outsider, p.target)).status).toBe(404);
     const blocked = await call("/v1/safety/block", "POST", p.guest, p.target); expect(await blocked.json()).toEqual({ schema_version: 1, blocked: true, player_id: p.host.player_id });
     for (const a of [p.host, p.guest]) { expect((await call(p.path, "GET", a)).status).toBe(403); expect((await call(p.path + "/turns", "POST", a, {})).status).toBe(403); }
-    expect((await call(family === "relay" ? "/v2/rooms/join" : "/v1/rooms/join", "POST", p.guest, { invite_code: p.room.invite_code })).status).toBe(403);
+    expect((await call(family === "relay" ? "/v2/rooms/join" : "/v1/rooms/join", "POST", p.guest, { invite_code: p.room.invite_code, ...(family === "relay" ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(403);
     expect((await call("/v1/safety/blocks/" + p.host.player_id, "DELETE", p.host)).status).toBe(400);
     expect((await call("/v1/safety/blocks/" + p.host.player_id, "DELETE", p.guest)).status).toBe(200);
     expect((await env.PLAYERS.getByName(p.guest.player_id).listRooms()).some(link => link.room_id === p.room.room_id)).toBe(true);

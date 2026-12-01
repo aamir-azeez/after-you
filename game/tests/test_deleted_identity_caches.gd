@@ -199,7 +199,7 @@ func _test_main_order() -> void:
 	for owner: String in [OWNER, PEER]:
 		wallet.note_wallet(api.base_url, owner, {"schema_version": 1, "balance": 3, "earned": 3, "bank": 0})
 		wardrobe.set_enabled(api.base_url, owner, true)
-	var run := {"board": "relay-isles@2", "entry_id": "a".repeat(32), "ticks": 300, "assisted": false, "finished_at": "", "partner": ""}
+	var run := {"board": "relay-isles@3", "entry_id": "a".repeat(32), "ticks": 300, "assisted": false, "finished_at": "", "partner": ""}
 	write(directory.path_join("main-runs.json"), {"schema_version": 1, "players": {OWNER: [run], PEER: [run]}})
 	Runs.use_path(directory.path_join("main-runs.json"))
 	write(Duels.SAVE_PATH, {OWNER: {"rooms": {ROOM: "friend"}, "rung": []}, PEER: {"rooms": {ROOM: "ghost"}, "rung": []}})

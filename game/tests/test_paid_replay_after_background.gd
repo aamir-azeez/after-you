@@ -6,6 +6,8 @@ extends SceneTree
 const Registry = preload("res://services/chapter_registry.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
+const Golden = preload("res://tests/golden_support.gd")
+const KEY := "rolling-home@2"
 
 var checks := 0
 var failures := 0
@@ -15,11 +17,18 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var key := Registry.ROLLING_HOME
+	var key := KEY
 	var stage: String = Registry.definition(key).stages[0].id
-	var folder := "journey" if Registry.is_journey(key) else "cooperative"
-	var pair := {"a": _fixture(stage + "-a", folder), "b": _fixture(stage + "-b", folder)}
-	_check(not pair.a.is_empty() and not pair.b.is_empty(), "The chapter's first stage has fixture turns")
+	var prefix: String = Golden.fixture_prefixes(key).stages
+	# The stage's first turn and its closing turn, the pass between them kept as the journal keeps it.
+	var turns: Array = []
+	for letter: String in "abcdefgh":
+		var turn := Golden.fixture(prefix + stage + "-" + letter + ".json")
+		if turn.is_empty(): break
+		turns.append(turn)
+	var pair := {"a": turns[0], "b": turns[-1]}
+	if turns.size() > 2: pair["passes"] = turns.slice(1, turns.size() - 1)
+	_check(turns.size() >= 2, "The chapter's first stage has fixture turns")
 	_check(SoloReplayLaunch.write({"schema_version": 1, "chapter_key": key, "selected_stage_index": 0, "accepted_pairs": [pair], "visibility_key": "paid:away-test"}), "A replay hand-off is written")
 	var store := AccessTests.Store.new()
 	store._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
@@ -71,10 +80,6 @@ func _button(node: Node, text: String) -> Button:
 
 func _frames(count: int) -> void:
 	for frame in range(count): await process_frame
-
-func _fixture(name: String, folder: String) -> Dictionary:
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/%s/%s.json" % [folder, name]))
-	return value if value is Dictionary else {}
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1

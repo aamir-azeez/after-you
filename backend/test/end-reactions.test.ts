@@ -3,24 +3,24 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { withConfig } from "./config";
-import { digest, type Outcome } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
-import { rollingHome } from "../src/v2/protocol-cooperative";
+import { type Outcome } from "../src/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { BASE_FACES, END_REACTIONS } from "../src/v2/end-reactions";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
-import weightA from "../../game/tests/fixtures/cooperative/weight-of-a-friend-a.json";
+import weightA from "../../game/tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-a.json";
+import weightC from "../../game/tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-c.json";
+import weightEnd from "../../game/tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json";
+import { openStages } from "./open-chain";
+import { grantFullJourney } from "./full-journey";
+
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
+const [weight] = await openStages(rollingHomeV2.initial(), [[weightA, weightC, weightEnd]]);
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type View = { schema_version: 1; faces: Record<string, string>; partner?: string };
 type Inbox = { rooms: { room_id: string; partner_reaction?: string }[] };
-const key = () => crypto.randomUUID(), CODE = "SYNTHETIC-FACES-TESTER", LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
+const key = () => crypto.randomUUID(), LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
 const ON = {}, ASK = { "X-AfterYou-End-Reactions": "1" };
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Record<string, string> = {}, headers: Record<string, string> = {}): Promise<Response> {
@@ -41,18 +41,18 @@ async function submit(room: RoomSnapshotV2, account: Account, recording: unknown
 }
 async function joined(): Promise<{ host: Account; guest: Account; room: RoomSnapshotV2 }> {
   const host = await create(), guest = await create();
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
   expect(made.status).toBe(200);
-  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }); expect(join.status).toBe(200);
+  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(join.status).toBe(200);
   return { host, guest, room: await join.json<RoomSnapshotV2>() };
 }
-/** Relay: the host plays t0-0-a and t0-1-b, the guest t0-0-b and t0-1-a. */
+/** Relay Isles@3: the host plays t0-0-a and t0-1-a, the guest t0-0-b and t0-1-b. */
 async function finished(faces: [unknown, unknown, unknown, unknown]) {
   const { host, guest, room } = await joined();
   let current = (await submit(room, host, firstA, faces[0])).room;
   current = (await submit(current, guest, firstB, faces[1], middle)).room;
-  current = (await submit(current, guest, secondA, faces[2])).room;
-  current = (await submit(current, host, secondB, faces[3], final)).room;
+  current = (await submit(current, host, secondA, faces[2])).room;
+  current = (await submit(current, guest, secondB, faces[3], final)).room;
   expect(current.active_role).toBe("complete");
   return { host, guest, room: current };
 }
@@ -74,7 +74,7 @@ describe("end-of-run reactions", () => {
     const { host, guest, room } = await joined();
     const plain = await submit(room, host, firstA, "happy");
     expect(Object.keys(plain)).toEqual(["receipt", "room"]);
-    expect(plain.room.recording_a).toEqual(firstA);
+    expect(plain.room.recording_a).toMatchObject({ recording_hash: firstA.recording_hash });
     expect(plain.room).not.toHaveProperty("end_reactions");
     // The guest's room read carries the host's face and names it as the friend's latest.
     const seen = await (await read(room.room_id, guest)).json<RoomSnapshotV2>();
@@ -89,7 +89,7 @@ describe("end-of-run reactions", () => {
     expect(hostView.end_reactions?.partner).toBe("knocked_out");
     const pair = await (await call(`/v2/rooms/${room.room_id}/pairs/p0-0`, "GET", host)).json<Record<string, unknown>>();
     expect(Object.keys(pair).sort()).toEqual(["a", "b", "branch", "checkpoint", "pair_id", "stage_index"]);
-    expect(pair.a).toEqual(firstA);
+    expect(pair.a).toMatchObject({ recording_hash: firstA.recording_hash });
   });
 
   it("stay out of reads and replies while the client does not ask", async () => {
@@ -155,18 +155,18 @@ describe("end-of-run reactions", () => {
     const { host, guest, room } = await joined();
     let current = (await submit(room, host, firstA, "happy")).room;
     current = (await submit(current, guest, firstB, "angry", middle)).room;
-    current = (await submit(current, guest, secondA)).room;
-    // The guest's latest turn carried nothing, so the host has no friend's face even though an earlier turn did.
-    expect((await (await read(room.room_id, host)).json<RoomSnapshotV2>()).end_reactions).toEqual({ schema_version: 1,
+    current = (await submit(current, host, secondA)).room;
+    // The host's latest turn carried nothing, so the guest has no friend's face even though an earlier turn did.
+    expect((await (await read(room.room_id, guest)).json<RoomSnapshotV2>()).end_reactions).toEqual({ schema_version: 1,
       faces: { [firstA.recording_hash]: "happy", [firstB.recording_hash]: "angry" } });
-    expect((await inbox(host)).rooms[0]).not.toHaveProperty("partner_reaction");
-    expect((await inbox(guest)).rooms[0].partner_reaction).toBe("happy");
-    await submit(current, host, secondB, "sleepy", final);
-    expect((await inbox(guest)).rooms[0].partner_reaction).toBe("sleepy");
+    expect((await inbox(guest)).rooms[0]).not.toHaveProperty("partner_reaction");
+    expect((await inbox(host)).rooms[0].partner_reaction).toBe("angry");
+    await submit(current, guest, secondB, "sleepy", final);
+    expect((await inbox(host)).rooms[0].partner_reaction).toBe("sleepy");
   });
 
   it("reach the room list from the room index only for clients that ask", async () => {
-    const { host, guest, room } = await finished(["happy", "sad", undefined, "heart"]);
+    const { host, guest, room } = await finished(["happy", "sad", "heart", undefined]);
     expect((await inbox(guest)).rooms.find(entry => entry.room_id === room.room_id)?.partner_reaction).toBe("heart");
     expect((await inbox(host)).rooms.find(entry => entry.room_id === room.room_id)).not.toHaveProperty("partner_reaction");
     expect((await inbox(guest, ON, {})).rooms[0]).not.toHaveProperty("partner_reaction");
@@ -176,7 +176,7 @@ describe("end-of-run reactions", () => {
     const { host, guest, room } = await finished(["happy", "sad", "angry", "heart"]);
     const leave = await call(`/v2/rooms/${room.room_id}/leave`, "POST", host, { schema_version: 1, leave_finished: true });
     expect(leave.status).toBe(200);
-    expect(await (await list(room.room_id, guest)).json<View>()).toEqual({ schema_version: 1, faces: { [firstB.recording_hash]: "sad", [secondA.recording_hash]: "angry" } });
+    expect(await (await list(room.room_id, guest)).json<View>()).toEqual({ schema_version: 1, faces: { [firstB.recording_hash]: "sad", [secondB.recording_hash]: "heart" } });
     expect((await inbox(guest)).rooms[0] ?? {}).not.toHaveProperty("partner_reaction");
     value(await env.ROOMS_V2.getByName(room.room_id).eraseForPlayer(guest.player_id));
     expect(await table(room.room_id)).toBe(false);
@@ -205,15 +205,17 @@ describe("end-of-run reactions", () => {
 
   it("pass the premium turn's own field check", async () => {
     const host = await create(), guest = await create();
-    expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code: CODE }, { TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + CODE) })).status).toBe(200);
-    const made = await call("/v2/rooms", "POST", host, { ...rollingHome.key, idempotency_key: key() }); expect(made.status).toBe(200);
-    const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: [2, 4, 5, 6] });
+    await grantFullJourney(host);
+    const RH = { ROLLING_HOME_V2_CHAPTER_ENABLED: "true" };
+    const made = await call("/v2/rooms", "POST", host, { ...rollingHomeV2.key, idempotency_key: key() }, RH); expect(made.status).toBe(200);
+    const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, RH);
     const room = await join.json<RoomSnapshotV2>();
-    const refused = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weightA, { end_reaction: "happy", other: 1 }));
+    const hash = weight.a.recording_hash;
+    const refused = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weight.a, { end_reaction: "happy", other: 1 }), RH);
     expect(refused.status).toBe(400); expect(await errorCode(refused)).toBe("unexpected_fields");
-    const sent = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weightA, { end_reaction: "happy" }), ON, ASK);
+    const sent = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weight.a, { end_reaction: "happy" }), RH, ASK);
     expect(sent.status).toBe(200);
-    expect((await sent.json<MutationV2>()).end_reactions?.faces).toEqual({ [weightA.recording_hash]: "happy" });
-    expect(await (await list(room.room_id, guest)).json<View>()).toEqual({ schema_version: 1, faces: { [weightA.recording_hash]: "happy" } });
+    expect((await sent.json<MutationV2>()).end_reactions?.faces).toEqual({ [hash]: "happy" });
+    expect(await (await list(room.room_id, guest, RH)).json<View>()).toEqual({ schema_version: 1, faces: { [hash]: "happy" } });
   });
 });

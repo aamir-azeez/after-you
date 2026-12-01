@@ -6,7 +6,7 @@ extends RefCounted
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 
-## The worlds' own palette (island_world, lighthouse_world read it from here).
+## The worlds' own palette (island_world, light_world read it from here).
 const CREAM := Color("e9edd6")
 const GOLD := OwnerMark.GOLD
 const TEAL := OwnerMark.TEAL

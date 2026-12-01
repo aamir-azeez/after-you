@@ -16,8 +16,9 @@ extends RefCounted
 ##   each recording and derives each checkpoint exactly;
 ## - refuses any turn with catch assistance on, a duel's run too (a duel's
 ##   room refuses them, backend v2/room.ts);
-## - measures the run as the sum of every replayed turn's ticks and compares it
-##   with the claimed time.
+## - measures the run as every replayed turn's ticks (a stage's carry-over
+##   turns counted once on their shared timeline) and compares it with the
+##   claimed time.
 ## It proves the recordings are valid and the time is real, not that no retry
 ## happened on the phone.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -50,10 +51,14 @@ static func check(entry: Dictionary) -> Dictionary:
 		# Every turn of the stage: a and b, or every open turn (core/physical/open_turns.gd).
 		var turns := OpenTurns.proof_turns(proof)
 		if turns.is_empty(): return _result(false, measured, "broken_chain")
+		var lengths := []
 		for turn: Variant in turns:
 			if not turn is Dictionary or not Typed.whole_number(turn.get("duration_ticks")): return _result(false, measured, "broken_chain")
 			if not Typed.equal(turn.get("catch_assistance"), false): return _result(false, measured, "assisted_run")
-			measured += int(turn.duration_ticks)
+			lengths.append(int(turn.duration_ticks))
+		# Carry-over turns overlap on one shared timeline: a stage counts once (OpenTurns.timeline_shares).
+		var carried := turns.all(func(turn: Dictionary) -> bool: return turn.has(OpenTurns.HANDOFF_TICK))
+		for share: int in (OpenTurns.timeline_shares(lengths) if carried else lengths): measured += share
 		current = Registry.previous_checkpoint(key, current)
 	if not Typed.equal(current.get("stage_index"), 0): return _result(false, measured, "broken_chain")
 	if not Typed.whole_number(entry.get("ticks")) or int(entry.ticks) != measured: return _result(false, measured, "time_mismatch")

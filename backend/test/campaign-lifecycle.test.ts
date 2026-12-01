@@ -17,10 +17,8 @@ import { exportRoomV2, validateRoomV2 } from "../src/v2/snapshot";
 import type { CampaignCreation } from "../src/v2/campaign-creation-intent";
 import type { CampaignDefinition, CampaignKey, CampaignJoin } from "../src/v2/campaign-types";
 import type { RoomStateV2 } from "../src/v2/room";
+import { highA, highB, highMiddle as middle, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
 
 const H = fixture.active_view.host_id, G = fixture.active_view.guest_id!, R = fixture.active_view.campaign_room_id, I = fixture.active_view.invite_code!;
 const D = "a".repeat(64), RECOVERY = "b".repeat(64), K = "saved-creation-key-0001";
@@ -30,7 +28,7 @@ const definition = fixture.definition as CampaignDefinition, campaignKey = fixtu
 const resolver = (key: CampaignKey) => canonicalJson(key) === canonicalJson(campaignKey) ? definition : undefined;
 const intent = (): CampaignCreation => ({ creation_schema: 2, link: { room_id: R, invite_code: I, host: true, api_version: 3 }, campaign_key: structuredClone(campaignKey) });
 const request = (): CampaignRootInitialization => ({ schema_version: 1, host_id: H, intent: intent() });
-const join = (): CampaignJoin => ({ schema_version: 2, idempotency_key: "guest-join-attempt-0001", invite_code: I, campaign_key: structuredClone(campaignKey), supported_simulation_versions: [6] });
+const join = (): CampaignJoin => ({ schema_version: 2, idempotency_key: "guest-join-attempt-0001", invite_code: I, campaign_key: structuredClone(campaignKey), supported_simulation_versions: JOIN_VERSIONS });
 const state = (ctx: DurableObjectState) => JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM room").one().data) as RoomStateV2;
 async function inventory(ctx: DurableObjectState) {
   const alarm = await ctx.storage.getAlarm(), kv = [...ctx.storage.kv.list()];
@@ -105,7 +103,7 @@ describe("disabled root initialization and local Join", () => {
       const before = await inventory(ctx);
       expect(await initializeCampaignRoot(ctx.storage, request())).toMatchObject({ ok: false });
       expect(await initializeCampaignRoot(ctx.storage, { ...request(), host_id: G }, resolver)).toMatchObject({ ok: false });
-      expect(await joinCampaignRoot(ctx.storage, G, { ...join(), supported_simulation_versions: [7] }, resolver)).toMatchObject({ ok: false });
+      expect(await joinCampaignRoot(ctx.storage, G, { ...join(), supported_simulation_versions: [22] }, resolver)).toMatchObject({ ok: false });
       expect(await joinCampaignRoot(ctx.storage, G, { ...join(), invite_code: "EF".repeat(10) }, resolver)).toMatchObject({ ok: false });
       expect(await inventory(ctx)).toEqual(before);
     });

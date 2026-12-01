@@ -10,15 +10,14 @@ extends SceneTree
 ##
 ## A released chapter fails here when it is not in GOLDEN_KEYS, when it shows
 ## the placeholder thumbnail or "TODO copy" text that scripts/new_chapter.py
-## writes, when it still has the development turn limits, and when an earlier
-## version of it names no superseded_by.
+## writes, and when it still has the development turn limits.
 ##
 ## A chapter whose family shows stage_copy keeps its player words out of its
 ## hashed definition (HASHED_WORDS), unless HASHED_WORDS_KEPT names it.
 ##
 ## The menu, Home, look and sound tables also hold entries that are not
-## registered chapters (the Sleeping Lighthouse @1 and Home). They are pinned
-## below exactly, positions included.
+## registered chapters (the Lighthouse's paid gallery picture and Home). They
+## are pinned below exactly.
 const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -38,7 +37,6 @@ const SoundCues = preload("res://services/sound_cues.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const WaitHints = preload("res://presentation/wait_hints.gd")
 
-const LEGACY_LIGHTHOUSE := "sleeping-lighthouse@1"
 ## The placeholder thumbnail scripts/new_chapter.py gives a new chapter
 ## (scripts/chapter_templates/placeholder-thumbnail.png) and its placeholder text.
 const PLACEHOLDER_THUMBNAIL_SHA256 := "95cdc9db8d5a28b39303e4fc0533f6f97f9a05e1472c967577703b9b704adb67"
@@ -51,14 +49,7 @@ const HASHED_WORDS := ["title", "subtitle", "hint_a", "hint_b"]
 ## Published chapters whose hashed definitions carried words before that rule.
 ## A published definition never changes, so they keep them. Only released
 ## chapters may be here, and only while their definitions still carry words.
-const HASHED_WORDS_KEPT := {
-	"conservatory@1": "published before the rule; its definition hash is pinned by saves, rooms and replays",
-	"long-way-home@1": "published before the rule; its definition hash is pinned by saves, rooms and replays",
-	"long-way-home@2": "published before the rule; its definition hash is pinned by saves, rooms and replays",
-	"turn-of-the-tide@1": "published before the rule; its definition hash is pinned by saves, rooms and replays",
-	"turn-of-the-tide@2": "published before the rule, with @1's words; its definition hash is pinned by saves, rooms and replays",
-}
-const LIGHTHOUSE_STAGES := ["borrowed-light", "missing-piece", "two-promises", "after-the-first-bell", "what-carried-you", "a-welcome-left-on"]
+const HASHED_WORDS_KEPT := {}
 const OTHER_THUMBNAILS := ["sleeping-lighthouse"]
 
 var checks := 0
@@ -118,7 +109,6 @@ func _families() -> void:
 		if family.pinned_rules: _check(load(family.simulation).has_method("pinned_rules"), "Family %s's engine reads pinned rules" % name)
 		for field: String in family.checkpoint_copy:
 			_check(field in ["checkpoint_title", "checkpoint_text"], "Family %s's copy is checkpoint copy only" % name)
-	_same(Families.ROWS["lighthouse-room"].rules, [load("res://core/lighthouse/room_catalog.gd").RULES], "The Lighthouse room family plays its catalog's rules")
 
 ## A water file (presentation/kit/water_bodies.gd) builds from data alone, so
 ## a typo here would fail deep in a build or leave water still: every field is
@@ -198,7 +188,6 @@ func _chapter(key: String, data: Dictionary) -> void:
 	for place: Dictionary in data.keepsakes:
 		_same(_sorted(place.keys()), ["stage_id", "title"], "Keepsake place fields of " + key)
 		_check(place.get("stage_id") in stage_ids, "Keepsake place names a stage of its chapter: %s/%s" % [key, place.get("stage_id")])
-	_check(data.version_of == "" or data.keepsakes.is_empty(), "A version earns its earlier version's places, not its own: " + key)
 	_sounds(key, data, level)
 	_wait_hints(key, data, level)
 	_hashed_words(key, data, family, level)
@@ -363,48 +352,30 @@ func _offering() -> void:
 	for key: String in Index.keys():
 		var data := Index.data(key)
 		_same(key in Golden.GOLDEN_KEYS, data.released, "A released chapter is pinned by the goldens, an unreleased one is not: " + key)
-		var version := int(key.get_slice("@", 1))
-		if data.version_of != "":
-			_check(data.version_of.get_slice("@", 0) == key.get_slice("@", 0) and int(data.version_of.get_slice("@", 1)) < version, "A version is of an earlier version of the same chapter: " + key)
-			_same(bool(data.full_journey), bool(Index.data(data.version_of).get("full_journey", false)), "Every version of a chapter sold as Full Journey says so (full_journey): " + key)
 		if data.shown_after != "":
 			_check(data.shown_after != key.get_slice("@", 0) and Index.keys().any(func(other: String) -> bool: return other.get_slice("@", 0) == data.shown_after), "shown_after names another registered level: " + key)
-		if data.superseded_by != "":
-			_check(data.superseded_by in Index.keys() and data.superseded_by.get_slice("@", 0) == key.get_slice("@", 0) and int(data.superseded_by.get_slice("@", 1)) > version, "A chapter is superseded by a later registered version of itself: " + key)
 		if data.released: _finished(key, data)
 	# home_keepsake_catalog reads UNRELEASED through load(), not a preload.
 	_check(load("res://services/chapter_registry.gd").UNRELEASED is Array, "The registry's UNRELEASED is readable through load()")
 
 ## Fails a released chapter that shows the placeholder thumbnail, has "TODO
-## copy" anywhere in its descriptor or hashed definition, still has the
-## development turn limits, or has an earlier version still offered (no
-## superseded_by).
+## copy" anywhere in its descriptor or hashed definition, or still has the
+## development turn limits.
 func _finished(key: String, data: Dictionary) -> void:
 	_check(FileAccess.get_sha256(data.thumbnail) != PLACEHOLDER_THUMBNAIL_SHA256, "Released chapter %s still shows the placeholder thumbnail %s" % [key, data.thumbnail])
 	var words := JSON.stringify(data) + JSON.stringify(Registry.definition(key))
 	_check(PLACEHOLDER_COPY not in words, "Released chapter %s still has \"%s\" placeholder text" % [key, PLACEHOLDER_COPY])
 	_check(Registry.definition(key).get("turn_limits") != Index.DEVELOPMENT_TURN_LIMITS, "Released chapter %s still has the development turn limits %s: set its turns from play (scripts/chapter_turn_limits.py)" % [key, JSON.stringify(Index.DEVELOPMENT_TURN_LIMITS)])
-	for earlier: String in Index.keys():
-		if earlier.get_slice("@", 0) == key.get_slice("@", 0) and int(earlier.get_slice("@", 1)) < int(key.get_slice("@", 1)):
-			_check(Index.data(earlier).superseded_by != "", "Released chapter %s is offered in place of %s, which names no superseded_by" % [key, earlier])
 
-## Home's entries that are not registered chapters, exactly as before.
+## Home browses released chapters, each on its own solo save, with no places
+## for earlier islands.
 func _home() -> void:
-	_same(Keepsakes.CHAPTERS.find(LEGACY_LIGHTHOUSE), 2, "Home browses the Sleeping Lighthouse @1 third")
-	_check("sleeping-lighthouse@2" not in Keepsakes.CHAPTERS and Keepsakes.ALIASES.get("sleeping-lighthouse@2") == LEGACY_LIGHTHOUSE, "Home browses the Lighthouse @2 under @1")
-	_same(Keepsakes.local_path(LEGACY_LIGHTHOUSE), "user://lighthouse-journey-v3.json", "Keepsake save path of the Lighthouse @1")
-	_same(Keepsakes.local_path("sleeping-lighthouse@2"), "", "The Lighthouse @2 keeps no Home save path of its own")
-	var lighthouse: Array = []
-	for row: Array in Keepsakes.ROWS:
-		if row[0] == LEGACY_LIGHTHOUSE: lighthouse.append(row[1])
 	_check(not Keepsakes.ROWS.any(func(row: Array) -> bool: return row[0] == "earlier"), "Home has no places for the earlier islands")
-	_same(lighthouse, LIGHTHOUSE_STAGES, "The Lighthouse @1's places")
 	for key: String in Keepsakes.CHAPTERS:
-		if key != LEGACY_LIGHTHOUSE: _same(Keepsakes.local_path(key), Index.data(key).local_path, "A browsed chapter's Home save is its solo save: " + key)
+		_same(Keepsakes.local_path(key), Index.data(key).local_path, "A browsed chapter's Home save is its solo save: " + key)
 	_home_keepsakes()
 
-## Each level id has exactly one home_keepsake, on the version nothing
-## supersedes (the offered one, or a new chapter not released yet), with a
+## Each level id has exactly one home_keepsake, with a
 ## builder that loads and builds, a Home island or keepsake isle, an optional
 ## yaw, copy and known sounds.
 func _home_keepsakes() -> void:
@@ -415,7 +386,6 @@ func _home_keepsakes() -> void:
 		if not levels.has(level): levels[level] = []
 		if keepsake.is_empty(): continue
 		levels[level].append(key)
-		_check(not Registry.SUPERSEDED.has(key), "A keepsake lives on the version nothing supersedes: move %s's home_keepsake to %s" % [key, Registry.SUPERSEDED.get(key, "")])
 		var fields := _sorted(keepsake.keys())
 		fields.erase("yaw")
 		_same(fields, ["builder", "copy", "island", "slot", "sounds"], "home_keepsake fields of " + key)
@@ -437,10 +407,7 @@ func _home_keepsakes() -> void:
 ## The other tables' entries that are not registered chapters.
 func _tables() -> void:
 	_same(_sorted(Thumbnails.OTHER_THUMBNAILS.keys()), _sorted(OTHER_THUMBNAILS), "Thumbnails that are not registered chapters")
-	_same(Dressing.OTHER_FILES.keys(), [LEGACY_LIGHTHOUSE], "Dressing that is not a registered chapter's")
-	_same(Dressing.FILES[LEGACY_LIGHTHOUSE].resource_path, "res://content/dressing/sleeping_lighthouse.gd", "Dressing of the Lighthouse @1")
-	_same(IslandWorld.OTHER_STATIC_FOLD_CHAPTERS, [LEGACY_LIGHTHOUSE], "Folded keys that are not registered chapters")
-	_same(SoundCues.BEDS, {LEGACY_LIGHTHOUSE: ["water_far", "shore"], "home": ["birds"]}, "Beds that are not a registered chapter's")
+	_same(SoundCues.BEDS, {"home": ["birds"]}, "Beds that are not a registered chapter's")
 	for key: String in Index.keys():
 		var data := Index.data(key)
 		_same(Thumbnails.path(key), data.thumbnail, "Thumbnail of " + key)

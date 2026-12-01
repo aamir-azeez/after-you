@@ -11,8 +11,7 @@ import { boardKey, boardKeys, developerBest } from "../src/leaderboards/boards";
 import { DEVELOPER_BESTS } from "../src/leaderboards/developer-bests";
 import { JOB_TOKEN_LABEL, deriveJobToken } from "../src/leaderboards/job-token";
 import { compareRuns, holdsFor, strictlyFirst, TOP_PLACES, KEPT_RANKED, MAX_UNCHECKED, MAX_CHECKED, MAX_WAITING_PER_MEMBER, MAX_REPLAY_BYTES, MIN_ACCOUNT_AGE_MS, MIN_PARTNERS } from "../src/leaderboards/rules";
-import { entryId, finishedRun, pairKey, roomRun, runTicks, type LeaderboardRun } from "../src/leaderboards/run";
-import { LEGACY_CHAPTERS } from "../src/v2/legacy-chapters";
+import { entryId, finishedRun, pairKey, roomRun, runTicks, walkRun, type LeaderboardRun } from "../src/leaderboards/run";
 import { eligible, playerStanding, type Standing } from "../src/leaderboards/standing";
 import { VIEW_TTL_MS, cachedView, forgetViews, storeView } from "../src/leaderboards/view-cache";
 import { forgetReplays } from "../src/leaderboards/replays";
@@ -22,18 +21,14 @@ import { countingEnv, meterAllRows, meterRows } from "./meter";
 import { PLATFORM_LINKS_OBJECT } from "../src/platform-links";
 import { noteFullJourney } from "../src/pollen/wallet";
 import { POLLEN_CLIENT, withConfig } from "./config";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
-import { legacyShippedGhost, legacyShippedTicks } from "../src/duels/legacy-shipped-our-run";
 import { blankSide, newGhostRace, type Duel } from "../src/duels/model";
 import { OWNER_ALIAS } from "../src/owner";
+import { relayIslesV3 } from "../src/v2/protocol-journey";
+import { timelineShares } from "../src/v2/open-turns";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 
-// Every board has a developers' best now, so a test that needs the "no best yet"
-// path clears one board's best here; afterEach puts the real values back.
+// No board has a developers' best yet, so every run waits for a person. These tests set the relay board's best to the
+// played run's time (beforeEach), and a test that needs the "no best yet" path clears it; afterEach puts the real values back.
 const bests = vi.hoisted(() => ({ live: {} as Record<string, number | null>, real: {} as Record<string, number | null> }));
 vi.mock("../src/leaderboards/developer-bests", async original => {
   const actual = await original<typeof import("../src/leaderboards/developer-bests")>();
@@ -47,8 +42,11 @@ const OPERATOR = "o".repeat(43);
 type Vars = Record<string, unknown>;
 const ON: Vars = { features: ["LEADERBOARDS"], DISPLAY_NAMES_ENABLED: "true", SAFETY_OPERATOR_TOKEN: OPERATOR };
 const OFF: Vars = { ...ON, features: [] };
-const RELAY_BOARD = "relay-isles@2";
-const RELAY_TICKS = [firstA, firstB, secondA, secondB].reduce((sum, turn) => sum + turn.duration_ticks, 0);
+const RELAY_BOARD = "relay-isles@3";
+/** Each turn's share of the run's one timeline, in play order (v2/open-turns.ts timelineShares), and their sum: the run's time. */
+const relayInitial = () => relayIslesV3.initial() as unknown as Any;
+const RELAY_SHARES = RELAY_STAGES.flatMap(stage => timelineShares([stage.a.duration_ticks, stage.b.duration_ticks]));
+const RELAY_TICKS = RELAY_SHARES.reduce((sum, share) => sum + share, 0);
 const DAY = 86_400_000;
 let address = 0;
 
@@ -71,33 +69,48 @@ type Any = Record<string, unknown>;
 async function rerecord(input: Any): Promise<Any> { const body = { ...input }; delete body.recording_hash; return { ...input, recording_hash: await digest(canonicalJson(body)) }; }
 async function rehash(input: Any): Promise<Any> { const body = { ...input }; delete body.checkpoint_hash; delete body.proof; return { ...input, checkpoint_hash: await digest(canonicalJson(body)) }; }
 /**
- * The Relay fixtures with catch assistance off, every hash and link redone. The
- * server checks structure and hashes, not physics, so it accepts them; only the
- * offline replay (the Godot job) would find they no longer replay.
+ * The Relay Isles chain with catch assistance off, every hash and link redone. The server checks structure and hashes,
+ * not physics, so it accepts them; only the offline replay (the Godot job) would find they no longer replay.
  */
 async function unassistedRelay() {
-  const a1 = await rerecord({ ...firstA, catch_assistance: false });
-  const b1 = await rerecord({ ...firstB, catch_assistance: false, source_recording_hash: a1.recording_hash });
-  const mid = await rehash({ ...middle, a_recording_hash: a1.recording_hash, b_recording_hash: b1.recording_hash, proof: { ...(middle.proof as Any), a: a1, b: b1 } });
-  const a2 = await rerecord({ ...secondA, catch_assistance: false, checkpoint_hash: mid.checkpoint_hash });
-  const b2 = await rerecord({ ...secondB, catch_assistance: false, checkpoint_hash: mid.checkpoint_hash, source_recording_hash: a2.recording_hash });
-  const fin = await rehash({ ...final, previous_checkpoint_hash: mid.checkpoint_hash, a_recording_hash: a2.recording_hash, b_recording_hash: b2.recording_hash, proof: { previous_checkpoint: mid, a: a2, b: b2 } });
-  return { a1, b1, mid, a2, b2, fin };
+  const stages: { a: Any; b: Any; checkpoint: Any }[] = [];
+  let previous = RELAY_STAGES[0].a.checkpoint_hash as string;
+  for (const stage of RELAY_STAGES) {
+    const a = await rerecord({ ...stage.a, catch_assistance: false, checkpoint_hash: previous });
+    const b = await rerecord({ ...stage.b, catch_assistance: false, checkpoint_hash: previous, source_recording_hash: a.recording_hash });
+    const checkpoint = await rehash({ ...stage.checkpoint, previous_checkpoint_hash: previous, turn_hashes: [a.recording_hash, b.recording_hash] });
+    stages.push({ a, b, checkpoint }); previous = checkpoint.checkpoint_hash as string;
+  }
+  return stages;
 }
-/** A Relay room played up to its final turn (catch assistance off unless `assisted`); `last` sends it. */
+/** A phone's own copy of a finished run: each stage's turns nested again under the room's flat checkpoint (WIRE.md section 10). */
+function nest(initial: unknown, stages: readonly { a: unknown; b: unknown; checkpoint: unknown }[]): Any {
+  let nested = initial as Any;
+  for (const stage of stages) nested = { ...(stage.checkpoint as Any), proof: { checkpoint: nested, turns: [stage.a, stage.b] } };
+  return nested;
+}
+/**
+ * A Relay Isles room played up to its final turn (catch assistance off unless `assisted`). `close` sends the final turn,
+ * `post` is a member's phone posting the finished run from its own copy, and `last` does both.
+ */
 async function almostDone(host?: Account, guest?: Account, vars = ON, assisted = false) {
   host ??= await create(); guest ??= await create();
-  const t = assisted ? { a1: firstA, b1: firstB, mid: middle, a2: secondA, b2: secondB, fin: final } : await unassistedRelay();
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), level_id: "relay-isles", level_version: 2, definition_hash: CHAPTERS[0].adapter.key.definition_hash }, vars);
+  const stages = assisted ? RELAY_STAGES : await unassistedRelay();
+  const made = await call("/v2/rooms", "POST", host, { ...RELAY_KEY, idempotency_key: crypto.randomUUID() }, vars);
   expect(made.status).toBe(200);
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }, vars);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, vars);
+  expect(joined.status).toBe(200);
   let room = await joined.json<RoomSnapshotV2>();
-  for (const [who, recording, checkpoint] of [[host, t.a1], [guest, t.b1, t.mid], [guest, t.a2]] as [Account, unknown, unknown?][]) {
+  const final = nest(room.checkpoint, stages);
+  // The host plays each stage's first turn, the guest closes it.
+  for (const [who, recording, checkpoint] of [[host, stages[0].a], [guest, stages[0].b, stages[0].checkpoint], [host, stages[1].a]] as [Account, unknown, unknown?][]) {
     const answer = await submit(room, who, turn(room, recording, checkpoint), vars); expect(answer.status).toBe(200);
     room = (await answer.json<MutationV2>()).room;
   }
-  const body = turn(room, t.b2, t.fin);
-  return { host, guest, room, body, final: t.fin, last: (vars2 = vars, target?: Env) => submit(room, host!, body, vars2, target) };
+  const body = turn(room, stages[1].b, stages[1].checkpoint);
+  const close = (vars2 = vars, target?: Env) => submit(room, guest!, body, vars2, target);
+  const post = (who = host!, vars2 = vars, target?: Env) => call(`/v1/leaderboards/post/${room.room_id}`, "POST", who, { schema_version: 1, checkpoint: final }, vars2, {}, target);
+  return { host, guest, room, body, final, stages, close, post, last: async (vars2 = vars, target?: Env) => { const sent = await close(vars2, target); await post(host, vars2, target); return sent; } };
 }
 /** Makes an account old enough and gives it turns alongside two partners, as its room index would show. */
 async function season(account: Account, partners = 2, ageDays = 8): Promise<void> {
@@ -129,7 +142,7 @@ let serial = 0;
 async function run(ticks: number, finished_ms: number, members: [string, string] = [`a${++serial}`.padEnd(22, "a"), `b${serial}`.padEnd(22, "b")]): Promise<LeaderboardRun & { checkpoint: CheckpointV2 }> {
   const checkpoint = { stage_index: 2, marker: serial } as never as CheckpointV2;
   return { schema_version: 1, board: RELAY_BOARD, entry_id: await entryId(`room${++serial}`.padEnd(22, "z"), 0), pair_key: await pairKey(...members), members, ticks,
-    finished_at: new Date(finished_ms).toISOString(), finished_ms, chapter: { ...CHAPTERS[0].adapter.key }, simulation_version: 8, checkpoint, proof: await encodeProof(checkpoint) };
+    finished_at: new Date(finished_ms).toISOString(), finished_ms, chapter: { ...RELAY_KEY }, simulation_version: 20, checkpoint, proof: await encodeProof(checkpoint) };
 }
 async function rankDirect(entry: LeaderboardRun, best: number | null = 1, owner: string | null = null) {
   const stub = board();
@@ -140,7 +153,7 @@ async function rankDirect(entry: LeaderboardRun, best: number | null = 1, owner:
   return stub.verdicts(RELAY_BOARD, [{ entry_id: entry.entry_id, proof_hash: mine.proof_hash, valid: true, measured_ticks: entry.ticks, reason: "" }], best, 0, owner);
 }
 
-beforeEach(async () => { await forgetViews(boardKeys()); forgetReplays(); });
+beforeEach(async () => { await forgetViews(boardKeys()); forgetReplays(); bests.live[RELAY_BOARD] = RELAY_TICKS; });
 afterEach(async () => { Object.assign(bests.live, bests.real); await reset(); });
 
 describe("leaderboard rules", () => {
@@ -158,8 +171,8 @@ describe("leaderboard rules", () => {
   it("has one board per chapter version and a developers' best slot for each", () => {
     expect(new Set(boardKeys()).size).toBe(boardKeys().length);
     expect(Object.keys(DEVELOPER_BESTS).sort()).toEqual([...boardKeys()].sort());
-    for (const row of CHAPTERS) expect(boardKeys().includes(boardKey(row.adapter.key)), boardKey(row.adapter.key)).toBe(row.flag === "");
-    for (const key of boardKeys()) expect(developerBest(key)).toBe(bests.real[key]);
+    expect([...boardKeys()].sort()).toEqual(CHAPTERS.map(row => boardKey(row.adapter.key)).sort());
+    for (const key of boardKeys()) expect(developerBest(key), key).toBe(key === RELAY_BOARD ? RELAY_TICKS : bests.real[key]);
     bests.live[RELAY_BOARD] = null;
     expect(developerBest(RELAY_BOARD)).toBeNull();
   });
@@ -172,23 +185,23 @@ describe("leaderboard rules", () => {
     expect(eligible(null, now)).toBe(false);
   });
   it("times a whole unassisted run and refuses an assisted or partial one", async () => {
-    const { fin, mid } = await unassistedRelay();
-    expect(runTicks(fin as never, 2)).toEqual({ ticks: RELAY_TICKS, simulation_version: firstA.simulation_version });
-    expect(runTicks(mid as never, 2)).toBeNull();
+    const stages = await unassistedRelay(), fin = nest(relayInitial(), stages);
+    expect(runTicks(fin as never, 2)).toEqual({ ticks: RELAY_TICKS, simulation_version: RELAY_STAGES[0].a.simulation_version });
+    expect(walkRun(fin as never)?.turns).toEqual(RELAY_SHARES);
+    expect(runTicks((fin.proof as { checkpoint: unknown }).checkpoint as never, 2)).toBeNull();
     // The fixtures as recorded had catch assistance on, which never ranks.
-    expect(runTicks(final as never, 2)).toBeNull();
-    const assisted = structuredClone(fin) as { proof: { b: { catch_assistance: boolean } } };
-    assisted.proof.b.catch_assistance = true;
+    expect(runTicks(nest(relayInitial(), RELAY_STAGES) as never, 2)).toBeNull();
+    const assisted = structuredClone(fin) as { proof: { turns: { catch_assistance: boolean }[] } };
+    assisted.proof.turns[1].catch_assistance = true;
     expect(runTicks(assisted as never, 2)).toBeNull();
   });
-  it("takes a run on its chapter's current definition only, never one an older app plays on the published one before it", async () => {
-    const { fin } = await unassistedRelay();
-    const legacy = LEGACY_CHAPTERS.find(entry => entry.key.level_id === "high-and-low" && entry.key.level_version === 1)!;
-    const current = CHAPTERS.find(row => row.adapter.key.level_id === "high-and-low" && row.adapter.key.level_version === 1)!.adapter;
-    const room = { active_role: "complete", room_id: "r".repeat(22), branch: 0, host_id: "a".repeat(22), guest_id: "b".repeat(22), level_id: "high-and-low", level_version: 1, checkpoint: fin, updated_at: "2026-11-20T00:00:00Z" };
-    // On a fresh board named by the definition (boards.ts boardKey); older apps keep reading high-and-low@1.
-    expect((await roomRun({ ...room, definition_hash: current.key.definition_hash } as never))?.board).toBe(`high-and-low-${current.key.definition_hash.slice(0, 8)}@1`);
-    expect(await roomRun({ ...room, definition_hash: legacy.key.definition_hash } as never)).toBeNull();
+  it("takes an open turns run only as a phone posts it, on its chapter's board", async () => {
+    const fin = nest(relayInitial(), await unassistedRelay());
+    const room = { active_role: "complete", room_id: "r".repeat(22), branch: 0, host_id: "a".repeat(22), guest_id: "b".repeat(22), ...RELAY_KEY, checkpoint: fin, updated_at: "2026-11-20T00:00:00Z" };
+    expect((await roomRun(room as never, undefined, undefined, true))?.board).toBe(RELAY_BOARD);
+    // An open turns room never posts a run from a turn (v2/room.ts postedRun does).
+    expect(await roomRun(room as never)).toBeNull();
+    expect(await roomRun({ ...room, level_version: 2 } as never, undefined, undefined, true)).toBeNull();
   });
 });
 
@@ -233,7 +246,8 @@ describe("posting finished runs", () => {
   it("answers a retried final turn as known, so the run is posted once", async () => {
     const played = await almostDone();
     expect((await played.last()).status).toBe(200);
-    expect((await submit(played.room, played.host, played.body)).status).toBe(200);
+    expect((await played.close()).status).toBe(200);
+    expect((await played.post()).status).toBe(200);
     expect((await view()).checking).toHaveLength(1);
   });
   it("posts nothing for a run with catch assistance on", async () => {
@@ -772,7 +786,7 @@ describe("kept replays", () => {
     for (const secret of [host.player_id, guest.player_id, room.room_id, await pairKey(host.player_id, guest.player_id), host.device_token]) expect(text).not.toContain(secret);
     expect(Object.keys(answer).sort()).toEqual(["board", "body", "byte_length", "digest", "entry_id", "finished_on", "gold_leaf", "names", "rank", "schema_version", "ticks"]);
     expect(answer).toMatchObject({ schema_version: 1, board: RELAY_BOARD, entry_id: id, rank: 1, ticks: RELAY_TICKS, names: null });
-    expect(await decoded(answer)).toEqual((await unassistedRelay()).fin);
+    expect(await decoded(answer)).toEqual(nest(relayInitial(), await unassistedRelay()));
     const warm = countingEnv(configured(ON));
     expect((await call(replayPath(id), "GET", undefined, undefined, ON, {}, warm.env)).status).toBe(200);
     expect(warm.calls).toEqual([]);
@@ -816,7 +830,7 @@ describe("kept replays", () => {
     expect((await call(replayPath(eleventh.entry_id))).status).toBe(404);
     expect((await call(replayPath(runs[0].entry_id))).status).toBe(200);
     expect((await call(replayPath("0".repeat(32)))).status).toBe(404);
-    expect((await call(replayPath(runs[0].entry_id, "first-steps@1"))).status).toBe(404);
+    expect((await call(replayPath(runs[0].entry_id, "first-steps@2"))).status).toBe(404);
     expect((await call(replayPath(runs[0].entry_id, "relay-isles@9"))).status).not.toBe(200);
     const off = countingEnv(configured(OFF));
     expect((await call(replayPath(runs[0].entry_id), "GET", undefined, undefined, OFF, {}, off.env)).status).not.toBe(200);
@@ -828,13 +842,12 @@ describe("finishedRun", () => {
   it("names a run as the phone does (game/tests/test_leaderboard_screen.gd pins the same id)", async () => {
     expect(await entryId("A".repeat(22), 3)).toBe("950c0a948aa0ab431b848fba650fa348");
   });
-  it("needs the receipt to be the room's latest change and a second player", async () => {
+  it("never takes a run from a turn of an open turns room, which a phone posts instead", async () => {
     const played = await almostDone();
-    const answer = await (await played.last()).json<MutationV2>();
-    expect(await finishedRun(answer, undefined)).toMatchObject({ board: RELAY_BOARD, ticks: RELAY_TICKS });
-    expect(await finishedRun(answer, { schema_version: 2 })).toBeNull();
-    expect(await finishedRun({ ...answer, room: { ...answer.room, revision: answer.room.revision + 1 } }, undefined)).toBeNull();
-    expect(await finishedRun({ ...answer, room: { ...answer.room, guest_id: null } }, undefined)).toBeNull();
+    const answer = await (await played.close()).json<MutationV2>();
+    expect(await finishedRun(answer, undefined)).toBeNull();
+    expect(await roomRun({ ...answer.room, checkpoint: played.final } as never, undefined, undefined, true)).toMatchObject({ board: RELAY_BOARD, ticks: RELAY_TICKS });
+    expect(await roomRun({ ...answer.room, checkpoint: played.final, guest_id: null } as never, undefined, undefined, true)).toBeNull();
   });
 });
 
@@ -874,25 +887,29 @@ describe("looks on rows (art 01)", () => {
   const storedMembers = () => runInDurableObject(board(), async (_, ctx) =>
     ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_entries").toArray().map(row => (JSON.parse(row.data) as { members: { look?: unknown }[] }).members));
 
-  it("stores both looks with the run at submit, on the request it already makes, and keeps them out of the reply", async () => {
+  it("stores both looks with the run at its post, on the request it already makes, and keeps them out of the reply", async () => {
     const { played } = await dressedPair();
     const meter = countingEnv(configured(LOOKS));
     // The phone asks for every beside field, so the reply is the one that carries the most.
     const everything = { "X-AfterYou-Looks": "1", "X-AfterYou-Display-Names": "1", "X-AfterYou-End-Reactions": "1", "X-AfterYou-Run-Reactions": "1", "X-AfterYou-Pollen": "1", ...POLLEN_CLIENT };
-    const send = () => call(`/v2/rooms/${played.room.room_id}/turns`, "POST", played.host, played.body, LOOKS, everything, meter.env);
-    const { value: answer, rows } = await meterRows({ board: board() }, send);
+    const send = () => call(`/v2/rooms/${played.room.room_id}/turns`, "POST", played.guest, played.body, LOOKS, everything, meter.env);
+    const answer = await send();
     expect(answer.status).toBe(200);
     const reply = await answer.json<Record<string, unknown>>();
-    expect(reply.partner_look).toEqual(DAISY);
+    expect(reply.partner_look).toEqual(HAT);
     expect(reply.pollen).toBeDefined();
     expect(JSON.stringify(reply)).not.toContain("board_looks");
-    // A retried final turn (same key) answers the same way and the board knows the run already.
-    const retried = await send();
-    expect(retried.status).toBe(200);
-    expect(await retried.text()).not.toContain("board_looks");
+    // The final turn posts nothing: the phone's own post does, on one board request.
+    expect(meter.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual([]);
+    const posting = countingEnv(configured(LOOKS));
+    const { value: posted, rows } = await meterRows({ board: board() }, () => played.post(played.host, LOOKS, posting.env));
+    expect(await posted.json()).toEqual({ schema_version: 1, status: "posted" });
     expect((await board().view(RELAY_BOARD)).checking).toHaveLength(1);
-    // The retry finds its run in the board the first post cached (submit.ts postRun), so it asks the board nothing.
-    expect(meter.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual(["LEADERBOARD_BOARDS.submit"]);
+    // A retried post finds its run in the board the first post cached (submit.ts postRun), so it asks the board nothing.
+    const retry = countingEnv(configured(LOOKS));
+    expect(await (await played.post(played.host, LOOKS, retry.env)).json()).toEqual({ schema_version: 1, status: "posted" });
+    expect(retry.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual([]);
+    expect(posting.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual(["LEADERBOARD_BOARDS.submit"]);
     // Host first, as `members` and `names`.
     const [members] = await storedMembers();
     expect(members.map(member => member.look)).toEqual([HAT, DAISY]);
@@ -902,7 +919,7 @@ describe("looks on rows (art 01)", () => {
     const { rows: plainRows } = await meterRows({ board: board() }, () => plain.played.last(NO_LOOKS));
     expect(rows.board.written).toBe(plainRows.board.written);
     expect((await storedMembers())[0].map(member => member.look)).toEqual([undefined, undefined]);
-    console.log(`final turn with looks and its retry: ${meter.calls.length} DO requests (${meter.calls.join(", ")}); board rows written ${rows.board.written} with looks, ${plainRows.board.written} without`);
+    console.log(`post with looks: ${posting.calls.length} DO requests (${posting.calls.join(", ")}); board rows written ${rows.board.written} with looks, ${plainRows.board.written} without`);
   });
   it("keeps both looks on a run posted after its pair linked their platform accounts", async () => {
     const RULE: Vars = { ...LOOKS, features: [...(LOOKS.features as string[]), "LEADERBOARD_REQUIRE_PLATFORM"] };
@@ -911,7 +928,7 @@ describe("looks on rows (art 01)", () => {
     expect((await view(RELAY_BOARD, RULE)).checking).toEqual([]);
     const links = env.PLATFORM_LINKS.getByName(PLATFORM_LINKS_OBJECT);
     await links.link("play_games", "1".repeat(64), host.player_id, false); await links.link("play_games", "2".repeat(64), guest.player_id, false);
-    const posted = await call("/v1/leaderboards/post", "POST", guest, { schema_version: 1, room_id: played.room.room_id }, RULE);
+    const posted = await played.post(guest, RULE);
     expect(await posted.json()).toEqual({ schema_version: 1, status: "posted" });
     expect((await storedMembers())[0].map(member => member.look)).toEqual([HAT, DAISY]);
   });
@@ -974,10 +991,10 @@ describe("looks on rows (art 01)", () => {
     });
     expect((await board().view(RELAY_BOARD)).top[0].looks).toEqual([{}, DAISY]);
     const played = await almostDone();
-    const answer = await (await played.last()).json<MutationV2>();
-    expect((await finishedRun(answer, undefined, [DAISY]))?.looks).toBeUndefined();
-    expect((await finishedRun(answer, undefined))?.looks).toBeUndefined();
-    expect((await finishedRun(answer, undefined, [HAT, DAISY]))?.looks).toEqual([HAT, DAISY]);
+    const finished = { ...(await (await played.close()).json<MutationV2>()).room, checkpoint: played.final } as never;
+    expect((await roomRun(finished, [DAISY], undefined, true))?.looks).toBeUndefined();
+    expect((await roomRun(finished, undefined, undefined, true))?.looks).toBeUndefined();
+    expect((await roomRun(finished, [HAT, DAISY], undefined, true))?.looks).toEqual([HAT, DAISY]);
   });
 });
 
@@ -1004,7 +1021,7 @@ describe("the platform rule (LEADERBOARD_REQUIRE_PLATFORM)", () => {
   const link = async (account: Account) => {
     expect((await links().link("play_games", (++external).toString(16).padStart(64, "0"), account.player_id, false)).status).toBe("linked");
   };
-  const repost = (account: Account, roomId: string, vars = PLATFORM, target?: Env) => call("/v1/leaderboards/post", "POST", account, { schema_version: 1, room_id: roomId }, vars, {}, target);
+  const repost = (played: Awaited<ReturnType<typeof almostDone>>, account: Account, vars = PLATFORM, target?: Env) => played.post(account, vars, target);
 
   it("keeps a run off the board while either player has no platform link, for one read and no row written", async () => {
     for (const linked of [[], ["host"], ["guest"]]) {
@@ -1038,44 +1055,45 @@ describe("the platform rule (LEADERBOARD_REQUIRE_PLATFORM)", () => {
     expect(await capability(ON)).not.toHaveProperty("leaderboards_platform_required");
     expect(await capability(PLATFORM)).toMatchObject({ leaderboards_version: 1, leaderboards_platform_required: 1 });
     expect(await capability({ ...ON, features: ["LEADERBOARD_REQUIRE_PLATFORM"] })).not.toHaveProperty("leaderboards_version");
-    // The post route is there only while the rule is.
-    expect((await repost(played.host, played.room.room_id, ON)).status).toBe(404);
+    // The room id post route is there only while the rule is.
+    expect((await call("/v1/leaderboards/post", "POST", played.host, { schema_version: 1, room_id: played.room.room_id }, ON)).status).toBe(404);
   });
   it("posts the room's run once both have linked since it finished, from either member, and says who is missing until then", async () => {
     const played = await almostDone(undefined, undefined, PLATFORM);
     expect((await played.last(PLATFORM)).status).toBe(200);
     const id = await entryId(played.room.room_id, played.room.branch);
-    expect(await (await repost(played.guest, played.room.room_id)).json()).toEqual({ schema_version: 1, status: "platform_required", you: false, partner: false });
+    expect(await (await repost(played, played.guest)).json()).toEqual({ schema_version: 1, status: "platform_required", you: false, partner: false });
     await link(played.host);
-    expect(await (await repost(played.guest, played.room.room_id)).json()).toEqual({ schema_version: 1, status: "platform_required", you: false, partner: true });
-    expect(await (await repost(played.host, played.room.room_id)).json()).toEqual({ schema_version: 1, status: "platform_required", you: true, partner: false });
+    expect(await (await repost(played, played.guest)).json()).toEqual({ schema_version: 1, status: "platform_required", you: false, partner: true });
+    expect(await (await repost(played, played.host)).json()).toEqual({ schema_version: 1, status: "platform_required", you: true, partner: false });
     expect((await view(RELAY_BOARD, PLATFORM)).checking).toEqual([]);
     await link(played.guest);
     const meter = countingEnv(configured(PLATFORM));
-    expect(await (await repost(played.guest, played.room.room_id, PLATFORM, meter.env)).json()).toEqual({ schema_version: 1, status: "posted" });
+    expect(await (await repost(played, played.guest, PLATFORM, meter.env)).json()).toEqual({ schema_version: 1, status: "posted" });
     console.log(`posting a room's run after linking: ${meter.calls.join(", ")}`);
-    expect(meter.calls.filter(name => !name.startsWith("PLAYERS."))).toEqual(["ROOMS_V2.boardSnapshot", "PLATFORM_LINKS.accountsAmong", "LEADERBOARD_BOARDS.submit"]);
+    expect(meter.calls.filter(name => !name.startsWith("PLAYERS."))).toEqual(["ROOMS_V2.postedRun", "PLATFORM_LINKS.accountsAmong", "LEADERBOARD_BOARDS.submit"]);
     expect((await view(RELAY_BOARD, PLATFORM)).checking).toEqual([id]);
     // Its time and finish are the room's final turn: the job checks it as any other.
     const { entries } = await runJob();
     expect(entries.map(entry => [entry.entry_id, entry.ticks])).toEqual([[id, RELAY_TICKS]]);
     // Again, from the other member: already there, and the cached board says so with no board request.
     const again = countingEnv(configured(PLATFORM));
-    expect(await (await repost(played.host, played.room.room_id, PLATFORM, again.env)).json()).toEqual({ schema_version: 1, status: "posted" });
+    expect(await (await repost(played, played.host, PLATFORM, again.env)).json()).toEqual({ schema_version: 1, status: "posted" });
     expect(again.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual([]);
     expect((await view(RELAY_BOARD, PLATFORM)).checking).toEqual([id]);
   });
   it("posts nothing for a room that is not a finished run, an assisted one, or someone else's", async () => {
     const played = await almostDone(undefined, undefined, PLATFORM);
     await link(played.host); await link(played.guest);
-    expect(await (await repost(played.host, played.room.room_id)).json()).toEqual({ schema_version: 1, status: "not_postable" });
+    // Before its final turn the room is no finished run.
+    expect(await (await repost(played, played.host)).json()).toEqual({ schema_version: 1, status: "not_postable" });
     const assisted = await almostDone(undefined, undefined, PLATFORM, true);
     expect((await assisted.last(PLATFORM)).status).toBe(200);
     await link(assisted.host); await link(assisted.guest);
-    expect(await (await repost(assisted.host, assisted.room.room_id)).json()).toEqual({ schema_version: 1, status: "not_postable" });
+    expect(await (await repost(assisted, assisted.host)).json()).toEqual({ schema_version: 1, status: "not_postable" });
     expect((await played.last(PLATFORM)).status).toBe(200);
     const stranger = await create();
-    expect((await repost(stranger, played.room.room_id)).status).toBe(404);
+    expect((await repost(played, stranger)).status).toBe(404);
     expect((await call("/v1/leaderboards/post", "POST", played.host, { schema_version: 1, room_id: "nope" }, PLATFORM)).status).toBe(400);
     expect((await call("/v1/leaderboards/post", "GET", played.host, undefined, PLATFORM)).status).toBe(405);
   });
@@ -1155,11 +1173,11 @@ describe("Our run", () => {
   const OWNER = "o".repeat(22);
   const partner = (letter: string): [string, string] => [OWNER, letter.repeat(22)];
   const ourRows = () => runInDurableObject(board(), async (_, ctx) => ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM lb_our_run").one().n);
-  // The race the Worker hands the board: an older app's carries the run it shipped, which an app that plays Our run never races.
-  const ghostRace = (duelId = "d".repeat(32), plays = true) => board().duelCreate(newGhostRace({ duel_id: duelId, board: RELAY_BOARD, chapter: { ...CHAPTERS[0].adapter.key }, steps: 4, starter: "x".repeat(22),
-    a: blankSide(["x".repeat(22), "y".repeat(22)], "k".repeat(64)), ghost: legacyShippedGhost(RELAY_BOARD, 4)! }, Date.now()), plays);
-  // Slower than the run older apps shipped (legacyShippedTicks): the owner's first run is Our run whatever its time.
-  const T = legacyShippedTicks(RELAY_BOARD)! + 100;
+  // The race the Worker hands the board: it races the run the board keeps, whatever ghost the request names.
+  const ghostRace = (duelId = "d".repeat(32)) => board().duelCreate(newGhostRace({ duel_id: duelId, board: RELAY_BOARD, chapter: { ...RELAY_KEY }, steps: 4, starter: "x".repeat(22),
+    a: blankSide(["x".repeat(22), "y".repeat(22)], "k".repeat(64)), ghost: { source: "developer", entry_id: null, rank: null, ticks: 0, names: null } }, Date.now()));
+  // The owner's first run is Our run whatever its time.
+  const T = 400;
 
   it("is the owner pair's first checked run, whatever its time, and only a faster owner run replaces it", async () => {
     expect((await board().view(RELAY_BOARD)).our_run).toBeUndefined();
@@ -1189,7 +1207,7 @@ describe("Our run", () => {
     console.log(`Our run kept with a checked run: ${rows.board.read} rows read, ${rows.board.written} written in all for the post, account check and verdict`);
   });
 
-  it("enters a full board for the check, keeps its replay after the run misses the top 10, and is the only Our run an app that plays it races", async () => {
+  it("enters a full board for the check, keeps its replay after the run misses the top 10, and is the run a race against it takes", async () => {
     for (let index = 0; index < TOP_PLACES; index++) await rankDirect(await run(100 + index, 1000 + index));
     const owners = await run(300, 9000, partner("p"));
     expect((await rankDirect(owners, 1, OWNER)).ranked).toEqual([]);
@@ -1202,15 +1220,12 @@ describe("Our run", () => {
     expect(served.status).toBe(200);
     expect(await served.json()).toMatchObject({ entry_id: owners.entry_id, rank: null, ticks: 300, names: null, gold_leaf: false, digest: hash });
     // The duel lobby's race list and a new race against Our run take its time; a retried create keeps the race as made.
-    // Only for an app that plays it: an older app keeps the run it shipped (LEGACY), so its own copy still plays.
     const reader = await create(), duels = { ...ON, features: ["LEADERBOARDS", "DUELS"] };
-    const listed = async (headers: Record<string, string>) => ((await (await call("/v1/duels/ghosts", "GET", reader, undefined, duels, headers)).json()) as { boards: { board: string; developer: number | null }[] }).boards.find(item => item.board === RELAY_BOARD)!.developer;
-    expect(await listed({ "X-AfterYou-Our-Run": "1" })).toBe(300);
-    expect(await listed({})).toBe(legacyShippedTicks(RELAY_BOARD));
+    const listed = async () => ((await (await call("/v1/duels/ghosts", "GET", reader, undefined, duels)).json()) as { boards: { board: string; developer: number | null }[] }).boards.find(item => item.board === RELAY_BOARD)!.developer;
+    expect(await listed()).toBe(300);
     const raced = (await ghostRace()) as Duel;
     expect(raced.ghost).toEqual({ source: "developer", entry_id: owners.entry_id, rank: null, ticks: 300, names: null, replay_hash: hash, looks: [{}, {}] });
     expect(((await ghostRace()) as Duel).ghost).toEqual(raced.ghost);
-    expect(((await ghostRace("e".repeat(32), false)) as Duel).ghost).toEqual(legacyShippedGhost(RELAY_BOARD, 4));
   });
 
   it("takes the owner's played run, named by CONFIG's alias, with its time after each turn from its replay", async () => {
@@ -1226,7 +1241,7 @@ describe("Our run", () => {
     const verdicts = entries.map(entry => ({ board: entry.board, entry_id: entry.entry_id, proof_hash: entry.proof_hash, valid: true, measured_ticks: entry.ticks, reason: "" }));
     expect((await operator("verdicts", { schema_version: 1, verdicts }, await deriveJobToken(OPERATOR), owned)).status).toBe(200);
     expect((await view(RELAY_BOARD, owned)).our_run).toMatchObject({ entry_id: entries[0].entry_id, ticks: RELAY_TICKS });
-    expect(((await ghostRace()) as Duel).ghost!.splits).toEqual([140, 280, 430, RELAY_TICKS]);
+    expect(((await ghostRace()) as Duel).ghost!.splits).toEqual(RELAY_SHARES.map((_, index) => RELAY_SHARES.slice(0, index + 1).reduce((sum, share) => sum + share, 0)));
   });
 
   it("shows the pair's looks, and their names only while both show them on boards, on the board, its replay and the race", async () => {
@@ -1253,7 +1268,6 @@ describe("Our run", () => {
     expect((await board().view(RELAY_BOARD)).our_run).toBeUndefined();
     expect(await ourRows()).toBe(0);
     expect(await ghostRace()).toBe("ghost_not_found");
-    expect(((await ghostRace("e".repeat(32), false)) as Duel).ghost).toEqual(legacyShippedGhost(RELAY_BOARD, 4));
     const again = await run(T - 10, 2000, partner("q"));
     await rankDirect(again, 1, OWNER);
     expect((await board().view(RELAY_BOARD)).our_run?.entry_id).toBe(again.entry_id);

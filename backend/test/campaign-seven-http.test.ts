@@ -4,60 +4,9 @@ vi.mock("../src/v2/campaign-production", () => ({
   campaignProductionEnabled: () => true, requireCampaignProduction: () => {}
 }));
 
-import c0_0 from "../../game/tests/fixtures/first_steps/cumulative-lift-a.json";
-import c0_1 from "../../game/tests/fixtures/first_steps/cumulative-lift-b.json";
-import c0_2 from "../../game/tests/fixtures/first_steps/cumulative-lift-checkpoint.json";
-import c0_3 from "../../game/tests/fixtures/first_steps/cumulative-garden-a.json";
-import c0_4 from "../../game/tests/fixtures/first_steps/cumulative-garden-b.json";
-import c0_5 from "../../game/tests/fixtures/first_steps/cumulative-garden-checkpoint.json";
-import c1_0 from "../../game/tests/fixtures/v2/relay-a.json";
-import c1_1 from "../../game/tests/fixtures/v2/relay-b.json";
-import c1_2 from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import c1_3 from "../../game/tests/fixtures/v2/garden-a.json";
-import c1_4 from "../../game/tests/fixtures/v2/garden-b.json";
-import c1_5 from "../../game/tests/fixtures/v2/final-checkpoint.json";
-import c2_0 from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import c2_1 from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import c2_2 from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import c2_3 from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import c2_4 from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import c2_5 from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
-import c3_0 from "./fixtures/published-runs/cooperative/weight-of-a-friend-a.json";
-import c3_1 from "./fixtures/published-runs/cooperative/weight-of-a-friend-b.json";
-import c3_2 from "./fixtures/published-runs/cooperative/weight-of-a-friend-checkpoint.json";
-import c3_3 from "./fixtures/published-runs/cooperative/bring-it-home-a.json";
-import c3_4 from "./fixtures/published-runs/cooperative/bring-it-home-b.json";
-import c3_5 from "./fixtures/published-runs/cooperative/rolling-home-final-checkpoint.json";
-import c4_0 from "./fixtures/published-runs/cooperative/open-the-house-a.json";
-import c4_1 from "./fixtures/published-runs/cooperative/open-the-house-b.json";
-import c4_2 from "./fixtures/published-runs/cooperative/open-the-house-checkpoint.json";
-import c4_3 from "./fixtures/published-runs/cooperative/the-room-below-a.json";
-import c4_4 from "./fixtures/published-runs/cooperative/the-room-below-b.json";
-import c4_5 from "./fixtures/published-runs/cooperative/a-house-for-two-final-checkpoint.json";
-import c5_0 from "./fixtures/published-runs/journey/a-light-above-a.json";
-import c5_1 from "./fixtures/published-runs/journey/a-light-above-b.json";
-import c5_2 from "./fixtures/published-runs/journey/a-light-above-checkpoint.json";
-import c5_3 from "./fixtures/published-runs/journey/the-way-light-returns-a.json";
-import c5_4 from "./fixtures/published-runs/journey/the-way-light-returns-b.json";
-import c5_5 from "./fixtures/published-runs/journey/conservatory-final-checkpoint.json";
-import c6_0 from "./fixtures/published-runs/journey/the-path-you-leave-a.json";
-import c6_1 from "./fixtures/published-runs/journey/the-path-you-leave-b.json";
-import c6_2 from "./fixtures/published-runs/journey/the-path-you-leave-checkpoint.json";
-import c6_3 from "./fixtures/published-runs/journey/a-place-beside-you-a.json";
-import c6_4 from "./fixtures/published-runs/journey/a-place-beside-you-b.json";
-import c6_5 from "./fixtures/published-runs/journey/long-way-home-final-checkpoint.json";
-import nativeFirstSteps from "../../game/tests/fixtures/comfort8/first-steps.json";
-import shippedStory from "../../game/content/campaigns/a-place-for-two-v1.json";
+import { JOIN_VERSIONS, STORY_PROOFS } from "./campaign-chains";
 
-const proofs = [
-  [c0_0, c0_1, c0_2, c0_3, c0_4, c0_5],
-  [c1_0, c1_1, c1_2, c1_3, c1_4, c1_5],
-  [c2_0, c2_1, c2_2, c2_3, c2_4, c2_5],
-  [c3_0, c3_1, c3_2, c3_3, c3_4, c3_5],
-  [c4_0, c4_1, c4_2, c4_3, c4_4, c4_5],
-  [c5_0, c5_1, c5_2, c5_3, c5_4, c5_5],
-  [c6_0, c6_1, c6_2, c6_3, c6_4, c6_5]
-] as const;
+const proofs = STORY_PROOFS;
 
 import { env } from "cloudflare:workers";
 import { reset, evictDurableObject, runDurableObjectAlarm } from "cloudflare:test";
@@ -125,7 +74,7 @@ async function anchorRows() {
 beforeEach(async () => {
   await reset(); H = randomToken(16); G = randomToken(16); R = (await digest("v2:" + I)).slice(0, 22);
   device = await digest(T); address = 0; invite = I; entitlementReads = 0; targetInitializations.clear();
-  const chapters = proofs.map(([a]) => ({ level_id: a.level_id, level_version: a.level_version,
+  const chapters = proofs.map(([{ a }]) => ({ level_id: a.level_id, level_version: a.level_version,
     definition_hash: a.definition_hash, simulation_version: a.simulation_version, premium: chapter(a).premium }));
   const body = { schema_version: 1 as const, campaign_id: "fixture-seven-adapters", campaign_version: 1, chapters,
     story: { story_id: "fixture-seven-story", story_version: 1, content_hash: "7".repeat(64) } };
@@ -163,18 +112,13 @@ afterEach(async () => {
   catalog.definition = null; await reset();
 });
 
-async function firstStoryPair(simulation: 5 | 8 = 8, onlyA = false) {
-  if (simulation === 8) {
-    catalog.definition = structuredClone(shippedStory.definition) as CampaignDefinition;
-    key = { campaign_id: catalog.definition.campaign_id, campaign_version: catalog.definition.campaign_version,
-      definition_hash: catalog.definition.definition_hash };
-  }
+async function firstStoryPair(onlyA = false) {
   await response(await call("/v2/campaigns", "POST", { schema_version: 1, idempotency_key: "alarm-create-0001", campaign_key: key }), 201);
   await response(await call("/v2/campaigns/join", "POST", { schema_version: 2, idempotency_key: "alarm-join-000001",
-    campaign_key: key, invite_code: I, supported_simulation_versions: [2, 5, 6, 7, 8] }, G));
+    campaign_key: key, invite_code: I, supported_simulation_versions: JOIN_VERSIONS }, G));
   let room = await response<RoomSnapshotV2>(await call(`/v2/rooms/${R}`));
-  expect(room.simulation_version).toBe(simulation);
-  const first = simulation === 8 ? nativeFirstSteps.pairs[0] : { a: c0_0, b: c0_1, checkpoint: c0_2 };
+  expect(room.simulation_version ?? chapter(room).simulation_version).toBe(catalog.definition!.chapters[0].simulation_version);
+  const first = proofs[0][0];
   for (const [recording, checkpoint] of [[first.a, null], [first.b, first.checkpoint]] as const) {
     room = (await response<MutationV2>(await call(`/v2/rooms/${R}/turns`, "POST", {
       base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording,
@@ -198,7 +142,7 @@ async function requestRedo(index = 0) {
 function acceptBody(view: RedoView): CampaignRedoAccept {
   return { schema_version: 1, binding: view.binding, source: view.redo.source!, request_id: view.redo.request!.request_id, idempotency_key: crypto.randomUUID() };
 }
-async function play(room: RoomSnapshotV2, recording: { player_slot: string }, checkpoint?: unknown) {
+async function play(room: RoomSnapshotV2, recording: Record<string, any>, checkpoint?: unknown) {
   return (await response<MutationV2>(await call(`/v2/rooms/${room.room_id}/turns`, "POST", {
     base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording,
     ...(checkpoint ? { checkpoint } : {}) }, recording.player_slot === "p0" ? H : G))).room;
@@ -219,33 +163,33 @@ async function redoInventory(id = R) {
   }));
 }
 
-it("redo keeps rules8 history, uses the reversed stage author, and recovers while writes are paused", async () => {
+it("redo keeps the completed history, offers the stage author, and recovers while writes are paused", async () => {
   flags.NOTIFICATIONS_ENABLED = "true"; await configure();
-  const middle = await firstStoryPair(), room = await play(middle, nativeFirstSteps.pairs[1].a);
+  const middle = await firstStoryPair(), room = await play(middle, proofs[0][1].a);
   const requested = await requestRedo(), body = acceptBody(requested), before = await redoInventory(), parent = await anchorRows();
-  expect(body.source).toMatchObject({ first_player_id: G, second_player_id: H, stage_index: 1 });
-  expect(await response(await call(redoPath(), "POST", { schema_version: 1, binding: requested.binding, action: "request", source: body.source }, H))).toEqual(requested);
-  await response(await call(redoPath() + "/accept", "POST", body, H), 409);
-  const accepted = await response(await call(redoPath() + "/accept", "POST", body, G));
+  expect(body.source).toMatchObject({ first_player_id: H, second_player_id: G, stage_index: 1 });
+  expect(await response(await call(redoPath(), "POST", { schema_version: 1, binding: requested.binding, action: "request", source: body.source }, G))).toEqual(requested);
+  await response(await call(redoPath() + "/accept", "POST", body, G), 409);
+  const accepted = await response(await call(redoPath() + "/accept", "POST", body, H));
   expect(accepted).toMatchObject({ schema_version: 1, binding: requested.binding, receipt: { operation: "fork", accepted_revision: room.revision + 1,
     branch: room.branch + 1, stage_index: 1, checkpoint_hash: room.checkpoint.checkpoint_hash, turn_id: null, pair_id: null } });
   expect(Object.keys(accepted as object).sort()).toEqual(["binding", "receipt", "schema_version"]);
   expect(await redoInventory()).toEqual(before); expect(before.notifications).toEqual([[], []]); expect(before.alarm).toBeNull();
   expect(await anchorRows()).toEqual(parent);
   const current = await response<RoomSnapshotV2>(await call(`/v2/rooms/${R}`));
-  expect(current).toMatchObject({ active_role: "a", a_turn_id: null, branch: 1, stage_index: 1 });
+  expect(current).toMatchObject({ a_turn_id: null, branch: 1, stage_index: 1 });
   expect(current.completed_pair_ids).toEqual(middle.completed_pair_ids); expect(current.checkpoint).toEqual(middle.checkpoint);
   await evictDurableObject(env.ROOMS_V2.getByName(R));
   flags.CAMPAIGN_MUTATIONS_ENABLED = "false"; await configure();
   expect(await response(await call("/v2/capabilities"))).toMatchObject({ campaign_control_version: 2, campaign_redo_version: 1, campaign_mutations_enabled: false });
-  expect(await response(await call(redoPath() + "/operations/" + body.idempotency_key, "GET", undefined, G))).toEqual(accepted);
-  expect(await response(await call(redoPath() + "/accept", "POST", body, G))).toEqual(accepted);
-  await response(await call(redoPath() + "/accept", "POST", { ...body, idempotency_key: crypto.randomUUID() }, G), 503);
+  expect(await response(await call(redoPath() + "/operations/" + body.idempotency_key, "GET", undefined, H))).toEqual(accepted);
+  expect(await response(await call(redoPath() + "/accept", "POST", body, H))).toEqual(accepted);
+  await response(await call(redoPath() + "/accept", "POST", { ...body, idempotency_key: crypto.randomUUID() }, H), 503);
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
 it.each(["decline", "cancel"] as const)("keeps %s terminal for the same A source without changing gameplay", async action => {
-  const room = await firstStoryPair(8, true), requested = await requestRedo(), body = acceptBody(requested);
+  const room = await firstStoryPair(true), requested = await requestRedo(), body = acceptBody(requested);
   const actor = action === "decline" ? H : G, mutation = { schema_version: 1, binding: requested.binding, action, source: body.source };
   const stopped = await response<RedoView>(await call(redoPath(), "POST", mutation, actor));
   expect(stopped.redo.request?.status).toBe(action === "decline" ? "declined" : "cancelled");
@@ -255,7 +199,7 @@ it.each(["decline", "cancel"] as const)("keeps %s terminal for the same A source
 });
 
 it.each(["b", "redo"] as const)("keeps only the %s winner and never rewinds the next completed pair", async winner => {
-  const room = await firstStoryPair(8, true), requested = await requestRedo(), body = acceptBody(requested), first = nativeFirstSteps.pairs[0];
+  const room = await firstStoryPair(true), requested = await requestRedo(), body = acceptBody(requested), first = proofs[0][0];
   const b = { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording: first.b, checkpoint: first.checkpoint };
   if (winner === "b") {
     await response(await call(`/v2/rooms/${R}/turns`, "POST", b, G));
@@ -269,7 +213,7 @@ it.each(["b", "redo"] as const)("keeps only the %s winner and never rewinds the 
 });
 
 it("arbitrates concurrent B submission and consent in the child transaction", async () => {
-  const room = await firstStoryPair(8, true), requested = await requestRedo(), body = acceptBody(requested), first = nativeFirstSteps.pairs[0];
+  const room = await firstStoryPair(true), requested = await requestRedo(), body = acceptBody(requested), first = proofs[0][0];
   const outcomes = await Promise.all([
     call(`/v2/rooms/${R}/turns`, "POST", { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(),
       recording: first.b, checkpoint: first.checkpoint }, G),
@@ -283,15 +227,15 @@ it("arbitrates concurrent B submission and consent in the child transaction", as
 });
 
 it("dispatches later-child redo and recovers its immutable receipt after Continue", async () => {
-  let room = await firstStoryPair(5);
-  room = await play(room, c0_3); room = await play(room, c0_4, c0_5);
+  let room = await firstStoryPair();
+  room = await play(room, proofs[0][1].a); room = await play(room, proofs[0][1].b, proofs[0][1].checkpoint);
   let view = await advance(room, 0), id = view.chapters[1].room_id!;
-  room = await response<RoomSnapshotV2>(await call(`/v2/rooms/${id}`)); room = await play(room, c1_0);
+  room = await response<RoomSnapshotV2>(await call(`/v2/rooms/${id}`)); room = await play(room, proofs[1][0].a);
   const requested = await requestRedo(1), body = acceptBody(requested), parent = await anchorRows(), history = await redoInventory(id);
   const accepted = await response(await call(redoPath(1) + "/accept", "POST", body));
   expect(await anchorRows()).toEqual(parent); expect(await redoInventory(id)).toEqual(history);
   room = await response<RoomSnapshotV2>(await call(`/v2/rooms/${id}`));
-  for (const [recording, checkpoint] of [[c1_0, null], [c1_1, c1_2], [c1_3, null], [c1_4, c1_5]] as const)
+  for (const [recording, checkpoint] of [[proofs[1][0].a, null], [proofs[1][0].b, proofs[1][0].checkpoint], [proofs[1][1].a, null], [proofs[1][1].b, proofs[1][1].checkpoint]] as const)
     room = await play(room, recording, checkpoint ?? undefined);
   view = await advance(room, 1); expect(view.current_index).toBe(2);
   await evictDurableObject(env.ROOMS_V2.getByName(id)); await configure();
@@ -303,7 +247,7 @@ it("dispatches later-child redo and recovers its immutable receipt after Continu
 });
 
 it("rejects mismatched binding/source, exhausted history, direct-child bypass and a revoked device", async () => {
-  const room = await firstStoryPair(8, true), requested = await requestRedo(), body = acceptBody(requested);
+  const room = await firstStoryPair(true), requested = await requestRedo(), body = acceptBody(requested);
   await response(await call(redoPath() + "/accept", "POST", { ...body, binding: { ...body.binding, chapter_index: 1 } }), 422);
   await response(await call(redoPath() + "/accept", "POST", { ...body, source: { ...body.source, revision: 0 } }), 400);
   await response(await call(`/v2/rooms/${R}/redo`), 409);
@@ -327,9 +271,9 @@ it("does not schedule disabled Story notifications after accepted turns", async 
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
-it.each([5, 8] as const)("deletes a rules%i Story identity after a previously scheduled notification alarm was consumed", async simulation => {
+it("deletes a Story identity after a previously scheduled notification alarm was consumed", async () => {
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3_600_000);
-  const room = await firstStoryPair(simulation), stub = env.ROOMS_V2.getByName(R);
+  const room = await firstStoryPair(), stub = env.ROOMS_V2.getByName(R);
   // Reproduce the notification rows written by the earlier Story commit path.
   await runInDurableObject(stub, async (_, ctx) => {
     queueTurnHint(ctx.storage, withConfig({ NOTIFICATIONS_ENABLED: "true" }), "relay", room, H);
@@ -369,7 +313,7 @@ it("carries two players through seven actual chapter adapters, survives returnin
   await response(await call("/v2/campaigns", "POST", creation), 201);
   let view = (await response<{ campaign: CampaignView }>(await call("/v2/campaigns/join", "POST", {
     schema_version: 2, idempotency_key: "seven-join-000001", campaign_key: key, invite_code: I,
-    supported_simulation_versions: [2, 5, 6, 7]
+    supported_simulation_versions: JOIN_VERSIONS
   }, G))).campaign;
   expect(globalThis.fetch).not.toHaveBeenCalled();
   const rooms: string[] = [], endpoints: RoomSnapshotV2[] = [];
@@ -377,7 +321,7 @@ it("carries two players through seven actual chapter adapters, survives returnin
     const entry = view.chapters[index], id = entry.room_id!;
     expect(view.current_index).toBe(index); expect(entry.chapter).toEqual(catalog.definition!.chapters[index]);
     expect(rooms).not.toContain(id); rooms.push(id);
-    const [a0, b0, checkpoint0, a1, b1, checkpoint1] = proofs[index];
+    const [{ a: a0, b: b0, checkpoint: checkpoint0 }, { a: a1, b: b1, checkpoint: checkpoint1 }] = proofs[index];
     let room = await response<RoomSnapshotV2>(await call(`/v2/rooms/${id}`));
     expect(room.host_id).toBe(H); expect(room.guest_id).toBe(G);
     expect(room.simulation_version ?? chapter(room).simulation_version).toBe(entry.chapter.simulation_version);
@@ -440,7 +384,7 @@ it("carries two players through seven actual chapter adapters, survives returnin
   expect([...targetInitializations].sort()).toEqual(rooms.slice(1).sort());
   for (let index = 0; index < rooms.length; index++) {
     const pair = await response<PairV2>(await call(`/v2/rooms/${rooms[index]}/pairs/p0-1`, "GET", undefined, G));
-    expect(pair.a).toEqual(proofs[index][3]); expect(pair.b).toEqual(proofs[index][4]);
+    expect(pair.a).toMatchObject({ recording_hash: proofs[index][1].a.recording_hash }); expect(pair.b).toMatchObject({ recording_hash: proofs[index][1].b.recording_hash });
     expect(pair.checkpoint).toEqual(endpoints[index].checkpoint);
   }
   expect(await env.PLAYERS.getByName(G).storedTesterGrant(G)).toBeNull();

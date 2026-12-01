@@ -7,7 +7,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const Catalog = preload("res://core/lighthouse/room_catalog.gd")
+## The first rules version sent only to a room-level-2 server (chapters with more than two stages).
+const FIRST_ROOM_LEVEL_RULES := 11
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
 ## One room's widest Lighthouse receiver turn body is about 388 KB.
@@ -42,7 +43,7 @@ func _run() -> void:
 	_capabilities()
 	await _join_lists()
 	await _wire()
-	print("LIGHTHOUSE V2 JOIN: %d checks, %d failures" % [checks, failures])
+	print("ROOM LEVEL JOIN: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 func _chapter(key: String, with_stages: bool) -> Dictionary:
@@ -73,9 +74,9 @@ func _keys(checked: Dictionary) -> Array:
 
 func _capabilities() -> void:
 	var old := Registry.supported_capabilities(_caps(1))
-	_check(old.valid and Registry.LIGHTHOUSE_V2 not in _keys(old), "A level-1 answer is valid and has no Lighthouse")
+	_check(old.valid and Registry.LIGHTHOUSE not in _keys(old), "A level-1 answer is valid and has no Lighthouse")
 	var level_two := Registry.supported_capabilities(_caps(2))
-	_check(level_two.valid and Registry.LIGHTHOUSE_V2 in _keys(level_two), "A level-2 answer offers the six-stage Lighthouse")
+	_check(level_two.valid and Registry.LIGHTHOUSE in _keys(level_two), "A level-2 answer offers the six-stage Lighthouse")
 	_check(not Registry.supported_capabilities(_caps(1, 8)).valid, "A level-1 answer keeps its 16-chapter cap")
 	_check(Registry.supported_capabilities(_caps(2, 40)).valid, "A level-2 answer may list up to 64 chapters")
 	_check(not Registry.supported_capabilities(_caps(2, 60)).valid, "...but not more")
@@ -120,7 +121,7 @@ func _join_body(capabilities: Dictionary) -> Dictionary:
 func _join_lists() -> void:
 	var short: Array = Session.JOIN_SIMULATION_VERSIONS
 	var longer: Array = Session.JOIN_SIMULATION_VERSIONS + Session.ROOM_LEVEL_JOIN_VERSIONS
-	_check(short.size() <= 8 and Catalog.RULES not in short and Catalog.RULES in Session.ROOM_LEVEL_JOIN_VERSIONS, "The short join list keeps to 8 rules without the Lighthouse's; the room-level list carries them")
+	_check(short.size() <= 8 and FIRST_ROOM_LEVEL_RULES not in short and FIRST_ROOM_LEVEL_RULES in Session.ROOM_LEVEL_JOIN_VERSIONS, "The short join list keeps to 8 rules without the Lighthouse's; the room-level list carries them")
 	var old: Dictionary = await _join_body(_caps(1))
 	_check(Canonical.same(old.get("supported_simulation_versions", []), short), "An old server gets the short join list, without the Lighthouse's rules")
 	var level_two: Dictionary = await _join_body(_caps(2))

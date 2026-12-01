@@ -7,8 +7,6 @@ extends SceneTree
 const Session = preload("res://services/relay_online_session.gd")
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Canonical = preload("res://core/v2/canonical.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Fixture = preload("res://tests/unlock_fixture.gd")
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -41,7 +39,8 @@ class FakeApi:
 	func request_json_with_headers(_method: int, path: String, _body: Dictionary, extra: PackedStringArray, _still: Callable = Callable()) -> Dictionary:
 		await get_tree().process_frame
 		if path == "/v2/capabilities":
-			return {"ok":true,"status":200,"data":{"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":"relay-isles","level_version":2,"definition_hash":Canonical.digest(Catalog.relay_isles()),"premium":false}]}}
+			var relay := Registry.descriptor(Registry.RELAY)
+			return {"ok":true,"status":200,"data":{"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":relay.level_id,"level_version":relay.level_version,"definition_hash":relay.definition_hash,"premium":relay.premium,"recording_version":relay.recording_version,"simulation_version":relay.simulation_version}]}}
 		if path == "/v2/rooms": return {"ok":true,"status":200,"data":{"rooms":[]}}
 		if path == "/v2/rooms/join":
 			joins.append(extra)

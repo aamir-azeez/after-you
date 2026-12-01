@@ -3,18 +3,12 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { LOOKS_HEADER } from "../src/pollen/looks-routes";
 import { noteFullJourney } from "../src/pollen/wallet";
 import { LOOKS_ROOM_TABLES } from "../src/storage-schema";
 import { countingEnv, meterRows } from "./meter";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 import { POLLEN_CLIENT, withConfig } from "./config";
 
 // Looks in rooms: each member's own look rides into the room on calls already made, is kept per
@@ -26,6 +20,7 @@ const ON = { features: ["POLLEN_EARN", "POLLEN_WARDROBE", "POLLEN_SHOP", "POLLEN
 const OFF = { features: ["POLLEN_EARN", "POLLEN_WARDROBE", "POLLEN_SHOP"], POLLEN_SECRET: SECRET };
 const ASK = { [LOOKS_HEADER]: "1" };
 const DAY = 86_400_000;
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
 const key = () => crypto.randomUUID();
 let address = 0;
 
@@ -55,9 +50,9 @@ async function wear(account: Account, look: Record<string, string>): Promise<voi
   expect((await call("/v1/pollen/equip", "POST", account, { schema_version: 1, idempotency_key: key(), revision: Date.now(), look })).status).toBe(200);
 }
 async function room(host: Account, guest: Account, vars: Record<string, unknown> = ON): Promise<RoomSnapshotV2> {
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH }, vars);
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY }, vars);
   expect(made.status).toBe(200);
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }, vars); expect(joined.status).toBe(200);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, vars); expect(joined.status).toBe(200);
   return joined.json<RoomSnapshotV2>();
 }
 const turnBody = (current: RoomSnapshotV2, recording: unknown, checkpoint?: unknown) =>
@@ -97,8 +92,8 @@ describe("looks in rooms", () => {
     expect(await read(answer.room, host)).toMatchObject({ partner_look: {}, turn_looks: {} });
     // A turn keeps the look it was played in after the player changes it.
     expect((await call("/v1/pollen/equip", "POST", host, { schema_version: 1, idempotency_key: key(), revision: Date.now() + 1, look: {} })).status).toBe(200);
-    const after = await turn(answer.room, guest, secondA);
-    const later = await turn(after.room, host, secondB, final);
+    const after = await turn(answer.room, host, secondA);
+    const later = await turn(after.room, guest, secondB, final);
     expect(await read(later.room, guest)).toMatchObject({ partner_look: {}, turn_looks: { [firstA.recording_hash]: { hat: "daisy", body: "tide" } } });
   });
   it("adds no request and stores nothing while off, and nothing for the default look while on", async () => {
@@ -136,7 +131,7 @@ describe("looks in rooms", () => {
     await wear(host, { hat: "daisy" });
     let current = await room(host, guest);
     current = (await turn(current, host, firstA)).room; current = (await turn(current, guest, firstB, middle)).room;
-    current = (await turn(current, guest, secondA)).room; current = (await turn(current, host, secondB, final)).room;
+    current = (await turn(current, host, secondA)).room; current = (await turn(current, guest, secondB, final)).room;
     expect((await call(`/v2/rooms/${current.room_id}/leave`, "POST", host, { schema_version: 1, leave_finished: true }, ON)).status).toBe(200);
     expect(await read(current, guest, ON)).toMatchObject({ partner_look: {}, turn_looks: {} });
     expect(await runInDurableObject(env.ROOMS_V2.getByName(current.room_id), async (_, state) => state.storage.sql.exec("SELECT player_id FROM member_looks").toArray())).toEqual([]);
@@ -156,9 +151,9 @@ describe("looks through replay transfer", () => {
   function value<T>(outcome: Outcome<T>): T { if (!outcome.ok) throw new Error(outcome.code); return outcome.value; }
   async function complete(look: Record<string, string> | undefined) {
     const room = env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
-    value(await room.initialize(R, H, I, undefined, undefined, undefined, undefined, undefined, look));
-    let state = value(await room.join(G, I));
-    for (const [owner, recording, checkpoint] of [[H, firstA, undefined], [G, firstB, middle], [G, secondA, undefined], [H, secondB, final]] as const) {
+    value(await room.initialize(R, H, I, RELAY_KEY, undefined, undefined, undefined, undefined, look));
+    let state = value(await room.join(G, I, JOIN_VERSIONS));
+    for (const [owner, recording, checkpoint] of [[H, firstA, undefined], [G, firstB, middle], [H, secondA, undefined], [G, secondB, final]] as const) {
       const request = { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) };
       state = value(await room.commit(owner, request, undefined, {}, undefined, undefined, owner === H ? look : undefined)).room;
     }
@@ -167,7 +162,7 @@ describe("looks through replay transfer", () => {
   it("carries every turn's look beside the archive, never in it, and keeps them through transfer and restore", async () => {
     const look = { hat: "daisy" }, room = await complete(look), plain = await complete(undefined);
     const offered = value(await room.replayTransfer(H, true, true));
-    const expected = { [firstA.recording_hash]: look, [secondB.recording_hash]: look };
+    const expected = { [firstA.recording_hash]: look, [secondA.recording_hash]: look };
     expect(offered.turn_looks).toEqual(expected);
     expect(value(await room.replayTransfer(H))).not.toHaveProperty("turn_looks");
     // No look enters the archive or its hash.

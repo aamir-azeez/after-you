@@ -1,36 +1,36 @@
 extends RefCounted
-## A House for Two, version 2, at golden hour: version 1's look
-## (content/dressing/house.gd) with the rooms spread out
-## (core/cooperative/a_house_for_two_v2_catalog.gd SHIFT): the workshop, loft
-## and hall moved 128 cm east and the sunroom 256, so the props that stand in
-## them moved with them. Version 1 keeps house.gd.
-
-const V1 = preload("res://content/dressing/house.gd")
+## A House for Two at golden hour: wooden stairs and corridor floors, rugs,
+## shelves and pictures on the back walls, and plants hanging in the sunroom.
+## Wall pieces hang above head height against each room's back wall. The rooms
+## are spread out (core/cooperative/a_house_for_two_v2_catalog.gd SHIFT): the
+## workshop, loft and hall sit 128 cm east and the sunroom 256, and the props
+## that stand in them moved with them.
 
 const DATA := {
-	"look": V1.DATA.look,
-	"tag": V1.DATA.tag,
-	"barrier": V1.DATA.barrier,
-	"stairs": V1.DATA.stairs,
-	"bridges": V1.DATA.bridges,
-	"cables": V1.DATA.cables,
-	"lever": V1.DATA.lever,
-	"selector": V1.DATA.selector,
-	"pad": V1.DATA.pad,
-	"goal": V1.DATA.goal,
-	"lift": V1.DATA.lift,
-	"deck": V1.DATA.deck,
-	"raft": V1.DATA.raft,
-	"ladder": V1.DATA.ladder,
-	"fog": V1.DATA.fog,
-	"spillway": V1.DATA.spillway,
-	"carried_item": V1.DATA.carried_item,
-	"current": V1.DATA.current,
-	"pulley": V1.DATA.pulley,
-	"seabed": V1.DATA.seabed,
-	"item_spot": V1.DATA.item_spot,
-	"swing": V1.DATA.swing,
-	"link": V1.DATA.link,
+	"look": "golden",
+	"tag": "painted_tile",
+	"barrier": "rope",
+	"stairs": "timber",
+	"bridges": "timber",
+	"cables": "floor",
+	# Plain pieces (content/dressing/piece_styles.gd).
+	"lever": "plain",
+	"selector": "plain",
+	"pad": "board",
+	"goal": "bell",
+	"lift": "plain",
+	"deck": "plank",
+	"raft": "logs",
+	"ladder": "rope",
+	"fog": "mist",
+	"spillway": "trickle",
+	"carried_item": "parcel",
+	"current": "ripples",
+	"pulley": "little_roof",
+	"seabed": "sand",
+	"item_spot": "none",
+	"swing": "crane_bucket",
+	"link": "pipe",
 	"props": {"*": [
 		{"kind": "rug", "at": [-520, 0], "surface": "foyer", "width": 80, "depth": 60, "color": "b5654a"},
 		{"kind": "shelf", "at": [-520, -240], "surface": "foyer", "y": 120, "wall": true},

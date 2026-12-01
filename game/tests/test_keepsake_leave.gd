@@ -5,7 +5,6 @@ extends SceneTree
 ## - deactivate() returns while the check runs, asks it to stop after its
 ##   current stage, the reaper holds it, and later joins it; nothing it found
 ##   is awarded after Home went away.
-const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
@@ -28,12 +27,14 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	# A Turn of the Tide save with a finished first stage: its check replays
 	# that stage and the next first turn, long enough to still be running.
-	var chapter := Registry.TURN_OF_THE_TIDE
+	var chapter := "turn-of-the-tide@3"
 	var path := directory.path_join("tide.json")
 	var journal := Journey.new(path, null, chapter)
 	journal.load_data()
 	var level: Dictionary = journal._level
-	_check(journal.accept_recording(_fixture(str(level.stages[0].id) + "-a")) and journal.accept_recording(_fixture(str(level.stages[0].id) + "-b")), "A saved first stage to check")
+	var saved := true
+	for turn: String in ["a", "b", "c"]: saved = journal.accept_recording(_fixture("turn-of-the-tide-v3-%s-%s" % [level.stages[0].id, turn])) and saved
+	_check(saved, "A saved first stage to check")
 	# Nothing proven yet (as after an update): the check replays the stage.
 	var proofs_before := Proofs.directory
 	Proofs.directory = directory.path_join("proofs")

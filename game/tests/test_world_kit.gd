@@ -9,8 +9,7 @@ const Look = preload("res://presentation/kit/look.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const WallFade = preload("res://presentation/kit/wall_fade.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
+const LightWorld = preload("res://presentation/light_world.gd")
 var checks := 0
 var failures := 0
 
@@ -30,7 +29,6 @@ func _run() -> void:
 	await _check_badge_separation()
 	_check_label_bubbles()
 	_check_looks()
-	_check_follow_angle()
 	_check_view_fit()
 	_check_wall_fade()
 	print("WORLD KIT: %d checks, %d failures" % [checks, failures])
@@ -97,7 +95,7 @@ func _check_materials() -> void:
 	_check(Primitives.shared_material(Color(1, 1, 1, 0.999)) != Primitives.shared_material(Color.WHITE), "A look that is barely see-through is not the opaque look")
 	# Every world's shape helpers share one cached material per look; one
 	# changed later takes its own copy first.
-	var world: Node3D = LighthouseWorld.new()
+	var world: Node3D = LightWorld.new()
 	holder.add_child(world)
 	var a: MeshInstance3D = world.box(Vector3.ONE, Color("8a6b4e"), Vector3.ZERO, holder)
 	var b: MeshInstance3D = world.sphere(0.3, Color("8a6b4e"), Vector3.ZERO, holder)
@@ -200,7 +198,7 @@ func _check_badge_separation() -> void:
 	near_b.free()
 
 func _check_looks() -> void:
-	var world: Node3D = LighthouseWorld.new()
+	var world: Node3D = LightWorld.new()
 	root.add_child(world)
 	world.set_process(false)
 	var env: Environment = (world.find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment).environment
@@ -224,32 +222,6 @@ func _check_looks() -> void:
 		Look.apply(world, name)
 		_check(bounce.visible and is_equal_approx(env.ambient_light_energy, look.ambient_energy * Look.AMBIENT_GAIN), "Look %s brings the fill back exactly" % name)
 	world.free()
-
-## The Lighthouse follow camera keeps the fit-all camera's angle, so live
-## stick input maps to the same walking directions in every stage.
-func _check_follow_angle() -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1280, 720)
-	root.add_child(viewport)
-	var world: Node3D = LighthouseWorld.new()
-	viewport.add_child(world)
-	world.set_process(false)
-	world.load_level(LightCatalog.definition(LightCatalog.STAGE_IDS[0]))
-	var fitted: Basis = world.camera.global_basis
-	_check(not world._uses_scrolling_camera(), "The first Lighthouse stages fit the whole archipelago")
-	world.load_level(LightCatalog.definition(LightCatalog.STAGE_IDS[4]))
-	world.actors.p0.position = Vector3(5.0, 0, 0.5)
-	world._snap_follow()
-	_check(world._uses_scrolling_camera() and is_equal_approx(world.camera.size, world.SCROLL_SIZE), "Later Lighthouse stages follow the active spirit")
-	_check(world.camera.global_basis.is_equal_approx(fitted), "Following never changes the camera angle or the stick mapping")
-	# A taller screen keeps the authored width in view; a phone keeps the size.
-	viewport.size = Vector2i(1280, 960)
-	world._frame_camera()
-	_check(is_equal_approx(world.camera.size, world.SCROLL_SIZE * 960.0 / 720.0), "A 4:3 tablet follows with the 16:9 width in view")
-	viewport.size = Vector2i(1560, 720)
-	world._frame_camera()
-	_check(is_equal_approx(world.camera.size, world.SCROLL_SIZE), "A phone keeps the authored follow size")
-	viewport.free()
 
 ## One rule for every world camera (kit/view_fit.gd): grow only when narrower than 16:9.
 func _check_view_fit() -> void:

@@ -1,12 +1,11 @@
 extends SceneTree
 ## Start over on a chapter save that could not be verified (relay_preview.gd
-## _show_error, RelayJourney.start_over, LighthouseJourney.start_over): the
+## _show_error, RelayJourney.start_over): the
 ## card offers it beside Back, every copy of the save moves aside whole under
 ## a recovery name, the chapter opens fresh from its first stage, and every
 ## other save stays byte for byte.
 const RelayPreview = preload("res://relay_preview.gd")
 const RelayJournal = preload("res://services/relay_journey.gd")
-const LighthouseJournal = preload("res://services/lighthouse_journey.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -24,7 +23,6 @@ func _run() -> void:
 	directory = "user://start-over-test-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	await _relay_card()
-	_lighthouse_journal()
 	_verified_journal_stays()
 	for name: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(name))
 	DirAccess.remove_absolute(directory)
@@ -80,20 +78,6 @@ func _relay_card() -> void:
 	_check(_find_action(app.controls.overlay, "start_over") == null, "A fresh chapter no longer offers Start over")
 	viewport.queue_free()
 	await _settle()
-
-
-## The @1 Lighthouse journal starts over the same way.
-func _lighthouse_journal() -> void:
-	var path := directory.path_join("lighthouse.json")
-	var state: Dictionary = LighthouseJournal.new(path)._empty_state()
-	state.simulation_version = 999
-	_write(path, JSON.stringify({"version": 1, "generation": 1, "lighthouse": state}))
-	var hash := FileAccess.get_sha256(path)
-	var journey := LighthouseJournal.new(path)
-	journey.load_data()
-	_check(journey.read_only and journey.can_start_over(), "An unsupported Lighthouse journal is held and can start over")
-	_check(journey.start_over() and not journey.read_only and journey.pairs().is_empty() and journey.stage_id() == str(LighthouseJournal.Catalog.STAGE_IDS[0]),"The Lighthouse journal opens fresh")
-	_check(not FileAccess.file_exists(path) and FileAccess.get_sha256(path + AtomicFile.STARTED_OVER + hash + ".json") == hash, "The old Lighthouse journal is kept under a recovery name")
 
 
 ## A journal that verifies is never moved.

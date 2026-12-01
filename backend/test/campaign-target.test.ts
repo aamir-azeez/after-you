@@ -18,13 +18,8 @@ import type { StoredCampaignMemberV2 } from "../src/v2/campaign-storage";
 import type { RoomStateV2 } from "../src/v2/room";
 import { initializeCampaignStorageSchema, ROOM_V2_DELIVERY_TABLES } from "../src/v2/storage-schema";
 import { exportRoomV2, validateRoomV2 } from "../src/v2/snapshot";
+import { highA, highB, highTurns, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
 import { acceptTerms } from "./terms";
 
 const H = fixture.active_view.host_id, G = fixture.active_view.guest_id!, R = fixture.active_view.campaign_room_id;
@@ -79,8 +74,8 @@ async function advancedFixture(request: TargetInitializeRequest) {
   // The resulting rows represent later campaign gameplay; no campaign route is enabled.
   const stub = room(), b = request.binding;
   value(await stub.initialize(b.room_id, H, request.target_intent.invite_code, b.chapter));
-  let current = value(await stub.join(G, request.target_intent.invite_code, [6]));
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]] as const)
+  let current = value(await stub.join(G, request.target_intent.invite_code, JOIN_VERSIONS));
+  for (const [owner, recording, checkpoint] of highTurns(H, G))
     current = value(await stub.commit(owner, { base_revision: current.revision, branch: current.branch, idempotency_key: operation(), recording, ...(checkpoint ? { checkpoint } : {}) })).room;
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
   const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(n => n.toString(16).padStart(2, "0")).join("");
@@ -131,14 +126,14 @@ describe("disabled local campaign target helpers", () => {
       await runInDurableObject(c.stub, async (instance, ctx) => {
         const { member, state } = stored(ctx);
         expect(member).toMatchObject({ schema_version: 2, status: "provisional", seal: null, incoming: { origin: c.request.origin, accepted_revision: null } });
-        expect(state).toMatchObject({ schema_version: 2, revision: 1, stage_index: 0, branch: 0, host_id: H, guest_id: G, a_turn_id: null, completed_pair_ids: [], simulation_version: 6 });
+        expect(state).toMatchObject({ schema_version: 2, revision: 1, stage_index: 0, branch: 0, host_id: H, guest_id: G, a_turn_id: null, completed_pair_ids: [], simulation_version: fixture.definition.chapters[0].simulation_version });
         expect(ctx.storage.sql.exec<{ schema_version: number }>("SELECT schema_version FROM metadata").one().schema_version).toBe(6);
         expect(state.created_at).toBe(state.updated_at); expect(state.created_at).toBe(c.ack.created_at);
         expect(await campaignTargetInitialized(c.ack, c.request, c.resolver)).toEqual(c.ack);
         const before = await inventory(ctx);
         expect(await instance.snapshot(H)).toMatchObject({ ok: false });
-        expect(await instance.join(G, c.request.target_intent.invite_code, [6])).toMatchObject({ ok: false });
-        expect(instance.initialize(c.request.binding.room_id, H, c.request.target_intent.invite_code)).toMatchObject({ ok: false });
+        expect(await instance.join(G, c.request.target_intent.invite_code, JOIN_VERSIONS)).toMatchObject({ ok: false });
+        expect(instance.initialize(c.request.binding.room_id, H, c.request.target_intent.invite_code, c.request.target_intent.chapter)).toMatchObject({ ok: false });
         expect(value(await initializeCampaignTarget(ctx.storage, c.request, c.resolver))).toEqual(c.ack);
         expect(await inventory(ctx)).toEqual(before);
         const raw = await exportRoomV2(ctx, "d".repeat(40), c.resolver);
@@ -174,7 +169,7 @@ describe("disabled local campaign target helpers", () => {
           ctx.storage.sql.exec('DELETE FROM "' + table.name + '"');
           for (const raw of advanced.find(t => t.name === table.name)!.rows) {
             const row = { ...raw };
-            if (table.name === "room") row.data = JSON.stringify({ ...JSON.parse(String(row.data)), simulation_version: 6, created_at: initial.created_at, invite_expires_at: initial.invite_expires_at });
+            if (table.name === "room") row.data = JSON.stringify({ ...JSON.parse(String(row.data)), simulation_version: fixture.definition.chapters[0].simulation_version, created_at: initial.created_at, invite_expires_at: initial.invite_expires_at });
             ctx.storage.sql.exec(table.insert, ...table.columns.map(column => row[column]));
           }
         }

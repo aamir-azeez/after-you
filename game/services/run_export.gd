@@ -19,7 +19,7 @@ const FORMAT_VERSION := 1
 const EXTENSION := ".afteryou"
 const MAX_SLUG := 48
 
-## "relay-isles-attempt-1.afteryou" for the chapter key "relay-isles@2" and
+## "relay-isles-attempt-1.afteryou" for the chapter key "relay-isles@3" and
 ## attempt 1: the chapter's id, lowercase and hyphenated, then the attempt.
 static func file_name(chapter_key: String, attempt: int) -> String:
 	var slug := RegEx.create_from_string("[^a-z0-9]+").sub(chapter_key.get_slice("@", 0).to_lower(), "-", true).lstrip("-").rstrip("-")

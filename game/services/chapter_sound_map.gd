@@ -48,19 +48,6 @@ const PHYSICAL := {
 ## the seed's throw, catch and landing, named as the seed's, so every throw
 ## sounds alike live, as the memory, on a retry and in a replay.
 const ITEM_THROWS := {"item_thrown": "seed_thrown", "item_caught": "seed_caught", "item_landed": "seed_landed"}
-## Cues for First Steps' lift and loft.
-const FIRST_STEPS := {
-	"lift_arrived": "lift_ready",
-	"loft_opened": "bell_rung",
-}
-## Cues for the Lighthouse's mirrors, lens, bells and route (both versions).
-const LIGHTHOUSE := {"mirror_rotated": "switch_set", "route_selected": "switch_set", "lens_taken": "seed_caught", "lens_offered": "handoff_offered",
-	"lens_fitted": "seed_landed", "beacon_lit": "bell_rung", "court_activated": "bell_rung", "tower_anchored": "tower_bell",
-	"receivers_joined": "receivers_joined", "path_kept": "waypoint", "rest_reached": "waypoint", "tower_reached": "waypoint",
-	# The second turn's stand-in for the memory's offer: the same cue and identity.
-	"lens_available": "handoff_offered"}
-## Events whose cue takes another event's identity, so both turns agree.
-const LIGHTHOUSE_SOURCES := {"lens_available": "a|lens_offered"}
 ## No chapter cues or water levels: shared and never written.
 const NO_TABLE := {}
 ## A tick with no cue, and a diff with no change: shared and never written.
@@ -83,7 +70,6 @@ static func remember(state: Dictionary, chapter_key: String = "") -> Dictionary:
 ## {cues, sources} for one tick; unmapped events pass through and stay silent
 ## unless the soundscape has a cue of that name. Updates `seen` in place.
 static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) -> Dictionary:
-	if Registry.is_lighthouse(chapter_key): return lighthouse(state, seen)
 	var role := str(state.get("role", ""))
 	var cooperative := Registry.is_cooperative(chapter_key)
 	var journey := Registry.is_journey(chapter_key)
@@ -91,6 +77,9 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	# the event, names the cue. (remember() tracks every field it sees.)
 	var levers_known := cooperative and seen.has("levers")
 	var controls_known := journey and seen.has("controls")
+	# Who carried each item before this tick (a throw is the carrier's).
+	var carriers: Dictionary = seen.get("carriers", NO_TABLE)
+	seen["carriers"] = _carriers(state)
 	var levers := _changed(seen, "levers", state) if cooperative else NONE
 	var controls := _changed(seen, "controls", state) if journey else NONE
 	var props := _changed(seen, "props", state) if cooperative else NONE
@@ -131,11 +120,17 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event == "garden_bloomed": cue = "island_bloomed"
 		elif journey and ITEM_THROWS.has(event.get_slice(":", 0)):
 			cue = ITEM_THROWS[event.get_slice(":", 0)]
-			_add(out, cue, Soundscape.event_source(cue, role))
+			var source := Soundscape.event_source(cue, role)
+			# Either spirit may throw: a throw is named by the turn of its
+			# thrower (the friend's replay is the other turn), so the second
+			# spirit's own throw is not taken for the first spirit's.
+			if event.begins_with("item_thrown:") and carriers.has(event.get_slice(":", 1)) and role in ["a", "b"]:
+				var live_thrower := not _is_ghost(state, str(carriers[event.get_slice(":", 1)]))
+				source = "%s|%s" % [role if live_thrower else ("b" if role == "a" else "a"), cue]
+			_add(out, cue, source)
 			continue
 		elif cooperative and PHYSICAL.has(event): cue = PHYSICAL[event]
 		elif cooperative and event.begins_with("selector:"): cue = SoundCues.look_cue(PieceStyles.style("selector", event.trim_prefix("selector:"), chapter, dressing), "switch_set")
-		elif chapter_key == Registry.FIRST_STEPS and FIRST_STEPS.has(event): cue = FIRST_STEPS[event]
 		_add(out, cue, Soundscape.event_source(event, role))
 	for id: String in levers:
 		var released := not bool(state.levers[id])
@@ -174,45 +169,6 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		if not events.has("bridge_opened:" + id): _add(out, "bridge_opened", Soundscape.event_source("bridge_opened:" + id, role))
 	for id: String in ramps[1]:
 		if water_moved or not closed.has(id): _add(out, "bridge_closed", "bridge_opened:%s|bridge_closed" % id)
-	return out
-
-## The Lighthouse's ticks. Its engine says only "bridge_open" and
-## "bridge_closed", so each is named by the bridge that changed, found against
-## `seen`; mirrors and routes are named by the control that turned.
-static func lighthouse(state: Dictionary, seen: Dictionary) -> Dictionary:
-	var role := str(state.get("role", ""))
-	var turned := _bridge_changes(seen, state)
-	var opened: Array = turned[0]
-	var closed: Array = turned[1]
-	var mirrors_known := seen.has("mirrors")
-	var selectors_known := seen.has("selectors")
-	var mirrors := _changed(seen, "mirrors", state)
-	var selectors := _changed(seen, "selectors", state)
-	var props := _changed(seen, "props", state)
-	var events: Array = state.get("events", [])
-	if events.is_empty() and mirrors.is_empty() and selectors.is_empty() and props.is_empty(): return NO_CUES
-	var out := {"cues": [], "sources": []}
-	for event: String in events:
-		var named := event
-		if event == "bridge_open":
-			if not opened.is_empty(): named = "bridge_open:" + str(opened.pop_front())
-			_add(out, "bridge_opened", Soundscape.event_source(named, role))
-		elif event == "bridge_closed":
-			if not closed.is_empty(): named = "bridge_open:%s|bridge_closed" % str(closed.pop_front())
-			_add(out, "bridge_closed", named if named.contains("|") else Soundscape.event_source(named, role))
-		elif event == "stage_complete": _add(out, "island_bloomed", Soundscape.event_source(event, role))
-		elif event == "mirror_rotated" and mirrors_known: continue
-		elif event == "route_selected" and selectors_known: continue
-		elif LIGHTHOUSE.has(event): _add(out, LIGHTHOUSE[event], LIGHTHOUSE_SOURCES.get(event, Soundscape.event_source(event, role)))
-	# A selector turns its own mirror too (they share an id): one cue for both.
-	for id: String in mirrors:
-		if not selectors.has(id): _add(out, "switch_set", "mirror:%s|mirror:%s" % [id, id])
-	for id: String in selectors: _add(out, "switch_set", "route:%s|route:%s" % [id, id])
-	# The memory taking the lens replays without its event in the second turn.
-	for id: String in props:
-		var prop: Dictionary = state.props[id]
-		if str(prop.get("status", "")) == "carried" and _is_ghost(state, str(prop.get("holder_slot", ""))) and not events.has("lens_taken"):
-			_add(out, "seed_caught", "a|lens_taken")
 	return out
 
 static func _add(out: Dictionary, cue: String, source: String) -> void:
@@ -261,6 +217,16 @@ static func _changed(seen: Dictionary, field: String, state: Dictionary) -> Arra
 				seen.previous_controls[str(id)] = was
 		before[id] = value
 	return changed
+
+## {item id: slot} for what each pip carries now (journey chapters only).
+static func _carriers(state: Dictionary) -> Dictionary:
+	var held := {}
+	var players: Variant = state.get("players")
+	if not players is Dictionary: return held
+	for slot: Variant in players:
+		var player: Variant = players[slot]
+		if player is Dictionary and not str(player.get("carrying", "")).is_empty(): held[str(player.carrying)] = str(slot)
+	return held
 
 static func _status(prop: Variant) -> String:
 	return str(prop.get("status", "")) if prop is Dictionary else str(prop)

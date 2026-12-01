@@ -418,7 +418,7 @@ func _placement() -> void:
 				if point.z > 0.0 and Vector2(point.x - side * Look.EYE_X, point.y - Look.EYE_Y).length() < EYE_CLEAR: near_eye += 1
 		_check(not points.is_empty() or not outfit.has("hat"), "%s has solid parts to check" % label)
 		_check(near_eye == 0, "%s never covers the eyes: %d points" % [label, near_eye])
-		# The usual seed and the Lighthouse's wider lens (lighthouse_world.gd):
+		# The usual seed and the Lighthouse's wider lens:
 		# carrying, whatever still shows stays clear of it.
 		for radius: float in [0.13, 0.25]:
 			spirit.carrying_seed = true

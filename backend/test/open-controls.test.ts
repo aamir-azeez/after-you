@@ -6,7 +6,7 @@ import { canonicalJson, digest } from "../src/protocol";
 import { chapter, checkpointV2, initialCheckpoint, recordingV2, acceptedRecording } from "../src/v2/protocol";
 import { conservatoryV2, longWayHomeV3, turnOfTheTideV3, CONSERVATORY_V2_HASH, LONG_WAY_HOME_V3_HASH, TURN_OF_THE_TIDE_V3_HASH } from "../src/v2/protocol-journey";
 import { advertisedChapters, chapterFlag, creatable } from "../src/v2/chapters";
-import { COMFORT_RULES, comfortRules, openControls, openTurns, sharedBall, tideRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
+import { COMFORT_RULES, OPEN_TURNS_RULES, openControls, openTurns, piecesRules, sharedBall, tideRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import homeDefinition from "../../game/tests/fixtures/journey/long-way-home-v3-definition.json";
 import homeInitial from "../../game/tests/fixtures/journey/long-way-home-v3-initial-checkpoint.json";
@@ -83,9 +83,6 @@ import houseBelowEnd from "../../game/tests/fixtures/cooperative/a-house-for-two
 import bundledHouse from "../src/v2/a-house-for-two-v2.json";
 import bundledHouseInitial from "../src/v2/a-house-for-two-v2-initial.json";
 import { withConfig } from "./config";
-import { LEGACY_CHAPTERS } from "../src/v2/legacy-chapters";
-// The published chapters as older apps hold them, which room level 2 lists after the rows (legacy-chapters.ts).
-const current = <T extends { definition_hash: string }>(items: T[]): T[] => items.filter(item => !LEGACY_CHAPTERS.some(entry => entry.key.definition_hash === item.definition_hash));
 import { grantFullJourney } from "./full-journey";
 
 /** A fixture checkpoint as an open turns room takes it: no proof nests in it (v2/open-turns.ts fingerprints), and its hash never covered one. */
@@ -110,7 +107,7 @@ const CHAINS: Chain[] = [
   { name: "a-house-for-two@2", adapter: houseForTwoV2, hash: HOUSE_V2_HASH, rules: 21, flag: "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", definition: houseDefinition, initial: houseInitial,
     bundled: bundledHouse, bundledInitial: bundledHouseInitial, stages: [[houseOpenA, houseOpenB, houseOpenC, flat(houseOpenEnd)], [houseBelowA, houseBelowB, houseBelowC, flat(houseBelowEnd)]] },
 ];
-// 0.8.1 and older: none of them offers 12 or 13 (11 is the Lighthouse room's), and none offers open turns (18 to 21).
+// Older apps: none of them offers open turns (18 to 21).
 const OLD_CLIENTS = [[2, 4, 5, 6, 7, 8, 9, 10], [2, 4, 5, 6, 7, 8, 9, 10, 11], [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]], NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21];
 const key = () => crypto.randomUUID();
 let requestNo = 0;
@@ -138,14 +135,14 @@ async function stageOne(chain: Chain): Promise<ChapterCheckpoint> {
 }
 afterEach(async () => { await reset(); });
 
-describe("open controls (rules 12 and 13)", () => {
-  it("numbers the open rules apart from every published one", () => {
-    expect(COMFORT_RULES).toEqual([8, 9, 10, 12, 13, 18, 19, 20, 21]);
-    expect([9, 10, 11, 12, 13, 18, 19, 20, 21].map(openControls)).toEqual([false, false, false, true, true, true, true, true, true]);
-    expect([9, 10, 11, 12, 13, 18, 19, 20, 21].map(tideRules)).toEqual([false, true, false, false, true, false, true, true, false]);
+describe("open controls and open turns (rules 18 to 21)", () => {
+  it("numbers the open rules", () => {
+    expect(OPEN_TURNS_RULES).toEqual([18, 19, 20, 21]);
+    for (const version of OPEN_TURNS_RULES) { expect(COMFORT_RULES).toContain(version); expect(openControls(version)).toBe(true); expect(openTurns(version)).toBe(true); }
+    expect(OPEN_TURNS_RULES.map(tideRules)).toEqual([false, true, true, false]);
+    expect(OPEN_TURNS_RULES.map(piecesRules)).toEqual([false, false, true, false]);
     // 21 is 18 with the shared ball: open turns, no tide.
-    expect([18, 19, 20, 21].map(sharedBall)).toEqual([false, false, false, true]); expect(openTurns(21)).toBe(true);
-    expect(comfortRules(11)).toBe(false);
+    expect(OPEN_TURNS_RULES.map(sharedBall)).toEqual([false, false, false, true]);
   });
   for (const chain of CHAINS) {
     it(`${chain.name}: bundles its native definition, pins rules ${chain.rules}, and is only created behind its flag`, async () => {
@@ -159,7 +156,7 @@ describe("open controls (rules 12 and 13)", () => {
       expect(advertisedChapters(withConfig({ ...env }) as Env, 2).some(item => item.level_id === chain.adapter.key.level_id && item.level_version === chain.adapter.key.level_version)).toBe(false);
       const on = withConfig({ ...env, [chain.flag]: "true" }) as Env;
       expect(creatable(chain.adapter, on)).toBe(true);
-      expect(current(advertisedChapters(on, 2)).at(-1)).toMatchObject({ ...chain.adapter.key, supported_simulation_versions: [chain.rules] });
+      expect(advertisedChapters(on, 2).find(item => item.level_id === chain.adapter.key.level_id && item.level_version === chain.adapter.key.level_version)).toMatchObject({ ...chain.adapter.key, supported_simulation_versions: [chain.rules] });
       // No control in it names an owner.
       for (const stage of (chain.definition as { stages: Record<string, { owner_slot?: string }[]>[] }).stages)
         for (const kind of ["controls", "levers", "pressure_pads"]) for (const item of stage[kind] ?? []) expect(item, `${kind} ${JSON.stringify(item)}`).not.toHaveProperty("owner_slot");

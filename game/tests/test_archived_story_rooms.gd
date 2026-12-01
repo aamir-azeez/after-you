@@ -5,6 +5,7 @@ extends SceneTree
 ## this phone has not proven ordinary is read and checked before it is used.
 const Online = preload("res://services/relay_online_session.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -73,7 +74,7 @@ func _unproven_last_room(room_id: String, chapter: String) -> Dictionary:
 	var online := Online.new(h,h.identity,h.store)
 	_check(await online.open_room(room_id),"The room was opened earlier")
 	online.capabilities = {"mutations_enabled":true}
-	_check(not await online.coordinator.commit(_json("res://tests/fixtures/cooperative/upper-path-a.json")) and not online.coordinator.pending().is_empty(),"The room keeps an uncertain turn")
+	_check(not await online.coordinator.commit(_json("res://tests/fixtures/cooperative/high-and-low-v2-upper-path-a.json")) and not online.coordinator.pending().is_empty(),"The room keeps an uncertain turn")
 	var index: Dictionary = h.store.saved["relay-lobby-v2:"+HOST]
 	index.erase("standalone_ids")
 	index.schema_version = 1
@@ -193,13 +194,14 @@ func _classification_lifetime() -> void:
 		c.h.free()
 
 func _room(chapter: String, room_id: String, complete: bool) -> Dictionary:
-	var level := Registry.definition(chapter+"@1")
-	return {"schema_version":2,"api_version":2,"simulation_version":6,"room_id":room_id,"revision":5 if complete else 1,"branch":0,
+	var level := Registry.definition(chapter+"@2")
+	return {"schema_version":2,"api_version":2,"simulation_version":level.simulation_version,"room_id":room_id,"revision":5 if complete else 1,"branch":0,
 		"stage_index":2 if complete else 0,"level_id":level.id,"level_version":level.version,"definition_hash":Canonical.digest(level),
-		"host_id":HOST,"guest_id":GUEST,"checkpoint":_json("res://tests/fixtures/cooperative/"+chapter+("-final-checkpoint" if complete else "-initial-checkpoint")+".json"),
+		"host_id":HOST,"guest_id":GUEST,"checkpoint":_json("res://tests/fixtures/cooperative/"+chapter+("-v2-final-checkpoint" if complete else "-v2-initial-checkpoint")+".json"),
 		"a_turn_id":null,"completed_pair_ids":["p0-0","p0-1"] if complete else [],"invite_code":"AB".repeat(10),"invite_expires_at":"2026-10-04T13:00:00.000Z",
 		"created_at":"2026-09-27T12:00:00Z","updated_at":"2026-09-27T12:00:00Z","active_role":"complete" if complete else "a","first_player_id":null if complete else HOST,
-		"active_player_id":null if complete else HOST,"player_slot":"p0","stage_id":"" if complete else level.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required"}
+		"active_player_id":null if complete else HOST,"player_slot":"p0","stage_id":"" if complete else level.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required",
+		"open_turns":{"turn":0 if complete else 1,"cap":0 if complete else OpenTurns.cap(level.stages[0]),"must_finish":false,"pass_bytes":0 if complete else 262144,"turn_hashes":[],"newest":null,"closing":null}}
 
 func _room_scope(room: String) -> String: return "relay-room-v2:"+HOST+":"+room
 func _json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))

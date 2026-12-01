@@ -5,23 +5,23 @@ extends RefCounted
 ## Console makes its own ("CgkI..."), filled in here once the boards exist. An empty id means that
 ## platform has no board for the chapter yet: nothing is posted there and no button shows.
 ##
-## A new chapter version gets a new row with new ids; the old version's row goes with it, just as
+## A new chapter version gets a new row with new ids, and the old version's row goes with it, just as
 ## our own board starts fresh per version (tests/test_platform_boards.gd checks the rows against
 ## the offered chapters). A chapter whose definition changed since its board opened ranks on a fresh
 ## board of ours (leaderboard_runs.gd board_key) but keeps its version's platform ids: those boards
 ## are the platforms' own and keep their earlier times until they are reset in the consoles.
 
 const BOARDS := {
-	"first-steps@1": {"game_center": "afteryou.first_steps.v1", "play_games": "CgkIyOW9iLATEAIQAw"},
-	"relay-isles@2": {"game_center": "afteryou.relay_isles.v2", "play_games": "CgkIyOW9iLATEAIQBA"},
-	"high-and-low-233aed81@1": {"game_center": "afteryou.high_and_low.v1", "play_games": "CgkIyOW9iLATEAIQBQ"},
-	"the-wishing-well-d7a4fe1b@1": {"game_center": "afteryou.the_wishing_well.v1", "play_games": "CgkIyOW9iLATEAIQBg"},
-	"turn-of-the-tide-0d4e986d@2": {"game_center": "afteryou.turn_of_the_tide.v2", "play_games": "CgkIyOW9iLATEAIQBw"},
-	"sleeping-lighthouse-925adf59@2": {"game_center": "afteryou.sleeping_lighthouse.v2", "play_games": "CgkIyOW9iLATEAIQCA"},
-	"rolling-home-a329a471@1": {"game_center": "afteryou.rolling_home.v1", "play_games": "CgkIyOW9iLATEAIQCQ"},
-	"a-house-for-two-0a42185e@1": {"game_center": "afteryou.a_house_for_two.v1", "play_games": "CgkIyOW9iLATEAIQCg"},
-	"conservatory-c680ff2a@1": {"game_center": "afteryou.conservatory.v1", "play_games": "CgkIyOW9iLATEAIQCw"},
-	"long-way-home-3c8cc4e1@2": {"game_center": "afteryou.long_way_home.v2", "play_games": "CgkIyOW9iLATEAIQDA"},
+	"first-steps@2": {"game_center": "afteryou.first_steps.v2", "play_games": ""},
+	"relay-isles@3": {"game_center": "afteryou.relay_isles.v3", "play_games": ""},
+	"high-and-low@2": {"game_center": "afteryou.high_and_low.v2", "play_games": ""},
+	"rolling-home@2": {"game_center": "afteryou.rolling_home.v2", "play_games": ""},
+	"a-house-for-two@2": {"game_center": "afteryou.a_house_for_two.v2", "play_games": ""},
+	"conservatory@2": {"game_center": "afteryou.conservatory.v2", "play_games": ""},
+	"the-wishing-well@2": {"game_center": "afteryou.the_wishing_well.v2", "play_games": ""},
+	"long-way-home@3": {"game_center": "afteryou.long_way_home.v3", "play_games": ""},
+	"sleeping-lighthouse@3": {"game_center": "afteryou.sleeping_lighthouse.v3", "play_games": ""},
+	"turn-of-the-tide@3": {"game_center": "afteryou.turn_of_the_tide.v3", "play_games": ""},
 }
 
 ## The platform's id for our board `board` on `kind` (games_provider.gd PLAY_GAMES or GAME_CENTER), or "".

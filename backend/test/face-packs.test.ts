@@ -3,19 +3,17 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { withConfig } from "./config";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { BASE_FACES, END_REACTIONS, FACE_PACKS_HEADER, LEGACY_SCHEMAS, PACK_FACES, PACK_FALLBACK, SINGLE_FACES, SINGLE_FALLBACK, isEndReactionsTable, shownFace } from "../src/v2/end-reactions";
 import { FACE_PACK_NOT_OWNED, facesNeeded } from "../src/v2/face-packs";
 import { CATALOG, catalogFor, offeredPacks, packOfFace, releasedCatalog } from "../src/pollen/catalog";
 import { POLLEN_SHOP_TABLES } from "../src/storage-schema";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Faces = { schema_version: 1; faces: Record<string, string>; partner?: string };
 type Tracks = { schema_version: 1; tracks: Record<string, { tick: number; id: string }[]> };
+const [{ a: firstA, b: firstB, checkpoint: middle }] = RELAY_STAGES;
 const key = () => crypto.randomUUID();
 const FACES_ASK = { "X-AfterYou-End-Reactions": "1" }, TRACKS_ASK = { "X-AfterYou-Run-Reactions": "1" }, PACKS = { [FACE_PACKS_HEADER]: "1" };
 const ALL = { ...FACES_ASK, ...TRACKS_ASK, ...PACKS }, OLD = { ...FACES_ASK, ...TRACKS_ASK }, SINGLES = { ...FACES_ASK, ...TRACKS_ASK, [FACE_PACKS_HEADER]: "2" };
@@ -37,9 +35,9 @@ const body = (room: RoomSnapshotV2, recording: unknown, extra: Record<string, un
 const turn = (room: RoomSnapshotV2, account: Account, sent: unknown, headers: Record<string, string> = ALL) => call(`/v2/rooms/${room.room_id}/turns`, "POST", account, sent, headers);
 async function joined(): Promise<{ host: Account; guest: Account; room: RoomSnapshotV2 }> {
   const host = await create(), guest = await create();
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
   expect(made.status).toBe(200);
-  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }); expect(join.status).toBe(200);
+  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(join.status).toBe(200);
   return { host, guest, room: await join.json<RoomSnapshotV2>() };
 }
 /** The player owns `packs` (or face items with kind "item"), as a purchase leaves them (pollen/wardrobe.ts spend). */

@@ -3383,6 +3383,10 @@ const TURN_REQUEST_NOTIFICATIONS_NEEDS_TURNS := "Turn on notifications first."
 const SOLO := ".solo"
 
 const TEXT := {
+	"house.open_the_house_a": HOUSE_OPEN_HINT_A,
+	"house.open_the_house_b": HOUSE_OPEN_HINT_B,
+	"house.the_room_below_a": HOUSE_BELOW_HINT_A,
+	"house.the_room_below_b": HOUSE_BELOW_HINT_B,
 	"wishing_well.go_on_ahead_a": WISHING_WELL_AHEAD_HINT_A,
 	"wishing_well.go_on_ahead_b": WISHING_WELL_AHEAD_HINT_B,
 	"wishing_well.back_for_you_a": WISHING_WELL_BACK_HINT_A,
@@ -4165,6 +4169,10 @@ const TEXT := {
 
 # Legacy catalog values remain immutable. Only their presentation is overridden.
 const CANONICAL_KEYS := {
+	"There's more than one way through the workshop.": "house.open_the_house_a",
+	"Go to the bell in the loft.": "house.open_the_house_b",
+	"Look for a way down and retrieve the ball.": "house.the_room_below_a",
+	"Open the sunroom.": "house.the_room_below_b",
 	"Hop down and hold the rope.": "wishing_well.go_on_ahead_a",
 	"Go on ahead.": "wishing_well.go_on_ahead_b",
 	"They're still holding on. Bring the ladder down.": "wishing_well.back_for_you_a",

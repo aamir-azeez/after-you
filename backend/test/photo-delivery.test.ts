@@ -4,15 +4,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { validateRoomV2 } from "../src/v2/snapshot";
-import a from "../../game/tests/fixtures/v2/relay-a.json";
-import b from "../../game/tests/fixtures/v2/relay-b.json";
-import checkpoint from "../../game/tests/fixtures/v2/relay-checkpoint.json";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { acceptTerms } from "./terms";
+const { a, b, checkpoint } = RELAY_STAGES[0];
 const H = "H".repeat(22), G = "G".repeat(22), R = "R".repeat(22), I = "AB".repeat(10), SOURCE = "f".repeat(40);
 const key = () => crypto.randomUUID();
 function value<T>(outcome: Outcome<T>): T { if (!outcome.ok) throw new Error(outcome.code); return outcome.value; }
 async function setup() {
-  const room = env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId()); value(await room.initialize(R, H, I)); let state = value(await room.join(G, I));
+  const room = env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId()); value(await room.initialize(R, H, I, RELAY_KEY)); let state = value(await room.join(G, I, JOIN_VERSIONS));
   state = value(await room.commit(H, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: a })).room;
   value(await room.commit(G, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: b, checkpoint }));
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
@@ -24,7 +23,7 @@ async function setup() {
 }
 afterEach(async () => { await reset(); });
 describe("durable shared-photo delivery acknowledgements", () => {
-  it("retains legacy bytes until both distinct intended members acknowledge and keeps exact gameplay/receipts", async () => {
+  it("retains the bytes until both distinct intended members acknowledge and keeps exact gameplay/receipts", async () => {
     const { room, upload, ack, before } = await setup();
     expect(value(await room.photoDelivery(H, "t0-0-a"))).toMatchObject({ available: true, acked_player_ids: [], intended_player_ids: [H, G] });
     const original = value(await room.photoOperation(H, upload.idempotency_key));
@@ -42,6 +41,7 @@ describe("durable shared-photo delivery acknowledgements", () => {
     const { room, upload, ack } = await setup();
     expect(await room.acknowledgePhoto("X".repeat(22), "t0-0-a", ack)).toMatchObject({ ok: false, status: 404 });
     expect(await room.acknowledgePhoto(H, "t0-0-b", ack)).toMatchObject({ ok: false, status: 409 });
+    expect(await room.acknowledgePhoto(H, "t0-1-a", ack)).toMatchObject({ ok: false, status: 404 });
     expect(await room.acknowledgePhoto(H, "t0-0-a", { ...ack, sha256: "0".repeat(64) })).toMatchObject({ ok: false, code: "stale_photo_ack" });
     value(await room.acknowledgePhoto(H, "t0-0-a", ack));
     value(await room.updatePhoto(H, "t0-0-a", { ...upload, idempotency_key: key(), expected_photo_revision: 1, expected_photo_hash: upload.sha256 }));

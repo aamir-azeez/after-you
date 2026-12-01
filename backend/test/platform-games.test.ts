@@ -14,6 +14,7 @@ type Account = { player_id: string; device_token: string; recovery_code: string 
 type Loose = Record<string, unknown>;
 const APP_ID = APP.playGamesAppId, CLIENT_ID = APP.playGamesWebClientId, SECRET = "synthetic-client-secret";
 const PLAY_ON = withConfig({ ...env, PLAY_GAMES_ENABLED: "true", PLAY_GAMES_CLIENT_SECRET: SECRET }) as unknown as Env;
+const BASE = withConfig({ ...env }) as unknown as Env;
 const GC_ON = withConfig({ ...env, GAME_CENTER_ENABLED: "true" }) as unknown as Env;
 let address = 0;
 
@@ -60,20 +61,20 @@ const restore = (code: string, next: { device_token: string; recovery_code: stri
 describe("platform games capability", () => {
   const read = async (vars: Loose, header = true) => JSON.parse(await (await routeV2(new Request("https://after-you.test/v2/capabilities", { headers: header ? { "X-AfterYou-Platform-Games": "1" } : {} }), "/v2/capabilities", "c".repeat(22), vars as unknown as Env)).text()) as Loose;
   it("is absent with the flags off, without the opt-in header, or when Play Games is on without its config", async () => {
-    const off = await read({ ...env }, false);
-    expect(await read({ ...env })).toEqual(off);
+    const off = await read({ ...BASE }, false);
+    expect(await read({ ...BASE })).toEqual(off);
     expect(await read({ ...PLAY_ON }, false)).toEqual(off);
     expect(await read(withConfig({ ...env, PLAY_GAMES_ENABLED: "true" }))).toEqual(off);
     expect(await read({ ...PLAY_ON, PLAY_GAMES_CLIENT_SECRET: "" })).toEqual(off);
   });
   it("names each provider only while it is on, with the public web client id for Play Games", async () => {
-    const off = await read({ ...env });
+    const off = await read({ ...BASE });
     expect(await read({ ...PLAY_ON })).toEqual({ ...off, play_games_version: 1, play_games_web_client_id: CLIENT_ID });
     expect(await read({ ...GC_ON })).toEqual({ ...off, game_center_version: 1 });
     expect(JSON.stringify(await read({ ...PLAY_ON }))).not.toContain(SECRET);
   });
   it("offers the platform boards (PLATFORM_BOARDS) only beside a provider and our own boards, in the same opt-in answer", async () => {
-    const off = await read({ ...env });
+    const off = await read({ ...BASE });
     const vars = (flags: Record<string, string>) => withConfig({ ...env, PLAY_GAMES_CLIENT_SECRET: SECRET, ...flags });
     expect(await read(vars({ PLAY_GAMES_ENABLED: "true", LEADERBOARDS: "true", PLATFORM_BOARDS: "true" }))).toEqual({ ...off, play_games_version: 1, play_games_web_client_id: CLIENT_ID, platform_boards_version: 1 });
     expect(await read(vars({ GAME_CENTER_ENABLED: "true", LEADERBOARDS: "true", PLATFORM_BOARDS: "true" }))).toEqual({ ...off, game_center_version: 1, platform_boards_version: 1 });

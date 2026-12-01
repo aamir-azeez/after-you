@@ -2,7 +2,7 @@ extends RefCounted
 ## World kit: a crossing's deck in one of the new pieces' styles
 ## (content/dressing/prop_styles.gd "deck"; content/dressing/piece_styles.gd
 ## picks which, by the crossing's id). "plank" is the world's own deck
-## (lighthouse_world._lay_deck); these are laid into the same deck node, which
+## (light_world._lay_deck); these are laid into the same deck node, which
 ## the world shows while the crossing is open and hides while it is shut, so
 ## the open deck is the visible cause either way:
 ##

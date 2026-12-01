@@ -8,8 +8,6 @@ const DATA := {
 	"world": "res://presentation/cooperative_world.gd",
 	"scene": "res://high_and_low_v2.tscn",
 	"local_path": "user://high-and-low-journey-v2.json",
-	"version_of": "high-and-low@1",
-	"released": false,
 	"copy": {
 		"summary": PlayerCopy.COOPERATIVE_HIGH_SUMMARY,
 		"completion": PlayerCopy.COOPERATIVE_COMPLETION,
@@ -18,5 +16,23 @@ const DATA := {
 		"postmark": PlayerCopy.LETTER_POST_MEADOW, "signoff": PlayerCopy.LETTER_WRITE_BACK_SOON},
 	"thumbnail": "res://assets/chapter_thumbnails/high-and-low.png",
 	"dressing": "res://content/dressing/high_and_low_v2.gd",
+	"keepsakes": [
+		{"stage_id": "upper-path", "title": "Upper Path"},
+		{"stage_id": "down-and-around", "title": "Down and Around"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/giant_steps.gd",
+		"island": "tide",
+		"slot": [-0.95, 1.55],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_GIANT_STEPS_NAME,
+			"action": PlayerCopy.KEEPSAKE_GIANT_STEPS_ACTION,
+			"together": PlayerCopy.KEEPSAKE_GIANT_STEPS_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_GIANT_STEPS_HARD,
+			"top": PlayerCopy.KEEPSAKE_GIANT_STEPS_TOP,
+		},
+		"sounds": {"base": "seed_thrown", "together": "seed_landed", "hard": "lever_pulled", "top": "receivers_joined"},
+	},
 	"server": {"flag": "HIGH_AND_LOW_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

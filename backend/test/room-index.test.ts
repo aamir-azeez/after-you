@@ -7,16 +7,11 @@ import { readErasure, writeErasure } from "../src/account-erasure";
 import { MAX_ACTIVE_ROOM_LINKS, MAX_INDEXED_ROOM_LINKS, MAX_ROOM_LINKS } from "../src/room-limit";
 import { ROOM_DELETION_BATCH, type RoomLink } from "../src/room-links";
 import { ROOM_INBOX_PAGE, ROOM_INDEX_BUDGET, ROOM_INDEX_RECHECKS, ROOM_LIST_PAGE, ROOM_NEXT_HEADER, ROOM_PAGE_HEADER } from "../src/room-index";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
-import { configJson } from "./config";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+import { configJson, withConfig } from "./config";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import type { RoomInboxProjection } from "../src/room-inbox";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Inbox = { schema_version: 1; rooms: { room_id: string; status: string; api_version: number; membership: { host_id: string | null; guest_id: string | null } }[] };
@@ -107,7 +102,9 @@ async function countEverything(): Promise<{ counter: Counter; restore: () => Pro
 }
 
 function settings(): Env {
-  return { ...env };
+  // A test that sets CONFIG on the shared env (the provider test) keeps its keys; the Relay Isles@3 flag stays on.
+  const { CONFIG, ...rest } = env as unknown as Record<string, unknown> & { CONFIG?: string };
+  return withConfig({ ...rest, ...(CONFIG ? JSON.parse(CONFIG) as object : {}) }) as unknown as Env;
 }
 function request(path: string, method: string, account?: Account, body?: unknown, headers: Record<string, string> = {}): Request {
   return new Request("https://after-you.test" + path, { method,
@@ -142,24 +139,26 @@ const roomV2 = (roomId: string) => env.ROOMS_V2.getByName(roomId);
 async function directLink(account: Account, link: RoomLink): Promise<void> {
   await runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, ctx) => { ctx.storage.sql.exec("INSERT INTO rooms VALUES (?,?)", link.room_id, JSON.stringify(link)); });
 }
-const createV2 = (host: Account) => call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+const createV2 = (host: Account) => call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
 async function hosted(host: Account): Promise<RoomSnapshotV2> { const result = await createV2(host); expect(result.status).toBe(200); return result.json<RoomSnapshotV2>(); }
 /** A v2 room made straight in its objects: the host's link, then the room, like POST /v2/rooms. */
 async function directRoom(host: Account, guest?: Account): Promise<RoomSnapshotV2> {
   const invite = [...crypto.getRandomValues(new Uint8Array(10))].map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
   const roomId = (await digest("v2:" + invite)).slice(0, 22);
   await directLink(host, { room_id: roomId, invite_code: invite, host: true, api_version: 2 });
-  let state = value(await roomV2(roomId).initialize(roomId, host.player_id, invite));
+  let state = value(await roomV2(roomId).initialize(roomId, host.player_id, invite, RELAY_KEY));
   if (guest) {
     await directLink(guest, { room_id: roomId, invite_code: "", host: false, api_version: 2 });
-    state = value(await roomV2(roomId).join(guest.player_id, invite));
+    state = value(await roomV2(roomId).join(guest.player_id, invite, JOIN_VERSIONS));
   }
   return state;
 }
+/** Every turn of the Relay Isles@3 chain, each with the player who plays it (p0 is the host) and the checkpoint that closes the stage. */
+const turnsOf = (host: Account, guest: Account) => RELAY_STAGES.flatMap(stage => [[stage.a.player_slot === "p0" ? host : guest, stage.a, undefined], [stage.b.player_slot === "p0" ? host : guest, stage.b, stage.checkpoint]] as const);
 /** Both members play a Relay room to the end. */
 async function playOut(room: RoomSnapshotV2, host: Account, guest: Account): Promise<RoomSnapshotV2> {
   let state = room;
-  for (const [owner, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [guest, secondA, undefined], [host, secondB, final]] as const)
+  for (const [owner, recording, checkpoint] of turnsOf(host, guest))
     state = value(await roomV2(room.room_id).commit(owner.player_id, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) })).room;
   expect(state.active_role).toBe("complete");
   return state;
@@ -213,7 +212,7 @@ describe("room index rows", () => {
     expect(await indexRow(host, room.room_id)).toBeUndefined();
     await inbox(host);
     expect(projection((await indexRow(host, room.room_id))!)).toMatchObject({ status: "waiting_for_friend", membership: { host_id: host.player_id, guest_id: null } });
-    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
     await inbox(guest);
     expect(projection((await indexRow(guest, room.room_id))!)).toMatchObject({ status: "waiting_for_their_turn", membership: { host_id: host.player_id, guest_id: guest.player_id } });
     await inbox(host);
@@ -233,7 +232,7 @@ describe("room index rows", () => {
 
     // Close: the closer's row goes with the link; the partner's row reads closed.
     const second = await hosted(host);
-    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: second.invite_code })).status).toBe(200);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: second.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
     expect((await call(`/v2/rooms/${second.room_id}`, "DELETE", guest)).status).toBe(200);
     expect(await indexRow(guest, second.room_id)).toBeUndefined();
     await stateOf(host, second.room_id, "gone");
@@ -472,7 +471,7 @@ describe("room index and Player export", () => {
   it("keeps Player export working and skips the index in it", async () => {
     const host = await identity(), guest = await identity();
     const room = await hosted(host);
-    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
     await playOut(value(await roomV2(room.room_id).snapshot(host.player_id)), host, guest);
     await inbox(host);
     expect(await tableNames(host)).toContain("room_index");
@@ -520,9 +519,9 @@ describe("room index costs and erasure", () => {
   it("hides a room blocked in either direction from the indexed inbox and both indexed lists", async () => {
     const host = await identity(), blocker = await identity(), blocked = await identity(), friend = await identity();
     const pair = async (guest: Account, v2: boolean) => {
-      const made = await call(v2 ? "/v2/rooms" : "/v1/rooms", "POST", host, { idempotency_key: key(), ...(v2 ? { level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH } : {}) });
+      const made = await call(v2 ? "/v2/rooms" : "/v1/rooms", "POST", host, { idempotency_key: key(), ...(v2 ? { ...RELAY_KEY } : {}) });
       const room = await made.json<{ room_id: string; invite_code: string }>();
-      expect((await call(v2 ? "/v2/rooms/join" : "/v1/rooms/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+      expect((await call(v2 ? "/v2/rooms/join" : "/v1/rooms/join", "POST", guest, { invite_code: room.invite_code, ...(v2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
       return room.room_id;
     };
     const kept = [await pair(friend, true), await pair(friend, false)];
@@ -554,7 +553,7 @@ describe("room index costs and erasure", () => {
           expect((await call("/v1/room-inbox", "GET", owner)).status).toBe(200);
           if (session < 3) expect((await call("/v2/rooms", "GET", owner)).status).toBe(200);
           let state = room;
-          for (const [player, recording, checkpoint] of [[owner, firstA, undefined], [guest, firstB, middle], [guest, secondA, undefined], [owner, secondB, final]] as const) {
+          for (const [player, recording, checkpoint] of turnsOf(owner, guest)) {
             const turn = await call(`/v2/rooms/${room.room_id}/turns`, "POST", player, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) });
             expect(turn.status).toBe(200); state = (await turn.json<{ room: RoomSnapshotV2 }>()).room;
           }
@@ -615,7 +614,7 @@ describe("room index costs and erasure", () => {
     expect(await player.roomIndexSettled()).toEqual([]);
     // The read of the room that has not started stored nothing in it.
     expect(await runInDurableObject(roomV2(roomId), async (_, ctx) => ctx.storage.sql.exec("SELECT name FROM sqlite_master WHERE type='table'").toArray().length)).toBe(0);
-    value(await roomV2(roomId).initialize(roomId, host.player_id, invite));
+    value(await roomV2(roomId).initialize(roomId, host.player_id, invite, RELAY_KEY));
     expect((await inbox(host)).rooms.find(room => room.room_id === roomId)?.status).toBe("waiting_for_friend");
     expect(await indexRow(host, roomId)).toMatchObject({ state: "in_play" });
   });
@@ -628,7 +627,7 @@ describe("room index costs and erasure", () => {
     await eventually(() => indexRows(owner), rows => rows.filter(row => row.state === "finished").length === MAX_ROOM_LINKS);
     expect((await call("/v1/identity", "DELETE", owner)).status).toBe(200);
     expect(await runInDurableObject(roomV2(waiting.room_id), async (_, ctx) => ctx.storage.sql.exec<{ data: string }>("SELECT data FROM room WHERE id=1").toArray()[0]?.data)).toBe('{"deleted":true}');
-    const joined = await call("/v2/rooms/join", "POST", stranger, { invite_code: waiting.invite_code });
+    const joined = await call("/v2/rooms/join", "POST", stranger, { invite_code: waiting.invite_code, supported_simulation_versions: JOIN_VERSIONS });
     expect(joined.status).toBe(404);
     // An alarm lost across a rollback: the next wake of the Player sets it again.
     const player = env.PLAYERS.getByName(owner.player_id);

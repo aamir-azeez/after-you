@@ -24,13 +24,13 @@ static func line(entry: Dictionary, item: Dictionary, together_hard: bool) -> St
 			var done := _count(stages, ANY)
 			return PlayerCopy.KEEPSAKE_MIXED if done == stages.size() else PlayerCopy.KEEPSAKE_STARTED % [done, stages.size(), entry.title]
 		"none": return PlayerCopy.KEEPSAKE_NEXT % entry.title
-	if entry.together and not item.together:
+	if not item.together:
 		var with_friend := _count(stages, FRIEND)
 		if with_friend > 0 and with_friend < stages.size(): return PlayerCopy.KEEPSAKE_FRIEND_PART % [with_friend, stages.size()]
 		return PlayerCopy.KEEPSAKE_WANTS_TOGETHER % copy.together
 	if entry.hard and not item.hard:
 		return (PlayerCopy.KEEPSAKE_WANTS_HARD_TOGETHER if item.together else PlayerCopy.KEEPSAKE_WANTS_HARD) % copy.hard
-	if entry.hard and entry.together and together_hard and not item.top:
+	if entry.hard and together_hard and not item.top:
 		return PlayerCopy.KEEPSAKE_WANTS_TOP % copy.top
 	return PlayerCopy.KEEPSAKE_DONE % str(copy.action).to_lower()
 
@@ -70,7 +70,7 @@ static func widest_count(entries: Array) -> String:
 	var upgrades := 0
 	var hard := 0
 	for entry: Dictionary in entries:
-		upgrades += int(entry.together) + int(entry.hard) * 2
+		upgrades += 1 + int(entry.hard) * 2
 		hard += int(entry.hard)
 	return count_line({"keepsakes": [keepsakes, keepsakes], "upgrades": [upgrades, upgrades], "hard": [hard, hard], "hard_open": true})
 
@@ -104,7 +104,7 @@ static func marks_row(side: float) -> HBoxContainer:
 ## Shows the selected keepsake's upgrades (HomeKeepsakeLayer.selected_item()).
 static func show_marks(row: Control, item: Dictionary) -> void:
 	var together := row.get_node("KeepsakeTogether") as TextureRect
-	together.visible = item.get("has_together", false)
+	together.visible = true
 	together.self_modulate = TOGETHER_LIT if item.get("together", false) else DIM
 	var hard := row.get_node("KeepsakeHard") as HardModeView.Mark
 	hard.visible = item.get("has_hard", false)

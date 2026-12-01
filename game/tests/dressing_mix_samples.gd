@@ -5,7 +5,7 @@ extends RefCounted
 ## (tests/test_dressing_mixes.gd); the other two only change picks. Used by
 ## the mixes suite and by the private prop-mix board capture.
 
-const KEY := "high-and-low@1"
+const KEY := "high-and-low@2"
 const STAGE := "upper-path"
 
 const HIGH_AND_LOW := {
@@ -20,7 +20,7 @@ const HIGH_AND_LOW := {
 		{"slot": "lamp", "at": [-405, -282], "surface": "shore", "y": 12},
 		{"slot": "shrub", "at": [-345, -295], "surface": "shore", "y": 12, "size": 0.9},
 		{"slot": "tree", "at": [-280, -296], "surface": "shore", "y": 12, "size": 0.8, "variant": 1},
-		{"slot": "fence", "from": [-690, -200], "to": [-690, 220], "surface": "shore", "y": 12},
+		{"slot": "fence", "from": [-690, -200], "to": [-690, 170], "surface": "shore", "y": 12},
 		{"kind": "signpost", "at": [-700, 230], "surface": "shore", "y": 12, "size": 0.8, "rot": -20},
 		{"slot": "trim", "size": 0.6, "from": [-610, 262], "to": [-270, 262], "count": 5, "surface": "shore", "y": 6, "vary": true},
 		{"slot": "scatter", "from": [-610, -220], "to": [-280, -220], "count": 6, "surface": "shore", "vary": true},

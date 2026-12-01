@@ -19,6 +19,7 @@ const Visibility = preload("res://services/solo_replay_visibility.gd")
 const Shared = preload("res://services/shared_replay_collection.gd")
 const FakeApi = preload("res://tests/fake_rooms_api.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const ReplaysFlow = preload("res://presentation/replays_flow.gd")
@@ -26,6 +27,22 @@ const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
 const OTHER := "SSSSSSSSSSSSSSSSSSSSSS"
+
+## A Relay check that waits at a gate, so the verifier is still checking while a launch goes ahead.
+class HeldJourney extends Journey:
+	var gate: Semaphore
+	func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
+		gate.wait()
+		return super(value, trusted)
+
+## A scan whose Relay sources are checked only once the gate opens (First Steps settles first).
+class HeldSolo extends "res://services/solo_replay_collection.gd":
+	var gate := Semaphore.new()
+	func _validator(job: Dictionary) -> RefCounted:
+		if str(job.chapter) != Registry.RELAY: return super(job)
+		var held := HeldJourney.new(str(job.path), null, str(job.chapter))
+		held.gate = gate
+		return held
 
 class Memory extends RefCounted:
 	var values: Dictionary = {}
@@ -90,17 +107,18 @@ func _run() -> void:
 ## Completed First Steps and Relay journals plus a Relay archive, in a private
 ## directory. Every other chapter path is left missing.
 func _seed_solo() -> Dictionary:
-	var paths := {"sleeping-lighthouse@1": directory + "/lighthouse.json"}
+	var paths := {}
 	for chapter: String in Registry.keys(): paths[chapter] = directory + "/" + chapter.validate_filename() + ".json"
-	for spec: Dictionary in [{"chapter": Registry.FIRST_STEPS, "folder": "first_steps"}, {"chapter": Registry.RELAY, "folder": "v2"}]:
-		var chapter := str(spec.chapter)
+	for chapter: String in [Registry.FIRST_STEPS, Registry.RELAY]:
 		var level := Registry.definition(chapter)
 		var validator := Journey.new(str(paths[chapter]), null, chapter)
 		var complete := {}
 		for rules: Variant in Registry.supported_rules(chapter):
 			var pairs: Array = []
-			for stage: Dictionary in level.stages:
-				pairs.append({"a": _fixture(str(spec.folder) + "/" + str(stage.id) + "-a"), "b": _fixture(str(spec.folder) + "/" + str(stage.id) + "-b")})
+			for recorded: Dictionary in ChapterChain.read(chapter).pairs:
+				var pair := {"a": recorded.a, "b": recorded.b}
+				if recorded.turns.size() > 2: pair["passes"] = recorded.turns.slice(1, recorded.turns.size() - 1)
+				pairs.append(pair)
 			var state := {"schema_version": level.schema_version, "simulation_version": int(rules), "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "pairs": pairs, "a": {}, "draft": {}}
 			if validator._validate_state(state).get("valid", false):
 				complete = state
@@ -345,7 +363,8 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	# run on the main thread; a refused launch leaves the scan going.
 	Solo._verified.clear()
 	app._show_home()
-	app.replays_flow.solo_replays = Solo.new(paths, "")
+	var held_scan := HeldSolo.new(paths, "")
+	app.replays_flow.solo_replays = held_scan
 	app.replays_flow._solo_collection_started = false
 	app.replays_flow.show_collection()
 	guard = 0
@@ -368,6 +387,7 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	_check(running and launcher != null and seen.get("alive", false) and int(seen.get("frames", 99)) <= 2, "A chapter launch goes ahead after the wait's two frames while the scan's verifier is still checking: " + str(seen))
 	_check(seen.get("played", false), "The chapter's rules replay on the main thread while the verifier checks")
 	_check(app.mode == "collection" and app.replays_flow.solo_replays.scan_pending() and app.replays_flow.solo_replays._worker == worker, "A refused launch on the same screen leaves the scan and its verifier going")
+	for _source in range(8): held_scan.gate.post()
 	await _finish_scan(app)
 	_check(_chapter_rows(app).size() == 3 and not worker.is_started(), "The scan still lists every attempt and joins its verifier")
 	# One stale row (a chapter this build does not list) drops alone.
@@ -523,11 +543,7 @@ func _offline(_request: Dictionary) -> Dictionary: return {"ok": false, "status"
 ## A finished two-stage First Steps room as the server sends it, for this phone's journal.
 func _finished_room(room_id: String) -> Dictionary:
 	var level := Registry.definition(Registry.FIRST_STEPS)
-	return {"schema_version": 2, "api_version": 2, "room_id": room_id, "revision": 5, "branch": 0, "stage_index": 2, "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "host_id": HOST, "guest_id": GUEST, "checkpoint": _fixture("first_steps/final-checkpoint"), "a_turn_id": null, "completed_pair_ids": ["p0-0", "p0-1"], "invite_code": "A1".repeat(10), "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z", "active_role": "complete", "first_player_id": null, "active_player_id": null, "player_slot": "p0", "stage_id": "", "recording_a": null, "validation": "structural_client_replay_required"}
-
-func _fixture(name: String) -> Dictionary:
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + name + ".json"))
-	return value if value is Dictionary else {}
+	return {"schema_version": 2, "api_version": 2, "room_id": room_id, "revision": 5, "branch": 0, "stage_index": 2, "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "host_id": HOST, "guest_id": GUEST, "checkpoint": ChapterChain.read(Registry.FIRST_STEPS).checkpoints[-1], "a_turn_id": null, "completed_pair_ids": ["p0-0", "p0-1"], "invite_code": "A1".repeat(10), "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z", "active_role": "complete", "first_player_id": null, "active_player_id": null, "player_slot": "p0", "stage_id": "", "recording_a": null, "validation": "structural_client_replay_required", "open_turns": {"turn": 0, "cap": 0, "must_finish": false, "pass_bytes": 0, "turn_hashes": [], "newest": null, "closing": null}}
 
 func _write(path: String, value: Dictionary) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)

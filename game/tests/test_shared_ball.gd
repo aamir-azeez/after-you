@@ -2,7 +2,7 @@ extends SceneTree
 ## The shared ball (core/physical/runtime.gd _shared_ball, rules 21): one ball
 ## in the one world that both pips push.
 ## - 21 is 18 with the ball: a level with a ball pins it, one without keeps 18,
-##   and published Rolling Home keeps its own rules and its hand-off;
+##   and the ball plays only on its own rules;
 ## - the friend's replay pushes the ball as it pushed it in its own turn: with
 ##   the live pip idle the ball takes the same path, tick by tick;
 ## - a third turn starts with the ball where the second left it, and the first
@@ -52,11 +52,8 @@ func _numbers() -> void:
 	var level := Registry.definition(KEY)
 	_check(OpenControls.SHARED_BALL_RULES == [21] and 21 in OpenControls.OPEN_TURNS_RULES and 21 not in OpenControls.TIDE_RULES and OpenTurns.rules(21), "21 is open turns with the shared ball, without the tide")
 	_check(int(level.simulation_version) == 21 and int(Registry.definition("a-house-for-two@2").simulation_version) == 21 and int(Registry.definition("high-and-low@2").simulation_version) == 18, "A level with a ball pins 21 on open turns, one without keeps 18")
-	_check(Registry.supported_rules("rolling-home@1") == [6, 8] and not Cooperative.rules_allowed(Registry.definition("rolling-home@1"), 21) and not Cooperative.rules_allowed(level, 18), "Published Rolling Home keeps its rules, and the shared ball plays only on its own")
+	_check(not Cooperative.rules_allowed(level, 18), "The shared ball plays only on its own rules")
 	_check(Cooperative._record_version({"simulation_version": 21.0}) == 21, "A record names the shared ball rules, JSON floats included")
-	var published := Cooperative.new()
-	var first: Dictionary = Catalog.initial_checkpoint(Registry.definition("rolling-home@1"))
-	_check(published.reset(Registry.definition("rolling-home@1"), "weight-of-a-friend", first, {}, "a", 6) and not published._shared_ball(), "Published rules have no shared ball")
 
 ## The first stage's opening with the pips and the ball placed for a test.
 ## Turns played from it are checked by the engine itself (_reset_trusted).

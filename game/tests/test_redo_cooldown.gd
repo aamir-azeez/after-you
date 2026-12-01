@@ -5,8 +5,6 @@ extends "res://tests/test_redo_navigation.gd"
 ## closed request panel.
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	var viewport := SubViewport.new()
 	viewport.size=Vector2i(1280,720)
 	viewport.handle_input_locally=true
@@ -27,18 +25,21 @@ func _run() -> void:
 	app.api=api
 	api.exists=true
 	api.joined=true
-	api.index=1
-	api.has_a=true
-	api.revision=4
-	# On the second stage the guest is A: the one who answers a redo request.
+	# On the second stage the guest played the first turn: the one who answers a redo request.
+	api.play_to(1,1)
 	api.player_id=GUEST
+	OpenTurnStore.erase_owner(GUEST)
+	var held := OpenTurnStore.new(GUEST,ROOM)
+	for name: String in FakeApi.TURNS[0]:
+		fixtures[name]=FakeApi.fixture(name)
+		_check(held.keep_turn(0,fixtures[name]),"The phone keeps its copy of "+name)
 	app.identity_read_state=Main.IdentityReadState.LOADED
 	app.identity_data={"player_id":GUEST,"device_token":"synthetic-device-token"}
 	app.relay_session=Session.new(api,app._relay_identity,MemoryStore.new())
 	app.relay_session._redo=Redo.new(api,app._relay_identity,RedoFixture.MemoryStore.new())
 	var source := Redo.source_for("relay",_snapshot(api,GUEST))
 	server_request={"request_id":Canonical.digest(source),"source":source,"status":"pending"}
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby("relay-isles@3")
 	await app.relay_lobby_flow.lobby_action("open",ROOM)
 	await RoomEntry.built(self, app)
 	var preview: Node=app.relay_child

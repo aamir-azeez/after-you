@@ -2,26 +2,11 @@ extends SceneTree
 
 const Actions = preload("res://presentation/action_buttons.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
-const RelayPreview = preload("res://relay_preview.gd")
-const LighthousePreview = preload("res://lighthouse_preview.gd")
+const CooperativePreview = preload("res://cooperative_preview.gd")
 const RelayJournal = preload("res://services/relay_journey.gd")
-const LighthouseJournal = preload("res://services/lighthouse_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const LighthouseSimulation = preload("res://core/lighthouse/borrowed_light.gd")
-const Purchases = preload("res://services/purchases.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
-
-# Admission is local and deterministic. This test exercises controls, not an
-# SDK transaction or server entitlement, and makes no live service requests.
-class LocalAccess extends Purchases:
-	func _connect_native() -> bool: return true
-	func refresh_customer_info() -> String: return "action-buttons-access"
-	func entitled_payload(payload: Dictionary) -> bool:
-		return payload == {"schema_version": 1, "entitlements": {"full_journey": {"active": true}}}
-	func answer() -> void:
-		customer_info = {"schema_version": 1, "entitlements": {"full_journey": {"active": true}}}
-		completed.emit("action-buttons-access", "get_customer_info", customer_info)
 
 var checks := 0
 var failures := 0
@@ -36,9 +21,9 @@ func _run() -> void:
 	await _shared_buttons()
 	await _one_primary()
 	await _letter_button()
-	await _relay_scene(Registry.RELAY, "v2", "relay", "garden-a")
-	await _relay_scene(Registry.FIRST_STEPS, "first_steps", "a-little-lift", "a-place-to-grow-a")
-	await _lighthouse_scene()
+	await _chapter_scene(Registry.RELAY, "relay-isles-v3-relay", "relay-isles-v3-garden-a")
+	await _chapter_scene(Registry.FIRST_STEPS, "first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow-a")
+	await _chapter_scene(Registry.LIGHTHOUSE, "sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece-a")
 	for path: String in paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
@@ -172,66 +157,36 @@ func _letter_button() -> void:
 		await _settle()
 
 
-func _relay_scene(chapter: String, fixture_directory: String, first_stage: String, next_recording: String) -> void:
+func _chapter_scene(chapter: String, first_stage: String, next_recording: String) -> void:
 	var path := _new_path(chapter.replace("@", "-"))
 	_check(Retained.seed(path,chapter),"Old control fixtures retain their authored simulation pin")
 	var seed := RelayJournal.new(path, null, chapter)
 	seed.load_data()
-	var seeded := seed.accept_recording(_fixture(fixture_directory + "/" + first_stage + "-a.json"))
-	seeded = seed.accept_recording(_fixture(fixture_directory + "/" + first_stage + "-b.json")) and seeded
+	var seeded := true
+	for turn: String in ["a", "b", "c"]: seeded = seed.accept_recording(_fixture("journey/%s-%s.json" % [first_stage, turn])) and seeded
 	_check(seeded and seed.pairs().size() == 1, "The controls test begins with a real verified saved checkpoint: " + chapter)
 	if not seeded: return
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)
 	root.add_child(viewport)
-	var app := RelayPreview.new()
+	var app := CooperativePreview.new()
 	app.chapter_key = chapter
 	app.journey = RelayJournal.new(path, null, chapter)
 	app.settings = _settings()
 	viewport.add_child(app)
 	app.set_physics_process(false)
-	app.set_process(false)
 	app.world.set_process(false)
 	await _settle()
 	app.backgrounded = false
-	_check(app.mode == "ready" and app.journey.pairs().size() == 1, "The actual scene opens at the retained checkpoint: " + chapter)
-	if app.mode == "ready":
-		var simulation: Script = Registry.simulation_script(chapter)
-		var inputs: Array = simulation.expand_recording_inputs(_fixture(fixture_directory + "/" + next_recording + ".json"))
-		_exercise_scene(app, path, inputs, chapter)
-	viewport.queue_free()
-	await _settle()
-
-
-func _lighthouse_scene() -> void:
-	var path := _new_path("lighthouse")
-	var fixture := _fixture("lighthouse/first-two-v3.json")
-	var seed := LighthouseJournal.new(path)
-	seed.load_data()
-	var seeded := seed.accept_recording(fixture.pairs[0].a)
-	seeded = seed.accept_recording(fixture.pairs[0].b) and seeded
-	_check(seeded and seed.pairs().size() == 1, "Lighthouse begins with an actual verified saved checkpoint")
-	if not seeded: return
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1280, 720)
-	root.add_child(viewport)
-	var access := LocalAccess.new()
-	var app := LighthousePreview.new()
-	app.journey = LighthouseJournal.new(path)
-	app.settings = _settings()
-	app.purchase_service_factory = func(): return access
-	viewport.add_child(app)
-	app.set_physics_process(false)
-	app.world.set_process(false)
-	_check(app.mode == "access_check", "Lighthouse controls do not bypass the existing admission boundary")
-	access.answer()
+	# The chapter prepares itself over frames; stop them once it is ready.
 	var deadline := Time.get_ticks_msec() + 30000
 	while app.mode == "loading" and Time.get_ticks_msec() < deadline: await process_frame
-	_check(app.mode == "ready" and app.journey != null, "The local admission answer and real journal loader reach ready")
 	app.set_process(false)
-	app.backgrounded = false
+	_check(app.mode == "ready" and app.journey.pairs().size() == 1, "The actual scene opens at the retained checkpoint: %s (%s, %d pairs)" % [chapter, app.mode, app.journey.pairs().size()])
 	if app.mode == "ready":
-		_exercise_scene(app, path, LighthouseSimulation.expand_recording_inputs(fixture.pairs[1].a), "Lighthouse")
+		var simulation: Script = Registry.simulation_script(chapter)
+		var inputs: Array = simulation.expand_recording_inputs(_fixture("journey/" + next_recording + ".json"))
+		_exercise_scene(app, path, inputs, chapter)
 	viewport.queue_free()
 	await _settle()
 
@@ -247,20 +202,24 @@ func _exercise_scene(app: Node3D, path: String, inputs: Array, chapter: String) 
 	_check(_accepted_bytes(app.journey) == accepted_bytes, "Pause cannot alter accepted pairs or checkpoint bytes: " + chapter)
 	var saved_before_resume := _save_bytes(path)
 	if not _press_action(app.controls.overlay, "resume", chapter): return
-	_check(app.mode == "play" and app.running and app.sim.tick == live_tick and Canonical.same(app.sim.export_recording(), live_record), "Resume retains the exact tick and recorded inputs: " + chapter)
+	_check(app.mode in ["play", "watch"] and app.running and app.sim.tick == live_tick and Canonical.same(app.sim.export_recording(), live_record), "Resume retains the exact tick and recorded inputs: " + chapter)
 	_check(_save_bytes(path) == saved_before_resume, "Resume rewrites no primary, backup or temporary save bytes: " + chapter)
 	app.controls.pause_button.pressed.emit()
 	var saved_before_retry := _save_bytes(path)
 	var draft_before_retry: Dictionary = app.journey.draft()
 	if not _press_action(app.controls.overlay, "retry", chapter): return
-	_check(app.mode == "play" and app.running and app.sim.tick == 0, "Retry starts this current turn again from tick zero: " + chapter)
+	_check(app.mode in ["play", "watch"] and app.running and app.sim.tick == 0, "Retry starts this current turn again from tick zero: " + chapter)
 	_check(_accepted_bytes(app.journey) == accepted_bytes, "Retry preserves accepted recordings and the current checkpoint bytes: " + chapter)
 	_check(_save_bytes(path) == saved_before_retry and Canonical.same(app.journey.draft(), draft_before_retry), "Starting Retry keeps the last durable draft until new input is saved: " + chapter)
+	# The friend's turn plays back first; the seven new ticks are this turn's own.
+	for _tick in range(100000):
+		if app.mode != "watch": break
+		app.advance_input({})
 	for index in range(7): app.advance_input(inputs[index])
 	app.controls.pause_button.pressed.emit()
 	_check(app.mode == "paused" and int(app.journey.draft().get("duration_ticks", -1)) == 7, "The new rehearsal saves only its seven new ticks, not the old twenty: " + chapter)
 	_check(_accepted_bytes(app.journey) == accepted_bytes, "Saving the retried draft leaves all accepted progress unchanged: " + chapter)
-	var reopened: RefCounted = LighthouseJournal.new(path) if chapter == "Lighthouse" else RelayJournal.new(path, null, app.chapter_key)
+	var reopened: RefCounted = RelayJournal.new(path, null, app.chapter_key)
 	reopened.load_data()
 	_check(not reopened.read_only and int(reopened.draft().get("duration_ticks", -1)) == 7 and _accepted_bytes(reopened) == accepted_bytes, "A fresh journal reads the new draft and the exact old checkpoint: " + chapter)
 

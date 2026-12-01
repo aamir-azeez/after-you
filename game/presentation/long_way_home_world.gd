@@ -1,26 +1,32 @@
 extends "res://presentation/journey_world.gd"
 ## A visible return route ending in an open-front house. Choice pads prepare
-## one greeting window; the partner lights the complementary second window.
+## one greeting window; the partner lights the complementary second window. The hall
+## lamp's post, the walk's gate arch and the porch shutter are their selectors' pinned
+## styles (kit/pieces/selector.gd); the garden arch B walks through is this world's own.
 const WindowVisual = preload("res://presentation/house_window.gd")
 const HOME_TIMBER := Parts.HOME_TIMBER
 const HOME_FRAME := Parts.HOME_FRAME
 const HOME_PLASTER := Parts.HOME_PLASTER
 const POST := Parts.POST
-## Where version 1 put the house's west wall (cm); the hand placed window, light and garden bed stand relative to it.
+## Where the house's west wall first stood (cm); the hand placed window, light and garden bed stand relative to it.
 const HOME_WEST_CM := 1120
 var _greeting_window: Dictionary = {}
 var _greeting_light: OmniLight3D
+var _arch_lantern: MeshInstance3D
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id","")) == displayed_stage_id: return
 	_greeting_window.clear()
+	_arch_lantern = null
 	await super.show_stage(stage)
 	terrain.name = "LongWayHome"
 	if stage.id == "a-place-beside-you" and is_instance_valid(keepsake_landmark):
 		# The second pair starts in the garden, so its keepsake belongs along
 		# the visible homeward route rather than back at the first court.
 		keepsake_landmark.position = Vector3(14.40+_home_along(),0,-0.35)
-	if stage.id == "a-place-beside-you": _front_planter()
+	if stage.id == "a-place-beside-you":
+		_front_planter()
+		_garden_arch()
 
 func _has_completion_garden(stage_id: String) -> bool:
 	return stage_id == "a-place-beside-you"
@@ -73,8 +79,8 @@ func _find_garden_bounds() -> void:
 func _completion_garden_position(_goal: Dictionary) -> Vector3:
 	return Vector3(13.65+_home_along(),0,4.00)
 
-## How far the house stands east of where version 1 put it (m), for the
-## things this world places by hand; version 3 spreads the floors out.
+## How far the house stands east of HOME_WEST_CM (m), for the
+## things this world places by hand, since the floors are spread out.
 func _home_along() -> float:
 	for island: Dictionary in chapter_definition.islands:
 		if island.id == "home-room": return float(island.rect_cm[0]-HOME_WEST_CM)/100.0
@@ -98,10 +104,38 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	var at := _at(pad)
 	_world_label("PORCH" if pad.id == "near-window" else "GARDEN",at+PAD_TOP,terrain)
 
+## The hall lamp's globe stands just right of its switch; the bubble floats
+## left of it so the globe stays in view.
+func _selector_bubble_shift(control: Dictionary) -> float:
+	return -1.3 if str(control.id) == "hall-lamp" else 0.0
+
+## The arch B walks through carries the hall lamp's colour, so the lamp can be
+## read from the garden side as well as from the landing.
+func _garden_arch() -> void:
+	# Doorway posts stand on the walk's edge, either side of the arch's opening:
+	# the arch bridge's middle across, its far end along.
+	var middle := Vector3(7.36,0,3.88)
+	for route: Dictionary in chapter_definition.bridges:
+		if route.id == "garden-arch": middle = Vector3(float(route.rect_cm[0] + route.rect_cm[2]) / 200.0, 0, float(route.rect_cm[3]) / 100.0 + 0.04)
+	for x: float in [7.08,7.64]:
+		box(Vector3(0.08,1.34,0.08),POST,Vector3(x,0.67,middle.z),terrain)
+	box(Vector3(0.70,0.08,0.12),POST,Vector3(middle.x,1.36,middle.z),terrain)
+	box(Vector3(0.02,0.16,0.02),POST,Vector3(middle.x,1.24,middle.z),terrain)
+	_arch_lantern = sphere(0.15,SelectorPiece.LAMP_DARK,Vector3(middle.x,1.06,middle.z),terrain)
+	_arch_lantern.name = "ArchLantern"
+
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state,immediate)
-	if _greeting_window.is_empty(): return
-	var lit: bool = bool(state.get("hold_pads",{}).get("near-window",false)) or bool(state.get("hold_pads",{}).get("garden-window",false))
-	WindowVisual.present(_greeting_window,lit,GOLD)
-	_greeting_light.light_energy = Look.lamp_energy(0.65) if lit else 0.0
-	_greeting_window.pane.set_meta("lit",lit)
+	if not _greeting_window.is_empty():
+		var lit: bool = bool(state.get("hold_pads",{}).get("near-window",false)) or bool(state.get("hold_pads",{}).get("garden-window",false))
+		WindowVisual.present(_greeting_window,lit,GOLD)
+		_greeting_light.light_energy = Look.lamp_energy(0.65) if lit else 0.0
+		_greeting_window.pane.set_meta("lit",lit)
+	var controls: Dictionary = state.get("controls",{})
+	for id: String in _journey_switches:
+		# A chosen colour shows on its own plate rather than the usual gold.
+		var value := str(controls.get(id,"off"))
+		if _lever_pieces[id].lamp() != null and value in ["rose","moss"]:
+			var label: Label3D = _journey_switches[id].labels[_journey_switches[id].values.find(value)]
+			(label.get_meta("backing").material_override as StandardMaterial3D).albedo_color = SelectorPiece.LAMP_COLORS[value]
+	if is_instance_valid(_arch_lantern): SelectorPiece.light_lamp(_arch_lantern,str(controls.get("hall-lamp","off")))

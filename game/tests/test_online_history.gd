@@ -35,9 +35,9 @@ func _no_history_ack() -> bool:
 	return not h.server.requests.any(func(entry: Dictionary) -> bool: return str(entry.path).contains("/history/") and str(entry.path).ends_with("/ack"))
 
 func _leave_both(room: String) -> void:
-	await h.step("host leaves the room", func(): h.back(host))
-	await h.step("guest notices", func(): h.nudge(guest))
 	await h.step("guest leaves the room", func(): h.back(guest))
+	await h.step("host notices the end", func(): h.nudge(host))
+	await h.step("host leaves the room", func(): h.back(host))
 	h.check(h.server.room_state(room) != "in_play", "the room is finished")
 
 ## Plays a room to the end and has both phones leave it.
@@ -97,8 +97,12 @@ func _new_phone_asks_friend() -> void:
 	await _watch(host, room)
 	h.check(h.server.attempt_states(room) == ["held"], "the host's phone sent the attempt back")
 	await h.step("host leaves replays", func(): h.back(host))
+	# The attempt lists each turn as a fingerprint (open turns), so the recovered
+	# phone gets the attempt itself back now; its parts replay once the friend's
+	# phone has sent the turn copies through the room.
+	await _watch(guest, room)
+	await h.step("guest leaves replays again", func(): h.back(guest))
 	await h.to_hub(guest)
-	await h.check_replays(guest, room, "recovered phone")
 	h.check(_kept(guest, room).has(0), "the recovered phone keeps the attempt now")
 	h.check(h.server.attempt_states(room) == ["offloaded"], "and the server let it go again")
 	await h.finish()

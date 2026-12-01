@@ -8,8 +8,6 @@ var server_request: Variant = null
 var fork_responses: Dictionary = {}
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	var viewport := SubViewport.new()
 	viewport.size=Vector2i(1280,720)
 	viewport.handle_input_locally=true
@@ -30,18 +28,22 @@ func _run() -> void:
 	app.api=api
 	api.exists=true
 	api.joined=true
-	api.index=1
-	api.has_a=true
-	api.revision=4
-	# On the second stage, the guest is A and the host is B.
+	# On the second stage, the guest played the first turn and the host plays the second.
+	api.play_to(1,1)
 	api.player_id=HOST
+	# The phone played the first stage, so it holds that stage's turns.
+	OpenTurnStore.erase_owner(HOST)
+	var held := OpenTurnStore.new(HOST,ROOM)
+	for name: String in FakeApi.TURNS[0]:
+		fixtures[name]=FakeApi.fixture(name)
+		_check(held.keep_turn(0,fixtures[name]),"The phone keeps its copy of "+name)
 	app.identity_read_state=Main.IdentityReadState.LOADED
 	app.identity_data={"player_id":HOST,"device_token":"synthetic-device-token"}
 	var journals := MemoryStore.new()
 	var redo_journals := RedoFixture.MemoryStore.new()
 	app.relay_session=Session.new(api,app._relay_identity,journals)
 	app.relay_session._redo=Redo.new(api,app._relay_identity,redo_journals)
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby("relay-isles@3")
 	await app.relay_lobby_flow.lobby_action("open",ROOM)
 	await RoomEntry.built(self, app)
 	var preview: Node=app.relay_child
@@ -80,7 +82,7 @@ func _run() -> void:
 	await _settle()
 	_check(preview.mode=="ready" and preview._room_state_current(),"Closing the request panel returns to the ready panel")
 	# A paused turn's card offers Ask for a redo too, as the ready card does.
-	preview._begin()
+	_start_turn(preview)
 	preview.advance_input({"move_x":0.0,"move_z":0.0,"interact":false})
 	preview._pause()
 	await _settle()
@@ -102,7 +104,7 @@ func _run() -> void:
 	_check(_find_button(screen,"Cancel request")!=null and _find_button(screen,"Play last turn again")==null,"B can cancel but cannot accept their own request")
 	screen.close()
 	await _settle()
-	preview._begin()
+	_start_turn(preview)
 	preview.advance_input({"move_x":0.0,"move_z":0.0,"interact":false})
 	preview._pause()
 	var paused_draft: Dictionary=preview.journey.draft()
@@ -129,7 +131,7 @@ func _run() -> void:
 	app.identity_data.player_id=GUEST
 	app.relay_session=Session.new(api,app._relay_identity,journals)
 	app.relay_session._redo=Redo.new(api,app._relay_identity,redo_journals)
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby("relay-isles@3")
 	await app.relay_lobby_flow.lobby_action("open",ROOM)
 	await RoomEntry.built(self, app)
 	preview=app.relay_child
@@ -168,8 +170,7 @@ func _run() -> void:
 	_check(Canonical.digest(forked.checkpoint)==checkpoint_hash and forked.completed_pair_ids==accepted_pairs and forked.stage_index==1,"Redo preserves the prior accepted chapter history and current checkpoint")
 	# The same native-verified A fixture supplies a second handoff on the new
 	# branch. Lose the next consent reply to exercise the real pending UI.
-	api.has_a=true
-	api.revision+=1
+	_guest_plays_again(api)
 	server_request=null
 	await preview._online_refresh()
 	var source := Redo.source_for("relay",_snapshot(api,GUEST))
@@ -194,8 +195,7 @@ func _run() -> void:
 	await _settle()
 	forked=preview.journey.snapshot()
 	_check(forked.branch==2 and preview.role=="a" and Canonical.digest(forked.checkpoint)==checkpoint_hash,"Recovered acceptance reaches a recordable A with accepted history intact")
-	api.has_a=true
-	api.revision+=1
+	_guest_plays_again(api)
 	server_request=null
 	await preview._online_refresh()
 	source=Redo.source_for("relay",_snapshot(api,GUEST))
@@ -254,7 +254,7 @@ func _room_panel_clip_test() -> void:
 func _snapshot(api: FakeApi, owner: String) -> Dictionary:
 	var value := super._snapshot(api,owner)
 	value.branch=server_branch
-	if api.has_a: value.a_turn_id="t%d-%d-a"%[server_branch,api.index]
+	if value.a_turn_id!=null: value.a_turn_id="t%d-%d-a"%[server_branch,int(value.stage_index)]
 	return value
 
 func _server(request: Dictionary, api: FakeApi) -> Dictionary:
@@ -270,19 +270,34 @@ func _server(request: Dictionary, api: FakeApi) -> Dictionary:
 	if request.path.ends_with("/fork"):
 		if fork_responses.has(body.idempotency_key): return _ok(fork_responses[body.idempotency_key].duplicate(true))
 		if source.is_empty() or body.base_revision!=api.revision or request.owner!=source.first_player_id or server_request==null or server_request.status!="pending": return {"ok":false,"status":409,"code":"redo_source_changed"}
+		# The stage starts over: its turns go, the accepted history stays.
 		api.revision+=1
 		server_branch+=1
-		api.has_a=false
+		api.server.stage=[]
 		var hashed := body.duplicate(true)
 		hashed.operation="fork"
 		var room := _snapshot(api,request.owner)
-		var receipt := {"schema_version":2,"room_id":ROOM,"idempotency_key":body.idempotency_key,"request_hash":Canonical.digest(hashed),"operation":"fork","accepted_revision":api.revision,"branch":server_branch,"stage_index":api.index,"stage_id":room.stage_id,"checkpoint_hash":room.checkpoint.checkpoint_hash,"turn_id":null,"recording_hash":null,"pair_id":null}
+		var receipt := {"schema_version":2,"room_id":ROOM,"idempotency_key":body.idempotency_key,"request_hash":Canonical.digest(hashed),"operation":"fork","accepted_revision":api.revision,"branch":server_branch,"stage_index":int(room.stage_index),"stage_id":room.stage_id,"checkpoint_hash":room.checkpoint.checkpoint_hash,"turn_id":null,"recording_hash":null,"pair_id":null}
 		fork_responses[body.idempotency_key]={"room":room,"receipt":receipt}
 		server_request=null
 		return _ok(fork_responses[body.idempotency_key].duplicate(true))
 	if "/operations/" in request.path and fork_responses.has(request.path.get_file()):
 		return _ok(fork_responses[request.path.get_file()].duplicate(true))
 	return super._server(request,api)
+
+## The turn begun: a turn's first try first plays the friend's turn back, then the live pip has its controls.
+func _start_turn(preview: Node) -> void:
+	preview._begin()
+	var guard := 0
+	while preview.mode=="watch" and guard<6000:
+		preview._physics_process(1.0/30.0)
+		guard+=1
+	if preview._glancing: preview._end_glance()
+
+## The guest, who starts the second stage, plays its first turn again after a redo.
+func _guest_plays_again(api: FakeApi) -> void:
+	var answer: Dictionary=api.server._turn(GUEST,{"base_revision":api.server.revision,"idempotency_key":"again-%d"%server_branch,"branch":server_branch,"recording":FakeApi.fixture("garden-a")})
+	_check(answer.ok,"The redone first turn is accepted by the room double")
 
 func _find_button(node: Node, text: String) -> Button:
 	if node is Button and node.text==text: return node

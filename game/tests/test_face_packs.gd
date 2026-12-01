@@ -38,8 +38,7 @@ class FakeMain extends Node:
 	func scope() -> Dictionary: return {"server": SERVER, "owner": OWNER}
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	_clear_default_store()
 	_catalog()
 	_contours()
@@ -289,7 +288,7 @@ func _refused_turn() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
 	boundary.responses.append(_error(403, "face_pack_not_owned"))
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	var track := [{"tick": 12, "id": "dizzy"}, {"tick": 40, "id": "happy"}]
 	_check(await coordinator.commit(fixtures["relay-a"], 1, "wow", track), "A turn refused for an unowned pack face goes through without it")
 	var posts: Array = boundary.requests.filter(func(request: Dictionary) -> bool: return request.method == HTTPClient.METHOD_POST)
@@ -305,7 +304,7 @@ func _refused_turn() -> void:
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)
 	boundary.responses.append(_error(400, "invalid_end_reaction"))
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"], 0, "proud"), "An older server's refusal of a pack face also resends without it")
 	var old_posts: Array = boundary.requests.filter(func(request: Dictionary) -> bool: return request.method == HTTPClient.METHOD_POST)
 	_check(old_posts.size() == 2 and old_posts[0].body.end_reaction == "proud" and not old_posts[1].body.has("end_reaction"), "The second send has no face")
@@ -313,7 +312,7 @@ func _refused_turn() -> void:
 	FacePacks.source = func() -> Dictionary: return {"server": true, "view": {"packs": ["garden_faces"]}}
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"], 0, "wow", [{"tick": 12, "id": "wink"}, {"tick": 20, "id": "crying"}]), "A turn with a face from a pack not owned goes through")
 	var sent: Dictionary = boundary.requests.filter(func(request: Dictionary) -> bool: return request.method == HTTPClient.METHOD_POST)[0].body
 	_check(not sent.has("end_reaction") and sent.run_reactions == [{"tick": 12, "id": "wink"}], "Only faces that can be picked now are sent")

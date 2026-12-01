@@ -9,8 +9,6 @@ const Typed = preload("res://services/typed_values.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const Archive = preload("res://services/attempt_archive.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
@@ -380,7 +378,7 @@ func next_turn_job(first_turn: Dictionary = {}, private: bool = true) -> Diction
 	if not first_turn.is_empty() and role() != "a": return {}
 	var prior: Dictionary = _memory(_state) if first_turn.is_empty() else first_turn
 	var job := {"chapter": _chapter_key, "family": _simulation, "level": _level, "stage": stage_id(), "checkpoint": _checkpoint, "prior": prior, "chain": _chain(_state) if first_turn.is_empty() else [],
-		"role": role() if first_turn.is_empty() else "b", "saved": {} if _chapter_key == Registry.FIRST_STEPS else {"simulation_version": int(_state.simulation_version)}, "proven": true}
+		"role": role() if first_turn.is_empty() else "b", "saved": {"simulation_version": int(_state.simulation_version)}, "proven": true}
 	if private:
 		for key: String in ["level", "checkpoint", "prior", "saved", "chain"]: job[key] = job[key].duplicate(true)
 	return job
@@ -388,15 +386,9 @@ func next_turn_job(first_turn: Dictionary = {}, private: bool = true) -> Diction
 
 ## Sets up a fresh live turn from next_turn_job. Static and free of journey
 ## state, so it also runs on a worker thread; it only reads the job.
-## A live simulation's tick. The Lighthouse room facade keeps its tick in the
-## engine it drives; every other family exposes it directly. No allocation.
+## A live simulation's tick. No allocation.
 static func tick_of(simulation: Object) -> int:
-	if simulation == null: return 0
-	var value: Variant = simulation.get("tick")
-	if value == null:
-		var inner: Variant = simulation.get("_inner")
-		value = inner.get("tick") if inner is Object else 0
-	return int(value)
+	return 0 if simulation == null else int(simulation.get("tick"))
 
 static func build_live(job: Dictionary) -> Dictionary:
 	var simulation: RefCounted = job.family.new()
@@ -499,7 +491,7 @@ static func _draft_state(job: Dictionary) -> Dictionary:
 	if not str(simulation.get("error")).is_empty() or simulation.get("role") != job.role or not Typed.same(simulation.get("level"), level) or not Typed.same(simulation.get("stage"), family.stage_by_id(level, str(checkpoint.next_stage_id))) or not Typed.same(simulation.get("_checkpoint"), checkpoint) or not Typed.same(simulation.get("_prior"), memory):
 		return {"ok": false, "error": PlayerCopy.LIGHTHOUSE_JOURNEY_A3F995624F41}
 	var recording: Dictionary = simulation.export_recording()
-	if job.chapter != Registry.FIRST_STEPS and recording.get("simulation_version") != state.simulation_version:
+	if recording.get("simulation_version") != state.simulation_version:
 		return {"ok": false, "error": "Unsupported recording version."}
 	var reason: String = family.recording_error(level, recording, checkpoint)
 	var expected_source := str(memory.get("recording_hash", ""))
@@ -606,7 +598,7 @@ func verify_turn(recording: Dictionary) -> Dictionary:
 
 
 func _verify_current(recording: Dictionary) -> Dictionary:
-	if _chapter_key != Registry.FIRST_STEPS and not Typed.equal(recording.get("simulation_version"), _state.simulation_version):
+	if not Typed.equal(recording.get("simulation_version"), _state.simulation_version):
 		return _invalid("Unsupported recording version.")
 	if not Typed.equal(recording.get("role"), role()) or not Typed.equal(recording.get("stage_id"), stage_id()):
 		return {"valid": false, "error": PlayerCopy.LIGHTHOUSE_JOURNEY_1E2666F7F555}
@@ -641,7 +633,7 @@ func _remember_turn(key: String, checked: Dictionary) -> void:
 func turn_check_job(recording: Dictionary) -> Dictionary:
 	_ensure_loaded()
 	if read_only or recording.is_empty(): return {}
-	if _chapter_key != Registry.FIRST_STEPS and recording.get("simulation_version") != _state.simulation_version: return {}
+	if recording.get("simulation_version") != _state.simulation_version: return {}
 	if recording.get("role") != role() or recording.get("stage_id") != stage_id(): return {}
 	var key := _turn_key(recording)
 	if _verified_turns.has(key): return {}
@@ -783,14 +775,7 @@ func simulation_version() -> int:
 	return int(_state.simulation_version) if _loaded and not read_only else -1
 
 func _restart_rules_version() -> int:
-	var preferred := Registry.preferred_rules(_chapter_key)
-	var current := simulation_version()
-	if _chapter_key == Registry.FIRST_STEPS:
-		# First Steps intentionally keeps its authored envelope while each new
-		# pair chooses fresh rules. Only an active old A/draft needs an escape.
-		var active: Dictionary = _state.a if not _state.a.is_empty() else _state.draft
-		current = int(active.get("simulation_version", preferred))
-	return current
+	return simulation_version()
 
 func fork_from_stage(index: int) -> bool:
 	end_replace()
@@ -806,9 +791,8 @@ func fork_from_stage(index: int) -> bool:
 	next.erase(PASSES)
 	next.draft = {}
 	# Only a deliberate whole-chapter restart can change its rules. A later
-	# checkpoint must keep the retained prefix's pin; First Steps already
-	# chooses fresh rules per pair without changing its historical envelope.
-	if index == 0 and _chapter_key != Registry.FIRST_STEPS:
+	# checkpoint must keep the retained prefix's pin.
+	if index == 0:
 		next.simulation_version = Registry.preferred_rules(_chapter_key)
 	var checked := _validate_state(next)
 	if not checked.valid:
@@ -966,7 +950,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 		# Open turns: a stage's record may carry its passes too (relay_online_session.gd chapter_pairs).
 		if not OpenTurns.record_valid(pair):
 			return _invalid("Malformed completed pair.")
-		if _chapter_key != Registry.FIRST_STEPS and (not Typed.equal(pair.a.get("simulation_version"), value.simulation_version) or not Typed.equal(pair.b.get("simulation_version"), value.simulation_version)): return _invalid("Unsupported recording version.")
+		if (not Typed.equal(pair.a.get("simulation_version"), value.simulation_version) or not Typed.equal(pair.b.get("simulation_version"), value.simulation_version)): return _invalid("Unsupported recording version.")
 		if proven: continue
 		var checked: Dictionary = CheckpointPairs.derive(_simulation, _level, derived, pair)
 		if not checked.valid:
@@ -979,7 +963,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 			return _invalid(PlayerCopy.RELAY_JOURNEY_0B5E838FD37D)
 		return {"valid": true, "error": "", "checkpoint": derived}
 	if not value.a.is_empty():
-		if _chapter_key != Registry.FIRST_STEPS and not Typed.equal(value.a.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
+		if not Typed.equal(value.a.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
 		var first: Dictionary = {"valid": true, "snapshot": {"can_commit": true}} if proven and trusted.get("a_verified", false) else _simulation.verify_recording(_level, value.a, derived)
 		if not Typed.equal(value.a.get("role"), "a") or not first.valid or not first.get("snapshot", {}).get("can_commit", false):
 			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_1393CFB1623B)
@@ -993,7 +977,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 			var latest: Dictionary = Proofs.rehearse(self, held[-1], derived, _memory({"a": value.a, PASSES: held.slice(0, held.size() - 1)}), _chain({"a": value.a, PASSES: held.slice(0, held.size() - 1)}))
 			if not latest.get("valid", false) or not latest.get("ready", false): return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_1393CFB1623B)
 	if not value.draft.is_empty():
-		if _chapter_key != Registry.FIRST_STEPS and not Typed.equal(value.draft.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
+		if not Typed.equal(value.draft.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
 		var expected_role := "a" if value.a.is_empty() else "b"
 		if not Typed.equal(value.draft.get("role"), expected_role):
 			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_2A6C3206C0FC)
@@ -1004,7 +988,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 
 
 func _empty_state() -> Dictionary:
-	return {"schema_version": _level.schema_version, "simulation_version": _level.simulation_version if _chapter_key == Registry.FIRST_STEPS else Registry.preferred_rules(_chapter_key), "level_id": _level.id, "level_version": _level.version,
+	return {"schema_version": _level.schema_version, "simulation_version": Registry.preferred_rules(_chapter_key), "level_id": _level.id, "level_version": _level.version,
 		"definition_hash": Canonical.digest(_level), "pairs": [], "a": {}, "draft": {}}
 
 

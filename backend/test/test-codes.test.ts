@@ -10,21 +10,21 @@ import { TEST_CODE_SALT, testCodeHash } from "../src/test-codes";
 import { entitlement } from "../src/entitlement";
 import { paidUntil } from "../src/pollen/routes";
 import { validateSnapshot } from "../src/snapshot";
-import { rollingHome } from "../src/v2/protocol-cooperative";
+import { rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import weightA from "../../game/tests/fixtures/cooperative/weight-of-a-friend-a.json";
-import weightB from "../../game/tests/fixtures/cooperative/weight-of-a-friend-b.json";
-import rollingMiddle from "../../game/tests/fixtures/cooperative/weight-of-a-friend-checkpoint.json";
-import homeA from "../../game/tests/fixtures/cooperative/bring-it-home-a.json";
+import { STORY_PROOFS } from "./campaign-chains";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import { withConfig } from "./config";
 
 // Synthetic codes and ids only, unrelated to any configured code, secret or player.
 const GRANT = "SYNTHETIC-GRANT-KEEPSAKES-CODE", RESET = "SYNTHETIC-RESET-KEEPSAKES-CODE", TOGGLE = "SYNTHETIC-TOGGLE-JOURNEY-CODE", TESTER_CODE = "SYNTHETIC-TESTER-ACCESS-CODE";
+/** Rolling Home@2 played through: the host opens stage 1, the guest closes it, then the host opens stage 2. */
+const [{ a: weightA, b: weightB, checkpoint: rollingMiddle }, { a: homeA }] = STORY_PROOFS[3];
 const COMMIT = "b".repeat(40);
 type Account = { player_id: string; device_token: string; recovery_code: string };
 const value = <T>(r: Outcome<T>): T => { if (!r.ok) throw new Error(r.code); return r.value; };
 const codes = async () => ({ grant_keepsakes: await testCodeHash("grant_keepsakes", GRANT), reset_keepsakes: await testCodeHash("reset_keepsakes", RESET), toggle_full_journey: await testCodeHash("toggle_full_journey", TOGGLE) });
-const playConfig = { REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } };
+const playConfig = { ROLLING_HOME_V2_CHAPTER_ENABLED: "true", REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } };
 /** CONFIG with the test codes and `testers` listed; the tester access code is on too, so both kinds of code meet. */
 const configured = async (testers: Account[], extra: Record<string, unknown> = {}) => ({ ...playConfig, revenuecat: { ...playConfig.revenuecat, tester_ids: testers.map(t => t.player_id) },
   test_codes: await codes(), TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + TESTER_CODE), ...extra });
@@ -118,12 +118,12 @@ describe("the Full Journey switch", () => {
     const api = await call("/v1/entitlement", "GET", tester, undefined, config);
     expect(await api.json()).toMatchObject({ full_journey: false, access_source: "tester_switched_off" });
     expect(await (await call("/v2/capabilities", "GET", tester, undefined, config)).json()).toMatchObject({ full_journey_off: true });
-    expect((await call("/v2/rooms", "POST", tester, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, config)).status).toBe(402);
+    expect((await call("/v2/rooms", "POST", tester, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, config)).status).toBe(402);
 
     expect(await (await type(tester, TOGGLE, config)).json()).toEqual({ schema_version: 1, player_id: tester.player_id, test_action: "full_journey_on" });
     expect(await entitlement(tester.player_id, vars)).toMatchObject({ full_journey: true, access_source: "play_purchase" });
     expect(await (await call("/v2/capabilities", "GET", tester, undefined, config)).json()).not.toHaveProperty("full_journey_off");
-    expect((await call("/v2/rooms", "POST", tester, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, config)).status).toBe(200);
+    expect((await call("/v2/rooms", "POST", tester, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, config)).status).toBe(200);
   });
   it("counts only while the player is listed and the toggle code is configured, so either going gives Full Journey back", async () => {
     const tester = await account(), config = await configured([tester]); owned();
@@ -134,7 +134,7 @@ describe("the Full Journey switch", () => {
     for (const vars of [unlisted, noToggle]) {
       expect(await entitlement(tester.player_id, withConfig({ ...env, ...vars }) as unknown as Env)).toMatchObject({ full_journey: true, access_source: "play_purchase" });
       expect(await (await call("/v2/capabilities", "GET", tester, undefined, vars)).json()).not.toHaveProperty("full_journey_off");
-      expect((await call("/v2/rooms", "POST", tester, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, vars)).status).toBe(200);
+      expect((await call("/v2/rooms", "POST", tester, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, vars)).status).toBe(200);
     }
     expect(await entitlement(tester.player_id, withConfig({ ...env, ...config }) as unknown as Env)).toMatchObject({ full_journey: false, access_source: "tester_switched_off" });
   });
@@ -147,8 +147,8 @@ describe("the Full Journey switch", () => {
   });
   it("holds a tester host's room turns at once, without waiting out the room's memo", async () => {
     const host = await account(), guest = await account(), config = await configured([host]); owned();
-    const created = await call("/v2/rooms", "POST", host, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, config); expect(created.status).toBe(200);
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: [6] }, config);
+    const created = await call("/v2/rooms", "POST", host, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, config); expect(created.status).toBe(200);
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, config);
     const room = await joined.json<RoomSnapshotV2>();
     const turn = (snapshot: RoomSnapshotV2, who: Account, recording: unknown, checkpoint?: unknown) => call(`/v2/rooms/${snapshot.room_id}/turns`, "POST", who,
       { base_revision: snapshot.revision, branch: snapshot.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) }, config);
@@ -158,7 +158,7 @@ describe("the Full Journey switch", () => {
     const b = await turn(afterA, guest, weightB, rollingMiddle); expect(b.status).toBe(402);
     await type(host, TOGGLE, config);
     const again = await turn(afterA, guest, weightB, rollingMiddle); expect(again.status).toBe(200);
-    expect((await turn((await again.json<MutationV2>()).room, guest, homeA)).status).toBe(200);
+    expect((await turn((await again.json<MutationV2>()).room, host, homeA)).status).toBe(200);
   });
   it("rides in a format 9 Player archive and goes with account deletion", async () => {
     const tester = await account(), config = await configured([tester]), player = env.PLAYERS.getByName(tester.player_id);

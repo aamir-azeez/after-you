@@ -3,6 +3,7 @@ const Notifications = preload("res://services/turn_notifications.gd")
 const Storage = preload("res://services/local_save.gd")
 const Main = preload("res://main.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
@@ -240,10 +241,10 @@ func _test_actual_chapter_route(tamper: bool) -> void:
 	root.add_child(screen)
 	var level := Registry.definition(Registry.FIRST_STEPS)
 	var descriptor := Registry.descriptor(Registry.FIRST_STEPS)
-	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/first_steps/lift-checkpoint.json"))
+	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-a-little-lift-checkpoint.json"))
 	if tamper: checkpoint.checkpoint_hash = "0".repeat(64)
 	var guest := "DDDDDDDDDDDDDDDDDDDDDD"
-	var room := {"api_version": 2, "schema_version": 2, "room_id": ROOM, "revision": 3, "branch": 0, "stage_index": 1, "level_id": level.id, "level_version": level.version, "definition_hash": descriptor.definition_hash, "host_id": OWNER, "guest_id": guest, "checkpoint": checkpoint, "a_turn_id": null, "completed_pair_ids": ["p0-0"], "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z", "active_role": "a", "first_player_id": guest, "active_player_id": guest, "player_slot": "p0", "stage_id": level.stages[1].id, "recording_a": null, "validation": "structural_client_replay_required"}
+	var room := {"api_version": 2, "schema_version": 2, "room_id": ROOM, "revision": 3, "branch": 0, "stage_index": 1, "level_id": level.id, "level_version": level.version, "definition_hash": descriptor.definition_hash, "host_id": OWNER, "guest_id": guest, "checkpoint": checkpoint, "a_turn_id": null, "completed_pair_ids": ["p0-0"], "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z", "active_role": "a", "first_player_id": guest, "active_player_id": guest, "player_slot": "p0", "stage_id": level.stages[1].id, "recording_a": null, "validation": "structural_client_replay_required", "simulation_version": int(level.simulation_version), "open_turns": {"turn": 1, "cap": OpenTurns.cap(level.stages[1]), "must_finish": false, "pass_bytes": 262144, "turn_hashes": [], "newest": null, "closing": null}}
 	room.invite_code = "A1".repeat(10)
 	f.api.room = room
 	f.api.responses["/v2/rooms/" + ROOM] = room
@@ -256,7 +257,7 @@ func _test_actual_chapter_route(tamper: bool) -> void:
 	_check(screen.opened == (0 if tamper else 1), "A First Steps notification opens only after the real coordinator verifies its exact checkpoint")
 	_check(f.api.calls.slice(before).all(func(item: Dictionary) -> bool: return item.method == HTTPClient.METHOD_GET), "Chapter notification lookup, capability read and proof verification are GET-only")
 	if not tamper:
-		_check(screen.relay_session.coordinator.checkpoint().get("checkpoint_hash") == checkpoint.checkpoint_hash, "The displayed chapter keeps the original schema4 proof bytes and hash")
+		_check(screen.relay_session.coordinator.checkpoint().get("checkpoint_hash") == checkpoint.checkpoint_hash, "The displayed chapter keeps the original proof bytes and hash")
 	else:
 		_check(not f.service.pending_route().is_empty(), "Failed proof verification keeps the notification retryable without opening a fabricated chapter")
 	screen.relay_session.invalidate_identity()

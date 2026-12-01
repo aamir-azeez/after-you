@@ -6,7 +6,7 @@ extends SceneTree
 ## and nothing else hosts room actions unchecked.
 const RoomActions = preload("res://presentation/room_actions.gd")
 ## The screens that draw room actions: relay_preview.gd and every script that
-## extends it. lighthouse_preview.gd (Lighthouse @1) draws its own cards.
+## extends it.
 const HOSTS := ["res://relay_preview.gd", "res://cooperative_preview.gd"]
 const KINDS := ["run", "widget", "option", "drawn"]
 
@@ -26,10 +26,8 @@ func _run() -> void:
 ## The game scripts that extend the room screen are exactly HOSTS.
 func _hosts() -> void:
 	var parents := {}
-	var sources := {}
 	for path: String in _scripts("res://"):
 		var source := FileAccess.get_file_as_string(path)
-		sources[path] = source
 		var found := RegEx.create_from_string("(?m)^extends \"(res://[^\"]+)\"").search(source)
 		if found != null: parents[path] = found.get_string(1)
 	var hosts: Array[String] = ["res://relay_preview.gd"]
@@ -45,7 +43,6 @@ func _hosts() -> void:
 	expected.assign(HOSTS)
 	expected.sort()
 	_check(hosts == expected, "The room screens are relay_preview.gd and its subclasses: " + str(hosts))
-	_check(sources.has("res://lighthouse_preview.gd") and not sources["res://lighthouse_preview.gd"].contains("room_actions.gd"), "Lighthouse @1 draws no room actions")
 
 func _scripts(dir: String) -> Array[String]:
 	var found: Array[String] = []

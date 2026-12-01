@@ -6,7 +6,7 @@ import { withConfig } from "./config";
 import { Player } from "../src/player";
 import { SafetyProfile } from "../src/safety";
 import { digest, randomToken } from "../src/protocol";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY, JOIN_VERSIONS } from "./relay-chain";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import { LIVE_CAPABILITY_HEADER, LIVE_PATH, MAX_LIVE_SOCKETS } from "../src/live";
 import { CHAINS, fork, play, playA, playB } from "./history-chains";
@@ -69,7 +69,7 @@ const friendEvents = (socket: Socket) => socket.messages.filter(m => typeof m ==
 const requestEvents = (socket: Socket) => socket.messages.filter(m => typeof m === "object" && (m as { type: string }).type === "friend_requests_changed");
 
 async function relayRoom(host: Account): Promise<RoomSnapshotV2> {
-  const created = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const created = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY });
   expect(created.status).toBe(200);
   const room = await created.json<RoomSnapshotV2>();
   await objectFlags(env.ROOMS_V2.getByName(room.room_id));
@@ -165,7 +165,7 @@ describe("room hints", () => {
     const room = await relayRoom(host), stub = env.ROOMS_V2.getByName(room.room_id), players = { host: host.player_id, guest: guest.player_id };
     let state = room;
     await step(sockets, async () => {
-      const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }); expect(joined.status).toBe(200);
+      const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
       state = await joined.json<RoomSnapshotV2>();
     }, { host: 1, guest: 0 });
     expect(roomEvents(sockets.host).at(-1)).toEqual({ type: "room_changed", room: room.room_id, seq: state.revision });
@@ -191,7 +191,7 @@ describe("room hints", () => {
     const host = await account(), guest = await account();
     const sockets = { host: await connect(host), guest: await connect(guest) };
     const room = await relayRoom(host), stub = env.ROOMS_V2.getByName(room.room_id);
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }); expect(joined.status).toBe(200);
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
     await play(stub, await joined.json<RoomSnapshotV2>(), CHAINS[0], 0, undefined, { host: host.player_id, guest: guest.player_id });
     await settle();
     const leave = (who: Account) => call(`/v2/rooms/${room.room_id}/leave`, "POST", who, { schema_version: 1, leave_finished: true }, ON);
@@ -205,7 +205,7 @@ describe("room hints", () => {
     const sockets = { host: await connect(host), guest: await connect(guest) };
     const room = await relayRoom(host), stub = env.ROOMS_V2.getByName(room.room_id);
     for (const target of [stub, env.PLAYERS.getByName(host.player_id), env.PLAYERS.getByName(guest.player_id)]) await objectFlags(target, ON);
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }); expect(joined.status).toBe(200);
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
     await settle();
     const indexed = vi.spyOn(Player.prototype, "noteRoomIndex");
     // Finishing the chapter settles the room, so the index pushes to both members on the last turn.
@@ -224,7 +224,7 @@ describe("room hints", () => {
     const hostSocket = await connect(host);
     const room = await relayRoom(host);
     await evictDurableObject(env.PLAYERS.getByName(host.player_id));
-    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
     await until(() => roomEvents(hostSocket).length === 1);
     // The keepalive answer survives the object leaving memory: a ping never needs it awake.
     await evictDurableObject(env.PLAYERS.getByName(host.player_id));
@@ -242,7 +242,7 @@ describe("room hints", () => {
     const room = await relayRoom(host);
     for (const stub of [env.ROOMS_V2.getByName(room.room_id), env.PLAYERS.getByName(host.player_id), env.PLAYERS.getByName(guest.player_id)]) await objectFlags(stub, ON);
     const hostSocket = await connect(host), guestSocket = await connect(guest);
-    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
     await settle();
     expect(hints).toHaveBeenCalledTimes(1);
     // A turn in play pushes no index row: the partner's hint is its own single call.

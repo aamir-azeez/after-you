@@ -28,8 +28,8 @@ func _guarded_redo_recovery() -> void:
 	if not _check(await online.load_lobby() and await online.open_room(ROOM),"An unproven room is opened with one checked read"):
 		api.queue_free()
 		return
-	_check(store.values[index_scope].schema_version == 2 and store.values[index_scope].standalone_ids == [ROOM],"Native verified old Relay2 receives the bounded standalone proof")
-	_check(online.coordinator.snapshot().get("simulation_version") == null,"Retained omitted Relay rules remain omitted after the check")
+	_check(store.values[index_scope].schema_version == 2 and store.values[index_scope].standalone_ids == [ROOM],"Native verified Relay receives the bounded standalone proof")
+	_check(int(online.coordinator.snapshot().get("simulation_version", 0)) == int(Registry.definition(Registry.RELAY).simulation_version),"The room keeps the rules version the server sent after the check")
 	var client: RefCounted = online.redo_client()
 	_check(client.bind_room("relay",online.coordinator.snapshot()) and await client.refresh() and client.can_accept(),"Actual accepted A exposes the existing ordinary consent request")
 	api.drop_accept = true

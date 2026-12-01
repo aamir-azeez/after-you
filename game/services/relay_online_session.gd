@@ -6,7 +6,6 @@ const Store = preload("res://services/relay_online_store.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PhotoController = preload("res://services/turn_photo_controller.gd")
 const PhotoStore = preload("res://services/turn_photo_store.gd")
@@ -39,13 +38,12 @@ const ServerSwitches = preload("res://services/server_switches.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const FacePacks = preload("res://services/face_packs.gd")
 ## Every rules version this build can replay, for a server that allows at most
-## 8 entries (every server before room level 2): 10 = the tide rules of
-## turn-of-the-tide@2. Saved joins keep their exact body: each array ever sent
+## 8 entries (every server before room level 2): 10 = the tide rules. Saved joins keep their exact body: each array ever sent
 ## stays listed in _valid_index.
 const JOIN_SIMULATION_VERSIONS := [2, 4, 5, 6, 7, 8, 9, 10]
 ## Rules sent only to a server that answered room level 2 and accepts the
-## longer list: 11 = sleeping-lighthouse@2, and chapters with more than two
-## stages; 12 and 13 = open controls (comfort and tide rules with controls for
+## longer list: 11 = rules no chapter plays now, kept so saved joins match;
+## 12 and 13 = open controls (comfort and tide rules with controls for
 ## either pip, core/journey/simulation.gd); 18 and 19 = open controls with
 ## carry-over open turns (core/physical/open_turns.gd); 20 = 19 with the new
 ## pieces (core/physical/pieces_rules.gd); 21 = 18 with the shared ball
@@ -1213,13 +1211,10 @@ func _photo_hint_target(receipt: Dictionary, room: Dictionary) -> Dictionary:
 	var index := int(receipt.stage_index)
 	if not RoomStages.within(index, level): return {}
 	var role: String = str(receipt.turn_id).right(1)
-	if not Typed.equal(receipt.turn_id, "t%d-%d-%s" % [int(receipt.branch), index, role]) or not Typed.equal(receipt.stage_id, level.stages[index].id) or not Typed.equal(receipt.pair_id, ("p%d-%d" % [int(receipt.branch), index] if role == "b" else null)):
+	if not Typed.equal(receipt.turn_id, "t%d-%d-%s" % [int(receipt.branch), index, role]) or not Typed.equal(receipt.stage_id, level.stages[index].id) or not (receipt.pair_id == null or Typed.equal(receipt.pair_id, "p%d-%d" % [int(receipt.branch), index])):
 		return {}
-	var first: Variant = room.get("host_id") if level.stages[index].first_player_slot == "p0" else room.get("guest_id")
-	var second: Variant = room.get("guest_id") if level.stages[index].first_player_slot == "p0" else room.get("host_id")
-	if _owner != (first if role == "a" else second):
-		return {}
-	return {"room_id": receipt.room_id, "turn_id": receipt.turn_id, "recording_hash": receipt.recording_hash, "owner_player_id": _owner, "branch": receipt.branch, "stage_index": index, "stage_id": receipt.stage_id, "role": role, "gameplay_key": receipt.idempotency_key}
+	# The receipt is this phone's own accepted turn, so the owner played it.
+	return {"room_id": receipt.room_id, "turn_id": receipt.turn_id, "recording_hash": receipt.recording_hash, "owner_player_id": _owner, "branch": receipt.branch, "stage_index": index, "stage_id": receipt.stage_id, "role": "a" if role == "a" else "b", "gameplay_key": receipt.idempotency_key}
 
 func _photo_hint_error() -> bool:
 	last_error = PlayerCopy.RELAY_ONLINE_SESSION_E8DD10D9AA25

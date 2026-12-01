@@ -77,8 +77,8 @@ func _run() -> void:
 	# The server's offered items, as a wallet read sets them: every look below shows.
 	Catalog.set_offered(["daisy", "seashell", "straw_hat", "tide"])
 	Wardrobe.use_shared(Dressed.new())
-	var lighthouse := Registry.LIGHTHOUSE_V2
-	var rolling := Registry.ROLLING_HOME
+	var lighthouse := Registry.LIGHTHOUSE
+	var rolling := "rolling-home@2"
 	var relay := Registry.RELAY
 	var running := _duel("1a", lighthouse, "running", [3, 108, 0], [2, 92, 1, [FINN, NOOR]])
 	var partner_turn := Client.valid_view({"schema_version": 1, "duel_id": "2b".repeat(16), "kind": "ghost", "board": rolling, "status": "running", "steps": 4, "created_ms": 1, "accepted_ms": 2, "updated_ms": 2, "mine": 0,

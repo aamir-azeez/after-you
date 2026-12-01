@@ -19,8 +19,7 @@ class ControlledDisk:
 		return {"ok": false} if fail_next else store.save_scope(scope, value)
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	var boundary := Boundary.new()
 	var disk := ControlledDisk.new(directory)
 	var c := Coordinator.new(boundary.transport, disk.load_scope, disk.save_scope, boundary.owner, boundary.key, disk.write_background)
@@ -78,7 +77,7 @@ func _run() -> void:
 	_check(c.save_live_draft(live, true), "Queue draft before a snapshot mutation")
 	await _await_writer(disk)
 	disk.gate.post()
-	boundary.responses.append(_ok(_snapshot(HOST, 0, false, 2)))
+	boundary.responses.append(_ok(_snapshot(HOST, 0, 0, 2)))
 	_check(await c.refresh() and c.snapshot().revision == 2 and c.draft().duration_ticks == saved_ticks, "Refresh joins first and preserves the newly saved draft under the unchanged turn")
 
 	live.step({})
@@ -120,14 +119,14 @@ func _commit_after_periodic() -> void:
 	boundary.responses.append(_ok(_snapshot()))
 	if not await c.refresh(): _check(false, "Admit commit fixture"); return
 	var live: RefCounted = c.create_live_simulation()
-	var frames := Simulation.expand_recording_inputs(fixtures["relay-a"])
+	var frames: Array = engine.expand_recording_inputs(fixtures["relay-a"])
 	for frame: Dictionary in frames.slice(0, 30): live.step(frame)
 	_check(c.save_live_draft(live, true), "Periodic writer holds an unfinished source recording")
 	await _await_writer(disk)
 	for frame: Dictionary in frames.slice(30): live.step(frame)
 	var completed: Dictionary = live.export_recording()
 	disk.gate.post()
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await c.commit(completed), "Commit drains the older draft before saving and sending the complete verified recording")
 	var saved: Dictionary = disk.store.load_scope("relay-room-v2:" + HOST + ":" + ROOM).value
 	_check(saved.pending.is_empty() and saved.snapshot.revision == 2 and saved.snapshot.active_role == "b" and c.pending().is_empty(), "No older periodic completion can overwrite the accepted turn or restore its pending request")

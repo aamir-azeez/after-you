@@ -3,9 +3,12 @@ extends RefCounted
 ## harness. It keeps the live contract for every route Play with a friend uses
 ## (backend/src/index.ts, v2/routes.ts, v2/room.ts, room-leave.ts,
 ## room-inbox.ts, invitation-resolve.ts, v2/replay-transfer.ts): the same
-## statuses, error codes, precedence and side effects, for relay-isles@2.
-## Another chapter (see `chapters`) can be offered, hosted, joined and listed;
-## turns are only played in relay-isles@2.
+## statuses, error codes, precedence and side effects, for relay-isles@3.
+## Every room keeps its turns in a tests/open_turns_server.gd double (open
+## turns: a stage is several turns, a pass hands the stage on, the closing turn
+## ends it; fingerprints, turn copies), and this server keeps what a room adds
+## around it: members, links, photos, history, replay transfer, forks, faults.
+## Another chapter (see `chapters`) can be offered, hosted, joined and listed.
 ## What it does not do: physics (the real server is structural only too), photo
 ## delivery (uploads only with photos_enabled), Story/campaign, friend requests, presence, friend room events and
 ## push. Friends are linked directly by befriend(). Those answer as the
@@ -15,7 +18,9 @@ extends RefCounted
 ## same lifecycle on the real Worker.
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const RELAY := "relay-isles@2"
+const RELAY := Registry.RELAY
+const OpenTurnsServer = preload("res://tests/open_turns_server.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 ## The room cap (backend room-limit.ts): only rooms still in play count toward
 ## MAX_ACTIVE_LINKS, and every link counts toward MAX_LINKS.
 const MAX_ACTIVE_LINKS := 20
@@ -73,7 +78,7 @@ var unchanged_replies := 0
 ## HISTORY_OFFLOAD_ENABLED on the live Worker (off unless "true").
 var history_offload_enabled := false
 ## Chapters the server can create, as the live Worker's advertisedChapters
-## (v2/chapters.ts). relay-isles@2 is always creatable there.
+## (v2/chapters.ts). relay-isles@3 is always creatable there.
 var chapters: Array[String] = [RELAY]
 var mutations_enabled := true
 ## LEGACY_TRANSFERRED_ROOM_UNBLOCK on the live Worker (off unless "true").
@@ -89,13 +94,9 @@ var requests: Array[Dictionary] = []
 var unknown: Array[String] = []
 var now := 1791979200 # 2026-10-14T12:00:00Z
 var _rng := RandomNumberGenerator.new()
-var _level: Dictionary
 var _ids: Dictionary = {}
-var _definition_hash := ""
 
 func _init() -> void:
-	_level = Registry.definition(RELAY)
-	_definition_hash = Canonical.digest(_level)
 	_rng.seed = 1
 
 func set_seed(value: int) -> void:
@@ -198,7 +199,7 @@ func _route(method: int, path: String, headers: Dictionary, body: Dictionary, pl
 	# queued counts the friends alerted (social-routes.ts), as the client checks.
 	if path == "/v1/social/publication": return _fail(409, "friend_room_not_shared") if record.get("shared_room") == null else _ok({"schema_version": 1, "publication_epoch": 1, "queued": 0})
 	if RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/history").search(path) != null: return _history_route(player, method, path, headers, body, PackedByteArray())
-	var found := RegEx.create_from_string("^/v2/rooms/([A-Za-z0-9_-]{22})(?:/(turns|fork|redo|collection|operations|pairs|photos|photo-operations|leave|replay-transfer)(?:/(.*))?)?$").search(path)
+	var found := RegEx.create_from_string("^/v2/rooms/([A-Za-z0-9_-]{22})(?:/(turns|fork|redo|collection|operations|pairs|photos|photo-operations|leave|replay-transfer|turn-copies)(?:/(.*))?)?$").search(path)
 	if found == null:
 		unknown.append("%d %s" % [method, path])
 		return _fail(404, "not_found")
@@ -225,8 +226,12 @@ func _route(method: int, path: String, headers: Dictionary, body: Dictionary, pl
 		"":
 			if method != HTTPClient.METHOD_GET: return _fail(405, "method_not_allowed")
 			_note_history(room, player, headers)
-			# v2/room.ts snapshotIfChanged: the member already holds this exact revision and branch.
-			if known_room_polls and str(headers.get("x-afteryou-known-room", "")) == "%d.%d" % [int(room.revision), int(room.branch)]:
+			var known := str(headers.get("x-afteryou-known-room", ""))
+			# A member who names a revision at or past a closing turn has read it (the closing turn goes to its fingerprint).
+			if not known.is_empty(): room.ots._acknowledge(player, int(known.get_slice(".", 0)))
+			# v2/room.ts snapshotIfChanged: the member already holds this exact revision and branch (a turn copy the
+			# partner asked for is news too: it rides on the full view).
+			if known_room_polls and known == "%d.%d" % [int(room.revision), int(room.branch)] and room.ots.view(player).open_turns.wanted.is_empty():
 				unchanged_replies += 1
 				return _ok({"schema_version": 1, "unchanged": true, "revision": room.revision, "branch": room.branch, "updated_at": room.updated_at})
 			return _ok(_view(room, player))
@@ -244,6 +249,11 @@ func _route(method: int, path: String, headers: Dictionary, body: Dictionary, pl
 			var receipt: Variant = room.receipts.get(player + ":" + item)
 			if not receipt is Dictionary: return _fail(404, "operation_not_found")
 			return _ok({"receipt": receipt.receipt.duplicate(true), "room": _view(room, player)})
+		"turn-copies":
+			if not mutations_enabled: return _fail(503, "v2_mutations_disabled")
+			var copies_path := "/v2/rooms/" + room_id + "/turn-copies" + ("/" + item if not item.is_empty() else "")
+			var copies: Dictionary = room.ots.transport({"method": method, "path": copies_path, "body": body, "headers": PackedStringArray(), "owner_player_id": player})
+			return _ok(copies.data) if copies.ok else _fail(int(copies.status), str(copies.code))
 		"pairs":
 			var pair: Variant = room.pairs.get(item)
 			if pair is Dictionary and room.stubbed.has(item): return _fail(410, "history_offloaded")
@@ -328,17 +338,15 @@ func _redo_source(room: Dictionary) -> Variant:
 	if room.guest_id == null or room.a_turn_id == null or room.stage_index >= _stage_count(room): return null
 	var first: Variant = _first(room)
 	return {"room_id": room.room_id, "revision": room.revision, "branch": room.branch, "stage_index": room.stage_index,
-		"a_hash": room.recording_a.recording_hash, "first_player_id": first, "second_player_id": room.guest_id if first == room.host_id else room.host_id}
+		"a_hash": room.ots.stage[0].hash, "first_player_id": first, "second_player_id": room.guest_id if first == room.host_id else room.host_id}
 
 func _capabilities(headers: Dictionary) -> Dictionary:
 	var offered: Array = []
 	for key: String in chapters:
-		var level := Registry.definition(key)
-		var chapter := {"level_id": "relay-isles", "level_version": 2, "definition_hash": _definition_hash, "premium": false, "recording_version": 2, "simulation_version": 2, "supported_simulation_versions": [2, 8]}
-		if key != RELAY:
-			chapter = {"level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "premium": level.premium,
-				"recording_version": level.schema_version, "simulation_version": level.simulation_version, "supported_simulation_versions": Registry.supported_rules(key)}
-		if headers.has("x-afteryou-room-level"): chapter["stage_count"] = level.stages.size()
+		var descriptor := Registry.descriptor(key)
+		var chapter := {"level_id": descriptor.level_id, "level_version": descriptor.level_version, "definition_hash": descriptor.definition_hash, "premium": descriptor.premium,
+			"recording_version": descriptor.recording_version, "simulation_version": descriptor.simulation_version, "supported_simulation_versions": Registry.supported_rules(key)}
+		if headers.has("x-afteryou-room-level"): chapter["stage_count"] = Registry.definition(key).stages.size()
 		offered.append(chapter)
 	var value := {"api_version": 2, "mutations_enabled": mutations_enabled, "recording_version": 2, "simulation_version": 2,
 		"photo_uploads_enabled": photos_enabled, "preset_reactions_enabled": false, "photo_delivery_enabled": false,
@@ -352,9 +360,9 @@ func _capabilities(headers: Dictionary) -> Dictionary:
 
 ## The chapter definition a room was created in.
 func _level_of(room: Dictionary) -> Dictionary:
-	return _level if str(room.get("chapter", RELAY)) == RELAY else Registry.definition(str(room.chapter))
+	return room.ots.level
 
-## A room's chapter key, "relay-isles@2" unless it was created in another one.
+## A room's chapter key, "relay-isles@3" unless it was created in another one.
 func room_chapter(room_id: String) -> String:
 	return str(rooms[room_id].get("chapter", RELAY)) if rooms.has(room_id) else ""
 
@@ -363,15 +371,19 @@ func room_chapter(room_id: String) -> String:
 func _stage_count(room: Dictionary) -> int:
 	return _level_of(room).stages.size()
 
+## The member who plays the stage's turn 1 (null before they have joined, or once the room is done).
 func _first(room: Dictionary) -> Variant:
-	if room.stage_index >= _stage_count(room): return null
-	return room.host_id if _level_of(room).stages[room.stage_index].first_player_slot == "p0" else room.guest_id
+	var ots: RefCounted = room.ots
+	if ots.done(): return null
+	var member: String = ots._member(ots._first_slot())
+	return member if not member.is_empty() else null
 
+## The member whose turn it is, null when the room is done or the friend has not joined.
 func _active(room: Dictionary) -> Variant:
-	if room.stage_index >= _stage_count(room): return null
-	var first: Variant = _first(room)
-	var second: Variant = room.guest_id if first == room.host_id else room.host_id
-	return second if room.a_turn_id != null else first
+	var ots: RefCounted = room.ots
+	if ots.done(): return null
+	var member: String = ots._player_of(ots.stage.size() + 1)
+	return member if not member.is_empty() else null
 
 func active_player(room_id: String) -> Variant:
 	return _active(rooms[room_id]) if rooms.has(room_id) else null
@@ -383,20 +395,48 @@ func _state(room: Dictionary) -> Dictionary:
 	if room.has("simulation_version"): value["simulation_version"] = room.simulation_version
 	return value
 
-## RoomSnapshotV2 for one member (room.ts:205-215).
+## RoomSnapshotV2 for one member (room.ts:205-215): the open turns room's view,
+## with what this server keeps itself on top.
 func _view(room: Dictionary, player: String) -> Dictionary:
-	var value := _state(room)
-	var complete: bool = room.stage_index >= _stage_count(room)
+	var value: Dictionary = room.ots.view(player)
+	for key: String in ["revision", "branch", "guest_id", "invite_expires_at", "created_at", "updated_at"]: value[key] = room[key]
+	# A room made without asking for other rules names none (snapshot.ts).
+	if room.has("simulation_version"): value["simulation_version"] = room.simulation_version
+	else: value.erase("simulation_version")
 	if player == room.host_id: value["invite_code"] = room.invite_code
-	value["api_version"] = 2
-	value["active_role"] = "complete" if complete else ("b" if room.a_turn_id != null else "a")
-	value["first_player_id"] = _first(room)
-	value["active_player_id"] = _active(room)
-	value["player_slot"] = "p0" if player == room.host_id else "p1"
-	value["stage_id"] = "" if complete else str(_level_of(room).stages[room.stage_index].id)
-	value["recording_a"] = room.recording_a.duplicate(true) if room.recording_a is Dictionary else null
-	value["validation"] = "structural_client_replay_required"
+	else: value.erase("invite_code")
+	for key: String in ["first_player_id", "active_player_id"]:
+		if value[key] == "": value[key] = null
 	return value
+
+## The room's own fields follow its open turns double after a turn or a fork.
+func _sync(room: Dictionary) -> void:
+	var ots: RefCounted = room.ots
+	room.revision = ots.revision
+	room.stage_index = ots.stage_index
+	room.checkpoint = ots.checkpoint.duplicate(true)
+	room.completed_pair_ids = ots.completed.duplicate()
+	room.a_turn_id = ots.stage[0].turn_id if not ots.stage.is_empty() else null
+
+## The double names every turn and pair on branch 0; a room that forked names them
+## on its branch, as the Worker does (t<branch>-<stage>-<letter>, p<branch>-<stage>).
+func _rebranch(room: Dictionary, receipt: Dictionary) -> void:
+	var ots: RefCounted = room.ots
+	var branch := int(room.branch)
+	for item: Dictionary in ots.stage:
+		if str(item.turn_id).begins_with("t0-"): item.turn_id = "t%d-%s" % [branch, str(item.turn_id).substr(3)]
+	receipt.turn_id = "t%d-%s" % [branch, str(receipt.turn_id).substr(3)]
+	receipt.branch = branch
+	if receipt.pair_id != null:
+		var old := str(receipt.pair_id)
+		var named := "p%d-%s" % [branch, old.substr(3)]
+		var pair: Dictionary = ots.pairs[old]
+		ots.pairs.erase(old)
+		pair.pair_id = named
+		pair.branch = branch
+		ots.pairs[named] = pair
+		ots.completed[-1] = named
+		receipt.pair_id = named
 
 func _link(player: String, room_id: String, host: bool) -> void:
 	var links: Array = players[player].links
@@ -481,10 +521,10 @@ func _create(player: String, body: Dictionary) -> Dictionary:
 	if not (keys == ["definition_hash", "idempotency_key", "level_id", "level_version"] or keys == ["definition_hash", "idempotency_key", "level_id", "level_version", "simulation_version"]): return _fail(400, "unexpected_fields")
 	var created := ""
 	for offered: String in chapters:
-		var level := Registry.definition(offered)
-		if body.level_id == level.id and int(body.level_version) == int(level.version) and body.definition_hash == Canonical.digest(level): created = offered
+		var descriptor := Registry.descriptor(offered)
+		if body.level_id == descriptor.level_id and int(body.level_version) == int(descriptor.level_version) and body.definition_hash == descriptor.definition_hash: created = offered
 	if created.is_empty(): return _fail(422, "unsupported_chapter")
-	if body.has("simulation_version") and int(body.simulation_version) != 8: return _fail(422, "unsupported_simulation_version")
+	if body.has("simulation_version") and int(body.simulation_version) not in Registry.supported_rules(created): return _fail(422, "unsupported_simulation_version")
 	var key := str(body.idempotency_key)
 	if not RegEx.create_from_string("^[a-zA-Z0-9_-]{16,80}$").search(key): return _fail(400, "invalid_field")
 	var known: Variant = players[player].keys.get(key)
@@ -497,12 +537,14 @@ func _create(player: String, body: Dictionary) -> Dictionary:
 	var code := _hex(20)
 	var room_id := ("v2:" + code).sha256_text().substr(0, 22)
 	_ids[room_id] = true
+	var ots := OpenTurnsServer.new(created, room_id, player, "")
+	ots.revision = 0
 	var room := {"schema_version": 2, "room_id": room_id, "revision": 0, "branch": 0, "stage_index": 0, "level_id": str(body.level_id), "level_version": int(body.level_version),
-		"definition_hash": str(body.definition_hash), "host_id": player, "guest_id": null, "checkpoint": Registry.initial_checkpoint(created),
+		"definition_hash": str(body.definition_hash), "host_id": player, "guest_id": null, "checkpoint": ots.checkpoint.duplicate(true),
 		"a_turn_id": null, "completed_pair_ids": [], "invite_expires_at": _stamp(now + INVITE_DAYS * 86400), "created_at": _stamp(), "updated_at": _stamp(),
-		"invite_code": code, "recording_a": null, "receipts": {}, "turns": [], "pairs": {}, "deleted": false, "transferred": false,
+		"invite_code": code, "ots": ots, "receipts": {}, "turns": [], "pairs": {}, "deleted": false, "transferred": false,
 		"activity": {}, "transfer": {}, "accepted_log": [], "chapter": created, "history": {"members": {}, "attempts": []}, "stubbed": {}}
-	if body.has("simulation_version"): room["simulation_version"] = 8
+	if body.has("simulation_version"): room["simulation_version"] = int(body.simulation_version)
 	rooms[room_id] = room
 	players[player].keys[key] = room_id
 	_link(player, room_id, true)
@@ -536,7 +578,9 @@ func _join(player: String, body: Dictionary, headers: Dictionary = {}) -> Dictio
 	if open is String and not str(room.level_id) in Array(open.split(",")).map(func(level: String) -> String: return level.strip_edges()):
 		return _fail(403, "chapter_not_open")
 	room.guest_id = player
-	room.revision += 1
+	room.ots.guest = player
+	room.ots.revision += 1
+	room.revision = room.ots.revision
 	_bump(room, player)
 	_link(player, room_id, false)
 	return _ok(_view(room, player))
@@ -545,7 +589,9 @@ func _turn(player: String, room: Dictionary, body: Dictionary) -> Dictionary:
 	var recording: Variant = body.get("recording")
 	if not recording is Dictionary: return _fail(400, "invalid_object")
 	var expected := ["base_revision", "branch", "idempotency_key", "recording"]
-	if recording.get("role") == "b": expected.append("checkpoint")
+	# A pass (a later turn that does not finish the stage) carries no checkpoint; the closing turn does.
+	var closes: bool = recording.get("role") == "b" and recording.get("completed") == true
+	if closes: expected.append("checkpoint")
 	var keys := body.keys()
 	keys.sort()
 	expected.sort()
@@ -558,31 +604,15 @@ func _turn(player: String, room: Dictionary, body: Dictionary) -> Dictionary:
 		if room.receipts[key].request_hash != request_hash: return _fail(409, "idempotency_key_reused")
 		return _ok({"receipt": room.receipts[key].receipt.duplicate(true), "room": _view(room, player)})
 	if int(body.base_revision) != int(room.revision) or int(body.branch) != int(room.branch): return _fail(409, "stale_revision")
-	if recording.role == "b" and room.a_turn_id == null: return _fail(409, "wrong_turn")
-	if _active(room) != player or (recording.role == "a") != (room.a_turn_id == null): return _fail(409, "wrong_turn")
-	if recording.get("stage_id") != _level_of(room).stages[room.stage_index].id or recording.get("checkpoint_hash") != room.checkpoint.checkpoint_hash: return _fail(409, "recording_context_mismatch")
-	if recording.role == "b" and recording.get("source_recording_hash") != room.recording_a.recording_hash: return _fail(409, "source_recording_mismatch")
-	var stage_index: int = room.stage_index
-	room.revision += 1
-	var turn_id := "t%d-%d-%s" % [room.branch, stage_index, recording.role]
-	room.turns.append({"turn_id": turn_id, "player_id": player, "accepted_revision": room.revision, "recording": recording.duplicate(true)})
+	var answer: Dictionary = room.ots._turn(player, body)
+	if not answer.ok: return _fail(409, "wrong_turn") if answer.code == "not_your_turn" else _fail(int(answer.status), str(answer.code))
+	var receipt: Dictionary = answer.data.receipt
+	if int(room.branch) > 0: _rebranch(room, receipt)
+	_sync(room)
+	room.turns.append({"turn_id": receipt.turn_id, "player_id": player, "accepted_revision": room.revision, "recording": OpenTurnStore.strip(recording)})
 	room.accepted_log.append(str(recording.recording_hash))
-	var pair_id: Variant = null
-	if recording.role == "a":
-		room.a_turn_id = turn_id
-		room.recording_a = recording.duplicate(true)
-	else:
-		pair_id = "p%d-%d" % [room.branch, stage_index]
-		room.pairs[pair_id] = {"pair_id": pair_id, "branch": room.branch, "stage_index": stage_index, "a": room.recording_a.duplicate(true), "b": recording.duplicate(true), "checkpoint": body.checkpoint.duplicate(true)}
-		room.completed_pair_ids.append(pair_id)
-		room.checkpoint = body.checkpoint.duplicate(true)
-		room.stage_index += 1
-		room.a_turn_id = null
-		room.recording_a = null
+	if receipt.pair_id != null: room.pairs[receipt.pair_id] = room.ots.pairs[receipt.pair_id].duplicate(true)
 	_bump(room, player)
-	var receipt := {"schema_version": 2, "room_id": room.room_id, "idempotency_key": body.idempotency_key, "request_hash": request_hash, "operation": "turns",
-		"accepted_revision": room.revision, "branch": room.branch, "stage_index": stage_index, "stage_id": recording.stage_id, "turn_id": turn_id,
-		"recording_hash": recording.recording_hash, "pair_id": pair_id, "checkpoint_hash": room.checkpoint.checkpoint_hash}
 	room.receipts[key] = {"receipt": receipt, "request_hash": request_hash}
 	return _ok({"receipt": receipt.duplicate(true), "room": _view(room, player)})
 
@@ -793,19 +823,15 @@ func _v1_transferred(room: Dictionary) -> bool:
 func _finished(room: Dictionary) -> int:
 	return int(room.branch) + (1 if room.transferred or room.stage_index >= _stage_count(room) else 0)
 
+## Open turns attempt (backend/src/v2/history-blob.ts, format 2): each pair's flat checkpoint and every turn as its
+## fingerprint; the phones replay from their own copies.
 func _attempt_blob(room: Dictionary, branch: int) -> Dictionary:
 	var pairs: Array = room.pairs.values().filter(func(pair: Dictionary) -> bool: return int(pair.branch) == branch)
 	pairs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.stage_index) < int(b.stage_index))
 	var turns: Array = room.turns.filter(func(turn: Dictionary) -> bool: return str(turn.turn_id).begins_with("t%d-" % branch))
-	var paired := {}
-	for pair: Dictionary in pairs:
-		paired["t%d-%d-a" % [branch, pair.stage_index]] = true
-		paired["t%d-%d-b" % [branch, pair.stage_index]] = true
-	var open: Variant = null
-	for turn: Dictionary in turns:
-		if not paired.has(turn.turn_id): open = turn.recording.duplicate(true)
-	return {"format": "after-you.attempt", "format_version": 1, "room_id": room.room_id, "level_id": room.level_id, "level_version": room.level_version, "definition_hash": room.definition_hash,
-		"position": branch, "branch": branch, "checkpoint": pairs.back().checkpoint.duplicate(true) if not pairs.is_empty() else null, "open_turn": open,
+	return {"format": "after-you.attempt", "format_version": 2, "room_id": room.room_id, "level_id": room.level_id, "level_version": room.level_version, "definition_hash": room.definition_hash,
+		"position": branch, "branch": branch, "checkpoint": pairs.back().checkpoint.duplicate(true) if not pairs.is_empty() else null,
+		"checkpoints": pairs.map(func(pair: Dictionary) -> Dictionary: return pair.checkpoint.duplicate(true)), "turns": turns.map(func(turn: Dictionary) -> Dictionary: return turn.recording.duplicate(true)),
 		"rows": {"turns": turns.map(func(turn: Dictionary) -> Dictionary: return {"turn_id": turn.turn_id, "player_id": turn.player_id, "accepted_revision": turn.accepted_revision, "recording_hash": turn.recording.recording_hash}),
 			"pairs": pairs.map(func(pair: Dictionary) -> Dictionary: return {"pair_id": pair.pair_id, "branch": pair.branch, "stage_index": pair.stage_index, "a_hash": pair.a.recording_hash, "b_hash": pair.b.recording_hash, "checkpoint_hash": pair.checkpoint.checkpoint_hash})}}
 
@@ -820,7 +846,7 @@ func _history_chain(room: Dictionary) -> Array:
 		var blob := _attempt_blob(room, position)
 		var bytes := _blob_bytes(blob)
 		var digest := HistoryStore.digest(bytes)
-		var last_stage := int(blob.checkpoint.stage_index) if blob.checkpoint is Dictionary else (int(str(blob.rows.turns[0].turn_id).get_slice("-", 1)) if blob.open_turn != null else 0)
+		var last_stage := int(blob.checkpoint.stage_index) if blob.checkpoint is Dictionary else (int(str(blob.rows.turns[0].turn_id).get_slice("-", 1)) if not blob.turns.is_empty() else 0)
 		records.append({"position": position, "branch": position, "digest": digest, "link": HistoryStore.link(room, position, records.back().link if position > 0 else HistoryStore.ZERO_LINK, digest, bytes.size()),
 			"byte_length": bytes.size(), "last_stage": last_stage, "state": "held", "acked": [], "wanted": [], "pair_ids": blob.rows.pairs.map(func(pair: Dictionary) -> String: return pair.pair_id)})
 	return records
@@ -920,13 +946,15 @@ func _fork(player: String, room: Dictionary, body: Dictionary) -> Dictionary:
 	var stage := int(body.stage_index)
 	if stage > int(room.stage_index) or (stage == int(room.stage_index) and room.a_turn_id == null): return _fail(409, "nothing_to_fork")
 	if int(room.branch) + 1 >= 32 or int(room.branch) + 2 - _offloaded(room) > 32: return _fail(409, "room_history_full")
-	room.checkpoint = Registry.initial_checkpoint(str(room.get("chapter", RELAY))) if stage == 0 else room.pairs[room.completed_pair_ids[stage - 1]].checkpoint.duplicate(true)
-	room.completed_pair_ids = room.completed_pair_ids.slice(0, stage)
-	room.a_turn_id = null
-	room.recording_a = null
-	room.stage_index = stage
+	var ots: RefCounted = room.ots
+	ots.checkpoint = Registry.initial_checkpoint(str(room.get("chapter", RELAY))) if stage == 0 else room.pairs[room.completed_pair_ids[stage - 1]].checkpoint.duplicate(true)
+	ots.completed = room.completed_pair_ids.slice(0, stage)
+	ots.stage = []
+	ots.closing = {}
+	ots.stage_index = stage
+	ots.revision += 1
 	room.branch += 1
-	room.revision += 1
+	_sync(room)
 	_bump(room, player)
 	var receipt := {"schema_version": 2, "room_id": room.room_id, "idempotency_key": body.idempotency_key, "request_hash": request_hash, "operation": "fork",
 		"accepted_revision": room.revision, "branch": room.branch, "stage_index": stage, "stage_id": _level_of(room).stages[stage].id, "turn_id": null,

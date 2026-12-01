@@ -93,8 +93,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	Catalog.set_offered(["daisy", "seashell", "straw_hat", "tide"])
 	Wardrobe.use_shared(Dressed.new())
-	var lighthouse := Runs.board_key(Registry.LIGHTHOUSE_V2)
-	var high := Runs.board_key(Registry.ROLLING_HOME)
+	var lighthouse := Runs.board_key(Registry.LIGHTHOUSE)
+	var high := Runs.board_key("rolling-home@2")
 	var relay := Runs.board_key(Registry.RELAY)
 	var keys: Array = []
 	for key: String in ChapterUnlocks.chain(): if not Runs.board_key(key).is_empty(): keys.append(key)
@@ -169,7 +169,7 @@ func _run() -> void:
 	start.partner_look = MAYA_LOOK
 	lobby.open_overlay(start)
 	await process_frame
-	start._pick_chapter(Registry.LIGHTHOUSE_V2)
+	start._pick_chapter(Registry.LIGHTHOUSE)
 	await _save("public-5a-post")
 	start.set_partner("Maya", MAYA_LOOK, PlayerCopy.PUBLIC_PARTNER_RULES % "Maya")
 	await _save("public-5b-post-partner-rules")

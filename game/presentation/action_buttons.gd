@@ -7,6 +7,7 @@ const ICONS := {
 	"retry": preload("res://assets/ui/retry.svg"),
 	"pause": preload("res://assets/ui/pause.svg"),
 	"finish": preload("res://assets/ui/finish.svg"),
+	"jump": preload("res://assets/ui/jump.svg"),
 	"save": preload("res://assets/ui/check.svg"),
 	"back": preload("res://assets/ui/back.svg"),
 	"next": preload("res://assets/ui/next.svg"),
@@ -24,6 +25,8 @@ const DEFINITIONS := {
 	"preview": {"label": "Preview", "icon": "play", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_7AD5ED12D806},
 	"save": {"label": "Save turn", "icon": "save", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_6FB275114778},
 	"finish": {"label": "Finish", "icon": "finish", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_7B0D22BC0FEC},
+	# The Falls finale's one button (presentation/ending_player.gd), in Finish's spot and look.
+	"jump": {"label": "Jump", "icon": "jump", "primary": false, "hint": "Hop across to the raft."},
 	"pause": {"label": "Pause", "icon": "pause", "primary": false, "hint": "Pause the game."},
 	"continue": {"label": "Continue", "icon": "next", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_C3D6912E5E40},
 	"back": {"label": "Back", "icon": "back", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_09F37563336D},

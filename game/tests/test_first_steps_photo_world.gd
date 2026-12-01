@@ -72,7 +72,7 @@ func _ok(data: Dictionary)->Dictionary: return {"ok":true,"status":200,"data":da
 func _response(path: String,method: int=HTTPClient.METHOD_GET,body: Dictionary={})->Dictionary:
 	if path=="/v2/capabilities":
 		var descriptor:=Registry.descriptor(Registry.FIRST_STEPS)
-		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"photo_uploads_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":descriptor.level_id,"level_version":descriptor.level_version,"definition_hash":descriptor.definition_hash,"recording_version":4,"simulation_version":4,"premium":false}]})
+		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"photo_uploads_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":descriptor.level_id,"level_version":descriptor.level_version,"definition_hash":descriptor.definition_hash,"recording_version":descriptor.recording_version,"simulation_version":descriptor.simulation_version,"premium":descriptor.premium}]})
 	if path=="/v2/rooms": return _ok({"rooms":[source_room.duplicate(true)]})
 	if path=="/v2/rooms/"+ROOM:return _ok(source_room.duplicate(true))
 	var prefix:="/v2/rooms/"+ROOM+"/photos/"
@@ -99,11 +99,11 @@ func _run()->void:
 	root.content_scale_size=Vector2i(1280,720)
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
-	for role:String in ["a","b"]:
-		fixtures[role]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/first_steps/a-place-to-grow-"+role+".json"))
-	var checkpoint:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/first_steps/final-checkpoint.json"))
+	for role:String in ["a","b","c"]:
+		fixtures[role]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-a-place-to-grow-"+role+".json"))
+	var checkpoint:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-final-checkpoint.json"))
 	var level:=Registry.definition(Registry.FIRST_STEPS)
-	source_room={"api_version":2,"schema_version":2,"room_id":ROOM,"revision":5,"branch":0,"stage_index":2,"level_id":level.id,"level_version":level.version,"definition_hash":Canonical.digest(level),"host_id":HOST,"guest_id":GUEST,"checkpoint":checkpoint,"a_turn_id":null,"completed_pair_ids":["p0-0","p0-1"],"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z","active_role":"complete","first_player_id":null,"active_player_id":null,"player_slot":"p1","stage_id":"","recording_a":null,"validation":"structural_client_replay_required"}
+	source_room={"api_version":2,"schema_version":2,"room_id":ROOM,"revision":5,"branch":0,"stage_index":2,"level_id":level.id,"level_version":level.version,"definition_hash":Canonical.digest(level),"host_id":HOST,"guest_id":GUEST,"checkpoint":checkpoint,"a_turn_id":null,"completed_pair_ids":["p0-0","p0-1"],"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z","active_role":"complete","first_player_id":null,"active_player_id":null,"player_slot":"p1","stage_id":"","recording_a":null,"validation":"structural_client_replay_required","simulation_version":int(level.simulation_version),"open_turns":{"turn":0,"cap":0,"must_finish":false,"pass_bytes":0,"turn_hashes":[],"newest":null,"closing":null}}
 	_make_image(Vector2i(40,60))
 	api=Api.new();api.response=_response;root.add_child(api)
 	var store:=Memory.new()
@@ -125,8 +125,10 @@ func _run()->void:
 		waited+=1
 	screen.set_physics_process(false);screen.set_process(false);screen.world.set_process(false)
 	_check(screen.mode=="complete" and screen.world.get_script()==Registry.world_script(Registry.FIRST_STEPS),"Actual shared preview dispatches First StepsWorld with verified completed state")
-	var refs:Array=session.replay_photo_turns(1,{"a":fixtures.a,"b":fixtures.b})
-	_check(refs.size()==2 and refs[0].player_slot=="p1" and refs[1].player_slot=="p0" and not refs[1].own,"Guest sees the host final-B photo reference on exact physical p0")
+	# The second stage opens with the guest's pip: turns a (p1), b (p0), c (p1). Each
+	# pip's latest turn is shown, in play order: the host's b, then the guest's closing c.
+	var refs:Array=session.replay_photo_turns(1,session.chapter_pairs()[1])
+	_check(refs.size()==2 and refs[0].player_slot=="p0" and not refs[0].own and refs[0].turn_id=="t0-1-b" and refs[1].player_slot=="p1" and refs[1].own,"Guest sees the host's photo reference on exact physical p0")
 	await _play_case(Vector2i(1280,720),false,false)
 	await _play_case(Vector2i(1560,720),true,false)
 	await _play_case(Vector2i(1280,720),false,true)

@@ -2,12 +2,11 @@ extends RefCounted
 ## relay-isles@3: the Relay Isles on the shared journey rules, pinned to open
 ## turns with the new pieces (core/physical/pieces_rules.gd: 16), so a stage
 ## passes back and forth until both pips end a turn at its goal, up to its cap.
-## relay-isles@2 keeps its own engine (core/v2/) and replays unchanged. The
-## same three isles in cm, spread out so each bridge spans 192 cm (2026-11-28;
+## The three isles in cm, spread out so each bridge spans 192 cm (2026-11-28;
 ## a slack bridge needs 160 to read): the west shore, the plank relay isle in the middle
 ## (as deep as the shores, so its pieces stand apart as drawn:
-## tests/test_level_checker.gd) and the east garden, with @2's bridges
-## between them. Either pip holds a
+## tests/test_level_checker.gd) and the east garden, with a bridge
+## between each. Either pip holds a
 ## plate, takes, carries, throws, catches and places the seed; nothing is one
 ## pip's own.
 ##   1 relay (orange first, the host's pip): the seed waits on a stone pedestal
@@ -16,14 +15,14 @@ extends RefCounted
 ##     each well away from the bridge, so the pip on a plate never crosses.
 ##     The relay isle's bell lights once the seed rests in the nest; both pips
 ##     meet there. The seed goes over either way: carried across the bridge, or
-##     thrown from the shore's mark to @2's landing ring (a throw,
+##     thrown from the shore's mark to the landing ring (a throw,
 ##     carried_items.gd: the other pip catches it there or it lands). The nest
 ##     is solid (core/solid_footprint.gd): pips walk round it and place the
 ##     seed from beside it, on any side.
 ##   2 garden: the bridge to the garden is a rope bridge (a crank bridge, held
 ##     while anyone stands on a crank board at either end). It needs both
 ##     hands, so the seed never goes over in a pip's arms: it is thrown from the
-##     relay isle's mark to @2's landing ring on the garden isle, caught or
+##     relay isle's mark to the landing ring on the garden isle, caught or
 ##     picked up there and planted. Each pip holds the rope for the other. The
 ##     garden lamp beside the planter lights once the seed is planted; both
 ##     pips meet there.
@@ -52,7 +51,7 @@ static func source() -> Dictionary:
 		"props": [], "drops": [],
 		"items": [{"id": "seed", "at": "seed-pedestal"}],
 		# The pedestal and the nest are solid: a pip takes or places from up to
-		# 20 cm off the drum's edge, on any side. The landings keep @2's rings.
+		# 20 cm off the drum's edge, on any side. The landings are rings.
 		"item_spots": [
 			{"id": "seed-pedestal", "surface_id": "west", "position_cm": [-620, 40], "height_cm": 0, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}},
 			{"id": "relay-socket", "surface_id": "relay", "position_cm": [202, 110], "height_cm": 0, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}},
@@ -92,7 +91,7 @@ static func _garden() -> Dictionary:
 			"when": {"item_id": "seed", "spot_id": "garden"}}]
 	return stage
 
-## A plate @2's way: a pad either pip holds the bridge from.
+## A plate: a pad either pip holds the bridge from.
 static func _plate(id: String, at: Array, surface: String) -> Dictionary:
 	return {"id": id, "at": at, "surface": surface, "owner": "p0", "height": 0, "radius": 32}
 

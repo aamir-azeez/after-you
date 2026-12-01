@@ -1,4 +1,4 @@
-extends "res://presentation/lighthouse_world.gd"
+extends "res://presentation/light_world.gd"
 ## Physical chapter scenery reuses Lighthouse terrain, bridges, bells and spirits.
 ## All movement, ownership and gate decisions come from the simulation snapshot.
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
@@ -349,10 +349,6 @@ func _still_held() -> Array:
 func _present_celebration(_immediate: bool) -> void:
 	pass
 
-## Physical chapters frame with their own fit or scrolling camera.
-func _follows_stage(_stage_id: String) -> bool:
-	return false
-
 func _chapter_key() -> String:
 	return "%s@%d" % [str(chapter_definition.get("id", "")), int(chapter_definition.get("version", 1))]
 
@@ -627,8 +623,7 @@ func _floor_cable(from: Vector3, to: Vector3, width: float, color: Color) -> Mes
 		_floor_cables.append({"rect": Rect2(low, high - low).grow(width * 0.5), "y": minf(from.y, to.y), "what": "a cable"})
 	return _bar_between(from, to, width, color, terrain)
 
-## Only the kept crossings (island_world's), never the Lighthouse's
-## remembered mechanisms.
+## Only the kept crossings (island_world's).
 func present_history(checkpoint: Dictionary) -> void:
 	_latched_bridge_ids = kept_crossings(checkpoint)
 

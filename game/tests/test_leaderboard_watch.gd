@@ -14,9 +14,9 @@ const BlobCodec = preload("res://services/blob_codec.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OWNER := "OOOOOOOOOOOOOOOOOOOOOO"
-const BOARD := "relay-isles@2"
+const BOARD := "relay-isles@3"
 const CHOICE_PATH := "user://leaderboard-watch-name-test.json"
-const FIXTURE := "res://tests/fixtures/v2/final-checkpoint.json"
+const FIXTURE := "res://tests/fixtures/journey/relay-isles-v3-final-checkpoint.json"
 const ENTRY := "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0"
 const OTHER := "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
 
@@ -79,7 +79,7 @@ func _answer() -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes(FIXTURE)
 	var tagged := PackedByteArray([BlobCodec.ENCODING_DEFLATE])
 	tagged.append_array(bytes.compress(FileAccess.COMPRESSION_DEFLATE))
-	return {"schema_version": 1, "board": BOARD, "entry_id": ENTRY, "rank": 1, "ticks": 588, "finished_on": "2026-10-20", "names": null, "gold_leaf": true,
+	return {"schema_version": 1, "board": BOARD, "entry_id": ENTRY, "rank": 1, "ticks": 2020, "finished_on": "2026-10-20", "names": null, "gold_leaf": true,
 		"digest": BlobCodec.digest(bytes), "byte_length": bytes.size(), "body": Marshalls.raw_to_base64(tagged)}
 
 func _parts(answer: Dictionary) -> void:
@@ -91,10 +91,10 @@ func _parts(answer: Dictionary) -> void:
 	_check(not ("host_id" in text or "guest_id" in text or "room_id" in text or "player_id" in text), "nothing in a part names a room or a player")
 	_check(View.valid_board_sequence(parts, Registry.RELAY), "the viewer replays every part of the run")
 	_check(not View.valid_board_sequence(parts.slice(0, 1), Registry.RELAY), "half a run is not a leaderboard run")
-	_check(not View.valid_board_sequence(parts, Registry.LIGHTHOUSE_V2), "a run of another chapter is refused")
+	_check(not View.valid_board_sequence(parts, Registry.LIGHTHOUSE), "a run of another chapter is refused")
 	_check(LeaderboardReplay.parts(answer, BOARD, ENTRY, "0".repeat(64), Registry.RELAY).is_empty(), "a replay other than the row's is refused")
 	_check(LeaderboardReplay.parts(answer, BOARD, OTHER, hash, Registry.RELAY).is_empty(), "a replay of another run is refused")
-	_check(LeaderboardReplay.parts(answer, BOARD, ENTRY, hash, Registry.LIGHTHOUSE_V2).is_empty(), "a checkpoint of another chapter is refused")
+	_check(LeaderboardReplay.parts(answer, BOARD, ENTRY, hash, Registry.LIGHTHOUSE).is_empty(), "a checkpoint of another chapter is refused")
 	var cut := answer.duplicate()
 	cut.body = Marshalls.raw_to_base64(Marshalls.base64_to_raw(answer.body).slice(0, 40))
 	_check(LeaderboardReplay.parts(cut, BOARD, ENTRY, hash, Registry.RELAY).is_empty(), "a cut off body is refused")
@@ -107,7 +107,7 @@ func _parts(answer: Dictionary) -> void:
 	var missing := answer.duplicate()
 	missing.erase("digest")
 	_check(LeaderboardReplay.parts(missing, BOARD, ENTRY, hash, Registry.RELAY).is_empty(), "an answer without its hash is refused")
-	var view := {"schema_version": 1, "board": BOARD, "checking": [], "top": [{"rank": 1, "entry_id": ENTRY, "ticks": 588, "finished_on": "2026-10-20", "names": null, "gold_leaf": true, "replay_hash": "A".repeat(64)}]}
+	var view := {"schema_version": 1, "board": BOARD, "checking": [], "top": [{"rank": 1, "entry_id": ENTRY, "ticks": 2020, "finished_on": "2026-10-20", "names": null, "gold_leaf": true, "replay_hash": "A".repeat(64)}]}
 	_check(Client.valid_view(view, BOARD).is_empty(), "a replay hash must be lowercase hex")
 	view.top[0].erase("replay_hash")
 	_check(Client.valid_view(view, BOARD).top[0].replay_hash == null, "a server before replays shows no Watch")
@@ -117,7 +117,7 @@ func _watch(answer: Dictionary) -> void:
 	root.add_child(api)
 	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
 	api.replies["GET /v1/leaderboards/" + BOARD] = {"ok": true, "data": {"schema_version": 1, "board": BOARD, "checking": [], "top": [
-		{"rank": 1, "entry_id": ENTRY, "ticks": 588, "finished_on": "2026-10-20", "names": null, "gold_leaf": true, "replay_hash": answer.digest},
+		{"rank": 1, "entry_id": ENTRY, "ticks": 2020, "finished_on": "2026-10-20", "names": null, "gold_leaf": true, "replay_hash": answer.digest},
 		{"rank": 2, "entry_id": OTHER, "ticks": 600, "finished_on": "2026-10-21", "names": null, "gold_leaf": false, "replay_hash": null}]}}
 	api.replies["GET /v1/leaderboards/%s/replay/%s" % [BOARD, ENTRY]] = {"ok": true, "data": answer}
 	var host := FakeHost.new()

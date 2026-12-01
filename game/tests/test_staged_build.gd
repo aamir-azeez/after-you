@@ -1,6 +1,6 @@
 extends "res://tests/test_world_fingerprint.gd"
 ## A chapter opened from Main builds its world over several frames behind the
-## chapter card (relay_preview.request_staged_build, lighthouse_world
+## chapter card (relay_preview.request_staged_build, light_world
 ## _build_step), instead of in one frame that froze the card.
 ## - Built staged, every staged chapter's world is the same world, node for
 ##   node (the world fingerprint), as built in one call; it took more than one
@@ -17,7 +17,7 @@ extends "res://tests/test_world_fingerprint.gd"
 ## - The chapter screen waits in "loading" while it builds, then shows its
 ##   ready card with the same world (once both have folded their scenery),
 ##   fresh or opened on a saved later stage, and with a journal loading on its
-##   worker (the Lighthouse); Back during the build waits for it, and a screen
+##   worker; Back during the build waits for it, and a screen
 ##   freed mid-build stops cleanly.
 ## - The ready card's first turn (set up on a worker during the build when it
 ##   replays its partner's turn) is the same turn, in the same state, as one
@@ -26,6 +26,9 @@ extends "res://tests/test_world_fingerprint.gd"
 ## The chapters on the water run as their own suites: test_staged_build_tide
 ## (the Tide's world) and test_staged_build_water (every other water world).
 const Preview = preload("res://relay_preview.gd")
+const CONSERVATORY := "conservatory@2"
+const WISHING_WELL := "the-wishing-well@2"
+const TURN_OF_THE_TIDE := "turn-of-the-tide@3"
 const Journey = preload("res://services/relay_journey.gd")
 const Card = preload("res://presentation/chapter_loading_card.gd")
 const World = preload("res://presentation/island_world.gd")
@@ -82,11 +85,11 @@ func _run() -> void:
 		print("%s %s: %d ms" % [_suite(), key, Time.get_ticks_msec() - started])
 	# Each screen check runs in the suite that builds its chapter.
 	var screens: Array = [
-		[_screen, Registry.CONSERVATORY], [_screen, Registry.WISHING_WELL], [_screen, Registry.WISHING_WELL, true],
-		[_screen, Registry.TURN_OF_THE_TIDE], [_screen, Registry.TURN_OF_THE_TIDE, true], [_screen, Registry.FIRST_STEPS, true],
-		[_screen, Registry.RELAY], [_screen, Registry.LIGHTHOUSE_V2],
-		[_finished_screen, Registry.WISHING_WELL], [_replay_screen, Registry.WISHING_WELL],
-		[_back_mid_build, Registry.CONSERVATORY], [_back_mid_build, Registry.TURN_OF_THE_TIDE], [_back_mid_build, Registry.LIGHTHOUSE_V2],
+		[_screen, CONSERVATORY], [_screen, WISHING_WELL], [_screen, WISHING_WELL, true],
+		[_screen, TURN_OF_THE_TIDE], [_screen, TURN_OF_THE_TIDE, true], [_screen, Registry.FIRST_STEPS, true],
+		[_screen, Registry.RELAY], [_screen, Registry.LIGHTHOUSE],
+		[_finished_screen, WISHING_WELL], [_replay_screen, WISHING_WELL],
+		[_back_mid_build, CONSERVATORY], [_back_mid_build, TURN_OF_THE_TIDE], [_back_mid_build, Registry.LIGHTHOUSE],
 	]
 	var started := Time.get_ticks_msec()
 	for entry: Array in screens:
@@ -264,15 +267,26 @@ func _screen_for(key: String, path: String, saved: bool = false) -> Node:
 		var journal := Journey.new(file, null, key)
 		journal.load_data()
 		var first := str(journal._level.stages[0].id)
-		_check(journal.accept_recording(_fixture(first + "-a")) and journal.accept_recording(_fixture(first + "-b")), key + ": a saved first stage")
+		_check(_accept_stage(journal, key, first), key + ": a saved first stage")
 	screen.journey = Journey.new(file, null, key)
 	return screen
 
-func _fixture(name: String) -> Dictionary:
-	for folder: String in ["cooperative", "journey", "first_steps"]:
-		var file := "res://tests/fixtures/" + folder + "/" + name + ".json"
-		if FileAccess.file_exists(file): return JSON.parse_string(FileAccess.get_file_as_string(file))
-	return {}
+## A stage's recorded turns in play order (its fixtures a, b, c ...).
+func _turns(key: String, stage_id: String) -> Array:
+	var turns: Array = []
+	var prefix: String = Golden.fixture_prefixes(key).stages + stage_id + "-"
+	for letter: String in OpenTurns.LETTERS:
+		var turn := Golden.fixture(prefix + letter + ".json")
+		if turn.is_empty(): break
+		turns.append(turn)
+	return turns
+
+## Every turn of a stage, in order, accepted into `journal`.
+func _accept_stage(journal: RefCounted, key: String, stage_id: String) -> bool:
+	var turns := _turns(key, stage_id)
+	var accepted := turns.size() >= 2
+	for turn: Dictionary in turns: accepted = journal.accept_recording(turn) and accepted
+	return accepted
 
 func _screen(key: String, saved: bool = false) -> void:
 	var label := key + (" saved" if saved else "") + " screen"
@@ -282,7 +296,7 @@ func _screen(key: String, saved: bool = false) -> void:
 	direct_view.add_child(direct)
 	_check(not direct.building(), label + ": made without Main's request, it builds at once")
 	var guard := 0
-	# A journal loading on its worker (the Lighthouse) shows its card first.
+	# A journal loading on its worker shows its card first.
 	while direct.mode == "loading" and guard < 600:
 		await process_frame
 		guard += 1
@@ -308,7 +322,7 @@ func _screen(key: String, saved: bool = false) -> void:
 	_check(not staged.building() and staged.mode == "ready" and guard >= 1, label + ": the ready card follows the build (%d frames)" % guard)
 	_check(not drawn_half_built and staged.world.visible == direct.world.visible, label + ": the half-built world is never drawn, and shows once whole")
 	_check(not revealed_late, label + ": it shows its parts while the card still waits (%d frames of them)" % revealed_frames)
-	if key == Registry.TURN_OF_THE_TIDE: _check(revealed_frames >= 1, label + ": a world this big shows over more than one frame (%d frames revealing)" % revealed_frames)
+	if key == TURN_OF_THE_TIDE: _check(revealed_frames >= 1, label + ": a world this big shows over more than one frame (%d frames revealing)" % revealed_frames)
 	_check(staged.world.terrain.get_instance_id() == terrain_id, label + ": the ready card shows the world it built, not a rebuild in one frame")
 	if saved: _check(str(staged.journey.stage_id()) == str(Registry.definition(key).stages[1].id), label + ": it opens on the saved second stage")
 	_check(Canonical.same(staged.sim.snapshot(), direct.sim.snapshot()) and str(staged.sim.get("role")) == str(direct.sim.get("role")), label + ": the same turn, in the same state, as one set up at once")
@@ -322,7 +336,10 @@ func _screen(key: String, saved: bool = false) -> void:
 	_check(_fingerprint(staged.world, key, true, "screen").hash == expected.hash, key + " screen: the same world as a screen built at once")
 	staged.set_physics_process(false)
 	staged._begin()
-	_check(staged.mode == "play", key + " screen: a turn starts on the staged world")
+	direct.set_physics_process(false)
+	direct._begin()
+	# A first turn on a later stage opens by playing back the friend's last turn (watch); the rest start playing.
+	_check(staged.mode in ["play", "watch"] and staged.mode == direct.mode, key + " screen: a turn starts on the staged world as on one built at once (%s, %s)" % [staged.mode, direct.mode])
 	direct_view.free()
 	staged_view.free()
 
@@ -337,7 +354,7 @@ func _finished_screen(key: String) -> void:
 		var journal := Journey.new(file, null, key)
 		journal.load_data()
 		for stage: Dictionary in journal._level.stages:
-			_check(journal.accept_recording(_fixture(str(stage.id) + "-a")) and journal.accept_recording(_fixture(str(stage.id) + "-b")), label + ": a kept stage " + str(stage.id))
+			_check(_accept_stage(journal, key, str(stage.id)), label + ": a kept stage " + str(stage.id))
 		_check(journal.chapter_complete(), label + ": the journal is finished")
 		var view := _viewport()
 		if staged_open: Preview.request_staged_build(Registry.solo_scene(key))
@@ -368,7 +385,11 @@ func _replay_screen(key: String) -> void:
 	var label := key + " replay screen"
 	var stages: Array = Registry.definition(key).stages
 	var pairs: Array = []
-	for stage: Dictionary in stages: pairs.append({"a": _fixture(str(stage.id) + "-a"), "b": _fixture(str(stage.id) + "-b")})
+	for stage: Dictionary in stages:
+		var turns := _turns(key, str(stage.id))
+		var pair := {"a": turns[0], "b": turns[-1]}
+		if turns.size() > 2: pair["passes"] = turns.slice(1, turns.size() - 1)
+		pairs.append(pair)
 	var context := {"schema_version": 1, "chapter_key": key, "selected_stage_index": pairs.size() - 1, "accepted_pairs": pairs, "visibility_key": "staged-build-test"}
 	_check(Preview.SoloReplayLaunch.write(context), label + ": Main's replay hand-off is written")
 	var view := _viewport()

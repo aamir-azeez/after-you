@@ -55,8 +55,7 @@ func _hold_replay_read(strip: Control, api: DeferredApi, reference: Dictionary) 
 
 func _run() -> void:
 	var regression_only := OS.get_cmdline_user_args().has("--regression-only")
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
+	fixtures["relay-a"] = Online.FakeApi.fixture("relay-a")
 	test_directory = "user://photo-open-wait-%d" % Time.get_ticks_usec()
 	var api := DeferredApi.new()
 	api.respond = _server.bind(api)

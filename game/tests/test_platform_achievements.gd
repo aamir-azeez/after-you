@@ -114,9 +114,9 @@ func _store() -> void:
 	_check(not FileAccess.get_file_as_string(path).contains(OWNER), "The file names no player")
 	_write_json(path, {"schema_version": 1, "judged": {}, "posted": {}, "unlocked": {"someone": ["x"], account: ["afteryou.ach.ok", "bad id!", 3]}})
 	_check(Store.new(path).unlocked == {account: ["afteryou.ach.ok"]}, "Only well formed unlocks are read")
-	_write_json(path, {"schema_version": 1, "judged": {}, "posted": {account: {"relay-isles@2": 900}}})
+	_write_json(path, {"schema_version": 1, "judged": {}, "posted": {account: {"relay-isles@3": 900}}})
 	var older := Store.new(path)
-	_check(older.unlocked.is_empty() and older.posted_for(account) == {"relay-isles@2": 900}, "A file from before achievements still reads")
+	_check(older.unlocked.is_empty() and older.posted_for(account) == {"relay-isles@3": 900}, "A file from before achievements still reads")
 
 func _write_json(path: String, value: Dictionary) -> void:
 	AtomicFile.write_text(path, JSON.stringify(value))

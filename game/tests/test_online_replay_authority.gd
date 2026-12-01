@@ -5,21 +5,26 @@ extends "res://tests/test_relay_online.gd"
 ## or hides a pending turn.
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
+	for name: String in FakeApi.TURNS[0] + FakeApi.TURNS[1]:
+		fixtures[name] = FakeApi.fixture(name)
 	await _authority_changes()
 	await _pending_turn()
+	OpenTurnStore.erase_owner(HOST)
 	await create_timer(0.5).timeout
 	print("Online replay authority: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 
-## The host's room after the first stage: one finished pair to replay.
+## The host's room at the start of stage `index`: one finished pair to replay from the second stage on.
 func _room_case(index: int) -> Dictionary:
 	var api := _api()
 	api.exists = true
 	api.joined = true
-	api.index = index
-	api.revision = 1 + 2 * index
+	api.play_to(index, 0)
+	# The phone played the stages before, so it holds their turns.
+	OpenTurnStore.erase_owner(HOST)
+	var held := OpenTurnStore.new(HOST, ROOM)
+	for done: int in range(index):
+		for name: String in FakeApi.TURNS[done]: _check(held.keep_turn(done, fixtures[name]), "The phone keeps its copy of "+name)
 	var identity := Identity.new()
 	var store := MemoryStore.new()
 	var session := Session.new(api,identity.get_value,store)
@@ -71,7 +76,7 @@ func _pending_turn() -> void:
 	var pending: Dictionary = c.session.coordinator.pending()
 	var saved := Canonical.digest(c.store.values)
 	var calls: int = c.api.calls.size()
-	preview._start_replay(fixtures["relay-a"],fixtures["initial-checkpoint"],{})
+	preview._start_replay(fixtures["relay-a"],FakeApi.fixture("initial-checkpoint"),{})
 	for _frame in range(8): preview._physics_process(1.0/30.0)
 	_check(c.api.calls.size() == calls and Canonical.digest(c.store.values) == saved,"Replay sends nothing and writes nothing")
 	_check(Canonical.same(c.session.coordinator.pending(),pending),"Replay never retries, rewrites or clears the pending turn")

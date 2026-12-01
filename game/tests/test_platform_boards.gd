@@ -23,7 +23,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const OWNER := "o_synthetic_player_00a"
 const KEY_A := "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
 const KEY_B := "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
-const RELAY := "relay-isles@2"
+const RELAY := "relay-isles@3"
 
 class FakeProvider extends "res://services/platform_games/games_provider.gd":
 	var platform := GAME_CENTER
@@ -161,7 +161,7 @@ func _judging() -> void:
 	var slow := _run_of(1000)
 	var fast := _run_of(950)
 	var assisted := _run_of(5000, RELAY, "2026-11-01T10:00:00Z", true)
-	var other := _run_of(2000, "first-steps@1")
+	var other := _run_of(2000, "first-steps@2")
 	var runs := [slow, fast, assisted, other]
 	var first := Policy.judge(runs, {RELAY: _read(full, now)}, {})
 	_check(first.get(slow.entry_id) == Policy.GO, "A run as slow as tenth place on a full board goes at once")
@@ -194,9 +194,9 @@ func _judging() -> void:
 	# Best only, per board, and only when it beats what this account posted.
 	var faster_go := _run_of(1500)
 	var go := {slow.entry_id: Policy.GO, faster_go.entry_id: Policy.GO, fast.entry_id: Policy.NEVER, other.entry_id: Policy.GO}
-	var boards := [RELAY, "first-steps@1"]
-	_check(Policy.due([slow, faster_go, fast, other], go, boards, {}) == {RELAY: Policy.hundredths(1000), "first-steps@1": Policy.hundredths(2000)}, "The fastest GO run of each board is due")
-	_check(Policy.due([slow, faster_go, other], go, boards, {RELAY: Policy.hundredths(1000)}) == {"first-steps@1": Policy.hundredths(2000)}, "A time no better than the one posted is not due again")
+	var boards := [RELAY, "first-steps@2"]
+	_check(Policy.due([slow, faster_go, fast, other], go, boards, {}) == {RELAY: Policy.hundredths(1000), "first-steps@2": Policy.hundredths(2000)}, "The fastest GO run of each board is due")
+	_check(Policy.due([slow, faster_go, other], go, boards, {RELAY: Policy.hundredths(1000)}) == {"first-steps@2": Policy.hundredths(2000)}, "A time no better than the one posted is not due again")
 	_check(Policy.due([slow, other], go, [RELAY], {RELAY: Policy.hundredths(1200)}) == {RELAY: Policy.hundredths(1000)}, "A new best is due; a board the platform lacks is not")
 
 func _store() -> void:
@@ -209,9 +209,9 @@ func _store() -> void:
 	_check(again.judged == {id: Policy.WAIT} and again.posted_for(Store.account(GamesProvider.GAME_CENTER, KEY_A)) == {RELAY: 3300} and again.posted_for(Store.account(GamesProvider.GAME_CENTER, KEY_B)).is_empty(), "They read back, per account")
 	var text := FileAccess.get_file_as_string(path)
 	_check(not text.contains(OWNER), "The file names no player")
-	AtomicFile.write_text(path, JSON.stringify({"schema_version": 1, "judged": {"not an id": "go", id: "maybe"}, "posted": {"someone": {RELAY: 1}, Store.account(GamesProvider.PLAY_GAMES, KEY_B): {RELAY: -3, "first-steps@1": 400}}}))
+	AtomicFile.write_text(path, JSON.stringify({"schema_version": 1, "judged": {"not an id": "go", id: "maybe"}, "posted": {"someone": {RELAY: 1}, Store.account(GamesProvider.PLAY_GAMES, KEY_B): {RELAY: -3, "first-steps@2": 400}}}))
 	var cleaned := Store.new(path)
-	_check(cleaned.judged.is_empty() and cleaned.posted == {Store.account(GamesProvider.PLAY_GAMES, KEY_B): {"first-steps@1": 400}}, "Only well formed entries are read")
+	_check(cleaned.judged.is_empty() and cleaned.posted == {Store.account(GamesProvider.PLAY_GAMES, KEY_B): {"first-steps@2": 400}}, "Only well formed entries are read")
 	AtomicFile.write_text(path, "{not json")
 	_check(Store.new(path).judged.is_empty(), "A damaged file reads as empty")
 	var kept := _dir.path_join("kept.json")
@@ -231,10 +231,10 @@ func _native() -> void:
 	var native := FakeNative.new()
 	var provider := NativeProvider.new(native, GamesProvider.GAME_CENTER, self)
 	_check("submit_score" in NativeProvider.OPERATIONS and "show_board" in NativeProvider.OPERATIONS, "Both calls are native operations")
-	_check((await provider.submit_score("afteryou.relay_isles.v2", 3300)).ok and native.calls[-1] == ["submit_score", "afteryou.relay_isles.v2", 3300], "A post reaches the plugin with the platform id and score")
+	_check((await provider.submit_score("afteryou.relay_isles.v3", 3300)).ok and native.calls[-1] == ["submit_score", "afteryou.relay_isles.v3", 3300], "A post reaches the plugin with the platform id and score")
 	var before := native.calls.size()
-	_check((await provider.submit_score("bad id!", 3300)).code == "failed" and (await provider.submit_score("afteryou.relay_isles.v2", 0)).code == "failed" and native.calls.size() == before, "A bad id or score never reaches the plugin")
-	var shown: Dictionary = await provider.show_board("afteryou.relay_isles.v2")
+	_check((await provider.submit_score("bad id!", 3300)).code == "failed" and (await provider.submit_score("afteryou.relay_isles.v3", 0)).code == "failed" and native.calls.size() == before, "A bad id or score never reaches the plugin")
+	var shown: Dictionary = await provider.show_board("afteryou.relay_isles.v3")
 	_check(shown == {"ok": false, "code": "failed"}, "Platform text in an error becomes 'failed'")
 	native.free()
 
@@ -282,7 +282,7 @@ func _service() -> void:
 	# Turning the name on posts the best once; a second pass posts nothing.
 	_choose_name(client, true)
 	await service.post_boards()
-	_check(provider.posts == [["afteryou.relay_isles.v2", Policy.hundredths(slow_ticks)]], "The best goes up once, in hundredths, on the Game Center id: %s" % [provider.posts])
+	_check(provider.posts == [["afteryou.relay_isles.v3", Policy.hundredths(slow_ticks)]], "The best goes up once, in hundredths, on the Game Center id: %s" % [provider.posts])
 	await service.post_boards()
 	_check(provider.posts.size() == 1, "The same best never goes again")
 	# Another account on this phone posts its own best.
@@ -309,7 +309,7 @@ func _service() -> void:
 	var android := _service_with(play, "android")
 	await android.post_boards()
 	_check(off_provider.posts.is_empty() and signed_out_provider.posts.is_empty() and not off.board_offered(RELAY), "Off or signed out: nothing goes up and no button shows")
-	_check(android.board_offered(RELAY) and not play.posts.is_empty() and play.posts.all(func(post: Array) -> bool: return str(post[0]).begins_with("CgkI")), "Play Games posts to its own board ids: %s" % [play.posts])
+	_check(not android.board_offered(RELAY) and play.posts.is_empty(), "Play Games without board ids: nothing goes up and no button shows: %s" % [play.posts])
 	_check(Service.LEADERBOARD_LISTENERS == LeaderboardClient.LISTENERS, "The service listens on the group the leaderboard client tells")
 	# A run that could place waits; the board read that shows it ranked (the end card's, Home's or
 	# the board screen's, all through the shared client) is what posts it, a moment later.
@@ -324,7 +324,7 @@ func _service() -> void:
 	api.view = ranked
 	_check((await client.board(RELAY, true)).ok, "The board read answers")
 	await create_timer(Service.BOARD_POST_DELAY_S + 0.5).timeout
-	_check(provider.posts.size() == 3 and provider.posts[-1] == ["afteryou.relay_isles.v2", Policy.hundredths(450)], "The read that shows it ranked posts it, with no request of its own: %s" % [provider.posts])
+	_check(provider.posts.size() == 3 and provider.posts[-1] == ["afteryou.relay_isles.v3", Policy.hundredths(450)], "The read that shows it ranked posts it, with no request of its own: %s" % [provider.posts])
 	for node: Node in [service, offline, off, signed_out, android, api]: node.queue_free()
 	LeaderboardClient._shared = null
 
@@ -364,7 +364,7 @@ func _button() -> void:
 	await process_frame
 	button.pressed.emit()
 	await process_frame
-	_check(provider.shows == ["afteryou.relay_isles.v2"] and service.board_showing(), "A tap opens the platform's board, once while it opens")
+	_check(provider.shows == ["afteryou.relay_isles.v3"] and service.board_showing(), "A tap opens the platform's board, once while it opens")
 	provider.release.emit()
 	for frame in range(3): await process_frame
 	_check(service.board_showing(), "Another tap waits a moment after it opened")

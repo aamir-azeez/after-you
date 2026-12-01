@@ -12,8 +12,6 @@ static func chapters(earned: Array[Dictionary]) -> Dictionary:
 		var mark: Dictionary = result.get(expected.chapter_key,{"solo":true,"friend":true})
 		var item: Dictionary = places.get(expected.id,{})
 		mark.solo = mark.solo and item.get("solo",false)==true
-		mark.friend = mark.friend and item.get("friend",false)==true and expected.friend_available
+		mark.friend = mark.friend and item.get("friend",false)==true
 		result[expected.chapter_key] = mark
-	for alias: String in Catalog.ALIASES:
-		if result.has(Catalog.ALIASES[alias]): result[alias] = result[Catalog.ALIASES[alias]].duplicate()
 	return result

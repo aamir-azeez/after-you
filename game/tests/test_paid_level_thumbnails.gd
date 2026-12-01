@@ -87,7 +87,7 @@ func _paid_journey(app: Node, viewport: SubViewport) -> void:
 		await _settle()
 		await _picture_drag(app,viewport,scroll,row)
 		_check(button != null and row.is_ancestor_of(button) and button.size.x>=48 and button.size.y>=48,"Each paid line has one 48+ play target")
-		var expected := "premium:"+Chapters.open_scene(key)
+		var expected := "premium:"+Chapters.solo_scene(key)
 		scroll.ensure_control_visible(button)
 		await _settle()
 		var before: int=app.routed.size()

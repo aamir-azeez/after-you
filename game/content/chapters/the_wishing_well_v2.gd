@@ -7,13 +7,11 @@ const DATA := {
 	"definition": ["res://core/journey/the_wishing_well_v2_catalog.gd", "definition"],
 	# The steps' looks come from the blocks (content/blocks/defaults.gd).
 	"block_source": ["res://core/journey/the_wishing_well_v2_catalog.gd", "source"],
-	# @1's cliff, well, rope bucket and winch house on the journey world.
+	# The cliff, well, rope bucket and winch house on the journey world.
 	"world": "res://presentation/wishing_well_v2_world.gd",
 	"scene": "res://the_wishing_well_v2.tscn",
 	"stair_gates": false,
 	"local_path": "user://the-wishing-well-journey-v2.json",
-	"version_of": "the-wishing-well@1",
-	"released": false,
 	# Scenery: lit windows down the cliff.
 	"dressing": "res://content/dressing/the_wishing_well_v2.gd",
 	# The winch handle, the winch it fits and the old crane's bucket.
@@ -23,7 +21,7 @@ const DATA := {
 		"summary": PlayerCopy.WISHING_WELL_SUMMARY,
 		"completion": PlayerCopy.WISHING_WELL_COMPLETION,
 	},
-	# @1's words until the owner's text pass (PENDING-OWNER.md).
+	# The first words until the owner's text pass (PENDING-OWNER.md).
 	"stage_copy": {
 		"go-on-ahead": {
 			"title": PlayerCopy.WISHING_WELL_AHEAD_TITLE,
@@ -43,5 +41,23 @@ const DATA := {
 	"sound_cues": {"drop": "well_plunk"},
 	# Drops falling down the shaft while the well is on screen.
 	"beds": ["well_drips"],
+	"keepsakes": [
+		{"stage_id": "go-on-ahead", "title": "Go On Ahead"},
+		{"stage_id": "back-for-you", "title": "Back for You"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/wishing_well.gd",
+		"island": "right",
+		"slot": [0.6, 0.6],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_WISHING_WELL_NAME,
+			"action": PlayerCopy.KEEPSAKE_WISHING_WELL_ACTION,
+			"together": PlayerCopy.KEEPSAKE_WISHING_WELL_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_WISHING_WELL_HARD,
+			"top": PlayerCopy.KEEPSAKE_WISHING_WELL_TOP,
+		},
+		"sounds": {"base": "well_plunk", "together": "seed_caught", "hard": "seed_landed", "top": "receivers_joined"},
+	},
 	"server": {"flag": "THE_WISHING_WELL_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

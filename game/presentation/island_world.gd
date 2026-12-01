@@ -941,7 +941,6 @@ func _present_seed(value: Dictionary, immediate: bool) -> void:
 		thrown_from=seed.position
 	var shown := status not in ["planted","missed"]
 	_seed_throw.present(status=="flying", target, shown, CREAM, immediate, thrown_from)
-	preload("res://presentation/plant_animation.gd").on_seed(self, seed, _seed_status, value, target, immediate)
 	_seed_status=status
 	_seed_holder=holder if actors.has(holder) else ""
 	var material := seed.material_override as StandardMaterial3D
@@ -1030,11 +1029,9 @@ func _greeting_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
 ## terrain. Home folds its island itself (home_stage.gd).
 ## A registered chapter says so in its descriptor ("fold_static").
 static var STATIC_FOLD_CHAPTERS: Array[String] = _static_fold_chapters()
-## Folded keys that are not registered chapters.
-const OTHER_STATIC_FOLD_CHAPTERS: Array[String] = ["sleeping-lighthouse@1"]
 
 static func _static_fold_chapters() -> Array[String]:
-	var result: Array[String] = OTHER_STATIC_FOLD_CHAPTERS.duplicate()
+	var result: Array[String] = []
 	for key: String in ChapterIndex.keys():
 		if ChapterIndex.data(key).fold_static: result.append(key)
 	result.make_read_only()
@@ -1071,8 +1068,7 @@ func _fold_slice_usec() -> int:
 var _fold_job: Dictionary = {}
 
 ## Nodes whose children are looked up or walked one by one after the build;
-## they and everything under them stay as built. The planter's cylinders give
-## the planting animation its soil height (plant_animation.gd). The route
+## they and everything under them stay as built. The route
 ## barriers' mesh shows and wiggles piece by piece, the ball rings follow the
 ## balls, and a pad's lit parts change.
 func _static_keep() -> Array:
@@ -1815,8 +1811,25 @@ func _build_floors(islands: Array) -> void:
 func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 	var style := _ground_style(str(island.id))
 	if style.is_empty(): return false
-	Surfaces.build(island, style, parent, true, drawn_pieces(island))
+	var notches: Array = []
+	for crossing: Dictionary in current_level.get("bridges", []):
+		for landing: Dictionary in _landings(crossing):
+			if landing.island != str(island.id): continue
+			notches.append(landing.rect)
+			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
+	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
 	return true
+
+## The ends of crossings whose deck lands in a notch cut into the floor it
+## meets ("<crossing id>:<end>", set as the floor is built, _dressed_ground),
+## so a deck is laid into a notch only where one was cut.
+var _landed: Dictionary = {}
+
+## Where crossing `crossing`'s deck may land in a notch of the floor it meets
+## (WalkReach landings). None by default: a world whose crossings hang slack
+## between their banks (lighthouse_world) names them.
+func _landings(_crossing: Dictionary) -> Array:
+	return []
 
 ## The rectangle (cm) a walkable surface of the shown plan is drawn to: past
 ## its walkable edge by what the drawn pip reaches over it (kit/walk_reach.gd).

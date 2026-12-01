@@ -24,7 +24,6 @@ extends SceneTree
 ##   run of every stage at its cap of the longest turns stays well under the
 ##   save's cap, and so does the worst any open level can make at 150 s turns,
 ##   which still backs up to the Saved Games slot;
-## - a published two turn stage still proves the published way;
 ## - the turn dots (presentation/kit/turn_dots.gd) ring the last turn: the cap's
 ##   once it is next, this one when the room says it must finish; the cap's
 ##   turn offers no pass, and Solo counts turns as a room does and shows the
@@ -78,7 +77,7 @@ var _turn_one: Dictionary = {}
 ## The first pip's way from where turn 1 leaves it (on the bollard pad) to the
 ## goal, turning the tide to half and the sluice and lock on the way; and the
 ## second pip's last steps from the stone bar to the goal. Both are on Tide@3's
-## spread-out floors (the goal at x 1746, 256 east of @2's; the same as the
+## spread-out floors (the goal at x 1746; the same as the
 ## checked-in route, game/tests/routes/turn-of-the-tide@3.json).
 const P0_TO_GOAL := [["walk", [384, -400]], ["walk", [256, -400]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [768, 0]], ["walk", [768, 72]], ["tap"], ["walk", [768, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
 const P1_TO_GOAL := [["walk", [1756, 64]], ["walk", [1756, 0]]]
@@ -114,7 +113,7 @@ class ScreenControls extends CanvasLayer:
 
 ## The parts each open turns suite runs, every part in exactly one.
 const SUITES := {
-	"open_turns": ["rules", "chain", "packed", "sizes", "published", "dots", "end_early", "early_first"],
+	"open_turns": ["rules", "chain", "packed", "sizes", "dots", "end_early", "early_first"],
 	"open_turns_memories": ["memories", "round_trip"],
 	"open_turns_long": ["long_turns"],
 }
@@ -138,7 +137,6 @@ func _run() -> void:
 	if "memories" in parts: _memories()
 	if "round_trip" in parts: _round_trips()
 	if "long_turns" in parts: _long_turns()
-	if "published" in parts: _published()
 	if "dots" in parts: _dots()
 	if "end_early" in parts: _end_early()
 	if "early_first" in parts: _early_first_turn()
@@ -805,17 +803,6 @@ func _round_trip(script: Script, level: Dictionary, stage_id: String, start: Dic
 			return false
 	return true
 
-## A published tide stage (rules 10) still nests a and b.
-func _published() -> void:
-	var key := "turn-of-the-tide@2"
-	var level := Registry.definition(key)
-	var a := _fixture("turn-of-the-tide-v2-set-the-tide-a.json")
-	var b := _fixture("turn-of-the-tide-v2-set-the-tide-b.json")
-	var derived := Simulation.derive_checkpoint(level, Registry.initial_checkpoint(key), a, b)
-	_check(derived.valid and derived.checkpoint.has("a_recording_hash") and not derived.checkpoint.has("turn_hashes") and derived.checkpoint.proof.has("a"), "A published stage keeps its two turn checkpoint")
-	var ending: Dictionary = _fixture("turn-of-the-tide-v2-set-the-tide-checkpoint.json")
-	_check(derived.valid and Canonical.same(derived.checkpoint, ending), "byte for byte as its fixture")
-
 func _fixture(name: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/" + name))
 
@@ -849,7 +836,6 @@ func _solo_dots(journal: RefCounted, turn: int, first: String) -> void:
 	screen.mode = "replay"
 	_check(screen._open_turns_view().is_empty(), "A Solo replay shows no turn dots")
 	screen.free()
-	_check(Journey.new("", null, Registry.RELAY).open_turns().is_empty(), "A chapter without open turns counts none in Solo")
 
 func _check(okay: bool, label: String) -> void:
 	checks += 1

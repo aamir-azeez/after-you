@@ -4,8 +4,7 @@ extends RefCounted
 ## and lit by the light pieces (core/physical/light_pieces.gd, the "light"
 ## block), so a stage passes back and forth until both pips end a turn at its
 ## goal with its light holding, up to its cap. Every control works for either
-## pip. @1 and @2 keep the Lighthouse's own engine (core/lighthouse/) and
-## replay unchanged. The same rooms in cm: the harbour, the court, the north
+## pip. The rooms in cm: the harbour, the court, the north
 ## and south isles, Rest Rock and the tower, all at the water's level, joined
 ## by bridges that stand only while light reaches their receivers (the tide
 ## rules: a bridge whose light goes closes slowly and drowns whoever is on it).

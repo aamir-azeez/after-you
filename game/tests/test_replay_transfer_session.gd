@@ -4,6 +4,9 @@ const Transfer = preload("res://services/replay_transfer.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Session = preload("res://services/relay_online_session.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const Recent = preload("res://tests/test_recent_rooms.gd")
 const Memory = Fixture.Memory
 const HOST := Fixture.HOST
@@ -11,6 +14,8 @@ const GUEST := Fixture.GUEST
 const ROOM := Fixture.ROOM
 var checks := 0
 var failures := 0
+## The turns of the origin room's stage the phone holds copies of (_origin).
+var _held_turns: Array = []
 
 func _initialize() -> void: _run.call_deferred()
 func _check(okay: bool, message: String) -> void:
@@ -84,36 +89,46 @@ class Api extends Node:
 		if path.ends_with("/fork") or path.ends_with("/turns"): return {"ok": false, "status": 409, "code": "stale_revision"}
 		return {"ok": false, "status": 404, "code": "not_found"}
 
-func _snapshot(stored: Dictionary) -> Dictionary:
+## A room view as the server sends it. `played`: the full turns of the stage so far (a room on its last stage reads as complete).
+func _snapshot(stored: Dictionary, played: Array = [], viewer: String = HOST) -> Dictionary:
 	var room := stored.duplicate(true)
 	var level := Registry.definition(Registry.RELAY)
-	room.merge({"api_version": 2, "active_role": "complete", "first_player_id": null, "active_player_id": null, "player_slot": "p0", "stage_id": "", "recording_a": null, "validation": "structural_client_replay_required", "invite_code": "A1".repeat(10)})
-	if room.stage_index < 2:
+	room.merge({"api_version": 2, "active_role": "complete", "first_player_id": null, "active_player_id": null, "player_slot": "p0" if viewer == HOST else "p1", "stage_id": "", "recording_a": null, "validation": "structural_client_replay_required"})
+	if viewer == HOST: room["invite_code"] = "A1".repeat(10)
+	var open := {"turn": 0, "cap": 0, "must_finish": false, "pass_bytes": 0, "turn_hashes": [], "newest": null, "closing": null}
+	if room.stage_index < level.stages.size():
 		var stage: Dictionary = level.stages[room.stage_index]
-		var first: String = HOST if stage.first_player_slot == "p0" else GUEST
+		var first: String = HOST if OpenTurnStore.first_slot(stage, room.checkpoint) == "p0" else GUEST
+		var turn := played.size() + 1
 		room.stage_id = stage.id
 		room.first_player_id = first
-		room.active_role = "b"
-		room.active_player_id = GUEST if first == HOST else HOST
+		room.active_role = "a" if played.is_empty() else "b"
+		room.active_player_id = first if turn % 2 == 1 else (GUEST if first == HOST else HOST)
+		if not played.is_empty(): room.recording_a = OpenTurnStore.strip(played[0])
+		open = {"turn": turn, "cap": OpenTurns.cap(stage), "must_finish": turn >= OpenTurns.cap(stage), "pass_bytes": 262144, "turn_hashes": played.map(func(record: Dictionary) -> String: return str(record.recording_hash)), "newest": played[-1] if not played.is_empty() else null, "closing": null}
+	room["open_turns"] = open
 	return room
 
-func _setup(origin: Dictionary = {}) -> Dictionary:
-	var archive := _archive(Registry.RELAY, _fixture("v2/final-checkpoint"))
+## `viewer`: the member whose phone this is (the guest closes the last stage).
+func _setup(origin: Dictionary = {}, viewer: String = HOST) -> Dictionary:
+	var archive := _archive(Registry.RELAY, _fixture("journey/relay-isles-v3-final-checkpoint"))
 	var api := Api.new()
 	api.archive = archive
 	api.manifest = _manifest(archive)
-	api.room = _snapshot(archive.room)
+	api.room = _snapshot(archive.room, [], viewer)
+	api.player_id = viewer
 	root.add_child(api)
 	var identity := Recent.Identity.new()
-	identity.player = HOST
+	identity.player = viewer
 	var journal := Recent.MemoryStore.new()
-	journal.values["relay-lobby-v2:" + HOST] = {"schema_version": 2, "owner_player_id": HOST, "room_ids": [ROOM], "standalone_ids": [ROOM], "last_room": ROOM, "pending": {}}
+	journal.values["relay-lobby-v2:" + viewer] = {"schema_version": 2, "owner_player_id": viewer, "room_ids": [ROOM], "standalone_ids": [ROOM], "last_room": ROOM, "pending": {}}
 	var session := Session.new(api, identity.current, journal)
 	_check(session._ready(), "Owner lobby loaded")
 	session.capabilities = {"replay_transfer_version": 1, "mutations_enabled": true}
 	session.photo_store = Photos.new()
 	session.coordinator = session._ordinary_coordinator()
 	_check(session._bind_room(ROOM), "Coordinator bound to the participant")
+	for held: Dictionary in (_held_turns if not origin.is_empty() else []): _check(session.coordinator._turns.keep_turn(int(origin.stage_index), held), "The phone keeps its copy of an earlier turn of the stage")
 	_check(session.coordinator.accept_room_snapshot(api.room if origin.is_empty() else origin), "Original full native snapshot accepted")
 	var archive_store := Memory.new()
 	session._replay_transfer = Transfer.new(session._transfer_transport, identity.current, session._transfer_eligibility, archive_store)
@@ -247,28 +262,30 @@ func _restore_endpoint_change() -> void:
 	_check(not session._transfer_busy and Canonical.digest(value.archive_store.values) == saved, "Cancelled restore releases its own busy flag without rewriting the durable archive")
 	_close(value)
 
+## The room on its last stage with every turn but the closing one played: the phone holds the earlier turns, the view carries the newest.
 func _origin() -> Dictionary:
-	var final := _fixture("v2/final-checkpoint")
+	var final := _fixture("journey/relay-isles-v3-final-checkpoint")
+	var stage_turns := OpenTurns.proof_turns(final.proof)
 	var room: Dictionary = _archive(Registry.RELAY, final).room
 	room.stage_index = 1
-	room.revision = 4
+	room.revision = 3 + stage_turns.size() - 1
 	room.checkpoint = Registry.previous_checkpoint(Registry.RELAY, final)
 	room.completed_pair_ids = ["p0-0"]
 	room.a_turn_id = "t0-1-a"
-	room = _snapshot(room)
-	room.recording_a = final.proof.a
-	return room
+	var played := stage_turns.slice(0, stage_turns.size() - 1)
+	_held_turns = played.slice(0, played.size() - 1)
+	return _snapshot(room, played, GUEST)
 
 func _pending_recovery() -> void:
 	for condition: String in ["accepted", "wrong_receipt", "uncertain", "absent"]:
-		var value := _setup(_origin())
+		var value := _setup(_origin(), GUEST)
 		var session: RefCounted = value.session
 		var api: Api = value.api
 		_check((await session._transfer_client().download(ROOM)).get("ok", false), "Participant already has the completed durable archive")
-		var body := {"base_revision": 4, "branch": 0, "idempotency_key": "original-turn-request-000000000001", "recording": api.archive.pairs[1].b, "checkpoint": api.archive.room.checkpoint}
+		var body := {"base_revision": int(session.coordinator.snapshot().revision), "branch": 0, "idempotency_key": "original-turn-request-000000000001", "recording": api.archive.pairs[1].b, "checkpoint": KnownCheckpoints.flat(api.archive.room.checkpoint)}
 		_check(session.coordinator._prepare_pending("turns", body), "Exact final B request is durable before receipt recovery")
 		var pending: Dictionary = session.coordinator.pending()
-		api.receipt = {"schema_version": 2, "room_id": ROOM, "idempotency_key": body.idempotency_key, "request_hash": pending.request_hash, "operation": "turns", "accepted_revision": 5, "branch": 0, "stage_index": 1, "stage_id": body.recording.stage_id, "turn_id": "t0-1-b", "recording_hash": body.recording.recording_hash, "pair_id": "p0-1", "checkpoint_hash": body.checkpoint.checkpoint_hash}
+		api.receipt = {"schema_version": 2, "room_id": ROOM, "idempotency_key": body.idempotency_key, "request_hash": pending.request_hash, "operation": "turns", "accepted_revision": int(body.base_revision) + 1, "branch": 0, "stage_index": 1, "stage_id": body.recording.stage_id, "turn_id": OpenTurns.turn_id(0, 1, OpenTurns.proof_turns(api.archive.room.checkpoint.proof).size()), "recording_hash": body.recording.recording_hash, "pair_id": "p0-1", "checkpoint_hash": body.checkpoint.checkpoint_hash}
 		api.compact = true
 		api.acked = [HOST, GUEST]
 		session.capabilities.replay_transfer_version = 0
@@ -300,5 +317,5 @@ func _restore_before_fork() -> void:
 	for index in range(api.calls.size()):
 		if api.calls[index].path.ends_with("/restore"): restore_index = index
 		if api.calls[index].path.ends_with("/fork"): fork_index = index
-	_check(restore_index >= 0 and fork_index > restore_index and session.coordinator.pending().body.base_revision == 5, "Explicit new fork restores exact coordinates before creating its request against the genuine normal snapshot")
+	_check(restore_index >= 0 and fork_index > restore_index and session.coordinator.pending().body.base_revision == int(api.archive.room.revision), "Explicit new fork restores exact coordinates before creating its request against the genuine normal snapshot")
 	_close(value)

@@ -21,8 +21,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const WELL := Registry.WISHING_WELL
-const TIDE := Registry.TURN_OF_THE_TIDE
+const TideWitness = preload("res://tests/turn_of_the_tide_v3_witness.gd")
+const WELL := "the-wishing-well@2"
+const TIDE := "turn-of-the-tide@3"
 
 var checks := 0
 var failures := 0
@@ -44,6 +45,21 @@ func _fixture(name: String) -> Dictionary:
 		var path := "res://tests/fixtures/" + folder + "/" + name + ".json"
 		if FileAccess.file_exists(path): return JSON.parse_string(FileAccess.get_file_as_string(path))
 	return {}
+
+## A stage's recorded turns in order (its fixtures a, b, c ...).
+func _turns(key: String, stage: String) -> Array[Dictionary]:
+	var turns: Array[Dictionary] = []
+	for letter: String in "abcdefgh":
+		var turn := _fixture(key.replace("@", "-v") + "-" + stage + "-" + letter)
+		if turn.is_empty(): break
+		turns.append(turn)
+	return turns
+
+## Saves every turn of the stage; false when one is refused.
+func _accept_stage(journey: RefCounted, key: String, stage: String) -> bool:
+	var saved := true
+	for turn: Dictionary in _turns(key, stage): saved = journey.accept_recording(turn) and saved
+	return saved
 
 func _forget_proofs(clear_disk: bool) -> void:
 	Proofs._chapters.clear()
@@ -96,7 +112,7 @@ func _run() -> void:
 	var well := Journey.new(well_path, null, WELL)
 	well.load_data()
 	var stages: Array = well._level.stages
-	_check(well.accept_recording(_fixture(str(stages[0].id) + "-a")) and well.accept_recording(_fixture(str(stages[0].id) + "-b")), "A saved first stage to check")
+	_check(_accept_stage(well, WELL, str(stages[0].id)), "A saved first stage to check")
 	var first_place := Catalog.chapter_place(WELL, str(stages[0].id))
 	var second_place := Catalog.chapter_place(WELL, str(stages[1].id))
 	# The journal's write remembered its proof; start from a device that has
@@ -146,7 +162,7 @@ func _run() -> void:
 	_check(_earned(lost) == expected, "and earns the same places, once")
 
 	# A changed journal is checked again.
-	_check(well.accept_recording(_fixture(str(stages[1].id) + "-a")), "The journal moves on: the second stage's first turn")
+	_check(well.accept_recording(_fixture("the-wishing-well-v2-" + str(stages[1].id) + "-a")), "The journal moves on: the second stage's first turn")
 	Keepsakes._unclaimed.clear()
 	_forget_proofs(true)
 	var changed := _ledger(sources)
@@ -154,7 +170,7 @@ func _run() -> void:
 	_check(_earned(changed) == expected, "A first turn alone earns nothing more")
 	# A draft saved during play is checked for shape, as the chapter's own load
 	# does; the places come from the accepted pairs, as the full check gives.
-	_check(well.save_draft(_fixture(str(stages[1].id) + "-b")), "A draft of the next turn is saved")
+	_check(well.save_draft(_fixture("the-wishing-well-v2-" + str(stages[1].id) + "-b")), "A draft of the next turn is saved")
 	state = JSON.parse_string(FileAccess.get_file_as_string(well_path)).relay
 	_check(not state.draft.is_empty(), "The journal holds the draft")
 	var drafted: Dictionary = Keepsakes._verify_source_snapshot({"kind": "chapter", "chapter": WELL, "path": well_path, "raw": [FileAccess.get_file_as_string(well_path)]}, Journey.new(well_path, null, WELL))
@@ -186,10 +202,10 @@ func _run() -> void:
 	var tide := Journey.new(tide_path, null, TIDE)
 	tide.load_data()
 	var tide_stage := str(tide._level.stages[0].id)
-	_check(tide.accept_recording(_fixture(tide_stage + "-a")) and tide.accept_recording(_fixture(tide_stage + "-b")), "A saved Turn of the Tide stage")
+	_check(_accept_stage(tide, TIDE, tide_stage), "A saved Turn of the Tide stage")
 	Keepsakes._unclaimed.clear()
 	var broken: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(tide_path))
-	broken.relay.pairs[0].b.inputs = []
+	broken.relay.pairs[0].b.final_state_hash = "0".repeat(64)
 	var file := FileAccess.open(tide_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(broken))
 	file.close()
@@ -228,21 +244,25 @@ func _archives_keep_live_proof() -> void:
 	var tide := Journey.new(path, null, TIDE)
 	tide.load_data()
 	var stage := str(tide._level.stages[0].id)
-	_check(tide.accept_recording(_fixture(stage + "-a")) and tide.accept_recording(_fixture(stage + "-b")), "A live Turn of the Tide save with a kept stage")
+	_check(_accept_stage(tide, TIDE, stage), "A live Turn of the Tide save with a kept stage")
 	Keepsakes._unclaimed.clear()
 	var live: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path)).relay
 	_check(not Proofs.recall(Journey.new(path, null, TIDE), live).is_empty(), "The live save's proof is remembered")
-	# More archived attempts than the cache keeps a chapter, each a valid
-	# kept first stage played another way.
+	# More archived attempts than the cache keeps a chapter, each a valid kept
+	# first stage played another way: its first turn idles a little longer.
 	var made := 0
-	for variant: String in ["half", "half-winch", "high", "low-half-first-stones"]:
-		var a := _fixture(stage + "-" + variant + "-a")
-		var b := _fixture(stage + "-" + variant + "-b")
-		if a.is_empty() or b.is_empty(): continue
-		var attempt := live.duplicate(true)
-		attempt.pairs = [{"a": a, "b": b}]
-		attempt.a = {}
-		attempt.draft = {}
+	for extra: int in [20, 40, 60, 80]:
+		var route: Dictionary = TideWitness.routes(TIDE)[stage].duplicate(true)
+		route.turns[0].append(["wait", extra])
+		var played: Dictionary = TideWitness.play(TIDE, {stage: route})
+		var other_path := directory.path_join("tide-variant-%d.json" % extra)
+		var other := Journey.new(other_path, null, TIDE)
+		other.load_data()
+		var saved: bool = played.stages[0].ok
+		if saved:
+			for turn: Dictionary in played.pairs[0].turns: saved = other.accept_recording(turn) and saved
+		if not saved: continue
+		var attempt: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(other_path)).relay
 		var file := FileAccess.open(path + ".attempt-" + Canonical.digest(attempt) + ".json", FileAccess.WRITE)
 		file.store_string(JSON.stringify({"archive_version": 1, "relay": attempt}))
 		file.close()

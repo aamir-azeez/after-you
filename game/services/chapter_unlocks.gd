@@ -38,7 +38,6 @@ extends RefCounted
 ## reads a file except touched(), which checks a few journal paths.
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
-const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -51,8 +50,6 @@ const JOIN_REFUSAL := "chapter_not_open"
 ## Worked out on first ask, then only read.
 static var _chain: Array[String] = []
 static var _premium: Dictionary = {}
-## Chain key -> every key whose journals count for it.
-static var _sources: Dictionary = {}
 ## Level id (a key before "@", how keepsakes join a chapter) -> chain key.
 static var _by_level: Dictionary = {}
 ## {level id: Fruits} in place of the descriptors' prices; tests set their own
@@ -176,11 +173,8 @@ static func touched(room_chapters: Array = [], journals: bool = true) -> Diction
 	for key: Variant in room_chapters: result[chain_key(str(key))] = true
 	for key: String in (_chain if journals else []):
 		if result.has(key): continue
-		for source: String in _sources[key]:
-			var path := _journal(source)
-			if not path.is_empty() and FileAccess.file_exists(path):
-				result[key] = true
-				break
+		var path := _journal(key)
+		if not path.is_empty() and FileAccess.file_exists(path): result[key] = true
 	result.erase("")
 	return result
 
@@ -203,8 +197,7 @@ static func join_refusal(state: Dictionary) -> String:
 	return PlayerCopy.CHAPTER_JOIN_NOT_REACHED % title(next)
 
 static func _journal(key: String) -> String:
-	if key in Index.keys(): return str(Index.data(key).local_path)
-	return Catalog.local_path(key)
+	return str(Index.data(key).local_path)
 
 static func _build() -> void:
 	if not _chain.is_empty(): return
@@ -216,15 +209,8 @@ static func _build() -> void:
 		premium[key] = bool(Registry.descriptor(key).get("premium", false))
 	var ordered: Array[String] = []
 	ordered.assign(Registry.picker_order(offered, func(key: String) -> int: return Registry.picker_rank(key, premium[key])))
-	var sources := {}
 	var by_level := {}
-	for key: String in ordered:
-		sources[key] = []
-		by_level[key.get_slice("@", 0)] = key
-	for key: String in Index.keys() + Catalog.OTHER_CHAPTERS.keys():
-		var counted := str(by_level.get(key.get_slice("@", 0), ""))
-		if not counted.is_empty() and not key in sources[counted]: sources[counted].append(key)
+	for key: String in ordered: by_level[key.get_slice("@", 0)] = key
 	_premium = premium
-	_sources = sources
 	_by_level = by_level
 	_chain = ordered

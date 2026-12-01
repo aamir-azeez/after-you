@@ -3,14 +3,15 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { LEVEL_IDS, type Recording, type RoomSnapshot } from "../src/protocol";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY } from "./relay-chain";
+import { withConfig } from "./config";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 let address = 0;
 const key = () => crypto.randomUUID();
 async function call(path: string, method = "GET", account?: Account, body?: unknown): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + ++address,
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
@@ -56,14 +57,14 @@ describe("authenticated metadata-only room inbox", () => {
 
   it("projects Relay room metadata without returning turns or checkpoints", async () => {
     const host = await create();
-    const creation = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: RELAY.version, definition_hash: DEFINITION_HASH });
+    const creation = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
     expect(creation.status).toBe(200);
     const room = await creation.json<RoomSnapshotV2>();
     const inbox = await call("/v1/room-inbox", "GET", host);
     expect(inbox.status).toBe(200);
     const body = await inbox.text();
     expect(JSON.parse(body)).toMatchObject({ rooms: [{ room_id: room.room_id, family: "relay", api_version: 2,
-      chapter: { id: RELAY.id, version: RELAY.version }, membership: { host_id: host.player_id, guest_id: null },
+      chapter: { id: RELAY_KEY.level_id, version: RELAY_KEY.level_version }, membership: { host_id: host.player_id, guest_id: null },
       status: "waiting_for_friend", revision: 0, remote_activity_sequence: 0 }] });
     expect(body).not.toMatch(/recording|checkpoint|invite_code/i);
   });
@@ -109,7 +110,7 @@ describe("authenticated metadata-only room inbox", () => {
     expect((await env.PLAYERS.getByName(guest.player_id).listRooms()).some(link => link.room_id === legacy.room_id)).toBe(true);
 
     const relayHost = await create();
-    const relayCreation = await call("/v2/rooms", "POST", relayHost, { idempotency_key: key(), level_id: RELAY.id, level_version: RELAY.version, definition_hash: DEFINITION_HASH });
+    const relayCreation = await call("/v2/rooms", "POST", relayHost, { idempotency_key: key(), ...RELAY_KEY });
     const relay = await relayCreation.json<RoomSnapshotV2>();
     const relayResolved = await call("/v1/invitations/resolve", "POST", guest, { invite_code: relay.invite_code });
     expect(relayResolved.status).toBe(200);

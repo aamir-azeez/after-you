@@ -3,16 +3,16 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
 import { bytesDigest, decodeBlob, encodeBlob, encodeBlobSync } from "../src/blob-codec";
-import { chapter } from "../src/v2/protocol";
 import { CHAPTERS } from "../src/v2/chapters";
+import { MAX_V2_BODY_BYTES } from "../src/v2/protocol";
 import { MAX_ROW_BYTES } from "../src/v2/row-bound";
 import { PACKED_CHECKPOINT, ROW_FORMAT_DEFLATE, parseRoom, parseRow, plainRow, rowJson, storedRoom, storedRow } from "../src/v2/row-codec";
 import { MAX_TURN_BODY_BYTES, decodeTurnBody, readTurnBody } from "../src/v2/turn-wire";
 import type { ChapterCheckpoint, ChapterRecording } from "../src/v2/chapter-types";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import native from "../../game/tests/fixtures/comfort8/recordings.json";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import { configJson, withConfig } from "./config";
 import { RoomV2 } from "../src/v2/room";
 
@@ -21,9 +21,10 @@ import { RoomV2 } from "../src/v2/room";
  * room replies passed through the Worker unread, and old and new apps together in one room.
  */
 type Account = { player_id: string; device_token: string };
-type Proof = { pairs: { a: ChapterRecording; b: ChapterRecording }[]; checkpoints: ChapterCheckpoint[] };
-const proof = (native as unknown as Record<string, Proof>)["rolling-home"];
-const code = "SYNTHETIC-COMPRESSED-HOST";
+/** Relay Isles@3's two stages as `pairs` (each a first turn and the closing one) and the checkpoints they close, after the opening one. */
+const proof = { pairs: RELAY_STAGES.map(stage => ({ a: stage.a as ChapterRecording, b: stage.b as ChapterRecording })), checkpoints: [undefined, ...RELAY_STAGES.map(stage => stage.checkpoint)] as ChapterCheckpoint[] };
+/** A turn as a room answers a read that did not ask for packed bytes. */
+const shown = ({ packed: _packed, ...rest }: Record<string, unknown>) => rest;
 let requestNo = 0, features: string[] = ["COMPRESSED_ROOMS"];
 /**
  * Room requests the Worker makes: each RoomV2 method a request can reach, counted when it is entered from outside the
@@ -53,8 +54,7 @@ const shared = env as unknown as Record<string, unknown>;
 async function configured(): Promise<Env> {
   if (features.length) shared.CONFIG = configJson({ features }); else delete shared.CONFIG;
   const { CONFIG: _config, ...base } = shared; void _config;
-  return withConfig({ ...base, TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + code), COMPRESSED_ROOMS: features.includes("COMPRESSED_ROOMS") ? "true" : "false",
-    REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } } as never);
+  return withConfig({ ...base, COMPRESSED_ROOMS: features.includes("COMPRESSED_ROOMS") ? "true" : "false" } as never);
 }
 type Sent = { owner?: Account; body?: unknown; blob?: boolean; compressed?: boolean; headers?: Record<string, string> };
 async function call(path: string, method = "GET", sent: Sent = {}) {
@@ -79,11 +79,10 @@ async function account(): Promise<Account> {
 }
 async function pairedRoom() {
   const host = await account(), guest = await account();
-  expect((await call("/v1/tester-access", "POST", { owner: host, body: { schema_version: 1, code } })).status).toBe(200);
-  const created = await call("/v2/rooms", "POST", { owner: host, body: { ...chapter(proof.pairs[0].a).key, simulation_version: 8, idempotency_key: crypto.randomUUID() } });
+  const created = await call("/v2/rooms", "POST", { owner: host, body: { ...RELAY_KEY, idempotency_key: crypto.randomUUID() } });
   expect(created.status).toBe(200);
   const waiting = await created.json<RoomSnapshotV2>();
-  const joined = await call("/v2/rooms/join", "POST", { owner: guest, body: { invite_code: waiting.invite_code, supported_simulation_versions: [8] } });
+  const joined = await call("/v2/rooms/join", "POST", { owner: guest, body: { invite_code: waiting.invite_code, supported_simulation_versions: JOIN_VERSIONS } });
   expect(joined.status).toBe(200);
   return { host, guest, room: await joined.json<RoomSnapshotV2>() };
 }
@@ -159,7 +158,7 @@ describe("turn bodies on the wire", () => {
     // it as before cost about 89 ms; 4 ns a byte is the margin here. The widest turn any chapter takes, sent as JSON
     // by an older app, plus a reply as wide, stays inside the 10 ms budget.
     const NS_PER_BYTE = 4;
-    expect(MAX_TURN_BODY_BYTES).toBe(Math.max(...CHAPTERS.map(row => row.adapter.limits?.turn_body_bytes ?? 0)));
+    expect(MAX_TURN_BODY_BYTES).toBe(Math.max(MAX_V2_BODY_BYTES, ...CHAPTERS.map(row => row.adapter.limits?.turn_body_bytes ?? 0)));
     expect((2 * MAX_TURN_BODY_BYTES * NS_PER_BYTE) / 1e6).toBeLessThan(10);
   });
 });
@@ -194,15 +193,14 @@ describe("a room with an older and a newer app", () => {
     expect(JSON.parse(pairText).checkpoint).toEqual(proof.checkpoints[1]);
     // Stored deflated, every hash as played.
     const stored = await rows(room.room_id);
-    expect(stored.turns.every(row => row.data instanceof ArrayBuffer)).toBe(true);
+    // A turn keeps its bytes (deflated) until the partner has it; then it is its fingerprint, as text.
+    expect(stored.turns.every(row => row.data instanceof ArrayBuffer || !String(row.data).includes('"packed":'))).toBe(true);
+    expect(stored.turns.at(-1)!.data).toBeInstanceOf(ArrayBuffer);
     expect(stored.pairs.every(row => row.data instanceof ArrayBuffer)).toBe(true);
     expect(JSON.parse(stored.room).checkpoint.startsWith(PACKED_CHECKPOINT)).toBe(true);
     expect(stored.turns.map(row => parseRow<ChapterRecording>(row.data).recording_hash)).toEqual(proof.pairs.flatMap(pair => [pair.a.recording_hash, pair.b.recording_hash]));
-    // Each premium turn is one room request (its memory admits the host) beside the Player's own checks.
-    // One room request a turn when the room remembers the host's purchase (host-access.ts); a tester's grant is
-    // read every turn, so here each premium turn comes back once for the host check: two. Before, the Worker made
-    // five: interactionAllowed, snapshot, operation, hostAccessAge and commit.
-    expect(perTurn.map(names => names.join(" "))).toEqual(Array(4).fill("turnRequest turnRequest"));
+    // Each turn is one room request, whatever form it comes in (the chapter is free, so no host purchase is checked).
+    expect(perTurn.map(names => names.join(" "))).toEqual(Array(4).fill("turnRequest"));
     calls = [];
     await call(`/v2/rooms/${room.room_id}`, "GET", { owner: host, compressed: true });
     expect(calls).toEqual(["snapshotReply"]);
@@ -245,13 +243,15 @@ describe("a room with an older and a newer app", () => {
     response = await call(`/v2/rooms/${room.room_id}/turns`, "POST", { owner: proof.pairs[1].a.player_slot === "p0" ? host : guest, body: turn(room, proof.pairs[1].a) });
     expect(response.status).toBe(200);
     stored = await rows(room.room_id);
-    expect(stored.turns.slice(0, 2)).toEqual(before.turns);
+    expect(stored.turns[0]).toEqual(before.turns[0]);
+    // The closing turn the host has now seen became its fingerprint, still text.
+    expect(typeof stored.turns[1].data === "string" && !stored.turns[1].data.includes('"packed":')).toBe(true);
     expect(stored.pairs).toEqual(before.pairs);
     expect(stored.turns[2].data).toBeInstanceOf(ArrayBuffer);
     expect(JSON.parse(stored.room).checkpoint.startsWith(PACKED_CHECKPOINT)).toBe(true);
     // A mixed room reads whole, lists its pairs, and exports as plain text an older version can restore.
     const read = await call(`/v2/rooms/${room.room_id}`, "GET", { owner: guest });
-    expect((await read.json<RoomSnapshotV2>()).recording_a).toEqual(proof.pairs[1].a);
+    expect((await read.json<RoomSnapshotV2>()).recording_a).toEqual(shown(proof.pairs[1].a));
     const collection = await call(`/v2/rooms/${room.room_id}/collection`, "GET", { owner: guest });
     expect((await collection.json<{ pairs: { checkpoint_hash: string }[] }>()).pairs.map(item => item.checkpoint_hash)).toEqual([proof.checkpoints[1].checkpoint_hash]);
     const archive = await env.ROOMS_V2.getByName(room.room_id).exportSnapshot("a".repeat(40));

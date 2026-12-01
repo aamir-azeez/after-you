@@ -41,11 +41,6 @@ const Index = preload("res://content/chapters/index.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
 const Themes = preload("res://content/dressing/themes.gd")
 const Placement = preload("res://content/dressing/placement.gd")
-## Dressing for keys that are not registered chapters. A registered chapter
-## names its file in its descriptor ("dressing").
-const OTHER_FILES := {
-	"sleeping-lighthouse@1": preload("res://content/dressing/sleeping_lighthouse.gd"),
-}
 ## Fields a theme does not pass on as they are.
 const MIX_FIELDS := ["theme", "picks", "props", "edged", "edging"]
 ## Key -> dressing script, loaded once with this file, then only read.
@@ -60,7 +55,7 @@ static var _placed_files: Dictionary = {}
 static var _placing := Mutex.new()
 
 static func _files() -> Dictionary:
-	var result: Dictionary = OTHER_FILES.duplicate()
+	var result: Dictionary = {}
 	for key: String in Index.keys():
 		var path: String = Index.data(key).dressing
 		if not path.is_empty(): result[key] = load(path)

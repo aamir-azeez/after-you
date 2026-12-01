@@ -215,8 +215,8 @@ func _touch(viewport: SubViewport, position: Vector2, pressed: bool) -> void:
 	viewport.push_input(touch, true)
 
 func _long_hint_layout() -> void:
-	var level := Catalog.definition("rolling-home@1")
-	var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/cooperative/weight-of-a-friend-a.json"))
+	var level := Catalog.definition("rolling-home@2")
+	var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-a.json"))
 	var verified := Cooperative.verify_recording(level, record, Catalog.initial_checkpoint(level))
 	_check(verified.get("valid", false) and verified.get("snapshot", {}).get("can_commit", false), "The long hint comes from the actual accepted Rolling Home source recording")
 	if not verified.get("valid", false): return

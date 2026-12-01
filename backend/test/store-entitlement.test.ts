@@ -7,7 +7,7 @@ import { playEntitlement as playCheck } from "../src/play-entitlement";
 import { storeEntitlement as storeCheck } from "../src/store-entitlement";
 import type { ServerVars } from "../src/flags";
 import { configJson } from "./config";
-import { rollingHome } from "../src/v2/protocol-cooperative";
+import { rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import worker from "../src/index";
 
 // Synthetic provider data only: nothing here has met a real App Store purchase.
@@ -377,17 +377,17 @@ describe("paid room creation through the Worker", () => {
   it("keeps the shipped error codes and adds the App Store source", async () => {
     const created = await call("/v1/identity", undefined, {}); expect(created.status).toBe(201);
     const host = await created.json<{ player_id: string; device_token: string }>();
-    const live = stores;
+    const ROLLING = "ROLLING_HOME_V2_CHAPTER_ENABLED", live = { ...stores, features: [ROLLING] };
     provider({ subscriptions: list([iosPlan()]) });
-    const off = await call("/v2/rooms", host, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, live);
+    const off = await call("/v2/rooms", host, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, live);
     expect(off.status).toBe(402); expect(await off.json()).toMatchObject({ error: { code: "host_unlock_required" } });
     // The refusal is remembered for seconds only (entitlement.ts NEGATIVE_FRESH_MS); the settings change below is checked afresh.
     await env.PLAYERS.getByName(host.player_id).noteEntitlement(host.player_id, null);
-    const held = await call("/v2/rooms", host, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, { ...live, features: APP_STORE_ON, app_store_subscription_product_ids: ["after_you_full_journey_monthly_ios"] });
+    const held = await call("/v2/rooms", host, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, { ...live, features: [...APP_STORE_ON, ROLLING], app_store_subscription_product_ids: ["after_you_full_journey_monthly_ios"] });
     expect(held.status).toBe(503); expect(await held.json()).toMatchObject({ error: { code: "entitlement_unavailable" } });
-    const on = await call("/v2/rooms", host, { ...rollingHome.key, idempotency_key: crypto.randomUUID() }, { ...live, features: APP_STORE_ON });
+    const on = await call("/v2/rooms", host, { ...rollingHomeV2.key, idempotency_key: crypto.randomUUID() }, { ...live, features: [...APP_STORE_ON, ROLLING] });
     expect(on.status).toBe(200);
-    const checked = await call("/v1/entitlement", host, undefined, { ...live, features: APP_STORE_ON });
+    const checked = await call("/v1/entitlement", host, undefined, { ...live, features: [...APP_STORE_ON, ROLLING] });
     expect(checked.status).toBe(200); expect(await checked.json()).toMatchObject({ full_journey: true, status: "verified", access_source: "app_store_subscription", entitlement: "full_journey_play", player_id: host.player_id });
   });
 });

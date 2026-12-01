@@ -8,8 +8,6 @@ const DATA := {
 	"world": "res://presentation/cooperative_world.gd",
 	"scene": "res://rolling_home_v2.tscn",
 	"local_path": "user://rolling-home-journey-v2.json",
-	"version_of": "rolling-home@1",
-	"released": false,
 	"copy": {
 		"summary": PlayerCopy.COOPERATIVE_ROLLING_SUMMARY,
 		"completion": PlayerCopy.COOPERATIVE_COMPLETION,
@@ -20,5 +18,24 @@ const DATA := {
 	"dressing": "res://content/dressing/rolling_home.gd",
 	# The ball rolled home.
 	"sound_cues": {"prop_fitted": "ball_home"},
+	"keepsakes": [
+		{"stage_id": "weight-of-a-friend", "title": "Weight of a Friend"},
+		{"stage_id": "bring-it-home", "title": "Bring It Home"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/rolling_rail.gd",
+		"island": "journey_right",
+		"slot": [-0.5, 3.0],
+		"yaw": 0.0,
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_ROLLING_RAIL_NAME,
+			"action": PlayerCopy.KEEPSAKE_ROLLING_RAIL_ACTION,
+			"together": PlayerCopy.KEEPSAKE_ROLLING_RAIL_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_ROLLING_RAIL_HARD,
+			"top": PlayerCopy.KEEPSAKE_ROLLING_RAIL_TOP,
+		},
+		"sounds": {"base": "ball_home", "together": "seed_landed", "hard": "switch_set", "top": "bell_rung"},
+	},
 	"server": {"flag": "ROLLING_HOME_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

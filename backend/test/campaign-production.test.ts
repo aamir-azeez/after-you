@@ -9,14 +9,8 @@ import { campaignRedoBinding } from "../src/v2/campaign-redo";
 import type { CampaignDefinition, CampaignKey, CampaignView } from "../src/v2/campaign-types";
 import type { StoredCampaignAnchorV2, StoredCampaignMemberV2 } from "../src/v2/campaign-storage";
 import type { RoomStateV2 } from "../src/v2/room";
+import { highA, highFinal as final, highTurns, rollingA, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
-import rollingA from "./fixtures/published-runs/cooperative/weight-of-a-friend-a.json";
 import { withConfig } from "./config";
 
 // No policy/registry substitution in this suite. Native recordings are first
@@ -25,7 +19,7 @@ import { withConfig } from "./config";
 const H = fixture.active_view.host_id, G = fixture.active_view.guest_id!, R = fixture.active_view.campaign_room_id;
 const I = fixture.active_view.invite_code!, T = "a".repeat(43), token = "c".repeat(64);
 const definition = fixture.definition as CampaignDefinition, key = fixture.active_view.campaign_key as CampaignKey;
-const flags = { CAMPAIGN_CREATION_ENABLED: "true", CAMPAIGN_MUTATIONS_ENABLED: "true" };
+const flags = { CAMPAIGN_CREATION_ENABLED: "true", CAMPAIGN_MUTATIONS_ENABLED: "true", HIGH_AND_LOW_V2_CHAPTER_ENABLED: "true" };
 const roomVars = { CONFIG: withConfig(flags).CONFIG };
 const changed = new Map<object, Record<string, unknown>>();
 const root = () => env.ROOMS_V2.getByName(R);
@@ -34,7 +28,7 @@ let hash = "", address = 0;
 const context = () => ({ schema_version: 2 as const, room_id: R, device_hash: hash });
 const create = () => ({ schema_version: 1, idempotency_key: "withdrawn-create-key-0001", campaign_key: key });
 const join = () => ({ schema_version: 2 as const, idempotency_key: "withdrawn-join-key-0001", invite_code: I,
-  campaign_key: key, supported_simulation_versions: [6] });
+  campaign_key: key, supported_simulation_versions: JOIN_VERSIONS });
 async function call(path: string, method = "GET", body?: unknown, owner = H) {
   const { CONFIG: _shared, ...base } = env as Env & { CONFIG?: string }; // the room objects share env and may carry roomVars
   const configured: Env = withConfig({ ...base, ...flags });
@@ -54,10 +48,9 @@ async function allocation() {
 }
 async function archived(turns = 0, consent = false, joined = true) {
   const room = root(); value(await room.initialize(R, H, I, definition.chapters[0]));
-  let state = joined ? value(await room.join(G, I, [6])) : value(await room.snapshot(H));
+  let state = joined ? value(await room.join(G, I, JOIN_VERSIONS)) : value(await room.snapshot(H));
   const bodies: { owner: string; body: Record<string, unknown> }[] = [];
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]].slice(0, turns) as
-    ([string, typeof highA | typeof highB | typeof lowA | typeof lowB, typeof middle | typeof final | null])[]) {
+  for (const [owner, recording, checkpoint] of highTurns(H, G).slice(0, turns)) {
     const body = { base_revision: state.revision, branch: state.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) };
     state = value(await room.commit(owner, body)).room; bodies.push({ owner, body });
   }
@@ -143,7 +136,7 @@ it("returns an exact accepted redo receipt without enabling another fork", async
 it("holds new paid child turns and forks without purchase I/O, preserving exact accepted retries", async () => {
   const saved = await archived(4), invite = "EF".repeat(10), id = (await digest("v2:" + invite)).slice(0, 22);
   const child = env.ROOMS_V2.getByName(id), pin = definition.chapters[1];
-  value(await child.initialize(id, H, invite, pin)); value(await child.join(G, invite, [6]));
+  value(await child.initialize(id, H, invite, pin)); value(await child.join(G, invite, JOIN_VERSIONS));
   const body = { base_revision: 1, branch: 0, idempotency_key: "retained-paid-child-turn", recording: rollingA };
   const accepted = value(await child.commit(H, body));
   const origin = { expected_revision: 1, from_index: 0, source: { room_id: R, revision: saved.state.revision, branch: 0, checkpoint_hash: final.checkpoint_hash } };
@@ -218,6 +211,6 @@ it("leaves ordinary V2 room creation, joining and native turns enabled", async (
     level_version: pin.level_version, definition_hash: pin.definition_hash });
   expect(response.status).toBe(200);
   const room = await response.json<{ room_id: string; invite_code: string }>();
-  expect((await call("/v2/rooms/join", "POST", { invite_code: room.invite_code, supported_simulation_versions: [6] }, G)).status).toBe(200);
+  expect((await call("/v2/rooms/join", "POST", { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }, G)).status).toBe(200);
   expect((await call(`/v2/rooms/${room.room_id}/turns`, "POST", { base_revision: 1, branch: 0, idempotency_key: "ordinary-turn-after-0001", recording: highA })).status).toBe(200);
 });

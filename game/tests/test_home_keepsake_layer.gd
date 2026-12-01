@@ -119,7 +119,7 @@ func _cleared(level: String, solo: bool, friend: bool, into: Array[Dictionary] =
 		if item.family != level: continue
 		var earned := item.duplicate(true)
 		earned.solo = solo
-		earned.friend = friend and item.friend_available
+		earned.friend = friend
 		into.append(earned)
 	return into
 
@@ -128,7 +128,7 @@ func _everything() -> Array[Dictionary]:
 	for item: Dictionary in Catalog.all():
 		var earned := item.duplicate(true)
 		earned.solo = true
-		earned.friend = item.friend_available
+		earned.friend = true
 		all.append(earned)
 	return all
 
@@ -145,7 +145,7 @@ func _settle(layer: Node3D) -> void:
 func _check_states_and_updates() -> void:
 	var items: Array[Dictionary] = _cleared("first-steps", true, false)
 	_cleared("relay-isles", true, true, items)
-	var home := await _home(Vector2i(960, 540), items, {"first-steps@1": {"solo": true, "together": false}})
+	var home := await _home(Vector2i(960, 540), items, {"first-steps@2": {"solo": true, "together": false}})
 	var world: Node3D = home.world
 	var stage: Control = home.stage
 	var layer: Node3D = home.layer
@@ -508,7 +508,7 @@ func _check_triggers() -> void:
 	var heard: Array = []
 	stage.play_cue = func(cue: String, _variant: int) -> void: heard.append(cue)
 	var fewer := _all_hard()
-	fewer.erase("first-steps@1")
+	fewer.erase("first-steps@2")
 	stage.set_hard(fewer, true)
 	await _settle(layer)
 	var rebuilt: Dictionary = layer.parts_of("a-house-for-two")
@@ -806,7 +806,7 @@ func _box_state(size: Vector2i, state: String) -> void:
 		"few": _cleared("first-steps", true, false, items)
 		"pair":
 			_cleared("first-steps", true, true, items)
-			hard = {"first-steps@1": {"solo": true, "together": false}}
+			hard = {"first-steps@2": {"solo": true, "together": false}}
 		"all":
 			items = _everything()
 			hard = _all_hard()

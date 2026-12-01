@@ -43,7 +43,7 @@ const SECONDS := 0.4
 const HAPTIC := {"ms": 22, "amplitude": 0.35}
 
 ## Whether pieces of `kind` are a big change in chapter `chapter_key` (a
-## place with no descriptor, like Home or the Lighthouse @1, keeps KINDS).
+## place with no descriptor, like Home, keeps KINDS).
 static func is_big(kind: String, chapter_key: String = "") -> bool:
 	var chapter: Dictionary = Index.data(chapter_key).get("big_change", NO_BLOCK) if not chapter_key.is_empty() else NO_BLOCK
 	return bool(chapter.get(kind, KINDS.get(kind, false)))

@@ -5,6 +5,7 @@ extends "res://tests/test_online_scenarios.gd"
 ## a friend's room-ready notes inside a room.
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 
 func scenarios() -> Array[Callable]:
 	return [_background_at_awkward_moments, _notification_for_gone_room, _friend_on_060, _resend_backs_off, _waiting_polls_answer_small, _tap_while_hub_reads, _host_after_twenty_finished_rooms, _hosting_notes_in_room]
@@ -49,13 +50,18 @@ func _background_at_awkward_moments() -> void:
 	await h.step("a few seconds pass", func(): h.elapse(guest))
 	await h.step("guest continues", func(): await h.continue_after_turn(guest))
 	h.check(h.server.accepted(room).size() == 2, "a save interrupted by backgrounding reaches the server once")
+	await h.step("host notices", func(): h.nudge(host))
+	await h.step("host takes stage 1 C", func(): await h.take_turn(host))
+	await h.step("guest notices", func(): h.nudge(guest))
 	await h.step("guest takes stage 2 A", func(): await h.take_turn(guest))
 	await h.step("host notices", func(): h.nudge(host))
-	await h.step("host takes the last turn", func(): await h.take_turn(host))
-	await h.step("host leaves while the replay downloads, then goes home", _hold_download_then_back.bind(host, room))
-	await h.check_replays(host, room, "after an interrupted download")
-	await h.step("guest goes back", func(): h.back(guest))
-	await h.check_replays(guest, room, "background")
+	await h.step("host takes stage 2 B", func(): await h.take_turn(host))
+	await h.step("guest notices", func(): h.nudge(guest))
+	await h.step("guest takes the last turn", func(): await h.take_turn(guest))
+	await h.step("guest leaves while the replay downloads, then goes home", _hold_download_then_back.bind(guest, room))
+	await h.check_replays(guest, room, "after an interrupted download")
+	await h.step("host goes back", func(): h.back(host))
+	await h.check_replays(host, room, "background")
 	await h.finish()
 
 func _notification_for_gone_room() -> void:
@@ -222,18 +228,18 @@ func _host_after_twenty_finished_rooms() -> void:
 ## Relay turns, the way earlier chapters leave them.
 func _finished_rooms(count: int) -> Array[String]:
 	var level: Dictionary = Registry.definition(h.RELAY)
-	var middle: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-checkpoint.json"))
-	var final: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/final-checkpoint.json"))
+	var closers := {"relay-c": "relay-checkpoint", "garden-c": "final-checkpoint"}
 	var made: Array[String] = []
 	for index in count:
 		var created: Dictionary = _send(host, "/v2/rooms", {"idempotency_key": "earlier-room-%02d-0000000000" % index, "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level)})
 		var room_id := str(created.body.get("room_id", ""))
 		_send(guest, "/v2/rooms/join", {"invite_code": created.body.get("invite_code", "")})
-		for turn: Array in [[host, "relay-a", null], [guest, "relay-b", middle], [guest, "garden-a", null], [host, "garden-b", final]]:
+		for name: String in h.TURNS[0] + h.TURNS[1]:
 			var state: Dictionary = h.server.rooms[room_id]
-			var body := {"base_revision": state.revision, "branch": state.branch, "idempotency_key": "earlier-turn-%02d-%s" % [index, turn[1]], "recording": h.fixtures[turn[1]]}
-			if turn[2] != null: body["checkpoint"] = turn[2]
-			_send(turn[0], "/v2/rooms/%s/turns" % room_id, body)
+			var recording: Dictionary = h.fixtures[name]
+			var body := {"base_revision": state.revision, "branch": state.branch, "idempotency_key": "earlier-turn-%02d-%s" % [index, name], "recording": recording}
+			if closers.has(name): body["checkpoint"] = KnownCheckpoints.flat(h.fixtures[closers[name]])
+			_send(host if recording.player_slot == "p0" else guest, "/v2/rooms/%s/turns" % room_id, body)
 		made.append(room_id)
 	return made
 

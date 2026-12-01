@@ -13,9 +13,9 @@ extends SceneTree
 ##   lands later (a claim) shows on the waiting screen's next draw.
 const Preview = preload("res://relay_preview.gd")
 const Session = preload("res://services/relay_online_session.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
-const Canonical = preload("res://core/v2/canonical.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const Online = preload("res://tests/test_relay_online.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const ResultLine = preload("res://presentation/pollen_result_line.gd")
@@ -30,60 +30,24 @@ const SERVER := "https://synthetic.invalid"
 ## Logical screen sizes: a 1280x720 phone, the owner's 1600x738 phone and an 800x360 phone.
 const SIZES := [Vector2i(1280, 720), Vector2i(1561, 720), Vector2i(1600, 720)]
 
-class MemoryStore:
-	extends RefCounted
-	var values: Dictionary = {}
-	func load_scope(scope: String) -> Dictionary:
-		return {"ok": true, "found": values.has(scope), "value": values.get(scope, {}).duplicate(true)}
-	func save_scope(scope: String, value: Dictionary) -> Dictionary:
-		values[scope] = JSON.parse_string(JSON.stringify(value))
-		return {"ok": true}
-
-class Identity:
-	extends RefCounted
-	var player := HOST
-	func get_value() -> Dictionary:
-		return {"ready": true, "player_id": player, "epoch": 1}
-
-class FakeApi:
-	extends Node
-	var player_id := HOST
-	var device_token := "synthetic-device-token"
-	var base_url := SERVER
-	var joined := true
-	var index := 0
-	var has_a := false
-	var revision := 1
-	var receipts: Dictionary = {}
-	## Every turn body the phone sent, in order.
-	var sent: Array = []
-	## recording hash -> the turn reply's `pollen` for that turn.
-	var credits: Dictionary = {}
-	var drop_next := false
-	var responder: Callable
-	func configured() -> bool:
-		return true
-	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
-		var response: Dictionary = responder.call({"method": method, "path": path, "body": body.duplicate(true), "owner": player_id})
-		if drop_next and method == HTTPClient.METHOD_POST:
-			drop_next = false
-			return {"ok": false, "status": 0, "code": "connection_interrupted", "error": "Synthetic interrupted response."}
-		return JSON.parse_string(JSON.stringify(response))
-
 var fixtures: Dictionary = {}
-var level := Catalog.relay_isles()
+## Every turn body the phone sent, in order.
+var sent: Array = []
+## recording hash -> the turn reply's `pollen` for that turn.
+var credits: Dictionary = {}
 var checks := 0
 var failures := 0
 var wallet_path := ""
 ## Sessions read their identity through a Callable, which does not keep it alive.
-var identities: Array[Identity] = []
+var identities: Array = []
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+	for name: String in Online.FakeApi.TURNS[0] + Online.FakeApi.TURNS[1]:
+		fixtures[name] = Online.FakeApi.fixture(name)
 	wallet_path = "user://test-pollen-line-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
 	PollenWallet.use_shared(PollenWallet.new(wallet_path))
 	PollenSurfaces.set_shared_for_tests(true)
@@ -91,6 +55,7 @@ func _run() -> void:
 	await _room_flow()
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 	for suffix: String in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(wallet_path + suffix): DirAccess.remove_absolute(wallet_path + suffix)
 	await create_timer(1.0).timeout
@@ -117,52 +82,30 @@ static func _detailed(base: float, bonuses: Array, percents: Array, bloom: float
 	value.merge(extra, true)
 	return value
 
-func _snapshot(api: FakeApi, owner: String) -> Dictionary:
-	var index := api.index
-	var first: Variant = HOST if index == 0 else GUEST
-	var second: Variant = GUEST if index == 0 else HOST
-	var value := {"api_version": 2, "schema_version": 2, "room_id": ROOM, "revision": api.revision, "branch": 0, "stage_index": index, "level_id": "relay-isles", "level_version": 2, "definition_hash": Canonical.digest(level),
-		"host_id": HOST, "guest_id": GUEST if api.joined else null, "checkpoint": fixtures[["initial-checkpoint", "relay-checkpoint", "final-checkpoint"][index]].duplicate(true), "a_turn_id": "t0-%d-a" % index if api.has_a else null,
-		"completed_pair_ids": ["p0-0", "p0-1"].slice(0, index), "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z",
-		"active_role": "complete" if index == 2 else ("b" if api.has_a else "a"), "first_player_id": null if index == 2 else first, "active_player_id": null if index == 2 else (second if api.has_a else first),
-		"player_slot": "p0" if owner == HOST else "p1", "stage_id": "" if index == 2 else level.stages[index].id, "recording_a": fixtures["relay-a" if index == 0 else "garden-a"].duplicate(true) if api.has_a else null,
-		"validation": "structural_client_replay_required"}
-	if owner == HOST: value["invite_code"] = "A1".repeat(10)
-	return value
-
-func _server(request: Dictionary, api: FakeApi) -> Dictionary:
+func _server(request: Dictionary, api: Online.FakeApi) -> Dictionary:
 	var path: String = request.path
 	var body: Dictionary = request.body
 	var owner: String = request.owner
 	if path == "/v2/capabilities":
+		var relay := Registry.descriptor(Registry.RELAY)
 		return _ok({"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required", "pollen_version": 1, "turn_tries_version": 1,
-			"chapters": [{"level_id": "relay-isles", "level_version": 2, "definition_hash": Canonical.digest(level), "premium": false}]})
+			"chapters": [{"level_id": relay.level_id, "level_version": relay.level_version, "definition_hash": relay.definition_hash, "premium": relay.premium, "simulation_version": relay.simulation_version, "recording_version": relay.recording_version}]})
 	if path == "/v2/rooms" and request.method == HTTPClient.METHOD_GET:
-		return _ok({"rooms": [_snapshot(api, owner)]})
+		return _ok({"rooms": [api.server.view(owner)]})
 	if path == "/v2/rooms/" + ROOM:
-		return _ok(_snapshot(api, owner))
+		api.server._read(owner, request.get("headers", PackedStringArray()))
+		return _ok(api.server.view(owner))
 	if "/operations/" in path:
 		# A receipt check answers the accepted turn without its credit, as the server does.
 		var key := path.get_file()
-		return _ok({"receipt": api.receipts[key], "room": _snapshot(api, owner)}) if api.receipts.has(key) else {"ok": false, "status": 404, "code": "operation_not_found"}
-	if path.ends_with("/turns"):
-		var key: String = body.idempotency_key
-		var record: Dictionary = body.recording
-		api.sent.append(body.duplicate(true))
-		if not api.receipts.has(key):
-			var stage_index := api.index
-			var hash_input := body.duplicate(true)
-			hash_input["operation"] = "turns"
-			api.revision += 1
-			api.has_a = record.role == "a"
-			if record.role == "b": api.index += 1
-			api.receipts[key] = {"schema_version": 2, "room_id": ROOM, "idempotency_key": key, "request_hash": Canonical.digest(hash_input), "operation": "turns", "accepted_revision": api.revision, "branch": 0,
-				"stage_index": stage_index, "stage_id": record.stage_id, "turn_id": "t0-%d-%s" % [stage_index, record.role], "recording_hash": record.recording_hash,
-				"pair_id": "p0-%d" % stage_index if record.role == "b" else null, "checkpoint_hash": fixtures[["initial-checkpoint", "relay-checkpoint", "final-checkpoint"][api.index]].checkpoint_hash}
-		var reply := _ok({"receipt": api.receipts[key], "room": _snapshot(api, owner)})
-		# rooms_api takes the credit out of the reply beside its data.
-		if api.credits.has(record.recording_hash): reply["pollen"] = api.credits[record.recording_hash]
-		return reply
+		return _ok({"receipt": api.server.receipts[key], "room": api.server.view(owner)}) if api.server.receipts.has(key) else {"ok": false, "status": 404, "code": "operation_not_found"}
+	if path.begins_with("/v2/rooms/" + ROOM + "/"):
+		var answer: Dictionary = api.server.transport({"method": request.method, "path": path, "body": body, "headers": request.get("headers", PackedStringArray()), "owner_player_id": owner})
+		if path.ends_with("/turns"):
+			sent.append(body.duplicate(true))
+			# rooms_api takes the credit out of the reply beside its data.
+			if answer.get("ok", false) and credits.has(body.recording.recording_hash): answer["pollen"] = credits[body.recording.recording_hash]
+		return answer
 	return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
 
 func _ok(data: Dictionary) -> Dictionary:
@@ -171,9 +114,9 @@ func _ok(data: Dictionary) -> Dictionary:
 # --- Screens -----------------------------------------------------------------
 
 ## The room opened on `owner`'s phone, in a viewport of the first logical size.
-func _open(api: FakeApi, store: MemoryStore, owner: String) -> Preview:
+func _open(api: Online.FakeApi, store: Online.MemoryStore, owner: String) -> Preview:
 	api.player_id = owner
-	var identity := Identity.new()
+	var identity := Online.Identity.new()
 	identity.player = owner
 	identities.append(identity)
 	var session := Session.new(api, identity.get_value, store)
@@ -203,9 +146,21 @@ func _close(preview: Preview) -> void:
 
 func _play(preview: Preview, name: String) -> void:
 	preview._begin()
-	for input: Dictionary in Simulation.expand_recording_inputs(fixtures[name]):
-		preview.advance_input(input)
-	preview._finish()
+	# A later turn first plays the friend's turn back up to where this one takes over.
+	var guard := 0
+	while preview.mode == "watch" and guard < 6000:
+		preview._physics_process(1.0 / 30.0)
+		guard += 1
+	if preview._glancing: preview._end_glance()
+	var sim: RefCounted = preview.sim
+	var frames: Array = sim.get_script().expand_recording_inputs(fixtures[name])
+	guard = 0
+	while preview.mode == "play" and preview.running and int(sim.tick) < frames.size() and guard < 6000:
+		guard += 1
+		# Every tick takes the turn's recorded input, also while a pip dozes at the goal.
+		preview.advance_input(frames[int(sim.tick)])
+	# An unfinished turn passes the stage on.
+	if preview.mode == "play": preview._finish()
 	if preview.mode == "bloom": preview._process(preview.COMPLETION_DURATION)
 	_check(preview.mode == "review", "The turn reaches review: " + name)
 	await preview._accept()
@@ -300,19 +255,21 @@ func _long_line_wraps_by_words() -> void:
 # --- The flow ----------------------------------------------------------------
 
 func _room_flow() -> void:
-	var api := FakeApi.new()
+	var api := Online.FakeApi.new()
 	api.responder = _server.bind(api)
 	root.add_child(api)
-	var store := MemoryStore.new()
+	var store := Online.MemoryStore.new()
 	var wallet: RefCounted = PollenWallet.shared()
 	# The host's first turn: the board's double bloom (base, first try, gold pace, This turn, the bloom tag).
-	# The guest's B brought an item, in a room where both have Full Journey (the owner's 0.7.8 card: 111 + 22).
-	# The guest's A is a plain line (a credit that comes later, from a claim); the host's finishing B, its first clear.
+	# The guest's pass brought an item, in a room where both have Full Journey (the owner's 0.7.8 card: 111 + 22).
+	# The guest's first garden turn is a plain line (a credit that comes later, from a claim); the host's garden pass
+	# is a plain turn; the guest's closing turn pays the first clear, which the host's end card shows later.
 	var boosted := _detailed(89.0, ["first_try"], [25.0], 1.0, 0.0, {"item_bloom": {"tier": "common", "item_id": "daisy"}, "earned": 133.0, "balance": 133.0})
 	boosted.turn.merge({"boost_percent": 20.0, "boost": 22.0, "total": 133.0, "boost_from": ["you", "partner"]}, true)
-	api.credits = {fixtures["relay-a"].recording_hash: _detailed(89.0, ["first_try", "gold_pace"], [25.0, 15.0], 2.0),
+	credits = {fixtures["relay-a"].recording_hash: _detailed(89.0, ["first_try", "gold_pace"], [25.0, 15.0], 2.0),
 		fixtures["relay-b"].recording_hash: boosted,
-		fixtures["garden-b"].recording_hash: _detailed(89.0, ["first_try"], [25.0], 1.0, 300.0)}
+		fixtures["garden-b"].recording_hash: _detailed(89.0, ["first_try"], [25.0]),
+		fixtures["garden-c"].recording_hash: _detailed(89.0, ["first_try"], [25.0], 1.0, 300.0)}
 	# Each bonus with its percent and the Pollen it added ("+[grain] 22"; Base and This turn have no plus): 22 + 14 is the 36 the server added.
 	var bloom_rows := ["Base", "89", "First try (25%)", "+", "22", "Gold pace (15%)", "+", "14", "This turn", "125", "A lucky bloom: ×2", "250"]
 
@@ -321,7 +278,7 @@ func _room_flow() -> void:
 	_check(host.mode == "ready" and host.role == "a", "The host starts the first stage")
 	await _play(host, "relay-a")
 	# Through the real sending path: a first try sends its count of 1, which is what the server pays First try on.
-	_check(not api.sent.is_empty() and Typed.equal(api.sent[-1].get("tries"), 1), "A first try sends its count of 1: " + str(api.sent[-1].get("tries", "none") if not api.sent.is_empty() else "nothing sent"))
+	_check(not sent.is_empty() and Typed.equal(sent[-1].get("tries"), 1), "A first try sends its count of 1: " + str(sent[-1].get("tries", "none") if not sent.is_empty() else "nothing sent"))
 	_check(host.mode == "turn_saved" and _words(_line(host)) == bloom_rows and _line(host).find_child("PollenBloomFlower", true, false) != null and _line(host).find_children("PollenMark", "", true, false).size() == 5,
 		"Turn saved shows the turn's rows, with the mark beside each amount and the flower in the bloom's tag: " + str(_words(_line(host))))
 	_check(_label_texts(host).has("Turn saved") and _label_texts(host).any(func(text: String) -> bool: return text.begins_with("The Relay Isles · stage 1 · your turn for")), "Turn saved names the chapter, the stage and whose turn it was: " + str(_label_texts(host)))
@@ -339,7 +296,7 @@ func _room_flow() -> void:
 	_check(host.mode == "online_waiting" and _line(host) == null, "Reopening the room never shows the same credit again")
 	await _close(host)
 
-	# The guest's B: the Turn saved card shows its credit.
+	# The guest's pass: the Turn saved card shows its credit.
 	var guest := await _open(api, store, GUEST)
 	_check(guest.mode == "ready" and guest.role == "b", "The guest follows the host's first turn")
 	var worn: Array = []
@@ -360,7 +317,7 @@ func _room_flow() -> void:
 	_press(guest, "TurnSavedWear")
 	_press(guest, "TurnSavedWear")
 	await _settle()
-	_check(worn == ["daisy"] and guest.mode in ["ready", "online_waiting"] and guest.overlay.find_child("TurnNewsHeading", true, false) != null and _line(guest) == null, "Wear it wears the new item once, however often it is tapped, and goes on to the kept stage's page, with no second line: " + str(worn))
+	_check(worn == ["daisy"] and guest.mode in ["ready", "online_waiting"] and _line(guest) == null, "Wear it wears the new item once, however often it is tapped, and goes on, with no second line: " + str(worn))
 	# A wear that does not go through says so; Done still goes on.
 	wear_works[0] = false
 	guest._show_turn_saved()
@@ -373,10 +330,17 @@ func _room_flow() -> void:
 	_press(guest, "TurnSavedDone")
 	await _settle()
 	_check(guest.mode in ["ready", "online_waiting"], "Done goes on after a failed wear")
-	guest._show_ready()
-	_check(guest.mode == "ready" and guest.role == "a", "Continue starts the guest's next turn")
+	await _close(guest)
 
-	# The guest's A with a lost reply: no line from the earlier turn while it is pending.
+	# The host closes the first stage; the guest starts the next one.
+	host = await _open(api, store, HOST)
+	_check(host.mode == "ready" and host.role == "b", "The host plays the turn that closes the first stage")
+	await _play(host, "relay-c")
+	await _close(host)
+
+	# The guest's first garden turn with a lost reply: no line from the earlier turn while it is pending.
+	guest = await _open(api, store, GUEST)
+	_check(guest.mode == "ready" and guest.role == "a", "The guest starts the next stage")
 	api.drop_next = true
 	await _play(guest, "garden-a")
 	_check(guest.mode == "online_waiting" and not guest.journey.pending().is_empty(), "A lost reply leaves the turn pending")
@@ -392,29 +356,38 @@ func _room_flow() -> void:
 	await _check_layout(guest, guest._show_online_waiting, "guest's waiting panel")
 	await _close(guest)
 
-	# The host's B finishes the chapter: the end card shows the turn and the first clear.
+	# The host's garden pass: a plain Turn saved card.
 	host = await _open(api, store, HOST)
-	_check(host.mode == "ready" and host.role == "b", "The host plays the last turn")
+	_check(host.mode == "ready" and host.role == "b", "The host follows the guest's first garden turn")
 	await _play(host, "garden-b")
-	_check(host.mode == "complete" and _words(_line(host)) == ["Base", "89", "First try (25%)", "+", "22", "This turn", "111", "First clear", "300", "Pollen earned", "411"], "The end card shows the finishing turn's rows and its first clear, with no Turn saved first: " + str(_words(_line(host))))
-	await _check_layout(host, host._show_completed, "host's end card")
+	_check(host.mode == "turn_saved" and _words(_line(host)) == ["Base", "89", "First try (25%)", "+", "22", "This turn", "111"], "A pass shows its rows on the Turn saved card: " + str(_words(_line(host))))
+	_press(host, "TurnSavedDone")
+	await _settle()
 	await _close(host)
 
-	# The guest sees the finished room: their last credit showed already, so the end card has none.
+	# The guest's closing turn finishes the chapter: the end card shows the turn and the first clear.
 	guest = await _open(api, store, GUEST)
-	_check(guest.mode == "complete" and _line(guest) == null, "The guest's end card never repeats a credit they saw: " + str(_words(_line(guest))))
+	_check(guest.mode == "ready" and guest.role == "b", "The guest plays the last turn")
+	await _play(guest, "garden-c")
+	_check(guest.mode == "complete" and _words(_line(guest)) == ["Base", "89", "First try (25%)", "+", "22", "This turn", "111", "First clear", "300", "Pollen earned", "411"], "The end card shows the finishing turn's rows and its first clear, with no Turn saved first: " + str(_words(_line(guest))))
+	await _check_layout(guest, guest._show_completed, "closing player's end card")
+	await _close(guest)
+
+	# The host sees the finished room: their last credit showed already, so the end card has none.
+	host = await _open(api, store, HOST)
+	_check(host.mode == "complete" and _line(host) == null, "The host's end card never repeats a credit they saw: " + str(_words(_line(host))))
 	# Seeing it finished queued the room's first clear claim. Its answer, after the card is up,
-	# says what the host's finish paid the guest: it joins the end card, once.
-	_check(wallet.clear_claims(SERVER, GUEST).any(func(entry: Dictionary) -> bool: return entry.key == "room:" + ROOM), "The finished room's first clear waits to be claimed")
+	# says what the guest's finish paid the host: it joins the end card, once.
+	_check(wallet.clear_claims(SERVER, HOST).any(func(entry: Dictionary) -> bool: return entry.key == "room:" + ROOM), "The finished room's first clear waits to be claimed")
 	var paid := {"schema_version": 1.0, "earned": 0.0, "balance": 1455.0, "clears": [], "paid_clears": [{"kind": "clear", "level_id": "relay-isles", "amount": 300.0, "boost_percent": 0.0, "boost": 0.0, "total": 300.0}]}
-	wallet.settle_clear(SERVER, GUEST, "room:" + ROOM, {"room_id": ROOM, "status": "credited", "receipt": paid})
+	wallet.settle_clear(SERVER, HOST, "room:" + ROOM, {"room_id": ROOM, "status": "credited", "receipt": paid})
 	await _settle()
-	_check(_words(_line(guest)) == ["First clear", "300"], "The guest's end card shows the first clear the finish paid them: " + str(_words(_line(guest))))
-	await _check_layout(guest, guest._show_completed, "guest's end card")
-	await _close(guest)
-	guest = await _open(api, store, GUEST)
-	_check(guest.mode == "complete" and _line(guest) == null, "Reopening the finished room never shows the first clear again")
-	await _close(guest)
+	_check(_words(_line(host)) == ["First clear", "300"], "The host's end card shows the first clear the finish paid them: " + str(_words(_line(host))))
+	await _check_layout(host, host._show_completed, "friend's end card")
+	await _close(host)
+	host = await _open(api, store, HOST)
+	_check(host.mode == "complete" and _line(host) == null, "Reopening the finished room never shows the first clear again")
+	await _close(host)
 	api.queue_free()
 	await _settle()
 

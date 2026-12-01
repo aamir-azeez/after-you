@@ -99,14 +99,14 @@ func open_solo_chapter(key: String) -> void:
 		return
 	if ChapterUnlocks.fruit_locked(key, unlocks):
 		if ChapterUnlocks.fruit_offered(key, unlocks): host.fruit_spend_flow.unlock_level(key, host.overlay, _opener(key))
-		else: host._open_premium_chapter(ChapterRegistry.open_scene(key))
+		else: host._open_premium_chapter(ChapterRegistry.solo_scene(key))
 		return
 	if hard and host.mode == MODE_JOURNEY:
 		_open_hard_chapter(key)
 		return
 	if not own_solo_card(key): return
-	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.open_scene(key))
-	else: host._open_chapter_preview(ChapterRegistry.open_scene(key))
+	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.solo_scene(key))
+	else: host._open_chapter_preview(ChapterRegistry.solo_scene(key))
 
 ## The picker's button for `key`, the confirm card's opener (focus returns to it).
 func _opener(key: String) -> Control:

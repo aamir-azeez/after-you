@@ -61,11 +61,11 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _naming() -> void:
-	_check(RunExport.file_name("relay-isles@2", 1) == "relay-isles-attempt-1.afteryou", "The Relay Isles' first attempt is relay-isles-attempt-1.afteryou")
-	_check(RunExport.file_name("sleeping-lighthouse@1", 3) == "sleeping-lighthouse-attempt-3.afteryou", "A chapter's id names it, with its attempt")
+	_check(RunExport.file_name("relay-isles@3", 1) == "relay-isles-attempt-1.afteryou", "The Relay Isles' first attempt is relay-isles-attempt-1.afteryou")
+	_check(RunExport.file_name("sleeping-lighthouse@3", 3) == "sleeping-lighthouse-attempt-3.afteryou", "A chapter's id names it, with its attempt")
 	_check(RunExport.file_name("A House For Two!@1", 0) == "a-house-for-two-attempt-1.afteryou", "Anything else is lowercased and hyphenated, from attempt 1")
 	_check(RunExport.file_name("@1", 2) == "run-attempt-2.afteryou" and RunExport.file_name("../..@1", 1) == "run-attempt-1.afteryou", "A key with no usable id is still a plain name")
-	for name: String in ["relay-isles-attempt-1.afteryou", RunExport.file_name("sleeping-lighthouse@1", 12)]:
+	for name: String in ["relay-isles-attempt-1.afteryou", RunExport.file_name("sleeping-lighthouse@3", 12)]:
 		_check(FileShare.valid_name(name), "Both plugins keep %s unchanged" % name)
 	for name: String in ["", "../x.afteryou", "Relay.afteryou", "-x.afteryou", "a b.afteryou", "a".repeat(FileShare.MAX_NAME + 1)]:
 		_check(not FileShare.valid_name(name), "A name the plugins would change is refused: '%s'" % name)

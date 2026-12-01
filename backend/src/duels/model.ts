@@ -100,8 +100,8 @@ export type Side = {
   gave_up?: true;
 };
 /** `looks`: a board run's pair looks as its row showed them when the race began (leaderboards/run-looks.ts). */
-/** `replay_hash`: a board run's replay as its row named it when the race began (absent on races made before it was kept, and on the run an older app shipped as Our run, duels/legacy-shipped-our-run.ts). */
-/** `splits`: the run's time after each turn, from its kept replay or the developers' table (absent on races made before it, or when the replay was gone). */
+/** `replay_hash`: a board run's replay as its row named it when the race began (absent on races made before it was kept). */
+/** `splits`: the run's time after each turn, from its kept replay (absent on races made before it, or when the replay was gone). */
 export type Ghost = { source: "board" | "developer"; entry_id: string | null; rank: number | null; ticks: number; names: string[] | null; replay_hash?: string; looks?: Look[]; splits?: number[] };
 export type ResultReason = "faster" | "draw" | "left" | "failed_check" | "unchecked" | "stalled" | "erased" | "nobody_joined";
 /**

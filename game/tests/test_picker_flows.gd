@@ -78,9 +78,9 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 ## Where a card's play button goes: the scene its chapter opens
-## (Chapters.open_scene), through the premium gate for a premium chapter.
+## (Chapters.solo_scene), through the premium gate for a premium chapter.
 static func _route(card_key: String) -> String:
-	return ("premium:" if Chapters.descriptor(card_key).premium else "free:")+Chapters.open_scene(card_key)
+	return ("premium:" if Chapters.descriptor(card_key).premium else "free:")+Chapters.solo_scene(card_key)
 
 ## Offered chapters, each with its own Solo card.
 static func _solo_keys() -> Array[String]:
@@ -97,7 +97,7 @@ func _test_completion() -> void:
 			earned.append({"id":places[index],"solo":index<places.size()-1,"friend":true})
 		var marks := Completion.chapters(earned)
 		_check(not marks[chapter].solo,"A partial chapter is never marked complete: "+chapter)
-		_check(marks[chapter].friend==(chapter!=KeepsakeCatalog.LIGHTHOUSE or KeepsakeCatalog.lighthouse_together()),"Friend progress is independent; Lighthouse has Together completion once its six-stage chapter is released")
+		_check(marks[chapter].friend,"Friend progress is independent of the solo tick: "+chapter)
 		earned[-1].solo=true
 		_check(Completion.chapters(earned)[chapter].solo,"Completing every authored stage earns the chapter tick: "+chapter)
 	_check(not Completion.chapters([])[Chapters.FIRST_STEPS].solo,"A fresh profile shows no invented completion")
@@ -283,8 +283,8 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 		var owned_art := row.find_child("LevelPicture",true,false) as CanvasItem
 		_check(row.find_child("RowLock",true,false) == null and owned_art.self_modulate == Color.WHITE and owned_art.material == null and owned_play.accessibility_name.ends_with(" · Solo"),"An owned Full Journey line has no lock styling: "+owned_key)
 	var before_owned: int = app.routed.size()
-	Driver.button(picker,Chapters.LIGHTHOUSE_V2).pressed.emit()
-	_check(app.routed.size()==before_owned+1 and app.routed[-1]==_route(Chapters.LIGHTHOUSE_V2),"An owned chapter's Play keeps its callback")
+	Driver.button(picker,Chapters.LIGHTHOUSE).pressed.emit()
+	_check(app.routed.size()==before_owned+1 and app.routed[-1]==_route(Chapters.LIGHTHOUSE),"An owned chapter's Play keeps its callback")
 	app.owned=false
 
 ## A chapter the chain has not reached: its line shows the lock, its opened line

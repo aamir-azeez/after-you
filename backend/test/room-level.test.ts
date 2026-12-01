@@ -2,10 +2,10 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, expect, it } from "vitest";
 import worker from "../src/index";
-import { RELAY_KEY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
 import { campaignAdmissionRequest } from "../src/v2/campaign-admission-intent";
+import { CHAPTERS } from "../src/v2/chapters";
 import { withConfig } from "./config";
-import { LEGACY_CHAPTERS } from "../src/v2/legacy-chapters";
 
 // Clients that do not ask keep the published two-stage capability list. A
 // client asks for chapters with more stages with X-AfterYou-Room-Level: 2, and
@@ -13,7 +13,7 @@ import { LEGACY_CHAPTERS } from "../src/v2/legacy-chapters";
 type Account = { player_id: string; device_token: string };
 type Capabilities = Record<string, unknown> & { chapters: Record<string, unknown>[] };
 let requestNo = 0;
-const allOn = { RELAY_PHOTOS_ENABLED: "true" };
+const allOn = { RELAY_PHOTOS_ENABLED: "true", ...Object.fromEntries(CHAPTERS.map(row => [row.flag, "true"])) };
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
   const configured: Env = withConfig({ ...env, ...allOn });
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.17." + (++requestNo % 250),
@@ -48,11 +48,10 @@ it("names stage counts and the join limit only for level-2 clients", async () =>
   for (const row of level2.chapters) {
     expect(Number.isInteger(row.stage_count) && (row.stage_count as number) >= 1 && (row.stage_count as number) <= 8).toBe(true);
   }
-  // Rows with two stages are exactly the level-1 rows, in the same order; the published chapters as older apps
-  // hold them (legacy-chapters.ts) are listed on level 2 only.
+  // Rows with two stages are exactly the level-1 rows, in the same order.
   const { room_level: _level, max_join_versions: _join, max_stages: _stages, ...rest } = level2;
-  const current = level2.chapters.filter(row => !LEGACY_CHAPTERS.some(entry => entry.key.definition_hash === row.definition_hash));
-  expect({ ...rest, chapters: current.filter(row => row.stage_count === 2).map(({ stage_count: _count, ...row }) => row) }).toEqual(plain);
+  expect({ ...rest, chapters: level2.chapters.filter(row => row.stage_count === 2).map(({ stage_count: _count, ...row }) => row) }).toEqual(plain);
+  expect(level2.chapters.some(row => row.stage_count !== 2)).toBe(true);
 });
 
 it("accepts up to 16 rules numbers on join and keeps the old refusal above that", async () => {
@@ -63,11 +62,12 @@ it("accepts up to 16 rules numbers on join and keeps the old refusal above that"
     const r = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: versions });
     return `${r.status} ${r.status === 200 ? "ok" : (await r.json<{ error: { code: string } }>()).error.code}`;
   };
-  expect(await outcome([2, 4, 5, 6, 7, 8, 9, 10])).toBe("200 ok");
-  expect(await outcome([2, 4, 5, 6, 7, 8, 9, 10, 11])).toBe("200 ok");
-  expect(await outcome(Array.from({ length: 16 }, (_, i) => i + 1))).toBe("200 ok");
-  expect(await outcome(Array.from({ length: 17 }, (_, i) => i + 1))).toBe("422 unsupported_simulation_version");
-  expect(await outcome([2, 2])).toBe("422 unsupported_simulation_version");
+  // Relay Isles@3 pins rules 20, so the lists below all name it.
+  expect(await outcome([...JOIN_VERSIONS])).toBe("200 ok");
+  expect(await outcome([12, 13, 14, 15, 16, 17, 18, 19, 20])).toBe("200 ok");
+  expect(await outcome(Array.from({ length: 16 }, (_, i) => i + 5))).toBe("200 ok");
+  expect(await outcome(Array.from({ length: 17 }, (_, i) => i + 5))).toBe("422 unsupported_simulation_version");
+  expect(await outcome([20, 20])).toBe("422 unsupported_simulation_version");
 });
 
 it("lets a campaign join name up to 16 rules numbers", () => {

@@ -4,10 +4,6 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
-const Home = preload("res://core/journey/long_way_home_catalog.gd")
-const Conservatory = preload("res://core/journey/conservatory_catalog.gd")
-const Tide = preload("res://core/journey/turn_of_the_tide_catalog.gd")
-const TurnOfTheTideV2Catalog = preload("res://core/journey/turn_of_the_tide_v2_catalog.gd")
 const LongWayHomeV3Catalog = preload("res://core/journey/long_way_home_v3_catalog.gd")
 const TurnOfTheTideV3Catalog = preload("res://core/journey/turn_of_the_tide_v3_catalog.gd")
 const ConservatoryV2Catalog = preload("res://core/journey/conservatory_v2_catalog.gd")
@@ -17,31 +13,27 @@ const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
-const KEYS := ["conservatory@1","long-way-home@1","long-way-home@2","turn-of-the-tide@1","turn-of-the-tide@2","long-way-home@3","turn-of-the-tide@3","conservatory@2","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
+const KEYS := ["long-way-home@3","turn-of-the-tide@3","conservatory@2","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
-static func definition(key: String = "long-way-home") -> Dictionary:
+static func definition(key: String = "long-way-home@3") -> Dictionary:
 	return Solid.with_hands(_authored(key))
 
 static func _authored(key: String) -> Dictionary:
-	if key in ["long-way-home", "long-way-home@1"]: return Home.definition()
-	if key == "long-way-home@2": return Home.definition_v2()
-	if key in ["conservatory", "conservatory@1"]: return Conservatory.definition()
-	if key in ["turn-of-the-tide", "turn-of-the-tide@1"]: return Tide.definition()
-	if key == "turn-of-the-tide@2": return TurnOfTheTideV2Catalog.definition()
-	if key == "long-way-home@3": return LongWayHomeV3Catalog.definition()
-	if key == "turn-of-the-tide@3": return TurnOfTheTideV3Catalog.definition()
-	if key == "conservatory@2": return ConservatoryV2Catalog.definition()
-	if key == "first-steps@2": return FirstStepsV2Catalog.definition()
-	if key == "relay-isles@3": return RelayIslesV3Catalog.definition()
-	if key in ["the-falls", "the-falls@1"]: return TheFallsCatalog.definition()
-	if key in ["fog-marsh", "fog-marsh@1"]: return FogMarshCatalog.definition()
-	if key == "the-wishing-well@2": return TheWishingWellV2Catalog.definition()
-	if key == "sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
+	match key:
+		"long-way-home@3": return LongWayHomeV3Catalog.definition()
+		"turn-of-the-tide@3": return TurnOfTheTideV3Catalog.definition()
+		"conservatory@2": return ConservatoryV2Catalog.definition()
+		"first-steps@2": return FirstStepsV2Catalog.definition()
+		"relay-isles@3": return RelayIslesV3Catalog.definition()
+		"the-falls@1": return TheFallsCatalog.definition()
+		"fog-marsh@1": return FogMarshCatalog.definition()
+		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
+		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
 	return {}
 
-## Bare ids keep naming the first version; a definition is checked against its own id@version.
+## A definition is checked against its own id@version.
 static func known(value: Dictionary) -> bool:
 	var version: Variant = value.get("version")
 	if not (version is int or version is float) or float(version) != floor(float(version)): return false
@@ -85,7 +77,7 @@ static func initial_checkpoint(level: Dictionary) -> Dictionary:
 ## it: no published hash, record or checkpoint moves, since a pip on a shut
 ## stone used to drown, so no kept turn ever had one there.
 static func tall_stones(level: Dictionary) -> Dictionary:
-	return Tide.TALL_STONES if str(level.get("id", "")) == "turn-of-the-tide" else {}
+	return TurnOfTheTideV3Catalog.TALL_STONES if str(level.get("id", "")) == "turn-of-the-tide" else {}
 
 ## Whether shut stone `id` stands too tall for its water under `controls`.
 static func left_high(level: Dictionary, id: String, controls: Dictionary) -> bool:

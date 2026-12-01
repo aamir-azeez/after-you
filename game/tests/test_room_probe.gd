@@ -66,7 +66,7 @@ func _await_changes() -> void:
 			match change:
 				"epoch": c.h.identity_value.epoch += 1
 				"selection": c.online._room_selection_generation += 1
-				"draft": prior.save_draft(_json("res://tests/fixtures/cooperative/upper-path-a.json"))
+				"draft": prior.save_draft(_json("res://tests/fixtures/cooperative/high-and-low-v2-upper-path-a.json"))
 				"device": c.h.device_token = "synthetic-rotated-device"
 				"backend": c.h.base_url = "https://changed.synthetic.invalid"
 		_check(not await c.online.open_room(NEXT_ROOM),"A "+change+" change during the check stops the move")

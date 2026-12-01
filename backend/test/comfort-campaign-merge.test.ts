@@ -10,14 +10,13 @@ import { runInDurableObject } from "./room-objects";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import type { RedoRequest } from "../src/redo-control";
-import { RELAY_KEY } from "../src/v2/chapters";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import type { RoomV2Archive } from "../src/v2/snapshot";
 import { initializeCampaignJoinSchema, initializeCampaignStorageSchema } from "../src/v2/storage-schema";
-import comfort from "../../game/tests/fixtures/comfort8/recordings.json";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 
 const host = "H".repeat(22), guest = "G".repeat(22), roomId = "R".repeat(22);
-const invite = "A".repeat(20), sourceCommit = "8".repeat(40), relay = comfort.relay;
+const invite = "A".repeat(20), sourceCommit = "8".repeat(40), [first, second] = RELAY_STAGES;
 const room = () => env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
 type Stub = ReturnType<typeof room>;
 function value<T>(result: Outcome<T>): T { if (!result.ok) throw new Error(result.code); return result.value; }
@@ -35,37 +34,36 @@ async function putRuntime(stub: Stub, request: RedoRequest) {
 }
 async function retainedRequest(): Promise<RedoRequest> {
   const source = { room_id: roomId, revision: 4, branch: 0, stage_index: 1,
-    a_hash: relay.pairs[1].a.recording_hash, first_player_id: guest, second_player_id: host };
+    a_hash: second.a.recording_hash, first_player_id: host, second_player_id: guest };
   return { request_id: await digest(canonicalJson(source)), source, status: "pending" };
 }
 afterEach(async () => { await reset(); });
 
 describe("Story and comfort RoomV2 merge", () => {
-  it("retains rules8, Garden role reversal and completed history through redo receipt recovery and portable restore", async () => {
+  it("retains the rules, completed history and a stage's first turn through redo receipt recovery and portable restore", async () => {
     const stub = room();
-    expect(value(await stub.initialize(roomId, host, invite, RELAY_KEY, 8)).simulation_version).toBe(8);
-    let state = value(await stub.join(guest, invite, [2, 4, 5, 6, 7, 8]));
-    state = (await submit(stub, state, host, relay.pairs[0].a)).room;
-    state = (await submit(stub, state, guest, relay.pairs[0].b, relay.checkpoints[1])).room;
+    value(await stub.initialize(roomId, host, invite, RELAY_KEY));
+    let state = value(await stub.join(guest, invite, JOIN_VERSIONS));
+    state = (await submit(stub, state, host, first.a)).room;
+    state = (await submit(stub, state, guest, first.b, first.checkpoint)).room;
     const completed = value(await stub.pairRecording(host, "p0-0"));
-    expect(completed).toMatchObject({ a: relay.pairs[0].a, b: relay.pairs[0].b, checkpoint: relay.checkpoints[1] });
-    state = (await submit(stub, state, guest, relay.pairs[1].a)).room;
-    const offered = value(await stub.redo(host));
-    expect(offered.source).toMatchObject({ stage_index: 1, first_player_id: guest, second_player_id: host,
-      a_hash: relay.pairs[1].a.recording_hash });
-    const requested = value(await stub.redo(host, { action: "request", source: offered.source }));
+    expect(completed).toMatchObject({ checkpoint: first.checkpoint });
+    state = (await submit(stub, state, host, second.a)).room;
+    const offered = value(await stub.redo(guest));
+    expect(offered.source).toMatchObject({ stage_index: 1, first_player_id: host, second_player_id: guest,
+      a_hash: second.a.recording_hash });
+    const requested = value(await stub.redo(guest, { action: "request", source: offered.source }));
     const body = { base_revision: state.revision, branch: state.branch, stage_index: 1,
       idempotency_key: crypto.randomUUID(), redo_request_id: requested.request!.request_id };
     // Ignore the accepted response; reconcile only by the saved operation key.
-    value(await stub.fork(guest, body));
+    value(await stub.fork(host, body));
     await evictDurableObject(stub);
-    const recovered = value(await stub.operation(guest, body.idempotency_key));
+    const recovered = value(await stub.operation(host, body.idempotency_key));
     expect(recovered.receipt).toMatchObject({ operation: "fork", request_hash: await digest(canonicalJson({ operation: "fork", ...body })),
-      accepted_revision: state.revision + 1, branch: 1, stage_index: 1, checkpoint_hash: relay.checkpoints[1].checkpoint_hash });
-    expect(recovered.room).toMatchObject({ simulation_version: 8, branch: 1, stage_index: 1, active_role: "a",
-      active_player_id: guest, first_player_id: guest, a_turn_id: null, completed_pair_ids: ["p0-0"] });
-    expect(recovered.room.checkpoint).toEqual(relay.checkpoints[1]);
-    expect(value(await stub.fork(guest, body))).toEqual(recovered);
+      accepted_revision: state.revision + 1, branch: 1, stage_index: 1, checkpoint_hash: first.checkpoint.checkpoint_hash });
+    expect(recovered.room).toMatchObject({ branch: 1, stage_index: 1, a_turn_id: null, completed_pair_ids: ["p0-0"] });
+    expect(recovered.room.checkpoint).toEqual(first.checkpoint);
+    expect(value(await stub.fork(host, body))).toEqual(recovered);
     expect(value(await stub.pairRecording(host, "p0-0"))).toEqual(completed);
     expect((await runtime(stub)).map(row => JSON.parse(row.data).status)).toEqual(["accepted"]);
 
@@ -76,8 +74,8 @@ describe("Story and comfort RoomV2 merge", () => {
     expect(await target.restoreSnapshot(raw, roomId)).toMatchObject({ ok: true });
     expect(await runtime(target)).toEqual([]);
     await evictDurableObject(target);
-    expect(value(await target.snapshot(guest))).toEqual(recovered.room);
-    expect(value(await target.operation(guest, body.idempotency_key))).toEqual(recovered);
+    expect(value(await target.snapshot(host))).toEqual(recovered.room);
+    expect(value(await target.operation(host, body.idempotency_key))).toEqual(recovered);
     expect(value(await target.pairRecording(host, "p0-0"))).toEqual(completed);
     expect(archive(await exported(target)).payload.tables).toEqual(before.payload.tables);
   });
@@ -115,7 +113,7 @@ describe("Story and comfort RoomV2 merge", () => {
 
   it("refuses ordinary restore and social access into a head-omitted schema7 target", async () => {
     const source = room(), target = room(), request = await retainedRequest();
-    value(await source.initialize(roomId, host, invite, RELAY_KEY, 8));
+    value(await source.initialize(roomId, host, invite, RELAY_KEY));
     const raw = await exported(source);
     await runInDurableObject(target, async (_, ctx) => {
       initializeCampaignStorageSchema(ctx.storage); initializeCampaignJoinSchema(ctx.storage);

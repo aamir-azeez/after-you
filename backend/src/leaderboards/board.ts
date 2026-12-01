@@ -276,12 +276,9 @@ export class LeaderboardBoard extends DurableObject<Env> {
    * A new duel or ghost race on this chapter version (duels/store.ts create); null while the board is full of open ones.
    * A race against a run on this board gets the run's time after each turn from its kept replay here (Ghost.splits).
    */
-  /**
-   * `ourRun`: the race was asked for by an app that plays a kept Our run (our-run.ts playsOurRun). A new race of
-   * theirs against Our run races the owner's run kept here, or is refused ("ghost_not_found") while there is none.
-   */
-  async duelCreate(duel: Duel, ourRun = false): Promise<Duel | null | "ghost_not_found"> {
-    if (ourRun && duel.kind === "ghost" && duel.ghost?.source === "developer" && !this.duels.holds(duel.duel_id)) {
+  /** A new race against Our run races the owner's run kept here, or is refused ("ghost_not_found") while there is none. */
+  async duelCreate(duel: Duel): Promise<Duel | null | "ghost_not_found"> {
+    if (duel.kind === "ghost" && duel.ghost?.source === "developer" && !this.duels.holds(duel.duel_id)) {
       const ours = await this.ourRunGhost(duel);
       return ours ? this.duels.create({ ...duel, ghost: ours }, Date.now()) : "ghost_not_found";
     }

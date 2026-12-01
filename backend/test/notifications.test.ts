@@ -7,15 +7,13 @@ import { FcmSender, forgetFcmAccess, makeFriendRoomHint, makeHint, makeRedoHint,
 import { isAlarmMetadataTable, notificationAlarmOwned, scheduleNotifications } from "../src/notification-storage";
 import type { RedoState } from "../src/redo-control";
 import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
-import { RELAY_KEY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { configJson, withConfig } from "./config";
 import { meterRows } from "./meter";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
 import legacyA from "../../game/tests/fixtures/first-light-a.json";
 import legacyB from "../../game/tests/fixtures/first-light-b.json";
+
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA }] = RELAY_STAGES;
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Target = DurableObjectStub<import("../src/player").Player> | DurableObjectStub<import("../src/room").Room> | DurableObjectStub<import("../src/v2/room").RoomV2>;
@@ -59,7 +57,9 @@ async function configured(stub: Target, extra: Record<string, unknown> = {}): Pr
   });
 }
 async function call(path: string, method: string, account?: Account, body?: unknown, extra: Record<string, string> = {}): Promise<Response> {
-  const settings: Env = { ...env };
+  // Creating a Relay Isles@3 room needs its creation flag; the objects take their notification settings from `configured`.
+  const { CONFIG: _config, ...vars } = env as unknown as Record<string, unknown>; void _config;
+  const settings: Env = path === "/v2/rooms" && method === "POST" ? withConfig(vars) as unknown as Env : { ...env };
   return worker.fetch(new Request("https://afteryou.test" + path, { method, headers: { "CF-Connecting-IP": "198.18.0." + ++address,
     "Content-Type": "application/json", ...(account ? { "X-Player-Id": account.player_id, Authorization: `Bearer ${account.device_token}` } : {}), ...extra },
     body: body === undefined ? undefined : JSON.stringify(body) }), settings);
@@ -71,7 +71,7 @@ async function pair(v2 = true) {
   const original = await created.json<RoomSnapshotV2>();
   const path = v2 ? "/v2/rooms" : "/v1/rooms", stub = v2 ? env.ROOMS_V2.getByName(original.room_id) : env.ROOMS.getByName(original.room_id);
   await configured(stub); await configured(env.PLAYERS.getByName(host.player_id)); await configured(env.PLAYERS.getByName(guest.player_id));
-  const joined = await call(path + "/join", "POST", guest, { invite_code: original.invite_code });
+  const joined = await call(path + "/join", "POST", guest, { invite_code: original.invite_code, ...(v2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) });
   expect(joined.status).toBe(200);
   return { host, guest, room: await joined.json<RoomSnapshotV2>(), stub, path };
 }
@@ -164,7 +164,7 @@ describe("authenticated ephemeral background notification delivery", () => {
     const retry = await (await call(path + "/" + room.room_id + "/turns", "POST", host, body)).json<MutationV2>(); expect(retry.receipt).toEqual(accepted.receipt); expect(await rows(stub)).toEqual(pending);
     const success = provider(); await drain(stub); expect(success.messages).toHaveLength(1); expect(await rows(stub)).toEqual([]);
     const b = await (await call(path + "/" + room.room_id + "/turns", "POST", guest, turnBody(accepted.room, firstB, middle))).json<MutationV2>();
-    expect(b.room.active_player_id).toBe(guest.player_id); expect((await rows(stub))[0].recipient_id).toBe(host.player_id);
+    expect(b.room.active_player_id).toBe(host.player_id); expect((await rows(stub))[0].recipient_id).toBe(host.player_id);
     await drain(stub); expect(success.messages.at(-1)?.token).toBe("synthetic-host-fcm-token");
     expect((success.messages.at(-1)?.data as Record<string, string>).kind).toBe("turn_ready");
   });
@@ -259,25 +259,25 @@ describe("authenticated ephemeral background notification delivery", () => {
     });
     expect(mock.messages).toHaveLength(1);
   });
-  it("a newer accepted turn replacing the same recipient hint survives an older send acknowledgement", async () => {
+  it("a newer accepted turn replacing the pending hint survives an older send acknowledgement", async () => {
     const { host, guest, room, stub, path } = await pair();
     const a = await (await call(path + "/" + room.room_id + "/turns", "POST", host, turnBody(room, firstA))).json<MutationV2>();
     await drain(stub); // Unregistered guest: hint is intentionally dropped.
     const b = await (await call(path + "/" + room.room_id + "/turns", "POST", guest, turnBody(a.room, firstB, middle))).json<MutationV2>();
-    expect((await register(host)).status).toBe(200);
+    expect((await register(host)).status).toBe(200); expect((await register(guest)).status).toBe(200);
     let advancedStatus = 0, advancedRevision = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
       if (String(input).includes("oauth2")) return Response.json({ access_token: "synthetic-oauth-access-token", expires_in: 3600 });
       // The old provider response cannot resolve until a real newer commit
       // completes. Keep this one awaited I/O chain instead of resolving a
       // runner-owned deferred promise from another Durable Object context.
-      const response = await call(path + "/" + room.room_id + "/turns", "POST", guest, turnBody(b.room, secondA));
+      const response = await call(path + "/" + room.room_id + "/turns", "POST", host, turnBody(b.room, secondA));
       advancedStatus = response.status;
       advancedRevision = (await response.json<MutationV2>()).receipt?.accepted_revision ?? 0;
       return Response.json({ name: "projects/afteryou-synthetic/messages/synthetic" });
     });
     await drain(stub); expect(advancedStatus).toBe(200); expect(advancedRevision).toBe(4);
-    const current = await rows(stub); expect(current).toHaveLength(1); expect(current[0].recipient_id).toBe(host.player_id);
+    const current = await rows(stub); expect(current).toHaveLength(1); expect(current[0].recipient_id).toBe(guest.player_id);
     expect(JSON.parse(current[0].data).hint.revision).toBe("4"); expect(JSON.parse(current[0].data).attempts).toBe(0);
   });
   it("FCM sender refuses redirects, bounds responses and only classifies specific UNREGISTERED as token removal", async () => {

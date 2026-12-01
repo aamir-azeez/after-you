@@ -12,9 +12,7 @@ extends RefCounted
 ## another tick on its last entry); setting up a turn starts new lists. So the
 ## copy takes those lists' earlier entries as they are and copies the newest.
 ## Everything else (players, mechanisms) changes each tick and is copied. An
-## engine held inside another is copied the same way: the sleeping-lighthouse@2
-## facade keeps its whole turn in the engine it drives (_inner), and that
-## engine's state hash reads the partner's replay beside a second turn too.
+## engine held inside another is copied the same way, down to MAX_DEPTH.
 ## Other objects are left out: no engine exports through one.
 const SHARED := ["level", "stage", "_checkpoint", "_prior", "_prior_frames"]
 const APPEND_ONLY := ["_actions", "_checks"]

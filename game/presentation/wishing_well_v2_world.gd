@@ -1,8 +1,8 @@
 extends "res://presentation/journey_world.gd"
-## The Wishing Well @2 on the journey world: @1's cliff, well, rope bucket,
+## The Wishing Well on the journey world: the cliff, well, rope bucket,
 ## folding stairs, rope ladder, rope-walks and winch house
-## (presentation/wishing_well_scenery.gd, shared with @1's world), fitted to
-## @2's shorter level, with the journey world's own items, throws, swings and
+## (presentation/wishing_well_scenery.gd), fitted to
+## the level's short walks, with the journey world's own items, throws, swings and
 ## gate links. Everything here is presentation; movement and gates come from
 ## the snapshot.
 const Scenery = preload("res://presentation/wishing_well_scenery.gd")

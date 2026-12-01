@@ -11,23 +11,6 @@ const ThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
 const PaidCatalog = preload("res://services/paid_level_catalog.gd")
 const SoloReplays = preload("res://services/solo_replay_collection.gd")
 const GOLDEN := "registry.json"
-const LIGHTHOUSE := "sleeping-lighthouse@1"
-## One mid-chapter and one final checkpoint per chapter, for previous_checkpoint.
-const CHECKPOINTS := {
-	"first-steps@1": ["first_steps/lift-checkpoint.json", "first_steps/final-checkpoint.json"],
-	"relay-isles@2": ["v2/relay-checkpoint.json", "v2/final-checkpoint.json"],
-	"high-and-low@1": ["cooperative/upper-path-checkpoint.json", "cooperative/high-and-low-final-checkpoint.json"],
-	"rolling-home@1": ["cooperative/weight-of-a-friend-checkpoint.json", "cooperative/rolling-home-final-checkpoint.json"],
-	"a-house-for-two@1": ["cooperative/open-the-house-checkpoint.json", "cooperative/a-house-for-two-final-checkpoint.json"],
-	"conservatory@1": ["journey/a-light-above-checkpoint.json", "journey/conservatory-final-checkpoint.json"],
-	"long-way-home@1": ["journey/the-path-you-leave-checkpoint.json", "journey/long-way-home-final-checkpoint.json"],
-	"the-wishing-well@1": ["cooperative/go-on-ahead-checkpoint.json", "cooperative/the-wishing-well-final-checkpoint.json"],
-	"long-way-home@2": ["journey/long-way-home-v2-the-path-you-leave-checkpoint.json", "journey/long-way-home-v2-final-checkpoint.json"],
-	"turn-of-the-tide@1": ["journey/set-the-tide-checkpoint.json", "journey/turn-of-the-tide-final-checkpoint.json"],
-	# "file#n" names checkpoint n of a chain bundle.
-	"sleeping-lighthouse@2": ["lighthouse/v2-chain.json#3", "lighthouse/v2-chain.json#6"],
-	"turn-of-the-tide@2": ["journey/turn-of-the-tide-v2-set-the-tide-checkpoint.json", "journey/turn-of-the-tide-v2-final-checkpoint.json"],
-}
 var checks := 0
 var failures := 0
 
@@ -82,7 +65,6 @@ func _chapter(key: String) -> Dictionary:
 		"definition_digest": Canonical.digest(level),
 		"definition_typed_digest": Golden.typed_digest(level),
 		"stage_ids": _stage_ids(level),
-		"offered_key": Registry.offered_key(key),
 		"solo_scene": Registry.solo_scene(key),
 		"scene": _scene(Registry.solo_scene(key)),
 		"simulation_script": _path(Registry.simulation_script(key)),
@@ -128,18 +110,17 @@ func _scene(path: String) -> Dictionary:
 		properties[str(state.get_node_property_name(0, index))] = value.resource_path if value is Resource else value
 	return {"exists": true, "packed": true, "root_name": str(state.get_node_name(0)), "root_type": str(state.get_node_type(0)), "properties": properties}
 
-func _checkpoint_fixture(name: String) -> Dictionary:
-	if not name.contains("#"): return Golden.fixture(name)
-	var checkpoints: Variant = Golden.fixture(name.get_slice("#", 0)).get("checkpoints")
-	var index := int(name.get_slice("#", 1))
-	return checkpoints[index] if checkpoints is Array and index < checkpoints.size() else {}
+## One mid-chapter and one final checkpoint fixture per chapter, for previous_checkpoint:
+## the first stage's checkpoint and the chapter's final one.
+func _checkpoint_names(key: String) -> Array:
+	var names := Golden.fixture_prefixes(key)
+	return [names.stages + str(Registry.definition(key).stages[0].id) + "-checkpoint.json", names.chapter + "final-checkpoint.json"]
 
 func _previous(key: String, initial: Dictionary) -> Dictionary:
 	var result := {"initial": Registry.previous_checkpoint(key, initial)}
-	var names: Array = CHECKPOINTS.get(key, [])
-	_check(names.size() == 2, "Checkpoint fixtures are listed for " + key)
+	var names := _checkpoint_names(key)
 	for index in range(names.size()):
-		var checkpoint := _checkpoint_fixture(str(names[index]))
+		var checkpoint := Golden.fixture(str(names[index]))
 		_check(not checkpoint.is_empty(), "Checkpoint fixture loads: " + str(names[index]))
 		var previous := Registry.previous_checkpoint(key, checkpoint)
 		result[["mid", "final"][index]] = {"fixture": names[index], "fixture_hash": str(checkpoint.get("checkpoint_hash", "")),
@@ -186,13 +167,10 @@ func _shared() -> Dictionary:
 		"offered_keys_order": _pinned(Registry.offered_keys()),
 		"capabilities": _capabilities(),
 		"unknown_key": _unknown("missing-chapter@1"),
-		"lighthouse_key": _unknown(LIGHTHOUSE),
 		"keepsakes": _keepsakes(),
 		"thumbnails": _thumbnails(),
 		"paid_levels": _paid_keys(),
-		"solo_replay": {"verifier_version": SoloReplays.VERIFIER_VERSION, "legacy_chapters": SoloReplays.LEGACY_CHAPTERS,
-			"legacy_group_stamp": SoloReplays._chapter_stamp(SoloReplays.LEGACY_GROUP), "lighthouse_stamp": SoloReplays._chapter_stamp(SoloReplays.LIGHTHOUSE_KEY),
-			"verified_schema": SoloReplays.VERIFIED_SCHEMA, "verified_path": SoloReplays.VERIFIED_PATH},
+		"solo_replay": {"verifier_version": SoloReplays.VERIFIER_VERSION, "verified_schema": SoloReplays.VERIFIED_SCHEMA, "verified_path": SoloReplays.VERIFIED_PATH},
 	}
 
 ## Pinned keys in the order the given list holds them; new chapters are ignored.
@@ -202,16 +180,10 @@ func _pinned(list: Array) -> Array:
 		if str(key) in Golden.GOLDEN_KEYS: result.append(str(key))
 	return result
 
-## Paid gallery ids, ignoring a registered chapter with no version pinned yet
-## (a later version in development keeps its pinned earlier one listed). The
-## Lighthouse gallery id belongs to the unregistered solo @1 screen, which stays
-## pinned while its registry successor is unpinned.
+## Paid gallery ids, ignoring a registered chapter with no version pinned yet.
 func _paid_keys() -> Array:
 	var result: Array = []
 	for id: String in PaidCatalog.keys():
-		if id == LIGHTHOUSE.get_slice("@", 0):
-			result.append(id)
-			continue
 		var versions := Registry.keys().filter(func(key: String) -> bool: return key.get_slice("@", 0) == id)
 		if versions.is_empty() or versions.any(func(key: String) -> bool: return key in Golden.GOLDEN_KEYS): result.append(id)
 	return result
@@ -221,18 +193,18 @@ func _unknown(key: String) -> Dictionary:
 		"simulation_script": _path(Registry.simulation_script(key)), "world_script": _path(Registry.world_script(key)),
 		"supported_rules": Registry.supported_rules(key), "preferred_rules": Registry.preferred_rules(key),
 		"initial_checkpoint": Registry.initial_checkpoint(key), "is_cooperative": Registry.is_cooperative(key), "is_journey": Registry.is_journey(key),
-		"previous_checkpoint": Registry.previous_checkpoint(key, Golden.fixture("v2/final-checkpoint.json")),
+		"previous_checkpoint": Registry.previous_checkpoint(key, Golden.fixture("journey/first-steps-v2-final-checkpoint.json")),
 		"keepsake_local_path": KeepsakeCatalog.local_path(key), "solo_replay_stamp": SoloReplays._chapter_stamp(key)}
 
 func _keepsakes() -> Dictionary:
 	var rows: Array = []
 	for row: Dictionary in KeepsakeCatalog.all():
 		var chapter := str(row.chapter_key)
-		if chapter.is_empty() or chapter == KeepsakeCatalog.LIGHTHOUSE or chapter in Golden.GOLDEN_KEYS: rows.append(row)
+		if chapter.is_empty() or chapter in Golden.GOLDEN_KEYS: rows.append(row)
 	var chapters: Array = []
 	for key: String in KeepsakeCatalog.CHAPTERS:
-		if key == KeepsakeCatalog.LIGHTHOUSE or key in Golden.GOLDEN_KEYS: chapters.append(key)
-	return {"chapters": chapters, "rows": rows, "lighthouse_local_path": KeepsakeCatalog.local_path(KeepsakeCatalog.LIGHTHOUSE)}
+		if key in Golden.GOLDEN_KEYS: chapters.append(key)
+	return {"chapters": chapters, "rows": rows}
 
 func _thumbnails() -> Dictionary:
 	var keys: Array = []
@@ -261,7 +233,7 @@ func _capabilities() -> Dictionary:
 	var reversed := base.duplicate(true)
 	reversed.chapters.reverse()
 	cases["reversed_input"] = reversed
-	var relay := _only(base, "relay-isles@2")
+	var relay := _only(base, "relay-isles@3")
 	var legacy := relay.duplicate(true)
 	legacy.chapters[0].erase("simulation_version")
 	legacy.chapters[0].erase("recording_version")
@@ -308,7 +280,7 @@ func _capabilities() -> Dictionary:
 		cases["top_level_" + field] = wrong
 	var list_cases := {"empty_list": [], "too_long": [2, 4, 5, 6, 7, 8, 9, 10, 11], "repeated": [8, 8], "missing_selected": [8], "float_entries": [4.0, 5.0]}
 	for name: String in list_cases:
-		var first := _only(base, "first-steps@1")
+		var first := _only(base, "first-steps@2")
 		first.chapters[0].supported_simulation_versions = list_cases[name]
 		cases["first_steps_list_" + name] = first
 	var outputs: Dictionary = {}
@@ -323,9 +295,6 @@ func _caps() -> Dictionary:
 		var item := {"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash,
 			# The server advertises the published definition's flag, so a full_journey chapter answers false.
 			"premium": bool(Registry.definition(key).get("premium", false)), "recording_version": d.recording_version, "simulation_version": d.simulation_version}
-		if key == "first-steps@1":
-			item.simulation_version = 4
-			item["supported_simulation_versions"] = [4, 5]
 		chapters.append(item)
 	return {"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true,
 		"validation": "structural_client_replay_required", "chapters": chapters}

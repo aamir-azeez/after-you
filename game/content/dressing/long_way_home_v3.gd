@@ -40,7 +40,7 @@ const DATA := {
 		{"kind": "post", "at": [948, -112], "y": -30, "height": 104},
 		{"kind": "post", "at": [1068, -112], "y": -30, "height": 104},
 		# Garden and the walk home: flowers along the front edges, clear of the
-		# version 2 walk gate.
+		# walk gate.
 		{"kind": "bank", "rect": [384, 320, 700, 350], "surface": "garden", "height": 6},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [410, 335], "to": [680, 335], "count": 4, "surface": "garden", "y": 6, "vary": true},
 		{"kind": "bank", "rect": [900, 736, 1344, 766], "surface": "garden-walk", "height": 6},
