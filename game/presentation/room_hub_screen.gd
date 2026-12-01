@@ -5,7 +5,9 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const InboxClient = preload("res://services/room_inbox_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
@@ -100,7 +102,7 @@ var _hard_note: Label
 var _host: Button
 var _selected_key := ""
 var _picker_page: VBoxContainer
-var _picker: ChapterPicker
+var _picker: WorldPicker
 var _join_code: LineEdit
 var _join: Button
 var _hero: TextureRect
@@ -265,7 +267,7 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	box.add_child(title)
 	# The picker's square dark frame shows until the picture arrives. The
 	# picture inside sets the height, so _fit_hero can still shrink it.
-	var hero_frame := ChapterPicker.picture_frame(Vector2.ZERO,0)
+	var hero_frame := ChapterArt.picture_frame(Vector2.ZERO,0)
 	hero_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hero = hero_frame.get_child(0) as TextureRect
 	_hero.custom_minimum_size = Vector2(0,150)
@@ -282,7 +284,7 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	_hero_title.visible = false
 	box.add_child(_hero_title)
 	# Opens the same chapter picker as Play Solo, as a page over the hub.
-	_chapter_choice = ChapterPicker.chooser("")
+	_chapter_choice = ChapterArt.chooser("")
 	_chapter_choice.pressed.connect(open_chapter_picker)
 	box.add_child(_chapter_choice)
 	var visibility_row := HBoxContainer.new()
@@ -450,7 +452,6 @@ func _layout_safe_area() -> void:
 	var picking := is_instance_valid(_picker_page) and _picker_page.visible
 	var tall := 12 if picking else SafeArea.centred(safe.size.y,SafeArea.PAGE_HEIGHT,12)
 	SafeArea.pad(_margin,rect,safe,side,tall,side,tall)
-	if is_instance_valid(_picker): _picker.refit()
 
 func set_client(value: RefCounted) -> void:
 	client = value
@@ -467,7 +468,7 @@ func set_chapters(value: Array[Dictionary]) -> void:
 				_selected_key = str(chapter.get("key",""))
 				break
 	_update_hero()
-	if is_instance_valid(_picker) and _picker_page.visible: _fill_picker()
+	if is_instance_valid(_picker) and _picker_page.visible: _picker.set_entries(chapters)
 
 ## The player's last choice, kept by Main across hub rebuilds. Call before
 ## set_chapters; a chapter no longer offered, or not open, falls back to the
@@ -480,7 +481,7 @@ func restore_choice(key: String, visibility: String) -> void:
 func selected_key() -> String:
 	return _selected_key
 
-## Shows the shared chapter picker in place of the hub, at the current choice.
+## Shows the world picker in place of the hub, at the current choice.
 func open_chapter_picker() -> void:
 	if chapters.is_empty() or not is_instance_valid(_margin): return
 	if not is_instance_valid(_picker_page): _build_picker_page()
@@ -488,7 +489,6 @@ func open_chapter_picker() -> void:
 	_picker_page.visible = true
 	_layout_safe_area()
 	_fill_picker()
-	_picker.reveal(_selected_key)
 
 ## Returns to the hub without changing the choice.
 func close_chapter_picker() -> void:
@@ -502,46 +502,30 @@ func close_chapter_picker() -> void:
 func _build_picker_page() -> void:
 	_picker_page = VBoxContainer.new()
 	_picker_page.name = "ChapterPickerPage"
-	_picker_page.add_theme_constant_override("separation",14)
 	_picker_page.visible = false
 	_margin.add_child(_picker_page)
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation",14)
-	_picker_page.add_child(header)
-	var back := Button.new()
-	back.text = "Back"
-	back.custom_minimum_size = Vector2(0,52)
-	ThemeRules.danger(back,preload("res://assets/ui/back.svg"))
-	back.pressed.connect(close_chapter_picker)
-	header.add_child(back)
-	var title := Label.new()
-	title.text = "Start another journey"
-	title.add_theme_font_override("font",_heading_font)
-	title.add_theme_font_size_override("font_size",38)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	var picker := ChapterPicker.new()
-	picker.variant = "friend"
-	picker.action_name = "Host a room"
-	picker.action_chevron = true
-	picker.back_enabled = true
-	picker.heading_font = _heading_font
-	picker.available_width = _page_width
-	picker.hard_mode = HardMode.TOGETHER if _hard_available else ""
-	picker.hard_states = _hard_states
-	picker.chosen.connect(_choose_chapter)
-	picker.back_requested.connect(close_chapter_picker)
-	_picker_page.add_child(picker)
-	_picker = picker
 
-func _page_width() -> float:
-	# The window never grows with the grid, unlike the margin around it.
-	return get_viewport().get_visible_rect().size.x-float(_margin.get_theme_constant("margin_left")+_margin.get_theme_constant("margin_right"))
-
+## The picker is drawn fresh each time it opens, at the current choice.
 func _fill_picker() -> void:
-	# Built once per chapter list and picture size; reopening reuses the cards.
-	_picker.set_entries(chapters,ChapterPicker.picture_for(_page_width()))
-	_picker.refresh_marks(completion_marks)
+	if is_instance_valid(_picker):
+		_picker_page.remove_child(_picker)
+		_picker.queue_free()
+	var config := WorldPickerConfig.new()
+	config.mode = WorldPickerConfig.FRIEND
+	config.entries = chapters
+	config.marks = completion_marks
+	config.play = _choose_chapter
+	config.back = close_chapter_picker
+	config.hard = HardMode.TOGETHER if _hard_available else ""
+	config.hard_states = _hard_states
+	config.start = WorldPicker.FLORA
+	config.open_key = _selected_key
+	config.direct = true
+	config.embedded = true
+	_picker = WorldPicker.new(config)
+	_picker.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_picker_page.add_child(_picker)
 
 func _choose_chapter(key: String) -> void:
 	if _chapter_index(key) < 0: return
@@ -642,7 +626,7 @@ func set_hard(available: bool, states: Dictionary, on: bool) -> void:
 	_hard_on = on
 	_update_hard()
 	if is_instance_valid(_picker):
-		_picker.hard_mode = HardMode.TOGETHER if available else ""
+		_picker.config.hard = HardMode.TOGETHER if available else ""
 		_picker.refresh_hard(_hard_states)
 
 ## Whether Host a room hosts a hard room now.
@@ -1138,7 +1122,7 @@ func _part_line(room: Dictionary) -> String:
 	for chapter: Dictionary in chapters:
 		if str(chapter.get("key","")) == str(room.get("chapter_key","")): total = int(chapter.get("stage_count",0))
 	# A joined room's chapter may be one this build does not list for hosting.
-	if total <= 0 and str(room.get("chapter_key","")) in ChapterRegistry.offered_keys(): total = int(ChapterPicker.entry(str(room.get("chapter_key",""))).stage_count)
+	if total <= 0 and str(room.get("chapter_key","")) in ChapterRegistry.offered_keys(): total = int(ChapterArt.entry(str(room.get("chapter_key",""))).stage_count)
 	var part: int = Typed.as_int(room.get("part"))
 	if part <= 0 and room.has("stage_index"): part = Typed.as_int(room.get("stage_index")) + 1
 	if total <= 0: total = Typed.as_int(room.get("stage_count"))
@@ -1175,7 +1159,7 @@ func _room_picture(chapter_key: String, min_size: Vector2) -> Control:
 	var picture: Variant = _thumbnail(chapter_key)
 	var path := str(picture) if picture is String else ""
 	if not picture is Texture2D and (path.is_empty() or not ResourceLoader.exists(path)): return null
-	var frame := ChapterPicker.picture_frame(min_size,0)
+	var frame := ChapterArt.picture_frame(min_size,0)
 	# As tall as the card's row, as the picture was before it had a frame.
 	frame.size_flags_vertical = Control.SIZE_FILL
 	var image := frame.get_child(0) as TextureRect

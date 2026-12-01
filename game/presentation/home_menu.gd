@@ -135,6 +135,7 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	play_button.pressed.connect(actions.play.bind(play_button))
 	_gaps.append(_gap(column))
 	solo_button = _row(column, "Play Solo", preload("res://assets/ui/social/user.svg"), actions.solo, "HomeSolo")
+	# The world picker prototype, in the owner's test build only (main.gd).
 	friends_button = _row(column, "Friends", preload("res://assets/ui/social/users.svg"), actions.friends, "HomeFriends")
 	friends_button.tooltip_text = "Friends"
 	friends_button.accessibility_name = "Friends"
@@ -380,6 +381,7 @@ func _apply(density_name: String) -> void:
 	play_button.custom_minimum_size.y = density.play
 	play_button.add_theme_font_size_override("font_size", int(density.play_font))
 	for row: Button in [solo_button, friends_button, duels_button, replays_button, wardrobe_button, whats_new_button]:
+		if row == null: continue
 		row.custom_minimum_size.y = density.row
 		row.add_theme_font_size_override("font_size", int(density.row_font) - (2 if row == whats_new_button else 0))
 	settings_button.custom_minimum_size = Vector2(density.row, density.row)

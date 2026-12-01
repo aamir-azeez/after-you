@@ -27,7 +27,6 @@ func load_level(definition: Dictionary) -> void:
 	add_child(terrain)
 	actors.clear()
 	actor_targets.clear()
-	bridge_parts.clear()
 	socket_visuals.clear()
 	actor_badges.clear()
 	flowers.clear()

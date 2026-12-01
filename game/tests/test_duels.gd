@@ -6,6 +6,7 @@ extends SceneTree
 ## result page with the real pay lines, the party page, Start a duel, Race a
 ## recorded run, Home's Duels row and the Duel tag. Every request goes to a
 ## fake transport; synthetic ids only.
+const Driver = preload("res://tests/world_picker_driver.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const Client = preload("res://services/duels_client.gd")
 const Lobby = preload("res://presentation/duels/duels_screen.gd")
@@ -498,7 +499,15 @@ func _pages() -> void:
 	var send: Button = challenge.find_child("DuelSend", true, false)
 	_check(send.disabled, "Send waits for a pair and a chapter")
 	(challenge.find_child("Pair_" + FINN.left(6), true, false) as Button).pressed.emit()
-	(challenge.find_child("Chapter_" + Registry.LIGHTHOUSE_V2.replace("@", "_"), true, false) as Button).pressed.emit()
+	(challenge.find_child("ChapterChoice", true, false) as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	var duel_picker: Control = challenge._picker
+	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker.config.button_text() == "Pick" and duel_picker._hard_chip == null and challenge.back_held(), "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
+	_check(duel_picker.entries.size() == 2, "It offers the chapters open to the player")
+	Driver.button(duel_picker, Registry.LIGHTHOUSE_V2).pressed.emit()
+	await process_frame
+	_check(challenge._picker == null and (challenge.find_child("ChapterChoice", true, false) as Button).text == challenge._chapter_title(Registry.LIGHTHOUSE_V2), "Picking returns to the page with the chapter named on its button")
 	_check(not send.disabled, "then it is ready")
 	var sent: Array = []
 	challenge.send_requested.connect(func(friend: String, chapter: String, _control: Control) -> void: sent.append([friend, chapter]))

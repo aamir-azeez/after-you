@@ -80,7 +80,6 @@ var actor_targets: Dictionary = {}
 var seed: MeshInstance3D
 var _seed_holder := ""
 var _seed_status := ""
-var bridge_parts: Array[MeshInstance3D] = []
 var plate: MeshInstance3D
 var lift: Node3D
 var landing_marker: Node3D
@@ -102,16 +101,6 @@ var _backdrop_clock := 0.0
 ## What the backdrop's layout was last read from: Home's owner and the loaded
 ## level (by reference), so the key is worked out only when one changes.
 var _backdrop_from: Array = []
-var bridge_ready := false
-## Home Explore raises the bridge while the explorer is near it (home_stage.gd).
-## It counts only while a Home presentation owns the view; load_level clears it.
-var home_bridge_raised := false
-## Plank height of a raised bridge; a lowered bridge sags well below it.
-const BRIDGE_RAISED_Y := -0.10
-
-## Plank `i`'s resting height, raised or lowered.
-static func bridge_plank_y(i: int, raised: bool) -> float:
-	return BRIDGE_RAISED_Y if raised else -0.85 - absf(i - 4) * 0.12
 ## A mechanism within this many metres (or of its travel) of its goal is still.
 const MOTION_SETTLED := 0.02
 var home_view := true
@@ -413,7 +402,8 @@ func load_level(level: Dictionary) -> void:
 	add_child(terrain)
 	actors.clear()
 	actor_targets.clear()
-	bridge_parts.clear()
+	crossing_pieces.clear()
+	pulled_decks.clear()
 	sound_anchors.clear()
 	flowers.clear()
 	bloomed = false
@@ -434,21 +424,7 @@ func load_level(level: Dictionary) -> void:
 	island_soil = Surfaces.soil(CLASSIC_GROUND)
 	_make_island((min_x+left_edge)/2.0, z_center, left_edge-min_x, depth, grass)
 	_make_island((right_edge+max_x)/2.0, z_center, max_x-right_edge, depth, grass)
-	var bridge: Dictionary = level.get("bridge", {"z":0,"width":180})
-	var bridge_z := float(bridge.get("z",0))/100.0
-	var bridge_width := float(bridge.get("width",180))/100.0
-	for i in range(9):
-		var x := lerpf(left_edge,right_edge,float(i+0.5)/9.0)
-		# Built where it rests (load_level leaves the bridge down), so a new
-		# level never starts by lowering it: that reported a moving drawbridge
-		# on the first frame, and its reel sounded through the launch splash.
-		var plank := box(Vector3((right_edge-left_edge)/9.0-0.025,0.12,bridge_width),Color("c4b090"),Vector3(x,bridge_plank_y(i,false),bridge_z),terrain)
-		bridge_parts.append(plank)
-		# The one crossing sounds from its middle plank.
-		if i == 4: mark_sound("bridge:", plank)
-		# The handrail posts travel with their plank when the bridge lowers.
-		for side in [-1,1]:
-			cylinder(0.045,0.40,Color("8b7964"),Vector3(0,0.25,side*(bridge_width/2-0.07)),plank)
+	# Home's bridges are laid with its keepsake ground (home_bridges.gd).
 	var p := point(level.get("plate",[-330,0]))
 	plate = cylinder(0.52,0.10,Color("ecbe81"),p+Vector3(0,0.055,0),terrain)
 	ring(0.56,CREAM,p+Vector3(0,0.115,0),terrain)
@@ -477,8 +453,6 @@ func load_level(level: Dictionary) -> void:
 	sm.emission_enabled=true
 	sm.emission=Color("e6b767")
 	sm.emission_energy_multiplier=1.6
-	bridge_ready=false
-	home_bridge_raised=false
 	show_keepsake_landmark(str(level.get("id", "")))
 
 func show_keepsake_landmark(stage_id: String) -> void:
@@ -556,7 +530,7 @@ const CLASSIC_TREE_SIZE := 1.1
 ## islands pass their index so neighbouring islands are not clones.
 func _make_island(cx: float, cz: float, width: float, depth: float, grass: Color, variant: int = 0) -> void:
 	_island_shell(cx,cz,width,depth,grass,null,island_soil)
-	island_dressing(cx,cz,width,depth,variant,terrain)
+	island_dressing(cx,cz,width,depth,variant,terrain,variant > 0)
 	# Scenic edges stay outside the puzzle's readable central routes.
 	if variant > 0:
 		_vary_island(cx, cz, width, depth, variant)
@@ -590,9 +564,11 @@ func _vary_island(cx: float, cz: float, width: float, depth: float, variant: int
 		_: Props.build({"kind": "flowers", "at": [(cx + clampf(-0.1, -span, span)) * 100.0, rear * 100.0], "size": 0.9}, props, 0.0, false)
 
 ## An island's pebbles, grass tufts and hanging roots under `parent`: the
-## level's islands, and the islands a screen adds (Home's keepsake isles).
-func island_dressing(cx: float, cz: float, width: float, depth: float, variant: int, parent: Node3D) -> void:
-	for n in range(16):
+## level's islands, and the islands a screen adds (Home's keepsake isles). `ground`
+## false leaves the pebbles and tufts to the screen (Home lays its own,
+## keepsakes/home_scatter.gd).
+func island_dressing(cx: float, cz: float, width: float, depth: float, variant: int, parent: Node3D, ground: bool = true) -> void:
+	for n in range(16 if ground else 0):
 		var i := n + variant * 5
 		var x := cx+sin(i*2.7)*(width/2-0.24)
 		var z := cz+cos(i*1.8)*(depth/2-0.18)
@@ -918,10 +894,6 @@ func present(snapshot: Dictionary, immediate: bool=false) -> void:
 			actors[role].reset_motion()
 		actors[role].visible=not (role=="b" and snapshot.role=="a")
 	_present_seed(snapshot.seed,immediate)
-	var was_ready := bridge_ready
-	bridge_ready=bool(snapshot.bridge_open)
-	if immediate: _settle_bridge()
-	elif bridge_ready != was_ready: note_big_change("drawbridge", BigChange.SECONDS)
 	Primitives.own_material(plate).albedo_color=Color("f5d990") if snapshot.plate_active else Color("b5a06e")
 	_present_garden(bool(snapshot.get("gate_open", false)) and bool(snapshot.get("lift_ready", false)), bool(snapshot.complete), immediate)
 
@@ -1109,6 +1081,8 @@ func _static_keep() -> Array:
 	for piece: RefCounted in goal_pieces.values(): keep += piece.moving_parts()
 	# A pulled deck's planks move as the crossing opens and shuts.
 	for piece: RefCounted in crossing_pieces.values(): keep += piece.moving_parts()
+	# Home's rope-bridge decks move as a bridge pulls taut.
+	keep += pulled_decks
 	if not _marks_fold(): keep += owner_marks.made() + pair_tags.made()
 	return keep
 
@@ -1214,7 +1188,6 @@ func _process(delta: float) -> void:
 	if is_instance_valid(seed) and not _seed_status.is_empty() and _seed_throw != null and not _seed_throw.flying: _rest_seed()
 	for trail: Node3D in _motion_trails:
 		if is_instance_valid(trail): trail.advance(delta, reduced_motion)
-	_move_bridge(weight)
 	for piece: RefCounted in crossing_pieces.values():
 		if piece.moving(): piece.advance(delta)
 	for piece: RefCounted in pad_pieces.values():
@@ -1226,26 +1199,6 @@ func _process(delta: float) -> void:
 	_advance_fireflies()
 	advance_backdrop(delta)
 	_advance_camera(delta)
-
-## Moves the planks `weight` of the way to their pose and reports the
-## drawbridge moving while any is still away from it.
-func _move_bridge(weight: float) -> void:
-	var raised := _bridge_raised()
-	var bridge_travel := 0.0
-	for i in range(bridge_parts.size()):
-		var desired := bridge_plank_y(i, raised)
-		bridge_travel = maxf(bridge_travel, absf(desired - bridge_parts[i].position.y))
-		bridge_parts[i].position.y=lerpf(bridge_parts[i].position.y,desired,weight)
-	note_motion("drawbridge", "drawbridge", (1 if raised else -1) if bridge_travel > MOTION_SETTLED else 0)
-
-## An immediate present puts the bridge in its pose at once: it never moves.
-func _settle_bridge() -> void:
-	var raised := _bridge_raised()
-	for i in range(bridge_parts.size()): bridge_parts[i].position.y = bridge_plank_y(i, raised)
-	note_motion("drawbridge", "drawbridge", 0)
-
-func _bridge_raised() -> bool:
-	return bridge_ready or (home_bridge_raised and home_view and home_presentation_owner!=0)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -1750,6 +1703,9 @@ func _pair_gate_anchors(route: Dictionary) -> Array:
 var pad_pieces: Dictionary = {}
 ## The crossing pieces by id (_build_crossings), for present() to open.
 var crossing_pieces: Dictionary = {}
+## The decks of rope bridges a screen lays over this world (Home's, keepsakes/home_bridges.gd): their planks
+## and ropes move as a bridge pulls taut, so the fold never takes them.
+var pulled_decks: Array[Node3D] = []
 ## Every goal piece the shown stage draws (_build_goal), by goal id: a world
 ## draws each of its goals through the goal kit, never a look of its own.
 var goal_pieces: Dictionary = {}

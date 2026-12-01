@@ -87,7 +87,6 @@ func load_level(definition: Dictionary) -> void:
 	_hand_controls.clear()
 	_hand_values.clear()
 	actor_targets.clear()
-	bridge_parts.clear()
 	flowers.clear()
 	_beam_roots.clear()
 	_cable.clear()

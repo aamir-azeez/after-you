@@ -1,0 +1,66 @@
+extends RefCounted
+## What a screen tells the world picker (presentation/world_picker.gd), the one
+## chapter picker of every flow. The picker draws and gates nothing of its own:
+## it shows `entries`, marks them from `marks`, and calls `play` with the key
+## when Play (or Host, or Pick) is pressed. Access and purchase gates stay with
+## the screen behind `play`, as locked chapters are chosen like any other.
+
+## Play Solo, Play with a friend (hosting a room) and starting a duel.
+const SOLO := "solo"
+const FRIEND := "friend"
+const DUEL := "duel"
+## Per mode: the completion mark its ticks read (ChapterCompletion keys), the
+## word on the opened chapter's button and the word read after the name.
+const MODES := {
+	SOLO: {"variant": "solo", "button": "Play", "action": "Solo"},
+	FRIEND: {"variant": "friend", "button": "Host", "action": "Host a room"},
+	DUEL: {"variant": "solo", "button": "Pick", "action": "Pick"},
+}
+
+var mode := SOLO
+## The chapters this flow may offer: registry entries (chapter_art.gd entry())
+## with the screen's "locked", "note" and "tag". The picker orders them and shows
+## one line per chapter.
+var entries: Array[Dictionary] = []
+## The progress the ticks read: ChapterCompletion.chapters(). Replaced later by
+## the picker's refresh_marks().
+var marks: Dictionary = {}
+## (key: String) -> void: the opened chapter's button.
+var play: Callable
+## The player left the picker from its first page.
+var back: Callable
+## The hard mark each line shows after its tick: HardMode.SOLO or TOGETHER, or ""
+## for none, with HardMode.states(). Duels have no Hard.
+var hard := ""
+var hard_states: Dictionary = {}
+## Whether the picker carries the Hard chip (Play Solo), its state, and the call
+## (on: bool) -> void that hands the screen's entries back for the new state.
+var hard_chip := false
+var hard_on := false
+var on_hard: Callable
+## The page the picker opens on: "worlds" or "flora" (the contents). `open_key`
+## opens that chapter's line there and scrolls it into view.
+var start := "worlds"
+var open_key := ""
+## Back from the contents leaves the picker, as a picker opened from another
+## screen's chapter choice does, instead of going to the worlds page.
+var direct := false
+## The picker answers Android Back itself. A screen whose host presses its marked
+## Back button for Android Back (Main, Play Solo) turns this off.
+var android_back := true
+var reduced_motion := false
+## A picker laid inside another screen's margin draws none of its own.
+var embedded := false
+
+func variant() -> String:
+	return str(MODES[mode].variant)
+
+func button_text() -> String:
+	return str(MODES[mode].button)
+
+func action_text() -> String:
+	return str(MODES[mode].action)
+
+## Hard is offered only where the flow has it.
+func has_hard() -> bool:
+	return mode != DUEL and not hard.is_empty()
