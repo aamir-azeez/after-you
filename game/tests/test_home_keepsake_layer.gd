@@ -27,7 +27,7 @@ const Reach = preload("res://tests/keepsake_reach.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const SPIRIT_HEIGHT := 1.15
 ## The Home islands' trees along their back edges (x, at z -2.87 to -2.37).
-const TREE_XS := [2.45, 3.95, -4.15, -2.65]
+const TREE_XS := [2.95, 4.45, -4.65, -3.15]
 ## The water a keepsake pours or rocks (services/sound_cues.gd), heard beside its beats.
 const WATER_CUES := ["drip", "slosh"]
 ## Every beat earned: a keepsake that strikes several kit bells in a beat
@@ -46,9 +46,6 @@ const WATER_HEARD := {
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
 const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh"]
-## Where the stick starts walking the pip onto each isle (on the island its
-## bridge leaves from), toward the isle along the bridge.
-const ISLE_WALKS := {"journey_left": Vector3(-3.0, 0, -2.4), "journey_right": Vector3(3.2, 0, -2.4), "tide": Vector3(5.3, 0, -0.1), "brook": Vector3(11.3, 0, -2.8)}
 var checks := 0
 var failures := 0
 var box_heights := {}
@@ -286,37 +283,45 @@ func _check_isles() -> void:
 		var ends: Array = Isles.ISLES[id].bridge
 		var middle: Vector2 = (ends[0] as Vector2).lerp(ends[1], 0.5)
 		var across := ((ends[1] as Vector2) - (ends[0] as Vector2)).normalized().orthogonal()
-		_check(layer.walkable(Vector3(middle.x, 0, middle.y)), "The %s bridge carries the pip" % id)
+		var piece: RefCounted = world.crossing_pieces[id]
+		_check(not piece.is_open() and not layer.walkable(Vector3(middle.x, 0, middle.y)), "The %s bridge hangs slack and carries nobody" % id)
+		piece.set_open(true, true)
+		_check(layer.walkable(Vector3(middle.x, 0, middle.y)), "The %s bridge carries the pip once it is taut" % id)
+		piece.set_open(false, true)
 		_check(not layer.walkable(Vector3(middle.x + across.x * 0.9, 0, middle.y + across.y * 0.9)), "Off the side of the %s bridge is water" % id)
-		_check(not layer.near_lowering_crossing(Vector3(middle.x, 0, middle.y), Stage.BRIDGE_NOTICE), "Walking the %s bridge never raises the Home bridge" % id)
+		layer.update_bridges(Vector3(middle.x, 0, middle.y))
+		_check(not world.crossing_pieces["home"].is_open() and piece.is_open(), "Standing on the %s bridge pulls only that bridge taut" % id)
+		layer.shut_bridges(true)
 		var center: Vector2 = Isles.ISLES[id].center
 		_check(layer.walkable(Vector3(center.x, 0, center.y)) or layer.blocks(Vector3(center.x, 0, center.y), Layer.WALK_CLEARANCE), "The %s isle is ground" % id)
 	_check_real_reach(layer)
 	# The lighthouse jetty is ground past the isle's edge.
 	var jetty: Vector3 = layer.trigger_point("sleeping-lighthouse")
 	_check(not layer.island_floor("journey_left").has_point(Vector2(jetty.x, jetty.z)) and layer.walkable(jetty), "The jetty's end is past the isle's edge and still ground")
-	# The stick walks the pip from a Home island over each plank bridge onto its isle.
+	# The stick walks the pip from a Home island over each rope bridge onto its isle.
 	var stage: Control = home.stage
 	var spirit: Node3D = world.actors.a
 	stage._explore_button.pressed.emit()
 	for id: String in built:
 		var ends: Array = Isles.ISLES[id].bridge
 		var along := ((ends[1] as Vector2) - (ends[0] as Vector2)).normalized()
-		var walk: Array = [id, ISLE_WALKS[id], Vector3(along.x, 0, along.y)]
+		var walk: Array = [id, Vector3(ends[0].x - along.x * 0.4, 0, ends[0].y - along.y * 0.4), Vector3(along.x, 0, along.y)]
 		var start: Vector3 = walk[1]
 		spirit.position = start
 		_frames(stage, world, 1)
 		var solid: bool = layer.walkable(spirit.position)
 		var arrived := -1
+		var broke := Vector3.INF
 		stage._stick.value = _push_toward(walk[2])
 		for frame in range(150):
 			_frames(stage, world, 1)
+			if solid and not layer.walkable(spirit.position): broke = spirit.position
 			solid = solid and layer.walkable(spirit.position)
 			if layer.island_floor(walk[0]).has_point(Vector2(spirit.position.x, spirit.position.z)) and spirit.position.distance_to(start) > 1.5:
 				arrived = frame
 				break
 		stage._stick.value = Vector2.ZERO
-		_check(solid and arrived >= 0, "The stick walks the pip over the bridge onto the %s isle on solid ground (arrived at frame %d, at %s)" % [walk[0], arrived, spirit.position])
+		_check(solid and arrived >= 0, "The stick walks the pip over the bridge onto the %s isle on solid ground (arrived at frame %d, at %s, off the ground at %s)" % [walk[0], arrived, spirit.position, broke])
 	stage._explore_back.pressed.emit()
 	await _close(home)
 	# A build that sells nothing has the tide isle and no journey isles.
@@ -1317,27 +1322,23 @@ func _push_toward(direction: Vector3) -> Vector2:
 	var away := Vector3(-0.555, 0, -0.832)
 	return Vector2(direction.dot(across), -direction.dot(away))
 
-func _bridge_below(world: Node3D, height: float) -> bool:
-	return world.bridge_parts.all(func(plank: Node3D) -> bool: return plank.position.y < height)
-
-## The Home bridge rests lowered and carries nobody; exploring raises it as the
-## spirit comes near, and each plank carries the spirit only once drawn up.
+## The Home bridge hangs slack and carries nobody; exploring pulls it taut as the
+## spirit comes near, and it carries the spirit only once it is taut.
 func _check_explore_bridge() -> void:
 	var home := await _home(Vector2i(1560, 720), _everything(), _all_hard())
 	var stage: Control = home.stage
 	var world: Node3D = home.world
 	var layer: Node3D = home.layer
 	var level: Dictionary = world.current_level
-	var gap: Array = level.get("gap", [-100, 100])
+	var gap: Array = level.get("gap", [-150, 150])
 	var left := float(gap[0]) / 100.0
 	var right := float(gap[1]) / 100.0
 	var bridge_z := float(level.get("bridge", {}).get("z", 0)) / 100.0
 	var middle := Vector3((left + right) * 0.5, 0, bridge_z)
-	var deck: float = World.BRIDGE_RAISED_Y
-	var planks: Array = world.bridge_parts
+	var piece: RefCounted = world.crossing_pieces["home"]
 	_frames(stage, world, 30)
-	_check(planks.size() == 9 and _bridge_below(world, -0.5) and not world.bridge_ready, "Home shows its bridge lowered")
-	_check(not layer.walkable(middle) and layer.walkable(Vector3(left - 0.6, 0, bridge_z)) and layer.walkable(Vector3(right + 0.6, 0, bridge_z)), "A lowered bridge carries nobody, while both shores stay ground")
+	_check(not piece.is_open() and piece.sag() > 0.5, "Home shows its bridge hanging slack")
+	_check(not layer.walkable(middle) and layer.walkable(Vector3(left - 0.6, 0, bridge_z)) and layer.walkable(Vector3(right + 0.6, 0, bridge_z)), "A slack bridge carries nobody, while both shores stay ground")
 	# Wandering spirits keep clear of every keepsake.
 	var clear := true
 	for frame in range(600):
@@ -1352,27 +1353,24 @@ func _check_explore_bridge() -> void:
 	stage._explore_button.pressed.emit()
 	spirit.position = Vector3(left - 3.2, 0, bridge_z)
 	_frames(stage, world, 20)
-	_check(not world.home_bridge_raised, "Exploring leaves the bridge down while the spirit is far from it")
+	_check(not piece.is_open(), "Exploring leaves the bridge slack while the spirit is far from it")
 	stage._stick.value = _push_toward(Vector3.RIGHT)
 	var matches := true
 	var raised_at := -1
 	var crossed_at := -1
 	for frame in range(200):
 		_frames(stage, world, 1)
-		if raised_at < 0 and world.home_bridge_raised: raised_at = frame
-		for index in range(planks.size()):
-			var over := Vector3(lerpf(left, right, (index + 0.5) / planks.size()), 0, bridge_z)
-			var up: bool = planks[index].position.y >= deck - Layer.DECK_TOLERANCE
-			matches = matches and layer.walkable(over) == up
+		if raised_at < 0 and piece.is_open(): raised_at = frame
+		matches = matches and layer.walkable(middle) == (piece.is_open() and piece.sag() <= Layer.DECK_TOLERANCE)
 		if spirit.position.x > right + 0.3:
 			crossed_at = frame
 			break
 	stage._stick.value = Vector2.ZERO
-	_check(matches, "Every frame each bridge plank carries the spirit exactly when it is drawn up")
-	_check(raised_at >= 0 and crossed_at > raised_at and layer.walkable(spirit.position), "The bridge rises and carries the spirit to the other island")
+	_check(matches, "Every frame the bridge carries the spirit exactly when it is taut")
+	_check(raised_at >= 0 and crossed_at > raised_at and layer.walkable(spirit.position), "The bridge pulls taut and carries the spirit to the other island")
 	stage._explore_back.pressed.emit()
 	_frames(stage, world, 30)
-	_check(not world.home_bridge_raised and _bridge_below(world, -0.5), "Leaving Explore lets the bridge back down")
+	_check(not piece.is_open() and piece.sag() > 0.5, "Leaving Explore lets the bridge go slack")
 	await _close(home)
 
 ## The paging arrows show on the normal Home only, through every way in and out of Explore.
@@ -1410,9 +1408,9 @@ func _check_explore_arrows() -> void:
 	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(not stage.is_exploring() and arrows.call() and menu.visible, "The system Back leaves Explore and brings the arrows back")
 	stage._explore_button.pressed.emit()
-	world.home_bridge_raised = true
+	world.crossing_pieces["home"].set_open(true, true)
 	home.viewport.remove_child(stage)
-	_check(menu.visible and not world.home_bridge_raised and is_equal_approx(float(Stage._retained_view.get("zoom_target", 0.0)), Stage.DEFAULT_SIZE), "Home closing mid-Explore restores the menu, the bridge and the zoom")
+	_check(menu.visible and not world.crossing_pieces["home"].is_open() and is_equal_approx(float(Stage._retained_view.get("zoom_target", 0.0)), Stage.DEFAULT_SIZE), "Home closing mid-Explore restores the menu, the bridge and the zoom")
 	stage.free()
 	home.viewport.free()
 	await process_frame

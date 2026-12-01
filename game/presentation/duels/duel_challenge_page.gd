@@ -1,7 +1,8 @@
 extends "res://presentation/duels/duel_page_base.gd"
-## Start a duel: pick a friend, whose pair you challenge, and a chapter. Only
-## chapters open to you are offered (services/chapter_unlocks.gd open(), Full
-## Journey included); the other pair checks theirs before they accept. The
+## Start a duel: pick a friend, whose pair you challenge, and a chapter, which
+## the world picker chooses (duel mode, no Hard). Only chapters open to you are
+## offered (services/chapter_unlocks.gd open(), Full Journey included); the
+## other pair checks theirs before they accept. The
 ## server answers when the friend has no duel partner yet. Send challenge goes
 ## through the flow (duels_flow.gd) with one idempotency key per tap.
 ## While public duels are open (board 5A), "Anyone" tops Pick a pair: it posts
@@ -14,6 +15,9 @@ const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Seats = preload("res://presentation/duels/public_seats.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 ## The Pick a pair choice that posts on the public list.
 const ANYONE := "*anyone*"
 
@@ -41,6 +45,7 @@ var _friend := ""
 var _chapter := ""
 var _friend_list: VBoxContainer
 var _chapter_list: VBoxContainer
+var _picker: Control
 var _send: Button
 var _gate: BusyTapGate
 
@@ -100,12 +105,47 @@ func _render_friends() -> void:
 	if _friend == ANYONE: _post_as_part()
 	_update_send()
 
+## The chosen chapter's picture under a button that opens the world picker.
 func _render_chapters() -> void:
 	Kit.clear(_chapter_list)
-	for key: String in chapters:
-		var title := RoomChapterTitle.title(key, str(Registry.descriptor(key).get("title", key)))
-		_chapter_list.add_child(_choice("Chapter_" + key.replace("@", "_"), title, key == _chapter, func(): _pick_chapter(key), Kit.picture(key, Vector2(112, 63), 10)))
+	if not _chapter.is_empty():
+		var frame := Kit.picture(_chapter, Vector2(0, 150), 12)
+		frame.name = "DuelChapterPicture"
+		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_chapter_list.add_child(frame)
+	var choice := ChapterArt.chooser(_chapter_title(_chapter) if not _chapter.is_empty() else PlayerCopy.DUELS_PICK_CHAPTER)
+	choice.pressed.connect(open_picker)
+	_chapter_list.add_child(choice)
 	_update_send()
+
+func _chapter_title(key: String) -> String:
+	return RoomChapterTitle.title(key, str(Registry.descriptor(key).get("title", key)))
+
+## Opens the world picker over the page: the chapters open to you, nothing else.
+func open_picker() -> void:
+	if is_instance_valid(_picker) or not _alive: return
+	var entries: Array[Dictionary] = []
+	for key: String in chapters:
+		var item := ChapterArt.entry(key)
+		item.title = _chapter_title(key)
+		entries.append(item)
+	var config := WorldPickerConfig.new()
+	config.mode = WorldPickerConfig.DUEL
+	config.entries = entries
+	config.play = _pick_chapter
+	config.back = close_picker
+	config.start = WorldPicker.FLORA
+	config.open_key = _chapter
+	config.direct = true
+	_picker = WorldPicker.new(config)
+	root.add_child(_picker)
+	hold_back(_picker)
+
+func close_picker() -> void:
+	if not is_instance_valid(_picker): return
+	root.remove_child(_picker)
+	_picker.queue_free()
+	_picker = null
 
 func _update_send() -> void:
 	if not is_instance_valid(_send): return
@@ -166,6 +206,7 @@ func _pick_friend(id: String) -> void:
 
 func _pick_chapter(key: String) -> void:
 	_chapter = key
+	close_picker()
 	_render_chapters()
 
 ## `note`: a second, smaller line under `label` ("Anyone"'s), or none.

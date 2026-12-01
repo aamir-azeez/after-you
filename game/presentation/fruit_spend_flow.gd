@@ -43,7 +43,7 @@ const SunMark = preload("res://presentation/kit/sun_mark.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const SproutMark = preload("res://presentation/kit/sprout_mark.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 
 const FRUITS := "fruits"
 const SUNSHINE_ID := "sunshine"
@@ -269,7 +269,7 @@ func unlock_level(key: String, parent: Control, opener: Control = null) -> void:
 		_short(parent, price, balance, opener)
 		return
 	var title := ChapterUnlocks.title(key)
-	var art := ChapterPicker.thumbnail(key, LEVEL_ART, 12)
+	var art := ChapterArt.thumbnail(key, LEVEL_ART, 12)
 	art.name = "LevelUnlockArt"
 	var modal: Control = Sheets.confirm_of(parent, {"title": PlayerCopy.LEVEL_UNLOCK_TITLE % title, "note": PlayerCopy.LEVEL_UNLOCK_CONFIRM_NOTE,
 		"art": art, "item_name": title, "cost": price, "balance": balance, "currency": FRUITS, "action": PlayerCopy.LEVEL_UNLOCK_FOR, "opener": opener,

@@ -8,7 +8,8 @@ const Save = preload("res://services/local_save.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const Fakes = preload("res://tests/test_relay_online.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
-const Picker = preload("res://presentation/chapter_picker.gd")
+const Picker = preload("res://presentation/chapter_art.gd")
+const Driver = preload("res://tests/world_picker_driver.gd")
 const Purchases = preload("res://services/purchases.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
@@ -109,19 +110,20 @@ func _chooser() -> void:
 		hub.open_chapter_picker()
 		await process_frame
 		var found: Array = []
-		for card: Control in hub._picker.grid.get_children():
+		for card: Control in hub._picker.rows:
 			if str(card.get_meta("chapter_key")).begins_with("long-way-home@"): found.append(card)
 		_check(found.size() == 1, "Exactly one Long Way Home card: " + str(listed))
 		if found.size() != 1: continue
 		var card: Control = found[0]
-		var access := card.find_child("ChapterAccess", true, false) as Label
-		var title := card.find_child("LevelTitle", true, false) as Label
+		Driver.button(hub._picker, V2)
+		var access := card.find_child("Caption", true, false) as Label
+		var title := card.find_child("Title", true, false) as Label
 		_check(card.get_meta("chapter_key") == V2 and title.text == "Long Way Home" and access.text.contains("unavailable online") != state[2], "The card offers %s and is %s: %s" % [V2, "available" if state[2] else "unavailable", str(listed)])
 		var unavailable := 0
-		for other: Control in hub._picker.grid.get_children():
-			if (other.find_child("ChapterAccess", true, false) as Label).text.contains("unavailable online"): unavailable += 1
+		for other: Dictionary in hub._picker.entries:
+			if str(other.get("tag", "")).contains("unavailable online"): unavailable += 1
 		_check(unavailable == (0 if state[2] else 1), "Only chapters the server lacks are tagged unavailable online: " + str(listed))
-		_check((card.find_child("ChapterOpen", true, false) as Button).get_meta("completion_variant") == "friend", "The hub picker shows Together completion")
+		_check((card.find_child("WorldPlay", true, false) as Button).get_meta("completion_variant") == "friend", "The hub picker shows Together completion")
 		# Android Back closes the picker first, then the hub.
 		root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 		await process_frame
@@ -175,10 +177,10 @@ func _hub() -> void:
 		_check(app.mode == "rooms" and is_instance_valid(hub) and not hub._picker_page.visible and hub._layout.visible, "Escape closes the hub picker and keeps the hub: " + str(listed))
 		hub.open_chapter_picker()
 		await process_frame
-		var card: Control = hub._picker.card_for(V2)
-		_check(card != null and hub._picker.card_for(V1) == null, "The hub offers Long Way Home once, as the offered version: " + str(listed))
+		var card: Control = hub._picker.row_for(V2)
+		_check(card != null and hub._picker.row_for(V1) == null, "The hub offers Long Way Home once, as the offered version: " + str(listed))
 		if card == null: continue
-		(card.find_child("ChapterOpen", true, false) as Button).pressed.emit()
+		Driver.button(hub._picker, V2).pressed.emit()
 		_check(hub.selected_key() == V2 and not hub._picker_page.visible, "Picking it returns to the host panel with it selected")
 		for button: Button in hub._right_column.find_children("*", "Button", true, false):
 			if button.text == "Host a room": button.pressed.emit()
@@ -220,11 +222,10 @@ func _locked(app: Node, viewport: SubViewport) -> void:
 	await process_frame
 	hub.open_chapter_picker()
 	await process_frame
-	var card: Control = hub._picker.card_for(premium)
-	var open: Button = card.find_child("ChapterOpen", true, false) if card != null else null
-	var free_open := hub._picker.card_for(Registry.FIRST_STEPS).find_child("ChapterOpen", true, false) as Button
-	_check(open != null and open.locked and card.get_meta("full_journey_locked") and (card.find_child("LevelPicture", true, false) as CanvasItem).self_modulate == Picker.LOCKED_PICTURE_TINT and (card.find_child("ChapterAccess", true, false) as Label).get_theme_color("font_color") == Picker.GOLD, "A Full Journey chapter is locked for hosting after a Test Store purchase")
-	_check(not free_open.locked, "Free chapters stay open to host")
+	var card: Control = hub._picker.row_for(premium)
+	var open: Button = Driver.button(hub._picker, premium) if card != null else null
+	_check(open != null and card.find_child("RowLock", true, false) != null and card.get_meta("full_journey_locked") and (card.find_child("LevelPicture", true, false) as CanvasItem).self_modulate == Picker.LOCKED_PICTURE_TINT and (card.find_child("Caption", true, false) as Label).get_theme_color("font_color") == Picker.GOLD, "A Full Journey chapter is locked for hosting after a Test Store purchase")
+	_check(hub._picker.row_for(Registry.FIRST_STEPS).find_child("RowLock", true, false) == null, "Free chapters stay open to host")
 	if open == null: return
 	open.pressed.emit()
 	_check(hub.selected_key() == premium and not hub._picker_page.visible, "A locked chapter can still be chosen")
@@ -253,10 +254,10 @@ func _locked_owned(app: Node, viewport: SubViewport, premium: String) -> void:
 	await process_frame
 	hub.open_chapter_picker()
 	await process_frame
-	var card: Control = hub._picker.card_for(premium)
-	var open: Button = card.find_child("ChapterOpen", true, false) if card != null else null
-	var access: Label = card.find_child("ChapterAccess", true, false) if card != null else null
-	_check(open != null and open.locked and (card.find_child("LevelPicture", true, false) as CanvasItem).self_modulate == Picker.LOCKED_PICTURE_TINT and access.get_theme_color("font_color") == Picker.GOLD and access.text == PlayerCopy.HOSTING_NEEDS_TESTER_CODE, "Owned through the Test Store, the locked card says hosting needs a tester code")
+	var card: Control = hub._picker.row_for(premium)
+	var open: Button = Driver.button(hub._picker, premium) if card != null else null
+	var access: Label = card.find_child("Caption", true, false) if card != null else null
+	_check(open != null and card.find_child("RowLock", true, false) != null and (card.find_child("LevelPicture", true, false) as CanvasItem).self_modulate == Picker.LOCKED_PICTURE_TINT and access.get_theme_color("font_color") == Picker.GOLD and access.text.begins_with(PlayerCopy.HOSTING_NEEDS_TESTER_CODE), "Owned through the Test Store, the locked card says hosting needs a tester code")
 	if open == null: return
 	open.pressed.emit()
 	for i in range(2): await process_frame

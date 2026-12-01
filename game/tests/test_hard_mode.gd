@@ -8,7 +8,9 @@ const HardRun = preload("res://services/hard_run.gd")
 const HardRoomClient = preload("res://services/hard_room_client.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
@@ -299,22 +301,23 @@ func _marks_look() -> void:
 	_check(seen == [["EndingExtras", "failed"]], "The end card hook is called once with the card's extras and context")
 	HardModeView.ending_extras_provider = Callable()
 	card.free()
-	# The picker shows each card's hard mark after its tick.
-	var picker := ChapterPicker.new()
-	picker.size = Vector2(1000, 600)
-	root.add_child(picker)
-	picker.hard_mode = HardMode.SOLO
-	picker.hard_states = {KEY: {"solo": HardMode.OPEN, "together": HardMode.LOCKED}, "high-and-low@1": {"solo": HardMode.LOCKED, "together": HardMode.LOCKED}}
-	var entries: Array[Dictionary] = [ChapterPicker.entry(KEY), ChapterPicker.entry("high-and-low@1")]
+	# The picker shows each line's hard mark after its tick.
+	var entries: Array[Dictionary] = [ChapterArt.entry(KEY), ChapterArt.entry("high-and-low@1")]
 	for item: Dictionary in entries: item.locked = false
-	picker.set_entries(entries, Vector2(192, 108))
+	var config := WorldPickerConfig.new()
+	config.entries = entries
+	config.hard = HardMode.SOLO
+	config.hard_states = {KEY: {"solo": HardMode.OPEN, "together": HardMode.LOCKED}, "high-and-low@1": {"solo": HardMode.LOCKED, "together": HardMode.LOCKED}}
+	config.start = WorldPicker.FLORA
+	var picker := WorldPicker.new(config)
+	root.add_child(picker)
 	await process_frame
 	await process_frame
-	var relay_mark: Variant = picker.card_for(KEY).find_child("HardMarkSolo", true, false)
-	_check(relay_mark != null and relay_mark.look == HardMode.OPEN, "A Play Solo card shows its hard solo mark")
-	var tick: Control = picker.card_for(KEY).find_child("ChapterDone", true, false)
-	_check(relay_mark != null and not tick.visible and absf(relay_mark.position.x - tick.position.x) < 1.0, "With no tick, the hard mark takes the tick's place")
-	_check(picker.card_for("high-and-low@1").find_child("HardMarkSolo", true, false) == null, "A locked hard play shows no mark")
+	var relay_mark: Variant = picker.row_for(KEY).find_child("HardMark", true, false)
+	_check(relay_mark != null and relay_mark.look == HardMode.OPEN and relay_mark.mode == HardMode.SOLO, "A Play Solo line shows its hard solo mark")
+	var tick: Control = picker.row_for(KEY).find_child("ChapterDone", true, false)
+	_check(relay_mark != null and not tick.visible and relay_mark.get_index() == tick.get_index() + 1, "The hard mark follows the tick")
+	_check(picker.row_for("high-and-low@1").find_child("HardMark", true, false) == null, "A locked hard play shows no mark")
 	picker.refresh_hard({KEY: {"solo": HardMode.DONE, "together": HardMode.LOCKED}})
 	_check(relay_mark.look == HardMode.DONE, "Marks restyle in place")
 	picker.free()

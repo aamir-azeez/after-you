@@ -199,9 +199,9 @@ func _home() -> void:
 	for i in range(2): await process_frame
 	_check(terrain.has_meta(StaticBatch.FOLDED_META), "Home folds its island")
 	_check(not terrain.find_children("StaticBatch*", "MeshInstance3D", false, false).is_empty(), "Home has batches")
-	var planks_ok: bool = world.bridge_parts.size() == 9
-	for plank: Node in world.bridge_parts: planks_ok = planks_ok and is_instance_valid(plank) and plank.is_inside_tree() and plank.get_child_count() == 2
-	_check(planks_ok, "Every bridge plank stays with both its posts")
+	var decks_ok: bool = world.pulled_decks.size() == world.crossing_pieces.size() and not world.pulled_decks.is_empty()
+	for deck: Node in world.pulled_decks: decks_ok = decks_ok and is_instance_valid(deck) and deck.is_inside_tree() and not deck.find_children("*", "MeshInstance3D", true, false).is_empty()
+	_check(decks_ok, "Every bridge deck stays whole, for its rope bridge to pull")
 	_check(is_instance_valid(world.plate) and world.plate.is_inside_tree(), "The plate stays")
 	var actors_ok: bool = true
 	for role: String in world.actors: actors_ok = actors_ok and is_instance_valid(world.actors[role]) and world.actors[role].is_inside_tree()

@@ -75,6 +75,8 @@ var _access_request := ""
 var _access_deadline := 0
 var _access_return_mode := "ready"
 var _paused_mode := "play"
+## Where Back from the chapter letter goes.
+var _letter_back := Callable()
 var _journal_started := false
 var _access_force_refresh := false
 var _solo_replay_only := false
@@ -120,6 +122,8 @@ func _ready() -> void:
 	controls.settings = settings.duplicate(true)
 	add_child(controls)
 	controls.pause_requested.connect(_pause)
+	controls.letter_requested.connect(_show_chapter_letter)
+	controls.offer_letter(SOUND_CHAPTER)
 	controls.action_requested.connect(func(): action_pressed = true)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
@@ -761,6 +765,16 @@ func _pause() -> void:
 	if previous == "play" and not _save_draft(): return
 	_show_paused(previous)
 
+## The envelope on the play screen: the chapter's letter over the pause card.
+func _show_chapter_letter() -> void:
+	if not running or mode not in ["play", "replay"]: return
+	var previous := mode
+	if previous == "play" and not _save_draft(): return
+	_show_paused(previous)
+	_letter_back = _show_paused.bind(previous)
+	mode = "letter"
+	controls.show_letter(PlayerCopy.SLEEPING_LIGHTHOUSE_TITLE, SOUND_CHAPTER, _letter_back)
+
 func _show_paused(previous: String) -> void:
 	_paused_mode = previous
 	mode = "paused"
@@ -854,6 +868,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif event.physical_keycode == KEY_ESCAPE:
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
+			elif mode == "letter": _letter_back.call()
 			else: _pause() if running or mode == "moment" else _leave()
 
 func _notification(what: int) -> void:
