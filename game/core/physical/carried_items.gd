@@ -36,6 +36,11 @@ extends RefCounted
 ##       legs from one spot on one value send it one of two ways (one needs a
 ##       board held, the next is stopped by it). A leg with no control_id goes
 ##       while its `when` holds (a sack lift wound from a winding board).
+##       While it goes, its bucket is away from `from`: an item put down in
+##       that ring then (the live pip's or the friend's replay's) rests loose
+##       at the pip's feet and the bucket comes back empty, so the live world
+##       wins over what the recording did, as a replayed pip falls where a
+##       floor has moved away (simulation.gd _carriers_away, lay's `gone`).
 ##       A leg with "loses": true carries the item away for good: it floats
 ##       off to its `to` spot (on open water, no surface) and the turn ends at
 ##       once ("floated" on the drowned record: the item's id), the live pip's
@@ -282,15 +287,16 @@ static func can_hand(level: Dictionary, hands: Dictionary, giver: Dictionary, ta
 ## floor whose counted ring it stands in (the nearest when rings overlap), else
 ## at its feet; at its feet on a platform's stop in `stops` (the stage's stops
 ## the platforms stand at now, by id), where it rides as a pip does; {} on any
-## other crossing.
-static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}) -> Dictionary:
+## other crossing. A spot in `gone` (its carrier is away now: a wound bucket
+## up the line) takes nothing, so the item rests at the pip's feet there.
+static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}, gone: Dictionary = {}) -> Dictionary:
 	var surface := str(player.surface_id)
 	if stops.has(surface): return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": surface}
 	if not level.get("islands", []).any(func(island: Dictionary) -> bool: return str(island.id) == surface): return {}
 	var best: Dictionary = {}
 	var best_away := 0
 	for found: Dictionary in level.get("item_spots", []):
-		if str(found.get("surface_id", "")) != surface: continue
+		if str(found.get("surface_id", "")) != surface or gone.has(str(found.id)): continue
 		var place := {"x": found.position_cm[0], "z": found.position_cm[1], "height": found.get("height_cm", 0)}
 		# A solid spot (a pedestal) takes the item from beside it, on any side.
 		var near := Solid.within_reach(found, Vector2i(int(player.x), int(player.z)), BODY_CM) if not Solid.of(found).is_empty() else _by(player, place, int(found.get("radius_cm", SPOT_RADIUS_CM)))
@@ -301,11 +307,6 @@ static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}) -
 			best_away = away
 	if not best.is_empty(): return at_spot(best)
 	return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": surface}
-
-## Whether a put down by `player` rests in an item spot (it then wins over a
-## hand over to a partner standing near, so a goal's pedestal is never missed).
-static func lays_at_spot(level: Dictionary, player: Dictionary, stops: Dictionary = {}) -> bool:
-	return not str(lay(level, player, stops).get("spot", "")).is_empty()
 
 ## The throw of `stage` whose mark `player` stands in, or {}.
 static func throw_at(stage: Dictionary, player: Dictionary) -> Dictionary:

@@ -698,10 +698,11 @@ func _item_action(slot: String) -> Dictionary:
 	var mine := CarriedItems.held_by(items, slot)
 	if not mine.is_empty():
 		if not _throws.is_empty() and not CarriedItems.throw_at(stage, player).is_empty(): return _action("throw", CarriedItems.LABELS.throw, true, mine)
-		# Standing in an item spot's ring the item goes to the spot, even with the partner near.
-		if CarriedItems.lays_at_spot(level, player, _standing_stops()): return _action("put", CarriedItems.LABELS.put, true, mine)
+		# Standing in an item spot's ring the item goes to the spot, even with the partner near
+		# (a goal's pedestal is never missed for a hand over).
+		if not str(_lay(player).get("spot", "")).is_empty(): return _action("put", CarriedItems.LABELS.put, true, mine)
 		if CarriedItems.held_by(items, other).is_empty() and CarriedItems.can_hand(level, _hands, player, _players[other], _routes): return _action("give", CarriedItems.LABELS.give, true, mine)
-		if not CarriedItems.lay(level, player, _standing_stops()).is_empty(): return _action("put", CarriedItems.LABELS.put, true, mine)
+		if not _lay(player).is_empty(): return _action("put", CarriedItems.LABELS.put, true, mine)
 		return _action("", "", false, "")
 	if _hands.has(str(player.surface_id)): return _action("", "", false, "")
 	for id: String in _item_order:
@@ -768,12 +769,33 @@ func _advance_flights() -> void:
 ## Puts item `id` down where `at` (a player) stands; false off an island or
 ## a platform's standing stop.
 func _put(id: String, at: Dictionary) -> bool:
-	var rest := CarriedItems.lay(level, at, _standing_stops())
+	var rest := _lay(at)
 	if rest.is_empty(): return false
 	_mechanisms.items[id] = rest
 	_legs_taken.erase(id)
 	_events.append("item_put:" + id)
 	return true
+
+## Where an item put down by `player` rests in the world as it is now: on a
+## platform only at the stop it stands at, and never in a carrier that is away.
+func _lay(player: Dictionary) -> Dictionary:
+	return CarriedItems.lay(level, player, _standing_stops(), _carriers_away())
+
+## The item spots whose carrier is away now: the start of each wound leg (no
+## wheel: a bucket or sack lift) while its `when` holds and its `stop` does not,
+## so its bucket hangs up the line or at its end. An item put down in that ring,
+## the live pip's or the friend's replay's, finds no bucket and rests at the
+## pip's feet; the bucket comes back empty (carried_items.gd lay).
+func _carriers_away() -> Dictionary:
+	var away: Dictionary = {}
+	for leg: Dictionary in stage.get("current_legs", []):
+		if not leg.has("control_id") and _leg_may_go(leg): away[str(leg.from)] = true
+	return away
+
+## Whether leg `leg`'s `when` holds and its `stop` does not, now.
+func _leg_may_go(leg: Dictionary) -> bool:
+	if leg.has("when") and not Seven.predicate(leg.when, stage, _players, _mechanisms, _optics.signals, _open_controls()): return false
+	return not (leg.has("stop") and Seven.predicate(leg.stop, stage, _players, _mechanisms, _optics.signals, _open_controls()))
 
 ## The stops the stage's platforms stand at now, by id (an item may rest there).
 func _standing_stops() -> Dictionary:
@@ -801,8 +823,7 @@ func _after_interact() -> void:
 			# A leg with no wheel goes while its `when` holds (a winding board).
 			var turned := "%s=%s" % [leg.control_id, leg.value] if leg.has("control_id") else ""
 			if not turned.is_empty() and (str(_mechanisms.controls.get(str(leg.control_id), "")) != str(leg.value) or str(_legs_taken.get(id, "")) == turned): continue
-			if leg.has("when") and not Seven.predicate(leg.when, stage, _players, _mechanisms, _optics.signals, _open_controls()): continue
-			if leg.has("stop") and Seven.predicate(leg.stop, stage, _players, _mechanisms, _optics.signals, _open_controls()): continue
+			if not _leg_may_go(leg): continue
 			_mechanisms.items[id] = CarriedItems.at_spot(CarriedItems.spot(level, str(leg.to)))
 			if not turned.is_empty(): _legs_taken[id] = turned
 			_events.append("item_drifted:" + id)
