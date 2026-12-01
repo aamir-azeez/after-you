@@ -315,10 +315,10 @@ static func _root_set_the_tide() -> Dictionary:
 
 static func _root_slack_water() -> Dictionary:
 	var boom: Dictionary={"id":"boom","pad_id":"boom-post-pad","receiver_route_cm":[[320,-512],[192,-352],[-512,-352],[192,-352],[-864,-128],[-836,0]],"receiver_action_ticks":26}
-	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[64,-512],[192,-352],[-512,0],[192,-352],[-608,48],[-836,0]],"receiver_action_ticks":14}
+	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[64,-512],[192,-352],[-512,0],[192,-352],[-608,-48],[-836,0]],"receiver_action_ticks":14}
 	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[192,-352],[120,-128],[208,-144],[120,-128],[192,-352],[-704,352],[-864,128],[-836,0]],"receiver_action_ticks":10}
 	return {"id":"slack-water","version":1,"title":"Slack Water","first_player_slot":"p1","kind":"choice_pad","ball_pads":[],
-		"controls":[_root_tide(),_root_lock(),_root_selector("chamber",[-608,48],"sea-chamber",48,"p0",["low","half","high"],"half"),
+		"controls":[_root_tide(),_root_lock(),_root_selector("chamber",[-608,-48],"sea-chamber",48,"p0",["low","half","high"],"half"),
 			_root_selector("basin",[-312,-64],"w-terrace",48,"p1",["shut","low","half","high"],"shut")],
 		"levers":[_root_point("boom-chain",[-172,512],"beach-catwalk",0,"p1",28),_root_point("punt-chain",[-172,-512],"quay-catwalk",96,"p1",28),
 			_root_point("gate-bar",[-340,-160],"gate-catwalk",48,"p1",28),_root_point("sea-bar",[-484,-160],"bar-catwalk",48,"p1",28),
