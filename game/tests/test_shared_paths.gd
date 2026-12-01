@@ -43,8 +43,11 @@ extends SceneTree
 ##     alone draws a sprout (the plan's greens appear nowhere else); each screen
 ##     that wears the chip is in ENERGY_CHIP_SURFACES and each that shows the meter
 ##     (presentation/duels/energy_meter.gd) in ENERGY_METER_SURFACES, with where.
-## (r) chapter lists: each screen listing the chapters to play builds presentation/chapter_picker.gd
-##     (its cards and the closing "more chapters" line) and is in CHAPTER_PICKER_SURFACES.
+## (r) chapter lists: presentation/world_picker.gd is the only chapter picker. Each screen that
+##     lets the player choose a chapter builds it from a WorldPickerConfig and is in
+##     CHAPTER_PICKER_SURFACES; no second picker (a chapter_picker.gd, a card grid of chapters,
+##     a second "more chapters" line) exists, and the chapter pictures and entries come from
+##     presentation/chapter_art.gd.
 ## (s) falling wear effects: presentation/kit/fall_effect.gd alone names its shader, sets its
 ##     clock and seed and builds a falling mesh; no wear art places its own geometry by a shader
 ##     (custom bounds or instance uniforms) unless SHADER_PLACED_ALLOWED says why, no other shader
@@ -364,11 +367,14 @@ const ENERGY_METER_SURFACES := {
 	"res://presentation/duels/energy_out_card.gd": "the out-of-energy card's meter",
 }
 ## (r) The one chapter picker, and each screen that builds one with where.
-const CHAPTER_PICKER := "res://presentation/chapter_picker.gd"
+const CHAPTER_PICKER := "res://presentation/world_picker.gd"
 const CHAPTER_PICKER_SURFACES := {
-	"res://presentation/journey_flow.gd": "Play Solo's Chapters page, Hard chip included",
+	"res://presentation/journey_flow.gd": "Play Solo's chapters, Hard chip included",
 	"res://presentation/room_hub_screen.gd": "Play with a friend's Start another journey",
+	"res://presentation/duels/duel_challenge_page.gd": "Start a duel's Pick a chapter, no Hard",
 }
+## Names only a second chapter picker would use.
+const SECOND_PICKER_MARKERS := ["res://presentation/chapter_picker.gd", "JourneyChapters", "FreeChapter_", "ChapterOpen"]
 ## The closing line only the picker shows, and where it is written.
 const COMING_SOON_COPY := "CHAPTERS_COMING_SOON"
 const PLAYER_COPY := "res://presentation/player_copy.gd"
@@ -964,14 +970,19 @@ func _chapter_lists() -> void:
 	for path: String in _sources:
 		var source: String = _sources[path]
 		if path == CHAPTER_PICKER: continue
-		_check(path == PLAYER_COPY or not source.contains(COMING_SOON_COPY), "%s shows the more chapters line itself: build presentation/chapter_picker.gd, which closes every chapter list with it" % path)
+		_check(path == PLAYER_COPY or not source.contains(COMING_SOON_COPY), "%s shows the more chapters line itself: build presentation/world_picker.gd, which closes every chapter list with it" % path)
 		var alias := _alias(source, CHAPTER_PICKER)
 		if alias.is_empty() or _found("\\b" + alias + "\\.new\\(", source) == 0: continue
 		seen[path] = true
 		_check(CHAPTER_PICKER_SURFACES.has(path), "%s builds a chapter picker: add it to CHAPTER_PICKER_SURFACES with where" % path)
 	for path: String in CHAPTER_PICKER_SURFACES:
 		_check(seen.has(path), "CHAPTER_PICKER_SURFACES names %s, which builds no chapter picker now: delete it" % path)
-	_check(_found("\\bPlayerCopy\\." + COMING_SOON_COPY + "\\b", str(_sources.get(CHAPTER_PICKER, ""))) == 1, "presentation/chapter_picker.gd closes its list with PlayerCopy." + COMING_SOON_COPY)
+	_check(_found("\\bPlayerCopy\\." + COMING_SOON_COPY + "\\b", str(_sources.get(CHAPTER_PICKER, ""))) == 1, "presentation/world_picker.gd closes its list with PlayerCopy." + COMING_SOON_COPY)
+	_check(not _sources.has("res://presentation/chapter_picker.gd"), "presentation/chapter_picker.gd is gone: the world picker is the only chapter picker")
+	for path: String in _sources:
+		if path == "res://tests/test_shared_paths.gd": continue
+		for marker: String in SECOND_PICKER_MARKERS:
+			_check(not str(_sources[path]).contains(marker), "%s names %s, which only a second chapter picker used: use presentation/world_picker.gd" % [path, marker])
 
 # (s) Falling wear effects ---------------------------------------------------
 
