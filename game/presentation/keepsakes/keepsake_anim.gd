@@ -52,6 +52,7 @@ var spins: Array[Dictionary] = []
 var _landing_at := -INF
 var _first: Dictionary = {}
 var _jumps: Array = []
+var _faders: Dictionary = {}
 
 ## Leaves `node` (a moving part or a part made for the tap) as the tap ends it
 ## instead of putting it back: the keepsake's builder says what pressing it
@@ -97,6 +98,21 @@ func move(node: Node, property: String, to: Variant, at: float, time: float, tra
 		_jump(node, property, to)
 		return
 	if tween != null: tween.tween_property(node, property, to, maxf(time, 0.01)).set_delay(start + at).set_trans(trans).set_ease(ease)
+
+## Fades `part`'s own look (a StandardMaterial3D with alpha) to `alpha` over
+## `time` seconds, starting `at`. The first call gives the part a copy of its
+## look for this tap (put back with the rest, so the shared look is never
+## touched); GeometryInstance3D.transparency draws nothing in the Compatibility
+## renderer, so a fade goes through the look's own alpha. Reduced motion jumps.
+func fade_look(part: MeshInstance3D, alpha: float, at: float, time: float) -> void:
+	if not _faders.has(part):
+		_faders[part] = (part.material_override as StandardMaterial3D).duplicate()
+		set_at(part, "material_override", _faders[part], 0.0)
+	var look: StandardMaterial3D = _faders[part]
+	if reduced:
+		look.albedo_color.a = alpha
+		return
+	if tween != null: tween.tween_property(look, "albedo_color:a", alpha, maxf(time, 0.01)).set_delay(start + at).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 ## Moves `node` to `where.call(t)` for t from 0 to 1, starting `at` for `time`
 ## seconds. Reduced motion puts it at `where.call(peak)` instead.

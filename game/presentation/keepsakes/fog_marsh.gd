@@ -93,7 +93,7 @@ func _frog(root: Node3D) -> Node3D:
 ## The mist: long flat blots of the marsh's own haze lying low over the water,
 ## in its look (kit/fog.gd COLOR), one mesh. It moves as one from the pond's
 ## middle; its blots sit at the pond's middle and it fades by its own
-## transparency (no look copies, no scale).
+## look's alpha (anim.fade_look; no scale).
 func _mist(root: Node3D) -> MeshInstance3D:
 	var blots: Array = []
 	for index in range(MIST.size()):
@@ -129,13 +129,13 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.sound(str(sounds.get("base", "")), 1.0)
 			# The mist fades out in place, as the level's fog does round a lit lamp.
 			var mist: MeshInstance3D = parts.fog
-			anim.move(mist, "transparency", 1.0, 0.9, FADE)
+			anim.fade_look(mist, 0.0, 0.9, FADE)
 			# The frog turns to face the lily pad, then hops onto it, and home again as the mist comes back.
 			var frog: Node3D = parts.frog
 			anim.move(frog.get_node("Turn"), "rotation:y", atan2(PAD.x - FROG.x, PAD.z - FROG.z), 1.6, 0.3)
 			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * u + Vector3(0, sin(u * PI) * 0.3, 0), 1.9, 0.45)
 			anim.sound("drip", 2.3)
-			anim.move(mist, "transparency", 0.0, 0.9 + FADE + CLEAR_HOLD, FADE)
+			anim.fade_look(mist, Fog.COLOR.a, 0.9 + FADE + CLEAR_HOLD, FADE)
 			anim.move(frog.get_node("Turn"), "rotation:y", atan2(FROG.x - PAD.x, FROG.z - PAD.z), 2.65, 0.3)
 			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * (1.0 - u) + Vector3(0, sin(u * PI) * 0.25, 0), 2.95, 0.4)
 			anim.set_at(glow, "visible", false, 3.2)
