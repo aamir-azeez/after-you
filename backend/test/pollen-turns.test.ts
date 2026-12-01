@@ -3,7 +3,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { POLLEN_CLIENT, withConfig } from "./config";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import { CLIENT_HEADER } from "../src/app-status";
@@ -11,13 +11,6 @@ import { noteFullJourney, type PollenReceipt, type WalletView } from "../src/pol
 import { POLLEN_WALLET_TABLES, POLLEN_ROOM_TABLES } from "../src/storage-schema";
 import { countingEnv, meterRows } from "./meter";
 import { currentSnapshotSchema } from "../src/snapshot";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
-
 // Pollen earning through the Worker: one Player credit per accepted turn, retries and claims that pay
 // once, the room boost, first clears, the flag off, and erasure. Synthetic identities only.
 type Account = { player_id: string; device_token: string; recovery_code: string };
@@ -25,6 +18,7 @@ type Reply = MutationV2 & { pollen?: PollenReceipt | { schema_version: 1; pendin
 const SECRET = "synthetic-pollen-secret-for-tests-only-0001";
 const ON = { features: ["POLLEN_EARN"], POLLEN_SECRET: SECRET }, OFF = {}, ASK = { [POLLEN_HEADER]: "1", ...POLLEN_CLIENT };
 const DAY = 86_400_000;
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
 const key = () => crypto.randomUUID();
 let address = 0;
 
@@ -58,9 +52,9 @@ async function subscribe(account: Account, until = Date.now() + 30 * DAY): Promi
   await runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => noteFullJourney(state.storage, until, Date.now()));
 }
 async function room(host: Account, guest: Account, vars: Record<string, unknown> = ON): Promise<RoomSnapshotV2> {
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH }, vars);
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY }, vars);
   expect(made.status).toBe(200);
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }, vars); expect(joined.status).toBe(200);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, vars); expect(joined.status).toBe(200);
   return joined.json<RoomSnapshotV2>();
 }
 const turnBody = (current: RoomSnapshotV2, recording: unknown, checkpoint?: unknown, extra: Record<string, unknown> = {}) =>
@@ -106,7 +100,7 @@ describe("Pollen from turns", () => {
   });
   it("pays a host's turn only once a friend has joined, also on a later claim", async () => {
     const host = await create(), guest = await create();
-    const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+    const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
     const created = await made.json<RoomSnapshotV2>();
     const alone = await turn(created, host, firstA);
     expect(alone.room.guest_id).toBeNull();
@@ -115,7 +109,7 @@ describe("Pollen from turns", () => {
     const claimed = await (await call("/v1/pollen/turn-claims", "POST", host, claim)).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
     expect(claimed.results).toMatchObject([{ status: "credited", receipt: { earned: 0 } }]);
     expect(await wallet(host)).toMatchObject({ balance: 0, bank: 12 });
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: created.invite_code });
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: created.invite_code, supported_simulation_versions: JOIN_VERSIONS });
     expect(joined.status).toBe(200);
     const together = await turn(await joined.json<RoomSnapshotV2>(), guest, firstB, middle);
     expect(receipt(together).turn).toMatchObject({ kind: "bank", amount: 89 });
@@ -213,46 +207,46 @@ describe("Pollen from turns", () => {
   });
   it("pays both players' first clears on the turn that finishes the chapter together", async () => {
     const host = await create(), guest = await create();
-    await subscribe(guest);
+    await subscribe(host);
     let current = await room(host, guest);
     const earned = { host: 0, guest: 0 };
-    for (const [account, recording, checkpoint, who] of [[host, firstA, undefined, "host"], [guest, firstB, middle, "guest"], [guest, secondA, undefined, "guest"]] as const) {
+    for (const [account, recording, checkpoint, who] of [[host, firstA, undefined, "host"], [guest, firstB, middle, "guest"], [host, secondA, undefined, "host"]] as const) {
       const reply = await turn(current, account, recording, checkpoint);
       earned[who] += receipt(reply).earned; current = reply.room;
     }
-    const finish = await counted(`/v2/rooms/${current.room_id}/turns`, "POST", host, turnBody(current, secondB, final));
+    const finish = await counted(`/v2/rooms/${current.room_id}/turns`, "POST", guest, turnBody(current, secondB, final));
     expect(finish.response.status).toBe(200);
     expect(finish.calls.filter(name => name.startsWith("PLAYERS.credit")).sort()).toEqual(["PLAYERS.creditTogetherClear", "PLAYERS.creditTurn"]);
     const done = receipt(await finish.response.json<Reply>());
     expect(done.clears).toEqual([{ kind: "clear", level_id: "relay-isles", amount: 1200, boost_percent: 10, boost: 120, total: 1320 }]);
     expect(done.earned).toBe(bloomed(done.turn) + 1320);
-    expect(await wallet(host)).toMatchObject({ balance: earned.host + done.earned });
-    expect(await wallet(guest)).toMatchObject({ balance: earned.guest + 1320 });
+    expect(await wallet(guest)).toMatchObject({ balance: earned.guest + done.earned });
+    expect(await wallet(host)).toMatchObject({ balance: earned.host + 1320 });
     // The partner's clear can be claimed again from the room: it pays nothing more.
-    const again = await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
-    expect(again.results).toMatchObject([{ room_id: current.room_id, status: "credited", receipt: { earned: 0, balance: earned.guest + 1320 } }]);
+    const again = await (await call("/v1/pollen/clear-claims", "POST", host, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
+    expect(again.results).toMatchObject([{ room_id: current.room_id, status: "credited", receipt: { earned: 0, balance: earned.host + 1320 } }]);
     // and says what the finish paid, so the partner's phone can show it; asking again changes nothing.
     const paid = [{ kind: "clear", level_id: "relay-isles", amount: 1200, boost_percent: 10, boost: 120, total: 1320 }];
     expect(again.results[0].receipt!.paid_clears).toEqual(paid);
-    const twice = await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
+    const twice = await (await call("/v1/pollen/clear-claims", "POST", host, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
     expect(twice.results[0].receipt).toMatchObject({ earned: 0, clears: [], paid_clears: paid });
-    expect(await wallet(guest)).toMatchObject({ balance: earned.guest + 1320 });
-    // Only the partner's own claim answers it: the host's own clear came with the turn, and a room clear
-    // the host claims says nothing the guest was paid.
-    const hostClaim = await (await call("/v1/pollen/clear-claims", "POST", host, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
-    expect(hostClaim.results[0].receipt).toMatchObject({ earned: 0 });
-    expect(hostClaim.results[0].receipt).not.toHaveProperty("paid_clears");
+    expect(await wallet(host)).toMatchObject({ balance: earned.host + 1320 });
+    // Only the partner's own claim answers it: the guest's own clear came with the turn, and a room clear
+    // the guest claims says nothing the host was paid.
+    const guestClaim = await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
+    expect(guestClaim.results[0].receipt).toMatchObject({ earned: 0 });
+    expect(guestClaim.results[0].receipt).not.toHaveProperty("paid_clears");
   });
   it("says a paid first clear only to the room that paid it", async () => {
     const host = await create(), guest = await create();
     const finished: string[] = [];
     for (let round = 0; round < 2; round++) {
       let current = await room(host, guest);
-      for (const [account, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [guest, secondA, undefined], [host, secondB, final]] as const)
+      for (const [account, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [host, secondA, undefined], [guest, secondB, final]] as const)
         current = (await turn(current, account, recording, checkpoint)).room;
       finished.push(current.room_id);
     }
-    const ask = async (roomId: string) => (await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: roomId }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>()).results[0].receipt!;
+    const ask = async (roomId: string) => (await (await call("/v1/pollen/clear-claims", "POST", host, { schema_version: 1, claims: [{ room_id: roomId }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>()).results[0].receipt!;
     expect((await ask(finished[0])).paid_clears).toEqual([{ kind: "clear", level_id: "relay-isles", amount: 1200, boost_percent: 0, boost: 0, total: 1200 }]);
     // The second room finished the same chapter after it was paid: nothing new, and nothing to show.
     expect(await ask(finished[1])).toMatchObject({ earned: 0, clears: [] });
@@ -261,7 +255,7 @@ describe("Pollen from turns", () => {
   it("recovers a partner's first clear the finishing turn could not pay, by that partner's own room claim", async () => {
     const host = await create(), guest = await create();
     let current = await room(host, guest);
-    for (const [account, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [guest, secondA, undefined]] as const) current = (await turn(current, account, recording, checkpoint)).room;
+    for (const [account, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [host, secondA, undefined]] as const) current = (await turn(current, account, recording, checkpoint)).room;
     const failing = { ...env, PLAYERS: new Proxy(env.PLAYERS, { get(target, name) {
       if (name !== "getByName") { const value = Reflect.get(target, name); return typeof value === "function" ? value.bind(target) : value; }
       return (id: string) => new Proxy(target.getByName(id), { get(stub, method) {
@@ -270,14 +264,14 @@ describe("Pollen from turns", () => {
         return typeof method !== "string" || typeof value !== "function" ? value : (...args: unknown[]) => (stub as unknown as Record<string, (...a: unknown[]) => unknown>)[method](...args);
       } });
     } }) } as unknown as Env;
-    const finish = await call(`/v2/rooms/${current.room_id}/turns`, "POST", host, turnBody(current, secondB, final), ON, ASK, failing);
+    const finish = await call(`/v2/rooms/${current.room_id}/turns`, "POST", guest, turnBody(current, secondB, final), ON, ASK, failing);
     expect(finish.status).toBe(200);
     expect(receipt(await finish.json<Reply>()).clears.map(line => line.kind)).toEqual(["clear"]);
-    const before = (await wallet(guest)).balance;
-    const claimed = await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
+    const before = (await wallet(host)).balance;
+    const claimed = await (await call("/v1/pollen/clear-claims", "POST", host, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
     expect(claimed.results).toMatchObject([{ status: "credited", receipt: { earned: 1200, clears: [{ kind: "clear", total: 1200 }] } }]);
-    expect((await wallet(guest)).balance).toBe(before + 1200);
-    const again = await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
+    expect((await wallet(host)).balance).toBe(before + 1200);
+    const again = await (await call("/v1/pollen/clear-claims", "POST", host, { schema_version: 1, claims: [{ room_id: current.room_id }] })).json<{ results: { status: string; receipt?: PollenReceipt }[] }>();
     expect(again.results[0].receipt!.earned).toBe(0);
   });
   it("pays a solo first clear the app claims once, and a paid chapter's only with Full Journey", async () => {

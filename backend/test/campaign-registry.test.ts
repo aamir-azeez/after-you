@@ -16,26 +16,24 @@ function enabled(overrides: Record<string, string> = {}): Env {
   return withConfig({ ...env, CAMPAIGN_CREATION_ENABLED: "true", CAMPAIGN_MUTATIONS_ENABLED: "true", ...overrides });
 }
 
-it("validates the shared content hashes and seven current rules against the existing chapter adapters", async () => {
+it("validates the shared story hash and the chapter pins against the kept chapter adapters", async () => {
   const { content_hash, ...body } = bundle.story;
   expect(await digest(canonicalJson(body))).toBe(content_hash);
   expect(content_hash).toBe("015ace9140afb2d67c9acd47506a8108dd838e98278a9ac479166290e45fef16");
-  const definition = await exactCampaignDefinition(bundle.definition,wanted);
-  expect(definition.definition_hash).toBe("41ae5d6498f3691774075508fe900bfc1fcc14e82be9035494097fed132fe1c1");
-  expect(definition.story).toEqual({ story_id:bundle.story.story_id, story_version:bundle.story.story_version, content_hash });
-  expect(definition.chapters.map(pin => pin.level_id)).toEqual(["first-steps","relay-isles","high-and-low","rolling-home","a-house-for-two","conservatory","long-way-home"]);
-  expect(definition.chapters.map(pin => pin.premium)).toEqual([false,false,false,true,true,true,true]);
-  for (const pin of definition.chapters) {
+  const pinned = fixture.definition, kept = await exactCampaignDefinition(pinned, fixture.active_view.campaign_key);
+  expect(kept.chapters.map(pin => pin.level_id)).toEqual(["high-and-low", "rolling-home"]);
+  for (const pin of kept.chapters) {
     const adapter = chapter(pin);
-    expect(pin.simulation_version).toBe(8);
-    expect(adapter.supported_simulation_versions).toContain(8);
+    expect(adapter.supported_simulation_versions).toContain(pin.simulation_version);
     expect(pin.premium).toBe(adapter.premium);
   }
-  expect(retainedCampaign(wanted)).toEqual(definition);
+  // The shipped Story definition pins chapter versions that no longer exist on the server.
+  await expect(exactCampaignDefinition(bundle.definition, wanted)).rejects.toMatchObject({ code: "unsupported_campaign_chapter" });
+  expect(retainedCampaign(wanted)).toEqual(bundle.definition);
   expect(advertisedCampaigns(enabled())).toEqual([]);
   const changed = retainedCampaign(wanted)!;
   changed.chapters[0].simulation_version = 99;
-  expect(retainedCampaign(wanted)).toEqual(definition);
+  expect(retainedCampaign(wanted)).toEqual(bundle.definition);
 });
 
 it("keeps retention available while production cannot advertise or admit Story", () => {

@@ -238,7 +238,7 @@ export function openBallProblem(props: Record<string, unknown>, prior: Record<st
 /**
  * Open turns acceptance: a first turn never finishes the stage, and may end at any time, its own part done or not
  * (owner, 2026-11-16), so no turn of an open stage is asked for source_ready; a later turn either closes the stage
- * (completed, its goal holding) or passes without it. Older rules keep physicalAccepted, which asks it of every turn.
+ * (completed, its goal holding) or passes without it.
  */
 export function openAccepted(r: ChapterRecording): boolean {
   return r.role === "a" ? !r.completed && r.outcome.objective_complete === false : r.outcome.objective_complete === r.completed;

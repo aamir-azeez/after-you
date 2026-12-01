@@ -17,12 +17,12 @@ const DAY = 86_400_000;
 beforeEach(() => { delete shared.CONFIG; });
 afterEach(async () => { delete shared.CONFIG; await reset(); });
 
-type Facts = { alarm: number | null; due: number | null; owned: boolean; held: number; stubs: number };
+type Facts = { alarm: number | null; due: number | null; owned: boolean; held: number; stubs: number; runs: number };
 const facts = (room: Room) => runInDurableObject(room, async (_, ctx): Promise<Facts> => {
   const alarm = await ctx.storage.getAlarm();
   const rows = ctx.storage.sql.exec<{ data: string }>("SELECT data FROM turns").toArray();
   const stub = (data: string) => Object.keys(JSON.parse(data)).length === 1;
-  return { alarm, due: replayExpiryDue(ctx.storage), owned: notificationAlarmOwned(ctx.storage, "RoomV2", alarm), held: rows.filter(row => !stub(row.data)).length, stubs: rows.filter(row => stub(row.data)).length };
+  return { alarm, due: replayExpiryDue(ctx.storage), owned: notificationAlarmOwned(ctx.storage, "RoomV2", alarm), held: rows.filter(row => !stub(row.data)).length, stubs: rows.filter(row => stub(row.data)).length, runs: rows.filter(row => "packed" in JSON.parse(row.data)).length };
 });
 /** Moves the clock to run out now, keeping the alarm's marker in step, as time passing would. */
 const runOut = (room: Room) => runInDurableObject(room, async (_, ctx) => {
@@ -73,8 +73,10 @@ describe("the replay time limit", () => {
     expect(rows.room.written).toBeLessThan(80);
     expect(rows.room.read).toBeLessThan(600);
     const after = await facts(room);
-    expect(after).toMatchObject({ alarm: null, due: null, owned: true, held: 0 });
-    expect(after.stubs).toBeGreaterThan(0);
+    // An open turns room keeps each turn as its fingerprint (no runs); only the last closing turn, kept in full until the partner acknowledges it, still carries them.
+    expect(after).toMatchObject({ alarm: null, due: null, owned: true });
+    expect(after.runs).toBeLessThanOrEqual(1);
+    expect(after.stubs + after.held).toBe(12);
     // Listing, times and hashes stay; the room now reads as finished with its replays gone.
     const relisted = value(await room.lobbySnapshot(HOST)) as { room_id: string; created_at: string; updated_at: string };
     expect([relisted.room_id, relisted.created_at, relisted.updated_at]).toEqual([listed.room_id, listed.created_at, listed.updated_at]);

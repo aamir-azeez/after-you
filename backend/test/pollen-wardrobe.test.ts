@@ -1,7 +1,7 @@
 import { encodeProof } from "../src/leaderboards/proofs";
 import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import { creditClear, noteFullJourney } from "../src/pollen/wallet";
@@ -17,8 +17,12 @@ import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
 import { CHAPTERS } from "../src/v2/chapters";
 import { POLLEN_EARNED_TABLES } from "../src/storage-schema";
 import { countingEnv } from "./meter";
+import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
 import manifest from "../../game/tests/fixtures/golden/chapter_manifest.json";
 import { POLLEN_CLIENT, PRE_SHOP_CLIENT, withConfig } from "./config";
+
+// Every developer best is unset, so a passed run waits for a person; these boards need runs that rank on their own.
+vi.mock("../src/leaderboards/developer-bests", () => ({ DEVELOPER_BESTS: { "relay-isles@3": 400, "first-steps@2": 400 } }));
 
 // The wardrobe without the shop (POLLEN_WARDROBE), the shop on top of it (POLLEN_SHOP), and earned
 // items reaching a player: board rewards through the replay job, and Every Hard. Synthetic identities only.
@@ -32,9 +36,10 @@ const WARDROBE = { ...BASE, features: ["POLLEN_EARN", "POLLEN_WARDROBE"] };
 const SHOP = { ...BASE, features: ["POLLEN_EARN", "POLLEN_WARDROBE", "POLLEN_SHOP"] };
 const SHOP_NO_WARDROBE = { ...BASE, features: ["POLLEN_EARN", "POLLEN_SHOP"] };
 const WARDROBE_NO_EARN = { ...BASE, features: ["POLLEN_WARDROBE", "POLLEN_SHOP"] };
-const BOARDS_WARDROBE = { ...BASE, features: ["LEADERBOARDS", "POLLEN_EARN", "POLLEN_WARDROBE"] };
+const BOARDS_WARDROBE = { ...BASE, FIRST_STEPS_V2_CHAPTER_ENABLED: "true", features: ["LEADERBOARDS", "POLLEN_EARN", "POLLEN_WARDROBE"] };
 const BOARDS_ONLY = { ...BASE, features: ["LEADERBOARDS", "POLLEN_EARN"] };
-const RELAY_BOARD = "relay-isles@2";
+const RELAY_BOARD = "relay-isles@3";
+const RELAY_CHAPTER = CHAPTERS.find(row => boardKey(row.adapter.key) === RELAY_BOARD)!.adapter.key;
 const DAY = 86_400_000;
 let address = 0;
 
@@ -149,10 +154,10 @@ describe("the wardrobe without the shop", () => {
     expect((await giveBoardItems(host, ["gold_leaf"], 1)).ok).toBe(true);
     const LOOKS = { ...BASE, features: ["POLLEN_EARN", "POLLEN_WARDROBE", "POLLEN_LOOKS"] };
     expect((await call("/v1/pollen/equip", "POST", host, equipBody({ leaf: "gold_leaf" }), LOOKS)).status).toBe(200);
-    const made = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), level_id: "relay-isles", level_version: 2, definition_hash: CHAPTERS[0].adapter.key.definition_hash }, LOOKS, { "X-AfterYou-Looks": "1" });
+    const made = await call("/v2/rooms", "POST", host, { ...RELAY_KEY, idempotency_key: crypto.randomUUID() }, LOOKS, { "X-AfterYou-Looks": "1" });
     expect(made.status).toBe(200);
     const room = await made.json<{ invite_code: string; room_id: string }>();
-    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }, LOOKS, { "X-AfterYou-Looks": "1" })).status).toBe(200);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }, LOOKS, { "X-AfterYou-Looks": "1" })).status).toBe(200);
     const seen = await call(`/v2/rooms/${room.room_id}`, "GET", guest, undefined, LOOKS, { "X-AfterYou-Looks": "1" });
     expect(await seen.json()).toMatchObject({ partner_look: { leaf: "gold_leaf" } });
   });
@@ -224,7 +229,7 @@ describe("board rewards reaching a player", () => {
   let serial = 0;
   async function rank(members: [string, string], ticks: number, finished_ms = 1000 + ++serial): Promise<LeaderboardRun> {
     const run: LeaderboardRun = { schema_version: 1, board: RELAY_BOARD, entry_id: await entryId(`room${++serial}`.padEnd(22, "z"), 0), pair_key: await pairKey(...members), members, ticks,
-      finished_at: new Date(finished_ms).toISOString(), finished_ms, chapter: { ...CHAPTERS[0].adapter.key }, simulation_version: 8, proof: await encodeProof({ stage_index: 2, marker: serial } as never) };
+      finished_at: new Date(finished_ms).toISOString(), finished_ms, chapter: { ...RELAY_CHAPTER }, simulation_version: 8, proof: await encodeProof({ stage_index: 2, marker: serial } as never) };
     await board().submit(RELAY_BOARD, run);
     await board().standings(RELAY_BOARD, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
     const work = await board().pendingWork();
@@ -291,7 +296,7 @@ describe("board rewards reaching a player", () => {
   });
   it("applies every board's verdicts first, then delivers in one pass with one budget, and a slow Player holds up nobody", async () => {
     const relay = [await create(), await create()], steps = [await create(), await create()];
-    const firstSteps = CHAPTERS.find(row => boardKey(row.adapter.key) === "first-steps@1")!.adapter.key;
+    const firstSteps = CHAPTERS.find(row => boardKey(row.adapter.key) === "first-steps@2")!.adapter.key;
     async function checked(key: string, chapter: typeof firstSteps, members: Account[], ticks: number) {
       const stub = env.LEADERBOARD_BOARDS.getByName(key);
       const run: LeaderboardRun = { schema_version: 1, board: key, entry_id: await entryId(`room${++serial}`.padEnd(22, "z"), 0), pair_key: await pairKey(members[0].player_id, members[1].player_id),
@@ -301,7 +306,7 @@ describe("board rewards reaching a player", () => {
       const proof = (await stub.pendingWork()).replay.find(item => item.entry_id === run.entry_id)!;
       return { board: key, entry_id: run.entry_id, proof_hash: proof.proof_hash, valid: true, measured_ticks: ticks, reason: "" };
     }
-    const verdicts = [await checked(RELAY_BOARD, CHAPTERS[0].adapter.key, relay, 600), await checked("first-steps@1", firstSteps, steps, 420)];
+    const verdicts = [await checked(RELAY_BOARD, RELAY_CHAPTER, relay, 600), await checked("first-steps@2", firstSteps, steps, 420)];
     // The first relay player's Player answers long after the delivery time limit.
     const slowId = relay[0].player_id;
     const slowPlayers = new Proxy(env.PLAYERS, { get(target, key) {
@@ -342,7 +347,7 @@ describe("board rewards reaching a player", () => {
     expect(await giveBoardItems(player, ["top_ten_ribbon"], 30)).toMatchObject({ ok: true, value: { changed: true } });
     expect(await items(player)).toEqual(["top_ten_ribbon"]);
     // A second board's Gold leaf stays when this board's goes.
-    expect((await giveBoardItems(player, ["gold_leaf"], 1, "first-steps@1")).ok).toBe(true);
+    expect((await giveBoardItems(player, ["gold_leaf"], 1, "first-steps@2")).ok).toBe(true);
     expect((await giveBoardItems(player, [], 40)).ok).toBe(true);
     expect(await items(player)).toEqual(["gold_leaf"]);
     for (const bad of [[["daisy"], 50], [["gold_leaf", "gold_leaf"], 50], [["gold_leaf"], 0]] as [string[], number][]) {

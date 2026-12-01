@@ -4,12 +4,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { digest } from "../src/protocol";
 import { partnerBlocks } from "../src/safety";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY, JOIN_VERSIONS } from "./relay-chain";
+import { withConfig } from "./config";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 let address = 0;
 function blockTestCall(path: string, method = "GET", account?: Account, body?: unknown, extra: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   Object.assign(configured, extra);
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.4." + (++address % 250),
@@ -19,9 +20,9 @@ function blockTestCall(path: string, method = "GET", account?: Account, body?: u
 const call = blockTestCall;
 const identity = async () => (await call("/v1/identity", "POST", undefined, {})).json<Account>();
 async function pair(host: Account, guest: Account, v2: boolean): Promise<string> {
-  const made = await call(v2 ? "/v2/rooms" : "/v1/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...(v2 ? { level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH } : {}) });
+  const made = await call(v2 ? "/v2/rooms" : "/v1/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...(v2 ? { ...RELAY_KEY } : {}) });
   const room = await made.json<{ room_id: string; invite_code: string }>();
-  expect((await call(v2 ? "/v2/rooms/join" : "/v1/rooms/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+  expect((await call(v2 ? "/v2/rooms/join" : "/v1/rooms/join", "POST", guest, { invite_code: room.invite_code, ...(v2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
   return room.room_id;
 }
 async function block(owner: Account, peer: Account): Promise<void> {

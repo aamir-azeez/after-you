@@ -2,24 +2,23 @@ import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { digest, type Outcome } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
-import { rollingHome } from "../src/v2/protocol-cooperative";
+import { type Outcome } from "../src/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { TURN_TRIES } from "../src/v2/turn-tries";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
-import weightA from "../../game/tests/fixtures/cooperative/weight-of-a-friend-a.json";
+import weightA from "../../game/tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-a.json";
+import weightC from "../../game/tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-c.json";
+import weightEnd from "../../game/tests/fixtures/cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json";
+import { openStages } from "./open-chain";
+import { grantFullJourney } from "./full-journey";
 import { withConfig } from "./config";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Tries = { schema_version: 1; tries: Record<string, number> };
-const key = () => crypto.randomUUID(), CODE = "SYNTHETIC-TRIES-TESTER", LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
+const [weight] = await openStages(rollingHomeV2.initial(), [[weightA, weightC, weightEnd]]);
+const key = () => crypto.randomUUID(), LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
 const ASK = { "X-AfterYou-Turn-Tries": "1" };
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Record<string, string> = {}, headers: Record<string, string> = {}): Promise<Response> {
@@ -40,9 +39,9 @@ async function submit(room: RoomSnapshotV2, account: Account, recording: unknown
 }
 async function joined(): Promise<{ host: Account; guest: Account; room: RoomSnapshotV2 }> {
   const host = await create(), guest = await create();
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
   expect(made.status).toBe(200);
-  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }); expect(join.status).toBe(200);
+  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(join.status).toBe(200);
   return { host, guest, room: await join.json<RoomSnapshotV2>() };
 }
 const tries = async (roomId: string, account: Account) => call(`/v2/rooms/${roomId}/tries`, "GET", account);
@@ -61,11 +60,11 @@ describe("turn try counts", () => {
   it("travel beside each turn, keyed by recording hash, without touching the recording or the room", async () => {
     const { host, guest, room } = await joined();
     let current = await submit(room, host, firstA, 3);
-    expect(current.recording_a).toEqual(firstA);
+    expect(current.recording_a).toMatchObject({ recording_hash: firstA.recording_hash });
     expect(Object.keys(current)).not.toContain("tries");
     current = await submit(current, guest, firstB, 1, middle);
-    current = await submit(current, guest, secondA);
-    current = await submit(current, host, secondB, 999, final);
+    current = await submit(current, host, secondA);
+    current = await submit(current, guest, secondB, 999, final);
     expect(current.active_role).toBe("complete");
     for (const member of [host, guest]) {
       const read = await tries(room.room_id, member); expect(read.status).toBe(200);
@@ -73,7 +72,7 @@ describe("turn try counts", () => {
     }
     const pair = await (await call(`/v2/rooms/${room.room_id}/pairs/p0-0`, "GET", host)).json<Record<string, unknown>>();
     expect(Object.keys(pair).sort()).toEqual(["a", "b", "branch", "checkpoint", "pair_id", "stage_index"]);
-    expect(pair.a).toEqual(firstA);
+    expect(pair.a).toMatchObject({ recording_hash: firstA.recording_hash });
   });
 
   it("are accepted, and a body without one is unchanged", async () => {
@@ -122,8 +121,8 @@ describe("turn try counts", () => {
     const { host, guest, room } = await joined();
     let current = await submit(room, host, firstA, 2);
     current = await submit(current, guest, firstB, 3, middle);
-    current = await submit(current, guest, secondA, 4);
-    current = await submit(current, host, secondB, 5, final);
+    current = await submit(current, host, secondA, 4);
+    current = await submit(current, guest, secondB, 5, final);
     for (const member of [host, guest]) {
       const offer = await (await call(`/v2/rooms/${room.room_id}/replay-transfer`, "GET", member)).json<{ manifest: { epoch: number; archive_hash: string } }>();
       expect((await call(`/v2/rooms/${room.room_id}/replay-transfer/ack`, "POST", member, { schema_version: 1, epoch: offer.manifest.epoch, archive_hash: offer.manifest.archive_hash })).status).toBe(200);
@@ -139,8 +138,8 @@ describe("turn try counts", () => {
     const { host, guest, room } = await joined();
     let current = await submit(room, host, firstA, 2);
     current = await submit(current, guest, firstB, undefined, middle);
-    current = await submit(current, guest, secondA, 8);
-    current = await submit(current, host, secondB, undefined, final);
+    current = await submit(current, host, secondA, 8);
+    current = await submit(current, guest, secondB, undefined, final);
     const keeps = { "X-AfterYou-History": "1" };
     const listed = async (member: Account) => (await (await call(`/v2/rooms/${room.room_id}/history`, "GET", member, undefined, {}, keeps)).json<{ attempts: { link: string; state: string }[] }>()).attempts;
     await listed(host); const link = (await listed(guest))[0].link;
@@ -177,14 +176,15 @@ describe("turn try counts", () => {
 
   it("pass the premium turn's own field check", async () => {
     const host = await create(), guest = await create();
-    expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code: CODE }, { TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + CODE) })).status).toBe(200);
-    const made = await call("/v2/rooms", "POST", host, { ...rollingHome.key, idempotency_key: key() }); expect(made.status).toBe(200);
-    const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: [2, 4, 5, 6] });
+    await grantFullJourney(host);
+    const RH = { ROLLING_HOME_V2_CHAPTER_ENABLED: "true" };
+    const made = await call("/v2/rooms", "POST", host, { ...rollingHomeV2.key, idempotency_key: key() }, RH); expect(made.status).toBe(200);
+    const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, RH);
     const room = await join.json<RoomSnapshotV2>();
-    const refused = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weightA, { tries: 2, other: 1 }));
+    const refused = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weight.a, { tries: 2, other: 1 }), RH);
     expect(refused.status).toBe(400); expect(await errorCode(refused)).toBe("unexpected_fields");
-    const sent = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weightA, { tries: 2 }));
+    const sent = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, weight.a, { tries: 2 }), RH);
     expect(sent.status).toBe(200);
-    expect(await (await tries(room.room_id, guest)).json<Tries>()).toEqual({ schema_version: 1, tries: { [weightA.recording_hash]: 2 } });
+    expect(await (await tries(room.room_id, guest)).json<Tries>()).toEqual({ schema_version: 1, tries: { [weight.a.recording_hash]: 2 } });
   });
 });

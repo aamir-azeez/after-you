@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { MAX_ROOM_V2_ARCHIVE_BYTES, type RoomV2Archive } from "../src/v2/snapshot";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
+/** A turn as the room answers a read that did not ask for packed bytes. */
+const shown = ({ packed: _packed, ...rest }: Record<string, unknown>) => rest;
 
 const host = "A".repeat(22), guest = "B".repeat(22), roomId = "c".repeat(22), sourceCommit = "d".repeat(40), invite = "E".repeat(20);
 const room = () => env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
@@ -18,14 +18,14 @@ function unwrap<T>(result: Outcome<T>): T { if (!result.ok) throw new Error(resu
 async function exported(stub: Stub): Promise<string> { return unwrap(await stub.exportSnapshot(sourceCommit)); }
 async function encoded(archive: RoomV2Archive): Promise<string> { archive.checksum.value = await digest(canonicalJson(archive.payload)); return canonicalJson(archive); }
 const parsed = (value: string): RoomV2Archive => JSON.parse(value) as RoomV2Archive;
-async function begin() { const stub = room(); unwrap(await stub.initialize(roomId, host, invite)); const state = unwrap(await stub.join(guest, invite)); return { stub, state }; }
+async function begin() { const stub = room(); unwrap(await stub.initialize(roomId, host, invite, RELAY_KEY)); const state = unwrap(await stub.join(guest, invite, JOIN_VERSIONS)); return { stub, state }; }
 async function submit(stub: Stub, state: RoomSnapshotV2, owner: string, recording: unknown, checkpoint?: unknown): Promise<MutationV2> {
   return unwrap(await stub.commit(owner, { base_revision: state.revision, branch: state.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) }));
 }
 async function completed() {
   const { stub, state } = await begin();
   const a = await submit(stub, state, host, firstA), b = await submit(stub, a.room, guest, firstB, middle);
-  const c = await submit(stub, b.room, guest, secondA), d = await submit(stub, c.room, host, secondB, final);
+  const c = await submit(stub, b.room, host, secondA), d = await submit(stub, c.room, guest, secondB, final);
   return { stub, state: d.room, receipts: [a.receipt, b.receipt, c.receipt, d.receipt] };
 }
 afterEach(async () => { await reset(); });
@@ -37,8 +37,8 @@ describe("RoomV2 binding-only portable archives", () => {
       state = unwrap(await stub.fork(host, { base_revision: state.revision, branch: state.branch, stage_index: 0, idempotency_key: crypto.randomUUID() })).room;
       state = (await submit(stub, state, host, firstA)).room;
       state = (await submit(stub, state, guest, firstB, middle)).room;
-      state = (await submit(stub, state, guest, secondA)).room;
-      state = (await submit(stub, state, host, secondB, final)).room;
+      state = (await submit(stub, state, host, secondA)).room;
+      state = (await submit(stub, state, guest, secondB, final)).room;
     }
     const serialized = await exported(stub), archive = parsed(serialized), target = room();
     for (const name of ["turns", "pairs", "operations"]) {
@@ -48,7 +48,7 @@ describe("RoomV2 binding-only portable archives", () => {
     }
     expect(await target.restoreSnapshot(serialized, roomId)).toMatchObject({ ok: true });
     expect(parsed(await exported(target)).payload.tables).toEqual(archive.payload.tables);
-    expect(unwrap(await target.snapshot(host))).toEqual(state);
+    expect(unwrap(await target.snapshot(guest))).toEqual(state);
   });
   it("restores both pairs, retained receipt retries and exact raw row bytes across eviction", async () => {
     const { stub, state, receipts } = await completed();
@@ -65,36 +65,36 @@ describe("RoomV2 binding-only portable archives", () => {
     await evictDurableObject(target);
     const restored = parsed(await exported(target));
     expect(restored.payload.tables).toEqual(original.payload.tables);
-    expect(unwrap(await target.snapshot(host))).toEqual(state);
-    expect(unwrap(await target.pairRecording(guest, "p0-0"))).toMatchObject({ a: firstA, b: firstB, checkpoint: middle });
-    expect(unwrap(await target.operation(host, receipts[0].idempotency_key))).toEqual({ receipt: receipts[0], room: state });
+    expect(unwrap(await target.snapshot(guest))).toEqual(state);
+    expect(unwrap(await target.pairRecording(guest, "p0-0"))).toMatchObject({ a: shown(firstA), b: shown(firstB), checkpoint: middle });
+    expect(unwrap(await target.operation(host, receipts[0].idempotency_key))).toEqual({ receipt: receipts[0], room: unwrap(await target.snapshot(host)) });
   });
   it("keeps historical pairs and fork receipts when a stage is replaced", async () => {
     const { stub, state, receipts } = await completed();
     const fork = unwrap(await stub.fork(host, { base_revision: state.revision, branch: state.branch, stage_index: 1, idempotency_key: crypto.randomUUID() }));
-    const a = await submit(stub, fork.room, guest, secondA), b = await submit(stub, a.room, host, secondB, final);
+    const a = await submit(stub, fork.room, host, secondA), b = await submit(stub, a.room, guest, secondB, final);
     const target = room(); expect(await target.restoreSnapshot(await exported(stub), roomId)).toMatchObject({ ok: true });
-    expect(unwrap(await target.snapshot(host))).toEqual(b.room);
+    expect(unwrap(await target.snapshot(guest))).toEqual(b.room);
     expect(unwrap(await target.collection(host)).pairs).toHaveLength(3);
-    expect(unwrap(await target.operation(host, receipts[3].idempotency_key)).receipt).toEqual(receipts[3]);
+    expect(unwrap(await target.operation(guest, receipts[3].idempotency_key)).receipt).toEqual(receipts[3]);
     expect(unwrap(await target.operation(host, fork.receipt.idempotency_key)).receipt).toEqual(fork.receipt);
     const reset = unwrap(await target.fork(guest, { base_revision: b.room.revision, branch: b.room.branch, stage_index: 0, idempotency_key: crypto.randomUUID() }));
     const emptyAttemptTarget = room(); expect(await emptyAttemptTarget.restoreSnapshot(await exported(target), roomId)).toMatchObject({ ok: true });
     expect(unwrap(await emptyAttemptTarget.snapshot(guest))).toEqual(reset.room);
   });
   it("retains a host contribution made before the guest joined", async () => {
-    const source = room(), state = unwrap(await source.initialize(roomId, host, invite));
+    const source = room(), state = unwrap(await source.initialize(roomId, host, invite, RELAY_KEY));
     const a = await submit(source, state, host, firstA), target = room();
     expect(await target.restoreSnapshot(await exported(source), roomId)).toMatchObject({ ok: true });
     expect(unwrap(await target.snapshot(host))).toEqual(a.room);
-    expect(unwrap(await target.join(guest, invite))).toMatchObject({ active_role: "b", recording_a: firstA });
+    expect(unwrap(await target.join(guest, invite, JOIN_VERSIONS))).toMatchObject({ active_role: "b", recording_a: shown(firstA) });
   });
   it("preserves empty and deleted states without resurrecting a room", async () => {
     const empty = room(), emptyTarget = room();
     expect(await emptyTarget.restoreSnapshot(await exported(empty), null)).toMatchObject({ ok: true });
     const { stub } = await begin(); expect(await stub.eraseForPlayer(host)).toMatchObject({ ok: true });
     const target = room(); expect(await target.restoreSnapshot(await exported(stub), null)).toMatchObject({ ok: true });
-    expect(await target.initialize(roomId, host, invite)).toMatchObject({ ok: false, code: "room_deleted" });
+    expect(await target.initialize(roomId, host, invite, RELAY_KEY)).toMatchObject({ ok: false, code: "room_deleted" });
   });
   it("rejects a hidden current-branch A instead of restoring a duplicate-insert trap", async () => {
     const { stub, state } = await begin(); await submit(stub, state, host, firstA);
@@ -116,7 +116,7 @@ describe("RoomV2 binding-only portable archives", () => {
   });
   it("never overwrites a room initialized while archive validation is awaiting hashes", async () => {
     const { stub } = await completed(), archive = await exported(stub), target = room();
-    const [restored, initialized] = await Promise.all([target.restoreSnapshot(archive, roomId), target.initialize("z".repeat(22), guest, invite)]);
+    const [restored, initialized] = await Promise.all([target.restoreSnapshot(archive, roomId), target.initialize("z".repeat(22), guest, invite, RELAY_KEY)]);
     const state = unwrap(await target.snapshot(guest));
     if (restored.ok) { expect(initialized).toMatchObject({ ok: false }); expect(state).toMatchObject({ room_id: roomId, revision: 5, stage_index: 2 }); }
     else { expect(restored.code).toBe("snapshot_target_not_empty"); expect(initialized.ok).toBe(true); expect(state).toMatchObject({ room_id: "z".repeat(22), revision: 0, guest_id: null }); expect(unwrap(await target.collection(guest)).pairs).toEqual([]); }

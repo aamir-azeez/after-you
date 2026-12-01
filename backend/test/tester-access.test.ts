@@ -6,8 +6,8 @@ import { canonicalJson, digest, randomToken, LEVEL_IDS, type Outcome } from "../
 import { TESTER_CODE_DOMAIN } from "../src/tester-access";
 import { entitlement } from "../src/entitlement";
 import { validateSnapshot } from "../src/snapshot";
-import { RELAY_KEY } from "../src/v2/chapters";
-import firstSteps from "../../game/tests/fixtures/first_steps/definition.json";
+import { RELAY_KEY } from "./relay-chain";
+import { firstStepsV2 } from "../src/v2/protocol-journey";
 import { withConfig } from "./config";
 
 // Synthetic fixture only, unrelated to any configured code or secret.
@@ -146,13 +146,13 @@ describe("tester grant portable Player archives", () => {
       await expect(validateSnapshot(canonicalJson(modified), "Player", a.player_id)).rejects.toThrow("unsupported_tester_grant");
     }
   });
-  it("retains each exact older grantless format and supports chapter intent beside a new grant", async () => {
+  it("exports format 1 without a grant, 3 with a chapter intent, and 4 beside a new grant", async () => {
     const a = await account(), player = env.PLAYERS.getByName(a.player_id);
     const output = async () => JSON.parse(value(await player.exportSnapshot(COMMIT))).payload;
     expect((await output()).format_version).toBe(1);
     const link = { api_version: 2 as const, room_id: randomToken(16), invite_code: "A".repeat(20), host: true };
-    expect((await player.reserveChapterRoom(crypto.randomUUID(), link, RELAY_KEY)).ok).toBe(true); expect((await output()).format_version).toBe(2);
-    const key = { level_id: "first-steps", level_version: 1, definition_hash: await digest(canonicalJson(firstSteps)) };
+    expect((await player.reserveChapterRoom(crypto.randomUUID(), link, RELAY_KEY)).ok).toBe(true); expect((await output()).format_version).toBe(3);
+    const key = firstStepsV2.key;
     expect((await player.reserveChapterRoom(crypto.randomUUID(), { ...link, room_id: randomToken(16) }, key)).ok).toBe(true); expect((await output()).format_version).toBe(3);
     const before = await output(); await redeem(a); const after = await output(); expect(after.format_version).toBe(4); expect(after.tables.slice(1)).toEqual(before.tables.slice(1));
     await expect(validateSnapshot(value(await player.exportSnapshot(COMMIT)), "Player", a.player_id)).resolves.toBeDefined();

@@ -5,12 +5,6 @@ import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/par
 import { replaySplits, runProgress, validSplits } from "../src/duels/ticks";
 import { claimSeats, newPublicDuel, publicWaitingSlot } from "../src/duels/public";
 import { encodeBlob } from "../src/blob-codec";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 import type { CheckpointV2, RecordingV2 } from "../src/v2/protocol";
 import { price } from "../src/pollen/earn";
 import { duelPremium, validDuelLink } from "../src/duels/room-link";
@@ -19,17 +13,17 @@ import { isoWeek } from "../src/pollen/week";
 
 // Synthetic ids only.
 const [A1, A2, B1, B2, X] = ["a1".padEnd(22, "a"), "a2".padEnd(22, "a"), "b1".padEnd(22, "b"), "b2".padEnd(22, "b"), "xx".padEnd(22, "x")];
-const CHAPTER = { level_id: "relay-isles", level_version: 2, definition_hash: "f".repeat(64) };
+const CHAPTER = { level_id: "relay-isles", level_version: 3, definition_hash: "f".repeat(64) };
 const T0 = 1_800_000_000_000;
 /** A turn's note with duel run checks on (DUEL_RUN_CHECKS), as most of these cases are; "duel run checks off" below passes false. */
 const progress = (duel: Duel, note: ProgressNote, now: number) => progressWith(duel, note, now, true);
 
 function friend(now = T0): Duel {
-  return newFriendDuel({ duel_id: "d".repeat(32), board: "relay-isles@2", chapter: CHAPTER, steps: 4, starter: A1,
+  return newFriendDuel({ duel_id: "d".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, starter: A1,
     a: blankSide([A1, A2], "pa"), b: blankSide([B1, B2], "pb"), known: [knownKey(A1, B1)] }, now);
 }
 function ghost(ticks = 1000, now = T0, source: "board" | "developer" = "board"): Duel {
-  return newGhostRace({ duel_id: "g".repeat(32), board: "relay-isles@2", chapter: CHAPTER, steps: 4, starter: A1, a: blankSide([A1, A2], "pa"),
+  return newGhostRace({ duel_id: "g".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, starter: A1, a: blankSide([A1, A2], "pa"),
     ghost: source === "board" ? { source, entry_id: "e".repeat(32), rank: 1, ticks, names: null } : { source, entry_id: null, rank: null, ticks, names: null } }, now);
 }
 function note(room: string, revision: number, ticks: number, complete = false, steps = complete ? 4 : 1, at = T0 + revision * 1000): ProgressNote {
@@ -242,7 +236,7 @@ describe("duel state machine", () => {
   });
 
   it("let a public seat beside an ask agree even before entering its room, ending the duel for both seats", () => {
-    const duel = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@2", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
+    const duel = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
     claimSeats(duel, { players: [A2], as: "alone", seat: 1, labels: [null], avoid: [], known: [] }, T0 + 1);
     claimSeats(duel, { players: [B1, B2], as: "party", seat: null, labels: [null, null], avoid: [], known: [] }, T0 + 2);
     duel.public!.seats[0].entered = true;
@@ -327,12 +321,12 @@ describe("duel state machine", () => {
 
   it("a full pointer list drops pointers to settled duels before open ones", () => {
     const state = blankParty();
-    const refs = Array.from({ length: MAX_MEMBER_DUELS }, (_, index) => ({ duel_id: "d" + index, board: "relay-isles@2", at: T0 + index }));
+    const refs = Array.from({ length: MAX_MEMBER_DUELS }, (_, index) => ({ duel_id: "d" + index, board: "relay-isles@3", at: T0 + index }));
     expect(applyParty(state, A1, { kind: "add_duels", refs }, T0).ok).toBe(true);
-    applyParty(state, A1, { kind: "add_duels", refs: [{ duel_id: "new", board: "relay-isles@2", at: T0 + 99 }], final: ["d5", "d9"] }, T0);
+    applyParty(state, A1, { kind: "add_duels", refs: [{ duel_id: "new", board: "relay-isles@3", at: T0 + 99 }], final: ["d5", "d9"] }, T0);
     expect(state.duels.map(ref => ref.duel_id)).toEqual([...refs.map(ref => ref.duel_id).filter(id => id !== "d5"), "new"]);
     // Without a known settled one, the oldest goes, as before.
-    applyParty(state, A1, { kind: "add_duels", refs: [{ duel_id: "newer", board: "relay-isles@2", at: T0 + 100 }] }, T0);
+    applyParty(state, A1, { kind: "add_duels", refs: [{ duel_id: "newer", board: "relay-isles@3", at: T0 + 100 }] }, T0);
     expect(state.duels[0].duel_id).toBe("d1");
     expect(state.duels).toHaveLength(MAX_MEMBER_DUELS);
   });
@@ -474,7 +468,7 @@ describe("duel splits", () => {
 });
 
 describe("public waiting seat", () => {
-  const post = (players: string[]) => newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@2", chapter: CHAPTER, steps: 4, players, labels: players.map(() => null), known: [] }, T0);
+  const post = (players: string[]) => newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players, labels: players.map(() => null), known: [] }, T0);
   /** `host` opens their side's room and plays its first turn before anyone else is in it: the room names no turn. */
   const firstTurn = (duel: Duel, host: string, room: string, at = T0 + 10) => {
     expect(claimRoom(duel, host, { room_id: room, invite_code: "i" + room }, at).ok).toBe(true);
@@ -519,23 +513,21 @@ describe("public waiting seat", () => {
 
 describe("duel time", () => {
   const stages = 2;
-  // The fixtures were recorded with forgiving catches on; a duel's room takes only unassisted turns, so the time reads them with it off.
-  type Turn = { catch_assistance: boolean };
-  type Link = { proof: { a: Turn; b: Turn; checkpoint?: Link; previous_checkpoint?: Link } };
-  const unassisted = (checkpoint: unknown): CheckpointV2 => {
-    const plain = structuredClone(checkpoint) as CheckpointV2 & Link;
-    for (let link: Link | undefined = plain; link?.proof?.a; link = link.proof.checkpoint ?? link.proof.previous_checkpoint) { link.proof.a.catch_assistance = false; link.proof.b.catch_assistance = false; }
-    return plain;
-  };
-  const plainA = { ...secondA, catch_assistance: false } as unknown as RecordingV2;
+  // A run as a phone posts it: each stage's checkpoint nests that stage's turns (leaderboards/run.ts walkRun), here two a stage.
+  const turn = (duration_ticks: number, catch_assistance = false) => ({ duration_ticks, catch_assistance, simulation_version: 20 });
+  const link = (stage_index: number, turns: ReturnType<typeof turn>[], checkpoint: unknown) => ({ stage_index, proof: { checkpoint, turns } }) as unknown as CheckpointV2;
+  const [first, second, third, fourth] = [130, 466, 119, 425];
+  const start = { stage_index: 0 } as unknown as CheckpointV2;
+  const middle = link(1, [turn(first), turn(second)], start), final = link(2, [turn(third), turn(fourth)], middle);
+  const assisted = link(2, [turn(third, true), turn(fourth)], middle);
+  const plainA = { ...turn(third), role: "a" } as unknown as RecordingV2;
 
   it("counts every turn on the branch, with the pending first turn of the stage under way", () => {
-    const whole = runProgress(unassisted(final), stages)!;
-    const [a1, b1, a2, b2] = [firstA, firstB, secondA, secondB].map(turn => turn.duration_ticks);
-    expect(whole).toEqual({ steps: 4, ticks: a1 + b1 + a2 + b2, complete: true, splits: [a1, a1 + b1, a1 + b1 + a2, a1 + b1 + a2 + b2] });
-    const half = runProgress(unassisted(middle), stages, plainA)!;
-    expect(half).toEqual({ steps: 3, ticks: a1 + b1 + a2, complete: false, splits: [a1, a1 + b1, a1 + b1 + a2] });
-    expect(runProgress(unassisted(middle), stages)).toEqual({ steps: 2, ticks: a1 + b1, complete: false, splits: [a1, a1 + b1] });
+    const whole = runProgress(final, stages)!;
+    expect(whole).toEqual({ steps: 4, ticks: first + second + third + fourth, complete: true, splits: [first, first + second, first + second + third, first + second + third + fourth] });
+    const half = runProgress(middle, stages, plainA)!;
+    expect(half).toEqual({ steps: 3, ticks: first + second + third, complete: false, splits: [first, first + second, first + second + third] });
+    expect(runProgress(middle, stages)).toEqual({ steps: 2, ticks: first + second, complete: false, splits: [first, first + second] });
   });
 
   it("checks splits as one rising whole total per step that ends at the time", () => {
@@ -545,32 +537,32 @@ describe("duel time", () => {
   });
 
   it("reads a kept replay's splits only for the ghost's own whole run", async () => {
-    const run = unassisted(final), bytes = new TextEncoder().encode(JSON.stringify(run)), body = await encodeBlob(bytes);
+    const run = final, bytes = new TextEncoder().encode(JSON.stringify(run)), body = await encodeBlob(bytes);
     const splits = runProgress(run, stages)!.splits;
     expect(await replaySplits(body, bytes.byteLength, 4, splits[3])).toEqual(splits);
     expect(await replaySplits(body, bytes.byteLength, 4, splits[3] + 1)).toBeNull();
     expect(await replaySplits(body, bytes.byteLength, 6, splits[3])).toBeNull();
     expect(await replaySplits(body, bytes.byteLength + 1, 4, splits[3])).toBeNull();
-    const assisted = new TextEncoder().encode(JSON.stringify(final));
-    expect(await replaySplits(await encodeBlob(assisted), assisted.byteLength, 4, splits[3])).toBeNull();
+    const assistedBytes = new TextEncoder().encode(JSON.stringify(assisted));
+    expect(await replaySplits(await encodeBlob(assistedBytes), assistedBytes.byteLength, 4, splits[3])).toBeNull();
   });
 
   it("reads no duel time from a run with an assisted turn, as the board refuses it too", () => {
-    expect(runProgress(final as unknown as CheckpointV2, stages)).toBeNull();
-    expect(runProgress(unassisted(middle), stages, secondA as unknown as RecordingV2)).toBeNull();
+    expect(runProgress(assisted, stages)).toBeNull();
+    expect(runProgress(middle, stages, turn(third, true) as unknown as RecordingV2)).toBeNull();
   });
 
   it("refuses a broken chain", () => {
-    const broken = structuredClone(final) as unknown as CheckpointV2 & { proof?: unknown };
+    const broken = structuredClone(final) as CheckpointV2 & { proof?: unknown };
     delete broken.proof;
     expect(runProgress(broken, stages)).toBeNull();
-    expect(runProgress({ ...(final as unknown as CheckpointV2), stage_index: 9 }, stages)).toBeNull();
+    expect(runProgress({ ...final, stage_index: 9 }, stages)).toBeNull();
   });
 });
 
 describe("duel pay", () => {
   it("pays the premium in a friend duel's room until its run first finishes, never in a ghost race", () => {
-    const link = { schema_version: 1 as const, duel_id: "d".repeat(32), board: "relay-isles@2", kind: "friend" as const, side: 0 as const, members: [A1, A2] };
+    const link = { schema_version: 1 as const, duel_id: "d".repeat(32), board: "relay-isles@3", kind: "friend" as const, side: 0 as const, members: [A1, A2] };
     expect(duelPremium(link)).toBe(true);
     expect(duelPremium({ ...link, done: true })).toBe(false);
     expect(duelPremium({ ...link, kind: "ghost" })).toBe(false);
@@ -807,7 +799,7 @@ describe("duel limits", () => {
   });
 
   it("keep the newest MAX_MEMBER_DUELS pointers, dropping the oldest", () => {
-    const refs = Array.from({ length: MAX_MEMBER_DUELS + 5 }, (_, index) => ({ duel_id: index.toString(16).padStart(32, "0"), board: "relay-isles@2", at: index }));
+    const refs = Array.from({ length: MAX_MEMBER_DUELS + 5 }, (_, index) => ({ duel_id: index.toString(16).padStart(32, "0"), board: "relay-isles@3", at: index }));
     const answer = applyParty(blankParty(), "o".repeat(22), { kind: "add_duels", refs }, 0);
     expect(answer.ok && answer.value.state.duels.map(ref => ref.at)).toEqual(refs.slice(5).map(ref => ref.at));
   });
@@ -822,8 +814,8 @@ describe("duel deadlines", () => {
     const played = running();
     progress(played, note("ra", 3, 500), T0 + 5_000);
     const race = ghost();
-    const listed = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@2", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
-    const full = newPublicDuel({ duel_id: "q".repeat(32), board: "relay-isles@2", chapter: CHAPTER, steps: 4, players: [A1, A2], labels: [null, null], known: [] }, T0);
+    const listed = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
+    const full = newPublicDuel({ duel_id: "q".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1, A2], labels: [null, null], known: [] }, T0);
     claimSeats(full, { players: [B1, B2], as: "party", seat: null, labels: [null, null], avoid: [], known: [] }, T0 + 1);
     return [["challenge", friend()], ["unclaimed duel", unclaimed], ["played duel", played], ["race", race], ["listed public", listed], ["full public", full]];
   };

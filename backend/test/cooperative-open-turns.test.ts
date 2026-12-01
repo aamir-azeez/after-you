@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalJson, digest } from "../src/protocol";
-import { highAndLowV2, wishingWell } from "../src/v2/protocol-cooperative";
+import { highAndLowV2 } from "../src/v2/protocol-cooperative";
 import type { ChapterAdapter, ChapterCheckpoint, ChapterRecording } from "../src/v2/chapter-types";
 import upperA from "../../game/tests/fixtures/cooperative/high-and-low-v2-upper-path-a.json";
 import upperB from "../../game/tests/fixtures/cooperative/high-and-low-v2-upper-path-b.json";
@@ -49,12 +49,6 @@ describe("cooperative open turns", () => {
     expect(highAndLowV2.open_turns?.caps).toEqual([10, 10]);
     expect(highAndLowV2.max_branches).toBe(7);
     await playsThrough(highAndLowV2, HIGH);
-  });
-
-  it("keeps the published Wishing Well on two turns a stage", () => {
-    expect(wishingWell.open_turns).toBeUndefined();
-    expect(wishingWell.limits).toBeUndefined();
-    expect(wishingWell.supported_simulation_versions).toEqual([9]);
   });
 
   it("refuses a JSON turn, and a closing checkpoint that does not end the stage", async () => {

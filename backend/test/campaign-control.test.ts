@@ -19,13 +19,8 @@ import { exportRoomV2, validateRoomV2 } from "../src/v2/snapshot";
 import type { StoredCampaignAnchorV2, StoredCampaignMemberV2 } from "../src/v2/campaign-storage";
 import type { CampaignContinue, CampaignDefinition, CampaignKey, CampaignView } from "../src/v2/campaign-types";
 import type { RoomStateV2 } from "../src/v2/room";
+import { highTurns, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
 
 const H = fixture.active_view.host_id, G = fixture.active_view.guest_id!, R = fixture.active_view.campaign_room_id, I = fixture.active_view.invite_code!;
 const room = () => env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
@@ -41,7 +36,7 @@ async function inventory(ctx: DurableObjectState) {
 }
 async function play(stub: Stub) {
   let s = value(await stub.snapshot(H, REQUEST_CONTEXT));
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]] as const)
+  for (const [owner, recording, checkpoint] of highTurns(H, G))
     s = value(await stub.commit(owner, { base_revision: s.revision, branch: s.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) }, REQUEST_CONTEXT)).room;
 }
 async function setup(count = 2, complete = true) {
@@ -50,7 +45,7 @@ async function setup(count = 2, complete = true) {
   const { definition_hash: _old, ...unhashed } = definition; definition.definition_hash = await digest(canonicalJson(unhashed));
   const key: CampaignKey = { campaign_id: definition.campaign_id, campaign_version: 1, definition_hash: definition.definition_hash };
   const resolver = (k: CampaignKey) => canonicalJson(k) === canonicalJson(key) ? definition : undefined;
-  const stub = room(); value(await stub.initialize(R, H, I, definition.chapters[0])); value(await stub.join(G, I, [6])); if (complete) await play(stub);
+  const stub = room(); value(await stub.initialize(R, H, I, definition.chapters[0])); value(await stub.join(G, I, JOIN_VERSIONS)); if (complete) await play(stub);
   await runInDurableObject(stub, async (_, ctx) => {
     const s = state(ctx), control = structuredClone(fixture.active_view) as CampaignView;
     control.campaign_key = key; control.invite_expires_at = s.invite_expires_at;
@@ -82,12 +77,12 @@ async function setup(count = 2, complete = true) {
     // The local seam has no public campaign gameplay route yet. Copy rows that
     // the real ordinary coordinator accepted from native recordings; retain the
     // actual target's initialization clocks and immutable campaign sidecar.
-    const played = room(); value(await played.initialize(id, H, request.target_intent.invite_code, definition.chapters[0])); value(await played.join(G, request.target_intent.invite_code, [6])); await play(played);
+    const played = room(); value(await played.initialize(id, H, request.target_intent.invite_code, definition.chapters[0])); value(await played.join(G, request.target_intent.invite_code, JOIN_VERSIONS)); await play(played);
     const captured = await runInDurableObject(played, async (_, ctx) => { ctx.storage.transactionSync(() => initializePhotoDelivery(ctx.storage)); return ROOM_V2_DELIVERY_TABLES.map(t => ({ name: t.name, rows: ctx.storage.sql.exec<Row>(t.select).toArray() })); });
     await runInDurableObject(target(id), async (_, ctx) => {
       const before = state(ctx);
       ctx.storage.transactionSync(() => { for (const t of ROOM_V2_DELIVERY_TABLES) { ctx.storage.sql.exec('DELETE FROM "' + t.name + '"'); for (const row of captured.find(x => x.name === t.name)!.rows) {
-        if (t.name === "room") { const s = JSON.parse(String(row.data)) as RoomStateV2; s.created_at = before.created_at; s.invite_expires_at = before.invite_expires_at; s.simulation_version = 6; row.data = JSON.stringify(s); }
+        if (t.name === "room") { const s = JSON.parse(String(row.data)) as RoomStateV2; s.created_at = before.created_at; s.invite_expires_at = before.invite_expires_at; s.simulation_version = definition.chapters[0].simulation_version; row.data = JSON.stringify(s); }
         ctx.storage.sql.exec(t.insert, ...t.columns.map(k => row[k]));
       } } });
     });

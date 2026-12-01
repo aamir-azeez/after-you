@@ -5,25 +5,22 @@ import { encode } from "jpeg-js";
 import worker from "../src/index";
 import { digest, type Outcome } from "../src/protocol";
 import { MAX_ACTIVE_ROOM_LINKS, MAX_ROOM_LINKS } from "../src/room-limit";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+import { withConfig } from "./config";
 import type { RoomSnapshotV2 } from "../src/v2/room";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 import { TERMS_VERSION } from "../src/public-policy";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Inbox = { schema_version: 1; rooms: { room_id: string; status: string }[] };
 const key = () => crypto.randomUUID();
+const [{ a: firstA }] = RELAY_STAGES;
 /** The exact 409 body every client already knows. */
 const LIMIT_BODY = '{"error":{"code":"room_limit_reached","retryable":false}}';
 let address = 0;
 function value<T>(outcome: Outcome<T>): T { if (!outcome.ok) throw new Error(outcome.code); return outcome.value; }
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100." + (++address % 250), ...headers,
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
@@ -31,9 +28,9 @@ async function call(path: string, method = "GET", account?: Account, body?: unkn
   }), configured);
 }
 async function identity(): Promise<Account> { const result = await call("/v1/identity", "POST", undefined, {}); expect(result.status).toBe(201); return result.json<Account>(); }
-const createV2 = (host: Account) => call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+const createV2 = (host: Account) => call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
 const createV1 = (host: Account) => call("/v1/rooms", "POST", host, { idempotency_key: key() });
-const joinV2 = (guest: Account, invite: string) => call("/v2/rooms/join", "POST", guest, { invite_code: invite });
+const joinV2 = (guest: Account, invite: string) => call("/v2/rooms/join", "POST", guest, { invite_code: invite, supported_simulation_versions: JOIN_VERSIONS });
 const joinV1 = (guest: Account, invite: string) => call("/v1/rooms/join", "POST", guest, { invite_code: invite });
 async function hosted(host: Account): Promise<RoomSnapshotV2> { const result = await createV2(host); expect(result.status).toBe(200); return result.json<RoomSnapshotV2>(); }
 async function inviteV1(host: Account): Promise<string> { const result = await createV1(host); expect(result.status).toBe(200); return (await result.json<{ invite_code: string }>()).invite_code; }
@@ -48,8 +45,10 @@ async function finished(host: Account, guest: Account): Promise<RoomSnapshotV2> 
   expect((await joinV2(guest, created.invite_code!)).status).toBe(200);
   const room = roomV2(created.room_id);
   let state = value(await room.snapshot(host.player_id));
-  for (const [owner, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [guest, secondA, undefined], [host, secondB, final]] as const)
-    state = value(await room.commit(owner.player_id, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) })).room;
+  for (const stage of RELAY_STAGES) {
+    state = value(await room.commit(stage.a.player_slot === "p0" ? host.player_id : guest.player_id, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording: stage.a })).room;
+    state = value(await room.commit(stage.b.player_slot === "p0" ? host.player_id : guest.player_id, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording: stage.b, checkpoint: stage.checkpoint })).room;
+  }
   expect(state.active_role).toBe("complete");
   return state;
 }

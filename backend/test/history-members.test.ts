@@ -3,7 +3,7 @@ import { reset } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
 import { afterEach, describe, expect, it } from "vitest";
 import { initializeHistory } from "../src/v2/storage-schema";
-import { CHAINS, play } from "./history-chains";
+import { CHAINS, play, value } from "./history-chains";
 import { HISTORY, call, relayPair } from "./history-http";
 
 const SOURCE = "f".repeat(40);
@@ -47,7 +47,8 @@ describe("history support negotiation", () => {
   it("keeps replay transfer and operator snapshots working in a room that recorded support", async () => {
     const { host, guest, room } = await relayPair(), path = "/v2/rooms/" + room.room_id, stub = roomOf(room.room_id);
     await call(path, "GET", host, undefined, {}, HISTORY);
-    const state = await play(stub, room, CHAINS[0], 0, undefined, { host: host.player_id, guest: guest.player_id });
+    await play(stub, room, CHAINS[0], 0, undefined, { host: host.player_id, guest: guest.player_id });
+    const state = value(await stub.snapshot(host.player_id));
     const live = await stub.exportSnapshot(SOURCE); expect(live.ok).toBe(true);
     const copy = env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
     expect(await copy.restoreSnapshot(live.ok ? live.value : "", room.room_id)).toMatchObject({ ok: true });
@@ -61,7 +62,8 @@ describe("history support negotiation", () => {
     const target = env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
     expect(await target.restoreSnapshot(compacted.ok ? compacted.value : "", room.room_id)).toMatchObject({ ok: true });
     expect(await stub.restoreReplayTransfer(guest.player_id, { ...ack, archive: offered.value.archive })).toMatchObject({ ok: true });
-    expect(await stub.snapshot(host.player_id)).toEqual({ ok: true, value: state });
+    // The closing turn stays full only until the member who did not play it acknowledges it.
+    expect(await stub.snapshot(host.player_id)).toEqual({ ok: true, value: { ...state, open_turns: { ...state.open_turns!, closing: null } } });
     // Erasing the room clears its history tables too, and the empty room still exports.
     expect(await stub.eraseForPlayer(host.player_id)).toMatchObject({ ok: true });
     expect((await storage(room.room_id)).members).toEqual({});

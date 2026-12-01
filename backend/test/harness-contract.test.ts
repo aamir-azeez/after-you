@@ -2,14 +2,9 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY, RELAY_STAGES, JOIN_VERSIONS } from "./relay-chain";
+import { withConfig } from "./config";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 
 // The Godot online scenario harness (game/tests/online_harness/fake_server.gd)
 // stands in for this Worker. Each answer it gives the two phones is pinned
@@ -17,10 +12,11 @@ import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Inbox = { schema_version: 1; rooms: { room_id: string; status: string; chapter: { id: string | null } }[] };
+const [one, second] = RELAY_STAGES;
 const key = () => crypto.randomUUID();
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100." + ++address, ...headers,
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
@@ -28,11 +24,11 @@ async function call(path: string, method = "GET", account?: Account, body?: unkn
   }), configured);
 }
 async function identity(): Promise<Account> { const result = await call("/v1/identity", "POST", undefined, {}); expect(result.status).toBe(201); return result.json<Account>(); }
-const createBody = (idempotency_key: string) => ({ idempotency_key, level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+const createBody = (idempotency_key: string) => ({ idempotency_key, ...RELAY_KEY });
 async function host(account: Account, idempotency = key()): Promise<RoomSnapshotV2> {
   const result = await call("/v2/rooms", "POST", account, createBody(idempotency)); expect(result.status).toBe(200); return result.json<RoomSnapshotV2>();
 }
-const join = (account: Account, invite_code: string) => call("/v2/rooms/join", "POST", account, { invite_code });
+const join = (account: Account, invite_code: string) => call("/v2/rooms/join", "POST", account, { invite_code, supported_simulation_versions: JOIN_VERSIONS });
 const turn = (room: RoomSnapshotV2, account: Account, recording: unknown, checkpoint?: unknown, idempotency = key(), base = room.revision) =>
   call(`/v2/rooms/${room.room_id}/turns`, "POST", account, { base_revision: base, branch: room.branch, idempotency_key: idempotency, recording, ...(checkpoint === undefined ? {} : { checkpoint }) });
 async function accepted(response: Response): Promise<MutationV2> { expect(response.status).toBe(200); return response.json<MutationV2>(); }
@@ -52,14 +48,14 @@ describe("the harness server's contract", () => {
     expect((await again.json<RoomSnapshotV2>()).invite_code).toBeUndefined();
     await expectError(join(stranger, room.invite_code!), 409, "room_full");
     // The host's first turn still based on revision 0 after the join is refused, then accepted on 1.
-    await expectError(turn(room, owner, firstA), 409, "stale_revision");
+    await expectError(turn(room, owner, one.a), 409, "stale_revision");
     const fresh = await (await call(`/v2/rooms/${room.room_id}`, "GET", owner)).json<RoomSnapshotV2>();
     expect(fresh.revision).toBe(1);
     const same = key();
-    const first = await accepted(await turn(fresh, owner, firstA, undefined, same));
-    const repeat = await accepted(await turn(fresh, owner, firstA, undefined, same));
+    const first = await accepted(await turn(fresh, owner, one.a, undefined, same));
+    const repeat = await accepted(await turn(fresh, owner, one.a, undefined, same));
     expect(repeat.receipt).toEqual(first.receipt);
-    await expectError(turn(fresh, owner, secondA, undefined, same), 409, "idempotency_key_reused");
+    await expectError(turn(fresh, owner, second.a, undefined, same), 409, "idempotency_key_reused");
     const lookup = await call(`/v2/rooms/${room.room_id}/operations/${same}`, "GET", owner);
     expect(lookup.status).toBe(200);
     await expectError(call(`/v2/rooms/${room.room_id}/operations/${key()}`, "GET", owner), 404, "operation_not_found");
@@ -74,9 +70,9 @@ describe("the harness server's contract", () => {
     const idempotency = key();
     const room = await host(owner, idempotency);
     const joined = await (await join(friend, room.invite_code!)).json<RoomSnapshotV2>();
-    const afterA = await accepted(await turn(joined, owner, firstA, undefined, key(), joined.revision));
+    const afterA = await accepted(await turn(joined, owner, one.a, undefined, key(), joined.revision));
     expect((await call(`/v2/rooms/${room.room_id}`, "DELETE", owner, undefined, { "X-AfterYou-Close-If": "in-play" })).status).toBe(200);
-    await expectError(turn(afterA.room, friend, firstB, middle), 404, "room_not_found");
+    await expectError(turn(afterA.room, friend, one.b, one.checkpoint), 404, "room_not_found");
     await expectError(call(`/v2/rooms/${room.room_id}`, "GET", friend), 404, "room_not_found");
     await expectError(call(`/v2/rooms/${room.room_id}/operations/${key()}`, "GET", friend), 404, "room_not_found");
     await expectError(join(friend, room.invite_code!), 404, "invite_not_found");
@@ -95,10 +91,10 @@ describe("the harness server's contract", () => {
     const owner = await identity(), friend = await identity();
     const room = await host(owner);
     const joined = await (await join(friend, room.invite_code!)).json<RoomSnapshotV2>();
-    const a = await accepted(await turn(joined, owner, firstA));
-    const b = await accepted(await turn(a.room, friend, firstB, middle));
-    const c = await accepted(await turn(b.room, friend, secondA));
-    const d = await accepted(await turn(c.room, owner, secondB, final));
+    const a = await accepted(await turn(joined, owner, one.a));
+    const b = await accepted(await turn(a.room, friend, one.b, one.checkpoint));
+    const c = await accepted(await turn(b.room, owner, second.a));
+    const d = await accepted(await turn(c.room, friend, second.b, second.checkpoint));
     expect(d.room.active_role).toBe("complete");
     expect((await inbox(friend)).rooms).toMatchObject([{ room_id: room.room_id, status: "completed" }]);
     await expectError(call(`/v2/rooms/${room.room_id}`, "DELETE", friend, undefined, { "X-AfterYou-Close-If": "in-play" }), 409, "room_finished");
@@ -127,7 +123,7 @@ describe("the harness server's contract", () => {
     const poll = (account: Account, held: RoomSnapshotV2) => call(path, "GET", account, undefined, { "X-AfterYou-Known-Room": `${held.revision}.${held.branch}` });
     for (const account of [owner, friend])
       expect(await (await poll(account, joined)).json()).toEqual({ schema_version: 1, unchanged: true, revision: joined.revision, branch: joined.branch, updated_at: joined.updated_at });
-    const a = await accepted(await turn(joined, owner, firstA));
+    const a = await accepted(await turn(joined, owner, one.a));
     const full = await (await call(path, "GET", friend)).json<RoomSnapshotV2>();
     expect(await (await poll(friend, joined)).json()).toEqual(full);
     expect(await (await poll(friend, a.room)).json()).toEqual({ schema_version: 1, unchanged: true, revision: a.room.revision, branch: a.room.branch, updated_at: a.room.updated_at });

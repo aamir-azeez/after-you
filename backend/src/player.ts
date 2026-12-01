@@ -16,7 +16,7 @@ import { clearRoomErasure, deletionOrder, dropRoomIndex, recordRoomObservation, 
 import { errorCode, logWarning } from "./log";
 import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
-import { RELAY_KEY, sameChapter } from "./v2/chapters";
+import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
 import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validRoomHint, validNotificationToken, type IosRegistration, type RoomHint, type SendResult } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
@@ -1150,7 +1150,7 @@ export class Player extends DurableObject<Env> {
     if (old) {
       const data: unknown = JSON.parse(old.data);
       const intent = readCreation(data);
-      if (intent && !validRoomLink(data)) return roomLinkVersion(link) !== 2 ? fail(409, "idempotency_version_mismatch") : sameChapter(intent.chapter, RELAY_KEY) ? ok(intent.link) : fail(409, "idempotency_chapter_mismatch");
+      if (intent && !validRoomLink(data)) return fail(409, "idempotency_version_mismatch");
       if (!validRoomLink(data)) return fail(409, "unsupported_creation_intent");
       const previous = data;
       return roomLinkVersion(previous) === roomLinkVersion(link) ? ok(previous) : fail(409, "idempotency_version_mismatch");
@@ -1190,9 +1190,7 @@ export class Player extends DurableObject<Env> {
     try { this.ctx.storage.transactionSync(() => {
       // Persist the complete variable creation intent and ordinary room link in
       // the same transaction before the router initializes the other object.
-      // Raw v2 links already have one complete implicit intent: frozen Relay2.
-      // Keep that older shape while the new chapter is disabled or unselected.
-      this.ctx.storage.sql.exec("INSERT INTO creations VALUES (?,?)", key, JSON.stringify(sameChapter(chapter, RELAY_KEY) && simulationVersion === undefined ? link : proposed));
+      this.ctx.storage.sql.exec("INSERT INTO creations VALUES (?,?)", key, JSON.stringify(proposed));
       this.ctx.storage.sql.exec("INSERT OR IGNORE INTO rooms VALUES (?,?)", link.room_id, JSON.stringify(link));
       pruneCreationHistory(this.ctx.storage);
     }); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }

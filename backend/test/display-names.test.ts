@@ -5,18 +5,12 @@ import worker from "../src/index";
 import { canonicalJson, digest, randomToken, type Outcome } from "../src/protocol";
 import { FRIEND_REFRESH_SECONDS } from "../src/friends";
 import { LIVE_PATH } from "../src/live";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import type { PortableSnapshot } from "../src/snapshot";
 import { DISPLAY_NAMES_HEADER, FRIEND_LINK_MAX_AGE, FRIEND_LINK_ORIGIN, DISPLAY_NAME_LOCK_MS, DISPLAY_NAME_WINDOW_MS, MEMBER_NAMES, MAX_DISPLAY_NAME_CHANGES, blockedName, cleanDisplayName, shownName } from "../src/display-names";
 import { withConfig } from "./config";
 import { countingEnv, meterRows } from "./meter";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 
 // Synthetic identities only: every account here is made by POST /v1/identity in the test runtime.
 type Account = { player_id: string; device_token: string; recovery_code: string };
@@ -25,6 +19,7 @@ type Page = Record<string, unknown> & { friends: Row[]; display_name?: string | 
 type Entry = { room_id: string; membership: { host_id: string | null }; partner_name?: string | null };
 const ON = { DISPLAY_NAMES_ENABLED: "true" }, OFF = { DISPLAY_NAMES_ENABLED: "false" }, ASK = { [DISPLAY_NAMES_HEADER]: "1" };
 const OPERATOR = "o".repeat(43);
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
 const key = () => crypto.randomUUID();
 let address = 0;
 
@@ -97,9 +92,9 @@ async function befriend(a: Account, b: Account): Promise<void> {
 }
 
 async function room(host: Account, guest: Account, vars: Record<string, string> = ON): Promise<RoomSnapshotV2> {
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH }, vars);
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY }, vars);
   expect(made.status).toBe(200);
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }, vars); expect(joined.status).toBe(200);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, vars); expect(joined.status).toBe(200);
   return joined.json<RoomSnapshotV2>();
 }
 const turnBody = (current: RoomSnapshotV2, recording: unknown, checkpoint?: unknown) =>
@@ -108,12 +103,12 @@ async function turn(current: RoomSnapshotV2, account: Account, recording: unknow
   const sent = await call(`/v2/rooms/${current.room_id}/turns`, "POST", account, turnBody(current, recording, checkpoint), vars, headers);
   expect(sent.status).toBe(200); return sent.json<MutationV2>();
 }
-/** Relay to the end: the host plays t0-0-a and t0-1-b, the guest t0-0-b and t0-1-a. */
+/** Relay Isles@3 to the end: the host plays t0-0-a and t0-1-a, the guest t0-0-b and t0-1-b. */
 async function finish(start: RoomSnapshotV2, host: Account, guest: Account): Promise<RoomSnapshotV2> {
   let current = (await turn(start, host, firstA)).room;
   current = (await turn(current, guest, firstB, middle)).room;
-  current = (await turn(current, guest, secondA)).room;
-  current = (await turn(current, host, secondB, final)).room;
+  current = (await turn(current, host, secondA)).room;
+  current = (await turn(current, guest, secondB, final)).room;
   expect(current.active_role).toBe("complete");
   return current;
 }
@@ -415,7 +410,8 @@ describe("room partner names", () => {
     expect((await setName(guest, null)).status).toBe(200);
     expect((await (await read(current.room_id, host)).json<RoomSnapshotV2>()).partner_name).toBeNull();
     expect(await memberRows(current.room_id)).toEqual([{ player_id: host.player_id, display_name: "Maya" }]);
-    await turn(second.room, guest, secondA);
+    const third = await turn(second.room, host, secondA);
+    await turn(third.room, guest, secondB, final);
     expect((await (await read(current.room_id, host)).json<RoomSnapshotV2>()).partner_name).toBeNull();
     // Already anonymous: a second null clears nothing more and reaches no room.
     expect((await setName(guest, null)).status).toBe(200);
@@ -531,14 +527,14 @@ describe("capability and request costs", () => {
     const onTurn = await counted(`/v2/rooms/${current.room_id}/turns`, "POST", guest, turnBody(next, firstB, middle), ON, ASK);
     expect(onTurn.response.status).toBe(200);
     expect(onTurn.calls).toEqual(offTurn.calls);
-    const creation = { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH };
+    const creation = { idempotency_key: key(), ...RELAY_KEY };
     const offCreate = await counted("/v2/rooms", "POST", host, creation, OFF);
     const onCreate = await counted("/v2/rooms", "POST", host, { ...creation, idempotency_key: key() }, ON);
     // auth() asks the same Player once either way; with names on it also learns the name.
     const nameAuth = (calls: string[]) => calls.map((name, index) => index === 0 && name === "PLAYERS.authorize" ? "PLAYERS.authorizeNamed" : name);
     expect(onCreate.calls).toEqual(nameAuth(offCreate.calls));
-    const offJoin = await counted("/v2/rooms/join", "POST", guest, { invite_code: (await offCreate.response.json<RoomSnapshotV2>()).invite_code }, OFF);
-    const onJoin = await counted("/v2/rooms/join", "POST", await named("Robin"), { invite_code: (await onCreate.response.json<RoomSnapshotV2>()).invite_code }, ON);
+    const offJoin = await counted("/v2/rooms/join", "POST", guest, { invite_code: (await offCreate.response.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, OFF);
+    const onJoin = await counted("/v2/rooms/join", "POST", await named("Robin"), { invite_code: (await onCreate.response.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, ON);
     expect(onJoin.calls).toEqual(nameAuth(offJoin.calls));
   });
 

@@ -20,17 +20,15 @@ import { exportRoomV2, validateRoomV2, restoreRoomV2 } from "../src/v2/snapshot"
 import { initializeCampaignStorageSchema, initializeCampaignJoinSchema } from "../src/v2/storage-schema";
 import { getReactionOperation, mutateReaction, parseReaction } from "../src/v2/reactions";
 import type { CampaignDefinition, CampaignJoin, CampaignKey } from "../src/v2/campaign-types";
+import { highA, highB, highMiddle as middle, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
 import { acceptTerms } from "./terms";
 
 const H=fixture.active_view.host_id,G=fixture.active_view.guest_id!,R=fixture.active_view.campaign_room_id,I=fixture.active_view.invite_code!;
 const D="a".repeat(64),RECOVERY="b".repeat(64),A="join-attempt-key-0001",B="join-attempt-key-0002",K="create-attempt-key-0001";
 const definition=fixture.definition as CampaignDefinition,key=fixture.active_view.campaign_key as CampaignKey;
 const resolver=(candidate:CampaignKey)=>canonicalJson(candidate)===canonicalJson(key)?definition:undefined;
-const join=(id=A):CampaignJoin=>({schema_version:2,idempotency_key:id,invite_code:I,campaign_key:structuredClone(key),supported_simulation_versions:[6]});
+const join=(id=A):CampaignJoin=>({schema_version:2,idempotency_key:id,invite_code:I,campaign_key:structuredClone(key),supported_simulation_versions: JOIN_VERSIONS});
 const create=()=>({schema_version:1 as const,idempotency_key:K,campaign_key:structuredClone(key)});
 const intent=()=>({creation_schema:2 as const,link:{room_id:R,invite_code:I,host:true,api_version:3},campaign_key:structuredClone(key)});
 function value<T>(out:Outcome<T>):T { if(!out.ok)throw new Error(out.code);return out.value; }
@@ -54,7 +52,7 @@ afterEach(async()=>{vi.restoreAllMocks();await reset();});
 describe("disabled exact admission cancellation fences",()=>{
   it("matches native admission hash identity and holds unchanged keyless Join1",async()=>{
     expect(await campaignAdmissionHash(G,"join",join())).toBe(await digest(canonicalJson({owner_player_id:G,path:"/v2/campaigns/join",body:join()})));
-    const legacy={schema_version:1,invite_code:I,campaign_key:key,supported_simulation_versions:[6]},bytes=JSON.stringify(legacy),r=await root();
+    const legacy={schema_version:1,invite_code:I,campaign_key:key,supported_simulation_versions: JOIN_VERSIONS},bytes=JSON.stringify(legacy),r=await root();
     expect(()=>campaignJoin(legacy,resolver)).toThrow();
     await runInDurableObject(r,async(_,ctx)=>{const before=await inventory(ctx);expect(await joinCampaignRoot(ctx.storage,G,legacy,resolver)).toMatchObject({ok:false});expect(await cancelCampaignJoinRoot(ctx.storage,G,legacy,resolver)).toMatchObject({ok:false});expect(await inventory(ctx)).toEqual(before);});
     expect(JSON.stringify(legacy)).toBe(bytes);
@@ -116,7 +114,7 @@ describe("disabled exact admission cancellation fences",()=>{
     const r=await root(),p=await player();value(await p.reserveCampaignJoin(join(),D));const ack=value(await cancelRoot(r));
     await runInDurableObject(p,async(_,ctx)=>{const before=await inventory(ctx);
       for(const bad of [{...ack,player_id:H},{...ack,request_hash:"f".repeat(64)},{...ack,idempotency_key:B},{...ack,campaign_room_id:"X".repeat(22)},{...ack,extra:true}])expect(await finalizeCampaignJoinCancellation(ctx.storage,G,join(),bad,D,resolver)).toMatchObject({ok:false});
-      expect(await finalizeCampaignJoinCancellation(ctx.storage,G,{...join(),supported_simulation_versions:[6,7]},ack,D,resolver)).toMatchObject({ok:false});expect(await inventory(ctx)).toEqual(before);
+      expect(await finalizeCampaignJoinCancellation(ctx.storage,G,{...join(),supported_simulation_versions:[...JOIN_VERSIONS,22]},ack,D,resolver)).toMatchObject({ok:false});expect(await inventory(ctx)).toEqual(before);
     });
   });
   it("rolls Player closure and link removal back on the final delete failure",async()=>{

@@ -5,7 +5,8 @@ import worker from "../src/index";
 import { openCostly, withConfig } from "./config";
 import { canonicalJson, digest, randomToken, type Outcome } from "../src/protocol";
 import { FRIEND_REQUEST_TTL_MS, MAX_FRIENDS } from "../src/friends";
-import { RELAY_KEY } from "../src/v2/chapters";
+import { RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Link = { player_id: string; request_id: string; status: "incoming" | "outgoing" | "accepted"; online: boolean; expires_after_seconds: number; join_available: boolean };
@@ -159,7 +160,7 @@ describe("bounded friends by code", () => {
     const descriptor = await join(p.b, p.a, p.id); expect(descriptor.status).toBe(200);
     expect(await descriptor.json()).toEqual({ schema_version: 1, api_version: version, room_id: room.room_id, invite_code: room.invite_code });
     expect(await (await call(`/v${version}/rooms/${room.room_id}`, "GET", p.a)).json()).toMatchObject({ guest_id: null });
-    expect((await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
     expect((await join(p.b, p.a, p.id)).status).toBe(200);
     const third = await request(stranger, p.a), thirdId = (await third.json<Link>()).request_id;
     expect((await accept(p.a, stranger, thirdId)).status).toBe(200);
@@ -175,7 +176,7 @@ describe("bounded friends by code", () => {
 
   it.each([1, 2])("lets the existing v%s partner rejoin after invitation expiry without admitting a new guest", async version => {
     const p = await pair(), room = await newRoom(p.a, version); await heartbeat(p.a);
-    expect((await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
     const expire = (_: unknown, state: DurableObjectState) => {
       const stored = JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM room WHERE id=1").one().data);
       stored.invite_expires_at = new Date(Date.now() - 1000).toISOString();
@@ -185,7 +186,7 @@ describe("bounded friends by code", () => {
     else await runInDurableObject(env.ROOMS_V2.getByName(room.room_id), expire);
     expect((await share(p.a, room, version)).status).toBe(200);
     expect((await join(p.b, p.a, p.id)).status).toBe(200);
-    expect((await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code })).status).toBe(200);
+    expect((await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
     const third = await create(), sent = await (await request(third, p.a)).json<Link>(); expect((await accept(p.a, third, sent.request_id)).status).toBe(200);
     expect((await join(third, p.a, sent.request_id)).status).toBe(409);
   });
@@ -210,8 +211,8 @@ describe("bounded friends by code", () => {
     expect((await join(p.b, p.a, p.id)).status).toBe(200);
     // A descriptor never reserves the vacant guest slot. Normal join rechecks it.
     const stranger = await create();
-    expect((await call(`/v${version}/rooms/join`, "POST", stranger, { invite_code: room.invite_code })).status).toBe(200);
-    const full = await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code }); expect(full.status).toBe(409);
+    expect((await call(`/v${version}/rooms/join`, "POST", stranger, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
+    const full = await call(`/v${version}/rooms/join`, "POST", p.b, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) }); expect(full.status).toBe(409);
     expect(await full.json()).toMatchObject({ error: { code: "room_full" } });
     expect((await join(p.b, p.a, p.id)).status).toBe(409);
   });

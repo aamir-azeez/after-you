@@ -7,6 +7,8 @@ import type { RoomSnapshotV2 } from "../src/v2/room";
 import { account, call, relayPair, type Account } from "./history-http";
 import { countingEnv, meterAllRows } from "./meter";
 import { CHAINS, play } from "./history-chains";
+import { RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 
 // A room request names a room id. A player who holds no link to that id (and no Story link,
 // whose chapter rooms are not linked one by one) is answered 404 room_not_found by the Player
@@ -52,13 +54,13 @@ describe("room link gate", () => {
   it("lets every create and join path open its room", async () => {
     const host = await account(), guest = await account();
     for (const version of [1, 2] as const) {
-      const created = await call(`/v${version}/rooms`, "POST", host, version === 1 ? { idempotency_key: crypto.randomUUID() } : { idempotency_key: crypto.randomUUID(), ...(await relayKey()) });
+      const created = await call(`/v${version}/rooms`, "POST", host, version === 1 ? { idempotency_key: crypto.randomUUID() } : { idempotency_key: crypto.randomUUID(), ...RELAY_KEY });
       expect(created.status).toBe(200);
       const room = await created.json<RoomSnapshotV2>();
       expect(await answer(await call(`/v${version}/rooms/${room.room_id}`, "GET", host))).toBe("200 ok");
       expect(await answer(await call(`/v${version}/rooms/${room.room_id}`, "GET", guest))).toBe("404 room_not_found");
       expect(await (await call("/v1/invitations/resolve", "POST", guest, { invite_code: room.invite_code })).json()).toMatchObject({ api_version: version });
-      expect(await answer(await call(`/v${version}/rooms/join`, "POST", guest, { invite_code: room.invite_code }))).toBe("200 ok");
+      expect(await answer(await call(`/v${version}/rooms/join`, "POST", guest, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) }))).toBe("200 ok");
       expect(await answer(await call(`/v${version}/rooms/${room.room_id}`, "GET", guest))).toBe("200 ok");
       expect(await answer(await call(`/v${version}/rooms/${room.room_id}/presence`, "GET", guest))).toBe("200 ok");
     }
@@ -106,7 +108,3 @@ describe("room link gate", () => {
   });
 });
 
-async function relayKey() {
-  const { DEFINITION_HASH, RELAY } = await import("../src/v2/protocol");
-  return { level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH };
-}

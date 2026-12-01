@@ -4,6 +4,7 @@ import { canonicalJson } from "../src/protocol";
 import { ZERO_LINK, attemptBlob, attemptLink, attemptRows, blobBytes, lastStage, type AttemptRoom } from "../src/v2/history-blob";
 import { bytesDigest, decodeBlob, encodeBlob, ENCODING_RAW } from "../src/blob-codec";
 import { finishedAttempts, historyChain } from "../src/v2/history";
+import { fingerprint } from "../src/v2/open-turns";
 import { CHAINS, ROOM, fork, newRoom, open, play, playA, type Room } from "./history-chains";
 import vectors from "../../game/tests/fixtures/history/vectors.json";
 import relayBlob from "../../game/tests/fixtures/history/relay-attempt.json";
@@ -16,14 +17,14 @@ const inRoom = <T>(room: Room, read: (storage: DurableObjectStorage) => T | Prom
 const base64 = (text: string) => Uint8Array.from(atob(text), char => char.charCodeAt(0));
 
 describe("attempt blobs and the attempt hash chain", () => {
-  it("builds the shared vector blob from a played room and hashes it to the shared digest and links", async () => {
+  it("builds an open turns attempt blob from a played room and hashes it into the shared link vectors", async () => {
     const room = newRoom(), chain = CHAINS[0];
     await play(room, await open(room, chain), chain, 0);
     const blob = await inRoom(room, storage => attemptBlob(storage, roomKey(chain), 0));
     const bytes = blobBytes(blob!);
-    expect(new TextDecoder().decode(bytes)).toBe(relayJson);
-    expect(bytes.byteLength).toBe(vectors.byte_length);
-    expect(await bytesDigest(bytes)).toBe(vectors.digest);
+    expect(blob).toMatchObject({ format: "after-you.attempt", format_version: 2, level_id: "relay-isles", level_version: 3, position: 0, branch: 0 });
+    expect(canonicalJson(JSON.parse(new TextDecoder().decode(bytes)))).toBe(new TextDecoder().decode(bytes));
+    expect(blob!.rows.turns).toHaveLength(4); expect(blob!.rows.pairs).toHaveLength(2);
     const link0 = await attemptLink(vectors.room, 0, ZERO_LINK, vectors.digest, vectors.byte_length);
     expect([link0, await attemptLink(vectors.room, 1, link0, vectors.digest, vectors.byte_length)]).toEqual(vectors.links);
     expect(await attemptLink({ ...vectors.room, room_id: "S".repeat(22) }, 0, ZERO_LINK, vectors.digest, vectors.byte_length)).not.toBe(link0);
@@ -74,8 +75,12 @@ describe("attempt blobs and the attempt hash chain", () => {
       await inRoom(room, storage => {
         const blob = attemptBlob(storage, roomKey(chain), 0)!, rows = attemptRows(blob);
         expect(lastStage(blob)).toBe(chain.stages.length);
-        for (const row of storage.sql.exec<{ pair_id: string; data: string }>("SELECT pair_id,data FROM pairs")) expect(canonicalJson(rows.pairs.get(row.pair_id))).toBe(canonicalJson(JSON.parse(row.data)));
-        for (const row of storage.sql.exec<{ turn_id: string; data: string }>("SELECT turn_id,data FROM turns")) expect(canonicalJson(rows.turns.get(row.turn_id))).toBe(canonicalJson(JSON.parse(row.data)));
+        // Open turns blobs keep each turn as its fingerprint (the record without its packed runs), so the rebuilt rows equal the stored ones as fingerprints.
+        for (const row of storage.sql.exec<{ pair_id: string; data: string }>("SELECT pair_id,data FROM pairs")) {
+          const stored = JSON.parse(row.data);
+          expect(canonicalJson(rows.pairs.get(row.pair_id))).toBe(canonicalJson({ ...stored, a: fingerprint(stored.a), b: fingerprint(stored.b) }));
+        }
+        for (const row of storage.sql.exec<{ turn_id: string; data: string }>("SELECT turn_id,data FROM turns")) expect(canonicalJson(rows.turns.get(row.turn_id))).toBe(canonicalJson(fingerprint(JSON.parse(row.data))));
         expect(rows.pairs.size).toBe(chain.stages.length); expect(rows.turns.size).toBe(2 * chain.stages.length);
       });
     }
@@ -102,9 +107,9 @@ describe("attempt blobs and the attempt hash chain", () => {
     }
     await inRoom(room, storage => {
       const open = attemptBlob(storage, key, 1)!;
-      expect(open.checkpoint).toBeNull(); expect((open as { open_turn: { recording_hash: string } | null }).open_turn?.recording_hash).toBe(chain.stages[1].a.recording_hash);
+      expect(open.checkpoint).toBeNull(); expect((open as { turns: { recording_hash: string }[] }).turns.map(turn => turn.recording_hash)).toEqual([chain.stages[1].a.recording_hash]);
       expect(attemptRows(open).turns.get("t1-1-a")?.recording_hash).toBe(chain.stages[1].a.recording_hash);
-      expect(attemptBlob(storage, key, 2)).toMatchObject({ checkpoint: null, open_turn: null, rows: { turns: [], pairs: [] } });
+      expect(attemptBlob(storage, key, 2)).toMatchObject({ checkpoint: null, checkpoints: [], turns: [], rows: { turns: [], pairs: [] } });
       storage.sql.exec("UPDATE turns SET data=? WHERE turn_id='t0-0-a'", JSON.stringify({ recording_hash: chain.stages[0].a.recording_hash }));
       expect(attemptBlob(storage, key, 0)).toBeNull();
     });

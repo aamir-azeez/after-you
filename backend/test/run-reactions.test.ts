@@ -3,21 +3,16 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { type Outcome } from "../src/protocol";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { MAX_RUN_REACTIONS, RUN_REACTIONS, RUN_REACTIONS_HEADER } from "../src/v2/run-reactions";
 import { BASE_FACES } from "../src/v2/end-reactions";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 import { withConfig } from "./config";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Track = { tick: number; id: string }[];
 type Tracks = { schema_version: 1; tracks: Record<string, Track> };
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
 const key = () => crypto.randomUUID(), LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
 const ASK = { [RUN_REACTIONS_HEADER]: "1" };
 let address = 0;
@@ -39,15 +34,15 @@ async function submit(room: RoomSnapshotV2, account: Account, recording: unknown
 }
 async function joined(): Promise<{ host: Account; guest: Account; room: RoomSnapshotV2 }> {
   const host = await create(), guest = await create();
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
   expect(made.status).toBe(200);
-  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }); expect(join.status).toBe(200);
+  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(join.status).toBe(200);
   return { host, guest, room: await join.json<RoomSnapshotV2>() };
 }
 const read = (roomId: string, account: Account, vars: Record<string, string> = {}, headers: Record<string, string> = ASK) => call(`/v2/rooms/${roomId}`, "GET", account, undefined, vars, headers);
 const list = (roomId: string, account: Account, vars: Record<string, string> = {}, headers: Record<string, string> = ASK) => call(`/v2/rooms/${roomId}/end-reactions`, "GET", account, undefined, vars, headers);
 const table = (roomId: string) => runInDurableObject(env.ROOMS_V2.getByName(roomId), async (_instance, state) => state.storage.sql.exec(LOOKUP, RUN_REACTIONS.name).toArray().length > 0);
-const HAPPY: Track = [{ tick: 12, id: "happy" }, { tick: 140, id: "heart" }];
+const HAPPY: Track = [{ tick: 12, id: "happy" }, { tick: 120, id: "heart" }];
 
 afterEach(async () => { await reset(); });
 
@@ -62,7 +57,7 @@ describe("run reactions", () => {
     const { host, guest, room } = await joined();
     const sent = await submit(room, host, firstA, HAPPY);
     expect(Object.keys(sent)).toEqual(["receipt", "room"]);
-    expect(sent.room.recording_a).toEqual(firstA);
+    expect(sent.room.recording_a).toMatchObject({ recording_hash: firstA.recording_hash });
     const seen = await (await read(room.room_id, guest)).json<RoomSnapshotV2>();
     expect(seen.run_reactions).toEqual({ schema_version: 1, tracks: { [firstA.recording_hash]: HAPPY } });
     // Without the header the read is exactly as before.
@@ -110,7 +105,7 @@ describe("run reactions", () => {
     const extra = await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, body(room, firstA, { run_reactions: HAPPY, reactions: HAPPY }));
     expect(extra.status).toBe(400); expect(await errorCode(extra)).toBe("unexpected_fields");
     expect(await table(room.room_id)).toBe(false);
-    const full = Array.from({ length: MAX_RUN_REACTIONS }, (_, index) => ({ tick: index * 7, id: BASE_FACES[index % BASE_FACES.length] }));
+    const full = Array.from({ length: MAX_RUN_REACTIONS }, (_, index) => ({ tick: index * Math.floor(firstA.duration_ticks / MAX_RUN_REACTIONS), id: BASE_FACES[index % BASE_FACES.length] }));
     await submit(room, host, firstA, full);
     expect((await (await list(room.room_id, host)).json<{ run_reactions: Tracks }>()).run_reactions.tracks).toEqual({ [firstA.recording_hash]: full });
   });
@@ -141,13 +136,13 @@ describe("run reactions", () => {
     const { host, guest, room } = await joined();
     let current = (await submit(room, host, firstA, HAPPY)).room;
     current = (await submit(current, guest, firstB, [{ tick: 1, id: "sad" }], middle)).room;
-    current = (await submit(current, guest, secondA, [{ tick: 2, id: "angry" }])).room;
-    current = (await submit(current, host, secondB, [{ tick: 3, id: "sleepy" }], final)).room;
+    current = (await submit(current, host, secondA, [{ tick: 2, id: "angry" }])).room;
+    current = (await submit(current, guest, secondB, [{ tick: 3, id: "sleepy" }], final)).room;
     expect(current.active_role).toBe("complete");
     const leave = await call(`/v2/rooms/${room.room_id}/leave`, "POST", host, { schema_version: 1, leave_finished: true });
     expect(leave.status).toBe(200);
     expect((await (await list(room.room_id, guest)).json<{ run_reactions: Tracks }>()).run_reactions.tracks).toEqual({
-      [firstB.recording_hash]: [{ tick: 1, id: "sad" }], [secondA.recording_hash]: [{ tick: 2, id: "angry" }] });
+      [firstB.recording_hash]: [{ tick: 1, id: "sad" }], [secondB.recording_hash]: [{ tick: 3, id: "sleepy" }] });
     value(await env.ROOMS_V2.getByName(room.room_id).eraseForPlayer(guest.player_id));
     expect(await table(room.room_id)).toBe(false);
   });
@@ -173,8 +168,8 @@ describe("run reactions", () => {
     current = (await submit(current, guest, firstB, undefined, middle)).room;
     // The host's latest turn carries none, though an earlier one did.
     expect((await (await read(room.room_id, guest)).json<RoomSnapshotV2>()).run_reactions).toEqual({ schema_version: 1, tracks: { [firstA.recording_hash]: HAPPY } });
-    current = (await submit(current, guest, secondA)).room;
-    current = (await submit(current, host, secondB, undefined, final)).room;
+    current = (await submit(current, host, secondA)).room;
+    current = (await submit(current, guest, secondB, undefined, final)).room;
     expect((await (await read(room.room_id, guest)).json<RoomSnapshotV2>()).run_reactions).toEqual({ schema_version: 1, tracks: {} });
   });
 });

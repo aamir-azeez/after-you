@@ -8,10 +8,10 @@ import { TERMS_VERSION } from "../src/public-policy";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { checkPhoto, jpegFrame, MAX_PHOTO_BYTES } from "../src/v2/photo-image";
 import { type PhotoMutation } from "../src/v2/photos";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
 import type { RoomV2Archive } from "../src/v2/snapshot";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
+const firstA = RELAY_STAGES[0].a;
 
 const HOST = "H".repeat(22), GUEST = "G".repeat(22), ROOM = "r".repeat(22), INVITE = "A1".repeat(10), SOURCE = "e".repeat(40);
 function value<T>(result: Outcome<T>): T { if (!result.ok) throw new Error(result.code); return result.value; }
@@ -44,7 +44,7 @@ async function acceptTerms(...owners: string[]) {
 }
 async function setup() {
   await acceptTerms(HOST, GUEST);
-  const room = stub(); value(await room.initialize(ROOM, HOST, INVITE)); const state = value(await room.join(GUEST, INVITE));
+  const room = stub(); value(await room.initialize(ROOM, HOST, INVITE, RELAY_KEY)); const state = value(await room.join(GUEST, INVITE, JOIN_VERSIONS));
   const accepted = value(await room.commit(HOST, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording: firstA }));
   return { room, state: accepted.room };
 }
@@ -183,27 +183,31 @@ describe("portable photo snapshots", () => {
   it("measures the maximum retained image count at the largest allowed edge in actual local workerd", async (context) => {
     const bytes = synthetic(960), payload = await image(bytes), room = stub();
     expect(bytes.length).toBeLessThanOrEqual(MAX_PHOTO_BYTES); await acceptTerms(HOST);
-    let state = value(await room.initialize(ROOM, HOST, INVITE));
-    const uploadTimes: number[] = [];
+    let state = value(await room.initialize(ROOM, HOST, INVITE, RELAY_KEY));
+    const uploadTimes: number[] = []; let last = 0;
     for (let branch = 0; branch < 32; branch++) {
+      last = branch;
       state = value(await room.commit(HOST, { base_revision: state.revision, branch, idempotency_key: key(), recording: firstA })).room;
       const start = performance.now();
       value(await room.updatePhoto(HOST, `t${branch}-0-a`, { idempotency_key: key(), recording_hash: firstA.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, ...payload }));
       uploadTimes.push(performance.now() - start);
-      if (branch < 31) state = value(await room.fork(HOST, { base_revision: state.revision, branch, stage_index: 0, idempotency_key: key() })).room;
+      const forked = await room.fork(HOST, { base_revision: state.revision, branch, stage_index: 0, idempotency_key: key() });
+      if (!forked.ok) { expect(forked.code).toBe("room_history_full"); break; }
+      state = forked.value.room;
     }
+    expect(last).toBeGreaterThan(0);
     const exportStart = performance.now(), serialized = value(await room.exportSnapshot(SOURCE)), exportMs = performance.now() - exportStart;
     const target = stub(), restoreStart = performance.now();
     expect(await target.restoreSnapshot(serialized, ROOM)).toMatchObject({ ok: true });
     const restoreMs = performance.now() - restoreStart;
-    expect(value(await target.photo(HOST, "t31-0-a")).photo?.width).toBe(960);
-    Object.assign(context.task.meta, { local_workerd_timing: { scope: "RPC elapsed milliseconds; synthetic 960px; 32 retained images; not deployed CPU accounting", jpeg_bytes: bytes.length, archive_bytes: serialized.length, upload_cold_ms: uploadTimes[0], upload_warm_ms: uploadTimes.slice(-3), export_ms: exportMs, restore_ms: restoreMs } });
+    expect(value(await target.photo(HOST, `t${last}-0-a`)).photo?.width).toBe(960);
+    Object.assign(context.task.meta, { local_workerd_timing: { scope: "RPC elapsed milliseconds; synthetic 960px; retained images up to the room's branch limit; not deployed CPU accounting", jpeg_bytes: bytes.length, archive_bytes: serialized.length, upload_cold_ms: uploadTimes[0], upload_warm_ms: uploadTimes.slice(-3), export_ms: exportMs, restore_ms: restoreMs } });
   }, 30000);
   it("roundtrips exact JPEG strings, tombstones, rowids and stable receipts into another evicted object", async () => {
     const { room } = await setup(), body = await upload(), photo = value(await room.updatePhoto(HOST, "t0-0-a", body));
     await runInDurableObject(room, async (_, ctx) => { ctx.storage.sql.exec("UPDATE photos SET rowid=9007199254740993"); });
     const original = await archive(room), target = stub();
-    expect(original.payload).toMatchObject({ format_version: 4, database_schema_version: 3 });
+    expect(original.payload).toMatchObject({ format_version: 5, database_schema_version: 3 });
     expect(await target.restoreSnapshot(await encoded(original), ROOM)).toMatchObject({ ok: true });
     await evictDurableObject(target);
     expect((await archive(target)).payload.tables).toEqual(original.payload.tables);
@@ -211,15 +215,6 @@ describe("portable photo snapshots", () => {
     value(await target.updatePhoto(HOST, "t0-0-a", removal(photo), true));
     const erased = await archive(target), other = stub(); expect(await other.restoreSnapshot(await encoded(erased), ROOM)).toMatchObject({ ok: true });
     expect(value(await other.photo(GUEST, "t0-0-a"))).toMatchObject({ photo: { sha256: null, photo_revision: 2 }, jpeg_base64: null });
-  });
-  it("accepts old format3/schema2 archives with empty photo tables and migrates deployed schema2 without row loss", async () => {
-    const { room, state } = await setup(), old = await archive(room);
-    old.payload.format_version = 3; old.payload.database_schema_version = 2; old.payload.tables = old.payload.tables.slice(0, 4);
-    const target = stub(); expect(await target.restoreSnapshot(await encoded(old), ROOM)).toMatchObject({ ok: true });
-    expect(value(await target.snapshot(HOST))).toEqual(state); expect(value(await target.photo(HOST, "t0-0-a"))).toEqual({ photo: null, jpeg_base64: null });
-    await runInDurableObject(room, async (_, ctx) => { ctx.storage.sql.exec("DROP TABLE photos"); ctx.storage.sql.exec("DROP TABLE photo_operations"); ctx.storage.sql.exec("UPDATE metadata SET schema_version=2"); });
-    await evictDurableObject(room); expect(value(await room.snapshot(HOST))).toEqual(state);
-    expect((await archive(room)).payload.tables.slice(0, 4)).toEqual(old.payload.tables);
   });
   it("rejects tampered image content, dimensions, orphan photos and missing receipts without partial restore", async () => {
     const { room } = await setup(); value(await room.updatePhoto(HOST, "t0-0-a", await upload())); const source = await archive(room);
@@ -247,7 +242,7 @@ describe("public authenticated photo routes", () => {
     }
     const host = await (await call("/v1/identity", "POST", undefined, {})).json<Account>();
     expect((await call("/v1/safety/terms", "POST", host, { schema_version: 1, terms_version: TERMS_VERSION })).status).toBe(200);
-    const initial = await (await call("/v2/rooms", "POST", host, { idempotency_key:key(), level_id:RELAY.id, level_version:2, definition_hash:DEFINITION_HASH }, false)).json<RoomSnapshotV2>();
+    const initial = await (await call("/v2/rooms", "POST", host, { idempotency_key:key(), ...RELAY_KEY }, false)).json<RoomSnapshotV2>();
     const accepted = await (await call(`/v2/rooms/${initial.room_id}/turns`, "POST", host, { base_revision:initial.revision, branch:0, idempotency_key:key(), recording:firstA }, false)).json<MutationV2>();
     const path = `/v2/rooms/${initial.room_id}/photos/${accepted.receipt.turn_id}`, body = await upload();
     expect((await call(path,"GET")).status).toBe(401);

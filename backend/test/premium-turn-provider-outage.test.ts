@@ -5,19 +5,17 @@ import worker from "../src/index";
 import { digest } from "../src/protocol";
 import { TESTER_CODE_DOMAIN } from "../src/tester-access";
 import { HOST_ACCESS_FRESH_MS, HOST_ACCESS_OUTAGE_GRACE_MS } from "../src/v2/host-access";
-import { rollingHome } from "../src/v2/protocol-cooperative";
+import { rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import weightA from "../../game/tests/fixtures/cooperative/weight-of-a-friend-a.json";
-import weightB from "../../game/tests/fixtures/cooperative/weight-of-a-friend-b.json";
-import rollingMiddle from "../../game/tests/fixtures/cooperative/weight-of-a-friend-checkpoint.json";
-import homeA from "../../game/tests/fixtures/cooperative/bring-it-home-a.json";
-import homeB from "../../game/tests/fixtures/cooperative/bring-it-home-b.json";
-import rollingFinal from "../../game/tests/fixtures/cooperative/rolling-home-final-checkpoint.json";
+import { STORY_PROOFS } from "./campaign-chains";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import { withConfig } from "./config";
 
+/** Rolling Home@2 played through: each stage opens with the host and closes with the guest. */
+const [{ a: weightA, b: weightB, checkpoint: rollingMiddle }, { a: homeA, b: homeB, checkpoint: rollingFinal }] = STORY_PROOFS[3];
 type Account = { player_id: string; device_token: string; recovery_code: string };
 const key = () => crypto.randomUUID(), CODE = "SYNTHETIC-OUTAGE-TESTER";
-const playConfig = { REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } };
+const playConfig = { ROLLING_HOME_V2_CHAPTER_ENABLED: "true", REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } };
 let requestNo = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, overrides: Record<string, unknown> = playConfig): Promise<Response> {
   const configured: Env = withConfig({ ...env, ...overrides });
@@ -39,8 +37,8 @@ function provider(state: () => Provider) {
 async function pair(tester = false) {
   const host = await account(), guest = await account();
   if (tester) expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code: CODE }, { TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + CODE) })).status).toBe(200);
-  const created = await call("/v2/rooms", "POST", host, { ...rollingHome.key, idempotency_key: key() }); expect(created.status).toBe(200);
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: [6] }); expect(joined.status).toBe(200);
+  const created = await call("/v2/rooms", "POST", host, { ...rollingHomeV2.key, idempotency_key: key() }); expect(created.status).toBe(200);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
   return { host, guest, room: await joined.json<RoomSnapshotV2>() };
 }
 function turn(room: RoomSnapshotV2, recording: unknown, checkpoint?: unknown) { return { base_revision: room.revision, branch: room.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) }; }
@@ -70,14 +68,14 @@ describe("premium turn host access", () => {
     for (const [input] of requests.mock.calls) expect(input instanceof Request ? input.url : String(input)).toContain(`/customers/${host.player_id}/`);
 
     state = "down"; later(HOST_ACCESS_FRESH_MS + 60_000);
-    const c = await accepted(await post(b.room, guest, homeA));
+    const c = await accepted(await post(b.room, host, homeA));
     expect(requests).toHaveBeenCalledTimes(3);
     later(HOST_ACCESS_OUTAGE_GRACE_MS);
-    const refused = await post(c.room, host, homeB, rollingFinal);
+    const refused = await post(c.room, guest, homeB, rollingFinal);
     expect(refused.status).toBe(503); expect(refused.headers.get("Retry-After")).toBe("15"); expect(await refused.text()).toBe(ERROR_503);
 
     state = "owned";
-    const d = await accepted(await post(c.room, host, homeB, rollingFinal));
+    const d = await accepted(await post(c.room, guest, homeB, rollingFinal));
     expect(d.room.active_role).toBe("complete");
   });
 
@@ -89,13 +87,13 @@ describe("premium turn host access", () => {
     expect((await accepted(await post(a.room, guest, weightB, rollingMiddle))).room.stage_index).toBe(1); // Still inside the fresh window.
     const b = await (await call(`/v2/rooms/${room.room_id}`, "GET", host)).json<RoomSnapshotV2>();
     later(HOST_ACCESS_FRESH_MS + 60_000);
-    const denied = await post(b, guest, homeA);
+    const denied = await post(b, host, homeA);
     expect(denied.status).toBe(402); expect(await denied.text()).toBe(ERROR_402);
     expect(await memoAge(room, host)).toBeNull();
     state = "down";
     // The refusal itself is remembered for seconds only (NEGATIVE_FRESH_MS); past them the outage answers 503, never access.
     await env.PLAYERS.getByName(host.player_id).noteEntitlement(host.player_id, null);
-    const unavailable = await post(b, guest, homeA);
+    const unavailable = await post(b, host, homeA);
     expect(unavailable.status).toBe(503); expect(await unavailable.text()).toBe(ERROR_503);
   });
 

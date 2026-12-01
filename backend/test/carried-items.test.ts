@@ -63,7 +63,7 @@ describe("carried items", () => {
     await expect(check(value => { value.mechanisms.items.pipsport.holder = "p1"; value.mechanisms.items.raft = { holder: "p1", spot: "", x: 0, z: 0, height: 0, surface_id: "" }; })).rejects.toMatchObject({ code: "checkpoint_item_mismatch" });
   });
 
-  it("keeps published chapters at four mechanisms and items on the pieces rules only", async () => {
+  it("keeps the chapters below the pieces rules at four mechanisms, items on the pieces rules only", async () => {
     const value: Json = clone(setEnd);
     value.mechanisms.items = {};
     const tideStart = turnOfTheTideV3.initial();

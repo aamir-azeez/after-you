@@ -3,23 +3,18 @@ import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
 import worker from "../src/index";
-import { wishingWell } from "../src/v2/protocol-cooperative";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+import { withConfig } from "./config";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import type { RoomInboxEntry } from "../src/room-inbox";
-import aheadA from "../../game/tests/fixtures/cooperative/go-on-ahead-a.json";
-import aheadB from "../../game/tests/fixtures/cooperative/go-on-ahead-b.json";
-import middle from "../../game/tests/fixtures/cooperative/go-on-ahead-checkpoint.json";
-import backA from "../../game/tests/fixtures/cooperative/back-for-you-a.json";
-import backB from "../../game/tests/fixtures/cooperative/back-for-you-b.json";
-import final from "../../game/tests/fixtures/cooperative/the-wishing-well-final-checkpoint.json";
 import { TERMS_VERSION } from "../src/public-policy";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 const key = () => crypto.randomUUID();
-const NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9];
 let requestNo = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.7." + (++requestNo % 250), ...headers,
     ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }), configured);
 }
@@ -34,12 +29,17 @@ async function inbox(player: Account): Promise<RoomInboxEntry[]> {
 }
 afterEach(async () => { await reset(); });
 
+const owner = (recording: Record<string, any>, host: Account, guest: Account) => recording.player_slot === "p0" ? host : guest;
 async function finishedRoom() {
   const host = await account(), guest = await account();
-  const created = await (await call("/v2/rooms", "POST", host, { ...wishingWell.key, idempotency_key: key() })).json<RoomSnapshotV2>();
-  const room = await (await call("/v2/rooms/join", "POST", guest, { invite_code: created.invite_code, supported_simulation_versions: NEW_CLIENT })).json<RoomSnapshotV2>();
-  const a = await submit(room, host, aheadA), b = await submit(a.room, guest, aheadB, middle);
-  const c = await submit(b.room, guest, backA), d = await submit(c.room, host, backB, final);
+  const created = await (await call("/v2/rooms", "POST", host, { ...RELAY_KEY, idempotency_key: key() })).json<RoomSnapshotV2>();
+  const room = await (await call("/v2/rooms/join", "POST", guest, { invite_code: created.invite_code, supported_simulation_versions: JOIN_VERSIONS })).json<RoomSnapshotV2>();
+  let state = room;
+  for (const stage of RELAY_STAGES) {
+    state = (await submit(state, owner(stage.a, host, guest), stage.a)).room;
+    state = (await submit(state, owner(stage.b, host, guest), stage.b, stage.checkpoint)).room;
+  }
+  const d = { room: state };
   expect(d.room).toMatchObject({ active_role: "complete" });
   return { host, guest, room };
 }
@@ -52,7 +52,7 @@ async function saveReplay(roomId: string, player: Account) {
 describe("a finished room whose replay both players saved", () => {
   it("stays in both inboxes as the finished chapter after the server compacts it", async () => {
     const { host, guest, room } = await finishedRoom();
-    const finished = { room_id: room.room_id, family: "relay", api_version: 2, chapter: { id: "the-wishing-well", version: 1 }, status: "completed" };
+    const finished = { room_id: room.room_id, family: "relay", api_version: 2, chapter: { id: RELAY_KEY.level_id, version: RELAY_KEY.level_version }, status: "completed" };
     for (const player of [host, guest]) expect(await inbox(player)).toEqual([expect.objectContaining(finished)]);
     // Each phone downloads the complete replay and acknowledges it, as on leaving the finished room.
     for (const player of [host, guest]) await saveReplay(room.room_id, player);
@@ -69,12 +69,12 @@ describe("a finished room whose replay both players saved", () => {
     const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(90), width: 8, height: 8 }, 45).data);
     const jpeg_base64 = btoa(String.fromCharCode(...bytes));
     const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
-    // The guest's own stage-two turn photo; the guest's phone saved it on upload and acknowledged it.
-    const turn = "t0-1-a", ack = { recording_hash: backA.recording_hash, photo_revision: 1, sha256 };
+    // The guest's own turn photo (the closing turn of stage one); the guest's phone saved it on upload and acknowledged it.
+    const turn = "t0-0-b", recording_hash = RELAY_STAGES[0].b.recording_hash, ack = { recording_hash, photo_revision: 1, sha256 };
     const stub = env.ROOMS_V2.getByName(room.room_id);
     // Terms are always enforced now, in the room as well as at the router.
     expect((await call("/v1/safety/terms", "POST", guest, { schema_version: 1, terms_version: TERMS_VERSION })).status).toBe(200);
-    const uploaded = await stub.updatePhoto(guest.player_id, turn, { idempotency_key: key(), recording_hash: backA.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 });
+    const uploaded = await stub.updatePhoto(guest.player_id, turn, { idempotency_key: key(), recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 });
     expect(uploaded.ok).toBe(true);
     expect((await call(`/v2/rooms/${room.room_id}/photos/${turn}/ack`, "POST", guest, ack)).status).toBe(200);
     for (const player of [host, guest]) await saveReplay(room.room_id, player);
@@ -91,7 +91,7 @@ describe("a finished room whose replay both players saved", () => {
     const { host, guest, room } = await finishedRoom();
     for (const player of [host, guest]) await saveReplay(room.room_id, player);
     const read = async (header?: string) => {
-      const configured: Env = { ...env };
+      const configured: Env = withConfig({ ...env });
       const response = await worker.fetch(new Request(`https://after-you.test/v2/rooms/${room.room_id}`, { headers: { "CF-Connecting-IP": "198.18.8." + (++requestNo % 250),
         "X-Player-Id": host.player_id, Authorization: "Bearer " + host.device_token, ...(header ? { "X-AfterYou-Finished-Room": header } : {}) } }), configured);
       return { status: response.status, code: (await response.json<{ error?: { code: string } }>()).error?.code };
@@ -99,7 +99,7 @@ describe("a finished room whose replay both players saved", () => {
     expect(await read()).toEqual({ status: 409, code: "campaign_client_required" });
     expect(await read("2")).toEqual({ status: 410, code: "replay_transferred" });
     const stranger = await account();
-    const configured: Env = { ...env };
+    const configured: Env = withConfig({ ...env });
     const outsider = await worker.fetch(new Request(`https://after-you.test/v2/rooms/${room.room_id}`, { headers: { "CF-Connecting-IP": "198.18.8.1", "X-Player-Id": stranger.player_id, Authorization: "Bearer " + stranger.device_token } }), configured);
     expect(outsider.status).not.toBe(409);
   });

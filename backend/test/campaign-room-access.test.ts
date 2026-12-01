@@ -21,19 +21,8 @@ import type { StoredCampaignAnchorV2, StoredCampaignMemberV2 } from "../src/v2/c
 import type { RoomStateV2 } from "../src/v2/room";
 import type { CampaignRedoBinding } from "../src/v2/campaign-redo";
 import type { RedoState } from "../src/redo-control";
+import { highA, highB, highMiddle as middle, highFinal as final, rollingA, homeFinal, highTurns, rollingTurns, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
-import rollingA from "./fixtures/published-runs/cooperative/weight-of-a-friend-a.json";
-import rollingB from "./fixtures/published-runs/cooperative/weight-of-a-friend-b.json";
-import rollingMiddle from "./fixtures/published-runs/cooperative/weight-of-a-friend-checkpoint.json";
-import homeA from "./fixtures/published-runs/cooperative/bring-it-home-a.json";
-import homeB from "./fixtures/published-runs/cooperative/bring-it-home-b.json";
-import homeFinal from "./fixtures/published-runs/cooperative/rolling-home-final-checkpoint.json";
 import { openCostly, withConfig } from "./config";
 
 const definition = fixture.definition as CampaignDefinition, key = fixture.active_view.campaign_key as CampaignKey;
@@ -67,12 +56,12 @@ async function setup(joined = true) {
   });
   value(await runInDurableObject(root(), (_, ctx) => initializeCampaignRoot(ctx.storage, { schema_version: 1, host_id: H,
     intent: { creation_schema: 2, link: { room_id: R, invite_code: I, host: true, api_version: 3 }, campaign_key: key } }, resolver)));
-  if (joined) value(await runInDurableObject(root(), (_, ctx) => joinCampaignRoot(ctx.storage, G, { schema_version: 2, idempotency_key: "http-join-attempt-0001", invite_code: I, campaign_key: key, supported_simulation_versions: [6] }, resolver)));
+  if (joined) value(await runInDurableObject(root(), (_, ctx) => joinCampaignRoot(ctx.storage, G, { schema_version: 2, idempotency_key: "http-join-attempt-0001", invite_code: I, campaign_key: key, supported_simulation_versions: JOIN_VERSIONS }, resolver)));
 }
 async function complete() {
   let state = value(await root().snapshot(H, context()));
   const bodies = [];
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]] as const) {
+  for (const [owner, recording, checkpoint] of highTurns(H, G)) {
     const body = { base_revision: state.revision, branch: state.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) };
     state = value(await root().commit(owner, body, context())).room; bodies.push({ owner, body });
   }
@@ -188,8 +177,8 @@ describe("fixed campaign room HTTP authority", () => {
     await setup(false); let s = value(await root().snapshot(H, context()));
     const body = { base_revision: s.revision, branch: 0, idempotency_key: "host-a-before-join", recording: highA };
     const r = await call(`/v2/rooms/${R}/turns`, "POST", body); expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ room: { guest_id: null, recording_a: highA } });
-    value(await runInDurableObject(root(), (_, ctx) => joinCampaignRoot(ctx.storage, G, { schema_version: 2, idempotency_key: "join-after-source-01", invite_code: I, campaign_key: key, supported_simulation_versions: [6] }, resolver)));
+    expect(await r.json()).toMatchObject({ room: { guest_id: null, recording_a: (({ packed: _packed, ...open }) => open)(highA) } });
+    value(await runInDurableObject(root(), (_, ctx) => joinCampaignRoot(ctx.storage, G, { schema_version: 2, idempotency_key: "join-after-source-01", invite_code: I, campaign_key: key, supported_simulation_versions: JOIN_VERSIONS }, resolver)));
     s = value(await root().snapshot(G, context()));
     expect((await call(`/v2/rooms/${R}/turns`, "POST", { base_revision: s.revision, branch: 0, idempotency_key: "guest-b-after-join", recording: highB, checkpoint: middle }, "2", G)).status).toBe(200);
     const snapshot = value(await root().snapshot(H, context()));
@@ -281,7 +270,7 @@ describe("fixed campaign room HTTP authority", () => {
   });
   it("binds a separately valid child's outgoing seal to the exact published completion", async () => {
     const p = await published(); let state = value(await p.child.snapshot(H, context(p.id)));
-    for (const [owner, recording, checkpoint] of [[H, rollingA, null], [G, rollingB, rollingMiddle], [G, homeA, null], [H, homeB, homeFinal]] as const) {
+    for (const [owner, recording, checkpoint] of rollingTurns(H, G)) {
       state = value(await p.child.commit(owner, { base_revision: state.revision, branch: 0, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) }, context(p.id))).room;
     }
     const token = "d".repeat(64), origin = { expected_revision: 5, from_index: 1, source: { room_id: p.id, revision: state.revision, branch: 0, checkpoint_hash: homeFinal.checkpoint_hash } };

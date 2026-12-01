@@ -3,31 +3,28 @@ import { reset, runInDurableObject, evictDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
-import { RELAY_KEY } from "../src/v2/protocol";
-import { adapter } from "../src/v2/protocol-first-steps";
 import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
 import type { PairReactions, ReactionMutation } from "../src/v2/reactions";
 import type { RoomV2Archive } from "../src/v2/snapshot";
-import relayA from "../../game/tests/fixtures/v2/relay-a.json";
-import relayB from "../../game/tests/fixtures/v2/relay-b.json";
-import relayCheckpoint from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import liftA from "../../game/tests/fixtures/first_steps/a-little-lift-a.json";
-import liftB from "../../game/tests/fixtures/first_steps/a-little-lift-b.json";
-import liftCheckpoint from "../../game/tests/fixtures/first_steps/lift-checkpoint.json";
-import seedA from "../../game/tests/fixtures/first_steps/a-place-to-grow-a.json";
+import { CHAINS, type Chain } from "./history-chains";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+import type { Json } from "./relay-chain";
+import { withConfig } from "./config";
 
+const [RELAY, STEPS] = [CHAINS[0], CHAINS[1]];
+const { a: liftA, b: liftB } = STEPS.stages[0], seedA = STEPS.stages[1].a;
 const HOST = "H".repeat(22), GUEST = "G".repeat(22), ROOM = "R".repeat(22), INVITE = "AB".repeat(10), SOURCE = "e".repeat(40);
 const key = () => crypto.randomUUID();
 const stub = () => env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
 type Stub = ReturnType<typeof stub>;
 function value<T>(result: Outcome<T>): T { if (!result.ok) throw new Error(result.code); return result.value; }
-function body(a: { recording_hash: string } = liftA, b: { recording_hash: string } = liftB, reaction = "love", expected = 0, idempotency_key = key()) {
+function body(a: Json = liftA, b: Json = liftB, reaction = "love", expected = 0, idempotency_key = key()) {
   return { idempotency_key, a_hash: a.recording_hash, b_hash: b.recording_hash, expected_reaction_revision: expected, reaction };
 }
-async function setup(firstSteps = true) {
-  const room = stub(), a = firstSteps ? liftA : relayA, b = firstSteps ? liftB : relayB, checkpoint = firstSteps ? liftCheckpoint : relayCheckpoint;
-  value(await room.initialize(ROOM, HOST, INVITE, firstSteps ? adapter.key : RELAY_KEY));
-  let state = value(await room.join(GUEST, INVITE));
+async function setup(chain: Chain = STEPS) {
+  const room = stub(), { a, b, checkpoint } = chain.stages[0];
+  value(await room.initialize(ROOM, HOST, INVITE, chain.key));
+  let state = value(await room.join(GUEST, INVITE, JOIN_VERSIONS));
   state = value(await room.commit(HOST, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: a })).room;
   const accepted = value(await room.commit(GUEST, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: b, checkpoint }));
   return { room, state: value(await room.snapshot(HOST)), a, b, accepted };
@@ -37,7 +34,7 @@ async function encoded(archive: RoomV2Archive): Promise<string> { archive.checks
 type Account = { player_id: string; device_token: string; recovery_code: string };
 let ip = 0;
 async function call(path: string, method = "GET", owner?: Account, data?: unknown): Promise<Response> {
-  const configured = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + ++ip,
     ...(owner ? { "X-Player-Id": owner.player_id, Authorization: "Bearer " + owner.device_token } : {}) }, body: data === undefined ? undefined : JSON.stringify(data) }), configured);
 }
@@ -45,21 +42,21 @@ async function account(): Promise<Account> { const result = await call("/v1/iden
 afterEach(async () => { await reset(); });
 
 describe("completed chapter pair preset reactions", () => {
-  it("keeps unused Relay and First Steps room snapshots and archive formats unchanged", async () => {
-    for (const firstSteps of [false, true]) {
-      const { room, state } = await setup(firstSteps), before = await exported(room);
-      expect(before.payload).toMatchObject({ format_version: firstSteps ? 5 : 4, database_schema_version: 3 });
+  it("keeps unused Relay Isles and First Steps room snapshots and archive formats unchanged", async () => {
+    for (const chain of [RELAY, STEPS]) {
+      const { room, state } = await setup(chain), before = await exported(room);
+      expect(before.payload).toMatchObject({ format_version: 5, database_schema_version: 3 });
       expect(value(await room.reactions(GUEST, "p0-0")).reactions).toEqual([]);
       expect(await room.react(GUEST, "p0-0", { ...body(), reaction: "arbitrary message" })).toMatchObject({ ok: false, status: 400 });
       expect((await exported(room)).payload.tables).toEqual(before.payload.tables);
       expect(value(await room.snapshot(HOST))).toEqual(state);
       const target = stub(); expect(await target.restoreSnapshot(await encoded(before), ROOM)).toMatchObject({ ok: true });
-      expect((await exported(target)).payload).toMatchObject({ format_version: firstSteps ? 5 : 4, database_schema_version: 3 });
+      expect((await exported(target)).payload).toMatchObject({ format_version: 5, database_schema_version: 3 });
     }
   });
   it("shows both members' concurrent presets with independent revisions and no gameplay/photo/alarm changes", async () => {
-    for (const firstSteps of [false, true]) {
-      const { room, state, a, b, accepted } = await setup(firstSteps), before = await exported(room);
+    for (const chain of [RELAY, STEPS]) {
+      const { room, state, a, b, accepted } = await setup(chain), before = await exported(room);
       const [host, guest] = await Promise.all([room.react(HOST, "p0-0", body(a, b)), room.react(GUEST, "p0-0", body(a, b, "sparkles"))]);
       expect(value(host).receipt.reaction_revision).toBe(1); expect(value(guest).receipt.reaction_revision).toBe(1);
       expect(value(await room.reactions(GUEST, "p0-0")).reactions).toMatchObject([{ player_id: HOST, reaction: "love", reaction_revision: 1 }, { player_id: GUEST, reaction: "sparkles", reaction_revision: 1 }]);
@@ -74,7 +71,7 @@ describe("completed chapter pair preset reactions", () => {
     const { room, state } = await setup(), first = body(); await room.react(HOST, "p0-0", first);
     const accepted = value(await room.reactionOperation(HOST, first.idempotency_key));
     const second = body(liftA, liftB, "again", 1); value(await room.react(HOST, "p0-0", second));
-    const next = value(await room.commit(GUEST, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: seedA }));
+    const next = value(await room.commit(HOST, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: seedA }));
     value(await room.fork(HOST, { base_revision: next.room.revision, branch: 0, stage_index: 0, idempotency_key: key() }));
     const retry = value(await room.react(HOST, "p0-0", first));
     expect(retry.receipt).toEqual(accepted.receipt); expect(retry.state.reactions[0]).toMatchObject({ reaction: "again", reaction_revision: 2 });
@@ -120,7 +117,7 @@ describe("completed chapter pair preset reactions", () => {
     const archive = await exported(room); expect(archive.payload).toMatchObject({ format_version: 6, database_schema_version: 4, summary: { state: "deleted" } });
     expect(archive.payload.tables.slice(1).every(table => table.rows.length === 0)).toBe(true);
     const target = stub(); expect(await target.restoreSnapshot(await encoded(archive), null)).toMatchObject({ ok: true });
-    expect(await target.initialize(ROOM, HOST, INVITE)).toMatchObject({ ok: false, code: "room_deleted" });
+    expect(await target.initialize(ROOM, HOST, INVITE, STEPS.key)).toMatchObject({ ok: false, code: "room_deleted" });
   });
 });
 
@@ -138,13 +135,6 @@ describe("reaction portable archives", () => {
     expect((await exported(target)).payload.tables).toEqual(archive.payload.tables); expect(value(await target.snapshot(HOST))).toEqual(state);
     expect(value(await target.reactionOperation(HOST, first!.receipt.idempotency_key)).receipt).toEqual(first!.receipt);
     expect(await target.restoreSnapshot(await encoded(archive), ROOM)).toMatchObject({ ok: false, code: "snapshot_target_not_empty" });
-  });
-  it("imports original schema2/format3 without creating reaction tables", async () => {
-    const { room } = await setup(false), archive = await exported(room);
-    archive.payload.format_version = 3; archive.payload.database_schema_version = 2; archive.payload.tables = archive.payload.tables.slice(0, 4);
-    const target = stub(); expect(await target.restoreSnapshot(await encoded(archive), ROOM)).toMatchObject({ ok: true });
-    expect((await exported(target)).payload).toMatchObject({ format_version: 4, database_schema_version: 3 });
-    expect(value(await target.reactions(GUEST, "p0-0")).reactions).toEqual([]);
   });
   it("rejects downgraded, orphan, forged and missing-receipt archives without partial migration", async () => {
     const { room } = await setup(); value(await room.react(HOST, "p0-0", body())); const original = await exported(room);
@@ -167,12 +157,12 @@ describe("reaction portable archives", () => {
 describe("normal authenticated reaction routes", () => {
   it("requires two-member access, advertises capability and deletes through identity erasure", async () => {
     const host = await account(), guest = await account(), outsider = await account();
-    const created = await call("/v2/rooms", "POST", host, { ...adapter.key, idempotency_key: key() }); const room = await created.json<RoomSnapshotV2>();
-    let state = await (await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code })).json<RoomSnapshotV2>();
-    for (const [owner, recording, checkpoint] of [[host, liftA, undefined], [guest, liftB, liftCheckpoint]] as const) {
+    const created = await call("/v2/rooms", "POST", host, { ...RELAY.key, idempotency_key: key() }); const room = await created.json<RoomSnapshotV2>();
+    let state = await (await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).json<RoomSnapshotV2>();
+    for (const [owner, recording, checkpoint] of [[host, RELAY.stages[0].a, undefined], [guest, RELAY.stages[0].b, RELAY.stages[0].checkpoint]] as const) {
       const result = await call(`/v2/rooms/${room.room_id}/turns`, "POST", owner, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) }); expect(result.status).toBe(200); state = (await result.json<MutationV2>()).room;
     }
-    const path = `/v2/rooms/${room.room_id}/reactions/p0-0`, input = body();
+    const path = `/v2/rooms/${room.room_id}/reactions/p0-0`, input = body(RELAY.stages[0].a, RELAY.stages[0].b);
     expect((await call(path)).status).toBe(401); expect((await call(path, "GET", outsider)).status).toBe(404);
     expect((await (await call("/v2/capabilities", "GET", host)).json<{ preset_reactions_enabled: boolean }>()).preset_reactions_enabled).toBe(true);
     const result = await call(path, "POST", host, input); expect(result.status).toBe(200); const accepted = await result.json<ReactionMutation>();

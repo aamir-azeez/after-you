@@ -27,7 +27,7 @@ export type ChapterCheckpoint = ChapterKey & {
 export type ChapterLimits = { checkpoint_bytes: number; checkpoint_values: number; turn_body_bytes: number; turn_body_values: number; recording_bytes?: number; recording_values?: number };
 /** Stage digits in turn, pair and photo ids are one character. */
 export const MAX_ROOM_STAGES = 8;
-/** 0.5.x clients, and every client that does not ask for more, see only two-stage chapters. */
+/** Every client that does not ask for more sees only two-stage chapters (room level 1). */
 export const LEGACY_STAGE_COUNT = 2;
 export type ChapterAdapter = {
   key: Readonly<ChapterKey>; recording_version: number; simulation_version: number; supported_simulation_versions?: readonly number[]; premium: boolean;

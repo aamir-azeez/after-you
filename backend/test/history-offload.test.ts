@@ -2,9 +2,9 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
 import { canonicalJson } from "../src/protocol";
+import { fingerprint } from "../src/v2/open-turns";
 import type { HistoryView } from "../src/v2/history-room";
-import { sleepingLighthouseV2 } from "../src/v2/protocol-lighthouse";
-import { turnOfTheTide } from "../src/v2/protocol-journey";
+import { sleepingLighthouseV3, turnOfTheTideV3 } from "../src/v2/protocol-journey";
 import { CHAINS, GUEST, HOST, fork, newRoom, open, owner, play, value, type Chain, type Room } from "./history-chains";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import { acceptTerms } from "./terms";
@@ -98,7 +98,10 @@ describe("offloading finished attempts", () => {
     expect((await view(room, HOST)).attempts[0]).toMatchObject({ wanted_by_partner: true });
     const restored = value(await room.uploadHistory(HOST, 0, bytes, 1));
     expect(restored.attempts[0]).toMatchObject({ state: "held", acked_by_you: true, partner_acked: false, wanted_by_partner: false });
-    expect(await rows(room)).toEqual(before);
+    // The blob holds each turn as its fingerprint, so the one closing turn still kept in full comes back without its runs; every other row is exact.
+    const closing = JSON.parse(before.turns["t0-1-b"]);
+    expect(closing.packed).toBeTruthy();
+    expect(await rows(room)).toEqual({ ...before, turns: { ...before.turns, "t0-1-b": canonicalJson(fingerprint(closing)) } });
     expect(value(await room.collection(GUEST))).toEqual(collection);
     expect(value(await room.pairRecording(HOST, "p0-1")).checkpoint.checkpoint_hash).toBe(relay.stages[1].checkpoint.checkpoint_hash);
     expect(value(await room.historyAttempt(GUEST, 0, 1))).toEqual(bytes);
@@ -108,7 +111,7 @@ describe("offloading finished attempts", () => {
   });
 
   it("counts only attempts held in full against a chapter's branch limit", async () => {
-    expect(turnOfTheTide.max_branches).toBe(7); expect(sleepingLighthouseV2.max_branches).toBe(7);
+    expect(turnOfTheTideV3.max_branches).toBe(7); expect(sleepingLighthouseV3.max_branches).toBe(7);
     expect((await attempts(tide, 7, false)).error).toBe("7 room_history_full");
     expect((await attempts(lighthouse, 7, false)).error).toBe("7 room_history_full");
     const tideOffload = await attempts(tide, 31, true);
