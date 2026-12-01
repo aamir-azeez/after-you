@@ -328,8 +328,9 @@ func _check_taut(holder: Node3D) -> void:
 		var where := "along x" if across_x else "along z"
 		var middle: MeshInstance3D = planks[4]
 		var end: MeshInstance3D = planks[0]
-		var lengths: Array = (piece.root as Node3D).get_children().filter(func(length: Node) -> bool: return not String(length.name).begins_with("Baked"))
-		var lowest := func() -> float: return lengths.map(func(length: Node3D) -> float: return length.position.y).min()
+		# The rail's bent lengths are the instances of one multimesh, not a node each.
+		var bent: MultiMeshInstance3D = (piece.root as Node3D).get_node("Bend0")
+		var lowest := func() -> float: return piece.bent_lengths(0).map(func(placed: Transform3D) -> float: return placed.origin.y).min()
 		piece.set_open(false, true)
 		# Standing still, the deck is a few merged meshes; its own parts come back to be read.
 		var drawn := deck.find_children("*", "MeshInstance3D", true, false).filter(func(mesh: Node) -> bool: return (mesh as MeshInstance3D).is_visible_in_tree()).size()
@@ -337,7 +338,7 @@ func _check_taut(holder: Node3D) -> void:
 		piece.unbake()
 		var tilt: float = absf(end.basis.get_euler().z if across_x else end.basis.get_euler().x)
 		_check(deck.visible and absf(middle.position.y - (-0.05 - piece.slack() * 0.984375)) < 0.01 and end.position.y > middle.position.y + 0.2 and tilt > 0.2 and absf(middle.basis.get_euler().length()) < 0.3, "Shut %s: the deck hangs slack, its middle under the banks (%.2f m) and its end planks higher and tilted to the curve" % [where, middle.position.y])
-		_check(not rail.visible and lengths.size() == clampi(ceili(2.0 / TautBridge.BEND), 2, TautBridge.BENDS) and lengths.all(func(length: Node3D) -> bool: return length.visible) and lowest.call() < 0.5 - piece.slack() * 0.8, "Shut %s: its rail bends along the curve in short lengths" % where)
+		_check(not rail.visible and bent.multimesh.instance_count == clampi(ceili(2.0 / TautBridge.BEND), 2, TautBridge.BENDS) and bent.visible and lowest.call() < 0.5 - piece.slack() * 0.8, "Shut %s: its rail bends along the curve in short lengths" % where)
 		piece.set_open(true)
 		var frames := 0
 		var halfway := false
@@ -350,7 +351,7 @@ func _check_taut(holder: Node3D) -> void:
 		piece.unbake()
 		var laid := range(8).all(func(index: int) -> bool: return planks[index].transform == rests[index])
 		_check(halfway and bowed and absf(frames - (TautBridge.SECONDS + Motion.ARRIVAL_SECONDS) * 60.0) <= 2.0, "Opening %s: the sag eases out over %.1f s and the deck bows past level and settles (%d frames)" % [where, TautBridge.SECONDS, frames])
-		_check(laid and rail.visible and lengths.all(func(length: Node3D) -> bool: return not length.visible), "Open %s: every part stands exactly as laid and the rail is whole" % where)
+		_check(laid and rail.visible and not bent.visible, "Open %s: every part stands exactly as laid and the rail is whole" % where)
 		piece.set_open(false)
 		piece.advance(TautBridge.SECONDS * 0.5)
 		_check(piece.moving() and middle.position.y < -0.1 and not rail.visible, "Shutting %s: the deck sags back down" % where)
@@ -358,7 +359,7 @@ func _check_taut(holder: Node3D) -> void:
 		var rope := Parts.box(Vector3(2.0, 0.02, 0.02) if across_x else Vector3(0.02, 0.02, 2.0), Parts.CREAM, Vector3(0.0, 0.5, -0.45) if across_x else Vector3(-0.45, 0.5, 0.0), deck)
 		piece.set_open(false, true)
 		piece.unbake()
-		_check(not rope.visible and (piece.root as Node3D).get_child_count() - (piece.root as Node3D).get_children().filter(func(length: Node) -> bool: return String(length.name).begins_with("Baked")).size() > lengths.size(), "A rope laid on the deck %s later bends with it too" % where)
+		_check(not rope.visible and (piece.root as Node3D).has_node("Bend1"), "A rope laid on the deck %s later bends with it too" % where)
 		piece.reduced_motion = true
 		piece.set_open(true)
 		piece.unbake()

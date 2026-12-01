@@ -63,7 +63,8 @@ var _target := 0.0
 ## thickness over its length along the crossing), lift (m)}.
 var _parts: Array = []
 ## The deck's long parts and the lengths each bends in while it sags:
-## {node, lengths: [{node, rest (deck space), pivot}]}.
+## {node, multi (one MultiMeshInstance3D drawing every length), lengths: [{rest (deck space), pivot, squeeze, now (where it
+## stands, kept here because a multimesh may not give its transforms back)}]}.
 var _long: Array = []
 ## Holds the bent lengths, under the deck (the piece's root).
 var _bends: Node3D
@@ -170,13 +171,17 @@ func _apply() -> void:
 	_shown = NAN if laid else depth
 	for long: Dictionary in _long:
 		(long.node as Node3D).visible = laid
-		for length: Dictionary in long.lengths: (length.node as Node3D).visible = not laid
+		(long.multi as Node3D).visible = not laid
 	for part: Dictionary in _parts:
 		var node: Node3D = part.node
 		node.transform = part.rest if laid else (part.to_deck as Transform3D).affine_inverse() * _hung(part.pivot, depth, false, float(part.squeeze), float(part.lift)) * (part.to_deck as Transform3D) * (part.rest as Transform3D)
 	if not laid:
 		for long: Dictionary in _long:
-			for length: Dictionary in long.lengths: (length.node as Node3D).transform = _hung(length.pivot, depth, true, float(length.squeeze)) * (length.rest as Transform3D)
+			var multi := (long.multi as MultiMeshInstance3D).multimesh
+			for index in range(long.lengths.size()):
+				var length: Dictionary = long.lengths[index]
+				length.now = _hung(length.pivot, depth, true, float(length.squeeze)) * (length.rest as Transform3D)
+				multi.set_instance_transform(index, length.now)
 	if not moving(): _bake()
 
 func _is_baked() -> bool:
@@ -190,7 +195,6 @@ func _bake() -> void:
 	for part: Dictionary in _parts: sources.append(part.node)
 	for long: Dictionary in _long:
 		sources.append(long.node)
-		for length: Dictionary in long.lengths: sources.append(length.node)
 	for node: Node in sources:
 		var mesh := node as MeshInstance3D
 		if mesh == null or not is_instance_valid(mesh) or not mesh.visible or mesh.mesh == null: continue
@@ -203,6 +207,19 @@ func _bake() -> void:
 		var placed := _to_deck(mesh.get_parent()) * mesh.transform
 		(groups[key].tool as SurfaceTool).append_from(mesh.mesh, 0, placed)
 		_hidden.append(mesh)
+	for long: Dictionary in _long:
+		var multi := long.multi as MultiMeshInstance3D
+		var source := long.node as MeshInstance3D
+		if not multi.visible or source.mesh.get_surface_count() != 1 or source.material_override == null or source.material_overlay != null: continue
+		var key := source.material_override.get_instance_id()
+		if not groups.has(key):
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[key] = {"tool": tool, "material": source.material_override, "shadow": source.cast_shadow}
+		var base := _to_deck(multi.get_parent()) * multi.transform
+		for length: Dictionary in long.lengths:
+			(groups[key].tool as SurfaceTool).append_from(source.mesh, 0, base * (length.now as Transform3D))
+		_hidden.append(multi)
 	if groups.is_empty(): return
 	var merged_mesh := ArrayMesh.new()
 	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -278,14 +295,15 @@ func _find_parts() -> void:
 		var from := box.position.x if _across_x else box.position.z
 		var size := box.size.x if _across_x else box.size.z
 		if size >= LONG * (_high - _low) and mesh is MeshInstance3D:
-			_long.append({"node": mesh, "lengths": _lengths(mesh as MeshInstance3D, to_deck * rest, from, size, _long.size())})
+			var bent := _lengths(mesh as MeshInstance3D, to_deck * rest, from, size, _long.size())
+			_long.append({"node": mesh, "multi": bent.multi, "lengths": bent.lengths})
 		else:
 			_parts.append({"node": mesh, "rest": rest, "to_deck": to_deck, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size, 0.01), 0.6), "lift": THIN_LIFT if box.size.y <= THIN else 0.0})
 
 ## The `which`th long part's bent lengths under the deck, hidden: copies of
-## its mesh, each a stretch of it about BEND long (BENDS at most), at rest
-## where that stretch lies.
-func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: float, which: int) -> Array:
+## its mesh in one MultiMeshInstance3D, each a stretch of it about BEND long (BENDS at most), at rest
+## where that stretch lies. Returns {multi, lengths}.
+func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: float, which: int) -> Dictionary:
 	var count := clampi(ceili(size / BEND), 2, BENDS)
 	var lengths: Array = []
 	for index in range(count):
@@ -299,16 +317,28 @@ func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: floa
 			var middle := line.get_center().z if _across_x else line.get_center().x
 			var thin := Basis.from_scale(Vector3(1.0, 1.0, BEND_THIN) if _across_x else Vector3(BEND_THIN, 1.0, 1.0))
 			rest = Transform3D(thin, Vector3(0.0, 0.0, middle * (1.0 - BEND_THIN)) if _across_x else Vector3(middle * (1.0 - BEND_THIN), 0.0, 0.0)) * rest
-		var length := MeshInstance3D.new()
-		length.name = "Bend%d_%d" % [which, index]
-		length.mesh = mesh.mesh
-		length.material_override = mesh.material_override
-		length.cast_shadow = mesh.cast_shadow
-		length.visible = false
-		_bends.add_child(length)
 		var box: AABB = rest * mesh.get_aabb()
-		lengths.append({"node": length, "rest": rest, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size / float(count), 0.01), 0.6)})
-	return lengths
+		lengths.append({"rest": rest, "now": rest, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size / float(count), 0.01), 0.6)})
+	var multi := MultiMeshInstance3D.new()
+	multi.name = "Bend%d" % which
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = mesh.mesh
+	instances.instance_count = count
+	for index in range(count): instances.set_instance_transform(index, (lengths[index].rest as Transform3D))
+	multi.multimesh = instances
+	multi.material_override = mesh.material_override
+	multi.cast_shadow = mesh.cast_shadow
+	multi.visible = false
+	_bends.add_child(multi)
+	return {"multi": multi, "lengths": lengths}
+
+## Where the `which`th long part's bent lengths stand now (deck space).
+func bent_lengths(which: int) -> Array[Transform3D]:
+	var placed: Array[Transform3D] = []
+	if which >= 0 and which < _long.size():
+		for length: Dictionary in _long[which].lengths: placed.append(length.now)
+	return placed
 
 ## `node`'s transform in the deck's space.
 func _to_deck(node: Node) -> Transform3D:
