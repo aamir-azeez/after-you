@@ -54,6 +54,6 @@ const DATA := {
 	# ends are low crests, the lens is the Lighthouse's lens, resting on a stone
 	# pedestal on the north isle and in a cradle wherever it lights a lamp.
 	"piece_styles": {"court-bell": "bell", "tower-bell": "bell", "lens-crest": "crest", "promise-crest": "crest", "projector-crest": "crest", "beacon-crest": "crest", "lens": "lens",
-		"north-shelf": "pedestal", "court-cradle": "cradle", "rest-perch": "cradle", "tower-projector": "cradle"},
+		"north-shelf": "stone_bowl", "court-cradle": "stone_bowl", "rest-perch": "stone_bowl", "tower-projector": "stone_bowl"},
 	"server": {"flag": "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }

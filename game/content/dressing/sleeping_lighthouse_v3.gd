@@ -6,38 +6,28 @@ extends RefCounted
 
 const V1 = preload("res://content/dressing/sleeping_lighthouse.gd")
 
-## The isles moved out (core/journey/sleeping_lighthouse_v3_catalog.gd ISLES):
-## north 80 cm north, south 80 cm south and the tower 180 cm east, so the
-## props that stand on them moved with them. Versions 1 and 2 keep V1's.
-const NORTH := [
-	{"kind": "bank", "rect": [-260, -670, 160, -580], "surface": "north", "height": 12, "top": "8fa56c"},
-	{"kind": "pine", "at": [-190, -635], "surface": "north", "size": 0.85},
-	{"kind": "lantern", "at": [-60, -620], "surface": "north"},
-	{"kind": "pine", "at": [90, -628], "surface": "north", "size": 0.75},
-]
-const SOUTH := [
-	{"kind": "bank", "rect": [-320, 320, -250, 580], "surface": "south", "height": 12, "top": "8fa56c"},
-	{"kind": "bank", "rect": [-250, 580, -40, 610], "surface": "south", "height": 6, "top": "8fa56c"},
-	{"kind": "bench", "at": [-288, 460], "surface": "south", "rot": 90},
-	{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-215, 600], "to": [-75, 600], "count": 2, "surface": "south", "y": 6},
-]
-const TOWER := [
-	{"kind": "bank", "rect": [620, -340, 1040, -180], "surface": "tower", "height": 12, "top": "8fa56c"},
-	{"kind": "bank", "rect": [1030, -180, 1110, 180], "surface": "tower", "height": 12, "top": "8fa56c"},
-	{"kind": "tower", "at": [940, -275], "surface": "tower", "size": 0.85},
-	{"kind": "lantern", "at": [700, -222], "surface": "tower"},
-	{"kind": "rock", "at": [800, -225], "surface": "tower"},
-	{"kind": "crate", "at": [1085, 40], "surface": "tower", "stack": true},
-]
+## The roomy floors (core/journey/sleeping_lighthouse_v3_catalog.gd room()):
+## every prop is laid where version 1 had it, on every isle on every stage, and
+## moves with the floors. Versions 1 and 2 keep V1's.
+const Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
 
-const DATA := {
+static var DATA: Dictionary = {
 	"look": V1.DATA.look,
 	"ground": V1.DATA.ground,
 	"bridges": V1.DATA.bridges,
 	"fireflies": V1.DATA.fireflies,
-	"picks": V1.DATA.picks,
+	"picks": {"bank": "moss", "mirror": "stone_pillar"},
+	# Chest high: the lamps, mirrors and receivers stand a little over a pip, so the holders stay low.
+	"beam_height": 1.2,
 	"edging": V1.DATA.edging,
 	"edged": V1.DATA.edged,
-	"camera": {"follow": {"size": 5.8, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
-	"props": {"*": V1.DATA.props["*"] + NORTH + SOUTH + TOWER},
+	"camera": {"follow": {"size": 7.6, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
+	"props": {"*": Catalog.room(V1.DATA.props["*"] + _north() + V1.SOUTH + V1.TOWER)},
 }
+
+## V1's north bank ends exactly where the stretched isle's edge lands, so its side face lay in the floor's; end it a little short.
+static func _north() -> Array:
+	var banks: Array = V1.NORTH.duplicate(true)
+	for prop: Dictionary in banks:
+		if prop.kind == "bank": prop.rect[2] = 155
+	return banks

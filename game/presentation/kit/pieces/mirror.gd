@@ -12,8 +12,8 @@ extends RefCounted
 const Models = preload("res://presentation/kit/models.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const MODEL := "res://assets/models/lighthouse_holders.glb"
-## The ray height (m) the models are built for (journey_world.gd _beam_height).
-const AXIS := 2.4
+## The ray height (m) the models are built for (a level's dressing "beam_height", journey_world.gd _beam_height).
+const AXIS := 1.2
 const STYLES := ["post", "wood_frame", "stone_pillar", "tripod"]
 ## style -> [stand part, turning part].
 const PARTS := {"wood_frame": ["a_stand", "a_mirror"], "stone_pillar": ["b_pillar", "b_mirror"], "tripod": ["c_tripod", "c_mirror"]}
@@ -23,8 +23,6 @@ const COLORS := {
 	"iron": Parts.IRON, "iron_light": Parts.IRON_LIGHT, "brass": Parts.BRASS,
 	"glass": {"color": GLASS, "glow": Color("7eadc3"), "energy": 0.25},
 }
-## How far a holder reaches from its spot on the floor (m), for the props check.
-const REACH := {"wood_frame": 0.8, "stone_pillar": 0.62, "tripod": 1.0}
 
 ## Whether `style` is a modelled holder (not the original post).
 static func modelled(style: String) -> bool:
