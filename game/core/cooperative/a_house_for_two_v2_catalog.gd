@@ -53,4 +53,36 @@ static func definition() -> Dictionary:
 			gate.lever_id = ""
 			gate.pad_id = HALL_STEP.id
 	below.source_policy = {"kind": "hold_switch", "pad_id": HALL_STEP.id, "prop_id": "house-ball", "minimum_hold_ticks": 15}
+	_spread(level)
 	return level
+
+## The rooms spread out (2026-11-29): a plank bridge that a pad, lever or ball
+## holds shut hangs slack, and @1's 64 cm gaps (foyer to workshop, hall to
+## sunroom) read as a hop, so every crossing spans 192 cm
+## (tests/test_level_checker.gd MIN_SPAN_CM asks 160). The workshop, the loft
+## and the hall move 128 cm east and the sunroom 256; every crossing, stair,
+## hatch, bench, control and goal moves with its room. @1 keeps its layout.
+const SHIFT := {"workshop": 128, "loft": 128, "lower-hall": 128, "sunroom": 256}
+const CROSSINGS := {
+	"workshop-entry": [-192, 64, 0, 160], "workshop-return": [-192, -160, 0, -64],
+	"lower-hall-passage": [320, -48, 512, 48], "sunroom-entry": [832, -48, 1024, 48], "loft-stairs": [320, -160, 512, -64],
+}
+
+static func _spread(level: Dictionary) -> void:
+	for island: Dictionary in level.islands: island.rect_cm = _moved(island.rect_cm, island.id)
+	for route: Dictionary in level.bridges + level.stairs: route.rect_cm = CROSSINGS[route.id].duplicate()
+	for field: String in ["drops", "obstacles"]:
+		for thing: Dictionary in level.get(field, []): thing.rect_cm = _moved(thing.rect_cm, thing.surface_id)
+	for stage: Dictionary in level.stages:
+		for field: String in ["levers", "pressure_pads", "ball_pads"]:
+			for spot: Dictionary in stage.get(field, []): _shift(spot)
+		_shift(stage.goal)
+		for point: Array in stage.receiver_route_cm:
+			point[0] = int(point[0]) + (0 if int(point[0]) <= -160 else (128 if int(point[0]) <= 736 else 256))
+
+static func _moved(rect: Array, surface: String) -> Array:
+	var by: int = SHIFT.get(surface, 0)
+	return [int(rect[0]) + by, int(rect[1]), int(rect[2]) + by, int(rect[3])]
+
+static func _shift(spot: Dictionary) -> void:
+	spot.position_cm = [int(spot.position_cm[0]) + int(SHIFT.get(spot.surface_id, 0)), int(spot.position_cm[1])]

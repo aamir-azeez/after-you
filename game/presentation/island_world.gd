@@ -38,8 +38,8 @@ const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 ## Every stage goal's look, two pip pads and all (kit/pieces/goal.gd).
 const GoalPiece = preload("res://presentation/kit/pieces/goal.gd")
-## A crossing that rises as it opens and sinks as it shuts (kit/pieces/bridge.gd).
-const BridgeKit = preload("res://presentation/kit/pieces/bridge.gd")
+## A crossing's deck that hangs slack while it is shut and is pulled taut as it opens.
+const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 ## Each family's floors, crossings and spots (services/level_layout.gd).
 const LevelLayout = preload("res://services/level_layout.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
@@ -323,12 +323,21 @@ func _drawn_meshes() -> int:
 func revealing() -> bool:
 	return _revealing
 
+## The meshes under node (itself too) that draw while the world shows: a
+## part's size is what it draws, not what it holds hidden (a pulled deck keeps
+## its bent lengths and baked planks hidden), or frames fill short.
+func _shown_meshes(node: Node) -> int:
+	var drawn := 1 if node is GeometryInstance3D and (node as GeometryInstance3D).is_visible_in_tree() else 0
+	for mesh: Node in node.find_children("*", "GeometryInstance3D", true, false):
+		if (mesh as GeometryInstance3D).is_visible_in_tree(): drawn += 1
+	return drawn
+
 ## The parts under node that reveal_staged hides and shows again, as
 ## [node, meshes].
 func _reveal_parts(node: Node, parts: Array[Array], share: int) -> void:
 	for child: Node in node.get_children():
 		if not child is Node3D or not (child as Node3D).visible: continue
-		var meshes := child.find_children("*", "GeometryInstance3D", true, false).size() + (1 if child is GeometryInstance3D else 0)
+		var meshes := _shown_meshes(child)
 		if meshes == 0: continue
 		if child.get_script() == null and meshes <= share: parts.append([child, meshes])
 		else: _reveal_parts(child, parts, share)
@@ -1070,6 +1079,9 @@ func _static_keep() -> Array:
 	for piece: RefCounted in pad_pieces.values(): keep += piece.moving_parts()
 	# A goal's parts that light, press or swing stay whole.
 	for piece: RefCounted in goal_pieces.values(): keep += piece.moving_parts()
+	# A pulled deck's planks move as the crossing opens and shuts.
+	for piece: RefCounted in crossing_pieces.values(): keep += piece.moving_parts()
+	# Home's rope-bridge decks move as a bridge pulls taut.
 	keep += pulled_decks
 	if not _marks_fold(): keep += owner_marks.made() + pair_tags.made()
 	return keep
@@ -1709,13 +1721,35 @@ func _build_island_ground(definition: Dictionary) -> void:
 	await _build_dressing()
 	await _build_crossings(definition.get("bridges", []))
 
-## Each crossing of the definition as the bridge kit draws it, shut until
-## present() opens it (crossing_pieces); its sounds come from its root, which
-## that also holds, so the static fold batches the planks under it.
+## The planks of a crossing's deck, and the colours of its planks and posts.
+const DECK_PLANK := Color("c4b090")
+const DECK_POST := Color("8b7964")
+const DECK_PLANKS := 7
+
+## Each crossing of the definition as a plank deck pulled taut as it opens
+## (kit/pieces/taut_bridge.gd), slack until present() opens it
+## (crossing_pieces); its sounds come from its root, which that also holds, so
+## the static fold batches the planks under it.
 func _build_crossings(bridges: Array) -> void:
 	crossing_pieces.clear()
 	for bridge: Dictionary in bridges:
-		var piece: RefCounted = BridgeKit.build(bridge.merged({"rect_cm": drawn_rect(bridge)}, true), terrain)
+		var rect: Array = drawn_rect(bridge)
+		var width := float(rect[2] - rect[0]) / 100.0
+		var depth := float(rect[3] - rect[1]) / 100.0
+		var ends := OwnerMark.route_ends_of(bridge, _route_islands())
+		var across_x := absf(ends[1].x - ends[0].x) >= absf(ends[1].z - ends[0].z)
+		var deck := Node3D.new()
+		deck.name = str(bridge.id)
+		deck.position = Vector3(float(rect[0] + rect[2]) / 200.0, float(bridge.get("height_cm", 0)) / 100.0, float(rect[1] + rect[3]) / 200.0)
+		terrain.add_child(deck)
+		var length := width if across_x else depth
+		var lane := depth if across_x else width
+		for index in range(DECK_PLANKS):
+			var along := -length / 2.0 + (float(index) + 0.5) * length / DECK_PLANKS
+			var plank := box(Vector3(length / DECK_PLANKS - 0.012, 0.10, lane) if across_x else Vector3(lane, 0.10, length / DECK_PLANKS - 0.012), DECK_PLANK, Vector3(along, -0.06, 0) if across_x else Vector3(0, -0.06, along), deck)
+			for side in [-1, 1]:
+				cylinder(0.035, 0.3, DECK_POST, Vector3(0, 0.19, side * (lane / 2.0 - 0.06)) if across_x else Vector3(side * (lane / 2.0 - 0.06), 0.19, 0), plank)
+		var piece: RefCounted = TautBridge.build(deck, across_x, -length / 2.0, length / 2.0)
 		crossing_pieces[str(bridge.id)] = piece
 		mark_sound("bridge:%s" % bridge.id, piece.root)
 		await _build_step()

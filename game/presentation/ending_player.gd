@@ -22,6 +22,10 @@ const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 
+## Every ending starts by fading the world's own fog to clear over this long
+## (seconds on the scene's clock, so a replay and "Watch the ending" match).
+const FOG_FADE := 1.2
+
 signal finished(watched: bool)
 
 var skippable := false
@@ -96,6 +100,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	# hands back on the frame the player had.
 	at.camera = camera.position - _from() if is_instance_valid(camera) else at.origin
 	at.camera_size = camera.size if is_instance_valid(camera) else 10.0
+	at.view = _from()
 	var view := world.get_viewport().get_visible_rect().size
 	if view.y > 0.0: at.aspect = view.x / view.y
 	compiled = EndingScene.compile(data, at)
@@ -178,6 +183,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		actor.set_ride_pose(0.0, Vector3.ZERO if reduced_motion else shown.lean)
 		if immediate: actor.reset_motion()
 		elif delta > 0.0: actor.advance_motion(Vector3.ZERO if shown.carried else target - before, delta, reduced_motion)
+	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
 	if _world.has_method("update_spirit_attention"): _world.update_spirit_attention()
 	var camera: Camera3D = _world.get("camera")
 	if is_instance_valid(camera):
@@ -361,6 +367,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 		camera.keep_aspect = kept.keep_aspect
 	var exploration: Node = _world.get("camera_exploration")
 	if is_instance_valid(exploration) and _held.has("manual"): exploration.manual = _held.manual
+	if _world.has_method("set_fog_clear"): _world.set_fog_clear(0.0)
 	_world.set_process(bool(_held.get("processing", true)))
 	for badge: Node3D in _badges:
 		if is_instance_valid(badge): badge.visible = true
