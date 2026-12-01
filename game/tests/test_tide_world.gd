@@ -31,9 +31,7 @@ const JourneyWorld = preload("res://presentation/journey_world.gd")
 ## Layouts whose shared placement leaves the harbour scenery covered (the
 ## backstop has to climb), by _lifted_clear label. The check still reports each
 ## one when it happens; the suite passes until the owner settles the layout.
-const KNOWN_BACKSTOP_ISSUES := {
-	"slack-water, p1 at sea-chamber": "owner layout decision, see PENDING-OWNER",
-}
+const KNOWN_BACKSTOP_ISSUES := {}
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 const SpotChecks = preload("res://tests/pad_checks.gd")
