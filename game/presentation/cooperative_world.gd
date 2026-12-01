@@ -20,6 +20,22 @@ const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## looking, then this long easing back to the spirit.
 const GLANCE_TO := 1.6
 const GLANCE_BACK := 0.6
+## The drift follow (follow_drift): the camera follows an item a current has
+## set drifting for at most DRIFT_FOLLOW seconds (the one number to tune), or
+## until it rests, then eases back to the spirit. It eases over at DRIFT_EASE
+## and back at DRIFT_BACK_EASE for DRIFT_BACK seconds, before settling at the
+## usual follow rate. An item is at rest once it has moved less than
+## DRIFT_REST_SPEED (m/s) for DRIFT_REST_HOLD seconds, after DRIFT_START_GRACE
+## seconds for the drift to get going.
+const DRIFT_FOLLOW := 3.5
+const DRIFT_EASE := 3.5
+const DRIFT_BACK_EASE := 4.0
+const DRIFT_BACK := 1.2
+const DRIFT_REST_SPEED := 0.05
+const DRIFT_REST_HOLD := 0.4
+const DRIFT_START_GRACE := 0.3
+## The simulation's event for an item a current set drifting ("item_drifted:<id>").
+const DRIFT_EVENT := "item_drifted:"
 var chapter_definition: Dictionary = {}
 var _physical_pads: Dictionary = {}
 ## Cables and ropes laid on the floors this stage (_floor_cable).
@@ -43,6 +59,11 @@ var _upper_islands: Array[Node3D] = []
 var _goal_beacon: GoalBeacon
 var _glance_left := 0.0
 var _glance_target := Vector3.ZERO
+var _drift_id := ""
+var _drift_age := 0.0
+var _drift_still := 0.0
+var _drift_back_left := 0.0
+var _drift_last: Variant = null
 ## Tests may stand in a descriptor; otherwise the chapter's own.
 var descriptor_override: Dictionary = {}
 ## Ball id -> radius (m), for the barriers' lock rings (_build_barrier_extras).
@@ -83,6 +104,8 @@ func show_stage(stage: Dictionary) -> void:
 	closing_warning.forget()
 	_goal_beacon = null
 	_glance_left = 0.0
+	end_drift()
+	_drift_back_left = 0.0
 	_physical_pads.clear()
 	pad_pieces.clear()
 	_floor_cables.clear()
@@ -264,10 +287,65 @@ func glancing() -> bool:
 func end_glance() -> void:
 	_glance_left = 0.0
 
-## The goal while the opening glance looks at it, else the live spirit.
+## The goal while the opening glance looks at it, the drifting item while it
+## is followed, else the live spirit.
 func _focus_point() -> Vector3:
 	if _glance_left > GLANCE_BACK: return _glance_target
+	if not _drift_id.is_empty():
+		var at: Variant = _drift_point(_drift_id)
+		if at is Vector3: return at
 	return super._focus_point()
+
+## Where item `id` is now in this world's space (its drawn body), or null when
+## it has no body to follow or none is shown. A world with items overrides it.
+func _drift_point(_id: String) -> Variant:
+	return null
+
+## A current has set item `id` drifting: the camera follows it (eased over;
+## Reduce motion cuts to it, as the follow camera cuts to the spirit) until it
+## rests, DRIFT_FOLLOW passes, or end_drift (any input from the player), then
+## eases back. Returns whether it started: not over a finished stage, not
+## while the opening glance runs, only where the camera follows and the item
+## has a body shown.
+func follow_drift(id: String) -> bool:
+	if _completion_view or _glance_left > 0.0 or not _uses_scrolling_camera() or not is_instance_valid(camera): return false
+	var at: Variant = _drift_point(id)
+	if not at is Vector3: return false
+	_drift_id = id
+	_drift_age = 0.0
+	_drift_still = 0.0
+	_drift_last = at
+	return true
+
+## The item being followed ("" when none).
+func drift_following() -> String:
+	return _drift_id
+
+func drifting() -> bool:
+	return not _drift_id.is_empty()
+
+## Hands the camera back to the spirit (it eases back at DRIFT_BACK_EASE).
+func end_drift() -> void:
+	if _drift_id.is_empty(): return
+	_drift_id = ""
+	_drift_last = null
+	_drift_back_left = DRIFT_BACK
+
+## One rendered frame of the follow: runs out at DRIFT_FOLLOW, or once the item
+## rests, is gone, or the stage changed under it.
+func _advance_drift(delta: float) -> void:
+	_drift_back_left = maxf(_drift_back_left - delta, 0.0)
+	if _drift_id.is_empty(): return
+	var at: Variant = _drift_point(_drift_id)
+	if not at is Vector3 or _completion_view:
+		end_drift()
+		return
+	_drift_age += delta
+	if delta > 0.0 and _drift_last is Vector3:
+		if (at as Vector3).distance_to(_drift_last) / delta < DRIFT_REST_SPEED: _drift_still += delta
+		else: _drift_still = 0.0
+	_drift_last = at
+	if _drift_age >= DRIFT_FOLLOW or (_drift_age >= DRIFT_START_GRACE and _drift_still >= DRIFT_REST_HOLD): end_drift()
 
 ## The beacon shows and hides with play and changes nothing, so it never folds.
 func _static_keep() -> Array:
@@ -809,6 +887,9 @@ func _advance_camera(delta: float) -> void:
 		if _glance_left > 0.0:
 			_glance_left = maxf(_glance_left - delta, 0.0)
 			rate = 3.5 if _glance_left > GLANCE_BACK else 6.0
+		_advance_drift(delta)
+		if not _drift_id.is_empty(): rate = DRIFT_EASE
+		elif _drift_back_left > 0.0: rate = DRIFT_BACK_EASE
 		_ease_follow(delta, rate)
 	_frame_camera()
 	if is_instance_valid(_goal_beacon): _goal_beacon.follow(camera)

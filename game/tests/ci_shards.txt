@@ -71,6 +71,7 @@ display_name_prompt 2
 display_names 3
 dressing_lint 1
 dressing_mixes 1
+drift_camera 1
 duel_energy 3
 duel_give_up 2
 duel_looks 1

@@ -101,6 +101,10 @@ var _seat_last: Dictionary = {}
 ## Rules 20's carried items and floats by id, and the stage's current
 ## (kit/pieces/carried_item.gd, current.gd); none on other rules.
 var _item_pieces: Dictionary = {}
+## Who may start the drift follow (_note_drifts), set by the screen each tick.
+var drift_own_only := false
+var drift_own_tick := false
+var _drift_seen_tick := -1
 ## Item id -> [where it rests, the platform stop it rests on]: it rides that
 ## stop's deck (kit/new_pieces.gd ride).
 var _item_decks: Dictionary = {}
@@ -590,6 +594,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	if is_instance_valid(_waiting_ring): _glow(_waiting_ring,CREAM,0.6 if state.get("can_commit",false) and not OpenTurns.pinned(chapter_definition) else 0.0)
 	_present_seats(state, immediate)
 	_present_items(state, immediate)
+	_note_drifts(state, immediate)
 	hands_signs.present(state)
 	_present_light(state)
 	if _wait_hints_on and _wait_hints.update(state): _show_wait_marks()
@@ -1069,6 +1074,32 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 	for spot_id: String in _spot_outlines:
 		_spot_outlines[spot_id].visible = not items.values().any(func(held: Dictionary) -> bool: return str(held.holder).is_empty() and str(held.spot) == spot_id)
 	_ride_items()
+
+## A current set an item drifting this tick (the simulation's "item_drifted:<id>"
+## event): the camera follows it (follow_drift). A snap (immediate present)
+## follows nothing, and a tick shown again (the wake's re-present) follows once.
+## The screen sets who may start it: every flip while a turn is watched (the
+## friend's turn played back, a replay), but in a live turn only a tick the
+## live spirit itself acted on (drift_own_only, drift_own_tick), so a friend's
+## memory flipping beside it never moves the camera.
+func _note_drifts(state: Dictionary, immediate: bool) -> void:
+	var ids: Array = []
+	for event: Variant in state.get("events", []):
+		if str(event).begins_with(DRIFT_EVENT): ids.append(str(event).trim_prefix(DRIFT_EVENT))
+	if ids.is_empty():
+		_drift_seen_tick = -1
+		return
+	var tick := int(state.get("tick", -1))
+	if immediate or tick == _drift_seen_tick or str(state.get("stage_id", "")) != str(displayed_stage_id): return
+	_drift_seen_tick = tick
+	if drift_own_only and not drift_own_tick: return
+	for id: String in ids:
+		if follow_drift(id): return
+
+func _drift_point(id: String) -> Variant:
+	var piece: RefCounted = _item_pieces.get(id)
+	if piece == null or not is_instance_valid(piece.root) or not piece.root.visible or not piece.root.is_inside_tree(): return null
+	return to_local(piece.root.global_position)
 
 ## The platforms move first, then the items resting on their decks with them.
 func _advance_carriers(delta: float) -> void:
