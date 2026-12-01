@@ -231,8 +231,6 @@ var notification_offer: Button
 var _waiting_notify_section := false
 var _waiting_notify_offered := false
 var _room_options_modal: Control
-## Where Back from the chapter letter goes (_show_chapter_letter).
-var _letter_back := Callable()
 ## The room action table state drawn now ("" for any other card), and the mode
 ## it was drawn in. Room options act only while both still hold.
 var _room_state := ""
@@ -591,8 +589,6 @@ func _build_ui() -> void:
 	hint_label=controls.hint_label
 	title_font=controls.title_font
 	controls.pause_requested.connect(_pause)
-	controls.letter_requested.connect(_show_chapter_letter)
-	controls.offer_letter(chapter_key)
 	controls.redo_chip_pressed.connect(func() -> void: redo_flow.ask(controls.redo_chip))
 	controls.watch_view(world)
 	controls.action_requested.connect(_request_action)
@@ -785,6 +781,8 @@ func _show_ready() -> void:
 		if online_session != null: _add_friend_strip(panel, joined)
 		_add_news(RoomPageBuilder.group(panel, 4), news)
 		_add_room_panel_actions(panel, facts)
+		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter)
+		if envelope != null: _room_ready_panel.add_letter(envelope)
 	else:
 		var card := _plain_card(title,body)
 		_add_news(card, news, true)
@@ -794,6 +792,8 @@ func _show_ready() -> void:
 		if invited: _add_friend_status(card, joined)
 		_add_room_actions(card, "ready_card", "invite", facts)
 		_add_room_actions(card, "ready_card", "turn", facts)
+		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter)
+		if envelope != null: card.add_child(envelope)
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
 	if online_session != null:
@@ -1350,16 +1350,13 @@ func _viewer_saved_turn(room: Dictionary) -> bool:
 	return not room.is_empty() and str(room.get("active_role", "")) == "b" and _viewer_is_first(room)
 
 
-## The envelope on the play screen: the chapter's letter over the pause card, whose
-## Back returns to the pause card (ChapterControls.show_letter).
+## The envelope on the level page: the chapter's letter over the dimmed world,
+## whose Back returns to the level page (ChapterControls.show_letter).
 func _show_chapter_letter() -> void:
-	var previous := mode
-	if previous not in ["play", "watch", "replay", "bloom"]: return
-	if previous == "play" and not _persist_draft(): return
-	_show_paused(previous)
-	_letter_back = _show_paused.bind(previous)
+	if mode != "ready": return
+	_leave_room_page()
 	mode = "room_details"
-	controls.show_letter(str(chapter.title), chapter_key, _letter_back, _letter_names())
+	controls.show_letter(str(chapter.title), chapter_key, _show_ready, _letter_names())
 	modal_shade = controls.modal_shade
 
 
@@ -3856,9 +3853,9 @@ func _notification(what: int) -> void:
 		if is_instance_valid(_room_options_modal):
 			_close_room_options()
 			return
-		# Back from the chapter letter returns to the pause card it came from.
+		# Back from the chapter letter returns to the level page.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
-			_letter_back.call()
+			_show_ready()
 			return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(run_reactions) and run_reactions.faces_open():
 			run_reactions.close_faces()

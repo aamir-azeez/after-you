@@ -9,6 +9,8 @@ const SHADE_FADE := 72.0
 var scene_space: Control
 var actions: VBoxContainer
 var header: HBoxContainer
+## The page's left column: the stage text, the scene and the envelope under it.
+var introduction: VBoxContainer
 var short_layout := false
 
 func build(chapter: String, turn: String, hint: String, heading_font: Font, back: Callable) -> VBoxContainer:
@@ -43,7 +45,7 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	columns.add_theme_constant_override("separation",28)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(columns)
-	var introduction := VBoxContainer.new()
+	introduction = VBoxContainer.new()
 	introduction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	introduction.size_flags_stretch_ratio = 1.25
 	introduction.add_theme_constant_override("separation",16)
@@ -134,3 +136,7 @@ func _label(value: String, font_size: int) -> Label:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size",font_size)
 	return label
+
+## The chapter's envelope at the page's bottom left, under the scene.
+func add_letter(button: Button) -> void:
+	introduction.add_child(button)
