@@ -60,8 +60,6 @@ const NO_FOOT := &"water_no_foot"
 ## standing in the water as a post does; kit/hose_run.gd foot_discs), reaching this far (m) either way of its height.
 const FEET := &"water_feet"
 const FEET_REACH := 0.4
-## Ring sources by pass: what moves first, still props after (ripple_from).
-const STILL_LAST: Array[bool] = [false, true]
 ## Anything wider than this both ways is a floor or a whole-stage mesh, not
 ## something standing in the water.
 const WIDEST := 1.0
@@ -142,17 +140,17 @@ func start(block: Dictionary) -> void:
 
 ## Makes `node` a source of rings while it stands at the water (within
 ## Looks.RING_REACH of open water and `height` of its level), until the next
-## stage: the one hook boats and floats register with. A `still` source (a
-## prop standing in the water) rings only in a spot the pips and the floats
-## leave free, so the spots' cap never takes rings from what moves.
-func ripple_from(node: Node3D, strength: float = 1.0, height: float = Looks.FLOAT_HEIGHT, still: bool = false) -> void:
-	_add_source(node, strength, height, false, still)
+## stage: the one hook boats and floats register with.
+## Only what moves (boats, floats, carried items, pips) is a source; a still
+## prop in the water never is.
+func ripple_from(node: Node3D, strength: float = 1.0, height: float = Looks.FLOAT_HEIGHT) -> void:
+	_add_source(node, strength, height, false)
 
-func _add_source(node: Node3D, strength: float, height: float, pip: bool, still: bool = false) -> void:
+func _add_source(node: Node3D, strength: float, height: float, pip: bool) -> void:
 	if not is_instance_valid(node): return
 	for source: Array in _sources:
 		if source[0] == node: return
-	_sources.append([node, strength, height, pip, still])
+	_sources.append([node, strength, height, pip])
 
 ## One body's surface: its material, and its seabed sheet when it shows one:
 ## over the body's rectangles, less `holes` (the basins standing in it).
@@ -378,9 +376,7 @@ func _find_spots(cap: int) -> void:
 			if actors[slot] is Node3D: _add_source(actors[slot], 0.9, 0.0, true)
 	_spot_count = 0
 	for index in range(8): _spots[index] = Vector4.ZERO
-	for still: bool in STILL_LAST:
-		for index in range(_sources.size()):
-			if bool(_sources[index][4]) == still: _add_spot(_sources[index], index, cap)
+	for index in range(_sources.size()): _add_spot(_sources[index], index, cap)
 
 ## The spot of one source standing at the water, unless the cap is reached
 ## or a spot already near it rings for it.

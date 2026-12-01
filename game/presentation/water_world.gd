@@ -29,8 +29,6 @@ const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
 const WaterLocks = preload("res://presentation/kit/water_locks.gd")
 const Gorge = preload("res://presentation/kit/gorge.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
-## How strongly a prop standing in the water rings it (a float rings at 1).
-const WATERLINE_RINGS := 0.6
 const Floats = preload("res://presentation/kit/floats.gd")
 const Models = preload("res://presentation/kit/models.gd")
 ## Every boat that floats is the rowboat model at this size, so one set of
@@ -443,10 +441,9 @@ func _dressed_prop(prop: Node3D) -> void:
 	_waterline(prop)
 
 ## A dressing prop standing in the water (Props.stands_in_water(), over a
-## body, off every floor: a pole down to the bed, a boat, a wreck) makes the water's rings where it
-## meets the surface, at whatever level the water stands, from its foot to its
-## top (WaterLook.ripple_from). Its "Waterline" marker sits halfway up that reach. It darkens no
-## ground: there is none under it, and the rings are its grounding.
+## body, off every floor: a pole down to the bed, a boat, a wreck) sends out no rings: a
+## still thing makes none (only what moves does: WaterLook.ripple_from). It darkens no
+## ground: there is none under it, so its contact shadow goes and it is marked "in_water" (test_dressing_lint reads it).
 func _waterline(prop: Node3D) -> void:
 	var spec: Dictionary = prop.get_meta("dressing_spec", {})
 	var at := Vector2(prop.position.x, prop.position.z)
@@ -454,17 +451,7 @@ func _waterline(prop: Node3D) -> void:
 	for island: Dictionary in current_level.get("islands", []):
 		if PropRules.rect(island.rect_cm).grow(PropRules.LIP).has_point(at): return
 	ContactShadows.set_off(prop, true)
-	var base := prop.position.y + (prop.get_parent() as Node3D).position.y if prop.get_parent() != terrain else prop.position.y
-	# Its foot: the base less what its model reaches under it (Props.BELOW).
-	var extent := Props.extent(spec)
-	var foot := base + float(extent.base) - float(spec.get("y", 0)) / 100.0
-	var low := foot - float(spec.get("wade", 0)) / 100.0
-	var high := foot + float(extent.height)
-	var marker := Node3D.new()
-	marker.name = "Waterline"
-	prop.add_child(marker)
-	marker.global_position = terrain.to_global(Vector3(at.x, (low + high) * 0.5, at.y))
-	waters.look.ripple_from(marker, WATERLINE_RINGS, (high - low) * 0.5, true)
+	prop.set_meta("in_water", true)
 
 ## The water and the floods move with the snapshot, so they stay whole.
 func _static_keep() -> Array:
