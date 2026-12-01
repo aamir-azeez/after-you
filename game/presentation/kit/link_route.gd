@@ -166,7 +166,7 @@ func _in_any_floor(p: Vector2, grow: float) -> bool:
 func _blocked(p: Vector2, y: float, wet: bool) -> bool:
 	for block: Dictionary in _at(_block_grid, p):
 		if block.has("y") and not wet and absf(float(block.y) - y) > SAME_FLOOR: continue
-		if block.has("high") and not _stands(block, y, wet): continue
+		if block.has("high") and (wet or not _stands(block, y, false)): continue
 		if block.has("rect"):
 			if (block.rect as Rect2).has_point(p): return true
 		elif p.distance_to(block.centre) < float(block.radius): return true
