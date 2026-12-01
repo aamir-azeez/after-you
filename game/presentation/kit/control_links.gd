@@ -435,16 +435,18 @@ static func _frame(tangent: Vector3, hint: Vector3) -> Array:
 
 static func _tube(into: _Mesh, pts: PackedVector3Array, radius: float) -> void:
 	var base := into.verts.size()
-	var hint := Vector3.UP
-	var previous := Vector3.ZERO
+	var side := Vector3.ZERO
 	for index in range(pts.size()):
 		var a := pts[maxi(0, index - 1)]
 		var b := pts[mini(pts.size() - 1, index + 1)]
 		var tangent := (b - a).normalized()
-		# Carried along the line, so the rings never twist at a bend.
-		var side: Vector3 = _frame(tangent, hint if previous == Vector3.ZERO else previous)[0]
-		var up: Vector3 = tangent.cross(side).normalized()
-		previous = up
+		# The ring's side is carried along the line, only turned to stay square
+		# to the tangent, so the rings never twist between corners.
+		if side == Vector3.ZERO: side = _frame(tangent, Vector3.UP)[0]
+		else:
+			var carried := side - tangent * side.dot(tangent)
+			side = carried.normalized() if carried.length() > 0.001 else _frame(tangent, Vector3.UP)[0]
+		var up := tangent.cross(side).normalized()
 		for k in range(SIDES):
 			var angle := TAU * float(k) / float(SIDES)
 			var d := side * cos(angle) + up * sin(angle)
