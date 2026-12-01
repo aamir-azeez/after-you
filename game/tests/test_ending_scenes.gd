@@ -65,6 +65,8 @@ func _run() -> void:
 		_skips(setup, name)
 	_handover(setup)
 	_hold(setup)
+	_walk_ride(setup)
+	_marsh_paths()
 	_kit(setup)
 	_screen(setup)
 	_camera(setup)
@@ -255,6 +257,68 @@ func _hold(setup: Dictionary) -> void:
 	_check(player.t > 1.0 and not player.holding(), "and acts by itself")
 	player.free()
 	setup.world.present(setup.sim.snapshot(), true)
+
+## A walk takes the time its path needs at its speed from wherever the pip
+## starts, a rider keeps its offset from the prop it rides on, a pip can go
+## indoors, a prop's scale eases, and a cloud builds and fades as one prop.
+func _walk_ride(setup: Dictionary) -> void:
+	var data := {"cast": {"fallback": "p0"}, "props": {"a": {"shape": "box", "size": [0.2, 0.2, 0.2], "at": [0, 0, 0]},
+		"b": {"shape": "cloud", "size": [0.5], "count": 4, "spread": [1.0, 0.5, 1.0], "at": [0, 1, 0], "ride": "a", "alpha": 0.8}},
+		"steps": [{"do": "walk", "legs": {"carrier": {"via": [[3, 0, 0]], "to": [3, 0, 4]}}, "speed": 2.0}, {"do": "pose", "who": "carrier", "hidden": true},
+			{"do": "prop", "id": "a", "to": [0, 5, 0], "scale": 2.0, "time": 1.0}, {"do": "wait", "time": 1.0}]}
+	_check(EndingScene.check(data).is_empty(), "a scene with a walk, a rider and a cloud checks: %s" % EndingScene.check(data))
+	var compiled := EndingScene.compile(data, _start_at())
+	var walk := (Vector2(2.0, 0.25).length() + 4.0) / 2.0
+	_check(is_equal_approx(float(compiled.duration), walk + 2.0), "a walk lasts its path over its speed: %.3f s" % float(compiled.duration))
+	_check(EndingScene.state(compiled, walk * 0.5).actors.carrier.position.x > 1.0 and EndingScene.position_of(compiled, "carrier", walk).is_equal_approx(Vector3(3, 0, 4.25)), "the pip walks from where it stood to the last point")
+	_check(not EndingScene.state(compiled, walk * 0.5).actors.carrier.hidden and EndingScene.state(compiled, walk + 0.5).actors.carrier.hidden, "a pip is hidden from its step on")
+	var end := EndingScene.state(compiled, float(compiled.duration))
+	_check(end.props.b.position.is_equal_approx(Vector3(0, 7, 0.25)) and is_equal_approx(float(end.props.a.scale), 2.0), "a rider keeps its offset and a prop's scale eases")
+	var player := _player(setup, data, false)
+	player.advance(0.5)
+	_check(player._props.b.visible and player._props.b.get_child_count() == 4 and setup.world.actors[player.slots.carrier].visible, "a cloud is one prop of its puffs, drawn while it has alpha")
+	player.advance(walk + 0.5)
+	var pip: Node3D = setup.world.actors[player.slots.carrier]
+	_check(not pip.visible, "a hidden pip is not drawn")
+	_done(setup, player)
+	_check(pip.visible, "and is drawn again when the scene ends")
+	for bad: Dictionary in [{"do": "walk", "legs": {}}, {"do": "walk", "legs": {"carrier": {"to": "there"}}}, {"do": "walk", "legs": {"carrier": {"to": [0, 0, 0]}}, "speed": 0.0}]:
+		_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [bad]}).is_empty(), "a bad walk is refused: %s" % [bad])
+	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "props": {"a": {"shape": "box", "size": [1, 1, 1], "ride": "gone"}}, "steps": [{"do": "wait", "time": 1.0}]}).is_empty(), "a rider needs the prop it rides on")
+
+## Fog Marsh's pips, sampled every 20 ms from where the level leaves them (the
+## goal on the north deck, as metres from the stamp desk), stand only on floor
+## (the deck, the bridge, the office, the gangway, the rocket's landing, all
+## from the level's own rects) and never inside the desk or the rocket's hull;
+## the rocket's landing stands clear of the office with the gangway across.
+func _marsh_paths() -> void:
+	var data := _data("fog_marsh")
+	var rocket: Vector3 = Vector3(data.props.rocket.at[0], data.props.rocket.at[1], data.props.rocket.at[2])
+	var floor_rects := [Rect2(-1.1, -11.7, 4.5, 5.6), Rect2(0.64, -6.1, 0.96, 2.8), Rect2(-1.1, -3.3, 4.5, 4.2), Rect2(3.0, -3.1, 1.0, 1.0),
+		Rect2(rocket.x - 3.4, rocket.z - 3.4, 6.8, 6.8)]
+	_check(rocket.x - 3.4 - 3.4 >= 0.3, "the rocket's landing stands clear of the office: %.2f m of water between" % (rocket.x - 3.4 - 3.4))
+	var compiled := EndingScene.compile(data, {"carrier": Vector3(-0.4, 0, -9.7), "other": Vector3(0.05, 0, -9.25), "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0})
+	var off_floor := 0
+	var inside := 0
+	var worst := ""
+	var t := 0.0
+	while t <= float(compiled.duration):
+		var now := EndingScene.state(compiled, t)
+		for role: String in EndingScene.ROLES:
+			if now.actors[role].hidden: continue
+			var at: Vector3 = now.actors[role].position
+			var flat := Vector2(at.x, at.z)
+			var on_floor := false
+			for rect: Rect2 in floor_rects: on_floor = on_floor or rect.grow(0.02).has_point(flat)
+			if not on_floor:
+				off_floor += 1
+				worst = "%s at %.2f s (%.2f, %.2f)" % [role, t, at.x, at.z]
+			if flat.length() < 0.6 or flat.distance_to(Vector2(rocket.x, rocket.z)) < 1.56 - 0.001: 
+				inside += 1
+				worst = "%s at %.2f s (%.2f, %.2f) in a keep-out" % [role, t, at.x, at.z]
+		t += 0.02
+	_check(off_floor == 0, "the pips only ever stand on floor: %s" % worst)
+	_check(inside == 0, "and never inside the desk or the rocket's hull: %s" % worst)
 
 ## A player with its screen layer (and so its Jump pill); `asked` is prompt_for_me.
 func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:

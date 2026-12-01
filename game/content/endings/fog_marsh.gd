@@ -1,87 +1,177 @@
 extends RefCounted
-## Fog Marsh's ending (services/ending_scene.gd has the format): the soggy
-## pipsport is set on the stamp desk, a thunk as it is stamped, both pips hold
-## it up, and a little rocket waits on a hill: next, Space.
+## Fog Marsh's ending (services/ending_scene.gd has the format): the fog clears
+## as the pips walk over the post office's bridge to the stamp desk, the soggy
+## pipsport is set on the desk and stamped, both pips hold it up, then the fog
+## lifts off a rocket standing on its own landing in the marsh. The pips walk to it with
+## the pipsport, go in at its hatch, and it blasts off: next, Space.
 ## It plays at the post office's stamp desk (the dressing's "stamp_desk"
-## anchor, the desk's foot), the pips beside it on the office floor; the scene
-## adds the stamp, its mark, the hill out in the marsh behind
-## the office with its rocket, the moon, and
-## the real pipsport in place of the world's.
+## anchor, the desk's foot). The pips start where the level left them (the goal
+## on the north deck) and walk the way they would in play. The scene adds the
+## stamp and its print (Blender models, models/marsh_stamp.py), its landing out in
+## the marsh with its rocket (models/marsh_rocket.py), clouds for the fog, the
+## smoke and the flame, and the real pipsport in place of the world's.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const MODEL := "res://assets/models/marsh_rocket.glb"
-const COLORS := {"hull": "f4f1ea", "nose": "d9534f", "teal": "7fd6c4", "gold": "dca24a", "glass": "a8dce8", "inside": "4a3a30",
-	"nozzle": "8b5a44", "door": "b98f5a", "beacon": "ffe29a", "pad": "cdc5b4", "pad_dark": "8f8a7e", "ring": "e8c47a", "reed": "8fb36a"}
+const STAMP := "res://assets/models/marsh_stamp.glb"
+## Weathered and marsh-built: the post office's boards and the marsh's greens, the paint gone dull and mossy.
+const COLORS := {"hull": "e3ddcb", "nose": "b8564a", "teal": "78b3a2", "gold": "c79a52", "glass": "a8dce8", "inside": "3b2e26",
+	"nozzle": "7a5a46", "door": "a07a4c", "beacon": "ffe29a", "pad": "8a7352", "pad_dark": "574736", "ring": "e8c47a", "reed": "7f9f5d", "moss": "6f8f4e"}
+const STAMP_COLORS := {"wood": "b98f5a", "handle": "6b5038", "rubber": "c0504d", "ink": "c0504d"}
+## The marsh's own fog colour (kit/fog_cover.gd lit_tint), for the fog over the rocket.
+const FOG := "d6e6e0"
+## The rocket stands on its own marsh landing, this far along from the desk (x); it is out in the marsh behind the office (z -5.2).
+const RX := 7.2
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
 	"origin": "stamp_desk",
 	"props": {
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [1.17, 1.06, 0.25]},
-		"stamp": {"shape": "cylinder", "size": [0.12, 0.3], "color": "6b5038", "at": [0.0, 1.6, 0.0], "shown": false},
-		"mark": {"shape": "cylinder", "size": [0.08, 0.01], "color": "c0504d", "at": [0.0, 0.735, 0.0], "shown": false},
-		"hill": {"shape": "sphere", "size": [3.0, 6.0], "color": "7fa36a", "at": [5.4, -3.75, -5.2]},
-		"mound": {"shape": "cylinder", "size": [3.1, 1.0], "color": "7fa36a", "at": [5.4, -0.95, -5.2], "shown": false},
-		"rocket": {"shape": "model", "model": MODEL, "part": "rocket_body", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
-		"fins": {"shape": "model", "model": MODEL, "part": "rocket_fins", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
-		"door": {"shape": "model", "model": MODEL, "part": "rocket_door", "colors": COLORS, "at": [4.95, -0.3, -3.8645], "shown": false},
-		"window": {"shape": "model", "model": MODEL, "part": "rocket_window", "colors": COLORS, "glow": 1.1, "glow_color": "bfe9f4", "at": [5.4, 2.45, -4.1131], "shown": false},
-		"beacon": {"shape": "model", "model": MODEL, "part": "rocket_beacon", "colors": COLORS, "glow": 3.4, "glow_color": "ffd27a", "at": [5.4, 5.76, -5.2], "shown": false},
-		"pad": {"shape": "model", "model": MODEL, "part": "rocket_pad", "colors": COLORS, "at": [5.4, -0.3, -5.2], "shown": false},
-		"ring": {"shape": "model", "model": MODEL, "part": "rocket_pad_ring", "colors": COLORS, "glow": 1.4, "glow_color": "ffd98a", "at": [5.4, -0.3, -5.2], "shown": false},
-		"moon": {"shape": "sphere", "size": [0.45, 0.9], "color": "f3e3a3", "at": [7.2, 2.6, -7.6], "shown": false, "glow": 0.8},
+		# The stamp comes down on the pipsport's cover, below its crest; the print rides the pipsport wherever it goes.
+		"stamp": {"shape": "model", "model": STAMP, "part": "marsh_stamp", "colors": STAMP_COLORS, "scale": 1.4, "at": [0.0, 1.3, 0.11], "shown": false},
+		"mark": {"shape": "model", "model": STAMP, "part": "marsh_mark", "colors": STAMP_COLORS, "scale": 1.4, "at": [1.17, 1.0985, 0.305], "shown": false, "ride": "pipsport"},
+		"pad": {"shape": "model", "model": MODEL, "part": "rocket_pad", "colors": COLORS, "at": [RX, -0.3, -5.2]},
+		"rocket": {"shape": "model", "model": MODEL, "part": "rocket_body", "colors": COLORS, "at": [RX, -0.3, -5.2]},
+		"fins": {"shape": "model", "model": MODEL, "part": "rocket_fins", "colors": COLORS, "at": [RX, -0.3, -5.2], "ride": "rocket"},
+		"door": {"shape": "model", "model": MODEL, "part": "rocket_door", "colors": COLORS, "at": [RX - 0.45, -0.3, -3.8645], "ride": "rocket"},
+		"window": {"shape": "model", "model": MODEL, "part": "rocket_window", "colors": COLORS, "glow": 1.1, "glow_color": "bfe9f4", "at": [RX, 2.45, -4.1131], "ride": "rocket"},
+		"beacon": {"shape": "model", "model": MODEL, "part": "rocket_beacon", "colors": COLORS, "glow": 3.4, "glow_color": "ffd27a", "at": [RX, 5.76, -5.2], "ride": "rocket"},
+		# Fog over the rocket: four banks from the foot to the nose that hide the rocket until they lift.
+		"fog_a": {"shape": "cloud", "size": [2.4], "count": 16, "spread": [3.0, 0.7, 3.0], "color": FOG, "alpha": 1.0, "at": [RX, 0.4, -5.2]},
+		"fog_b": {"shape": "cloud", "size": [2.1], "count": 16, "spread": [2.4, 0.9, 2.4], "color": FOG, "alpha": 1.0, "at": [RX, 2.9, -5.2]},
+		"fog_c": {"shape": "cloud", "size": [1.9], "count": 16, "spread": [2.1, 0.9, 2.1], "color": FOG, "alpha": 1.0, "at": [RX, 5.3, -5.2]},
+		"fog_d": {"shape": "cloud", "size": [1.8], "count": 14, "spread": [1.7, 0.9, 1.7], "color": FOG, "alpha": 1.0, "at": [RX, 7.7, -5.2]},
+		# A low haze round the landing, blown away by the engine.
+		"fog_base": {"shape": "cloud", "size": [1.1], "count": 10, "spread": [3.4, 0.2, 1.7], "color": FOG, "alpha": 0.4, "at": [RX, 0.0, -6.2]},
+		# The engine: a flame under the nozzle that rides the rocket, and smoke on the landing.
+		"flame_out": {"shape": "cloud", "size": [1.0], "count": 5, "spread": [0.4, 0.8, 0.4], "color": "ff6a2c", "alpha": 0.0, "scale": 0.1, "at": [RX, -0.6, -5.2], "ride": "rocket", "flicker": {"amp": 0.14, "rate": 7.0}},
+		"flame_mid": {"shape": "cloud", "size": [0.7], "count": 4, "spread": [0.25, 0.6, 0.25], "color": "ffb347", "alpha": 0.0, "scale": 0.1, "at": [RX, -0.45, -5.2], "ride": "rocket", "flicker": {"amp": 0.12, "rate": 9.0}},
+		"flame_core": {"shape": "cloud", "size": [0.45], "count": 3, "spread": [0.12, 0.4, 0.12], "color": "fff2c0", "alpha": 0.0, "scale": 0.1, "at": [RX, -0.3, -5.2], "ride": "rocket", "flicker": {"amp": 0.1, "rate": 11.0}},
+		"smoke_pad": {"shape": "cloud", "size": [1.5], "count": 12, "spread": [2.6, 0.3, 2.6], "color": "f1ece2", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.2, -5.2]},
 	},
 	"steps": [
+		# The fog clears (the player does that) as the pips walk back over the bridge from where the level left them.
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
-		{"do": "camera", "at": [1.17, 0.5, 0.05], "size": 5.5, "time": 1.0},
-		{"do": "move", "who": "carrier", "to": [0.62, 0.0, 0.25], "time": 1.0},
-		{"do": "move", "who": "other", "to": [1.72, 0.0, 0.25], "time": 1.0},
-		{"do": "wait", "time": 1.1},
+		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
+		{"do": "walk", "legs": {
+			"carrier": {"via": [[0.9, 0.0, -6.6], [0.9, 0.0, -2.8]], "to": [0.62, 0.0, 0.25]},
+			"other": {"via": [[1.35, 0.0, -6.7], [1.35, 0.0, -2.7]], "to": [1.72, 0.0, 0.25]}}},
+		{"do": "camera", "at": [1.17, 0.5, 0.05], "size": 5.5, "time": 0.8},
+		{"do": "wait", "time": 0.9},
 		# The soggy pipsport, set on the stamp desk.
 		{"do": "face", "who": "carrier", "toward": [0.0, 0.0, 0.0]},
 		{"do": "face", "who": "other", "toward": [0.0, 0.0, 0.0]},
 		{"do": "prop", "id": "pipsport", "follow": ""},
-		{"do": "prop", "id": "pipsport", "to": [0.0, 0.69, 0.0], "time": 0.6, "arc": 0.2},
+		{"do": "prop", "id": "pipsport", "to": [0.0, 0.69, 0.0], "scale": 2.0, "time": 0.6, "arc": 0.2},
 		{"do": "pose", "who": "carrier", "face": "nervous", "for": 1.0},
 		{"do": "sound", "cue": "drip"},
 		{"do": "wait", "time": 0.9},
-		# Thunk. Stamped for Space.
+		# Thunk. Stamped for Space: the rubber face lands on the cover and leaves its print.
 		{"do": "prop", "id": "stamp", "show": true},
-		{"do": "prop", "id": "stamp", "to": [0.0, 0.9, 0.0], "time": 0.35, "ease": "in"},
+		{"do": "prop", "id": "stamp", "to": [0.0, 0.767, 0.11], "time": 0.35, "ease": "in"},
 		{"do": "wait", "time": 0.35},
 		{"do": "sound", "cue": "ending_stamp"},
 		{"do": "prop", "id": "mark", "show": true},
 		{"do": "pose", "who": "other", "face": "wow", "for": 1.0},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 0.6},
-		{"do": "prop", "id": "stamp", "to": [0.0, 1.6, 0.0], "time": 0.4},
-		{"do": "wait", "time": 0.6},
+		{"do": "wait", "time": 0.2},
+		{"do": "prop", "id": "stamp", "to": [0.0, 1.3, 0.11], "time": 0.4},
+		{"do": "wait", "time": 0.4},
 		{"do": "prop", "id": "stamp", "show": false},
 		# Both hold it up.
 		{"do": "move", "who": "carrier", "to": [0.77, 0.0, 0.25], "time": 0.5},
 		{"do": "move", "who": "other", "to": [1.57, 0.0, 0.25], "time": 0.5},
-		{"do": "prop", "id": "pipsport", "to": [1.17, 1.3, 0.25], "time": 0.6, "arc": 0.15},
-		{"do": "prop", "id": "mark", "to": [1.17, 1.325, 0.25], "time": 0.6, "arc": 0.15},
+		{"do": "prop", "id": "pipsport", "to": [1.17, 1.5, 0.25], "time": 0.6, "arc": 0.15},
 		{"do": "wait", "time": 0.6},
 		{"do": "face", "who": "carrier", "toward": "other"},
 		{"do": "face", "who": "other", "toward": "carrier"},
-		{"do": "pose", "who": "carrier", "face": "joy", "for": 2.6, "hop": 0.5, "cheer": true},
-		{"do": "pose", "who": "other", "face": "joy", "for": 2.6, "hop": 0.5, "cheer": true},
-		{"do": "wait", "time": 2.6},
-		# A little rocket on the hill: the next chapter.
-		# The camera frames the whole 9 m rocket (nose tip to jetty) on this phone's own screen shape before it appears.
-		{"do": "camera", "frame": [[5.4, 8.6, -5.2], [5.4, -0.6, -5.2], [2.1, -0.6, -2.2], [8.7, -0.6, -8.2]], "margin": 0.8, "time": 1.6},
-		{"do": "wait", "time": 1.6},
-		{"do": "prop", "id": "mound", "show": true},
-		{"do": "prop", "id": "rocket", "show": true},
-		{"do": "prop", "id": "fins", "show": true},
-		{"do": "prop", "id": "door", "show": true},
-		{"do": "prop", "id": "window", "show": true},
-		{"do": "prop", "id": "beacon", "show": true},
-		{"do": "prop", "id": "pad", "show": true},
-		{"do": "prop", "id": "ring", "show": true},
-		{"do": "prop", "id": "moon", "show": true},
+		{"do": "pose", "who": "carrier", "face": "joy", "for": 2.0, "hop": 0.5, "cheer": true},
+		{"do": "pose", "who": "other", "face": "joy", "for": 2.0, "hop": 0.5, "cheer": true},
+		{"do": "wait", "time": 2.0},
+		# The camera swings out to the landing: a rocket stands there, hidden in fog. The fog lifts off it.
+		{"do": "camera", "frame": [[RX, 8.8, -5.2], [RX, -0.6, -5.2], [RX - 3.4, -0.6, -1.8], [RX + 3.4, -0.6, -8.6]], "margin": 0.8, "time": 1.6},
+		{"do": "wait", "time": 1.5},
+		{"do": "sound", "cue": "ending_clear"},
+		{"do": "prop", "id": "fog_a", "to": [RX, 2.2, -5.2], "alpha": 0.0, "scale": 1.6, "time": 1.8},
+		{"do": "wait", "time": 0.35},
+		{"do": "prop", "id": "fog_b", "to": [RX, 4.7, -5.2], "alpha": 0.0, "scale": 1.6, "time": 1.8},
+		{"do": "wait", "time": 0.35},
+		{"do": "prop", "id": "fog_c", "to": [RX, 7.1, -5.2], "alpha": 0.0, "scale": 1.6, "time": 1.8},
+		{"do": "wait", "time": 0.35},
+		{"do": "prop", "id": "fog_d", "to": [RX, 9.5, -5.2], "alpha": 0.0, "scale": 1.6, "time": 1.8},
+		{"do": "wait", "time": 1.9},
+		# They take the pipsport and set off over the gangway to the rocket, one after the other, hopping as they go.
+		{"do": "camera", "who": "carrier", "track": true, "size": 6.5, "time": 1.2},
+		{"do": "face", "who": "carrier", "toward": [3.2, 0.0, -2.6]},
+		{"do": "face", "who": "other", "toward": [3.2, 0.0, -2.6]},
+		{"do": "prop", "id": "pipsport", "to": [0.77, 1.06, 0.25], "scale": 1.0, "time": 0.3},
+		{"do": "prop", "id": "mark", "scale": 0.7, "time": 0.3},
+		{"do": "wait", "time": 0.3},
+		{"do": "prop", "id": "pipsport", "follow": "carrier"},
+		{"do": "walk", "wait": false, "hops": {"every": 0.55, "time": 0.32}, "legs": {
+			"carrier": {"via": [[2.4, 0.0, -1.4], [3.2, 0.0, -2.6], [4.2, -0.3, -2.6], [5.6, -0.3, -2.3]], "to": [RX, -0.3, -2.3]}}},
+		{"do": "wait", "time": 0.7},
+		{"do": "walk", "wait": false, "hops": {"every": 0.55, "time": 0.32}, "legs": {
+			"other": {"via": [[2.4, 0.0, -1.4], [3.2, 0.0, -2.6], [4.2, -0.3, -2.6], [5.6, -0.3, -2.3]], "to": [RX - 0.9, -0.3, -2.3]}}},
+		{"do": "wait", "time": 3.0},
+		# A happy beat at the foot of the steps, then the hatch swings open.
+		{"do": "face", "who": "carrier", "toward": [RX, 0.0, -5.2]},
+		{"do": "face", "who": "other", "toward": [RX, 0.0, -5.2]},
+		{"do": "pose", "who": "carrier", "face": "joy", "for": 1.4, "hop": 0.4, "cheer": true},
+		{"do": "pose", "who": "other", "face": "joy", "for": 1.4, "hop": 0.4, "cheer": true},
+		{"do": "camera", "at": [RX, 1.0, -3.4], "size": 4.6, "time": 1.0},
+		{"do": "wait", "time": 1.4},
+		{"do": "sound", "cue": "ending_hatch"},
+		{"do": "prop", "id": "door", "spin": -133.0},
+		{"do": "wait", "time": 0.9},
+		{"do": "prop", "id": "door", "spin": 0.0},
+		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28}, "legs": {"carrier": {"via": [[RX, -0.08, -2.8], [RX, 0.14, -3.25]], "to": [RX, 0.36, -3.6]}}},
+		{"do": "wait", "time": 0.7},
+		{"do": "pose", "who": "carrier", "hidden": true},
+		{"do": "prop", "id": "pipsport", "show": false},
+		{"do": "prop", "id": "mark", "show": false},
+		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28}, "legs": {"other": {"via": [[RX, -0.3, -2.3], [RX, -0.08, -2.8], [RX, 0.14, -3.25]], "to": [RX, 0.36, -3.6]}}},
 		{"do": "wait", "time": 1.2},
-		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 2.6},
-		{"do": "wait", "time": 2.8},
+		{"do": "pose", "who": "other", "hidden": true},
+		{"do": "wait", "time": 0.5},
+		# The hatch shuts. The engine builds: the rocket rumbles, steam and smoke pile up on the landing and the view shakes harder each time.
+		{"do": "sound", "cue": "ending_hatch"},
+		{"do": "prop", "id": "door", "spin": 133.0},
+		{"do": "wait", "time": 0.9},
+		{"do": "prop", "id": "door", "spin": 0.0},
+		{"do": "sound", "cue": "ending_latch"},
+		{"do": "wait", "time": 0.4},
+		{"do": "camera", "at": [RX, 3.2, -5.2], "size": 10.0, "time": 1.4},
+		{"do": "sound", "cue": "ending_ignite"},
+		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.045, "rate": 15.0, "for": 3.8}},
+		{"do": "shake", "amount": 0.5, "for": 0.9},
+		{"do": "prop", "id": "smoke_pad", "alpha": 0.5, "scale": 0.6, "time": 0.9, "ease": "out"},
+		{"do": "wait", "time": 0.9},
+		{"do": "shake", "amount": 0.9, "for": 0.9},
+		{"do": "prop", "id": "smoke_pad", "alpha": 0.8, "scale": 0.9, "time": 0.9, "ease": "out"},
+		{"do": "prop", "id": "flame_out", "alpha": 0.5, "scale": 0.5, "time": 0.9},
+		{"do": "prop", "id": "flame_mid", "alpha": 0.6, "scale": 0.5, "time": 0.9},
+		{"do": "wait", "time": 0.9},
+		{"do": "shake", "amount": 1.5, "for": 0.9},
+		{"do": "prop", "id": "smoke_pad", "alpha": 0.95, "scale": 1.2, "time": 0.9},
+		{"do": "prop", "id": "flame_out", "alpha": 0.85, "scale": 0.9, "time": 0.9},
+		{"do": "prop", "id": "flame_mid", "alpha": 0.95, "scale": 0.9, "time": 0.9},
+		{"do": "prop", "id": "flame_core", "alpha": 1.0, "scale": 0.9, "time": 0.9},
+		{"do": "wait", "time": 0.9},
+		{"do": "shake", "amount": 2.2, "for": 0.9},
+		{"do": "wait", "time": 0.9},
+		# Liftoff: the shake peaks, then eases away as it climbs out of the view.
+		{"do": "sound", "cue": "ending_liftoff"},
+		{"do": "shake", "amount": 3.0, "for": 1.5},
+		{"do": "prop", "id": "rocket", "to": [RX, 30.0, -5.2], "time": 4.0, "ease": "in"},
+		{"do": "prop", "id": "flame_out", "scale": 1.2, "time": 1.0},
+		{"do": "prop", "id": "fog_base", "alpha": 0.0, "scale": 2.0, "time": 1.8},
+		{"do": "camera", "at": [RX, 6.0, -5.2], "size": 13.0, "time": 4.0},
+		{"do": "prop", "id": "smoke_pad", "alpha": 0.0, "scale": 2.4, "time": 3.0},
+		{"do": "wait", "time": 3.2},
+		{"do": "prop", "id": "flame_out", "alpha": 0.0, "scale": 1.6, "time": 0.6},
+		{"do": "wait", "time": 0.4},
+		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 2.2},
 	],
 }

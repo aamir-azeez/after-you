@@ -141,6 +141,14 @@ const CUES := {
 	# and full, and a stamp's thunk on a desk, the bolt low and dull.
 	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-6.0, -6.0), "db": -1.0, "fixed": true},
 	"ending_stamp": {"clip": BOLT, "range": Vector2(-5.0, -5.0), "db": -2.0, "fixed": true},
+	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
+	# opening and shutting (the bridge's creak, then a bolt), the engine catching
+	# (a valve's hiss) and the liftoff (a long low surge of water, pitched down).
+	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 0.0), "db": -10.0, "fixed": true},
+	"ending_hatch": {"clip": BRIDGE, "range": Vector2(-3.0, -3.0), "db": -6.0, "fixed": true},
+	"ending_latch": {"clip": BOLT, "range": Vector2(1.0, 1.0), "db": -4.0, "fixed": true},
+	"ending_ignite": {"clip": VALVE, "range": Vector2(-4.0, -4.0), "db": -3.0, "fixed": true},
+	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-8.0, -8.0), "db": -1.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/

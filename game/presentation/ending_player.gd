@@ -29,6 +29,7 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
@@ -268,6 +269,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var target: Vector3 = shown.position
 		var before := _local(actor)
 		actor.global_position = _world.to_global(target)
+		actor.visible = not bool(shown.hidden)
 		if shown.facing != null: actor.facing_target = float(shown.facing)
 		var face: StringName = shown.face
 		if _faces.get(role, &"") != face:
@@ -303,6 +305,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.visible = prop.shown and (float(prop.alpha) > 0.0 or kind in ["ring", "rope"])
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale)
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
 			Parts.glow(node as MeshInstance3D, Parts.LIGHT, clampf(float(prop.alpha), 0.0, 1.0))
@@ -344,6 +347,9 @@ func _build_props(specs: Dictionary) -> void:
 			continue
 		if str(spec.shape) == "model":
 			_props[id] = _model_prop(id, spec)
+			continue
+		if str(spec.shape) == "cloud":
+			_props[id] = _cloud_prop(id, spec)
 			continue
 		if str(spec.shape) == "ring":
 			var ring := Parts.ring(float((spec.size as Array)[0]), Parts.CREAM, Vector3.ZERO, _root)
@@ -399,11 +405,70 @@ func _build_item(id: String, spec: Dictionary) -> void:
 	var node: Node3D = piece.root
 	node.name = id
 	node.set_meta("ending_prop", id)
+	# A scene's item moves through the air: no shadow stuck down under it.
+	ContactShadows.set_off(node, true)
 	var turn: Array = spec.get("rot", [0, 0, 0])
 	node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	node.set_meta("yaw", node.rotation.y)
 	_props[id] = node
 	if _fades(id, spec): _item_meshes[id] = node.find_children("*", "GeometryInstance3D", true, false)
+
+## One soft round sprite shared by every cloud: white, fading to nothing at its rim.
+static var _soft: GradientTexture2D
+
+static func _soft_texture() -> GradientTexture2D:
+	if _soft == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+		_soft = GradientTexture2D.new()
+		_soft.gradient = gradient
+		_soft.fill = GradientTexture2D.FILL_RADIAL
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+		_soft.width = 128
+		_soft.height = 128
+	return _soft
+
+## A cloud prop (EndingScene: shape "cloud"): `count` soft puffs of the prop's
+## radius, scattered over its spread by a fixed pattern (no randomness), each a
+## little different in size, all facing the camera and sharing one material, so
+## the whole cloud fades and grows as one prop.
+func _cloud_prop(id: String, spec: Dictionary) -> Node3D:
+	var node := Node3D.new()
+	node.name = id
+	node.set_meta("ending_prop", id)
+	node.set_meta("yaw", 0.0)
+	_root.add_child(node)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.albedo_texture = _soft_texture()
+	material.albedo_color = Color(str(spec.get("color", "ffffff")))
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.disable_receive_shadows = true
+	if float(spec.get("glow", 0.0)) > 0.0:
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		material.albedo_color = material.albedo_color * float(spec.glow)
+	_materials[id] = material
+	var radius := float((spec.size as Array)[0])
+	var spread: Array = spec.get("spread", [0, 0, 0])
+	var count := int(spec.get("count", 1))
+	for index in range(count):
+		# A golden-angle scatter: even, never lined up, the same every time.
+		var turn := float(index) * 2.399963
+		var reach := sqrt((float(index) + 0.5) / float(count))
+		var quad := QuadMesh.new()
+		var puff := MeshInstance3D.new()
+		puff.mesh = quad
+		quad.size = Vector2.ONE * radius * 2.0 * (0.75 + 0.5 * fposmod(float(index) * 0.618034, 1.0))
+		puff.material_override = material
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff.position = Vector3(cos(turn) * reach * float(spread[0]), (fposmod(float(index) * 0.381966, 1.0) * 2.0 - 1.0) * float(spread[1]), sin(turn) * reach * float(spread[2]))
+		node.add_child(puff)
+	return node
 
 ## A model prop (EndingScene: shape "model"): the part as one painted mesh,
 ## its own see-through copy of the palette look when it fades.
@@ -413,7 +478,6 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	var node := Models.moving(str(spec.model), str(spec.part), colors, _root, false)
 	node.name = id
 	node.set_meta("ending_prop", id)
-	node.scale = Vector3.ONE * float(spec.get("scale", 1.0))
 	var glows := float(spec.get("glow", 0.0)) > 0.0
 	if glows or _fades(id, spec):
 		var material := (node.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -488,7 +552,7 @@ static func _spec_point(value: Variant) -> Vector3:
 	return Vector3(float(value[0]), float(value[1]), float(value[2]))
 
 func _fades(id: String, spec: Dictionary) -> bool:
-	if float(spec.get("alpha", 1.0)) < 1.0: return true
+	if float(spec.get("alpha", 1.0)) < 1.0 or str(spec.shape) == "cloud": return true
 	return not compiled.props[id].alphas.is_empty()
 
 func _build_layer(overlay: Control) -> void:
@@ -584,6 +648,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	for role: String in EndingScene.ROLES:
 		var actor: Node3D = _world.actors.get(slots[role])
 		if not is_instance_valid(actor): continue
+		actor.visible = true
 		actor.end_ride()
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
