@@ -210,6 +210,7 @@ const PROP_NONE := {
 	"stilt_hut": "stands in the water on stilts",
 	"mill_wheel": "turns in the water",
 	"hose_run": "lies low across the water on stakes",
+	"pipe_oddity": "stands in the water on stakes",
 }
 ## Dressing kinds that grow rather than stand, with why: every foot a soft
 ## round shade under its base, wearing no grass.

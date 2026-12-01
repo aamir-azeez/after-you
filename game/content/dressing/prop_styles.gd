@@ -88,6 +88,9 @@ const SLOTS := {
 		"waterfall": {"kind": "waterfall"},
 		"mill": {"kind": "mill_wheel"},
 		"hose": {"kind": "hose_run"},
+		"valve": {"kind": "pipe_oddity", "type": "valve"},
+		"gauge": {"kind": "pipe_oddity", "type": "gauge"},
+		"junction": {"kind": "pipe_oddity", "type": "junction"},
 	},
 	# Hung on a room's back wall above head height.
 	"wall_hanging": {

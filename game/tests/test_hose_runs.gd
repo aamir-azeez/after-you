@@ -6,6 +6,7 @@ extends SceneTree
 const Catalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const Dressing = preload("res://content/dressing/fog_marsh.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
+const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const World = preload("res://presentation/fog_marsh_world.gd")
 const STAGES := ["where-the-stream-went", "catch-the-pipsport", "carry-it-home"]
@@ -16,8 +17,12 @@ const DESK := Vector2(11160, 540)
 const LANDING := Vector2(11160 + 720, 540 - 520)
 const LANDING_RADIUS := 325.0
 const LANDING_ROOM := 200.0
-## The most nodes one run adds (its root, the pipe and the steam).
-const MOST_NODES := 3
+## The most nodes one run adds (its root, the pipe, the glow and the steam).
+const MOST_NODES := 4
+## How far (cm) an oddity keeps from a floor or crossing, from a control or goal, and from a pipe.
+const ODDITY_FLOOR := 120.0
+const ODDITY_CONTROL := 200.0
+const ODDITY_PIPE := 100.0
 var checks := 0
 var failures := 0
 
@@ -44,6 +49,7 @@ func _run() -> void:
 	_check(counts[0] > 0 and counts[0] < counts[1] and counts[1] < counts[2], "More runs each stage: %s" % [counts])
 	_check(steam[0] > 0.0 and steam[0] < steam[1] and steam[1] < steam[2], "More steam each stage: %s" % [steam])
 	_check(World.GAIN[0] < World.GAIN[1] and World.GAIN[1] < World.GAIN[2] and World.GAIN.size() == STAGES.size() and World.STAGES == STAGES, "The glow grows each stage: %s" % [World.GAIN])
+	_check_oddities(props, floors, all)
 	_check_world_kinds()
 	print("HOSE RUNS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -67,6 +73,43 @@ func _check_run(spec: Dictionary, floors: Array) -> void:
 			worst = minf(worst, _distance(spot, rect))
 		_check(spot.distance_to(LANDING) > LANDING_RADIUS + LANDING_ROOM, "run at %s keeps off the rocket landing at %s" % [spec.at, spot])
 	_check(worst >= ROOM, "run at %s keeps %d cm from the floors (%d)" % [spec.at, ROOM, worst])
+
+## One oddity a stage, each decoration only: clear of every floor and crossing, every control and goal of its stage, the pipes and the ending's landing; it builds with one moving part that poses at any clock.
+func _check_oddities(props: Dictionary, floors: Array, runs: Array) -> void:
+	var oddities: Array = (props.get("*", []) as Array).filter(func(spec: Dictionary) -> bool: return spec.get("style", "") in ["valve", "gauge", "junction"])
+	var stages: Array = oddities.map(func(spec: Dictionary) -> int: return int(spec.stage))
+	stages.sort()
+	_check(stages == [1, 2, 3], "One oddity on each stage: %s" % [stages])
+	var controls: Array = []
+	_points(Catalog.definition(), controls)
+	for spec: Dictionary in oddities:
+		var at := Vector2(spec.at[0], spec.at[1])
+		var reach := (PipeOddity.half(spec.merged({"type": spec.style})) as Vector2).length() * 100.0
+		var depth := (PipeOddity.half(spec.merged({"type": spec.style})) as Vector2).y * 100.0
+		for rect: Rect2 in floors: _check(_distance(at, rect.grow(depth)) >= ODDITY_FLOOR, "oddity at %s keeps off the floor %s" % [spec.at, rect])
+		for point: Vector2 in controls: _check(at.distance_to(point) >= ODDITY_CONTROL, "oddity at %s keeps %d cm from the control at %s" % [spec.at, ODDITY_CONTROL, point])
+		for run: Dictionary in runs:
+			for point: Vector3 in HoseRun.line(run):
+				_check(at.distance_to(Vector2(run.at[0], run.at[1]) + Vector2(point.x, point.z) * 100.0) >= ODDITY_PIPE + reach * 0.5, "oddity at %s keeps off the pipe at %s" % [spec.at, run.at])
+		_check(at.distance_to(LANDING) > LANDING_RADIUS + LANDING_ROOM, "oddity at %s keeps off the rocket landing" % [spec.at])
+		var holder := Node3D.new()
+		var root := Props.build(spec.merged({"kind": "pipe_oddity", "type": spec.style}), holder, 0.0, true)
+		var movers := PipeOddity.movers(root)
+		_check(movers.size() == 1, "oddity at %s has one moving part" % [spec.at])
+		for clock: float in [0.0, 0.7, 2.3, 41.9]:
+			for mover: Node3D in movers: PipeOddity.pose(mover, clock)
+		_check(spec.style != "junction" or root.get_node_or_null("Steam") != null, "the junction box lets off steam")
+		holder.free()
+
+## Every [x, z] under a key that names a spot (cm) in the definition, whatever depth.
+func _points(value: Variant, found: Array) -> void:
+	if value is Dictionary:
+		for key: Variant in value:
+			var inner: Variant = value[key]
+			if key in ["position_cm", "at", "receiver_route_cm"] and inner is Array and inner.size() == 2 and (inner[0] is float or inner[0] is int): found.append(Vector2(inner[0], inner[1]))
+			else: _points(inner, found)
+	elif value is Array:
+		for inner: Variant in value: _points(inner, found)
 
 static func _distance(spot: Vector2, rect: Rect2) -> float:
 	var near := Vector2(clampf(spot.x, rect.position.x, rect.end.x), clampf(spot.y, rect.position.y, rect.end.y))
