@@ -1,8 +1,7 @@
 extends SceneTree
 ## Event to sound: what each chapter's real controller passes to the soundscape
 ## for every simulation event, through the production advance_input path
-## (relay_preview.gd for registry chapters, lighthouse_preview.gd for
-## Lighthouse). The simulation, world, HUD and soundscape are stubs, so only
+## (relay_preview.gd). The simulation, world, HUD and soundscape are stubs, so only
 ## the controller's mapping runs. "audible" says whether the soundscape has a
 ## clip for the cue; anything else is silent. Moving the mapping into data
 ## must leave tests/fixtures/golden/sound_map.json unchanged.
@@ -10,8 +9,6 @@ extends SceneTree
 const Golden = preload("res://tests/golden_support.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RelayPreview = preload("res://relay_preview.gd")
-const LighthousePreview = preload("res://lighthouse_preview.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const ReplayGolden = preload("res://tests/test_replay_golden.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
@@ -19,19 +16,13 @@ const SoundCues = preload("res://services/sound_cues.gd")
 const Index = preload("res://content/chapters/index.gd")
 const LeverPiece = preload("res://presentation/kit/pieces/lever.gd")
 const GOLDEN := "sound_map.json"
-const LIGHTHOUSE := "sleeping-lighthouse@1"
 ## Every event name the engines under game/core append, with probes for the
 ## prefixed forms, plus an unknown name. Events seen in the replay golden are
 ## added at run time, so a real event can never be missing from the table.
-const EVENTS := ["bell", "beacon_lit", "bridge_closed", "bridge_open", "bridge_opened", "bridge_opened:probe-route",
-	"court_activated", "crossed_bridge", "drop", "emitter_off", "emitter_on", "garden_bloomed", "garden_opened",
-	"handoff_claim", "handoff_offer", "island_bloomed", "lens_available", "lens_fitted", "lens_offered", "lens_taken",
-	"lever", "lift_arrived", "lift_boarded", "lift_ready", "loft_opened", "mirror_rotated", "path_kept",
-	"receivers_joined", "relay_filled", "rest_reached", "route_selected", "seed_caught", "seed_landed", "seed_missed",
-	"seed_taken", "seed_thrown", "selector:probe-selector", "source_aligned", "stage_complete", "tower_anchored",
-	"tower_reached", "turn_finished", "unknown-probe-event"]
+const EVENTS := ["bell", "bridge_opened", "bridge_opened:probe-route", "drop", "handoff_claim", "handoff_offer", "item_caught:probe-item",
+	"item_landed:probe-item", "item_thrown:probe-item", "lever", "selector:probe-selector", "stage_complete", "turn_finished", "unknown-probe-event"]
 ## Places whose world shows water, and the beds that sound like it.
-const WATER_PLACES := ["turn-of-the-tide@1", "turn-of-the-tide@2", "sleeping-lighthouse@1", "sleeping-lighthouse@2", "the-wishing-well@1"]
+const WATER_PLACES := ["turn-of-the-tide@3", "sleeping-lighthouse@3", "the-wishing-well@2"]
 const WATER_BEDS := ["water_near", "water_far", "shore", "well_drips"]
 var checks := 0
 var failures := 0
@@ -84,7 +75,6 @@ func _run() -> void:
 	var table: Dictionary = {}
 	for key: String in Golden.GOLDEN_KEYS:
 		table[key] = _chapter(key, events)
-	table[LIGHTHOUSE] = _lighthouse(events)
 	_check_known_fields()
 	_check_look_cues()
 	_check_look_identity()
@@ -120,7 +110,7 @@ func _check_water_beds() -> void:
 func _check_known_fields() -> void:
 	var start := {"role": "a", "controls": {"probe": "up"}, "events": []}
 	var seen := ChapterSoundMap.remember(start)
-	var sounds := ChapterSoundMap.cues("high-and-low@1", {"role": "a", "controls": {"probe": "down"}, "events": ["selector:probe"]}, seen)
+	var sounds := ChapterSoundMap.cues("high-and-low@2", {"role": "a", "controls": {"probe": "down"}, "events": ["selector:probe"]}, seen)
 	_check(sounds.cues == ["switch_set"] and sounds.sources == ["selector:probe|selector:probe"], "A switch in a chapter that does not diff controls still sounds: " + str(sounds))
 
 ## A control drawn as a machine (a piece style pinned in "piece_styles") plays its style's
@@ -159,7 +149,7 @@ func _check_look_cues() -> void:
 	_check(looked > 0, "Some pinned chapter draws a control as a machine")
 	# Turn of the Tide's sluice lever and slipway winch have no look.
 	var plain_seen := ChapterSoundMap.remember({"role": "a", "levers": {"sluice": false}, "controls": {"winch": "stowed"}, "events": []})
-	var plain := ChapterSoundMap.cues("turn-of-the-tide@1", {"role": "a", "levers": {"sluice": true}, "controls": {"winch": "slip"}, "events": []}, plain_seen)
+	var plain := ChapterSoundMap.cues("turn-of-the-tide@3", {"role": "a", "levers": {"sluice": true}, "controls": {"winch": "slip"}, "events": []}, plain_seen)
 	_check(plain.cues == ["lever_pulled", "switch_set"], "A control with no look keeps the shared lever and switch cues: " + str(plain))
 
 ## The same look cue under the same identity sounds the same stream, pitch and
@@ -176,7 +166,7 @@ func _check_look_identity() -> void:
 		sound.configure({"sound": true, "haptics": false})
 		sound.max_cues_per_frame = 0
 		sound.variation.seed = 1 + run * 99
-		sound.begin_turn("turn-of-the-tide@2", "slack-water")
+		sound.begin_turn("turn-of-the-tide@3", "slack-water")
 		var trace: Array = []
 		for cue: String in names:
 			for ordinal in range(2):
@@ -217,20 +207,6 @@ func _chapter(key: String, events: Array) -> Dictionary:
 	preview.running = true
 	preview.settings = {"sound": false, "haptics": false}
 	var result := _map(preview, parts, events, key)
-	_free(preview, parts)
-	return result
-
-func _lighthouse(events: Array) -> Dictionary:
-	var preview := LighthousePreview.new()
-	var parts := _stubs(preview)
-	preview.stage = LightCatalog.definition(LightCatalog.STAGE_IDS[0])
-	preview.checkpoint = {"stage_index": 0}
-	preview.role = "a"
-	preview.mode = "play"
-	preview.running = true
-	preview.backgrounded = false
-	preview.settings = {"sound": false, "haptics": false}
-	var result := _map(preview, parts, events, LIGHTHOUSE)
 	_free(preview, parts)
 	return result
 

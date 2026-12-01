@@ -4,20 +4,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { withConfig } from "./config";
 import { type Outcome } from "../src/protocol";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { HARD_FAILURES, HARD_LOOKUP, HARD_RUN, MAX_KEPT, type Failure, type HardFailures } from "../src/v2/hard-mode";
 import type { RoomV2 } from "../src/v2/room";
 import { countingEnv } from "./meter";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Reset = { room: RoomSnapshotV2; failure: Failure };
+const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
 const key = () => crypto.randomUUID(), LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
 const ON = {}, ASK = { "X-AfterYou-Hard-Mode": "1" };
 let address = 0;
@@ -39,9 +34,9 @@ async function played(room: RoomSnapshotV2, account: Account, recording: unknown
 }
 async function hardRoom(vars = ON): Promise<{ host: Account; guest: Account; room: RoomSnapshotV2 }> {
   const host = await create(), guest = await create();
-  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH, mode: "hard" }, vars);
+  const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, mode: "hard" }, vars);
   expect(made.status).toBe(200);
-  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code }, {}, ASK); expect(join.status).toBe(200);
+  const join = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, {}, ASK); expect(join.status).toBe(200);
   return { host, guest, room: await join.json<RoomSnapshotV2>() };
 }
 const resetBody = (room: RoomSnapshotV2, reason = "failed_turn", slip?: unknown) =>
@@ -65,14 +60,14 @@ describe("hard rooms", () => {
 
   it("leave an ordinary room's storage and view as they were", async () => {
     const host = await create(), guest = await create();
-    const odd = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH, mode: "easy" }, ON);
+    const odd = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, mode: "easy" }, ON);
     expect(odd.status).toBe(422); expect(await errorCode(odd)).toBe("unsupported_room_mode");
-    const plain = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH }, ON);
+    const plain = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY }, ON);
     const room = await plain.json<RoomSnapshotV2>();
     expect(room).not.toHaveProperty("hard");
     expect(await tables(room.room_id)).toEqual([]);
     // An ordinary room needs no hard header to join, and its routes stay inert.
-    const join = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }); expect(join.status).toBe(200);
+    const join = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(join.status).toBe(200);
     for (const [vars, status, code] of [[ON, 409, "not_hard_room"]] as const) {
       const read = await kept(room.room_id, host, vars); expect(read.status).toBe(status); expect(await errorCode(read)).toBe(code);
       const reset = await sendReset(room, host, resetBody(await join.clone().json<RoomSnapshotV2>()), vars); expect(reset.status).toBe(status);
@@ -83,15 +78,15 @@ describe("hard rooms", () => {
   it("start with an empty run, and admit only phones that play hard rooms", async () => {
     const host = await create(), guest = await create();
     const idempotency_key = key();
-    const made = await call("/v2/rooms", "POST", host, { idempotency_key, level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH, mode: "hard" }, ON);
+    const made = await call("/v2/rooms", "POST", host, { idempotency_key, ...RELAY_KEY, mode: "hard" }, ON);
     const room = await made.json<RoomSnapshotV2>();
     expect(room.hard).toEqual({ schema_version: 1, failures: 0, over: false, last: null });
     // A lost answer resent byte for byte returns the same room.
-    const again = await call("/v2/rooms", "POST", host, { idempotency_key, level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH, mode: "hard" }, ON);
+    const again = await call("/v2/rooms", "POST", host, { idempotency_key, ...RELAY_KEY, mode: "hard" }, ON);
     expect((await again.json<RoomSnapshotV2>()).room_id).toBe(room.room_id);
-    const old = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code });
+    const old = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS });
     expect(old.status).toBe(409); expect(await errorCode(old)).toBe("hard_mode_client_required");
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }, {}, ASK);
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }, {}, ASK);
     expect(joined.status).toBe(200); expect((await joined.json<RoomSnapshotV2>()).hard?.failures).toBe(0);
   });
 
@@ -228,13 +223,13 @@ describe("hard rooms", () => {
     const { host, guest, room } = await hardRoom();
     let current = await played(room, host, firstA);
     current = await played(current, guest, firstB, middle);
-    const { room: back } = await (await sendReset(current, guest, resetBody(current))).json<Reset>();
+    const { room: back } = await (await sendReset(current, host, resetBody(current))).json<Reset>();
     expect(back).toMatchObject({ branch: 1, stage_index: 0 });
     expect((await kept(room.room_id, host)).status).toBe(200);
     current = await played(back, host, firstA);
     current = await played(current, guest, firstB, middle);
-    current = await played(current, guest, secondA);
-    current = await played(current, host, secondB, final);
+    current = await played(current, host, secondA);
+    current = await played(current, guest, secondB, final);
     expect(current.active_role).toBe("complete");
     const done = await sendReset(current, host, resetBody({ ...current, active_role: "a", stage_index: 0 } as RoomSnapshotV2));
     expect(done.status).toBe(409); expect(await errorCode(done)).toBe("hard_run_complete");
@@ -267,7 +262,7 @@ describe("hard rooms", () => {
   it("cost a room's polls one table lookup per room object, then nothing, hard or not", async () => {
     for (const hard of [false, true]) {
       const host = await create();
-      const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH, ...(hard ? { mode: "hard" } : {}) }, ON);
+      const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, ...(hard ? { mode: "hard" } : {}) }, ON);
       const room = await made.json<RoomSnapshotV2>();
       const stub = env.ROOMS_V2.getByName(room.room_id);
       await evictDurableObject(stub);

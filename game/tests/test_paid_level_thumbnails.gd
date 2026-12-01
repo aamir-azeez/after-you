@@ -63,35 +63,41 @@ func _run() -> void:
 func _paid_journey(app: Node, viewport: SubViewport) -> void:
 	app.journey_flow.show_journey()
 	await _settle()
-	var scroll := app.overlay.find_children("*","ScrollContainer",true,false)[0] as ScrollContainer
-	var cards := _cards(scroll)
+	var picker: Control = app.journey_flow.picker
+	Driver.contents(picker)
+	await _settle()
+	var scroll: ScrollContainer = picker._scroll
+	var rows: Array = picker.rows.filter(func(row: Control) -> bool: return Chapters.descriptor(str(row.get_meta("chapter_key"))).premium)
 	var paid := Chapters.offered_keys().filter(func(key: String) -> bool: return Chapters.descriptor(key).premium)
-	_check(cards.size()==paid.size(),"Journey shows every paid chapter without moving free choices")
-	for card: Control in cards:
-		await _picture_drag(app,viewport,scroll,card)
-		# The square play button is the only tap target; it opens the chapter solo.
-		var targets: Array[Node]=card.find_children("*","Button",true,false)
-		_check(targets.size()==1 and targets[0].name=="ChapterOpen" and card.is_ancestor_of(targets[0]) and targets[0].size.x>=48 and targets[0].size.y>=48,"Each paid card has one 48+ play target")
-		# A short tap on the title is not a target.
-		var title := card.find_child("LevelTitle",true,false) as Control
-		scroll.ensure_control_visible(card)
+	_check(rows.size()==paid.size(),"Journey shows every paid chapter without moving free choices")
+	for row: Control in rows:
+		var key := str(row.get_meta("chapter_key"))
+		scroll.ensure_control_visible(row)
 		await _settle()
+		# A short tap on the line opens it and starts nothing.
 		var untouched: int=app.routed.size()
+		var title := row.find_child("Title",true,false) as Control
 		_pointer(viewport,title.get_global_rect().get_center(),true)
 		_pointer(viewport,title.get_global_rect().get_center(),false)
-		_check(app.routed.size()==untouched,"Tapping a paid card's title does not open it")
-		var expected := "premium:"+Chapters.open_scene(str(card.get_meta("chapter_key")))
-		for button: Button in targets:
-			scroll.ensure_control_visible(button)
-			await _settle()
-			var before: int=app.routed.size()
-			await _drag(viewport,button.get_global_rect().get_center(),Vector2(0,80 if scroll.scroll_vertical>0 else -80))
-			_check(app.routed.size()==before,"Dragging a paid card does not open it")
-			scroll.ensure_control_visible(button)
-			await _settle()
-			_pointer(viewport,button.get_global_rect().get_center(),true)
-			_pointer(viewport,button.get_global_rect().get_center(),false)
-			_check(app.routed.size()==before+1 and app.routed[-1]==expected,"Actual play-button tap retains its existing callback: "+expected)
+		await _settle()
+		_check(app.routed.size()==untouched,"Tapping a paid line does not start it")
+		# Its Play button is the only way in; it opens the chapter solo.
+		var button := Driver.button(picker,key)
+		await _settle()
+		await _settle()
+		await _picture_drag(app,viewport,scroll,row)
+		_check(button != null and row.is_ancestor_of(button) and button.size.x>=48 and button.size.y>=48,"Each paid line has one 48+ play target")
+		var expected := "premium:"+Chapters.solo_scene(key)
+		scroll.ensure_control_visible(button)
+		await _settle()
+		var before: int=app.routed.size()
+		await _drag(viewport,button.get_global_rect().get_center(),Vector2(0,80 if scroll.scroll_vertical>0 else -80))
+		_check(app.routed.size()==before,"Dragging a paid line's Play does not start it")
+		scroll.ensure_control_visible(button)
+		await _settle()
+		_pointer(viewport,button.get_global_rect().get_center(),true)
+		_pointer(viewport,button.get_global_rect().get_center(),false)
+		_check(app.routed.size()==before+1 and app.routed[-1]==expected,"Actual play tap retains its existing callback: "+expected)
 	_check(_fixed_back(app,viewport,"Back"),"Journey Back remains outside and below the scroll body")
 
 func _gallery(app: Node, viewport: SubViewport, large: bool) -> void:

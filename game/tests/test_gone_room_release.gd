@@ -126,7 +126,7 @@ func _late_reply() -> void:
 	var first := Online.new(h,h.identity,h.store)
 	_check(await first.open_room(NEXT_ROOM) and await first.open_room(ORDINARY),"Both rooms were opened")
 	first.capabilities = {"mutations_enabled":true}
-	_check(not await first.coordinator.commit(_json("res://tests/fixtures/cooperative/upper-path-a.json")) and not first.coordinator.pending().is_empty(),"The turn's reply is lost")
+	_check(not await first.coordinator.commit(_json("res://tests/fixtures/cooperative/high-and-low-v2-upper-path-a.json")) and not first.coordinator.pending().is_empty(),"The turn's reply is lost")
 	# A later start restores the room from its saved proof alone, with no read.
 	var online := Online.new(h,h.identity,h.store)
 	online.capabilities = {"mutations_enabled":true}
@@ -228,7 +228,7 @@ func _read_proof_follows_list(gone: bool) -> void:
 	_check(await online.open_room(NEXT_ROOM) and await online.open_room(ORDINARY) and online.archived_room_kind(ORDINARY) == "ordinary",label+"this session read the room and found it ordinary")
 	online.capabilities = {"mutations_enabled":true}
 	if gone:
-		_check(not await online.coordinator.commit(_json("res://tests/fixtures/cooperative/upper-path-a.json")) and not online.coordinator.pending().is_empty(),label+"the turn's reply is lost")
+		_check(not await online.coordinator.commit(_json("res://tests/fixtures/cooperative/high-and-low-v2-upper-path-a.json")) and not online.coordinator.pending().is_empty(),label+"the turn's reply is lost")
 		h.rooms.erase(ORDINARY)
 	h.replies["/v2/capabilities"] = {"ok":true,"data":{"api_version":2,"simulation_version":2,"recording_version":2,"mutations_enabled":true,"validation":"structural_client_replay_required","chapters":[]}}
 	h.replies["/v2/rooms"] = {"ok":true,"data":{"rooms":[h.rooms[NEXT_ROOM]]}}

@@ -16,6 +16,7 @@ const Collection = preload("res://services/solo_replay_collection.gd")
 const Index = preload("res://services/solo_replay_index.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
+const Golden = preload("res://tests/golden_support.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 
 class FailingStorage extends "res://services/local_save.gd":
@@ -31,6 +32,9 @@ class TrustSpy extends "res://services/relay_journey.gd":
 	func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 		trusted_calls.append(not trusted.is_empty())
 		return super(value, trusted)
+
+## relay-isles@3's recorded turns in play order: each stage's first turn, a pass and the closing turn.
+const TURNS := ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]
 
 var checks := 0
 var failures := 0
@@ -50,11 +54,10 @@ func _run() -> void:
 	_unverified_draft()
 	_drafts_in_memory()
 	_archive_cap()
-	_first_steps_rules()
 	_keepsakes_survive()
 	await _replay_collection()
-	_family(Registry.WISHING_WELL, "cooperative")
-	_family(Registry.TURN_OF_THE_TIDE, "journey")
+	for chapter: String in [Registry.FIRST_STEPS, "the-wishing-well@2", "turn-of-the-tide@3"]:
+		_family(chapter)
 	_cleanup()
 	print("SOLO REDO: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -73,7 +76,7 @@ func _first_turn() -> void:
 	var path := _seeded("first")
 	var journey := Journey.new(path)
 	journey.load_data()
-	_check(journey.accept_recording(_fixture("v2/relay-a")) and journey.save_draft(_fixture("v2/relay-b")), "Relay first turn accepted with a second-turn draft")
+	_check(journey.accept_recording(_turn("relay-a")) and journey.save_draft(_turn("relay-b")), "Relay first turn accepted with a second-turn draft")
 	var plan := journey.redo_plan()
 	_check(plan.get("kind") == "first_turn" and plan.get("stage_index") == 0 and plan.get("pairs") == 0 and plan.get("drops_draft") == true, "An accepted first turn can be played again: " + str(plan))
 	var stale := plan.duplicate()
@@ -85,7 +88,7 @@ func _first_turn() -> void:
 	var checkpoint: Dictionary = journey.checkpoint()
 	_check(journey.begin_replace(plan) and journey.replacing(), "The first turn is played again")
 	_check(journey.role() == "a" and journey.stage_id() == "relay" and journey.pairs().is_empty() and journey.prior_recording().is_empty() and journey.draft().is_empty(), "It stands where the first turn was, with no draft")
-	_check(journey.simulation_version() == version and version == 2 and Canonical.same(journey.checkpoint(), checkpoint), "Rules and checkpoint are unchanged")
+	_check(journey.simulation_version() == version and version == Registry.descriptor(Registry.RELAY).simulation_version and Canonical.same(journey.checkpoint(), checkpoint), "Rules and checkpoint are unchanged")
 	_check(Canonical.same(bytes, _save_bytes(path)) and _attempts(path).is_empty(), "Nothing is written while the turn is played again")
 	_check(journey.redo_plan().is_empty() and not journey.begin_replace(plan), "A turn played again cannot be played again on top")
 	var reopened := Journey.new(path)
@@ -93,58 +96,64 @@ func _first_turn() -> void:
 	_check(not reopened.read_only and Canonical.same(reopened._state, saved), "Leaving keeps the saved turn and its draft")
 	journey.end_replace()
 	_check(not journey.replacing() and Canonical.same(journey._state, saved) and journey.role() == "b" and Canonical.same(journey.checkpoint(), checkpoint), "Keep it as it is goes back to the saved turn and its draft")
-	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_fixture("v2/relay-a")), "A new first turn is saved in its place")
+	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_turn("relay-a")), "A new first turn is saved in its place")
 	_check(not journey.replacing() and journey.role() == "b" and not journey.has_draft() and _attempts(path).is_empty(), "It replaces the old one, its draft gone, with no archive")
 	reopened = Journey.new(path)
 	reopened.load_data()
 	_check(not reopened.read_only and Canonical.same(reopened._state, journey._state), "The replaced journal loads back through the full check")
 	# An offer taken before another accepted turn is stale afterwards.
 	var earlier := journey.redo_plan()
-	_check(journey.accept_recording(_fixture("v2/relay-b")), "Accept the second turn")
-	_check(not journey.begin_replace(earlier) and journey.pairs().size() == 1, "An offer from before a later save cannot play the wrong turn again")
+	_check(journey.accept_recording(_turn("relay-b")), "Accept the second turn")
+	_check(not journey.begin_replace(earlier) and journey.passes().size() == 1, "An offer from before a later save cannot play the wrong turn again")
 
 func _stage_and_chain() -> void:
 	var path := _seeded("stage")
 	var journey := Journey.new(path)
 	journey.load_data()
-	var level := Registry.definition(Registry.RELAY)
-	var family: Script = Registry.simulation_script(Registry.RELAY)
 	var initial := Registry.initial_checkpoint(Registry.RELAY)
+	var version: int = journey.simulation_version()
+	# A pass, the turn before the closing one, is played again on its own.
 	for name: String in ["relay-a", "relay-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Accept " + name)
+		_check(journey.accept_recording(_turn(name)), "Accept " + name)
+	var plan := journey.redo_plan()
+	_check(plan.get("kind") == "pass" and plan.get("stage_index") == 0 and plan.get("drops_draft") == false, "A saved pass can be played again: " + str(plan))
+	var with_pass := journey._state.duplicate(true)
+	_check(journey.begin_replace(plan) and journey.role() == "b" and journey.passes().is_empty() and Canonical.same(journey.prior_recording(), _turn("relay-a")), "The turn is open again over the first turn")
+	journey.end_replace()
+	_check(Canonical.same(journey._state, with_pass), "Keep it as it is puts the pass back")
+	_check(journey.accept_recording(_turn("relay-c")), "Accept relay-c")
 	var after_first := journey.checkpoint()
 	var saved_stage := journey._state.duplicate(true)
-	var plan := journey.redo_plan()
+	plan = journey.redo_plan()
 	_check(plan.get("kind") == "stage" and plan.get("stage_index") == 0 and plan.get("drops_draft") == false, "A saved stage can be played again: " + str(plan))
 	_check(journey.begin_replace(plan), "Stage one reopens")
-	_check(journey.role() == "b" and journey.stage_id() == "relay" and journey.pairs().is_empty() and Canonical.same(journey.prior_recording(), _fixture("v2/relay-a")) and journey.draft().is_empty(), "Its second turn is open again with its first turn restored")
+	_check(journey.role() == "b" and journey.stage_id() == "relay" and journey.pairs().is_empty() and Canonical.same(journey.prior_recording(), _turn("relay-b")) and Canonical.same(journey.memory_chain(), [_turn("relay-a")]) and journey.draft().is_empty(), "Its closing turn is open again with the turns before it restored")
 	_check(Canonical.same(journey.checkpoint(), initial) and _attempts(path).is_empty(), "The checkpoint is the stage's start, and nothing is archived yet")
-	_check(journey.accept_recording(_fixture("v2/relay-b")), "A new second turn is saved")
+	_check(journey.accept_recording(_turn("relay-c")), "A new closing turn is saved")
 	_check(Canonical.same(Archive.load_attempt(path, "relay", Canonical.digest(saved_stage), Journey.MAX_SAVE_BYTES), saved_stage), "The replaced attempt is archived exactly, keyed by its content")
-	_check(journey.simulation_version() == 2 and Canonical.same(journey.checkpoint(), after_first), "An older-rules journal keeps its rules and reaches the same checkpoint")
-	_check(journey.accept_recording(_fixture("v2/garden-a")), "Accept garden-a")
+	_check(journey.simulation_version() == version and Canonical.same(journey.checkpoint(), after_first), "A journal keeps its rules and reaches the same checkpoint")
+	_check(journey.accept_recording(_turn("garden-a")), "Accept garden-a")
 	plan = journey.redo_plan()
 	_check(plan.get("kind") == "first_turn" and plan.get("stage_index") == 1 and journey.begin_replace(plan), "Stage two's first turn can be played again")
 	_check(journey.role() == "a" and journey.stage_id() == "garden" and journey.pairs().size() == 1 and Canonical.same(journey.checkpoint(), after_first), "Stage one stays saved with the same checkpoint")
-	for name: String in ["garden-a", "garden-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Finish " + name)
+	for name: String in ["garden-a", "garden-b", "garden-c"]:
+		_check(journey.accept_recording(_turn(name)), "Finish " + name)
 	_check(journey.chapter_complete(), "The chapter is complete")
 	var complete := journey._state.duplicate(true)
 	plan = journey.redo_plan()
 	_check(plan.get("kind") == "stage" and plan.get("stage_index") == 1 and journey.begin_replace(plan), "The final stage reopens from the completed chapter")
-	var derived: Dictionary = family.derive_checkpoint(level, initial, _fixture("v2/relay-a"), _fixture("v2/relay-b"))
-	_check(not journey.chapter_complete() and journey.role() == "b" and journey.stage_id() == "garden" and Canonical.same(journey.prior_recording(), _fixture("v2/garden-a")), "Playing the last turn again leaves the chapter unfinished at that turn")
-	_check(derived.get("valid", false) and Canonical.same(journey.checkpoint(), derived.checkpoint), "Its checkpoint equals derive_checkpoint over the kept prefix")
+	_check(not journey.chapter_complete() and journey.role() == "b" and journey.stage_id() == "garden" and Canonical.same(journey.prior_recording(), _turn("garden-b")), "Playing the last turn again leaves the chapter unfinished at that turn")
+	_check(Canonical.same(journey.checkpoint(), after_first), "Its checkpoint is the one the kept first stage left")
 	journey.end_replace()
 	_check(journey.chapter_complete() and Canonical.same(journey._state, complete), "Keep it as it is puts the finished chapter back")
-	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_fixture("v2/garden-b")) and journey.chapter_complete(), "Saving the last turn again finishes it again")
+	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_turn("garden-c")) and journey.chapter_complete(), "Saving the last turn again finishes it again")
 	_check(Canonical.same(Archive.load_attempt(path, "relay", Canonical.digest(complete), Journey.MAX_SAVE_BYTES), complete), "The completed attempt is archived exactly")
 	_check(journey.archived_attempts().size() == 2, "Each replaced stage left one replayable archive")
 	var reopened := Journey.new(path)
 	reopened.load_data()
 	_check(not reopened.read_only and Canonical.same(reopened._state, journey._state) and Canonical.same(reopened.checkpoint(), journey.checkpoint()), "A fresh load validates the same state")
-	# Start over: only a whole-chapter restart moves an older journal to new rules.
-	_check(journey.begin_replace(journey.redo_plan()) and journey.fork_from_stage(0) and not journey.replacing() and journey.simulation_version() == Registry.preferred_rules(Registry.RELAY), "Start over ends a turn played again and upgrades the rules as before")
+	# Start over: only a whole-chapter restart moves a journal to the preferred rules.
+	_check(journey.begin_replace(journey.redo_plan()) and journey.fork_from_stage(0) and not journey.replacing() and journey.simulation_version() == Registry.preferred_rules(Registry.RELAY), "Start over ends a turn played again and takes the preferred rules as before")
 
 ## Reopening a stage restores a state proven when its first turn was saved,
 ## so it reuses that proof; with nothing remembered it replays in full.
@@ -154,8 +163,8 @@ func _stage_proof() -> void:
 		var path := _seeded("proof-" + str(remembered))
 		var journey := TrustSpy.new(path)
 		journey.load_data()
-		for name: String in ["relay-a", "relay-b"]:
-			_check(journey.accept_recording(_fixture("v2/" + name)), "Proof fixture accepts " + name)
+		for name: String in ["relay-a", "relay-b", "relay-c"]:
+			_check(journey.accept_recording(_turn(name)), "Proof fixture accepts " + name)
 		var plan := journey.redo_plan()
 		var saved_directory: String = Proofs.directory
 		if not remembered: Proofs.directory = directory.path_join("no-proofs")
@@ -174,19 +183,19 @@ func _failed_write_and_retry() -> void:
 	var storage := FailingStorage.new(path)
 	var journey := Journey.new(path, storage)
 	journey.load_data()
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Failure fixture accepts " + name)
+	for name: String in TURNS:
+		_check(journey.accept_recording(_turn(name)), "Failure fixture accepts " + name)
 	var complete := journey._state.duplicate(true)
 	var bytes := _save_bytes(path)
 	storage.reject_write = true
 	_check(journey.begin_replace(journey.redo_plan()), "Playing a turn again needs no write")
-	_check(not journey.accept_recording(_fixture("v2/garden-b")) and journey.replacing() and journey.role() == "b", "A failed write keeps the turn being played again")
+	_check(not journey.accept_recording(_turn("garden-c")) and journey.replacing() and journey.role() == "b", "A failed write keeps the turn being played again")
 	_check(Canonical.same(bytes, _save_bytes(path)), "A failed write keeps every saved generation")
 	var archive := path + ".attempt-" + Canonical.digest(complete) + ".json"
 	var archive_hash := FileAccess.get_sha256(archive)
 	_check(not archive_hash.is_empty(), "The archive written before the failed save is kept")
 	storage.reject_write = false
-	_check(journey.accept_recording(_fixture("v2/garden-b")) and not journey.replacing() and journey.chapter_complete(), "Retrying saves the same turn")
+	_check(journey.accept_recording(_turn("garden-c")) and not journey.replacing() and journey.chapter_complete(), "Retrying saves the same turn")
 	_check(FileAccess.get_sha256(archive) == archive_hash and _attempts(path).size() == 1, "The retry reuses the same archive and writes no second copy")
 
 ## A reopened journal checks its saved draft only on Resume. Playing a turn
@@ -196,7 +205,7 @@ func _unverified_draft() -> void:
 	var path := _seeded("unverified")
 	var journey := Journey.new(path)
 	journey.load_data()
-	_check(journey.accept_recording(_fixture("v2/relay-a")) and journey.save_draft(_fixture("v2/relay-b")), "A first turn and a second-turn draft are saved")
+	_check(journey.accept_recording(_turn("relay-a")) and journey.save_draft(_turn("relay-b")), "A first turn and a second-turn draft are saved")
 	var reopened := Journey.new(path)
 	reopened.load_data()
 	_check(not reopened.read_only and reopened.has_draft() and not reopened._draft_replay_verified, "The reopened draft waits for Resume to be checked")
@@ -212,15 +221,15 @@ func _drafts_in_memory() -> void:
 	var path := _seeded("drafts")
 	var journey := Journey.new(path)
 	journey.load_data()
-	_check(journey.accept_recording(_fixture("v2/relay-a")), "Drafts fixture accepts the first turn")
+	_check(journey.accept_recording(_turn("relay-a")), "Drafts fixture accepts the first turn")
 	var bytes := _save_bytes(path)
 	_check(journey.begin_replace(journey.redo_plan()), "The first turn is played again")
 	var live: RefCounted = journey.create_live_simulation()
-	var inputs: Array = Registry.simulation_script(Registry.RELAY).expand_recording_inputs(_fixture("v2/relay-a"))
+	var inputs: Array = Registry.simulation_script(Registry.RELAY).expand_recording_inputs(_turn("relay-a"))
 	for input: Dictionary in inputs.slice(0, 20): live.step(input)
 	_check(journey.save_live_draft(live, true) and not journey.has_draft(), "A periodic save of a turn played again is skipped")
 	_check(journey.save_live_draft(live) and journey.has_draft() and int(journey.draft().get("duration_ticks", -1)) >= 0, "A pause keeps its draft in memory")
-	_check(journey.save_draft(_fixture("v2/relay-a")) and journey.has_draft(), "An explicit draft is kept in memory too")
+	_check(journey.save_draft(_turn("relay-a")) and journey.has_draft(), "An explicit draft is kept in memory too")
 	_check(Canonical.same(bytes, _save_bytes(path)), "No draft of a turn played again is written")
 	_check(journey.create_live_simulation(true) != null, "Resume sets the turn up from the draft in memory")
 
@@ -228,8 +237,8 @@ func _archive_cap() -> void:
 	var path := _seeded("cap")
 	var journey := Journey.new(path)
 	journey.load_data()
-	for name: String in ["relay-a", "relay-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Cap fixture accepts " + name)
+	for name: String in ["relay-a", "relay-b", "relay-c"]:
+		_check(journey.accept_recording(_turn(name)), "Cap fixture accepts " + name)
 	var plan := journey.redo_plan()
 	_check(plan.get("kind") == "stage", "Below the archive limit a stage can be played again")
 	var fillers: Array[String] = []
@@ -247,26 +256,9 @@ func _archive_cap() -> void:
 	DirAccess.remove_absolute(fillers.pop_back())
 	_check(Archive.save(path, "relay", journey._state, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty() and _attempts(path).size() == Journey.MAX_ARCHIVED_ATTEMPTS, "This exact attempt archived ahead fills the last place")
 	plan = journey.redo_plan()
-	_check(not Archive.full(path, journey._state, Journey.MAX_ARCHIVED_ATTEMPTS) and plan.get("kind") == "stage" and journey.begin_replace(plan) and journey.accept_recording(_fixture("v2/relay-b")) and _attempts(path).size() == Journey.MAX_ARCHIVED_ATTEMPTS, "An attempt already kept needs no room, so its stage is played again at the limit")
-	_check(journey.accept_recording(_fixture("v2/garden-a")), "A first turn is saved at the limit")
-	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_fixture("v2/garden-a")) and journey.role() == "b" and journey.pairs().size() == 1, "A first turn is still played again at the limit")
-
-func _first_steps_rules() -> void:
-	var path := _seeded("first-steps", Registry.FIRST_STEPS)
-	var journey := Journey.new(path, null, Registry.FIRST_STEPS)
-	journey.load_data()
-	var envelope: int = journey.simulation_version()
-	for name: String in ["cumulative-lift-a", "cumulative-lift-b"]:
-		_check(journey.accept_recording(_fixture("first_steps/" + name)), "First Steps accepts " + name)
-	var plan := journey.redo_plan()
-	_check(plan.get("kind") == "stage" and journey.begin_replace(plan), "First Steps reopens its first stage")
-	_check(journey.simulation_version() == envelope and int(journey.prior_recording().get("simulation_version", -1)) == 5, "The authored envelope stays and the restored first turn keeps its own rules")
-	var live: RefCounted = journey.create_live_simulation()
-	_check(live != null and int(live.simulation_version) == 5, "The second turn is set up under the restored first turn's rules")
-	_check(journey.accept_recording(_fixture("first_steps/cumulative-lift-b")) and journey.pairs().size() == 1, "The same second turn can be saved again")
-	var reopened := Journey.new(path, null, Registry.FIRST_STEPS)
-	reopened.load_data()
-	_check(not reopened.read_only and Canonical.same(reopened._state, journey._state), "The First Steps journal loads back unchanged")
+	_check(not Archive.full(path, journey._state, Journey.MAX_ARCHIVED_ATTEMPTS) and plan.get("kind") == "stage" and journey.begin_replace(plan) and journey.accept_recording(_turn("relay-c")) and _attempts(path).size() == Journey.MAX_ARCHIVED_ATTEMPTS, "An attempt already kept needs no room, so its stage is played again at the limit")
+	_check(journey.accept_recording(_turn("garden-a")), "A first turn is saved at the limit")
+	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_turn("garden-a")) and journey.role() == "b" and journey.pairs().size() == 1, "A first turn is still played again at the limit")
 
 func _keepsakes_survive() -> void:
 	Keepsakes._unclaimed.clear()
@@ -276,8 +268,8 @@ func _keepsakes_survive() -> void:
 	var path := _seeded("keepsakes")
 	var journey := Journey.new(path)
 	journey.load_data()
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Keepsake fixture accepts " + name)
+	for name: String in TURNS:
+		_check(journey.accept_recording(_turn(name)), "Keepsake fixture accepts " + name)
 	_check(_mark(ledger, "relay-isles/relay") and _mark(ledger, "relay-isles/garden"), "Both saved stages earned their solo keepsakes")
 	var generation: int = ledger._storage.data.generation
 	var ledger_bytes := FileAccess.get_file_as_bytes(directory.path_join("ledger.json"))
@@ -285,7 +277,7 @@ func _keepsakes_survive() -> void:
 	journey.end_replace()
 	_check(_mark(ledger, "relay-isles/relay") and _mark(ledger, "relay-isles/garden"), "Playing a turn again never revokes an earned keepsake")
 	_check(ledger._storage.data.generation == generation and FileAccess.get_file_as_bytes(directory.path_join("ledger.json")) == ledger_bytes, "Playing a turn again writes no keepsake generation")
-	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_fixture("v2/garden-b")), "The last stage is saved again")
+	_check(journey.begin_replace(journey.redo_plan()) and journey.accept_recording(_turn("garden-c")), "The last stage is saved again")
 	_check(_mark(ledger, "relay-isles/relay") and _mark(ledger, "relay-isles/garden"), "Saving it again keeps both keepsakes")
 	ledger.deactivate()
 
@@ -297,12 +289,12 @@ func _replay_collection() -> void:
 	var verified := directory.path_join("verified.json")
 	var journey := Journey.new(path)
 	journey.load_data()
-	for name: String in ["relay-a", "relay-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Collection fixture accepts " + name)
+	for name: String in TURNS.slice(0, 3):
+		_check(journey.accept_recording(_turn(name)), "Collection fixture accepts " + name)
 	var untouched := journey._state.duplicate(true)
 	_check(Archive.save(path, "relay", untouched, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty(), "An earlier archive exists")
-	for name: String in ["garden-a", "garden-b"]:
-		_check(journey.accept_recording(_fixture("v2/" + name)), "Collection fixture accepts " + name)
+	for name: String in TURNS.slice(3):
+		_check(journey.accept_recording(_turn(name)), "Collection fixture accepts " + name)
 	var sources := {Registry.RELAY: path}
 	Collection._verified.clear()
 	var before := Collection.new(sources, verified)
@@ -317,7 +309,7 @@ func _replay_collection() -> void:
 	var journal_bytes := _save_bytes(path)
 	_check(journey.begin_replace(journey.redo_plan()), "Reopen the final stage")
 	_check(FileAccess.get_file_as_bytes(index_path) == index_bytes and Canonical.same(journal_bytes, _save_bytes(path)), "Playing a turn again writes neither the journal nor the replay index")
-	_check(journey.accept_recording(_fixture("v2/garden-b")), "Save the last turn again")
+	_check(journey.accept_recording(_turn("garden-c")), "Save the last turn again")
 	Collection._verified.clear()
 	var after := Collection.new(sources, verified)
 	await _drain(after)
@@ -329,30 +321,32 @@ func _replay_collection() -> void:
 	for suffix: String in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(verified + suffix): DirAccess.remove_absolute(verified + suffix)
 
-func _family(chapter: String, folder: String) -> void:
+func _family(chapter: String) -> void:
 	if not Registry.keys().has(chapter):
 		_check(false, chapter + " is registered")
 		return
 	var level := Registry.definition(chapter)
-	var names: Array = level.stages.map(func(stage: Dictionary) -> String: return str(stage.id))
+	var prefix: String = Golden.fixture_prefixes(chapter).stages
+	var stages: Array = level.stages.map(func(stage: Dictionary) -> Array: return _stage_turns(prefix + str(stage.id)))
 	var path := directory.path_join(chapter.validate_filename() + ".json")
 	paths.append(path)
 	var journey := Journey.new(path, null, chapter)
 	journey.load_data()
 	var version: int = journey.simulation_version()
 	var started := Time.get_ticks_msec()
-	_check(journey.accept_recording(_fixture(folder + "/" + names[0] + "-a")), chapter + ": first turn accepted")
+	_check(journey.accept_recording(stages[0][0]), chapter + ": first turn accepted")
 	var plan := journey.redo_plan()
 	_check(plan.get("kind") == "first_turn" and journey.begin_replace(plan) and journey.role() == "a" and journey.pairs().is_empty(), chapter + ": the first turn is played again")
-	for index in range(names.size()):
-		for role: String in ["a", "b"]:
-			_check(journey.accept_recording(_fixture(folder + "/" + names[index] + "-" + role)), "%s: accept %s-%s" % [chapter, names[index], role])
+	for index in range(stages.size()):
+		for turn: Dictionary in stages[index]:
+			_check(journey.accept_recording(turn), "%s: accept stage %d turn %s" % [chapter, index, str(turn.recording_hash).left(8)])
 	_check(journey.chapter_complete(), chapter + ": complete")
 	var complete := journey._state.duplicate(true)
+	var last: Array = stages[-1]
 	plan = journey.redo_plan()
-	_check(plan.get("kind") == "stage" and plan.get("stage_index") == names.size() - 1 and journey.begin_replace(plan), chapter + ": the last stage reopens")
-	_check(journey.role() == "b" and journey.stage_id() == names[-1] and Canonical.same(journey.prior_recording(), _fixture(folder + "/" + names[-1] + "-a")), chapter + ": its first turn is restored")
-	_check(journey.accept_recording(_fixture(folder + "/" + names[-1] + "-b")) and journey.chapter_complete(), chapter + ": the same last turn completes it again")
+	_check(plan.get("kind") == "stage" and plan.get("stage_index") == stages.size() - 1 and journey.begin_replace(plan), chapter + ": the last stage reopens")
+	_check(journey.role() == "b" and journey.stage_id() == str(level.stages[-1].id) and Canonical.same(journey.prior_recording(), last[-2]), chapter + ": the turn before its closing turn is restored")
+	_check(journey.accept_recording(last[-1]) and journey.chapter_complete(), chapter + ": the same closing turn completes it again")
 	_check(journey.simulation_version() == version and Canonical.same(Archive.load_attempt(path, "relay", Canonical.digest(complete), Journey.MAX_SAVE_BYTES), complete), chapter + ": rules unchanged and the completed attempt archived")
 	var reopened := Journey.new(path, null, chapter)
 	reopened.load_data()
@@ -395,6 +389,18 @@ func _fixture(name: String) -> Dictionary:
 		_check(false, "Fixture is readable: " + name)
 		return {}
 	return value
+
+## relay-isles@3's recorded turn by name (relay-a ... garden-c).
+func _turn(name: String) -> Dictionary:
+	return _fixture("journey/relay-isles-v3-" + name)
+
+## A stage's recorded turns in play order: -a, -b, -c and so on while they exist.
+func _stage_turns(prefix: String) -> Array:
+	var turns: Array = []
+	for letter: String in ["a", "b", "c", "d", "e", "f"]:
+		if not FileAccess.file_exists("res://tests/fixtures/" + prefix + "-" + letter + ".json"): break
+		turns.append(_fixture(prefix + "-" + letter))
+	return turns
 
 func _cleanup() -> void:
 	var proofs := directory.path_join("no-proofs")

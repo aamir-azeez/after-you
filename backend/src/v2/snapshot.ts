@@ -2,8 +2,8 @@ import { campaignStoragePresent, validateCampaignStorage } from "./campaign-stor
 import type { CampaignDefinitionResolver } from "./campaign-protocol";
 import { canonicalJson, digest, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, isObject } from "../protocol";
 import { SnapshotError } from "../snapshot";
-import { RELAY_KEY, acceptedRecording, chapter, checkpointV2, recordingV2, storedRecordingV2, type CheckpointV2, type RecordingV2 } from "./protocol";
 import { sameChapter } from "./chapters";
+import { acceptedRecording, chapter, checkpointV2, recordingV2, storedRecordingV2, type CheckpointV2, type RecordingV2 } from "./protocol";
 import { LEGACY_ROOM_V2_TABLES, METADATA_SCHEMA, ROOM_V2_TABLES, ROOM_V2_REACTION_TABLES, initializePairReactions, initializePhotoDelivery, ROOM_V2_DELIVERY_TABLES, ROOM_V2_CAMPAIGN_TABLES, ROOM_V2_CAMPAIGN_JOIN_TABLES, ROOM_V2_TRANSFER_TABLES, ROOM_V2_HISTORY_TABLES, initializeReplayTransfer, initializeHistory } from "./storage-schema";
 import { validateCompactedReplay, validateTransfer } from "./replay-transfer";
 import { isPreset, MAX_PAIR_REACTIONS, MAX_REACTION_OPERATIONS } from "./reactions";
@@ -37,7 +37,7 @@ type Row = Record<string, string | number>;
 type Table = { name: string; schema: string; columns: string[]; rows: Row[] };
 type Summary = { state: "empty" | "deleted" | "active" | "transferred"; revision: number | null; branch: number | null };
 export type RoomV2Archive = { payload: {
-  format: "after-you-object-snapshot"; format_version: 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; database_schema_version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; object_kind: "RoomV2";
+  format: "after-you-object-snapshot"; format_version: 5 | 6 | 7 | 8 | 9 | 10 | 11; database_schema_version: 3 | 4 | 5 | 6 | 7 | 8 | 9; object_kind: "RoomV2";
   logical_id: string | null; source_object_id: string; source_commit: string; exported_at: string;
   summary: Summary; tables: Table[];
 }; checksum: { algorithm: "SHA-256"; value: string } };
@@ -122,7 +122,7 @@ function tables(value: unknown, version: number): Table[] {
 /** Structural consistency, not native game-physics verification. */
 type HistoryAllow = { offloaded: ReadonlySet<number>; tombstone: boolean };
 const NO_HISTORY: HistoryAllow = { offloaded: new Set(), tombstone: false };
-async function content(copied: Table[], version=5, resolver: CampaignDefinitionResolver = () => undefined, allow: HistoryAllow = NO_HISTORY): Promise<{ logicalId: string | null; summary: Summary; newChapter?: boolean }> {
+async function content(copied: Table[], version=5, resolver: CampaignDefinitionResolver = () => undefined, allow: HistoryAllow = NO_HISTORY): Promise<{ logicalId: string | null; summary: Summary}> {
   if (version === 9) {
     // History promotion adds the transfer table without offering a v1 transfer.
     const offered = copied[ROOM_V2_TRANSFER_TABLES.length - 1].rows.length > 0;
@@ -150,7 +150,7 @@ async function content(copied: Table[], version=5, resolver: CampaignDefinitionR
         const checked = validateCompactedReplay(base.map(t => t.rows), raw, transfer);
         const [, , , , photos, photoOperations, reactions, reactionOperations, deliveries] = base.map(t => t.rows);
         await mediaContent(checked.state, checked.turns, checked.pairs, photos, photoOperations, reactions, reactionOperations, deliveries);
-        return { logicalId: checked.state.room_id, summary: { state: "transferred", revision: checked.state.revision, branch: checked.state.branch }, newChapter: !sameChapter(chapter(checked.state).key, RELAY_KEY) };
+        return { logicalId: checked.state.room_id, summary: { state: "transferred", revision: checked.state.revision, branch: checked.state.branch } };
       }
       need(!transfer.transferred && raw && raw.room_id === transfer.manifest.room.room_id && raw.host_id === transfer.manifest.room.host_id && raw.guest_id === transfer.manifest.room.guest_id && sameChapter(chapter(raw).key, chapter(transfer.manifest.room).key));
       need(Number(raw.revision) >= transfer.manifest.room.revision && Number(raw.branch) >= transfer.manifest.room.branch);
@@ -380,7 +380,7 @@ async function content(copied: Table[], version=5, resolver: CampaignDefinitionR
   }
   need(operationTurns.size + copies === turns.size, "snapshot_missing_receipt");
   await mediaContent(state, turns, pairs, photoRows, photoOperationRows, reactionRows, reactionOperationRows, deliveryRows);
-  return { logicalId: state.room_id, summary: { state: tombstone ? "transferred" : "active", revision: state.revision, branch: state.branch }, newChapter: !sameChapter(selected.key, RELAY_KEY) };
+  return { logicalId: state.room_id, summary: { state: tombstone ? "transferred" : "active", revision: state.revision, branch: state.branch } };
 }
 
 /**
@@ -516,7 +516,7 @@ export async function exportRoomV2(ctx: DurableObjectState, sourceCommit: string
   const { version, copied } = captured;
   // No storage cursor or live mutable state crosses validation/hash awaits.
   const checked = await content(copied,version,resolver);
-  const payload: RoomV2Archive["payload"] = { format: "after-you-object-snapshot", format_version: version === 9 ? 11 : version === 8 ? 10 : version === 7 ? 9 : version === 6 ? 8 : version === 5 ? 7 : version === 4 ? 6 : checked.newChapter ? 5 : 4, database_schema_version: version, object_kind: "RoomV2", logical_id: checked.logicalId, source_object_id: ctx.id.toString(), source_commit: sourceCommit, exported_at: new Date().toISOString(), summary: checked.summary, tables: copied };
+  const payload: RoomV2Archive["payload"] = { format: "after-you-object-snapshot", format_version: version === 9 ? 11 : version === 8 ? 10 : version === 7 ? 9 : version === 6 ? 8 : version === 5 ? 7 : version === 4 ? 6 : 5, database_schema_version: version, object_kind: "RoomV2", logical_id: checked.logicalId, source_object_id: ctx.id.toString(), source_commit: sourceCommit, exported_at: new Date().toISOString(), summary: checked.summary, tables: copied };
   const body = canonicalJson(payload); bounded(body, MAX_ROOM_V2_ARCHIVE_BYTES);
   const serialized = canonicalJson({ payload, checksum: { algorithm: "SHA-256", value: await digest(body) } }); bounded(serialized, MAX_ROOM_V2_ARCHIVE_BYTES); return serialized;
 }
@@ -531,13 +531,11 @@ export async function validateRoomV2(serialized: string, expectedLogicalId: stri
   // are retained exactly and separately checked by parseData.
   need(canonicalJson(raw) === serialized, "noncanonical_snapshot");
   const p = exact(archive.payload, ["format", "format_version", "database_schema_version", "object_kind", "logical_id", "source_object_id", "source_commit", "exported_at", "summary", "tables"]);
-  const legacy = p.format_version === 3 && p.database_schema_version === 2;
-  need(p.format === "after-you-object-snapshot" && (legacy || ((p.format_version === 4 || p.format_version === 5) && p.database_schema_version === 3) || (p.format_version === 6 && p.database_schema_version === 4) || (p.format_version === 7 && p.database_schema_version === 5) || (p.format_version === 8 && p.database_schema_version === 6) || (p.format_version === 9 && p.database_schema_version === 7) || (p.format_version === 10 && p.database_schema_version === 8) || (p.format_version === 11 && p.database_schema_version === 9)) && p.object_kind === "RoomV2", "unsupported_snapshot_format");
+  need(p.format === "after-you-object-snapshot" && ((p.format_version === 5 && p.database_schema_version === 3) || (p.format_version === 6 && p.database_schema_version === 4) || (p.format_version === 7 && p.database_schema_version === 5) || (p.format_version === 8 && p.database_schema_version === 6) || (p.format_version === 9 && p.database_schema_version === 7) || (p.format_version === 10 && p.database_schema_version === 8) || (p.format_version === 11 && p.database_schema_version === 9)) && p.object_kind === "RoomV2", "unsupported_snapshot_format");
   need(text(p.source_object_id, HASH_PATTERN) && text(p.source_commit, /^[a-f0-9]{40}$/)); iso(p.exported_at);
   const checksum = exact(archive.checksum, ["algorithm", "value"]);
   need(checksum.algorithm === "SHA-256" && text(checksum.value, HASH_PATTERN) && await digest(canonicalJson(p)) === checksum.value, "snapshot_checksum_mismatch");
   const copied = tables(p.tables, Number(p.database_schema_version)), checked = await content(copied,Number(p.database_schema_version),resolver);
-  need(!checked.newChapter || [5, 6, 7, 8, 9, 10, 11].includes(Number(p.format_version)), "unsupported_snapshot_format");
   need(p.logical_id === checked.logicalId && p.logical_id === expectedLogicalId, "snapshot_identity_mismatch");
   need(same(p.summary, checked.summary), "snapshot_summary_mismatch");
   return { payload: { format: "after-you-object-snapshot", format_version: p.format_version as RoomV2Archive["payload"]["format_version"], database_schema_version: p.database_schema_version as RoomV2Archive["payload"]["database_schema_version"], object_kind: "RoomV2", logical_id: checked.logicalId, source_object_id: p.source_object_id, source_commit: p.source_commit, exported_at: String(p.exported_at), summary: checked.summary, tables: copied }, checksum: { algorithm: "SHA-256", value: checksum.value } };

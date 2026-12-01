@@ -1,13 +1,12 @@
 extends RefCounted
-## The Wishing Well's own scenery and moving rig, shared by every version's
-## world: @1's on the cooperative world (wishing_well_world.gd) and @2's on the
-## journey world (wishing_well_v2_world.gd). A garden below a stone cliff, an
+## The Wishing Well's own scenery and moving rig, used by its journey world
+## (wishing_well_v2_world.gd). A garden below a stone cliff, an
 ## open-fronted well sunk into the cliff's east end, a rope-walk to a long
 ## winch wall, the bucket that lowers on its rope, the folding stairs and the
 ## rope ladder. Each world forwards its hooks here; everything is presentation,
 ## movement and gates come from the snapshot. Where things stand comes from the
 ## level (the cliff's west edge, the gardens, the tower's east end, the stairs),
-## so a shorter version drops what lies off its floors and @1 draws as before.
+## so a shorter level drops what lies off its floors.
 const Props = preload("res://presentation/kit/props.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -502,34 +501,6 @@ func _build_ladder(stair: Dictionary) -> void:
 		if shade.grow(OwnerMark.REACH).has_point(Vector2(head.x, head.z)): head.x = shade.end.x + OwnerMark.REACH + OwnerMark.CLEAR
 	_stair_marks[stair.id] = {"anchor": low, "away": Vector3.LEFT, "kind": &"ladder", "head": head}
 
-## @1's gate links: ropes over the well's rig to each crossing.
-func gate_links(view: Dictionary) -> void:
-	var cliff: float = w._surface_height("cliff")
-	var tower: float = w._surface_height("tower")
-	for gate: Dictionary in view.get("gates", []):
-		match [str(gate.route_id), str(gate.get("lever_id", "")), str(gate.get("pad_id", ""))]:
-			["cliff-steps", "garden-gate", ""]:
-				# Gate cable from the winch's back edge along the grass to the folded steps.
-				_rope_path(str(gate.route_id), [Vector3(-11.04, 0.04, 1.80), Vector3(-11.04, 0.04, 1.62), Vector3(-12.16, 0.04, 1.62)])
-			["long-stair", "", "bucket-rope"]:
-				# The bucket rope runs over the windlass and west to the long stair's hinge.
-				_rope_path(str(gate.route_id), [Vector3(11.25, cliff + 0.66, -0.27), Vector3(11.10, cliff + 0.03, -0.27), Vector3(9.76, cliff + 0.03, -0.27), Vector3(9.76, cliff + 0.03, -0.18)])
-			["rope-walk-west", "", "still-holding"]:
-				_rope_path(str(gate.route_id), [Vector3(11.95, cliff + 0.66, -0.27), Vector3(12.10, cliff + 0.03, -0.27), Vector3(12.10, cliff + 0.03, -1.12), Vector3(12.32, cliff + 0.03, -1.12)])
-			["rope-walk-east", "", "still-holding"]:
-				_rope_path(str(gate.route_id), [Vector3(13.76, cliff + 0.03, -1.10), Vector3(14.24, cliff + 0.03, -1.10)])
-			["well-ladder", "winch-lever", ""]:
-				# The winch rope weaves past both drums to the rolled ladder.
-				# It runs under the tower step's disc, never level with its top.
-				_rope_path(str(gate.route_id), [Vector3(27.52, tower + 0.03, -1.44), Vector3(27.52, tower + 0.03, -1.24), Vector3(21.00, tower + 0.03, -1.24), Vector3(21.00, tower + 0.03, -0.56), Vector3(16.10, tower + 0.03, -0.56), Vector3(16.10, tower + 0.03, 0.16), Vector3(15.74, tower + 0.10, 0.16)])
-
-## A gate link's rope along `points` to crossing `route_id`, which then needs
-## no pulley (cooperative_world _hangs_pulley).
-func _rope_path(route_id: String, points: Array) -> void:
-	w._cabled[route_id] = true
-	for index in range(points.size() - 1):
-		w._floor_cable(points[index], points[index + 1], 0.022, ROPE)
-
 ## After the world presented `state`: the bucket, its riders, the folding
 ## stairs and the rope ladder.
 func present(state: Dictionary, immediate: bool) -> void:
@@ -617,7 +588,7 @@ func _dress() -> void:
 	var tower: float = w._surface_height("tower")
 	var cliff_rect: Array = _floor("cliff")
 	var tower_rect: Array = _floor("tower")
-	# The cliff's west edge and the tower's east end, in m (@1: -12.8 and 28.16).
+	# The cliff's west edge and the tower's east end, in m (-12.8 and 28.16 on the base level).
 	var west := float(cliff_rect[0]) / 100.0
 	var tower_east := int(tower_rect[2])
 	var steps_x := _stair_x("cliff-steps")

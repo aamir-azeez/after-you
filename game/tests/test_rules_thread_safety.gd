@@ -13,15 +13,18 @@ const RelayJourney = preload("res://services/relay_journey.gd")
 const LoadProgress = preload("res://services/replay_load_progress.gd")
 const Solo = preload("res://services/solo_replay_collection.gd")
 const View = preload("res://presentation/shared_replay_view.gd")
-const LighthouseJourney = preload("res://services/lighthouse_journey.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
+const WISHING_WELL := "the-wishing-well@2"
+const LONG_WAY_HOME := "long-way-home@3"
+const TURN_OF_THE_TIDE := "turn-of-the-tide@3"
 const FAMILIES := [
-	[Registry.WISHING_WELL, "cooperative/go-on-ahead-checkpoint"],
-	[Registry.LONG_WAY_HOME, "journey/the-path-you-leave-checkpoint"],
-	[Registry.TURN_OF_THE_TIDE, "journey/set-the-tide-half-checkpoint"],
+	[WISHING_WELL, "journey/the-wishing-well-v2-go-on-ahead-checkpoint"],
+	[LONG_WAY_HOME, "journey/long-way-home-v3-the-path-you-leave-checkpoint"],
+	[TURN_OF_THE_TIDE, "journey/turn-of-the-tide-v3-set-the-tide-checkpoint"],
 ]
 ## Main-thread stress time; the main thread runs at least MIN_ROUNDS and each
 ## worker keeps checking until it ends. AFTER_YOU_STRESS_MSEC sets a longer soak.
@@ -44,7 +47,7 @@ func _run() -> void:
 	_check(expected.together.size() == inputs.together.size() and expected.keepsakes.size() == inputs.keepsakes.size(), "Serial baseline covers every worker input")
 	for key: String in expected.valid:
 		print("serial %s valid=%s" % [key, expected.valid[key]])
-	_check(expected.valid.get(Registry.WISHING_WELL, false) and expected.valid.get(Registry.LONG_WAY_HOME, false), "Serial baseline replays cooperative and journey proofs as valid")
+	_check(expected.valid.get(WISHING_WELL, false) and expected.valid.get(LONG_WAY_HOME, false), "Serial baseline replays cooperative and journey proofs as valid")
 	var workers: Array = []
 	for path: Array in [["together", _together_loop], ["keepsakes", _keepsakes_loop]]:
 		var thread := Thread.new()
@@ -93,7 +96,10 @@ static func _pairs(checkpoint: Dictionary) -> Array:
 	var pairs: Array = []
 	var current := checkpoint
 	while int(current.get("stage_index", 0)) > 0:
-		pairs.push_front({"a": current.proof.a, "b": current.proof.b})
+		var turns := OpenTurns.proof_turns(current.proof)
+		var pair := {"a": turns[0], "b": turns[-1]}
+		if turns.size() > 2: pair["passes"] = turns.slice(1, turns.size() - 1)
+		pairs.push_front(pair)
 		current = current.proof.checkpoint
 	return pairs
 
@@ -105,11 +111,12 @@ func _inputs() -> Dictionary:
 		value.checkpoints[key] = checkpoint
 		# Together: one pair entry exactly as the shared replay library stores it.
 		var index := int(checkpoint.stage_index) - 1
-		var pair := {"pair_id": "p0-%d" % index, "branch": 0, "stage_index": index, "a": checkpoint.proof.a, "b": checkpoint.proof.b, "checkpoint": checkpoint}
+		var turns := OpenTurns.proof_turns(checkpoint.proof)
+		var pair := {"pair_id": "p0-%d" % index, "branch": 0, "stage_index": index, "a": turns[0], "b": turns[-1], "checkpoint": checkpoint}
 		value.together.append({"family": key, "entry": {"schema_version": 1, "room": {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": key, "title": "Saved chapter"}, "pair": pair}})
 		# Home keepsakes: an archived solo journal with every accepted pair.
 		var level := Registry.definition(key)
-		var state := {"schema_version": level.schema_version, "simulation_version": int(checkpoint.proof.a.simulation_version), "level_id": level.id, "level_version": level.version,
+		var state := {"schema_version": level.schema_version, "simulation_version": int(OpenTurns.proof_turns(checkpoint.proof)[0].simulation_version), "level_id": level.id, "level_version": level.version,
 			"definition_hash": Canonical.digest(level), "pairs": _pairs(checkpoint), "a": {}, "draft": {}}
 		var raw := JSON.stringify({"archive_version": 1, "relay": state})
 		value.keepsakes.append({"family": key, "snapshot": {"kind": "archive", "chapter": key, "path": "user://unused", "archive_id": Canonical.digest(JSON.parse_string(raw).relay), "raw": [raw]}})
@@ -178,10 +185,10 @@ static func _live_digest(item: Dictionary) -> String:
 func _lifecycle(inputs: Dictionary) -> void:
 	var entry: Dictionary = {}
 	for item: Dictionary in inputs.together:
-		if item.family == Registry.LONG_WAY_HOME: entry = item.entry
+		if item.family == LONG_WAY_HOME: entry = item.entry
 	var source: Dictionary = {}
 	for item: Dictionary in inputs.keepsakes:
-		if item.family == Registry.LONG_WAY_HOME: source = item.snapshot
+		if item.family == LONG_WAY_HOME: source = item.snapshot
 	var holder: Array = []
 	_released("Together library", _start_library(holder, entry), holder)
 	var view := _start_view(entry)
@@ -193,7 +200,7 @@ func _lifecycle(inputs: Dictionary) -> void:
 		waited += 1
 		await process_frame
 	_released("Solo replays", _solo_worker(holder), holder)
-	_released("Lighthouse loader", _start_lighthouse(holder), holder)
+	_released("Journal loader", _start_journal_loader(holder), holder)
 
 static func _identity() -> Dictionary:
 	return {"ready": true, "player_id": HOST, "epoch": 1}
@@ -227,7 +234,7 @@ func _start_view(entry: Dictionary) -> Node:
 func _start_keepsakes(holder: Array, source: Dictionary) -> Thread:
 	var keepsakes := Keepsakes.new("user://thread-safety-keepsakes.json")
 	holder.append(keepsakes)
-	_check(keepsakes._start_worker({"kind": "archive", "generation": keepsakes._work_generation, "source": "archive", "fingerprint": ""}, source.duplicate(true), _validator(Registry.LONG_WAY_HOME)), "Home keepsakes worker starts")
+	_check(keepsakes._start_worker({"kind": "archive", "generation": keepsakes._work_generation, "source": "archive", "fingerprint": ""}, source.duplicate(true), _validator(LONG_WAY_HOME)), "Home keepsakes worker starts")
 	return keepsakes._worker
 
 ## Solo replays: a real scan of one archived Long Way Home attempt. The caller
@@ -237,7 +244,7 @@ func _start_solo(holder: Array, source: Dictionary) -> void:
 	var archive := FileAccess.open(path + ".attempt-" + str(source.archive_id) + ".json", FileAccess.WRITE)
 	archive.store_string(source.raw[0])
 	archive.close()
-	var solo := Solo.new({Registry.LONG_WAY_HOME: path}, "")
+	var solo := Solo.new({LONG_WAY_HOME: path}, "")
 	holder.append(solo)
 	solo.begin_scan()
 
@@ -248,11 +255,11 @@ func _solo_worker(holder: Array) -> Thread:
 	_check(holder[0]._worker != null, "Solo replays posts the archived attempt to its verifier")
 	return holder[0]._worker
 
-## Lighthouse: the loader's replay-verifying journal load.
-func _start_lighthouse(holder: Array) -> Thread:
-	var loader := LighthouseLoader.new()
+## The journal loader's replay-verifying journal load.
+func _start_journal_loader(holder: Array) -> Thread:
+	var loader := JournalLoader.new()
 	holder.append(loader)
-	_check(loader.start(LighthouseJourney.new("user://thread-safety-lighthouse.json")) == OK, "Lighthouse loader starts")
+	_check(loader.start(RelayJourney.new("user://thread-safety-journal.json", null, Registry.LIGHTHOUSE)) == OK, "Journal loader starts")
 	return loader._thread
 
 ## Releases the owner the way the app does: a screen leaves the tree and is

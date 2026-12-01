@@ -3,7 +3,8 @@ import { reset, runInDurableObject, runDurableObjectAlarm, evictDurableObject } 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { digest, randomToken, type Outcome } from "../src/protocol";
-import { RELAY_KEY } from "../src/v2/chapters";
+import { RELAY_KEY, JOIN_VERSIONS } from "./relay-chain";
+import { withConfig } from "./config";
 import { PRESENCE_CHANGES_PER_MINUTE, PRESENCE_TTL_MS } from "../src/presence";
 import { countAllRequests, meterRows } from "./meter";
 
@@ -14,7 +15,7 @@ let address = 0;
 const realNow = Date.now.bind(Date);
 const value = <T>(r: Outcome<T>): T => { if (!r.ok) throw new Error(r.code); return r.value; };
 async function call(path: string, method = "GET", account?: Account, body?: unknown, overrides: Record<string, unknown> = {}) {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   Object.assign(configured, overrides);
   return worker.fetch(new Request("https://game.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.1." + ++address, ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
@@ -29,7 +30,7 @@ async function pair(version = 1, joined = true) {
   const prefix = `/v${version}/rooms`;
   const made = await call(prefix, "POST", host, { idempotency_key: crypto.randomUUID(), ...(version === 2 ? RELAY_KEY : {}) }); expect(made.status).toBe(200);
   const room = await made.json<Room>();
-  if (joined) expect((await call(prefix + "/join", "POST", guest, { invite_code: room.invite_code })).status).toBe(200);
+  if (joined) expect((await call(prefix + "/join", "POST", guest, { invite_code: room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
   return { host, guest, room, prefix, path: prefix + "/" + room.room_id };
 }
 async function recover(a: Account) {
@@ -61,7 +62,7 @@ describe("short-lived room-scoped presence", () => {
     expect(await waiting.json()).toEqual({ schema_version: 1, partner_joined: false, partner_online: false, expires_after_seconds: 0 });
     expect((await call(p.path + "/presence")).status).toBe(401);
     expect((await call(p.path + "/presence", "GET", outsider)).status).toBe(404);
-    expect((await call(p.prefix + "/join", "POST", p.guest, { invite_code: p.room.invite_code })).status).toBe(200);
+    expect((await call(p.prefix + "/join", "POST", p.guest, { invite_code: p.room.invite_code, ...(version === 2 ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
     const before = await (await call(p.path, "GET", p.host)).json();
     expect(await (await call(p.path + "/presence", "GET", p.host)).json()).toEqual({ schema_version: 1, partner_joined: true, partner_online: false, expires_after_seconds: 0 });
     const ack = await heartbeat(p.guest); expect(ack.status).toBe(200); expect(await ack.json()).toEqual({ schema_version: 1, heartbeat_seconds: 30, expires_after_seconds: 90 });

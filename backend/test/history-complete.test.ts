@@ -1,6 +1,7 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import type { HistoryView } from "../src/v2/history-room";
+import { isStub } from "../src/v2/history-blob";
 import { CHAINS, GUEST, HOST, INVITE, fork, newRoom, open, play, value, type Room } from "./history-chains";
 
 afterEach(async () => { await reset(); });
@@ -14,7 +15,7 @@ async function offload(room: Room, position: number) {
 const stored = (room: Room) => runInDurableObject(room, (_, ctx) => ({
   room: JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM room").one().data),
   full: [...ctx.storage.sql.exec<{ id: string; data: string }>("SELECT turn_id AS id,data FROM turns UNION ALL SELECT pair_id AS id,data FROM pairs")]
-    .filter(row => row.data.includes("stage_id") || row.data.includes("\"proof\"")).map(row => row.id).sort()
+    .filter(row => !isStub(row.data)).map(row => row.id).sort()
 }));
 
 describe("a finished room's last attempt", () => {
@@ -23,13 +24,14 @@ describe("a finished room's last attempt", () => {
     let state = await play(room, await open(room, lighthouse), lighthouse, 0, 3);
     state = await fork(room, state, 2);                             // attempt 0 stops at stage 3; p0-0 and p0-1 stay in the lineage
     state = await play(room, state, lighthouse, 2);                 // attempt 1 finishes the chapter
+    const all = ["p0-0", "p0-1", "p1-2", "p1-3", "p1-4", "p1-5", "t0-0-a", "t0-0-b", "t0-1-a", "t0-1-b", "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b", "t1-5-a", "t1-5-b"];
     await offload(room, 0);
-    expect((await stored(room)).full).toEqual(["p0-0", "p0-1", "p1-2", "p1-3", "p1-4", "p1-5", "t0-0-a", "t0-0-b", "t0-1-a", "t0-1-b",
-      "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b", "t1-5-a", "t1-5-b"]);
+    expect((await stored(room)).full).toEqual(all);
     const bytes = value(await room.historyAttempt(GUEST, 1, 1)), lobby = value(await room.lobbySnapshot(HOST)), guestView = value(await room.snapshot(GUEST));
     expect((await offload(room, 1)).attempts.map(a => a.state)).toEqual(["offloaded", "offloaded"]);
     const after = await stored(room);
-    expect(after.full).toEqual([]);
+    // An open turns room keeps its lineage's rows when its last attempt leaves: its checkpoint nests no earlier stage to rebuild them from.
+    expect(after.full).toEqual(all);
     expect(after.room).toMatchObject({ replay_transfer_version: 2, checkpoint_hash: state.checkpoint.checkpoint_hash });
     expect(after.room).not.toHaveProperty("checkpoint");
     expect(await room.snapshot(HOST)).toEqual({ ok: false, status: 410, code: "replay_transferred" });
@@ -46,8 +48,7 @@ describe("a finished room's last attempt", () => {
     expect(await room.uploadHistory(HOST, 0, bytes, 1)).toMatchObject({ ok: false, code: "history_mismatch" });
     expect((value(await room.uploadHistory(HOST, 1, bytes, 1))).attempts[1]).toMatchObject({ state: "held", acked_by_you: true });
     expect(value(await room.snapshot(GUEST))).toEqual(guestView);
-    expect((await stored(room)).full).toEqual(["p0-0", "p0-1", "p1-2", "p1-3", "p1-4", "p1-5", "t0-0-a", "t0-0-b", "t0-1-a", "t0-1-b",
-      "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b", "t1-5-a", "t1-5-b"]);
+    expect((await stored(room)).full).toEqual(all);
     const forked = await fork(room, value(await room.snapshot(HOST)), 1);
     expect(forked).toMatchObject({ branch: 2, stage_index: 1, completed_pair_ids: ["p0-0"] });
     expect((await stored(room)).full).toEqual(["p0-0", "p1-2", "p1-3", "p1-4", "p1-5", "t0-0-a", "t0-0-b", "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b", "t1-5-a", "t1-5-b"]);
@@ -57,7 +58,7 @@ describe("a finished room's last attempt", () => {
     expect(value(await room.snapshot(HOST))).toMatchObject({ branch: 2, stage_index: 1 });
   }, 60_000);
 
-  it("restores a two-stage room the way v1 did and forks it", async () => {
+  it("restores a two-stage room and forks it", async () => {
     const room = newRoom();
     await play(room, await open(room, relay), relay, 0);
     const bytes = value(await room.historyAttempt(HOST, 0, 1)), state = value(await room.snapshot(HOST));

@@ -10,7 +10,6 @@ const SCHEMA := 1
 const DEFAULT_PATH := "user://solo-replay-index.json"
 const MAX_BYTES := 524288
 const MAX_ROWS := 1024
-const LIGHTHOUSE := "sleeping-lighthouse@1"
 const FIELDS := ["id", "content_id", "attempt_id", "chapter_key", "chapter_title", "stage_index", "stage_id", "title", "source_family", "archived"]
 
 var path := DEFAULT_PATH
@@ -64,7 +63,7 @@ static func _valid(row: Dictionary) -> bool:
 	if not _digest(row.content_id) or not _digest(row.attempt_id) or not row.get("archived") is bool: return false
 	var index: Variant = row.get("stage_index")
 	if not (index is int or index is float) or float(index) != floor(float(index)) or index < 0 or index > 63: return false
-	if row.chapter_key != LIGHTHOUSE and not Registry.keys().has(row.chapter_key): return false
+	if not Registry.keys().has(row.chapter_key): return false
 	if row.source_family not in ["current", "archive"] or row.archived != (row.source_family == "archive"): return false
 	# The identity a scan would give this exact part; anything else is ignored.
 	return row.id == "%s:%s:%s:%d:%s" % [row.source_family, row.chapter_key, row.attempt_id, int(index), row.content_id]

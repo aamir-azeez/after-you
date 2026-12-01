@@ -11,30 +11,17 @@ const Solid = preload("res://core/solid_footprint.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const Typed = preload("res://services/typed_values.gd")
-const RELAY := "relay-isles@2"
-const FIRST_STEPS := "first-steps@1"
-const HIGH_AND_LOW := "high-and-low@1"
-const ROLLING_HOME := "rolling-home@1"
-const HOUSE := "a-house-for-two@1"
-const CONSERVATORY := "conservatory@1"
-const LONG_WAY_HOME := "long-way-home@1"
-const WISHING_WELL := "the-wishing-well@1"
-const LONG_WAY_HOME_V2 := "long-way-home@2"
-const TURN_OF_THE_TIDE := "turn-of-the-tide@1"
-## The six Lighthouse stages as one chapter on the shared record and proof format.
-const LIGHTHOUSE_V2 := "sleeping-lighthouse@2"
+const RELAY := "relay-isles@3"
+const FIRST_STEPS := "first-steps@2"
+const LIGHTHOUSE := "sleeping-lighthouse@3"
 
 ## Every catalog, engine and world script a chapter or family names, loaded
 ## once when this file loads (when its preloads used to load, so no chapter
 ## open pays for it) and only read afterwards, so workers need no lock.
 static var _scripts: Dictionary = _load_scripts()
-## Superseded key -> the version offered in its place (a descriptor's
-## superseded_by). A superseded key stays loadable for saves, replays, rooms
-## and keepsakes; it is only not offered.
-static var SUPERSEDED: Dictionary = _superseded()
 ## Registered chapters held back from the pickers (a descriptor's released:
-## false). Like a superseded key, an unreleased key stays loadable for saves,
-## replays, rooms and keepsakes; it is only not offered.
+## false). An unreleased key stays loadable for saves, replays, rooms and
+## keepsakes; it is only not offered.
 static var UNRELEASED: Array[String] = _unreleased()
 
 static func keys() -> Array[String]:
@@ -45,27 +32,8 @@ static func keys() -> Array[String]:
 static func offered_keys() -> Array[String]:
 	var result: Array[String] = []
 	for key: String in Index.shown_keys():
-		if not SUPERSEDED.has(key) and key not in UNRELEASED: result.append(key)
+		if key not in UNRELEASED: result.append(key)
 	return result
-
-static func offered_key(key: String) -> String:
-	return str(SUPERSEDED.get(key, key))
-
-## The version to host for an offered chapter: the newest loadable version of
-## its id, no newer than `key`, that `can_create` accepts. A server that has not
-## enabled a new version yet still hosts the previous one. Falls back to `key`.
-static func hosting_key(key: String, can_create: Callable) -> String:
-	var id := key.get_slice("@", 0)
-	var newest := int(key.get_slice("@", 1))
-	var best := ""
-	var best_version := -1
-	for candidate: String in keys():
-		if candidate.get_slice("@", 0) != id: continue
-		var version := int(candidate.get_slice("@", 1))
-		if version > newest or version <= best_version or not can_create.call(candidate): continue
-		best = candidate
-		best_version = version
-	return best if not best.is_empty() else key
 
 static func is_cooperative(key: String) -> bool:
 	return bool(_family(key).get("cooperative", false))
@@ -73,9 +41,14 @@ static func is_cooperative(key: String) -> bool:
 static func is_journey(key: String) -> bool:
 	return _chapter(key).get("family") == "journey"
 
-## The Lighthouse's facade over its own engine: rules-pinned, its own catalog.
-static func is_lighthouse(key: String) -> bool:
-	return _chapter(key).get("family") == "lighthouse-room"
+## The registered version of `key`'s level when `key` is an earlier version of it
+## (a hard mark kept under a version that is no longer in the game counts for the
+## one that is), else `key`.
+static func latest_key(key: String) -> String:
+	if key in keys(): return key
+	for held: String in keys():
+		if held.get_slice("@", 0) == key.get_slice("@", 0) and int(held.get_slice("@", 1)) > int(key.get_slice("@", 1)): return held
+	return key
 
 static func solo_scene(key: String) -> String:
 	return str(_chapter(key).get("scene", ""))
@@ -86,7 +59,7 @@ static func leads_picker(key: String) -> bool:
 
 ## Where a chapter sits in every picker, lowest first: free chapters lead and
 ## Full Journey ones follow; within each, chapters that lead the pickers come
-## first. Equal ranks keep the order given (offered_keys()). The pickers (ChapterPicker.shown_order)
+## first. Equal ranks keep the order given (offered_keys()). The world picker (ChapterArt.shown_order)
 ## and the unlock chain (services/chapter_unlocks.gd) both sort by this.
 static func picker_rank(key: String, premium: bool) -> int:
 	return int(premium) * 2 + int(not leads_picker(key))
@@ -97,14 +70,6 @@ static func picker_order(items: Array, rank_of: Callable) -> Array:
 	var ranks: Array[Array] = [[], [], [], []]
 	for item: Variant in items: ranks[rank_of.call(item)].append(item)
 	return ranks[0] + ranks[1] + ranks[2] + ranks[3]
-
-## The scene a Solo card opens: the solo scene, or an earlier version's own
-## screen while a journey there still continues (a descriptor's
-## continues_earlier). Loaded, not preloaded: the named script reads this one.
-static func open_scene(key: String) -> String:
-	var source: Array = _chapter(key).get("continues_earlier", [])
-	var earlier := "" if source.is_empty() else str(load(source[0]).call(source[1]))
-	return earlier if not earlier.is_empty() else solo_scene(key)
 
 ## A chapter's hashed definition: its catalog's, with the hand controls made
 ## solid (core/solid_footprint.gd with_hands, as the family catalogs give it).
@@ -146,16 +111,10 @@ static func _descriptor(key: String) -> Dictionary:
 
 ## The chapter's letter for About this chapter: {"greeting", "body" (the
 ## summary with its *emphasis* markup), "signoff", "address", "postmark",
-## "stamp"}, from its descriptor's "letter" or, without one, the first version
-## of the same level that has one. {} if unknown.
+## "stamp"}, from its descriptor's "letter". {} if unknown.
 static func letter(key: String) -> Dictionary:
 	if not Index.keys().has(key): return {}
 	var envelope: Dictionary = _chapter(key).letter
-	if envelope.is_empty():
-		for other: String in Index.keys():
-			if other.get_slice("@", 0) == key.get_slice("@", 0) and not _chapter(other).letter.is_empty():
-				envelope = _chapter(other).letter
-				break
 	return {"greeting": PlayerCopy.LETTER_GREETING, "body": str(_words(key).get("summary", "")),
 		"signoff": str(envelope.get("signoff", "")), "address": envelope.get("address", []).duplicate(),
 		"postmark": str(envelope.get("postmark", "")), "stamp": str(envelope.get("stamp", ""))}
@@ -181,19 +140,24 @@ static func resolve(value: Variant) -> String:
 			return key
 	return ""
 
-## True for a save, room, checkpoint or recording of a level and version this
-## build plays, made under another definition of it: an unreleased build's,
-## or a published chapter changed in place by a shared rule (the solid hand
-## controls of 2026-11-20). Its turns cannot replay here, so the one rule is to
-## put it aside and start that level again: a solo journal from its first stage
-## (relay_journey.gd), a room in a new room (relay_online_session.gd,
+## True for a save, room, checkpoint or recording of a level this build plays
+## that is not on a version and definition it has: an earlier version of the
+## level that is no longer in the game (only each chapter's latest version is),
+## an unreleased build's, or a chapter changed in place by a shared rule (the
+## solid hand controls of 2026-11-20). Its turns cannot replay here, so the one
+## rule is to put it aside and start that level again: a solo journal from its
+## first stage (relay_journey.gd), a room in a new room (relay_online_session.gd,
 ## relay_room_coordinator.gd bind_room). Unlocks, keepsakes and cosmetics live
-## in other saves and stay.
+## in other saves and stay. A version newer than this build's is not retired:
+## it is a newer app's, and stays untouched.
 static func retired(value: Variant) -> bool:
 	if not value is Dictionary or not value.get("level_id") is String or not value.get("definition_hash") is String or not Typed.whole_number(value.get("level_version")):
 		return false
 	var key := "%s@%d" % [value.level_id, int(value.level_version)]
-	return key in keys() and value.definition_hash != descriptor(key).definition_hash
+	if key in keys(): return value.definition_hash != descriptor(key).definition_hash
+	for held: String in keys():
+		if held.get_slice("@", 0) == value.level_id and int(held.get_slice("@", 1)) > int(value.level_version): return true
+	return false
 
 static func simulation_script(key: String) -> Script:
 	return _scripts.get(_family(key).get("simulation", ""))
@@ -323,13 +287,6 @@ static func _load_scripts() -> Dictionary:
 		var family := Families.row(str(chapter.get("family", "")))
 		for path: String in [chapter.definition[0], chapter.world, family.simulation, family.initial[0]]:
 			if not result.has(path): result[path] = load(path)
-	result.make_read_only()
-	return result
-
-static func _superseded() -> Dictionary:
-	var result: Dictionary = {}
-	for key: String in Index.keys():
-		if Index.data(key).superseded_by != "": result[key] = Index.data(key).superseded_by
 	result.make_read_only()
 	return result
 

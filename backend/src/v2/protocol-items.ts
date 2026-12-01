@@ -1,5 +1,5 @@
 import { ApiError, integer, object } from "../protocol";
-import { exact } from "./protocol-relay";
+import { exact } from "./protocol-bounds";
 import { piecesRules } from "./chapter-types";
 
 /**

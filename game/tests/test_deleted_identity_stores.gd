@@ -69,7 +69,7 @@ func _seed(owners: Array) -> void:
 		var scopes := {}
 		for owner: String in owners: scopes[SERVER + "|" + owner] = SCOPE_VALUES[label]
 		_write(_path(label), {"schema_version": 1, "scopes": scopes})
-	var run := {"board": "relay-isles@2", "entry_id": "a".repeat(32), "ticks": 300, "assisted": false, "finished_at": "", "partner": ""}
+	var run := {"board": "relay-isles@3", "entry_id": "a".repeat(32), "ticks": 300, "assisted": false, "finished_at": "", "partner": ""}
 	var players := {}
 	var placings := {}
 	var duels := {}

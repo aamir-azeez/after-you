@@ -4,7 +4,7 @@ import { indexedRoomInbox } from "../src/room-index-lists";
 import type { RoomLink } from "../src/room-links";
 import type { RoomObservation } from "../src/room-index";
 import { ok, type Outcome } from "../src/protocol";
-import { RELAY } from "../src/v2/protocol";
+import { RELAY_KEY } from "./relay-chain";
 
 // The inbox is always read through the room index now; these pin its fan-out on a page whose rooms all need a live read.
 afterEach(() => { vi.restoreAllMocks(); });
@@ -14,7 +14,7 @@ const roomId = (index: number) => "r" + String(index).padStart(21, "0");
 function projection(index: number): RoomInboxProjection {
   // Rooms alternate who hosts, as they do between two friends.
   const host = index % 2 === 0;
-  return { room_id: roomId(index), chapter: { id: RELAY.id, version: RELAY.version }, membership: { host_id: host ? ME : PARTNER, guest_id: host ? PARTNER : ME, you_are_host: host },
+  return { room_id: roomId(index), chapter: { id: RELAY_KEY.level_id, version: RELAY_KEY.level_version }, membership: { host_id: host ? ME : PARTNER, guest_id: host ? PARTNER : ME, you_are_host: host },
     status: "your_turn", revision: index, remote_activity_sequence: 1, activity_at: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString() };
 }
 /** A stub environment: an index page of twenty Relay links shared with one partner, each to be read live. */

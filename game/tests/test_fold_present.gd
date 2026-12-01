@@ -14,12 +14,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Golden = preload("res://tests/golden_support.gd")
-const ReplayGolden = preload("res://tests/test_replay_golden.gd")
-const Light = preload("res://core/lighthouse/borrowed_light.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
+const IslandWorld = preload("res://presentation/island_world.gd")
 const FoldLook = preload("res://tests/fold_look.gd")
-const LIGHTHOUSE := "sleeping-lighthouse@1"
 ## Worlds on the water (Turn of the Tide, The Falls, Fog Marsh) take longest
 ## (about 15 s a chapter), so test_fold_present_tide.gd runs them and this suite
 ## the rest, each well inside CI's time per suite.
@@ -41,55 +38,25 @@ func _check(ok: bool, message: String) -> void:
 		push_error(message)
 		print("FAIL: " + message)
 
-func _native_chain(key: String) -> Dictionary:
-	for name: String in ReplayGolden.CHAINS.get(key, {}):
-		var spec: Dictionary = ReplayGolden.CHAINS[key][name]
-		if spec.has("stages"): return spec
-	for name: String in ReplayGolden.CHAINS.get(key, {}):
-		var spec: Dictionary = ReplayGolden.CHAINS[key][name]
-		if not spec.has("bundle") or not str(spec.get("entry", "")).is_empty(): continue
-		var bundle := Golden.fixture(spec.bundle)
-		if not bundle.get("pairs") is Array or not bundle.get("checkpoints") is Array or bundle.checkpoints.size() != bundle.pairs.size() + 1: continue
-		var stages: Array = []
-		for index in range(bundle.pairs.size()): stages.append([bundle.pairs[index].a, bundle.pairs[index].b, bundle.checkpoints[index + 1]])
-		return {"stages": stages}
-	return _own_chain(key)
-
-## A chapter with no chain in test_replay_golden.gd yet (one in development):
-## its own stage fixtures, where its family keeps them, once they are written.
-func _own_chain(key: String) -> Dictionary:
-	var prefix: String = Golden.fixture_prefixes(key).get("stages", "")
-	var stages: Array = []
-	for stage: Dictionary in Registry.definition(key).get("stages", []):
-		var files: Array = []
-		for suffix: String in ["-a.json", "-b.json", "-checkpoint.json"]: files.append(prefix + str(stage.id) + suffix)
-		if prefix.is_empty() or not files.all(func(path: String) -> bool: return FileAccess.file_exists("res://tests/fixtures/" + path)): return {}
-		stages.append(files)
-	return {"stages": stages}
-
-## Per stage: {stage, checkpoint, states}, from the chapter's fixtures.
+## Per stage: {stage, checkpoint, states}, from the chapter's fixtures
+## (tests/chapter_chain.gd).
 func _stages(key: String) -> Array:
 	var result: Array = []
-	if key == LIGHTHOUSE:
-		var fixture := Golden.fixture("lighthouse/complete-six-v3.json")
-		var pairs: Array = fixture.get("pairs", [])
-		var checkpoints: Array = fixture.get("checkpoints", [])
-		for index in range(pairs.size()):
-			var sim := Light.new()
-			if not sim.reset("a", {}, pairs.slice(0, index), int(pairs[index].a.simulation_version)): break
-			result.append({"stage": LightCatalog.definition(LightCatalog.STAGE_IDS[index]), "checkpoint": checkpoints[index], "states": _states(sim, Light.expand_recording_inputs(pairs[index].a))})
-		return result
-	var spec := _native_chain(key)
 	var level := Registry.definition(key)
+	var names := Golden.fixture_prefixes(key)
+	if level.is_empty() or names.is_empty(): return result
+	for stage: Dictionary in level.stages:
+		if Golden.fixture(names.stages + str(stage.id) + "-a.json").is_empty(): return result
+	var chain := ChapterChain.read(key)
 	var engine: Script = Registry.simulation_script(key)
-	var checkpoint := Registry.initial_checkpoint(key)
-	for files: Array in spec.get("stages", []):
-		var a: Dictionary = files[0] if files[0] is Dictionary else Golden.fixture(files[0])
+	var checkpoint: Dictionary = chain.checkpoints[0]
+	for index in range(chain.pairs.size()):
+		var a: Dictionary = chain.pairs[index].a
 		var sim: RefCounted = engine.new()
 		sim.catch_assistance = bool(a.get("catch_assistance", true))
 		if not Registry.reset_simulation(sim, key, level, str(a.stage_id), checkpoint, {}, str(a.role), a): break
 		result.append({"stage": engine.stage_by_id(level, str(a.stage_id)), "checkpoint": checkpoint, "states": _states(sim, engine.expand_recording_inputs(a))})
-		checkpoint = files[2] if files[2] is Dictionary else Golden.fixture(files[2])
+		checkpoint = chain.checkpoints[index + 1]
 	return result
 
 func _states(sim: RefCounted, frames: Array) -> Array:
@@ -100,16 +67,13 @@ func _states(sim: RefCounted, frames: Array) -> Array:
 	return states
 
 func _world(key: String, entry: Dictionary) -> Node3D:
-	var world: Node3D = LighthouseWorld.new() if key == LIGHTHOUSE else Registry.world_script(key).new()
+	var world: Node3D = Registry.world_script(key).new()
 	root.add_child(world)
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	GraphicsPolicy.apply(world, {"graphics_quality": "balanced"})
 	world.reduced_motion = true
-	if key == LIGHTHOUSE:
-		world.load_level(entry.stage)
-	else:
-		world.load_level(Registry.definition(key))
-		world.show_stage(entry.stage)
+	world.load_level(Registry.definition(key))
+	world.show_stage(entry.stage)
 	world.present_history(entry.checkpoint)
 	return world
 
@@ -144,7 +108,6 @@ func _runs(key: String) -> bool:
 	return not _on_water(key)
 
 static func _on_water(key: String) -> bool:
-	if key == LIGHTHOUSE: return false
 	var script: Script = Registry.world_script(key)
 	while script != null:
 		if script.resource_path == WATER_WORLD: return true
@@ -154,8 +117,7 @@ static func _on_water(key: String) -> bool:
 func _run() -> void:
 	var keys: Array = []
 	for key: String in Registry.keys():
-		if key in LighthouseWorld.STATIC_FOLD_CHAPTERS: keys.append(key)
-	keys.append(LIGHTHOUSE)
+		if key in IslandWorld.STATIC_FOLD_CHAPTERS: keys.append(key)
 	keys = keys.filter(_runs)
 	_check(not keys.is_empty(), "There are folded chapters to show")
 	for key: String in keys:

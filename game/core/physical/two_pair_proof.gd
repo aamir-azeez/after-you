@@ -1,7 +1,7 @@
 extends RefCounted
 ## Exact, bounded two-pair proof machinery. Each public facade supplies its own
 ## immutable code identity; packet metadata never selects a factory or catalog.
-const Controls = preload("res://core/first_steps/simulation.gd")
+const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -17,7 +17,7 @@ const FIRST_PINNED_VERSION := 9
 ## completed stage, so its depth is bounded by the bundled definition, never by
 ## the packet. Two-stage chapters keep exactly the old bound of 2.
 const MAX_STAGES := 8
-const RECORD_KEYS := Controls.RECORD_KEYS
+const RECORD_KEYS := RecordingPrimitives.RECORD_KEYS
 const OUTCOME_KEYS := ["source_ready", "objective_complete"]
 const CHECKPOINT_KEYS := ["schema_version", "level_id", "level_version", "definition_hash", "stage_index", "completed_stage_id", "next_stage_id", "players", "mechanisms", "previous_checkpoint_hash", "a_recording_hash", "b_recording_hash", "checkpoint_hash", "proof"]
 var _catalog: Script
@@ -42,10 +42,10 @@ func stage_by_id(definition: Dictionary, stage_id: String) -> Dictionary:
 	return {}
 
 func expand_recording_inputs(recording: Dictionary) -> Array:
-	return Controls.expand_recording_inputs(recording)
+	return RecordingPrimitives.expand_recording_inputs(recording)
 
 func recording_hash(recording: Dictionary) -> String:
-	return Controls.recording_hash(recording)
+	return RecordingPrimitives.recording_hash(recording)
 
 func _other(slot: String) -> String:
 	return "p1" if slot == "p0" else "p0"
@@ -270,13 +270,13 @@ func _build_checkpoint(definition: Dictionary, previous: Dictionary, first: Dict
 	return checkpoint
 
 func _exact_keys(value: Dictionary, expected: Array) -> bool:
-	return Controls._exact_keys(value, expected)
+	return RecordingPrimitives.exact_keys(value, expected)
 
 func _integer(value: Variant) -> bool:
-	return Controls._integer(value)
+	return RecordingPrimitives.integer(value)
 
 func _hash(value: Variant) -> bool:
-	return Controls._hash(value)
+	return RecordingPrimitives.is_hash(value)
 
 func _invalid(reason: String) -> Dictionary:
 	return {"valid":false,"error":reason}

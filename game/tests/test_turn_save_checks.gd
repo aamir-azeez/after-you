@@ -9,7 +9,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Preview = preload("res://relay_preview.gd")
-const RelaySimulation = preload("res://core/v2/simulation_v2.gd")
+const RelaySimulation = preload("res://core/journey/simulation.gd")
+const Golden = preload("res://tests/golden_support.gd")
+const RELAY_FILES := "journey/relay-isles-v3-"
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 
@@ -33,14 +35,9 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	var covered := 0
 	# One chapter per simulation family, each with every stage in fixtures.
-	for spec: Dictionary in [
-		{"chapter": Registry.FIRST_STEPS, "folder": "first_steps", "rules": 0},
-		{"chapter": Registry.RELAY, "folder": "v2", "rules": 2, "names": ["relay", "garden"]},
-		{"chapter": Registry.WISHING_WELL, "folder": "cooperative", "rules": 0},
-		{"chapter": Registry.TURN_OF_THE_TIDE, "folder": "journey", "rules": 0},
-	]:
-		if not Registry.keys().has(str(spec.chapter)): continue
-		if _chapter(spec): covered += 1
+	for chapter: String in [Registry.FIRST_STEPS, Registry.RELAY, "rolling-home@2", "turn-of-the-tide@3"]:
+		if not Registry.keys().has(chapter): continue
+		if _chapter(chapter): covered += 1
 	_check(covered >= 3, "At least three simulation families are covered (%d)" % covered)
 	_check(modes.has("raw") and modes.has("proof"), "Both the static and the proof-engine checks are exercised: " + str(modes.keys()))
 	await _visible_wait()
@@ -48,31 +45,43 @@ func _run() -> void:
 	print("TURN SAVE CHECKS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _chapter(spec: Dictionary) -> bool:
-	var chapter := str(spec.chapter)
+## A stage's turns from its fixtures, in play order: the first turn, each pass and the closing one.
+func _stage_turns(chapter: String, stage: String) -> Array:
+	var turns: Array = []
+	var prefix: String = Golden.fixture_prefixes(chapter).stages
+	for letter: String in "abcdefghijklmnopqrst":
+		var recording := _fixture(prefix + stage + "-" + letter)
+		if recording.is_empty(): break
+		turns.append(recording)
+		if recording.get("completed", false): break
+	return turns
+
+func _chapter(chapter: String) -> bool:
 	var level := Registry.definition(chapter)
 	var family: Script = Registry.simulation_script(chapter)
 	var path := directory + "/" + chapter.validate_filename() + ".json"
 	var journey := CountingJourney.new(path, null, chapter)
 	journey.load_data()
-	if int(spec.rules) > 0: journey._state.simulation_version = int(spec.rules)
 	modes["raw" if journey._has_static("_verify_raw") else ("proof" if journey._has_static("_proof") else "public")] = true
-	var names: Array = spec.get("names", level.stages.map(func(stage: Dictionary) -> String: return str(stage.id)))
-	for index in range(names.size()):
-		for role: String in ["a", "b"]:
-			var recording := _fixture(str(spec.folder) + "/" + str(names[index]) + "-" + role)
-			if recording.is_empty():
-				_check(false, "%s: fixture %s-%s exists" % [chapter, names[index], role])
-				return false
+	for stage: Dictionary in level.stages:
+		var turns := _stage_turns(chapter, str(stage.id))
+		if turns.size() < 2 or not turns[-1].get("completed", false):
+			_check(false, "%s: the fixtures of %s hold its turns, first to closing" % [chapter, stage.id])
+			return false
+		for number in turns.size():
+			var recording: Dictionary = turns[number]
+			var closing: bool = number == turns.size() - 1
 			var start := journey.checkpoint()
 			var prior := journey.prior_recording()
-			var label := "%s %s/%s" % [chapter, names[index], role]
-			var public: Dictionary = family.verify_recording(level, recording, start, prior)
+			var chain: Array = Journey._chain(journey._state)
+			var label := "%s %s/%d" % [chapter, stage.id, number + 1]
+			var public: Dictionary = family.verify_recording(level, recording, start, prior, chain)
 			var trusted: Dictionary = journey._verify_on_checkpoint(recording)
 			_check(public.get("valid", false) and trusted.get("valid", false) and Canonical.same(public.snapshot, trusted.snapshot), label + ": the check from the proven checkpoint equals the public check")
-			if role == "b":
-				var derived: Dictionary = family.derive_checkpoint(level, start, prior, recording)
-				var built: Dictionary = journey._next_checkpoint(prior, recording, trusted)
+			if closing:
+				var passes: Array = turns.slice(1, turns.size() - 1)
+				var derived: Dictionary = family.derive_checkpoint(level, start, turns[0], recording, passes)
+				var built: Dictionary = journey._next_checkpoint(turns[0], recording, trusted, journey.passes())
 				_check(derived.get("valid", false) and built.get("valid", false) and Canonical.same(derived.checkpoint, built.checkpoint), label + ": the next checkpoint equals derive_checkpoint")
 			# A tampered turn fails and is never kept.
 			var tampered := recording.duplicate(true)
@@ -86,17 +95,17 @@ func _chapter(spec: Dictionary) -> bool:
 			var reviewed: Dictionary = journey.verify_turn(recording)
 			# While a first turn's review is up, the turn after it is set up on
 			# a worker from the same inputs a fresh setup reads.
-			var job: Dictionary = journey.next_turn_job(recording) if role == "a" else {}
+			var job: Dictionary = journey.next_turn_job(recording) if number == 0 else {}
 			var worker: Thread = null
 			if not job.is_empty():
 				worker = Thread.new()
 				_check(worker.start(Callable(Journey, "build_live").bind(job)) == OK, label + ": the next turn starts setting up on a worker")
-			_check(role == "a" or journey.next_turn_job(recording).is_empty(), label + ": only a first turn prefetches the turn after it")
+			_check(number == 0 or journey.next_turn_job(recording).is_empty(), label + ": only a first turn prefetches the turn after it")
 			var saved: bool = journey.accept_recording(recording)
 			_check(reviewed.get("valid", false) and Canonical.same(reviewed.snapshot, public.snapshot), label + ": the review check is the public verdict")
 			_check(saved and journey.replays == 1, label + ": review and Save turn replay the turn once (%d)" % journey.replays)
 			if worker != null and worker.is_started():
-				_prefetched_equals_direct(journey, job, worker.wait_to_finish(), family, _fixture(str(spec.folder) + "/" + str(names[index]) + "-b"), label)
+				_prefetched_equals_direct(journey, job, worker.wait_to_finish(), family, turns[1], label)
 			var full: Dictionary = journey._validate_state(journey._state)
 			_check(full.get("valid", false) and Canonical.same(full.checkpoint, journey._checkpoint), label + ": the saved state passes the full chain check with the same checkpoint")
 			var reopened := Journey.new(path, null, chapter)
@@ -146,7 +155,7 @@ func _visible_wait() -> void:
 	app.set_physics_process(false)
 	await process_frame
 	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture("v2/relay-a")): app.advance_input(input)
+	_play_turn(app, _fixture(RELAY_FILES + "relay-a"))
 	# As if the last replay-backed work here had taken a second.
 	app.journey._last_setup_usec = 1000000
 	app._finish()
@@ -166,25 +175,35 @@ func _visible_wait() -> void:
 	var ready_sim: RefCounted = app.sim
 	app._begin()
 	_check(app.mode == "play" and app.sim == ready_sim and app.journey.is_live_simulation(app.sim), "Start turn plays the simulation the ready card set up instead of setting it up again")
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture("v2/relay-b")): app.advance_input(input)
+	_play_turn(app, _fixture(RELAY_FILES + "relay-b"))
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 	# A loaded machine may still show the short wait card here (its check or a
 	# prefetch outlives the frame); the review follows either way.
 	await _until(app, "review")
 	_check(app.mode == "review", "Quick checks reach the review")
+	# The pass is kept, then the stage's closing turn plays over it.
+	_press(app.overlay, "Save turn")
+	await _until(app, "ready")
+	app._begin()
+	_play_turn(app, _fixture(RELAY_FILES + "relay-c"))
+	app._finish()
+	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
+	await _until(app, "review")
 	# Saving the chapter's last turn shows the finished scene from the screen's
 	# own simulation; a reopened chapter rebuilds the same scene from the chain.
 	_press(app.overlay, "Save turn")
 	await _until(app, "checkpoint")
-	for name: String in ["garden-a", "garden-b"]:
+	for name: String in ["garden-a", "garden-b", "garden-c"]:
 		app._show_ready()
 		# A simulation that has moved since the ready card is never reused.
 		var shown_sim: RefCounted = app.sim
-		if name == "garden-b": app.sim.step(RelaySimulation.expand_recording_inputs(_fixture("v2/garden-b"))[0])
+		if name == "garden-b": app.sim.step(RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + "garden-b"))[0])
 		app._begin()
-		_check(app.mode == "play" and app.sim.tick == 0 and app.journey.is_live_simulation(app.sim) and (app.sim == shown_sim) == (name == "garden-a"), "Start turn after the ready card: " + name)
-		for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture("v2/" + name)): app.advance_input(input)
+		# A first try first watches the friend's turn; the live turn waits at its hand-off meanwhile (_watch).
+		var live: Variant = app._watch.get("live") if app.mode == "watch" else app.sim
+		_check(app.mode in ["play", "watch"] and (app.mode == "watch" or app.sim.tick == 0) and app.journey.is_live_simulation(live) and (live == shown_sim) == (name != "garden-b"), "Start turn after the ready card: " + name)
+		_play_turn(app, _fixture(RELAY_FILES + name))
 		app._finish()
 		if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 		await _until(app, "review")
@@ -196,7 +215,7 @@ func _visible_wait() -> void:
 		_press(app.overlay, "Save turn")
 		if name == "garden-a":
 			_check(app.mode == "turn_wait" and app.journey.role() == "b", "Without a prefetch, Save turn writes the turn at once, then shows the wait before setting up the next turn")
-		await _until(app, "ready" if name == "garden-a" else "complete")
+		await _until(app, "complete" if name == "garden-c" else "ready")
 		if name == "garden-a":
 			_check(app.mode == "ready" and app.role == "b" and app.sim != null and app.sim.role == "b" and app.journey.is_live_simulation(app.sim), "The next turn is ready by itself after the wait")
 	_check(app.mode == "complete" and app.journey.chapter_complete(), "Saving the last turn completes the chapter")
@@ -208,6 +227,11 @@ func _visible_wait() -> void:
 	reopened.set_process(false)
 	reopened.set_physics_process(false)
 	await process_frame
+	# The final scene is set up on a worker behind the wait card first.
+	await _until(reopened, "complete")
+	_check(reopened.mode == "turn_wait", "A reopened finished chapter sets its final scene up on a worker behind the wait card")
+	reopened.set_process(true)
+	await _until(reopened, "complete")
 	_check(reopened.mode == "complete" and Canonical.same(reopened.sim.snapshot(), shown), "The finished scene after Save turn equals the scene rebuilt from the saved chain")
 	viewport.queue_free()
 	await process_frame
@@ -225,7 +249,7 @@ func _prefetch_scene() -> void:
 	viewport.add_child(app)
 	app.set_physics_process(false)
 	await process_frame
-	await _play_to_review(app, "v2/relay-a")
+	await _play_to_review(app, RELAY_FILES + "relay-a")
 	var gate := Semaphore.new()
 	var job: Dictionary = app._prefetch_job.duplicate(true)
 	var held := _hold_prefetch(app, job, gate)
@@ -239,15 +263,16 @@ func _prefetch_scene() -> void:
 	await _until(app, "ready", 20000)
 	_check(app.mode == "ready" and app.role == "b" and app.journey.is_live_simulation(app.sim) and app.sim.tick == 0 and not held.is_started(), "Once the worker ends, its next turn is joined and used")
 	# Leave while the next turn is being set up.
-	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture("v2/relay-b")): app.advance_input(input)
-	app._finish()
-	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
-	await _until(app, "review")
-	_press(app.overlay, "Save turn")
-	await _until(app, "checkpoint")
+	for name: String in ["relay-b", "relay-c"]:
+		app._begin()
+		_play_turn(app, _fixture(RELAY_FILES + name))
+		app._finish()
+		if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
+		await _until(app, "review")
+		_press(app.overlay, "Save turn")
+		await _until(app, "ready" if name == "relay-b" else "checkpoint")
 	app._show_ready()
-	await _play_to_review(app, "v2/garden-a")
+	await _play_to_review(app, RELAY_FILES + "garden-a")
 	gate = Semaphore.new()
 	held = _hold_prefetch(app, app._prefetch_job.duplicate(true), gate)
 	var started := Time.get_ticks_usec()
@@ -269,7 +294,7 @@ func _prefetch_scene() -> void:
 
 func _play_to_review(app: Node, recording: String) -> void:
 	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(recording)): app.advance_input(input)
+	_play_turn(app, _fixture(recording))
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 	await _until(app, "review")
@@ -311,6 +336,19 @@ func _shows(node: Node, text: String) -> bool:
 	return false
 
 ## Presses a shown, enabled button; a missing one is a failed check, not a script error.
+## Plays a turn's recorded inputs on the screen: a later turn first plays the
+## friend's turn back up to where its live pip takes over.
+func _play_turn(app: Node, recording: Dictionary) -> void:
+	var guard := 0
+	while app.mode == "watch" and guard < 6000:
+		app._physics_process(1.0 / 30.0)
+		guard += 1
+	var frames: Array = RelaySimulation.expand_recording_inputs(recording)
+	guard = 0
+	while app.mode == "play" and app.running and int(app.sim.tick) < frames.size() and guard < 6000:
+		guard += 1
+		app.advance_input(frames[int(app.sim.tick)])
+
 func _press(node: Node, text: String) -> void:
 	var button := _button(node, text)
 	_check(button != null, "'%s' is shown" % text)

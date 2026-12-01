@@ -15,8 +15,7 @@ extends RefCounted
 ##       an item spot its base and leaves stay inside the spot's radius.
 ##   garden(): the garden planter the seed is planted in, a low stone drum
 ##       with dark soil and a ring the colour the world gives. Its drum and
-##       soil are cylinders right under the root: the planting finds the soil
-##       there (plant_animation.gd soil()).
+##       soil are cylinders right under the root.
 ##   landing(): the ring of eight cream ticks round a teal ring that marks
 ##       where a thrown seed lands, the ring the landing spot's radius.
 ##   pedestal(): First Steps' stone pedestal, a drum, a cream cap a little
@@ -34,7 +33,7 @@ extends RefCounted
 ##   cradle(): a lens cradle (light pieces, core/physical/light_pieces.gd: a
 ##       spot where a resting lens lights a lamp): a low slate drum with a
 ##       ring the colour the world gives and three brass notches round where
-##       the lens stands on its edge, CRADLE_TOP up (lighthouse_world.gd's).
+##       the lens stands on its edge, CRADLE_TOP up (light_world.gd's).
 ##   desk(): a ring on the floor round a solid spot (the stamp desk, drawn by
 ##       the dressing) exactly where the game counts a put down: between the
 ##       solid circle and its reach, so a pip standing on the ring sets the
@@ -79,7 +78,7 @@ const NEST_BASE := 0.42
 ## A ring's tube reaches this far past its radius (Primitives.ring_mesh).
 const RING_TUBE := 0.025
 ## A pedestal's drum height, its cap (radius, height), the top a seed rests on
-## (@1's seed_height_cm 205 on its 160 cm loft) and its stone (metres).
+## (First Steps' seed_height_cm 205 on its 160 cm loft) and its stone (metres).
 const DRUM_HEIGHT := 0.35
 const CAP := Vector2(0.37, 0.10)
 const PEDESTAL_TOP := 0.45

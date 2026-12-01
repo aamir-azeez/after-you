@@ -15,13 +15,8 @@ import { MAX_ERASE_PLAYERS, MAX_SCAN_PLAYERS } from "../src/v2/campaign-drain";
 import type { StoredCampaignAnchorV2, StoredCampaignMemberV2 } from "../src/v2/campaign-storage";
 import type { CampaignDefinition, CampaignJoin, CampaignKey, CampaignView } from "../src/v2/campaign-types";
 import type { RoomStateV2 } from "../src/v2/room";
+import { highA, highB, highTurns, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
 import { withConfig } from "./config";
 
 // Synthetic fixture identities only.
@@ -36,7 +31,7 @@ let address = 0;
 
 function value<T>(out: Outcome<T>): T { if (!out.ok) throw new Error(out.code); return out.value; }
 const objectId = (player: string) => env.PLAYERS.idFromName(player).toString();
-const join = (i = 0): CampaignJoin => ({ schema_version: 2, idempotency_key: "drain-join-key-" + i.toString().padStart(4, "0"), invite_code: I, campaign_key: structuredClone(key), supported_simulation_versions: [6] });
+const join = (i = 0): CampaignJoin => ({ schema_version: 2, idempotency_key: "drain-join-key-" + i.toString().padStart(4, "0"), invite_code: I, campaign_key: structuredClone(key), supported_simulation_versions: JOIN_VERSIONS });
 const hostIntent = () => ({ creation_schema: 2 as const, link: { room_id: R, invite_code: I, host: true, api_version: 3 }, campaign_key: structuredClone(key) });
 const state = (ctx: DurableObjectState) => JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM room WHERE id=1").one().data) as RoomStateV2;
 const v2Id = async (invite: string) => (await digest("v2:" + invite)).slice(0, 22);
@@ -130,8 +125,8 @@ async function world() {
   value(await stranger.reserveCampaignJoin(join(5), await digest(TOKENS[X])));
 
   const targetId = await v2Id(TARGET_INVITE), root = env.ROOMS_V2.getByName(R), child = env.ROOMS_V2.getByName(targetId);
-  value(await root.initialize(R, H, I, definition.chapters[0])); let s = value(await root.join(G, I, [6]));
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]] as const)
+  value(await root.initialize(R, H, I, definition.chapters[0])); let s = value(await root.join(G, I, JOIN_VERSIONS));
+  for (const [owner, recording, checkpoint] of highTurns(H, G))
     s = value(await root.commit(owner, { base_revision: s.revision, branch: s.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) })).room;
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
   const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
@@ -155,7 +150,7 @@ async function world() {
   value(await runInDurableObject(child, (_, ctx) => initializeCampaignTarget(ctx.storage, targetRequest, resolver)));
 
   const ordinaryId = await v2Id(ORDINARY_INVITE), ordinary = env.ROOMS_V2.getByName(ordinaryId);
-  value(await ordinary.initialize(ordinaryId, H, ORDINARY_INVITE, definition.chapters[0])); const o = value(await ordinary.join(G, ORDINARY_INVITE, [6]));
+  value(await ordinary.initialize(ordinaryId, H, ORDINARY_INVITE, definition.chapters[0])); const o = value(await ordinary.join(G, ORDINARY_INVITE, JOIN_VERSIONS));
   value(await ordinary.commit(H, { base_revision: o.revision, branch: o.branch, idempotency_key: crypto.randomUUID(), recording: highA }));
   value(await host.addRoom({ room_id: ordinaryId, invite_code: ORDINARY_INVITE, host: true, api_version: 2 }));
   value(await guest.addRoom({ room_id: ordinaryId, invite_code: "", host: false, api_version: 2 }));

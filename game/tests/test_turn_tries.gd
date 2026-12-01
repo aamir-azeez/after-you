@@ -15,8 +15,7 @@ const HASH_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 var _paths: Array[String] = []
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	await _service()
 	await _solo_seams()
 	await _room_send()
@@ -51,15 +50,15 @@ func _service() -> void:
 	var path := _path("service")
 	var tries := TurnTries.new(path)
 	var journey := SlotJourney.new()
-	var solo := TurnTries.slot_for(journey, "relay-isles@2", false)
+	var solo := TurnTries.slot_for(journey, "relay-isles@3", false)
 	journey.room = JSON.parse_string(JSON.stringify({"room_id": ROOM, "branch": 0}))
-	var room := TurnTries.slot_for(journey, "relay-isles@2", true)
+	var room := TurnTries.slot_for(journey, "relay-isles@3", true)
 	journey.room = {"room_id": ROOM, "branch": 0}
-	_check(room == TurnTries.slot_for(journey, "relay-isles@2", true), "A room's slot is the same whether its branch came from JSON or not")
+	_check(room == TurnTries.slot_for(journey, "relay-isles@3", true), "A room's slot is the same whether its branch came from JSON or not")
 	_check(tries.count(solo) == 0 and tries.start(solo) == 1 and tries.start(solo) == 2, "Each start of a turn counts one try, the first is try 1")
 	_check(tries.start(room) == 1 and tries.count(solo) == 2, "A room's turn and a solo turn with the same start count apart")
 	journey.room = {"room_id": ROOM, "branch": 1}
-	_check(TurnTries.slot_for(journey, "relay-isles@2", true) != room, "A redo's new branch is a new slot")
+	_check(TurnTries.slot_for(journey, "relay-isles@3", true) != room, "A redo's new branch is a new slot")
 	var other := TurnTries.new(path)
 	_check(other.count(solo) == 2, "Open counts survive the app closing")
 	other.start(room)
@@ -76,16 +75,16 @@ func _service() -> void:
 	_check(tries.count(solo) == 0 and tries.start(solo) == 1, "After the turn is saved, the same start begins a new count")
 	_check(tries.freeze(room, HASH_A) == 2 and tries.tries(HASH_A) == 2, "A sent room turn keeps its count too")
 	journey.stage = "garden"; journey.turn_role = "b"; journey.start_hash = HASH_B; journey.prior = {"recording_hash": HASH_A}
-	var second := TurnTries.slot_for(journey, "relay-isles@2", false)
+	var second := TurnTries.slot_for(journey, "relay-isles@3", false)
 	_check(tries.resume(second) == 1 and tries.resume(second) == 1, "A draft resumed without a count is the first try, once")
 	_check(tries.freeze(second, "c".repeat(64)) == 1 and tries.tries("c".repeat(64)) == 1, "A first try keeps a count of one: Replays shows it as First try")
 	_check(TurnTries.new(path).tries("c".repeat(64)) == 1, "The count of one survives the app closing")
 	_check(tries.freeze(second, "c".repeat(64)) == 1 and TurnTries.new(path).tries("c".repeat(64)) == 1, "Freezing the same turn again (a refused send) keeps the one count")
 	_check(tries.freeze("solo|never-started", "9".repeat(64)) == 0 and tries.tries("9".repeat(64)) == 0, "A turn never started here keeps nothing: it shows no count")
-	var hard_slot := "solo|relay-isles@2#hard|relay|a|x|"
+	var hard_slot := "solo|relay-isles@3#hard|relay|a|x|"
 	tries.start(hard_slot)
 	_check(tries.freeze(hard_slot, "8".repeat(64), false) == 1 and tries.tries("8".repeat(64)) == 0, "A Hard turn's one try keeps no count: no First try chip")
-	tries.restart_solo("relay-isles@2")
+	tries.restart_solo("relay-isles@3")
 	_check(tries.count(solo) == 0 and tries.count(second) == 0 and tries.count(room) == 2, "A solo redo or restart starts only that chapter's counts again")
 	_check(tries.read_wanted(ROOM, "x"), "A room never read is read")
 	tries.remember({HASH_A: 5.0, "d".repeat(64): 1.0, "e".repeat(64): 1000.0, "not-a-hash": 4.0, "f".repeat(64): "3"}, ROOM, "x")
@@ -138,7 +137,7 @@ func _solo_seams() -> void:
 	await process_frame
 	_check(app._live_tries == 1 and not _pill(app).visible, "The first try of a turn shows no pill")
 	var record: Dictionary = fixtures["relay-a"]
-	var inputs: Array = Simulation.expand_recording_inputs(record)
+	var inputs: Array = engine.expand_recording_inputs(record)
 	for input: Dictionary in inputs: app.advance_input(input)
 	app._finish()
 	_check(app.mode == "review", "The finished turn opens review")
@@ -233,7 +232,7 @@ func _chip(counts: RefCounted, turn: Array) -> TryPill:
 func _room_send() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"], 3), "A room turn is sent with its count")
 	var sent: Dictionary = boundary.requests.back().body
 	_check(sent.get("tries") == 3 and Canonical.same(sent.recording, fixtures["relay-a"]), "The count travels beside the recording, which is unchanged")
@@ -245,7 +244,7 @@ func _room_send() -> void:
 	_check(coordinator.bind_room(ROOM) and Canonical.same(coordinator.pending(), pending) and pending.body.tries == 2, "The pending turn reloads with its count, so a resend is byte for byte")
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"]) and not boundary.requests.back().body.has("tries"), "A server without counts gets the old body")
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)

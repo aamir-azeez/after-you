@@ -12,25 +12,6 @@ import re
 from chapter_tools.godot import ToolError
 import new_chapter
 
-## The suite that writes a chapter's fixtures, where it is not the scaffold's
-## tests/test_<slug>.gd with "--write-fixtures" (chapter_suite.gd), and how it
-## is asked to write: "argument" (-- --write-fixtures) or "env"
-## (AFTER_YOU_WRITE_FIXTURES=1). Published chapters older than the scaffold.
-FIXTURE_WRITERS = {
-    "turn-of-the-tide@1": ("turn_of_the_tide", "env"),
-    "the-wishing-well@1": ("wishing_well", "argument"),
-    "a-house-for-two@1": ("house", "argument"),
-    "relay-isles@2": ("simulation_v2", "argument"),
-    "sleeping-lighthouse@2": ("lighthouse_v2_proof", "argument"),
-    "high-and-low@1": ("cooperative", "argument"),
-    "rolling-home@1": ("cooperative", "argument"),
-    "conservatory@1": ("journey_seven", "argument"),
-    "long-way-home@1": ("journey_seven", "argument"),
-}
-## Backend copies named otherwise than backend/src/v2/<level id>[-v<N>].json and -initial.json.
-BACKEND_FILES = {
-    "relay-isles@2": ("relay-isles.json", "initial-checkpoint.json"),
-}
 MANIFEST = "game/tests/fixtures/golden/chapter_manifest.json"
 ## Families whose recordings game/tests/chapter_witness.gd replays: both run on
 ## core/physical/runtime.gd (input runs expand as /100, a turn has duration_limit()).
@@ -65,18 +46,17 @@ class Chapter:
         if self.family not in REPLAYABLE_FAMILIES:
             raise ToolError(f"{self.key}: {self.family} chapters have no recorded routes; only {' and '.join(REPLAYABLE_FAMILIES)} chapters do")
 
-    def writer(self) -> tuple[str, list[str], dict[str, str]]:
-        """(res:// suite, user arguments, environment) that write this chapter's fixtures."""
-        suite, mode = FIXTURE_WRITERS.get(self.key, (self.slug, "argument"))
-        if not (self.root / f"game/tests/test_{suite}.gd").is_file():
-            raise ToolError(f"{self.key}: no suite writes its fixtures (game/tests/test_{suite}.gd is missing); name it in FIXTURE_WRITERS in scripts/chapter_tools/chapters.py")
-        if mode == "env":
-            return f"res://tests/test_{suite}.gd", [], {"AFTER_YOU_WRITE_FIXTURES": "1"}
-        return f"res://tests/test_{suite}.gd", ["--write-fixtures"], {}
+    def writer(self) -> tuple[str, list[str]]:
+        """(res:// suite, user arguments) that write this chapter's fixtures:
+        tests/test_<slug>.gd with "--write-fixtures" (chapter_suite.gd)."""
+        if not (self.root / f"game/tests/test_{self.slug}.gd").is_file():
+            raise ToolError(f"{self.key}: no suite writes its fixtures (game/tests/test_{self.slug}.gd is missing)")
+        return f"res://tests/test_{self.slug}.gd", ["--write-fixtures"]
 
     def backend_files(self) -> tuple[str, str]:
+        """backend/src/v2/<level id>[-v<N>].json and -initial.json (no suffix on version 1)."""
         stem = self.level_id + ("" if self.version == 1 else f"-v{self.version}")
-        return BACKEND_FILES.get(self.key, (f"{stem}.json", f"{stem}-initial.json"))
+        return f"{stem}.json", f"{stem}-initial.json"
 
     def routes_from_recordings(self) -> bool:
         """True when the witness plays tests/routes/<key>.json (chapter_witness.gd's chapter())."""

@@ -1,6 +1,7 @@
 extends SceneTree
 const Session = preload("res://services/relay_online_session.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
@@ -70,10 +71,11 @@ func _room(id: String, hosted: bool = false) -> Dictionary:
 	var value := {"api_version":2,"schema_version":2,"room_id":id,"revision":1,"branch":0,"stage_index":0,
 		"level_id":chapter.level_id,"level_version":chapter.level_version,"definition_hash":chapter.definition_hash,
 		"host_id":GUEST if hosted else HOST,"guest_id":HOST if hosted else GUEST,
-		"checkpoint":JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/initial-checkpoint.json")),
+		"checkpoint":JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-initial-checkpoint.json")),
 		"a_turn_id":null,"completed_pair_ids":[],"invite_expires_at":"2026-09-28T00:00:00Z","created_at":"2026-09-21T00:00:00Z","updated_at":"2026-09-27T00:00:00Z",
 		"active_role":"a","first_player_id":GUEST if hosted else HOST,"active_player_id":GUEST if hosted else HOST,
-		"player_slot":"p0" if hosted else "p1","stage_id":level.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required"}
+		"player_slot":"p0" if hosted else "p1","stage_id":level.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required","simulation_version":int(level.simulation_version),
+		"open_turns":{"turn":1,"cap":OpenTurns.cap(level.stages[0]),"must_finish":false,"pass_bytes":262144,"turn_hashes":[],"newest":null,"closing":null}}
 	if hosted: value["invite_code"] = "A1".repeat(10)
 	return value
 func _run() -> void:
@@ -142,7 +144,7 @@ func _run() -> void:
 	await process_frame
 	print("After You recent rooms: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
-## A room made before its level's definition changed (published High and Low @1
+## A room made before its level's definition changed (published High and Low @1, since replaced by @2,
 ## before every lever became solid; ChapterRegistry.retired), kept on this phone
 ## as the last room mid-stage: it holds no other room, it is named but never
 ## opens, its kept bytes stay, and a join to a friend's such room settles
@@ -178,7 +180,7 @@ func _room_before_update() -> void:
 	session = Session.new(api, identity.current, store)
 	_check(await session.load_lobby() and await session.prepare_archived_navigation() and session.last_room().is_empty(), "The list loads with the old room in it, and it is no longer the room to go back to")
 	var old_row: Array = session.room_summaries().filter(func(row: Dictionary) -> bool: return row.room_id == OLD)
-	_check(old_row.size() == 1 and old_row[0].title == str(Registry.descriptor("high-and-low@1").title) and old_row[0].get("before_update", false) and session.room_before_update(OLD) and not session.room_before_update(ROOM), "The old room keeps its level's name and says it is from before the update: " + str(old_row))
+	_check(old_row.size() == 1 and old_row[0].title == str(Registry.descriptor("high-and-low@2").title) and old_row[0].get("before_update", false) and session.room_before_update(OLD) and not session.room_before_update(ROOM), "The old room keeps its level's name and says it is from before the update: " + str(old_row))
 	_check(not await session.open_room(OLD) and session.last_error == PlayerCopy.ROOM_BEFORE_UPDATE, "Opening it says to host a new room")
 	_check(await session.open_room(ROOM) and not session.coordinator.read_only, "Another room still opens behind it: " + session.last_error)
 	_check(Canonical.same(store.values[kept_scope], kept), "The old room's kept bytes are left as they were")

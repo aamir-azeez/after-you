@@ -3,20 +3,18 @@ import { reset, evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { randomToken, type Outcome, type RoomSnapshot } from "../src/protocol";
-import { chapter, RELAY_KEY } from "../src/v2/protocol";
 import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
 import type { RedoState } from "../src/redo-control";
-import a from "../../game/tests/fixtures/v2/relay-a.json";
-import b from "../../game/tests/fixtures/v2/relay-b.json";
-import gardenA from "../../game/tests/fixtures/v2/garden-a.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
+import { RELAY_KEY, RELAY_STAGES, JOIN_VERSIONS } from "./relay-chain";
+import { withConfig } from "./config";
 import legacyA from "../../game/tests/fixtures/first-light-a.json";
 import legacyB from "../../game/tests/fixtures/first-light-b.json";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
+const [one, two] = RELAY_STAGES;
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, extra: Record<string, string> = {}) {
-  const configured = { ...env };
+  const configured = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: {
     "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + ++address,
     ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}), ...extra
@@ -28,12 +26,9 @@ const key = () => crypto.randomUUID();
 function unwrap<T>(value: Outcome<T>): T { if (!value.ok) throw new Error(value.code); return value.value; }
 async function pairV2() {
   const host = await account(), guest = await account();
-  // Keep the old fixture protocol covered even when newer comfort rules become
-  // the creation default; existing accepted recordings must stay reproducible.
-  const version = chapter(RELAY_KEY).simulation_version;
-  const room = await json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, ...(version === 2 ? {} : { simulation_version: 2 }) }));
-  const joined = await json<RoomSnapshotV2>(call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: [2, 4, 5, 6, 7, 8] }));
-  const accepted = await turnV2(joined, host, a);
+  const room = await json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY }));
+  const joined = await json<RoomSnapshotV2>(call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }));
+  const accepted = await turnV2(joined, host, one.a);
   return { host, guest, room: accepted.room, path: `/v2/rooms/${room.room_id}` };
 }
 function turnV2(room: RoomSnapshotV2, owner: Account, recording: unknown, checkpoint?: unknown) {
@@ -71,7 +66,7 @@ describe("partner redo requests", () => {
     expect(await redoOf(guest)).toBe("kept");
     expect(await redoOf(host)).toBeUndefined();
     // The second turn moves the revision, so the old request no longer shows.
-    await turnV2(room, guest, b, middle);
+    await turnV2(room, guest, one.b, one.checkpoint);
     expect(await redoOf(guest)).toBeUndefined();
   });
   it("keeps a request advisory, restores it after eviction, and requires the first player's consent", async () => {
@@ -95,26 +90,26 @@ describe("partner redo requests", () => {
       expect(ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM turns").one().n).toBe(1);
       expect(ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM redo_control").one().n).toBe(1);
     });
-    const rerecorded = await turnV2(result.room, host, a);
-    const completed = await turnV2(rerecorded.room, guest, b, middle);
+    const rerecorded = await turnV2(result.room, host, one.a);
+    const completed = await turnV2(rerecorded.room, guest, one.b, one.checkpoint);
     expect(completed.room.stage_index).toBe(1);
   });
 
   it("never rewinds a successful second turn that won the race against consent", async () => {
     const { host, guest, room, path } = await pairV2();
     const requested = await request(path, guest);
-    const completed = await turnV2(room, guest, b, middle);
+    const completed = await turnV2(room, guest, one.b, one.checkpoint);
     await json(call(path + "/fork", "POST", host, acceptance(room, requested)), 409);
     expect(await json(call(path, "GET", host))).toMatchObject({ revision: completed.room.revision, stage_index: 1 });
     expect(await json(call(path + "/redo", "GET", host))).toEqual({ schema_version: 1, source: null, request: null });
-    const next = await turnV2(completed.room, guest, gardenA);
-    const nextRequest = await request(path, host);
-    expect(nextRequest.source?.first_player_id).toBe(guest.player_id);
-    expect(nextRequest.source?.second_player_id).toBe(host.player_id);
-    await json(call(path + "/fork", "POST", host, acceptance(next.room, nextRequest)), 409);
-    const redone = await json<MutationV2>(call(path + "/fork", "POST", guest, acceptance(next.room, nextRequest)));
+    const next = await turnV2(completed.room, host, two.a);
+    const nextRequest = await request(path, guest);
+    expect(nextRequest.source?.first_player_id).toBe(host.player_id);
+    expect(nextRequest.source?.second_player_id).toBe(guest.player_id);
+    await json(call(path + "/fork", "POST", guest, acceptance(next.room, nextRequest)), 409);
+    const redone = await json<MutationV2>(call(path + "/fork", "POST", host, acceptance(next.room, nextRequest)));
     expect(redone.room.completed_pair_ids).toEqual(completed.room.completed_pair_ids);
-    expect(redone.room.checkpoint).toEqual(middle);
+    expect(redone.room.checkpoint).toEqual(one.checkpoint);
   });
 
   it("makes cancellation and declining idempotent without repeating the same request", async () => {
@@ -162,7 +157,7 @@ describe("partner redo requests", () => {
       unwrap(await target.restoreSnapshot(archive, fixture.room.room_id));
       const state = unwrap(await target.redo(fixture.host.player_id));
       expect(state.request).toBeNull();
-      expect(state.source?.a_hash).toBe(family === "legacy" ? legacyA.final_state_hash : a.recording_hash);
+      expect(state.source?.a_hash).toBe(family === "legacy" ? legacyA.final_state_hash : one.a.recording_hash);
     }
   });
 
@@ -186,7 +181,7 @@ describe("partner redo requests", () => {
       let reading!: () => void;
       const bodyRead = new Promise<void>(resolve => { reading = resolve; });
       const stream = new ReadableStream<Uint8Array>({ start(value) { controller = value; }, pull() { reading(); } }, { highWaterMark: 0 });
-      const configured = { ...env };
+      const configured = withConfig({ ...env });
       const result = worker.fetch(new Request("https://after-you.test" + path, { method: "POST", body: stream, headers: {
         "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + ++address,
         "X-Player-Id": owner.player_id, Authorization: "Bearer " + owner.device_token

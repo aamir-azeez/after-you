@@ -1,4 +1,4 @@
-extends "res://presentation/lighthouse_world.gd"
+extends "res://presentation/light_world.gd"
 ## Physical chapter scenery reuses Lighthouse terrain, bridges, bells and spirits.
 ## All movement, ownership and gate decisions come from the simulation snapshot.
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
@@ -349,10 +349,6 @@ func _still_held() -> Array:
 func _present_celebration(_immediate: bool) -> void:
 	pass
 
-## Physical chapters frame with their own fit or scrolling camera.
-func _follows_stage(_stage_id: String) -> bool:
-	return false
-
 func _chapter_key() -> String:
 	return "%s@%d" % [str(chapter_definition.get("id", "")), int(chapter_definition.get("version", 1))]
 
@@ -461,15 +457,13 @@ func _stepping_stones() -> Array:
 	if new_pieces == null: return []
 	return current_level.get("bridges", []).map(func(route: Dictionary) -> String: return str(route.id)).filter(func(id: String) -> bool: return new_pieces.deck_style(id) == "stones")
 
-## Every plank or rope crossing a gate on the shown stage opens and shuts
-## hangs slack while shut and is pulled taut as it opens
-## (kit/pieces/taut_bridge.gd): a pad, plate, crank or lever holds or works
-## it. Stones, the path behind the falls and a platform's stops show their own
-## cause; a crossing with no gate here stays as it is all stage.
+## Every plank or rope crossing hangs slack while shut and is pulled taut as
+## it opens (kit/pieces/taut_bridge.gd), gated on the shown stage or not: a
+## crossing this stage never opens still hangs in view, never missing. Stones,
+## the path behind the falls and a platform's stops show their own cause.
 func _pulls_deck(definition: Dictionary) -> bool:
 	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else "plank"
-	if style not in ["plank", "rope"]: return false
-	return current_level.get("gates", []).any(func(gate: Dictionary) -> bool: return str(gate.get("route_id", "")) == str(definition.id))
+	return style in ["plank", "rope"]
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.
@@ -656,8 +650,7 @@ func _floor_cable(from: Vector3, to: Vector3, width: float, color: Color) -> Mes
 		_floor_cables.append({"rect": Rect2(low, high - low).grow(width * 0.5), "y": minf(from.y, to.y), "what": "a cable"})
 	return _bar_between(from, to, width, color, terrain)
 
-## Only the kept crossings (island_world's), never the Lighthouse's
-## remembered mechanisms.
+## Only the kept crossings (island_world's).
 func present_history(checkpoint: Dictionary) -> void:
 	_latched_bridge_ids = kept_crossings(checkpoint)
 

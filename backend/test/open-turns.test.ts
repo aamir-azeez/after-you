@@ -8,9 +8,7 @@ import { CHAPTERS } from "../src/v2/chapters";
 import { MAX_ROW_BYTES, MAX_REPLAY_ARCHIVE_BYTES } from "../src/v2/row-bound";
 import { CARRY_RECORD_KEYS, DEFAULT_TURN_CAP, MAX_OPEN_TURN_TICKS, OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, OPEN_TURN_ID_PATTERN, PACKED_RECORDING_VALUES, carryFits, fingerprint, handoffTick, isFingerprint, mustFinish, openAccepted, openTurnLimits, packedRecordingBytes, recordingBytes, timelineShares, turnId, turnNumber, turnSlot } from "../src/v2/open-turns";
 import { MAX_PACKED_CHARS, checkTicks, packRecording, unpackRecording } from "../src/v2/recording-codec";
-import { conservatoryV2, firstStepsV2, fogMarsh, longWayHomeV2, longWayHomeV3, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV2, turnOfTheTideV3, wishingWellV2 } from "../src/v2/protocol-journey";
-import { highAndLowV2, houseForTwoV2, rollingHomeV2 } from "../src/v2/protocol-cooperative";
-import { comfortRules, openControls, openTurns, piecesRules, sharedBall, tideRules, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
+import { openControls, openTurns, piecesRules, sharedBall, tideRules, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import type { RedoStateV2 } from "../src/redo-control";
 import carrySetA from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-set-the-tide-a.json";
@@ -19,8 +17,7 @@ import carrySetEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-s
 import carrySlackA from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-a.json";
 import carrySlackB from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-b.json";
 import carrySlackEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-checkpoint.json";
-import { physicalAccepted, scaledLimits, turnLimits } from "../src/v2/protocol-physical-recording";
-import tideV2Definition from "../src/v2/turn-of-the-tide-v2.json";
+import { turnLimits } from "../src/v2/protocol-physical-recording";
 import { withConfig } from "./config";
 import { grantFullJourney } from "./full-journey";
 import { decodeBlob } from "../src/blob-codec";
@@ -84,7 +81,7 @@ function listed(record: Rec): { actions: Rec[]; replay_checks: Rec[] } {
 async function jsonForm(record: Rec): Promise<Rec> { return hashedJson({ ...bare(record), ...listed(record) }); }
 /** `record` without its packed runs and checks. */
 function bare(record: Rec): Rec { const { packed: _packed, ...rest } = structuredClone(record); void _packed; return rest; }
-/** `checkpoint` hashed again; a published checkpoint keeps its proof (never hashed), an open turns one nests none. */
+/** `checkpoint` hashed again; a pair checkpoint keeps its proof (never hashed), an open turns one nests none. */
 async function sealed(checkpoint: Rec): Promise<Rec> { const { checkpoint_hash: _old, proof, ...body } = checkpoint; void _old; return { ...body, checkpoint_hash: await digest(canonicalJson(body)), ...(proof ? { proof } : {}) }; }
 /** A turn as the server keeps it once its partner played over it: its record without `packed`. */
 const print = (turn: Rec) => fingerprint(turn as ChapterRecording) as Rec;
@@ -143,10 +140,11 @@ const failure = async (response: Promise<Response>, status: number, code: string
 afterEach(async () => { await reset(); vi.restoreAllMocks(); });
 
 describe("open turns: rules and bounds", () => {
-  it("gives only the open controls chapters open turns, with a cap a stage and bounds that never grow with the stages", () => {
+  it("gives every chapter open turns, with a cap a stage and bounds that never grow with the stages", () => {
+    expect(CHAPTERS.length).toBe(12);
     for (const row of CHAPTERS) {
       const open = row.adapter.open_turns;
-      expect(open !== undefined, row.adapter.key.level_id + "@" + row.adapter.key.level_version).toBe([longWayHomeV3, turnOfTheTideV3, conservatoryV2, highAndLowV2, wishingWellV2, firstStepsV2, rollingHomeV2, houseForTwoV2, theFalls, fogMarsh, relayIslesV3, sleepingLighthouseV3].includes(row.adapter));
+      expect(open, row.adapter.key.level_id + "@" + row.adapter.key.level_version).toBeDefined();
       if (!open) continue;
       expect(open.caps).toEqual(row.adapter.stages.map(stage => (stage as { turn_cap?: number }).turn_cap ?? DEFAULT_TURN_CAP));
       expect(row.adapter.max_branches).toBe(open.branches);
@@ -168,9 +166,6 @@ describe("open turns: rules and bounds", () => {
     expect(openTurnLimits([{}], widest, 7)).toMatchObject({ recording_bytes: widest, branches: 7 });
     // The packed string bound every room shares sets the longest turn now: it still fits a row and a body with room to spare.
     expect(() => openTurnLimits([{}, {}, {}, {}, {}], 2_048 + MAX_PACKED_CHARS, 7)).not.toThrow();
-    // The published chapters' bounds are exactly what they were.
-    expect(longWayHomeV2.limits).toBeUndefined();
-    expect(turnOfTheTideV2.limits).toEqual(scaledLimits(turnLimits(tideV2Definition)!));
     expect(() => openTurnLimits([{ turn_cap: 1 }], 65_536, 7)).toThrow("invalid turn_cap");
     expect(() => openTurnLimits([{ turn_cap: 21 }], 65_536, 7)).toThrow("invalid turn_cap");
     expect(() => openTurnLimits([{ turn_cap: 9 }], 65_536, 7)).not.toThrow();
@@ -192,7 +187,6 @@ describe("open turns: rules and bounds", () => {
     expect(packRecording(longest, checkTicks(MAX_OPEN_TURN_TICKS).map(tick => ({ tick, state_hash: "f".repeat(64) })), MAX_OPEN_TURN_TICKS).length * 1.5).toBeLessThan(MAX_PACKED_CHARS);
     expect(turnLimits({ simulation_version: 19, turn_limits: { a_ticks: MAX_OPEN_TURN_TICKS, b_ticks: MAX_OPEN_TURN_TICKS } })).toEqual({ a_ticks: MAX_OPEN_TURN_TICKS, b_ticks: MAX_OPEN_TURN_TICKS });
     expect(() => turnLimits({ simulation_version: 19, turn_limits: { a_ticks: 9000, b_ticks: MAX_OPEN_TURN_TICKS + 1 } })).toThrow("invalid turn_limits");
-    expect(() => turnLimits({ simulation_version: 13, turn_limits: { a_ticks: 9000, b_ticks: 9001 } })).toThrow("invalid turn_limits");
     expect(() => openTurnLimits([{}, {}, {}, {}], packedRecordingBytes(MAX_OPEN_TURN_TICKS), 7)).not.toThrow();
     // Under a ninth of the same JSON turn's bytes, the header allowance included.
     expect(packedRecordingBytes(3000) * 9).toBeLessThan(recordingBytes(await hashedJson({ ...bare(setB), duration_ticks: 3000, actions: Array.from({ length: 3000 }, (_, i) => actions[i % ticks]), replay_checks: checkTicks(3000).map(tick => ({ tick, state_hash: "f".repeat(64) })) }) as ChapterRecording));
@@ -233,7 +227,7 @@ describe("open turns: rules and bounds", () => {
     // A memory out of order.
     const broken = [turns[0], turns[2], turns[1], turns[3]];
     await expect(validate(await closing(setEnd as Rec, start, broken), start, broken)).rejects.toMatchObject({ code: "checkpoint_source_mismatch" });
-    // The published shape is refused on open rules.
+    // A checkpoint that nests its turns, as a pair does, is refused on open rules.
     const { turn_hashes: _hashes, ...published } = structuredClone(two.checkpoint); void _hashes;
     const twoTurns = await sealed({ ...published, schema_version: 7, a_recording_hash: two.turns[0].recording_hash, b_recording_hash: two.turns[1].recording_hash, proof: { checkpoint: start, a: two.turns[0], b: two.turns[1] } });
     await expect(checkpointV2(twoTurns, start as ChapterCheckpoint, two.turns[0] as ChapterRecording, two.turns[1] as ChapterRecording)).rejects.toMatchObject({ status: 400 });
@@ -244,7 +238,7 @@ describe("open turns: rules and bounds", () => {
 });
 
 describe("open turns: a first turn ended early", () => {
-  it("takes a first turn whose own part is not done on open turns only, and the next turn closes the stage over it", async () => {
+  it("takes a first turn whose own part is not done, and the next turn closes the stage over it", async () => {
     const start = initial();
     const early = await hashed({ ...structuredClone(setA as Rec), checkpoint_hash: start.checkpoint_hash, outcome: { ...(setA as Rec).outcome, source_ready: false } });
     const closingTurn = await later(setB, "p0", [early], true, start.checkpoint_hash);
@@ -252,9 +246,6 @@ describe("open turns: a first turn ended early", () => {
     const checkpoint = await closing(setEnd as Rec, start, turns);
     expect(openAccepted(early as ChapterRecording)).toBe(true);
     expect(await validate(checkpoint, start, turns)).toEqual(checkpoint);
-    // Older rules (13 and before) keep asking a first turn for its part.
-    expect(physicalAccepted({ ...early, simulation_version: 13 } as ChapterRecording)).toBe(false);
-    expect(physicalAccepted({ ...(setA as Rec), simulation_version: 13 } as ChapterRecording)).toBe(true);
     // A first turn still never finishes the stage.
     expect(openAccepted({ ...early, completed: true, outcome: { ...early.outcome, objective_complete: true } } as ChapterRecording)).toBe(false);
     // In a room: the early first turn is taken, and the friend's turn over it closes the stage.
@@ -430,16 +421,6 @@ describe("open turns: a friend room", () => {
     const made = await json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { ...adapter.key, idempotency_key: key() }));
     await failure(call("/v2/rooms/join", "POST", oldGuest, { invite_code: made.invite_code, supported_simulation_versions: [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] }), 422, "unsupported_simulation_version");
   });
-  it("keeps a published room's replies and stored room free of open turns fields", async () => {
-    const host = await account(); await grantFullJourney(host);
-    const made = await json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { ...turnOfTheTideV2.key, idempotency_key: key() }));
-    expect(made).not.toHaveProperty("open_turns");
-    await runInDurableObject(env.ROOMS_V2.getByName(made.room_id), (_, ctx) => {
-      const data = ctx.storage.sql.exec<{ data: string }>("SELECT data FROM room WHERE id=1").one().data;
-      expect(data).not.toContain("open_stage");
-    });
-    expect(chapter(turnOfTheTideV2.key).open_turns).toBeUndefined();
-  });
 });
 
 const stub = (room: RoomSnapshotV2) => env.ROOMS_V2.getByName(room.room_id);
@@ -541,11 +522,8 @@ describe("open turns: fingerprints, history and replays", () => {
     const two = await chain(1, one.checkpoint, 1), [slackFirst] = pips(one.checkpoint, first, second);
     current = (await send(current, slackFirst, two.turns[0])).room;
     expect(await rows()).toEqual({ wants: 0, copies: 0 });
-    // Only turns of this room, and only in an open turns room.
+    // Only turns of this room.
     await failure(call(path + "/want", "POST", first, { schema_version: 1, recording_hashes: ["0".repeat(64)] }), 422, "turn_not_in_room");
-    const host = await account(); await grantFullJourney(host);
-    const published = await json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { ...turnOfTheTideV2.key, idempotency_key: key() }));
-    await failure(call(`/v2/rooms/${published.room_id}/turn-copies/want`, "POST", host, { schema_version: 1, recording_hashes: hashes }), 409, "open_turns_only");
   });
   it("keeps a finished room's history: fingerprints in its attempt, offloaded and sent back, then a fork from its pair row", async () => {
     const { room: done, first, second, one } = await finished();
@@ -834,9 +812,9 @@ describe("carry-over turns", () => {
 
   it("plays open turns on 18 to 21 only, with schema 9 checkpoints and the hand-off fields", () => {
     const rules = Array.from({ length: 22 }, (_, n) => n);
-    expect([rules.filter(openTurns), rules.filter(openControls), rules.filter(tideRules), rules.filter(piecesRules), rules.filter(sharedBall)])
-      .toEqual([[18, 19, 20, 21], [12, 13, 18, 19, 20, 21], [10, 13, 19, 20], [20], [21]]);
-    expect(rules.filter(comfortRules)).toEqual([8, 9, 10, 12, 13, 18, 19, 20, 21]);
+    expect(rules.filter(openTurns)).toEqual([18, 19, 20, 21]);
+    expect([rules.filter(openControls), rules.filter(tideRules), rules.filter(piecesRules), rules.filter(sharedBall)].map(list => list.filter(n => n >= 18)))
+      .toEqual([[18, 19, 20, 21], [19, 20], [20], [21]]);
     expect(adapter.open_turns).toMatchObject({ branches: 7 });
     expect([OPEN_CHECKPOINT_SCHEMA, OPEN_CHECKPOINT_KEYS.at(-2)]).toEqual([9, "next_first_slot"]);
     expect(CARRY_RECORD_KEYS).toEqual(["handoff_tick", "start_hash", "handoff_hash"]);

@@ -5,8 +5,7 @@ extends "res://tests/test_relay_room_coordinator.gd"
 ## finished room stays finished.
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	await _gone_while_waiting()
 	await _not_gone()
 	await _rehearsal_keeps_hold()
@@ -44,7 +43,7 @@ func _rehearsal_keeps_hold() -> void:
 
 func _finished_room_stays_finished() -> void:
 	var boundary := Boundary.new()
-	var coordinator = await _open(boundary, _snapshot(HOST, 2, false, 5))
+	var coordinator = await _open(boundary, _snapshot(HOST, 2, 0, 5))
 	_check(coordinator.chapter_complete(), "The room is finished")
 	boundary.responses.append(_error(404, "room_not_found"))
 	_check(not await coordinator.refresh() and not coordinator.room_gone() and coordinator.chapter_complete(), "A finished room whose partner left stays finished, not closed")

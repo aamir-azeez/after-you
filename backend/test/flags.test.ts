@@ -4,14 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { FLAG_NAMES, FLAG_VARS, RETIRED_FLAGS, flags, flagOn, type FlagName, type FlagVar, type ServerVars } from "../src/flags";
 import { KEY_LABELS, KEY_SALT, MIN_SECRET_LENGTH, derivedKey, hmac, pollenSecret } from "../src/pollen/keys";
 import worker from "../src/index";
-import { routeV2 } from "../src/v2/routes";
-import { CHAPTERS, advertisedChapters } from "../src/v2/chapters";
-import { POLLEN_CLIENT, configJson, withConfig } from "./config";
-// Live's answers, with /v2/capabilities re-pinned for the solid hand controls' new chapter hashes (2026-11-20).
+import { CHAPTERS } from "../src/v2/chapters";
+import { configJson, withConfig } from "./config";
+// Live's answers as captured; only /health and /v1/app-status are compared now.
 import LIVE_ANSWERS from "./fixtures/live-answers-5601cb81.json";
-import { LEGACY_CHAPTERS } from "../src/v2/legacy-chapters";
-// The published chapters as older apps hold them, which room level 2 lists after the rows (legacy-chapters.ts).
-const current = <T extends { definition_hash: string }>(items: T[]): T[] => items.filter(item => !LEGACY_CHAPTERS.some(entry => entry.key.definition_hash === item.definition_hash));
 
 const ROWS = Object.entries(FLAG_VARS) as [FlagName, FlagVar][];
 const NAMES = ROWS.map(([, name]) => name);
@@ -51,7 +47,8 @@ describe("flags", () => {
   });
   it("reads every flag off for the test worker's env, which has no CONFIG", () => {
     expect(Object.hasOwn(env, "CONFIG"), "CONFIG is a deploy var, never a wrangler.jsonc one").toBe(false);
-    for (const [name] of ROWS) expect(flags[name](withConfig({ ...env })), name).toBe(false);
+    // Relay Isles@3's creation flag is the one test default (withConfig), so every other test room can be made.
+    for (const [name] of ROWS) expect(flags[name](withConfig({ ...env })), name).toBe(name === "relayIslesV3Chapter");
   });
   it("ignores a name CONFIG lists that this code does not know, as an older Worker would after a rollback", () => {
     const vars: ServerVars = { CONFIG: JSON.stringify({ features: ["POLLEN_EARN", "SOME_LATER_FLAG", ...RETIRED_FLAGS] }) };
@@ -86,12 +83,10 @@ describe("retired flags", () => {
       "LONG_WAY_HOME_V3_CHAPTER_ENABLED", "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "CONSERVATORY_V2_CHAPTER_ENABLED", "HIGH_AND_LOW_V2_CHAPTER_ENABLED", "THE_WISHING_WELL_V2_CHAPTER_ENABLED", "FIRST_STEPS_V2_CHAPTER_ENABLED",
       "ROLLING_HOME_V2_CHAPTER_ENABLED", "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", "THE_FALLS_CHAPTER_ENABLED", "FOG_MARSH_CHAPTER_ENABLED", "RELAY_ISLES_V3_CHAPTER_ENABLED", "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED"]);
   });
-  it("leaves every published chapter creatable with no flag", () => {
-    // The unreleased open-controls versions (test/open-controls.test.ts) keep their own flags until they ship.
-    const UNRELEASED = ["LONG_WAY_HOME_V3_CHAPTER_ENABLED", "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "CONSERVATORY_V2_CHAPTER_ENABLED", "HIGH_AND_LOW_V2_CHAPTER_ENABLED", "THE_WISHING_WELL_V2_CHAPTER_ENABLED", "FIRST_STEPS_V2_CHAPTER_ENABLED",
+  it("gates every kept chapter behind its own creation flag", () => {
+    const FLAGS = ["LONG_WAY_HOME_V3_CHAPTER_ENABLED", "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "CONSERVATORY_V2_CHAPTER_ENABLED", "HIGH_AND_LOW_V2_CHAPTER_ENABLED", "THE_WISHING_WELL_V2_CHAPTER_ENABLED", "FIRST_STEPS_V2_CHAPTER_ENABLED",
       "ROLLING_HOME_V2_CHAPTER_ENABLED", "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", "THE_FALLS_CHAPTER_ENABLED", "FOG_MARSH_CHAPTER_ENABLED", "RELAY_ISLES_V3_CHAPTER_ENABLED", "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED"];
-    expect(CHAPTERS.filter(row => row.flag !== "").map(row => row.flag)).toEqual(UNRELEASED);
-    for (const row of CHAPTERS) if (!UNRELEASED.includes(row.flag)) expect(row.flag, row.adapter.key.level_id).toBe("");
+    expect(CHAPTERS.map(row => row.flag)).toEqual(FLAGS);
   });
 });
 
@@ -133,31 +128,13 @@ describe("POLLEN_SECRET key derivation", () => {
   });
 });
 
-const ASKING = ["X-AfterYou-History", "X-AfterYou-Poll-Redo", "X-AfterYou-Turn-Tries", "X-AfterYou-End-Reactions", "X-AfterYou-Run-Reactions", "X-AfterYou-Hard-Mode",
-  "X-AfterYou-Live", "X-AfterYou-Platform-Games", "X-AfterYou-Display-Names", "X-AfterYou-Pollen", "X-AfterYou-Looks", "X-AfterYou-Leaderboards"];
 /** Live's settings as CONFIG (the retired names left out) beside the same synthetic secrets the capture used. */
 const LIVE_ENV = () => withConfig({ ...env, features: LIVE_KEPT, min_client_version: { app_store: "0.0.0", github: "0.7.0", play: "0.7.0" },
   PLAY_GAMES_CLIENT_SECRET: "synthetic-client-secret", POLLEN_SECRET: "synthetic-pollen-secret-for-tests-only-0001" }) as unknown as Env;
-const sha = async (text: string) => "sha256:" + hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 
-/** Capability fields added on purpose after the capture, taken out so every other byte is still compared. */
-const ADDED_SINCE_CAPTURE = ["pollen_offered_tag"];
-function sinceCapture(text: string): string {
-  const value = JSON.parse(text) as Record<string, unknown>;
-  if (!ADDED_SINCE_CAPTURE.some(field => Object.hasOwn(value, field))) return text;
-  for (const field of ADDED_SINCE_CAPTURE) delete value[field];
-  return JSON.stringify(value);
-}
-/** The worker's answers to every capabilities client, /health and /v1/app-status, capabilities as hashes. Capabilities come from an app new enough for Pollen replies (pollen/routes.ts), as live answered every app then. */
+/** The worker's answers to /health and /v1/app-status. */
 async function liveAnswers(vars: Env): Promise<Record<string, string>> {
   const answers: Record<string, string> = {};
-  for (const level of [{}, { "X-AfterYou-Room-Level": "2" }] as Record<string, string>[]) {
-    const tag = Object.keys(level).length ? "L2" : "L1";
-    const combos: [string, Record<string, string>][] = [[`${tag}:none`, level], ...ASKING.map((header): [string, Record<string, string>] => [`${tag}:${header}`, { ...level, [header]: "1" }]),
-      [`${tag}:all`, { ...level, ...Object.fromEntries(ASKING.map(header => [header, "1"])) }]];
-    for (const [key, headers] of combos)
-      answers["capabilities " + key] = await sha(sinceCapture(await (await routeV2(new Request("https://after-you.test/v2/capabilities", { headers: { ...headers, ...POLLEN_CLIENT } }), "/v2/capabilities", "c".repeat(22), vars)).text()));
-  }
   answers.health = await (await worker.fetch(new Request("https://after-you.test/health"), vars)).text();
   for (const client of [undefined, "0.6.9 play", "0.7.0 play", "0.6.9 github", "0.7.0 github", "0.0.0 app_store", "0.0.1 dev", "bad"]) {
     const response = await worker.fetch(new Request("https://after-you.test/v1/app-status", { headers: { "CF-Connecting-IP": "198.18.9.9", ...(client ? { "X-AfterYou-Client": client } : {}) } }), vars);
@@ -167,10 +144,9 @@ async function liveAnswers(vars: Env): Promise<Record<string, string>> {
 }
 describe("live answers", () => {
   // LIVE_ANSWERS is the worker's own output on main 5601cb81 with live's 16 vars (FEATURES with all 38 names).
-  it("answers /v2/capabilities, /health and /v1/app-status byte for byte as live did before the flags retired", async () => {
-    const vars = LIVE_ENV();
-    expect(await liveAnswers(vars)).toEqual(LIVE_ANSWERS);
-    // Every published chapter is advertised, as live's flags had it; the unreleased ones are not.
-    expect(current(advertisedChapters(vars, 2)).length).toBe(CHAPTERS.filter(row => row.flag === "").length);
+  it("answers /health and /v1/app-status byte for byte as live did before the flags retired", async () => {
+    // The capture's capabilities hashes list chapters that no longer exist; chapter-flags.test.ts covers the advertised list.
+    const kept = Object.fromEntries(Object.entries(LIVE_ANSWERS as Record<string, string>).filter(([name]) => !name.startsWith("capabilities ")));
+    expect(await liveAnswers(LIVE_ENV())).toEqual(kept);
   });
 });

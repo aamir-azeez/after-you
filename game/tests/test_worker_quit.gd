@@ -6,16 +6,15 @@ extends SceneTree
 ## real quit then tears down with workers still running and must exit cleanly,
 ## with no "Thread object is being destroyed without its completion".
 ## A worker a coroutine awaits (worker_reaper.run) belongs to the reaper from
-## its start: a room coordinator dropped while its Lighthouse proof runs (a
-## room closing at quit) leaves the proof running with the reaper, never
-## destroyed with the dropped coroutine. That proof is held to always outlast
-## quit; a destroyed one crashed the exit (0xC0000005), so the exit code is
-## the check.
+## its start: an owner dropped while its worker runs (a room closing at quit)
+## leaves the worker running with the reaper, never destroyed with the dropped
+## coroutine. That worker is held to always outlast quit; a destroyed one
+## crashed the exit (0xC0000005), so the exit code is the check.
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Preview = preload("res://relay_preview.gd")
-const RelaySimulation = preload("res://core/v2/simulation_v2.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Solo = preload("res://services/solo_replay_collection.gd")
@@ -26,11 +25,13 @@ var checks := 0
 var failures := 0
 var directory := ""
 
-## A room coordinator whose proof ahead always outlasts quit, then proves.
-class SlowProofRoom extends "res://services/relay_room_coordinator.gd":
-	static func _prove_checkpoint(engine: Script, level: Dictionary, checkpoint: Dictionary) -> bool:
+## An owner whose awaited worker always outlasts quit.
+class SlowOwner extends RefCounted:
+	func run() -> void:
+		await Reaper.run(Callable(SlowOwner, "_slow_work"))
+	static func _slow_work() -> bool:
 		OS.delay_msec(2500)
-		return engine.verify_checkpoint(level, checkpoint).get("valid", false)
+		return true
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -46,9 +47,6 @@ func _run() -> void:
 	root.remove_child(left)
 	left.free()
 	_check(Reaper.holds(left_thread), "A screen leaving mid-setup hands its running worker to the reaper")
-	# Another such screen stays in the tree and leaves during the real quit.
-	var app := await _screen_setting_up("stays")
-	var held: Thread = app._prefetch_thread
 	# Solo replays on Main with its verifier waiting for more sources.
 	var main := Main.new()
 	main.saves = Storage.new(directory + "/save.json")
@@ -64,12 +62,10 @@ func _run() -> void:
 	_check(main.replays_flow.solo_replays._worker != null and main.replays_flow.solo_replays._worker.is_started(), "The Solo scan's verifier was started and is not joined yet")
 	var reaper: Node = root.get_node_or_null(Reaper.NODE_NAME)
 	_check(reaper != null and reaper.is_inside_tree(), "Starting a worker set the reaper up in the tree before quit")
-	# A room coordinator proving a late-joined Lighthouse room ahead awaits its
-	# worker in a coroutine; the room closes (the coordinator is dropped)
-	# while the proof runs.
-	var coordinator: RefCounted = SlowProofRoom.new(Callable(), Callable(), Callable(), Callable())
-	coordinator._prove_room_ahead({"ok": true, "data": _late_room()})
-	coordinator = null
+	# An owner awaiting its worker in a coroutine is dropped while the worker runs.
+	var slow := SlowOwner.new()
+	slow.run()
+	slow = null
 	_check(await Reaper.run(Callable(get_script(), "_sum").bind(2, 3)) == 5, "An awaited worker hands its result back to a caller still there")
 	# A cloud save join (a lambda over its own copies) still running when the
 	# app closes mid-sync. As a bare pool task it crashed every such exit.
@@ -79,6 +75,10 @@ func _run() -> void:
 		OS.delay_msec(2500)
 		return copy)
 	_check(Reaper.pending_count() == pending + 1, "A cloud save worker belongs to the reaper from its start")
+	# Another such screen stays in the tree and leaves during the real quit. It
+	# starts last, so its setup is still running when the checks above are done.
+	var app := await _screen_setting_up("stays")
+	var held: Thread = app._prefetch_thread
 	await process_frame
 	_check(held.is_alive(), "A next-turn setup is still running at quit")
 	print("WORKER QUIT: %d checks, %d failures" % [checks, failures])
@@ -95,7 +95,7 @@ func _screen_setting_up(name: String) -> Node:
 	app.set_physics_process(false)
 	await process_frame
 	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture("v2/relay-a")): app.advance_input(input)
+	for input: Dictionary in Registry.simulation_script(Registry.RELAY).expand_recording_inputs(ChapterChain.read(Registry.RELAY).pairs[0].turns[0]): app.advance_input(input)
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 	for frame in range(30):
@@ -113,12 +113,6 @@ func _screen_setting_up(name: String) -> Node:
 static func _sum(first: int, second: int) -> int:
 	return first + second
 
-## A stage-five Lighthouse room as a late joiner first reads it.
-func _late_room() -> Dictionary:
-	var chain := _fixture("lighthouse/v2-chain")
-	var known := Registry.descriptor(Registry.LIGHTHOUSE_V2)
-	return {"level_id": known.level_id, "level_version": known.level_version, "definition_hash": known.definition_hash, "checkpoint": chain.checkpoints[5]}
-
 static func _slow_build(job: Dictionary) -> Dictionary:
 	OS.delay_msec(1500)
 	return Journey.build_live(job)
@@ -130,8 +124,10 @@ func _seed_relay() -> Dictionary:
 	var validator := Journey.new(path, null, Registry.RELAY)
 	for rules: Variant in Registry.supported_rules(Registry.RELAY):
 		var pairs: Array = []
-		for stage: Dictionary in level.stages:
-			pairs.append({"a": _fixture("v2/" + str(stage.id) + "-a"), "b": _fixture("v2/" + str(stage.id) + "-b")})
+		for recorded: Dictionary in ChapterChain.read(Registry.RELAY).pairs:
+			var pair := {"a": recorded.a, "b": recorded.b}
+			if recorded.turns.size() > 2: pair["passes"] = recorded.turns.slice(1, recorded.turns.size() - 1)
+			pairs.append(pair)
 		var state := {"schema_version": level.schema_version, "simulation_version": int(rules), "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "pairs": pairs, "a": {}, "draft": {}}
 		if validator._validate_state(state).get("valid", false):
 			var envelope := Storage.defaults()
@@ -143,12 +139,6 @@ func _seed_relay() -> Dictionary:
 			break
 	_check(FileAccess.file_exists(path), "A complete Relay journal is seeded")
 	return {Registry.RELAY: path}
-
-func _fixture(name: String) -> Dictionary:
-	var path := "res://tests/fixtures/" + name + ".json"
-	if not FileAccess.file_exists(path): return {}
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return value if value is Dictionary else {}
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1

@@ -39,6 +39,7 @@ const MAYA := "bbbbbbbbbbbbbbbbbbbbbb"
 const SAM := "cccccccccccccccccccccc"
 const RANDO := "dddddddddddddddddddddd"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
+const WELL := "the-wishing-well@2"
 const BASE := "https://example.test"
 
 var checks := 0
@@ -570,7 +571,7 @@ func _friends() -> void:
 
 func _hub_menu() -> void:
 	var inbox := Inbox.new()
-	var key := Registry.WISHING_WELL
+	var key := WELL
 	inbox.rooms = [{"api_version": 2, "room_id": ROOM, "chapter_key": key, "chapter_title": str(Registry.descriptor(key).title), "member_ids": [ME, RANDO], "status": "completed",
 		"revision": 9, "remote_activity_sequence": 0, "activity_at": 0, "family": "relay"}]
 	var hub: CanvasLayer = Hub.new()
@@ -607,9 +608,9 @@ func _hub_menu() -> void:
 # --- Hard mode -----------------------------------------------------------------
 
 func _hard_names() -> void:
-	var run := HardMode.run_record(Registry.WISHING_WELL, HardMode.TOGETHER, HardMode.FAILED, "failed_turn", "friend", 1, "a", [], {}, "a friend", ROOM, MAYA)
+	var run := HardMode.run_record(WELL, HardMode.TOGETHER, HardMode.FAILED, "failed_turn", "friend", 1, "a", [], {}, "a friend", ROOM, MAYA)
 	_check(run.get("friend_id") == MAYA and HardMode.valid_run(run), "A kept run keeps its friend's id")
-	_check(HardMode.valid_run(HardMode.run_record(Registry.WISHING_WELL, HardMode.SOLO, HardMode.FAILED, "failed_turn", "you", 0, "a", [], {})), "A solo run has none and is still valid")
+	_check(HardMode.valid_run(HardMode.run_record(WELL, HardMode.SOLO, HardMode.FAILED, "failed_turn", "you", 0, "a", [], {})), "A solo run has none and is still valid")
 	var broken := run.duplicate(true)
 	broken.friend_id = "friend-" + MAYA
 	_check(not HardMode.valid_run(broken), "A friend id that is not a player id is refused")

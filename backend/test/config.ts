@@ -1,6 +1,7 @@
 import { FLAG_NAMES, RETIRED_FLAGS } from "../src/flags";
 import { parseConfig } from "../src/config";
 import { CLIENT_HEADER } from "../src/app-status";
+import { RELAY_FLAG } from "./relay-chain-key";
 import { POLLEN_REPLY_MIN_VERSION, POLLEN_SHOP_MIN_VERSION } from "../src/pollen/routes";
 
 /** The client header of the oldest app that gets every Pollen part: reply fields (pollenReplyClient) and the shop (pollenShopClient). */
@@ -36,9 +37,11 @@ export function configJson(settings: ConfigSettings, options: { raw?: boolean } 
  * `NAME: "true"` (any other value is off), so overrides spread as before: `withConfig({ ...env, ...ON, NAME: "false" })`.
  * CONFIG keys (features, min_client_version, friend_aliases, revenuecat, test_codes, cosmetics_released, cosmetics_featured, feature_min_version) are taken as they are.
  * A retired flag name, or a var that moved into CONFIG or APP, is refused, so no test sets something nothing reads.
+ * The test chapter's creation flag (RELAY_FLAG, Relay Isles@3) is on unless a test names it, so a test that only needs a room
+ * does not repeat it; `RELAY_ISLES_V3_CHAPTER_ENABLED: "false"` switches it off, and every other chapter's flag stays off until named.
  */
 export function withConfig<T extends object>(vars: T): T & { CONFIG: string } {
-  const out: Record<string, unknown> = {}, settings: ConfigSettings = {}, on = new Set<string>();
+  const out: Record<string, unknown> = {}, settings: ConfigSettings = {}, on = new Set<string>([RELAY_FLAG]);
   for (const [key, value] of Object.entries(vars)) {
     if (key === "CONFIG") throw new Error("withConfig: the vars already hold CONFIG");
     if ((RETIRED_FLAGS as readonly string[]).includes(key)) throw new Error(`withConfig: ${key} is retired; its behaviour is always on`);

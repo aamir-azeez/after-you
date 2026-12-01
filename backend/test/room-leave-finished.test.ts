@@ -5,14 +5,10 @@ import { encode } from "jpeg-js";
 import worker from "../src/index";
 import { LEVEL_IDS, digest, type Outcome, type Recording, type RoomSnapshot } from "../src/protocol";
 import { TERMS_VERSION } from "../src/public-policy";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+import { withConfig } from "./config";
 import type { MutationV2, RoomSnapshotV2, RoomV2 } from "../src/v2/room";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 import { noteHistorySupport, writeAttempt, type AttemptRecord } from "../src/v2/history";
 import { acknowledgeAttempt, offloadedCount } from "../src/v2/history-room";
 import { initializeHistory } from "../src/v2/storage-schema";
@@ -20,10 +16,11 @@ import { initializeHistory } from "../src/v2/storage-schema";
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Inbox = { schema_version: 1; rooms: { room_id: string; status: string; api_version: number; partner_left?: boolean }[] };
 const key = () => crypto.randomUUID();
+const [{ a: firstA, b: firstB }, { a: secondA, b: secondB }] = RELAY_STAGES;
 const LEAVE = { schema_version: 1, leave_finished: true };
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113." + (++address % 250),
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}), ...headers },
@@ -39,7 +36,7 @@ const LEFT = { "X-AfterYou-Room-Leave": "1" };
 const LOOKUP = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
 const leave = (version: 1 | 2, roomId: string, account: Account, body: unknown = LEAVE) => call(`/v${version}/rooms/${roomId}/leave`, "POST", account, body);
 
-const create2 = (host: Account, idempotency_key: string) => call("/v2/rooms", "POST", host, { idempotency_key, level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+const create2 = (host: Account, idempotency_key: string) => call("/v2/rooms", "POST", host, { idempotency_key, ...RELAY_KEY });
 async function relayRoom(host: Account, idempotency_key = key()): Promise<RoomSnapshotV2> {
   const result = await create2(host, idempotency_key);
   expect(result.status).toBe(200); return result.json<RoomSnapshotV2>();
@@ -49,13 +46,15 @@ async function submit(room: RoomSnapshotV2, account: Account, recording: unknown
     { base_revision: room.revision, branch: room.branch, idempotency_key: key(), recording, ...(checkpoint === undefined ? {} : { checkpoint }) });
   expect(result.status).toBe(200); return (await result.json<MutationV2>()).room;
 }
-/** A finished Relay room: the host plays t0-0-a and t0-1-b, the guest t0-0-b and t0-1-a. */
+/** A finished Relay room: the host plays t0-0-a and t0-1-a, the guest t0-0-b and t0-1-b (p0 is the host). */
 async function finishedRelay(createKey = key()) {
   const host = await create(), guest = await create(), made = await relayRoom(host, createKey);
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: made.invite_code }); expect(joined.status).toBe(200);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: made.invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
   let room = await joined.json<RoomSnapshotV2>();
-  room = await submit(room, host, firstA); room = await submit(room, guest, firstB, middle);
-  room = await submit(room, guest, secondA); room = await submit(room, host, secondB, final);
+  for (const stage of RELAY_STAGES) {
+    room = await submit(room, stage.a.player_slot === "p0" ? host : guest, stage.a);
+    room = await submit(room, stage.b.player_slot === "p0" ? host : guest, stage.b, stage.checkpoint);
+  }
   expect(room.active_role).toBe("complete");
   return { host, guest, room, stub: env.ROOMS_V2.getByName(room.room_id) };
 }
@@ -67,7 +66,7 @@ async function photo(stub: DurableObjectStub<import("../src/v2/room").RoomV2>, o
   value(await stub.updatePhoto(owner.player_id, turn, { idempotency_key: key(), recording_hash: recordingHash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 }));
   return { recording_hash: recordingHash, photo_revision: 1, sha256 };
 }
-const reaction = (a: { recording_hash: string }, b: { recording_hash: string }, choice = "love") =>
+const reaction = (a: Record<string, any>, b: Record<string, any>, choice = "love") =>
   ({ idempotency_key: key(), a_hash: a.recording_hash, b_hash: b.recording_hash, expected_reaction_revision: 0, reaction: choice });
 
 afterEach(async () => { await reset(); });
@@ -310,22 +309,22 @@ describe("leaving a finished room", () => {
     await evictDurableObject(stub);
     await runInDurableObject(stub, async (instance: RoomV2, ctx) => {
       const sql = ctx.storage.sql, exec = sql.exec.bind(sql);
-      const seen: { query: string }[] = [];
-      Object.defineProperty(sql, "exec", { configurable: true, value: (query: string, ...bindings: unknown[]) => { seen.push({ query }); return exec(query, ...bindings); } });
+      const seen: { query: string; table?: unknown }[] = [];
+      Object.defineProperty(sql, "exec", { configurable: true, value: (query: string, ...bindings: unknown[]) => { seen.push({ query, table: bindings[0] }); return exec(query, ...bindings); } });
       // Only this branch's queries; the campaign boundary keeps its own existing schema reads.
-      const departure = (query: string) => query === LOOKUP || query.includes("room_departures");
+      const departure = (entry: { query: string; table?: unknown }) => (entry.query === LOOKUP && entry.table === "room_departures") || entry.query.includes("room_departures");
       const poll = async () => { seen.length = 0; value(await instance.snapshot(host.player_id)); value(await instance.lobbySnapshot(host.player_id)); expect(await instance.memberRoomState(host.player_id)).toBe("finished"); };
       await poll();
-      expect(seen.filter(entry => departure(entry.query)).map(entry => entry.query)).toEqual([LOOKUP]);
+      expect(seen.filter(departure).map(entry => entry.query)).toEqual([LOOKUP]);
       for (let round = 0; round < 3; round++) {
         await poll();
         // Every query a warm poll runs is one it ran before this branch, so it reads the same rows.
-        expect(seen.filter(entry => departure(entry.query))).toEqual([]);
+        expect(seen.filter(departure)).toEqual([]);
       }
       // Once someone has left, a poll reads the departure rows and never the schema again.
       value(await instance.leaveFinished(guest.player_id));
       await poll();
-      expect(seen.filter(entry => departure(entry.query)).every(entry => entry.query.includes("room_departures"))).toBe(true);
+      expect(seen.filter(departure).every(entry => entry.query.includes("room_departures"))).toBe(true);
       delete (sql as unknown as Record<string, unknown>).exec;
     });
     expect(room.room_id).toBeTruthy();

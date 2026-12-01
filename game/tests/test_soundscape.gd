@@ -265,7 +265,7 @@ func _check_muted() -> void:
 
 func _sequence(seed_value: int, stage: String) -> Array:
 	var probe := _tuned(seed_value)
-	probe.begin_turn("the-wishing-well@1", stage)
+	probe.begin_turn("the-wishing-well@2", stage)
 	var keys: Array = Soundscape.CUE_RANGES.keys()
 	var trace: Array = []
 	for i in range(30):
@@ -300,7 +300,7 @@ func _check_directional() -> void:
 	var turn := [["seed_thrown", "a|seed_thrown"], ["seed_caught", "b|seed_caught"], ["lever_pulled", "lever:west|lever:west"], ["island_bloomed", ""]]
 	var heard := {}
 	for probe: Tuned in [placed, plain]:
-		probe.begin_turn("the-wishing-well@1", "go-on-ahead")
+		probe.begin_turn("the-wishing-well@2", "go-on-ahead")
 		var cues: Array = []
 		for event: Array in turn:
 			probe.consume_turn_events([event[0]], [event[1]], false)
@@ -350,7 +350,7 @@ func _turn_script() -> Array:
 
 ## Plays a turn and returns each sound's pitch and gain. Sounds before
 ## `muted_until` play muted and are left out of the trace.
-func _turn_trace(probe: Tuned, plan: Array, muted_until: int, chapter: String = "relay-isles@2", stage: String = "relay") -> Array:
+func _turn_trace(probe: Tuned, plan: Array, muted_until: int, chapter: String = "relay-isles@3", stage: String = "relay") -> Array:
 	probe.begin_turn(chapter, stage)
 	var trace: Array = []
 	for index in range(plan.size()):
@@ -378,7 +378,7 @@ func _check_retry() -> void:
 	var probe := _tuned(61)
 	var first := _turn_trace(probe, _turn_script(), -1)
 	var again := _tuned(61)
-	again.begin_turn("relay-isles@2", "relay")
+	again.begin_turn("relay-isles@3", "relay")
 	for item: Array in _turn_script().slice(0, 6):
 		if item[0] == "step": again.play_footstep(item[1])
 	var retry := _turn_trace(again, _turn_script(), -1)
@@ -389,7 +389,7 @@ func _check_retry() -> void:
 	later.insert(4, ["step", "p1", "b"])
 	var delayed := _turn_trace(_tuned(62), later, -1)
 	_check(_cue_pitches(first, "seed_thrown") == _cue_pitches(delayed, "seed_thrown") and _cue_pitches(first, "seed_caught") == _cue_pitches(delayed, "seed_caught"), "A throw that happens later in a retry keeps its pitch")
-	_check(_turn_trace(_tuned(63), _turn_script(), -1, "relay-isles@2", "garden") != first, "Another stage gives the same events other pitches")
+	_check(_turn_trace(_tuned(63), _turn_script(), -1, "relay-isles@3", "garden") != first, "Another stage gives the same events other pitches")
 
 func _check_memory_matches_live() -> void:
 	# Turn A: the first spirit (slot p0) walks, opens the bridge and throws twice.
@@ -413,7 +413,7 @@ func _check_memory_matches_live() -> void:
 
 func _check_turn_constraints() -> void:
 	var probe := _tuned(81)
-	probe.begin_turn("first-steps@1", "a-place-to-grow")
+	probe.begin_turn("first-steps@2", "a-place-to-grow")
 	var previous := {}
 	var repeated := false
 	var miss_high := -100.0
@@ -441,7 +441,7 @@ func _check_turn_reunions() -> void:
 	var notes: Array = []
 	for copy in range(2):
 		var probe := _tuned(91 + copy)
-		probe.begin_turn("relay-isles@2", "relay")
+		probe.begin_turn("relay-isles@3", "relay")
 		var trace: Array = []
 		for i in range(12):
 			probe.play_reunion()
@@ -452,7 +452,7 @@ func _check_turn_reunions() -> void:
 	for i in range(1, notes[0].size()): varied = varied and absf(_semitones(notes[0][i]) - _semitones(notes[0][i - 1])) >= Soundscape.REUNION_MIN_MOVE - 0.0001
 	_check(notes[0] == notes[1] and varied, "In a chapter the n-th meetup always plays the same pitch, well away from the last one")
 	var home := _tuned(93)
-	home.begin_turn("relay-isles@2", "relay")
+	home.begin_turn("relay-isles@3", "relay")
 	home.clear_turn()
 	var heard: Array = []
 	for i in range(40):
@@ -566,7 +566,7 @@ func _check_calls() -> void:
 	probe._call_timer.stop()
 	probe._sync_loops()
 	_check(probe.calling == "birds" and not probe._call_timer.is_stopped(), "The world check arms a set of calls whose timer stopped")
-	probe.begin_turn("relay-isles@2", "relay")
+	probe.begin_turn("relay-isles@3", "relay")
 	_check(probe.calling.is_empty() and probe._call_timer.is_stopped(), "A chapter without birds stops them")
 	probe.clear_turn()
 	_check(probe.calling == "birds" and not probe._call_timer.is_stopped(), "Back on Home the birds wait to sing again")
@@ -610,8 +610,8 @@ func _check_long_voice_and_cap() -> void:
 	var capped := _tuned(71)
 	var free := _tuned(71)
 	capped.max_cues_per_frame = Soundscape.MAX_CUES_PER_FRAME
-	capped.begin_turn("relay-isles@2", "relay")
-	free.begin_turn("relay-isles@2", "relay")
+	capped.begin_turn("relay-isles@3", "relay")
+	free.begin_turn("relay-isles@3", "relay")
 	var burst: Array = []
 	for key: String in SoundCues.CUES:
 		if burst.size() < Soundscape.MAX_CUES_PER_FRAME + 4 and SoundCues.CUES[key].get("voice", "") != "long": burst.append(key)
@@ -641,7 +641,7 @@ func _check_long_voice_and_cap() -> void:
 	free.queue_free()
 
 ## Turn of the Tide's busiest pinned ticks (tests/fixtures/golden/sound_trace.json,
-## turn-of-the-tide@2): six, seven and ten cues in one tick, more than the cue
+## turn-of-the-tide@3): six, seven and ten cues in one tick, more than the cue
 ## voices. Every kind of cue still sounds once, the water and the valve always,
 ## each at exactly the pitch and gain its identity gives it, the same in any
 ## fresh soundscape (live, memory, retry or replay).
@@ -666,7 +666,7 @@ func _check_busy_ticks() -> void:
 			sources.append(cue[1] if str(cue[1]).contains("|") else cue[1] + "|" + cue[1])
 		# What each cue's identity gives it, one cue per frame so nothing is capped.
 		var free := _tuned(91)
-		free.begin_turn("turn-of-the-tide@2", "set-the-tide")
+		free.begin_turn("turn-of-the-tide@3", "set-the-tide")
 		var owed := {}
 		for index in range(keys.size()):
 			free.consume_turn_events([keys[index]], [sources[index]], true)
@@ -678,7 +678,7 @@ func _check_busy_ticks() -> void:
 		for run in range(2):
 			var capped := _tuned(92 + run)
 			capped.max_cues_per_frame = Soundscape.MAX_CUES_PER_FRAME
-			capped.begin_turn("turn-of-the-tide@2", "set-the-tide")
+			capped.begin_turn("turn-of-the-tide@3", "set-the-tide")
 			capped.consume_turn_events(keys, sources, run == 0)
 			var sounding: Array = []
 			for voice: AudioStreamPlayer in capped.voices + [capped.long_voice]:
@@ -718,7 +718,7 @@ func _check_loops() -> void:
 	root.add_child(world)
 	probe.listen_to(world, "home")
 	_check(probe.calling == "birds" and not probe._call_timer.is_stopped() and _all_loops_silent(probe), "Home sings its bird calls while its world is on screen, on no bed or loop voice")
-	probe.begin_turn("turn-of-the-tide@1", "set-the-tide")
+	probe.begin_turn("turn-of-the-tide@3", "set-the-tide")
 	await create_timer(0.2).timeout
 	_check(_loop_playing(probe, "water_near") and probe.calling == "shore" and not probe._call_timer.is_stopped(), "A chapter swaps the birds for its own water and its shore")
 	world.mechanism_moving.emit("bucket", "bucket", -1)
@@ -840,7 +840,7 @@ func _check_fixed_cues() -> void:
 	var heard: Array = [[], []]
 	for index in range(2):
 		var probe: Tuned = [plain, busy][index]
-		probe.begin_turn("turn-of-the-tide@2", "slack-water")
+		probe.begin_turn("turn-of-the-tide@3", "slack-water")
 		for event: String in ["water_rise", "bridge_opened", "water_rise", "bridge_closed"]:
 			if probe == busy:
 				# A keepsake beat and screen sounds on the turn's own clips, and water.
@@ -1066,7 +1066,7 @@ func _check_covered() -> void:
 	var world := FakeWorld.new()
 	root.add_child(world)
 	probe.listen_to(world, "home")
-	probe.begin_turn("turn-of-the-tide@1", "set-the-tide")
+	probe.begin_turn("turn-of-the-tide@3", "set-the-tide")
 	await create_timer(0.2).timeout
 	probe.consume_turn_events(["water_rise"], ["b|water_rise"], false)
 	var sounding: AudioStreamPlayer = _last_cue(probe)

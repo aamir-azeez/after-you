@@ -1,9 +1,10 @@
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import worker from "../src/index";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY } from "./relay-chain";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import { withConfig } from "./config";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 
 export type Account = { player_id: string; device_token: string; recovery_code: string };
 export const HISTORY = { "X-AfterYou-History": "1" };
@@ -20,9 +21,9 @@ export async function call(path: string, method = "GET", account?: Account, body
 export async function account(): Promise<Account> { const result = await call("/v1/identity", "POST", undefined, {}); expect(result.status).toBe(201); return result.json<Account>(); }
 export async function relayPair(): Promise<{ host: Account; guest: Account; room: RoomSnapshotV2 }> {
   const host = await account(), guest = await account();
-  const created = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const created = await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY });
   expect(created.status).toBe(200);
   const invite = (await created.json<RoomSnapshotV2>()).invite_code;
-  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: invite }); expect(joined.status).toBe(200);
+  const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: invite, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
   return { host, guest, room: await joined.json<RoomSnapshotV2>() };
 }

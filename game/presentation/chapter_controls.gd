@@ -116,19 +116,6 @@ func show_play() -> void:
 	pause_button.visible = true
 	Actions.apply(finish_button, "finish")
 
-func show_moment(action_id: String) -> void:
-	# The solved world stays visible until the player chooses to move on.
-	show_play()
-	hide_memory_wait()
-	hide_watching()
-	stick.release()
-	stick.visible = false
-	action_button.visible = false
-	pause_button.visible = false
-	finish_button.visible = true
-	finish_button.disabled = false
-	Actions.apply(finish_button, action_id)
-
 func update_state(title: String, remaining: float, state: Dictionary, interactive: bool) -> void:
 	chapter_label.text = title
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))

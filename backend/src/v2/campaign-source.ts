@@ -1,4 +1,5 @@
 import { ApiError, canonicalJson, HASH_PATTERN, ID_PATTERN, isObject, fail, ok, type Outcome } from "../protocol";
+import { OPEN_CHECKPOINT_SCHEMA } from "./open-turns";
 import { chapter, sameChapter } from "./chapters";
 import { boundedCampaign, type CampaignDefinitionResolver } from "./campaign-protocol";
 import { CAMPAIGN_TABLES, campaignStoragePresent, validateCampaignStorage, type StoredCampaignAnchorV2, type StoredCampaignMemberV2 } from "./campaign-storage";
@@ -68,7 +69,7 @@ export function campaignRoomHint(storage: DurableObjectStorage): { campaign_room
 function gameplayAuthority(value: unknown): asserts value is Record<string, unknown> | null {
   if (value === null || same(value, { deleted: true })) return;
   need(isObject(value));
-  const s = exact(value, ["schema_version", "room_id", "revision", "branch", "stage_index", "level_id", "level_version", "definition_hash", "host_id", "guest_id", "checkpoint", "a_turn_id", "completed_pair_ids", "invite_code", "invite_expires_at", "created_at", "updated_at", ...(Object.hasOwn(value, "simulation_version") ? ["simulation_version"] : [])]);
+  const s = exact(value, ["schema_version", "room_id", "revision", "branch", "stage_index", "level_id", "level_version", "definition_hash", "host_id", "guest_id", "checkpoint", "a_turn_id", "completed_pair_ids", "invite_code", "invite_expires_at", "created_at", "updated_at", ...(Object.hasOwn(value, "simulation_version") ? ["simulation_version"] : []), ...(Object.hasOwn(value, "open_stage") ? ["open_stage"] : [])]);
   need(s.schema_version === 2); integer(s.revision); integer(s.branch, 31);
   for (const key of ["room_id", "host_id"]) text(s[key]);
   need(s.guest_id === null || typeof s.guest_id === "string" && ID_PATTERN.test(s.guest_id)); need(s.host_id !== s.guest_id);
@@ -84,10 +85,10 @@ function gameplayAuthority(value: unknown): asserts value is Record<string, unkn
   const branch = s.branch;
   s.completed_pair_ids.forEach((id, index) => { const match = typeof id === "string" ? /^p(\d{1,2})-([01])$/.exec(id) : null; need(match && Number(match[1]) <= branch && Number(match[2]) === index); });
   const cp = s.checkpoint; need(isObject(cp) && sameChapter(cp as never, adapter.key));
-  need(cp.schema_version === adapter.initial().schema_version && cp.stage_index === s.stage_index); text(cp.checkpoint_hash, HASH_PATTERN);
+  need(cp.schema_version === (s.stage_index === 0 ? adapter.initial().schema_version : OPEN_CHECKPOINT_SCHEMA) && cp.stage_index === s.stage_index); text(cp.checkpoint_hash, HASH_PATTERN);
   need(cp.completed_stage_id === (s.stage_index === 0 ? "" : adapter.stages[s.stage_index - 1].id) && cp.next_stage_id === (adapter.stages[s.stage_index]?.id ?? ""));
   if (s.stage_index === 0) need(same(cp, adapter.initial()));
-  else for (const key of ["previous_checkpoint_hash", "a_recording_hash", "b_recording_hash"]) text(cp[key], HASH_PATTERN);
+  else text(cp.previous_checkpoint_hash, HASH_PATTERN);
 }
 
 /** Validate detached data before awaits; every consumer must recheck this token. */

@@ -14,6 +14,10 @@ const Journey = preload("res://services/relay_journey.gd")
 const Frozen = preload("res://services/frozen_simulation.gd")
 const Preview = preload("res://cooperative_preview.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
+const CONSERVATORY := "conservatory@2"
+const WISHING_WELL := "the-wishing-well@2"
+const TURN_OF_THE_TIDE := "turn-of-the-tide@3"
 
 var checks := 0
 var failures := 0
@@ -26,32 +30,24 @@ func _run() -> void:
 	directory = "user://solo-draft-writer-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
 	var families := 0
-	# The Lighthouse facade exports through the engine it holds.
-	for chapter: String in [Registry.CONSERVATORY, Registry.WISHING_WELL, Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE_V2]:
+	for chapter: String in [CONSERVATORY, WISHING_WELL, Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE]:
 		if _frozen_exports(chapter, "a"): families += 1
-	_check(families == 5, "Journey, cooperative, First Steps, Relay and Lighthouse engines are covered (%d)" % families)
+	_check(families == 5, "Conservatory, the Wishing Well, First Steps, Relay and the Lighthouse are covered (%d)" % families)
 	var seconds := 0
-	# Conservatory's bundled first-turn fixture predates its current rules; the
-	# Tide covers the journey engine's second turn.
-	for chapter: String in [Registry.TURN_OF_THE_TIDE, Registry.WISHING_WELL, Registry.FIRST_STEPS]:
+	# The Tide covers the journey engine's second turn.
+	for chapter: String in [TURN_OF_THE_TIDE, WISHING_WELL, Registry.FIRST_STEPS]:
 		if _frozen_exports(chapter, "b"): seconds += 1
 	_check(seconds == 3, "Second turns, which replay the partner's turn beside them, are covered (%d)" % seconds)
-	_periodic_matches_synchronous(Registry.CONSERVATORY)
+	_periodic_matches_synchronous(CONSERVATORY)
 	_periodic_matches_synchronous(Registry.FIRST_STEPS)
-	_periodic_matches_synchronous(Registry.LIGHTHOUSE_V2)
-	_in_flight_ordering(Registry.WISHING_WELL)
-	await _screen_uses_writer(Registry.CONSERVATORY)
+	_periodic_matches_synchronous(Registry.LIGHTHOUSE)
+	_in_flight_ordering(WISHING_WELL)
+	await _screen_uses_writer(CONSERVATORY)
 	print("SOLO DRAFT WRITER: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _fixture(name: String) -> Dictionary:
-	for folder: String in ["journey", "cooperative", "first_steps", "v2"]:
-		var path := "res://tests/fixtures/" + folder + "/" + name + ".json"
-		if FileAccess.file_exists(path): return JSON.parse_string(FileAccess.get_file_as_string(path))
-	return {}
-
 func _first_turn(chapter: String) -> Dictionary:
-	return _fixture(str(Registry.definition(chapter).stages[0].id) + "-a")
+	return ChapterChain.read(chapter).pairs[0].turns[0]
 
 func _journey(chapter: String, label: String) -> Journey:
 	var journey := Journey.new(directory.path_join("%s-%s.json" % [chapter.validate_filename(), label]), null, chapter)

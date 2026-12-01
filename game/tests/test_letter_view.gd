@@ -14,7 +14,7 @@ const SCREENS := {"phone": Vector2(1600, 720), "duo outer": Vector2(1280, 880)}
 ## The letter with *knew* in it, and one that fits without scrolling. The
 ## long letter is that one written out three times.
 const ITALIC_KEY := "long-way-home@3"
-const SHORT_KEY := "turn-of-the-tide@1"
+const SHORT_KEY := "turn-of-the-tide@3"
 var checks := 0
 var failures := 0
 var _backs := 0

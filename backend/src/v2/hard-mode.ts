@@ -1,5 +1,5 @@
 import { ApiError, IDEMPOTENCY_PATTERN, integer, object, text } from "../protocol";
-import { exact } from "./protocol-relay";
+import { exact } from "./protocol-bounds";
 import { MAX_TURN_CAP } from "./open-turns";
 
 /**

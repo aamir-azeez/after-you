@@ -149,6 +149,9 @@ const CUES := {
 	"ending_latch": {"clip": BOLT, "range": Vector2(1.0, 1.0), "db": -4.0, "fixed": true},
 	"ending_ignite": {"clip": VALVE, "range": Vector2(-4.0, -4.0), "db": -3.0, "fixed": true},
 	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-8.0, -8.0), "db": -1.0, "fixed": true},
+	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
+	"rope_creak": {"clip": WINCH, "range": Vector2(5.0, 5.0), "db": -8.0, "fixed": true},
+	"rope_twang": {"clip": BOLT, "range": Vector2(6.0, 6.0), "db": -4.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/
@@ -253,11 +256,10 @@ const MOTION := {
 }
 
 ## Background layers under the shared ambience (a LOOPS or a CALLS name), per
-## place that is not a registered chapter: "home" for the Home island, and the Lighthouse @1. A
+## place that is not a registered chapter: "home" for the Home island. A
 ## registered chapter's are its descriptor's "beds" (content/chapters/index.gd).
 ## They play only while that world is on screen.
 const BEDS := {
-	"sleeping-lighthouse@1": ["water_far", "shore"],
 	"home": ["birds"],
 }
 

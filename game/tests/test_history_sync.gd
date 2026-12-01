@@ -7,11 +7,13 @@ extends SceneTree
 const Sync = preload("res://services/history_sync.gd")
 const Store = preload("res://services/history_store.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 
 const SERVER := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
+const CHAPTER := Registry.RELAY
 
 class Server:
 	var view: Dictionary = {}
@@ -45,6 +47,9 @@ var failures := 0
 func _initialize() -> void:
 	_run.call_deferred()
 
+func _fixture(name: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
+
 func _check(ok: bool, message: String) -> void:
 	checks += 1
 	if not ok:
@@ -56,8 +61,12 @@ func _attempt(vectors: Dictionary, position: int, state: String) -> Dictionary:
 		"state": state, "acked_by_you": false, "partner_acked": false, "wanted_by_partner": false, "pair_ids": ["p0-0", "p0-1"]}
 
 func _run() -> void:
-	var vectors: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/history/vectors.json"))
-	var tagged := Marshalls.base64_to_raw(vectors.deflate_base64.godot)
+	var descriptor: Dictionary = Registry.descriptor(CHAPTER)
+	var room_facts := {"room_id": ROOM, "level_id": descriptor.level_id, "level_version": descriptor.level_version, "definition_hash": descriptor.definition_hash}
+	var canonical := JSON.stringify(room_facts.merged({"format": "after-you.attempt", "format_version": 2, "position": 0, "checkpoint": _fixture("final-checkpoint")})).to_utf8_buffer()
+	var tagged := PackedByteArray([Store.ENCODING_DEFLATE]) + canonical.compress(FileAccess.COMPRESSION_DEFLATE)
+	var vectors := {"room": room_facts, "digest": Store.digest(canonical), "byte_length": canonical.size()}
+	vectors.links = [Store.link(room_facts, 0, Store.ZERO_LINK, vectors.digest, canonical.size())]
 	var root := "user://history-sync-test-%d" % Time.get_ticks_usec()
 	var store := Store.new(root)
 	var server := Server.new()
@@ -129,18 +138,27 @@ func _run() -> void:
 	server.view = {"schema_version": 1, "mode": "v1_transferred", "head": Store.ZERO_LINK, "room": facts, "partner_supports": true, "attempts": []}
 	_check((await sync.restore_final(ROOM)).get("mode") == "v1_transferred", "A v1 room is left to replay transfer")
 
-	# Parts play from the saved copy.
-	var a1: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-a.json"))
-	var b2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/garden-b.json"))
-	var middle: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-checkpoint.json"))
-	var first := sync.local_pair(SERVER, OWNER, ROOM, "relay-isles@2", "p0-0")
-	var second := sync.local_pair(SERVER, OWNER, ROOM, "relay-isles@2", "p0-1")
-	_check(Canonical.same(first.get("a"), a1) and Canonical.same(first.get("checkpoint"), middle) and first.get("stage_index") == 0, "The first part rebuilds from the nested checkpoint")
-	_check(Canonical.same(second.get("b"), b2) and second.get("checkpoint", {}).get("stage_index") == 2.0, "The last part is the attempt's own checkpoint")
-	_check(sync.local_pair(SERVER, OWNER, ROOM, "relay-isles@2", "p1-0").is_empty() and fresh.local_pair(SERVER, OWNER, ROOM, "relay-isles@2", "p0-0").is_empty(), "A part this phone lacks is empty")
+	# Parts play from the saved copy: an attempt whose last checkpoint nests every stage.
+	var a1: Dictionary = _fixture("relay-a")
+	var b1: Dictionary = _fixture("relay-c")
+	var b2: Dictionary = _fixture("garden-c")
+	var middle: Dictionary = _fixture("relay-checkpoint")
+	var last: Dictionary = _fixture("final-checkpoint")
+	var attempt_bytes := JSON.stringify({"format_version": 1, "room_id": ROOM, "checkpoint": last}).to_utf8_buffer()
+	var kept := Store.new(root + "-c")
+	var held := Sync.new(server.call_api, scope.read, kept)
+	var kept_digest := Store.digest(attempt_bytes)
+	var kept_record := {"position": 0, "digest": kept_digest, "byte_length": attempt_bytes.size(), "link": Store.link({"room_id": ROOM, "level_id": vectors.room.level_id, "level_version": vectors.room.level_version, "definition_hash": vectors.room.definition_hash}, 0, Store.ZERO_LINK, kept_digest, attempt_bytes.size())}
+	_check(kept.save(SERVER, OWNER, ROOM, kept_record, PackedByteArray([Store.ENCODING_RAW]) + attempt_bytes), "The attempt with its nested last checkpoint is kept")
+	var first := held.local_pair(SERVER, OWNER, ROOM, CHAPTER, "p0-0")
+	var second := held.local_pair(SERVER, OWNER, ROOM, CHAPTER, "p0-1")
+	_check(Canonical.same(first.get("a"), a1) and Canonical.same(first.get("b"), b1) and Canonical.same(first.get("checkpoint"), middle) and first.get("stage_index") == 0, "The first part rebuilds from the nested checkpoint")
+	_check(Canonical.same(second.get("b"), b2) and Canonical.same(second.get("checkpoint"), last) and second.get("checkpoint", {}).get("stage_index") == 2.0, "The last part is the attempt's own checkpoint")
+	_check(held.local_pair(SERVER, OWNER, ROOM, CHAPTER, "p1-0").is_empty() and fresh.local_pair(SERVER, OWNER, ROOM, CHAPTER, "p0-0").is_empty(), "A part this phone lacks is empty")
+	kept.erase_owner(OWNER)
 	store.erase_owner(OWNER)
 	other.erase_owner(OWNER)
-	for path: String in [root, root + "-b"]:
+	for path: String in [root, root + "-b", root + "-c"]:
 		DirAccess.remove_absolute(path.path_join(SERVER.left(16)))
 		DirAccess.remove_absolute(path)
 	print("History sync: %d checks, %d failures" % [checks, failures])

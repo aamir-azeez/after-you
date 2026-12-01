@@ -15,7 +15,7 @@ extends "res://tests/test_world_fingerprint.gd"
 const Preview = preload("res://relay_preview.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const Online = preload("res://tests/test_relay_online.gd")
-const Canonical = preload("res://core/v2/canonical.gd")
+const Server = preload("res://tests/open_turns_server.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "40173cc9d5bee436613f7a"
@@ -32,10 +32,10 @@ func _run() -> void:
 	Preview.staged_build_usec = 1
 	await _room(Registry.RELAY, 0)
 	await _room(Registry.RELAY, 1)
-	await _room(Registry.WISHING_WELL, 0)
-	await _room(Registry.LIGHTHOUSE_V2, 0)
-	await _room("turn-of-the-tide@2", 0)
-	await _room("turn-of-the-tide@2", 1)
+	await _room("the-wishing-well@2", 0)
+	await _room(Registry.LIGHTHOUSE, 0)
+	await _room("turn-of-the-tide@3", 0)
+	await _room("turn-of-the-tide@3", 1)
 	await _back_mid_build(Registry.RELAY)
 	Preview.staged_build_usec = 0
 	print("ONLINE STAGED OPEN: %d checks, %d failures" % [checks, failures])
@@ -45,40 +45,43 @@ func _fixture(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + path + ".json"))
 
 ## The checkpoint a room on its second stage starts from (the chapters' test fixtures).
-const SECOND_STAGE_CHECKPOINTS := {"relay-isles@2": "v2/relay-checkpoint", "turn-of-the-tide@2": "journey/turn-of-the-tide-v2-set-the-tide-checkpoint"}
+const SECOND_STAGE_CHECKPOINTS := {"relay-isles@3": "journey/relay-isles-v3-relay-checkpoint", "turn-of-the-tide@3": "journey/turn-of-the-tide-v3-set-the-tide-checkpoint"}
 
-## The room as the server sends it to the host: the first stage of any
+## The server double for key's room, as the host's room stands: the first stage of any
 ## chapter before the friend joins (the host's turn), or the second stage of
 ## a chapter with a fixture checkpoint for it, the friend joined and the
 ## friend's turn. Turn of the Tide builds one stage at a time, so its second
 ## stage shows the staged build going straight to the room's stage.
-func _snapshot(key: String, index: int) -> Dictionary:
-	var d := Registry.descriptor(key)
-	var level := Registry.definition(key)
-	var room := {"api_version": 2, "schema_version": 2, "room_id": ROOM, "revision": 2 * index, "branch": 0, "stage_index": index,
-		"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash,
-		"host_id": HOST, "guest_id": GUEST if index > 0 else null, "checkpoint": Registry.initial_checkpoint(key) if index == 0 else _fixture(SECOND_STAGE_CHECKPOINTS[key]),
-		"a_turn_id": null, "completed_pair_ids": ["p0-0"] if index > 0 else [], "invite_expires_at": "2026-12-21T12:00:00Z",
-		"created_at": "2026-10-31T12:00:00Z", "updated_at": "2026-10-31T12:00:00Z", "active_role": "a", "first_player_id": HOST if index == 0 else GUEST,
-		"active_player_id": HOST if index == 0 else GUEST, "player_slot": "p0", "stage_id": level.stages[index].id, "recording_a": null,
-		"validation": "structural_client_replay_required", "invite_code": "A1".repeat(10)}
+func _server(key: String, index: int) -> RefCounted:
+	var server := Server.new(key, ROOM, HOST, GUEST)
+	if index > 0:
+		server.stage_index = index
+		server.checkpoint = _fixture(SECOND_STAGE_CHECKPOINTS[key])
+		server.completed = ["p0-0"]
+	return server
+
+## The room as the server sends it to the host (no friend named before the first stage's turn is played).
+func _snapshot(server: RefCounted) -> Dictionary:
+	var room: Dictionary = server.view(HOST)
+	if server.stage_index == 0:
+		room.guest_id = null
 	return room
 
-func _answer(request: Dictionary, key: String, index: int) -> Dictionary:
+func _answer(request: Dictionary, key: String, server: RefCounted) -> Dictionary:
 	var d := Registry.descriptor(key)
 	if request.path == "/v2/capabilities":
 		return {"ok": true, "status": 200, "data": {"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required",
 			"chapters": [{"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash, "premium": d.premium, "simulation_version": d.simulation_version, "recording_version": d.recording_version}]}}
 	if request.path == "/v2/rooms" and request.method == HTTPClient.METHOD_GET:
-		return {"ok": true, "status": 200, "data": {"rooms": [_snapshot(key, index)]}}
+		return {"ok": true, "status": 200, "data": {"rooms": [_snapshot(server)]}}
 	if request.path == "/v2/rooms/" + ROOM:
-		return {"ok": true, "status": 200, "data": _snapshot(key, index)}
+		return {"ok": true, "status": 200, "data": _snapshot(server)}
 	return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
 
 ## A room screen for key's room at stage index, as Main adds it (staged or not).
 func _screen(key: String, index: int, staged: bool, label: String) -> Node:
 	var api := Online.FakeApi.new()
-	api.responder = _answer.bind(key, index)
+	api.responder = _answer.bind(key, _server(key, index))
 	root.add_child(api)
 	var identity := Online.Identity.new()
 	_identities.append(identity)

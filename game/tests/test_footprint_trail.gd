@@ -114,5 +114,5 @@ func _check_pip(world: Node3D, trail: Node3D) -> void:
 
 ## The old bridge footprints are gone with their name.
 func _check_sources() -> void:
-	var source := FileAccess.get_file_as_string("res://presentation/lighthouse_world.gd")
+	var source := FileAccess.get_file_as_string("res://presentation/light_world.gd")
 	_check(source.find("RememberedFootsteps") == -1 and source.find("var footprint") == -1 and source.find("a68c60") == -1, "The lighthouse bridge draws no footprints of its own")

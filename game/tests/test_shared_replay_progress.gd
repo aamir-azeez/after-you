@@ -12,9 +12,9 @@ func _run() -> void:
 	root.add_child(api)
 	var cache := Memory.new()
 	var online := OnlineMemory.new()
-	var checkpoint := _fixture("first_steps", "lift-checkpoint")
-	var room := {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": Registry.FIRST_STEPS, "title": "First Steps"}
-	var entry := {"schema_version": 1, "room": room, "pair": {"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a": checkpoint.proof.a, "b": checkpoint.proof.b, "checkpoint": checkpoint}}
+	var entry := _published_entry(Registry.FIRST_STEPS, "journey", "first-steps-v2-a-little-lift")
+	entry.room.room_id = ROOM
+	var room: Dictionary = entry.room
 	var second := entry.duplicate(true)
 	second.room.room_id = OTHER
 	cache.values["shared-replays:" + HOST + ":index"] = {"schema_version": 1, "owner": HOST, "rooms": {"chapter:" + ROOM: room, "chapter:" + OTHER: second.room}}

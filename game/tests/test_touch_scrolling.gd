@@ -13,7 +13,8 @@ const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const FakeApi = preload("res://tests/fake_rooms_api.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
-const Picker = preload("res://presentation/chapter_picker.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const Driver = preload("res://tests/world_picker_driver.gd")
 const Friends = preload("res://presentation/friends_screen.gd")
 const Controls = preload("res://presentation/control_theme.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -176,63 +177,76 @@ func _hub() -> void:
 	var choice: Button = hub._chapter_choice
 	_check(hub.find_children("*", "OptionButton", true, false).is_empty() and choice != null and choice.text == str(chapters[0].title), "The hub names its chapter on a button instead of a dropdown")
 	_check(choice.mouse_filter == Control.MOUSE_FILTER_PASS and choice.size.y >= 48.0, "The chapter button passes drags up and keeps a full touch target")
-	# Tap: the shared chapter picker replaces the hub as a page.
+	# Tap: the world picker replaces the hub as a page, open at the current chapter.
 	await _tap(root, choice.get_global_rect().get_center())
 	await _settle()
+	await _settle()
 	var page: Control = hub._picker_page
-	var picker: Picker = hub._picker
-	_check(page != null and page.visible and not hub._layout.visible and picker != null and picker.get_script() == Picker, "A tap opens the shared chapter picker as a page")
+	var picker: Control = hub._picker
+	_check(page != null and page.visible and not hub._layout.visible and picker != null and picker.get_script() == WorldPicker, "A tap opens the world picker as a page")
 	if picker == null:
 		hub.queue_free()
 		return
-	var cards: Array = picker.grid.get_children()
-	_check(cards.size() == chapters.size(), "One card per chapter")
+	var rows: Array = picker.rows
+	var families := {}
+	for item: Dictionary in chapters: families[str(item.key).get_slice("@", 0)] = true
+	_check(rows.size() == families.size(), "One line per chapter")
 	_check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(picker.get_global_rect()), "The picker fits the window")
-	var bar := picker.get_v_scroll_bar()
+	var scroll: ScrollContainer = picker._scroll
+	var bar := scroll.get_v_scroll_bar()
 	_check(bar.max_value > bar.page, "Long chapter lists scroll inside the picker")
 	var buttons_ok := true
-	for card: Control in cards:
-		var open := card.find_child("ChapterOpen", true, false) as Button
-		buttons_ok = buttons_ok and open != null and open.get_meta("completion_variant") == "friend" and open.mouse_filter == Control.MOUSE_FILTER_PASS and open.accessibility_name.ends_with(" · Host a room")
-	_check(buttons_ok, "Every card has one friend-marked button that passes drags")
-	# Drag over a card's button: the list scrolls and nothing is chosen.
-	var first_open := (cards[0] as Control).find_child("ChapterOpen", true, false) as Button
-	picker.scroll_vertical = 0
+	for row: Control in rows:
+		var play := Driver.button(picker, str(row.get_meta("chapter_key")))
+		buttons_ok = buttons_ok and play != null and play.get_meta("completion_variant") == "friend" and play.accessibility_name.ends_with(" · Host a room")
+	_check(buttons_ok, "Every line has one friend-marked button")
+	picker.select_chapter(-1)
 	await _settle()
-	await _drag(root, first_open.get_global_rect().get_center(), Vector2(0, -120))
-	_check(picker.scroll_vertical > 0, "A touch drag that starts on a chapter button scrolls the picker")
+	# Drag over a line head: the list scrolls and nothing is chosen.
+	var first_head := (rows[0] as Control).find_child("ChapterLine", true, false) as Button
+	scroll.scroll_vertical = 0
+	await _settle()
+	await _drag(root, first_head.get_global_rect().get_center(), Vector2(0, -120))
+	_check(scroll.scroll_vertical > 0, "A touch drag that starts on a chapter line scrolls the picker")
 	_check(page.visible and picked.is_empty() and hub.selected_key() == str(chapters[0].key), "That drag keeps the picker open and chooses nothing")
-	await _rest(picker)
-	var mouse_before := picker.scroll_vertical
-	await _mouse_drag(root, picker.get_global_rect().get_center(), Vector2(0, 80))
-	_check(picker.scroll_vertical < mouse_before and picked.is_empty() and page.visible, "A mouse-emulated drag scrolls the picker back without choosing")
-	await _rest(picker)
-	# Tap a fully visible card other than the current one.
-	var target: Button = null
-	for card: Control in cards:
-		var open := card.find_child("ChapterOpen", true, false) as Button
-		if card.get_meta("chapter_key") != hub.selected_key() and picker.get_global_rect().grow(0.5).encloses(open.get_global_rect()): target = open; break
-	_check(target != null, "A different chapter's button is fully visible")
+	await _rest(scroll)
+	var mouse_before := scroll.scroll_vertical
+	await _mouse_drag(root, scroll.get_global_rect().get_center(), Vector2(0, 80))
+	_check(scroll.scroll_vertical < mouse_before and picked.is_empty() and page.visible, "A mouse-emulated drag scrolls the picker back without choosing")
+	await _rest(scroll)
+	# Tap a fully visible line other than the current one, then its button.
+	var target: Control = null
+	for row: Control in rows:
+		var head := row.find_child("ChapterLine", true, false) as Control
+		if row.get_meta("chapter_key") != hub.selected_key() and scroll.get_global_rect().grow(0.5).encloses(head.get_global_rect()): target = row; break
+	_check(target != null, "A different chapter line is fully visible")
 	if target != null:
-		var key := str(target.get_meta("completion_chapter"))
-		await _tap(root, target.get_global_rect().get_center())
+		var key := str(target.get_meta("chapter_key"))
+		await _tap(root, (target.find_child("ChapterLine", true, false) as Control).get_global_rect().get_center())
 		await _settle()
-		_check(picked == [key] and hub.selected_key() == key, "A short tap on a card chooses that chapter once")
-		_check(hub._hero_title.text == str(Registry.descriptor(key).title) and choice.text == hub._hero_title.text, "The hub's picture and button follow the chosen chapter")
+		_check(picked.is_empty() and page.visible, "A tap on a line only opens it")
+		var play := target.find_child("WorldPlay", true, false) as Button
+		scroll.ensure_control_visible(play)
+		await _settle()
+		await _tap(root, play.get_global_rect().get_center())
+		await _settle()
+		_check(picked == [key] and hub.selected_key() == key, "A short tap on its button chooses that chapter once")
+		_check(hub._hero_title.text == str(Registry.descriptor(key).title) and choice.text == hub._hero_title.text, "The hub picture and button follow the chosen chapter")
 		_check(not page.visible and hub._layout.visible, "Choosing returns to the hub")
-	# Reopening reuses the cards and starts at the current chapter.
-	var built: Node = cards[0]
+	# Reopening starts at the current chapter, its line open and whole in view.
 	await _tap(root, choice.get_global_rect().get_center())
 	await _settle()
 	await _settle()
-	var current: Control = picker.card_for(hub.selected_key())
-	_check(page.visible and is_instance_valid(built) and picker.grid.get_child(0) == built, "Reopening the picker reuses its cards")
-	_check(current != null and picker.get_global_rect().grow(0.5).encloses(current.get_global_rect()), "The reopened picker starts at the current chapter")
+	picker = hub._picker
+	scroll = picker._scroll
+	var current: Control = picker.row_for(hub.selected_key())
+	_check(page.visible and current != null and picker.rows[picker.selected] == current, "The reopened picker has the current chapter open")
+	_check(current != null and scroll.get_global_rect().grow(0.5).encloses(current.get_global_rect()), "The reopened picker starts at the current chapter")
 	# Back, Escape and Android Back close it without choosing.
 	var back := _find_button(page, "Back")
 	await _tap(root, back.get_global_rect().get_center())
 	await _settle()
-	_check(not page.visible and picked.size() == 1, "The page's Back returns to the hub without choosing")
+	_check(not page.visible and picked.size() == 1, "The page Back returns to the hub without choosing")
 	await _tap(root, choice.get_global_rect().get_center())
 	await _settle()
 	_action("ui_cancel", true)
@@ -252,12 +266,15 @@ func _hub() -> void:
 	await _settle()
 	await _settle()
 	var focused := root.gui_get_focus_owner()
-	_check(page.visible and focused != null and focused.name == "ChapterOpen" and focused.get_meta("completion_chapter") == hub.selected_key(), "ui_accept opens the picker with focus on the current chapter")
-	_action("ui_down", true)
-	_action("ui_down", false)
-	await _settle()
+	_check(page.visible and focused != null and focused.name == "ChapterLine", "ui_accept opens the picker with focus on the current chapter line")
 	var next := root.gui_get_focus_owner()
-	_check(next != null and next != focused and next.name == "ChapterOpen", "Arrow keys move between chapter buttons")
+	for step in range(3):
+		if next != null and next.name == "WorldPlay": break
+		_action("ui_down", true)
+		_action("ui_down", false)
+		await _settle()
+		next = root.gui_get_focus_owner()
+	_check(next != null and next != focused and next.name == "WorldPlay", "Arrow keys move on to the opened chapter button")
 	_action("ui_accept", true)
 	_action("ui_accept", false)
 	await _settle()
@@ -305,14 +322,16 @@ func _hub() -> void:
 		hub.open_chapter_picker()
 		await _settle()
 		await _settle()
-		# The window's stretch keeps a short landscape screen wide in layout units.
+		# The window stretch keeps a short landscape screen wide in layout units.
 		var screen := root.get_visible_rect()
+		picker = hub._picker
 		var inside := picker.get_global_rect()
-		_check(screen.encloses(inside) and screen.encloses(back.get_global_rect()) and back.get_global_rect().end.y <= inside.position.y, "The picker and its Back fit at " + str(size))
+		back = _find_button(hub._picker_page, "Back")
+		_check(screen.encloses(inside) and screen.encloses(back.get_global_rect()) and back.get_global_rect().position.y >= inside.position.y and back.get_global_rect().end.y <= inside.end.y, "The picker and its Back fit at " + str(size))
 		var overflow := false
-		for card: Control in picker.grid.get_children():
-			overflow = overflow or card.get_global_rect().end.x > inside.end.x + 0.5
-		_check(not overflow and picker.grid.columns == (2 if screen.size.x >= 1100.0 else 1), "Cards stay inside the picker, in two columns when they fit, at " + str(size))
+		for row: Control in picker.rows:
+			overflow = overflow or row.get_global_rect().end.x > inside.end.x + 0.5
+		_check(not overflow, "Lines stay inside the picker at " + str(size))
 		hub.close_chapter_picker()
 	root.size = Vector2i(1280, 720)
 	await _settle()

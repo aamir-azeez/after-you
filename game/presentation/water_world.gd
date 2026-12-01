@@ -101,7 +101,7 @@ func show_stage(stage: Dictionary) -> void:
 	_build_boats()
 	_find_stones(stage)
 	# The dressing's gorge: rock behind the floors and rainbows in the spray.
-	Gorge.build(self, dressing.get("gorge", {}))
+	await Gorge.build(self, dressing.get("gorge", {}))
 
 func _forget_stage() -> void:
 	pass

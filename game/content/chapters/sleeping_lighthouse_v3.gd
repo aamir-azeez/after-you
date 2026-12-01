@@ -8,8 +8,6 @@ const DATA := {
 	"world": "res://presentation/journey_world.gd",
 	"scene": "res://sleeping_lighthouse_v3.tscn",
 	"local_path": "user://sleeping-lighthouse-journey-v3.json",
-	"version_of": "sleeping-lighthouse@1",
-	"released": false,
 	"copy": {
 		"title": PlayerCopy.SLEEPING_LIGHTHOUSE_TITLE,
 		"summary": PlayerCopy.LIGHTHOUSE_SUMMARY,
@@ -55,5 +53,31 @@ const DATA := {
 	# pedestal on the north isle and in a cradle wherever it lights a lamp.
 	"piece_styles": {"court-bell": "bell", "tower-bell": "bell", "lens-crest": "crest", "promise-crest": "crest", "projector-crest": "crest", "beacon-crest": "crest", "lens": "lens",
 		"north-shelf": "pedestal", "court-cradle": "cradle", "rest-perch": "cradle", "tower-projector": "cradle"},
+	"keepsakes": [
+		{"stage_id": "borrowed-light", "title": "Borrowed Light"},
+		{"stage_id": "missing-piece", "title": "The Missing Piece"},
+		{"stage_id": "two-promises", "title": "Two Promises"},
+		{"stage_id": "after-the-first-bell", "title": "After the First Bell"},
+		{"stage_id": "what-carried-you", "title": "What Carried You Can Come With You"},
+		{"stage_id": "a-welcome-left-on", "title": "A Welcome, Left On"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/lighthouse.gd",
+		"island": "journey_left",
+		"slot": [-1.6, 2.4],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_LIGHTHOUSE_NAME,
+			"action": PlayerCopy.KEEPSAKE_LIGHTHOUSE_ACTION,
+			"held_action": PlayerCopy.KEEPSAKE_LIGHTHOUSE_HELD_ACTION,
+			"together": PlayerCopy.KEEPSAKE_LIGHTHOUSE_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_LIGHTHOUSE_HARD,
+			"top": PlayerCopy.KEEPSAKE_LIGHTHOUSE_TOP,
+		},
+		"sounds": {"base": "garden_opened", "together": "waypoint", "hard": "tower_bell", "top": "island_bloomed"},
+	},
+	"letter": {"stamp": "lighthouse", "address": [PlayerCopy.LETTER_LIGHTHOUSE, PlayerCopy.LETTER_LIGHTHOUSE_LINE],
+		"postmark": PlayerCopy.LETTER_POST_HARBOUR, "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
+	"leads_picker": true,
 	"server": {"flag": "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }

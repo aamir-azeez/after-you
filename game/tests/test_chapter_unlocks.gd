@@ -8,7 +8,7 @@ extends SceneTree
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
-const Picker = preload("res://presentation/chapter_picker.gd")
+const Picker = preload("res://presentation/chapter_art.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -75,7 +75,7 @@ func _order() -> void:
 		_check(keepsakes.has(level) and not keepsakes[level].places.is_empty(), "%s has a keepsake with places, so it can be cleared and the chain goes on" % chain[index])
 		var earned := Fixture.cleared(chain[index])
 		_check(Unlocks.reached(chain[index + 1] if index + 1 < chain.size() else chain[index], _from(earned)), "Clearing %s opens the chapter after it" % chain[index])
-	_check(first_paid > 0 and chain[first_paid] == Registry.LIGHTHOUSE_V2, "The Sleeping Lighthouse leads the Full Journey part of the chain")
+	_check(first_paid > 0 and chain[first_paid] == Registry.LIGHTHOUSE, "The Sleeping Lighthouse leads the Full Journey part of the chain")
 	_check(chain[-1].begins_with("turn-of-the-tide@"), "Turn of the Tide ends the chain, the last Full Journey chapter: %s" % chain[-1])
 	# With every chapter released (the owner's test build), the order the owner set.
 	var all: Array = Registry.picker_order(Index.shown_keys().filter(func(key: String) -> bool: return not Registry.solo_scene(key).is_empty()),
@@ -155,7 +155,7 @@ func _existing_players() -> void:
 ## A Full Journey chapter needs the chain and Full Journey; screens that keep
 ## their own Full Journey lock ask reached() and get the chain's reason first.
 func _full_journey() -> void:
-	var paid := Registry.LIGHTHOUSE_V2
+	var paid := Registry.LIGHTHOUSE
 	var index := chain.find(paid)
 	var earned := Fixture.cleared_through(chain[index - 1])
 	var without := _from(earned, {}, false)
@@ -165,24 +165,17 @@ func _full_journey() -> void:
 	var early := _from([])
 	_check(not Unlocks.open(paid, early) and Unlocks.reason(paid, early) == PlayerCopy.CHAPTER_LOCKED % Unlocks.title(chain[index - 1]), "Full Journey alone does not open a chapter the chain has not reached")
 
-## Every version of a chapter counts for the one offered: Hard marks and rooms
-## under an older key, a room hosted at an older version, and the Lighthouse's
-## places kept under its first version.
+## An earlier version of a chapter counts for the one in the game: Hard marks
+## and rooms kept under its key.
 func _versions() -> void:
-	for key: String in Registry.keys():
-		var offered := Registry.offered_key(key)
-		if offered == key or not offered in chain: continue
+	for offered: String in chain:
+		var earlier := "%s@%d" % [offered.get_slice("@", 0), int(offered.get_slice("@", 1)) - 1]
 		var index := chain.find(offered)
-		var state := _from(Fixture.cleared_through(chain[index - 1]))
-		_check(Unlocks.reached(key, state) == Unlocks.reached(offered, state) and Unlocks.reached(key, state), "%s answers as %s" % [key, offered])
+		var state := _from(Fixture.cleared_through(chain[index - 1])) if index > 0 else _from([])
+		_check(Unlocks.reached(earlier, state) == Unlocks.reached(offered, state) and Unlocks.reached(earlier, state), "%s answers as %s" % [earlier, offered])
 		var next := chain[index + 1] if index + 1 < chain.size() else offered
-		_check(Unlocks.reached(next, _from([], {key: {"solo": true, "together": false}})), "A Hard mark under %s counts for %s" % [key, offered])
-		_check(Unlocks.reached(offered, Unlocks.progress([], {}, Unlocks.touched([key]), true)), "A room at %s keeps %s open" % [key, offered])
-	var lighthouse := chain.find(Registry.LIGHTHOUSE_V2)
-	var places: Array = []
-	for id: String in Catalog.chapter_places(Catalog.LIGHTHOUSE): places.append({"id": id, "solo": true, "friend": false})
-	_check(not places.is_empty() and Unlocks.reached(chain[lighthouse + 1], _from(places)), "A Lighthouse clear kept under its first version counts")
-	_check(Unlocks.reached(Registry.LIGHTHOUSE_V2, _from(places.slice(0, 1))), "A Lighthouse place kept under its first version keeps it open")
+		_check(Unlocks.reached(next, _from([], {earlier: {"solo": true, "together": false}})), "A Hard mark under %s counts for %s" % [earlier, offered])
+		_check(Unlocks.reached(offered, Unlocks.progress([], {}, Unlocks.touched([earlier]), true)), "A room at %s keeps %s open" % [earlier, offered])
 
 ## A chapter's journal on this phone keeps it open, under any of its versions.
 func _journals() -> void:
@@ -222,7 +215,7 @@ func _joining() -> void:
 	var finished_room := Unlocks.progress([], {}, {}, false, [chain[0]])
 	_check(Unlocks.reached(chain[1], finished_room) and not Unlocks.reached(chain[2], finished_room), "A finished room counts as a clear before its places reach this phone")
 	var unsettled := Unlocks.unsettled(false)
-	_check(_reached(unsettled) == chain and Unlocks.join_header(unsettled).is_empty() and not Unlocks.open(Registry.LIGHTHOUSE_V2, unsettled), "Unsettled marks lock no chapter, send no join header and keep Full Journey as given")
+	_check(_reached(unsettled) == chain and Unlocks.join_header(unsettled).is_empty() and not Unlocks.open(Registry.LIGHTHOUSE, unsettled), "Unsettled marks lock no chapter, send no join header and keep Full Journey as given")
 	var named := RegEx.create_from_string("^[a-z0-9-]{1,64}$")
 	var all := _levels(veteran)
 	_check(all.size() <= 64, "A join names at most the 64 levels the room reads")

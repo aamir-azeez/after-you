@@ -26,7 +26,6 @@ const RX := 7.3
 ## The rocket is built a little under full size so it does not dwarf the marsh (every rocket part and its landing is drawn at this scale).
 const S := 0.8
 ## A hopping walk: a clear arc and a squash and stretch each hop.
-const HOPS := {"every": 0.6, "time": 0.55, "lift": 0.42}
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
@@ -64,9 +63,8 @@ const DATA := {
 		# The fog clears (the player does that) as the pips walk back over the bridge from where the level left them.
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
-		{"do": "walk", "legs": {
-			"carrier": {"via": [[0.9, 0.0, -6.6], [0.9, 0.0, -2.8]], "to": [1.0, 0.0, 0.25]},
-			"other": {"via": [[1.35, 0.0, -6.7], [1.35, 0.0, -2.7]], "to": [1.9, 0.0, 0.25]}}},
+		{"do": "walk", "who": "other", "via": [[1.35, 0.0, -6.7], [1.35, 0.0, -2.7]], "to": [1.9, 0.0, 0.25], "together": true},
+		{"do": "walk", "who": "carrier", "via": [[0.9, 0.0, -6.6], [0.9, 0.0, -2.8]], "to": [1.0, 0.0, 0.25]},
 		{"do": "camera", "at": [1.17, 0.5, 0.05], "size": 5.5, "time": 0.8},
 		{"do": "wait", "time": 0.7},
 		# The soggy pipsport, set on the stamp desk.
@@ -155,12 +153,10 @@ const DATA := {
 		{"do": "face", "who": "other", "toward": [3.1, 0.0, -2.8]},
 		{"do": "wait", "time": 0.1},
 		# Big hops, one pip after the other: the second sets off once the first is across the gangway, by a different lane.
-		{"do": "walk", "wait": false, "hops": HOPS, "legs": {
-			"carrier": {"via": [[1.2, 0.0, -0.9], [2.4, 0.0, -1.4], [3.1, 0.0, -2.85], [4.5, -0.3, -2.85], [6.2, -0.3, -2.5]], "to": [RX + 0.9, -0.3, -2.9]}}},
+		{"do": "walk", "who": "carrier", "via": [[1.2, 0.0, -0.9], [2.4, 0.0, -1.4], [3.1, 0.0, -2.85], [4.5, -0.3, -2.85], [6.2, -0.3, -2.5]], "to": [RX + 0.9, -0.3, -2.9], "hop": 0.42, "stride": 1.0, "together": true},
 		{"do": "wait", "time": 1.4},
-		{"do": "walk", "wait": false, "hops": HOPS, "legs": {
-			"other": {"via": [[2.0, 0.0, -0.1], [2.7, 0.0, -1.2], [3.1, 0.0, -2.85], [4.5, -0.3, -2.85], [6.2, -0.3, -2.5]], "to": [RX - 0.7, -0.3, -2.9]}}},
-		{"do": "wait", "time": 3.9},
+		{"do": "walk", "who": "other", "via": [[2.0, 0.0, -0.1], [2.7, 0.0, -1.2], [3.1, 0.0, -2.85], [4.5, -0.3, -2.85], [6.2, -0.3, -2.5]], "to": [RX - 0.7, -0.3, -2.9], "hop": 0.42, "stride": 1.0, "together": true},
+		{"do": "wait", "time": 4.2},
 		{"do": "pose", "who": "carrier", "face": "joy", "for": 1.4, "hop": 0.5},
 		{"do": "move", "who": "carrier", "to": [RX + 0.9, -0.3, -2.9], "time": 0.5, "arc": 0.45},
 		{"do": "wait", "time": 0.6},
@@ -199,13 +195,13 @@ const DATA := {
 		{"do": "prop", "id": "door", "spin": -133.0},
 		{"do": "wait", "time": 0.9},
 		{"do": "prop", "id": "door", "spin": 0.0},
-		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28, "lift": 0.1}, "legs": {"carrier": {"via": [[RX, -0.12, -3.28], [RX, 0.05, -3.64]], "to": [RX, 0.23, -3.8]}}},
+		{"do": "walk", "who": "carrier", "via": [[RX, -0.12, -3.28], [RX, 0.05, -3.64]], "to": [RX, 0.23, -3.8], "hop": 0.1, "stride": 0.68, "together": true},
 		{"do": "wait", "time": 0.4},
 		{"do": "prop", "id": "pipsport", "alpha": 0.0, "time": 0.15},
 		{"do": "prop", "id": "mark", "alpha": 0.0, "time": 0.15},
 		{"do": "wait", "time": 0.15},
 		{"do": "pose", "who": "carrier", "hidden": true},
-		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28, "lift": 0.1}, "legs": {"other": {"via": [[RX, -0.3, -2.5], [RX, -0.12, -3.28], [RX, 0.05, -3.64]], "to": [RX, 0.23, -3.8]}}},
+		{"do": "walk", "who": "other", "via": [[RX, -0.3, -2.5], [RX, -0.12, -3.28], [RX, 0.05, -3.64]], "to": [RX, 0.23, -3.8], "hop": 0.1, "stride": 0.68, "together": true},
 		{"do": "wait", "time": 0.8},
 		{"do": "pose", "who": "other", "hidden": true},
 		{"do": "wait", "time": 0.25},

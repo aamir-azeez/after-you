@@ -17,26 +17,21 @@ const Soundscape = preload("res://services/soundscape.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Simulation = preload("res://core/cooperative/simulation.gd")
-const Catalog = preload("res://core/cooperative/stage_catalog.gd")
-const Witness = preload("res://tests/cooperative_witness.gd")
+const Witness = preload("res://tests/chapter_witness.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const Golden = preload("res://tests/golden_support.gd")
-const ReplayGolden = preload("res://tests/test_replay_golden.gd")
-const Light = preload("res://core/lighthouse/borrowed_light.gd")
-const LighthouseCatalog = preload("res://core/lighthouse/stage_catalog.gd")
-const PlantAnimation = preload("res://presentation/plant_animation.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Joystick = preload("res://presentation/joystick.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 
-const LEVEL := "high-and-low"
-const KEY := Registry.HIGH_AND_LOW
+const KEY := "high-and-low@2"
 const STAGE := "upper-path"
-## Extra seconds the friend's memory lingers after its route, so the second
-## spirit rings the bell well before the memory ends.
-const LINGER_TICKS := 240
+## Ticks the friend's turn stands waiting before its last walk to the goal, so
+## the live pip is at the goal well before the friend's replay arrives.
+const LINGER_TICKS := 600
 const STILL := {"move_x": 0.0, "move_z": 0.0, "interact": false}
 const FRAME := 1.0 / 60.0
 
@@ -44,8 +39,14 @@ var checks := 0
 var failures := 0
 var level: Dictionary
 var checkpoint: Dictionary
+## The friend's turn the live turn follows, the stage's turns before it, and how
+## long its replay plays beside the live turn (OpenTurnStore.replay_ticks).
 var first: Dictionary
-## The receiver's inputs up to and including the bell press.
+var earlier: Array = []
+var memory_ticks := 0
+## The stage's closing turn as played: its pip first at the goal, then waiting.
+var live_turn: Dictionary
+## The live turn's inputs up to and including the tick its pip first stands at the goal.
 var to_ring: Array = []
 
 ## Records every cue that actually sounds, with its pitch.
@@ -108,24 +109,6 @@ class Preview extends "res://relay_preview.gd":
 	func _add_safety_flag() -> void: pass
 	func _add_redo_action(_card: VBoxContainer, _ids: Array = []) -> void: pass
 
-## The solo Lighthouse screen with its save and finish left out.
-class LighthouseScreen extends "res://lighthouse_preview.gd":
-	var finishes := 0
-	var saves: Array = []
-	var fail_saves := false
-	func _save_draft(_after_retry: String = "play") -> bool:
-		saves.append(int(sim.tick))
-		if fail_saves:
-			mode = "save_error"
-			running = false
-		return not fail_saves
-	func _finish() -> void:
-		finishes += 1
-		running = false
-	func _show_final_moment() -> void:
-		finishes += 1
-		running = false
-
 class RoomStub extends RefCounted:
 	var coordinator: RefCounted
 	func busy() -> bool: return false
@@ -183,24 +166,31 @@ func _check(ok: bool, message: String) -> bool:
 	return ok
 
 func _run() -> void:
-	level = Catalog.definition(LEVEL)
-	checkpoint = Catalog.initial_checkpoint(level)
-	var a := Witness.source(level, STAGE, checkpoint)
-	Witness.wait_ticks(a, LINGER_TICKS)
-	_check(a.error.is_empty() and a.can_commit(), "The lingering memory is still a valid first turn")
-	first = a.export_recording()
+	level = Registry.definition(KEY)
+	checkpoint = Registry.initial_checkpoint(KEY)
+	# The witness's three turns of the stage, the friend's second turn standing
+	# still before its last walk, so the third turn's pip reaches the goal first.
+	var route: Dictionary = Witness.routes(KEY)[STAGE].duplicate(true)
+	route.turns[1].insert(route.turns[1].size() - 2, ["wait", LINGER_TICKS])
+	var played: Dictionary = Witness.play(KEY, {STAGE: route})
+	if not _check(played.pairs.size() == 1 and played.pairs[0].turns.size() == 3, "The lingering friend's turns are played: " + str(played.stages[0].error)):
+		print("AFTER YOU MEMORY WAIT: %d checks, %d failures" % [checks, failures])
+		quit(1)
+		return
+	var turns: Array = played.pairs[0].turns
+	first = turns[1]
+	earlier = turns.slice(0, 1)
+	memory_ticks = OpenTurnStore.replay_ticks(first, earlier)
+	live_turn = turns[2]
 	_find_ring()
-	if _check(not to_ring.is_empty(), "The receiver rings the bell before the memory ends"):
+	if _check(not to_ring.is_empty(), "The live pip reaches the goal before the friend's replay arrives"):
 		for part: Callable in [_test_detection, _test_identity, _test_ring_once_and_pitch, _test_draft_resume,
 				_test_auto_skip_resumed_draft, _test_auto_skip_pause, _test_auto_skip_not_sent, _test_auto_skip_only_live,
-				_test_world_doze_and_replay.bind(false), _test_world_doze_and_replay.bind(true),
-				_test_lighthouse_world.bind(false), _test_lighthouse_world.bind(true), _test_hud_strip]:
+				_test_world_doze_and_replay.bind(false), _test_world_doze_and_replay.bind(true), _test_hud_strip]:
 			_timed(part)
 	_timed(_test_every_chapter)
-	_timed(_test_seed_held)
 	_timed(_test_bloom_waits_for_ring)
 	_timed(_test_auto_skip_save_fails)
-	_timed(_test_lighthouse_auto_skip)
 	_timed(_test_skip_budget_per_frame)
 	_timed(_test_playback_stepper)
 	_timed(_test_carried_arrival)
@@ -220,13 +210,10 @@ func _timed(part: Callable) -> void:
 	part.call()
 	print("TIME %s %d ms" % [part.get_method(), Time.get_ticks_msec() - started])
 
-## Walks the witness receiver route, keeping its inputs, until the bell rings.
+## Walks the live turn's inputs, keeping them, until its pip stands at the goal.
 func _find_ring() -> void:
-	var recorder := Simulation.new()
-	recorder.reset(level, STAGE, checkpoint, first, "b")
-	var probe := Witness.receiver(level, STAGE, checkpoint, first)
-	var inputs: Array = Simulation.expand_recording_inputs(probe.export_recording())
-	for input: Dictionary in inputs:
+	var recorder := _receiver()
+	for input: Dictionary in Simulation.expand_recording_inputs(live_turn):
 		var state: Dictionary = recorder.step(input)
 		to_ring.append(input)
 		if MemoryWait.objective_done(state):
@@ -236,7 +223,7 @@ func _find_ring() -> void:
 
 func _receiver() -> RefCounted:
 	var sim := Simulation.new()
-	sim.reset(level, STAGE, checkpoint, first, "b")
+	Registry.reset_simulation(sim, KEY, level, STAGE, checkpoint, first, "b", {}, earlier)
 	return sim
 
 func _sounds(state: Dictionary, seen: Dictionary) -> Dictionary:
@@ -245,15 +232,15 @@ func _sounds(state: Dictionary, seen: Dictionary) -> Dictionary:
 func _test_detection() -> void:
 	var sim := _receiver()
 	var wait := MemoryWait.new()
-	wait.begin("b", MemoryWait.prior_ticks(first))
+	wait.begin("b", memory_ticks, true)
 	var ring_tick := -1
 	for input: Dictionary in to_ring:
 		var state: Dictionary = sim.step(input)
 		wait.step_silently(state, {"cues": [], "sources": []})
 		if MemoryWait.objective_done(state): ring_tick = int(state.tick)
-	_check(wait.waiting(), "The wait starts on the tick the bell is rung")
-	_check(ring_tick < int(first.duration_ticks), "The ring comes before the memory ends")
-	_check(is_equal_approx(wait.remaining_seconds(), float(int(first.duration_ticks) - ring_tick) / 30.0), "The remaining time counts the memory still to play")
+	_check(wait.waiting(), "The wait starts on the tick the pip stands at the goal")
+	_check(ring_tick < memory_ticks, "The goal is reached before the friend's replay ends")
+	_check(is_equal_approx(wait.remaining_seconds(), float(memory_ticks - ring_tick) / 30.0), "The remaining time counts the memory still to play")
 	_check(is_equal_approx(wait.remaining_ratio(), 1.0), "The bar starts full")
 	var first_wait := MemoryWait.new()
 	first_wait.begin("a", 0)
@@ -301,7 +288,7 @@ func _test_identity() -> void:
 			while preview.running and physics_ticks < 10000:
 				preview._physics_process(1.0 / 30.0)
 				physics_ticks += 1
-			var waited := int(first.duration_ticks) - to_ring.size()
+			var waited := memory_ticks - to_ring.size()
 			_check(physics_ticks <= int(ceil(float(waited) / MemoryWait.FAST_FORWARD_TICKS)) + 1, "Fast-forward plays the wait about %d times faster" % MemoryWait.FAST_FORWARD_TICKS)
 		else:
 			if not auto: preview._skip_memory_wait()
@@ -338,9 +325,10 @@ func _preview_to_ring(auto_skip: bool = false, preview: Preview = null) -> Dicti
 	preview.mode = "play"
 	preview.running = true
 	sound.begin_turn(KEY, STAGE)
+	preview._replay_chain = earlier
 	preview._begin_memory_wait("b", first)
 	for input: Dictionary in to_ring: preview.advance_input(input)
-	_check(preview.memory_wait.waiting(), "The screen sees the wait after the bell")
+	_check(preview.memory_wait.waiting(), "The screen sees the wait once the pip is at the goal")
 	return {"preview": preview, "controls": controls, "sound": sound, "world": world}
 
 func _free_preview(run: Dictionary) -> void:
@@ -351,27 +339,27 @@ func _free_preview(run: Dictionary) -> void:
 		if is_instance_valid(node): node.free()
 	for part: String in ["controls", "sound", "world", "preview"]: run[part].free()
 
-## The bell's cue is held at the press, sounds once after the friend arrives
-## and the spirit has woken, and keeps the pitch it would have had at once.
+## The completion bloom's cue is held until the friend arrives, sounds once
+## after the spirit has woken, and keeps the pitch it would have had at once.
 func _test_ring_once_and_pitch() -> void:
 	# Reference: the same ticks with nothing held, as before this change.
 	var plain := CueLog.new()
 	plain.begin_turn(KEY, STAGE)
 	var plain_seen := {}
 	var sim := _receiver()
-	var plain_bell: Array = []
+	var plain_bloom: Array = []
 	while not sim.finished:
 		var state: Dictionary = sim.step(to_ring[int(sim.tick)] if int(sim.tick) < to_ring.size() else STILL)
 		var sounds := _sounds(state, plain_seen)
 		plain.consume_turn_events(sounds.cues, sounds.sources, true)
 	for cue: Dictionary in plain.played:
-		if cue.key == "bell_rung": plain_bell.append(cue)
-	_check(plain_bell.size() == 1, "Without a wait the bell sounds once")
+		if cue.key == "island_bloomed": plain_bloom.append(cue)
+	_check(plain_bloom.size() == 1, "Without a wait the bloom sounds once")
 	for way: String in ["normal", "fast_forward", "skip", "auto"]:
 		var run := _preview_to_ring(way == "auto")
 		var preview: Preview = run.preview
 		var sound: CueLog = run.sound
-		_check(_count(sound.played, "bell_rung") == 0, "The bell is silent at the press: " + way)
+		_check(_count(sound.played, "island_bloomed") == 0, "The bloom is silent while the pip waits: " + way)
 		if way == "normal":
 			while preview.running: preview.advance_input(STILL)
 		elif way == "fast_forward":
@@ -380,20 +368,18 @@ func _test_ring_once_and_pitch() -> void:
 		else:
 			if way == "skip": preview._skip_memory_wait()
 			while preview.running: preview._physics_process(1.0 / 30.0)
-		_check(_count(sound.played, "bell_rung") == 0 and preview.memory_wait.ring_pending(), "The friend arrives and the spirit wakes before the bell: " + way)
+		_check(_count(sound.played, "island_bloomed") == 0 and preview.memory_wait.ring_pending(), "The friend arrives and the spirit wakes before the bloom: " + way)
 		var elapsed := 0.0
 		while preview.memory_wait.ring_pending() and elapsed < 2.0:
 			preview.memory_wait.advance(FRAME)
 			elapsed += FRAME
-		_check(absf(elapsed - preview.memory_wait.ring_at()) <= FRAME * 1.5, "The bell rings just after the startled wake: " + way)
-		_check(_count(sound.played, "bell_rung") == 1, "The bell sounds exactly once: " + way)
-		var bell: Dictionary = _first(sound.played, "bell_rung")
-		_check(not bell.is_empty() and bell.step == plain_bell[0].step and bell.gain == plain_bell[0].gain, "The held bell keeps its pitch and gain: " + way)
-		var bloom_index := _index(sound.played, "island_bloomed")
-		_check(bloom_index > _index(sound.played, "bell_rung"), "The bloom follows the bell: " + way)
+		_check(absf(elapsed - preview.memory_wait.ring_at()) <= FRAME * 1.5, "The bloom sounds just after the startled wake: " + way)
+		_check(_count(sound.played, "island_bloomed") == 1, "The bloom sounds exactly once: " + way)
+		var bloom: Dictionary = _first(sound.played, "island_bloomed")
+		_check(not bloom.is_empty() and bloom.step == plain_bloom[0].step and bloom.gain == plain_bloom[0].gain, "The held bloom keeps its pitch and gain: " + way)
 		_check(_count(sound.played, "island_bloomed") == _count(plain.played, "island_bloomed"), "No cue is lost or doubled: " + way)
 		for _frame in range(120): preview.memory_wait.advance(FRAME)
-		_check(_count(sound.played, "bell_rung") == 1, "Nothing rings again later: " + way)
+		_check(_count(sound.played, "island_bloomed") == 1, "Nothing sounds again later: " + way)
 		var last: Dictionary = run.world.presented[-1]
 		_check(bool(last.get("complete", false)) and not last.has("ring_held"), "After the ring the world sees the finished stage: " + way)
 		_free_preview(run)
@@ -407,19 +393,19 @@ func _test_draft_resume() -> void:
 	var wait := MemoryWait.new()
 	wait.world = world
 	wait.soundscape = sound
-	wait.begin("b", MemoryWait.prior_ticks(first))
+	wait.begin("b", memory_ticks, true)
 	var sim := _receiver()
 	var seen := {}
 	for tick in range(cut):
 		var state: Dictionary = sim.step(to_ring[tick] if tick < to_ring.size() else STILL)
 		wait.step_silently(state, _sounds(state, seen))
 	wait.show(sim.snapshot(), true)
-	_check(wait.waiting() and bool(world.presented[-1].get("ring_held", false)), "A resumed draft is still waiting with the bell held")
+	_check(wait.waiting() and bool(world.presented[-1].get("ring_held", false)), "A resumed draft is still waiting with the bloom held")
 	while not sim.finished:
 		var state: Dictionary = sim.step(STILL)
 		wait.step(state, _sounds(state, seen), true)
 	for _frame in range(60): wait.advance(FRAME)
-	_check(_count(sound.played, "bell_rung") == 1, "The resumed wait rings once")
+	_check(_count(sound.played, "island_bloomed") == 1, "The resumed wait sounds the bloom once")
 	var reference := _receiver()
 	var plain := CueLog.new()
 	plain.begin_turn(KEY, STAGE)
@@ -428,7 +414,7 @@ func _test_draft_resume() -> void:
 		var state: Dictionary = reference.step(to_ring[int(reference.tick)] if int(reference.tick) < to_ring.size() else STILL)
 		var sounds := _sounds(state, plain_seen)
 		plain.consume_turn_events(sounds.cues, sounds.sources, true)
-	_check(_first(sound.played, "bell_rung").get("step") == _first(plain.played, "bell_rung").get("step"), "The resumed bell keeps its pitch")
+	_check(_first(sound.played, "island_bloomed").get("step") == _first(plain.played, "island_bloomed").get("step"), "The resumed bloom keeps its pitch")
 	sound.free()
 	world.free()
 
@@ -441,25 +427,9 @@ func _test_world_doze_and_replay(reduced: bool) -> void:
 	while not still.finished: still.step(STILL)
 	var frames: Array = Simulation.expand_recording_inputs(still.export_recording())
 	var definition := Registry.definition(KEY)
-	_world_replay(KEY, definition, definition.stages[0], Registry.initial_checkpoint(KEY), _receiver, frames, MemoryWait.prior_ticks(first), reduced, "High and Low")
+	_world_replay(KEY, definition, definition.stages[0], Registry.initial_checkpoint(KEY), _receiver, frames, memory_ticks, reduced, "High and Low")
 
-## The six-stage Lighthouse: "After the first bell" from the shared chain,
-## whose second turn rings the tower bell before the memory ends.
-func _test_lighthouse_world(reduced: bool) -> void:
-	var key := Registry.LIGHTHOUSE_V2
-	var chain := Golden.fixture("lighthouse/v2-chain.json")
-	var index := 3
-	var pair: Dictionary = chain.pairs[index]
-	var at: Dictionary = chain.checkpoints[index]
-	var definition := Registry.definition(key)
-	var engine: Script = Registry.simulation_script(key)
-	var make := func() -> RefCounted:
-		var sim: RefCounted = engine.new()
-		Registry.reset_simulation(sim, key, definition, str(pair.b.stage_id), at, pair.a, "b", pair.b)
-		return sim
-	_world_replay(key, definition, definition.stages[index], at, make, engine.expand_recording_inputs(pair.b), MemoryWait.prior_ticks(pair.a), reduced, "Lighthouse " + str(pair.b.stage_id))
-
-func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: Dictionary, make_sim: Callable, frames: Array, prior_end: int, reduced: bool, name: String) -> void:
+func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: Dictionary, make_sim: Callable, frames: Array, replay_ticks: int, reduced: bool, name: String) -> void:
 	var label := " (%s%s)" % [name, ", Reduce motion" if reduced else ""]
 	# What the turn sounds like with nothing held.
 	var plain := CueLog.new()
@@ -486,7 +456,7 @@ func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: D
 	wait.world = world
 	wait.soundscape = sound
 	wait.reduced_motion = reduced
-	wait.begin("b", prior_end)
+	wait.begin("b", replay_ticks, true)
 	var sim: RefCounted = make_sim.call()
 	var seen := {}
 	wait.show(sim.snapshot(), true)
@@ -513,7 +483,7 @@ func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: D
 			for child: Node in actor.get_children():
 				if str(child.name).begins_with("DozeZ") and child.visible: zs += 1
 			lit_early = lit_early or bool(world.get("_wake"))
-			held_quiet = held_quiet and _count(sound.played, "bell_rung") == 0
+			held_quiet = held_quiet and _count(sound.played, "island_bloomed") == 0
 	_check(wait.waited, "The fixture turn waits for the memory" + label)
 	_check(dozed, "The waiting spirit dozes in the replay" + label)
 	_check(zs == 3, "Three z's float over the dozing spirit" + label)
@@ -537,7 +507,7 @@ func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: D
 	for cue: String in Soundscape.CLIPS:
 		if _count(sound.played, cue) != _count(plain.played, cue): same = false
 	_check(same, "Every cue sounds as often as with nothing held" + label)
-	_check(_first(sound.played, "bell_rung").get("step") == _first(plain.played, "bell_rung").get("step"), "A held bell keeps its pitch" + label)
+	_check(_first(sound.played, "island_bloomed").get("step") == _first(plain.played, "island_bloomed").get("step"), "A held bloom keeps its pitch" + label)
 	_check(world.camera_focus.is_empty(), "After the ring the camera returns to its own framing" + label)
 	for child: Node in actor.get_children():
 		if str(child.name).begins_with("DozeZ"): _check(not child.visible, "The z's are gone once awake" + label)
@@ -712,9 +682,10 @@ class DozeWorld extends Node:
 ## Retry starts at the hand-off.
 func _test_watch_screen(way: String) -> void:
 	const HANDOFF := 40
-	var friend: Dictionary = _still_recording().recording
+	# The friend's turn is the stage's second, played against the first.
+	var friend: Dictionary = first
 	var reference := Simulation.new()
-	reference.reset(level, STAGE, checkpoint, first, "b")
+	Registry.reset_simulation(reference, KEY, level, STAGE, checkpoint, earlier[0], "b", friend)
 	for input: Dictionary in Simulation.expand_recording_inputs(friend).slice(0, HANDOFF): reference.step(input)
 	var preview := Preview.new()
 	preview.memory_wait.step_budget_usec = 1 << 40
@@ -728,7 +699,7 @@ func _test_watch_screen(way: String) -> void:
 	var sound := CueLog.new()
 	var world := WorldStub.new()
 	var journey := WatchJourney.new()
-	journey.shown = {"turns": [first, friend], "ticks": HANDOFF, "stage_id": STAGE, "checkpoint": Registry.initial_checkpoint(KEY)}
+	journey.shown = {"turns": [earlier[0], friend], "ticks": HANDOFF, "stage_id": STAGE, "checkpoint": Registry.initial_checkpoint(KEY)}
 	journey.prior = friend
 	journey.stage = STAGE
 	journey.start = Registry.initial_checkpoint(KEY)
@@ -803,258 +774,54 @@ static func _first(played: Array, key: String) -> Dictionary:
 	for cue: Dictionary in played: if cue.key == key: return cue
 	return {}
 
-static func _index(played: Array, key: String) -> int:
-	for index in range(played.size()): if played[index].key == key: return index
-	return -1
-
-## Every pinned chapter's fixture turns, the six-stage Lighthouse on both
-## engines included: the wait is seen exactly when the engine's own objective
-## is done before the memory ends, it lasts until the tick the memory ends, and
-## only ringing cues are held.
+## Every chapter that waits, replayed from its recorded turns (the stage
+## fixtures, tests/chapter_chain.gd): the wait is seen exactly when the pip
+## stands at the goal before the friend's replay ends, and it lasts until the
+## friend arrives (the stage completes), the replay ends, or the pip leaves
+## the goal.
 var waits_seen: Dictionary = {}
 ## Worst microseconds per silently stepped tick, per chapter (what Skip pays).
 var skip_cost: Dictionary = {}
-## The pinned chapters whose fixture turns wait, plus First Steps, whose wait
-## is read from its outcome rather than an objective flag. The other chapters
-## read objective_done straight from their snapshot (see objective_done()),
-## and replaying all of them here would take too long for one suite.
-const SWEEP := [Registry.FIRST_STEPS, Registry.RELAY, Registry.LONG_WAY_HOME, Registry.LONG_WAY_HOME_V2, Registry.WISHING_WELL, Registry.LIGHTHOUSE_V2]
+## The chapters whose recorded turns wait. The others read objective_done
+## straight from their snapshot (see objective_done()), and replaying all of
+## them here would take too long for one suite.
+const SWEEP := [Registry.FIRST_STEPS, Registry.RELAY, "long-way-home@3", "the-wishing-well@2", Registry.LIGHTHOUSE]
 func _test_every_chapter() -> void:
 	for key: String in SWEEP:
 		var level := Registry.definition(key)
 		var engine: Script = Registry.simulation_script(key)
-		for name: String in ReplayGolden.CHAINS[key]:
-			for pair: Dictionary in _fixture_pairs(key, ReplayGolden.CHAINS[key][name]):
-				# A wait ends the turn exactly when the memory ends; First Steps
-				# is followed throughout for its outcome-based reading.
-				if key != Registry.FIRST_STEPS and int(pair.b.duration_ticks) != int(pair.a.duration_ticks): continue
-				var sim: RefCounted = engine.new()
-				sim.catch_assistance = bool(pair.b.get("catch_assistance", true))
-				var label := "%s %s %s" % [key, name, pair.b.stage_id]
-				if not _check(Registry.reset_simulation(sim, key, level, str(pair.b.stage_id), pair.at, pair.a, "b", pair.b), "Fixture resets: " + label): continue
-				_follow(key, sim, engine.expand_recording_inputs(pair.b), pair.a, label)
-	var six := Golden.fixture(ReplayGolden.LIGHTHOUSE_FIXTURE)
-	for index in range(six.get("pairs", []).size()):
-		var pair: Dictionary = six.pairs[index]
-		if int(pair.b.duration_ticks) != int(pair.a.duration_ticks): continue
-		var sim := Light.new()
-		if not _check(sim.reset("b", pair.a, six.pairs.slice(0, index), int(pair.b.simulation_version)), "Lighthouse fixture resets: %d" % index): continue
-		_follow(ReplayGolden.LIGHTHOUSE, sim, Light.expand_recording_inputs(pair.b), pair.a, "sleeping-lighthouse@1 %d" % index)
-	print("Waits in fixture turns: ", waits_seen)
+		for item: Dictionary in ChapterChain.receivers(ChapterChain.read(key)):
+			var label := "%s %s turn %d" % [key, level.stages[item.stage_index].id, item.earlier.size() + 2]
+			_follow(key, ChapterChain.receiver(key, level, item), engine.expand_recording_inputs(item.turn), item.prior, item.earlier, label)
+	print("Waits in recorded turns: ", waits_seen)
 	print("Skip cost, usec per tick: ", skip_cost)
-	for key: String in [Registry.RELAY, Registry.LONG_WAY_HOME_V2, Registry.WISHING_WELL, Registry.LIGHTHOUSE_V2, ReplayGolden.LIGHTHOUSE]:
-		_check(waits_seen.has(key), "The fixture turns that wait are found: " + key)
+	_check(not waits_seen.is_empty(), "Recorded turns that wait are found")
 
-## A chain's pairs, each with the checkpoint it starts from (the fixture's own,
-## so nothing is re-derived here).
-func _fixture_pairs(key: String, spec: Dictionary) -> Array:
-	var pairs: Array = []
-	var starts: Array = []
-	if spec.has("bundle"):
-		var bundle := Golden.fixture(spec.bundle)
-		var source: Dictionary = bundle.get(spec.entry, {}) if not str(spec.entry).is_empty() else bundle
-		pairs = source.get("pairs", []).duplicate()
-		var checkpoints: Array = source.get("checkpoints", [])
-		if checkpoints.size() == pairs.size() + 1: starts = checkpoints.slice(0, pairs.size())
-		else:
-			starts = [Registry.initial_checkpoint(key)]
-			for index in range(pairs.size() - 1): starts.append(pairs[index].get("checkpoint", {}))
-	else:
-		starts = [Golden.fixture(spec.initial)]
-		for files: Array in spec.stages:
-			pairs.append({"a": Golden.fixture(files[0]), "b": Golden.fixture(files[1])})
-			starts.append(Golden.fixture(files[2]))
-	var result: Array = []
-	for index in range(pairs.size()):
-		result.append({"a": pairs[index].a, "b": pairs[index].b, "at": starts[index]})
-	return result
-
-## The engine's own objective flag, read only to cross-check the wait.
-static func _engine_objective(sim: RefCounted) -> Variant:
-	var inner: Variant = sim.get("_inner")
-	var engine: Variant = inner if inner is RefCounted else sim
-	for field: String in ["_objective_done", "_objective"]:
-		var value: Variant = engine.get(field)
-		if value is bool: return value
-	return null
-
-func _follow(key: String, sim: RefCounted, frames: Array, prior: Dictionary, label: String) -> void:
+func _follow(key: String, sim: RefCounted, frames: Array, prior: Dictionary, earlier_turns: Array, label: String) -> void:
 	var wait := MemoryWait.new()
-	var prior_end := MemoryWait.prior_ticks(prior)
-	wait.begin("b", prior_end)
+	var replay_end := OpenTurnStore.replay_ticks(prior, earlier_turns)
+	wait.begin("b", replay_end, OpenTurnStore.carried(prior))
 	var seen := {}
-	var agreed := true
 	var started := -1
-	var ended_at_memory := true
+	var ended_right := true
 	var started_usec := Time.get_ticks_usec()
 	for frame: Dictionary in frames:
 		var state: Dictionary = sim.step(frame)
 		var was := wait.waiting()
 		var sounds := ChapterSoundMap.cues(key, state, seen)
 		wait.step_silently(state, sounds)
-		var own: Variant = _engine_objective(sim)
-		if own is bool and own != MemoryWait.objective_done(state): agreed = false
 		if wait.waiting() and not was:
 			started = int(state.tick)
-		if was and not wait.waiting() and not (bool(state.complete) and int(state.tick) == prior_end): ended_at_memory = false
+		if was and not wait.waiting() and not (bool(state.complete) or int(state.tick) >= replay_end or not MemoryWait.objective_done(state)): ended_right = false
 	var per_tick := float(Time.get_ticks_usec() - started_usec) / maxf(1.0, float(frames.size()))
 	skip_cost[key] = maxf(float(skip_cost.get(key, 0.0)), per_tick)
-	_check(agreed, "The wait reads the same objective as the engine: " + label)
 	if started >= 0:
 		waits_seen[key] = int(waits_seen.get(key, 0)) + 1
-		_check(started < prior_end, "A wait starts before the memory ends: " + label)
-		_check(ended_at_memory, "A wait ends exactly when the memory ends: " + label)
+		_check(started < replay_end, "A wait starts before the memory ends: " + label)
+		_check(ended_right, "A wait ends when the friend arrives, the memory ends or the pip leaves the goal: " + label)
 
-## The seed chapters: a seed planted or placed while the friend's memory still
-## plays stays in the dozing spirit's hands, its cue silent, until the memory
-## ends; after the wake the seed goes in (the planting beat for a planted one)
-## and its cue sounds once, at the pitch it had at the press. Each fixture turn
-## of the seed chapters that waits is replayed in its real world, and each
-## fixture turn is also made to wait by letting its memory linger.
-func _test_seed_held() -> void:
-	var goals_seen: Dictionary = {}
-	for key: String in [Registry.RELAY, Registry.FIRST_STEPS]:
-		for name: String in ReplayGolden.CHAINS[key]:
-			for pair: Dictionary in _fixture_pairs(key, ReplayGolden.CHAINS[key][name]):
-				var label := "%s %s %s" % [key, name, pair.b.stage_id]
-				var lingering := _lingering_pair(key, pair)
-				for turn: Dictionary in [pair, lingering]:
-					if turn.is_empty(): continue
-					var goal := _seed_wait(key, turn, label + (" lingering" if turn == lingering else ""))
-					if not goal.is_empty(): goals_seen[goal] = int(goals_seen.get(goal, 0)) + 1
-	print("Seed waits replayed by goal: ", goals_seen)
-	_check(goals_seen.has("planted") and goals_seen.has("socket"), "A planted seed and a seed placed in the relay are both seen held through a wait")
-
-## The same pair with the memory lingering LINGER_TICKS longer and the second
-## turn standing still to the new end, or {} if that is not a valid turn.
-func _lingering_pair(key: String, pair: Dictionary) -> Dictionary:
-	var level := Registry.definition(key)
-	var engine: Script = Registry.simulation_script(key)
-	var a: RefCounted = engine.new()
-	a.catch_assistance = bool(pair.a.get("catch_assistance", true))
-	if not Registry.reset_simulation(a, key, level, str(pair.a.stage_id), pair.at, {}, "a", pair.a): return {}
-	for input: Dictionary in engine.expand_recording_inputs(pair.a): a.step(input)
-	for _tick in range(LINGER_TICKS):
-		if a.finished: break
-		a.step(STILL)
-	if not a.can_commit(): return {}
-	var first_turn: Dictionary = a.export_recording()
-	var b: RefCounted = engine.new()
-	b.catch_assistance = bool(pair.b.get("catch_assistance", true))
-	if not Registry.reset_simulation(b, key, level, str(pair.b.stage_id), pair.at, first_turn, "b"): return {}
-	var frames: Array = engine.expand_recording_inputs(pair.b)
-	var index := 0
-	while not b.finished and index < 20000:
-		b.step(frames[index] if index < frames.size() else STILL)
-		index += 1
-	if not bool(b.complete): return {}
-	return {"a": first_turn, "b": b.export_recording(), "at": pair.at}
-
-const NO_SOUNDS := {"cues": [], "sources": []}
-
-## Replays one second turn in its real world through MemoryWait. Returns the
-## seed's status after the goal ("planted", "socket"), or "" if it never waited.
-func _seed_wait(key: String, pair: Dictionary, label: String) -> String:
-	var level := Registry.definition(key)
-	var engine: Script = Registry.simulation_script(key)
-	var make := func() -> RefCounted:
-		var sim: RefCounted = engine.new()
-		sim.catch_assistance = bool(pair.b.get("catch_assistance", true))
-		Registry.reset_simulation(sim, key, level, str(pair.b.stage_id), pair.at, pair.a, "b", pair.b)
-		return sim
-	var frames: Array = engine.expand_recording_inputs(pair.b)
-	var prior_end := MemoryWait.prior_ticks(pair.a)
-	var probe := MemoryWait.new()
-	probe.begin("b", prior_end)
-	var probe_sim: RefCounted = make.call()
-	for input: Dictionary in frames: probe.step_silently(probe_sim.step(input), NO_SOUNDS)
-	# Only a seed goal (not First Steps' loft) keeps the seed in hand.
-	if not probe.waited or str(probe_sim.snapshot().seed.status) not in ["planted", "socket"]: return ""
-	# Nothing held: the cues as they sounded before waits held seeds.
-	var plain := CueLog.new()
-	plain.begin_turn(key, str(pair.b.stage_id))
-	var plain_seen := {}
-	var reference: RefCounted = make.call()
-	for input: Dictionary in frames:
-		var state: Dictionary = reference.step(input)
-		var sounds := ChapterSoundMap.cues(key, state, plain_seen)
-		plain.consume_turn_events(sounds.cues, sounds.sources, false)
-	var stage: Dictionary = {}
-	for item: Dictionary in level.stages: if item.id == pair.b.stage_id: stage = item
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1560, 720)
-	root.add_child(viewport)
-	var world: Node3D = Registry.world_script(key).new()
-	viewport.add_child(world)
-	world.load_level(level)
-	world.show_stage(stage)
-	world.present_history(pair.at)
-	var sound := CueLog.new()
-	viewport.add_child(sound)
-	sound.begin_turn(key, str(pair.b.stage_id))
-	var wait := MemoryWait.new()
-	wait.world = world
-	wait.soundscape = sound
-	wait.begin("b", prior_end)
-	var sim: RefCounted = make.call()
-	var seen := {}
-	wait.show(sim.snapshot(), true)
-	var waited_ticks := 0
-	var carried := true
-	var dozed := false
-	var planted_early := false
-	var cue_early := false
-	## Seed cues heard before the press (the memory may open the garden).
-	var before_wait := 0
-	var goal := ""
-	var live := ""
-	for input: Dictionary in frames:
-		var state: Dictionary = sim.step(input)
-		live = str(state.active_slot)
-		wait.step(state, ChapterSoundMap.cues(key, state, seen), false)
-		world._process(1.0 / 30.0)
-		wait.advance(1.0 / 30.0)
-		goal = str(state.seed.status)
-		if wait.waiting():
-			waited_ticks += 1
-			var actor: Node3D = world.actors.get(live)
-			carried = carried and actor != null and world.seed.visible and str(world.get("_seed_holder")) == live and bool(actor.carrying_seed)
-			if carried: carried = world.seed.position.distance_to(actor.position + actor.carry_anchor_position()) < 0.05
-			dozed = dozed or (actor != null and actor.pose() == SpiritIdle.DOZE)
-			planted_early = planted_early or not PlantAnimation.running(world.terrain).is_empty()
-			cue_early = cue_early or _seed_cues(sound.played) > before_wait
-		else: before_wait = _seed_cues(sound.played)
-	_check(waited_ticks > 0 and goal in ["planted", "socket"], "The seed goal is reached before the memory ends: " + label)
-	_check(carried, "The waiting spirit keeps carrying the seed: " + label)
-	_check(dozed, "The spirit dozes with the seed: " + label)
-	_check(not planted_early, "No planting beat during the wait: " + label)
-	_check(not cue_early, "The seed's cue is silent during the wait: " + label)
-	_check(wait.ring_pending() and world.seed.visible, "At the arrival the spirit wakes still holding the seed: " + label)
-	for _frame in range(40):
-		world._process(FRAME)
-		wait.advance(FRAME)
-	_check(not wait.ring_pending() and wait.rings_released == 1, "After the wake the seed goes in: " + label)
-	if goal == "planted":
-		_check(not PlantAnimation.running(world.terrain).is_empty() and not world.seed.visible, "The planting beat plays after the wake: " + label)
-	else:
-		_check(world.seed.visible and str(world.get("_seed_holder")).is_empty(), "The seed sits in the relay after the wake: " + label)
-	var same := true
-	for cue: String in Soundscape.CLIPS:
-		if _count(sound.played, cue) != _count(plain.played, cue): same = false
-	_check(same, "Every cue sounds as often as with nothing held: " + label)
-	for cue: String in ["island_bloomed", "garden_opened"]:
-		_check(_first(sound.played, cue).get("step") == _first(plain.played, cue).get("step"), "A held seed cue keeps its pitch (%s): %s" % [cue, label])
-	plain.free()
-	viewport.free()
-	return goal
-
-static func _seed_cues(played: Array) -> int:
-	return _count(played, "island_bloomed") + _count(played, "garden_opened")
-
-## The review waits for the goal's ring, so a planting beat that starts at the
-## ring plays whole before the review card covers it.
+## The review waits for the goal's ring, so the completion hold counts from it.
 func _test_bloom_waits_for_ring() -> void:
-	_check(PlantAnimation.DURATION <= Preview.COMPLETION_DURATION, "The planting beat fits in the completion hold")
 	var run := _preview_to_ring()
 	var preview: Preview = run.preview
 	while preview.running: preview.advance_input(STILL)
@@ -1108,6 +875,7 @@ func _test_auto_skip_resumed_draft() -> void:
 	resumed.role = "b"
 	sound.begin_turn(KEY, STAGE)
 	resumed._begin_sound_turn()
+	resumed._replay_chain = earlier
 	resumed._begin_memory_wait("b", first)
 	# What the screen's _fast_forward does with a saved draft.
 	for input: Dictionary in Simulation.expand_recording_inputs(draft):
@@ -1124,12 +892,12 @@ func _test_auto_skip_resumed_draft() -> void:
 	_check(resumed.drafts == [int(draft.duration_ticks)], "The resumed skip saves the draft once, where it resumed")
 	_same_as_still(resumed, expected, "resumed draft, auto")
 	for _frame in range(60): resumed.memory_wait.advance(FRAME)
-	_check(_count(sound.played, "bell_rung") == 1, "The resumed skip rings once")
+	_check(_count(sound.played, "island_bloomed") == 1, "The resumed skip sounds the bloom once")
 	_free_preview({"preview": resumed, "controls": controls, "sound": sound, "world": world})
 
 ## Pause (the app goes to the background) in the middle of an automatic skip:
 ## the draft is saved where the skip got to, nothing steps while paused, and
-## Resume finishes the same skip with the same recording and the same bell.
+## Resume finishes the same skip with the same recording and the same bloom.
 func _test_auto_skip_pause() -> void:
 	var expected := _still_recording()
 	var run := _preview_to_ring(true)
@@ -1144,7 +912,7 @@ func _test_auto_skip_pause() -> void:
 	_check(preview.memory_wait.skipping and preview.drafts.slice(before) == [to_ring.size()], "The skip starts by itself on the next physics tick, after a draft save at the press")
 	for _tick in range(5): preview._physics_process(1.0 / 30.0)
 	var at := int(preview.sim.snapshot().tick)
-	_check(at > to_ring.size() and at < int(first.duration_ticks), "The skip is under way")
+	_check(at > to_ring.size() and at < memory_ticks, "The skip is under way")
 	preview._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	_check(preview.mode == "paused" and not preview.running and preview.drafts[-1] == at, "Backgrounding pauses the skip and saves the draft where it got to")
 	for _tick in range(10): preview._physics_process(1.0 / 30.0)
@@ -1160,7 +928,7 @@ func _test_auto_skip_pause() -> void:
 	_check(preview.finishes == 1 and preview.drafts.size() == before + 2, "The resumed skip ends the turn once, with no further skip-start save")
 	_same_as_still(preview, expected, "paused auto skip")
 	for _frame in range(60): preview.memory_wait.advance(FRAME)
-	_check(_count(run.sound.played, "bell_rung") == 1, "The paused skip still rings once")
+	_check(_count(run.sound.played, "island_bloomed") == 1, "The paused skip still sounds the bloom once")
 	_free_preview(run)
 
 ## A friend's room: the automatic skip reaches the friend's arrival and the
@@ -1272,69 +1040,6 @@ func _test_auto_skip_save_fails() -> void:
 	_same_as_still(preview, expected, "skip after a failed save")
 	_free_preview(run)
 
-## The solo Lighthouse screen (lighthouse_preview.gd): its own Skip is pressed
-## by Always skip waits after its draft save, refused when that save fails,
-## and leaves the same turn as a still player at normal speed.
-func _test_lighthouse_auto_skip() -> void:
-	var six := Golden.fixture(ReplayGolden.LIGHTHOUSE_FIXTURE)
-	var tried := 0
-	for index in range(six.pairs.size() - 1):
-		var pair: Dictionary = six.pairs[index]
-		if int(pair.b.duration_ticks) != int(pair.a.duration_ticks): continue
-		var prefix: Array = six.pairs.slice(0, index)
-		var frames: Array = Light.expand_recording_inputs(pair.b)
-		var probe := Light.new()
-		probe.reset("b", pair.a, prefix, int(pair.b.simulation_version))
-		var press := -1
-		for tick in range(frames.size()):
-			if MemoryWait.objective_done(probe.step(frames[tick])):
-				press = tick + 1
-				break
-		if press < 0 or press >= int(pair.a.duration_ticks) - 2: continue
-		var still := Light.new()
-		still.reset("b", pair.a, prefix, int(pair.b.simulation_version))
-		for tick in range(press): still.step(frames[tick])
-		while not still.finished: still.step(STILL)
-		for failing: bool in [true, false]:
-			var label := " (Lighthouse %d%s)" % [index, ", failed save" if failing else ""]
-			var screen := LighthouseScreen.new()
-			var controls := ControlsStub.new()
-			var sound := CueLog.new()
-			var world := WorldStub.new()
-			screen.controls = controls
-			screen.soundscape = sound
-			screen.world = world
-			screen.settings = {"sound": true, "reduced_motion": false, "skip_waits": true}
-			screen.sim = Light.new()
-			screen.sim.reset("b", pair.a, prefix, int(pair.b.simulation_version))
-			screen.stage = LighthouseCatalog.definition(str(pair.b.stage_id))
-			screen.checkpoint = Light.checkpoint_from_pairs(prefix).checkpoint if not prefix.is_empty() else {"stage_index": 0}
-			screen.role = "b"
-			screen.mode = "play"
-			screen.running = true
-			screen._begin_sound_turn()
-			screen._begin_memory_wait("b", pair.a)
-			for tick in range(press): screen.advance_input(frames[tick])
-			_check(screen.memory_wait.waiting() and screen.memory_wait.auto_skip_due(), "The Lighthouse wait is due a skip" + label)
-			var before: int = screen.saves.size()
-			screen.fail_saves = failing
-			screen.memory_wait.skip_budget_usec = 1 << 40
-			var ticks := 0
-			while screen.running and ticks < 10000:
-				screen._physics_process(1.0 / 30.0)
-				ticks += 1
-			if failing:
-				_check(screen.mode == "save_error" and not screen.memory_wait.skipping and int(screen.sim.tick) == press, "A failed save refuses the Lighthouse skip" + label)
-			else:
-				_check(screen.saves.slice(before) == [press] and screen.finishes == 1 and ticks <= 2, "The Lighthouse skip saves at the press and reaches the end%s (saves %s, press %d, ticks %d)" % [label, str(screen.saves.slice(before)), press, ticks])
-				_check(screen.sim.state_hash() == still.state_hash() and JSON.stringify(screen.sim.export_recording()) == JSON.stringify(still.export_recording()), "The Lighthouse turn is byte-identical to a still player" + label)
-				for _frame in range(60): screen.memory_wait.advance(FRAME)
-				_check(screen.memory_wait.rings_released == 1, "The Lighthouse ring is released once" + label)
-			controls.stick.free()
-			for part: Node in [controls, sound, world, screen]: part.free()
-		tried += 1
-		break
-	_check(tried == 1, "A solo Lighthouse fixture turn waits for its memory")
 ## The fast-forward mark in the real chapter controls: it fades in as the
 ## skip starts, never takes a touch, breathes only without Reduce motion, and
 ## lets go as the friend arrives, before the ring.

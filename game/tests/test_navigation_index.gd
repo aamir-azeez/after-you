@@ -94,12 +94,13 @@ func _run() -> void:
 		levels += 1
 	_check(levels >= 8, "Every physical chapter was checked (%d)" % levels)
 	# The engines' cached digest is the definition's digest, at every check.
-	for key: String in [Registry.TURN_OF_THE_TIDE, Registry.WISHING_WELL]:
+	for key: String in ["turn-of-the-tide@3", "the-wishing-well@2"]:
 		var engine: Script = Registry.simulation_script(key)
 		var level := Registry.definition(key)
 		var sim: RefCounted = engine.new()
 		var checkpoint := Registry.initial_checkpoint(key)
 		var stage_id := str(level.stages[0].id)
+		sim.simulation_version = Registry.preferred_rules(key)
 		sim._reset_trusted(level, stage_id, checkpoint, {}, "a")
 		sim.step({"move_x": 1.0, "move_z": 0.0, "interact": false})
 		_check(sim._level_digest() == Canonical.digest(sim.level) and sim._level_digest() == Canonical.digest(level), key + ": the engine's cached digest is its definition's digest")

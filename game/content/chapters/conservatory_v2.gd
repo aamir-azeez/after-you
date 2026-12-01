@@ -8,8 +8,6 @@ const DATA := {
 	"world": "res://presentation/conservatory_world.gd",
 	"scene": "res://conservatory_v2.tscn",
 	"local_path": "user://conservatory-journey-v2.json",
-	"version_of": "conservatory@1",
-	"released": false,
 	"copy": {
 		"title": PlayerCopy.CONSERVATORY_TITLE,
 		"summary": PlayerCopy.CONSERVATORY_V2_SUMMARY,
@@ -31,5 +29,23 @@ const DATA := {
 	},
 	"thumbnail": "res://assets/paid_levels/conservatory.png",
 	"dressing": "res://content/dressing/conservatory_v2.gd",
+	"keepsakes": [
+		{"stage_id": "a-light-above", "title": "A Light Above"},
+		{"stage_id": "the-way-light-returns", "title": "The Way Light Returns"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/glasshouse.gd",
+		"island": "journey_left",
+		"slot": [0.0, 0.8],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_GLASSHOUSE_NAME,
+			"action": PlayerCopy.KEEPSAKE_GLASSHOUSE_ACTION,
+			"together": PlayerCopy.KEEPSAKE_GLASSHOUSE_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_GLASSHOUSE_HARD,
+			"top": PlayerCopy.KEEPSAKE_GLASSHOUSE_TOP,
+		},
+		"sounds": {"base": "island_bloomed", "together": "water_rise", "hard": "garden_opened", "top": "receivers_joined"},
+	},
 	"server": {"flag": "CONSERVATORY_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

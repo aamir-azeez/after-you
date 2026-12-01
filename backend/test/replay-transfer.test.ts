@@ -10,13 +10,10 @@ import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import type { RoomLobbyV2, RoomSnapshotV2 } from "../src/v2/room";
 import { validateRoomV2 } from "../src/v2/snapshot";
 import { checkedRestore, type ReplayArchive, type ReplayTransfer } from "../src/v2/replay-transfer";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
+import { CHAINS } from "./history-chains";
+import { JOIN_VERSIONS } from "./relay-chain";
 
+const [one, two] = CHAINS[0].stages, relayKey = CHAINS[0].key;
 const H = "H".repeat(22), G = "G".repeat(22), R = "R".repeat(22), I = "AB".repeat(10), SOURCE = "f".repeat(40);
 const key = () => crypto.randomUUID();
 const stub = () => env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
@@ -27,10 +24,11 @@ async function turn(room: Stub, state: RoomSnapshotV2, owner: string, recording:
   return { ...value(await room.commit(owner, request)), request };
 }
 async function complete(room = stub(), host = H, guest = G, roomId = R) {
-  value(await room.initialize(roomId, host, I));
-  let state = value(await room.join(guest, I));
+  value(await room.initialize(roomId, host, I, relayKey));
+  let state = value(await room.join(guest, I, JOIN_VERSIONS));
   const receipts = [];
-  for (const [owner, recording, checkpoint] of [[host, firstA, undefined], [guest, firstB, middle], [guest, secondA, undefined], [host, secondB, final]] as const) {
+  // Open turns: the host plays each stage's first turn and the guest closes it (the closing pip's partner starts the next stage).
+  for (const [owner, recording, checkpoint] of [[host, one.a, undefined], [guest, one.b, one.checkpoint], [host, two.a, undefined], [guest, two.b, two.checkpoint]] as const) {
     const accepted = await turn(room, state, owner, recording, checkpoint); state = accepted.room; receipts.push(accepted.receipt);
   }
   return { room, state, receipts };
@@ -46,19 +44,19 @@ async function photo(room: Stub) {
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
   const jpeg_base64 = btoa(String.fromCharCode(...bytes));
   const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
-  const request = { idempotency_key: key(), recording_hash: firstA.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 };
+  const request = { idempotency_key: key(), recording_hash: one.a.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 };
   // Uploads need the owner's accepted safety terms, which need a real (synthetic) identity.
   const hash = await digest("t".repeat(43)); await env.PLAYERS.getByName(H).create(H, hash, "b".repeat(64));
   value(await env.SAFETY_PROFILES.getByName(H).accept(H, hash, TERMS_VERSION));
   const accepted = value(await room.updatePhoto(H, "t0-0-a", request));
-  return { request, accepted, ack: { recording_hash: firstA.recording_hash, photo_revision: 1, sha256 } };
+  return { request, accepted, ack: { recording_hash: one.a.recording_hash, photo_revision: 1, sha256 } };
 }
 afterEach(async () => { await reset(); });
 
 describe("completed replay transfer", () => {
   it("preserves old clients and one-member ACK, then removes only coordinates after two exact durable claims", async () => {
     const { room, state, receipts } = await complete(), picture = await photo(room);
-    const reaction = value(await room.react(G, "p0-0", { idempotency_key: key(), a_hash: firstA.recording_hash, b_hash: firstB.recording_hash, expected_reaction_revision: 0, reaction: "love" }));
+    const reaction = value(await room.react(G, "p0-0", { idempotency_key: key(), a_hash: one.a.recording_hash, b_hash: one.b.recording_hash, expected_reaction_revision: 0, reaction: "love" }));
     const oldArchive = value(await room.exportSnapshot(SOURCE));
     const offered = value(await room.replayTransfer(H));
     expect(offered.archive?.turns).toHaveLength(4); expect(offered.archive?.pairs).toHaveLength(2);
@@ -75,8 +73,8 @@ describe("completed replay transfer", () => {
     expect(value(await room.acknowledgeReplayTransfer(H, ack))).toEqual(finished);
     expect(await room.snapshot(H)).toEqual({ ok: false, status: 410, code: "replay_transferred" });
     expect(await room.redo(H)).toMatchObject({ ok: false, status: 410, code: "replay_transferred" });
-    expect(await room.join(G, I)).toMatchObject({ ok: false, status: 410, code: "replay_transferred" });
-    expect(await room.initialize(R, H, I)).toMatchObject({ ok: false, status: 410, code: "replay_transferred" });
+    expect(await room.join(G, I, JOIN_VERSIONS)).toMatchObject({ ok: false, status: 410, code: "replay_transferred" });
+    expect(await room.initialize(R, H, I, relayKey)).toMatchObject({ ok: false, status: 410, code: "replay_transferred" });
     expect(await room.friendInvite(H, G)).toMatchObject({ ok: false, status: 410, code: "replay_transferred" });
     expect(await room.friendInvite(H, "X".repeat(22))).toMatchObject({ ok: false, status: 404 });
     expect(await room.pairRecording(G, "p0-0")).toMatchObject({ ok: false, status: 410 });
@@ -91,16 +89,16 @@ describe("completed replay transfer", () => {
       for (const row of ctx.storage.sql.exec<{ data: string }>("SELECT data FROM turns")) expect(Object.keys(JSON.parse(row.data))).toEqual(["recording_hash"]);
       expect(ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM operations").one().n).toBe(4);
     });
-    const oldTarget = stub(); value(await oldTarget.restoreSnapshot(oldArchive, R)); expect(value(await oldTarget.snapshot(H))).toEqual(state);
+    const oldTarget = stub(); value(await oldTarget.restoreSnapshot(oldArchive, R)); expect(value(await oldTarget.snapshot(G))).toEqual(state);
   });
 
   it("exports every retired pair and orphan A, restores exact gameplay, and never reuses old ACKs", async () => {
     const { room, state } = await complete();
     let current = value(await room.fork(H, { base_revision: state.revision, branch: state.branch, stage_index: 1, idempotency_key: key() })).room;
-    current = (await turn(room, current, G, secondA)).room; // Accepted orphan on branch 1.
+    current = (await turn(room, current, H, two.a)).room; // Accepted orphan on branch 1.
     current = value(await room.fork(H, { base_revision: current.revision, branch: current.branch, stage_index: 1, idempotency_key: key() })).room;
-    current = (await turn(room, current, G, secondA)).room;
-    current = (await turn(room, current, H, secondB, final)).room;
+    current = (await turn(room, current, H, two.a)).room;
+    current = (await turn(room, current, G, two.b, two.checkpoint)).room;
     const { offered, ack, restore } = await compact(room);
     expect(offered.archive?.turns.map(t => t.turn_id)).toContain("t1-1-a");
     expect(offered.archive?.pairs.map(p => p.pair_id)).toEqual(["p0-0", "p0-1", "p2-1"]);
@@ -109,7 +107,8 @@ describe("completed replay transfer", () => {
     const restored = value(await room.restoreReplayTransfer(H, restore));
     expect(restored.transfer.manifest.epoch).toBe(ack.epoch + 1); expect(restored.transfer.acked_player_ids).toEqual([]);
     expect(value(await room.restoreReplayTransfer(G, restore))).toEqual(restored);
-    expect(value(await room.snapshot(H))).toEqual(current);
+    // The closing turn stays full only until the member who did not play it acknowledges the archive.
+    expect(value(await room.snapshot(G))).toEqual({ ...current, open_turns: { ...current.open_turns!, closing: null } });
     expect(value(await room.replayTransfer(H)).archive).toEqual(offered.archive);
     expect(await room.acknowledgeReplayTransfer(G, ack)).toMatchObject({ ok: false, code: "stale_replay_ack" });
     const request = { base_revision: current.revision, branch: current.branch, stage_index: 0, idempotency_key: key() };
@@ -139,7 +138,7 @@ describe("completed replay transfer", () => {
     expect(value(await room.photo(G, "t0-0-a")).jpeg_base64).toBe(picture.request.jpeg_base64);
     value(await room.acknowledgePhoto(G, "t0-0-a", picture.ack));
     expect(await room.photo(H, "t0-0-a")).toMatchObject({ ok: false, code: "photo_payload_delivered" });
-    const deletion = { idempotency_key: key(), recording_hash: firstA.recording_hash, expected_photo_revision: 1, expected_photo_hash: picture.request.sha256 };
+    const deletion = { idempotency_key: key(), recording_hash: one.a.recording_hash, expected_photo_revision: 1, expected_photo_hash: picture.request.sha256 };
     const deleted = value(await room.updatePhoto(H, "t0-0-a", deletion, true));
     value(await room.restoreReplayTransfer(G, restore));
     expect(value(await room.photo(H, "t0-0-a"))).toMatchObject({ photo: { sha256: null, photo_revision: 2 }, jpeg_base64: null });
@@ -201,7 +200,7 @@ describe("replay transfer HTTP compatibility", () => {
     const room = env.ROOMS_V2.getByName(R), { receipts } = await complete(room, host.player_id, guest.player_id);
     value(await env.PLAYERS.getByName(host.player_id).addRoom({ room_id: R, invite_code: I, host: true, api_version: 2 }));
     value(await env.PLAYERS.getByName(guest.player_id).addRoom({ room_id: R, invite_code: "", host: false, api_version: 2 }));
-    const otherId = "Q".repeat(22), other = env.ROOMS_V2.getByName(otherId); value(await other.initialize(otherId, host.player_id, "CD".repeat(10)));
+    const otherId = "Q".repeat(22), other = env.ROOMS_V2.getByName(otherId); value(await other.initialize(otherId, host.player_id, "CD".repeat(10), relayKey));
     value(await env.PLAYERS.getByName(host.player_id).addRoom({ room_id: otherId, invite_code: "CD".repeat(10), host: true, api_version: 2 }));
     const base = `/v2/rooms/${R}/replay-transfer`;
     const offered = await call(base, "GET", host); expect(offered.status).toBe(200);

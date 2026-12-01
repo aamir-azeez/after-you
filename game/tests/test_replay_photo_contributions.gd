@@ -1,6 +1,7 @@
 extends SceneTree
-## Exact contribution photos across a real two-stage completed replay. Synthetic
-## JPEGs and transport only; session, proof verification, replay and strip are real.
+## Exact contribution photos across a real two-stage completed open turns replay.
+## Each stage plays three turns; the strip shows each pip's latest turn of the stage.
+## Synthetic JPEGs and transport only; session, proof verification, replay and strip are real.
 const Preview = preload("res://relay_preview.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -89,7 +90,7 @@ func _ok(data: Dictionary) -> Dictionary:
 func _response(path: String, method: int=HTTPClient.METHOD_GET, body: Dictionary={}) -> Dictionary:
 	if path=="/v2/capabilities":
 		var chapter:=Registry.descriptor(Registry.FIRST_STEPS)
-		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"photo_uploads_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":chapter.level_id,"level_version":chapter.level_version,"definition_hash":chapter.definition_hash,"recording_version":4,"simulation_version":4,"premium":false}]})
+		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"photo_uploads_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":chapter.level_id,"level_version":chapter.level_version,"definition_hash":chapter.definition_hash,"recording_version":chapter.recording_version,"simulation_version":chapter.simulation_version,"premium":chapter.premium}]})
 	if path=="/v2/rooms": return _ok({"rooms":[room.duplicate(true)]})
 	if path=="/v2/rooms/"+ROOM: return _ok(room.duplicate(true))
 	if path.begins_with("/v2/rooms/"+ROOM+"/photos/"):
@@ -122,10 +123,13 @@ func _run() -> void:
 	var stages:=PackedStringArray(["a-little-lift","a-place-to-grow"])
 	var colors: Array[Color]=[Color("e84b46"),Color("48bc62"),Color("447ddc"),Color("eac14c")]
 	var hashes: Array[String]=[]
+	# Stage 0 starts with the host's pip (p0), stage 1 with the guest's (p1), and a
+	# stage's turns alternate a (first), b, c (closing). So each pip's latest turn
+	# is b or c, which are the contributions the strip shows.
 	for index in range(2):
-		for role: String in ["a","b"]:
+		for role: String in ["b","c"]:
 			var turn:="t0-%d-%s"%[index,role]
-			records[turn]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/first_steps/"+stages[index]+"-"+role+".json"))
+			records[turn]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-"+stages[index]+"-"+role+".json"))
 			var color: Color=colors[photos.size()]
 			var image:=Image.create(32,32,false,Image.FORMAT_RGB8)
 			image.fill(color)
@@ -138,9 +142,9 @@ func _run() -> void:
 			photos[turn]={"bytes":bytes,"hash":digest,"color":color}
 			photo_revisions[turn]=1
 	_check(hashes.size()==4 and hashes.all(func(value: String) -> bool: return hashes.count(value)==1),"Four contributions have four distinct real JPEG payloads")
-	var checkpoint: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/first_steps/final-checkpoint.json"))
+	var checkpoint: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-final-checkpoint.json"))
 	var level:=Registry.definition(Registry.FIRST_STEPS)
-	room={"api_version":2,"schema_version":2,"room_id":ROOM,"revision":5,"branch":0,"stage_index":2,"level_id":level.id,"level_version":level.version,"definition_hash":Canonical.digest(level),"host_id":HOST,"guest_id":GUEST,"checkpoint":checkpoint,"a_turn_id":null,"completed_pair_ids":["p0-0","p0-1"],"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z","active_role":"complete","first_player_id":null,"active_player_id":null,"player_slot":"p1","stage_id":"","recording_a":null,"validation":"structural_client_replay_required"}
+	room={"api_version":2,"schema_version":2,"room_id":ROOM,"revision":5,"branch":0,"stage_index":2,"level_id":level.id,"level_version":level.version,"definition_hash":Canonical.digest(level),"host_id":HOST,"guest_id":GUEST,"checkpoint":checkpoint,"a_turn_id":null,"completed_pair_ids":["p0-0","p0-1"],"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z","active_role":"complete","first_player_id":null,"active_player_id":null,"player_slot":"p1","stage_id":"","recording_a":null,"validation":"structural_client_replay_required","simulation_version":int(level.simulation_version),"open_turns":{"turn":0,"cap":0,"must_finish":false,"pass_bytes":0,"turn_hashes":[],"newest":null,"closing":null}}
 	api=Api.new()
 	api.response=_response
 	root.add_child(api)
@@ -149,7 +153,7 @@ func _run() -> void:
 	session=Session.new(api,func() -> Dictionary: return {"ready":true,"player_id":GUEST,"epoch":1},store)
 	session.photo_store=photo_store
 	session.photo_library=Library.new("user://replay-contribution-photos-"+str(Time.get_ticks_usec()))
-	_check(await session.load_lobby() and await session.open_room(ROOM),"Real session/coordinator verify the exact completed First Steps proof")
+	_check(await session.load_lobby() and await session.open_room(ROOM),"Real session/coordinator verify the exact completed First Steps open turns proof")
 	if session.coordinator==null or session.coordinator.read_only:
 		await _finish()
 		return
@@ -194,7 +198,7 @@ func _advance_to_second() -> bool:
 	# Feed the immutable recorded inputs through the real replay process. Do not
 	# assign a new stage index or call a fabricated completion to skip the pair.
 	var steps:=0
-	while screen.mode=="replay" and screen.replay_pair_index==0 and steps<602:
+	while screen.mode=="replay" and screen.replay_pair_index==0 and steps<2000:
 		screen._physics_process(1.0/30.0)
 		steps+=1
 	if screen.mode=="bloom" and screen.replay_pair_index==0:
@@ -229,30 +233,30 @@ func _four_photos() -> void:
 	var reads_before:=api.photo_turns.size()
 	_start()
 	if not await _wait_photos("first stage"): return
-	_assert_bubbles({"p0":"t0-0-a","p1":"t0-0-b"},"first stage")
+	_assert_bubbles({"p0":"t0-0-c","p1":"t0-0-b"},"first stage")
 	if not _advance_to_second(): return
 	_check(screen.reaction_strip._bubbles.is_empty(),"A new stage immediately clears the previous contribution images before new GETs finish")
 	if not await _wait_photos("second stage"): return
-	_assert_bubbles({"p0":"t0-1-b","p1":"t0-1-a"},"role-swapped second stage")
-	_check(api.photo_turns.slice(reads_before)==["t0-0-a","t0-0-b","t0-1-a","t0-1-b"],"Combined replay requests each of the four exact contribution endpoints in stage order")
-	_check(api.jpeg_turns==["t0-0-a","t0-0-b","t0-1-a","t0-1-b"] and api.ack_turns==api.jpeg_turns,"Each distinct JPEG is downloaded once and acknowledged only after durable storage")
+	_assert_bubbles({"p0":"t0-1-b","p1":"t0-1-c"},"role-swapped second stage")
+	_check(api.photo_turns.slice(reads_before)==["t0-0-b","t0-0-c","t0-1-b","t0-1-c"],"Combined replay requests each of the four exact contribution endpoints in stage order")
+	_check(api.jpeg_turns==["t0-0-b","t0-0-c","t0-1-b","t0-1-c"] and api.ack_turns==api.jpeg_turns,"Each distinct JPEG is downloaded once and acknowledged only after durable storage")
 
 func _missing_next_photo() -> void:
 	missing.assign(["t0-1-b"])
 	photo_revisions["t0-1-b"]=2
 	_start()
 	if not await _wait_photos("prior photos before missing next"): return
-	_assert_bubbles({"p0":"t0-0-a","p1":"t0-0-b"},"prior stage before missing next")
+	_assert_bubbles({"p0":"t0-0-c","p1":"t0-0-b"},"prior stage before missing next")
 	if not _advance_to_second(): return
 	if not await _wait_photos("missing next photo"): return
-	_assert_bubbles({"p1":"t0-1-a"},"missing host next contribution")
+	_assert_bubbles({"p1":"t0-1-c"},"missing host next contribution")
 	_check(screen.reaction_strip._bubbles.all(func(bubble: Control) -> bool: return bubble.get_meta("player_slot")!="p0"),"Host's earlier red photo is not reused when the next host contribution has no shared photo")
 	missing.clear()
 	photo_revisions["t0-1-b"]=3 # A later explicit replacement is a newer version.
 
 func _late_previous_stage() -> void:
 	var reads_before:=api.photo_turns.size()
-	api.hold_turn="t0-0-a"
+	api.hold_turn="t0-0-b"
 	_start()
 	_check(api.held and api.busy and screen.reaction_strip._bubbles.is_empty(),"A genuinely outstanding first-stage response leaves replay imagery absent, not substituted")
 	if not _advance_to_second():
@@ -260,11 +264,11 @@ func _late_previous_stage() -> void:
 		await _wait_photos("failed transition cleanup")
 		return
 	for frame in range(3): await process_frame
-	_check(screen.replay_pair_index==1 and screen.reaction_strip._bubbles.is_empty() and api.photo_turns.slice(reads_before)==["t0-0-a"],"Next stage stays image-free while the old transport owner drains; no instant-arrival claim")
+	_check(screen.replay_pair_index==1 and screen.reaction_strip._bubbles.is_empty() and api.photo_turns.slice(reads_before)==["t0-0-b"],"Next stage stays image-free while the old transport owner drains; no instant-arrival claim")
 	api.release_read.emit()
 	if not await _wait_photos("late prior-stage response"): return
-	_assert_bubbles({"p0":"t0-1-b","p1":"t0-1-a"},"after old response drains")
-	_check(api.photo_turns.slice(reads_before)==["t0-0-a","t0-1-a","t0-1-b"],"Late old result is excluded and only the newest pair is subsequently fetched")
+	_assert_bubbles({"p0":"t0-1-b","p1":"t0-1-c"},"after old response drains")
+	_check(api.photo_turns.slice(reads_before)==["t0-0-b","t0-1-b","t0-1-c"],"Late old result is excluded and only the newest pair is subsequently fetched")
 
 func _finish() -> void:
 	if is_instance_valid(api) and api.held: api.release_read.emit()

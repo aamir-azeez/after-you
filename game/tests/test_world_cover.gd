@@ -168,9 +168,9 @@ func _chapter_cover() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)
 	root.add_child(viewport)
-	var key := "first-steps@1"
+	var key := "first-steps@2"
 	var path := "user://test-world-cover-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
-	var preview: Node = load("res://relay_preview.gd").new()
+	var preview: Node = load("res://cooperative_preview.gd").new()
 	preview.chapter_key = key
 	preview.journey = load("res://services/relay_journey.gd").new(path, null, key)
 	preview.settings = {"sound": false, "haptics": false, "reduced_motion": true}

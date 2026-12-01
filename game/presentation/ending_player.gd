@@ -34,6 +34,7 @@ const Actions = preload("res://presentation/action_buttons.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
+const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 
 ## Every ending starts by fading the world's own fog to clear over this long
 ## (seconds on the scene's clock, so a replay and "Watch the ending" match).
@@ -86,6 +87,8 @@ const ROPE_RADIUS := 0.018
 const ROPE_COLOR := Color("d1b98c")
 const ROPE_STEPS := 14
 var _faces: Dictionary = {}
+## The scene's stepping rocks and logs (EndingScene "hops"): the same hop the game draws over its own.
+var _stone_hops := StoneHops.new()
 ## The role badges ("You", "Waiting") hidden while the scene plays.
 var _badges: Array[Node3D] = []
 ## The world's own carried item, hidden while the scene's stands in for it.
@@ -142,6 +145,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	if view.y > 0.0: at.aspect = view.x / view.y
 	compiled = EndingScene.compile(data, at)
 	compiled["origin_point"] = at.origin
+	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
@@ -274,6 +278,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var before := _local(actor)
 		actor.global_position = _world.to_global(target)
 		actor.visible = not bool(shown.hidden)
+		actor.hop_lift = _stone_hops.lift(Vector2(target.x, target.z)) if _stone_hops.active() else 0.0
 		if shown.facing != null: actor.facing_target = float(shown.facing)
 		var face: StringName = shown.face
 		if _faces.get(role, &"") != face:
@@ -542,7 +547,7 @@ func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void
 	var mark := str(spec.get("twang", ""))
 	if sag == 0.0 and not mark.is_empty() and compiled.marks.has(mark) and not reduced_motion:
 		var age := t - float(compiled.marks[mark])
-		if age >= 0.0 and age < 0.9: hum = 0.05 * exp(-4.0 * age) * sin(age * 38.0)
+		if age >= 0.0 and age < 1.2: hum = 0.16 * exp(-3.2 * age) * sin(age * 34.0)
 	var points := PackedVector3Array()
 	for index in range(ROPE_STEPS + 1):
 		var u := float(index) / ROPE_STEPS
@@ -679,6 +684,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 		if not is_instance_valid(actor): continue
 		actor.visible = true
 		actor.end_ride()
+		actor.hop_lift = 0.0
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
 	var camera: Camera3D = _world.get("camera")

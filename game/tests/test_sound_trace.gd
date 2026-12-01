@@ -12,6 +12,7 @@ extends SceneTree
 const Golden = preload("res://tests/golden_support.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ReplayGolden = preload("res://tests/test_replay_golden.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 ## Causes that are the first spirit's own actions: named objects it turns,
 ## and its throws, drops and hand-offs. (Where its seed lands is an outcome the
@@ -46,7 +47,6 @@ func _run() -> void:
 	var chapters := {}
 	var memory_cues := 0
 	for key: String in ReplayGolden.SUITES.get(suite.replace("sound_trace", "replay_golden"), []):
-		# The solo Lighthouse is outside the registry; its engine is pinned as @2.
 		if key not in Golden.GOLDEN_KEYS: continue
 		var stages := _stages(key)
 		if not _check(not stages.is_empty(), "Chapter has fixture turns: " + key): continue
@@ -67,27 +67,19 @@ func _run() -> void:
 	print("%s: %d checks, %d failures, %d memory cues matched" % [suite.to_upper().replace("_", " "), checks, failures, memory_cues])
 	quit(1 if failures else 0)
 
-## The first fixture chain's turns: [{a, b, checkpoint}] in stage order.
+## The chapter's recorded chain: [{a, b, checkpoint}] in stage order, a the
+## first turn, b the second (the memory of a) and checkpoint where the stage starts.
 func _stages(key: String) -> Array:
-	var chains: Dictionary = ReplayGolden.CHAINS.get(key, {})
-	if chains.is_empty(): return []
-	var spec: Dictionary = chains.values()[0]
-	var pairs: Array = []
-	var starts: Array = [Registry.initial_checkpoint(key)]
-	if spec.has("bundle"):
-		var bundle := Golden.fixture(spec.bundle)
-		var source: Dictionary = bundle.get(spec.entry, {}) if not str(spec.entry).is_empty() else bundle
-		for pair: Dictionary in source.get("pairs", []):
-			pairs.append(pair)
-			if pair.has("checkpoint"): starts.append(pair.checkpoint)
-		if source.get("checkpoints") is Array and source.checkpoints.size() == pairs.size() + 1: starts = source.checkpoints
-	else:
-		for files: Array in spec.stages:
-			pairs.append({"a": Golden.fixture(files[0]), "b": Golden.fixture(files[1])})
-			starts.append(Golden.fixture(files[2]))
+	var level := Registry.definition(key)
+	var names := Golden.fixture_prefixes(key)
+	if level.is_empty() or names.is_empty(): return []
+	for stage: Dictionary in level.stages:
+		if Golden.fixture(names.stages + str(stage.id) + "-b.json").is_empty(): return []
+	var chain := ChapterChain.read(key)
 	var stages: Array = []
-	for index in range(pairs.size()):
-		if index < starts.size(): stages.append({"a": pairs[index].a, "b": pairs[index].b, "checkpoint": starts[index]})
+	for index in range(chain.pairs.size()):
+		var turns: Array = chain.pairs[index].turns
+		stages.append({"a": turns[0], "b": turns[1], "checkpoint": chain.checkpoints[index]})
 	return stages
 
 ## Plays one turn: {trace: ["tick cue source"], cues: [[tick, source, cue, step, gain]], ticks}.

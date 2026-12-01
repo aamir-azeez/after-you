@@ -6,18 +6,19 @@ test_chapter_descriptors refuses for a released chapter.
 
     python scripts/new_chapter.py --key the-quiet-mill@1 --family cooperative \
         --title "The Quiet Mill" --shard 2 [--stages first-id,second-id] [--premium]
-    python scripts/new_chapter.py --version-of conservatory@1 --shard 2
+    python scripts/new_chapter.py --version-of conservatory@2 --shard 2
 
 --version-of makes the next version of a registered chapter. Its catalog reads
 the earlier definition and gives it the new version on open turns
 (core/physical/open_turns.gd: open controls with no owners, and a stage passing
 back and forth until both pips end a turn at its goal, each stage's cap kept
 or 10) and the development turn limits, one for every turn; the world, the
-thumbnail, the copy, the Home places and the Home keepsake stay the earlier
-version's, and the earlier version's descriptor is left as it is. A chapter
-has exactly one Home keepsake, on the version nothing supersedes: releasing
-the new version (superseded_by on the earlier one) moves the earlier
-descriptor's "home_keepsake" to it, and test_chapter_descriptors says so.
+thumbnail and the copy stay the earlier version's. Only a chapter's latest
+version stays in the game and on the server, so the earlier version is deleted
+by hand once the new one is ready: its files, its registrations and its
+backend copies, and its "keepsakes" places and "home_keepsake" move to the new
+descriptor (a chapter has exactly one Home keepsake). The scaffold leaves the
+earlier version untouched and says so when it finishes.
 
 A new chapter of either family is on open turns too (rules 18 to 21), each
 stage's cap 10 (the owner sets 20 on a hard stage), with the development turn
@@ -110,6 +111,7 @@ class Plan:
         self.created: list[tuple[str, bytes]] = []
         self.edited: dict[str, Text] = {}
         self.added: list[tuple[str, str]] = []
+        self.notes: list[str] = []
         self.newline = self.text("game/content/chapters/index.gd").newline
 
     def text(self, relative: str) -> Text:
@@ -145,6 +147,8 @@ class Plan:
             print(f"created {relative}")
         for relative, line in self.added:
             print(f"added {relative}: {line}")
+        for note in self.notes:
+            print(f"note {note}")
 
 
 def fill(template: str, values: dict[str, str]) -> str:
@@ -362,7 +366,7 @@ def home_keepsake(v: dict[str, str]) -> list[str]:
 
 def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
     """The earlier descriptor's fields with this version's key, definition, scene,
-    save and flag, version_of set, unreleased and without Home places of its own."""
+    save and flag, unreleased and without Home places of its own."""
     text = earlier.read_text(encoding="utf-8").replace("\r\n", "\n")
     head, _, rest = text.partition("const DATA := {\n")
     body, _, _ = rest.rpartition("}")
@@ -387,7 +391,7 @@ def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
     out += [line for line in head.split("\n")[2:] if line]
     out.append("const DATA := {")
     for name, lines in entries:
-        if name in ("keepsakes", "home_keepsake", "superseded_by", "version_of", "released"):
+        if name in ("keepsakes", "home_keepsake", "released"):
             continue
         if name in replaced:
             lines = [replaced[name]]
@@ -395,7 +399,7 @@ def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
             lines = [re.sub(r'"flag": "[^"]*"', f'"flag": "{values["FLAG"]}"', line) for line in lines]
         out += lines
         if name == "local_path":
-            out += [f'\t"version_of": "{values["PLACES_OF"]}",', '\t"released": false,']
+            out.append('\t"released": false,')
     out += ["}", ""]
     return "\n".join(out)
 
@@ -467,13 +471,13 @@ def scaffold(args: argparse.Namespace, root: Path) -> Plan:
         earlier_path = registered[args.version_of]
         spec = json.loads(descriptor_field(earlier_path, "definition"))
         call = f"{spec[1]}({', '.join(json.dumps(arg) for arg in spec[2:])})"
-        # version_of names the version whose Home places this one earns: the first one.
-        places = descriptor_field(earlier_path, "version_of").strip('"') or args.version_of
-        values.update({"EARLIER": args.version_of, "PLACES_OF": places, "EARLIER_SCRIPT": spec[0], "EARLIER_CALL": call,
+        values.update({"EARLIER": args.version_of, "EARLIER_SCRIPT": spec[0], "EARLIER_CALL": call,
                        "FAMILY_WITNESS": config["version_witness"]})
         plan.create(f"game/content/chapters/{stem}.gd", version_descriptor(earlier_path, values))
         plan.create(f"game/core/{family}/{stem}_catalog.gd", template("version_catalog.gd.tmpl", values))
         plan.create(f"game/tests/{stem}_witness.gd", template("version_witness.gd.tmpl", values))
+        plan.notes.append(f"{args.version_of} is untouched: only the latest version stays, so delete it by hand (its files, registrations and backend copies) "
+                          f"and move its \"keepsakes\" and \"home_keepsake\" to {key}")
     else:
         stages = (args.stages or f"{level_id}-first,{level_id}-second").split(",")
         if len(stages) != 2 or len(set(stages)) != 2 or not all(STAGE_PATTERN.match(s) for s in stages):
@@ -508,7 +512,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--title", help="the chapter's name")
     parser.add_argument("--stages", help="two stage ids, comma separated (default <level id>-first,<level id>-second)")
     parser.add_argument("--premium", action="store_true", help="the chapter needs Full Journey")
-    parser.add_argument("--version-of", help="a registered chapter key; makes its next version")
+    parser.add_argument("--version-of", help="a registered chapter key; makes its next version (the earlier one is then deleted by hand)")
     parser.add_argument("--shard", required=True, choices=["1", "2", "3"], help="the CI shard for the new suites")
     parser.add_argument("--root", default=str(ROOT), help="the repository to write into (default: this one)")
     args = parser.parse_args(argv)

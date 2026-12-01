@@ -1,12 +1,8 @@
 extends SceneTree
 
 const World = preload("res://presentation/island_world.gd")
-const RelayWorld = preload("res://presentation/relay_world.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
-const RelaySimulation = preload("res://core/v2/simulation_v2.gd")
-const RelayCatalog = preload("res://core/v2/stage_catalog.gd")
-const LighthouseCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 
@@ -89,52 +85,58 @@ func _test_plain_garden_and_replacement() -> void:
 	await process_frame
 
 func _test_relay_socket_readiness() -> void:
-	var level := RelayCatalog.relay_isles()
-	var world := RelayWorld.new()
+	var level := Registry.definition(Registry.RELAY)
+	var engine: Script = Registry.simulation_script(Registry.RELAY)
+	var world: Node3D = Registry.world_script(Registry.RELAY).new()
 	root.add_child(world)
 	world.set_process(false)
 	world.load_level(level)
-	var initial: Dictionary = _fixture("v2/initial-checkpoint")
-	var simulation := RelaySimulation.new()
-	_check(simulation.reset(level, "relay", initial), "Relay starts from its existing exact checkpoint")
+	var initial: Dictionary = Registry.initial_checkpoint(Registry.RELAY)
+	var simulation: RefCounted = engine.new()
+	_check(Registry.reset_simulation(simulation, Registry.RELAY, level, "relay", initial, {}, "a"), "Relay starts from its existing exact checkpoint")
 	var state: Dictionary = simulation.snapshot()
 	var before := Canonical.digest(state)
+	await world.show_stage(level.stages[0])
 	world.present(state, true)
-	_check(world.garden_state == "ready" and not world.goal_pieces.garden.bell.get_meta("lit") and not state.bridges["relay-east"],
-		"Relay's ungated socket is ready even when its separate approach bridge is closed")
+	_check(world.garden == null and world.garden_state == "closed" and not state.bridges["relay-east"],
+		"Relay plants no garden, its approach bridge shut")
 	_check(not state.has("gate_open") and not state.has("lift_ready") and Canonical.digest(state) == before,
 		"Relay readiness does not invent or add legacy gate and lift fields")
-	var first_complete: Dictionary = RelaySimulation.verify_recording(level, _fixture("v2/relay-b"), initial, _fixture("v2/relay-a"))
-	_check(first_complete.valid, "Existing first Relay pair still verifies")
+	var first := _turns("relay-isles-v3-relay")
+	var first_complete: Dictionary = engine.verify_recording(level, first[2], initial, first[1], [first[0]])
+	_check(first_complete.valid, "Existing first Relay turns still verify")
 	if first_complete.valid:
 		world.present(first_complete.snapshot, true)
-		_check(world.garden_state == "ready" and not world.bloomed and _flowers_at(world, 0.001),
-			"Completing the relay socket does not falsely bloom the final garden")
-	var final_complete: Dictionary = RelaySimulation.verify_recording(level, _fixture("v2/garden-b"), _fixture("v2/relay-checkpoint"), _fixture("v2/garden-a"))
-	_check(final_complete.valid, "Existing final Relay pair still verifies")
+		_check(world.garden == null and world.garden_state == "closed" and not world.bloomed,
+			"Completing the relay stage does not falsely bloom the final garden")
+	var middle := _fixture("journey/relay-isles-v3-relay-checkpoint")
+	var last := _turns("relay-isles-v3-garden")
+	await world.show_stage(level.stages[1])
+	var final_complete: Dictionary = engine.verify_recording(level, last[2], middle, last[1], [last[0]])
+	_check(final_complete.valid, "Existing final Relay turns still verify")
 	if final_complete.valid:
 		var final_before := Canonical.digest(final_complete.snapshot)
 		world.present(final_complete.snapshot, true)
-		_check(world.garden_state == "completed" and world.goal_pieces.garden.bell.get_meta("lit") and _flowers_at(world, 1.0) and Canonical.digest(final_complete.snapshot) == final_before,
-			"Only the actual final Relay completion blooms the garden, without changing its proof")
-	world.load_level(level)
-	world.present(state, true)
-	_check(world.garden_petals.size() == 4 and world.garden_state == "ready" and _flowers_at(world, 0.001),
-		"Reopening Relay replaces the old completed cue and keeps one clean ready planter")
+		_check(world.garden == null and world.garden_state == "closed" and not world.bloomed and Canonical.digest(final_complete.snapshot) == final_before,
+			"Even the Relay's final completion plants and blooms no garden, and leaves its proof unchanged")
 	world.queue_free()
 	await process_frame
 
 func _test_lighthouse_has_no_garden() -> void:
-	var world := LighthouseWorld.new()
+	var world: Node3D = Registry.world_script(Registry.LIGHTHOUSE).new()
 	root.add_child(world)
 	world.set_process(false)
-	world.load_level(LighthouseCatalog.definition())
+	world.load_level(Registry.definition(Registry.LIGHTHOUSE))
 	_check(world.garden == null and world.garden_activation == null and world.garden_petals.is_empty() and world.flowers.is_empty(),
 		"Lighthouse creates no garden, activation leaves or flowers through its base-class helpers")
 	_check(world.find_children("GardenActivation", "", true, false).is_empty(),
 		"No phantom planter or activation geometry appears in the Lighthouse scene")
 	world.queue_free()
 	await process_frame
+
+## A stage's three open turns (a, b, c) from the Relay journey fixtures.
+func _turns(prefix: String) -> Array[Dictionary]:
+	return [_fixture("journey/" + prefix + "-a"), _fixture("journey/" + prefix + "-b"), _fixture("journey/" + prefix + "-c")]
 
 func _fixture(name: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + name + ".json"))

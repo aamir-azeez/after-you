@@ -11,7 +11,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	var definition := Catalog.definition("conservatory")
+	var definition := Catalog.definition("conservatory@2")
 	var simulation := Simulation.new()
 	_check(simulation.reset(definition,definition.stages[0].id,Catalog.initial_checkpoint(definition)),"Benchmark uses a native chapter snapshot")
 	var state: Dictionary = simulation.snapshot()

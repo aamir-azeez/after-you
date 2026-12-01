@@ -19,12 +19,18 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## How long the ropes take to pull the deck taut, or to let it sag (s).
 const SECONDS := 0.9
 ## How deep the slack deck's middle hangs under its ends: this share of the
-## gap, at most SAG_MOST (m).
+## gap, at most SAG_MOST (m). The curve is level at both ends (a parabola eased level over the end FLAT of the gap, smooth to its bend), so
+## the deck leaves each bank flush with its walking surface and only sags between the banks.
 const SAG_SHARE := 0.4
 const SAG_MOST := 1.1
-## Every slack part hangs this much (m) under where it lies taut, so a deck that shuts level with
-## the water's surface sinks under it instead of z-fighting with it.
+## How much of the gap, at each end, the slack curve eases level over.
+const FLAT := 0.3
+## Every slack part between the banks hangs this much (m) under where it lies taut (eased in over
+## its first few centimetres of sag, so a part at a bank stays flush), so a deck that shuts level
+## with the water's surface sinks under it instead of z-fighting with it.
 const SLACK_DROP := 0.008
+## A bent length that would hang less than this (m) stays level as laid, so none is left a hair under a plane it lies on.
+const HUNG_MIN := 0.0065
 ## A part this thin or thinner (m, a strip laid on a plank) stands off the plank THIN_LIFT (m) more
 ## while hung, as it tilts about its own middle.
 const THIN := 0.01
@@ -35,7 +41,7 @@ const BOUNCE := 0.04
 ## bends along the curve in lengths of about BEND m, at most BENDS of them.
 const LONG := 0.5
 const BEND := 0.2
-const BENDS := 8
+const BENDS := 24
 ## A bent length of an edge trim (BEND_TRIM to BEND_LINE across; a rope is already slimmer) is drawn
 ## BEND_THIN as wide, about its middle: sagged, it hangs through whatever stands under the
 ## deck, and a full width face would lie flat with that frame's faces.
@@ -57,7 +63,8 @@ var _target := 0.0
 ## thickness over its length along the crossing), lift (m)}.
 var _parts: Array = []
 ## The deck's long parts and the lengths each bends in while it sags:
-## {node, lengths: [{node, rest (deck space), pivot}]}.
+## {node, multi (one MultiMeshInstance3D drawing every length), lengths: [{rest (deck space), pivot, squeeze, now (where it
+## stands, kept here because a multimesh may not give its transforms back)}]}.
 var _long: Array = []
 ## Holds the bent lengths, under the deck (the piece's root).
 var _bends: Node3D
@@ -130,12 +137,26 @@ func sag() -> float:
 	return slack() * (1.0 - Motion.ease("inout", _taut)) - bounce
 
 ## How far (m) the deck hangs at `along` (deck-local m along the crossing)
-## under a middle sag of `depth`, and its slope there (rise per metre).
+## under a middle sag of `depth`, and its slope there (rise per metre). Zero,
+## and level, at both ends and past them (the deck's parts laid on a bank).
 func drop_at(along: float, depth: float) -> Vector2:
 	var length := _high - _low
 	var share := clampf((along - _low) / length, 0.0, 1.0)
 	if share <= 0.0 or share >= 1.0: return Vector2.ZERO
-	return Vector2(4.0 * depth * share * (1.0 - share), -4.0 * depth * (1.0 - 2.0 * share) / length)
+	# The slope from the curve itself (a centred difference), so the tilt always matches the drop.
+	var step := 0.002
+	var ahead := _bowl(minf(share + step, 1.0))
+	var behind := _bowl(maxf(share - step, 0.0))
+	return Vector2(depth * _bowl(share), -depth * (ahead - behind) / (2.0 * step * length))
+
+## The sag's shape at `share` (0..1 along the gap): a parabola, 1 at the middle, eased level at both
+## ends by a window that is smooth to its second derivative (a quintic over the FLAT share of the
+## gap), so the curve has neither a corner nor a jump in its bend where the flat end meets the sag.
+func _bowl(share: float) -> float:
+	var edge := minf(share, 1.0 - share)
+	var ease_in := clampf(edge / FLAT, 0.0, 1.0)
+	var window := ease_in * ease_in * ease_in * (ease_in * (ease_in * 6.0 - 15.0) + 10.0)
+	return 4.0 * edge * (1.0 - edge) * window
 
 ## Every part where the sag now puts it: as laid once taut, else dropped onto
 ## the curve and tilted to it, the long ones in their bent lengths.
@@ -150,13 +171,17 @@ func _apply() -> void:
 	_shown = NAN if laid else depth
 	for long: Dictionary in _long:
 		(long.node as Node3D).visible = laid
-		for length: Dictionary in long.lengths: (length.node as Node3D).visible = not laid
+		(long.multi as Node3D).visible = not laid
 	for part: Dictionary in _parts:
 		var node: Node3D = part.node
 		node.transform = part.rest if laid else (part.to_deck as Transform3D).affine_inverse() * _hung(part.pivot, depth, false, float(part.squeeze), float(part.lift)) * (part.to_deck as Transform3D) * (part.rest as Transform3D)
 	if not laid:
 		for long: Dictionary in _long:
-			for length: Dictionary in long.lengths: (length.node as Node3D).transform = _hung(length.pivot, depth, true, float(length.squeeze)) * (length.rest as Transform3D)
+			var multi := (long.multi as MultiMeshInstance3D).multimesh
+			for index in range(long.lengths.size()):
+				var length: Dictionary = long.lengths[index]
+				length.now = _hung(length.pivot, depth, true, float(length.squeeze)) * (length.rest as Transform3D)
+				multi.set_instance_transform(index, length.now)
 	if not moving(): _bake()
 
 func _is_baked() -> bool:
@@ -170,7 +195,6 @@ func _bake() -> void:
 	for part: Dictionary in _parts: sources.append(part.node)
 	for long: Dictionary in _long:
 		sources.append(long.node)
-		for length: Dictionary in long.lengths: sources.append(length.node)
 	for node: Node in sources:
 		var mesh := node as MeshInstance3D
 		if mesh == null or not is_instance_valid(mesh) or not mesh.visible or mesh.mesh == null: continue
@@ -183,6 +207,19 @@ func _bake() -> void:
 		var placed := _to_deck(mesh.get_parent()) * mesh.transform
 		(groups[key].tool as SurfaceTool).append_from(mesh.mesh, 0, placed)
 		_hidden.append(mesh)
+	for long: Dictionary in _long:
+		var multi := long.multi as MultiMeshInstance3D
+		var source := long.node as MeshInstance3D
+		if not multi.visible or source.mesh.get_surface_count() != 1 or source.material_override == null or source.material_overlay != null: continue
+		var key := source.material_override.get_instance_id()
+		if not groups.has(key):
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[key] = {"tool": tool, "material": source.material_override, "shadow": source.cast_shadow}
+		var base := _to_deck(multi.get_parent()) * multi.transform
+		for length: Dictionary in long.lengths:
+			(groups[key].tool as SurfaceTool).append_from(source.mesh, 0, base * (length.now as Transform3D))
+		_hidden.append(multi)
 	if groups.is_empty(): return
 	var merged_mesh := ArrayMesh.new()
 	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -212,6 +249,10 @@ func unbake() -> void:
 func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, lift: float = 0.0) -> Transform3D:
 	var along := pivot.x if _across_x else pivot.z
 	var hang := drop_at(along, depth)
+	# A bent length (a rail, an edge strip) that would hang under HUNG_MIN, in the first few centimetres at a bank, stays
+	# exactly as laid: hung a few millimetres or tilted a hair, it would share a plane with the spirit shadow laid on
+	# the deck and with a board's end.
+	if stretch and hang.x < HUNG_MIN: return Transform3D.IDENTITY
 	var tilt := atan(hang.y)
 	var turn := Basis(Vector3.BACK, tilt) if _across_x else Basis(Vector3.RIGHT, -tilt)
 	if stretch:
@@ -224,7 +265,9 @@ func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, li
 		# never overlap and their end faces never z-fight.
 		var narrow := maxf(1.0 - squeeze * absf(sin(tilt)), 0.5)
 		turn = turn * Basis.from_scale(Vector3(narrow, 1.0, 1.0) if _across_x else Vector3(1.0, 1.0, narrow))
-	return Transform3D(Basis.IDENTITY, Vector3(0.0, lift - SLACK_DROP - hang.x, 0.0)) * Transform3D(turn, pivot - turn * pivot)
+	# A part on a bank (no drop) stays exactly as laid; one at the bank's edge eases into SLACK_DROP.
+	var settle := clampf(hang.x / (SLACK_DROP * 4.0), 0.0, 1.0)
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, (lift - SLACK_DROP) * settle - hang.x, 0.0)) * Transform3D(turn, pivot - turn * pivot)
 
 ## Finds the deck's parts (again, should one have been laid since), each put
 ## back as laid first.
@@ -252,14 +295,15 @@ func _find_parts() -> void:
 		var from := box.position.x if _across_x else box.position.z
 		var size := box.size.x if _across_x else box.size.z
 		if size >= LONG * (_high - _low) and mesh is MeshInstance3D:
-			_long.append({"node": mesh, "lengths": _lengths(mesh as MeshInstance3D, to_deck * rest, from, size, _long.size())})
+			var bent := _lengths(mesh as MeshInstance3D, to_deck * rest, from, size, _long.size())
+			_long.append({"node": mesh, "multi": bent.multi, "lengths": bent.lengths})
 		else:
 			_parts.append({"node": mesh, "rest": rest, "to_deck": to_deck, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size, 0.01), 0.6), "lift": THIN_LIFT if box.size.y <= THIN else 0.0})
 
 ## The `which`th long part's bent lengths under the deck, hidden: copies of
-## its mesh, each a stretch of it about BEND long (BENDS at most), at rest
-## where that stretch lies.
-func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: float, which: int) -> Array:
+## its mesh in one MultiMeshInstance3D, each a stretch of it about BEND long (BENDS at most), at rest
+## where that stretch lies. Returns {multi, lengths}.
+func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: float, which: int) -> Dictionary:
 	var count := clampi(ceili(size / BEND), 2, BENDS)
 	var lengths: Array = []
 	for index in range(count):
@@ -273,16 +317,28 @@ func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: floa
 			var middle := line.get_center().z if _across_x else line.get_center().x
 			var thin := Basis.from_scale(Vector3(1.0, 1.0, BEND_THIN) if _across_x else Vector3(BEND_THIN, 1.0, 1.0))
 			rest = Transform3D(thin, Vector3(0.0, 0.0, middle * (1.0 - BEND_THIN)) if _across_x else Vector3(middle * (1.0 - BEND_THIN), 0.0, 0.0)) * rest
-		var length := MeshInstance3D.new()
-		length.name = "Bend%d_%d" % [which, index]
-		length.mesh = mesh.mesh
-		length.material_override = mesh.material_override
-		length.cast_shadow = mesh.cast_shadow
-		length.visible = false
-		_bends.add_child(length)
 		var box: AABB = rest * mesh.get_aabb()
-		lengths.append({"node": length, "rest": rest, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size / float(count), 0.01), 0.6)})
-	return lengths
+		lengths.append({"rest": rest, "now": rest, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size / float(count), 0.01), 0.6)})
+	var multi := MultiMeshInstance3D.new()
+	multi.name = "Bend%d" % which
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = mesh.mesh
+	instances.instance_count = count
+	for index in range(count): instances.set_instance_transform(index, (lengths[index].rest as Transform3D))
+	multi.multimesh = instances
+	multi.material_override = mesh.material_override
+	multi.cast_shadow = mesh.cast_shadow
+	multi.visible = false
+	_bends.add_child(multi)
+	return {"multi": multi, "lengths": lengths}
+
+## Where the `which`th long part's bent lengths stand now (deck space).
+func bent_lengths(which: int) -> Array[Transform3D]:
+	var placed: Array[Transform3D] = []
+	if which >= 0 and which < _long.size():
+		for length: Dictionary in _long[which].lengths: placed.append(length.now)
+	return placed
 
 ## `node`'s transform in the deck's space.
 func _to_deck(node: Node) -> Transform3D:

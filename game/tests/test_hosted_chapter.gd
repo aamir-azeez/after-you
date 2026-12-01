@@ -7,7 +7,7 @@ extends "res://tests/test_online_scenarios.gd"
 const Registry = preload("res://services/chapter_registry.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const RoomInboxClient = preload("res://services/room_inbox_client.gd")
-const FIRST_STEPS := "first-steps@1"
+const FIRST_STEPS := "first-steps@2"
 const RELAY_TITLE := "The Relay Isles"
 const FIRST_TITLE := "First Steps"
 
@@ -49,11 +49,12 @@ func _one_resolver() -> void:
 		h.check(RoomChapterTitle.for_room({"level_id": known.level_id, "level_version": float(known.level_version)}) == str(known.title), "%s is named from a room's JSON level fields" % key)
 	for unknown: Variant in [{}, {"level_id": "the-orchard", "level_version": 1}, {"level_id": "first-steps", "level_version": 9}, {"level_id": 0, "level_version": 1}, {"level_id": "first-steps"}]:
 		h.check(RoomChapterTitle.for_room(unknown) == RoomChapterTitle.UNKNOWN, "an unknown room is a neutral saved chapter, never First Steps: %s" % [unknown])
+	h.check(RoomChapterTitle.for_room({"level_id": "first-steps", "level_version": 1}) == FIRST_TITLE, "a room on an earlier version of a chapter keeps the chapter's name")
 	h.check(RoomChapterTitle.title("", "Current room") == "Current room", "an empty key keeps the caller's neutral label")
 	h.check(RoomChapterTitle.title("legacy-first-light") == RoomChapterTitle.UNKNOWN, "an earlier island's old key names no chapter")
 	var inbox := RoomInboxClient.new(null, Callable())
-	var shown: Dictionary = inbox._normalize_room({"room_id": "r", "family": "relay", "api_version": 2, "chapter": {"id": "the-wishing-well", "version": 1}, "membership": {}})
-	h.check(shown.chapter_key == "the-wishing-well@1" and shown.chapter_title == "The Wishing Well", "the hub names an inbox room by its chapter id and version: %s" % [shown])
+	var shown: Dictionary = inbox._normalize_room({"room_id": "r", "family": "relay", "api_version": 2, "chapter": {"id": "the-wishing-well", "version": 2}, "membership": {}})
+	h.check(shown.chapter_key == "the-wishing-well@2" and shown.chapter_title == "The Wishing Well", "the hub names an inbox room by its chapter id and version: %s" % [shown])
 	shown = inbox._normalize_room({"room_id": "r", "family": "relay", "api_version": 2, "chapter": {"id": "the-orchard", "version": 1}, "membership": {}})
 	h.check(shown.chapter_title == "The Orchard", "a chapter this build lacks keeps a name from its own id")
 

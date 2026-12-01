@@ -3,8 +3,6 @@ const Trail = preload("res://presentation/object_motion_trail.gd")
 const SeedTrail = preload("res://presentation/seed_motion_trail.gd")
 const BallBlur = preload("res://presentation/ball_rotation_blur.gd")
 const Profile = preload("res://presentation/motion_blur_profile.gd")
-const FirstWorld = preload("res://presentation/first_steps_world.gd")
-const First = preload("res://core/first_steps/simulation.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PhysicalWorld = preload("res://presentation/cooperative_world.gd")
 const Physical = preload("res://core/cooperative/simulation.gd")
@@ -75,7 +73,6 @@ func _run() -> void:
 	world.queue_free()
 	await process_frame
 	await curved_seed()
-	await recorded_seed()
 	await recorded_ball()
 	print("OBJECT MOTION TRAIL: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -156,69 +153,25 @@ static func _tube_vertex(uv: Vector2, points: Array[Vector3]) -> Array:
 	var vertical := tangent.cross(across).normalized()
 	var normal := across * cos(TAU * uv.x) + vertical * sin(TAU * uv.x)
 	return [points[i] + normal * 0.05, normal]
-func recorded_seed() -> void:
-	var world := FirstWorld.new()
-	root.add_child(world)
-	world.set_process(false)
-	var definition := Registry.definition(Registry.FIRST_STEPS)
-	world.load_level(definition)
-	var sim := First.new()
-	var a := fixture("first_steps/a-place-to-grow-a")
-	check(sim.reset(definition,"a-place-to-grow",fixture("first_steps/lift-checkpoint"),a,"b",4),"Saved seed turn still resets")
-	world.present(sim.snapshot(),true)
-	# 30 Hz snapshots interpolate at rendering frequency without an initial jump.
-	var first: Dictionary = sim.snapshot().duplicate(true)
-	first.seed.status = "flying"
-	first.seed.owner = ""
-	world.present(first,true)
-	var start: Vector3 = world.seed.position
-	var next := first.duplicate(true)
-	next.seed.x += 12
-	world.present(next)
-	check(world.seed.position.is_equal_approx(start),"New flight snapshot does not jump the rendered seed")
-	world._process(1.0/60.0)
-	var halfway: Vector3 = world.seed.position
-	world._process(1.0/60.0)
-	check(halfway.is_equal_approx(start.lerp(world.seed.position,0.5)),"60 Hz flight advances evenly between 30 Hz snapshots")
-	world.present(next)
-	check(world.seed.position.is_equal_approx(start + Vector3(0.12,0,0)),"Repeated snapshot does not restart interpolation")
-	var caught_state := next.duplicate(true)
-	caught_state.seed.status="held"
-	var receiver: String = world.actors.keys()[1]
-	caught_state.seed.owner=receiver
-	world.present(caught_state)
-	check(world.seed.position.is_equal_approx(world.actors[receiver].position + world.actors[receiver].carry_anchor_position()) and not world._seed_throw.trail._mesh.visible,"Catch snaps to the hand and clears exposure without interpolation delay")
-	world.present(sim.snapshot(),true)
-	var flight := false
-	var caught := false
-	for input: Dictionary in First.expand_recording_inputs(fixture("first_steps/a-place-to-grow-b")):
-		var state: Dictionary = sim.step(input)
-		var before := JSON.stringify(state)
-		world.present(state)
-		world._process(1.0/30.0)
-		check(before == JSON.stringify(state),"Seed effect never modifies replay state")
-		if state.seed.status == "flying": flight = flight or world._seed_throw.trail._mesh.visible
-		if state.seed.status == "held":
-			caught = true
-			check(not world._seed_throw.trail._mesh.visible,"Real catch clears seed exposure")
-	check(flight and caught and sim.snapshot().complete,"Retained seed recording flies, catches and completes unchanged")
-	world.load_level(definition)
-	check(world._motion_trails.is_empty(),"Rebuilding a seed world discards prior trails")
-	world.queue_free()
-	await process_frame
 func recorded_ball() -> void:
+	var key := "rolling-home@2"
 	var world := PhysicalWorld.new()
 	root.add_child(world)
 	world.set_process(false)
-	var definition := Registry.definition(Registry.ROLLING_HOME)
+	var definition := Registry.definition(key)
 	world.load_level(definition)
 	var sim := Physical.new()
-	check(sim.reset(definition,"bring-it-home",fixture("cooperative/weight-of-a-friend-checkpoint"),fixture("cooperative/bring-it-home-a"),"b"),"Saved ball turn still resets")
+	# The closing turn plays over the turn before it, which plays over the first.
+	var prefix := "cooperative/rolling-home-v2-"
+	var first := fixture(prefix + "bring-it-home-a")
+	var pass_turn := fixture(prefix + "bring-it-home-b")
+	var closing := fixture(prefix + "bring-it-home-c")
+	check(Registry.reset_simulation(sim,key,definition,"bring-it-home",fixture(prefix + "weight-of-a-friend-checkpoint"),pass_turn,"b",closing,[first]),"Saved ball turn still resets")
 	world.present(sim.snapshot(),true)
 	var rolling := false
 	var stopped := false
 	var lifecycle_checked := false
-	for input: Dictionary in Physical.expand_recording_inputs(fixture("cooperative/bring-it-home-b")):
+	for input: Dictionary in Physical.expand_recording_inputs(closing):
 		var state: Dictionary = sim.step(input)
 		var before := JSON.stringify(state)
 		world.present(state)

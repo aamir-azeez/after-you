@@ -77,8 +77,8 @@ def _run_writers(game: Game, chapter: Chapter, staged: dict[str, bytes]) -> tupl
             target = game.folder / relative.removeprefix("game/")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        suite, user_args, env = chapter.writer()
-        ok, log = game.script(suite, user_args, "fixtures", env)
+        suite, user_args = chapter.writer()
+        ok, log = game.script(suite, user_args, "fixtures")
         if not ok:
             raise ToolError(f"{key}: {suite} did not write its fixtures:\n{_errors(log)}")
         changes = {path: data for path, data in _snapshot(game.folder).items() if path not in before or not same_text(before[path], data)}

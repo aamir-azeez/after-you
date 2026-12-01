@@ -20,12 +20,7 @@ import type { CampaignDefinition, CampaignKey, CampaignView } from "../src/v2/ca
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import fixture from "./fixtures/campaign-control-v2.json";
 import legacy from "./fixtures/campaign-contract.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
+import { JOIN_VERSIONS, highA, highB, highMiddle as middle, highTurns } from "./campaign-chains";
 import { acceptTerms } from "./terms";
 
 const definition = fixture.definition as CampaignDefinition, view = fixture.active_view as CampaignView;
@@ -46,13 +41,13 @@ function inventory(ctx: DurableObjectState) {
 }
 async function play(stub: Stub) {
   let current = value(await stub.snapshot(H, REQUEST_CONTEXT)); const inputs: { owner: string; body: Record<string, unknown> }[] = [];
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]] as const) {
+  for (const [owner, recording, checkpoint] of highTurns(H, G)) {
     const body = { base_revision: current.revision, branch: current.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) };
     inputs.push({ owner, body }); current = value(await stub.commit(owner, body, REQUEST_CONTEXT)).room;
   }
   return inputs;
 }
-async function ordinary(id = R) { const stub = room(); value(await stub.initialize(id, H, I, definition.chapters[0])); value(await stub.join(G, I, [6])); const inputs = await play(stub); return { stub, inputs }; }
+async function ordinary(id = R) { const stub = room(); value(await stub.initialize(id, H, I, definition.chapters[0])); value(await stub.join(G, I, JOIN_VERSIONS)); const inputs = await play(stub); return { stub, inputs }; }
 async function prepared(uploadPhoto = false) {
   const { stub, inputs } = await ordinary(); let upload: Record<string, unknown> | undefined;
   if (uploadPhoto) {
@@ -243,7 +238,7 @@ describe("disabled campaign source transactions", () => {
   it("does not let an impossible future schema without sidecars fall through ordinary shortcuts", async () => {
     const stub = room(); await runInDurableObject(stub, async (instance, ctx) => {
       ctx.storage.sql.exec("UPDATE metadata SET schema_version=7"); const before = inventory(ctx);
-      expect(instance.initialize(R, H, I)).toMatchObject({ ok: false }); expect(await instance.join(G, I)).toMatchObject({ ok: false });
+      expect(instance.initialize(R, H, I, definition.chapters[0])).toMatchObject({ ok: false }); expect(await instance.join(G, I, JOIN_VERSIONS)).toMatchObject({ ok: false });
       expect(await instance.eraseForPlayer(H, true)).toMatchObject({ ok: false }); expect(await instance.snapshot(H, REQUEST_CONTEXT)).toMatchObject({ ok: false });
       expect(inventory(ctx)).toEqual(before);
     });
@@ -252,8 +247,8 @@ describe("disabled campaign source transactions", () => {
     for (const seeded of [false, true]) {
       const stub = seeded ? (await prepared()).stub : room();
       await runInDurableObject(stub, async (instance, ctx) => { if (!seeded) initializeCampaignStorageSchema(ctx.storage); const before = inventory(ctx);
-        expect(instance.initialize(R, H, I)).toMatchObject({ ok: false, code: "campaign_initialize_required" });
-        expect(await instance.join(G, I, [6])).toMatchObject({ ok: false, code: "campaign_join_required" });
+        expect(instance.initialize(R, H, I, definition.chapters[0])).toMatchObject({ ok: false, code: "campaign_initialize_required" });
+        expect(await instance.join(G, I, JOIN_VERSIONS)).toMatchObject({ ok: false, code: "campaign_join_required" });
         expect(await instance.eraseForPlayer(H, true)).toMatchObject({ ok: false, code: "campaign_delete_required" }); expect(inventory(ctx)).toEqual(before);
       });
     }

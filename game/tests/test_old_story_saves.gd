@@ -8,8 +8,6 @@ const ANCHOR := "AAAAAAAAAAAAAAAAAAAAAA"
 const LEGACY := "LLLLLLLLLLLLLLLLLLLLLL"
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	var viewport := SubViewport.new()
 	viewport.size=Vector2i(1280,720)
 	viewport.handle_input_locally=true
@@ -55,7 +53,7 @@ func _run() -> void:
 		hub.room_action(ROOM).pressed.emit()
 		for _frame in range(4): await process_frame
 		await RoomEntry.built(self, app)
-	_check(is_instance_valid(app.relay_child) and app.relay_child.chapter_key=="relay-isles@2","The joined chapter opens")
+	_check(is_instance_valid(app.relay_child) and app.relay_child.chapter_key==Registry.RELAY,"The joined chapter opens")
 	if is_instance_valid(app.relay_child): app.relay_child._leave()
 	await process_frame
 	app.journey_flow.show_journey()
@@ -79,5 +77,5 @@ func _inbox_room(room_id: String, family: String, chapter: Dictionary) -> Dictio
 
 func _server(request: Dictionary, api: FakeApi) -> Dictionary:
 	if request.path=="/v1/room-inbox":
-		return _ok({"schema_version":1,"rooms":[_inbox_room(ROOM,"relay",{"id":"relay-isles","version":2}),_inbox_room(LEGACY,"legacy",{"id":"first-light","version":1})]})
+		return _ok({"schema_version":1,"rooms":[_inbox_room(ROOM,"relay",{"id":Registry.descriptor(Registry.RELAY).level_id,"version":Registry.descriptor(Registry.RELAY).level_version}),_inbox_room(LEGACY,"legacy",{"id":"first-light","version":1})]})
 	return super._server(request,api)

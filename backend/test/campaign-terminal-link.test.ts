@@ -16,6 +16,7 @@ import { campaignAdmissionHash, type CampaignAdmissionIntent } from "../src/v2/c
 import { finalizeCampaignTerminalLink } from "../src/v2/campaign-player";
 import { initializeCampaignStorageSchema } from "../src/v2/storage-schema";
 import type { CampaignJoin, CampaignKey, CampaignView } from "../src/v2/campaign-types";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import fixture from "./fixtures/campaign-control-v2.json";
 
 // Only the immutable test definition is substituted. Requests use the real
@@ -36,7 +37,7 @@ const root = () => env.ROOMS_V2.getByName(R), player = (owner = G) => env.PLAYER
 const unwrap = <T>(out: Outcome<T>): T => { if (!out.ok) throw new Error(out.code); return out.value; };
 const create = () => ({ schema_version: 1, idempotency_key: "terminal-create-key-0001", campaign_key: key });
 const join = (id = "terminal-join-key-0001", invite = I): CampaignJoin => ({ schema_version: 2, idempotency_key: id, invite_code: invite,
-  campaign_key: key, supported_simulation_versions: [6] });
+  campaign_key: key, supported_simulation_versions: JOIN_VERSIONS });
 const path = (id = R) => "/v2/campaigns/" + id + "/reconcile-deletion";
 const released = (owner = G) => ({ schema_version: 1, operation: "campaign_terminal_cleanup", status: "released", player_id: owner, campaign_room_id: R });
 let H = "", G = "", hash = "", address = 0;

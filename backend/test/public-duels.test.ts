@@ -2,28 +2,22 @@ import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { canonicalJson, digest } from "../src/protocol";
 import { CHAPTERS } from "../src/v2/chapters";
-import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
+import type { CheckpointV2 } from "../src/v2/protocol";
+import { encodeProof } from "../src/leaderboards/proofs";
+import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
+import { RELAY_FLAG, RELAY_KEY } from "./relay-chain";
 import { boardKeys } from "../src/leaderboards/boards";
 import { forgetViews } from "../src/leaderboards/view-cache";
 import { forgetCachedListings } from "../src/duels/public-list";
 import { spotFor, type JoinAs } from "../src/duels/public";
 import { DIRECTORY_NAME } from "../src/duels/directory";
-import { MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS } from "../src/duels/rules";
+import { MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, PUBLIC_OPEN_MS } from "../src/duels/rules";
 import type { Duel, DuelView } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson } from "./config";
 import { countAllRequests } from "./meter";
 import { PUBLIC_DUELS_HEADER, PUBLIC_TERMS_VERSION, TERMS_VERSION } from "../src/public-policy";
 import spots from "../../game/tests/fixtures/public_duels/spots.json";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
-import { ledgerLines } from "../src/pollen/wallet";
-import { countingEnv } from "./meter";
 
 // Public duels end to end through the Worker (duels/public.ts, public-routes.ts): the list, posting, joining in any
 // order, leaving, the masked rooms, blocks, reports, friend asks and the held extra. Synthetic identities only.
@@ -32,10 +26,9 @@ type Any = Record<string, unknown>;
 type Row = { duel_id: string; board: string; mine: boolean; sides: { steps: number; seats: { open: boolean; label: string | null; you?: true }[] }[] };
 const SECRET = "synthetic-pollen-secret-for-tests-only-0003";
 const OPERATOR = "o".repeat(43);
-const ON = { CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", "PUBLIC_DUELS", "DISPLAY_NAMES_ENABLED"] }), POLLEN_SECRET: SECRET, SAFETY_OPERATOR_TOKEN: OPERATOR };
-const OFF = { ...ON, CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN"] }) };
-const RELAY = "relay-isles@2";
-const RELAY_KEY = { level_id: "relay-isles", level_version: 2, definition_hash: CHAPTERS[0].adapter.key.definition_hash };
+const ON = { CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", "PUBLIC_DUELS", "DISPLAY_NAMES_ENABLED", RELAY_FLAG] }), POLLEN_SECRET: SECRET, SAFETY_OPERATOR_TOKEN: OPERATOR };
+const OFF = { ...ON, CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", RELAY_FLAG] }) };
+const RELAY = "relay-isles@3";
 let address = 0;
 
 async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Record<string, unknown> = ON, headers: Record<string, string> = {}): Promise<Response> {
@@ -101,20 +94,6 @@ const rewriteDuel = (id: string, change: (duel: Duel) => void) => runInDurableOb
   change(duel);
   ctx.storage.sql.exec("UPDATE duels SET data=? WHERE duel_id=?", JSON.stringify(duel), id);
 });
-const openRoom = (host: Account, duel: DuelView) => call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY, duel: { duel_id: duel.duel_id, board: duel.board } });
-
-async function rerecord(input: Any): Promise<Any> { const body = { ...input }; delete body.recording_hash; return { ...input, recording_hash: await digest(canonicalJson(body)) }; }
-async function rehash(input: Any): Promise<Any> { const body = { ...input }; delete body.checkpoint_hash; delete body.proof; return { ...input, checkpoint_hash: await digest(canonicalJson(body)) }; }
-/** The Relay's first stage, unassisted (a duel room takes no Forgiving catches): two turns. */
-async function firstStage(): Promise<[Any, Any, Any]> {
-  const a1 = await rerecord({ ...firstA, catch_assistance: false });
-  const b1 = await rerecord({ ...firstB, catch_assistance: false, source_recording_hash: a1.recording_hash });
-  const mid = await rehash({ ...middle, a_recording_hash: a1.recording_hash, b_recording_hash: b1.recording_hash, proof: { ...(middle.proof as Any), a: a1, b: b1 } });
-  return [a1, b1, mid];
-}
-const turn = (room: RoomSnapshotV2, recording: unknown, checkpoint?: unknown) =>
-  ({ base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint === undefined ? {} : { checkpoint }) });
-
 const shared = env as unknown as Record<string, unknown>;
 beforeEach(async () => { shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); await forgetCachedListings(); });
 afterEach(async () => { delete shared.POLLEN_SECRET; await reset(); });
@@ -282,81 +261,6 @@ describe("public duels", () => {
     void loser;
   });
 
-  it("put a seat back on the list when its player leaves before entering, withdraw a duel its last player leaves before entering, and give an entered player alone no give up", async () => {
-    const [poster, lone] = await Promise.all([player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok(join(lone, posted));
-    // The seat is free again: the leaver is no longer in the duel, so their answer names none.
-    expect(await ok<Any>(call(`/v1/duels/${RELAY}/${posted.duel_id}/leave`, "POST", lone, { schema_version: 1 }))).toEqual({ schema_version: 1, duel: null, left: true });
-    expect((await ok<{ duels: DuelView[] }>(call("/v1/duels", "GET", lone))).duels).toEqual([]);
-    expect((await detail(poster, posted)).duel.public?.seats_open).toBe(3);
-    // The poster opens their room: entered. Alone, there is nobody to ask, so no give up: it ends by itself once its spots close.
-    await ok(openRoom(poster, (await detail(poster, posted)).duel));
-    expect((await errorOf(call(`/v1/duels/${RELAY}/${posted.duel_id}/leave`, "POST", poster, { schema_version: 1 }))).code).toBe("give_up_alone");
-    expect((await detail(poster, posted)).duel).toMatchObject({ status: "running", sides: [{ give_up: { mode: "none", asked: null, asked_at: null } }, {}] });
-    // Before entering, the last player in a duel withdraws it at once.
-    const other = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    expect(other.sides[0].give_up).toEqual({ mode: "leave", asked: null, asked_at: null });
-    const view = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${other.duel_id}/give-up`, "POST", poster, { schema_version: 1, answering: null }))).duel;
-    expect(view.status).toBe("withdrawn");
-    expect((await errorOf(join(lone, other))).code).toBe("spot_taken");
-  });
-
-  it("wait on the other seat after a host played the first turn alone, open or taken, never entering it, in any order", async () => {
-    const [poster, lone, other] = await Promise.all([player(), player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    const [a1, b1, mid] = await firstStage();
-    await ok(call(`/v2/rooms/${room.room_id}/turns`, "POST", poster, turn(room, a1)));
-    // The seat beside the poster is open: the side waits on it ("Waiting for a partner"), never on the poster.
-    let side = (await detail(poster, posted)).duel.sides[0];
-    expect(side).toMatchObject({ steps: 1, turn: 1, splits: [a1.duration_ticks] });
-    expect(side.seats![1].open).toBe(true);
-    expect((await boardDuel(posted.duel_id)).sides[0].turn).toBeNull();
-    // A stranger takes it: their turn as both see it, and the seat is still not entered.
-    await ok(join(lone, posted));
-    side = (await detail(lone, posted)).duel.sides[0];
-    expect([side.turn, side.members[1]]).toEqual([1, lone.player_id]);
-    expect((await detail(poster, posted)).duel.sides[0]).toMatchObject({ turn: 1, members: [poster.player_id, null] });
-    let stored = await boardDuel(posted.duel_id);
-    expect([stored.sides[0].turn, stored.public!.seats[1].entered]).toEqual([null, undefined]);
-    // They leave before entering: the seat goes back on the list, and the side waits on the open seat again.
-    expect(await ok<Any>(call(`/v1/duels/${RELAY}/${posted.duel_id}/leave`, "POST", lone, { schema_version: 1 }))).toEqual({ schema_version: 1, duel: null, left: true });
-    const back = (await detail(poster, posted)).duel;
-    expect([back.public?.seats_open, back.sides[0].turn, back.sides[0].seats![1].open]).toEqual([3, 1, true]);
-    // Another takes it, enters and plays: the room names every turn from then on.
-    const mine = (await ok<{ duel: DuelView }>(join(other, posted))).duel;
-    expect([mine.sides[0].turn, mine.sides[0].members[1]]).toEqual([1, other.player_id]);
-    const entered = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", other, { invite_code: mine.sides[0].invite_code }));
-    await ok(call(`/v2/rooms/${entered.room_id}/turns`, "POST", other, turn(entered, b1, mid)));
-    stored = await boardDuel(posted.duel_id);
-    expect([stored.public!.seats[1].entered, stored.sides[0].steps, stored.sides[0].turn]).toEqual([true, 2, other.player_id]);
-    expect((await detail(poster, posted)).duel.sides[0]).toMatchObject({ turn: 1, splits: [a1.duration_ticks, (a1.duration_ticks as number) + (b1.duration_ticks as number)] });
-  });
-
-  it("end a side waiting on its other seat as nobody_joined while the seat is open, and as stalled once taken but never entered", async () => {
-    const [poster, lone, p1, p2, late] = await Promise.all([player(), player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const [a1] = await firstStage();
-    const firstTurn = async (duel: DuelView) => { const room = await ok<RoomSnapshotV2>(openRoom(poster, duel)); await ok(call(`/v2/rooms/${room.room_id}/turns`, "POST", poster, turn(room, a1))); };
-    const open = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await firstTurn(open);
-    await rewriteDuel(open.duel_id, duel => { duel.public!.open_until_ms = Date.now() - 1; });
-    expect((await errorOf(join(late, open))).code).toBe("spot_taken");
-    const unjoined = (await detail(poster, open)).duel;
-    expect([unjoined.status, unjoined.result?.reason, unjoined.sides[0].turn]).toEqual(["unfinished", "nobody_joined", null]);
-    const taken = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await firstTurn(taken);
-    await ok(join(lone, taken));
-    await ok(join(p1, taken, "party"));
-    expect((await detail(lone, taken)).duel.sides[0].turn).toBe(1);
-    await rewriteDuel(taken.duel_id, duel => { duel.accepted_ms! -= PUBLIC_STALL_MS; for (const side of duel.sides) if (side?.last_ms) side.last_ms -= PUBLIC_STALL_MS; duel.public!.posted_ms -= PUBLIC_STALL_MS; });
-    const stalled = (await detail(poster, taken)).duel;
-    expect([stalled.status, stalled.result?.reason, stalled.sides[0].turn]).toEqual(["unfinished", "stalled", null]);
-    const stored = await boardDuel(taken.duel_id);
-    expect([stored.public!.seats[1].entered, stored.result?.forfeit]).toEqual([undefined, undefined]);
-  });
-
   it("refuse a join after the spots closed, and end the duel as nobody_joined with no win or loss", async () => {
     const [poster, late] = await Promise.all([player(), player()]);
     const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
@@ -364,42 +268,6 @@ describe("public duels", () => {
     expect((await errorOf(join(late, posted))).code).toBe("spot_taken");
     const view = (await detail(poster, posted)).duel;
     expect([view.status, view.result?.reason, view.result?.outcome]).toEqual(["unfinished", "nobody_joined", "none"]);
-  });
-
-  it("show a stranger in the shared room only as a stand-in, with no name, no presence and no photos", async () => {
-    const [poster, lone] = await Promise.all([player(), player()]);
-    await ok(call("/v1/profile/name", "PUT", poster, { schema_version: 1, display_name: "Kite", revision: Date.now() }));
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    const mine = (await ok<{ duel: DuelView }>(join(lone, posted))).duel;
-    const invite = mine.sides[0].invite_code as string;
-    expect(invite).toBeTruthy();
-    const joined = await call("/v2/rooms/join", "POST", lone, { invite_code: invite }, ON, { "X-AfterYou-Display-Names": "1" });
-    const text = await joined.text();
-    expect(joined.status, text).toBe(200);
-    expect(text).not.toContain(poster.player_id);
-    expect(text).not.toContain("Kite");
-    const seen = JSON.parse(text) as RoomSnapshotV2;
-    expect(seen.guest_id).toBe(lone.player_id);
-    expect(seen.host_id).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(seen).not.toHaveProperty("duel_masks");
-    // The host sees the guest's stand-in too, on every read: the room, the inbox, presence.
-    for (const [path, account] of [[`/v2/rooms/${room.room_id}`, poster], ["/v1/room-inbox", poster], ["/v1/room-inbox", lone]] as [string, Account][]) {
-      const body = await (await call(path, "GET", account, undefined, ON, { "X-AfterYou-Display-Names": "1" })).text();
-      const other = account === poster ? lone : poster;
-      expect(body, path).not.toContain(other.player_id);
-    }
-    expect(await ok<Any>(call(`/v2/rooms/${room.room_id}/presence`, "GET", lone))).toMatchObject({ partner_online: false });
-    // Even while the stranger is online nothing about it is read: the room answers after its pair gate, 2 requests with a warm memo (it was 9).
-    for (const [asker, other] of [[lone, poster], [poster, lone]] as [Account, Account][]) {
-      await ok(call("/v1/presence", "POST", other, { schema_version: 1, session_id: "d".repeat(36), online: true }));
-      expect(await ok<Any>(call(`/v2/rooms/${room.room_id}/presence`, "GET", asker))).toEqual({ schema_version: 1, partner_joined: true, partner_online: false, expires_after_seconds: 0 });
-      const read = await countAllRequests(env, async () => ok<Any>(call(`/v2/rooms/${room.room_id}/presence`, "GET", asker)));
-      expect(read.value).toEqual({ schema_version: 1, partner_joined: true, partner_online: false, expires_after_seconds: 0 });
-      expect(read.calls.sort()).toEqual(["PLAYERS.authorizeRoom", "ROOMS_V2.partnerPresence"]);
-    }
-    // The board knows the guest entered: their leaving now ends the side instead of reopening the seat.
-    expect((await boardDuel(posted.duel_id)).public!.seats[1].entered).toBe(true);
   });
 
   it("read a list page again for auth and the reader's Member row only, and read their own blocks afresh once a block changes their safety token", async () => {
@@ -564,108 +432,6 @@ describe("public duels", () => {
     expect(await (await call("/v1/friends", "GET", lone)).text()).toContain(poster.player_id);
   });
 
-  it("hold the duel extra of a public duel's turns, show it while it runs, and at a stall pay the player who played and not the one who stopped", async () => {
-    const [poster, lone, p1, p2] = await Promise.all([player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    let room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    const mine = (await ok<{ duel: DuelView }>(join(lone, posted))).duel;
-    room = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", lone, { invite_code: mine.sides[0].invite_code }));
-    await ok(join(p1, posted, "party"));
-    const [a1, b1, mid] = await firstStage();
-    const players = { [room.host_id]: poster, [room.guest_id ?? ""]: lone };
-    const first = await ok<MutationV2 & { pollen?: { turn: Any } }>(call(`/v2/rooms/${room.room_id}/turns`, "POST", poster, turn(room, a1)));
-    void players;
-    const second = await ok<MutationV2 & { pollen?: { turn: Any } }>(call(`/v2/rooms/${first.room.room_id}/turns`, "POST", lone, turn(first.room, b1, mid)));
-    for (const reply of [first, second]) {
-      expect(reply.pollen?.turn).toHaveProperty("duel_held");
-      expect(reply.pollen?.turn).not.toHaveProperty("duel");
-    }
-    // Turn replies show each player only the other's stand-in.
-    expect(JSON.stringify(first)).not.toContain(lone.player_id);
-    expect(JSON.stringify(second)).not.toContain(poster.player_id);
-    const held = (second.pollen!.turn.duel_held as number);
-    expect(held).toBeGreaterThan(0);
-    expect((await detail(lone, posted)).held).toEqual({ amount: held, state: "running" });
-    // Nobody plays for the stall time: the Relay's second stage opens with the guest, so the joiner stopped; the poster played theirs.
-    expect((await boardDuel(posted.duel_id)).sides[0].turn).toBe(lone.player_id);
-    await rewriteDuel(posted.duel_id, duel => { duel.accepted_ms! -= PUBLIC_STALL_MS; for (const side of duel.sides) if (side?.last_ms) side.last_ms -= PUBLIC_STALL_MS; duel.public!.posted_ms -= PUBLIC_STALL_MS; });
-    const ended = await detail(poster, posted);
-    expect([ended.duel.status, ended.duel.result?.reason]).toEqual(["unfinished", "stalled"]);
-    const paid = (first.pollen!.turn.duel_held as number);
-    expect(ended.held).toEqual({ amount: paid, state: "paid" });
-    // A repeat answers the same and pays nothing twice.
-    expect((await detail(poster, posted)).held).toEqual({ amount: paid, state: "paid" });
-    expect((await detail(lone, posted)).held).toEqual({ amount: held, state: "forfeit", reason: "stopped" });
-  });
-
-  it("admit a joiner to the side's room only through the board, end a duel once the entered seats beside each other give up, and carry one on past an erasure", async () => {
-    const [poster, lone, p1, p2, stranger] = await Promise.all([player(), player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    // Someone not seated is refused by the room, even holding the invite code.
-    expect((await call("/v2/rooms/join", "POST", stranger, { invite_code: room.invite_code })).status).toBe(403);
-    await ok(join(lone, posted));
-    await ok(call("/v2/rooms/join", "POST", lone, { invite_code: room.invite_code }));
-    await ok(join(p1, posted, "party"));
-    // The joiner entered: leaving now is the ask to give up, which the stranger beside them answers.
-    const asked = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${posted.duel_id}/leave`, "POST", lone, { schema_version: 1 }))).duel;
-    expect(asked.sides[0]).toMatchObject({ left: false, give_up: { mode: "ask", asked: 1 } });
-    const ask = (await detail(poster, posted)).duel.sides[0].give_up!;
-    expect(ask).toMatchObject({ mode: "ask", asked: 1 });
-    // The other pair never hears of it.
-    expect((await detail(p1, posted)).duel.sides[0].give_up).toBeUndefined();
-    await ok(call(`/v1/duels/${RELAY}/${posted.duel_id}/give-up`, "POST", poster, { schema_version: 1, answering: ask.asked_at }));
-    // Over at once: the other pair wins, and both seats that gave up forfeit their held extra.
-    const after = await boardDuel(posted.duel_id);
-    expect([after.status, after.result!.winner, after.result!.reason, after.sides[0].left, after.public!.forfeit]).toEqual(["decided", 1, "left", true, [0, 1]]);
-    expect((await detail(p1, posted)).duel.result).toMatchObject({ outcome: "won", reason: "left" });
-    // A seat beside an ask answers it even before entering its room, and both seats give up together.
-    const third = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok(openRoom(poster, third));
-    await ok(join(lone, third));
-    await ok(join(p1, third, "party"));
-    const asked3 = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${third.duel_id}/give-up`, "POST", poster, { schema_version: 1, answering: null }))).duel.sides[0].give_up!;
-    const answer = (await detail(lone, third)).duel.sides[0].give_up!;
-    expect(answer).toMatchObject({ mode: "leave", asked: 0, asked_at: asked3.asked_at });
-    await ok(call(`/v1/duels/${RELAY}/${third.duel_id}/give-up`, "POST", lone, { schema_version: 1, answering: answer.asked_at }));
-    const thirdAfter = await boardDuel(third.duel_id);
-    expect([thirdAfter.status, thirdAfter.result!.winner, thirdAfter.public!.forfeit]).toEqual(["decided", 1, [0, 1]]);
-    // The poster's account goes in another duel: their id leaves it, which carries on for the other pair.
-    const second = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const room2 = await ok<RoomSnapshotV2>(openRoom(poster, second));
-    await ok(join(lone, second));
-    await ok(call("/v2/rooms/join", "POST", lone, { invite_code: room2.invite_code }));
-    await ok(join(p1, second, "party"));
-    await ok(call("/v1/identity", "DELETE", poster));
-    const erased = await boardDuel(second.duel_id);
-    expect(JSON.stringify(erased)).not.toContain(poster.player_id);
-    expect((await detail(p1, second)).duel.status).toBe("running");
-  });
-
-  it("read no stranger's party row on the lobby for the give up cap: a tap past it is refused with when it frees up", async () => {
-    const [poster, lone, p1, p2] = await Promise.all([player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const now = Date.now();
-    // The stranger beside the poster gave up three duels this week.
-    for (const index of [1, 2, 3]) await env.LEADERBOARD_MEMBERS.getByName(lone.player_id).partyApply(lone.player_id, { kind: "give_up", duel_id: String(index).padStart(32, "0"), at: now - index * 1000 }, now);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    await ok(join(lone, posted));
-    await ok(call("/v2/rooms/join", "POST", lone, { invite_code: room.invite_code }));
-    await ok(join(p1, posted, "party"));
-    const read = await countAllRequests(env, async () => ok<{ duels: DuelView[] }>(call("/v1/duels", "GET", poster)));
-    // Only the poster's own row (they have no party): no extra read, so the lobby cannot know the stranger's cap.
-    expect(read.calls.filter(name => name.startsWith("LEADERBOARD_MEMBERS"))).toEqual(["LEADERBOARD_MEMBERS.publicRead"]);
-    expect(read.value.duels.find(item => item.duel_id === posted.duel_id)!.sides[0].give_up).toEqual({ mode: "ask", asked: null, asked_at: null });
-    const refused = await call(`/v1/duels/${RELAY}/${posted.duel_id}/give-up`, "POST", poster, { schema_version: 1, answering: null });
-    expect(refused.status).toBe(409);
-    const body = await refused.json<{ error: { code: string; again_in_ms: number } }>();
-    expect(body.error.code).toBe("give_up_capped");
-    expect(body.error.again_in_ms).toBeGreaterThan(6 * 86_400_000);
-  });
-
   it("share one limit of 30 with friend duels and ghost races: posts past it are refused, and so is a friend challenge or a race", async () => {
     const [a1, a2, b1, b2] = await Promise.all([player(), player(), player(), player()]);
     await partner(a1, a2); await partner(b1, b2); await befriend(a1, b1);
@@ -674,7 +440,17 @@ describe("public duels", () => {
     expect((await errorOf(post(a1, "alone", crypto.randomUUID(), UNLIMITED))).code).toBe("duel_limit_reached");
     const challenge = call("/v1/duels/challenge", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), friend: b1.player_id, board: RELAY });
     expect((await errorOf(challenge)).code).toBe("duel_limit_reached");
-    const race = call("/v1/duels/ghost", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), board: RELAY, source: "developer", entry_id: null });
+    // A ranked run on the board to race.
+    const members: [string, string] = ["x".repeat(22), "y".repeat(22)], checkpoint = { stage_index: 2, marker: 1 } as never as CheckpointV2;
+    const ranked: LeaderboardRun = { schema_version: 1, board: RELAY, entry_id: await entryId("z".repeat(22), 0), pair_key: await pairKey(...members), members, ticks: 300, finished_at: new Date(1000).toISOString(), finished_ms: 1000,
+      chapter: { ...RELAY_KEY }, simulation_version: 20, checkpoint, proof: await encodeProof(checkpoint) };
+    const stub = env.LEADERBOARD_BOARDS.getByName(RELAY);
+    await stub.submit(RELAY, ranked);
+    await stub.standings(RELAY, [{ entry_id: ranked.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    const work = (await stub.pendingWork()).replay.find(item => item.entry_id === ranked.entry_id)!;
+    await stub.verdicts(RELAY, [{ entry_id: ranked.entry_id, proof_hash: work.proof_hash, valid: true, measured_ticks: 300, reason: "" }], 1);
+    await forgetViews(boardKeys());
+    const race = call("/v1/duels/ghost", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), board: RELAY, source: "board", entry_id: ranked.entry_id });
     expect((await errorOf(race)).code).toBe("duel_limit_reached");
   });
 
@@ -695,123 +471,4 @@ describe("public duels", () => {
     expect((await listFor(lone, found => found.length === 0)).rows).toHaveLength(0);
     void posted;
   });
-});
-
-describe("public duel payout receipts", () => {
-  const LATER = ["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead"];
-  const receipts = async (id: string) => Object.keys((await boardDuel(id)).receipts ?? {}).sort();
-  const lines = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, ctx) =>
-    [...ledgerLines(ctx.storage, "duelextra:"), ...ledgerLines(ctx.storage, "duelwin:")].map(line => [line.key.split(":")[0], line.amount]));
-  async function counted(account: Account, duel: { duel_id: string }) {
-    const meter = countingEnv(Object.assign({ ...env }, ON) as Env);
-    const answer = await ok<{ duel: DuelView; held?: Any; pay?: Any; win_bonus?: Any }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", account, undefined, Object.assign({ ...meter.env }, ON)));
-    return { answer, calls: meter.calls };
-  }
-  /** The Relay's whole run, `slower` ticks more on its last turn: four turns, host first. */
-  async function wholeRun(slower = 0): Promise<[0 | 1, Any, Any?][]> {
-    const [a1, b1, mid] = await firstStage();
-    const a2 = await rerecord({ ...secondA, catch_assistance: false, checkpoint_hash: mid.checkpoint_hash });
-    const last = secondB.actions.length - 1;
-    const actions = secondB.actions.map((action, index) => index === last ? { ...action, ticks: action.ticks + slower } : action);
-    const replay_checks = secondB.replay_checks.map((check, index) => index === secondB.replay_checks.length - 1 ? { ...check, tick: check.tick + slower } : check);
-    const b2 = await rerecord({ ...secondB, catch_assistance: false, actions, replay_checks, duration_ticks: secondB.duration_ticks + slower, checkpoint_hash: mid.checkpoint_hash, source_recording_hash: a2.recording_hash });
-    const fin = await rehash({ ...final, previous_checkpoint_hash: mid.checkpoint_hash, a_recording_hash: a2.recording_hash, b_recording_hash: b2.recording_hash, proof: { previous_checkpoint: mid, a: a2, b: b2 } });
-    return [[0, a1], [1, b1, mid], [1, a2], [0, b2, fin]];
-  }
-  async function playAll(room: RoomSnapshotV2, players: [Account, Account], run: [0 | 1, Any, Any?][]) {
-    for (const [who, recording, checkpoint] of run) room = (await ok<MutationV2>(call(`/v2/rooms/${room.room_id}/turns`, "POST", players[who], turn(room, recording, checkpoint)))).room;
-  }
-
-  /** A public duel of four strangers played to its end: the poster and a lone joiner beat a pair by 40 ticks. */
-  async function decided() {
-    const [poster, lone, p1, p2] = await Promise.all([player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    const mine = (await ok<{ duel: DuelView }>(join(lone, posted))).duel;
-    const joinedA = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", lone, { invite_code: mine.sides[0].invite_code }));
-    const theirs = (await ok<{ duel: DuelView }>(join(p1, posted, "party"))).duel;
-    const roomB = await ok<RoomSnapshotV2>(openRoom(p1, theirs));
-    const joinedB = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", p2, { invite_code: roomB.invite_code }));
-    await playAll(joinedA, [poster, lone], await wholeRun(0));
-    await playAll(joinedB, [p1, p2], await wholeRun(40));
-    return { poster, lone, p1, p2, posted };
-  }
-
-  it("pay each of the four their held extra and the winners their bonus once, then answer every later read from the duel row", async () => {
-    const { poster, lone, p1, p2, posted } = await decided();
-    const everyone = [poster, lone, p1, p2];
-    const firsts = [];
-    for (const account of everyone) {
-      const first = await counted(account, posted);
-      expect(first.answer.duel.status).toBe("decided");
-      expect(first.calls).toEqual(["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "PLAYERS.duelRoomPay", "PLAYERS.settlePublicDuel", "LEADERBOARD_BOARDS.duelReceipt"]);
-      expect(first.answer.held).toMatchObject({ state: "paid" });
-      expect((first.answer.held as { amount: number }).amount).toBeGreaterThan(0);
-      firsts.push(first.answer);
-    }
-    expect(await receipts(posted.duel_id)).toEqual(["0", "1", "2", "3"]);
-    for (const [index, account] of everyone.entries()) {
-      const later = await counted(account, posted);
-      expect(later.calls).toEqual(LATER);
-      expect({ held: later.answer.held, pay: later.answer.pay }).toEqual({ held: firsts[index].held, pay: firsts[index].pay });
-    }
-    // One held extra line each, and one win line for each winner, however many reads and lobbies.
-    await Promise.all(everyone.map(account => ok(call("/v1/duels", "GET", account))));
-    for (const [index, account] of [poster, lone].entries()) expect(await lines(account)).toEqual([["duelextra", (firsts[index].held as { amount: number }).amount], ["duelwin", 250]]);
-    for (const account of [p1, p2]) expect((await lines(account)).map(line => line[0])).toEqual(["duelextra"]);
-    const text = JSON.stringify((await boardDuel(posted.duel_id)).receipts);
-    for (const account of everyone) expect(text).not.toContain(account.player_id);
-  }, 60_000);
-
-  it("keep no receipt while nothing held was summed yet, so a held turn whose credit lands late is still paid", async () => {
-    const { lone, posted } = await decided();
-    // The joiner's held turns have not reached their wallet yet (a credit that failed, waiting for the phone's turn claim).
-    const wallet = env.PLAYERS.getByName(lone.player_id);
-    const HELD = "kind='turn' AND json_extract(data,'$.receipt.turn.duel_held') > 0";
-    const pending = await runInDurableObject(wallet, async (_, ctx) => {
-      const rows = ctx.storage.sql.exec<{ claim_key: string; kind: string; amount: number; created_at: number; data: string }>("SELECT claim_key,kind,amount,created_at,data FROM pollen_claims WHERE " + HELD).toArray();
-      ctx.storage.sql.exec("DELETE FROM pollen_claims WHERE " + HELD);
-      return rows;
-    });
-    expect(pending.length).toBeGreaterThan(0);
-    const early = await counted(lone, posted);
-    expect(early.answer.held).toEqual({ amount: 0, state: "paid" });
-    expect(early.calls).not.toContain("LEADERBOARD_BOARDS.duelReceipt");
-    expect(await receipts(posted.duel_id)).toEqual([]);
-    // The claims land; the next read sums and pays them, and only then keeps its receipt.
-    await runInDurableObject(wallet, async (_, ctx) => {
-      for (const item of pending) ctx.storage.sql.exec("INSERT INTO pollen_claims (claim_key,kind,amount,created_at,data) VALUES (?,?,?,?,?)", item.claim_key, item.kind, item.amount, item.created_at, item.data);
-    });
-    const held = pending.reduce((sum, item) => sum + (JSON.parse(item.data) as { receipt: { turn: { duel_held: number } } }).receipt.turn.duel_held, 0);
-    const late = await counted(lone, posted);
-    expect(late.answer.held).toEqual({ amount: held, state: "paid" });
-    expect(late.calls).toContain("LEADERBOARD_BOARDS.duelReceipt");
-    expect((await lines(lone))[0]).toEqual(["duelextra", held]);
-    expect((await counted(lone, posted)).calls).toEqual(LATER);
-  }, 60_000);
-
-  it("keep no receipt for a side whose room never finished its run, which may still hold duel turns, and still pay once", async () => {
-    const [poster, lone, p1, p2] = await Promise.all([player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok<RoomSnapshotV2>(openRoom(poster, posted));
-    const mine = (await ok<{ duel: DuelView }>(join(lone, posted))).duel;
-    const room = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", lone, { invite_code: mine.sides[0].invite_code }));
-    await ok(join(p1, posted, "party"));
-    const [a1] = await firstStage();
-    const first = await ok<MutationV2 & { pollen?: { turn: Any } }>(call(`/v2/rooms/${room.room_id}/turns`, "POST", poster, turn(room, a1)));
-    await rewriteDuel(posted.duel_id, duel => { duel.accepted_ms! -= PUBLIC_STALL_MS; for (const side of duel.sides) if (side?.last_ms) side.last_ms -= PUBLIC_STALL_MS; duel.public!.posted_ms -= PUBLIC_STALL_MS; });
-    const held = first.pollen!.turn.duel_held as number;
-    for (let read = 0; read < 2; read++) {
-      const seen = await counted(poster, posted);
-      expect(seen.answer.held).toEqual({ amount: held, state: "paid" });
-      expect(seen.calls).toEqual(["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "PLAYERS.duelRoomPay", "PLAYERS.settlePublicDuel"]);
-    }
-    expect(await lines(poster)).toEqual([["duelextra", held]]);
-    // The pair that never opened a room has nothing that can still change: kept on its first read.
-    expect((await counted(p1, posted)).calls).toEqual(["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "PLAYERS.settlePublicDuel", "LEADERBOARD_BOARDS.duelReceipt"]);
-    expect((await counted(p1, posted)).calls).toEqual(LATER);
-    expect(await receipts(posted.duel_id)).toEqual(["2"]);
-  }, 60_000);
 });

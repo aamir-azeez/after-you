@@ -11,8 +11,6 @@ func _run() -> void:
 	if quit_on_go_back:
 		quit(1)
 		return
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	var viewport := SubViewport.new()
 	viewport.size=Vector2i(1280,720)
 	viewport.handle_input_locally=true
@@ -151,9 +149,7 @@ func _direct_room_actions(viewport: SubViewport, app: Node, api: FakeApi) -> voi
 	api.player_id = HOST
 	app.identity_data.player_id = HOST
 	api.joined = false
-	api.index = 0
-	api.has_a = false
-	api.revision = 0
+	api.play_to(0, 0)
 	app.relay_session = Session.new(api,app._relay_identity,MemoryStore.new())
 	_check(await app.relay_session.load_lobby() and await app.relay_session.open_room(ROOM),"Direct sharing starts from a verified host room before a friend joins")
 	await RoomEntry.enter(self, app)
@@ -191,7 +187,7 @@ func _direct_room_actions(viewport: SubViewport, app: Node, api: FakeApi) -> voi
 	await process_frame
 	await process_frame
 	api.joined = true
-	api.revision = 1
+	api.revision += 1
 	var reads: int = api.calls.filter(func(call: Dictionary): return call.path == "/v2/rooms/"+ROOM).size()
 	preview.refresh_schedule.request_now(Time.get_ticks_msec())
 	await preview._service_online_refresh()

@@ -1,11 +1,10 @@
 extends SceneTree
-## Puzzle building blocks (core/blocks/stage_blocks.gd). Published stages are
-## written again here with blocks in place of their pads, levers, selectors,
-## gates, drops and goals, and each expanded level must be byte for byte the
-## published definition fixture, hash to the published definition hash, and
-## verify the published final checkpoint through the real engine. Between them
-## the rewrites use every block in both rules families. Nothing published
-## changes: the catalogs never see these rewrites.
+## Puzzle building blocks (core/blocks/stage_blocks.gd). The authored base
+## stages the kept chapters are built from (each catalog's own first-version
+## data) are written again here with blocks in place of their pads, levers,
+## selectors, gates, drops and goals, and each expanded level must be byte for
+## byte that base. Between them the rewrites use every block in both rules
+## families. Nothing authored changes: the catalogs never see these rewrites.
 const Blocks = preload("res://core/blocks/stage_blocks.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PiecesWitness = preload("res://tests/pieces_witness.gd")
@@ -14,12 +13,12 @@ const WellV2 = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const GoalKit = preload("res://presentation/kit/pieces/goal.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const Solid = preload("res://core/solid_footprint.gd")
-const Cooperative = preload("res://core/cooperative/stage_catalog.gd")
-const CooperativeSim = preload("res://core/cooperative/simulation.gd")
-const Journey = preload("res://core/journey/stage_catalog.gd")
-const JourneySim = preload("res://core/journey/simulation.gd")
-const FIXTURES := "res://tests/fixtures/"
-## Fields the blocks write; a rewrite drops them from the published stage first.
+const HighAndLowBase = preload("res://core/cooperative/high_and_low_v2_catalog.gd")
+const HouseBase = preload("res://core/cooperative/a_house_for_two_v2_catalog.gd")
+const TideBase = preload("res://core/journey/turn_of_the_tide_v3_catalog.gd")
+const LongWayHomeBase = preload("res://core/journey/long_way_home_v3_catalog.gd")
+const ConservatoryBase = preload("res://core/journey/conservatory_v2_catalog.gd")
+## Fields the blocks write; a rewrite drops them from the authored stage first.
 const MECHANICS := ["pressure_pads", "levers", "controls", "ball_pads", "gates", "goal", "goal_policy"]
 
 var checks := 0
@@ -36,33 +35,28 @@ func _check(value: bool, message: String) -> bool:
 	return value
 
 func _run() -> void:
-	_prove("high-and-low", Cooperative.definition("high-and-low@1"), _high_and_low(), "cooperative", CooperativeSim)
-	_prove("a-house-for-two", Cooperative.definition("a-house-for-two@1"), _house(), "cooperative", CooperativeSim)
-	_prove("turn-of-the-tide", Journey.definition("turn-of-the-tide@1"), _tide(), "journey", JourneySim)
-	_prove("long-way-home", Journey.definition("long-way-home@1"), _long_way_home(), "journey", JourneySim)
-	_prove("long-way-home-v2", Journey.definition("long-way-home@2"), _long_way_home_v2(), "journey", JourneySim)
-	_prove("conservatory", Journey.definition("conservatory@1"), _conservatory(), "journey", JourneySim)
+	_prove("high-and-low", Solid.with_hands(HighAndLowBase._base()), _high_and_low())
+	_prove("a-house-for-two", Solid.with_hands(HouseBase._base_definition()), _house())
+	_prove("turn-of-the-tide", Solid.with_hands(TideBase._root_definition()), _tide())
+	_prove("long-way-home", Solid.with_hands(LongWayHomeBase._base_definition()), _long_way_home())
+	_prove("long-way-home-v2", Solid.with_hands(LongWayHomeBase._base_definition_v2()), _long_way_home_v2())
+	_prove("conservatory", Solid.with_hands(ConservatoryBase._base_definition()), _conservatory())
 	_check_coverage()
 	_check_rules()
 	_check_pedestals()
 	print("STAGE BLOCKS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _prove(name: String, published: Dictionary, source: Dictionary, folder: String, engine: Script) -> void:
+func _prove(name: String, base: Dictionary, source: Dictionary) -> void:
 	_check(Blocks.problems(source).is_empty(), "%s with blocks has no problems: %s" % [name, Blocks.problems(source)])
 	var built := Blocks.expand(source)
-	var fixture: Variant = JSON.parse_string(FileAccess.get_file_as_string(FIXTURES + "%s/%s-definition.json" % [folder, name]))
-	_check(fixture is Dictionary and Canonical.same(fixture, published), "%s fixture is the published definition" % name)
-	_check(JSON.stringify(Canonical.normalized(built)) == JSON.stringify(Canonical.normalized(fixture)), "%s written with blocks expands to the published definition byte for byte" % name)
-	var initial: Variant = JSON.parse_string(FileAccess.get_file_as_string(FIXTURES + "%s/%s-initial-checkpoint.json" % [folder, name]))
-	_check(initial is Dictionary and Canonical.digest(built) == str(initial.get("definition_hash", "")), "%s written with blocks hashes to the published definition hash" % name)
-	var final: Variant = JSON.parse_string(FileAccess.get_file_as_string(FIXTURES + "%s/%s-final-checkpoint.json" % [folder, name]))
-	_check(final is Dictionary and engine.verify_checkpoint(built, final).valid, "%s written with blocks plays the published turns to the published end" % name)
+	_check(JSON.stringify(Canonical.normalized(built)) == JSON.stringify(Canonical.normalized(base)), "%s written with blocks expands to its authored base byte for byte" % name)
+	_check(Canonical.digest(built) == Canonical.digest(base), "%s written with blocks hashes to its authored base's hash" % name)
 	_check(not JSON.stringify(built).contains("\"blocks\""), "%s keeps no block list after expanding" % name)
 	_check(Canonical.same(Blocks.expand(source), built) and Canonical.same(source, _copy(source)), "%s expands the same every time and leaves its source alone" % name)
 
 ## Every block is used by some rewrite in every family that plays it. The new
-## pieces' blocks (rules 20) have no published chapter yet: their witness
+## pieces' blocks (rules 20) have no base stage to rewrite: their witness
 ## levels (tests/pieces_witness.gd, tests/light_witness.gd) use each, and
 ## test_pieces and test_light_pieces play them; the swinging bucket is
 ## the-wishing-well@2's (tests/test_swing_piece.gd).
@@ -74,8 +68,8 @@ func _check_coverage() -> void:
 	for family: String in Blocks.FAMILY_BLOCKS:
 		for block: String in Blocks.FAMILY_BLOCKS[family]:
 			if family == "cooperative" and block in ["pad", "lever", "open_route"]: continue
-			_check(used[family].has(block), "A published rewrite proves the %s block in the %s rules" % [block, family])
-	# The cooperative pad, lever and open route have no published stage to match: their form, checked by hand.
+			_check(used[family].has(block), "A rewrite proves the %s block in the %s rules" % [block, family])
+	# The cooperative pad, lever and open route have no authored stage to match: their form, checked by hand.
 	var made := Blocks.expand({"schema_version": 6, "bridges": [{"id": "r"}], "stages": [{"id": "s", "blocks": [
 		{"block": "pad", "id": "p", "at": [0, 0], "surface": "a", "owner": "p0"},
 		{"block": "lever", "id": "l", "at": [10, 0], "surface": "a", "owner": "p1"},
@@ -141,7 +135,7 @@ func _check_pedestals() -> void:
 		_check(GoalKit.drawn_radius(style, 0.6) <= float(Blocks.PLATE_DRAWN_PAST_CM + 60) / 100.0 + 0.001, "A %s plate goal's drawn size is inside the radius plus PLATE_DRAWN_PAST_CM (%s)" % [style, GoalKit.drawn_radius(style, 0.6)])
 	_check(SocketKit.drawn_radius("pedestal", Blocks.PEDESTAL) <= float(Blocks.PEDESTAL_DRAWN_CM) / 100.0 + 0.001, "A pedestal's drawn size is inside PEDESTAL_DRAWN_CM (%s)" % [SocketKit.drawn_radius("pedestal", Blocks.PEDESTAL)])
 
-## The published stage without what the blocks write, with the blocks added.
+## The authored stage without what the blocks write, with the blocks added.
 func _rewrite(stage: Dictionary, blocks: Array, also_drop: Array = []) -> Dictionary:
 	var result: Dictionary = stage.duplicate(true)
 	for field: String in MECHANICS + also_drop: result.erase(field)
@@ -152,7 +146,7 @@ func _copy(value: Dictionary) -> Dictionary:
 	return value.duplicate(true)
 
 func _high_and_low() -> Dictionary:
-	var level := Cooperative.definition("high-and-low@1")
+	var level := Solid.with_hands(HighAndLowBase._base())
 	level.erase("drops")
 	level.stages[0] = _rewrite(level.stages[0], [
 		{"block": "hold_door", "pad": {"id": "lower-switch", "at": [-448, -128], "surface": "shore", "owner": "p0"},
@@ -168,7 +162,7 @@ func _high_and_low() -> Dictionary:
 	return level
 
 func _house() -> Dictionary:
-	var level := Cooperative.definition("a-house-for-two@1")
+	var level := Solid.with_hands(HouseBase._base_definition())
 	level.erase("drops")
 	level.stages[0] = _rewrite(level.stages[0], [
 		{"block": "raw", "pressure_pads": []},
@@ -185,7 +179,7 @@ func _house() -> Dictionary:
 	return level
 
 func _tide() -> Dictionary:
-	var level := Journey.definition("turn-of-the-tide@1")
+	var level := Solid.with_hands(TideBase._root_definition())
 	level.erase("drops")
 	level.erase("access_zones")
 	var gates: Array = level.stages[0].gates
@@ -213,7 +207,7 @@ func _tide() -> Dictionary:
 ## Long Way Home's homecoming: windows that hold crossings open, one only
 ## with the porch shutter down too. Its first stage's drop rides along.
 func _long_way_home() -> Dictionary:
-	var level := Journey.definition("long-way-home@1")
+	var level := Solid.with_hands(LongWayHomeBase._base_definition())
 	level.erase("drops")
 	level.stages[1] = _rewrite(level.stages[1], [
 		{"block": "raw", "controls": [], "ball_pads": []},
@@ -228,7 +222,7 @@ func _long_way_home() -> Dictionary:
 ## Version 2's homecoming: a lamp that opens the arch at either colour and a
 ## gate that opens the door only at the lamp's colour.
 func _long_way_home_v2() -> Dictionary:
-	var level := Journey.definition("long-way-home@2")
+	var level := Solid.with_hands(LongWayHomeBase._base_definition_v2())
 	level.erase("drops")
 	var stage: Dictionary = level.stages[1]
 	var code := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"}, {"control_id": "walk-gate", "value": "rose"}]}, {"all": [{"control_id": "hall-lamp", "value": "moss"}, {"control_id": "walk-gate", "value": "moss"}]}]}
@@ -251,7 +245,7 @@ func _long_way_home_v2() -> Dictionary:
 
 ## Conservatory's return: the shutter lever opens both ways back.
 func _conservatory() -> Dictionary:
-	var level := Journey.definition("conservatory@1")
+	var level := Solid.with_hands(ConservatoryBase._base_definition())
 	level.erase("drops")
 	var stage: Dictionary = level.stages[1]
 	level.stages[1] = _rewrite(stage, [

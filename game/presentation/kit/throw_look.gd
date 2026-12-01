@@ -1,6 +1,6 @@
 extends RefCounted
 ## World kit: THE look of anything thrown (First Steps' seed, a carried item
-## of any style: kit/pieces/carried_item.gd), the one First Steps @1 was
+## of any style: kit/pieces/carried_item.gd), the one First Steps was
 ## tuned with. It eases off the thrower's head onto the recorded arc, flies
 ## one recorded tick behind the simulation (interpolated, never predicted, so
 ## every catch stays the simulation's), tumbles forward around a tilted axis

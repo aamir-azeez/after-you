@@ -1,5 +1,5 @@
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object, text } from "../protocol";
-import { boundedValue, exact, MAX_CHECKPOINT_BYTES, MAX_RECORDING_BYTES, MAX_V2_BODY_BYTES } from "./protocol-relay";
+import { boundedValue, exact, MAX_CHECKPOINT_BYTES, MAX_RECORDING_BYTES, MAX_V2_BODY_BYTES } from "./protocol-bounds";
 import { comfortRules, openTurns, type ChapterKey, type ChapterLimits, type ChapterRecording } from "./chapter-types";
 import { MAX_ROW_BYTES } from "./row-bound";
 import { isPacked, packedKeys, unpackRecording } from "./recording-codec";
@@ -13,7 +13,6 @@ const OUTCOMES = ["source_ready", "objective_complete"];
 const MAX_TICKS = 900, MAX_REPLAY_CHECKS = 31;
 function need(value: unknown, code: string): asserts value { if (!value) throw new ApiError(422, code); }
 function bool(value: unknown): void { if (typeof value !== "boolean") throw new ApiError(400, "invalid_boolean"); }
-export function physicalAccepted(r: ChapterRecording): boolean { return r.completed === (r.role === "b") && r.outcome.source_ready === true && r.outcome.objective_complete === (r.role === "b"); }
 
 /** Turn lengths a pinned definition declares for itself (rules 9 and later, as
  * the native runtime reads them). Absent: the published 900 and 1,200 ticks. */
@@ -93,7 +92,7 @@ export function checkTurnBounds(limits: Readonly<ChapterLimits>, maxBranches: nu
  * `stored` (open turns only): the record is a stored row, which may be a turn's fingerprint (open-turns.ts); its header
  * is checked as a turn's is, and its hash, which covers the runs it no longer holds, is taken as stored. Every open turn
  * names its hand-off (open-turns.ts carryFits) and a stage's first turn may be either pip's. */
-export function physicalRecording(definition: { stages: readonly { id: string; first_player_slot: string }[] }, key: Readonly<ChapterKey>, version: 6 | 7 | 8, supported: readonly number[] = [version], maxTicks = Number.MAX_SAFE_INTEGER,
+function physicalRecording(definition: { stages: readonly { id: string; first_player_slot: string }[] }, key: Readonly<ChapterKey>, version: 6 | 7 | 8, supported: readonly number[] = [version], maxTicks = Number.MAX_SAFE_INTEGER,
   turns?: Readonly<TurnLimits>, limits?: Readonly<ChapterLimits>, open = false): (value: unknown, stored?: boolean) => Promise<ChapterRecording> {
   return async (value: unknown, stored = false): Promise<ChapterRecording> => {
     const comfort = value !== null && typeof value === "object" && "simulation_version" in value && comfortRules(value.simulation_version) && supported.includes(value.simulation_version as number);

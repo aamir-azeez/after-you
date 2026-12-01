@@ -98,10 +98,10 @@ static func tries_key(chapter_key: String) -> String:
 # Chapters and unlocks ----------------------------------------------------
 
 ## Whether a chapter has hard plays: every offered chapter with its own solo
-## screen, and every earlier version of one, which a room is still hosted at
-## while the server cannot create the offered one (Registry.hosting_key).
+## screen, and every earlier version of one (Registry.latest_key).
 static func eligible(chapter_key: String) -> bool:
-	return Registry.offered_key(chapter_key) in Registry.offered_keys() and not Registry.solo_scene(chapter_key).is_empty()
+	var key := Registry.latest_key(chapter_key)
+	return key in Registry.offered_keys() and not Registry.solo_scene(key).is_empty()
 
 static func eligible_keys() -> Array[String]:
 	var keys: Array[String] = []
@@ -130,8 +130,6 @@ func states(marks: Dictionary, together: bool = true, free_only: bool = false) -
 		if free_only and not _free(key): continue
 		result[key] = {SOLO: state(marks, key, SOLO)}
 		if together: result[key][TOGETHER] = state(marks, key, TOGETHER)
-	for alias: String in KeepsakeCatalog.ALIASES:
-		if result.has(alias): result[KeepsakeCatalog.ALIASES[alias]] = result[alias]
 	return result
 
 ## [done, total] over every eligible chapter's hard plays (solo, and together
@@ -176,7 +174,7 @@ static func picker_entries(entries: Array[Dictionary], marks: Dictionary) -> Arr
 # Marks -------------------------------------------------------------------
 
 func completed(chapter_key: String, mode: String) -> bool:
-	var mark: Variant = _marks.get(Registry.offered_key(chapter_key), {})
+	var mark: Variant = _marks.get(Registry.latest_key(chapter_key), {})
 	return mark is Dictionary and _true(mark.get(mode))
 
 static func _true(value: Variant) -> bool:
@@ -193,7 +191,7 @@ func showing(marks: Dictionary) -> RefCounted:
 func record(chapter_key: String, mode: String) -> bool:
 	if mode not in MODES or path.is_empty(): return false
 	_load()
-	var key := Registry.offered_key(chapter_key)
+	var key := Registry.latest_key(chapter_key)
 	var saved := completed(key, mode)
 	if not saved:
 		var mark: Dictionary = _marks.get(key, {SOLO: false, TOGETHER: false}).duplicate()
@@ -218,8 +216,8 @@ func adopt(incoming: Dictionary) -> bool:
 	var next := _marks.duplicate(true)
 	for key: Variant in incoming:
 		var mark: Variant = incoming[key]
-		if not key is String or key.length() > 64 or not mark is Dictionary or not eligible(Registry.offered_key(key)): continue
-		var offered := Registry.offered_key(key)
+		if not key is String or key.length() > 64 or not mark is Dictionary or not eligible(key): continue
+		var offered := Registry.latest_key(key)
 		var had: Dictionary = next.get(offered, {SOLO: false, TOGETHER: false})
 		next[offered] = {SOLO: had[SOLO] or _true(mark.get(SOLO)), TOGETHER: had[TOGETHER] or _true(mark.get(TOGETHER))}
 	if next == _marks: return true
@@ -253,9 +251,9 @@ static func _parse_marks(text: String) -> Variant:
 	for key: Variant in value.marks:
 		var mark: Variant = value.marks[key]
 		if not key is String or key.length() > 64 or not mark is Dictionary: continue
-		# A mark kept under a version since superseded counts for the offered
-		# one, where record() keeps marks.
-		var offered := Registry.offered_key(key)
+		# A mark kept under an earlier version counts for the one in the game,
+		# where record() keeps marks.
+		var offered := Registry.latest_key(key)
 		var had: Dictionary = marks.get(offered, {SOLO: false, TOGETHER: false})
 		marks[offered] = {SOLO: had[SOLO] or _true(mark.get(SOLO)), TOGETHER: had[TOGETHER] or _true(mark.get(TOGETHER))}
 	return marks

@@ -23,7 +23,7 @@ func _run() -> void:
 	_check(source.bind_room(ROOM) and source._accept_snapshot(_snapshot(Registry.FIRST_STEPS)), "Removal starts from a genuine verified completed room")
 	var pending := Coordinator.new(_offline, online.load_scope, online.save_game, owner.identity)
 	_check(pending.bind_room(OTHER) and pending._accept_snapshot(_snapshot(Registry.FIRST_STEPS, OTHER, 0)), "An independent active room is retained")
-	_check(not await pending.commit(_fixture("first_steps", "a-little-lift-a")) and not pending.pending().is_empty(), "An interrupted request is durably pending before replay deletion")
+	_check(not await pending.commit(_fixture("journey", "first-steps-v2-a-little-lift-a")) and not pending.pending().is_empty(), "An interrupted request is durably pending before replay deletion")
 	online.values["relay-lobby-v2:" + HOST] = {"schema_version": 1, "owner_player_id": HOST, "room_ids": [ROOM, OTHER], "last_room": OTHER, "pending": {}}
 	var collection := Collection.new(api, owner.identity, cache, online)
 	_check(collection.load_saved(), "Accepted local rooms populate Shared Replays")

@@ -7,7 +7,7 @@ import { pooled } from "../room-inbox";
 import { interactionBlocked } from "../safety";
 import { duelPairKeys } from "../leaderboards/platform-rule";
 import { samePair, type PairKeys } from "../leaderboards/pair-accounts";
-import { boardChapter, boardsFor, knownBoard } from "../leaderboards/boards";
+import { boardChapter, boardKeys, knownBoard } from "../leaderboards/boards";
 import { cachedView, storeView } from "../leaderboards/view-cache";
 import { pollenEarning } from "../pollen/routes";
 import { RATES } from "../pollen/rates";
@@ -21,8 +21,6 @@ import { CHALLENGE_TTL_MS, PARTY_ACTIONS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, 
 import { duelsOn, roomNote } from "./turn-hook";
 import type { DuelLink } from "./room-link";
 import { THEIR_RUN_KEEP_MS } from "./their-run";
-import { legacyShippedGhost, legacyShippedTicks } from "./legacy-shipped-our-run";
-import { playsOurRun } from "../leaderboards/our-run";
 import { announceLobby, hintsField } from "./news";
 import { blobBase64 } from "../blob-codec";
 import { looksOn } from "../pollen/features";
@@ -87,7 +85,7 @@ export function boardOf(value: unknown): string {
   if (!board) throw new ApiError(400, "invalid_duel_request");
   return board;
 }
-/** The chapter a board key names: its current definition, or on an older app's board of a changed chapter the definition that app plays (leaderboards/boards.ts). */
+/** The chapter a board key names: the definition that ranks there (leaderboards/boards.ts). */
 export function chapterRow(board: string) {
   const adapter = boardChapter(board);
   if (!adapter) throw new ApiError(400, "invalid_duel_request");
@@ -119,9 +117,8 @@ export function duelsAt(env: Env, key: string) {
   return {
     /** `reader`: whose read this is; a duel it settles (an expiry, a stall) is news to the others only. */
     read: async (ids: string[], reader?: string) => (await stub.duelRead(ids, reader)) as unknown as Duel[],
-    /** `ourRun`: an app that plays a kept Our run asked (leaderboards/our-run.ts); its race against Our run is refused while the board keeps none. */
-    create: async (duel: Duel, ourRun = false) => {
-      const made = await stub.duelCreate(duel, ourRun);
+    create: async (duel: Duel) => {
+      const made = await stub.duelCreate(duel);
       if (made === "ghost_not_found") throw new ApiError(404, "ghost_not_found");
       return made as unknown as Duel | null;
     },
@@ -331,14 +328,13 @@ function answeringOf(input: unknown, required: boolean): number | null {
 
 /**
  * Each board's times to race: its top runs from the view (cached when it can be) and Our run (`developer`, null for
- * none): for an app that plays it (`plays`), the owner's run the view names (leaderboards/our-run.ts).
+ * none): the owner's run the view names (leaderboards/our-run.ts).
  */
-async function ghosts(env: Env, plays: boolean, keys: readonly string[]): Promise<unknown> {
+async function ghosts(env: Env, keys: readonly string[]): Promise<unknown> {
   const boards = await pooled([...keys], BOARD_CONCURRENCY, async key => {
     let view = await cachedView(key);
     if (!view) { view = await board(env, key).view(key); await storeView(view); }
-    // LEGACY: an app without the header gets the run it shipped (legacy-shipped-our-run.ts).
-    return { board: key, developer: plays ? view.our_run?.ticks ?? null : legacyShippedTicks(key), top: view.top.slice(0, GHOSTS_SHOWN).map(row => ({ rank: row.rank, entry_id: row.entry_id, ticks: row.ticks, names: row.names })) };
+    return { board: key, developer: view.our_run?.ticks ?? null, top: view.top.slice(0, GHOSTS_SHOWN).map(row => ({ rank: row.rank, entry_id: row.entry_id, ticks: row.ticks, names: row.names })) };
   });
   return { schema_version: 1, boards };
 }
@@ -444,7 +440,7 @@ async function challenge(env: Env, reach: Reach, player: string, input: unknown,
   return { schema_version: 1, duel: viewFor(made, player, shownLooks, now), ...(energy ? { energy } : {}) };
 }
 
-async function ghostRace(env: Env, reach: Reach, player: string, input: unknown, now: number, look?: Look, plays = false): Promise<unknown> {
+async function ghostRace(env: Env, reach: Reach, player: string, input: unknown, now: number, look?: Look): Promise<unknown> {
   const shownLooks = looksOn(env);
   const body = fields(input, ["idempotency_key", "board", "source", "entry_id"]);
   if (typeof body.idempotency_key !== "string" || !IDEMPOTENCY_PATTERN.test(body.idempotency_key) || (body.source !== "board" && body.source !== "developer")) throw new ApiError(400, "invalid_duel_request");
@@ -460,15 +456,11 @@ async function ghostRace(env: Env, reach: Reach, player: string, input: unknown,
     if (body.entry_id !== null) throw new ApiError(404, "ghost_not_found");
     // Our run: the owner's run the board keeps, or none to race. The board races the run it keeps when the race is made
     // (leaderboards/board.ts duelCreate), its time after each turn with it, and refuses while it keeps none.
-    let found: Ghost | null = null;
-    if (plays) {
-      let view = await cachedView(key);
-      if (!view) { view = await board(env, key).view(key); await storeView(view); }
-      const our = view.our_run;
-      if (our) found = { source: "developer", entry_id: our.entry_id, rank: null, ticks: our.ticks, names: null, replay_hash: our.replay_hash };
-    } else found = legacyShippedGhost(key, row.adapter.stages.length * 2); // LEGACY: an app without the header races the run it shipped.
-    if (!found) throw new ApiError(404, "ghost_not_found");
-    ghost = found;
+    let view = await cachedView(key);
+    if (!view) { view = await board(env, key).view(key); await storeView(view); }
+    const our = view.our_run;
+    if (!our) throw new ApiError(404, "ghost_not_found");
+    ghost = { source: "developer", entry_id: our.entry_id, rank: null, ticks: our.ticks, names: null, replay_hash: our.replay_hash };
   } else {
     if (typeof body.entry_id !== "string" || !/^[a-f0-9]{32}$/.test(body.entry_id)) throw new ApiError(400, "invalid_duel_request");
     let view = await cachedView(key);
@@ -487,7 +479,7 @@ async function ghostRace(env: Env, reach: Reach, player: string, input: unknown,
   if (openDuels(duels, a, aKeys) >= MAX_DUELS_PER_PAIR) throw new ApiError(409, "duel_limit_reached");
   const { value: made, energy } = await withEnergy(env, reach, player, a, duelId, async () => {
     const made = await duelsAt(env, key).create(newGhostRace({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length * 2, starter: player,
-      a: blankSide(a, aKeys.pair_key, shownLooks ? mine.looks : undefined, aKeys.account_key), ghost }, now), plays);
+      a: blankSide(a, aKeys.pair_key, shownLooks ? mine.looks : undefined, aKeys.account_key), ghost }, now));
     if (!made) throw new ApiError(503, "duels_busy");
     return made;
   });
@@ -588,7 +580,7 @@ export async function routeDuels(request: Request, path: string, player: string,
   if (request.method === "PUT" && path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) return routePublicDuels(request, path, player, env, now, await boundedJson(request, 1024), look);
   if (request.method === "GET") {
     if (path === DUELS_PREFIX) return lobby(env, player, now, look);
-    if (path === DUELS_PREFIX + "/ghosts") return ghosts(env, playsOurRun(request), boardsFor(request));
+    if (path === DUELS_PREFIX + "/ghosts") return ghosts(env, boardKeys());
     if (path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) { const answer = await routePublicDuels(request, path, player, env, now, null, look, safetyToken); if (answer !== null) return answer; }
     const match = DUEL_PATH.exec(path);
     if (match && !match[3]) return duelAction(env, clientReach(request), player, boardOf(match[1]), match[2], undefined, null, now);
@@ -602,7 +594,7 @@ export async function routeDuels(request: Request, path: string, player: string,
   const partyMatch = PARTY_PATH.exec(path);
   if (partyMatch) return partyRoute(env, partyMatch[1], player, input, now, look);
   if (path === DUELS_PREFIX + "/challenge") return challenge(env, clientReach(request), player, input, now, look);
-  if (path === DUELS_PREFIX + "/ghost") return ghostRace(env, clientReach(request), player, input, now, look, playsOurRun(request));
+  if (path === DUELS_PREFIX + "/ghost") return ghostRace(env, clientReach(request), player, input, now, look);
   const match = DUEL_PATH.exec(path);
   if (match?.[3] === "their-run/ack") return acknowledgeRun(env, player, boardOf(match[1]), match[2], input);
   if (match?.[3] && match[3] !== "their-run") return duelAction(env, clientReach(request), player, boardOf(match[1]), match[2], match[3], input, now);

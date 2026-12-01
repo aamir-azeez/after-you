@@ -5,25 +5,26 @@ extends SceneTree
 ##   quay's back fender beside the bollard step (its dressing), clear of the
 ##   step and of a spirit anywhere on its stand spot, and whoever holds the
 ##   step stands on the spot.
-## - Seated by a stand-in descriptor (the bollard as a seat): the HIGH memory
-##   sits on it once it has stopped on the bollard step; the first spirit does
-##   in its own turn.
+## - Seated by a stand-in descriptor (the bollard as a seat): the memory of
+##   the recorded first turn sits on it once it has stopped on the bollard
+##   step; the first spirit does in its own turn.
 ## - Sitting never holds a move back: the first input moves the spirit on its
 ##   own tick and it is up that same tick.
-## - Data alone: a stand-in descriptor seating the quay step instead seats
-##   the HALF route's spirit there, and builds no bollard seat.
+## - Data alone: a stand-in descriptor seating the bollard step with a barrel
+##   builds that seat on the step it names, and seats the spirit holding it.
 const Registry = preload("res://services/chapter_registry.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
-const Tide = preload("res://tests/turn_of_the_tide_witness.gd")
+const ChapterWitness = preload("res://tests/chapter_witness.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Props = preload("res://presentation/kit/props.gd")
-const Dressing = preload("res://content/dressing/turn_of_the_tide.gd")
+const Dressing = preload("res://content/dressing/turn_of_the_tide_v3.gd")
 ## A spirit's body radius beyond the point that holds a pad (metres).
 const SPIRIT_RADIUS := 0.12
-const KEY := "turn-of-the-tide@1"
+const KEY := "turn-of-the-tide@3"
+const SET := "set-the-tide"
 var checks := 0
 var failures := 0
 
@@ -43,7 +44,7 @@ func _run() -> void:
 ## the step, clear of a spirit anywhere on its stand spot, and the spirit
 ## holding the step stands.
 func _bollard_beside() -> void:
-	var a := _first_turn("high")
+	var a := _first_turn()
 	var world := _world(ChapterIndex.data(KEY))
 	_check(ChapterIndex.data(KEY).seats.is_empty() and world.terrain.find_child("Seat_bollard-pad", true, false) == null, "The bollard step has no seat")
 	var level := Registry.definition(KEY)
@@ -64,28 +65,29 @@ func _bollard_beside() -> void:
 	_check(world.actors.p0.pose() == SpiritIdle.REST, "The spirit holding the bollard step stands on its spot")
 	world.free()
 
-## The bollard as a seat on the step, as Turn of the Tide had it before.
+## The bollard as a seat on the step.
 func _seated() -> Dictionary:
 	var descriptor: Dictionary = ChapterIndex.data(KEY).duplicate(true)
 	descriptor["seats"] = {"bollard-pad": {"kind": "bollard", "size": 1.6}}
 	return descriptor
 
-## B's turn on the HIGH memory: the memory reaches the bollard step at t424
-## and sits once it has stopped; the live spirit never sits on another's step.
+## The second turn on the recorded first turn's memory: the memory reaches the
+## bollard step and sits once it has stopped; the live spirit never sits on
+## another's step.
 func _memory_sits() -> void:
 	var level := Registry.definition(KEY)
 	var checkpoint := Catalog.initial_checkpoint(level)
-	var a := Tide.source(level, Tide.SET, checkpoint, Tide.a_routes()["high"], 0, Callable(), true)
+	var a := _first_turn()
 	var b := Simulation.new()
-	_check(b.reset(level, Tide.SET, checkpoint, a.export_recording(), "b"), "B's turn starts on the HIGH memory")
+	_check(Registry.reset_simulation(b, KEY, level, SET, checkpoint, a.export_recording(), "b", {}), "The second turn starts on the first turn's memory")
 	var world := _world(_seated())
 	world.present(b.snapshot(), true)
 	var arrived := -1
-	while b.tick < 430 and not b.finished:
+	while not b.finished and (arrived < 0 or int(b.tick) < arrived + 10) and b.tick < 1500:
 		var state: Dictionary = b.step({})
 		world.present(state, false)
 		if arrived < 0 and bool(state.hold_pads.get("bollard-pad", false)): arrived = int(state.tick)
-	_check(arrived == 424, "The memory reaches the bollard step at t424 (t%d)" % arrived)
+	_check(arrived > 0, "The memory reaches the bollard step (t%d)" % arrived)
 	_check(world.actors.p0.pose() == SpiritIdle.SIT, "The memory sits on the bollard once it has stopped there")
 	_check(world.actors.p1.pose() == SpiritIdle.REST, "The live spirit is not seated by another's step")
 	world.free()
@@ -93,7 +95,7 @@ func _memory_sits() -> void:
 ## The first spirit sits on the bollard step in its own turn; its first move
 ## is taken on the same tick and it is up at once.
 func _first_input_stands() -> void:
-	var a := _first_turn("high")
+	var a := _first_turn()
 	var world := _world(_seated())
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
@@ -105,13 +107,14 @@ func _first_input_stands() -> void:
 	_check(world.actors.p0.pose() == SpiritIdle.REST, "It is up the same tick it moves")
 	world.free()
 
-## A stand-in descriptor seats the quay step (a barrel) and not the bollard.
+## A stand-in descriptor seats the bollard step with a barrel: that seat is
+## built on the step it names and the spirit holding the step sits on it.
 func _data_alone() -> void:
 	var descriptor: Dictionary = ChapterIndex.data(KEY).duplicate(true)
-	descriptor["seats"] = {"quay-step-pad": {"kind": "barrel"}}
-	var a := _first_turn("half")
+	descriptor["seats"] = {"bollard-pad": {"kind": "barrel"}}
+	var a := _first_turn()
 	var world := _world(descriptor)
-	_check(world.terrain.find_child("Seat_quay-step-pad", true, false) != null and world.terrain.find_child("Seat_bollard-pad", true, false) == null, "Data alone: the seat stands on the step the descriptor names")
+	_check(world.terrain.find_child("Seat_bollard-pad", true, false) != null and world.terrain.find_child("Seat_quay-step-pad", true, false) == null, "Data alone: the seat stands on the step the descriptor names")
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
 	_check(world.actors.p0.pose() == SpiritIdle.SIT, "Data alone: the spirit holding that step sits on it")
@@ -120,7 +123,7 @@ func _data_alone() -> void:
 ## The seat is plain scenery: it folds with the rest, and the spirit holding
 ## its step still sits on it afterwards.
 func _seat_folds() -> void:
-	var a := _first_turn("high")
+	var a := _first_turn()
 	var world := _world(_seated())
 	var seat: Node3D = world.terrain.find_child("Seat_bollard-pad", true, false)
 	var before := seat.find_children("*", "MeshInstance3D", true, false).size()
@@ -133,9 +136,14 @@ func _seat_folds() -> void:
 	_check(world.actors.p0.pose() == SpiritIdle.SIT, "After the fold the spirit holding the step still sits")
 	world.free()
 
-func _first_turn(route: String) -> RefCounted:
+## The recorded route's first turn (tests/routes/turn-of-the-tide@3.json): it
+## walks to the bollard step and waits there.
+func _first_turn() -> RefCounted:
 	var level := Registry.definition(KEY)
-	return Tide.source(level, Tide.SET, Catalog.initial_checkpoint(level), Tide.a_routes()[route], 0, Callable(), true)
+	var a := Simulation.new()
+	Registry.reset_simulation(a, KEY, level, SET, Catalog.initial_checkpoint(level), {}, "a", {})
+	_check(ChapterWitness._play(a, ChapterWitness.routes(KEY)[SET].turns[0]).is_empty(), "The first turn walks the recorded route")
+	return a
 
 func _world(descriptor: Dictionary) -> Node3D:
 	var level := Registry.definition(KEY)

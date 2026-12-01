@@ -1,10 +1,8 @@
 extends SceneTree
 
 const Main = preload("res://tests/unlocked_main.gd")
-const Preview = preload("res://lighthouse_preview.gd")
 const Purchases = preload("res://services/purchases.gd")
 const Storage = preload("res://services/local_save.gd")
-const Journal = preload("res://services/lighthouse_journey.gd")
 const OWNER := "TTTTTTTTTTTTTTTTTTTTTT"
 const TOKEN := "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
 var checks := 0
@@ -73,13 +71,6 @@ class MainProbe extends Main:
 	var opened := ""
 	func _open_chapter_preview(scene: String, _replay_context: Dictionary = {}, _hard: Dictionary = {}) -> void: opened = scene
 
-class TrackedJournal extends Journal:
-	var loads := 0
-	func _init(path: String) -> void: super(path)
-	func load_data() -> void:
-		loads += 1
-		super.load_data()
-
 class PhotoCleanup extends Node:
 	func clear_owner(_who: String) -> Dictionary: return {"ok": true}
 
@@ -121,7 +112,6 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	await _main_flow()
-	await _lighthouse_flow()
 	await _cleanup_flow()
 	for path: String in paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -168,9 +158,9 @@ func _main_flow() -> void:
 		_check(active_back != null and active_back.get_global_rect().end.y <= 720, "Active tester card stays within %d x720" % width)
 	root.size = Vector2i(1280, 720)
 	scene.journey_flow.show_journey()
-	scene.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE_V2)
+	scene.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
 	await process_frame
-	_check(scene.opened == Main.ChapterRegistry.open_scene(Main.ChapterRegistry.LIGHTHOUSE_V2) and store.refresh_calls == 0, "Actual Home Lighthouse action bypasses store readiness for a cached tester")
+	_check(scene.opened == Main.ChapterRegistry.solo_scene(Main.ChapterRegistry.LIGHTHOUSE) and store.refresh_calls == 0, "Actual Home Lighthouse action bypasses store readiness for a cached tester")
 	scene.store_flow.show_paywall()
 	await process_frame
 	_check(scene.mode == "tester_access" and _text(scene, "Tester access active"), "A cached tester sees distinct active access instead of an unnecessary purchase offer")
@@ -212,7 +202,7 @@ func _main_flow() -> void:
 	scene.tester_access.cache_checked_context = ""
 	scene.opened = ""
 	scene.journey_flow.show_journey()
-	scene.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE_V2)
+	scene.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
 	scene.settings_flow.show_settings()
 	cache.pause_read = false
 	await _settle_main(scene)
@@ -280,50 +270,6 @@ func _main_flow() -> void:
 	_check(_text(scene, "Tester access active") and not scene.store_flow.tester_action_pending, "A background grant completion refreshes the current tester screen on resume")
 	root.remove_child(scene)
 	scene.queue_free()
-	await process_frame
-
-func _lighthouse_flow() -> void:
-	var path := _path("lighthouse")
-	var cache := Access.new()
-	var store := Store.new()
-	var tracked := TrackedJournal.new(path)
-	var scene := Preview.new()
-	scene.journey = tracked
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true}
-	scene.tester_access_factory = func(): return cache
-	scene.purchase_service_factory = func(): return store
-	root.add_child(scene)
-	scene.backgrounded = false
-	scene.set_physics_process(false)
-	scene.world.set_process(false)
-	_check(scene._tester_checking and tracked.loads == 0 and scene._purchases == null, "Direct Lighthouse launch reads local tester access before creating the purchase service or loading saves")
-	var deadline := Time.get_ticks_msec() + 30000
-	while scene.mode in ["access_check", "loading"] and Time.get_ticks_msec() < deadline: await process_frame
-	_check(scene.mode == "ready" and scene._tester_admitted and tracked.loads == 1, "Cold direct Lighthouse tester entry admits the actual saved journey")
-	_check(scene._purchases == null and store.refresh_calls == 0 and cache.redemptions == 0 and cache.restores == 0, "Cached Lighthouse admission makes zero RevenueCat or grant HTTP requests")
-	if scene.mode == "ready":
-		var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/lighthouse/first-two-v3.json"))
-		scene._start_replay(fixture.pairs[0].b, fixture.pairs[0].a, [])
-		for i in range(3): scene._physics_process(1.0 / 30.0)
-		var cursor: int = scene.replay_cursor
-		scene._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-		scene._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
-		scene._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
-		await process_frame
-		await process_frame
-		_check(scene.mode == "paused" and not scene.running and scene.replay_cursor == cursor and scene._tester_admitted, "Lighthouse resume revalidates local binding and preserves the paused replay cursor")
-		_check(store.refresh_calls == 0 and cache.restores == 0 and cache.redemptions == 0, "Lighthouse foreground resume never checks RevenueCat or the server for cached access")
-		scene._access_changed({"schema_version": 1, "entitlements": {}})
-		scene._access_failed("old", "get_customer_info", "offline", "", false)
-		_check(scene._tester_admitted and scene._access_granted, "Late SDK loss/failure cannot revoke admitted tester access")
-		cache.grant = false
-		scene._check_access()
-		await process_frame
-		await process_frame
-		_check(not scene._tester_admitted and not scene._access_granted and store.refresh_calls == 1, "A missing local tester binding falls back to the ordinary purchase admission rather than granting access")
-	root.remove_child(scene)
-	scene.queue_free()
-	if store.get_parent() == null: store.free()
 	await process_frame
 
 func _cleanup_flow() -> void:

@@ -9,8 +9,6 @@ const DATA := {
 	"scene": "res://turn_of_the_tide_v3.tscn",
 	"stair_gates": false,
 	"local_path": "user://turn-of-the-tide-journey-v3.json",
-	"version_of": "turn-of-the-tide@1",
-	"released": false,
 	"prewarm_world": true,
 	"copy": {
 		"title": PlayerCopy.TURN_OF_THE_TIDE_TITLE,
@@ -54,5 +52,23 @@ const DATA := {
 	"lever_actions": {"boom-chain": PlayerCopy.TURN_OF_THE_TIDE_PULL_CHAIN, "punt-chain": PlayerCopy.TURN_OF_THE_TIDE_PULL_CHAIN, "gate-bar": PlayerCopy.TURN_OF_THE_TIDE_PULL_BAR, "sea-bar": PlayerCopy.TURN_OF_THE_TIDE_PULL_BAR, "stone-bar": PlayerCopy.TURN_OF_THE_TIDE_PULL_BAR},
 	# Full Journey, played last in it; its published definitions stay free.
 	"full_journey": true,
+	"keepsakes": [
+		{"stage_id": "set-the-tide", "title": "Set the Tide"},
+		{"stage_id": "slack-water", "title": "Slack Water"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/tide_pool.gd",
+		"island": "tide",
+		"slot": [-0.4, -1.9],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_TIDE_POOL_NAME,
+			"action": PlayerCopy.KEEPSAKE_TIDE_POOL_ACTION,
+			"together": PlayerCopy.KEEPSAKE_TIDE_POOL_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_TIDE_POOL_HARD,
+			"top": PlayerCopy.KEEPSAKE_TIDE_POOL_TOP,
+		},
+		"sounds": {"base": "water_rise", "together": "water_fall", "hard": "crossing_closing", "top": "bell_rung"},
+	},
 	"server": {"flag": "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }

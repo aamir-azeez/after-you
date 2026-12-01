@@ -20,8 +20,8 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const BASE := "https://test.example.invalid"
 const OWNER := "TTTTTTTTTTTTTTTTTTTTTT"
 const TOKEN := "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
-const CHAPTER := Registry.ROLLING_HOME
-const SCENE := "res://rolling_home.tscn"
+const CHAPTER := "rolling-home@2"
+const SCENE := "res://rolling_home_v2.tscn"
 ## The pinned cost of one open behind Main's opening card.
 const OPEN_COST := {"main_reads": 0, "chapter_reads": 0, "cards": 1, "controls": 1}
 ## One full read of the saved receipt: the identity twice around the receipt.
@@ -288,7 +288,7 @@ func _covered_open(app: Node) -> Node:
 func _hand_over_rules() -> void:
 	var scene := SCENE
 	ChapterAccess.hand_over(scene, BASE, true)
-	_check(ChapterAccess._take_hand_over("res://house.tscn", BASE).is_empty() and ChapterAccess._take_hand_over(scene, BASE).is_empty(), "Another scene's claim drops the hand-off unused")
+	_check(ChapterAccess._take_hand_over("res://a_house_for_two_v2.tscn", BASE).is_empty() and ChapterAccess._take_hand_over(scene, BASE).is_empty(), "Another scene's claim drops the hand-off unused")
 	ChapterAccess.hand_over(scene, "https://other.example.invalid", true)
 	_check(ChapterAccess._take_hand_over(scene, BASE).is_empty(), "A read for another API is never used")
 	ChapterAccess.hand_over(scene, BASE, true)

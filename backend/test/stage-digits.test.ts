@@ -4,7 +4,8 @@ import { afterEach, expect, it } from "vitest";
 import { encode } from "jpeg-js";
 import worker from "../src/index";
 import { openCostly, withConfig } from "./config";
-import { RELAY_KEY } from "../src/v2/protocol";
+import { RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import { TERMS_VERSION } from "../src/public-policy";
 
 // Stage digits may reach 7 for chapters with more stages. On a two-stage room
@@ -27,7 +28,7 @@ it("keeps every published stage-digit and body-size outcome on a two-stage room"
   const host = await account(), guest = await account(), stranger = await account();
   const created = await call("/v2/rooms", "POST", host, JSON.stringify({ ...RELAY_KEY, idempotency_key: crypto.randomUUID() })); expect(created.status).toBe(200);
   const room = await created.json<{ room_id: string; invite_code: string }>();
-  expect((await call("/v2/rooms/join", "POST", guest, JSON.stringify({ invite_code: room.invite_code, supported_simulation_versions: [2, 4, 5, 6, 7, 8, 9] }))).status).toBe(200);
+  expect((await call("/v2/rooms/join", "POST", guest, JSON.stringify({ invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }))).status).toBe(200);
   const rows: Record<string, string> = {};
   const id = room.room_id, missing = "z".repeat(22);
   for (const [who, actor] of [["host", host], ["stranger", stranger]] as const) {
@@ -112,7 +113,7 @@ it("keeps every published safety-report and photo-transfer stage-digit outcome o
   for (const a of [host, guest, stranger]) expect((await send("/v1/safety/terms", "POST", a, { schema_version: 1, terms_version: TERMS_VERSION })).status).toBe(200);
   const created = await send("/v2/rooms", "POST", host, { ...RELAY_KEY, idempotency_key: crypto.randomUUID() }); expect(created.status).toBe(200);
   const room = await created.json<{ room_id: string; invite_code: string }>();
-  expect((await send("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: [2, 4, 5, 6, 7, 8, 9] })).status).toBe(200);
+  expect((await send("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
   const rows: Record<string, string> = {};
   const missing = "z".repeat(22), sha = "a".repeat(64);
   const report = (roomId: string, turn: string, extra: Record<string, unknown> = {}) => ({ schema_version: 1, idempotency_key: crypto.randomUUID(), room_family: "relay", room_id: roomId, reason: "privacy", photo: { turn_id: turn, photo_revision: 1, sha256: sha }, ...extra });

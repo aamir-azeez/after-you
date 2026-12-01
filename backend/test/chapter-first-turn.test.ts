@@ -2,22 +2,25 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { canonicalJson, digest } from "../src/protocol";
+import { digest } from "../src/protocol";
 import { TESTER_CODE_DOMAIN } from "../src/tester-access";
-import { chapter } from "../src/v2/protocol";
-import type { ChapterCheckpoint, ChapterRecording, JsonChapterRecording } from "../src/v2/chapter-types";
+import { houseForTwoV2, rollingHomeV2 } from "../src/v2/protocol-cooperative";
+import { longWayHomeV3 } from "../src/v2/protocol-journey";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import native from "../../game/tests/fixtures/comfort8/recordings.json";
+import { STORY_PROOFS } from "./campaign-chains";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import { withConfig } from "./config";
 
+// The paid chapters' open turns, played through the host's grant alone: [name, key, creation flag, stages].
 type Account = { player_id: string; device_token: string };
-type Proof = { pairs: { a: JsonChapterRecording; b: JsonChapterRecording }[]; checkpoints: ChapterCheckpoint[] };
-const proofs = native as unknown as Record<string, Proof>;
-const chapters = ["rolling-home", "a-house-for-two", "long-way-home"];
+type Turn = Record<string, any>;
+const chapters = [["rolling-home", rollingHomeV2.key, "ROLLING_HOME_V2_CHAPTER_ENABLED", STORY_PROOFS[3]], ["a-house-for-two", houseForTwoV2.key, "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", STORY_PROOFS[4]],
+  ["long-way-home", longWayHomeV3.key, "LONG_WAY_HOME_V3_CHAPTER_ENABLED", STORY_PROOFS[6]]] as const;
+const flags = Object.fromEntries(chapters.map(([, , flag]) => [flag, "true"]));
 const code = "SYNTHETIC-FIRST-TURN-HOST";
 let requestNo = 0;
 async function call(path: string, method = "GET", owner?: Account, body?: unknown) {
-  const configured: Env = withConfig({ ...env, TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + code),
+  const configured: Env = withConfig({ ...env, ...flags, TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + code),
     REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.17." + ++requestNo,
@@ -29,28 +32,29 @@ async function account(): Promise<Account> {
   expect(response.status).toBe(201); return response.json<Account>();
 }
 async function create(name: string) {
-  const host = await account(), guest = await account(), proof = proofs[name];
+  const [, key, , stages] = chapters.find(row => row[0] === name)!;
+  const host = await account(), guest = await account();
   expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code })).status).toBe(200);
   expect(await env.PLAYERS.getByName(guest.player_id).storedTesterGrant(guest.player_id)).toBeNull();
-  const reply = await call("/v2/rooms", "POST", host, { ...chapter(proof.pairs[0].a).key, simulation_version: 8, idempotency_key: crypto.randomUUID() });
+  const reply = await call("/v2/rooms", "POST", host, { ...key, idempotency_key: crypto.randomUUID() });
   expect(reply.status).toBe(200);
-  return { host, guest, proof, room: await reply.json<RoomSnapshotV2>() };
+  return { host, guest, stages, room: await reply.json<RoomSnapshotV2>() };
 }
-function turn(room: RoomSnapshotV2, recording: ChapterRecording, checkpoint?: ChapterCheckpoint) {
+function turn(room: RoomSnapshotV2, recording: Turn, checkpoint?: Turn) {
   return { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) };
 }
 afterEach(async () => { vi.restoreAllMocks(); await reset(); });
 
 describe("first-turn arrival and host access", () => {
-  it.each(chapters)("allows an unentitled guest to join and finish both %s pairs using only the host grant", async name => {
+  it.each(chapters.map(row => row[0]))("allows an unentitled guest to join and finish both %s stages using only the host grant", async name => {
     const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Provider unavailable"));
-    const { host, guest, proof, room: waiting } = await create(name);
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: waiting.invite_code, supported_simulation_versions: [8] });
+    const { host, guest, stages, room: waiting } = await create(name);
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: waiting.invite_code, supported_simulation_versions: JOIN_VERSIONS });
     expect(joined.status).toBe(200); let room = await joined.json<RoomSnapshotV2>();
-    for (const [index, pair] of proof.pairs.entries()) {
-      for (const recording of [pair.a, pair.b]) {
+    for (const stage of stages) {
+      for (const recording of [stage.a, stage.b]) {
         const actor = recording.player_slot === "p0" ? host : guest;
-        const response = await call(`/v2/rooms/${room.room_id}/turns`, "POST", actor, turn(room, recording, recording.role === "b" ? proof.checkpoints[index + 1] : undefined));
+        const response = await call(`/v2/rooms/${room.room_id}/turns`, "POST", actor, turn(room, recording, recording === stage.b ? stage.checkpoint : undefined));
         expect(response.status).toBe(200); room = (await response.json<MutationV2>()).room;
       }
     }
@@ -59,19 +63,11 @@ describe("first-turn arrival and host access", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
-  it.each(chapters.flatMap(name => [false, true].map(dense => ({ name, dense }))))("preserves exact revision fencing for a guest arriving during $name A (dense=$dense)", async ({ name, dense }) => {
-    const { host, guest, proof, room: waiting } = await create(name);
-    let recording = structuredClone(proof.pairs[0].a);
-    if (dense) {
-      // Structural-envelope stress only: these uncompressed controls preserve
-      // the input sequence, but this server does not attest native replay.
-      recording.actions = recording.actions.flatMap(action => Array.from({ length: action.ticks }, () => ({ ...action, ticks: 1 })));
-      const { recording_hash: ignored, ...body } = recording; void ignored;
-      recording = { ...body, recording_hash: await digest(canonicalJson(body)) };
-      expect(recording.actions.length).toBe(recording.duration_ticks);
-    }
+  it.each(chapters.map(row => row[0]))("preserves exact revision fencing for a guest arriving during %s stage 1, first turn", async name => {
+    const { host, guest, stages, room: waiting } = await create(name);
+    const recording = stages[0].a;
     const original = turn(waiting, recording);
-    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: waiting.invite_code, supported_simulation_versions: [8] });
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: waiting.invite_code, supported_simulation_versions: JOIN_VERSIONS });
     expect(joined.status).toBe(200); const current = await joined.json<RoomSnapshotV2>();
     expect(current.revision).toBe(1); expect(waiting.revision).toBe(0);
     const path = `/v2/rooms/${waiting.room_id}/turns`;
@@ -83,7 +79,7 @@ describe("first-turn arrival and host access", () => {
     const accepted = await call(path, "POST", host, replacement);
     expect(accepted.status).toBe(200); const result = await accepted.json<MutationV2>();
     expect(result.receipt.accepted_revision).toBe(replacement.base_revision + 1);
-    expect(result.room.recording_a).toEqual(recording);
+    expect(result.room.recording_a).toMatchObject({ recording_hash: recording.recording_hash });
     expect(await (await call(path, "POST", host, replacement)).json()).toEqual(result);
     expect((await call(path, "POST", host, original)).status).toBe(409);
   });

@@ -4,8 +4,10 @@ const Session = preload("res://services/relay_online_session.gd")
 const PhotoStore = preload("res://services/turn_photo_store.gd")
 const Flow = preload("res://presentation/reaction_photo_flow.gd")
 const UI = preload("res://tests/test_reaction_photos.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const Online = preload("res://tests/test_relay_online.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "40173cc9d5bee436613f7a"
@@ -54,17 +56,16 @@ class Api:
 	var deny_receipt := false
 	var exists := false
 	var joined := false
-	var index := 0
-	var has_a := false
-	var revision := 0
+	var server: RefCounted = Online.RoomServer.new(Registry.RELAY, ROOM, OWNER, GUEST)
 	var calls: Array = []
-	var receipts: Dictionary = {}
 	var respond: Callable
 	func configured() -> bool:
 		return true
-	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
+	func request_json(method: int, path: String, body: Dictionary = {}, still: Callable = Callable()) -> Dictionary:
+		return await request_json_with_headers(method, path, body, PackedStringArray(), still)
+	func request_json_with_headers(method: int, path: String, body: Dictionary, headers: PackedStringArray, _still: Callable = Callable()) -> Dictionary:
 		busy = true
-		var request := {"method":method,"path":path,"body":body.duplicate(true),"owner":player_id}
+		var request := {"method":method,"path":path,"body":body.duplicate(true),"owner":player_id,"headers":headers}
 		calls.append(request)
 		if hold_receipt and "/operations/" in path:
 			hold_receipt = false
@@ -77,7 +78,6 @@ var checks := 0
 var failures := 0
 var continued := 0
 var fixtures: Dictionary = {}
-var level := Catalog.relay_isles()
 var test_directory := ""
 
 func _initialize() -> void:
@@ -95,49 +95,45 @@ func _continued() -> void:
 func _ok(value: Dictionary) -> Dictionary:
 	return {"ok":true,"status":200,"data":value}
 
+## The room as the server shows it to `owner`; before the friend joins it names no guest.
 func _snapshot(api: Api, owner: String) -> Dictionary:
-	var i := api.index
-	var first: Variant = OWNER if i == 0 else GUEST
-	var second: Variant = GUEST if i == 0 else OWNER
-	var state := {"api_version":2,"schema_version":2,"room_id":ROOM,"revision":api.revision,"branch":0,"stage_index":i,"level_id":"relay-isles","level_version":2,"definition_hash":Canonical.digest(level),"host_id":OWNER,"guest_id":GUEST if api.joined else null,"checkpoint":fixtures[["initial-checkpoint","relay-checkpoint","final-checkpoint"][i]].duplicate(true),"a_turn_id":"t0-%d-a"%i if api.has_a else null,"completed_pair_ids":["p0-0","p0-1"].slice(0,i),"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z","active_role":"complete" if i==2 else ("b" if api.has_a else "a"),"first_player_id":null if i==2 else first,"active_player_id":null if i==2 else (second if api.has_a else first),"player_slot":"p0" if owner==OWNER else "p1","stage_id":"" if i==2 else level.stages[i].id,"recording_a":fixtures["relay-a" if i==0 else "garden-a"].duplicate(true) if api.has_a else null,"validation":"structural_client_replay_required"}
-	if not api.joined and state.active_player_id == GUEST: state.active_player_id = null
-	if owner == OWNER: state["invite_code"] = "A1".repeat(10)
+	var state: Dictionary = api.server.view(owner)
+	# A room made without asking for other rules names none, as the server sends it.
+	state.erase("simulation_version")
+	if not api.joined:
+		state.guest_id = null
+		if state.active_player_id == GUEST: state.active_player_id = null
 	return state
 
 func _server(request: Dictionary, api: Api) -> Dictionary:
 	var path: String = request.path
-	var body: Dictionary = request.body
 	if path == "/v2/capabilities":
-		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"photo_uploads_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":"relay-isles","level_version":2,"definition_hash":Canonical.digest(level),"premium":false}]})
+		var relay := Registry.descriptor(Registry.RELAY)
+		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,"photo_uploads_enabled":true,"validation":"structural_client_replay_required","chapters":[{"level_id":relay.level_id,"level_version":relay.level_version,"definition_hash":relay.definition_hash,"premium":relay.premium,"simulation_version":relay.simulation_version,"recording_version":relay.recording_version}]})
 	if path == "/v2/rooms":
 		if request.method == HTTPClient.METHOD_POST:
 			api.exists = true
 			return _ok(_snapshot(api,request.owner))
 		return _ok({"rooms":[_snapshot(api,request.owner)] if api.exists else []})
-	if path == "/v2/rooms/" + ROOM: return _ok(_snapshot(api,request.owner))
+	if path == "/v2/rooms/" + ROOM:
+		api.server._read(request.owner, request.headers)
+		return _ok(_snapshot(api,request.owner))
 	if "/operations/" in path:
 		var key := path.get_file()
-		if api.deny_receipt or not api.receipts.has(key): return {"ok":false,"status":404,"code":"operation_not_found"}
-		return _ok({"receipt":api.receipts[key].duplicate(true),"room":_snapshot(api,request.owner)})
+		if api.deny_receipt or not api.server.receipts.has(key): return {"ok":false,"status":404,"code":"operation_not_found"}
+		return _ok({"receipt":api.server.receipts[key].duplicate(true),"room":_snapshot(api,request.owner)})
 	if "/photos/" in path:
 		return _ok({"photo":null,"jpeg_base64":null}) if request.method == HTTPClient.METHOD_GET else {"ok":false,"status":0,"code":"connection_interrupted"}
-	if path.ends_with("/turns"):
-		var record: Dictionary = body.recording
-		var key: String = body.idempotency_key
-		var index := api.index
-		var material := body.duplicate(true)
-		material["operation"] = "turns"
-		api.revision += 1
-		api.has_a = record.role == "a"
-		if record.role == "b": api.index += 1
-		var receipt := {"schema_version":2,"room_id":ROOM,"idempotency_key":key,"request_hash":Canonical.digest(material),"operation":"turns","accepted_revision":api.revision,"branch":0,"stage_index":index,"stage_id":record.stage_id,"turn_id":"t0-%d-%s"%[index,record.role],"recording_hash":record.recording_hash,"pair_id":"p0-%d"%index if record.role=="b" else null,"checkpoint_hash":fixtures[["initial-checkpoint","relay-checkpoint","final-checkpoint"][api.index]].checkpoint_hash}
-		api.receipts[key] = receipt
-		return _ok({"receipt":receipt,"room":_snapshot(api,request.owner)})
+	if path.begins_with("/v2/rooms/" + ROOM + "/"):
+		var answer: Dictionary = api.server.transport({"method":request.method,"path":path,"body":request.body,"headers":request.headers,"owner_player_id":request.owner})
+		if answer.get("ok",false) and answer.data is Dictionary and answer.data.has("room"): answer.data.room = _snapshot(api,request.owner)
+		return answer
 	return {"ok":false,"status":404,"code":"not_found"}
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
+	for player: String in [OWNER, GUEST]: OpenTurnStore.erase_owner(player)
+	for name: String in ["relay-a","relay-b","relay-c"]:
+		fixtures[name] = Online.FakeApi.fixture(name)
 	test_directory = "user://photo-fast-skip-%d" % Time.get_ticks_usec()
 	var api := Api.new()
 	api.respond = _server.bind(api)
@@ -169,15 +165,14 @@ func _run() -> void:
 	await process_frame
 	_check(continued==1 and not flow.active and flow.controller.target().is_empty(),"Fast Skip invalidates late busy-controller response without restoring UI")
 	_check(capture.count==0 and api.calls.all(func(call: Dictionary) -> bool: return not ("/photos/" in call.path and call.method != HTTPClient.METHOD_GET)),"Fast Skip starts no camera or media mutation")
-	# The partner completes stage0 and accepts its stage1 A. The local coordinator
-	# then replays that exact snapshot and genuinely commits its own second turn.
+	# The partner passes the stage on. The local coordinator then replays that
+	# exact turn and genuinely commits its own next turn, the one that closes the stage.
 	api.joined = true
-	api.index = 1
-	api.has_a = true
-	api.revision = 4
-	_check(await session.coordinator.refresh(),"New partner checkpoint/source passes actual native replay verification")
-	_check(session.coordinator.save_draft(fixtures["garden-b"]) and await session.coordinator.commit(fixtures["garden-b"]),"Next own contribution genuinely overwrites the latest gameplay receipt")
-	_check(session.coordinator.last_receipt().turn_id=="t0-1-b" and session.coordinator.last_receipt().idempotency_key!=first.idempotency_key,"Latest receipt no longer contains the original key")
+	var passed: Dictionary = api.server._turn(GUEST,{"base_revision":api.server.revision,"idempotency_key":"synthetic-partner-pass","branch":0,"recording":fixtures["relay-b"]})
+	_check(passed.get("ok",false),"The partner's pass is accepted by the room")
+	_check(await session.coordinator.refresh(),"New partner turn passes actual native replay verification")
+	_check(session.coordinator.save_draft(fixtures["relay-c"]) and await session.coordinator.commit(fixtures["relay-c"]),"Next own contribution genuinely overwrites the latest gameplay receipt")
+	_check(session.coordinator.last_receipt().turn_id=="t0-0-c" and session.coordinator.last_receipt().idempotency_key!=first.idempotency_key,"Latest receipt no longer contains the original key")
 	flow.queue_free()
 	await process_frame
 	session.invalidate_identity()
@@ -209,6 +204,7 @@ func _finish(disk: Disk, host: Node, api: Api) -> void:
 	await process_frame
 	_check(disk.store.erase_owner(OWNER).ok,"Erase only synthetic owner journals")
 	_check(disk.store.erase_owner(GUEST).ok,"Other synthetic owner has no leaked journal")
+	for player: String in [OWNER, GUEST]: OpenTurnStore.erase_owner(player)
 	var owner_directory := test_directory.path_join(OWNER.sha256_text())
 	if DirAccess.dir_exists_absolute(owner_directory): DirAccess.remove_absolute(owner_directory)
 	if DirAccess.dir_exists_absolute(test_directory): DirAccess.remove_absolute(test_directory)

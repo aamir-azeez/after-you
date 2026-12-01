@@ -1,6 +1,6 @@
 extends Node
-## Play Solo's page: the Chapters page (the chapter picker, with its Hard
-## chip), and which chapter a picked card opens.
+## Play Solo's page: the world picker (presentation/world_picker.gd, with its
+## Hard chip) in solo mode, and which chapter a picked chapter opens.
 ## It also answers which chapters the player can open next, for Home's idle
 ## warm ups (GL programs, worlds and the page's pictures).
 ##
@@ -12,8 +12,7 @@ extends Node
 ## override an entry point):
 ## - services: title_font, hard_states, _chapter_marks,
 ##   _chapter_unlocks, _full_journey_access, _paid_content_hidden
-## - screen: mode, ui, overlay, _screen_shell, _card, _scroll_list,
-##   _button, _back_button, _label, _paragraph, _toast, _show_home
+## - screen: mode, ui, overlay, saves, _clear_overlay, _toast, _show_home
 ## - chapter opens: _open_premium_chapter, _open_chapter_preview, and
 ##   fruit_spend_flow.unlock_level for a chapter its Fruit price locks
 ## Main opens it through show_journey() (Home's Play Solo, StoreFlow's and
@@ -22,18 +21,18 @@ extends Node
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
-const ControlTheme = preload("res://presentation/control_theme.gd")
 const HardMode = preload("res://services/hard_mode.gd")
-const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 ## Main's mode on this page.
 const MODE_JOURNEY := "journey"
 
 var host: Node
 ## The Chapters page's picker while it is drawn.
-var picker: ChapterPicker
+var picker: WorldPicker
 ## Play Solo's Hard chip (services/hard_mode.gd), kept for the session.
 var hard := false
 ## Full Journey access the open chapter grid was drawn with.
@@ -48,42 +47,45 @@ func _init(main: Node = null) -> void:
 
 func show_journey() -> void:
 	host.mode = MODE_JOURNEY
-	var shell: Dictionary = host._screen_shell("Your journey",host._show_home)
-	var outer: VBoxContainer = shell.outer
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation",10)
-	var chapters_tab: Button = host._button("Chapters",show_journey,false)
-	chapters_tab.disabled = true
-	ControlTheme.selected_tab(chapters_tab)
-	tabs.add_child(chapters_tab)
-	# Hard: the whole chapter in one go (services/hard_mode.gd).
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tabs.add_child(spacer)
-	var hard_chip := HardModeView.chip(hard)
-	hard_chip.toggled.connect(func(on: bool):
-		hard = on
-		show_journey())
-	tabs.add_child(hard_chip)
-	outer.add_child(tabs)
-	var chapter_picker := ChapterPicker.new()
-	chapter_picker.heading_font = host.title_font
-	chapter_picker.available_width = func() -> float: return host.ui.size.x-44.0
-	chapter_picker.hard_mode = HardMode.SOLO
-	chapter_picker.hard_states = host.hard_states()
-	outer.add_child(chapter_picker)
-	shell.margin.resized.connect(chapter_picker.refit)
-	# The picker puts every free chapter first, each part in registry order.
+	# A redraw (Hard chip, new marks, new access) comes back to the page and
+	# the chapter the player had open.
+	var resume: WorldPicker = picker if is_instance_valid(picker) and picker.is_inside_tree() else null
+	var page := resume.state if resume != null else "worlds"
+	var open_key := str(resume.entries[resume.selected].key) if resume != null and resume.selected >= 0 else ""
+	host._clear_overlay()
 	var owned: bool = host._full_journey_access()
 	_grid_access_drawn = owned
 	var shown := entries(owned,hard)
-	_marks_drawn = hash(host._chapter_marks())
+	var marks: Dictionary = host._chapter_marks()
+	_marks_drawn = hash(marks)
 	_locks_drawn = _locked(shown)
-	chapter_picker.set_entries(shown,ChapterPicker.picture_for(host.ui.size.x))
-	chapter_picker.chosen.connect(open_solo_chapter)
-	picker = chapter_picker
-	refresh_marks()
+	var config := WorldPickerConfig.new()
+	config.mode = WorldPickerConfig.SOLO
+	config.entries = shown
+	config.marks = marks
+	config.play = open_solo_chapter
+	config.back = host._show_home
+	config.hard = HardMode.SOLO
+	config.hard_states = host.hard_states()
+	config.hard_chip = true
+	config.hard_on = hard
+	config.on_hard = _hard_toggled
+	config.start = page
+	config.open_key = open_key
+	config.reduced_motion = bool(host.saves.data.settings.get("reduced_motion",false))
+	# Main presses the marked Back button for Android Back.
+	config.android_back = false
+	picker = WorldPicker.new(config)
+	host.overlay.add_child(picker)
+	# The page's ground is the shade Main freezes the world behind.
+	host.overlay_shade = picker.ground
+	var back_button := picker.find_child("WorldBack",true,false)
+	if back_button != null: back_button.set_meta(host.SCREEN_BACK,true)
+
+## The Hard chip changed: the page is drawn again with only hard chapters, or all.
+func _hard_toggled(on: bool) -> void:
+	hard = on
+	show_journey()
 
 ## Runs a Play Solo card's play button: the chapter's solo scene, through the
 ## premium gate when the chapter is premium. A chapter the chain has not
@@ -97,19 +99,18 @@ func open_solo_chapter(key: String) -> void:
 		return
 	if ChapterUnlocks.fruit_locked(key, unlocks):
 		if ChapterUnlocks.fruit_offered(key, unlocks): host.fruit_spend_flow.unlock_level(key, host.overlay, _opener(key))
-		else: host._open_premium_chapter(ChapterRegistry.open_scene(key))
+		else: host._open_premium_chapter(ChapterRegistry.solo_scene(key))
 		return
 	if hard and host.mode == MODE_JOURNEY:
 		_open_hard_chapter(key)
 		return
 	if not own_solo_card(key): return
-	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.open_scene(key))
-	else: host._open_chapter_preview(ChapterRegistry.open_scene(key))
+	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.solo_scene(key))
+	else: host._open_chapter_preview(ChapterRegistry.solo_scene(key))
 
-## The card's play button for `key`, the confirm card's opener (focus returns to it).
+## The picker's button for `key`, the confirm card's opener (focus returns to it).
 func _opener(key: String) -> Control:
-	var card: Control = picker.card_for(key) if is_instance_valid(picker) else null
-	return card.find_child("ChapterOpen", true, false) as Control if card != null else null
+	return picker.opener_for(key) if is_instance_valid(picker) else null
 
 ## A chapter was opened with Fruits (Main, from fruit_spend_flow's `spent`):
 ## the page is drawn again when a card's lock changed, after any tap in progress.
@@ -141,7 +142,7 @@ func _open_hard_chapter(key: String) -> void:
 func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for key: String in ChapterRegistry.offered_keys():
-		if own_solo_card(key): result.append(ChapterPicker.entry(key))
+		if own_solo_card(key): result.append(ChapterArt.entry(key))
 	if host._paid_content_hidden(): result = result.filter(func(item: Dictionary) -> bool: return not item.premium)
 	var unlocks: Dictionary = host._chapter_unlocks()
 	for item: Dictionary in result:
@@ -153,7 +154,7 @@ func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 ## loads ahead while Home is idle.
 func thumbnail_paths() -> Array[String]:
 	var paths: Array[String] = []
-	for item: Dictionary in ChapterPicker.shown_order(entries(host._full_journey_access())):
+	for item: Dictionary in ChapterArt.shown_order(entries(host._full_journey_access())):
 		paths.append(ChapterThumbnailCatalog.path(str(item.key)))
 	return paths
 
@@ -163,7 +164,7 @@ func thumbnail_paths() -> Array[String]:
 ## `shown` is the page's cards in order, when the caller has them already.
 func next_solo_chapter(shown: Array[Dictionary] = []) -> String:
 	var marks: Dictionary = host._chapter_marks()
-	for item: Dictionary in shown if not shown.is_empty() else ChapterPicker.shown_order(entries(host._full_journey_access())):
+	for item: Dictionary in shown if not shown.is_empty() else ChapterArt.shown_order(entries(host._full_journey_access())):
 		if not bool(item.locked) and not bool(marks.get(str(item.mark), {}).get("solo", false)): return str(item.key)
 	return ""
 
@@ -172,7 +173,7 @@ func next_solo_chapter(shown: Array[Dictionary] = []) -> String:
 ## Full Journey or not yet reached, are never warmed.
 func openable_chapters() -> Array[String]:
 	var result: Array[String] = []
-	var shown := ChapterPicker.shown_order(entries(host._full_journey_access()))
+	var shown := ChapterArt.shown_order(entries(host._full_journey_access()))
 	var next := next_solo_chapter(shown)
 	if not next.is_empty(): result.append(next)
 	for item: Dictionary in shown:

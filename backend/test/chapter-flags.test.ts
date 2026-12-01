@@ -1,51 +1,101 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
-import * as FirstSteps from "../src/v2/protocol-first-steps";
-import { highAndLow, highAndLowV2, rollingHome, rollingHomeV2, houseForTwo, houseForTwoV2, wishingWell } from "../src/v2/protocol-cooperative";
-import { conservatory, conservatoryV2, firstStepsV2, fogMarsh, longWayHome, longWayHomeV2, longWayHomeV3, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTide, turnOfTheTideV2, turnOfTheTideV3, wishingWellV2 } from "../src/v2/protocol-journey";
-import { sleepingLighthouseV2 } from "../src/v2/protocol-lighthouse";
-import { LEGACY_STAGE_COUNT, type ChapterAdapter } from "../src/v2/chapter-types";
-import { CHAPTERS, RELAY_KEY, advertisedChapters, chapter, chapterFlag, creatable } from "../src/v2/chapters";
+import { reset } from "cloudflare:test";
+import { afterEach, describe, expect, it } from "vitest";
+import worker from "../src/index";
+import { CHAPTERS, advertisedChapters, chapter, chapterFlag, creatable, paid } from "../src/v2/chapters";
+import { LEGACY_STAGE_COUNT } from "../src/v2/chapter-types";
+import { highAndLowV2 } from "../src/v2/protocol-cooperative";
 import { withConfig } from "./config";
-import { LEGACY_CHAPTERS } from "../src/v2/legacy-chapters";
-// The published chapters as older apps hold them, which room level 2 lists after the rows (legacy-chapters.ts).
-const current = <T extends { definition_hash: string }>(items: T[]): T[] => items.filter(item => !LEGACY_CHAPTERS.some(entry => entry.key.definition_hash === item.definition_hash));
+import { grantFullJourney } from "./full-journey";
 
-// The advertised order and fields as live served them with every chapter flag on, before those flags retired.
-const relay = chapter(RELAY_KEY);
-const LIVE_ORDER: readonly ChapterAdapter[] = [relay, FirstSteps.adapter, highAndLow, rollingHome, houseForTwo, conservatory, longWayHome, wishingWell,
-  longWayHomeV2, turnOfTheTide, sleepingLighthouseV2, turnOfTheTideV2];
-function liveAdvertised(roomLevel: number) {
-  return LIVE_ORDER.filter(entry => roomLevel >= 2 || entry.stages.length === LEGACY_STAGE_COUNT).map(entry => ({ ...entry.key, premium: entry.premium, recording_version: entry.recording_version,
-    simulation_version: entry.simulation_version, ...(entry.supported_simulation_versions ? { supported_simulation_versions: entry.supported_simulation_versions } : {}),
-    ...(roomLevel >= 2 ? { stage_count: entry.stages.length } : {}) }));
+// Every kept chapter (its latest open version only) is created behind its own flag; there is no chapter that is always creatable.
+type Account = { player_id: string; device_token: string };
+let requestNo = 0;
+async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Record<string, unknown> = {}, headers: Record<string, string> = {}): Promise<Response> {
+  return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.18." + (++requestNo % 250),
+    ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...env, ...vars }) as Env);
 }
+async function account(): Promise<Account> { const r = await call("/v1/identity", "POST", undefined, {}); expect(r.status).toBe(201); return r.json<Account>(); }
+afterEach(async () => { await reset(); });
+
+const ALL_FLAGS = Object.fromEntries(CHAPTERS.map(row => [row.flag, "true"]));
+const NONE = Object.fromEntries(CHAPTERS.map(row => [row.flag, "false"]));
+const ids = (rows: { level_id: string; level_version: number }[]) => rows.map(row => `${row.level_id}@${row.level_version}`);
+const DELETED = [{ level_id: "relay-isles", level_version: 2, definition_hash: "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b" },
+  { level_id: "first-steps", level_version: 1, definition_hash: "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b" }];
 
 describe("chapter table", () => {
-  it("creates and advertises every published chapter, in live's order, whatever CONFIG says", () => {
-    // Unreleased chapters follow the published ones, each behind its own flag (off unless CONFIG lists it).
-    const UNRELEASED: readonly [ChapterAdapter, string][] = [[longWayHomeV3, "LONG_WAY_HOME_V3_CHAPTER_ENABLED"], [turnOfTheTideV3, "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED"],
-      [conservatoryV2, "CONSERVATORY_V2_CHAPTER_ENABLED"], [highAndLowV2, "HIGH_AND_LOW_V2_CHAPTER_ENABLED"], [wishingWellV2, "THE_WISHING_WELL_V2_CHAPTER_ENABLED"], [firstStepsV2, "FIRST_STEPS_V2_CHAPTER_ENABLED"],
-      [rollingHomeV2, "ROLLING_HOME_V2_CHAPTER_ENABLED"], [houseForTwoV2, "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED"], [theFalls, "THE_FALLS_CHAPTER_ENABLED"], [fogMarsh, "FOG_MARSH_CHAPTER_ENABLED"],
-      [relayIslesV3, "RELAY_ISLES_V3_CHAPTER_ENABLED"],
-      [sleepingLighthouseV3, "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED"]];
-    expect(CHAPTERS.map(row => row.adapter)).toEqual([...LIVE_ORDER, ...UNRELEASED.map(([entry]) => entry)]);
-    for (const [entry, flag] of UNRELEASED) {
-      expect(chapterFlag(entry)).toBe(flag);
-      expect(creatable(entry, withConfig({ ...env }) as Env)).toBe(false);
-      expect(creatable(entry, withConfig({ ...env, [flag]: "true" }) as Env)).toBe(true);
+  it("holds the twelve kept chapters, each behind its own flag", () => {
+    expect(ids(CHAPTERS.map(row => row.adapter.key))).toEqual(["long-way-home@3", "turn-of-the-tide@3", "conservatory@2", "high-and-low@2", "the-wishing-well@2", "first-steps@2",
+      "rolling-home@2", "a-house-for-two@2", "the-falls@1", "fog-marsh@1", "relay-isles@3", "sleeping-lighthouse@3"]);
+    for (const row of CHAPTERS) {
+      expect(row.flag, row.adapter.key.level_id).toMatch(/_CHAPTER_ENABLED$/);
+      expect(chapterFlag(row.adapter)).toBe(row.flag);
+      expect(creatable(row.adapter, withConfig({ ...env, ...NONE }) as Env), row.flag + " off").toBe(false);
+      expect(creatable(row.adapter, withConfig({ ...env, ...NONE, [row.flag]: "true" }) as Env), row.flag + " on").toBe(true);
+      // Only its own flag opens it: every other flag on leaves this one shut.
+      expect(creatable(row.adapter, withConfig({ ...env, ...ALL_FLAGS, [row.flag]: "false" }) as Env), row.flag + " alone off").toBe(false);
     }
-    for (const vars of [withConfig({ ...env }), { ...env, CONFIG: "not json" }] as Env[]) {
-      for (const entry of LIVE_ORDER) {
-        expect(chapterFlag(entry), entry.key.level_id).toBe("");
-        expect(creatable(entry, vars), entry.key.level_id).toBe(true);
-      }
-      for (const level of [1, 2]) expect(JSON.stringify(current(advertisedChapters(vars, level))), `level ${level}`).toBe(JSON.stringify(liveAdvertised(level)));
+    expect(new Set(CHAPTERS.map(row => row.flag)).size).toBe(CHAPTERS.length);
+  });
+  it("creates nothing under a malformed CONFIG, and knows no chapter outside the table", () => {
+    for (const row of CHAPTERS) expect(creatable(row.adapter, { ...env, CONFIG: "not json" } as Env), row.flag).toBe(false);
+    const stranger = { ...highAndLowV2 };
+    expect(chapterFlag(stranger)).toBeUndefined();
+    expect(creatable(stranger, withConfig({ ...env, ...ALL_FLAGS }) as Env)).toBe(false);
+  });
+  it("advertises exactly the chapters whose flag is on: room level 1 the two-stage ones, level 2 every one with its stage count", () => {
+    expect(advertisedChapters(withConfig({ ...env, ...NONE }) as Env, 1)).toEqual([]);
+    expect(advertisedChapters(withConfig({ ...env, ...NONE }) as Env, 2)).toEqual([]);
+    const all = withConfig({ ...env, ...ALL_FLAGS }) as Env;
+    const levelTwo = advertisedChapters(all, 2);
+    expect(ids(levelTwo)).toEqual(ids(CHAPTERS.map(row => row.adapter.key)));
+    expect(levelTwo.map(row => row.stage_count)).toEqual(CHAPTERS.map(row => row.adapter.stages.length));
+    const levelOne = advertisedChapters(all, 1);
+    expect(ids(levelOne)).toEqual(ids(CHAPTERS.filter(row => row.adapter.stages.length === LEGACY_STAGE_COUNT).map(row => row.adapter.key)));
+    for (const row of levelOne) expect(row).not.toHaveProperty("stage_count");
+    expect(levelOne.length).toBeLessThan(levelTwo.length);
+    // One flag adds one row.
+    for (const row of CHAPTERS) expect(ids(advertisedChapters(withConfig({ ...env, ...NONE, [row.flag]: "true" }) as Env, 2))).toEqual(ids([row.adapter.key]));
+  });
+  it("refuses a deleted key, and a changed hash, with unsupported_chapter", () => {
+    for (const key of [...DELETED, { ...CHAPTERS[0].adapter.key, definition_hash: "0".repeat(64) }]) {
+      expect(() => chapter(key)).toThrowError(expect.objectContaining({ status: 422, code: "unsupported_chapter" }));
     }
   });
-  it("knows no chapter outside the table", () => {
-    const stranger = { ...highAndLow };
-    expect(chapterFlag(stranger)).toBeUndefined();
-    expect(creatable(stranger, withConfig({ ...env }) as Env)).toBe(false);
+});
+
+describe("creating a room", () => {
+  it("is allowed for each kept chapter by its own flag and refused with 503 chapter_creation_disabled without it", async () => {
+    for (const row of CHAPTERS) {
+      const host = await account();
+      if (paid(row.adapter)) await grantFullJourney(host);
+      const key = { ...row.adapter.key };
+      const off = await call("/v2/rooms", "POST", host, { ...key, idempotency_key: crypto.randomUUID() }, { ...NONE });
+      expect(off.status, row.flag + " off").toBe(503);
+      expect(await off.json()).toMatchObject({ error: { code: "chapter_creation_disabled" } });
+      const on = await call("/v2/rooms", "POST", host, { ...key, idempotency_key: crypto.randomUUID() }, { ...NONE, [row.flag]: "true" });
+      expect(on.status, row.flag + " on").toBe(200);
+      expect(await on.json()).toMatchObject({ level_id: key.level_id, level_version: key.level_version, definition_hash: key.definition_hash });
+    }
+  });
+  it("answers 422 unsupported_chapter for a deleted version, even with every flag on", async () => {
+    const host = await account();
+    for (const key of DELETED) {
+      const response = await call("/v2/rooms", "POST", host, { ...key, idempotency_key: crypto.randomUUID() }, { ...ALL_FLAGS });
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ error: { code: "unsupported_chapter" } });
+    }
+  });
+  it("lists the chapters through /v2/capabilities by the same flags", async () => {
+    const host = await account();
+    type Caps = { chapters: { level_id: string; level_version: number; stage_count?: number }[] };
+    const none = await (await call("/v2/capabilities", "GET", host, undefined, { ...NONE })).json<Caps>();
+    expect(none.chapters).toEqual([]);
+    const levelTwo = await (await call("/v2/capabilities", "GET", host, undefined, { ...ALL_FLAGS }, { "X-AfterYou-Room-Level": "2" })).json<Caps>();
+    expect(ids(levelTwo.chapters)).toEqual(ids(CHAPTERS.map(row => row.adapter.key)));
+    const levelOne = await (await call("/v2/capabilities", "GET", host, undefined, { ...ALL_FLAGS })).json<Caps>();
+    expect(levelOne.chapters.every(row => row.stage_count === undefined)).toBe(true);
+    expect(ids(levelOne.chapters)).toEqual(ids(CHAPTERS.filter(row => row.adapter.stages.length === LEGACY_STAGE_COUNT).map(row => row.adapter.key)));
   });
 });

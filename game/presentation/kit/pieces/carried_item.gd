@@ -13,7 +13,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       ground and in a pip's hands; fitted (resting at a solid spot: a winch,
 ##       socket.gd winch()) it stands with its stub in the socket (fit()).
 ##   "lens": the Lighthouse's portable lens: a sea-glass disc in a brass ring
-##       with three notches (lighthouse_world.gd's lens), standing on its edge.
+##       with three notches (light_world.gd's lens), standing on its edge.
 ##
 ## The world shows each snapshot's item state (journey_world _present_items):
 ## over a spirit's head (carry: held the one way a seed or a lens is, its
@@ -37,7 +37,7 @@ const HANDLE := "res://assets/models/winch_handle.glb"
 ## The handle lying on its side: turned onto its grip's flat, its 5 cm iron
 ## half over the floor, the middle of its length over its spot.
 const HANDLE_LIE := Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0.12, 0.026, 0))
-## The lens: its glass and ring radii (m) and colours, lighthouse_world.gd's.
+## The lens: its glass and ring radii (m) and colours, light_world.gd's.
 const LENS_RADIUS := 0.18
 const LENS_GLASS := Color("99dfd9")
 const LENS_RING := Color("d5b876")

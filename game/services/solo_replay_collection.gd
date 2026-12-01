@@ -10,13 +10,10 @@ const Registry = preload("res://services/chapter_registry.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const RelayJourney = preload("res://services/relay_journey.gd")
-const LighthouseJourney = preload("res://services/lighthouse_journey.gd")
-const LighthouseStages = preload("res://core/lighthouse/stage_catalog.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Index = preload("res://services/solo_replay_index.gd")
-## The larger of the two journals' caps: it reads both and their archives.
-const MAX_SAVE_BYTES := RelayJourney.MAX_SAVE_BYTES if RelayJourney.MAX_SAVE_BYTES > LighthouseJourney.MAX_SAVE_BYTES else LighthouseJourney.MAX_SAVE_BYTES
+const MAX_SAVE_BYTES := RelayJourney.MAX_SAVE_BYTES
 const MAX_ARCHIVED_ATTEMPTS := 32
 ## Main-thread budget per advance for sources that need no worker: missing
 ## files and bytes that already passed a check.
@@ -32,12 +29,6 @@ const VERIFIED_PATH := "user://solo-replay-verified.json"
 ## Schema 2 records which chapter each digest belongs to, with that chapter's
 ## rules. Adding a chapter never discards another chapter's recorded checks.
 const VERIFIED_SCHEMA := 2
-## Schema 1 stamped the whole 0.5.x registry at once. Its digests stay trusted
-## while every one of these chapters keeps the rules that file was stamped with.
-const LEGACY_SCHEMA := 1
-const LEGACY_CHAPTERS := ["first-steps@1", "relay-isles@2", "high-and-low@1", "rolling-home@1", "a-house-for-two@1", "conservatory@1", "long-way-home@1"]
-const LEGACY_GROUP := ""
-const LIGHTHOUSE_KEY := "sleeping-lighthouse@1"
 ## Bump when the meaning of an accepted solo pair changes.
 const VERIFIER_VERSION := 1
 const VERIFIED_MAX_BYTES := 131072
@@ -118,7 +109,7 @@ var _retired_posted: Array[Dictionary] = []
 var _retired_from := 0
 var _scanning := false
 var _verified_path := VERIFIED_PATH
-## Digest -> chapter key whose rules checked it (LEGACY_GROUP for schema 1).
+## Digest -> chapter key whose rules checked it.
 var _trusted: Dictionary = {}
 var _trusted_dirty := false
 var _total := 0
@@ -132,7 +123,6 @@ func _init(source_paths: Dictionary = {}, verified_path: String = VERIFIED_PATH)
 		var fallback := str(Registry.descriptor(chapter).get("local_path", ""))
 		var candidate: Variant = source_paths.get(chapter, fallback)
 		if candidate is String and not candidate.is_empty(): _paths[chapter] = candidate
-	_paths["sleeping-lighthouse@1"] = str(source_paths.get("sleeping-lighthouse@1", "user://lighthouse-journey-v3.json"))
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE: return
@@ -150,11 +140,8 @@ func begin_scan() -> bool:
 	_rows.clear()
 	last_error = ""
 	for chapter: String in Registry.keys():
-		_enqueue_chapter(chapter, "relay")
-		_enqueue_archives(chapter, "relay")
-	var lighthouse := "sleeping-lighthouse@1"
-	_enqueue_chapter(lighthouse, "lighthouse")
-	_enqueue_archives(lighthouse, "lighthouse")
+		_enqueue_chapter(chapter)
+		_enqueue_archives(chapter)
 	_total = _jobs.size()
 	_done = 0
 	_scanning = not _jobs.is_empty()
@@ -260,7 +247,7 @@ func pending_chapters() -> Dictionary:
 	return pending
 
 func _validator(job: Dictionary) -> RefCounted:
-	return LighthouseJourney.new(str(job.path)) if job.kind == "lighthouse" else RelayJourney.new(str(job.path), null, str(job.chapter))
+	return RelayJourney.new(str(job.path), null, str(job.chapter))
 
 ## Hands one captured source to the verifier, starting it on first use.
 func _post(job: Dictionary, snapshot: Dictionary) -> void:
@@ -370,16 +357,7 @@ static func _verifier_stamp() -> String:
 
 ## One chapter's rules. Only digests of a chapter whose rules changed are dropped.
 static func _chapter_stamp(chapter: String) -> String:
-	if chapter == LIGHTHOUSE_KEY: return "lighthouse:3"
-	if chapter == LEGACY_GROUP:
-		var parts := PackedStringArray([_chapter_stamp(LIGHTHOUSE_KEY)])
-		for legacy: String in LEGACY_CHAPTERS: parts.append(legacy + ":" + _chapter_stamp(legacy))
-		return "|".join(parts)
 	return str(Registry.supported_rules(chapter))
-
-## The exact stamp a 0.5.x build wrote over its whole registry.
-static func _legacy_stamp() -> String:
-	return _verifier_stamp() + "|" + _chapter_stamp(LEGACY_GROUP)
 
 func _load_trusted() -> void:
 	_trusted.clear()
@@ -389,14 +367,6 @@ func _load_trusted() -> void:
 	var parsed: Variant = json.data if not text.is_empty() and json.parse(text) == OK else null
 	# Anything unexpected is ignored; the next finished scan rewrites the file.
 	if not parsed is Dictionary or not parsed.get("keys") is Array or parsed.keys.size() > VERIFIED_LIMIT: return
-	if Typed.equal(parsed.get("schema_version"), LEGACY_SCHEMA):
-		if parsed.size() != 3 or not Typed.equal(parsed.get("stamp"), _legacy_stamp()): return
-		for key: Variant in parsed.keys:
-			if not Index._digest(key):
-				_trusted.clear()
-				return
-			_trusted[key] = LEGACY_GROUP
-		return
 	if parsed.size() != 4 or not Typed.equal(parsed.get("schema_version"), VERIFIED_SCHEMA) or not Typed.equal(parsed.get("stamp"), _verifier_stamp()) or not parsed.get("chapters") is Dictionary: return
 	var current := {}
 	for entry: Variant in parsed.keys:
@@ -420,13 +390,13 @@ func _save_trusted() -> void:
 	if text.to_utf8_buffer().size() > VERIFIED_MAX_BYTES: return
 	AtomicFile.write_text(_verified_path, text, true)
 
-func _enqueue_chapter(chapter: String, kind: String) -> void:
+func _enqueue_chapter(chapter: String) -> void:
 	var path := str(_paths.get(chapter, ""))
 	if path.is_empty(): return
 	if not (FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp") or FileAccess.file_exists(path + ".backup")): return
-	_jobs.append({"source_kind": "current", "kind": kind, "chapter": chapter, "path": path, "source_id": "current"})
+	_jobs.append({"source_kind": "current", "chapter": chapter, "path": path, "source_id": "current"})
 
-func _enqueue_archives(chapter: String, kind: String) -> void:
+func _enqueue_archives(chapter: String) -> void:
 	var path := str(_paths.get(chapter, ""))
 	if path.is_empty(): return
 	var directory := DirAccess.open(path.get_base_dir())
@@ -439,7 +409,7 @@ func _enqueue_archives(chapter: String, kind: String) -> void:
 		if id.length() == 64 and id.is_valid_hex_number(false): ids.append(id)
 	ids.sort()
 	for id: String in ids.slice(0, MAX_ARCHIVED_ATTEMPTS):
-		_jobs.append({"source_kind": "archive", "kind": kind, "chapter": chapter, "path": path, "source_id": id})
+		_jobs.append({"source_kind": "archive", "chapter": chapter, "path": path, "source_id": id})
 
 static func _capture(job: Dictionary) -> Dictionary:
 	# Names the exact bytes of every candidate file. Text is read only when
@@ -452,7 +422,7 @@ static func _capture(job: Dictionary) -> Dictionary:
 			var candidate := str(job.path) + suffix
 			if FileAccess.file_exists(candidate): files.append({"suffix": suffix, "path": candidate})
 	if files.is_empty(): return {}
-	var identity := PackedStringArray([str(job.kind), str(job.chapter), str(job.source_kind), str(job.source_id), str(job.path)])
+	var identity := PackedStringArray([str(job.chapter), str(job.source_kind), str(job.source_id), str(job.path)])
 	for file: Dictionary in files:
 		var digest := FileAccess.get_sha256(file.path) if _bounded_length(file.path) > 0 else ""
 		if digest.is_empty(): return {}
@@ -494,7 +464,7 @@ static func _verify_snapshot(snapshot: Dictionary, validator: RefCounted, truste
 	# simulation is skipped; parsing, envelope and identity checks still run.
 	var selected: Dictionary = {}
 	var selected_generation := -1
-	var field := "lighthouse" if snapshot.kind == "lighthouse" else "relay"
+	var field := "relay"
 	for candidate: Variant in snapshot.raw:
 		var raw: String = candidate if candidate is String else str(candidate.get("text", ""))
 		var json := JSON.new()
@@ -533,16 +503,11 @@ static func _rows_for(job: Dictionary, pairs: Variant) -> Array[Dictionary]:
 	var definition := Registry.definition(str(job.chapter))
 	var stages: Array = definition.get("stages", [])
 	var chapter_title := str(Registry.descriptor(str(job.chapter)).get("title", ""))
-	if job.kind == "lighthouse":
-		chapter_title = "Sleeping Lighthouse"
-		stages = []
-		for stage_id: String in LighthouseStages.STAGE_IDS:
-			stages.append(LighthouseStages.definition(stage_id))
 	for index in range(mini(pairs.size(), stages.size())):
 		var pair: Variant = pairs[index]
 		if not OpenTurns.record_valid(pair): continue
 		var stage_id := str(stages[index].get("stage_id", stages[index].get("id", ""))) if stages[index] is Dictionary else str(stages[index])
-		var presentation := Registry.stage_presentation(str(job.chapter), stages[index]) if stages[index] is Dictionary and job.kind != "lighthouse" else {}
+		var presentation := Registry.stage_presentation(str(job.chapter), stages[index]) if stages[index] is Dictionary else {}
 		var stage_title := str(presentation.get("title", stages[index].get("title", stage_id))) if stages[index] is Dictionary else stage_id
 		var content_id := Canonical.digest(pair)
 		var item_id := str(job.source_kind) + ":" + str(job.chapter) + ":" + attempt_id + ":" + str(index) + ":" + content_id

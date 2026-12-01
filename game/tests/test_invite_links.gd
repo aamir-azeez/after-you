@@ -1,6 +1,7 @@
 extends "res://tests/test_friends_navigation.gd"
 ## Invite links through the real app with a fake native inbox: cold and warm delivery,
 ## duplicates, invalid links and confirmation before any request.
+const Driver = preload("res://tests/world_picker_driver.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -303,8 +304,6 @@ func _blocked_cases(app: Node, native: FakeNative, api: FakeApi) -> void:
 
 ## Typed room-<code> input reaches the hub resolver and the legacy join as the bare code.
 func _typed_room_joins(app: Node, api: FakeApi) -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	if app.relay_session == null: app.relay_session = app._new_relay_session()
 	app.toasts.clear()
 	await app.room_hub_flow.show_rooms()
@@ -386,9 +385,7 @@ func _waiting_link_outlives_main() -> void:
 	await _frames(2)
 	app._invite_link_received({"ok":true,"type":ShareCodes.FRIEND,"id":PEER})
 	_check(app.invite_link_pending == PEER,"A link waits while Play Solo is open")
-	var open: Button = null
-	for button: Button in app.overlay.find_children("ChapterOpen","Button",true,false):
-		if button.is_visible_in_tree() and not button.disabled and open == null: open = button
+	var open: Button = Driver.button(app.journey_flow.picker,Registry.FIRST_STEPS)
 	_check(open != null,"Play Solo offers a chapter")
 	if open == null: return
 	open.pressed.emit()
@@ -399,8 +396,8 @@ func _waiting_link_outlives_main() -> void:
 	_check(current_scene.invite_link_pending == PEER,"The Main back from the chapter still holds the waiting link")
 	current_scene.invite_link_pending = ""
 	InviteLinkBridge.hold(PEER,Time.get_ticks_msec() - 1)
-	change_scene_to_file("res://first_steps_preview.tscn")
-	await _scene_is("res://first_steps_preview.tscn")
+	change_scene_to_file("res://first_steps_v2.tscn")
+	await _scene_is("res://first_steps_v2.tscn")
 	change_scene_to_file("res://main.tscn")
 	if not await _scene_is("res://main.tscn"): return
 	_check(current_scene.invite_link_pending.is_empty() and InviteLinkBridge.take_held().is_empty(),"An expired held link is dropped")

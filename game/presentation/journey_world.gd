@@ -785,7 +785,7 @@ func _knock_shove(knocked: Dictionary) -> Variant:
 
 # --- Light pieces (core/physical/light_pieces.gd) ---
 
-## The stage's light beyond its mirror controls (lighthouse_world draws those,
+## The stage's light beyond its mirror controls (light_world draws those,
 ## its lamps and receivers): each optical mirror no hand turns (a selector
 ## steers it, or it stands fixed), and a cable from each lamp's light pad and
 ## item spot (its cradle: _build_items draws it in its item_spot style) to the

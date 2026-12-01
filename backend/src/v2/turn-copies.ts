@@ -1,5 +1,5 @@
 import { ApiError, HASH_PATTERN, canonicalJson, object, text } from "../protocol";
-import { exact } from "./protocol-relay";
+import { exact } from "./protocol-bounds";
 import { isFingerprint } from "./open-turns";
 import { parseRow, storedTurn, type RowData } from "./row-codec";
 import type { RecordingV2 } from "./protocol";

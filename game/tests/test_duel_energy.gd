@@ -51,7 +51,7 @@ const ME := "eeeeeeeeeeeeeeeeeeeeee"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const DUEL := "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
-const BOARD := "first-steps@1"
+const BOARD := "first-steps@2"
 const STEP := 600000
 ## Jan 15, 2027, noon UTC: the server's clock in every part.
 const T0 := 1800014400000

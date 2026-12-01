@@ -5,11 +5,9 @@ const DATA := {
 	"key": "long-way-home@3",
 	"family": "journey",
 	"definition": ["res://core/journey/long_way_home_v3_catalog.gd", "definition"],
-	"world": "res://presentation/long_way_home_v2_world.gd",
+	"world": "res://presentation/long_way_home_world.gd",
 	"scene": "res://long_way_home_v3.tscn",
 	"local_path": "user://long-way-home-journey-v3.json",
-	"version_of": "long-way-home@1",
-	"released": false,
 	"copy": {
 		"title": PlayerCopy.LONG_WAY_HOME_TITLE,
 		"summary": PlayerCopy.LONG_WAY_HOME_V3_SUMMARY,
@@ -35,5 +33,23 @@ const DATA := {
 	# selectors are the hall lamp's post, the walk's gate arch and the porch
 	# shutter beside their levers.
 	"piece_styles": {"second-window": "walled_window", "hall-lamp": "lamp_post", "walk-gate": "gate_arch", "porch-shutter": "shutter"},
+	"keepsakes": [
+		{"stage_id": "the-path-you-leave", "title": "The Path You Leave"},
+		{"stage_id": "a-place-beside-you", "title": "A Place Beside You"},
+	],
+	# The chapter's keepsake on Home (presentation/keepsakes/).
+	"home_keepsake": {
+		"builder": "res://presentation/keepsakes/crossroads.gd",
+		"island": "journey_right",
+		"slot": [-0.6, -0.6],
+		"copy": {
+			"name": PlayerCopy.KEEPSAKE_CROSSROADS_NAME,
+			"action": PlayerCopy.KEEPSAKE_CROSSROADS_ACTION,
+			"together": PlayerCopy.KEEPSAKE_CROSSROADS_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_CROSSROADS_HARD,
+			"top": PlayerCopy.KEEPSAKE_CROSSROADS_TOP,
+		},
+		"sounds": {"base": "valve_turned", "together": "waypoint", "hard": "winch_wound", "top": "island_bloomed"},
+	},
 	"server": {"flag": "LONG_WAY_HOME_V3_CHAPTER_ENABLED", "max_branches": 7},
 }

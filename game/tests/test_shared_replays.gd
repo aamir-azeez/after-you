@@ -10,6 +10,12 @@ const Save = preload("res://services/local_save.gd")
 const PhotoLibrary = preload("res://services/turn_photo_library.gd")
 const PhotoController = preload("res://services/turn_photo_controller.gd")
 const Session = preload("res://services/relay_online_session.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+## Each kept level's finished room (its final checkpoint nests every stage's proof).
+const FINALS := {Registry.FIRST_STEPS: "first-steps-v2-final-checkpoint", Registry.RELAY: "relay-isles-v3-final-checkpoint"}
+const ROLLING_HOME := "rolling-home@2"
+const CONSERVATORY := "conservatory@2"
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -36,10 +42,6 @@ class SnapshotTrace extends RefCounted:
 		for value: Dictionary in retained:
 			if not Canonical.same(value.actual, value.expected): return false
 		return true
-
-class CountedFirstSteps extends "res://core/first_steps/simulation.gd":
-	var trace := SnapshotTrace.new()
-	func snapshot() -> Dictionary: return trace.capture(super.snapshot())
 
 class CountedPhysical extends "res://core/cooperative/simulation.gd":
 	var trace := SnapshotTrace.new()
@@ -124,17 +126,24 @@ func _initialize() -> void: _run.call_deferred()
 func _fixture(folder: String, name: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + (folder + "/" if not folder.is_empty() else "") + name + ".json"))
 
+## A room of `chapter` as the server shows it: `count` 2 is finished (its final checkpoint), 0 is at its first stage.
 func _snapshot(chapter: String, room_id: String = ROOM, count: int = 2) -> Dictionary:
 	var level := Registry.definition(chapter)
-	var folder := "first_steps" if chapter == Registry.FIRST_STEPS else "v2"
-	var checkpoint := _fixture(folder, "initial-checkpoint" if count == 0 else "final-checkpoint")
-	return {"schema_version": 2, "api_version": 2, "room_id": room_id, "revision": 5 if count == 2 else 1, "branch": 0, "stage_index": count, "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "host_id": HOST, "guest_id": GUEST, "checkpoint": checkpoint, "a_turn_id": null, "completed_pair_ids": ["p0-0", "p0-1"] if count == 2 else [], "invite_code": "A1".repeat(10), "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z", "active_role": "complete" if count == 2 else "a", "first_player_id": null if count == 2 else HOST, "active_player_id": null if count == 2 else HOST, "player_slot": "p0", "stage_id": "" if count == 2 else level.stages[0].id, "recording_a": null, "validation": "structural_client_replay_required"}
+	var finished := count == 2
+	var checkpoint: Dictionary = _fixture("journey", FINALS[chapter]) if finished else Registry.initial_checkpoint(chapter)
+	var stage: Dictionary = {} if finished else level.stages[0]
+	var first_slot := "" if finished else OpenTurnStore.first_slot(stage, checkpoint)
+	var cap := 0 if finished else OpenTurns.cap(stage)
+	var room := {"schema_version": 2, "api_version": 2, "room_id": room_id, "revision": 5 if finished else 1, "branch": 0, "stage_index": count, "level_id": level.id, "level_version": level.version, "definition_hash": Registry.descriptor(chapter).definition_hash, "host_id": HOST, "guest_id": GUEST, "checkpoint": checkpoint, "a_turn_id": null, "completed_pair_ids": ["p0-0", "p0-1"] if finished else [], "invite_code": "A1".repeat(10), "invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z", "active_role": "complete" if finished else "a", "first_player_id": null if finished else (HOST if first_slot == "p0" else GUEST), "active_player_id": null if finished else (HOST if first_slot == "p0" else GUEST), "player_slot": "p0", "stage_id": "" if finished else stage.id, "recording_a": null, "validation": "structural_client_replay_required", "simulation_version": int(level.simulation_version),
+		"open_turns": {"turn": 0 if finished else 1, "cap": cap, "must_finish": false, "pass_bytes": 0 if finished else 262144, "turn_hashes": [], "newest": null, "closing": null}}
+	return room
 
 func _ok(data: Dictionary) -> Dictionary: return {"ok": true, "status": 200, "data": data}
 func _offline(_request: Dictionary) -> Dictionary: return {"ok": false, "status": 0, "code": "offline"}
 
 func _run() -> void:
 	root.size = Vector2i(1920, 1080)
+	for player: String in [HOST, GUEST, OTHER]: OpenTurnStore.erase_owner(player)
 	var owner := Boundary.new()
 	var api := Api.new()
 	root.add_child(api)
@@ -144,7 +153,7 @@ func _run() -> void:
 	_check(source.bind_room(ROOM) and source._accept_snapshot(_snapshot(Registry.FIRST_STEPS)), "Existing room file contains a fully verified two-stage First Steps checkpoint")
 	var pending := Coordinator.new(_offline, online.load_scope, online.save_game, owner.identity)
 	_check(pending.bind_room(OTHER) and pending._accept_snapshot(_snapshot(Registry.FIRST_STEPS, OTHER, 0)), "Independent unfinished room starts from the actual initial checkpoint")
-	_check(not await pending.commit(_fixture("first_steps", "a-little-lift-a")) and not pending.pending().is_empty(), "Real accepted-shape input with an interrupted response creates a durable pending request")
+	_check(not await pending.commit(_fixture("journey", "first-steps-v2-a-little-lift-a")) and not pending.pending().is_empty(), "Real accepted-shape input with an interrupted response creates a durable pending request")
 	online.values["relay-lobby-v2:" + HOST] = {"schema_version": 1, "owner_player_id": HOST, "room_ids": [ROOM, OTHER], "last_room": OTHER, "pending": {}}
 	var before := Canonical.digest(online.values)
 	var writes := online.writes
@@ -165,9 +174,10 @@ func _run() -> void:
 	await _sequence_playback(collection.local_sequence(key), api, owner)
 	_check(api.calls.is_empty() and Canonical.digest(online.values) == before and online.writes == writes, "Discovery and offline playback leave pending, draft, snapshot and lobby bytes untouched")
 	var refs: Array = Collection.photo_turns(entry, HOST)
-	_check(refs.size() == 2 and refs[0].turn_id == "t0-1-a" and refs[1].turn_id == "t0-1-b", "Photo references retain contribution-specific turn IDs")
-	_check(refs[0].player_slot == "p1" and refs[0].owner_player_id == GUEST and not refs[0].own and refs[1].player_slot == "p0" and refs[1].own, "Stage-two role reversal preserves the actual physical participants")
-	_check(refs[0].recording_hash == entry.pair.a.recording_hash and refs[1].recording_hash == entry.pair.b.recording_hash, "Photo lookup never substitutes another stage or latest avatar hash")
+	var stage_turns: Array = OpenTurns.pair_turns(entry.pair)
+	_check(stage_turns.size() == 3 and refs.size() == 2 and refs[0].turn_id == "t0-1-b" and refs[1].turn_id == "t0-1-c", "Photo references retain contribution-specific turn IDs, each pip's latest turn")
+	_check(refs[0].player_slot == "p0" and refs[0].owner_player_id == HOST and refs[0].own and refs[1].player_slot == "p1" and refs[1].owner_player_id == GUEST and not refs[1].own, "Stage-two role reversal preserves the actual physical participants")
+	_check(refs[0].recording_hash == stage_turns[1].recording_hash and refs[1].recording_hash == entry.pair.b.recording_hash, "Photo lookup never substitutes another stage or latest avatar hash")
 	var reopened := Collection.new(api, owner.identity, cache, OnlineMemory.new())
 	_check(reopened.rooms().size() == 2 and not (await reopened.open_memory(key, "p0-1")).is_empty(), "Saved shared replay cache reopens without the gameplay room journal")
 	var tampered := entry.duplicate(true)
@@ -188,14 +198,14 @@ func _run() -> void:
 	expected.a_hash = "f".repeat(64)
 	_check((await collection.open_memory(key, "p1-1", expected)).is_empty(), "Downloaded pair must match the selected immutable metadata")
 	var archive_entry: Dictionary = await collection.open_memory(key, "p1-1", remote)
-	_check(not archive_entry.is_empty() and Collection.photo_turns(archive_entry, HOST)[0].turn_id == "t1-1-a", "An archived fork uses its original branch turn IDs and native source checkpoint")
+	_check(not archive_entry.is_empty() and Collection.photo_turns(archive_entry, HOST)[0].turn_id == "t1-1-b", "An archived fork uses its original branch turn IDs and native source checkpoint")
 	listed = collection.listed(key)
 	_check(listed.size() == 3 and listed[-1].id == "p1-1" and listed[-1].cached, "A part once saved is listed once, as saved")
 	_check((await collection.open_memory(key, "p1-1", expected)).is_empty(), "A cached pair also rejects mismatched selected contribution hashes")
 	_check(Canonical.digest(online.values) == before, "Fetching an archived replay never switches the active room or reconciles its pending POST")
 	for call: Dictionary in api.calls: _check(call.method == HTTPClient.METHOD_GET and call.body.is_empty(), "Every collection network operation is GET-only")
-	await _viewer(entry, api, owner, "2 · a-place-to-grow")
-	for fixture: Array in [[Registry.ROLLING_HOME, "cooperative", "bring-it-home"], [Registry.CONSERVATORY, "journey", "a-light-above"]]:
+	await _viewer(entry, api, owner, "2 · A Place to Grow")
+	for fixture: Array in [[ROLLING_HOME, "cooperative", "rolling-home-v2-bring-it-home"], [CONSERVATORY, "journey", "conservatory-v2-a-light-above"]]:
 		var published := _published_entry(fixture[0], fixture[1], fixture[2])
 		_check(Collection.verify_entry(published, HOST), "Published physical or Journey pair passes native shared-replay verification: " + str(fixture[0]))
 		await _viewer(published, api, owner, str(Collection.summary(published).title))
@@ -205,12 +215,13 @@ func _run() -> void:
 	await _first_photo_read(entry)
 	await _local_photo_read(entry)
 	var relay := _snapshot(Registry.RELAY, "T".repeat(22))
-	_check(collection._remember_room(relay) and collection.memories("chapter:" + str(relay.room_id)).size() == 2, "Original Relay schema and proof chain are supported alongside First Steps")
+	_check(collection._remember_room(relay) and collection.memories("chapter:" + str(relay.room_id)).size() == 2, "A Relay room's proof chain is supported alongside First Steps")
 	await _identity_race(collection, api, owner, cache)
 	_disk()
 	await _home_entries()
 	api.queue_free()
 	await process_frame
+	for player: String in [HOST, GUEST, OTHER]: OpenTurnStore.erase_owner(player)
 	print("SHARED REPLAYS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -400,7 +411,7 @@ func _published_entry(chapter: String, folder: String, stage: String) -> Diction
 		"room": {"family": "chapter", "room_id": ("J" if Registry.is_journey(chapter) else "P").repeat(22),
 			"host_id": HOST, "guest_id": GUEST, "chapter_key": chapter, "title": str(Registry.descriptor(chapter).title)},
 		"pair": {"pair_id": "p0-" + str(index), "branch": 0, "stage_index": index,
-			"a": _fixture(folder, stage + "-a"), "b": _fixture(folder, stage + "-b"), "checkpoint": checkpoint}}
+			"a": _fixture(folder, stage + "-a"), "b": _fixture(folder, stage + "-c"), "checkpoint": checkpoint}}
 
 func _expected_snapshots_per_tick() -> int:
 	return 1
@@ -409,11 +420,12 @@ func _counted_simulation(entry: Dictionary) -> RefCounted:
 	var native: RefCounted
 	var ready := false
 	var key: String = entry.room.chapter_key
-	if key == Registry.FIRST_STEPS: native = CountedFirstSteps.new()
-	elif Registry.is_journey(key): native = CountedJourney.new()
+	if Registry.is_journey(key): native = CountedJourney.new()
 	else: native = CountedPhysical.new()
+	# The closing turn over the turn before it, with the stage's earlier turns as its chain.
+	var closing := OpenTurns.closing_memory(entry.pair)
 	ready = Registry.reset_simulation(native, key, Registry.definition(key), str(entry.pair.b.stage_id),
-		Registry.previous_checkpoint(key, entry.pair.checkpoint), entry.pair.a, "b", entry.pair.b)
+		Registry.previous_checkpoint(key, entry.pair.checkpoint), closing.prior, "b", entry.pair.b, closing.chain)
 	native.catch_assistance = bool(entry.pair.b.get("catch_assistance", true))
 	_check(ready, "Snapshot-counting native replay resets from the verified pair")
 	return native if ready else null
@@ -435,6 +447,9 @@ func _viewer(entry: Dictionary, api: Node, owner: RefCounted, expected_title: St
 		view.queue_free()
 		await process_frame
 		return
+	# The replay plays a stage's turns one after another; the counted run is the closing turn's.
+	view._stretch = View._stretches(OpenTurns.pair_turns(entry.pair)).size() - 1
+	view._start_part()
 	var counted := _counted_simulation(entry)
 	if counted == null:
 		root.remove_child(view)
@@ -468,7 +483,7 @@ func _viewer(entry: Dictionary, api: Node, owner: RefCounted, expected_title: St
 	trace.retaining = false
 	_check(view.controls.chapter_label.text == expected_label and view.controls.hud.visible, "Resume restores the same title to the visible HUD")
 	var limit := 0
-	while view.running and limit < 610:
+	while view.running and limit < 1300:
 		view._physics_process(1.0 / 30.0)
 		limit += 1
 	_check(view.mode == "bloom" and not view.controls.overlay.visible and view.sim.snapshot().complete, "Shared replay holds the actual completed garden before displaying its menu")
@@ -542,7 +557,7 @@ func _delivery_ack(entry: Dictionary, api: Node, owner: RefCounted) -> void:
 		var wrong := request.duplicate(true)
 		match field:
 			"owner": wrong.owner_player_id = OTHER
-			"path": wrong.path = path.replace("t0-1-a", "t0-0-a")
+			"path": wrong.path = path.replace("t0-1-b", "t0-0-b")
 			"hash": wrong.body.recording_hash = "0".repeat(64)
 			"revision": wrong.body.photo_revision = 0
 			"sha": wrong.body.sha256 = "not-a-sha"

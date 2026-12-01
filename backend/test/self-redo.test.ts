@@ -3,22 +3,20 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { type Outcome } from "../src/protocol";
-import { chapter, RELAY_KEY } from "../src/v2/protocol";
 import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
 import type { RedoSource, RedoState, RedoStateV2 } from "../src/redo-control";
-import a from "../../game/tests/fixtures/v2/relay-a.json";
-import b from "../../game/tests/fixtures/v2/relay-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
+import { RELAY_KEY, RELAY_FLAG, RELAY_STAGES, JOIN_VERSIONS } from "./relay-chain";
 import { PACKED_CHECKPOINT } from "../src/v2/row-codec";
-import { configJson } from "./config";
+import { configJson, withConfig } from "./config";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
+const { a, b, checkpoint: middle } = RELAY_STAGES[0];
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, extra: Record<string, string> = {}) {
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: {
     "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + ++address,
     ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}), ...extra
-  }, body: body === undefined ? undefined : JSON.stringify(body) }), { ...env });
+  }, body: body === undefined ? undefined : JSON.stringify(body) }), (env as { CONFIG?: string }).CONFIG === undefined ? withConfig({ ...env }) : { ...env });
 }
 async function json<T>(response: Promise<Response>, status = 200): Promise<T> {
   const result = await response; const text = await result.text();
@@ -29,10 +27,9 @@ const key = () => crypto.randomUUID();
 const V2 = { "X-AfterYou-Poll-Redo": "1", "X-AfterYou-Redo-Extras": "1" };
 function unwrap<T>(value: Outcome<T>): T { if (!value.ok) throw new Error(value.code); return value.value; }
 async function made(host: Account) {
-  const version = chapter(RELAY_KEY).simulation_version;
-  return json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, ...(version === 2 ? {} : { simulation_version: 2 }) }));
+  return json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY }));
 }
-const join = (room: RoomSnapshotV2, guest: Account) => json<RoomSnapshotV2>(call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: [2, 4, 5, 6, 7, 8] }));
+const join = (room: RoomSnapshotV2, guest: Account) => json<RoomSnapshotV2>(call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }));
 const turnBody = (room: RoomSnapshotV2, recording: unknown, extra: Record<string, unknown> = {}) => ({ base_revision: room.revision, branch: room.branch, idempotency_key: key(), recording, ...extra });
 const turn = (room: RoomSnapshotV2, owner: Account, recording: unknown, extra: Record<string, unknown> = {}, status = 200) =>
   json<MutationV2>(call(`/v2/rooms/${room.room_id}/turns`, "POST", owner, turnBody(room, recording, extra)), status);
@@ -189,7 +186,7 @@ describe("start over", () => {
 
   it("reads as a start over on Home from a compressed room, and a redo there still reads as a redo", async () => {
     const shared = env as unknown as Record<string, unknown>, before = shared.CONFIG;
-    shared.CONFIG = configJson({ features: ["COMPRESSED_ROOMS"] });
+    shared.CONFIG = configJson({ features: ["COMPRESSED_ROOMS", RELAY_FLAG] });
     try {
       const { host, guest, room, path } = await played();
       const packed = await runInDurableObject(env.ROOMS_V2.getByName(room.room_id), async (_instance, ctx) =>

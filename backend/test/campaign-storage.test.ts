@@ -18,12 +18,7 @@ import { campaignContinueKey, campaignRequestHash } from "../src/v2/campaign-pro
 import type { CampaignContinue, CampaignContinueReceipt, CampaignDefinition, CampaignKey, CampaignOrigin, CampaignView } from "../src/v2/campaign-types";
 import fixture from "./fixtures/campaign-control-v2.json";
 import legacy from "./fixtures/campaign-contract.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import highMiddle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import highFinal from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
+import { JOIN_VERSIONS, highFinal, highTurns } from "./campaign-chains";
 
 const definition=fixture.definition as CampaignDefinition, view=fixture.active_view as CampaignView;
 const host=view.host_id,guest=view.guest_id!,anchorId=view.campaign_room_id,invite=view.invite_code!,commit="d".repeat(40);
@@ -42,9 +37,10 @@ async function inventory(ctx:DurableObjectState){
 function member(index=0,id=anchorId):StoredCampaignMember{return {schema_version:2,incoming:index===0?null:{origin:structuredClone(fixture.accepted_result.receipt.origin),accepted_revision:fixture.accepted_result.receipt.accepted_revision},campaign_room_id:anchorId,campaign_key:structuredClone(view.campaign_key),room_id:id,chapter_index:index,chapter:structuredClone(definition.chapters[index]),host_id:host,guest_id:guest,transition_id:index===0?null:"c".repeat(64),status:"active",seal:null};}
 function control(current:CampaignView=view,state?:Record<string,unknown>):StoredCampaignAnchor{return {schema_version:2,activation:null,state:"live",definition:structuredClone(definition),control:{...structuredClone(current),...(state?{invite_expires_at:String(state.invite_expires_at)}:{})},pending:null,closed_before_branches:[0,0],deletion:null};}
 function sidecars(a:unknown,m:unknown,ops:Record<string,string|number>[]=[]){return CAMPAIGN_TABLES.map((t,i)=>({name:t.name,rows:i===2?ops:(i===0?a:m)===null?[]:[{rowid:"1",id:1,data:JSON.stringify(i===0?a:m)}]}));}
-async function begin(index=0,id=anchorId):Promise<RoomStub>{const stub=room();value(await stub.initialize(id,host,invite,definition.chapters[index]));value(await stub.join(guest,invite,[6]));return stub;}
+async function begin(index=0,id=anchorId):Promise<RoomStub>{const stub=room();value(await stub.initialize(id,host,invite,definition.chapters[index]));value(await stub.join(guest,invite,JOIN_VERSIONS));return stub;}
 async function install(stub:RoomStub,a:unknown,m:unknown){await runInDurableObject(stub,async(_,ctx)=>{initializeCampaignStorageSchema(ctx.storage);if(a!==null){const copy=structuredClone(a) as StoredCampaignAnchor;if(copy.state==="live")copy.control.invite_expires_at=JSON.parse(ctx.storage.sql.exec<{data:string}>("SELECT data FROM room").one().data).invite_expires_at;ctx.storage.sql.exec("INSERT INTO campaign_anchor VALUES(1,?)",JSON.stringify(copy));}if(m!==null)ctx.storage.sql.exec("INSERT INTO campaign_member VALUES(1,?)",JSON.stringify(m));});}
-async function completed(id=anchorId){const stub=await begin(0,id);let state=value(await stub.snapshot(host));for(const [owner,recording,checkpoint] of [[host,highA,null],[guest,highB,highMiddle],[guest,lowA,null],[host,lowB,highFinal]] as const){state=value(await stub.commit(owner,{base_revision:state.revision,branch:state.branch,idempotency_key:crypto.randomUUID(),recording,...(checkpoint?{checkpoint}:{})})).room;}return stub;}
+
+async function completed(id=anchorId){const stub=await begin(0,id);let state=value(await stub.snapshot(host));for(const [owner,recording,checkpoint] of highTurns(host,guest)){state=value(await stub.commit(owner,{base_revision:state.revision,branch:state.branch,idempotency_key:crypto.randomUUID(),recording,...(checkpoint?{checkpoint}:{})})).room;}return stub;}
 async function rawState(stub:RoomStub){return runInDurableObject(stub,async(_,ctx)=>JSON.parse(ctx.storage.sql.exec<{data:string}>("SELECT data FROM room WHERE id=1").one().data) as Record<string,unknown>);}
 async function campaignExport(stub:RoomStub){return runInDurableObject(stub,async(_,ctx)=>exportRoomV2(ctx,commit,resolver));}
 async function sourcePlayer(){const stub=player();value(await stub.create(host,"a".repeat(64),"b".repeat(64)));return stub;}

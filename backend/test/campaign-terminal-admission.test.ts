@@ -14,6 +14,7 @@ import { isAlarmMetadataTable } from "../src/notification-storage";
 import { campaignAdmissionHash } from "../src/v2/campaign-admission-intent";
 import { campaignTerminalAdmissionScope, finalizeCampaignTerminalAdmission } from "../src/v2/campaign-player";
 import type { CampaignCreate, CampaignKey } from "../src/v2/campaign-types";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import fixture from "./fixtures/campaign-control-v2.json";
 import { withConfig } from "./config";
 
@@ -58,7 +59,7 @@ async function paired() {
   // The client does not consume the accepted body: its exact saved Create stays unresolved.
   expect((await call("/v2/campaigns","POST",create())).status).toBe(201);
   expect((await call("/v2/campaigns/join","POST",{ schema_version:2, idempotency_key:"terminal-join-key-0001",
-    invite_code:I, campaign_key:key, supported_simulation_versions:[6] },G)).status).toBe(200);
+    invite_code:I, campaign_key:key, supported_simulation_versions: JOIN_VERSIONS },G)).status).toBe(200);
 }
 async function erased() {
   const result = await call("/v1/identity","DELETE",undefined,G,{},false);

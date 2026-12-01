@@ -13,8 +13,7 @@ extends SceneTree
 const Registry = preload("res://services/chapter_registry.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
-const Golden = preload("res://tests/golden_support.gd")
-const ReplayGolden = preload("res://tests/test_replay_golden.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const IslandWorld = preload("res://presentation/island_world.gd")
 const DELTA := 1.0 / 60.0
 const CHECK_EVERY := 10
@@ -32,18 +31,10 @@ func _check(ok: bool, message: String) -> void:
 		print("FAIL: " + message)
 
 func _chain(key: String) -> Array:
-	for name: String in ReplayGolden.CHAINS.get(key, {}):
-		var spec: Dictionary = ReplayGolden.CHAINS[key][name]
-		if spec.has("stages"): return spec.stages
-	for name: String in ReplayGolden.CHAINS.get(key, {}):
-		var spec: Dictionary = ReplayGolden.CHAINS[key][name]
-		if not spec.has("bundle") or not str(spec.get("entry", "")).is_empty(): continue
-		var bundle := Golden.fixture(spec.bundle)
-		if not bundle.get("pairs") is Array or not bundle.get("checkpoints") is Array or bundle.checkpoints.size() != bundle.pairs.size() + 1: continue
-		var stages: Array = []
-		for index in range(bundle.pairs.size()): stages.append([bundle.pairs[index].a, bundle.pairs[index].b, bundle.checkpoints[index + 1]])
-		return stages
-	return []
+	var chain := ChapterChain.read(key)
+	var stages: Array = []
+	for index in range(chain.pairs.size()): stages.append([chain.pairs[index].a, chain.pairs[index].b, chain.checkpoints[index + 1]])
+	return stages
 
 ## A stage and its history, as the solo controllers show them.
 func _history(world: Node3D, stage: Dictionary, checkpoint: Dictionary) -> void:
@@ -122,8 +113,8 @@ func _run() -> void:
 		var started := Time.get_ticks_msec()
 		for index in range(stages.size()):
 			var files: Array = stages[index]
-			var a: Dictionary = files[0] if files[0] is Dictionary else Golden.fixture(files[0])
-			var b: Dictionary = files[1] if files[1] is Dictionary else Golden.fixture(files[1])
+			var a: Dictionary = files[0]
+			var b: Dictionary = files[1]
 			var name := "%s stage %d" % [key, index + 1]
 			var world: Node3D = Registry.world_script(key).new()
 			root.add_child(world)
@@ -191,7 +182,7 @@ func _run() -> void:
 			_check(untouched, "%s: no planned leaf moves, hides or changes material across %d ticks %s" % [name, ticks, where])
 			tested += 1
 			world.free()
-			checkpoint = files[2] if files[2] is Dictionary else Golden.fixture(files[2])
+			checkpoint = files[2]
 		print("fold_untouched %s: %d ms" % [key, Time.get_ticks_msec() - started])
 	_check(tested >= 10, "Every folding chapter's stages were played (%d)" % tested)
 	print("FOLD UNTOUCHED: %d checks, %d failures" % [checks, failures])

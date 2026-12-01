@@ -3,7 +3,6 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Old inert chapter envelopes remain readable when app preference defaults grow.
 const Storage = preload("res://services/local_save.gd")
 const Relay = preload("res://services/relay_journey.gd")
-const Lighthouse = preload("res://services/lighthouse_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
@@ -23,7 +22,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	_predicate()
-	for chapter: String in [Registry.FIRST_STEPS,Registry.RELAY,"lighthouse"]:
+	for chapter: String in [Registry.FIRST_STEPS,Registry.RELAY,Registry.LIGHTHOUSE]:
 		_chapter(chapter)
 	for path: String in paths:
 		for suffix: String in ["",".tmp",".backup"]:
@@ -43,23 +42,20 @@ func _predicate() -> void:
 	_check(Canonical.digest(OLD_SETTINGS)==old_before,"Default-settings validation does not mutate the supplied dictionary")
 
 func _new_journey(chapter: String, path: String) -> RefCounted:
-	if chapter != "lighthouse" and not FileAccess.file_exists(path):
+	if not FileAccess.file_exists(path):
 		_check(Retained.seed(path,chapter),"Settings compatibility starts with the published simulation envelope")
-	return Lighthouse.new(path) if chapter=="lighthouse" else Relay.new(path,null,chapter)
+	return Relay.new(path,null,chapter)
 
 func _fixture(path: String) -> Dictionary:
 	var value: Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 	_check(value is Dictionary,"Known regression fixture parses")
 	return value if value is Dictionary else {}
 
+## The first stage's three open turns, then the next stage's first turn.
 func _contributions(chapter: String) -> Array[Dictionary]:
-	if chapter=="lighthouse":
-		var history:=_fixture("res://tests/fixtures/lighthouse/first-two-v3.json")
-		return [history.pairs[0].a,history.pairs[0].b,history.pairs[1].a]
-	var folder:="res://tests/fixtures/first_steps/" if chapter==Registry.FIRST_STEPS else "res://tests/fixtures/v2/"
-	var first:="a-little-lift" if chapter==Registry.FIRST_STEPS else "relay"
-	var second:="a-place-to-grow" if chapter==Registry.FIRST_STEPS else "garden"
-	return [_fixture(folder+first+"-a.json"),_fixture(folder+first+"-b.json"),_fixture(folder+second+"-a.json")]
+	var names: Array = {"first-steps@2": ["first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow"], "relay-isles@3": ["relay-isles-v3-relay", "relay-isles-v3-garden"], "sleeping-lighthouse@3": ["sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece"]}[chapter]
+	var folder:="res://tests/fixtures/journey/"
+	return [_fixture(folder+names[0]+"-a.json"),_fixture(folder+names[0]+"-b.json"),_fixture(folder+names[0]+"-c.json"),_fixture(folder+names[1]+"-a.json")]
 
 func _write(path: String, value: Dictionary) -> void:
 	var file:=FileAccess.open(path,FileAccess.WRITE)
@@ -77,7 +73,7 @@ func _chapter(chapter: String) -> void:
 	var contributions:=_contributions(chapter)
 	var journal:=_new_journey(chapter,path)
 	journal.load_data()
-	_check(not journal.read_only and journal.accept_recording(contributions[0]) and journal.accept_recording(contributions[1]) and journal.save_draft(contributions[2]),chapter+": actual verifier writes a completed pair and next-stage draft")
+	_check(not journal.read_only and journal.accept_recording(contributions[0]) and journal.accept_recording(contributions[1]) and journal.accept_recording(contributions[2]) and journal.save_draft(contributions[3]),chapter+": actual verifier writes a completed pair and next-stage draft")
 	if journal.read_only or journal.pairs().size()!=1 or journal.draft().is_empty(): return
 	var checkpoint: Dictionary=journal.checkpoint()
 	var pairs: Array=journal.pairs()
@@ -85,7 +81,6 @@ func _chapter(chapter: String) -> void:
 	var stage: String=journal.stage_id()
 	var primary: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path))
 	var backup: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+".backup"))
-	var state_key:="lighthouse" if chapter=="lighthouse" else "relay"
 	# The retained native code10 save has these exact five defaults. Preserve
 	# genuine recorded evidence and distinct durable generations in both files.
 	primary.settings=OLD_SETTINGS.duplicate(true)
@@ -131,7 +126,7 @@ func _chapter(chapter: String) -> void:
 		_check(journal.read_only and journal.last_error == PlayerCopy.LIGHTHOUSE_JOURNEY_D2BF9FC4AD99,chapter+": unknown/nondefault backup settings still hold the whole journal")
 		_check(_bytes(path)==before,chapter+": rejected backup and valid primary are both retained unchanged")
 	var tampered:=primary.duplicate(true)
-	tampered[state_key].pairs[0].a.recording_hash="f".repeat(64)
+	tampered.relay.pairs[0].b.recording_hash="f".repeat(64)
 	_write(path,tampered)
 	_write(path+".backup",backup)
 	before=_bytes(path)

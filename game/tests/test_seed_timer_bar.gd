@@ -9,8 +9,6 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const RelayPreview = preload("res://relay_preview.gd")
 const CoopPreview = preload("res://cooperative_preview.gd")
-const Lighthouse = preload("res://lighthouse_preview.gd")
-const LighthouseJourney = preload("res://services/lighthouse_journey.gd")
 const SharedReplayView = preload("res://presentation/shared_replay_view.gd")
 const IDLE := {"move_x": 0.0, "move_z": 0.0, "interact": false}
 const SETTINGS := {"sound": false, "haptics": false, "reduced_motion": false, "assistance": true, "left_handed": false, "graphics_quality": "low", "photo_prompts": false}
@@ -26,9 +24,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await _check_component()
 	await _check_layouts()
-	for key: String in [Registry.RELAY, Registry.WISHING_WELL, Registry.CONSERVATORY]:
+	for key: String in [Registry.RELAY, "the-wishing-well@2", "conservatory@2", Registry.LIGHTHOUSE]:
 		await _check_chapter(key)
-	await _check_lighthouse()
 	await _check_shared_replay()
 	for path: String in cleanup:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -130,28 +127,14 @@ func _check_chapter(key: String) -> void:
 	screen.settings = SETTINGS.duplicate()
 	root.add_child(screen)
 	screen.set_physics_process(false)
+	# A chapter that loads its proofs first (the Lighthouse) opens on its ready card a few frames later.
+	var deadline := Time.get_ticks_msec() + 30000
+	while screen.mode == "loading" and Time.get_ticks_msec() < deadline: await process_frame
 	screen.set_process(false)
 	await process_frame
 	screen.world.set_process(false)
 	screen._begin()
 	await _check_screen(screen, key)
-	screen.free()
-	await process_frame
-
-func _check_lighthouse() -> void:
-	var path := "user://seed-timer-lighthouse-%d.json" % Time.get_ticks_usec()
-	cleanup.append(path)
-	var screen: Node3D = Lighthouse.new()
-	screen.journey = LighthouseJourney.new(path)
-	screen.settings = SETTINGS.duplicate()
-	root.add_child(screen)
-	screen.set_physics_process(false)
-	var deadline := Time.get_ticks_msec() + 30000
-	while screen.mode == "loading" and Time.get_ticks_msec() < deadline: await process_frame
-	screen.set_process(false)
-	screen.world.set_process(false)
-	screen._begin()
-	await _check_screen(screen, "The Sleeping Lighthouse")
 	screen.free()
 	await process_frame
 

@@ -20,6 +20,7 @@ const TurnLooks = preload("res://services/turn_looks.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -29,7 +30,7 @@ const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const NOOR := "NNNNNNNNNNNNNNNNNNNNNN"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
-const BOARD := "sleeping-lighthouse@2"
+const BOARD := "sleeping-lighthouse@3"
 const DUEL := "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
 const MINE := {"hat": "straw_hat"}
 const MAYA_LOOK := {"hat": "daisy"}
@@ -117,17 +118,20 @@ func _kit() -> void:
 ## its slot and recording hash, so the `turn_looks` the their-run reply brings
 ## (services/rooms_api.gd keeps them) dress each turn in its own look.
 func _their_run() -> void:
-	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/final-checkpoint.json"))
+	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-final-checkpoint.json"))
 	var key := Registry.resolve(checkpoint)
 	var pairs := CheckpointPairs.pairs(key, checkpoint, 0)
 	_check(not pairs.is_empty(), "the fixture run reads as turn pairs")
 	if pairs.is_empty(): return
-	var last: Dictionary = pairs[-1]
+	# The stage's open turns, in order: the first pip's turn, then the friend's pass.
+	var turns := OpenTurns.proof_turns(pairs[-1].checkpoint.proof)
+	var first: Dictionary = turns[0]
+	var second: Dictionary = turns[1]
 	var looks_path := "user://test-duel-looks-their-run-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
 	var store: RefCounted = TurnLooks.new(looks_path)
-	store.note_turns({str(last.a.recording_hash): FINN_LOOK})
-	var worn := SlotLooks.replay([last.a, last.b], store)
-	_check(worn.get(str(last.a.player_slot)) == FINN_LOOK and worn.get(str(last.b.player_slot)) == {}, "their run dresses each turn in the look it was played in: %s" % [worn])
+	store.note_turns({str(first.recording_hash): FINN_LOOK})
+	var worn := SlotLooks.replay([first, second], store)
+	_check(worn.get(str(first.player_slot)) == FINN_LOOK and worn.get(str(second.player_slot)) == {}, "their run dresses each turn in the look it was played in: %s" % [worn])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(looks_path))
 
 func _worn(node: Node) -> Array:

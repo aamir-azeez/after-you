@@ -2,9 +2,8 @@ extends RefCounted
 ## the-wishing-well@2: the Wishing Well on the shared journey rules, pinned to
 ## open turns with the new pieces (core/physical/pieces_rules.gd: 20), so a
 ## stage passes back and forth until both pips end a turn at its bell, up to
-## its cap, and thrown and carried items play. the-wishing-well@1 keeps the
-## cooperative engine and replays unchanged. Same well, rope and story in
-## shorter walks (the rope-walks span 192 cm since 2026-11-28, so they hang long enough to read): the west end is 7.2 m further in (the cliff steps, the gate
+## its cap, and thrown and carried items play. The well, rope and story in
+## short walks (the rope-walks span 192 cm since 2026-11-28, so they hang long enough to read): the west end is 7.2 m further in (the cliff steps, the gate
 ## step and the starts move with it), the tower ends just past the winch, and
 ## the garden has a stream with a plank over it.
 ##   1 go-on-ahead (the host's pip first): a step in the garden holds the cliff

@@ -1,264 +1,160 @@
 {
 	"chapters": {
-		"first-steps@1": [
+		"first-steps@2": [
 			{
-				"a": [],
+				"a": [
+					"71 bridge_opened bridge_opened:lift-high|bridge_opened:lift-high",
+					"71 bridge_closed bridge_opened:lift-low|bridge_closed"
+				],
 				"b": [
-					"87 lift_boarded b|lift_boarded",
-					"146 lift_ready b|lift_arrived",
-					"179 bell_rung b|loft_opened",
-					"179 stage_complete b|stage_complete"
+					"71 rode:little-lift b|rode:little-lift",
+					"71 bridge_opened bridge_opened:lift-high|bridge_opened:lift-high",
+					"71 bridge_closed bridge_opened:lift-low|bridge_closed"
 				],
 				"stage_id": "a-little-lift"
 			},
 			{
 				"a": [
-					"13 seed_taken a|seed_taken",
-					"26 seed_thrown a|seed_thrown",
-					"75 garden_opened a|garden_opened"
+					"16 bridge_opened bridge_opened:lift-high|bridge_opened:lift-high",
+					"16 bridge_closed bridge_opened:lift-low|bridge_closed",
+					"145 bridge_opened bridge_opened:lift-low|bridge_opened:lift-low",
+					"145 bridge_closed bridge_opened:lift-high|bridge_closed",
+					"178 item_taken:seed a|item_taken:seed",
+					"199 seed_thrown a|seed_thrown"
 				],
 				"b": [
-					"13 seed_taken a|seed_taken",
-					"26 seed_thrown a|seed_thrown",
-					"75 garden_opened a|garden_opened",
-					"103 seed_caught b|seed_caught",
-					"126 island_bloomed b|garden_bloomed",
-					"126 stage_complete b|stage_complete"
+					"16 bridge_opened bridge_opened:lift-high|bridge_opened:lift-high",
+					"16 bridge_closed bridge_opened:lift-low|bridge_closed",
+					"145 rode:little-lift b|rode:little-lift",
+					"145 bridge_opened bridge_opened:lift-low|bridge_opened:lift-low",
+					"145 bridge_closed bridge_opened:lift-high|bridge_closed",
+					"178 item_taken:seed b|item_taken:seed",
+					"199 seed_thrown a|seed_thrown",
+					"273 seed_caught b|seed_caught",
+					"375 item_put:seed b|item_put:seed",
+					"403 bridge_opened bridge_opened:lift-high|bridge_opened:lift-high",
+					"403 bridge_closed bridge_opened:lift-low|bridge_closed",
+					"533 bridge_opened bridge_opened:lift-low|bridge_opened:lift-low",
+					"533 bridge_closed bridge_opened:lift-high|bridge_closed"
 				],
 				"stage_id": "a-place-to-grow"
 			}
 		],
-		"relay-isles@2": [
+		"relay-isles@3": [
 			{
 				"a": [
-					"18 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
-					"25 seed_thrown a|seed_thrown",
-					"115 seed_landed a|seed_landed"
+					"22 item_taken:seed a|item_taken:seed",
+					"60 seed_thrown a|seed_thrown",
+					"96 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay"
 				],
 				"b": [
-					"18 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
-					"25 seed_thrown a|seed_thrown",
-					"100 seed_caught b|seed_caught",
-					"108 garden_opened b|relay_filled",
-					"140 stage_complete b|stage_complete"
+					"22 item_taken:seed b|item_taken:seed",
+					"60 seed_thrown a|seed_thrown",
+					"96 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
+					"134 seed_caught b|seed_caught",
+					"186 item_put:seed b|item_put:seed"
 				],
 				"stage_id": "relay"
 			},
 			{
 				"a": [
-					"1 seed_taken a|seed_taken",
-					"5 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
-					"12 seed_thrown a|seed_thrown",
-					"132 seed_landed a|seed_landed"
+					"23 item_taken:seed a|item_taken:seed",
+					"57 seed_thrown a|seed_thrown",
+					"85 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east"
 				],
 				"b": [
-					"1 seed_taken a|seed_taken",
-					"5 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
-					"12 seed_thrown a|seed_thrown",
-					"117 seed_caught b|seed_caught",
-					"158 island_bloomed b|garden_bloomed",
-					"158 stage_complete b|stage_complete"
+					"23 item_taken:seed b|item_taken:seed",
+					"57 seed_thrown a|seed_thrown",
+					"85 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
+					"176 seed_landed a|seed_landed",
+					"217 item_taken:seed b|item_taken:seed",
+					"259 item_put:seed b|item_put:seed"
 				],
 				"stage_id": "garden"
 			}
 		],
-		"sleeping-lighthouse@2": [
+		"sleeping-lighthouse@3": [
 			{
 				"a": [],
 				"b": [
-					"28 bridge_opened bridge_open:harbour-court|bridge_open:harbour-court",
-					"28 switch_set mirror:harbour-mirror|mirror:harbour-mirror",
-					"92 bell_rung b|court_activated",
-					"200 island_bloomed b|stage_complete"
+					"25 bridge_opened bridge_opened:harbour-court|bridge_opened:harbour-court",
+					"25 switch_set selector:harbour-mirror|selector:harbour-mirror",
+					"104 switch_set selector:court-mirror|selector:court-mirror"
 				],
 				"stage_id": "borrowed-light"
 			},
 			{
-				"a": [
-					"19 bridge_opened bridge_open:court-north|bridge_open:court-north",
-					"19 switch_set mirror:court-mirror|mirror:court-mirror"
-				],
+				"a": [],
 				"b": [
-					"19 bridge_opened bridge_open:court-north|bridge_open:court-north",
-					"19 switch_set mirror:court-mirror|mirror:court-mirror",
-					"203 seed_caught b|lens_taken",
-					"283 seed_landed b|lens_fitted",
-					"283 island_bloomed b|stage_complete"
+					"18 bridge_opened bridge_opened:court-north|bridge_opened:court-north",
+					"18 switch_set selector:north-mirror|selector:north-mirror",
+					"115 item_taken:lens b|item_taken:lens",
+					"212 item_put:lens b|item_put:lens"
 				],
 				"stage_id": "missing-piece"
 			},
 			{
 				"a": [
-					"16 switch_set mirror:upper-mirror|mirror:upper-mirror"
+					"22 bridge_opened bridge_opened:court-north|bridge_opened:court-north",
+					"22 switch_set selector:upper-mirror|selector:upper-mirror",
+					"144 bridge_opened bridge_opened:court-south|bridge_opened:court-south"
 				],
 				"b": [
-					"16 switch_set mirror:upper-mirror|mirror:upper-mirror",
-					"62 receivers_joined b|receivers_joined",
-					"62 island_bloomed b|stage_complete",
-					"62 switch_set mirror:south-mirror|mirror:south-mirror"
+					"22 bridge_opened bridge_opened:court-north|bridge_opened:court-north",
+					"22 switch_set selector:upper-mirror|selector:upper-mirror",
+					"144 bridge_opened bridge_opened:court-south|bridge_opened:court-south",
+					"196 switch_set selector:south-mirror|selector:south-mirror"
 				],
 				"stage_id": "two-promises"
 			},
 			{
 				"a": [
-					"1 bridge_opened bridge_open:court-rest|bridge_open:court-rest",
-					"1 switch_set route:south-selector|route:south-selector",
-					"73 bridge_closed bridge_open:court-rest|bridge_closed",
-					"73 bridge_opened bridge_open:rest-tower|bridge_open:rest-tower",
-					"73 switch_set route:south-selector|route:south-selector"
+					"97 switch_set selector:path-selector|selector:path-selector",
+					"118 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"187 crossing_closing closing:court-rest|closing:court-rest",
+					"193 switch_set selector:path-selector|selector:path-selector",
+					"196 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"212 bridge_closed bridge_opened:court-rest|bridge_closed"
 				],
 				"b": [
-					"1 bridge_opened bridge_open:court-rest|bridge_open:court-rest",
-					"1 switch_set route:south-selector|route:south-selector",
-					"45 waypoint b|path_kept",
-					"57 waypoint b|rest_reached",
-					"73 bridge_opened bridge_open:rest-tower|bridge_open:rest-tower",
-					"73 switch_set route:south-selector|route:south-selector",
-					"78 waypoint b|path_kept",
-					"94 waypoint b|tower_reached",
-					"107 tower_bell b|tower_anchored",
-					"124 island_bloomed b|stage_complete"
+					"97 switch_set selector:path-selector|selector:path-selector",
+					"118 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"161 switch_set selector:rest-mirror|selector:rest-mirror",
+					"193 switch_set selector:path-selector|selector:path-selector",
+					"196 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"294 switch_set selector:tower-mirror|selector:tower-mirror"
 				],
 				"stage_id": "after-the-first-bell"
 			},
 			{
 				"a": [
-					"72 seed_caught a|lens_taken",
-					"118 handoff_offered a|lens_offered"
+					"17 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
 				],
 				"b": [
-					"72 seed_caught a|lens_taken",
-					"118 handoff_offered a|lens_offered",
-					"119 seed_caught b|lens_taken",
-					"176 seed_landed b|lens_fitted",
-					"176 island_bloomed b|stage_complete"
+					"17 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"167 item_taken:lens b|item_taken:lens",
+					"167 crossing_closing closing:court-rest|closing:court-rest",
+					"192 bridge_closed bridge_opened:court-rest|bridge_closed",
+					"219 seed_thrown b|seed_thrown",
+					"278 seed_landed a|seed_landed",
+					"278 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"337 item_taken:lens b|item_taken:lens",
+					"337 crossing_closing closing:court-rest|closing:court-rest",
+					"362 bridge_closed bridge_opened:court-rest|bridge_closed",
+					"399 item_put:lens b|item_put:lens"
 				],
 				"stage_id": "what-carried-you"
 			},
 			{
 				"a": [
-					"13 switch_set mirror:beacon-upper-mirror|mirror:beacon-upper-mirror"
+					"33 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
 				],
 				"b": [
-					"13 switch_set mirror:beacon-upper-mirror|mirror:beacon-upper-mirror",
-					"77 switch_set mirror:beacon-lower-mirror|mirror:beacon-lower-mirror",
-					"92 bell_rung b|beacon_lit",
-					"92 island_bloomed b|stage_complete"
+					"10 switch_set selector:beacon-mirror|selector:beacon-mirror",
+					"33 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"104 switch_set selector:welcome-mirror|selector:welcome-mirror"
 				],
 				"stage_id": "a-welcome-left-on"
-			}
-		],
-		"turn-of-the-tide@2": [
-			{
-				"a": [
-					"158 crossing_closing closing:sand-1|closing:sand-1",
-					"158 bridge_opened bridge_opened:stones-1|bridge_opened:stones-1",
-					"158 bridge_opened bridge_opened:stones-2|bridge_opened:stones-2",
-					"158 valve_turned selector:tide|selector:tide",
-					"158 water_rise water:tide|water",
-					"160 crossing_closing closing:stones-1|closing:stones-1",
-					"160 crossing_closing closing:stones-2|closing:stones-2",
-					"160 bridge_opened bridge_opened:jetty-1|bridge_opened:jetty-1",
-					"160 bridge_opened bridge_opened:jetty-2|bridge_opened:jetty-2",
-					"160 valve_turned selector:tide|selector:tide",
-					"160 water_rise water:tide|water",
-					"203 bridge_closed bridge_opened:sand-1|bridge_closed",
-					"205 bridge_closed bridge_opened:stones-1|bridge_closed",
-					"205 bridge_closed bridge_opened:stones-2|bridge_closed",
-					"240 switch_set selector:winch|selector:winch",
-					"338 lever_pulled lever:sluice|lever:sluice",
-					"456 crossing_closing closing:jetty-1|closing:jetty-1",
-					"456 crossing_closing closing:jetty-2|closing:jetty-2",
-					"456 bridge_opened bridge_opened:sand-1|bridge_opened:sand-1",
-					"456 bridge_opened bridge_opened:slipway|bridge_opened:slipway",
-					"456 bridge_opened bridge_opened:wheel-step|bridge_opened:wheel-step",
-					"456 valve_turned selector:tide|selector:tide",
-					"456 water_fall water:tide|water",
-					"501 bridge_closed bridge_opened:jetty-1|bridge_closed",
-					"501 bridge_closed bridge_opened:jetty-2|bridge_closed"
-				],
-				"b": [
-					"158 crossing_closing closing:sand-1|closing:sand-1",
-					"158 bridge_opened bridge_opened:stones-1|bridge_opened:stones-1",
-					"158 bridge_opened bridge_opened:stones-2|bridge_opened:stones-2",
-					"158 valve_turned selector:tide|selector:tide",
-					"158 water_rise water:tide|water",
-					"160 crossing_closing closing:stones-1|closing:stones-1",
-					"160 crossing_closing closing:stones-2|closing:stones-2",
-					"160 bridge_opened bridge_opened:jetty-1|bridge_opened:jetty-1",
-					"160 bridge_opened bridge_opened:jetty-2|bridge_opened:jetty-2",
-					"160 valve_turned selector:tide|selector:tide",
-					"160 water_rise water:tide|water",
-					"203 bridge_closed bridge_opened:sand-1|bridge_closed",
-					"205 bridge_closed bridge_opened:stones-1|bridge_closed",
-					"205 bridge_closed bridge_opened:stones-2|bridge_closed",
-					"240 switch_set selector:winch|selector:winch",
-					"338 lever_pulled lever:sluice|lever:sluice",
-					"343 seed_landed b|drop",
-					"456 crossing_closing closing:jetty-1|closing:jetty-1",
-					"456 crossing_closing closing:jetty-2|closing:jetty-2",
-					"456 bridge_opened bridge_opened:sand-1|bridge_opened:sand-1",
-					"456 bridge_opened bridge_opened:slipway|bridge_opened:slipway",
-					"456 bridge_opened bridge_opened:wheel-step|bridge_opened:wheel-step",
-					"456 valve_turned selector:tide|selector:tide",
-					"456 water_fall water:tide|water",
-					"501 bridge_closed bridge_opened:jetty-1|bridge_closed",
-					"501 bridge_closed bridge_opened:jetty-2|bridge_closed",
-					"598 bell_rung b|bell",
-					"598 island_bloomed b|stage_complete"
-				],
-				"stage_id": "set-the-tide"
-			},
-			{
-				"a": [
-					"324 bolt_shot lever:sea-bar|lever:sea-bar",
-					"348 crossing_closing closing:bar-catwalk|closing:bar-catwalk",
-					"348 crossing_closing closing:beach-catwalk|closing:beach-catwalk",
-					"348 bridge_opened bridge_opened:gate-catwalk|bridge_opened:gate-catwalk",
-					"348 valve_turned selector:basin|selector:basin",
-					"348 water_rise water:basin|water",
-					"361 bridge_opened bridge_opened:gate-post|bridge_opened:gate-post",
-					"361 bolt_shot lever:gate-bar|lever:gate-bar",
-					"393 bridge_closed bridge_opened:bar-catwalk|bridge_closed",
-					"393 bridge_closed bridge_opened:beach-catwalk|bridge_closed"
-				],
-				"b": [
-					"250 crossing_closing closing:sand-1|closing:sand-1",
-					"250 crossing_closing closing:slipway|closing:slipway",
-					"250 crossing_closing closing:wheel-step|closing:wheel-step",
-					"250 crossing_closing closing:race-stage|closing:race-stage",
-					"250 bridge_opened bridge_opened:stones-1|bridge_opened:stones-1",
-					"250 bridge_opened bridge_opened:stones-2|bridge_opened:stones-2",
-					"250 bridge_opened bridge_opened:stones-3|bridge_opened:stones-3",
-					"250 bridge_opened bridge_opened:bollard-step|bridge_opened:bollard-step",
-					"250 valve_turned selector:tide|selector:tide",
-					"250 water_rise water:tide|water",
-					"281 lever_pulled lever:sea-key|lever:sea-key",
-					"295 bridge_closed bridge_opened:sand-1|bridge_closed",
-					"295 bridge_closed bridge_opened:slipway|bridge_closed",
-					"295 bridge_closed bridge_opened:wheel-step|bridge_closed",
-					"295 bridge_closed bridge_opened:race-stage|bridge_closed",
-					"324 bolt_shot lever:sea-bar|lever:sea-bar",
-					"348 crossing_closing closing:bar-catwalk|closing:bar-catwalk",
-					"348 crossing_closing closing:beach-catwalk|closing:beach-catwalk",
-					"348 bridge_opened bridge_opened:gate-catwalk|bridge_opened:gate-catwalk",
-					"348 valve_turned selector:basin|selector:basin",
-					"348 water_rise water:basin|water",
-					"361 bridge_opened bridge_opened:sea-gate-in|bridge_opened:sea-gate-in",
-					"361 bridge_opened bridge_opened:gate-post|bridge_opened:gate-post",
-					"361 bolt_shot lever:gate-bar|lever:gate-bar",
-					"393 bridge_closed bridge_opened:bar-catwalk|bridge_closed",
-					"393 bridge_closed bridge_opened:beach-catwalk|bridge_closed",
-					"463 crossing_closing closing:sea-gate-in|closing:sea-gate-in",
-					"463 valve_turned selector:chamber|selector:chamber",
-					"463 water_rise water:chamber|water",
-					"465 bridge_opened bridge_opened:sea-gate-out|bridge_opened:sea-gate-out",
-					"465 valve_turned selector:chamber|selector:chamber",
-					"465 water_fall water:chamber|water",
-					"498 bell_rung b|bell",
-					"498 island_bloomed b|stage_complete"
-				],
-				"stage_id": "slack-water"
 			}
 		]
 	}

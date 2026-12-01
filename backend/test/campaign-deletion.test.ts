@@ -24,13 +24,8 @@ import { exportRoomV2, validateRoomV2 } from "../src/v2/snapshot";
 import type { StoredCampaignAnchorV2, StoredCampaignMemberV2 } from "../src/v2/campaign-storage";
 import type { CampaignDefinition, CampaignJoin, CampaignKey, CampaignView } from "../src/v2/campaign-types";
 import type { RoomStateV2 } from "../src/v2/room";
+import { highA, highB, highFinal as final, highTurns, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
 import { acceptTerms } from "./terms";
 
 const H=fixture.active_view.host_id,G=fixture.active_view.guest_id!,R=fixture.active_view.campaign_room_id,I=fixture.active_view.invite_code!;
@@ -41,7 +36,7 @@ const room=()=>env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
 type Stub=ReturnType<typeof room>;
 function value<T>(out:Outcome<T>):T {if(!out.ok)throw new Error(out.code);return out.value;}
 const allocation=()=>({schema_version:1 as const,host_id:H,intent:{creation_schema:2 as const,link:{room_id:R,invite_code:I,host:true,api_version:3},campaign_key:structuredClone(key)}});
-const join=(i=0):CampaignJoin=>({schema_version:2,idempotency_key:"deleting-join-key-"+i.toString().padStart(4,"0"),invite_code:I,campaign_key:structuredClone(key),supported_simulation_versions:[6]});
+const join=(i=0):CampaignJoin=>({schema_version:2,idempotency_key:"deleting-join-key-"+i.toString().padStart(4,"0"),invite_code:I,campaign_key:structuredClone(key),supported_simulation_versions: JOIN_VERSIONS});
 const link=(host=false):RoomLink=>({room_id:R,host,invite_code:host?I:"",api_version:3});
 const state=(ctx:DurableObjectState)=>JSON.parse(ctx.storage.sql.exec<{data:string}>("SELECT data FROM room WHERE id=1").one().data) as RoomStateV2;
 function seedRedo(ctx:DurableObjectState,id=R){ctx.storage.sql.exec("INSERT INTO redo_control VALUES(1,?)",JSON.stringify({request_id:TOKEN,status:"pending",source:{room_id:id,revision:1,branch:0,stage_index:0,a_hash:TOKEN,first_player_id:H,second_player_id:G}}));}
@@ -52,8 +47,8 @@ async function player(owner=G,host=false){const p=env.PLAYERS.get(env.PLAYERS.ne
 const noChildren:CampaignDeletionChildren={erase:async()=>{throw new Error("unexpected_child");}};
 async function branch(phase:"prepared"|"published",metadata=false,named=false){
   const targetInvite="EF".repeat(10),targetId=(await digest("v2:"+targetInvite)).slice(0,22),root=named?env.ROOMS_V2.getByName(R):room(),child=named?env.ROOMS_V2.getByName(targetId):room(),childId=child.id.toString();
-  value(await root.initialize(R,H,I,definition.chapters[0]));let s=value(await root.join(G,I,[6]));
-  for(const [owner,recording,checkpoint] of [[H,highA,null],[G,highB,middle],[G,lowA,null],[H,lowB,final]] as const)s=value(await root.commit(owner,{base_revision:s.revision,branch:s.branch,idempotency_key:crypto.randomUUID(),recording,...(checkpoint?{checkpoint}:{})})).room;
+  value(await root.initialize(R,H,I,definition.chapters[0]));let s=value(await root.join(G,I,JOIN_VERSIONS));
+  for(const [owner,recording,checkpoint] of highTurns(H, G))s=value(await root.commit(owner,{base_revision:s.revision,branch:s.branch,idempotency_key:crypto.randomUUID(),recording,...(checkpoint?{checkpoint}:{})})).room;
   if(metadata){
     const bytes=new Uint8Array(encode({data:new Uint8Array(8*8*4).fill(127),width:8,height:8},45).data),sha256=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(v=>v.toString(16).padStart(2,"0")).join("");
     await acceptTerms(H);value(await root.updatePhoto(H,"t0-0-a",{idempotency_key:crypto.randomUUID(),recording_hash:highA.recording_hash,expected_photo_revision:0,expected_photo_hash:null,jpeg_base64:btoa(String.fromCharCode(...bytes)),sha256}));

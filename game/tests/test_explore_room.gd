@@ -92,7 +92,7 @@ func _items(friend: bool) -> Array[Dictionary]:
 	for item: Dictionary in Catalog.all():
 		var earned := item.duplicate(true)
 		earned.solo = true
-		earned.friend = friend and item.friend_available
+		earned.friend = friend
 		all.append(earned)
 	return all
 

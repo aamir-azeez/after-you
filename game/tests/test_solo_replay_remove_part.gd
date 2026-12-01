@@ -9,6 +9,7 @@ const Storage = preload("res://services/local_save.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Solo = preload("res://services/solo_replay_collection.gd")
 const Index = preload("res://services/solo_replay_index.gd")
 const Visibility = preload("res://services/solo_replay_visibility.gd")
@@ -143,15 +144,17 @@ func _parts(app: Node) -> int:
 
 ## One completed two-stage Relay journal; every other chapter is missing.
 func _seed() -> Dictionary:
-	var paths := {"sleeping-lighthouse@1": directory + "/lighthouse.json"}
+	var paths := {}
 	for chapter: String in Registry.keys(): paths[chapter] = directory + "/" + chapter.validate_filename() + ".json"
 	var level := Registry.definition(Registry.RELAY)
 	var validator := Journey.new(str(paths[Registry.RELAY]), null, Registry.RELAY)
 	var complete := {}
 	for rules: Variant in Registry.supported_rules(Registry.RELAY):
 		var pairs: Array = []
-		for stage: Dictionary in level.stages:
-			pairs.append({"a": _fixture("v2/" + str(stage.id) + "-a"), "b": _fixture("v2/" + str(stage.id) + "-b")})
+		for recorded: Dictionary in ChapterChain.read(Registry.RELAY).pairs:
+			var pair := {"a": recorded.a, "b": recorded.b}
+			if recorded.turns.size() > 2: pair["passes"] = recorded.turns.slice(1, recorded.turns.size() - 1)
+			pairs.append(pair)
 		var state := {"schema_version": level.schema_version, "simulation_version": int(rules), "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "pairs": pairs, "a": {}, "draft": {}}
 		if validator._validate_state(state).get("valid", false):
 			complete = state
@@ -191,10 +194,6 @@ func _has_text(node: Node, fragment: String) -> bool:
 
 func _frames(count: int) -> void:
 	for frame in range(count): await process_frame
-
-func _fixture(name: String) -> Dictionary:
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + name + ".json"))
-	return value if value is Dictionary else {}
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1

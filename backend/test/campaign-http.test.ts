@@ -15,19 +15,8 @@ import { campaignContinueKey } from "../src/v2/campaign-protocol";
 import { campaignAdmissionHash } from "../src/v2/campaign-admission-intent";
 import type { CampaignDefinition, CampaignKey, CampaignView, CampaignJoin } from "../src/v2/campaign-types";
 import type { CampaignRoomContext } from "../src/v2/campaign-room-access";
+import { highFinal as final, homeFinal, highTurns, rollingTurns, JOIN_VERSIONS } from "./campaign-chains";
 import fixture from "./fixtures/campaign-control-v2.json";
-import highA from "./fixtures/published-runs/cooperative/upper-path-a.json";
-import highB from "./fixtures/published-runs/cooperative/upper-path-b.json";
-import middle from "./fixtures/published-runs/cooperative/upper-path-checkpoint.json";
-import lowA from "./fixtures/published-runs/cooperative/down-and-around-a.json";
-import lowB from "./fixtures/published-runs/cooperative/down-and-around-b.json";
-import final from "./fixtures/published-runs/cooperative/high-and-low-final-checkpoint.json";
-import rollingA from "./fixtures/published-runs/cooperative/weight-of-a-friend-a.json";
-import rollingB from "./fixtures/published-runs/cooperative/weight-of-a-friend-b.json";
-import rollingMiddle from "./fixtures/published-runs/cooperative/weight-of-a-friend-checkpoint.json";
-import homeA from "./fixtures/published-runs/cooperative/bring-it-home-a.json";
-import homeB from "./fixtures/published-runs/cooperative/bring-it-home-b.json";
-import homeFinal from "./fixtures/published-runs/cooperative/rolling-home-final-checkpoint.json";
 
 // Test-only finite registry substitution. Public bodies/env cannot register
 // definitions; real Room bindings receive only the route's immutable definition.
@@ -58,7 +47,7 @@ const root = () => env.ROOMS_V2.getByName(R);
 const context = (): CampaignRoomContext => ({ schema_version: 2, room_id: R, device_hash: hash });
 const create = () => ({ schema_version: 1 as const, idempotency_key: "campaign-http-create-0001", campaign_key: key });
 const join = (id = "campaign-http-join-0001", invite = I): CampaignJoin => ({ schema_version: 2, idempotency_key: id,
-  invite_code: invite, campaign_key: key, supported_simulation_versions: [6] });
+  invite_code: invite, campaign_key: key, supported_simulation_versions: JOIN_VERSIONS });
 async function call(path: string, method = "GET", body?: unknown, owner = H, overrides: Record<string, unknown> = {}, marked = true, token = T) {
   const { CONFIG: _, ...base } = env as Env & { CONFIG?: string }; // configure() writes CONFIG onto the shared env
   const configured: Env = withConfig({ ...base, ...flags, ...overrides });
@@ -77,7 +66,7 @@ async function made() { const r = await call("/v2/campaigns", "POST", create());
 async function paired() { await made(); const r = await call("/v2/campaigns/join", "POST", join(), G); expect(r.status).toBe(200); return r.json<{ campaign: CampaignView }>(); }
 async function complete(campaignKey = key) {
   let s = unwrap(await root().snapshot(H, context()));
-  for (const [owner, recording, checkpoint] of [[H, highA, null], [G, highB, middle], [G, lowA, null], [H, lowB, final]] as const) {
+  for (const [owner, recording, checkpoint] of highTurns(H, G)) {
     s = unwrap(await root().commit(owner, { base_revision: s.revision, branch: s.branch, idempotency_key: crypto.randomUUID(), recording,
       ...(checkpoint ? { checkpoint } : {}) }, context())).room;
   }
@@ -256,7 +245,7 @@ describe("fixed campaign HTTP admission and control", () => {
     const firstView = (await first.json<{ campaign: CampaignView }>()).campaign, firstToken = firstView.chapters[0].completion!.transition_id;
     const childId = firstView.chapters[1].room_id!, child = env.ROOMS_V2.getByName(childId), c = { ...context(), room_id: childId };
     let s = unwrap(await child.snapshot(H, c));
-    for (const [owner, recording, checkpoint] of [[H, rollingA, null], [G, rollingB, rollingMiddle], [G, homeA, null], [H, homeB, homeFinal]] as const) {
+    for (const [owner, recording, checkpoint] of rollingTurns(H, G)) {
       s = unwrap(await child.commit(owner, { base_revision: s.revision, branch: s.branch, idempotency_key: crypto.randomUUID(), recording,
         ...(checkpoint ? { checkpoint } : {}) }, c)).room;
     }

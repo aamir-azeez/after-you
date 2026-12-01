@@ -2,21 +2,17 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { DEFINITION_HASH, RELAY } from "../src/v2/protocol";
+import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
+import { withConfig } from "./config";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import firstA from "../../game/tests/fixtures/v2/relay-a.json";
-import firstB from "../../game/tests/fixtures/v2/relay-b.json";
-import secondA from "../../game/tests/fixtures/v2/garden-a.json";
-import secondB from "../../game/tests/fixtures/v2/garden-b.json";
-import middle from "../../game/tests/fixtures/v2/relay-checkpoint.json";
-import final from "../../game/tests/fixtures/v2/final-checkpoint.json";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Inbox = { schema_version: 1; rooms: { room_id: string; status: string; api_version: number }[] };
 const key = () => crypto.randomUUID();
 let address = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = { ...env };
+  const configured: Env = withConfig({ ...env });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100." + ++address, ...headers,
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
@@ -25,12 +21,12 @@ async function call(path: string, method = "GET", account?: Account, body?: unkn
 }
 async function create(): Promise<Account> { const result = await call("/v1/identity", "POST", undefined, {}); expect(result.status).toBe(201); return result.json<Account>(); }
 async function newRoom(host: Account): Promise<RoomSnapshotV2> {
-  const result = await call("/v2/rooms", "POST", host, { idempotency_key: key(), level_id: RELAY.id, level_version: 2, definition_hash: DEFINITION_HASH });
+  const result = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY });
   expect(result.status).toBe(200); return result.json<RoomSnapshotV2>();
 }
 async function pair() {
   const host = await create(), guest = await create(), room = await newRoom(host);
-  const result = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code }); expect(result.status).toBe(200);
+  const result = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(result.status).toBe(200);
   return { host, guest, room: await result.json<RoomSnapshotV2>() };
 }
 async function submit(room: RoomSnapshotV2, account: Account, recording: unknown, checkpoint?: unknown): Promise<MutationV2> {
@@ -40,10 +36,12 @@ async function submit(room: RoomSnapshotV2, account: Account, recording: unknown
 }
 async function completed() {
   const { host, guest, room } = await pair();
-  const a = await submit(room, host, firstA);
-  const b = await submit(a.room, guest, firstB, middle);
-  const c = await submit(b.room, guest, secondA);
-  const d = await submit(c.room, host, secondB, final);
+  let state = room;
+  for (const stage of RELAY_STAGES) {
+    state = (await submit(state, stage.a.player_slot === "p0" ? host : guest, stage.a)).room;
+    state = (await submit(state, stage.b.player_slot === "p0" ? host : guest, stage.b, stage.checkpoint)).room;
+  }
+  const d = { room: state };
   expect(d.room.active_role).toBe("complete");
   return { host, guest, room: d.room };
 }

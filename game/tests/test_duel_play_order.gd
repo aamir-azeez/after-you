@@ -7,7 +7,7 @@ extends "res://tests/test_relay_online.gd"
 const DuelsClient = preload("res://services/duels_client.gd")
 const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const DUEL := "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
-const BOARD := "relay-isles@2"
+const BOARD := "relay-isles@3"
 const INVITE := "A1A1A1A1A1A1A1A1A1A1"
 
 ## The pair's room as the duel holds it ({} before anyone made it), and how
@@ -54,8 +54,6 @@ func _snapshot(api: FakeApi, owner: String) -> Dictionary:
 	return value
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	_index_keeps_duel_create()
 	for each: String in ["ghost", "friend"]:
 		kind = each
@@ -75,7 +73,7 @@ func _run() -> void:
 func _index_keeps_duel_create() -> void:
 	var identity := Identity.new()
 	var session := Session.new(_api(), identity.get_value, MemoryStore.new())
-	var body := {"idempotency_key": "k".repeat(36), "level_id": "relay-isles", "level_version": 2, "definition_hash": Canonical.digest(level), "duel": {"duel_id": DUEL, "board": BOARD}}
+	var body := {"idempotency_key": "k".repeat(36), "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "duel": {"duel_id": DUEL, "board": BOARD}}
 	var index := {"schema_version": 2, "owner_player_id": HOST, "room_ids": [], "standalone_ids": [], "last_room": "", "pending": {"path": "/v2/rooms", "body": body, "request_hash": Canonical.digest({"path": "/v2/rooms", "body": body})}}
 	session._ready()
 	_check(session._valid_index(index), "a saved duel room create is a valid pending request")

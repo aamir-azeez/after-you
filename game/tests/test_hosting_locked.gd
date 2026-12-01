@@ -5,6 +5,8 @@ extends SceneTree
 ## build a player who owns Full Journey without a code is told a tester code is
 ## what hosting needs, and the card or host button opens the Tester code screen.
 
+const Driver = preload("res://tests/world_picker_driver.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Main = preload("res://tests/unlocked_main.gd")
 const Purchases = preload("res://services/purchases.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -204,12 +206,12 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 		if hub == null: continue
 		hub.open_chapter_picker()
 		await process_frame
-		var card: Control = hub._picker.card_for(premium)
-		var access := card.find_child("ChapterAccess", true, false) as Label if card != null else null
-		var open := card.find_child("ChapterOpen", true, false) as Button if card != null else null
+		var card: Control = hub._picker.row_for(premium)
+		var open := Driver.button(hub._picker, premium) if card != null else null
+		var access := card.find_child("Caption", true, false) as Label if card != null else null
 		if hint:
-			_check(access != null and access.text == PlayerCopy.HOSTING_NEEDS_TESTER_CODE and access.autowrap_mode != TextServer.AUTOWRAP_OFF and access.get_theme_color("font_color") == hub._picker.GOLD, "The paid card says hosting needs a tester code, wrapped in the locked gold")
-			_check(open != null and open.locked and PlayerCopy.HOSTING_NEEDS_TESTER_CODE in str(open.accessibility_name), "The card stays locked and its button names the reason")
+			_check(access != null and access.text.begins_with(PlayerCopy.HOSTING_NEEDS_TESTER_CODE) and access.autowrap_mode != TextServer.AUTOWRAP_OFF and access.get_theme_color("font_color") == ChapterArt.GOLD, "The paid card says hosting needs a tester code, wrapped in the locked gold")
+			_check(open != null and card.find_child("RowLock", true, false) != null and PlayerCopy.HOSTING_NEEDS_TESTER_CODE in str(open.accessibility_name), "The card stays locked and its button names the reason")
 			# Host button with the paid chapter selected: the note and a Tester code button.
 			hub._selected_key = premium
 			hub._update_hero()
@@ -226,14 +228,14 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 			await process_frame
 			hub.open_chapter_picker()
 			await process_frame
-			open = hub._picker.card_for(premium).find_child("ChapterOpen", true, false) as Button
+			open = Driver.button(hub._picker, premium)
 			open.pressed.emit()
 			await process_frame
 			_check(scene.mode == "tester_access" and not is_instance_valid(scene.room_hub_flow.screen), "Tapping the card goes straight to the Tester code screen")
 			await process_frame
 		else:
-			_check(access != null and access.text == "Full Journey", "The paid card keeps its Full Journey marker: " + label)
-			_check(open != null and open.locked == (not open_to_host), "The card lock is unchanged: " + label)
+			_check(access != null and access.text.begins_with("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
+			_check(open != null and (card.find_child("RowLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
 			hub._selected_key = premium
 			hub._update_hero()
 			var note := hub.find_child("HostLockNote", true, false) as Label
@@ -274,10 +276,10 @@ func _chain(scene: App, store: FakeStore) -> void:
 	_check(hub.selected_key() == chain[0], "A remembered chapter that is not open falls back to First Steps")
 	hub.open_chapter_picker()
 	await process_frame
-	var card: Control = hub._picker.card_for(chain[1])
-	var open := card.find_child("ChapterOpen", true, false) as Button
-	var access := card.find_child("ChapterAccess", true, false) as Label
-	_check(open.locked and access.text == entries[chain[1]].note and access.get_theme_color("font_color") == hub._picker.GOLD, "The host picker's card shows the lock and the reason")
+	var open := Driver.button(hub._picker, chain[1])
+	var card: Control = hub._picker.row_for(chain[1])
+	var access := card.find_child("Caption", true, false) as Label
+	_check(card.find_child("RowLock", true, false) != null and access.text.begins_with(str(entries[chain[1]].note)) and access.get_theme_color("font_color") == ChapterArt.GOLD, "The host picker's card shows the lock and the reason")
 	open.pressed.emit()
 	await process_frame
 	_check(hub.selected_key() == chain[0] and not hub._picker_page.visible and hub._message == reason, "Choosing it keeps First Steps and the hub says why")
@@ -299,7 +301,7 @@ func _chain(scene: App, store: FakeStore) -> void:
 	store.entitled = true
 	scene.store_flow._show_full_journey_unlocked()
 	await process_frame
-	var lighthouse := Registry.LIGHTHOUSE_V2
+	var lighthouse := Registry.LIGHTHOUSE
 	var line := PlayerCopy.FULL_JOURNEY_NOT_REACHED % [Unlocks.title(Unlocks.opens_after(lighthouse)), Unlocks.title(lighthouse)]
 	_check(_text_in(scene, line) and _button(scene, "Enter the Lighthouse") == null, "Full Journey unlocked says which chapter leads to the Lighthouse")
 	var go := _button(scene, PlayerCopy.FULL_JOURNEY_TO_CHAPTERS)

@@ -3,8 +3,6 @@ const Exploration = preload("res://presentation/camera_exploration.gd")
 const World = preload("res://presentation/island_world.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Lighthouse = preload("res://presentation/lighthouse_world.gd")
-const LighthouseCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 var checks := 0
 var failures := 0
@@ -158,8 +156,7 @@ func _test_worlds() -> void:
 		[World, HomeLayout.LEVEL],
 		[Registry.world_script(Registry.FIRST_STEPS), Registry.definition(Registry.FIRST_STEPS)],
 		[Registry.world_script(Registry.RELAY), Registry.definition(Registry.RELAY)],
-		[Lighthouse, LighthouseCatalog.definition()],
-		[Lighthouse, LighthouseCatalog.definition("a-welcome-left-on")]
+		[Registry.world_script(Registry.LIGHTHOUSE), Registry.definition(Registry.LIGHTHOUSE)]
 	]
 	for entry: Array in cases:
 		var viewport := SubViewport.new()

@@ -59,7 +59,7 @@ func _real_earned() -> Array[Dictionary]:
 func _keepsake_codes() -> void:
 	var store := _store("codes")
 	var real := _real_earned()
-	var real_hard := {"first-steps@1": {"solo": true, "together": false}}
+	var real_hard := {"first-steps@2": {"solo": true, "together": false}}
 	check(store.earned(real) == real and store.hard(real_hard) == real_hard, "With no switch the real marks show")
 	var before: int = store.generation
 	check(store.apply("grant_keepsakes") == {"ok": true, "state": "all"}, "The grant code shows every keepsake")

@@ -65,7 +65,7 @@ func _body() -> void:
 
 ## Real Turn of the Tide stones: collected from the laid decks, lifting between two of them.
 func _tide() -> void:
-	var level := JourneyCatalog.definition("turn-of-the-tide@1")
+	var level := JourneyCatalog.definition("turn-of-the-tide@3")
 	var checkpoint := JourneyCatalog.initial_checkpoint(level)
 	var world: Node3D = World.new()
 	root.add_child(world)
