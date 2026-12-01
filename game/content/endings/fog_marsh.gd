@@ -15,7 +15,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const MODEL := "res://assets/models/marsh_rocket.glb"
 const STAMP := "res://assets/models/marsh_stamp.glb"
 ## Weathered and marsh-built: the post office's boards and the marsh's greens, the paint gone dull and mossy.
-const COLORS := {"hull": "e3ddcb", "nose": "b8564a", "teal": "78b3a2", "gold": "c79a52", "glass": "a8dce8", "inside": "3b2e26",
+const COLORS := {"hull": "d6cfb8", "nose": "a8493f", "teal": "6a9f90", "gold": "c79a52", "glass": "a8dce8", "inside": "3b2e26",
 	"nozzle": "7a5a46", "door": "a07a4c", "beacon": "ffe29a", "pad": "8a7352", "pad_dark": "574736", "ring": "e8c47a", "reed": "7f9f5d", "moss": "6f8f4e"}
 const STAMP_COLORS := {"wood": "b98f5a", "handle": "6b5038", "rubber": "c0504d", "ink": "c0504d"}
 ## The marsh's own fog colour (kit/fog_cover.gd lit_tint), for the fog over the rocket.
@@ -109,10 +109,10 @@ const DATA := {
 		{"do": "prop", "id": "mark", "scale": 0.7, "time": 0.3},
 		{"do": "wait", "time": 0.3},
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
-		{"do": "walk", "wait": false, "hops": {"every": 0.55, "time": 0.32}, "legs": {
+		{"do": "walk", "wait": false, "hops": {"every": 0.5, "time": 0.32, "lift": 0.16}, "legs": {
 			"carrier": {"via": [[2.4, 0.0, -1.4], [3.2, 0.0, -2.6], [4.2, -0.3, -2.6], [5.6, -0.3, -2.3]], "to": [RX, -0.3, -2.3]}}},
 		{"do": "wait", "time": 0.7},
-		{"do": "walk", "wait": false, "hops": {"every": 0.55, "time": 0.32}, "legs": {
+		{"do": "walk", "wait": false, "hops": {"every": 0.5, "time": 0.32, "lift": 0.16}, "legs": {
 			"other": {"via": [[2.4, 0.0, -1.4], [3.2, 0.0, -2.6], [4.2, -0.3, -2.6], [5.6, -0.3, -2.3]], "to": [RX - 0.9, -0.3, -2.3]}}},
 		{"do": "wait", "time": 3.0},
 		# A happy beat at the foot of the steps, then the hatch swings open.
@@ -126,12 +126,12 @@ const DATA := {
 		{"do": "prop", "id": "door", "spin": -133.0},
 		{"do": "wait", "time": 0.9},
 		{"do": "prop", "id": "door", "spin": 0.0},
-		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28}, "legs": {"carrier": {"via": [[RX, -0.08, -2.8], [RX, 0.14, -3.25]], "to": [RX, 0.36, -3.6]}}},
-		{"do": "wait", "time": 0.7},
+		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28, "lift": 0.1}, "legs": {"carrier": {"via": [[RX, -0.08, -2.8], [RX, 0.14, -3.25]], "to": [RX, 0.36, -3.5]}}},
+		{"do": "wait", "time": 0.55},
 		{"do": "pose", "who": "carrier", "hidden": true},
 		{"do": "prop", "id": "pipsport", "show": false},
 		{"do": "prop", "id": "mark", "show": false},
-		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28}, "legs": {"other": {"via": [[RX, -0.3, -2.3], [RX, -0.08, -2.8], [RX, 0.14, -3.25]], "to": [RX, 0.36, -3.6]}}},
+		{"do": "walk", "wait": false, "hops": {"every": 0.4, "time": 0.28, "lift": 0.1}, "legs": {"other": {"via": [[RX, -0.3, -2.3], [RX, -0.08, -2.8], [RX, 0.14, -3.25]], "to": [RX, 0.36, -3.5]}}},
 		{"do": "wait", "time": 1.2},
 		{"do": "pose", "who": "other", "hidden": true},
 		{"do": "wait", "time": 0.5},
@@ -144,26 +144,26 @@ const DATA := {
 		{"do": "wait", "time": 0.4},
 		{"do": "camera", "at": [RX, 3.2, -5.2], "size": 10.0, "time": 1.4},
 		{"do": "sound", "cue": "ending_ignite"},
-		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.045, "rate": 15.0, "for": 3.8}},
-		{"do": "shake", "amount": 0.5, "for": 0.9},
+		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.08, "rate": 15.0, "for": 3.8}},
+		{"do": "shake", "amount": 1.2, "for": 0.9},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.5, "scale": 0.6, "time": 0.9, "ease": "out"},
 		{"do": "wait", "time": 0.9},
-		{"do": "shake", "amount": 0.9, "for": 0.9},
+		{"do": "shake", "amount": 2.0, "for": 0.9},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.8, "scale": 0.9, "time": 0.9, "ease": "out"},
 		{"do": "prop", "id": "flame_out", "alpha": 0.5, "scale": 0.5, "time": 0.9},
 		{"do": "prop", "id": "flame_mid", "alpha": 0.6, "scale": 0.5, "time": 0.9},
 		{"do": "wait", "time": 0.9},
-		{"do": "shake", "amount": 1.5, "for": 0.9},
+		{"do": "shake", "amount": 3.0, "for": 0.9},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.95, "scale": 1.2, "time": 0.9},
 		{"do": "prop", "id": "flame_out", "alpha": 0.85, "scale": 0.9, "time": 0.9},
 		{"do": "prop", "id": "flame_mid", "alpha": 0.95, "scale": 0.9, "time": 0.9},
 		{"do": "prop", "id": "flame_core", "alpha": 1.0, "scale": 0.9, "time": 0.9},
 		{"do": "wait", "time": 0.9},
-		{"do": "shake", "amount": 2.2, "for": 0.9},
+		{"do": "shake", "amount": 3.6, "for": 0.9},
 		{"do": "wait", "time": 0.9},
 		# Liftoff: the shake peaks, then eases away as it climbs out of the view.
 		{"do": "sound", "cue": "ending_liftoff"},
-		{"do": "shake", "amount": 3.0, "for": 1.5},
+		{"do": "shake", "amount": 4.0, "for": 1.5},
 		{"do": "prop", "id": "rocket", "to": [RX, 30.0, -5.2], "time": 4.0, "ease": "in"},
 		{"do": "prop", "id": "flame_out", "scale": 1.2, "time": 1.0},
 		{"do": "prop", "id": "fog_base", "alpha": 0.0, "scale": 2.0, "time": 1.8},

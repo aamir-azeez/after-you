@@ -68,8 +68,8 @@ extends RefCounted
 ##              second (WALK_SPEED), "wait": true}: each named pip walks its
 ##              points in turn from wherever it stands (so a scene flows on from
 ##              where the player left the pips; never a move that crosses a world
-##              in a second). "hops": {"every": seconds, "time": seconds} makes the
-##              pip hop as it goes, a hop each `every` (a bouncy walk). The cursor
+##              in a second). "hops": {"every": seconds, "time": seconds, "lift": metres} makes
+##              the pip hop as it goes, a hop each `every` (a bouncy walk). The cursor
 ##              moves on by the longest leg unless "wait" is false.
 ##     caption: {"text": a PlayerCopy line, "for"}
 ## Times are seconds. "ease" is "inout" (default), "in", "out", "linear",
@@ -297,18 +297,20 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					var points: Array = []
 					for via: Variant in step.legs[role].get("via", []): points.append(origin + _point(via))
 					points.append(origin + _point(step.legs[role].to))
+					var hops: Dictionary = step.get("hops", {})
+					var every := maxf(float(hops.get("every", 0.5)), 0.1)
 					for point: Vector3 in points:
 						var span := maxf(Vector2(point.x - here.x, point.z - here.z).length() / speed, 0.01)
-						_append(actor.moves, {"at": cursor + clock, "time": span, "ease": "linear", "arc": 0.0, "to": point, "carried": false}, here)
+						# A hopping walk is a run of little arcs, one a hop, each with its hop animation.
+						var pieces := maxi(1, roundi(span / every)) if not hops.is_empty() else 1
+						for piece in range(pieces):
+							var from_at := here.lerp(point, float(piece) / pieces)
+							var to_at := here.lerp(point, float(piece + 1) / pieces)
+							var begin := cursor + clock + span * float(piece) / pieces
+							_append(actor.moves, {"at": begin, "time": span / pieces, "ease": "linear", "arc": float(hops.get("lift", 0.0)), "to": to_at, "carried": false}, from_at)
+							if not hops.is_empty() and span / pieces > 0.15: compiled.events.append({"at": begin, "kind": "hop", "who": role, "time": minf(float(hops.get("time", 0.3)), span / pieces)})
 						here = point
 						clock += span
-					var hops: Dictionary = step.get("hops", {})
-					if not hops.is_empty():
-						var every := maxf(float(hops.get("every", 0.5)), 0.1)
-						var step_at := every
-						while step_at < clock - 0.15:
-							compiled.events.append({"at": cursor + step_at, "kind": "hop", "who": role, "time": float(hops.get("time", 0.3))})
-							step_at += every
 					longest = maxf(longest, clock)
 				ends = maxf(ends, cursor + longest)
 				if bool(step.get("wait", true)): cursor += longest
