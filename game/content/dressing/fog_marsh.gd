@@ -1,7 +1,7 @@
 extends RefCounted
 ## Fog Marsh: boardwalks over a still, reedy marsh under thick blue-green fog
 ## (the look's cover, kit/fog_cover.gd) that opens for good wherever the pips
-## have walked and round every lantern lit. Old landmarks stand half seen out
+## have walked and round every lantern while it is lit. Old landmarks stand half seen out
 ## of it: a leaning windmill, huts on stilts, sunken boats, dead trees and reed
 ## beds, with the pipsport bobbing among reeds. Mud on the bed, fireflies in
 ## the air, and the post office keeps its stamp desk by the door. Odd mossy pipes

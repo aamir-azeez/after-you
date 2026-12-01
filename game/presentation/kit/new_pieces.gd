@@ -148,7 +148,7 @@ func build(lantern_spots: Dictionary) -> void:
 	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), spots, lanterns, _world.terrain)
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
-## the fog cleared round lit lanterns.
+## the fog cleared round lit lanterns (and let back round the ones put out).
 func present(state: Dictionary, immediate: bool) -> void:
 	var routes: Dictionary = state.get("bridges", {})
 	for entry: Dictionary in _platforms:
@@ -178,6 +178,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 			if str(player.get("surface_id", "")) == id or (at.distance_to(ladder.foot) < FOOT_REACH and height < float(ladder.low) + 0.2): hung = true
 		ladder.piece.set_pulled(not hung, immediate)
 	if fog != null: fog.present(state.get("levers", {}))
+	if cover != null: cover.present(state.get("levers", {}))
 	var beats: Dictionary = state.get("swings", {})
 	for id: String in _swings:
 		if beats.has(id): _swings[id].set_beat(beats[id], immediate)
