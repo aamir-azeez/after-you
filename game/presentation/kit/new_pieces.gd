@@ -248,6 +248,11 @@ func drift(seconds: float) -> void:
 	if fog != null: fog.drift(seconds)
 	if cover != null: cover.drift(seconds)
 
+## All the fog faded by `share` (0 whole, 1 gone): an ending clearing the air.
+func set_fog_clear(share: float) -> void:
+	if fog != null: fog.set_clear(share)
+	if cover != null: cover.set_clear(share)
+
 ## The cover's clear pocket round the played pip's spirit (global m), each frame.
 func follow(at: Vector3) -> void:
 	if cover != null: cover.follow(at)
