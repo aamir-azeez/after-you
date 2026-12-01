@@ -108,22 +108,18 @@ func base_time() -> float:
 func upgrade_time(_beat: String) -> float:
 	return 0.6
 
-## The pip's walk out along the planks and back to the grass, each piece
-## [callable, seconds, hop].
-static func walk(from: Vector3) -> Array:
-	return [[func(t: float) -> Vector3: return from.lerp(FOOT, t), 0.2, false], [Anim.hop_leg(FOOT, ON_DECK, 0.12), 0.3, true],
-		[func(t: float) -> Vector3: return ON_DECK.lerp(OUT, t), 0.75, false], [func(_t: float) -> Vector3: return OUT, 1.05, false],
-		[func(t: float) -> Vector3: return OUT.lerp(ON_DECK, t), 0.7, false], [Anim.hop_leg(ON_DECK, FOOT, 0.12), 0.3, true]]
-
 func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) -> void:
 	var sounds: Dictionary = state.get("sounds", {})
 	match beat:
 		"base":
-			var t := 0.0
-			for leg: Array in walk(anim.rider_from):
-				anim.carry(leg[0], t, leg[1])
-				if leg[2]: anim.rider_call(&"play_hop", [leg[1], Anim.HOP_CONTACT], t)
-				t += float(leg[1])
+			# The pip steps out along the planks, waits at the end and steps back.
+			var t: float = anim.walk_to(anim.rider_from, FOOT, 0.0, 0.2)
+			t = anim.hop_steps([FOOT, ON_DECK], t, 0.3, 0.12)
+			t = anim.walk_to(ON_DECK, OUT, t, 0.75)
+			t = anim.walk_to(OUT, ON_DECK, t + 1.05, 0.7)
+			anim.hop_steps([ON_DECK, FOOT], t, 0.3, 0.12)
+			# The pip stays put at the end of the planks while the lantern lights.
+			anim.carry(func(_t: float) -> Vector3: return OUT, 1.25, 1.05)
 			# The lantern lights as the pip nears the end, and its light glows round it.
 			anim.set_at(parts.glass, "material_override", P.glow(P.LAMP, 2.4), 1.0)
 			var glow: MeshInstance3D = anim.spawn(anim.fx, SoftMist.cluster([[Vector3.ZERO, Vector2(1.3, 1.3), "front"]]), SoftMist.look(Color(1.0, 0.85, 0.5, 0.55), false, true), LAMP)

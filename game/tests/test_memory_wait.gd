@@ -100,7 +100,7 @@ class Preview extends "res://relay_preview.gd":
 		var card := VBoxContainer.new()
 		cards.append(card)
 		return card
-	func _action_button(action_id: String, callback: Callable) -> Button:
+	func _action_button(action_id: String, callback: Callable, _primary: Variant = null) -> Button:
 		var button := Button.new()
 		button.name = action_id
 		actions[action_id] = callback

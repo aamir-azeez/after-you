@@ -20,7 +20,7 @@ extends SceneTree
 ## - The stage's last turn (its cap) over with the stage unfinished: Solo and
 ##   a room end it on the turn ending card (turn_endings.gd), never a dead
 ##   end; on the first level of each suite the screen's card offers Try again,
-##   Redo last turn and Start over, and each works.
+##   Play last turn again and Start over, and each works.
 ## - Reactions: a friend's reaction shows when their turn reaches its tick,
 ##   while the next turn watches it (at 1x and Fast-forward), beside the live
 ##   turn after the hand-off, and in the stage's replay.

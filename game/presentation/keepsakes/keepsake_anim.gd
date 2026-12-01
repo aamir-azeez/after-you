@@ -184,6 +184,20 @@ func hop_steps(points: Array, at: float, time: float, height: float, mover: Node
 		t += time
 	return t
 
+## How far one step of a walk goes, how high it lifts, and the quickest a step may be.
+const STRIDE := 0.3
+const STEP_HEIGHT := 0.05
+const STEP_TIME := 0.12
+
+## Walks the pip (or a `mover`) from `from` to `to` over `time` seconds as
+## small hops, a stride each, so it steps (and the footstep falls) instead of
+## sliding. Returns when it lands.
+func walk_to(from: Vector3, to: Vector3, at: float, time: float, mover: Node3D = null, lift: Vector3 = Vector3.ZERO) -> float:
+	var count := clampi(roundi(from.distance_to(to) / STRIDE), 1, maxi(1, int(time / STEP_TIME)))
+	var points: Array = []
+	for index in range(count + 1): points.append(from.lerp(to, float(index) / count))
+	return hop_steps(points, at, time / count, STEP_HEIGHT, mover, lift)
+
 ## From `from`, sits onto the top of `points` over `sit_time`, slides down them
 ## over `time` leaning into the curve by `lean` radians at its middle, and hops
 ## off their end onto `landing` over `lip_time`, settling with a bounce.
