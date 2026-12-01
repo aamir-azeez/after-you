@@ -11,6 +11,10 @@ const Index = preload("res://content/chapters/index.gd")
 const NO_BEDS := []
 
 const BRIDGE := preload("res://assets/audio/bridge.wav")
+const BRIDGE_TAUT := preload("res://assets/audio/bridge-taut.wav")
+const BRIDGE_SLACK := preload("res://assets/audio/bridge-slack.wav")
+const BRIDGE_TAUT_WATER := preload("res://assets/audio/bridge-taut-water.wav")
+const BRIDGE_SLACK_WATER := preload("res://assets/audio/bridge-slack-water.wav")
 const READY := preload("res://assets/audio/ready.wav")
 const THROW := preload("res://assets/audio/throw.wav")
 const LAND := preload("res://assets/audio/land.wav")
@@ -68,7 +72,14 @@ const DEFAULT_PRIORITY := 1
 ## small phone speakers still reproduce. A miss never rises above its source
 ## pitch, and a catch never falls below it.
 const CUES := {
-	"bridge_opened": {"clip": BRIDGE, "range": Vector2(0.0, 5.0)},
+	# A crossing pulled taut and let go (BRIDGE_CUES): a rope's creak and a soft
+	# tug, then the same creak easing off and the planks settling. With water
+	# under the crossing the same pair carries a wash on the taut and a light
+	# splash and drip on the slack.
+	"bridge_opened": {"clip": BRIDGE_TAUT, "range": Vector2(0.0, 5.0)},
+	"bridge_closed": {"clip": BRIDGE_SLACK, "range": Vector2(-2.0, 2.0)},
+	"bridge_opened_water": {"clip": BRIDGE_TAUT_WATER, "range": Vector2(0.0, 5.0)},
+	"bridge_closed_water": {"clip": BRIDGE_SLACK_WATER, "range": Vector2(-2.0, 2.0)},
 	"garden_opened": {"clip": READY, "range": Vector2(-3.0, 2.0)},
 	"lift_ready": {"clip": READY, "range": Vector2(-3.0, 2.0)},
 	"seed_thrown": {"clip": THROW, "range": Vector2(-2.0, 4.0), "priority": 2},
@@ -83,15 +94,12 @@ const CUES := {
 	"handoff_offered": {"clip": THROW, "range": Vector2(-2.0, 2.0), "priority": 2},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3},
-	"bridge_closed": {"clip": BRIDGE, "range": Vector2(-5.0, -2.0), "db": -4.0},
 	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0)},
 	"receivers_joined": {"clip": READY, "range": Vector2(5.0, 9.0), "db": -2.0},
 	"waypoint": {"clip": READY, "range": Vector2(-5.0, -1.0), "db": -10.0},
 	"well_plunk": {"clip": WELL_PLUNK, "range": Vector2(-1.0, 1.0)},
 	"water_rise": {"clip": WATER_SURGE, "range": Vector2(0.0, 2.0), "db": -4.0, "priority": 3},
 	"water_fall": {"clip": WATER_SURGE, "range": Vector2(-5.0, -3.0), "db": -5.0, "priority": 3},
-	# A crossing has started to close: the water rises over it before it shuts.
-	"crossing_closing": {"clip": WATER_SURGE, "range": Vector2(2.0, 6.0), "db": -3.0},
 	"spirit_drowned": {"clip": WELL_PLUNK, "range": Vector2(-7.0, -3.0), "priority": 3},
 	# A pip falling away into the sky: a soft, high pop as it puffs out of view.
 	"spirit_fell_away": {"clip": POP, "range": Vector2(3.0, 7.0), "db": -5.0, "priority": 3},
@@ -164,6 +172,15 @@ const LOOK_CUES := {
 	"bolt": ["bolt_shot", "bolt_drawn"],
 	"valve": ["valve_turned", "valve_turned"],
 	"lantern": ["lantern_lit", "lantern_out"],
+}
+
+## A crossing's sound set (the "bridge_sound" slot of content/dressing/
+## prop_styles.gd, picked by content/dressing/piece_styles.gd like any piece's
+## look) -> its cues: [pulled taut, let go]. Every crossing of every level is
+## heard through bridge_cue(), so a new set is one line here.
+const BRIDGE_CUES := {
+	"rope": ["bridge_opened", "bridge_closed"],
+	"water": ["bridge_opened_water", "bridge_closed_water"],
 }
 
 ## A spirit's foot contacts: each spirit alternates the clips; the step's
@@ -285,6 +302,10 @@ static func look_cue(look: String, fallback: String, released: bool = false) -> 
 	if not LOOK_CUES.has(look): return fallback
 	return str(LOOK_CUES[look][1 if released else 0])
 
+## The cue of a crossing of sound set `set` (BRIDGE_CUES); `slack`: let go.
+static func bridge_cue(set: String, slack: bool = false) -> String:
+	return str(BRIDGE_CUES.get(set, BRIDGE_CUES.rope)[1 if slack else 0])
+
 ## True for a name a bed may list: a loop, or a set of calls.
 static func is_bed(name: String) -> bool:
 	return LOOPS.has(name) or CALLS.has(name)
@@ -313,6 +334,9 @@ static func problems() -> Array[String]:
 		if not (LOOPS[key].get("clip") is AudioStreamWAV): found.append("Loop %s has no WAV clip" % key)
 	for key: String in CALLS:
 		found.append_array(call_problems(key, CALLS[key]))
+	for set: String in BRIDGE_CUES:
+		var pair: Variant = BRIDGE_CUES[set]
+		if not (pair is Array and pair.size() == 2 and CUES.has(pair[0]) and CUES.has(pair[1])): found.append("Bridge set %s needs a taut and a slack cue" % set)
 	for kind: String in MOTION:
 		if not LOOPS.has(MOTION[kind].get("loop", "")): found.append("Motion %s names an unknown loop" % kind)
 	for key: String in CALLS:

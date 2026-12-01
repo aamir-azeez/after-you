@@ -102,12 +102,20 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		if event.begins_with("selector:") and controls_known: continue
 		var cue := event
 		if overrides.has(event): cue = overrides[event]
-		elif event.begins_with("bridge_opened:"): cue = "bridge_opened"
-		# Tide rules: a crossing starts to close under rising water; a spirit
-		# caught on one as it shuts; a spirit falling off a stone left high
+		elif event.begins_with("bridge_opened:"):
+			cue = _bridge_cue(chapter, dressing, event.get_slice(":", 1))
+			if seen.has("slack"): seen.slack.erase(event.get_slice(":", 1))
+		# A crossing letting go (it starts to close, or is shut at once) goes
+		# slack, once: its shutting a moment later is the same sound already heard.
+		elif event.begins_with("closing:"):
+			var slacking := event.get_slice(":", 1)
+			if not seen.has("slack"): seen["slack"] = {}
+			seen.slack[slacking] = true
+			_add(out, _bridge_cue(chapter, dressing, slacking, true), Soundscape.event_source(event, role))
+			continue
+		# Tide rules: a spirit caught on a crossing as it shuts; a spirit falling off a stone left high
 		# lands in the water with the well's plunk, and one falling away into
 		# the sky (a chapter with no water) goes in a soft pop.
-		elif event.begins_with("closing:"): cue = "crossing_closing"
 		elif event.begins_with("drowned:"): cue = "spirit_drowned"
 		elif event.begins_with("fell:"): cue = "well_plunk" if not str(chapter.get("water", "")).is_empty() else "spirit_fell_away"
 		# The pieces rules: a carrier on a crossing needing both hands lets its item go, which lands with a thud.
@@ -161,15 +169,32 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		if event is Dictionary: _add(out, "control_locked", "locked:%s:%s|locked" % [str(event.get("id", "")), "a" if str(event.get("slot", "")) == first else "b"])
 	# Crossings the water just covered go under with the water's own sound.
 	if not water_moved:
-		for id: String in closed: _add(out, "bridge_closed", "bridge_opened:%s|bridge_closed" % id)
+		for id: String in closed: _add_slack(out, seen, chapter, dressing, id)
 	# A ramp is a big change (presentation/kit/big_change.gd): seen lowering or
 	# rising, even as the water moves it, it sounds as its crossing opening or
 	# closing, named the same, unless its crossing's own cue already did.
 	for id: String in ramps[0]:
-		if not events.has("bridge_opened:" + id): _add(out, "bridge_opened", Soundscape.event_source("bridge_opened:" + id, role))
+		if not events.has("bridge_opened:" + id): _add(out, _bridge_cue(chapter, dressing, id), Soundscape.event_source("bridge_opened:" + id, role))
 	for id: String in ramps[1]:
-		if water_moved or not closed.has(id): _add(out, "bridge_closed", "bridge_opened:%s|bridge_closed" % id)
+		if water_moved or not closed.has(id): _add_slack(out, seen, chapter, dressing, id)
 	return out
+
+## The taut or slack cue of crossing `id`: its sound set is its "bridge_sound"
+## style (content/dressing/piece_styles.gd, like any piece's look); a level with
+## water under its crossings (a descriptor "water") sounds "water" unless a pin
+## says otherwise. One rule for every crossing and every level.
+static func _bridge_cue(chapter: Dictionary, dressing: Dictionary, id: String, slack: bool = false) -> String:
+	var set := PieceStyles.style("bridge_sound", id, chapter, dressing)
+	if set == "rope" and not str(chapter.get("water", "")).is_empty(): set = "water"
+	return SoundCues.bridge_cue(set, slack)
+
+## A crossing gone slack, unless its closing already sounded it (a crossing
+## shut after its grace is the slack heard when it began to close).
+static func _add_slack(out: Dictionary, seen: Dictionary, chapter: Dictionary, dressing: Dictionary, id: String) -> void:
+	if seen.get("slack", NO_TABLE).has(id):
+		seen.slack.erase(id)
+		return
+	_add(out, _bridge_cue(chapter, dressing, id, true), "bridge_opened:%s|bridge_closed" % id)
 
 static func _add(out: Dictionary, cue: String, source: String) -> void:
 	out.cues.append(cue)

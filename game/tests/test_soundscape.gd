@@ -646,14 +646,14 @@ func _check_long_voice_and_cap() -> void:
 ## each at exactly the pitch and gain its identity gives it, the same in any
 ## fresh soundscape (live, memory, retry or replay).
 const BUSY_TICKS := [
-	[["crossing_closing", "closing:stones-1"], ["crossing_closing", "closing:stones-2"], ["bridge_opened", "bridge_opened:jetty-1"],
-		["bridge_opened", "bridge_opened:jetty-2"], ["valve_turned", "selector:tide"], ["water_rise", "water:tide|water"]],
-	[["crossing_closing", "closing:jetty-1"], ["crossing_closing", "closing:jetty-2"], ["bridge_opened", "bridge_opened:sand-1"],
-		["bridge_opened", "bridge_opened:slipway"], ["bridge_opened", "bridge_opened:wheel-step"], ["valve_turned", "selector:tide"],
+	[["bridge_closed_water", "closing:stones-1"], ["bridge_closed_water", "closing:stones-2"], ["bridge_opened_water", "bridge_opened:jetty-1"],
+		["bridge_opened_water", "bridge_opened:jetty-2"], ["valve_turned", "selector:tide"], ["water_rise", "water:tide|water"]],
+	[["bridge_closed_water", "closing:jetty-1"], ["bridge_closed_water", "closing:jetty-2"], ["bridge_opened_water", "bridge_opened:sand-1"],
+		["bridge_opened_water", "bridge_opened:slipway"], ["bridge_opened_water", "bridge_opened:wheel-step"], ["valve_turned", "selector:tide"],
 		["water_fall", "water:tide|water"]],
-	[["crossing_closing", "closing:sand-1"], ["crossing_closing", "closing:slipway"], ["crossing_closing", "closing:wheel-step"],
-		["crossing_closing", "closing:race-stage"], ["bridge_opened", "bridge_opened:stones-1"], ["bridge_opened", "bridge_opened:stones-2"],
-		["bridge_opened", "bridge_opened:stones-3"], ["bridge_opened", "bridge_opened:bollard-step"], ["valve_turned", "selector:tide"],
+	[["bridge_closed_water", "closing:sand-1"], ["bridge_closed_water", "closing:slipway"], ["bridge_closed_water", "closing:wheel-step"],
+		["bridge_closed_water", "closing:race-stage"], ["bridge_opened_water", "bridge_opened:stones-1"], ["bridge_opened_water", "bridge_opened:stones-2"],
+		["bridge_opened_water", "bridge_opened:stones-3"], ["bridge_opened_water", "bridge_opened:bollard-step"], ["valve_turned", "selector:tide"],
 		["water_rise", "water:tide|water"]],
 ]
 

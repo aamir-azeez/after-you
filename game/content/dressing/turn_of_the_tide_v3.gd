@@ -27,6 +27,7 @@ const DATA := {
 	"goal": "bell",
 	"lift": "plain",
 	"deck": "plank",
+	"bridge_sound": "water",
 	"raft": "logs",
 	"ladder": "rope",
 	"fog": "mist",

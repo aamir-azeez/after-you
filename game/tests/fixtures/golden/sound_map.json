@@ -1,6 +1,9 @@
 {
 	"audible_cues": [
 		"bridge_opened",
+		"bridge_closed",
+		"bridge_opened_water",
+		"bridge_closed_water",
 		"garden_opened",
 		"lift_ready",
 		"seed_thrown",
@@ -13,14 +16,12 @@
 		"switch_set",
 		"handoff_offered",
 		"tower_bell",
-		"bridge_closed",
 		"ball_home",
 		"receivers_joined",
 		"waypoint",
 		"well_plunk",
 		"water_rise",
 		"water_fall",
-		"crossing_closing",
 		"spirit_drowned",
 		"spirit_fell_away",
 		"winch_wound",
@@ -495,7 +496,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -503,7 +504,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -511,7 +512,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -519,7 +520,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -527,7 +528,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -535,7 +536,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -543,7 +544,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -551,7 +552,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -559,7 +560,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -567,7 +568,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -575,7 +576,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -583,7 +584,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -591,7 +592,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -599,7 +600,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -607,7 +608,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -615,7 +616,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -623,7 +624,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -631,7 +632,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -639,7 +640,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -647,7 +648,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -655,7 +656,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -663,7 +664,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -671,7 +672,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -679,7 +680,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -687,7 +688,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -695,7 +696,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -703,7 +704,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -1154,33 +1155,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -1671,7 +1672,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -1679,7 +1680,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -1687,7 +1688,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -1695,7 +1696,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -1703,7 +1704,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -1711,7 +1712,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -1719,7 +1720,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -1727,7 +1728,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -1735,7 +1736,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -1743,7 +1744,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -1751,7 +1752,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -1759,7 +1760,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -1767,7 +1768,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -1775,7 +1776,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -1783,7 +1784,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -1791,7 +1792,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -1799,7 +1800,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -1807,7 +1808,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -1815,7 +1816,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -1823,7 +1824,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -1831,7 +1832,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -1839,7 +1840,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -1847,7 +1848,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -1855,7 +1856,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -1863,7 +1864,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -1871,7 +1872,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -1879,7 +1880,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -2330,33 +2331,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -2847,7 +2848,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -2855,7 +2856,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -2863,7 +2864,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -2871,7 +2872,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -2879,7 +2880,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -2887,7 +2888,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -2895,7 +2896,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -2903,7 +2904,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -2911,7 +2912,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -2919,7 +2920,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -2927,7 +2928,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -2935,7 +2936,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -2943,7 +2944,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -2951,7 +2952,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -2959,7 +2960,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -2967,7 +2968,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -2975,7 +2976,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -2983,7 +2984,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -2991,7 +2992,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -2999,7 +3000,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -3007,7 +3008,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -3015,7 +3016,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -3023,7 +3024,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -3031,7 +3032,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -3039,7 +3040,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -3047,7 +3048,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -3055,7 +3056,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -3506,33 +3507,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -4023,7 +4024,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -4031,7 +4032,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -4039,7 +4040,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -4047,7 +4048,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -4055,7 +4056,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -4063,7 +4064,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -4071,7 +4072,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -4079,7 +4080,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -4087,7 +4088,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -4095,7 +4096,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -4103,7 +4104,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -4111,7 +4112,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -4119,7 +4120,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -4127,7 +4128,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -4135,7 +4136,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -4143,7 +4144,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -4151,7 +4152,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -4159,7 +4160,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -4167,7 +4168,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -4175,7 +4176,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -4183,7 +4184,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -4191,7 +4192,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -4199,7 +4200,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -4207,7 +4208,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -4215,7 +4216,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -4223,7 +4224,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -4231,7 +4232,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -4682,33 +4683,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -5199,7 +5200,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -5207,7 +5208,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -5215,7 +5216,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -5223,7 +5224,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -5231,7 +5232,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -5239,7 +5240,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -5247,7 +5248,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -5255,7 +5256,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -5263,7 +5264,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -5271,7 +5272,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -5279,7 +5280,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -5287,7 +5288,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -5295,7 +5296,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -5303,7 +5304,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -5311,7 +5312,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -5319,7 +5320,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -5327,7 +5328,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -5335,7 +5336,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -5343,7 +5344,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -5351,7 +5352,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -5359,7 +5360,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -5367,7 +5368,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -5375,7 +5376,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -5383,7 +5384,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -5391,7 +5392,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -5399,7 +5400,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -5407,7 +5408,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -5858,33 +5859,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -6375,7 +6376,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -6383,7 +6384,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -6391,7 +6392,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -6399,7 +6400,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -6407,7 +6408,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -6415,7 +6416,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -6423,7 +6424,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -6431,7 +6432,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -6439,7 +6440,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -6447,7 +6448,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -6455,7 +6456,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -6463,7 +6464,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -6471,7 +6472,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -6479,7 +6480,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -6487,7 +6488,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -6495,7 +6496,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -6503,7 +6504,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -6511,7 +6512,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -6519,7 +6520,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -6527,7 +6528,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -6535,7 +6536,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -6543,7 +6544,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -6551,7 +6552,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -6559,7 +6560,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -6567,7 +6568,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -6575,7 +6576,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -6583,7 +6584,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -7034,33 +7035,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -7551,7 +7552,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -7559,7 +7560,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -7567,7 +7568,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -7575,7 +7576,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -7583,7 +7584,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -7591,7 +7592,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -7599,7 +7600,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -7607,7 +7608,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -7615,7 +7616,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -7623,7 +7624,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -7631,7 +7632,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -7639,7 +7640,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -7647,7 +7648,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -7655,7 +7656,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -7663,7 +7664,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -7671,7 +7672,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -7679,7 +7680,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -7687,7 +7688,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -7695,7 +7696,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -7703,7 +7704,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -7711,7 +7712,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -7719,7 +7720,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -7727,7 +7728,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -7735,7 +7736,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -7743,7 +7744,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -7751,7 +7752,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -7759,7 +7760,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -8210,33 +8211,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -8727,7 +8728,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -8735,7 +8736,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -8743,7 +8744,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -8751,7 +8752,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -8759,7 +8760,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -8767,7 +8768,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -8775,7 +8776,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -8783,7 +8784,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -8791,7 +8792,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -8799,7 +8800,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -8807,7 +8808,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -8815,7 +8816,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -8823,7 +8824,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -8831,7 +8832,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -8839,7 +8840,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -8847,7 +8848,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -8855,7 +8856,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -8863,7 +8864,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -8871,7 +8872,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -8879,7 +8880,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -8887,7 +8888,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -8895,7 +8896,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -8903,7 +8904,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -8911,7 +8912,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -8919,7 +8920,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -8927,7 +8928,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -8935,7 +8936,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -9386,33 +9387,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -9903,7 +9904,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -9911,7 +9912,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:bollard-step": {
@@ -9919,7 +9920,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:boom-jetty": {
@@ -9927,7 +9928,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:cliff-steps": {
@@ -9935,7 +9936,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-north": {
@@ -9943,7 +9944,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-rest": {
@@ -9951,7 +9952,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:court-south": {
@@ -9959,7 +9960,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:home-shortcut": {
@@ -9967,7 +9968,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-1": {
@@ -9975,7 +9976,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-2": {
@@ -9983,7 +9984,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:jetty-3": {
@@ -9991,7 +9992,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:lock-west": {
@@ -9999,7 +10000,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:long-stair": {
@@ -10007,7 +10008,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:quay-step": {
@@ -10015,7 +10016,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:race-stage": {
@@ -10023,7 +10024,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:relay-east": {
@@ -10031,7 +10032,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rest-tower": {
@@ -10039,7 +10040,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:room-return": {
@@ -10047,7 +10048,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -10055,7 +10056,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -10063,7 +10064,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:sand-1": {
@@ -10071,7 +10072,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-1": {
@@ -10079,7 +10080,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-2": {
@@ -10087,7 +10088,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:stones-3": {
@@ -10095,7 +10096,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:well-ladder": {
@@ -10103,7 +10104,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"closing:west-relay": {
@@ -10111,7 +10112,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed"
 					]
 				},
 				"drop": {
@@ -10562,33 +10563,33 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
+				"bridge_closed",
 				"well_plunk",
 				"seed_caught",
 				"handoff_offered",
@@ -10663,7 +10664,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:bollard-step": {
@@ -10671,7 +10672,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:boom-jetty": {
@@ -10679,7 +10680,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:boom-post": {
@@ -10687,7 +10688,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:cliff-steps": {
@@ -10695,7 +10696,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:court-north": {
@@ -10703,7 +10704,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:court-rest": {
@@ -10711,7 +10712,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:court-south": {
@@ -10719,7 +10720,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:far-home": {
@@ -10727,7 +10728,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:friend-crossing": {
@@ -10735,7 +10736,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:garden-arch": {
@@ -10743,7 +10744,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:garden-door": {
@@ -10751,7 +10752,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:gate-catwalk": {
@@ -10759,7 +10760,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:harbour-court": {
@@ -10767,7 +10768,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:high-stair": {
@@ -10775,7 +10776,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:home-shortcut": {
@@ -10783,7 +10784,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:jetty-1": {
@@ -10791,7 +10792,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:jetty-2": {
@@ -10799,7 +10800,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:jetty-3": {
@@ -10807,7 +10808,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:lift-high": {
@@ -10815,7 +10816,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:lift-low": {
@@ -10823,7 +10824,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:lock-east": {
@@ -10831,7 +10832,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:loft-stairs": {
@@ -10839,7 +10840,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:long-stair": {
@@ -10847,7 +10848,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:lower-causeway": {
@@ -10855,7 +10856,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:lower-crossing": {
@@ -10863,7 +10864,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:lower-hall-passage": {
@@ -10871,7 +10872,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:middle-far": {
@@ -10879,7 +10880,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:mole-steps": {
@@ -10887,7 +10888,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:near-crossing": {
@@ -10895,7 +10896,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:porch-door": {
@@ -10903,7 +10904,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:probe-route": {
@@ -10911,7 +10912,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:quay-step": {
@@ -10919,7 +10920,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:race-stage": {
@@ -10927,7 +10928,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:red-passage": {
@@ -10935,7 +10936,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:relay-east": {
@@ -10943,7 +10944,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:rest-tower": {
@@ -10951,7 +10952,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:room-return": {
@@ -10959,7 +10960,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:rope-walk-east": {
@@ -10967,7 +10968,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:rope-walk-west": {
@@ -10975,7 +10976,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:sand-1": {
@@ -10983,7 +10984,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:sea-gate-in": {
@@ -10991,7 +10992,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:sea-gate-out": {
@@ -10999,7 +11000,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:shore-middle": {
@@ -11007,7 +11008,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:stones-1": {
@@ -11015,7 +11016,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:stones-2": {
@@ -11023,7 +11024,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:stones-3": {
@@ -11031,7 +11032,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:sunroom-entry": {
@@ -11039,7 +11040,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:well-ladder": {
@@ -11047,7 +11048,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:west-relay": {
@@ -11055,7 +11056,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:workshop-entry": {
@@ -11063,7 +11064,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"bridge_opened:workshop-return": {
@@ -11071,7 +11072,7 @@
 						true
 					],
 					"cues": [
-						"bridge_opened"
+						"bridge_opened_water"
 					]
 				},
 				"closing:bar-catwalk": {
@@ -11079,7 +11080,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:beach-catwalk": {
@@ -11087,7 +11088,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:bollard-step": {
@@ -11095,7 +11096,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:boom-jetty": {
@@ -11103,7 +11104,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:cliff-steps": {
@@ -11111,7 +11112,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:court-north": {
@@ -11119,7 +11120,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:court-rest": {
@@ -11127,7 +11128,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:court-south": {
@@ -11135,7 +11136,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:home-shortcut": {
@@ -11143,7 +11144,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:jetty-1": {
@@ -11151,7 +11152,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:jetty-2": {
@@ -11159,7 +11160,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:jetty-3": {
@@ -11167,7 +11168,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:lock-west": {
@@ -11175,7 +11176,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:long-stair": {
@@ -11183,7 +11184,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:quay-step": {
@@ -11191,7 +11192,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:race-stage": {
@@ -11199,7 +11200,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:relay-east": {
@@ -11207,7 +11208,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:rest-tower": {
@@ -11215,7 +11216,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:room-return": {
@@ -11223,7 +11224,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:rope-walk-east": {
@@ -11231,7 +11232,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:rope-walk-west": {
@@ -11239,7 +11240,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:sand-1": {
@@ -11247,7 +11248,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:stones-1": {
@@ -11255,7 +11256,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:stones-2": {
@@ -11263,7 +11264,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:stones-3": {
@@ -11271,7 +11272,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:well-ladder": {
@@ -11279,7 +11280,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"closing:west-relay": {
@@ -11287,7 +11288,7 @@
 						true
 					],
 					"cues": [
-						"crossing_closing"
+						"bridge_closed_water"
 					]
 				},
 				"drop": {
@@ -11686,85 +11687,85 @@
 			"together": [
 				"bell_rung",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
-				"crossing_closing",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",

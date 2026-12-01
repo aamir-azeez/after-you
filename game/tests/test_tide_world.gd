@@ -797,12 +797,12 @@ func _ramp_big_change() -> void:
 	var seen := SoundMap.remember(states.stowed, key)
 	var lowered := SoundMap.cues(key, states.slip, seen)
 	var raised := SoundMap.cues(key, states.stowed, seen)
-	_check(lowered.cues.count("bridge_opened") == 1 and lowered.sources[lowered.cues.find("bridge_opened")] == "bridge_opened:slipway|bridge_opened:slipway", "Tide@3: the ramp lowering under half water plays its crossing's opening cue, named by the crossing: %s" % [lowered])
-	_check(raised.cues.count("bridge_closed") == 1 and raised.sources[raised.cues.find("bridge_closed")] == "bridge_opened:slipway|bridge_closed", "Tide@3: the ramp rising plays its crossing's closing cue: %s" % [raised])
+	_check(lowered.cues.count("bridge_opened_water") == 1 and lowered.sources[lowered.cues.find("bridge_opened_water")] == "bridge_opened:slipway|bridge_opened:slipway", "Tide@3: the ramp lowering under half water plays its crossing's opening cue, named by the crossing: %s" % [lowered])
+	_check(raised.cues.count("bridge_closed_water") == 1 and raised.sources[raised.cues.find("bridge_closed_water")] == "bridge_opened:slipway|bridge_closed", "Tide@3: the ramp rising plays its crossing's closing cue: %s" % [raised])
 	var opened: Dictionary = states.slip.duplicate(true)
 	opened.events = ["bridge_opened:slipway"]
 	var again := SoundMap.remember(states.stowed, key)
-	_check(SoundMap.cues(key, opened, again).cues.count("bridge_opened") == 1, "A ramp lowering as its crossing opens sounds once")
+	_check(SoundMap.cues(key, opened, again).cues.count("bridge_opened_water") == 1, "A ramp lowering as its crossing opens sounds once")
 	# The tide rising over the deck lays the wound ramp down: the water's own
 	# sound and the ramp's both play.
 	var dry := start.duplicate(true)
@@ -812,7 +812,7 @@ func _ramp_big_change() -> void:
 	low._reset_trusted(level, "set-the-tide", dry, {}, "a")
 	var tide_seen := SoundMap.remember(low.snapshot(), key)
 	var flooded := SoundMap.cues(key, states.slip, tide_seen)
-	_check(flooded.cues.has("water_rise") and flooded.cues.count("bridge_opened") == 1, "Tide@3: the tide rising over the wound ramp plays the water and the ramp lying down: %s" % [flooded])
+	_check(flooded.cues.has("water_rise") and flooded.cues.count("bridge_opened_water") == 1, "Tide@3: the tide rising over the wound ramp plays the water and the ramp lying down: %s" % [flooded])
 	_check(BigChange.is_big("ramp", key) and BigChange.is_big("drawbridge") and not BigChange.is_big("lift", key), "Ramps and drawbridges are big changes by default; the other pieces wait")
 	var world := _world(level, 0, start)
 	world.reduced_motion = false
