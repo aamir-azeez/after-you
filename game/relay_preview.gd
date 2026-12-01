@@ -184,6 +184,8 @@ var _try_due := false
 var _try_slot := ""
 ## Whether the turn waits on its opening glance at its goal (_glance_at_goal).
 var _glancing := false
+## Whether the stick was off centre last tick (a fresh move ends the drift follow).
+var _stick_was_down := false
 var _shown_pill := ""
 var _solo_replay_context_error := false
 var running := false
@@ -2264,8 +2266,24 @@ func _end_glance() -> void:
 	_glancing = false
 	if is_instance_valid(world) and world.has_method("end_glance"): world.end_glance()
 
+## Any fresh touch, click or key, or a stick that starts moving, hands the
+## camera back from an item it follows drifting (world.follow_drift) at once;
+## the turn goes on untouched, the timer included, and the input still counts.
+## The tap that flipped the current came before the drift began, so it never
+## cancels it, and a stick or finger still held from then does not either.
 func _input(event: InputEvent) -> void:
-	if _glancing and (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey) and event.is_pressed(): _end_glance()
+	var pressed: bool = (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey) and event.is_pressed() and not (event is InputEventKey and event.is_echo())
+	if _glancing and pressed: _end_glance()
+	if pressed: _end_drift_follow()
+
+## Each tick: a stick that has just moved off centre ends the drift follow.
+func _note_stick() -> void:
+	var down: bool = is_instance_valid(stick) and stick.value != Vector2.ZERO
+	if down and not _stick_was_down: _end_drift_follow()
+	_stick_was_down = down
+
+func _end_drift_follow() -> void:
+	if is_instance_valid(world) and world.has_method("end_drift"): world.end_drift()
 
 
 func _resume_draft() -> void:
@@ -2295,6 +2313,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	if not running or backgrounded:
 		return
+	_note_stick()
 	if _glancing:
 		if world.glancing() and stick.value == Vector2.ZERO and not action_pressed: return
 		_end_glance()
@@ -2331,6 +2350,11 @@ func advance_input(input: Dictionary) -> void:
 	if _room_context_lost:
 		_hide_race_ghost()
 		return
+	# A drift the camera follows: any flip while a turn is watched, only the live
+	# spirit's own in a live turn (journey_world.gd _note_drifts).
+	if is_instance_valid(world) and "drift_own_only" in world:
+		world.drift_own_only = mode == "play"
+		world.drift_own_tick = bool(input.get("interact", false))
 	# The friend's turn before the hand-off plays its own recorded inputs.
 	if mode == "watch":
 		_advance_watch(input)
