@@ -29,21 +29,21 @@ extends RefCounted
 const MODEL := "res://assets/models/falls_raft.glb"
 const ROCK := {"stone": "8b8f7e", "stone_light": "9ea08c", "stone_dark": "5f6457", "moss": "6f8f5a", "moss_dark": "56734a"}
 ## The lookout's east edge, where the pips step off it (0.4 m over the pool).
-const EDGE_C := [-7.45, 0.4, 3.4]
-const EDGE_O := [-7.45, 0.4, 4.1]
-const C0 := [-6.7, 0.17, 3.6]
-const C1 := [-5.75, 0.17, 4.0]
-const N := [-4.8, 0.17, 3.4]
-const S1 := [-4.75, 0.17, 4.45]
-const S2 := [-3.75, 0.17, 4.75]
-const S3 := [-2.75, 0.17, 4.75]
-const F := [-1.65, 0.17, 4.8]
-const SNAG := [-3.0, 0.02, 2.8]
-const DECK := [-3.0, 0.15, 2.8]
+const EDGE_C := [-7.45, 0.4, 4.40]
+const EDGE_O := [-7.45, 0.4, 4.70]
+const C0 := [-6.7, 0.17, 4.60]
+const C1 := [-5.75, 0.17, 5.00]
+const N := [-4.8, 0.17, 4.40]
+const S1 := [-4.75, 0.17, 5.45]
+const S2 := [-3.75, 0.17, 5.75]
+const S3 := [-2.75, 0.17, 5.75]
+const F := [-1.65, 0.17, 5.80]
+const SNAG := [-3.0, 0.02, 3.80]
+const DECK := [-3.0, 0.15, 3.80]
 const RAFT_YAW := -15
 ## Where the carrier's missed hop drops into the pool, and where it wades to.
-const SHORT := [-4.0, -0.28, 3.2]
-const WADE := [-4.25, -0.28, 3.95]
+const SHORT := [-4.0, -0.28, 4.20]
+const WADE := [-4.25, -0.28, 4.95]
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
@@ -51,37 +51,38 @@ const DATA := {
 	"props": {
 		# Rocks standing in the pool (pool floor to 0.18 m over the water, a mossy
 		# top) each with a pale ripple ring where it meets the water.
-		"rock_c0": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.85, "at": [-6.7, 0.034, 3.6]},
-		"rock_c1": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.85, "at": [-5.75, 0.034, 4.0]},
-		"rock_n": {"shape": "model", "model": MODEL, "part": "falls_rock_big", "colors": ROCK, "scale": 1.0, "at": [-4.8, 0.010, 3.4]},
-		"rock_s1": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.8, "at": [-4.75, 0.042, 4.45]},
-		"rock_s2": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.8, "at": [-3.75, 0.042, 4.75]},
-		"rock_s3": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.8, "at": [-2.75, 0.042, 4.75]},
-		"rock_f": {"shape": "model", "model": MODEL, "part": "falls_rock_big", "colors": ROCK, "scale": 1.1, "at": [-1.65, -0.006, 4.8]},
-		"rock_post": {"shape": "model", "model": MODEL, "part": "falls_rock_big", "colors": ROCK, "scale": 0.9, "at": [-0.75, 0.026, 3.95]},
-		"foam_c0": {"shape": "cylinder", "size": [0.3, 0.01], "color": "ffffff", "at": [-6.7, 0.012, 3.6], "alpha": 0.3},
-		"foam_c1": {"shape": "cylinder", "size": [0.3, 0.01], "color": "ffffff", "at": [-5.75, 0.012, 4.0], "alpha": 0.3},
-		"foam_n": {"shape": "cylinder", "size": [0.68, 0.01], "color": "ffffff", "at": [-4.8, 0.012, 3.4], "alpha": 0.3},
-		"foam_s1": {"shape": "cylinder", "size": [0.28, 0.01], "color": "ffffff", "at": [-4.75, 0.012, 4.45], "alpha": 0.3},
-		"foam_s2": {"shape": "cylinder", "size": [0.28, 0.01], "color": "ffffff", "at": [-3.75, 0.012, 4.75], "alpha": 0.3},
-		"foam_s3": {"shape": "cylinder", "size": [0.28, 0.01], "color": "ffffff", "at": [-2.75, 0.012, 4.75], "alpha": 0.3},
-		"foam_f": {"shape": "cylinder", "size": [0.74, 0.01], "color": "ffffff", "at": [-1.65, 0.012, 4.8], "alpha": 0.3},
-		"foam_post": {"shape": "cylinder", "size": [0.61, 0.01], "color": "ffffff", "at": [-0.75, 0.012, 3.95], "alpha": 0.3},
+		"rock_c0": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.85, "at": [-6.7, 0.034, 4.60]},
+		"rock_c1": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.85, "at": [-5.75, 0.034, 5.00]},
+		"rock_n": {"shape": "model", "model": MODEL, "part": "falls_rock_big", "colors": ROCK, "scale": 1.0, "at": [-4.8, 0.010, 4.40]},
+		"rock_s1": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.8, "at": [-4.75, 0.042, 5.45]},
+		"rock_s2": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.8, "at": [-3.75, 0.042, 5.75]},
+		"rock_s3": {"shape": "model", "model": MODEL, "part": "falls_rock_small", "colors": ROCK, "scale": 0.8, "at": [-2.75, 0.042, 5.75]},
+		"rock_f": {"shape": "model", "model": MODEL, "part": "falls_rock_big", "colors": ROCK, "scale": 1.1, "at": [-1.65, -0.006, 5.80]},
+		"rock_post": {"shape": "model", "model": MODEL, "part": "falls_rock_big", "colors": ROCK, "scale": 0.9, "at": [-0.75, 0.026, 4.95]},
+		"foam_c0": {"shape": "cylinder", "size": [0.3, 0.01], "color": "ffffff", "at": [-6.7, 0.012, 4.60], "alpha": 0.3},
+		"foam_c1": {"shape": "cylinder", "size": [0.3, 0.01], "color": "ffffff", "at": [-5.75, 0.012, 5.00], "alpha": 0.3},
+		"foam_n": {"shape": "cylinder", "size": [0.68, 0.01], "color": "ffffff", "at": [-4.8, 0.012, 4.40], "alpha": 0.3},
+		"foam_s1": {"shape": "cylinder", "size": [0.28, 0.01], "color": "ffffff", "at": [-4.75, 0.012, 5.45], "alpha": 0.3},
+		"foam_s2": {"shape": "cylinder", "size": [0.28, 0.01], "color": "ffffff", "at": [-3.75, 0.012, 5.75], "alpha": 0.3},
+		"foam_s3": {"shape": "cylinder", "size": [0.28, 0.01], "color": "ffffff", "at": [-2.75, 0.012, 5.75], "alpha": 0.3},
+		"foam_f": {"shape": "cylinder", "size": [0.74, 0.01], "color": "ffffff", "at": [-1.65, 0.012, 5.80], "alpha": 0.3},
+		"foam_post": {"shape": "cylinder", "size": [0.61, 0.01], "color": "ffffff", "at": [-0.75, 0.012, 4.95], "alpha": 0.3},
 		# The goal's cream ring, lit by its alpha while a pip is on the spot.
-		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 3.4], "alpha": 0.0},
-		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.65, 0.195, 4.8], "alpha": 0.0},
-		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.75, 0.195, 3.95], "alpha": 0.0},
-		"post": {"shape": "model", "model": MODEL, "part": "falls_post", "colors": {"post_wood": "8a6a4a", "post_dark": "5f4733", "rope": "d1b98c", "stone": "8b8f7e", "moss": "6f8f5a"}, "at": [-0.75, 0.17, 3.95]},
-		"post_shade": {"shape": "cylinder", "size": [0.22, 0.01], "color": "2c3a28", "at": [-0.75, 0.178, 3.95], "alpha": 0.3},
-		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_end": "d8bd8e", "beam": "7a5d45", "rope": "d1b98c"}, "at": [-2.4, 0.02, 3.35], "rot": [0, RAFT_YAW, 0]},
-		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.116, 3.35], "rot": [0, RAFT_YAW, 0]},
-		"rope": {"shape": "rope", "from": [-0.75, 0.79, 3.95], "to": "raft", "tie": [0.6, 0.106, 0], "length": 2.06, "twang": "snag", "at": [0, 0, 0]},
-		"splash": {"shape": "sphere", "size": [0.5, 1.0], "color": "ffffff", "at": [-2.45, 0.06, 3.5], "shown": false, "alpha": 0.0},
-		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 3.4], "rot": [0, -15, 0]},
+		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 4.40], "alpha": 0.0},
+		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.65, 0.195, 5.80], "alpha": 0.0},
+		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.75, 0.195, 4.95], "alpha": 0.0},
+		"post": {"shape": "model", "model": MODEL, "part": "falls_post", "colors": {"post_wood": "8a6a4a", "post_dark": "5f4733", "rope": "d1b98c", "stone": "8b8f7e", "moss": "6f8f5a"}, "scale": 1.3, "at": [-0.75, 0.17, 4.95]},
+		"post_shade": {"shape": "cylinder", "size": [0.3, 0.01], "color": "2c3a28", "at": [-0.75, 0.178, 4.95], "alpha": 0.3},
+		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_end": "d8bd8e", "beam": "7a5d45", "rope": "d1b98c"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0]},
+		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.116, 4.35], "rot": [0, RAFT_YAW, 0]},
+		"rope": {"shape": "rope", "from": [-0.75, 0.95, 4.95], "to": "raft", "tie": [0.6, 0.106, 0], "length": 2.11, "twang": "snag", "at": [0, 0, 0]},
+		"ripple": {"shape": "cylinder", "size": [0.55, 0.01], "color": "ffffff", "at": [-2.5, 0.016, 4.45], "shown": false, "alpha": 0.0},
+		"splash": {"shape": "sphere", "size": [0.3, 0.6], "color": "ffffff", "at": [-2.45, 0.06, 4.50], "shown": false, "alpha": 0.0},
+		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0]},
 		# Soft banks of fog downstream, out on the pool.
-		"fog": {"shape": "sphere", "size": [1.0, 0.5], "color": "eef2f2", "at": [-2.3, 0.35, 8.2], "alpha": 0.0},
-		"fog2": {"shape": "sphere", "size": [0.8, 0.4], "color": "eef2f2", "at": [-0.8, 0.32, 7.8], "alpha": 0.0},
-		"fog3": {"shape": "sphere", "size": [1.2, 0.6], "color": "eef2f2", "at": [-1.5, 0.4, 8.9], "alpha": 0.0},
+		"fog": {"shape": "sphere", "size": [1.0, 0.5], "color": "eef2f2", "at": [-2.3, 0.35, 9.20], "alpha": 0.0},
+		"fog2": {"shape": "sphere", "size": [0.8, 0.4], "color": "eef2f2", "at": [-0.8, 0.32, 8.80], "alpha": 0.0},
+		"fog3": {"shape": "sphere", "size": [1.2, 0.6], "color": "eef2f2", "at": [-1.5, 0.4, 9.90], "alpha": 0.0},
 	},
 	"steps": [
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
@@ -107,13 +108,14 @@ const DATA := {
 		{"do": "move", "who": "carrier", "to": N, "time": 0.55, "arc": 0.25, "carried": true, "ease": "linear"},
 		{"do": "pose", "who": "other", "hop": 0.55},
 		{"do": "move", "who": "other", "to": C1, "time": 0.55, "arc": 0.25, "carried": true, "ease": "linear"},
-		{"do": "face", "who": "carrier", "toward": [-3.0, 0.2, 2.8]},
+		{"do": "face", "who": "carrier", "toward": [-3.0, 0.2, 3.80]},
 		{"do": "wait", "time": 0.7},
-		{"do": "camera", "frame": [[-5.4, 0.3, 2.7], [-0.2, 0.3, 5.3], [-3.0, 0.1, 2.5]], "margin": 0.9, "time": 1.4, "orbit": -8},
+		{"do": "camera", "frame": [[-5.4, 0.3, 3.70], [-0.2, 0.3, 6.30], [-3.0, 0.1, 3.50]], "margin": 0.9, "time": 1.4, "orbit": -8},
 		{"do": "prop", "id": "ring_n", "alpha": 1.0, "time": 0.4},
 		{"do": "pose", "who": "carrier", "face": "happy", "for": 1.2},
 		{"do": "wait", "time": 0.6},
 		# The other hops the stepping rocks one at a time to the far one.
+		{"do": "face", "who": "carrier", "toward": "other"},
 		{"do": "face", "who": "other", "toward": S1},
 		{"do": "sound", "cue": "slosh"},
 		{"do": "pose", "who": "other", "hop": 0.55},
@@ -138,48 +140,49 @@ const DATA := {
 		{"do": "prop", "id": "ring_f", "alpha": 1.0, "time": 0.4},
 		{"do": "prop", "id": "ring_post", "alpha": 1.0, "time": 0.4},
 		{"do": "pose", "who": "other", "face": "happy", "for": 1.2},
+		{"do": "pose", "who": "carrier", "face": "yay", "for": 1.0, "hop": 0.45},
 		{"do": "wait", "time": 1.0},
 		# The raft is sent out from the far bank on its rope, pushed along in
 		# little shoves, the rope paying out behind it.
-		{"do": "face", "who": "other", "toward": [-2.4, 0.1, 3.35]},
+		{"do": "face", "who": "other", "toward": [-2.4, 0.1, 4.35]},
 		{"do": "pose", "who": "other", "face": "yay", "for": 2.4, "cheer": true},
 		{"do": "sound", "cue": "slosh"},
-		{"do": "prop", "id": "raft", "to": [-2.6, 0.02, 3.2], "time": 0.9, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-2.6, 0.116, 3.2], "time": 0.9, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-2.6, 0.02, 4.20], "time": 0.9, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-2.6, 0.116, 4.20], "time": 0.9, "ease": "out"},
 		{"do": "wait", "time": 1.0},
 		{"do": "sound", "cue": "rope_creak"},
 		{"do": "sound", "cue": "slosh"},
-		{"do": "prop", "id": "raft", "to": [-2.85, 0.02, 3.0], "time": 0.9, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-2.85, 0.116, 3.0], "time": 0.9, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-2.85, 0.02, 4.00], "time": 0.9, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-2.85, 0.116, 4.00], "time": 0.9, "ease": "out"},
 		{"do": "pose", "who": "carrier", "face": "curious", "for": 1.6},
 		{"do": "wait", "time": 1.0},
 		# The rope runs out: it snaps taut, the raft jolts and bobs, the rope twangs.
 		{"do": "sound", "cue": "rope_creak"},
-		{"do": "prop", "id": "raft", "to": [-3.1, 0.02, 2.75], "time": 0.7, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.1, 0.116, 2.75], "time": 0.7, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.1, 0.02, 3.75], "time": 0.7, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-3.1, 0.116, 3.75], "time": 0.7, "ease": "out"},
 		{"do": "wait", "time": 0.7},
 		{"do": "mark", "id": "snag"},
 		{"do": "sound", "cue": "rope_twang"},
 		{"do": "shake", "amount": 0.9, "for": 0.45},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.09, 2.8], "time": 0.12, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.026, 2.8], "time": 0.12, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, -0.12, 3.80], "time": 0.12, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.0, 3.80], "time": 0.12, "ease": "out"},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.0, "bump": true},
 		{"do": "pose", "who": "other", "face": "gasp", "for": 1.2},
 		{"do": "wait", "time": 0.12},
-		{"do": "prop", "id": "raft", "to": [-3.0, 0.08, 2.8], "time": 0.14, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.176, 2.8], "time": 0.14, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.1, 3.80], "time": 0.14, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.196, 3.80], "time": 0.14, "ease": "out"},
 		{"do": "wait", "time": 0.14},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 2.8], "time": 0.13, "ease": "inout"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.086, 2.8], "time": 0.13, "ease": "inout"},
+		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 3.80], "time": 0.13, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.086, 3.80], "time": 0.13, "ease": "inout"},
 		{"do": "wait", "time": 0.13},
 		{"do": "prop", "id": "raft", "to": SNAG, "time": 0.3, "ease": "back"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.116, 2.8], "time": 0.3, "ease": "back"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.116, 3.80], "time": 0.3, "ease": "back"},
 		{"do": "wait", "time": 0.6},
 		# The carrier crouches ready and the Jump prompt comes up: the clock waits here for the player.
 		{"do": "face", "who": "carrier", "toward": DECK},
 		{"do": "pose", "who": "carrier", "face": "normal", "for": 60.0, "rest": "ready"},
 		{"do": "pose", "who": "other", "face": "please", "for": 60.0},
-		{"do": "camera", "frame": ["carrier", "other", [-3.0, 0.1, 2.8]], "margin": 0.8, "time": 0.9},
+		{"do": "camera", "frame": ["carrier", "other", [-3.0, 0.1, 3.80]], "margin": 0.8, "time": 0.9},
 		{"do": "wait", "time": 0.9},
 		{"do": "mark", "id": "ready"},
 		{"do": "hold", "id": "jump", "window": 4.0, "miss": "miss"},
@@ -192,34 +195,38 @@ const DATA := {
 		# The raft dips under the landing and the pipsport slips off.
 		{"do": "sound", "cue": "slosh"},
 		{"do": "shake", "amount": 0.7, "for": 0.4},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.06, 2.8], "time": 0.15, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, -0.06, 3.80], "time": 0.15, "ease": "out"},
 		{"do": "pose", "who": "carrier", "face": "gasp", "for": 1.6, "wobble": {"amp": 0.22, "rate": 1.7, "for": 1.4}},
 		{"do": "wait", "time": 0.15},
-		{"do": "prop", "id": "raft", "to": [-3.0, 0.02, 2.8], "time": 0.5, "ease": "back"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.02, 3.80], "time": 0.5, "ease": "back"},
 		{"do": "wait", "time": 0.5},
 		{"do": "prop", "id": "pipsport", "follow": ""},
-		{"do": "prop", "id": "pipsport", "to": [-2.5, 0.06, 3.45], "time": 0.7, "ease": "in", "arc": 0.25},
+		{"do": "prop", "id": "pipsport", "to": [-2.5, 0.06, 4.45], "time": 0.7, "ease": "in", "arc": 0.25},
 		{"do": "wait", "time": 0.7},
 		{"do": "sound", "cue": "ending_splash"},
-		{"do": "tint", "color": "ffffff", "alpha": 0.3, "time": 0.06},
-		{"do": "prop", "id": "splash", "to": [-2.5, 0.06, 3.45], "time": 0.0},
-		{"do": "prop", "id": "splash", "show": true, "alpha": 0.9},
-		{"do": "prop", "id": "splash", "alpha": 0.0, "time": 0.8},
+		{"do": "tint", "color": "ffffff", "alpha": 0.12, "time": 0.06},
+		{"do": "prop", "id": "ripple", "to": [-2.5, 0.016, 4.45], "time": 0.0},
+		{"do": "prop", "id": "ripple", "show": true, "alpha": 0.7},
+		{"do": "prop", "id": "ripple", "alpha": 0.0, "time": 1.2},
+		{"do": "prop", "id": "splash", "to": [-2.5, 0.06, 4.45], "time": 0.0},
+		{"do": "prop", "id": "splash", "show": true, "alpha": 0.8},
+		{"do": "prop", "id": "splash", "to": [-2.5, 0.45, 4.45], "time": 0.7, "ease": "out"},
+		{"do": "prop", "id": "splash", "alpha": 0.0, "time": 0.7},
 		{"do": "shake", "amount": 0.8, "for": 0.5},
 		{"do": "wait", "time": 0.08},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
 		{"do": "wait", "time": 0.6},
 		# The pipsport floats off downstream into the fog; the camera goes with it.
 		# Both pips gasp, then droop and watch it go.
-		{"do": "prop", "id": "pipsport", "to": [-1.7, 0.06, 7.5], "time": 4.2, "ease": "linear", "spin": 25.0},
+		{"do": "prop", "id": "pipsport", "to": [-1.7, 0.06, 8.50], "time": 4.2, "ease": "linear", "spin": 25.0},
 		{"do": "prop", "id": "fog", "alpha": 0.6, "time": 2.2},
 		{"do": "prop", "id": "fog2", "alpha": 0.5, "time": 2.2},
 		{"do": "prop", "id": "fog3", "alpha": 0.6, "time": 2.2},
-		{"do": "face", "who": "carrier", "toward": [-1.7, 0.16, 7.5]},
-		{"do": "face", "who": "other", "toward": [-1.7, 0.16, 7.5]},
+		{"do": "face", "who": "carrier", "toward": [-1.7, 0.16, 8.50]},
+		{"do": "face", "who": "other", "toward": [-1.7, 0.16, 8.50]},
 		{"do": "pose", "who": "carrier", "face": "gasp", "for": 0.9},
 		{"do": "pose", "who": "other", "face": "huh", "for": 0.9},
-		{"do": "camera", "at": [-2.2, 0.3, 4.9], "size": 5.6, "time": 1.6, "orbit": 14},
+		{"do": "camera", "at": [-2.2, 0.3, 5.90], "size": 5.6, "time": 1.6, "orbit": 14},
 		{"do": "wait", "time": 1.2},
 		{"do": "pose", "who": "carrier", "face": "sad", "for": 60.0, "rest": "slump"},
 		{"do": "pose", "who": "other", "face": "sad", "for": 60.0, "rest": "slump"},
@@ -231,7 +238,7 @@ const DATA := {
 		# Sorry to leave it, they hop back the way they came (the carrier's one
 		# jump off the raft, then the rocks), the other a rock behind, to where
 		# the play left them; the bars and the wash leave as the camera glides home.
-		{"do": "camera", "frame": [[-7.2, 0.3, 3.3], [-1.2, 0.3, 5.3]], "margin": 1.0, "time": 1.0, "orbit": -8},
+		{"do": "camera", "frame": [[-7.2, 0.3, 4.30], [-1.2, 0.3, 6.30]], "margin": 1.0, "time": 1.0, "orbit": -8},
 		{"do": "tint", "color": "dfe9ea", "alpha": 0.0, "time": 1.0},
 		{"do": "pose", "who": "carrier", "rest": "rest"},
 		{"do": "pose", "who": "other", "rest": "rest"},
@@ -272,15 +279,18 @@ const DATA := {
 		{"do": "mark", "id": "miss"},
 		{"do": "restore", "id": "ready"},
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
-		{"do": "camera", "who": "carrier", "track": true, "size": 4.6, "time": 0.6},
 		{"do": "pose", "who": "carrier", "face": "nervous", "for": 1.0, "rest": "rest", "hop": 0.6},
 		{"do": "move", "who": "carrier", "to": SHORT, "time": 0.6, "arc": 0.5, "carried": true, "ease": "linear"},
 		{"do": "wait", "time": 0.62},
 		{"do": "sound", "cue": "ending_splash"},
-		{"do": "tint", "color": "ffffff", "alpha": 0.25, "time": 0.06},
-		{"do": "prop", "id": "splash", "to": [-4.0, 0.06, 3.2], "time": 0.0},
-		{"do": "prop", "id": "splash", "show": true, "alpha": 0.9},
-		{"do": "prop", "id": "splash", "alpha": 0.0, "time": 0.8},
+		{"do": "tint", "color": "ffffff", "alpha": 0.12, "time": 0.06},
+		{"do": "prop", "id": "ripple", "to": [-4.0, 0.016, 4.2], "time": 0.0},
+		{"do": "prop", "id": "ripple", "show": true, "alpha": 0.7},
+		{"do": "prop", "id": "ripple", "alpha": 0.0, "time": 1.2},
+		{"do": "prop", "id": "splash", "to": [-4.0, 0.06, 4.2], "time": 0.0},
+		{"do": "prop", "id": "splash", "show": true, "alpha": 0.8},
+		{"do": "prop", "id": "splash", "to": [-4.0, 0.45, 4.2], "time": 0.7, "ease": "out"},
+		{"do": "prop", "id": "splash", "alpha": 0.0, "time": 0.7},
 		{"do": "shake", "amount": 0.5, "for": 0.4},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.2},
 		{"do": "pose", "who": "other", "face": "gasp", "for": 1.4},

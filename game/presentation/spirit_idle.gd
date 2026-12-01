@@ -74,7 +74,7 @@ const READY_SQUASH := Vector3(1.12,0.72,1.12)
 const READY_DROP := 0.06
 const READY_LEAN := 0.4
 const READY_BOB_RATE := 7.0
-const READY_BOB := 0.025
+const READY_BOB := 0.045
 const READY_EYES := 0.3
 ## Slump: how low the head sinks, the leaf's droop (within DOZE_LEAF_DROOP, so
 ## hats fit), the sag and forward lean, the sigh's rate.
