@@ -32,6 +32,8 @@ const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Isles = preload("res://presentation/keepsakes/home_isles.gd")
+const Bridges = preload("res://presentation/keepsakes/home_bridges.gd")
+const Scatter = preload("res://presentation/keepsakes/home_scatter.gd")
 const Builder = preload("res://presentation/keepsakes/keepsake_builder.gd")
 const Explore = preload("res://presentation/keepsakes/keepsake_explore.gd")
 const Approach = preload("res://presentation/keepsakes/ride_approach.gd")
@@ -48,9 +50,12 @@ const FOLD_SLICE_USEC := 2000
 const REDUCED_HOLD := 1.0
 const HIGHLIGHT := Color("f6efd2")
 ## A crossing carries the spirit from CROSSING_PAD before its start to as far
-## past its end, and over a plank once it is within DECK_TOLERANCE of its deck.
+## past its end, and over its length once its sag is within DECK_TOLERANCE.
 const CROSSING_PAD := 0.4
 const DECK_TOLERANCE := 0.05
+## Scatter keeps this far (m) along a bridge past its ends, and this far round the plate, landing and goal.
+const BRIDGE_ROOM := 0.9
+const SPOT_ROOM := 0.8
 ## An island's walkable floor stops this far inside its edges.
 const FLOOR_INSET := 0.25
 
@@ -92,6 +97,8 @@ var _highlight: MeshInstance3D
 ## Walkable floors and island middles by island id ("left", "right" and the isles).
 var _floors: Dictionary = {}
 var _islands: Dictionary = {}
+## Every island's whole top, by island id (the floors are these less FLOOR_INSET).
+var _island_rects: Dictionary = {}
 var _crossings: Array[Dictionary] = []
 ## Per keepsake, worked out once: {"placed", "inverse", "trigger", "stay",
 ## "walkways", "gated": whether it has gates (builder.gates()), "reach":
@@ -114,6 +121,7 @@ func configure(world: Node3D, earned: Array, hard: Dictionary, together: bool, f
 	for entry: Dictionary in _entries: _builders[entry.id] = load(str(entry.keepsake.builder)).new()
 	_build_ground()
 	for entry: Dictionary in _entries: _frames[entry.id] = _frame_of(str(entry.id))
+	Scatter.build(_world.terrain, _island_rects, _ground_taken)
 	_highlight = Primitives.mesh_node(Primitives.ring_mesh(0.62), Primitives.shared_material(HIGHLIGHT, 0.6, HIGHLIGHT, 0.6), Vector3(0, 0.06, 0), self)
 	_highlight.name = "SelectedSlot"
 	_highlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -728,16 +736,14 @@ static func _corners(placed: Transform3D, area: Rect2) -> PackedVector2Array:
 		corners.append(Vector2(at.x, at.z))
 	return corners
 
-## The island floors, their middles and the bridges: the two Home islands and
-## their lowering bridge from the level the world shows (its planks are the
-## world's own, so its deck is read as drawn), and the isles a keepsake stands
-## on (presentation/keepsakes/home_isles.gd), built here with their fixed
-## plank bridges.
+## The island floors, their middles and the bridges: the two Home islands from
+## the level the world shows, the isles a keepsake stands on
+## (presentation/keepsakes/home_isles.gd), and every rope bridge between them
+## (home_bridges.gd), all built here once into the world's terrain.
 func _build_ground() -> void:
 	var level: Dictionary = _world.current_level
-	var bounds: Array = level.get("bounds", [-560, -290, 560, 290])
-	var gap: Array = level.get("gap", [-100, 100])
-	var bridge: Dictionary = level.get("bridge", {"z": 0, "width": 180})
+	var bounds: Array = level.get("bounds", [-610, -290, 610, 290])
+	var gap: Array = level.get("gap", [-150, 150])
 	var left := Rect2(float(bounds[0]) / 100.0, float(bounds[1]) / 100.0, float(gap[0] - bounds[0]) / 100.0, float(bounds[3] - bounds[1]) / 100.0)
 	var right := Rect2(float(gap[1]) / 100.0, float(bounds[1]) / 100.0, float(bounds[2] - gap[1]) / 100.0, float(bounds[3] - bounds[1]) / 100.0)
 	var isles: Array = []
@@ -746,22 +752,45 @@ func _build_ground() -> void:
 		if Isles.is_isle(island) and not isles.has(island): isles.append(island)
 	Isles.build(_world, _world.terrain, isles)
 	_islands = {"left": left.get_center(), "right": right.get_center()}
+	_island_rects = {"left": left, "right": right}
+	_island_rects.merge(Isles.floors(isles, 0.0))
 	_floors = {"left": left.grow(-FLOOR_INSET), "right": right.grow(-FLOOR_INSET)}
 	var isle_floors: Dictionary = Isles.floors(isles, FLOOR_INSET)
 	for id: String in isle_floors:
 		_floors[id] = isle_floors[id]
 		_islands[id] = Isles.ISLES[id].center
-	var start := Vector3(float(gap[0]) / 100.0, 0.0, float(bridge.get("z", 0)) / 100.0)
-	var planks: Array = _world.bridge_parts if "bridge_parts" in _world else []
-	var deck: float = _world.BRIDGE_RAISED_Y if "home_bridge_raised" in _world else -0.10
-	_crossings.assign([{"inverse": Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP), start).affine_inverse(),
-		"half": float(bridge.get("width", 180)) / 200.0 - 0.2, "length": float(gap[1] - gap[0]) / 100.0, "planks": planks, "deck": deck, "fixed": false}])
-	for ends: Array in Isles.bridges(isles):
-		var from: Vector2 = ends[0]
-		var to: Vector2 = ends[1]
-		var toward := Vector3(to.x - from.x, 0, to.y - from.y)
-		_crossings.append({"inverse": Transform3D(Basis.looking_at(toward, Vector3.UP), Vector3(from.x, 0, from.y)).affine_inverse(),
-			"half": Isles.BRIDGE_WIDTH * 0.5 - 0.2, "length": toward.length(), "planks": [], "deck": 0.0, "fixed": true})
+	var list: Array = Bridges.specs(level, isles)
+	Bridges.build(_world, list)
+	_crossings.clear()
+	for spec: Dictionary in list:
+		var from: Vector2 = spec.from
+		var toward := Vector3(spec.to.x - from.x, 0, spec.to.y - from.y)
+		_crossings.append({"id": str(spec.id), "piece": _world.crossing_pieces[str(spec.id)],
+			"inverse": Transform3D(Basis.looking_at(toward, Vector3.UP), Vector3(from.x, 0, from.y)).affine_inverse(),
+			"half": float(spec.width) * 0.5 - 0.2, "length": toward.length()})
+
+## Whether `point` (island metres) is ground something needs, within `margin`: a
+## keepsake's footprint, trigger, stay or walkway, either end of a bridge, or the
+## level's plate, landing and goal. Every keepsake counts, shown or not, so the
+## scatter (home_scatter.gd) never changes with what is earned.
+func _ground_taken(point: Vector2, margin: float) -> bool:
+	var here := Vector3(point.x, 0.0, point.y)
+	for id: String in _frames:
+		var local := _local(id, here)
+		var frame: Dictionary = _frames[id]
+		var trigger: Dictionary = frame.trigger
+		var rects: Array = [_builders[id].footprint(), frame.stay] + frame.walkways
+		if trigger.has("area"): rects.append(trigger.area)
+		for rect: Rect2 in rects:
+			if rect.has_area() and rect.grow(margin).has_point(local): return true
+		if trigger.has("line") and local.distance_to(Geometry2D.get_closest_point_to_segment(local, trigger.line[0], trigger.line[1])) <= margin + 0.3: return true
+	for crossing: Dictionary in _crossings:
+		var along := _along(crossing, here, margin)
+		if not is_nan(along) and along >= -BRIDGE_ROOM and along <= float(crossing.length) + BRIDGE_ROOM: return true
+	for key: String in ["plate", "landing", "goal"]:
+		var spot: Array = _world.current_level.get(key, [])
+		if spot.size() == 2 and point.distance_to(Vector2(float(spot[0]), float(spot[1])) / 100.0) <= SPOT_ROOM + margin: return true
+	return false
 
 ## An island's floor (inset from its edges) in island metres, by island id.
 func island_floor(island: String) -> Rect2:
@@ -884,21 +913,44 @@ func _along(crossing: Dictionary, point: Vector3, reach: float) -> float:
 	var local: Vector3 = crossing.inverse * point
 	return -local.z if absf(local.x) <= float(crossing.half) + reach else NAN
 
+## Whether the crossing carries a spirit at `point`: beyond its ends a little,
+## and over its length once it is pulled taut (never while it hangs slack).
 func _carries(crossing: Dictionary, point: Vector3) -> bool:
 	var along := _along(crossing, point, 0.0)
 	var length: float = crossing.length
 	if is_nan(along) or along < -CROSSING_PAD or along > length + CROSSING_PAD: return false
-	if crossing.fixed or along <= 0.0 or along >= length: return true
-	var planks: Array = crossing.planks
-	if planks.is_empty(): return false
-	var plank: Node3D = planks[mini(int(along / length * planks.size()), planks.size() - 1)]
-	return is_instance_valid(plank) and plank.position.y >= float(crossing.deck) - DECK_TOLERANCE
+	if along <= 0.0 or along >= length: return true
+	var piece: RefCounted = crossing.piece
+	return piece.is_open() and piece.sag() <= DECK_TOLERANCE
 
-## True while `point` is within `reach` of the Home bridge, so Explore should
-## raise it. The isles' plank bridges never lower.
-func near_lowering_crossing(point: Vector3, reach: float) -> bool:
+## Pulls each bridge the spirit at `point` is near taut, and lets go of those
+## it has left (home_bridges.gd NOTICE and RELEASE); called as it walks.
+func update_bridges(point: Vector3) -> void:
 	for crossing: Dictionary in _crossings:
-		if crossing.fixed: continue
-		var along := _along(crossing, point, reach)
-		if not is_nan(along) and along >= -CROSSING_PAD - reach and along <= float(crossing.length) + CROSSING_PAD + reach: return true
-	return false
+		var piece: RefCounted = crossing.piece
+		var open: bool = piece.is_open()
+		var near := _near_crossing(crossing, point, Bridges.RELEASE if open else Bridges.NOTICE)
+		if near != open: _pull(piece, near, false)
+
+## Lets every bridge go slack: leaving Explore, or (`at_once`) Home closing.
+func shut_bridges(at_once: bool = false) -> void:
+	for crossing: Dictionary in _crossings:
+		var piece: RefCounted = crossing.piece
+		if piece.is_open(): _pull(piece, false, at_once)
+
+## 1 while any bridge pulls taut, -1 while one lets go, else 0: the reel's direction.
+func bridge_motion() -> int:
+	var motion := 0
+	for crossing: Dictionary in _crossings:
+		var piece: RefCounted = crossing.piece
+		if piece.moving(): motion = 1 if piece.is_open() else (motion if motion != 0 else -1)
+	return motion
+
+func _pull(piece: RefCounted, open: bool, at_once: bool) -> void:
+	piece.reduced_motion = _world.reduced_motion
+	piece.set_open(open, at_once)
+
+## Whether a bridge is within `reach` of `point`, its ends and sides.
+func _near_crossing(crossing: Dictionary, point: Vector3, reach: float) -> bool:
+	var along := _along(crossing, point, reach)
+	return not is_nan(along) and along >= -CROSSING_PAD - reach and along <= float(crossing.length) + CROSSING_PAD + reach

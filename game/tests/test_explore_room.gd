@@ -133,12 +133,9 @@ func _close(home: Dictionary) -> void:
 	home.viewport.free()
 	await process_frame
 
-## The Home bridge drawn up, as Explore raises it for a pip walking over.
+## Every Home bridge pulled taut, as Explore pulls each for a pip walking over.
 func _raise_bridge(world: Node3D) -> void:
-	world.home_bridge_raised = true
-	for frame in range(120):
-		if world.bridge_parts.all(func(plank: Node3D) -> bool: return plank.position.y >= World.BRIDGE_RAISED_Y - Layer.DECK_TOLERANCE): return
-		world._process(0.1)
+	for piece: RefCounted in world.crossing_pieces.values(): piece.set_open(true, true)
 
 func _frames(stage: Control, count: int) -> void:
 	for frame in range(count): stage._process(1.0 / 30.0)
@@ -386,6 +383,12 @@ func _check_slide() -> void:
 	stage._explore_back.pressed.emit()
 	await _close(home)
 
+## A point just onto the `id` isle's bridge, from the Home island's edge.
+func _onto(id: String) -> Vector3:
+	var ends: Array = Isles.ISLES[id].bridge
+	var along: Vector2 = (ends[0] as Vector2) + ((ends[1] as Vector2) - (ends[0] as Vector2)).normalized() * 0.65
+	return Vector3(along.x, 0, along.y)
+
 ## The owner's walk: off the Home bridge through the Bell Arch, a push aimed
 ## at the tide bridge and at the Journey bridge gets there, sliding round
 ## whatever stands in the way, with every upgrade on.
@@ -396,8 +399,8 @@ func _check_arch_walks() -> void:
 	var world: Node3D = home.world
 	var spirit: Node3D = world.actors.a
 	stage._explore_button.pressed.emit()
-	for walk: Array in [["the tide bridge", Vector3(6.2, 0, 0)], ["the Journey bridge", Vector3(3.2, 0, -3.6)]]:
-		var start := Vector3(0.8, 0, 0)
+	for walk: Array in [["the tide bridge", _onto("tide")], ["the Journey bridge", _onto("journey_right")]]:
+		var start := Vector3(float(world.current_level.gap[1]) / 100.0 - 0.2, 0, 0)
 		spirit.position = start
 		stage._explore_last = start
 		_raise_bridge(world)
