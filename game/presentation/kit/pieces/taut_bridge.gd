@@ -116,6 +116,10 @@ func set_open(on: bool, immediate: bool = false) -> void:
 func is_open() -> bool:
 	return _target > 0.5
 
+## How far the ropes have wound in (0 slack, 1 taut): what a crank beside the bridge turns with.
+func progress() -> float:
+	return _taut
+
 func moving() -> bool:
 	return _taut != _target or _arriving()
 

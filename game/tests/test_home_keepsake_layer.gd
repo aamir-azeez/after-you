@@ -289,8 +289,25 @@ func _check_isles() -> void:
 		_check(layer.walkable(Vector3(middle.x, 0, middle.y)), "The %s bridge carries the pip once it is taut" % id)
 		piece.set_open(false, true)
 		_check(not layer.walkable(Vector3(middle.x + across.x * 0.9, 0, middle.y + across.y * 0.9)), "Off the side of the %s bridge is water" % id)
+		layer.shut_bridges(true)
 		layer.update_bridges(Vector3(middle.x, 0, middle.y))
-		_check(not world.crossing_pieces["home"].is_open() and piece.is_open(), "Standing on the %s bridge pulls only that bridge taut" % id)
+		_check(not piece.is_open(), "Walking to the %s bridge pulls nothing: only its crank board does" % id)
+		var crank: RefCounted = world.crank_pads[id][0]
+		var board: Vector3 = crank.root.global_position
+		layer.update_bridges(board)
+		_check(piece.is_open() and crank.held() and not world.crossing_pieces["home"].is_open(), "Stepping on the %s crank board pulls only that bridge taut" % id)
+		var turned: Node3D = crank.moving_parts()[2]
+		layer.wind_cranks(0.0)
+		_check(turned.rotation.x < 0.01, "The %s crank has not turned before the ropes wind in" % id)
+		piece.advance(1.0)
+		layer.wind_cranks(0.0)
+		_check(absf(turned.rotation.x - 1.5 * TAU) < 0.01, "The %s crank has turned fully once the bridge is taut" % id)
+		layer.update_bridges(Vector3(middle.x, 0, middle.y))
+		_check(piece.is_open() and not crank.held(), "The %s bridge stays taut once the pip steps off its board" % id)
+		layer.shut_bridges(true)
+		_check(not piece.is_open() and turned.rotation.x < 0.01, "Shutting the bridges lets the %s bridge go slack and its crank back" % id)
+		layer.update_bridges(board)
+		_check(piece.is_open() and not piece.moving(), "A pip already on the %s board when Explore starts finds the bridge taut, with no crank to play" % id)
 		layer.shut_bridges(true)
 		var center: Vector2 = Isles.ISLES[id].center
 		_check(layer.walkable(Vector3(center.x, 0, center.y)) or layer.blocks(Vector3(center.x, 0, center.y), Layer.WALK_CLEARANCE), "The %s isle is ground" % id)
@@ -307,6 +324,9 @@ func _check_isles() -> void:
 		var along := ((ends[1] as Vector2) - (ends[0] as Vector2)).normalized()
 		var walk: Array = [id, Vector3(ends[0].x - along.x * 0.4, 0, ends[0].y - along.y * 0.4), Vector3(along.x, 0, along.y)]
 		var start: Vector3 = walk[1]
+		# The pip steps on the bridge's crank board and the ropes wind in before it walks on.
+		spirit.position = (world.crank_pads[id][0] as RefCounted).root.global_position
+		_frames(stage, world, 90)
 		spirit.position = start
 		_frames(stage, world, 1)
 		var solid: bool = layer.walkable(spirit.position)
@@ -1354,9 +1374,15 @@ func _check_explore_bridge() -> void:
 	spirit.position = Vector3(left - 3.2, 0, bridge_z)
 	_frames(stage, world, 20)
 	_check(not piece.is_open(), "Exploring leaves the bridge slack while the spirit is far from it")
+	# The spirit steps on the crank board, the ropes wind in, and it walks back to where it started.
+	spirit.position = (world.crank_pads["home"][0] as RefCounted).root.global_position
+	_frames(stage, world, 90)
+	_check(piece.is_open(), "Stepping on the crank board pulls the bridge taut")
+	spirit.position = Vector3(left - 3.2, 0, bridge_z)
+	_frames(stage, world, 2)
 	stage._stick.value = _push_toward(Vector3.RIGHT)
 	var matches := true
-	var raised_at := -1
+	var raised_at := 0 if piece.is_open() else -1
 	var crossed_at := -1
 	for frame in range(200):
 		_frames(stage, world, 1)

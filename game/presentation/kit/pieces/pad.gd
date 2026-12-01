@@ -7,7 +7,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       rim a square-cornered frame just inside its edge that the world
 ##       lights, in the owner's colour. Held, it sinks a little into the floor.
 ##   "crank_board": the board with a windlass beside it (a crank board that
-##       keeps a rope bridge tight): its drum turns over while held.
+##       keeps a rope bridge tight): its drum turns over while held, or, with
+##       the option "driven", as far as its owner winds it (wind(), Home's
+##       cranks turn with the bridge they pull).
 ##   "gate_board": the board with a little sluice gate at its north edge (a
 ##       board that opens the water gate): the blue plank slides up between
 ##       its two posts while held, and drops shut when it is let go.
@@ -67,6 +69,10 @@ var shape: Dictionary = {}
 var _dish: Node3D
 var _drum: Node3D
 var _held := false
+## Whether the drum follows wind() and not the held pad.
+var _driven := false
+## How many turns a driven crank makes while its bridge pulls taut.
+const CRANK_TURNS := 1.5
 ## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
 const GATE_LIFT := 0.24
 ## The dipping part's held height, which its dip springs back to.
@@ -122,6 +128,7 @@ static func covers(spot: Vector3, radius_m: float, half: Vector2, point: Vector3
 ## "squircle": {"half": the whole squircle's half extents, "side": -1 or 1}
 ## makes the board that half of a squircle (kit/squircle.gd), its straight edge
 ## on the pad's own side of the squircle's centre line; its size is then ignored,
+## "driven": true for a crank board whose drum follows wind(), not the held pad,
 ## "shadow": false for no contact shadow (a pad on a goal's disc); a board
 ## never casts one.
 static func build(pad_style: String, at: Vector3, radius_m: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
@@ -138,9 +145,13 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	_stop_arrival()
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on else 0.0
 	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
-	elif _drum != null: _drum.rotation.x = PI * 0.5 if on else 0.0
+	elif _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
 	_dip_rest = _dish.position.y
 	if pressed and not immediate: _arrive(-DIP)
+
+## Turns a driven crank board's drum to `share` (0 to 1) of its way round.
+func wind(share: float) -> void:
+	if _drum != null and _driven: _drum.rotation.x = clampf(share, 0.0, 1.0) * CRANK_TURNS * TAU
 
 ## Whether the pad shows held.
 func held() -> bool:
@@ -180,6 +191,7 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	if pad_style != "board" and bool(options.get("shadow", true)): _root("Pad_" + pad_style, at_point, parent)
 	else: _root("Pad_" + pad_style, at_point, parent, false)
 	anchor = root
+	_driven = bool(options.get("driven", false))
 	if pad_style == "pan": _make_pan(radius_m, color)
 	elif options.has("squircle"): _make_squircle_board(options.squircle, color)
 	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color, heavy)

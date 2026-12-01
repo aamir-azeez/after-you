@@ -100,6 +100,8 @@ var _islands: Dictionary = {}
 ## Every island's whole top, by island id (the floors are these less FLOOR_INSET).
 var _island_rects: Dictionary = {}
 var _crossings: Array[Dictionary] = []
+## Whether update_bridges has run since Explore started (or Home opened).
+var _bridges_seen := false
 ## Per keepsake, worked out once: {"placed", "inverse", "trigger", "stay",
 ## "walkways", "gated": whether it has gates (builder.gates()), "reach":
 ## [middle, radius] round everything a step can meet}.
@@ -767,7 +769,8 @@ func _build_ground() -> void:
 		var toward := Vector3(spec.to.x - from.x, 0, spec.to.y - from.y)
 		_crossings.append({"id": str(spec.id), "piece": _world.crossing_pieces[str(spec.id)],
 			"inverse": Transform3D(Basis.looking_at(toward, Vector3.UP), Vector3(from.x, 0, from.y)).affine_inverse(),
-			"half": float(spec.width) * 0.5 - 0.2, "length": toward.length()})
+			"half": float(spec.width) * 0.5 - 0.2, "length": toward.length(),
+			"to_bridge": Bridges.frame(spec).affine_inverse(), "cranks": _world.crank_pads[str(spec.id)]})
 
 ## Whether `point` (island metres) is ground something needs, within `margin`: a
 ## keepsake's footprint, trigger, stay or walkway, either end of a bridge, or the
@@ -787,6 +790,9 @@ func _ground_taken(point: Vector2, margin: float) -> bool:
 	for crossing: Dictionary in _crossings:
 		var along := _along(crossing, here, margin)
 		if not is_nan(along) and along >= -BRIDGE_ROOM and along <= float(crossing.length) + BRIDGE_ROOM: return true
+		for crank: RefCounted in crossing.cranks:
+			var spot: Vector3 = (crossing.to_bridge as Transform3D).affine_inverse() * crank.at
+			if point.distance_to(Vector2(spot.x, spot.z)) <= crank.drawn_radius("crank_board", crank.radius) + margin: return true
 	for key: String in ["plate", "landing", "goal"]:
 		var spot: Array = _world.current_level.get(key, [])
 		if spot.size() == 2 and point.distance_to(Vector2(float(spot[0]), float(spot[1])) / 100.0) <= SPOT_ROOM + margin: return true
@@ -923,20 +929,45 @@ func _carries(crossing: Dictionary, point: Vector3) -> bool:
 	var piece: RefCounted = crossing.piece
 	return piece.is_open() and piece.sag() <= DECK_TOLERANCE
 
-## Pulls each bridge the spirit at `point` is near taut, and lets go of those
-## it has left (home_bridges.gd NOTICE and RELEASE); called as it walks.
+## Pulls each bridge whose crank board the spirit at `point` stands on taut (the
+## drum turns with it) and lights the boards it stands on; a bridge stays taut
+## once pulled, until shut_bridges(). The first call after Explore starts finds a
+## spirit already on a board and sets that bridge taut at once, so standing there
+## never plays the crank again; called as the spirit walks.
 func update_bridges(point: Vector3) -> void:
+	var settled := _bridges_seen
+	_bridges_seen = true
 	for crossing: Dictionary in _crossings:
 		var piece: RefCounted = crossing.piece
-		var open: bool = piece.is_open()
-		var near := _near_crossing(crossing, point, Bridges.RELEASE if open else Bridges.NOTICE)
-		if near != open: _pull(piece, near, false)
+		var pressed := false
+		for crank: RefCounted in crossing.cranks:
+			var on := _on_crank(crossing, crank, point)
+			pressed = pressed or on
+			crank.set_held(on, not settled)
+		if pressed and not piece.is_open(): _pull(piece, true, not settled)
 
 ## Lets every bridge go slack: leaving Explore, or (`at_once`) Home closing.
 func shut_bridges(at_once: bool = false) -> void:
+	_bridges_seen = false
 	for crossing: Dictionary in _crossings:
 		var piece: RefCounted = crossing.piece
 		if piece.is_open(): _pull(piece, false, at_once)
+		for crank: RefCounted in crossing.cranks: crank.set_held(false, at_once)
+	if at_once: wind_cranks(0.0)
+
+## Whether the spirit at `point` stands on a crossing's crank board.
+func _on_crank(crossing: Dictionary, crank: RefCounted, point: Vector3) -> bool:
+	var local: Vector3 = crossing.to_bridge * point
+	return crank.covers(crank.at, crank.radius, crank.half_size, local, 0.0, Bridges.PAD_HEIGHT)
+
+## Turns each crank with the bridge it pulls and settles the boards' dips; called
+## every frame Home runs.
+func wind_cranks(step: float) -> void:
+	for crossing: Dictionary in _crossings:
+		var share: float = (crossing.piece as RefCounted).progress()
+		for crank: RefCounted in crossing.cranks:
+			crank.wind(share)
+			if crank.moving(): crank.advance(step)
 
 ## 1 while any bridge pulls taut, -1 while one lets go, else 0: the reel's direction.
 func bridge_motion() -> int:
@@ -949,8 +980,3 @@ func bridge_motion() -> int:
 func _pull(piece: RefCounted, open: bool, at_once: bool) -> void:
 	piece.reduced_motion = _world.reduced_motion
 	piece.set_open(open, at_once)
-
-## Whether a bridge is within `reach` of `point`, its ends and sides.
-func _near_crossing(crossing: Dictionary, point: Vector3, reach: float) -> bool:
-	var along := _along(crossing, point, reach)
-	return not is_nan(along) and along >= -CROSSING_PAD - reach and along <= float(crossing.length) + CROSSING_PAD + reach
