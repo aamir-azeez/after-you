@@ -4,7 +4,7 @@ extends SceneTree
 ## - its end spots come from the hashed stage alone: every stage of every
 ##   cooperative and journey chapter gets its first turn's spots (but a route
 ##   that ends on a condition alone) and its second turn's goal;
-## - Turn of the Tide's Slack Water (@1 and @2) gets three post beacons for the
+## - Turn of the Tide's Slack Water gets three post beacons for the
 ##   first turn and the lantern's for the second, hidden until the screen plays
 ##   a live turn; an open post's lamp is lit and its pieces move while a shut
 ##   one stands grey and still with its lamp out; beside a post the live
@@ -23,14 +23,14 @@ const ChapterIndex = preload("res://content/chapters/index.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Journey = preload("res://services/relay_journey.gd")
-const Tide = preload("res://tests/turn_of_the_tide_witness.gd")
-const V2 = preload("res://tests/turn_of_the_tide_v2_witness.gd")
+const TideWitness = preload("res://tests/turn_of_the_tide_v3_witness.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const SLACK := "slack-water"
+const TIDE := "turn-of-the-tide@3"
 var checks := 0
 var failures := 0
 var directory := ""
@@ -42,7 +42,7 @@ func _run() -> void:
 	directory = "user://goal-beacon-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(directory)
 	_spots_of()
-	for key: String in ["turn-of-the-tide@1", "turn-of-the-tide@2"]: _slack(key)
+	_slack(TIDE)
 	await _screen()
 	_opt_in()
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
@@ -65,11 +65,10 @@ func _spots_of() -> void:
 ## Stage one LOW, then Slack Water's first turn from its start.
 func _slack(key: String) -> void:
 	var level := Registry.definition(key)
-	var initial := Registry.initial_checkpoint(key)
-	var one := _stage_one(key, level, initial)
+	var one := _stage_one(key)
 	if one.is_empty(): return
 	var a := Simulation.new()
-	_check(a.reset(level, SLACK, one.checkpoint, {}, "a"), "%s Slack Water starts" % key)
+	_check(Registry.reset_simulation(a, key, level, SLACK, one.checkpoint, {}, "a"), "%s Slack Water starts" % key)
 	var world := _world(key, level, one.checkpoint, false)
 	var beacon: GoalBeacon = world._goal_beacon
 	_check(is_instance_valid(beacon) and beacon._beacons.a.size() == 3 and beacon._beacons.b.size() == 1, "%s builds three post beacons and the lantern's" % key)
@@ -81,10 +80,10 @@ func _slack(key: String) -> void:
 	_check(beacon._beacons.a.all(func(item: Dictionary) -> bool: return _tint(item) != item.tints[0]), "%s: every post is shut at the start, so every beacon stands dim" % key)
 	var open: Dictionary = a.snapshot().duplicate()
 	open.bridges = a.snapshot().bridges.duplicate()
-	open.bridges["gate-post"] = true
+	open.bridges[str(beacon._spots.a[0].surface)] = true
 	world.present(open, false)
-	var index: int = beacon._spots.a.map(func(spot: Dictionary) -> String: return spot.surface).find("gate-post")
-	_check(index >= 0 and _tint(beacon._beacons.a[index]) == beacon._beacons.a[index].tints[0] and _tint(beacon._beacons.a[(index + 1) % 3]) != beacon._beacons.a[(index + 1) % 3].tints[0], "%s: an open post burns bright while the shut ones stay dim" % key)
+	var index := 0
+	_check( _tint(beacon._beacons.a[index]) == beacon._beacons.a[index].tints[0] and _tint(beacon._beacons.a[(index + 1) % 3]) != beacon._beacons.a[(index + 1) % 3].tints[0], "%s: an open post burns bright while the shut ones stay dim" % key)
 	var lit: Dictionary = beacon._beacons.a[index]
 	var shut: Dictionary = beacon._beacons.a[(index + 1) % 3]
 	_check(_lamp(lit) == GoalBeacon.LAMP_LIT and _lamp(shut) == GoalBeacon.LAMP_OUT and _motion(lit) == 1.0 and _motion(shut) == 0.0, "%s: the open post's lamp is lit and it moves; a shut one's is out and it stands still" % key)
@@ -112,12 +111,12 @@ func _slack(key: String) -> void:
 	_check(is_zero_approx(world.glance_at_goal()), "%s: with a post on screen there is nothing to glance at" % key)
 	world.end_glance()
 	# Played to its post: a ready turn hides them.
-	Tide.play(a, V2.p1_route(one.checkpoint, "sea-lock") if key.ends_with("@2") else Tide.p1_route(one.checkpoint, "sea-lock"), V2.home_probe())
+	_check(TideWitness._play(a, TideWitness.routes(key)[SLACK].turns[0]).is_empty(), "%s: the first turn's recorded route plays to a post" % key)
 	world.present(a.snapshot(), false)
 	_check(a.can_commit() and not beacon.visible and not beacon._pointer.visible, "%s: a ready turn hides the beacons and the pointer" % key)
 	# The second turn's beacon stands at the lantern.
 	var b := Simulation.new()
-	b.reset(level, SLACK, one.checkpoint, a.export_recording(), "b")
+	Registry.reset_simulation(b, key, level, SLACK, one.checkpoint, a.export_recording(), "b")
 	world.present(b.snapshot(), false)
 	_check(beacon.visible and beacon._beacons.b[0].root.visible and not beacon._beacons.a[0].root.visible, "%s: the second turn's beacon shows at the lantern" % key)
 	world.set_goal_beacon_live(false)
@@ -129,16 +128,15 @@ func _slack(key: String) -> void:
 	_check(_motion(still._goal_beacon._beacons.a[0]) == 0.0, "%s: Reduce motion holds every piece still" % key)
 	still.free()
 
-## The screen: the opening glance on @2's Slack Water.
+## The screen: the opening glance on Slack Water.
 func _screen() -> void:
-	var key := "turn-of-the-tide@2"
-	var level := Registry.definition(key)
-	var one := _stage_one(key, level, Registry.initial_checkpoint(key))
+	var key := TIDE
+	var one := _stage_one(key)
 	if one.is_empty(): return
 	for reduced: bool in [false, true]:
 		var journal := Journey.new(directory.path_join("glance-%s.json" % reduced), null, key)
 		journal.load_data()
-		for recording: Dictionary in [one.a, one.b]: _check(journal.accept_recording(recording), "Stage one is accepted: " + journal.last_error)
+		for recording: Dictionary in one.turns: _check(journal.accept_recording(recording), "Stage one is accepted: " + journal.last_error)
 		var screen: Node = load(Index.data(key).scene).instantiate()
 		screen.journey = journal
 		screen.settings = {"sound": false, "haptics": false, "reduced_motion": reduced, "assistance": true}
@@ -174,7 +172,7 @@ func _screen() -> void:
 
 ## A chapter without "goal_beacon" builds none.
 func _opt_in() -> void:
-	var key := "turn-of-the-tide@1"
+	var key := TIDE
 	var level := Registry.definition(key)
 	var descriptor: Dictionary = ChapterIndex.data(key).duplicate(true)
 	descriptor.goal_beacon = false
@@ -210,11 +208,11 @@ func _opt_in() -> void:
 		else: _check(shown == [true, true, false], "A seat on the bollard step's pad takes its beacon's ring; the other steps keep theirs")
 		world.free()
 
-func _stage_one(key: String, level: Dictionary, initial: Dictionary) -> Dictionary:
-	var one: Dictionary = V2.pair(level, "set-the-tide", initial, Tide.a_routes()["low"], Tide.b_routes()["low"]) if key.ends_with("@2") \
-		else Tide.pair(level, "set-the-tide", initial, Tide.a_routes()["low"], Tide.b_routes()["low"], true)
-	_check(one.error.is_empty(), "%s stage one plays: %s" % [key, one.error])
-	return one if one.error.is_empty() else {}
+func _stage_one(key: String) -> Dictionary:
+	var played: Dictionary = TideWitness.play(key, {"set-the-tide": TideWitness.routes(key)["set-the-tide"]})
+	var stage: Dictionary = played.stages[0]
+	_check(stage.ok, "%s stage one plays: %s" % [key, stage.error])
+	return {"turns": played.pairs[0].turns, "checkpoint": played.checkpoints[1]} if stage.ok else {}
 
 func _world(key: String, level: Dictionary, checkpoint: Dictionary, reduced: bool) -> Node3D:
 	var world: Node3D = Registry.world_script(key).new()

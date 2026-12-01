@@ -15,11 +15,8 @@ const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Golden = preload("res://tests/golden_support.gd")
 const ReplayGolden = preload("res://tests/test_replay_golden.gd")
-const Light = preload("res://core/lighthouse/borrowed_light.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
+const IslandWorld = preload("res://presentation/island_world.gd")
 const FoldLook = preload("res://tests/fold_look.gd")
-const LIGHTHOUSE := "sleeping-lighthouse@1"
 ## Worlds on the water (Turn of the Tide, The Falls, Fog Marsh) take longest
 ## (about 15 s a chapter), so test_fold_present_tide.gd runs them and this suite
 ## the rest, each well inside CI's time per suite.
@@ -70,15 +67,6 @@ func _own_chain(key: String) -> Dictionary:
 ## Per stage: {stage, checkpoint, states}, from the chapter's fixtures.
 func _stages(key: String) -> Array:
 	var result: Array = []
-	if key == LIGHTHOUSE:
-		var fixture := Golden.fixture("lighthouse/complete-six-v3.json")
-		var pairs: Array = fixture.get("pairs", [])
-		var checkpoints: Array = fixture.get("checkpoints", [])
-		for index in range(pairs.size()):
-			var sim := Light.new()
-			if not sim.reset("a", {}, pairs.slice(0, index), int(pairs[index].a.simulation_version)): break
-			result.append({"stage": LightCatalog.definition(LightCatalog.STAGE_IDS[index]), "checkpoint": checkpoints[index], "states": _states(sim, Light.expand_recording_inputs(pairs[index].a))})
-		return result
 	var spec := _native_chain(key)
 	var level := Registry.definition(key)
 	var engine: Script = Registry.simulation_script(key)
@@ -100,16 +88,13 @@ func _states(sim: RefCounted, frames: Array) -> Array:
 	return states
 
 func _world(key: String, entry: Dictionary) -> Node3D:
-	var world: Node3D = LighthouseWorld.new() if key == LIGHTHOUSE else Registry.world_script(key).new()
+	var world: Node3D = Registry.world_script(key).new()
 	root.add_child(world)
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	GraphicsPolicy.apply(world, {"graphics_quality": "balanced"})
 	world.reduced_motion = true
-	if key == LIGHTHOUSE:
-		world.load_level(entry.stage)
-	else:
-		world.load_level(Registry.definition(key))
-		world.show_stage(entry.stage)
+	world.load_level(Registry.definition(key))
+	world.show_stage(entry.stage)
 	world.present_history(entry.checkpoint)
 	return world
 
@@ -144,7 +129,6 @@ func _runs(key: String) -> bool:
 	return not _on_water(key)
 
 static func _on_water(key: String) -> bool:
-	if key == LIGHTHOUSE: return false
 	var script: Script = Registry.world_script(key)
 	while script != null:
 		if script.resource_path == WATER_WORLD: return true
@@ -154,8 +138,7 @@ static func _on_water(key: String) -> bool:
 func _run() -> void:
 	var keys: Array = []
 	for key: String in Registry.keys():
-		if key in LighthouseWorld.STATIC_FOLD_CHAPTERS: keys.append(key)
-	keys.append(LIGHTHOUSE)
+		if key in IslandWorld.STATIC_FOLD_CHAPTERS: keys.append(key)
 	keys = keys.filter(_runs)
 	_check(not keys.is_empty(), "There are folded chapters to show")
 	for key: String in keys:

@@ -4,8 +4,6 @@ const Registry = preload("res://services/chapter_registry.gd")
 const SeedVisual = preload("res://presentation/seed_visual.gd")
 const IslandWorld = preload("res://presentation/island_world.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
-const LighthouseCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 const Index = preload("res://content/chapters/index.gd")
 ## Families whose worlds carry the seed. Every other world carries a lens or a ball.
 const SEEDED_FAMILIES := ["relay", "first-steps"]
@@ -36,12 +34,6 @@ func _run() -> void:
 	island.load_level(HomeLayout.LEVEL)
 	_check_seeded(island, "Home")
 	island.free()
-	var lighthouse := LighthouseWorld.new()
-	root.add_child(lighthouse)
-	lighthouse.set_process(false)
-	lighthouse.load_level(LighthouseCatalog.definition(LighthouseCatalog.STAGE_IDS[0]))
-	_check(lighthouse.seed == null and _seeds(lighthouse).is_empty(), "The Lighthouse carries its lens, not a seed")
-	lighthouse.free()
 	await process_frame
 	print("AFTER YOU SEED VISUAL: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

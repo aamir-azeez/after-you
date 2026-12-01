@@ -13,7 +13,7 @@ extends "res://tests/test_world_fingerprint.gd"
 ## - Each stage grounds its pieces and props (kit/contact_shadows.gd): every
 ##   floor is a ground, what stands still on it is baked into it, and what
 ##   moves draws in one MultiMesh.
-## - Driven through its fixture scenarios, Turn of the Tide @2 (not pinned by
+## - Driven through its fixture scenarios, Turn of the Tide @3 (not pinned by
 ##   the world fingerprint) changes no cached look in place.
 
 ## The most meshes a chapter stage draws, shown and folded (each visible
@@ -34,7 +34,7 @@ func _run() -> void:
 		if definition.is_empty() or definition.get("stages", []).is_empty(): continue
 		for index in range(definition.stages.size()):
 			await _census(key, definition, index)
-	var key := "turn-of-the-tide@2"
+	var key := "turn-of-the-tide@3"
 	var stages := _snapshots(key)
 	_check(stages.size() == 2, key + ": both stages replay from their fixtures")
 	_passes(key, false, stages)
@@ -42,13 +42,13 @@ func _run() -> void:
 	print("WORLD LOOKS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## Turn of the Tide @2 has no replay golden chain yet: its stage fixtures.
+## Turn of the Tide @3 has no replay golden chain of its own: its stage fixtures (each stage's first two turns).
 func _native_chain(key: String) -> Dictionary:
 	var spec := super._native_chain(key)
-	if not spec.is_empty() or key != "turn-of-the-tide@2": return spec
+	if not spec.is_empty() or key != "turn-of-the-tide@3": return spec
 	var stages: Array = []
 	for stage_id: String in ["set-the-tide", "slack-water"]:
-		var prefix := "journey/turn-of-the-tide-v2-" + stage_id
+		var prefix := "journey/turn-of-the-tide-v3-" + stage_id
 		stages.append([prefix + "-a.json", prefix + "-b.json", prefix + "-checkpoint.json"])
 	return {"stages": stages}
 

@@ -2,8 +2,6 @@ extends SceneTree
 
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Look = preload("res://presentation/spirit_look.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
-const LighthouseStages = preload("res://core/lighthouse/stage_catalog.gd")
 
 var checks := 0
 var failures := 0
@@ -23,7 +21,6 @@ func _run() -> void:
 	_test_reunion_sparkles()
 	_test_completion_dance()
 	_test_happy_eyes()
-	_test_lighthouse_carry()
 	_test_teeter()
 	print("AFTER YOU SPIRIT MOTION: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures>0 else 0)
@@ -437,35 +434,6 @@ func _test_reunion_sparkles() -> void:
 	spirit.advance_motion(Vector3.ZERO,0.01,false)
 	_check(not spirit.reunion_sparkles.visible,"Restoring motion while close does not replay a suppressed burst")
 	spirit.free()
-
-func _test_lighthouse_carry() -> void:
-	var world := LighthouseWorld.new()
-	root.add_child(world)
-	world.set_process(false)
-	world.home_view=false
-	world.load_level(LighthouseStages.definition("missing-piece"))
-	var carried := {"props":{"portable-lens":{"status":"carried","holder_slot":"p0","socket_id":"","x":40,"z":-360}}}
-	var original := JSON.stringify(carried)
-	world._present_props(carried,true)
-	var actor: Node3D=world.actors.p0
-	var lens: Node3D=world._prop_nodes["portable-lens"]
-	world._process(0.05)
-	_check(actor.carrying_seed and lens.position.is_equal_approx(actor.position+actor.carry_anchor_position()),"Lighthouse lenses use the shared animated head carry anchor")
-	_check(actor.carry_anchor_position().y-0.25>0.87 and actor.photo_anchor_height()>actor.carry_anchor_position().y+0.25,"The larger carried lens clears the head and photo anchor")
-	var offered: Dictionary=carried.duplicate(true)
-	offered.props["portable-lens"].status="offered"
-	offered.props["portable-lens"].holder_slot=""
-	world._present_props(offered)
-	_check(not actor.carrying_seed and actor.release_age==0.0 and actor.throw_age==Spirit.THROW_DURATION,"A successful lens offer settles the head without creating a throw")
-	actor.advance_motion(Vector3.ZERO,0.1,false)
-	var age: float=actor.release_age
-	world._present_props(offered)
-	_check(actor.release_age==age,"Repeated identical offer snapshots cannot restart the reaction")
-	world._present_props(carried,true)
-	actor.reset_motion()
-	world._present_props(offered,true)
-	_check(actor.release_age==Spirit.RELEASE_SETTLE_DURATION and JSON.stringify(carried)==original,"Immediate lens placement skips release animation and leaves snapshots untouched")
-	world.free()
 
 func _test_foot_contacts() -> void:
 	for rate in [30,60,120]:

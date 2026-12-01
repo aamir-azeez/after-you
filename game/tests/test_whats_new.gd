@@ -130,7 +130,7 @@ func _fresh_install(current: String) -> void:
 	await _close(made)
 
 func _update(current: String) -> void:
-	var storage := _storage({"completed": {"first-steps@1": true}})
+	var storage := _storage({"completed": {"first-steps@2": true}})
 	var made := await _boot(storage, Vector2i(1560, 720), true)
 	var app: Node = made[1]
 	for frame: int in range(15): await process_frame

@@ -132,7 +132,7 @@ func _shared_card() -> void:
 	await _frames(1)
 	var opened := [0]
 	var shell: Dictionary = app.replays_flow._begin_replay_split("together")
-	var card: Dictionary = app.replays_flow._replay_row_card("relay-isles@2", "The Relay Isles", "Part 1 · Saved offline", false, func(): opened[0] += 1)
+	var card: Dictionary = app.replays_flow._replay_row_card("relay-isles@3", "The Relay Isles", "Part 1 · Saved offline", false, func(): opened[0] += 1)
 	shell.left.add_child(card.panel)
 	await _frames(2)
 	await _tap_at(viewport, _bottom_point(card.panel, "art"))

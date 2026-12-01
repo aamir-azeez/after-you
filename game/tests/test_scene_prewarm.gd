@@ -4,18 +4,17 @@ extends SceneTree
 ## loaded.
 ## - Never while not idle, while a finger rests on the screen, or while the
 ##   app is in the background.
-## - One scene load a visit, the first of chapters() still cold: a scene whose
-##   script is loaded already is passed over, and the next visit loads the next.
-## - An open of the same scene while the worker loads it gets the scene; Home
-##   leaving mid-load holds nothing and leaves no worker behind.
+## - One scene load a visit, the first of chapters() still cold: every chapter
+##   screen shares one screen script, so the scene it loads leaves every other
+##   chapter's scene warm and the next visit loads nothing.
+## - An open of a held scene gets it.
 ## - Its held scenes go with SessionRelease's release.
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
-const FIRST := "first-steps@1"
-const WELL := "the-wishing-well@1"
-const RELAY_SCRIPT := "res://relay_preview.gd"
-const SHARED_SCRIPT := "res://cooperative_preview.gd"
+const FIRST := "first-steps@2"
+const WELL := "the-wishing-well@2"
+const SCREEN_SCRIPT := "res://cooperative_preview.gd"
 
 var checks := 0
 var failures := 0
@@ -28,7 +27,7 @@ func _run() -> void:
 	var first_scene := Registry.solo_scene(FIRST)
 	var well_scene := Registry.solo_scene(WELL)
 	var both: Array[String] = [FIRST, WELL]
-	_check(not ResourceLoader.has_cached(RELAY_SCRIPT) and not ResourceLoader.has_cached(SHARED_SCRIPT), "Neither screen script is loaded at the start")
+	_check(not ResourceLoader.has_cached(SCREEN_SCRIPT), "The screen script is not loaded at the start")
 	_check(ScenePrewarm.cold(first_scene) and ScenePrewarm.cold(well_scene), "Both scenes are cold")
 	var home := Node.new()
 	root.add_child(home)
@@ -61,33 +60,24 @@ func _run() -> void:
 		await process_frame
 		after_first = after_first or visit.running()
 	_check(ScenePrewarm.held() == [first_scene] and not after_first, "One idle visit loads the most likely chapter's scene only (%s)" % [ScenePrewarm.held()])
-	_check(ResourceLoader.has_cached(RELAY_SCRIPT) and not ResourceLoader.has_cached(SHARED_SCRIPT), "...which loads its screen script and no other")
-	_check(not ScenePrewarm.cold(first_scene) and ScenePrewarm.cold(well_scene), "Its scene is warm now, the other still cold")
-	visit.queue_free()
-	await process_frame
-	# The next visit loads the next scene; an open of it meanwhile gets it,
-	# and Home leaving mid-load holds nothing.
-	var next := _prewarm(func() -> bool: return true, both)
-	home.add_child(next)
-	await _until(func() -> bool: return next.running())
-	_check(next.running() and next._loading == well_scene, "The next visit loads the next chapter's scene")
-	_check(ResourceLoader.load_threaded_request(well_scene) == OK, "An open of the same scene meanwhile asks for it")
-	root.remove_child(home)
-	home.free()
+	_check(ResourceLoader.has_cached(SCREEN_SCRIPT), "...which loads its screen script")
+	_check(not ScenePrewarm.cold(first_scene) and not ScenePrewarm.cold(well_scene), "Its scene is warm now, and so is the other chapter's: they share the screen script")
+	_check(ResourceLoader.load_threaded_request(first_scene) == OK, "An open of the held scene asks for it")
 	var status := ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	var guard := 0
 	while guard < 3000 and status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await process_frame
 		guard += 1
-		status = ResourceLoader.load_threaded_get_status(well_scene)
-	var opened := ResourceLoader.load_threaded_get(well_scene) as PackedScene
+		status = ResourceLoader.load_threaded_get_status(first_scene)
+	var opened := ResourceLoader.load_threaded_get(first_scene) as PackedScene
 	_check(opened != null and opened.can_instantiate(), "...and gets it (%d frames)" % guard)
+	visit.queue_free()
+	await process_frame
 	guard = 0
 	while guard < 600 and Reaper.pending_count() > 0:
 		await process_frame
 		guard += 1
-	_check(Reaper.pending_count() == 0 and not ScenePrewarm.held().has(well_scene), "Home leaving mid-load holds nothing and leaves no worker (%d frames)" % guard)
-	_check(ResourceLoader.has_cached(SHARED_SCRIPT) and not ScenePrewarm.cold(well_scene), "The open loaded its script: the scene is warm")
+	_check(Reaper.pending_count() == 0 and ScenePrewarm.held() == [first_scene], "No worker is left behind and the scene stays held (%d frames)" % guard)
 	# Everything warm: a visit loads nothing.
 	var home2 := Node.new()
 	root.add_child(home2)

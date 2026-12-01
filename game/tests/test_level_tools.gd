@@ -56,7 +56,7 @@ func _check(ok: bool, message: String) -> void:
 # --- The quick prop check -----------------------------------------------------------
 
 func _prop_check() -> void:
-	var key := "first-steps@1"
+	var key := "first-steps@2"
 	var stage := str(Placement.stage_ids(key)[0])
 	var started := Time.get_ticks_msec()
 	var clean := PropCheck.check(key, stage)
@@ -140,8 +140,9 @@ func _maps() -> void:
 			stages += 1
 		_check(Canonical.digest(level) == digest, "%s: drawing plans never changes the definition" % key)
 	_check(stages >= 28, "Plans for every chapter's stages (%d)" % stages)
-	_check(open_stages >= 6 and Stages.with_turns("Stage 2: Slack Water", Registry.definition("turn-of-the-tide@3"), Registry.definition("turn-of-the-tide@3").stages[1]) == "Stage 2: Slack Water, up to 20 turns" and Stages.with_turns("Stage 2", Registry.definition("turn-of-the-tide@2"), Registry.definition("turn-of-the-tide@2").stages[1]) == "Stage 2", "Captions add an open turns stage's cap, and leave a two turn stage as it was (%d open turns stages)" % open_stages)
+	_check(open_stages >= 6 and Stages.with_turns("Stage 2: Slack Water", Registry.definition("turn-of-the-tide@3"), Registry.definition("turn-of-the-tide@3").stages[1]) == "Stage 2: Slack Water, up to 20 turns", "Captions add an open turns stage's cap (%d open turns stages)" % open_stages)
 	var bare := _small(true)
+	_check(Stages.with_turns("Stage 1", bare, bare.stages[0]) == "Stage 1", "A layout that does not pin open turns keeps its caption as it was")
 	var plan := Model.build(bare, CooperativeCatalog.stage_definition(bare, "only"), Stages.starts_checkpoint(bare), true)
 	var reached: Dictionary = {}
 	for floor: Dictionary in plan.floors: reached[floor.id] = floor.reached
@@ -150,7 +151,7 @@ func _maps() -> void:
 # --- The stage shots --------------------------------------------------------------
 
 func _shots() -> void:
-	var key := "turn-of-the-tide@1"
+	var key := "turn-of-the-tide@3"
 	var level := Registry.definition(key)
 	var item: Dictionary = Stages.stages(key, level)[0]
 	var shots := Shots.new(key, level, str(item.stage.id), item.opening)
@@ -166,14 +167,14 @@ func _shots() -> void:
 	_check(half.controls.tide == "half" and bool(half.bridges.get("stones-1", false)) and not bool(half.bridges.get("jetty-1", false)), "The engine opens the half crossing only when the tide is turned to half")
 	_check(bool(high.bridges.get("jetty-1", false)) and not bool(high.bridges.get("stones-1", false)), "And the high crossing only at high")
 	# A ball pad's crossing stays shut until the ball is there; a beam's until the light lands.
-	var rolling := Shots.new("rolling-home@1", Registry.definition("rolling-home@1"), "weight-of-a-friend", Registry.initial_checkpoint("rolling-home@1"))
+	var rolling := Shots.new("rolling-home@2", Registry.definition("rolling-home@2"), "weight-of-a-friend", Registry.initial_checkpoint("rolling-home@2"))
 	_check(not bool(rolling.snapshot().bridges.get("shore-middle", true)), "A ball pad's crossing stays shut while the ball is away")
 	_check(Shots.goal_slot({"first_player_slot": "p1"}) == "p0", "The goal belongs to the pip who plays second")
 
 # --- Live reload ------------------------------------------------------------------
 
 func _live() -> void:
-	var key := "high-and-low@1"
+	var key := "high-and-low@2"
 	var data: Dictionary = preload("res://content/chapters/index.gd").data(key)
 	var catalog := str(data.definition[0])
 	var dressing := str(data.dressing)
@@ -199,7 +200,7 @@ func _live() -> void:
 	_check(not await live.poll(), "Nothing redraws before a file changes")
 	# Move the garden 40 cm along and add a lantern to the dressing.
 	var source := FileAccess.get_file_as_string(folder.path_join(catalog.trim_prefix("res://")))
-	var edited := source.replace('_island("garden",[736,-176,1088,176],0)', '_island("garden",[776,-176,1128,176],0)')
+	var edited := source.replace('Shapes.island("garden",[736,-176,1088,176],0)', 'Shapes.island("garden",[776,-176,1128,176],0)')
 	_check(edited != source, "The test's edit applies to the catalog")
 	await _later(folder.path_join(catalog.trim_prefix("res://")), edited)
 	var redrew: bool = await live.poll()

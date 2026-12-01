@@ -87,10 +87,10 @@ func _test_round_trip() -> void:
 	# Leave mid-greeting: nothing may keep the old scene alive.
 	stage._greet()
 	_check(app.world.actors.a.is_happy(), "A greeting is active when the chapter opens")
-	app.journey_flow.open_solo_chapter("relay-isles@2")
+	app.journey_flow.open_solo_chapter("relay-isles@3")
 	app = null
 	stage = null
-	if not await _wait_for_scene("res://relay_preview.tscn"): return
+	if not await _wait_for_scene("res://relay_isles_v3.tscn"): return
 	# Main's nodes are freed a slice a frame after the change (services/screen_switch.gd).
 	for frame in range(120):
 		if old_world.get_ref() == null and old_stage.get_ref() == null: break
@@ -130,10 +130,10 @@ func _test_round_trip() -> void:
 		"Chapter return composes retained exploration exactly once on the new authored camera")
 	stage._reset.pressed.emit()
 	for tick in range(180): stage._process(1.0 / 60.0)
-	app.journey_flow.open_solo_chapter("relay-isles@2")
+	app.journey_flow.open_solo_chapter("relay-isles@3")
 	app = null
 	stage = null
-	if not await _wait_for_scene("res://relay_preview.tscn"): return
+	if not await _wait_for_scene("res://relay_isles_v3.tscn"): return
 	current_scene._leave()
 	if not await _wait_for_scene("res://main.tscn"): return
 	stage = current_scene.overlay.get_child(0)

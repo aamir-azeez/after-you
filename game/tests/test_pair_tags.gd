@@ -125,7 +125,7 @@ func _goal_drawn(world: Node3D, key: String, view: Dictionary) -> void:
 ## kept by an empty icon), at a pad the chip stands alone in that spot, and
 ## far from every input, in the memory's wait or out of play there is none.
 func _hud() -> void:
-	const KEY := "turn-of-the-tide@1"
+	const KEY := "turn-of-the-tide@3"
 	var world: Node3D = Registry.world_script(KEY).new()
 	root.add_child(world)
 	world.set_process(false)

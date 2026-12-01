@@ -31,11 +31,15 @@ class Holder extends Node3D:
 ## extent: the lint judges a prop by its extent, so one that grew past it
 ## could hide a pip unseen.
 const BUILT_WITHIN := ["stone_wall", "shells"]
+## Fields the themes fill that a published file may leave out (High and Low @2
+## has no pulley, item spot or swing): left off the resolved copy when its
+## published file lacks them, so the rest still has to match exactly.
+const THEME_ONLY := ["pulley", "item_spot", "swing"]
 ## theme -> [published key it was taken from, least share of its props written as slots]
 const SOURCES := {
-	"garden": ["high-and-low@1", 0.85],
-	"harbour": ["turn-of-the-tide@1", 0.5],
-	"house": ["a-house-for-two@1", 0.4],
+	"garden": ["high-and-low@2", 0.85],
+	"harbour": ["turn-of-the-tide@3", 0.5],
+	"house": ["a-house-for-two@2", 0.4],
 }
 
 func _run() -> void:
@@ -95,17 +99,23 @@ func _check_themes_reproduce() -> void:
 		var key: String = SOURCES[theme][0]
 		var published: Dictionary = Catalog.FILES[key].DATA
 		var written := _as_slots(published, theme)
-		var resolved := Catalog.resolve(written.data)
+		var resolved := _without_unpublished(Catalog.resolve(written.data), published)
 		_check(Catalog.problems(written.data).is_empty(), "Theme %s rewrite of %s has no problems" % [theme, key])
 		_check(JSON.stringify(Canonical.normalized(resolved)) == JSON.stringify(Canonical.normalized(published)), "Theme %s gives back %s exactly" % [theme, key])
 		var share := float(written.slotted) / float(maxi(1, written.total))
 		print("THEME %s from %s: %d of %d props as slots (%.0f%%)" % [theme, key, written.slotted, written.total, share * 100.0])
 		_check(share >= float(SOURCES[theme][1]), "Theme %s fits most of %s's props (%d of %d)" % [theme, key, written.slotted, written.total])
 
+func _without_unpublished(resolved: Dictionary, published: Dictionary) -> Dictionary:
+	var kept := resolved.duplicate(true)
+	for field: String in THEME_ONLY:
+		if not published.has(field): kept.erase(field)
+	return kept
+
 func _check_hand_written() -> void:
 	var published: Dictionary = Catalog.FILES[Samples.KEY].DATA
 	_check(Catalog.problems(Samples.HIGH_AND_LOW).is_empty(), "The hand-written slot dressing has no problems")
-	_check(JSON.stringify(Canonical.normalized(Catalog.resolve(Samples.HIGH_AND_LOW))) == JSON.stringify(Canonical.normalized(published)), "High and Low written with slots resolves to its published dressing")
+	_check(JSON.stringify(Canonical.normalized(_without_unpublished(Catalog.resolve(Samples.HIGH_AND_LOW), published))) == JSON.stringify(Canonical.normalized(published)), "High and Low written with slots resolves to its published dressing")
 
 func _check_mixes_lint() -> void:
 	var mixes := Samples.mixes()

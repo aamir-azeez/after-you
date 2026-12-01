@@ -1,4 +1,4 @@
-extends "res://tests/test_relay_preview.gd"
+extends SceneTree
 ## Solo turns on the room page (claude-20261011/solo-save board), by tapping:
 ## the scene beside the room's panel, its rows in the room's order. After Save
 ## turn the panel says Your turn is saved above Record, Play my turn again and
@@ -8,17 +8,24 @@ extends "res://tests/test_relay_preview.gd"
 ## chapter goes back to its first stage. Pause and review match the room's
 ## cards. Narrow screens keep the centred card. Online rooms, replay-only
 ## screens, hard runs and a chapter without access get none of it.
+const Preview = preload("res://relay_preview.gd")
+const Journey = preload("res://services/relay_journey.gd")
+const Canonical = preload("res://core/v2/canonical.gd")
 const Storage = preload("res://services/local_save.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
-const Retained = preload("res://tests/retained_chapter_fixture.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
 const AGAIN := PlayerCopy.REDO_PLAY_AGAIN
 const KEEP := PlayerCopy.REDO_KEEP
 const OVER := PlayerCopy.START_OVER_ASK
 const SAVED := "Your turn is saved"
 const SETTINGS := {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+var checks := 0
+var failures := 0
+var paths: Array[String] = []
+
+func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
@@ -29,9 +36,9 @@ func _run() -> void:
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
-	await _shared_chapter(Registry.WISHING_WELL, "cooperative")
-	await _shared_chapter(Registry.TURN_OF_THE_TIDE, "journey")
-	await _premium_access(Registry.ROLLING_HOME)
+	await _shared_chapter("the-wishing-well@2", "journey/the-wishing-well-v2-")
+	await _shared_chapter("turn-of-the-tide@3", "journey/turn-of-the-tide-v3-")
+	await _premium_access("rolling-home@2")
 	_cleanup()
 	await process_frame
 	await create_timer(0.15).timeout
@@ -43,7 +50,7 @@ func _run() -> void:
 func _saved_turn() -> void:
 	var path := _seeded("saved")
 	var app := _open(Registry.RELAY, path)
-	_check(app.mode == "ready" and _panel(app) != null and _texts(app) == ["Record", OVER], "An older-rules chapter's first page has the panel with Record and Start over: " + str(_texts(app)))
+	_check(app.mode == "ready" and _panel(app) != null and _texts(app) == ["Record", OVER], "The chapter's first page has the panel with Record and Start over: " + str(_texts(app)))
 	_check(app.overlay.find_child("TurnNewsHeading", true, false) == null, "Nothing has happened yet, so no heading leads the panel")
 	await _play(app, _fixture("relay-a"))
 	_check(_texts(app).filter(func(text: String) -> bool: return text != "React") == ["Preview", "Try again", "Save turn"] and _home_corner(app), "The review card matches the room's, Retry above Save turn, Home at its top left: " + str(_texts(app)))
@@ -71,21 +78,21 @@ func _saved_turn() -> void:
 	await _close(app)
 
 ## A kept stage heads the next stage's panel with its own line, and Replays
-## sits under it; Play my turn again reopens the stage at its second turn and
+## sits under it; Play my turn again reopens the stage at its last turn and
 ## keeps the old attempt in Replays once the new one is saved.
 func _stage_kept() -> void:
 	var path := _seeded("stage")
 	var app := _open(Registry.RELAY, path)
-	_check(app.journey.accept_recording(_fixture("relay-a")), "Stage fixture accepts the first turn")
+	for name: String in ["relay-a", "relay-b"]: _check(app.journey.accept_recording(_fixture(name)), "Stage fixture accepts " + name)
 	app._show_ready()
-	await _play(app, _fixture("relay-b"))
+	await _play(app, _fixture("relay-c"))
 	await _tap(app, "Save turn")
 	_check(app.mode == "ready" and app.role == "a" and app.stage.id == "garden" and _heading(app) == str(app.chapter.checkpoint_title) and _card_text(app).contains(str(app.chapter.checkpoint_text)), "A kept stage heads the next stage's panel, its line under it")
 	_check(_texts(app) == ["Record", AGAIN, OVER, "Replays"], "Record, Play my turn again, Start over and Replays: " + str(_texts(app)))
 	var bytes := _save_bytes(path)
 	await _tap(app, AGAIN)
-	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "relay" and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE and Canonical.same(app.journey.prior_recording(), _fixture("relay-a")) and Canonical.same(bytes, _save_bytes(path)), "Play my turn again reopens stage one at its second turn, writing nothing")
-	await _play(app, _fixture("relay-b"))
+	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "relay" and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE and Canonical.same(app.journey.prior_recording(), _fixture("relay-b")) and Canonical.same(bytes, _save_bytes(path)), "Play my turn again reopens stage one at its last turn, writing nothing")
+	await _play(app, _fixture("relay-c"))
 	await _tap(app, "Save turn")
 	_check(app.mode == "ready" and app.stage.id == "garden" and app.journey.pairs().size() == 1 and app.journey.archived_attempts().size() == 1, "Saving it again keeps the old attempt in Replays")
 	await _close(app)
@@ -125,13 +132,13 @@ func _pause_and_review() -> void:
 func _finished_chapter() -> void:
 	var path := _seeded("end")
 	var app := _open(Registry.RELAY, path)
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
 	app._show_ready()
 	_check(app.mode == "complete" and _panel(app) != null and _heading(app) == PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF and _card_text(app).contains(str(app.chapter.completion_text)), "The chapter end heads the panel with its own lines")
 	_check(_texts(app) == [AGAIN, OVER, "Replays"], "Play my turn again, Start over and Replays: " + str(_texts(app)))
 	await _tap(app, AGAIN)
-	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "garden" and not app.journey.chapter_complete() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE, "Play my turn again reopens the last stage at its second turn")
+	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "garden" and not app.journey.chapter_complete() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE, "Play my turn again reopens the last stage at its last turn")
 	await _tap(app, KEEP)
 	_check(app.mode == "complete" and app.journey.chapter_complete() and app.journey.archived_attempts().is_empty(), "Keep it as it is goes back to the finished chapter")
 	await _close(app)
@@ -141,7 +148,7 @@ func _finished_chapter() -> void:
 func _start_over() -> void:
 	var path := _seeded("over")
 	var app := _open(Registry.RELAY, path)
-	for name: String in ["relay-a", "relay-b", "garden-a"]:
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a"]:
 		_check(app.journey.accept_recording(_fixture(name)), "Start over fixture accepts " + name)
 	app._show_ready()
 	var bytes := _save_bytes(path)
@@ -199,12 +206,12 @@ func _closed_contexts() -> void:
 	await _close(app)
 
 ## The Well and the Tide use the shared chapter screen; it works the same.
-func _shared_chapter(key: String, folder: String) -> void:
+func _shared_chapter(key: String, prefix: String) -> void:
 	var stage_id := str(Registry.definition(key).stages[0].id)
 	var path := _new_path("solo-panel-" + key.validate_filename())
 	var app := _open(key, path)
 	_check(app.mode == "ready" and app.get_script().resource_path == "res://cooperative_preview.gd" and _find_button(app.overlay, AGAIN) == null, key + ": opens on the shared screen with nothing to play again")
-	_check(app.journey.accept_recording(_any_fixture(folder + "/" + stage_id + "-a")), key + ": accepts the first turn")
+	_check(app.journey.accept_recording(_any_fixture(prefix + stage_id + "-a")), key + ": accepts the first turn")
 	app._show_ready()
 	var bytes := _save_bytes(path)
 	await _tap(app, AGAIN)
@@ -218,11 +225,9 @@ func _premium_access(key: String) -> void:
 	_check(Registry.descriptor(key).get("premium", false), key + " is a paid chapter")
 	var stage_id := str(Registry.definition(key).stages[0].id)
 	var path := _new_path("solo-panel-paid")
-	# The published recordings are pinned to the chapter's first rules.
-	_check(Retained.seed(path, key), "Seed the published older journal for " + key)
 	var seed := Journey.new(path, null, key)
 	seed.load_data()
-	_check(seed.accept_recording(_any_fixture("cooperative/" + stage_id + "-a")), "Paid fixture accepts the first turn")
+	_check(seed.accept_recording(_any_fixture("cooperative/rolling-home-v2-" + stage_id + "-a")), "Paid fixture accepts the first turn")
 	var store := AccessTests.Store.new()
 	store._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
 	var app: Node = load(Registry.solo_scene(key)).instantiate()
@@ -257,11 +262,9 @@ func _open(key: String, path: String) -> Node:
 	app.set_physics_process(false)
 	return app
 
-## A journal seeded with the published older rules, which the v2 fixtures play.
+## A fresh journal path for the relay's solo page.
 func _seeded(label: String) -> String:
-	var path := _new_path("solo-panel-" + label)
-	_check(Retained.seed(path, Registry.RELAY), "Seed the published older journal for " + label)
-	return path
+	return _new_path("solo-panel-" + label)
 
 func _close(app: Node) -> void:
 	app.queue_free()
@@ -350,3 +353,39 @@ func _cleanup() -> void:
 		for name: String in directory.get_files():
 			if name == path.get_file() or name.begins_with(path.get_file() + "."):
 				DirAccess.remove_absolute(path.get_base_dir().path_join(name))
+
+# --- Shared helpers ---------------------------------------------------------------
+
+func _find_button(node: Node, text: String) -> Button:
+	if node is Button and node.text == text and node.is_visible_in_tree(): return node
+	for child in node.get_children():
+		var found := _find_button(child, text)
+		if found != null: return found
+	return null
+
+## Presses a button inside one card (a modal over the page).
+func _press_in(card: Node, text: String) -> void:
+	var button := _find_button(card, text) if card != null else null
+	_check(button != null, "The card offers " + text)
+	if button != null: button.pressed.emit()
+
+func _save_bytes(path: String) -> Dictionary:
+	var result: Dictionary = {}
+	for suffix: String in ["", ".tmp", ".backup"]:
+		result[suffix] = FileAccess.get_file_as_bytes(path + suffix) if FileAccess.file_exists(path + suffix) else null
+	return result
+
+func _new_path(label: String) -> String:
+	var path := "user://relay-preview-" + label + "-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
+	paths.append(path)
+	return path
+
+## A relay-isles@3 stage fixture: "relay-a", "garden-c" ...
+func _fixture(name: String) -> Dictionary:
+	return _any_fixture("journey/relay-isles-v3-" + name)
+
+func _check(condition: bool, description: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error(description)

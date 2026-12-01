@@ -11,6 +11,9 @@ extends SceneTree
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Preview = preload("res://cooperative_preview.gd")
+const Golden = preload("res://tests/golden_support.gd")
+const CONSERVATORY := "conservatory@2"
+const WISHING_WELL := "the-wishing-well@2"
 
 var checks := 0
 var failures := 0
@@ -22,21 +25,15 @@ func _initialize() -> void:
 func _run() -> void:
 	directory = "user://turn-check-worker-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
-	for chapter: String in [Registry.CONSERVATORY, Registry.WISHING_WELL, Registry.FIRST_STEPS]:
+	for chapter: String in [CONSERVATORY, WISHING_WELL, Registry.FIRST_STEPS]:
 		_worker_matches(chapter)
-	_stale_job_is_dropped(Registry.WISHING_WELL)
-	await _screen_checks_on_worker(Registry.CONSERVATORY)
+	_stale_job_is_dropped(WISHING_WELL)
+	await _screen_checks_on_worker(CONSERVATORY)
 	print("TURN CHECK WORKER: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 static func _input(t: int) -> Dictionary:
 	return {"move_x": sin(t * 0.045) * 0.9, "move_z": cos(t * 0.031) * 0.9, "interact": t % 150 == 75}
-
-func _fixture(name: String) -> Dictionary:
-	for folder: String in ["journey", "cooperative", "first_steps"]:
-		var path := "res://tests/fixtures/" + folder + "/" + name + ".json"
-		if FileAccess.file_exists(path): return JSON.parse_string(FileAccess.get_file_as_string(path))
-	return {}
 
 func _played(journey: Journey) -> Dictionary:
 	var live: RefCounted = journey.create_live_simulation(false)
@@ -70,7 +67,7 @@ func _stale_job_is_dropped(chapter: String) -> void:
 	var recording := _played(journey)
 	var job: Dictionary = journey.turn_check_job(recording)
 	var result := Journey.run_turn_check(job)
-	_check(journey.accept_recording(_fixture(str(journey._level.stages[0].id) + "-a")), chapter + ": a first turn is saved meanwhile (" + journey.last_error + ")")
+	_check(journey.accept_recording(Golden.fixture(str(Golden.fixture_prefixes(chapter).stages) + str(journey._level.stages[0].id) + "-a.json")), chapter + ": a first turn is saved meanwhile (" + journey.last_error + ")")
 	journey.adopt_turn_check(job, result)
 	_check(journey._verified_turns.is_empty() or not journey._verified_turns.has(str(job.key)), chapter + ": a check made where the journey no longer stands is not kept")
 

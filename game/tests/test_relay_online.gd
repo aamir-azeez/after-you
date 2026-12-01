@@ -7,10 +7,12 @@ const RoomActions = preload("res://presentation/room_actions.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const DiskStore = preload("res://services/relay_online_store.gd")
 const Save = preload("res://services/local_save.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const HostingAccessRegistry = preload("res://services/chapter_registry.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
+## A paid chapter a guest can join without being able to host it.
+const PAID := "long-way-home@3"
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -48,9 +50,20 @@ class Identity:
 	func get_value() -> Dictionary:
 		return {"ready":ready,"player_id":player,"epoch":epoch}
 
+## The open turns server double, keeping every turn whole so a phone that never
+## saw one (a fresh sign-in on the same device) gets it back at once.
+class RoomServer:
+	extends "res://tests/open_turns_server.gd"
+	func _stub(_named: String) -> void:
+		pass
+
 class FakeApi:
 	extends Node
 	signal release
+	## Each stage's turns in play order: a first turn, a pass, then the closing turn.
+	const TURNS := [["relay-a", "relay-b", "relay-c"], ["garden-a", "garden-b", "garden-c"]]
+	## The checkpoint each closing turn reaches.
+	const REACHES := {"relay-c": "relay-checkpoint", "garden-c": "final-checkpoint"}
 	var player_id := HOST
 	var device_token := "synthetic-device-token"
 	var base_url := "https://synthetic.invalid"
@@ -58,22 +71,26 @@ class FakeApi:
 	var enabled := true
 	var exists := false
 	var joined := false
-	var index := 0
-	var has_a := false
-	var revision := 0
+	var server: RoomServer = RoomServer.new(Registry.RELAY, ROOM, HOST, GUEST)
 	var creation_keys: Dictionary = {}
-	var receipts: Dictionary = {}
 	var calls: Array = []
 	var drop_next := false
 	var hold_next := false
 	var responder: Callable
 	var wrong_join := false
 	var room_failure: Dictionary = {}
+	var receipts: Dictionary:
+		get: return server.receipts
+	var revision: int:
+		get: return server.revision
+		set(value): server.revision = value
 	func configured() -> bool:
 		return true
-	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
+	func request_json(method: int, path: String, body: Dictionary = {}, still: Callable = Callable()) -> Dictionary:
+		return await request_json_with_headers(method, path, body, PackedStringArray(), still)
+	func request_json_with_headers(method: int, path: String, body: Dictionary, headers: PackedStringArray, _still: Callable = Callable()) -> Dictionary:
 		busy = true
-		var captured := {"method":method,"path":path,"body":body.duplicate(true),"owner":player_id}
+		var captured := {"method":method,"path":path,"body":body.duplicate(true),"owner":player_id,"headers":headers}
 		calls.append(captured)
 		if hold_next:
 			hold_next = false
@@ -84,9 +101,24 @@ class FakeApi:
 			drop_next = false
 			return {"ok":false,"status":0,"code":"connection_interrupted","error":"Synthetic interrupted response."}
 		return JSON.parse_string(JSON.stringify(response))
+	static func fixture(name: String) -> Dictionary:
+		return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
+	## Puts the room at stage `stage` with its first `turns` turns played and every
+	## earlier stage closed, through the same server checks a phone's turns pass.
+	## Leaves no receipts behind, so a test counts only its own turns.
+	func play_to(stage: int, turns: int) -> void:
+		server = RoomServer.new(Registry.RELAY, ROOM, HOST, GUEST)
+		var names: Array = (TURNS[0] + TURNS[1]).slice(0, 3 * stage + turns)
+		for name: String in names:
+			var recording := fixture(name)
+			var body := {"base_revision":server.revision,"idempotency_key":"seed-" + name,"branch":0,"recording":recording}
+			if REACHES.has(name): body["checkpoint"] = KnownCheckpoints.flat(fixture(REACHES[name]))
+			var answer: Dictionary = server._turn(HOST if recording.player_slot == "p0" else GUEST, body)
+			if not answer.ok: push_error("Seeding turn %s failed: %s" % [name, answer.code])
+		server.receipts.clear()
 
 var fixtures: Dictionary = {}
-var level := Catalog.relay_isles()
+var level := Registry.definition(Registry.RELAY)
 var checks := 0
 var failures := 0
 var cleanup_paths: Array[String] = []
@@ -95,14 +127,16 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+	for name: String in FakeApi.TURNS[0] + FakeApi.TURNS[1]:
+		fixtures[name] = FakeApi.fixture(name)
 	await _adapter_lobby()
 	await _adapter_holds()
 	await _declined_hosting_can_join()
 	await _waiting_viewers()
 	await _real_ui_flow()
 	_disk_boundaries()
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 	for path: String in cleanup_paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path+suffix):
@@ -120,15 +154,15 @@ func _api() -> FakeApi:
 	root.add_child(api)
 	return api
 
+## The room as the server shows it to `owner`. Before the friend joins it names
+## no guest, and a turn that would be the guest's waits for nobody yet.
 func _snapshot(api: FakeApi, owner: String) -> Dictionary:
-	var index := api.index
-	var first: Variant = HOST if index==0 else GUEST
-	var second: Variant = GUEST if index==0 else HOST
-	var value := {"api_version":2,"schema_version":2,"room_id":ROOM,"revision":api.revision,"branch":0,"stage_index":index,"level_id":"relay-isles","level_version":2,"definition_hash":Canonical.digest(level),"host_id":HOST,"guest_id":GUEST if api.joined else null,"checkpoint":fixtures[["initial-checkpoint","relay-checkpoint","final-checkpoint"][index]].duplicate(true),"a_turn_id":"t0-%d-a"%index if api.has_a else null,"completed_pair_ids":["p0-0","p0-1"].slice(0,index),"invite_expires_at":"2026-09-21T12:00:00Z","created_at":"2026-09-14T12:00:00Z","updated_at":"2026-09-14T12:00:00Z","active_role":"complete" if index==2 else ("b" if api.has_a else "a"),"first_player_id":null if index==2 else first,"active_player_id":null if index==2 else (second if api.has_a else first),"player_slot":"p0" if owner==HOST else "p1","stage_id":"" if index==2 else level.stages[index].id,"recording_a":fixtures["relay-a" if index==0 else "garden-a"].duplicate(true) if api.has_a else null,"validation":"structural_client_replay_required"}
-	if not api.joined and value.active_player_id==GUEST:
-		value.active_player_id = null
-	if owner==HOST:
-		value["invite_code"] = "A1".repeat(10)
+	var value: Dictionary = api.server.view(owner)
+	# A room made without asking for other rules names none, as the server sends it.
+	value.erase("simulation_version")
+	if not api.joined:
+		value.guest_id = null
+		if value.active_player_id == GUEST: value.active_player_id = null
 	return value
 
 func _server(request: Dictionary, api: FakeApi) -> Dictionary:
@@ -136,7 +170,8 @@ func _server(request: Dictionary, api: FakeApi) -> Dictionary:
 	var body: Dictionary = request.body
 	var owner: String = request.owner
 	if path=="/v2/capabilities":
-		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":api.enabled,"validation":"structural_client_replay_required","chapters":[{"level_id":"relay-isles","level_version":2,"definition_hash":Canonical.digest(level),"premium":false}]})
+		var relay := Registry.descriptor(Registry.RELAY)
+		return _ok({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":api.enabled,"validation":"structural_client_replay_required","chapters":[{"level_id":relay.level_id,"level_version":relay.level_version,"definition_hash":relay.definition_hash,"premium":relay.premium,"simulation_version":relay.simulation_version,"recording_version":relay.recording_version}]})
 	if path=="/v2/rooms" and request.method==HTTPClient.METHOD_GET:
 		return _ok({"rooms":[_snapshot(api,owner)] if api.exists and (owner==HOST or api.joined) else []})
 	if path=="/v2/rooms" and request.method==HTTPClient.METHOD_POST:
@@ -153,25 +188,16 @@ func _server(request: Dictionary, api: FakeApi) -> Dictionary:
 		return _ok(joined_room)
 	if path=="/v2/rooms/"+ROOM:
 		if not api.room_failure.is_empty(): return api.room_failure.duplicate(true)
+		# A known-room header acknowledges a closing turn, as the server reads it.
+		api.server._read(owner, request.get("headers", PackedStringArray()))
 		return _ok(_snapshot(api,owner))
 	if "/operations/" in path:
 		var key := path.get_file()
 		return _ok({"receipt":api.receipts[key],"room":_snapshot(api,owner)}) if api.receipts.has(key) else {"ok":false,"status":404,"code":"operation_not_found"}
-	if path.ends_with("/turns"):
-		var key: String = body.idempotency_key
-		if api.receipts.has(key):
-			return _ok({"receipt":api.receipts[key],"room":_snapshot(api,owner)})
-		var stage_index := api.index
-		var record: Dictionary = body.recording
-		var hash_input := body.duplicate(true)
-		hash_input["operation"] = "turns"
-		api.revision += 1
-		api.has_a = record.role=="a"
-		if record.role=="b":
-			api.index += 1
-		var receipt := {"schema_version":2,"room_id":ROOM,"idempotency_key":key,"request_hash":Canonical.digest(hash_input),"operation":"turns","accepted_revision":api.revision,"branch":0,"stage_index":stage_index,"stage_id":record.stage_id,"turn_id":"t0-%d-%s"%[stage_index,record.role],"recording_hash":record.recording_hash,"pair_id":"p0-%d"%stage_index if record.role=="b" else null,"checkpoint_hash":fixtures[["initial-checkpoint","relay-checkpoint","final-checkpoint"][api.index]].checkpoint_hash}
-		api.receipts[key] = receipt
-		return _ok({"receipt":receipt,"room":_snapshot(api,owner)})
+	if path.begins_with("/v2/rooms/"+ROOM+"/"):
+		var answer: Dictionary = api.server.transport({"method":request.method,"path":path,"body":body,"headers":request.get("headers",PackedStringArray()),"owner_player_id":owner})
+		if answer.get("ok",false) and answer.data is Dictionary and answer.data.has("room"): answer.data.room = _snapshot(api,owner)
+		return answer
 	return {"ok":false,"status":404,"code":"not_found","error":"Synthetic missing feature."}
 
 func _adapter_lobby() -> void:
@@ -283,23 +309,19 @@ func _declined_hosting_can_join() -> void:
 		var identity := Identity.new()
 		identity.player = GUEST
 		var store := MemoryStore.new()
-		var chosen: Dictionary = HostingAccessRegistry.descriptor(HostingAccessRegistry.LONG_WAY_HOME)
+		var chosen: Dictionary = Registry.descriptor(PAID)
 		api.responder = func(request: Dictionary):
 			if request.path == "/v2/rooms" and request.method == HTTPClient.METHOD_POST:
 				if refusal.get("fail_save",false): store.fail = true
 				return {"ok":false,"status":refusal.status,"code":refusal.code}
 			var reply := _server(request, api)
 			if request.path == "/v2/capabilities": reply.data.chapters.append(chosen.duplicate(true))
-			if reply.get("data",{}).get("room_id","") == ROOM:
-				var room: Dictionary = reply.data
-				for field: String in ["level_id","level_version","definition_hash"]: room[field] = chosen[field]
-				room.simulation_version = 8
-				room.checkpoint = HostingAccessRegistry.initial_checkpoint(HostingAccessRegistry.LONG_WAY_HOME)
-				room.stage_id = HostingAccessRegistry.definition(HostingAccessRegistry.LONG_WAY_HOME).stages[0].id
 			return reply
+		# The host's room is the paid chapter's own.
+		api.server = RoomServer.new(PAID, ROOM, HOST, GUEST)
 		var session := Session.new(api,identity.get_value,store)
-		_check(await session.load_lobby() and session.supports_creation(HostingAccessRegistry.LONG_WAY_HOME), "A guest can see the paid chapter without having hosting access")
-		_check((await session.create_room(HostingAccessRegistry.LONG_WAY_HOME)).is_empty(), "Declined hosting never reports a created room")
+		_check(await session.load_lobby() and session.supports_creation(PAID), "A guest can see the paid chapter without having hosting access")
+		_check((await session.create_room(PAID)).is_empty(), "Declined hosting never reports a created room")
 		_check(session.pending_lobby().is_empty() == refusal.clear, "Only a definitively refused and durably cleared create releases its lobby intent: " + refusal.code)
 		if refusal.clear:
 			api.exists = true
@@ -314,18 +336,21 @@ func _declined_hosting_can_join() -> void:
 
 func _waiting_viewers() -> void:
 	for entry: Dictionary in [
-		{"owner":GUEST,"index":0,"has_a":false,"label":"guest before host A"},
-		{"owner":HOST,"index":0,"has_a":true,"label":"host after A"},
-		{"owner":HOST,"index":1,"has_a":false,"label":"host before guest A on stage two"},
-		{"owner":GUEST,"index":1,"has_a":true,"label":"guest after A on stage two"},
+		{"owner":GUEST,"index":0,"turns":0,"label":"guest before host's first turn"},
+		{"owner":HOST,"index":0,"turns":1,"label":"host after its first turn"},
+		{"owner":HOST,"index":1,"turns":0,"label":"host before guest's first turn on stage two"},
+		{"owner":GUEST,"index":1,"turns":1,"label":"guest after its first turn on stage two"},
 	]:
 		var api := _api()
 		api.exists = true
 		api.joined = not (entry.owner == GUEST and entry.index == 0)
 		api.player_id = entry.owner
-		api.index = entry.index
-		api.has_a = entry.has_a
-		api.revision = 1 + 2 * api.index + int(api.has_a)
+		api.play_to(entry.index, entry.turns)
+		for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+		# The phone played the stage before, so it kept that stage's turns.
+		var held := OpenTurnStore.new(entry.owner, ROOM)
+		for done: int in range(entry.index):
+			for name: String in FakeApi.TURNS[done]: _check(held.keep_turn(done, fixtures[name]), "The phone keeps its copy of "+name)
 		var identity := Identity.new()
 		identity.player = entry.owner
 		var store := MemoryStore.new()
@@ -352,40 +377,33 @@ func _check_waiting_viewer(preview, api: FakeApi, store: MemoryStore, viewer: St
 	var saved := Canonical.digest(store.values)
 	var writes := store.writes
 	var calls := api.calls.size()
-	var other := "p1" if viewer == "p0" else "p0"
 	_check(preview.mode=="online_waiting" and not preview.running and _button_named(preview,"Record")==null,"Waiting identity labels do not enable a recording: "+context)
-	_check(preview.world.actor_badges[viewer].text=="You" and preview.world.actor_badges[other].text=="Friend","Only the actual room viewer is You while waiting: "+context)
-	var display := Simulation.new()
-	var first: Dictionary = room.recording_a if room.recording_a is Dictionary else {}
-	var reset := display.reset(level,room.stage_id,room.checkpoint,first,room.active_role)
+	var display: RefCounted = Registry.simulation_script(Registry.RELAY).new()
+	var newest: Variant = room.open_turns.newest
+	var reset := Registry.reset_simulation(display,Registry.RELAY,level,room.stage_id,room.checkpoint,newest if newest is Dictionary else {},room.active_role)
 	_check(reset,"Original active-role simulation remains valid: "+context)
 	if reset:
-		var ordinary := display.snapshot()
-		preview.world.present(ordinary,true)
-		var active: String = ordinary.active_slot
-		var passive := "p1" if active == "p0" else "p0"
-		_check(preview.world.actor_badges[active].text=="You" and preview.world.actor_badges[passive].text==("Memory" if ordinary.players[passive].ghost else "Waiting"),"Ordinary presentation restores active-player and memory labels without a sticky viewer: "+context)
+		preview.world.present(display.snapshot(),true)
 	preview._show_online_waiting()
-	_check(preview.world.actor_badges[viewer].text=="You" and preview.world.actor_badges[other].text=="Friend","Returning to waiting reapplies only the current viewer: "+context)
 	_check(Canonical.same(room,preview.journey.snapshot()) and Canonical.same(pending,preview.journey.pending()) and Canonical.digest(store.values)==saved and store.writes==writes and api.calls.size()==calls,"Waiting presentation preserves room authority, exact pending request and journals without traffic: "+context)
 	var partner_present: bool = (preview.journey.snapshot().get("guest_id") != null) or not preview.journey.pending().is_empty()
 	var subline: Label = preview.overlay.find_child("WaitingPartnerLine",true,false)
 	if partner_present:
-		_check(subline != null and subline.text.begins_with("Waiting for"),"Joined waiting panel names whose turn is pending: "+context)
+		_check(subline != null and subline.text.ends_with("'s turn"),"Joined waiting panel names whose turn is pending: "+context)
 	else:
 		_check(subline == null,"Pre-join waiting panel shows no partner sub-line: "+context)
 	# A partner who has joined is named; before that the card keeps "your friend".
 	if partner_present and preview.journey.snapshot().get("guest_id") != null:
 		var partner := GUEST if viewer == "p0" else HOST
 		var texts: Array = _visible_labels(preview).map(func(label: Label): return label.text)
-		_check(texts.any(func(text: String): return text.contains("Waiting for a friend's turn")) and not texts.any(func(text: String): return text.contains(partner.substr(0,8))),"Without a nickname the waiting card says 'a friend', never the raw id: "+context+" "+str(texts))
+		_check(texts.any(func(text: String): return text == "A friend's turn") and not texts.any(func(text: String): return text.contains(partner.substr(0,8))),"Without a nickname the waiting card says 'a friend', never the raw id: "+context+" "+str(texts))
 		var scope: Dictionary = preview.online_session.nickname_scope()
 		var names = FriendNicknames.new(NAMES_PATH)
 		_check(names.set_nickname(str(scope.get("server","")),str(scope.get("owner","")),partner,"Sam"),"A nickname saves for the waiting card: "+context)
 		preview.nickname_store = names
 		preview._show_online_waiting()
 		texts = _visible_labels(preview).map(func(label: Label): return label.text)
-		_check(texts.any(func(text: String): return text.contains("Waiting for Sam's turn")),"The waiting card names the friend by their nickname: "+context+" "+str(texts))
+		_check(texts.any(func(text: String): return text == "Sam's turn"),"The waiting card names the friend by their nickname: "+context+" "+str(texts))
 		preview.nickname_store = null
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(NAMES_PATH))
 	var joined: bool = preview.journey.snapshot().get("guest_id") != null
@@ -432,13 +450,13 @@ func _real_ui_flow() -> void:
 	var sibling_probe := SiblingProbe.new()
 	app.add_child(sibling_probe)
 	api.enabled = false
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby(Registry.RELAY)
 	var creates_before := api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and call.path=="/v2/rooms").size()
-	await app.relay_lobby_flow.lobby_action("create","relay-isles@2")
+	await app.relay_lobby_flow.lobby_action("create",Registry.RELAY)
 	_check(api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and call.path=="/v2/rooms").size()==creates_before and app.mode=="rooms" and is_instance_valid(app.room_hub_flow.screen),"While live capability is off, creating sends nothing and returns to the room hub")
 	api.enabled = true
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
-	await app.relay_lobby_flow.lobby_action("create","relay-isles@2")
+	await app.relay_lobby_flow.open_lobby(Registry.RELAY)
+	await app.relay_lobby_flow.lobby_action("create",Registry.RELAY)
 	var preview = await RoomEntry.built(self, app)
 	preview.set_physics_process(false)
 	preview.set_process(false)
@@ -526,34 +544,36 @@ func _real_ui_flow() -> void:
 	api.player_id = GUEST
 	app.identity_data.player_id = GUEST
 	app.relay_session = Session.new(api,app._relay_identity,store)
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby(Registry.RELAY)
 	await app.relay_lobby_flow.lobby_action("join","A1".repeat(10))
 	preview = await RoomEntry.built(self, app)
 	preview.set_physics_process(false)
 	preview.set_process(false)
-	_check(preview.role=="b" and preview.journey.my_turn(),"Joined friend receives exact earlier ghost as B")
+	_check(preview.role=="b" and preview.journey.my_turn(),"Joined friend takes the second turn over the host's exact first turn")
 	await _check_panel_fits(preview,viewport,"guest's turn")
 	await _check_option_round_trip(preview,"ready","guest's turn")
 	_check(preview.overlay.find_child("RelayCopyStatus",true,false)==null,"Guest presentation never offers host-only invitation copy")
 	await _play(preview,"relay-b")
-	_check(preview.mode in ["ready","online_waiting"] and preview.journey.stage_id()=="garden" and preview.overlay.find_child("TurnNewsHeading",true,false)!=null,"Online B advances the verified checkpoint, and the kept stage heads the next page")
-	preview._show_ready()
-	_check(preview.role=="a" and preview.journey.snapshot().player_slot=="p1","Next stage alternates roles while keeping guest's physical spirit")
-	await _play(preview,"garden-a")
-	await _check_waiting_layout(preview,viewport,"guest waiting after saving stage-two A")
+	_check(preview.mode in ["ready","online_waiting"] and preview.journey.stage_id()=="relay" and not preview.journey.my_turn(),"The friend's pass keeps the stage and hands it back to the host")
 	preview._leave()
-	app._invalidate_relay_identity()
-	api.player_id = HOST
-	app.identity_data.player_id = HOST
-	app.relay_session = Session.new(api,app._relay_identity,store)
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
-	await app.relay_lobby_flow.lobby_action("open",ROOM)
-	preview = await RoomEntry.built(self, app)
-	preview.set_physics_process(false)
-	preview.set_process(false)
-	api.drop_next = true
+	preview = await _open_as(app,api,store,HOST)
+	_check(preview.journey.my_turn() and preview.journey.stage_id()=="relay","The host takes the stage's third turn")
+	await _play(preview,"relay-c")
+	_check(preview.mode in ["ready","online_waiting"] and preview.journey.stage_id()=="garden","The closing turn advances the verified checkpoint")
+	preview._leave()
+	preview = await _open_as(app,api,store,GUEST)
+	_check(preview.role=="a" and preview.journey.my_turn() and preview.journey.snapshot().player_slot=="p1","The friend who did not close the stage starts the next one with its own spirit")
+	_check(preview.overlay.find_child("TurnNewsHeading",true,false)!=null,"The kept stage heads the next turn's page")
+	await _play(preview,"garden-a")
+	await _check_waiting_layout(preview,viewport,"guest waiting after its first stage-two turn")
+	preview._leave()
+	preview = await _open_as(app,api,store,HOST)
 	await _play(preview,"garden-b")
-	_check(preview.mode=="online_waiting" and not preview.journey.pending().is_empty(),"Lost final B reply keeps a receipt-check state")
+	preview._leave()
+	preview = await _open_as(app,api,store,GUEST)
+	api.drop_next = true
+	await _play(preview,"garden-c")
+	_check(preview.mode=="online_waiting" and not preview.journey.pending().is_empty(),"Lost final closing reply keeps a receipt-check state")
 	preview._leave()
 	await app.relay_lobby_flow.lobby_action("open",ROOM)
 	preview = await RoomEntry.built(self, app)
@@ -561,18 +581,20 @@ func _real_ui_flow() -> void:
 	preview.set_process(false)
 	_check(preview.journey.chapter_complete() and preview.mode=="online_waiting" and _button_named(preview,"Check status")!=null,"Reopened complete snapshot still exposes reconciliation for its pending final turn")
 	await preview._online_refresh()
-	_check(preview.mode=="complete" and preview._pairs().size()==2 and api.receipts.size()==4,"Both real UI stages complete as exactly four confirmed contributions")
+	_check(preview.mode=="complete" and preview._pairs().size()==2 and api.receipts.size()==6,"Both real UI stages complete as exactly six confirmed turns")
 	var board_line: Control = preview.find_child("BoardStatusLine",true,false)
 	var board_words: Label = board_line.find_child("BoardStatusText",true,false) if board_line != null else null
 	_check(board_line != null and board_line.visible and board_words.text==preload("res://presentation/player_copy.gd").BOARD_LINE_OFF,"The finished room's card says where its time stands (this server has no leaderboards)")
 	var writes := store.writes
 	preview.replay_pair_index = 0
 	preview._play_collection_pair()
-	for tick in range(1250):
-		if preview.mode not in ["replay", "bloom"]:
+	for tick in range(6000):
+		if preview.mode not in ["replay", "bloom", "turn_wait"]:
 			break
 		if preview.mode == "bloom": preview._process(preview.COMPLETION_DURATION)
-		else: preview._physics_process(1.0/30.0)
+		else:
+			preview._physics_process(1.0/30.0)
+			preview._process(1.0/30.0)
 	_check(preview.mode=="complete" and store.writes==writes,"Whole online chapter replays both verified pairs without writing progression")
 	_check(Canonical.digest(app.saves.data)==original_solo,"Legacy journey, attempts and pending fields remain unchanged by online Relay")
 	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -613,11 +635,27 @@ func _play(preview, name: String) -> void:
 	var framed: bool = preview._room_framed
 	preview._begin()
 	_check(not framed or (not preview._room_framed and preview._camera_tween == null and preview._room_camera.is_empty()),"Recording restores the play camera at once: "+name)
-	for input: Dictionary in Simulation.expand_recording_inputs(fixtures[name]):
-		preview.advance_input(input)
-	preview._finish()
-	if preview.mode=="bloom":
+	# A later turn first plays the friend's turn back up to where this one takes over.
+	var guard := 0
+	while preview.mode == "watch" and guard < 6000:
+		preview._physics_process(1.0/30.0)
+		guard += 1
+	if preview._glancing: preview._end_glance()
+	_check(preview.mode == "play" and preview.running, "The turn hands the live pip its controls: "+name)
+	var sim: RefCounted = preview.sim
+	var frames: Array = sim.get_script().expand_recording_inputs(fixtures[name])
+	guard = 0
+	while preview.mode == "play" and preview.running and int(sim.tick) < frames.size() and guard < 6000:
+		guard += 1
+		# The turn's own inputs every tick, so it records exactly the fixture; a pip
+		# at the goal dozes on them while the friend's turn plays on.
+		preview.advance_input(frames[int(sim.tick)])
+	# An unfinished turn passes the stage on.
+	if preview.mode == "play": preview._finish()
+	guard = 0
+	while preview.mode == "bloom" and guard < 20:
 		preview._process(preview.COMPLETION_DURATION)
+		guard += 1
 	_check(preview.mode=="review","Actual input-driven contribution reaches review: "+name)
 	await preview._accept()
 	if preview.journey.pending().is_empty():
@@ -637,6 +675,19 @@ func _play(preview, name: String) -> void:
 			skip.pressed.emit()
 		_check(Canonical.same(preview.journey.last_receipt(),accepted) and Canonical.same(preview.journey.snapshot(),saved_room) and preview.journey.pending().is_empty(),"Skipping optional photo preserves the exact accepted receipt and gameplay state: "+name)
 		_check(preview.mode!="photo" and not preview.reaction_photos.active,"Skip returns to the normal checkpoint or waiting flow: "+name)
+
+## The same phone signed in as `player`, opening the room through its own owner-scoped session.
+func _open_as(app: Node, api: FakeApi, store: MemoryStore, player: String) -> Node:
+	app._invalidate_relay_identity()
+	api.player_id = player
+	app.identity_data.player_id = player
+	app.relay_session = Session.new(api,app._relay_identity,store)
+	await app.relay_lobby_flow.open_lobby(Registry.RELAY)
+	await app.relay_lobby_flow.lobby_action("open",ROOM)
+	var preview = await RoomEntry.built(self, app)
+	preview.set_physics_process(false)
+	preview.set_process(false)
+	return preview
 
 func _recent_room_recovery(app: Node, api: FakeApi, store: MemoryStore) -> void:
 	var preview = await RoomEntry.built(self, app)

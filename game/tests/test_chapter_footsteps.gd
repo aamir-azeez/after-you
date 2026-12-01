@@ -1,13 +1,14 @@
 extends SceneTree
 
-const Chapter = preload("res://relay_preview.gd")
-const Lighthouse = preload("res://lighthouse_preview.gd")
+const Chapter = preload("res://cooperative_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
-const LighthouseJourney = preload("res://services/lighthouse_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
+
+## Each chapter's first stage, as its turn fixtures are named.
+const FIRST_TURNS := {"first-steps@2": "first-steps-v2-a-little-lift", "relay-isles@3": "relay-isles-v3-relay", "sleeping-lighthouse@3": "sleeping-lighthouse-v3-borrowed-light"}
 
 var checks := 0
 var failures := 0
@@ -15,7 +16,7 @@ var failures := 0
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
-	for chapter: String in [Registry.FIRST_STEPS, Registry.RELAY, "lighthouse"]:
+	for chapter: String in [Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE]:
 		await _chapter(chapter)
 	await create_timer(0.2).timeout
 	print("CHAPTER FOOTSTEPS: %d checks, %d failures" % [checks, failures])
@@ -23,20 +24,11 @@ func _run() -> void:
 
 func _chapter(key: String) -> void:
 	var path := "user://chapter-footsteps-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
-	var screen: Node3D
-	var journal: RefCounted
-	var first: Dictionary
-	if key == "lighthouse":
-		screen = Lighthouse.new()
-		journal = LighthouseJourney.new(path)
-		first = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/lighthouse/first-two-v3.json")).pairs[0].a
-	else:
-		screen = Chapter.new()
-		screen.chapter_key = key
-		_check(Retained.seed(path,key),"Retained walking fixtures load their exact earlier journal pin")
-		journal = Journey.new(path, null, key)
-		var file := "first_steps/a-little-lift-a" if key == Registry.FIRST_STEPS else "v2/relay-a"
-		first = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + file + ".json"))
+	var screen: Node3D = Chapter.new()
+	screen.chapter_key = key
+	_check(Retained.seed(path,key),"Retained walking fixtures load their exact earlier journal pin")
+	var journal: RefCounted = Journey.new(path, null, key)
+	var first: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/" + FIRST_TURNS[key] + "-a.json"))
 	journal.load_data()
 	_check(journal.accept_recording(first), "An authentic source recording prepares player-plus-ghost walking: " + key)
 	screen.journey = journal
@@ -85,11 +77,7 @@ func _chapter(key: String) -> void:
 ## The second turn's cues, live, after a retry and as a replay, through the
 ## chapter's own sound wiring. The memory's bridge is part of every run.
 func _recorded_pitches(screen: Node, key: String) -> void:
-	var second: Dictionary
-	if key == "lighthouse":
-		second = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/lighthouse/first-two-v3.json")).pairs[0].b
-	else:
-		second = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-b.json"))
+	var second: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/" + FIRST_TURNS[key] + "-b.json"))
 	screen.soundscape.configure({"sound": true, "haptics": false})
 	# _drive steps a whole turn inside one frame, which play never does; lift
 	# the per-frame cue cap so every cue of it is heard.

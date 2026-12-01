@@ -47,7 +47,7 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var level := TideCatalog.definition("turn-of-the-tide@1")
+	var level := TideCatalog.definition("turn-of-the-tide@3")
 	await _tide(level)
 	await _bare()
 	_styles()

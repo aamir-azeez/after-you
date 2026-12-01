@@ -70,7 +70,7 @@ func _hash(seed: String) -> String: return seed.sha256_text()
 
 ## Two stages: the host plays stage one first and the guest stage two first.
 func _entries() -> Array:
-	var room := {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": "the-wishing-well@1", "title": "The Wishing Well"}
+	var room := {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": "the-wishing-well@2", "title": "The Wishing Well"}
 	return [
 		{"schema_version": 1, "room": room, "pair": {"pair_id": "p0-0", "a": {"role": "a", "player_slot": "p0", "recording_hash": _hash("0a")}, "b": {"role": "b", "player_slot": "p1", "recording_hash": _hash("0b")}}},
 		{"schema_version": 1, "room": room, "pair": {"pair_id": "p0-1", "a": {"role": "a", "player_slot": "p1", "recording_hash": _hash("1a")}, "b": {"role": "b", "player_slot": "p0", "recording_hash": _hash("1b")}}},

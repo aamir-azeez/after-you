@@ -84,11 +84,11 @@ func _run() -> void:
 	_check(Bundle.validated({"schema_version": 1}).is_empty(), "A partial copy is refused")
 
 	# Hard marks travel per chapter and merge like keepsakes: a mark only ever turns on.
-	var hard_phone := Bundle.collect(_save({}, []), 0, {}, {}, {"first-steps@1": {"solo": true, "together": false}, "relay-isles@2": {"solo": false, "together": false}, "Not A Key": {"solo": true, "together": true}})
-	_check(hard_phone.hard.keys() == ["first-steps@1"], "Only earned Hard marks of well-formed chapter keys are carried")
-	var hard_cloud := Bundle.collect(_save({}, []), 0, {}, {}, {"first-steps@1": {"solo": false, "together": true}, "conservatory@1": {"solo": true, "together": false}})
+	var hard_phone := Bundle.collect(_save({}, []), 0, {}, {}, {"first-steps@2": {"solo": true, "together": false}, "relay-isles@3": {"solo": false, "together": false}, "Not A Key": {"solo": true, "together": true}})
+	_check(hard_phone.hard.keys() == ["first-steps@2"], "Only earned Hard marks of well-formed chapter keys are carried")
+	var hard_cloud := Bundle.collect(_save({}, []), 0, {}, {}, {"first-steps@2": {"solo": false, "together": true}, "conservatory@2": {"solo": true, "together": false}})
 	var hard_joined := Bundle.merge(hard_phone, hard_cloud)
-	_check(hard_joined.hard["first-steps@1"] == {"solo": true, "together": true} and hard_joined.hard["conservatory@1"] == {"solo": true, "together": false}, "Hard marks only add, from either copy")
+	_check(hard_joined.hard["first-steps@2"] == {"solo": true, "together": true} and hard_joined.hard["conservatory@2"] == {"solo": true, "together": false}, "Hard marks only add, from either copy")
 	_check(Bundle.fingerprint(Bundle.merge(hard_cloud, hard_phone)) == Bundle.fingerprint(hard_joined) and Bundle.fingerprint(Bundle.merge(hard_joined, hard_joined)) == Bundle.fingerprint(hard_joined), "Hard marks merge in either order and twice to the same copy")
 	_check(Bundle.decode(Bundle.encode(hard_joined)).hard == hard_joined.hard, "Hard marks survive the slot")
 	# A copy written before Hard marks joined the bundle has seven fields: it still reads, with none.
@@ -101,7 +101,7 @@ func _run() -> void:
 	var plain_raw := plain_bytes.slice(8).decompress(plain_bytes.decode_u32(4), FileAccess.COMPRESSION_ZSTD).get_string_from_utf8()
 	_check(not (JSON.parse_string(plain_raw) as Dictionary).has("hard") and Bundle.decode(plain_bytes).hard.is_empty(), "A copy with no Hard marks is written with the seven fields older builds read")
 	var bad_hard := hard_joined.duplicate(true)
-	bad_hard.hard["first-steps@1"] = {"solo": "yes", "together": false}
+	bad_hard.hard["first-steps@2"] = {"solo": "yes", "together": false}
 	_check(Bundle.validated(bad_hard).is_empty(), "A Hard mark of the wrong shape makes the copy unusable")
 
 	# Size: journals are dropped, fewest stages first, until the slot fits.

@@ -5,7 +5,7 @@ extends "res://tests/test_online_scenarios.gd"
 ## and the two start together at First Steps.
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const FIRST_STEPS := "first-steps@1"
+const FIRST_STEPS := "first-steps@2"
 
 func scenarios() -> Array[Callable]:
 	return [_newcomer_and_veteran]

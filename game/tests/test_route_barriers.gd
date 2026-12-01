@@ -320,7 +320,7 @@ func _bumps(at: Array, stick: Callable) -> Array:
 
 func _sounds() -> void:
 	_check(SoundCues.CUES.has("barrier_rattle") and SoundCues.CUES.has("control_locked"), "The rattle and the clunk are cues")
-	var key := "high-and-low@1"
+	var key := "high-and-low@2"
 	var state := {"role": "a", "first_player_slot": "p0", "events": [], "players": {}, "refused": [{"slot": "p0", "kind": RouteBarriers.OWNER, "id": "blue-stair", "push": Vector2.RIGHT}], "locked": [{"slot": "p1", "kind": RouteBarriers.LOCK, "id": "shore-lever"}]}
 	var cues := ChapterSoundMap.cues(key, state, {})
 	_check(cues.cues == ["barrier_rattle", "control_locked"] and cues.sources == ["rattle:blue-stair:a|rattle", "locked:shore-lever:b|locked"], "A push and a lock play named cues: %s" % [cues])

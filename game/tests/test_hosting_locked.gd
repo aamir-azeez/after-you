@@ -299,7 +299,7 @@ func _chain(scene: App, store: FakeStore) -> void:
 	store.entitled = true
 	scene.store_flow._show_full_journey_unlocked()
 	await process_frame
-	var lighthouse := Registry.LIGHTHOUSE_V2
+	var lighthouse := Registry.LIGHTHOUSE
 	var line := PlayerCopy.FULL_JOURNEY_NOT_REACHED % [Unlocks.title(Unlocks.opens_after(lighthouse)), Unlocks.title(lighthouse)]
 	_check(_text_in(scene, line) and _button(scene, "Enter the Lighthouse") == null, "Full Journey unlocked says which chapter leads to the Lighthouse")
 	var go := _button(scene, PlayerCopy.FULL_JOURNEY_TO_CHAPTERS)

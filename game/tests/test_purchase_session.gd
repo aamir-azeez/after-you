@@ -6,7 +6,6 @@ const Access = preload("res://services/chapter_access.gd")
 const Review = preload("res://services/review_access.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
-const Lighthouse = preload("res://lighthouse_preview.gd")
 const OWNER := "PPPPPPPPPPPPPPPPPPPPPP"
 const TOKEN := "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
 const CONFIG := {"purchase_mode":"google_play", "entitlement_id":"full_journey_play", "revenuecat_public_key":"goog_session_test", "api_base_url":"https://example.invalid"}
@@ -65,17 +64,6 @@ class ReadApi extends Node:
 
 class Screen extends Main:
 	func _tester_checks_enabled() -> bool: return false
-
-class LighthouseGate extends Lighthouse:
-	# Keep the real admission methods; rendering/journal loading have their own suite.
-	func _ready() -> void:
-		_purchase_gate = true
-		_access_granted = false
-		mode = "loading"
-		set_process(false)
-		set_physics_process(false)
-	func _show_access_hold(_message: String) -> void: mode = "loading"
-	func _begin_journal_load() -> void: _journal_started = true
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -426,17 +414,6 @@ func _explicit_scene_checks() -> void:
 	native.answer(native.calls[-1], _payload(false))
 	await process_frame
 	gate.free()
-	var lighthouse := LighthouseGate.new()
-	lighthouse.purchase_service_factory = _facade
-	root.add_child(lighthouse)
-	lighthouse._check_access()
-	await process_frame
-	_check(not lighthouse._access_granted and native.count("get_customer_info") == 1, "Lighthouse entry shares the same verified denial")
-	lighthouse._check_access(true)
-	_check(native.count("get_customer_info") == 2, "Lighthouse Check purchase again requests fresh information")
-	native.answer(native.calls[-1], _payload(false))
-	await process_frame
-	lighthouse.free()
 	owner.free()
 
 func _promotional_readers() -> void:

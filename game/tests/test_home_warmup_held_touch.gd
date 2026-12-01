@@ -5,7 +5,7 @@ extends SceneTree
 ## warm-up started a second later and hitched the walk.
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const GlWarmup = preload("res://services/gl_warmup.gd")
-const KEY := "turn-of-the-tide@2"
+const KEY := "turn-of-the-tide@3"
 
 var checks := 0
 var failures := 0

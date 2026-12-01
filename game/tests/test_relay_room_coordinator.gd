@@ -1,12 +1,23 @@
 extends SceneTree
 
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
+const RecordingCodec = preload("res://core/v2/recording_codec.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
+## relay-isles@3's recorded turns in play order: each stage's first turn, a
+## pass, and the turn that closes it. The relay stage starts with the host's
+## pip, the garden with the guest's, who did not close the relay.
+const TURNS := ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]
+## The checkpoint each stage starts from, then the finished room's.
+const CHECKPOINTS := ["initial-checkpoint", "relay-checkpoint", "final-checkpoint"]
+## Where every test phone keeps its open turns copies (one folder per Boundary).
+const TURN_ROOT := "user://coordinator-test-turns"
 
 class Boundary:
 	extends RefCounted
@@ -23,6 +34,8 @@ class Boundary:
 	var on_save: Callable
 	var on_request: Callable
 	var key_counter := 0
+	## This phone's open turns copies: a fresh Boundary is a phone that holds none.
+	var turn_root := TURN_ROOT.path_join(Crypto.new().generate_random_bytes(6).hex_encode())
 	func owner() -> Dictionary:
 		return identity.duplicate(true)
 	func load_store(scope: String) -> Dictionary:
@@ -58,14 +71,16 @@ class Boundary:
 var checks := 0
 var failures := 0
 var fixtures: Dictionary = {}
-var level := Catalog.relay_isles()
+var level := Registry.definition(Registry.RELAY)
+var engine: Script = Registry.simulation_script(Registry.RELAY)
+## Each fixture turn's number in its stage, by recording hash.
+var turn_numbers: Dictionary = {}
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	await _native_validation()
 	await _durable_submission()
 	await _lost_ack_and_exact_retry()
@@ -79,16 +94,24 @@ func _run() -> void:
 	await _late_terminal_room_refresh()
 	await _untrusted_storage_and_memories()
 	await _live_autosave()
+	_remove_tree(TURN_ROOT)
 	print("Relay room coordinator: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
+func _load_fixtures() -> void:
+	for name: String in TURNS + CHECKPOINTS:
+		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
+	for index in range(TURNS.size()): turn_numbers[fixtures[TURNS[index]].recording_hash] = index % 3 + 1
+
 func _coordinator(boundary: Boundary):
-	return Coordinator.new(boundary.transport, boundary.load_store, boundary.save_store, boundary.owner, boundary.key)
+	var coordinator = Coordinator.new(boundary.transport, boundary.load_store, boundary.save_store, boundary.owner, boundary.key)
+	coordinator.turn_store_root = boundary.turn_root
+	return coordinator
 
 func _guest_join_during_first_turn() -> void:
-	var waiting := _snapshot(HOST, 0, false, 0)
+	var waiting := _snapshot(HOST, 0, 0, 0)
 	waiting.guest_id = null
-	var joined := _snapshot(HOST, 0, false, 1)
+	var joined := _snapshot(HOST, 0, 0, 1)
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary, waiting)
 	_check(coordinator.save_draft(fixtures["relay-a"]), "Host can keep a first rehearsal before the guest joins")
@@ -99,7 +122,7 @@ func _guest_join_during_first_turn() -> void:
 	coordinator = await _open(boundary, waiting)
 	boundary.responses.append(_error(409, "stale_revision"))
 	boundary.responses.append(_ok(joined))
-	boundary.responses.append(func(request: Dictionary): return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary): return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"]), "An initial host A survives a guest joining before its POST arrives")
 	var first: Dictionary = boundary.requests[1].body
 	var retried: Dictionary = boundary.requests[3].body
@@ -112,9 +135,9 @@ func _guest_join_during_first_turn() -> void:
 		boundary.responses.append(_error(409, "wrong_turn" if change == "wrong_code" else "stale_revision"))
 		var changed := joined.duplicate(true)
 		if change == "not_joined": changed = waiting.duplicate(true)
-		elif change == "forked": changed = _snapshot(HOST, 0, false, 3, 1)
-		elif change == "already_accepted": changed = _snapshot(HOST, 0, true, 2)
-		elif change == "changed_rules": changed.simulation_version = 8
+		elif change == "forked": changed = _snapshot(HOST, 0, 0, 3, 1)
+		elif change == "already_accepted": changed = _snapshot(HOST, 0, 1, 2)
+		elif change == "changed_rules": changed.simulation_version = int(level.simulation_version) - 1
 		if change != "wrong_code": boundary.responses.append(_ok(changed))
 		if change == "second_rejection": boundary.responses.append(_error(409, "stale_revision"))
 		_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.pending().held, "Recovery leaves a definitive rejection held for " + change)
@@ -136,7 +159,7 @@ func _guest_join_during_first_turn() -> void:
 	var rejected: Dictionary = coordinator.pending()
 	boundary.responses.append(_error(404, "operation_not_found"))
 	boundary.responses.append(_ok(joined))
-	boundary.responses.append(func(request: Dictionary): return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary): return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.reconcile(), "Explicit reconciliation recovers a previously held initial join race")
 	_check(boundary.requests[-3].path.ends_with(str(rejected.body.idempotency_key)) and boundary.requests[-1].body.idempotency_key != rejected.body.idempotency_key, "Held recovery checks the original receipt before replacing its key")
 	boundary = Boundary.new()
@@ -144,7 +167,7 @@ func _guest_join_during_first_turn() -> void:
 	boundary.responses.append(_error(409, "stale_revision"))
 	boundary.responses.append(_error(503, "unavailable"))
 	await coordinator.commit(fixtures["relay-a"])
-	var newer := _snapshot(HOST, 0, false, 3, 1)
+	var newer := _snapshot(HOST, 0, 0, 3, 1)
 	boundary.responses.append(_ok(newer))
 	_check(await coordinator.refresh(), "A newer room can be verified while the rejected request stays held")
 	boundary.responses.append(_error(404, "operation_not_found"))
@@ -167,62 +190,88 @@ func _open(boundary: Boundary, room: Dictionary = {}):
 	_check(await coordinator.refresh(), "Accept source-verified server snapshot")
 	return coordinator
 
-func _snapshot(owner: String = HOST, index: int = 0, has_a: bool = false, revision: int = 1, branch: int = 0) -> Dictionary:
-	var checkpoint: Dictionary = fixtures[["initial-checkpoint", "relay-checkpoint", "final-checkpoint"][index]].duplicate(true)
-	var first: Variant = HOST if index == 0 else GUEST
-	var second: Variant = GUEST if index == 0 else HOST
+## A room view as the server sends it: stage `index` of relay-isles@3 with the
+## stage's first `turns` fixture turns played (index 2 is the finished room). A
+## view carries its newest turn in full; the turns before it come from the
+## phone's own copies (_hold_turns).
+func _snapshot(owner: String = HOST, index: int = 0, turns: int = 0, revision: int = 1, branch: int = 0) -> Dictionary:
+	var finished: bool = index == level.stages.size()
+	var checkpoint: Dictionary = fixtures[CHECKPOINTS[index]].duplicate(true)
+	var played: Array = [] if finished else TURNS.slice(index * 3, index * 3 + turns).map(func(name: String) -> Dictionary: return fixtures[name].duplicate(true))
+	var stage: Dictionary = {} if finished else level.stages[index]
+	var first_slot := "" if finished else OpenTurnStore.first_slot(stage, checkpoint)
+	var turn := 0 if finished else played.size() + 1
+	var cap := 0 if finished else OpenTurns.cap(stage)
 	var room := {
 		"schema_version": 2, "api_version": 2, "room_id": ROOM, "revision": revision,
-		"branch": branch, "stage_index": index, "level_id": "relay-isles", "level_version": 2,
-		"definition_hash": Canonical.digest(level), "host_id": HOST, "guest_id": GUEST,
-		"checkpoint": checkpoint, "a_turn_id": "t%d-%d-a" % [branch, index] if has_a else null,
+		"branch": branch, "stage_index": index, "level_id": level.id, "level_version": level.version,
+		"definition_hash": Registry.descriptor(Registry.RELAY).definition_hash, "host_id": HOST, "guest_id": GUEST,
+		"checkpoint": checkpoint, "a_turn_id": "t%d-%d-a" % [branch, index] if not played.is_empty() else null,
 		"completed_pair_ids": ["p0-0", "p0-1"].slice(0, index),
 		"invite_expires_at": "2026-09-21T12:00:00Z", "created_at": "2026-09-14T12:00:00Z", "updated_at": "2026-09-14T12:00:00Z",
-		"active_role": "complete" if index == 2 else ("b" if has_a else "a"),
-		"first_player_id": null if index == 2 else first,
-		"active_player_id": null if index == 2 else (second if has_a else first),
-		"player_slot": "p0" if owner == HOST else "p1", "stage_id": "" if index == 2 else level.stages[index].id,
-		"recording_a": fixtures["relay-a" if index == 0 else "garden-a"].duplicate(true) if has_a else null,
-		"validation": "structural_client_replay_required"
+		"active_role": "complete" if finished else ("b" if not played.is_empty() else "a"),
+		"first_player_id": null if finished else (HOST if first_slot == "p0" else GUEST),
+		"active_player_id": null if finished else (HOST if OpenTurns.slot(first_slot, turn) == "p0" else GUEST),
+		"player_slot": "p0" if owner == HOST else "p1", "stage_id": "" if finished else stage.id,
+		"recording_a": OpenTurnStore.strip(played[0]) if not played.is_empty() else null,
+		"validation": "structural_client_replay_required", "simulation_version": int(level.simulation_version),
+		"open_turns": {"turn": turn, "cap": cap, "must_finish": not finished and turn >= cap, "pass_bytes": 0 if finished else 262144,
+			"turn_hashes": played.map(func(record: Dictionary) -> String: return record.recording_hash),
+			"newest": played[-1] if not played.is_empty() else null, "closing": null}
 	}
 	if owner == HOST:
 		room.invite_code = "A1".repeat(10)
 	return room
 
+## Keeps on `boundary`'s phone, as `owner`'s copies, the first `count` fixture
+## turns of stage `index`: what a phone that played or watched them holds.
+func _hold_turns(boundary: Boundary, owner: String, index: int, count: int) -> void:
+	var store := OpenTurnStore.new(owner, ROOM, boundary.turn_root)
+	for name: String in TURNS.slice(index * 3, index * 3 + count):
+		_check(store.keep_turn(index, fixtures[name]), "The phone keeps its copy of " + name)
+
+## The server's receipt for `request` (a turn or a fork) with `room` after it.
 func _receipt(request: Dictionary, room: Dictionary) -> Dictionary:
 	var body: Dictionary = request.body
 	var operation: String = request.path.get_file()
-	var hash_input := body.duplicate(true)
-	hash_input.operation = operation
 	var is_fork := operation == "fork"
 	var recording: Dictionary = body.get("recording", {})
 	var index: int = int(body.stage_index) if is_fork else (0 if recording.stage_id == "relay" else 1)
-	var branch := int(body.branch) + (1 if is_fork else 0)
-	var checkpoint: String = fixtures["initial-checkpoint" if index == 0 else "relay-checkpoint"].checkpoint_hash
-	if not is_fork and recording.role == "b":
-		checkpoint = body.checkpoint.checkpoint_hash
+	# A fork, or a replaced first turn, starts a new branch.
+	var branch := int(body.branch) + (1 if is_fork or body.has("replaces") else 0)
+	var closes := body.has("checkpoint")
+	var checkpoint: String = body.checkpoint.checkpoint_hash if closes else fixtures[CHECKPOINTS[index]].checkpoint_hash
+	var turn := int(turn_numbers.get(recording.get("recording_hash"), 1 if recording.get("role") == "a" else 2))
 	return {"receipt": {
 		"schema_version": 2, "room_id": ROOM, "idempotency_key": body.idempotency_key,
-		"request_hash": Canonical.digest(hash_input), "operation": operation,
+		"request_hash": Coordinator._request_hash(operation, body), "operation": operation,
 		"accepted_revision": int(body.base_revision) + 1, "branch": branch,
 		"stage_index": index, "stage_id": level.stages[index].id,
-		"turn_id": null if is_fork else "t%d-%d-%s" % [branch, index, recording.role],
+		"turn_id": null if is_fork else OpenTurns.turn_id(branch, index, turn),
 		"recording_hash": null if is_fork else recording.recording_hash,
-		"pair_id": "p%d-%d" % [branch, index] if not is_fork and recording.role == "b" else null,
+		"pair_id": "p%d-%d" % [branch, index] if closes else null,
 		"checkpoint_hash": checkpoint
 	}, "room": room.duplicate(true)}
+
+## `recording` with its first run's stick moved and its hash made again by
+## hand: changed inputs that still hash to themselves.
+func _changed_inputs(recording: Dictionary) -> Dictionary:
+	var runs: Array = RecordingCodec.actions(recording)
+	runs[0].x = -100 if int(runs[0].x) != -100 else 100
+	var value := recording.duplicate(true)
+	value.packed = RecordingCodec.pack(runs, RecordingCodec.checks(recording), int(recording.duration_ticks))
+	value.recording_hash = _rehash_recording(value)
+	return value
 
 func _native_validation() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
 	_check(coordinator.my_turn() and coordinator.role() == "a" and coordinator.stage_id() == "relay", "Fresh host owns stable p0/A")
 	_check(coordinator.save_draft(fixtures["relay-a"]), "Actual native A rehearsal persists offline")
-	var invalid: Dictionary = fixtures["relay-a"].duplicate(true)
-	invalid.actions[0].x = -100
-	invalid.recording_hash = _rehash_recording(invalid)
+	var invalid := _changed_inputs(fixtures["relay-a"])
 	_check(not coordinator.save_draft(invalid), "Self-rehashed changed actions do not pass replay hashes")
 	_check(Canonical.same(coordinator.draft(), fixtures["relay-a"]), "Rejected draft leaves the original intact")
-	var wrong := _snapshot(HOST, 1, false, 3)
+	var wrong := _snapshot(HOST, 1, 0, 3)
 	wrong.checkpoint.players.p1.x += 1
 	var hash_input: Dictionary = wrong.checkpoint.duplicate(true)
 	hash_input.erase("checkpoint_hash")
@@ -231,8 +280,10 @@ func _native_validation() -> void:
 	boundary.responses.append(_ok(wrong))
 	_check(not await coordinator.refresh(), "Self-hashed checkpoint with fabricated endpoint fails actual proof replay")
 	_check(coordinator.stage_id() == "relay", "Invalid future checkpoint never replaces verified state")
-	wrong = _snapshot(HOST, 0, true, 2)
-	wrong.recording_a = invalid
+	wrong = _snapshot(HOST, 0, 1, 2)
+	wrong.recording_a = OpenTurnStore.strip(invalid)
+	wrong.open_turns.newest = invalid
+	wrong.open_turns.turn_hashes = [invalid.recording_hash]
 	boundary.responses.append(_ok(wrong))
 	_check(not await coordinator.refresh(), "Incoming A must pass native replay before B can start")
 	wrong = _snapshot()
@@ -257,7 +308,7 @@ func _durable_submission() -> void:
 	_check(not await coordinator.commit(fixtures["relay-a"]), "Failed pending write prevents submission")
 	_check(boundary.requests.size() == before, "No POST is sent until exact pending request is durable")
 	boundary.fail_save = false
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"]), "Matching receipt commits actual A")
 	var accepted_receipt: Dictionary = coordinator.last_receipt()
 	_check(accepted_receipt.operation == "turns" and accepted_receipt.recording_hash == fixtures["relay-a"].recording_hash, "Optional features receive the exact accepted turn receipt")
@@ -274,13 +325,13 @@ func _durable_submission() -> void:
 	boundary.on_request = func(request: Dictionary) -> void:
 		if request.method == HTTPClient.METHOD_POST:
 			boundary.fail_save = true
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(not await coordinator.commit(fixtures["relay-a"]), "Lost local receipt write remains incomplete")
 	_check(not coordinator.pending().is_empty() and not boundary.disk.values()[0].pending.is_empty(), "Receipt write failure retains both memory and disk pending request")
 	var original: Dictionary = boundary.requests.back()
 	boundary.on_request = Callable()
 	boundary.fail_save = false
-	boundary.responses.append(_ok(_receipt(original, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(_ok(_receipt(original, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.reconcile(), "Exact receipt can finish after local disk recovers")
 
 func _lost_ack_and_exact_retry() -> void:
@@ -292,9 +343,9 @@ func _lost_ack_and_exact_retry() -> void:
 	_check(not coordinator.archive_held_submission(), "An uncertain submission cannot be discarded")
 	coordinator = _coordinator(boundary)
 	_check(coordinator.bind_room(ROOM) and Canonical.same(coordinator.pending(), expected), "Restart loads the exact request, key and evidence")
-	boundary.responses.append(_ok(_snapshot(HOST, 1, false, 3)))
+	boundary.responses.append(_ok(_snapshot(HOST, 1, 0, 3)))
 	_check(await coordinator.refresh() and not coordinator.pending().is_empty(), "Later checkpoint alone does not stand in for the pending receipt")
-	boundary.responses.append(_ok(_receipt(sent, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(_ok(_receipt(sent, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.reconcile(), "Old exact receipt remains valid after a newer checkpoint was fetched")
 	_check(coordinator.snapshot().revision == 3 and coordinator.stage_id() == "garden", "Delayed receipt does not roll verified room state backward")
 	boundary = Boundary.new()
@@ -304,13 +355,13 @@ func _lost_ack_and_exact_retry() -> void:
 	coordinator = _coordinator(boundary)
 	_check(coordinator.bind_room(ROOM), "Second lost-ack state loads")
 	boundary.responses.append(_error(404, "operation_not_found"))
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.reconcile(), "Missing receipt permits one exact retry")
 	_check(Canonical.same(boundary.requests.back(), sent), "Retry keeps method, owner, revision, key and complete body identical")
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)
 	boundary.responses.append(func(request: Dictionary) -> Dictionary:
-		var value := _receipt(request, _snapshot(HOST, 0, true, 2))
+		var value := _receipt(request, _snapshot(HOST, 0, 1, 2))
 		value.receipt.recording_hash = "0".repeat(64)
 		return _ok(value))
 	_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.last_code == "receipt_mismatch", "Receipt for different content is not acceptance")
@@ -319,33 +370,52 @@ func _lost_ack_and_exact_retry() -> void:
 func _second_turn_and_fork() -> void:
 	var boundary := Boundary.new()
 	boundary.identity.player_id = GUEST
-	var coordinator = await _open(boundary, _snapshot(GUEST, 0, true, 2))
-	_check(coordinator.my_turn() and coordinator.prior_recording().recording_hash == fixtures["relay-a"].recording_hash, "Guest B uses exact verified first contribution")
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(GUEST, 1, false, 3))))
-	_check(await coordinator.commit(fixtures["relay-b"]), "B atomically commits actual pair and checkpoint")
-	_check(Canonical.same(boundary.requests.back().body.checkpoint, fixtures["relay-checkpoint"]), "B sends the native-derived proof, never a guessed endpoint")
-	_check(coordinator.role() == "a" and coordinator.my_turn(), "Stable guest p1 becomes A in second stage")
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(GUEST, 1, true, 4))))
-	_check(await coordinator.commit(fixtures["garden-a"]), "Guest's next contribution remains the same physical player")
-	boundary.identity.player_id = HOST
-	boundary.identity.epoch += 1
-	coordinator.invalidate_identity()
-	_check(coordinator.bind_room(ROOM), "Fresh host binding uses a distinct owner cache")
-	boundary.responses.append(_ok(_snapshot(HOST, 1, true, 4)))
-	_check(await coordinator.refresh(), "Host verifies full earlier checkpoint chain before final B")
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 2, false, 5))))
-	_check(await coordinator.commit(fixtures["garden-b"]) and coordinator.chapter_complete(), "Final verified B completes the two-pair chapter")
-	_check(not await coordinator.commit(fixtures["garden-b"]), "Completed chapter cannot accidentally send another recording")
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 1, false, 6, 1))))
+	var coordinator = await _open(boundary, _snapshot(GUEST, 0, 1, 2))
+	_check(coordinator.my_turn() and coordinator.prior_recording().recording_hash == fixtures["relay-a"].recording_hash, "Guest's turn plays over the exact verified first turn")
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(GUEST, 0, 2, 3))))
+	_check(await coordinator.commit(fixtures["relay-b"]), "Guest passes the stage on with an unfinished turn")
+	_check(not boundary.requests.back().body.has("checkpoint") and coordinator.stage_id() == "relay" and not coordinator.my_turn(), "A pass sends no checkpoint and hands the stage back")
+	_switch(boundary, coordinator, HOST)
+	_hold_turns(boundary, HOST, 0, 1)
+	boundary.responses.append(_ok(_snapshot(HOST, 0, 2, 3)))
+	_check(await coordinator.refresh() and coordinator.my_turn(), "Fresh host binding replays the guest's pass over its own first turn")
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 1, 0, 4))))
+	_check(await coordinator.commit(fixtures["relay-c"]), "The host's closing turn commits with its checkpoint")
+	_check(Canonical.same(boundary.requests.back().body.checkpoint, KnownCheckpoints.flat(fixtures["relay-checkpoint"])), "The closing turn sends the native-derived flat checkpoint, never a guessed endpoint")
+	_check(coordinator.stage_id() == "garden" and coordinator.role() == "a" and not coordinator.my_turn(), "The friend who did not close the stage starts the next one")
+	_switch(boundary, coordinator, GUEST)
+	boundary.responses.append(_ok(_snapshot(GUEST, 1, 0, 4)))
+	_check(await coordinator.refresh() and coordinator.my_turn(), "Guest verifies the earlier checkpoint chain before its first garden turn")
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(GUEST, 1, 1, 5))))
+	_check(await coordinator.commit(fixtures["garden-a"]), "Guest's first garden turn commits")
+	_switch(boundary, coordinator, HOST)
+	boundary.responses.append(_ok(_snapshot(HOST, 1, 1, 5)))
+	_check(await coordinator.refresh() and coordinator.my_turn(), "Host plays over the guest's garden turn")
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 1, 2, 6))))
+	_check(await coordinator.commit(fixtures["garden-b"]), "Host passes the garden on")
+	_switch(boundary, coordinator, GUEST)
+	boundary.responses.append(_ok(_snapshot(GUEST, 1, 2, 6)))
+	_check(await coordinator.refresh() and coordinator.my_turn(), "Guest replays the host's pass over its own garden turn")
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(GUEST, 2, 0, 7))))
+	_check(await coordinator.commit(fixtures["garden-c"]) and coordinator.chapter_complete(), "The final closing turn completes the chapter")
+	_check(not await coordinator.commit(fixtures["garden-c"]), "Completed chapter cannot accidentally send another recording")
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(GUEST, 1, 0, 8, 1))))
 	_check(await coordinator.fork(1), "Fork receipt restarts reached checkpoint in a new branch")
 	_check(coordinator.snapshot().branch == 1 and coordinator.snapshot().completed_pair_ids == ["p0-0"], "Fork preserves prior pair prefix and resets later contribution")
 	_check(not await coordinator.fork(1), "Empty current stage has nothing to replace")
+
+## The same phone signed in as `player`: a new identity epoch and its own owner cache.
+func _switch(boundary: Boundary, coordinator, player: String) -> void:
+	boundary.identity.player_id = player
+	boundary.identity.epoch += 1
+	coordinator.invalidate_identity()
+	_check(coordinator.bind_room(ROOM), "Fresh binding uses a distinct owner cache")
 
 func _errors_and_drafts() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
 	_check(coordinator.save_draft(fixtures["relay-a"]), "Rehearsal exists before a concurrent fork")
-	boundary.responses.append(_ok(_snapshot(HOST, 0, false, 3, 1)))
+	boundary.responses.append(_ok(_snapshot(HOST, 0, 0, 3, 1)))
 	_check(await coordinator.refresh(), "A verified different branch can be fetched")
 	_check(coordinator.draft().is_empty() and coordinator.held_drafts().size() == 1, "Prior-branch rehearsal is held separately, not replayed against replacement context")
 	boundary.responses.append(_error(409, "stale_revision"))
@@ -366,7 +436,7 @@ func _identity_boundaries() -> void:
 		var boundary := Boundary.new()
 		var coordinator = await _open(boundary)
 		boundary.wait_response = true
-		boundary.responses.append(_ok(_snapshot(HOST, 0, true, 2)))
+		boundary.responses.append(_ok(_snapshot(HOST, 0, 1, 2)))
 		var result := {"done": false, "value": true}
 		_refresh_into(coordinator, result)
 		_check(coordinator.busy() and not result.done, "An injected asynchronous request is in flight")
@@ -473,7 +543,7 @@ func _terminal_room_pending() -> void:
 		_check(not await coordinator.refresh() and coordinator.bind_room(ROOM), "Unavailable room remains explicitly recoverable with a pending operation")
 		_check(Canonical.same(coordinator.pending(), pending) and Canonical.digest(boundary.disk) == saved_disk, "Terminal lookup preserves uncertain body, key and rehearsal without marking rejection")
 	boundary.responses.append(_error(404, "operation_not_found"))
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.reconcile() and coordinator.pending().is_empty(), "Missing operation receipt still permits exact recovery after terminal room lookup")
 	_check(Canonical.same(boundary.requests.back(), sent) and not coordinator.playback_context().is_empty(), "Verified receipt clears the hold and retry preserves the original complete request")
 
@@ -506,8 +576,10 @@ func _untrusted_storage_and_memories() -> void:
 	coordinator = _coordinator(boundary)
 	_check(not coordinator.bind_room(ROOM) and boundary.writes.is_empty(), "Unreadable local save does not become a fresh writable state")
 	boundary = Boundary.new()
-	coordinator = await _open(boundary, _snapshot(HOST, 2, false, 5))
-	var pair := {"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a": fixtures["relay-a"], "b": fixtures["relay-b"], "checkpoint": fixtures["relay-checkpoint"]}
+	_hold_turns(boundary, HOST, 0, 3)
+	coordinator = await _open(boundary, _snapshot(HOST, 2, 0, 5))
+	# A pair row as the server keeps it: fingerprints and a flat checkpoint, filled from this phone's copies.
+	var pair := {"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a": OpenTurnStore.strip(fixtures["relay-a"]), "b": OpenTurnStore.strip(fixtures["relay-c"]), "checkpoint": KnownCheckpoints.flat(fixtures["relay-checkpoint"])}
 	boundary.responses.append(_ok(pair))
 	var writes := boundary.writes.size()
 	_check(not (await coordinator.fetch_pair("p0-0")).is_empty(), "Historical pair is returned only after complete native replay verification")
@@ -517,13 +589,14 @@ func _untrusted_storage_and_memories() -> void:
 	boundary.responses.append(_ok(pair))
 	_check((await coordinator.fetch_pair("p0-0")).is_empty(), "Malformed numeric archive metadata is not silently coerced")
 	pair.branch = 0
-	pair.b.source_recording_hash = "0".repeat(64)
+	# The row names a first turn other than the one the checkpoint was proved from.
+	pair.a.recording_hash = fixtures["garden-a"].recording_hash
 	boundary.responses.append(_ok(pair))
 	_check((await coordinator.fetch_pair("p0-0")).is_empty(), "Memory with a substituted A reference cannot be played")
 	_check(coordinator.chapter_complete(), "Rejected memory leaves completed room unchanged")
 	# Past the 2 MiB pair cap a memory is refused before replay; at one full
 	# server pairs row (1.5 MiB) the cap admits it and native replay decides.
-	var padded := {"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a": fixtures["relay-a"].duplicate(true), "b": fixtures["relay-b"], "checkpoint": fixtures["relay-checkpoint"]}
+	var padded := {"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a": OpenTurnStore.strip(fixtures["relay-a"]), "b": OpenTurnStore.strip(fixtures["relay-c"]), "checkpoint": KnownCheckpoints.flat(fixtures["relay-checkpoint"])}
 	var padding: Array = []
 	padded.a["padding"] = padding
 	# Each 500-character string adds 503 bytes with its quotes and comma.
@@ -538,14 +611,14 @@ func _untrusted_storage_and_memories() -> void:
 
 func _live_autosave() -> void:
 	var boundary := Boundary.new()
-	var coordinator = await _open(boundary, _snapshot(HOST, 1, true, 4))
+	var coordinator = await _open(boundary, _snapshot(HOST, 1, 1, 4))
 	var live: RefCounted = coordinator.create_live_simulation()
 	_check(live != null, "Coordinator creates the exact replay-verified local engine for its own turn")
-	var unrelated := Simulation.new()
-	unrelated.reset(level, "garden", fixtures["relay-checkpoint"], fixtures["garden-a"], "b")
+	var unrelated: RefCounted = engine.new()
+	Registry.reset_simulation(unrelated, Registry.RELAY, level, "garden", fixtures["relay-checkpoint"], fixtures["garden-a"], "b")
 	unrelated.step()
 	_check(not coordinator.save_live_draft(unrelated), "An unrelated but valid engine cannot use the fast path")
-	var inputs := Simulation.expand_recording_inputs(fixtures["garden-b"])
+	var inputs: Array = engine.expand_recording_inputs(fixtures["garden-b"])
 	var timings: Array[float] = []
 	for target: int in [10, 20, 30]:
 		while live.tick < target:
@@ -565,7 +638,7 @@ func _live_autosave() -> void:
 	live = coordinator.create_live_simulation()
 	live.step()
 	_check(coordinator.save_live_draft(live), "Replacement engine is registered explicitly")
-	live.reset(level, "garden", fixtures["relay-checkpoint"], fixtures["garden-a"], "b")
+	Registry.reset_simulation(live, Registry.RELAY, level, "garden", fixtures["relay-checkpoint"], fixtures["garden-a"], "b")
 	live.step()
 	_check(not coordinator.save_live_draft(live) and coordinator.last_code == "reset_rehearsal", "Resetting the same engine to identical values still invalidates its registration")
 	for mutation: String in ["checkpoint", "prior", "stage", "definition"]:
@@ -574,13 +647,13 @@ func _live_autosave() -> void:
 		var before := boundary.disk.duplicate(true)
 		match mutation:
 			"checkpoint": live.get("_checkpoint").players.p0.x += 1
-			"prior": live.get("_prior").outcome.threw_seed = false
-			"stage": live.stage.flight_ticks += 1
-			"definition": live.level.seed_wait_ticks += 1
+			"prior": live.get("_prior").outcome.source_ready = false
+			"stage": live.stage.receiver_action_ticks += 1
+			"definition": live.level.closing_ticks += 1
 		_check(not coordinator.save_live_draft(live) and Canonical.same(before, boundary.disk), "Changed live " + mutation + " cannot reuse stale hashes")
 	live = coordinator.create_live_simulation()
 	live.step()
-	boundary.responses.append(_ok(_snapshot(HOST, 1, true, 6, 1)))
+	boundary.responses.append(_ok(_snapshot(HOST, 1, 1, 6, 1)))
 	_check(await coordinator.refresh() and not coordinator.save_live_draft(live), "Another branch invalidates an existing live engine")
 	live = coordinator.create_live_simulation()
 	live.step()
@@ -619,6 +692,11 @@ func _ok(data: Dictionary) -> Dictionary:
 
 func _error(status: int, code: String) -> Dictionary:
 	return {"ok": false, "status": status, "code": code}
+
+func _remove_tree(path: String) -> void:
+	for folder: String in DirAccess.get_directories_at(path): _remove_tree(path.path_join(folder))
+	for file: String in DirAccess.get_files_at(path): DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1

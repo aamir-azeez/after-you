@@ -8,10 +8,7 @@ extends SceneTree
 ##   until the turn has played GUIDE_AFTER_TICKS and shows then;
 ## - in a later turn the guide stands on the stage's goal once due, and the
 ##   edge pointer points at it; a goal found first keeps it hidden; a new try
-##   waits again; a hard run, a replay (not live) and a complete stage hide it;
-## - published rules are unchanged: the ready line, the card's count and the
-##   lit waiting spot still show, and Turn of the Tide's beacon shows at once,
-##   in a hard run too.
+##   waits again; a hard run, a replay (not live) and a complete stage hide it.
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Journey = preload("res://services/relay_journey.gd")
@@ -19,9 +16,6 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-## A published journey chapter whose first stage has a waiting spot.
-const PUBLISHED := "long-way-home@2"
-const PUBLISHED_BEACON := "turn-of-the-tide@1"
 var checks := 0
 var failures := 0
 var directory := ""
@@ -37,18 +31,15 @@ func _run() -> void:
 		if Registry.is_journey(key) and OpenTurns.pinned(Registry.definition(key)): open.append(key)
 	_check(open.size() >= 3 and "long-way-home@3" in open and "conservatory@2" in open, "Every open turns chapter is checked: %s" % [open])
 	for key: String in open:
-		await _first_turn(key, true)
+		await _first_turn(key)
 		await _guide(key)
-	_check(not OpenTurns.pinned(Registry.definition(PUBLISHED)), "%s plays published rules" % PUBLISHED)
-	await _first_turn(PUBLISHED, false)
-	await _published_beacon()
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
 	DirAccess.remove_absolute(directory)
 	print("OPEN HINTS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 ## The first turn through the chapter's own solo screen.
-func _first_turn(key: String, open: bool) -> void:
+func _first_turn(key: String) -> void:
 	var journal := Journey.new(directory.path_join("%s.json" % key.replace("@", "-")), null, key)
 	journal.load_data()
 	var screen: Node = load(Index.data(key).scene).instantiate()
@@ -78,24 +69,17 @@ func _first_turn(key: String, open: bool) -> void:
 	screen.world.present(saved, false)
 	var ring: MeshInstance3D = screen.world.get("_waiting_ring")
 	var lit := is_instance_valid(ring) and (ring.material_override as StandardMaterial3D).emission_enabled
-	if open:
-		_check(screen.sim.can_commit() and ready == hint and ready != PlayerCopy.MAIN_1AAC5BE95E22 and not hint.is_empty(), "%s: a turn that may be saved keeps its own hint, no ready line (%s)" % [key, ready])
-		_check(state.get("objective_display", {}).is_empty() and not screen.controls.objective_panel.value_label.visible, "%s: no card counts the first turn's part" % key)
-		_check(not lit, "%s: the waiting spot stays unlit" % key)
-		var beacon: GoalBeacon = screen.world._goal_beacon
-		_check(is_instance_valid(beacon) and beacon.guide, "%s: the guide is built from open turns alone" % key)
-		if is_instance_valid(beacon):
-			while int(screen.sim.tick) < GoalBeacon.GUIDE_AFTER_TICKS - 1 and screen.mode == "play": screen.advance_input({})
-			_check(int(screen.sim.tick) == GoalBeacon.GUIDE_AFTER_TICKS - 1 and not beacon.visible and not beacon.shown(), "%s: the guide stays hidden for the first %d ticks" % [key, GoalBeacon.GUIDE_AFTER_TICKS - 1])
-			screen.advance_input({})
-			var due: bool = not beacon._spots.get("a", []).is_empty()
-			_check(beacon.visible == due and beacon.shown() == due, "%s: on tick %d the guide shows at the first turn's end spot (%d spots)" % [key, int(screen.sim.tick), beacon._spots.get("a", []).size()])
-	else:
-		_check(ready == PlayerCopy.MAIN_1AAC5BE95E22 and hint != ready, "%s: published rules still say the turn is ready" % key)
-		var card: Dictionary = state.get("objective_display", {})
-		_check(card.has("label") and card.has("current") and not state.has("turn_number"), "%s: published rules keep the first turn's card and snapshot" % key)
-		_check(is_instance_valid(ring) and lit, "%s: published rules light the waiting spot" % key)
-		_check(screen.world._goal_beacon == null, "%s: published rules build no guide" % key)
+	_check(screen.sim.can_commit() and ready == hint and ready != PlayerCopy.MAIN_1AAC5BE95E22 and not hint.is_empty(), "%s: a turn that may be saved keeps its own hint, no ready line (%s)" % [key, ready])
+	_check(state.get("objective_display", {}).is_empty() and not screen.controls.objective_panel.value_label.visible, "%s: no card counts the first turn's part" % key)
+	_check(not lit, "%s: the waiting spot stays unlit" % key)
+	var beacon: GoalBeacon = screen.world._goal_beacon
+	_check(is_instance_valid(beacon) and beacon.guide, "%s: the guide is built from open turns alone" % key)
+	if is_instance_valid(beacon):
+		while int(screen.sim.tick) < GoalBeacon.GUIDE_AFTER_TICKS - 1 and screen.mode == "play": screen.advance_input({})
+		_check(int(screen.sim.tick) == GoalBeacon.GUIDE_AFTER_TICKS - 1 and not beacon.visible and not beacon.shown(), "%s: the guide stays hidden for the first %d ticks" % [key, GoalBeacon.GUIDE_AFTER_TICKS - 1])
+		screen.advance_input({})
+		var due: bool = not beacon._spots.get("a", []).is_empty()
+		_check(beacon.visible == due and beacon.shown() == due, "%s: on tick %d the guide shows at the first turn's end spot (%d spots)" % [key, int(screen.sim.tick), beacon._spots.get("a", []).size()])
 	root.remove_child(screen)
 	screen.free()
 	await process_frame
@@ -173,29 +157,6 @@ func _guide(key: String) -> void:
 	_check(beacon.visible, "%s: out of a hard run it shows once due" % key)
 	world.set_goal_beacon_live(false)
 	_check(not beacon.visible and not beacon._pointer.visible, "%s: out of live play (a replay) it hides" % key)
-	world.free()
-
-## Turn of the Tide's published beacon: built from its descriptor, shown at
-## once, in a hard run too.
-func _published_beacon() -> void:
-	var key := PUBLISHED_BEACON
-	var level := Registry.definition(key)
-	var stage: Dictionary = level.stages[0]
-	var start := Registry.initial_checkpoint(key)
-	var a: RefCounted = Registry.simulation_script(key).new()
-	a.reset(level, stage.id, start, {}, "a")
-	var world: Node3D = Registry.world_script(key).new()
-	root.add_child(world)
-	world.reduced_motion = true
-	world.set_process(false)
-	await world.load_level(level)
-	world.present_history(start)
-	var beacon: GoalBeacon = world._goal_beacon
-	_check(is_instance_valid(beacon) and not beacon.guide, "%s: the descriptor's beacon is no guide" % key)
-	if is_instance_valid(beacon):
-		world.set_goal_beacon_live(true, true)
-		world.present(a.snapshot(), true)
-		_check(beacon.visible and beacon.shown(), "%s: its beacon shows at the turn's start, in a hard run too" % key)
 	world.free()
 
 func _check(okay: bool, label: String) -> void:

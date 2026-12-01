@@ -146,7 +146,7 @@ func _camera_round_trip(who: String, how: String) -> void:
 		h.press(photographer, "PhotoDone")
 		await h.continue_after_turn(photographer))
 	h.check(h.current_room(photographer) == room and photographer.child().mode in ["online_waiting", "ready"], photographer.label + " is back on the room panel (at %s)" % photographer.where())
-	# Whoever is due next plays: a guest's turn ends the stage, and the friend may have played.
+	# Whoever is due next plays; the friend may have played meanwhile.
 	var next: Node = h.host if h.server.active_player(room) == h.host.player_id else h.guest
 	await h.step(next.label + " notices", func(): h.nudge(next))
 	var before: int = h.server.rooms[room].turns.size()

@@ -23,8 +23,7 @@ const HASH_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 var _paths: Array[String] = []
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	_clear_default_store()
 	_catalog()
 	_store()
@@ -278,16 +277,16 @@ func _bubbles_and_freeing() -> void:
 
 func _sound() -> void:
 	_check(SoundCues.problems().is_empty(), "The sound tables, the reaction pop included, check out")
-	var identity := ["relay-isles@2", "relay", "a", HASH_A, "happy"]
+	var identity := ["relay-isles@3", "relay", "a", HASH_A, "happy"]
 	var pitch := Soundscape.reaction_pitch(identity)
 	_check(pitch == Soundscape.reaction_pitch(identity.duplicate()) and pitch >= SoundCues.REACTION.range.x and pitch <= SoundCues.REACTION.range.y, "A reaction's pitch is the same every time and inside its span")
 	var pitches := {}
-	for face: String in Store.FACES: pitches[Soundscape.reaction_pitch(["relay-isles@2", "relay", "a", HASH_A, face])] = true
+	for face: String in Store.FACES: pitches[Soundscape.reaction_pitch(["relay-isles@3", "relay", "a", HASH_A, face])] = true
 	_check(pitches.size() > 4, "Different faces sound different")
 	var scape := Soundscape.new()
 	root.add_child(scape)
 	scape.sound_enabled = true
-	scape.begin_turn("relay-isles@2", "relay")
+	scape.begin_turn("relay-isles@3", "relay")
 	scape.play_reaction(identity)
 	_check(scape._ordinals.is_empty() and scape.last_steps.is_empty(), "A reaction never moves a turn's cue identities")
 	scape.queue_free()
@@ -310,7 +309,7 @@ func _room_turns() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
 	boundary.responses.append(func(request: Dictionary) -> Dictionary:
-		var reply := _ok(_receipt(request, _snapshot(HOST, 0, true, 2)))
+		var reply := _ok(_receipt(request, _snapshot(HOST, 0, 1, 2)))
 		reply["end_reactions"] = {"schema_version": 1, "faces": {str(fixtures["relay-a"].recording_hash): "squeeze"}}
 		return reply)
 	_check(await coordinator.commit(fixtures["relay-a"], 0, "squeeze"), "A room turn is sent with its face")
@@ -326,7 +325,7 @@ func _room_turns() -> void:
 	_check(coordinator.bind_room(ROOM) and Canonical.same(coordinator.pending(), pending) and pending.body.end_reaction == "heart" and pending.body.tries == 2, "The pending turn reloads with its face and count, so a resend is byte for byte")
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)
-	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))
+	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, 1, 2))))
 	_check(await coordinator.commit(fixtures["relay-a"], 0, "") and not boundary.requests.back().body.has("end_reaction"), "No face sends the old body")
 	boundary = Boundary.new()
 	coordinator = await _open(boundary)
@@ -339,16 +338,16 @@ func _room_turns() -> void:
 	boundary.identity.player_id = GUEST
 	coordinator = _coordinator(boundary)
 	_check(coordinator.bind_room(ROOM), "The guest binds the room")
-	var waiting := _snapshot(GUEST, 0, true, 2)
+	var waiting := _snapshot(GUEST, 0, 1, 2)
 	boundary.responses.append({"ok": true, "status": 200, "data": waiting, "end_reactions": {"schema_version": 1, "faces": {str(fixtures["relay-a"].recording_hash): "happy"}, "partner": "happy"}})
 	_check(await coordinator.refresh() and Canonical.same(coordinator.snapshot(), waiting), "A room read with faces beside it keeps exactly the room it checked")
 	_check(Store.new().kept(str(fixtures["relay-a"].recording_hash)) == "happy" and Store.new().partner(ROOM) == "happy", "The friend's face is kept for the turn and as their latest")
-	boundary.responses.append({"ok": true, "status": 200, "data": _snapshot(GUEST, 0, true, 1), "end_reactions": {"schema_version": 1, "faces": {}, "partner": "sad"}})
+	boundary.responses.append({"ok": true, "status": 200, "data": _snapshot(GUEST, 0, 1, 1), "end_reactions": {"schema_version": 1, "faces": {}, "partner": "sad"}})
 	_check(not await coordinator.refresh() and Store.new().partner(ROOM) == "happy", "Faces beside a stale read that is refused are not kept")
 	_clear_default_store()
 
 func _inbox() -> void:
-	var server := {"room_id": ROOM, "family": "relay", "api_version": 2, "chapter": {"id": "relay-isles", "version": 2},
+	var server := {"room_id": ROOM, "family": "relay", "api_version": 2, "chapter": {"id": "relay-isles", "version": 3},
 		"membership": {"host_id": HOST, "guest_id": GUEST, "you_are_host": true}, "status": "your_turn", "revision": 3,
 		"remote_activity_sequence": 1, "activity_at": "2026-10-19T00:00:00.000Z"}
 	_check(InboxClient.valid_server_room(server), "A room without a friend face is valid as before")
@@ -391,9 +390,9 @@ func _replays() -> void:
 	_check(shared != null and shared.get_child_count() == 2, "A shared part shows each turn's face")
 	var first: Control = shared.get_child(0)
 	_check(first.name == "ReactionChip" and first.accessibility_name == PlayerCopy.END_REACTIONS_YOU_NAMED % "Squeeze" and shared.get_child(1).accessibility_name == PlayerCopy.END_REACTIONS_FRIEND_NAMED % ["Sam", "Love"], "Each face says who sent it")
-	var solo: Control = flow._tries_row(Replays._solo_turns({"chapter_key": "relay-isles@2", "pair": {"a": {"recording_hash": "c".repeat(64), "stage_id": "garden"}, "b": {"recording_hash": HASH_B}}}))
+	var solo: Control = flow._tries_row(Replays._solo_turns({"chapter_key": "relay-isles@3", "pair": {"a": {"recording_hash": "c".repeat(64), "stage_id": "garden"}, "b": {"recording_hash": HASH_B}}}))
 	_check(solo != null and solo.get_child_count() == 1 and solo.get_child(0).accessibility_name == PlayerCopy.END_REACTIONS_YOU_NAMED % "Love", "A solo part shows the player's own face")
-	var turns := Replays._solo_turns({"chapter_key": "relay-isles@2", "pair": {"a": {"recording_hash": HASH_A, "stage_id": "garden"}, "b": {"recording_hash": HASH_B}}})
+	var turns := Replays._solo_turns({"chapter_key": "relay-isles@3", "pair": {"a": {"recording_hash": HASH_A, "stage_id": "garden"}, "b": {"recording_hash": HASH_B}}})
 	_check(turns[0][2] == "mint" and turns[1][2] == "peach", "A solo stage the second spirit starts colours its first turn mint")
 	_check(flow._tries_row(Replays._solo_turns({"pair": {"a": {"recording_hash": "c".repeat(64)}, "b": {}}})) == null, "A part with no face and no count shows nothing")
 	for node: Node in [shared, solo, flow]: node.free()
@@ -423,34 +422,34 @@ func _screen_glue() -> void:
 	var scape := FakeScape.new()
 	root.add_child(scape)
 	var pairs: Array = []
-	var ctx := {"online": false, "available": true, "chapter_key": "relay-isles@2", "definition": level, "settings": {"reduced_motion": true},
+	var ctx := {"online": false, "available": true, "chapter_key": "relay-isles@3", "definition": level, "settings": {"reduced_motion": true},
 		"soundscape": scape, "pairs": func() -> Array: return pairs, "friend_name": func() -> String: return "Sam"}
 	_check(EndReactionScreen.face_to_send(ctx, {"recording_hash": HASH_A}).is_empty(), "Nothing picked sends nothing")
 	ctx.online = true
 	ctx.available = false
 	var host := _host(Vector2(566, 0))
-	_check(EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true) == null, "No picker in a room whose server does not take reactions")
-	Store.pick(str(fixtures["relay-b"].recording_hash), "sad")
-	_check(EndReactionScreen.face_to_send(ctx, fixtures["relay-b"]).is_empty(), "And nothing is sent there")
+	_check(EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true) == null, "No picker in a room whose server does not take reactions")
+	Store.pick(str(fixtures["relay-c"].recording_hash), "sad")
+	_check(EndReactionScreen.face_to_send(ctx, fixtures["relay-c"]).is_empty(), "And nothing is sent there")
 	ctx.available = true
 	ctx.room_id = ROOM
 	ctx.viewer_slot = "p1"
 	ctx.prior = fixtures["relay-a"]
 	Store.new().keep(str(fixtures["relay-a"].recording_hash), "happy")
-	var row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true)
+	var row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true)
 	await process_frame
 	await process_frame
 	_check(row != null and row.friend_bubble != null and row.friend_bubble.face == "happy" and is_instance_valid(row.pill), "A second turn's card shows the friend's face on the first turn beside the pill")
 	_check(row.context.note == PlayerCopy.END_REACTIONS_ROOM_NOTE and row.context.color == "mint" and row.friend_bubble.color == "peach", "Its note says the friend sees it, and each face is in its spirit's colour")
-	_check(scape.played.size() == 1 and scape.played[0] == ["relay-isles@2", "relay", "a", str(fixtures["relay-a"].recording_hash), "happy"], "The friend's face pops with its own reaction's sound")
+	_check(scape.played.size() == 1 and scape.played[0] == ["relay-isles@3", "relay", "a", str(fixtures["relay-a"].recording_hash), "happy"], "The friend's face pops with its own reaction's sound")
 	row.choose("angry")
-	_check(scape.played.back() == ["relay-isles@2", "relay", "b", str(fixtures["relay-b"].recording_hash), "angry"] and EndReactionScreen.face_to_send(ctx, fixtures["relay-b"]) == "angry", "A pick sounds from its own run and is what Save turn sends")
+	_check(scape.played.back() == ["relay-isles@3", "relay", "b", str(fixtures["relay-c"].recording_hash), "angry"] and EndReactionScreen.face_to_send(ctx, fixtures["relay-c"]) == "angry", "A pick sounds from its own run and is what Save turn sends")
 	host.queue_free()
 	await process_frame
 	host = _host(Vector2(566, 0))
 	ctx.pending = true
 	ctx.pending_face = "angry"
-	row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true)
+	row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true)
 	_check(row.chosen == "angry" and row.pill == null, "A turn waiting to send shows its face fixed")
 	ctx.pending_face = ""
 	var bare = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-a"], true)
@@ -463,9 +462,9 @@ func _screen_glue() -> void:
 	host.queue_free()
 	# The chapter's finish: both last faces, the viewer's own by slot.
 	Store.new().keep(str(fixtures["garden-a"].recording_hash), "heart")
-	Store.new().keep(str(fixtures["garden-b"].recording_hash), "squeeze")
-	pairs.append({"a": fixtures["relay-a"], "b": fixtures["relay-b"]})
-	pairs.append({"a": fixtures["garden-a"], "b": fixtures["garden-b"]})
+	Store.new().keep(str(fixtures["garden-c"].recording_hash), "squeeze")
+	pairs.append({"a": fixtures["relay-a"], "b": fixtures["relay-c"]})
+	pairs.append({"a": fixtures["garden-a"], "b": fixtures["garden-c"]})
 	host = _host(Vector2(566, 0))
 	row = EndReactionScreen.attach_completed(ctx, host)
 	_check(row != null and row.chosen == "heart" and row.friend_bubble.face == "squeeze" and row.pill == null, "The guest starts the garden, so its first face is theirs and the second the friend's")
@@ -502,9 +501,9 @@ func _screen_glue() -> void:
 	ctx.hud = hud
 	await process_frame
 	scape.played.clear()
-	var hold := EndReactionScreen.pop_replay(ctx, [fixtures["garden-b"], fixtures["garden-a"]])
+	var hold := EndReactionScreen.pop_replay(ctx, [fixtures["garden-c"], fixtures["garden-a"]])
 	_check(hold > 0.0 and hud.get_child_count() == 2 and scape.played.size() == 2, "A rewatched part pops both faces with their sounds and holds a moment")
-	_check(scape.played[0] == ["relay-isles@2", "garden", "b", str(fixtures["garden-b"].recording_hash), "squeeze"], "The same reaction sounds the same in a rewatch")
+	_check(scape.played[0] == ["relay-isles@3", "garden", "b", str(fixtures["garden-c"].recording_hash), "squeeze"], "The same reaction sounds the same in a rewatch")
 	var popped: Control = hud.get_child(0)
 	var before := popped.position
 	world.camera.position += Vector3(2, 0, 0)
@@ -512,7 +511,7 @@ func _screen_glue() -> void:
 	await process_frame
 	await process_frame
 	_check(popped.position != before, "A rewatch bubble stays over its spirit while the camera moves")
-	var faceless: Dictionary = fixtures["relay-b"].duplicate(true)
+	var faceless: Dictionary = fixtures["relay-c"].duplicate(true)
 	faceless.recording_hash = "d".repeat(64)
 	_check(EndReactionScreen.pop_replay(ctx, [faceless, {}]) == 0.0 and hud.get_child_count() == 2, "A part without faces pops nothing and does not hold")
 	for node: Node in [world, hud, scape]: node.queue_free()
@@ -530,17 +529,17 @@ func _hard_cards() -> void:
 	var scape := FakeScape.new()
 	root.add_child(scape)
 	var pairs: Array = []
-	var ctx := {"online": true, "available": true, "room_id": ROOM, "viewer_slot": "p1", "chapter_key": "relay-isles@2", "definition": level,
+	var ctx := {"online": true, "available": true, "room_id": ROOM, "viewer_slot": "p1", "chapter_key": "relay-isles@3", "definition": level,
 		"settings": {"reduced_motion": true}, "soundscape": scape, "pairs": func() -> Array: return pairs, "friend_name": func() -> String: return "Sam"}
 	var reactions := func() -> Dictionary: return ctx
-	var slip: Dictionary = fixtures["relay-b"]
-	var own := {"kind": "failed", "chapter_key": "relay-isles@2", "together": true, "room_id": ROOM, "number": 1, "reactions": reactions,
+	var slip: Dictionary = fixtures["relay-c"]
+	var own := {"kind": "failed", "chapter_key": "relay-isles@3", "together": true, "room_id": ROOM, "number": 1, "reactions": reactions,
 		"run": {"id": "c".repeat(32), "by": "you", "role": "b", "stage_index": 0, "slip": {"recording": slip, "checkpoint": {}, "prior": {}}}}
 	var host := _host(Vector2(566, 0))
 	var row = EndReactionScreen.attach_hard(host, own)
 	_check(row != null and is_instance_valid(row.pill) and row.context.note == PlayerCopy.END_REACTIONS_SOLO_NOTE and row.context.color == "mint", "Your slip in a room offers the picker, kept with your replay, in your spirit's colour")
 	row.choose("knocked_out")
-	_check(Store.new().kept(str(slip.recording_hash)) == "knocked_out" and scape.played.back() == ["relay-isles@2", "relay", "b", str(slip.recording_hash), "knocked_out"], "The pick is kept with the slip's recording at once, with the slip's own sound")
+	_check(Store.new().kept(str(slip.recording_hash)) == "knocked_out" and scape.played.back() == ["relay-isles@3", "relay", "b", str(slip.recording_hash), "knocked_out"], "The pick is kept with the slip's recording at once, with the slip's own sound")
 	_check(Store.picked(str(slip.recording_hash)) == "knocked_out", "The card keeps it as its pick")
 	host.queue_free()
 	host = _host(Vector2(566, 0))
@@ -557,7 +556,7 @@ func _hard_cards() -> void:
 	row = EndReactionScreen.attach_hard(host, picked_before)
 	_check(row.chosen == "angry" and Store.new().kept(str(earlier.recording_hash)) == "angry", "A pick made before the slip shows and is kept with it")
 	host.queue_free()
-	var friend := {"kind": "failed", "chapter_key": "relay-isles@2", "together": true, "room_id": ROOM, "number": 2, "reactions": reactions,
+	var friend := {"kind": "failed", "chapter_key": "relay-isles@3", "together": true, "room_id": ROOM, "number": 2, "reactions": reactions,
 		"run": {"by": "friend", "role": "a", "stage_index": 0, "slip": {"recording": fixtures["relay-a"], "checkpoint": {}, "prior": {}}, "number": 2}}
 	host = _host(Vector2(566, 0))
 	row = EndReactionScreen.attach_hard(host, friend)
@@ -570,8 +569,8 @@ func _hard_cards() -> void:
 	_check(EndReactionScreen.attach_hard(host, own) == null, "No picker in a room whose server does not take reactions")
 	_check(EndReactionScreen.attach_hard(host, {"kind": "failed", "run": own.run}) == null, "No picker without the screen's context")
 	ctx.available = true
-	Store.new().keep(str(fixtures["garden-b"].recording_hash), "heart")
-	pairs.append({"a": fixtures["garden-a"], "b": fixtures["garden-b"]})
+	Store.new().keep(str(fixtures["garden-c"].recording_hash), "heart")
+	pairs.append({"a": fixtures["garden-a"], "b": fixtures["garden-c"]})
 	ctx.viewer_slot = "p0"
 	row = EndReactionScreen.attach_hard(host, {"kind": "complete", "reactions": reactions, "run": {}, "number": 0})
 	_check(row != null and row.pill == null and row.chosen == "heart", "A finished hard run shows the finish card's faces")
@@ -593,7 +592,7 @@ func _solo_screen() -> void:
 	await process_frame
 	app._begin()
 	await process_frame
-	for input: Dictionary in Simulation.expand_recording_inputs(fixtures["relay-a"]): app.advance_input(input)
+	for input: Dictionary in engine.expand_recording_inputs(fixtures["relay-a"]): app.advance_input(input)
 	app._finish()
 	await process_frame
 	var row: Control = app.overlay.find_child("EndReactions", true, false)

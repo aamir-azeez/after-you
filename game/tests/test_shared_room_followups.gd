@@ -56,7 +56,7 @@ class Replays extends RefCounted:
 		for row: Dictionary in rows:
 			if row.id == id: row.cached = true
 		return {"schema_version": 1, "room": {}, "pair": {"pair_id": id}}
-	func rooms() -> Array: return [{"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": "the-wishing-well@1", "title": "The Wishing Well"}]
+	func rooms() -> Array: return [{"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": "the-wishing-well@2", "title": "The Wishing Well"}]
 	func updated_at(_room: Dictionary) -> int: return 0
 
 class Nicknames extends RefCounted:

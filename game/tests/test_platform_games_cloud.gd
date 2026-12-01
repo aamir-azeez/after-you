@@ -13,6 +13,7 @@ const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RelayJourney = preload("res://services/relay_journey.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
+const HOUSE := "a-house-for-two@2"
 const HardMode = preload("res://services/hard_mode.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 
@@ -298,7 +299,7 @@ func _sources_apply(dir: String) -> void:
 	_check(host.saves.data.settings.graphics_quality == LocalSave.defaults().settings.graphics_quality, "Device settings are untouched")
 	_check(host.home_keepsakes.earned_marks().has(place) and not host.home_keepsakes.earned_marks().has("nowhere/at-all"), "Keepsakes go through the catalog")
 	var hard_now := HardMode.new(sources.hard_path).marks()
-	_check(hard_now.get(Registry.FIRST_STEPS) == {"solo": true, "together": true} and hard_now.get("turn-of-the-tide@2", {}).get("solo") == true and hard_now.size() == 2, "Hard marks from the cloud only add, under the offered chapter, and only for chapters with Hard")
+	_check(hard_now.get(Registry.FIRST_STEPS) == {"solo": true, "together": true} and hard_now.get("turn-of-the-tide@3", {}).get("solo") == true and hard_now.size() == 2, "Hard marks from the cloud only add, under the offered chapter, and only for chapters with Hard")
 	# A damaged Hard file is kept aside, never lost, before cloud marks are written.
 	for candidate: String in [sources.hard_path, sources.hard_path + ".backup"]: FileAccess.open(candidate, FileAccess.WRITE).store_string("{damaged")
 	_check(await sources.apply(merged), "Cloud marks apply over a damaged Hard file")
@@ -318,22 +319,24 @@ func _sources_apply(dir: String) -> void:
 	host.saves.read_only = false
 	# Journals: a real cloud journal for a chapter never started here is adopted and loads clean.
 	var source_path := dir.path_join("source-house.json")
-	_check(Retained.seed(source_path, Registry.HOUSE), "A house journal at its retained rules")
-	var source := RelayJourney.new(source_path, null, Registry.HOUSE)
+	_check(Retained.seed(source_path, HOUSE), "An empty house journal")
+	var source := RelayJourney.new(source_path, null, HOUSE)
 	source.load_data()
-	_check(source.accept_recording(_fixture("cooperative", "open-the-house-a")) and source.accept_recording(_fixture("cooperative", "open-the-house-b")), "A real house journal with one finished stage")
-	var house_name := str(Registry.descriptor(Registry.HOUSE).local_path).get_file()
+	var finished := true
+	for turn: String in ["a", "b", "c"]: finished = source.accept_recording(_fixture("cooperative", "a-house-for-two-v2-open-the-house-" + turn)) and finished
+	_check(finished, "A real house journal with one finished stage")
+	var house_name := str(Registry.descriptor(HOUSE).local_path).get_file()
 	var envelope: Variant = JSON.parse_string(FileAccess.get_file_as_string(source_path))
 	var cloud_copy := Bundle.decode(Bundle.encode(Bundle.collect({"settings": {}}, 0, {}, {house_name: envelope})))
 	_check(cloud_copy.journals.has(house_name) and int(cloud_copy.journals[house_name].stages) == 1, "The journal survives the slot's encoding")
 	var house_target := dir.path_join("adopted").path_join(house_name)
 	DirAccess.make_dir_recursive_absolute(dir.path_join("adopted"))
-	sources.journal_paths = {house_name: {"chapter": Registry.HOUSE, "path": house_target}}
+	sources.journal_paths = {house_name: {"chapter": HOUSE, "path": house_target}}
 	var started := Time.get_ticks_usec()
 	_check(await sources.apply(Bundle.merge(await sources.collect(), cloud_copy)), "Applying the cloud journal finishes in one run")
 	var elapsed_ms := (Time.get_ticks_usec() - started) / 1000
 	print("PLATFORM GAMES CLOUD: adopting a one-stage house journal took %d ms" % elapsed_ms)
-	var adopted := RelayJourney.new(house_target, null, Registry.HOUSE)
+	var adopted := RelayJourney.new(house_target, null, HOUSE)
 	adopted.load_data()
 	_check(FileAccess.file_exists(house_target) and not adopted.read_only and adopted.pairs().size() == 1, "The adopted journal loads with its finished stage")
 	adopted = null
@@ -341,14 +344,14 @@ func _sources_apply(dir: String) -> void:
 	# Newest wins per chapter: a day-old journal a phone backup restored (not reconciled on this
 	# install yet) gives way to the cloud's later copy; a reconciled one never does.
 	var stale_path := dir.path_join("adopted").path_join("stale-" + house_name)
-	_check(Retained.seed(stale_path, Registry.HOUSE), "A restored house journal with no finished stage")
+	_check(Retained.seed(stale_path, HOUSE), "A restored house journal with no finished stage")
 	var stale_text := FileAccess.get_file_as_string(stale_path)
 	_check(Sources.newer_journal(envelope, JSON.parse_string(stale_text)) and not Sources.newer_journal(JSON.parse_string(stale_text), envelope), "More finished stages at a later revision is newer, never the other way round")
 	DirAccess.remove_absolute(house_target)
 	AtomicFile.write_text(house_target, stale_text)
 	state.set_cloud({"journals_known": []})
 	_check(await sources.apply(Bundle.merge(await sources.collect(), cloud_copy)), "The newer cloud journal applies in one run")
-	var replaced := RelayJourney.new(house_target, null, Registry.HOUSE)
+	var replaced := RelayJourney.new(house_target, null, HOUSE)
 	replaced.load_data()
 	_check(not replaced.read_only and replaced.pairs().size() == 1 and FileAccess.get_file_as_string(house_target + ".backup") == stale_text, "The restored journal is replaced by the newer one and kept as its backup")
 	replaced = null

@@ -26,10 +26,10 @@ func transport(method: int,path: String,body: Dictionary) -> Dictionary:
 	return response
 
 func room(id: String,sequence: int,at: int,status: String="your_turn") -> Dictionary:
-	return {"api_version":2,"room_id":id,"chapter_key":"long-way-home@2","chapter_title":"Long Way Home","member_ids":["aaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbb"],"status":status,"revision":4,"remote_activity_sequence":sequence,"activity_at":at}
+	return {"api_version":2,"room_id":id,"chapter_key":"long-way-home@3","chapter_title":"Long Way Home","member_ids":["aaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbb"],"status":status,"revision":4,"remote_activity_sequence":sequence,"activity_at":at}
 
 func server_room(id: String,sequence: int,status: String="your_turn") -> Dictionary:
-	return {"room_id":id,"family":"relay","api_version":2,"chapter":{"id":"long-way-home","version":2},"membership":{"host_id":"aaaaaaaaaaaaaaaaaaaaaa","guest_id":"bbbbbbbbbbbbbbbbbbbbbb","you_are_host":true},"status":status,"revision":4,"remote_activity_sequence":sequence,"activity_at":"2026-10-09T13:00:00.000Z"}
+	return {"room_id":id,"family":"relay","api_version":2,"chapter":{"id":"long-way-home","version":3},"membership":{"host_id":"aaaaaaaaaaaaaaaaaaaaaa","guest_id":"bbbbbbbbbbbbbbbbbbbbbb","you_are_host":true},"status":status,"revision":4,"remote_activity_sequence":sequence,"activity_at":"2026-10-09T13:00:00.000Z"}
 
 func _run() -> void:
 	var api := FakeApi.new()
@@ -55,7 +55,7 @@ func _run() -> void:
 	check(calls.size() == 1 and calls[0].path == "/v1/room-inbox","refresh is one explicit metadata request")
 	var normalized: Dictionary = client.view().rooms[0]
 	check(normalized.chapter_title == "Long Way Home" and normalized.member_ids.size() == 2,"nested metadata is normalized for the room cards")
-	check(normalized.chapter_key == "long-way-home@2","chapter rooms map to their registry key")
+	check(normalized.chapter_key == "long-way-home@3","chapter rooms map to their registry key")
 	var island := server_room("gggggggggggggggggggggg",1)
 	island.family = "legacy"
 	island.api_version = 1
@@ -65,9 +65,9 @@ func _run() -> void:
 	var relay_room := server_room("ffffffffffffffffffffff",1)
 	relay_room.family = "relay"
 	relay_room.api_version = 2
-	relay_room.chapter = {"id":"high-and-low","version":1}
+	relay_room.chapter = {"id":"high-and-low","version":2}
 	var relay_view: Dictionary = client._normalize_room(relay_room)
-	check(relay_view.chapter_key == "high-and-low@1" and relay_view.chapter_title == "High and Low","chapter rooms map id and version to the registry key and title")
+	check(relay_view.chapter_key == "high-and-low@2" and relay_view.chapter_title == "High and Low","chapter rooms map id and version to the registry key and title")
 	# Open turns: the room list's turn dots read the turn and cap, and turn 1's pip from whose turn it is now.
 	var open_room := relay_room.duplicate(true)
 	open_room.open_turns = {"turn":4,"cap":10}
@@ -142,13 +142,13 @@ func _transferred_room_case() -> void:
 	check(await hub.refresh(),"the inbox accepts the server's placeholder rows")
 	var bare: Dictionary = hub._normalize_room(response.data.rooms[0])
 	check(bare.chapter_key == "unknown" and bare.chapter_title == "Unavailable room","a null chapter id normalizes to an unknown room, never <null>: %s" % [bare])
-	var saved := {"api_version":2,"room_id":placeholder.room_id,"chapter_key":"the-wishing-well@1","chapter_title":"The Wishing Well","member_ids":[me,friend],"status":"completed","revision":0,"remote_activity_sequence":0,"activity_at":0,"family":"relay"}
+	var saved := {"api_version":2,"room_id":placeholder.room_id,"chapter_key":"the-wishing-well@2","chapter_title":"The Wishing Well","member_ids":[me,friend],"status":"completed","revision":0,"remote_activity_sequence":0,"activity_at":0,"family":"relay"}
 	hub.finished = func() -> Array: return [saved]
 	var rooms: Array = hub.view().rooms
 	var named: Array = rooms.filter(func(row: Dictionary) -> bool: return row.room_id == placeholder.room_id)
 	var unnamed: Array = rooms.filter(func(row: Dictionary) -> bool: return row.room_id == gone.room_id)
 	check(rooms.size() == 2,"a saved replay names a listed room and adds none: %s" % [rooms])
-	check(named.size() == 1 and named[0].chapter_title == "The Wishing Well" and named[0].status == "completed" and named[0].chapter_key == "the-wishing-well@1","the compacted room reads as the finished chapter: %s" % [named])
+	check(named.size() == 1 and named[0].chapter_title == "The Wishing Well" and named[0].status == "completed" and named[0].chapter_key == "the-wishing-well@2","the compacted room reads as the finished chapter: %s" % [named])
 	check(unnamed.size() == 1 and unnamed[0].chapter_title == "Unavailable room" and unnamed[0].status == "unavailable","a room nothing on the phone knows stays a plain unavailable room: %s" % [unnamed])
 	for row: Dictionary in rooms: check(not str(row).contains("<null>"),"no room row carries <null>: %s" % [row])
 	# A 0.6.0 cache saved the placeholder as "<null>"; it resolves the same way.

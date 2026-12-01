@@ -55,12 +55,12 @@ func _check_rows() -> void:
 ## chapter override: a cooperative and a journey chapter that set none.
 func _check_cues() -> void:
 	var heard := {}
-	for cue: String in _cues("high-and-low@1", {}, {"role": "a", "events": ["drop"]}): heard[cue] = "drop"
-	for cue: String in _cues("high-and-low@1", {}, {"role": "a", "events": ["bell"]}): heard[cue] = "bell"
-	for cue: String in _cues("high-and-low@1", {}, {"role": "a", "events": ["bridge_opened:blue-stair"]}): heard[cue] = "route opened"
-	for cue: String in _cues("high-and-low@1", {"bridges": {"blue-stair": true}}, {"role": "a", "bridges": {"blue-stair": false}}): heard[cue] = "route shut"
-	for cue: String in _cues("high-and-low@1", {"levers": {}}, {"role": "a", "levers": {"shore-lever": true}}): heard[cue] = "lever"
-	for cue: String in _cues("long-way-home@1", {"controls": {"path-selector": "home"}}, {"role": "a", "controls": {"path-selector": "friend"}}): heard[cue] = "switch"
+	for cue: String in _cues("high-and-low@2", {}, {"role": "a", "events": ["drop"]}): heard[cue] = "drop"
+	for cue: String in _cues("high-and-low@2", {}, {"role": "a", "events": ["bell"]}): heard[cue] = "bell"
+	for cue: String in _cues("high-and-low@2", {}, {"role": "a", "events": ["bridge_opened:blue-stair"]}): heard[cue] = "route opened"
+	for cue: String in _cues("high-and-low@2", {"bridges": {"blue-stair": true}}, {"role": "a", "bridges": {"blue-stair": false}}): heard[cue] = "route shut"
+	for cue: String in _cues("high-and-low@2", {"levers": {}}, {"role": "a", "levers": {"shore-lever": true}}): heard[cue] = "lever"
+	for cue: String in _cues("long-way-home@3", {"controls": {"path-selector": "home"}}, {"role": "a", "controls": {"path-selector": "friend"}}): heard[cue] = "switch"
 	_check(heard.size() == 6, "Each probed moment has its own cue: %s" % heard)
 	for block: String in Defaults.BLOCKS:
 		for cue: String in Defaults.BLOCKS[block].cues:

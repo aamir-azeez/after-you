@@ -8,7 +8,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const PackedRun = preload("res://tests/packed_run_check.gd")
 const WholeRuns = preload("res://tests/whole_runs.gd")
 ## The board that gets every check: short, two stages, a physical chapter.
-const FULL_BOARD := "high-and-low@1"
+const FULL_BOARD := "high-and-low@2"
 
 var checks := 0
 var failures := 0

@@ -44,7 +44,7 @@ func _proves_ahead() -> void:
 	_forget()
 	var saves: Array = []
 	var expected: Array = []
-	for spec: Array in [[Registry.WISHING_WELL, 1], [Registry.LONG_WAY_HOME_V2, 1]]:
+	for spec: Array in [["the-wishing-well@2", 1], ["long-way-home@3", 1]]:
 		var state := _state(str(spec[0]), int(spec[1]), "b")
 		var path := _write(str(spec[0]), state, "ahead")
 		saves.append({"chapter": spec[0], "path": path})
@@ -71,7 +71,8 @@ func _proves_ahead() -> void:
 func _starts_when_idle() -> void:
 	_forget()
 	var idle := [false]
-	var warmup := _warmup([{"chapter": Registry.WISHING_WELL, "path": _write(Registry.WISHING_WELL, _state(Registry.WISHING_WELL, 0, "b"), "idle")}])
+	var well := "the-wishing-well@2"
+	var warmup := _warmup([{"chapter": well, "path": _write(well, _state(well, 0, "b"), "idle")}])
 	warmup.set_process(false)
 	warmup.idle = func() -> bool: return idle[0]
 	warmup._process(Warmup.IDLE_SECONDS + 1.0)
@@ -143,15 +144,17 @@ func _until_done(warmup: Node) -> void:
 	while warmup.running() and Time.get_ticks_msec() < deadline: await process_frame
 
 func _tide_save(label: String) -> Dictionary:
-	var chapter := Registry.TURN_OF_THE_TIDE
+	var chapter := "turn-of-the-tide@3"
 	return {"chapter": chapter, "path": _write(chapter, _state(chapter, 1, "b"), label)}
 
 func _state(chapter: String, prefix: int, role: String) -> Dictionary:
 	var level := Registry.definition(chapter)
 	var state: Dictionary = Journey.new(directory.path_join("template.json"), null, chapter)._empty_state()
 	for index in range(prefix):
-		state.pairs.append({"a": _fixture(chapter, str(level.stages[index].id), "a"), "b": _fixture(chapter, str(level.stages[index].id), "b")})
-	if role == "b": state.a = _fixture(chapter, str(level.stages[prefix].id), "a")
+		var turns := _turns(chapter, str(level.stages[index].id))
+		state.pairs.append({"a": turns[0], "b": turns[-1]})
+		if turns.size() > 2: state.pairs[-1]["passes"] = turns.slice(1, turns.size() - 1)
+	if role == "b": state.a = _turns(chapter, str(level.stages[prefix].id))[0]
 	return state
 
 func _write(chapter: String, state: Dictionary, label: String) -> String:
@@ -171,12 +174,11 @@ func _forget() -> void:
 	for name: String in DirAccess.get_files_at(Proofs.directory):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Proofs.directory.path_join(name)))
 
-func _fixture(chapter: String, stage: String, role: String) -> Dictionary:
-	var level := Registry.definition(chapter)
-	var prefixes := [""]
-	if int(level.get("version", 1)) > 1: prefixes.push_front("%s-v%d-" % [level.id, int(level.version)])
-	for folder: String in ["cooperative", "journey"]:
-		for prefix: String in prefixes:
-			var path := "res://tests/fixtures/%s/%s%s-%s.json" % [folder, prefix, stage, role]
-			if FileAccess.file_exists(path): return JSON.parse_string(FileAccess.get_file_as_string(path))
-	return {}
+## A stage's recorded turns in order: its fixtures a, b, c ...
+func _turns(chapter: String, stage: String) -> Array:
+	var turns: Array = []
+	for letter: String in "abcdefgh":
+		var path := "res://tests/fixtures/%s/%s-%s-%s.json" % ["cooperative" if Registry.is_cooperative(chapter) else "journey", chapter.replace("@", "-v"), stage, letter]
+		if not FileAccess.file_exists(path): break
+		turns.append(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	return turns

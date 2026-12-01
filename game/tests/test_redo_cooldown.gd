@@ -38,7 +38,7 @@ func _run() -> void:
 	app.relay_session._redo=Redo.new(api,app._relay_identity,RedoFixture.MemoryStore.new())
 	var source := Redo.source_for("relay",_snapshot(api,GUEST))
 	server_request={"request_id":Canonical.digest(source),"source":source,"status":"pending"}
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby("relay-isles@3")
 	await app.relay_lobby_flow.lobby_action("open",ROOM)
 	await RoomEntry.built(self, app)
 	var preview: Node=app.relay_child

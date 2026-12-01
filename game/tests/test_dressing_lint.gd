@@ -21,11 +21,8 @@ const Props = preload("res://presentation/kit/props.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Placement = preload("res://content/dressing/placement.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
-const LIGHTHOUSE := "sleeping-lighthouse@1"
 ## Two same-facing faces closer than this (metres) z-fight on some depth
 ## buffers at the chapter camera's distance; real gaps are a few millimetres.
 ## A chapter whose camera has coarser depth steps needs more (min_gap()).
@@ -64,10 +61,7 @@ const ADVISORY_KEYS := []
 ## Published bodies that stand where a pip must stand, by chapter and the body's
 ## node under the terrain, each with why it stays. An entry that stops failing
 ## fails the lint.
-const STEP_ON_KNOWN := {
-	"first-steps@1": {"seed-pedestal": "solid in first-steps@2"},
-	"relay-isles@2": {"relay-socket": "solid in relay-isles@3"},
-}
+const STEP_ON_KNOWN := {}
 var step_on_seen: Dictionary = {}
 var checks := 0
 var failures := 0
@@ -84,13 +78,13 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	for key: String in Catalog.keys():
-		_check(key == LIGHTHOUSE or key in Registry.keys(), "Dressing is filed under a registered chapter key: " + key)
+		_check(key in Registry.keys(), "Dressing is filed under a registered chapter key: " + key)
 		var data := Catalog.for_key(key)
 		for stage: Variant in data.get("props", {}).keys():
 			_check(stage == "*" or stage in _stage_ids(key), "Dressing stage exists in %s: %s" % [key, stage])
 		for stage_id: String in _stage_ids(key):
 			_lint(key, stage_id, _stage_view(key, stage_id), data)
-		if key != LIGHTHOUSE: _check_water_dressing(key, data)
+		_check_water_dressing(key, data)
 	_check_extents()
 	_check_built_worlds()
 	_check_coplanar_worlds()
@@ -117,17 +111,14 @@ func _stage_view(key: String, stage_id: String) -> Dictionary:
 ## A chapter's dressed world under `parent`, its level built and showing no
 ## stage yet (show_dressed_stage()). Free it when done.
 static func dressed_world(parent: Node, key: String) -> Node3D:
-	var world: Node3D = LighthouseWorld.new() if key == LIGHTHOUSE else Registry.world_script(key).new()
+	var world: Node3D = Registry.world_script(key).new()
 	parent.add_child(world)
 	world.set_process(false)
-	if key != LIGHTHOUSE: world.load_level(Registry.definition(key))
+	world.load_level(Registry.definition(key))
 	return world
 
 ## Shows one stage of a dressed world as the game does.
 static func show_dressed_stage(world: Node3D, key: String, stage_id: String) -> void:
-	if key == LIGHTHOUSE:
-		world.load_level(LightCatalog.definition(stage_id))
-		return
 	for stage: Dictionary in Registry.definition(key).stages:
 		if stage.id == stage_id: world.show_stage(stage)
 
@@ -226,17 +217,15 @@ func _check_built_worlds() -> void:
 ## offset, a thinner or thicker piece, or one face removed), never the draw
 ## order.
 func _check_coplanar_worlds() -> void:
-	for key: String in [LIGHTHOUSE] + Array(Registry.keys()):
-		var world: Node3D = LighthouseWorld.new() if key == LIGHTHOUSE else Registry.world_script(key).new()
+	for key: String in Registry.keys():
+		var world: Node3D = Registry.world_script(key).new()
 		root.add_child(world)
 		world.set_process(false)
-		if key != LIGHTHOUSE: world.load_level(Registry.definition(key))
+		world.load_level(Registry.definition(key))
 		var reported: Dictionary = {}
 		for stage_id: String in _stage_ids(key):
-			if key == LIGHTHOUSE: world.load_level(LightCatalog.definition(stage_id))
-			else:
-				for stage: Dictionary in Registry.definition(key).stages:
-					if stage.id == stage_id: world.show_stage(stage)
+			for stage: Dictionary in Registry.definition(key).stages:
+				if stage.id == stage_id: world.show_stage(stage)
 			var gap := min_gap(world)
 			var found := coplanar_pairs(world, null, gap)
 			found.append_array(shadow_pairs(world, _stage_view(key, stage_id), gap))
@@ -247,17 +236,13 @@ func _check_coplanar_worlds() -> void:
 				if reported.has(fault.line): continue
 				reported[fault.line] = true
 				_check(false, "A body stands where a pip must stand in %s %s: %s" % [key, stage_id, fault.line])
-			# Remembered mirrors are swept turned both ways.
-			for orientation: String in (["slash", "backslash"] if _lighthouse_like(key) and LightCatalog.STAGE_IDS.find(stage_id) > 0 else ["slash"]):
-				world.present_history(history_checkpoint(world, key, stage_id, orientation))
-				_check(_shown_stage(world) == stage_id, "The remembered sweep stays on its stage: %s %s (shows %s)" % [key, stage_id, _shown_stage(world)])
-				if _lighthouse_like(key) and LightCatalog.STAGE_IDS.find(stage_id) > 0:
-					_check(is_instance_valid(world._history_root) and world._history_root.get_child_count() > 0, "The remembered sweep sees earlier stages' mechanisms: %s %s" % [key, stage_id])
-				var remembered := coplanar_pairs(world, null, gap)
-				remembered.append_array(shadow_pairs(world, _stage_view(key, stage_id), gap))
-				for finding: String in remembered:
-					var line := "with earlier stages remembered (mirrors %s), %s" % [orientation, finding]
-					if finding not in found and line not in found: found.append(line)
+			world.present_history(history_checkpoint(world, key, stage_id))
+			_check(_shown_stage(world) == stage_id, "The remembered sweep stays on its stage: %s %s (shows %s)" % [key, stage_id, _shown_stage(world)])
+			var remembered := coplanar_pairs(world, null, gap)
+			remembered.append_array(shadow_pairs(world, _stage_view(key, stage_id), gap))
+			for finding: String in remembered:
+				var line := "with earlier stages remembered, " + finding
+				if finding not in found and line not in found: found.append(line)
 			if world.get("waters") != null: found.append_array(water_pairs(world, gap))
 			for finding: String in found:
 				# Scenery shared by several stages is reported once.
@@ -272,26 +257,13 @@ func _check_coplanar_worlds() -> void:
 		for body: String in STEP_ON_KNOWN[key]:
 			_check(step_on_seen.has(key + " " + body), "A known body where a pip must stand no longer stands there, drop it from STEP_ON_KNOWN: %s %s" % [key, body])
 
-static func _lighthouse_like(key: String) -> bool:
-	return key == LIGHTHOUSE or key == Registry.LIGHTHOUSE_V2
-
 static func _shown_stage(world: Node3D) -> String:
 	if "displayed_stage_id" in world: return str(world.displayed_stage_id)
 	return str(world.current_level.get("stage_id", ""))
 
 ## The fullest checkpoint a later turn of `stage_id` can bring: every route
-## kept, and on the Lighthouse every earlier mirror remembered turned
-## `orientation`, so each memory a world can draw is drawn.
-static func history_checkpoint(world: Node3D, key: String, stage_id: String, orientation: String = "slash") -> Dictionary:
-	if _lighthouse_like(key):
-		var index := LightCatalog.STAGE_IDS.find(stage_id)
-		var mirrors: Dictionary = {}
-		for earlier in range(maxi(index, 0)):
-			for control: Dictionary in LightCatalog.controls(LightCatalog.STAGE_IDS[earlier]):
-				mirrors[str(control.get("optical_id", control.id))] = orientation
-		var routes: Array = []
-		for route: Dictionary in world.current_level.get("bridges", []): routes.append(str(route.id))
-		return {"level_id": world.current_level.get("id", ""), "stage_index": index, "mechanisms": {"latched_bridges": routes, "mirrors": mirrors}}
+## kept, so each memory a world can draw is drawn.
+static func history_checkpoint(world: Node3D, key: String, stage_id: String) -> Dictionary:
 	var chapter := Registry.definition(key)
 	var shown := 0
 	for index in range(chapter.get("stages", []).size()):

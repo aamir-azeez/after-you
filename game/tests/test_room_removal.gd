@@ -134,7 +134,7 @@ func inbox_transport(_method: int, _path: String, _body: Dictionary) -> Dictiona
 func local_history() -> Array: return local_rooms.duplicate(true)
 
 func _server(id: String, status: String) -> Dictionary:
-	return {"room_id": id, "family": "relay", "api_version": 2, "chapter": {"id": "relay-isles", "version": 2},
+	return {"room_id": id, "family": "relay", "api_version": 2, "chapter": {"id": "relay-isles", "version": 3},
 		"membership": {"host_id": null if status == "closed" else ME, "guest_id": null if status == "closed" else FRIEND, "you_are_host": true},
 		"status": status, "revision": null if status == "closed" else 3, "remote_activity_sequence": 0, "activity_at": null}
 

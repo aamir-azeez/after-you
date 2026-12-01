@@ -51,7 +51,7 @@ func _run() -> void:
 	var ghosts: Array = WholeRuns.rows()
 	_check(ghosts.size() >= 12, "the whole runs load: %d" % ghosts.size())
 	for row: Dictionary in ghosts: _tracks(row)
-	var relay: Dictionary = ghosts.filter(func(row: Dictionary) -> bool: return row.board == "relay-isles@2")[0]
+	var relay: Dictionary = ghosts.filter(func(row: Dictionary) -> bool: return row.board == "relay-isles@3")[0]
 	await _service(relay)
 	await _view()
 	_clear()

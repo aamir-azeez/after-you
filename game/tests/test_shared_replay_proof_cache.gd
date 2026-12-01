@@ -4,6 +4,7 @@ const Collection = preload("res://services/shared_replay_collection.gd")
 const View = preload("res://presentation/shared_replay_view.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const OTHER := "SSSSSSSSSSSSSSSSSSSSSS"
@@ -16,14 +17,16 @@ func _initialize() -> void: _run.call_deferred()
 func _entry(chapter: String, fixture: String) -> Dictionary:
 	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + fixture + ".json"))
 	var index := int(checkpoint.stage_index) - 1
-	return {"schema_version": 1, "room": {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": chapter, "title": "Saved chapter"}, "pair": {"pair_id": "p0-%d" % index, "branch": 0, "stage_index": index, "a": checkpoint.proof.a.duplicate(true), "b": checkpoint.proof.b.duplicate(true), "checkpoint": checkpoint}}
+	# The pair keeps the stage's first and closing turns; the passes stay in its checkpoint.
+	var turns := OpenTurns.proof_turns(checkpoint.proof)
+	return {"schema_version": 1, "room": {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": chapter, "title": "Saved chapter"}, "pair": {"pair_id": "p0-%d" % index, "branch": 0, "stage_index": index, "a": turns[0].duplicate(true), "b": turns[-1].duplicate(true), "checkpoint": checkpoint}}
 
 func _run() -> void:
 	var samples: Array = []
 	for source: Array in [
-		[Registry.FIRST_STEPS, "first_steps/final-checkpoint"],
-		[Registry.ROLLING_HOME, "cooperative/rolling-home-final-checkpoint"],
-		[Registry.LONG_WAY_HOME, "journey/long-way-home-final-checkpoint"],
+		[Registry.FIRST_STEPS, "journey/first-steps-v2-final-checkpoint"],
+		["rolling-home@2", "cooperative/rolling-home-v2-final-checkpoint"],
+		["long-way-home@3", "journey/long-way-home-v3-final-checkpoint"],
 	]:
 		var entry := _entry(source[0], source[1])
 		var before := Canonical.digest(entry)
@@ -46,13 +49,14 @@ func _run() -> void:
 		var engine: Script = Registry.simulation_script(source[0])
 		var simulation: RefCounted = engine.new()
 		started = Time.get_ticks_usec()
-		_check(Registry.reset_simulation(simulation, source[0], Registry.definition(source[0]), entry.pair.b.stage_id, Registry.previous_checkpoint(source[0], entry.pair.checkpoint), entry.pair.a, "b", entry.pair.b), "Playback still initializes from the exact prior checkpoint")
+		var memory := OpenTurns.closing_memory(entry.pair)
+		_check(Registry.reset_simulation(simulation, source[0], Registry.definition(source[0]), entry.pair.b.stage_id, Registry.previous_checkpoint(source[0], entry.pair.checkpoint), memory.prior, "b", entry.pair.b, memory.chain), "Playback still initializes from the exact prior checkpoint")
 		var reset_ms := (Time.get_ticks_usec() - started) / 1000.0
 		samples.append({"chapter": source[0], "cold_native_ms": cold_ms, "warm_view_admission_ms": warm_ms, "playback_reset_ms": reset_ms})
 		var altered := entry.duplicate(true)
-		altered.pair.a.actions[0].x = int(altered.pair.a.actions[0].x) + 1
+		altered.pair.a.duration_ticks = int(altered.pair.a.duration_ticks) + 1
 		var invalid_key := Collection._entry_proof_key(altered, HOST)
-		_check(not Collection.verify_entry(altered, HOST) and not Collection._verified_proofs.has(invalid_key), "Changed coordinates with unchanged claimed hashes are rejected and never memoized")
+		_check(not Collection.verify_entry(altered, HOST) and not Collection._verified_proofs.has(invalid_key), "A changed turn with unchanged claimed hashes are rejected and never memoized")
 		altered = entry.duplicate(true)
 		altered.pair.checkpoint.checkpoint_hash = "0".repeat(64)
 		_check(not Collection.verify_entry(altered, HOST), "A changed checkpoint cannot reuse the prior proof result")
@@ -65,7 +69,7 @@ func _run() -> void:
 	# Occupancy keys cannot match owner(22) + ':' + SHA256(64), so they cannot
 	# admit any replay. Two real native proofs exercise the fixed eviction bound
 	# without requiring hundreds of simulations merely to fill the memo.
-	var short_entry := _entry(Registry.FIRST_STEPS, "first_steps/lift-checkpoint")
+	var short_entry := _entry(Registry.FIRST_STEPS, "journey/first-steps-v2-a-little-lift-checkpoint")
 	Collection._verified_proof_mutex.lock()
 	Collection._verified_proofs.clear()
 	Collection._verified_proof_mutex.unlock()

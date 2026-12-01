@@ -2,7 +2,7 @@ extends SceneTree
 
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const ReunionAudio = preload("res://tests/reunion_audio_checks.gd")
 
@@ -39,7 +39,7 @@ func _run() -> void:
 	app.set_process(false)
 	await process_frame
 	_check(app.mode == "ready" and app.stage.id == "relay", "A new preview begins at the first relay stage")
-	_check(app.world.crossing_pieces.size() == 2 and app.world.actors.size() == 2, "Both bridge views and stable player slots are built")
+	_check(app.world.crossing_pieces.size() == 1 and app.world.actors.size() == 2, "The first stage's bridge view and both stable player slots are built")
 	var audio_errors := ReunionAudio.chapter(app)
 	_check(audio_errors.is_empty(), "Relay reunion audio: " + str(audio_errors))
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720)]:
@@ -64,19 +64,19 @@ func _run() -> void:
 	_check(app.controls.reset_view_button.is_visible_in_tree(), "Zooming the real chapter view reveals Reset view")
 	app.controls.reset_view_button.pressed.emit()
 	_check(is_equal_approx(app.world.camera_exploration.zoom_ratio, 1.0) and not app.controls.reset_view_button.visible, "Reset view restores the real chapter view")
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]:
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		app._begin()
 		var record := _fixture(name)
 		_check(app.role == record.role and app.stage.id == record.stage_id, "Ready selects the correct role and stage for " + name)
-		for input: Dictionary in Simulation.expand_recording_inputs(record):
-			app.advance_input(input)
-		app._finish()
+		_to_play(app)
+		_feed(app, record)
+		if app.mode == "play": app._finish()
 		if app.mode == "bloom":
 			app._process(Preview.COMPLETION_DURATION)
 		_check(app.mode == "review", "A completed rehearsal opens review: " + name)
 		_check(app.journey.role() == record.role, "Reaching review does not commit automatically: " + name)
 		var before_preview := _save_bytes(path)
-		if record.role == "b":
+		if record.completed:
 			var completed_tick: int = app.sim.tick
 			var completed_review: Dictionary = app.review.duplicate(true)
 			_press(app,"Try again")
@@ -95,7 +95,7 @@ func _run() -> void:
 		_check(app.sim.tick == interrupted_tick and Canonical.same(_save_bytes(path), before_preview), "Paused replay does not advance or write primary/backup/tmp bytes: " + name)
 		app._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 		_check(_find_button(app.overlay, "Try again") != null, "A paused Preview offers the review card's Retry: " + name)
-		if record.role == "b":
+		if record.completed:
 			var reviewed: Dictionary = app.review.duplicate(true)
 			_press(app, "Try again")
 			_check(app.mode == "confirm_retry" and app.sim.tick == interrupted_tick, "Retry from a paused Preview asks before dropping the completed turn")
@@ -114,20 +114,20 @@ func _run() -> void:
 			if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 			else: app._physics_process(1.0 / 30.0)
 			iterations += 1
-		_check(paused_bloom or record.role == "a", "A completed turn's Preview ends in its bloom: " + name)
+		_check(paused_bloom or not record.completed, "A turn that closes its stage ends its Preview in the bloom: " + name)
 		_check(app.mode == "review", "Preview returns to the same draft's review: " + name)
 		_check(Canonical.same(_save_bytes(path), before_preview), "Preview and background/return preserve every save-generation byte: " + name)
 		app._accept()
 		_check(app.mode != "error", "Explicit Save accepts the verified draft: " + name)
-		if name == "relay-b":
+		if name == "relay-c":
 			_check(app.mode == "ready" and app.journey.stage_id() == "garden" and app.overlay.find_child("TurnNewsHeading", true, false) != null, "A kept stage heads the next turn's page")
 			var reopened := Journey.new(path)
 			reopened.load_data()
 			_check(not reopened.read_only and reopened.stage_id() == "garden", "Checkpoint is actually durable on reopening")
 			app._show_ready()
-	_check(app.journey.chapter_complete() and app.mode == "complete", "All four contributions complete the local chapter")
+	_check(app.journey.chapter_complete() and app.mode == "complete", "All six turns complete the local chapter")
 	var final_state: Dictionary = app.sim.snapshot()
-	_check(app.world.bloomed and final_state.complete, "The completed view displays the verified final bloom")
+	_check(app.world._completion_view and final_state.complete, "The completed view shows both pips celebrating the verified finish")
 	app.replay_pair_index = 0
 	var before_collection := _save_bytes(path)
 	app._play_collection_pair()
@@ -142,7 +142,7 @@ func _run() -> void:
 		replay_ticks += 1
 	_check(app.mode == "complete" and replay_ticks > 0 and replay_ticks < 1250, "Collection replays both pairs through their own checkpoints")
 	app._show_ready()
-	_check(app.mode == "complete" and app.world.bloomed, "Reopening completed progress restores the saved scene")
+	_check(app.mode == "complete" and app.world._completion_view, "Reopening completed progress restores the saved scene")
 	_check(app.journey.pairs().size() == 2, "Watching the chapter does not append or overwrite recorded pairs")
 	_check(Canonical.same(_save_bytes(path), before_collection), "Whole-chapter replay and completed view write no save-generation bytes")
 	var old_state: Dictionary = app.journey._state.duplicate(true)
@@ -234,9 +234,9 @@ func _resume_and_storage_failures(app: Node3D) -> void:
 	# present and the earlier role must not change until its own retry wins.
 	app._begin()
 	var first := _fixture("relay-a")
-	for input: Dictionary in Simulation.expand_recording_inputs(first):
-		app.advance_input(input)
-	app._finish()
+	_to_play(app)
+	_feed(app, first)
+	if app.mode == "play": app._finish()
 	_check(app.mode == "review", "A viable recorded turn reaches review before commit-failure injection")
 	var reviewed: Dictionary = app.review.duplicate(true)
 	var before_commit := _save_bytes(path)
@@ -252,9 +252,11 @@ func _resume_and_storage_failures(app: Node3D) -> void:
 	# Resume a later player's partially recorded turn using a new coordinator
 	# reading the real local file, with the exact accepted A still attached.
 	app._begin()
-	var receiver_inputs := Simulation.expand_recording_inputs(_fixture("relay-b"))
-	var partial_ticks := mini(47, receiver_inputs.size() - 1)
-	for index in range(partial_ticks):
+	var receiver_inputs := _inputs(_fixture("relay-b"))
+	_to_play(app)
+	var start_tick: int = app.sim.tick
+	var partial_ticks := start_tick + mini(47, receiver_inputs.size() - start_tick - 1)
+	for index in range(start_tick, partial_ticks):
 		app.advance_input(receiver_inputs[index])
 	app._pause()
 	var partial: Dictionary = app.sim.export_recording()
@@ -272,6 +274,30 @@ func _resume_and_storage_failures(app: Node3D) -> void:
 	app.advance_input(receiver_inputs[partial_ticks])
 	app._pause()
 	_check(app.mode == "paused" and app.journey.draft().duration_ticks == partial_ticks + 1, "A resumed engine remains eligible for live autosave after one more real input")
+
+
+## Runs the friend's turn back up to the hand-off, leaving the live pip's controls on.
+func _to_play(app: Node3D) -> void:
+	var guard := 0
+	while app.mode == "watch" and guard < 6000:
+		app._physics_process(1.0 / 30.0)
+		guard += 1
+	if app._glancing: app._end_glance()
+	_check(app.mode == "play" and app.running, "The hand-off gives the live pip its controls")
+
+
+## Plays a recorded turn's inputs from the current tick. Every tick feeds its own
+## recorded input, also while the pip dozes, so the recording keeps its hash.
+func _feed(app: Node3D, record: Dictionary) -> void:
+	var frames := _inputs(record)
+	var guard := 0
+	while app.mode == "play" and app.running and int(app.sim.tick) < frames.size() and guard < 6000:
+		guard += 1
+		app.advance_input(frames[int(app.sim.tick)])
+
+
+func _inputs(record: Dictionary) -> Array:
+	return Registry.simulation_script(Registry.RELAY).expand_recording_inputs(record)
 
 
 func _press(app: Node3D, text: String) -> void:
@@ -322,7 +348,7 @@ func _check_controls(node: Node, bounds: Rect2) -> void:
 
 func _fixture(name: String) -> Dictionary:
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json")) != OK:
+	if json.parse(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json")) != OK:
 		_check(false, "Fixture is readable: " + name)
 		return {}
 	return json.data

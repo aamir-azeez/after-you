@@ -33,7 +33,7 @@ const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
-const BOARD := "sleeping-lighthouse@2"
+const BOARD := "sleeping-lighthouse@3"
 const SCREENS := [[Vector2i(2340, 1080), Vector4.ZERO, "2340x1080 phone"], [Vector2i(1600, 738), Vector4.ZERO, "1600x738 phone"], [Vector2i(1280, 720), Vector4.ZERO, "1280x720 phone"],
 	[Vector2i(2400, 1080), Vector4(110, 0, 0, 30), "2400x1080 phone, cutout and gesture bar"], [Vector2i(2034, 1398), Vector4(0, 252, 0, 63), "iPhone Duo outer"]]
 

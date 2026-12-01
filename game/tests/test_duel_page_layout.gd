@@ -20,7 +20,7 @@ const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
-const BOARD := "sleeping-lighthouse@2"
+const BOARD := "sleeping-lighthouse@3"
 
 ## [physical pixels, native insets (left, top, right, bottom), name].
 const SCREENS := [

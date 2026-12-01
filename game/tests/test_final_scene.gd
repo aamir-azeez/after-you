@@ -2,9 +2,8 @@ extends SceneTree
 ## Reopening a finished solo chapter sets up its final scene from the journey's
 ## proven checkpoint before the last stage and replays only that turn, on a
 ## worker behind the wait card (RelayJourney.final_scene_job and
-## build_final_scene, relay_preview._start_final_scene). It used to replay and
-## prove every stage again in one frame: seconds, more for longer chapters.
-## - The worker's final scene is exactly the one the full replay builds.
+## build_final_scene, relay_preview._start_final_scene), so a long chapter
+## does not replay and prove every stage again in one frame.
 ## - The screen shows the wait card, keeps drawing frames, then the completion
 ##   card on that scene; a journey without the proof is rebuilt as before.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -26,8 +25,8 @@ func _fixture(name: String) -> Dictionary:
 func _run() -> void:
 	directory = "user://final-scene-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
-	await _chapter(Registry.WISHING_WELL, true)
-	await _chapter(Registry.TURN_OF_THE_TIDE, false)
+	await _chapter("the-wishing-well@2")
+	await _chapter("turn-of-the-tide@3")
 	print("FINAL SCENE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -37,24 +36,21 @@ func _finished(key: String) -> String:
 	journey.load_data()
 	var ok := true
 	for stage: Dictionary in Registry.definition(key).stages:
-		ok = ok and journey.accept_recording(_fixture(str(stage.id) + "-a")) and journey.accept_recording(_fixture(str(stage.id) + "-b"))
+		for turn: Dictionary in _turns(key, str(stage.id)): ok = ok and journey.accept_recording(turn)
 	_check(ok and journey.chapter_complete(), key + ": a finished journey to reopen (" + journey.last_error + ")")
 	return path
 
-## The scene the screen used to rebuild: every stage replayed and proved.
-func _full_replay(key: String, pairs: Array) -> RefCounted:
-	var definition := Registry.definition(key)
-	var family := Registry.simulation_script(key)
-	var simulation: RefCounted = family.new()
-	var start: Dictionary = Registry.initial_checkpoint(key)
-	for pair: Dictionary in pairs:
-		if not simulation.reset(definition, str(pair.b.stage_id), start, pair.a, "b"): return null
-		simulation.catch_assistance = bool(pair.b.catch_assistance)
-		for input: Dictionary in family.expand_recording_inputs(pair.b): simulation.step(input)
-		start = family.derive_checkpoint(definition, start, pair.a, pair.b).checkpoint
-	return simulation
+## A stage's recorded turns in order (its fixtures a, b, c ...).
+func _turns(key: String, stage: String) -> Array[Dictionary]:
+	var turns: Array[Dictionary] = []
+	var prefix := key.replace("@", "-v") + "-" + stage + "-"
+	for letter: String in "abcdefgh":
+		var turn := _fixture(prefix + letter)
+		if turn.is_empty(): break
+		turns.append(turn)
+	return turns
 
-func _chapter(key: String, compare_full: bool) -> void:
+func _chapter(key: String) -> void:
 	var path := _finished(key)
 	var journey := Journey.new(path, null, key)
 	journey.load_data()
@@ -62,9 +58,6 @@ func _chapter(key: String, compare_full: bool) -> void:
 	_check(not job.is_empty(), key + ": a finished journey has its final scene to set up")
 	var built: Dictionary = Journey.build_final_scene(job)
 	_check(built.get("ok", false), key + ": the final turn sets up from the proven checkpoint and replays")
-	if compare_full:
-		var full := _full_replay(key, journey.pairs())
-		_check(full != null and var_to_bytes(built.simulation.snapshot()) == var_to_bytes(full.snapshot()) and built.simulation.state_hash() == full.state_hash(), key + ": the same final scene as replaying every stage")
 	var unfinished := Journey.new(directory.path_join("unfinished.json"), null, key)
 	unfinished.load_data()
 	_check(unfinished.final_scene_job().is_empty(), key + ": an unfinished journey has no final scene job")

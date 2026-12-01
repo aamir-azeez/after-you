@@ -1,8 +1,8 @@
 extends SceneTree
 ## The level checker, from the definitions and the dressing alone (no world):
 ## every stage of every chapter as its family lays it out (floors, crossings
-## and spots, services/level_layout.gd), published or not (superseded versions
-## included), and a failure names the chapter, the stage and the spot.
+## and spots, services/level_layout.gd), published or not, and a failure names
+## the chapter, the stage and the spot.
 ##  - Reach (tests/level_graph.gd): a floor no stage lets either pip reach;
 ##    on a stage, a control, lever or pad its owner cannot reach and stand
 ##    on, and a ring goal its pip cannot reach. The graph over-approximates
@@ -21,9 +21,9 @@ extends SceneTree
 ##    first pip standing still at its start (a memory that does nothing), the
 ##    second must not be able to reach its goal with the goal's light or
 ##    switches holding. The graph over-approximates, so a pass is a proof.
-##    A later version keeps the crossings and zones an earlier version lists
-##    in KNOWN_OWNERSHIP (same stage, same spot): the open rules change
-##    controls only, and the route barriers still show those causes.
+##    The open rules change controls only: the crossings and zones a level kept
+##    owned from before are KNOWN_OWNERSHIP, and the route barriers show their
+##    causes.
 ##    A crossing an open version keeps owned must still be needed: opening it
 ##    lets one pip finish a stage alone.
 ##  - Open turns (core/physical/open_turns.gd, carry-over turns): a stage is
@@ -46,7 +46,7 @@ extends SceneTree
 ##    itself while the other only walks along (level_graph.gd's walker). Give
 ##    each pip a part only it can reach: floor behind a crossing the other
 ##    opens, or a pad away from the crossing it holds, so the pip on it cannot
-##    walk that crossing too. Published chapters are not on open turns.
+##    walk that crossing too.
 ##    A friend's replay that walks where the live pip took its floor away
 ##    falls (runtime.gd _floor_went) instead of stopping at the edge. That only
 ##    ever ends a turn, so it never lets one pip finish alone and never adds a
@@ -88,251 +88,97 @@ const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
 const KNOWN := {
-	"turn-of-the-tide@1 set-the-tide controls line and gangway": "published before the control overlap rule (2026-11-16); @3 moved the line lever, published worlds stay",
-	"turn-of-the-tide@1 slack-water controls basin and gate-bar": "published before the control overlap rule (2026-11-16): the basin valve stands in front of the gate bar's catwalk",
-	"turn-of-the-tide@2 set-the-tide controls line and gangway": "published before the control overlap rule (2026-11-16); @3 moved the line lever, published worlds stay",
-	"turn-of-the-tide@2 slack-water controls basin and gate-bar": "published before the control overlap rule (2026-11-16): the basin valve stands in front of the gate bar's catwalk",
-	"relay-isles@2 relay controls relay-control and relay-socket": "published: the relay's button stands beside the socket it fills, read as one machine",
-	"relay-isles@2 garden controls relay-control and relay-socket": "published: the relay's button stands beside the socket it fills, read as one machine",
-	"sleeping-lighthouse@2 a-welcome-left-on controls beacon-upper-mirror and beacon-hold": "published: the beacon's mirrors stand close round its tower on purpose",
-	"sleeping-lighthouse@2 a-welcome-left-on controls beacon-lower-mirror and tower-projector": "published: the beacon's mirrors stand close round its tower on purpose",
-	"sleeping-lighthouse@2 a-welcome-left-on controls beacon-lower-mirror and beacon-crest": "published: the beacon's mirrors stand close round its tower on purpose",
-	"first-steps@1 a-little-lift controls seed-pedestal and loft-bell": "published before pieces were judged as drawn (2026-11-21): the loft bell's frame stands beside the seed's pedestal on the loft",
-	"first-steps@1 a-place-to-grow controls seed-pedestal and loft-bell": "published before pieces were judged as drawn (2026-11-21): the loft bell's frame stands beside the seed's pedestal on the loft",
-	"the-wishing-well@1 back-for-you controls tower-step and reunion-bell": "published before pieces were judged as drawn (2026-11-21): the tower step stands under the reunion bell's frame",
 }
 ## Gated plank and rope crossings under MIN_SPAN_CM (the rule is _spans below).
-## Published versions keep their layout; the open version of the level spreads
-## it out (long-way-home@3 did). An entry that stops failing fails the suite.
-const SPAN_PUBLISHED := "published: the layout of a published version never changes, its open version is spread out instead (2026-11-28)"
-const SPAN_OPEN := "unreleased and not spread out yet: its routes, solver counts and scenery are laid for these gaps (a follow-up per level; the water levels also need their baked locks redrawn)"
+## An entry that stops failing fails the suite.
 const KNOWN_SPAN := {
-	"conservatory@1 bridge court-return spans": SPAN_PUBLISHED,
-	"conservatory@1 bridge garden-door spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge garden-arch spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge garden-door spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge near-crossing spans": SPAN_PUBLISHED,
-	"long-way-home@1 bridge porch-door spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge garden-arch spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge garden-door spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge near-crossing spans": SPAN_PUBLISHED,
-	"long-way-home@2 bridge porch-door spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge jetty-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge lock-east spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge lock-west spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge sand-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge sea-gate-in spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge sea-gate-out spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@1 bridge stones-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge jetty-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge lock-east spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge lock-west spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge sand-1 spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge sea-gate-in spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge sea-gate-out spans": SPAN_PUBLISHED,
-	"turn-of-the-tide@2 bridge stones-1 spans": SPAN_PUBLISHED,
 }
 ## Published one-pip spots the other pip can reach, each shown by the route
 ## barriers (a gate, a stair's chain, a zone's rope or a lock) rather than
 ## rebuilt. A new level fixes its own; an entry that stops failing fails the suite.
 const OWNERSHIP_WHY := "published before the ownership rule; the 2026-11-13 block audit found it and the route barriers show its cause"
 const KNOWN_OWNERSHIP := [
-	"high-and-low@1 upper-path crossing lower-causeway p1",
-	"high-and-low@1 upper-path crossing blue-stair p0",
-	"high-and-low@1 upper-path lever shore-lever p1",
-	"high-and-low@1 upper-path pad lower-switch p1",
-	"high-and-low@1 down-and-around crossing lower-causeway p1",
-	"high-and-low@1 down-and-around crossing red-passage p1",
-	"high-and-low@1 down-and-around crossing blue-stair p0",
-	"high-and-low@1 down-and-around pad lower-ledge-switch p0",
-	"rolling-home@1 weight-of-a-friend zone upper-lane p0",
-	"rolling-home@1 weight-of-a-friend zone lower-lane p1",
-	"rolling-home@1 weight-of-a-friend lever middle-lever p0",
-	"rolling-home@1 bring-it-home zone upper-lane p0",
-	"rolling-home@1 bring-it-home zone lower-lane p1",
-	"rolling-home@1 bring-it-home lever home-lever p0",
-	"rolling-home@1 bring-it-home lever route-lever p1",
-	"a-house-for-two@1 open-the-house crossing workshop-entry p1",
-	"a-house-for-two@1 open-the-house crossing loft-stairs p0",
-	"a-house-for-two@1 open-the-house lever workshop-lever p1",
-	"a-house-for-two@1 the-room-below crossing workshop-entry p1",
-	"a-house-for-two@1 the-room-below crossing loft-stairs p0",
-	"conservatory@1 a-light-above crossing lower-crossing p1",
-	"conservatory@1 a-light-above crossing court-return p1",
-	"conservatory@1 a-light-above crossing room-return p1",
-	"conservatory@1 a-light-above crossing high-stair p0",
-	"conservatory@1 a-light-above selector court-fork p1",
-	"conservatory@1 a-light-above selector high-return p1",
-	"conservatory@1 a-light-above selector preserved-turn p1",
-	"conservatory@1 the-way-light-returns crossing lower-crossing p1",
-	"conservatory@1 the-way-light-returns crossing court-return p1",
-	"conservatory@1 the-way-light-returns crossing room-return p1",
-	"conservatory@1 the-way-light-returns crossing high-stair p0",
-	"conservatory@1 the-way-light-returns crossing recovery-stair p0",
-	"conservatory@1 the-way-light-returns selector lower-fork p0",
-	"conservatory@1 the-way-light-returns selector crossing-return p0",
-	"conservatory@1 the-way-light-returns lever return-shutter p1",
-	"long-way-home@1 the-path-you-leave crossing court-landing p1",
-	"long-way-home@1 the-path-you-leave crossing friend-crossing p0",
-	"long-way-home@1 the-path-you-leave crossing drop-garden p1",
-	"long-way-home@1 the-path-you-leave crossing near-crossing p1",
-	"long-way-home@1 the-path-you-leave crossing garden-arch p1",
-	"long-way-home@1 the-path-you-leave crossing recovery-stair p1",
-	"long-way-home@1 the-path-you-leave crossing service-up p0",
-	"long-way-home@1 the-path-you-leave selector path-selector p1",
-	"long-way-home@1 the-path-you-leave selector return-selector p0",
-	"long-way-home@1 a-place-beside-you crossing court-landing p1",
-	"long-way-home@1 a-place-beside-you crossing friend-crossing p0",
-	"long-way-home@1 a-place-beside-you crossing drop-garden p1",
-	"long-way-home@1 a-place-beside-you crossing near-crossing p1",
-	"long-way-home@1 a-place-beside-you crossing porch-door p1",
-	"long-way-home@1 a-place-beside-you crossing garden-arch p1",
-	"long-way-home@1 a-place-beside-you crossing garden-door p1",
-	"long-way-home@1 a-place-beside-you crossing recovery-stair p1",
-	"long-way-home@1 a-place-beside-you crossing service-up p0",
-	"long-way-home@1 a-place-beside-you crossing service-down p0",
-	"long-way-home@1 a-place-beside-you pad near-window p0",
-	"long-way-home@1 a-place-beside-you pad garden-window p0",
-	"the-wishing-well@1 go-on-ahead crossing rope-walk-west p0",
-	"the-wishing-well@1 go-on-ahead crossing cliff-steps p1",
-	"the-wishing-well@1 go-on-ahead crossing long-stair p0",
-	"the-wishing-well@1 go-on-ahead zone well-lip p1",
-	"the-wishing-well@1 go-on-ahead lever garden-gate p1",
-	"the-wishing-well@1 back-for-you crossing rope-walk-east p0",
-	"the-wishing-well@1 back-for-you crossing cliff-steps p1",
-	"the-wishing-well@1 back-for-you crossing well-ladder p1",
-	"the-wishing-well@1 back-for-you zone well-lip p1",
-	"the-wishing-well@1 back-for-you lever winch-lever p0",
-	"the-wishing-well@1 back-for-you pad tower-step p0",
-	"long-way-home@2 the-path-you-leave crossing court-landing p1",
-	"long-way-home@2 the-path-you-leave crossing friend-crossing p0",
-	"long-way-home@2 the-path-you-leave crossing drop-garden p1",
-	"long-way-home@2 the-path-you-leave crossing near-crossing p1",
-	"long-way-home@2 the-path-you-leave crossing garden-arch p1",
-	"long-way-home@2 the-path-you-leave crossing recovery-stair p1",
-	"long-way-home@2 the-path-you-leave crossing service-up p0",
-	"long-way-home@2 the-path-you-leave selector path-selector p1",
-	"long-way-home@2 the-path-you-leave selector return-selector p0",
-	"long-way-home@2 a-place-beside-you crossing court-landing p1",
-	"long-way-home@2 a-place-beside-you crossing friend-crossing p0",
-	"long-way-home@2 a-place-beside-you crossing drop-garden p1",
-	"long-way-home@2 a-place-beside-you crossing near-crossing p1",
-	"long-way-home@2 a-place-beside-you crossing porch-door p1",
-	"long-way-home@2 a-place-beside-you crossing garden-arch p1",
-	"long-way-home@2 a-place-beside-you crossing garden-door p1",
-	"long-way-home@2 a-place-beside-you crossing recovery-stair p1",
-	"long-way-home@2 a-place-beside-you crossing service-up p0",
-	"long-way-home@2 a-place-beside-you crossing service-down p0",
-	"long-way-home@2 a-place-beside-you pad near-window p0",
-	"long-way-home@2 a-place-beside-you pad garden-window p0",
-	"turn-of-the-tide@1 set-the-tide crossing quay-step p1",
-	"turn-of-the-tide@1 set-the-tide crossing wheel-step p1",
-	"turn-of-the-tide@1 set-the-tide crossing bollard-step p1",
-	"turn-of-the-tide@1 set-the-tide crossing boom-jetty p1",
-	"turn-of-the-tide@1 set-the-tide crossing sea-gate-in p1",
-	"turn-of-the-tide@1 set-the-tide crossing punt-ferry p1",
-	"turn-of-the-tide@1 set-the-tide crossing race-stage p1",
-	"turn-of-the-tide@1 set-the-tide crossing bar-catwalk p0",
-	"turn-of-the-tide@1 set-the-tide crossing punt-post p0",
-	"turn-of-the-tide@1 set-the-tide crossing gate-catwalk p0",
-	"turn-of-the-tide@1 set-the-tide crossing gate-post p0",
-	"turn-of-the-tide@1 set-the-tide crossing boom-post p0",
-	"turn-of-the-tide@1 set-the-tide crossing beach-catwalk p0",
-	"turn-of-the-tide@1 set-the-tide crossing quay-catwalk p0",
-	"turn-of-the-tide@1 set-the-tide crossing mill-ladder p1",
-	"turn-of-the-tide@1 set-the-tide crossing boathouse-steps p0",
-	"turn-of-the-tide@1 set-the-tide zone spout-lip p0",
-	"turn-of-the-tide@1 set-the-tide selector tide p1",
-	"turn-of-the-tide@1 set-the-tide selector winch p1",
-	"turn-of-the-tide@1 set-the-tide selector lock p0",
-	"turn-of-the-tide@1 set-the-tide lever sluice p1",
-	"turn-of-the-tide@1 set-the-tide lever line p1",
-	"turn-of-the-tide@1 set-the-tide lever gangway p0",
-	"turn-of-the-tide@1 slack-water crossing quay-step p1",
-	"turn-of-the-tide@1 slack-water crossing wheel-step p1",
-	"turn-of-the-tide@1 slack-water crossing bollard-step p1",
-	"turn-of-the-tide@1 slack-water crossing boom-jetty p1",
-	"turn-of-the-tide@1 slack-water crossing sea-gate-in p1",
-	"turn-of-the-tide@1 slack-water crossing punt-ferry p1",
-	"turn-of-the-tide@1 slack-water crossing race-stage p1",
-	"turn-of-the-tide@1 slack-water crossing bar-catwalk p0",
-	"turn-of-the-tide@1 slack-water crossing punt-post p0",
-	"turn-of-the-tide@1 slack-water crossing gate-catwalk p0",
-	"turn-of-the-tide@1 slack-water crossing gate-post p0",
-	"turn-of-the-tide@1 slack-water crossing boom-post p0",
-	"turn-of-the-tide@1 slack-water crossing beach-catwalk p0",
-	"turn-of-the-tide@1 slack-water crossing quay-catwalk p0",
-	"turn-of-the-tide@1 slack-water crossing mill-ladder p1",
-	"turn-of-the-tide@1 slack-water crossing boathouse-steps p0",
-	"turn-of-the-tide@1 slack-water zone spout-lip p0",
-	"turn-of-the-tide@1 slack-water selector tide p1",
-	"turn-of-the-tide@1 slack-water selector lock p0",
-	"turn-of-the-tide@1 slack-water selector basin p0",
-	"turn-of-the-tide@2 set-the-tide crossing quay-step p1",
-	"turn-of-the-tide@2 set-the-tide crossing wheel-step p1",
-	"turn-of-the-tide@2 set-the-tide crossing bollard-step p1",
-	"turn-of-the-tide@2 set-the-tide crossing boom-jetty p1",
-	"turn-of-the-tide@2 set-the-tide crossing sea-gate-in p1",
-	"turn-of-the-tide@2 set-the-tide crossing punt-ferry p1",
-	"turn-of-the-tide@2 set-the-tide crossing race-stage p1",
-	"turn-of-the-tide@2 set-the-tide crossing bar-catwalk p0",
-	"turn-of-the-tide@2 set-the-tide crossing punt-post p0",
-	"turn-of-the-tide@2 set-the-tide crossing gate-catwalk p0",
-	"turn-of-the-tide@2 set-the-tide crossing gate-post p0",
-	"turn-of-the-tide@2 set-the-tide crossing boom-post p0",
-	"turn-of-the-tide@2 set-the-tide crossing beach-catwalk p0",
-	"turn-of-the-tide@2 set-the-tide crossing quay-catwalk p0",
-	"turn-of-the-tide@2 set-the-tide crossing mill-ladder p1",
-	"turn-of-the-tide@2 set-the-tide crossing boathouse-steps p0",
-	"turn-of-the-tide@2 set-the-tide zone spout-lip p0",
-	"turn-of-the-tide@2 set-the-tide selector tide p1",
-	"turn-of-the-tide@2 set-the-tide selector winch p1",
-	"turn-of-the-tide@2 set-the-tide selector lock p0",
-	"turn-of-the-tide@2 set-the-tide lever sluice p1",
-	"turn-of-the-tide@2 set-the-tide lever line p1",
-	"turn-of-the-tide@2 set-the-tide lever gangway p0",
-	"turn-of-the-tide@2 slack-water crossing quay-step p1",
-	"turn-of-the-tide@2 slack-water crossing wheel-step p1",
-	"turn-of-the-tide@2 slack-water crossing bollard-step p1",
-	"turn-of-the-tide@2 slack-water crossing boom-jetty p1",
-	"turn-of-the-tide@2 slack-water crossing sea-gate-in p1",
-	"turn-of-the-tide@2 slack-water crossing punt-ferry p1",
-	"turn-of-the-tide@2 slack-water crossing race-stage p1",
-	"turn-of-the-tide@2 slack-water crossing bar-catwalk p0",
-	"turn-of-the-tide@2 slack-water crossing punt-post p0",
-	"turn-of-the-tide@2 slack-water crossing gate-catwalk p0",
-	"turn-of-the-tide@2 slack-water crossing gate-post p0",
-	"turn-of-the-tide@2 slack-water crossing boom-post p0",
-	"turn-of-the-tide@2 slack-water crossing beach-catwalk p0",
-	"turn-of-the-tide@2 slack-water crossing quay-catwalk p0",
-	"turn-of-the-tide@2 slack-water crossing mill-ladder p1",
-	"turn-of-the-tide@2 slack-water crossing boathouse-steps p0",
-	"turn-of-the-tide@2 slack-water zone spout-lip p0",
-	"turn-of-the-tide@2 slack-water selector tide p1",
-	"turn-of-the-tide@2 slack-water selector lock p0",
-	"turn-of-the-tide@2 slack-water selector basin p0",
-]
-## Published spots the checker first read once their families were laid out
-## (services/level_layout.gd): each is owned by its engine's own rule (only
-## the pip whose part it is works the plate, pad or mirror; only the second
-## pip rides First Steps' lift), and nothing in its world shows why.
-const LAID_OUT_WHY := "published before the ownership rule, owned by its engine's own rule; first read by the checker when its family was laid out (2026-11-15)"
-const KNOWN_LAID_OUT := [
-	"first-steps@1 a-little-lift crossing little-lift p0",
-	"first-steps@1 a-little-lift pad lift-power p1",
-	"relay-isles@2 relay pad west-control p1",
-	"relay-isles@2 relay pad relay-control p0",
-	"relay-isles@2 garden pad west-control p1",
-	"relay-isles@2 garden pad relay-control p0",
-	"sleeping-lighthouse@2 borrowed-light selector harbour-mirror p0",
-	"sleeping-lighthouse@2 borrowed-light pad source-pad p1",
-	"sleeping-lighthouse@2 missing-piece selector court-mirror p0",
-	"sleeping-lighthouse@2 two-promises selector upper-mirror p1",
-	"sleeping-lighthouse@2 two-promises selector south-mirror p0",
-	"sleeping-lighthouse@2 after-the-first-bell selector south-selector p0",
-	"sleeping-lighthouse@2 a-welcome-left-on selector beacon-upper-mirror p0",
-	"sleeping-lighthouse@2 a-welcome-left-on selector beacon-lower-mirror p1",
-	"sleeping-lighthouse@2 a-welcome-left-on pad beacon-hold p0",
+	"high-and-low@2 upper-path crossing lower-causeway p1",
+	"high-and-low@2 upper-path crossing blue-stair p0",
+	"high-and-low@2 down-and-around crossing lower-causeway p1",
+	"high-and-low@2 down-and-around crossing red-passage p1",
+	"high-and-low@2 down-and-around crossing blue-stair p0",
+	"rolling-home@2 weight-of-a-friend zone upper-lane p0",
+	"rolling-home@2 weight-of-a-friend zone lower-lane p1",
+	"rolling-home@2 bring-it-home zone upper-lane p0",
+	"rolling-home@2 bring-it-home zone lower-lane p1",
+	"a-house-for-two@2 open-the-house crossing workshop-entry p1",
+	"a-house-for-two@2 open-the-house crossing loft-stairs p0",
+	"a-house-for-two@2 the-room-below crossing workshop-entry p1",
+	"a-house-for-two@2 the-room-below crossing loft-stairs p0",
+	"conservatory@2 a-light-above crossing lower-crossing p1",
+	"conservatory@2 a-light-above crossing court-return p1",
+	"conservatory@2 a-light-above crossing room-return p1",
+	"conservatory@2 a-light-above crossing high-stair p0",
+	"conservatory@2 the-way-light-returns crossing lower-crossing p1",
+	"conservatory@2 the-way-light-returns crossing court-return p1",
+	"conservatory@2 the-way-light-returns crossing room-return p1",
+	"conservatory@2 the-way-light-returns crossing high-stair p0",
+	"conservatory@2 the-way-light-returns crossing recovery-stair p0",
+	"long-way-home@3 the-path-you-leave crossing court-landing p1",
+	"long-way-home@3 the-path-you-leave crossing friend-crossing p0",
+	"long-way-home@3 the-path-you-leave crossing drop-garden p1",
+	"long-way-home@3 the-path-you-leave crossing near-crossing p1",
+	"long-way-home@3 the-path-you-leave crossing garden-arch p1",
+	"long-way-home@3 the-path-you-leave crossing recovery-stair p1",
+	"long-way-home@3 the-path-you-leave crossing service-up p0",
+	"long-way-home@3 a-place-beside-you crossing court-landing p1",
+	"long-way-home@3 a-place-beside-you crossing friend-crossing p0",
+	"long-way-home@3 a-place-beside-you crossing drop-garden p1",
+	"long-way-home@3 a-place-beside-you crossing near-crossing p1",
+	"long-way-home@3 a-place-beside-you crossing porch-door p1",
+	"long-way-home@3 a-place-beside-you crossing garden-arch p1",
+	"long-way-home@3 a-place-beside-you crossing garden-door p1",
+	"long-way-home@3 a-place-beside-you crossing recovery-stair p1",
+	"long-way-home@3 a-place-beside-you crossing service-up p0",
+	"long-way-home@3 a-place-beside-you crossing service-down p0",
+	"the-wishing-well@2 go-on-ahead crossing rope-walk-west p0",
+	"the-wishing-well@2 go-on-ahead crossing cliff-steps p1",
+	"the-wishing-well@2 go-on-ahead crossing long-stair p0",
+	"the-wishing-well@2 go-on-ahead zone well-lip p1",
+	"the-wishing-well@2 back-for-you crossing rope-walk-east p0",
+	"the-wishing-well@2 back-for-you crossing cliff-steps p1",
+	"the-wishing-well@2 back-for-you crossing well-ladder p1",
+	"the-wishing-well@2 back-for-you zone well-lip p1",
+	"turn-of-the-tide@3 set-the-tide crossing quay-step p1",
+	"turn-of-the-tide@3 set-the-tide crossing wheel-step p1",
+	"turn-of-the-tide@3 set-the-tide crossing bollard-step p1",
+	"turn-of-the-tide@3 set-the-tide crossing boom-jetty p1",
+	"turn-of-the-tide@3 set-the-tide crossing sea-gate-in p1",
+	"turn-of-the-tide@3 set-the-tide crossing punt-ferry p1",
+	"turn-of-the-tide@3 set-the-tide crossing race-stage p1",
+	"turn-of-the-tide@3 set-the-tide crossing bar-catwalk p0",
+	"turn-of-the-tide@3 set-the-tide crossing punt-post p0",
+	"turn-of-the-tide@3 set-the-tide crossing gate-catwalk p0",
+	"turn-of-the-tide@3 set-the-tide crossing gate-post p0",
+	"turn-of-the-tide@3 set-the-tide crossing boom-post p0",
+	"turn-of-the-tide@3 set-the-tide crossing beach-catwalk p0",
+	"turn-of-the-tide@3 set-the-tide crossing quay-catwalk p0",
+	"turn-of-the-tide@3 set-the-tide crossing mill-ladder p1",
+	"turn-of-the-tide@3 set-the-tide crossing boathouse-steps p0",
+	"turn-of-the-tide@3 set-the-tide zone spout-lip p0",
+	"turn-of-the-tide@3 slack-water crossing quay-step p1",
+	"turn-of-the-tide@3 slack-water crossing wheel-step p1",
+	"turn-of-the-tide@3 slack-water crossing bollard-step p1",
+	"turn-of-the-tide@3 slack-water crossing boom-jetty p1",
+	"turn-of-the-tide@3 slack-water crossing sea-gate-in p1",
+	"turn-of-the-tide@3 slack-water crossing punt-ferry p1",
+	"turn-of-the-tide@3 slack-water crossing race-stage p1",
+	"turn-of-the-tide@3 slack-water crossing bar-catwalk p0",
+	"turn-of-the-tide@3 slack-water crossing punt-post p0",
+	"turn-of-the-tide@3 slack-water crossing gate-catwalk p0",
+	"turn-of-the-tide@3 slack-water crossing gate-post p0",
+	"turn-of-the-tide@3 slack-water crossing boom-post p0",
+	"turn-of-the-tide@3 slack-water crossing beach-catwalk p0",
+	"turn-of-the-tide@3 slack-water crossing quay-catwalk p0",
+	"turn-of-the-tide@3 slack-water crossing mill-ladder p1",
+	"turn-of-the-tide@3 slack-water crossing boathouse-steps p0",
+	"turn-of-the-tide@3 slack-water zone spout-lip p0",
 ]
 var checks := 0
 var failures := 0
@@ -364,15 +210,13 @@ func _run() -> void:
 		_pieces(key, Registry.definition(key))
 		covered += 1
 		print("LEVEL CHECKER: %s in %d ms" % [key, Time.get_ticks_msec() - started])
-	_check(covered >= 11, "The checker walks every chapter (%d)" % covered)
+	_check(covered == Registry.keys().size(), "The checker walks every chapter (%d)" % covered)
 	for id: String in KNOWN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN[id]])
 	for id: String in KNOWN_SPAN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN_SPAN[id]])
 	for id: String in KNOWN_OWNERSHIP:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, OWNERSHIP_WHY])
-	for id: String in KNOWN_LAID_OUT:
-		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, LAID_OUT_WHY])
 	_check(_owned_seen > 50, "The ownership rule meets the published one-pip spots, so it can fail (%d)" % _owned_seen)
 	_needs_both_rule()
 	_ball_rule()
@@ -388,31 +232,17 @@ func _check(ok: bool, message: String) -> void:
 		push_error(message)
 		print("FAIL: " + message)
 
-## A spot that must hold: it fails unless KNOWN (or KNOWN_OWNERSHIP, KNOWN_LAID_OUT) lists its id.
+## A spot that must hold: it fails unless KNOWN (or KNOWN_SPAN, KNOWN_OWNERSHIP) lists its id.
 func _expect(ok: bool, id: String, message: String) -> void:
 	if not ok:
 		_found[id] = true
-		var carried := _carried_ownership(id)
-		if KNOWN.has(id) or KNOWN_SPAN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
-			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, KNOWN_SPAN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried))])
+		if KNOWN.has(id) or KNOWN_SPAN.has(id) or KNOWN_OWNERSHIP.has(id):
+			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, KNOWN_SPAN.get(id, OWNERSHIP_WHY))])
 			ok = true
 		else: print("FAILURE ID: %s" % id)
 	_check(ok, message)
 
 # --- Ownership ------------------------------------------------------------------
-
-## The earlier version's KNOWN_OWNERSHIP entry a later version's crossing or
-## zone spot carries ("" if none): same stage, same spot, same pip.
-static func _carried_ownership(id: String) -> String:
-	var parts := id.split(" ", false)
-	if parts.size() < 4 or parts[2] not in ["crossing", "zone"] or not parts[0].contains("@"): return ""
-	var at := parts[0].rfind("@")
-	var version := parts[0].substr(at + 1).to_int()
-	var rest := " ".join(parts.slice(1))
-	for earlier in range(version - 1, 0, -1):
-		var known := "%s@%d %s" % [parts[0].substr(0, at), earlier, rest]
-		if KNOWN_OWNERSHIP.has(known): return known
-	return ""
 
 ## Fails each owned crossing, zone and control the other pip can reach on its
 ## stage: an end of the crossing, the zone's floor, the control's floor.
@@ -702,15 +532,10 @@ func _kept_crossings(key: String) -> void:
 					needed = needed or solo_finish(_graph(item.view), item.view, item.checkpoint, journey, solo)
 			_expect(needed, "%s kept %s" % [key, route.id], "%s: the %s %s stays %s's only, but open to both pips no stage could be finished by one pip alone; open it" % [key, kind.trim_suffix("s"), route.id, route.owner_slot])
 
-## The probes can fail: Conservatory@1's first stage on open controls, its
-## forks on the court both pips share, lets the second pip finish alone; @2's
-## balcony does not. On open turns Long Way Home@3's first stage is solvable
-## and nobody finishes it alone, but it would be soloable with the second pip
-## starting at the window, and unsolvable with a light no selector gives.
+## The probes can fail: on open turns Long Way Home@3's first stage is
+## solvable and nobody finishes it alone, but it would be soloable with the
+## second pip starting at the window, and unsolvable with a light no selector gives.
 func _needs_both_rule() -> void:
-	var opened: Dictionary = OpenControls.pin(Registry.definition("conservatory@1").duplicate(true))
-	var stage: Dictionary = Stages.stages("conservatory@1", opened)[0]
-	_check(solo_finish(_graph(stage.view), stage.view, Stages.starts_checkpoint(opened), true), "On open controls Conservatory@1's first stage can be finished by the second pip alone, so the probe can fail")
 	var home := Registry.definition("long-way-home@3")
 	var path: Dictionary = _stages_of("long-way-home@3")[0]
 	var graph := _graph(path.view)
@@ -728,11 +553,7 @@ func _needs_both_rule() -> void:
 	var place: Dictionary = later.view.duplicate(true)
 	place.goal_policy = {"kind": "ring", "when": {"pad_id": "near-window"}}
 	_check(not solvable(_graph(later.view), place, later.checkpoint, true), "A goal lit only while someone holds a pad away from it is unsolvable: both pips stand at the goal")
-	# Both pips work something: Long Way Home@2's first stage on open turns
-	# lets the first pip turn both selectors while the second only walks over.
-	var older: Dictionary = OpenControls.open_crossings(OpenTurns.pin(Registry.definition("long-way-home@2").duplicate(true), {}), [])
-	var leave: Dictionary = Stages.stages("long-way-home@2", older)[0]
-	_check(presses_alone(_graph(leave.view), leave.view, Stages.starts_checkpoint(older), true, first), "On open turns Long Way Home@2's first stage lets one pip work everything while the other walks, so the both-pips probe can fail")
+	# Both pips work something: Long Way Home@3's first stage needs both.
 	_check(not presses_alone(graph, path.view, path.checkpoint, true, first) and not presses_alone(graph, path.view, path.checkpoint, true, second), "Long Way Home@3's first stage needs both pips: the bank gate is the second pip's")
 	# A pad counts for the presser's own walking only beside the crossing it
 	# holds: Conservatory@2's return shutter moved to the room's west edge
@@ -750,12 +571,6 @@ func _needs_both_rule() -> void:
 ## home goal needs its ball rolled to the cradle's floor (level_graph.gd
 ## _reach_balls), so each probe can fail on a ball stage.
 func _ball_rule() -> void:
-	# Rolling Home@1 on the shared ball as it stood: one pip rolls the ball onto
-	# the shore pad, pulls the lever and walks over, the other only following.
-	var older: Dictionary = OpenControls.open_crossings(OpenTurns.pin(Registry.definition("rolling-home@1").duplicate(true), {}), [])
-	older.access_zones = []
-	var friend: Dictionary = Stages.stages("rolling-home@1", older)[0]
-	_check(int(older.simulation_version) == OpenControls.SHARED_BALL_RULES_VERSION and presses_alone(_graph(friend.view), friend.view, friend.checkpoint, false, "p0"), "Rolling Home@1's first stage on the shared ball lets one pip roll the ball on and walk over while the other walks, so the both-pips probe sees the ball")
 	var weight: Dictionary = _stages_of("rolling-home@2")[0]
 	var graph := _graph(weight.view)
 	_check(not presses_alone(graph, weight.view, weight.checkpoint, false, "p0") and not presses_alone(graph, weight.view, weight.checkpoint, false, "p1"), "Rolling Home@2's first stage needs both pips: the ball crosses only while one holds the shore step")

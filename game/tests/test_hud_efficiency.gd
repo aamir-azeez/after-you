@@ -1,14 +1,12 @@
 extends SceneTree
 ## CPU-only HUD comparison. Native setup, assertions and layout are not timed.
 const RelayPreview = preload("res://relay_preview.gd")
-const LighthousePreview = preload("res://lighthouse_preview.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Light = preload("res://core/lighthouse/borrowed_light.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SeedTimerBar = preload("res://presentation/seed_timer_bar.gd")
+const CONSERVATORY := "conservatory@2"
 const TRIALS := 7
 const UPDATES := 300
 var checks := 0
@@ -26,18 +24,12 @@ func _run() -> void:
 	var controls := Controls.new()
 	viewport.add_child(controls)
 	controls.show_play()
-	for key: String in [Registry.RELAY,Registry.CONSERVATORY]:
+	for key: String in [Registry.RELAY,CONSERVATORY]:
 		for role: String in ["a","b"]:
 			var case := _chapter_case(key,role)
 			if not case.is_empty(): await _observe(case,controls,role=="a")
-	var fixture := _fixture("lighthouse/first-three-v3.json")
-	if fixture.get("pairs") is Array and fixture.pairs.size()==3:
-		for version: int in [Light.LEGACY_SIMULATION_VERSION,Light.CURRENT_SIMULATION_VERSION]:
-			var case := _sequence_case(fixture.pairs,version)
-			if not case.is_empty(): await _observe(case,controls,version==Light.CURRENT_SIMULATION_VERSION)
-	else: _check(false,"Three-stage native Lighthouse fixture is present")
-	_check(reports.size()==6,"Both chapter roles and Lighthouse rulesets ran")
-	for label: String in ["journey_hint","journey_ready","legacy_selector","cumulative_selector"]:
+	_check(reports.size()==4,"Both chapter roles of both chapters ran")
+	for label: String in ["journey_hint","journey_ready"]:
 		_check(coverage.has(label),"Observed native HUD branch: "+label)
 	var proof: Array = []
 	for report: Dictionary in reports:
@@ -54,13 +46,15 @@ func _run() -> void:
 func _chapter_case(key: String, role: String) -> Dictionary:
 	var definition := Registry.definition(key)
 	var stage: Dictionary = definition.stages[0]
-	var prefix := "v2/relay" if key==Registry.RELAY else "journey/"+str(stage.id)
-	var record := _fixture(prefix+"-"+role+".json")
-	var prior := _fixture(prefix+"-a.json") if role=="b" else {}
+	var prefix := "journey/%s-v%d-%s" % [definition.id,int(definition.version),stage.id]
+	# The first turn, and the closing one (b, played over the pass between).
+	var record := _fixture(prefix+("-a.json" if role=="a" else "-c.json"))
+	var prior := _fixture(prefix+"-b.json") if role=="b" else {}
+	var chain: Array = [_fixture(prefix+"-a.json")] if role=="b" else []
 	var checkpoint := Registry.initial_checkpoint(key)
 	var engine: Script = Registry.simulation_script(key)
 	var sim: RefCounted = engine.new()
-	if not _check(sim.reset(definition,stage.id,checkpoint,prior,role,int(record.get("simulation_version",-1))),"Native chapter reset: "+key+" "+role): return {}
+	if not _check(sim.reset(definition,stage.id,checkpoint,prior,role,int(record.get("simulation_version",-1)),chain),"Native chapter reset: "+key+" "+role): return {}
 	var states := _recorded_states(sim,engine.expand_recording_inputs(record))
 	if not _check(sim.error.is_empty() and sim.state_hash()==record.get("final_state_hash") and sim.can_commit(),"Native chapter input proof: "+key+" "+role): return {}
 	var preview := RelayPreview.new()
@@ -71,32 +65,7 @@ func _chapter_case(key: String, role: String) -> Dictionary:
 	preview.role=role
 	preview.mode="play"
 	preview.settings={"sound":false,"haptics":false}
-	return {"id":key+"/"+role,"screen":preview,"states":states,"kind":"chapter","key":key,"role":role}
-
-func _sequence_case(history: Array, version: int) -> Dictionary:
-	var sim := Light.new()
-	if not _check(sim.reset("a",{},history,version),"Native sequence reset for rules%d" % version): return {}
-	var states: Array = [sim.snapshot()]
-	states.append(sim.step({"interact":true}))
-	var required := sim.sequence_budget_ticks()
-	while int(states[-1].sequence.first_ticks)<int(required[0]) and sim.tick<Light.MAX_TICKS:
-		states.append(sim.step())
-	# A real release tick separates the two selector presses.
-	states.append(sim.step())
-	states.append(sim.step({"interact":true}))
-	while states.size()<UPDATES and not sim.finished:
-		states.append(sim.step())
-	if not _check(sim.error.is_empty() and sim.can_commit() and states[-1].sequence.phase=="second","Native sequence reaches a viable second path without injected state"): return {}
-	return _light_case("lighthouse/sequence/rules%d" % version,states,3,"a")
-
-func _light_case(id: String, states: Array, index: int, role: String) -> Dictionary:
-	var preview := LighthousePreview.new()
-	preview.stage=LightCatalog.definition(LightCatalog.STAGE_IDS[index])
-	preview.checkpoint={"stage_index":index}
-	preview.role=role
-	preview.mode="play"
-	preview.settings={"sound":false,"haptics":false}
-	return {"id":id,"screen":preview,"states":states,"kind":"lighthouse","role":role}
+	return {"id":key+"/"+role,"screen":preview,"states":states,"key":key,"role":role}
 
 func _recorded_states(sim: RefCounted, inputs: Array) -> Array:
 	var states: Array = [sim.snapshot()]
@@ -155,7 +124,7 @@ func _check_visible(case: Dictionary, state: Dictionary, controls: CanvasLayer) 
 	var expected_progress := clampf(snappedf(float(state.tick)/30.0,controls.turn_progress.step),controls.turn_progress.min_value,controls.turn_progress.max_value)
 	_check(controls.timer_label.text==SeedTimerBar.format_remaining(float(duration-int(state.tick))/30.0) and is_equal_approx(controls.turn_progress.value,expected_progress),case.id+" timer and progress follow every native tick with the existing bar precision")
 	_check(controls.finish_button.disabled==not bool(state.get("can_commit",false)) and controls.action_button.disabled==not bool(state.get("context_action",{}).get("enabled",false)),case.id+" action gates follow native state")
-	if case.kind=="chapter" and Registry.is_journey(case.key):
+	if case.key==CONSERVATORY:
 		if case.role=="a" and state.get("can_commit",false):
 			coverage["journey_ready"]=true
 			_check(controls.hint_label.text==PlayerCopy.MAIN_1AAC5BE95E22,"Ready Journey source keeps the Finish instruction")
@@ -163,12 +132,6 @@ func _check_visible(case: Dictionary, state: Dictionary, controls: CanvasLayer) 
 			coverage["journey_hint"]=true
 			var expected := PlayerCopy.CONSERVATORY_ABOVE_HINT_A if case.role=="a" else PlayerCopy.CONSERVATORY_ABOVE_HINT_B
 			_check(controls.hint_label.text==expected,"Native Journey stage uses its published role hint")
-	if case.kind!="lighthouse": return
-	if state.has("sequence") and state.sequence.phase=="second" and state.get("context_action",{}).get("id")=="select_path":
-		var cumulative: bool = int(state.simulation_version)==Light.CURRENT_SIMULATION_VERSION
-		coverage["cumulative_selector" if cumulative else "legacy_selector"]=true
-		var expected := "Action" if cumulative else PlayerCopy.from_canonical(str(state.context_action.label))
-		_check(controls.action_button.text==expected,"Selector label follows the exact Lighthouse rules without changing the native action")
 
 func _visible(controls: CanvasLayer) -> Dictionary:
 	var panel: PanelContainer = controls.objective_panel

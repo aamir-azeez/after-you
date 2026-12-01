@@ -36,6 +36,10 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const FoldLook = preload("res://tests/fold_look.gd")
+const WISHING_WELL := "the-wishing-well@2"
+const HOUSE := "a-house-for-two@2"
+const LONG_WAY_HOME := "long-way-home@3"
+const TURN_OF_THE_TIDE := "turn-of-the-tide@3"
 
 var checks := 0
 var failures := 0
@@ -538,7 +542,7 @@ func _world(key: String) -> Node3D:
 	return world
 
 func _chapters() -> void:
-	for key: String in [Registry.WISHING_WELL, Registry.FIRST_STEPS, Registry.LIGHTHOUSE_V2]:
+	for key: String in [WISHING_WELL, Registry.FIRST_STEPS, Registry.LIGHTHOUSE]:
 		var world := _world(key)
 		var terrain: Node3D = world.terrain
 		var held: Dictionary = {}
@@ -557,11 +561,11 @@ func _chapters() -> void:
 		world.get_parent().queue_free()
 		await process_frame
 	# A chapter screen folds over several frames, to the same batches.
-	var direct := _world(Registry.WISHING_WELL)
+	var direct := _world(WISHING_WELL)
 	await process_frame
 	var expected: int = direct.terrain.find_children("StaticBatch*", "MeshInstance3D", true, false).size()
 	direct.get_parent().queue_free()
-	var spread := _world(Registry.WISHING_WELL)
+	var spread := _world(WISHING_WELL)
 	spread.fold_over_frames = true
 	var frames := 0
 	while (spread.scenery_folding() or frames == 0) and frames < 600:
@@ -571,7 +575,7 @@ func _chapters() -> void:
 	spread.get_parent().queue_free()
 	await _tide()
 	# A raised floor fades and returns with its batches (kit/cutaway.gd).
-	var house := _world(Registry.HOUSE)
+	var house := _world(HOUSE)
 	await process_frame
 	var raised: Node3D = house._upper_islands[0] if not house._upper_islands.is_empty() else null
 	var faded: Array = _batches(raised) if raised != null else []
@@ -588,7 +592,7 @@ func _chapters() -> void:
 	house.get_parent().queue_free()
 	# A journey's bubbles weigh the same scenery boxes folded and unfolded.
 	StaticBatch.enabled = false
-	var journey := _world(Registry.LONG_WAY_HOME_V2)
+	var journey := _world(LONG_WAY_HOME)
 	await process_frame
 	journey._gather_scenery()
 	var unfolded: Dictionary = journey._sceneries.duplicate()
@@ -652,11 +656,11 @@ func _terrain_batches(terrain: Node3D) -> Array:
 		return true)
 
 func _tide() -> void:
-	var Simulation: Script = Registry.simulation_script(Registry.TURN_OF_THE_TIDE)
+	var Simulation: Script = Registry.simulation_script(TURN_OF_THE_TIDE)
 	var Journey: Script = load("res://core/journey/stage_catalog.gd")
-	var level: Dictionary = Registry.definition(Registry.TURN_OF_THE_TIDE)
+	var level: Dictionary = Registry.definition(TURN_OF_THE_TIDE)
 	for index in range(level.stages.size()):
-		var tide := _world(Registry.TURN_OF_THE_TIDE)
+		var tide := _world(TURN_OF_THE_TIDE)
 		tide.show_stage(level.stages[index])
 		var before: Dictionary = _under_held(tide)
 		var meshes: int = tide.terrain.find_children("*", "MeshInstance3D", true, false).size()
@@ -702,8 +706,8 @@ func _tide() -> void:
 	var sim: RefCounted = Simulation.new()
 	sim.simulation_version = 9
 	sim._reset_trusted(level, str(level.stages[1].id), checkpoint, {}, "a")
-	var plain := _world(Registry.TURN_OF_THE_TIDE)
-	var folded := _world(Registry.TURN_OF_THE_TIDE)
+	var plain := _world(TURN_OF_THE_TIDE)
+	var folded := _world(TURN_OF_THE_TIDE)
 	for world: Node3D in [plain, folded]:
 		world.reduced_motion = true
 		world.show_stage(level.stages[1])

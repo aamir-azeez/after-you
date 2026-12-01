@@ -20,7 +20,7 @@ const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const DefinitionGeometry = preload("res://presentation/kit/definition_geometry.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
-const KEY := "turn-of-the-tide@2"
+const KEY := "turn-of-the-tide@3"
 
 func _suite() -> String:
 	return "world_prewarm"
@@ -172,7 +172,7 @@ func _away() -> void:
 ## the first only and starts nothing more; the next visit warms the second. A
 ## stage a chapter screen built already does not use up a visit.
 func _one_a_visit() -> void:
-	var first := "first-steps@1"
+	var first := "first-steps@2"
 	var first_warm := first + "|" + str(Registry.definition(first).stages[0].id)
 	var tide_warm := KEY + "|set-the-tide"
 	var both: Array[String] = [first, KEY]

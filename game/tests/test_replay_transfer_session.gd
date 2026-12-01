@@ -98,7 +98,7 @@ func _snapshot(stored: Dictionary) -> Dictionary:
 	return room
 
 func _setup(origin: Dictionary = {}) -> Dictionary:
-	var archive := _archive(Registry.RELAY, _fixture("v2/final-checkpoint"))
+	var archive := _archive(Registry.RELAY, _fixture("journey/relay-isles-v3-final-checkpoint"))
 	var api := Api.new()
 	api.archive = archive
 	api.manifest = _manifest(archive)
@@ -248,7 +248,7 @@ func _restore_endpoint_change() -> void:
 	_close(value)
 
 func _origin() -> Dictionary:
-	var final := _fixture("v2/final-checkpoint")
+	var final := _fixture("journey/relay-isles-v3-final-checkpoint")
 	var room: Dictionary = _archive(Registry.RELAY, final).room
 	room.stage_index = 1
 	room.revision = 4

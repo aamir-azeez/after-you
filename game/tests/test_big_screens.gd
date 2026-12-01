@@ -23,7 +23,7 @@ const DuelResultPage = preload("res://presentation/duels/duel_result_page.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 ## A synthetic duel for the duel pages: never a real player.
 const DUEL_ME := "MMMMMMMMMMMMMMMMMMMMMM"
-const DUEL_BOARD := "sleeping-lighthouse@2"
+const DUEL_BOARD := "sleeping-lighthouse@3"
 ## How far a duel page's content may run past its block's authored size, in units.
 const DUEL_SLACK := 4.0
 

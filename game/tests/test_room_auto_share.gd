@@ -10,8 +10,6 @@ var publish_failures := 0
 var hold_alert := false
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280,720)
 	root.add_child(viewport)
@@ -89,9 +87,9 @@ func _run() -> void:
 	alerts = _count(api,"/v1/social/publication")
 	if is_instance_valid(app.relay_child): app.relay_child._leave()
 	await _frames(4)
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby(Registry.RELAY)
 	app.room_hub_flow.host_visibility = "friends"
-	await app.relay_lobby_flow.lobby_action("create","relay-isles@2")
+	await app.relay_lobby_flow.lobby_action("create",Registry.RELAY)
 	app.friends_client.busy = true
 	await RoomEntry.built(self, app)
 	await _frames(4)
@@ -193,9 +191,9 @@ func _run() -> void:
 func _host(app: Node, api: FakeApi, visibility: String) -> void:
 	if is_instance_valid(app.relay_child): app.relay_child._leave()
 	await _frames(4)
-	await app.relay_lobby_flow.open_lobby("relay-isles@2")
+	await app.relay_lobby_flow.open_lobby(Registry.RELAY)
 	app.room_hub_flow.host_visibility = visibility
-	await app.relay_lobby_flow.lobby_action("create","relay-isles@2")
+	await app.relay_lobby_flow.lobby_action("create",Registry.RELAY)
 	await RoomEntry.built(self, app)
 	await _frames(12)
 

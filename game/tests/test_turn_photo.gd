@@ -4,7 +4,7 @@ extends SceneTree
 const Controller = preload("res://services/turn_photo_controller.gd")
 const LocalAdapter = preload("res://services/turn_photo_local.gd")
 const DiskStore = preload("res://services/turn_photo_store.gd")
-const Catalog = preload("res://core/v2/stage_catalog.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -85,7 +85,7 @@ class Server:
 			var role := "a" if request.owner_player_id == OWNER else "b"
 			var turn := "t0-0-" + role
 			var receipt := {"schema_version": 2, "room_id": ROOM, "idempotency_key": GAME_KEY, "request_hash": RECORDING, "operation": "fork" if fork_receipt else "turns", "accepted_revision": 2, "branch": 0, "stage_index": 0, "stage_id": "relay", "turn_id": turn, "recording_hash": RECORDING, "pair_id": "p0-0" if role == "b" else null, "checkpoint_hash": RECORDING}
-			var room := {"schema_version": 2, "api_version": 2, "room_id": ROOM, "level_id": "relay-isles", "level_version": 2, "definition_hash": RECORDING if unknown_catalog else Canonical.digest(Catalog.relay_isles()), "revision": 5, "host_id": OWNER, "guest_id": GUEST}
+			var room := {"schema_version": 2, "api_version": 2, "room_id": ROOM, "level_id": "relay-isles", "level_version": 3, "definition_hash": RECORDING if unknown_catalog else Registry.descriptor(Registry.RELAY).definition_hash, "revision": 5, "host_id": OWNER, "guest_id": GUEST}
 			return _ok({"receipt": receipt, "room": room})
 		if path.contains("/photo-operations/"):
 			var key: String = path.get_slice("/photo-operations/", 1)

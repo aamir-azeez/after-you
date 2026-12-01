@@ -5,12 +5,12 @@ extends SceneTree
 ## timed on this device; the card shows only when the last open of that
 ## chapter took 300 ms or more, or was never timed.
 const Card = preload("res://presentation/chapter_loading_card.gd")
-const RELAY_SCENE := "res://relay_preview.tscn"
+const RELAY_SCENE := "res://relay_isles_v3.tscn"
 const Bar = preload("res://presentation/replay_loading_bar.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
-const TIDE := "turn-of-the-tide@1"
+const TIDE := "turn-of-the-tide@3"
 
 var checks := 0
 var failures := 0
@@ -140,7 +140,9 @@ func _prepare_keeps_frames() -> void:
 	var seed := Journey.new(path, null, TIDE)
 	seed.load_data()
 	var stage := str(level.stages[0].id)
-	var seeded: bool = seed.accept_recording(_fixture(stage + "-a")) and seed.accept_recording(_fixture(stage + "-b")) and seed.accept_recording(_fixture(str(level.stages[1].id) + "-a"))
+	var seeded := true
+	for turn: String in ["a", "b", "c"]: seeded = seed.accept_recording(_fixture("turn-of-the-tide-v3-%s-%s" % [stage, turn])) and seeded
+	seeded = seeded and seed.accept_recording(_fixture("turn-of-the-tide-v3-%s-a" % level.stages[1].id))
 	_check(seeded and seed.role() == "b", "A Tide journey on its second stage is saved")
 	# Opened fresh: nothing of this save is remembered yet.
 	Proofs._chapters.clear()

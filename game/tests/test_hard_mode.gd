@@ -17,8 +17,7 @@ const HardReplays = preload("res://presentation/hard_replays.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
 const BackupPlan = preload("res://services/backup_plan.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
-const Simulation = preload("res://core/v2/simulation_v2.gd")
-const KEY := "relay-isles@2"
+const KEY := "relay-isles@3"
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 var checks := 0
@@ -77,7 +76,7 @@ func _unlocks() -> void:
 	var keys := HardMode.eligible_keys()
 	_check(keys.size() >= 8 and KEY in keys, "Every offered chapter with its own solo screen has hard plays (%d)" % keys.size())
 	for key: String in keys: _check(key in Registry.offered_keys(), key + " is an offered chapter")
-	_check(HardMode.eligible(Registry.LIGHTHOUSE_V2) and not HardMode.eligible("earlier") and not HardMode.eligible(""), "The Lighthouse has hard plays; the earlier islands have none")
+	_check(HardMode.eligible(Registry.LIGHTHOUSE) and HardMode.eligible("sleeping-lighthouse@2") and not HardMode.eligible("earlier") and not HardMode.eligible(""), "The Lighthouse has hard plays, an earlier version of it too; an unknown chapter has none")
 	var none: Array[Dictionary] = []
 	var marks := ChapterCompletion.chapters(none)
 	_check(not HardMode.unlocked(marks, KEY), "Hard stays locked before the chapter is finished")
@@ -211,7 +210,7 @@ func _archive() -> void:
 
 func _hand_off() -> void:
 	HardMode.hand_over({"chapter_key": KEY, "kind": "play"})
-	_check(HardMode.claim("high-and-low@1").is_empty() and HardMode.claim(KEY).is_empty(), "A hand-off for another chapter is dropped, never kept for a later open")
+	_check(HardMode.claim("high-and-low@2").is_empty() and HardMode.claim(KEY).is_empty(), "A hand-off for another chapter is dropped, never kept for a later open")
 	HardMode.hand_over({"chapter_key": KEY, "kind": "play"})
 	_check(HardMode.claim(KEY).kind == "play" and HardMode.claim(KEY).is_empty(), "A hard open is claimed once")
 	HardMode.hand_over({"chapter_key": KEY, "kind": "play"})
@@ -227,9 +226,9 @@ func _solo_journal() -> void:
 	var journey := Journey.new(target, null, KEY)
 	journey.load_data()
 	_check(not journey.read_only, "The hard journal loads: " + journey.last_error)
-	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-a.json"))
+	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-relay-a.json"))
 	var live: RefCounted = journey.create_live_simulation()
-	for input: Dictionary in Simulation.expand_recording_inputs(fixture): live.step(input)
+	for input: Dictionary in Registry.simulation_script(KEY).expand_recording_inputs(fixture): live.step(input)
 	_check(journey.accept_recording(live.export_recording()) and journey.role() == "b", "A first turn is kept in the hard journal: " + journey.last_error)
 	var normal := Journey.new("", null, KEY)
 	normal.load_data()
@@ -304,8 +303,8 @@ func _marks_look() -> void:
 	picker.size = Vector2(1000, 600)
 	root.add_child(picker)
 	picker.hard_mode = HardMode.SOLO
-	picker.hard_states = {KEY: {"solo": HardMode.OPEN, "together": HardMode.LOCKED}, "high-and-low@1": {"solo": HardMode.LOCKED, "together": HardMode.LOCKED}}
-	var entries: Array[Dictionary] = [ChapterPicker.entry(KEY), ChapterPicker.entry("high-and-low@1")]
+	picker.hard_states = {KEY: {"solo": HardMode.OPEN, "together": HardMode.LOCKED}, "high-and-low@2": {"solo": HardMode.LOCKED, "together": HardMode.LOCKED}}
+	var entries: Array[Dictionary] = [ChapterPicker.entry(KEY), ChapterPicker.entry("high-and-low@2")]
 	for item: Dictionary in entries: item.locked = false
 	picker.set_entries(entries, Vector2(192, 108))
 	await process_frame
@@ -314,7 +313,7 @@ func _marks_look() -> void:
 	_check(relay_mark != null and relay_mark.look == HardMode.OPEN, "A Play Solo card shows its hard solo mark")
 	var tick: Control = picker.card_for(KEY).find_child("ChapterDone", true, false)
 	_check(relay_mark != null and not tick.visible and absf(relay_mark.position.x - tick.position.x) < 1.0, "With no tick, the hard mark takes the tick's place")
-	_check(picker.card_for("high-and-low@1").find_child("HardMarkSolo", true, false) == null, "A locked hard play shows no mark")
+	_check(picker.card_for("high-and-low@2").find_child("HardMarkSolo", true, false) == null, "A locked hard play shows no mark")
 	picker.refresh_hard({KEY: {"solo": HardMode.DONE, "together": HardMode.LOCKED}})
 	_check(relay_mark.look == HardMode.DONE, "Marks restyle in place")
 	picker.free()

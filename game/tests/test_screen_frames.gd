@@ -8,7 +8,7 @@ extends "res://tests/test_world_fingerprint.gd"
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
-const LIGHTHOUSE_V2 := "sleeping-lighthouse@2"
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const OpeningCard = preload("res://presentation/chapter_loading_card.gd")
 const Preview = preload("res://relay_preview.gd")
 
@@ -193,18 +193,19 @@ func _back_home() -> void:
 
 ## A saved Lighthouse journal at stage 3, as the solo chapter suite saves it.
 func _lighthouse_save(chain: Dictionary) -> String:
-	var path := str(Registry.descriptor(LIGHTHOUSE_V2).local_path)
+	var path := str(Registry.descriptor(Registry.LIGHTHOUSE).local_path)
 	for suffix: String in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
-	var journey := Journey.new(path, null, LIGHTHOUSE_V2)
+	var journey := Journey.new(path, null, Registry.LIGHTHOUSE)
 	journey.load_data()
 	var ok := not journey.read_only
-	for index in range(2): ok = ok and journey.accept_recording(chain.pairs[index].a) and journey.accept_recording(chain.pairs[index].b)
+	for index in range(2):
+		for turn: Dictionary in chain.pairs[index].turns: ok = ok and journey.accept_recording(turn)
 	_check(ok, "A Lighthouse journal saves two stages")
 	return path
 
 func _lighthouse_screen() -> Node:
-	var scene: Node = load(Registry.solo_scene(LIGHTHOUSE_V2)).instantiate()
+	var scene: Node = load(Registry.solo_scene(Registry.LIGHTHOUSE)).instantiate()
 	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	root.add_child(scene)
 	var deadline := Time.get_ticks_msec() + 30000
@@ -221,7 +222,7 @@ func _settled(scene: Node) -> void:
 	await process_frame
 
 func _lighthouse_begin() -> void:
-	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/lighthouse/v2-chain.json"))
+	var chain: Dictionary = ChapterChain.read(Registry.LIGHTHOUSE)
 	Proofs.directory = "user://screen-frames-proofs-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	var path := _lighthouse_save(chain)
 	_collect = true
@@ -232,9 +233,9 @@ func _lighthouse_begin() -> void:
 	kept._begin()
 	_check(kept.mode == "play" and kept.world.terrain == terrain and kept.world._history_root == history, "Begin on the ready card keeps the stage the card shows, and what it remembers")
 	await _settled(kept)
-	var a := _fingerprint(kept.world, LIGHTHOUSE_V2, true, "begin-kept")
+	var a := _fingerprint(kept.world, Registry.LIGHTHOUSE, true, "begin-kept")
 	# A played turn changes the world: Retry builds the stage again.
-	for input: Dictionary in Registry.simulation_script(LIGHTHOUSE_V2).expand_recording_inputs(chain.pairs[2].a).slice(0, 30):
+	for input: Dictionary in Registry.simulation_script(Registry.LIGHTHOUSE).expand_recording_inputs(chain.pairs[2].a).slice(0, 30):
 		if kept.mode != "play": break
 		kept.advance_input(input)
 	kept._begin()
@@ -249,7 +250,7 @@ func _lighthouse_begin() -> void:
 	built._begin()
 	_check(built.mode == "play" and built.world.terrain != old_terrain, "A stage no longer as built is built again")
 	await _settled(built)
-	var b := _fingerprint(built.world, LIGHTHOUSE_V2, true, "begin-built")
+	var b := _fingerprint(built.world, Registry.LIGHTHOUSE, true, "begin-built")
 	_collect = false
 	if not _check(a.nodes == b.nodes and a.hash == b.hash, "The kept world is the world a rebuild makes (%d and %d nodes)" % [a.nodes, b.nodes]):
 		var left: Array = _captured["reduced begin-kept"]

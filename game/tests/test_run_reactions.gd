@@ -111,14 +111,14 @@ func _store() -> void:
 
 func _sound() -> void:
 	var track := [{"tick": 30, "id": "happy"}, {"tick": 130, "id": "happy"}, {"tick": 230, "id": "sad"}]
-	var first := Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track, 1)
-	_check(first == Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track.duplicate(true), 1), "The same recorded reaction always has the same pitch")
+	var first := Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track, 1)
+	_check(first == Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track.duplicate(true), 1), "The same recorded reaction always has the same pitch")
 	for index in range(1, track.size()):
-		_check(absf(Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track, index) - Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track, index - 1)) >= Soundscape.CUE_MIN_MOVE - 0.001, "Neighbouring reactions differ in pitch")
+		_check(absf(Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track, index) - Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track, index - 1)) >= Soundscape.CUE_MIN_MOVE - 0.001, "Neighbouring reactions differ in pitch")
 	for index in range(track.size()):
-		var pitch := Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track, index)
+		var pitch := Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track, index)
 		_check(pitch >= SoundCues.REACTION.range.x and pitch <= SoundCues.REACTION.range.y, "Within the pop's range")
-	_check(Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track, 0) == Soundscape.run_reaction_pitch("relay-isles@2", "relay", "p0", track.slice(0, 1), 0), "A reaction's pitch reads only the track up to it, so live and playback agree")
+	_check(Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track, 0) == Soundscape.run_reaction_pitch("relay-isles@3", "relay", "p0", track.slice(0, 1), 0), "A reaction's pitch reads only the track up to it, so live and playback agree")
 
 ## Every chapter's engine names the live spirit's slot the way its recording
 ## does, so a reaction made live and the same one played back share a spirit

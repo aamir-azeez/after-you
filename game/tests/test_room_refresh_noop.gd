@@ -2,8 +2,7 @@ extends "res://tests/test_relay_room_coordinator.gd"
 ## Unchanged reads retain exact durable state. Receipts and auth are real writes.
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	await _identical_reads()
 	await _pending_receipt()
 	await _auth_and_validation()
@@ -52,7 +51,7 @@ func _pending_receipt() -> void:
 	boundary.responses.append(_ok(old_room))
 	_check(await coordinator.refresh() and boundary.writes.size() == writes, "Identical pre-acceptance GET does not write")
 	_check(Canonical.same(coordinator.pending(), pending) and Canonical.digest(boundary.disk) == state_hash, "An unchanged room cannot acknowledge or alter an uncertain request")
-	var accepted_room := _snapshot(HOST, 0, true, 2)
+	var accepted_room := _snapshot(HOST, 0, 1, 2)
 	boundary.responses.append(_ok(accepted_room))
 	_check(await coordinator.refresh() and boundary.writes.size() == writes + 1, "A genuinely newer verified snapshot is persisted")
 	_check(Canonical.same(coordinator.pending(), pending) and coordinator.last_receipt().is_empty(), "Newer room progress alone still does not replace the exact receipt")

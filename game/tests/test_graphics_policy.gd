@@ -3,11 +3,11 @@ extends SceneTree
 const Policy = preload("res://services/graphics_policy.gd")
 const Storage = preload("res://services/local_save.gd")
 const Island = preload("res://presentation/island_world.gd")
-const Lighthouse = preload("res://presentation/lighthouse_world.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const Backdrop = preload("res://presentation/kit/space_backdrop.gd")
+const WISHING_WELL := "the-wishing-well@2"
 var checks := 0
 var failures := 0
 
@@ -30,20 +30,20 @@ func _run() -> void:
 	root.add_child(viewport)
 	var original_ticks := Engine.physics_ticks_per_second
 	var original_fps := Engine.max_fps
-	for name: String in ["island", "lighthouse"] + Registry.keys():
-		var script: Script = Island if name == "island" else Lighthouse if name == "lighthouse" else Registry.world_script(name)
+	for name: String in ["island"] + Registry.keys():
+		var script: Script = Island if name == "island" else Registry.world_script(name)
 		var world: Node3D = script.new()
 		viewport.add_child(world)
 		world.set_process(false)
 		var env: Environment = world.environment
 		_check(env.background_mode == Environment.BG_SKY and env.sky.sky_material.shader == Backdrop.SHADER, name + ": the space backdrop is the world's sky, behind everything")
-		var definition: Dictionary = {} if name in ["island", "lighthouse"] else Registry.definition(name)
+		var definition: Dictionary = {} if name == "island" else Registry.definition(name)
 		var before := Canonical.digest(definition)
 		if not definition.is_empty(): world.load_level(definition)
 		# A chapter's look (content/dressing) is authored lighting too.
 		var energy: float = world.sun.light_energy
 		var lanterns: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("lantern"))
-		_check(lanterns.is_empty() != name.begins_with(Registry.WISHING_WELL.get_slice("@", 0) + "@"), name + ": only the Wishing Well (every version) has lantern light pools")
+		_check(lanterns.is_empty() != name.begins_with(WISHING_WELL.get_slice("@", 0) + "@"), name + ": only the Wishing Well (every version) has lantern light pools")
 		var color: Color = world.sun.light_color
 		for quality: String in ["low", "high", "balanced", "low", "balanced"]:
 			Policy.apply(world, {"graphics_quality": quality})
@@ -84,7 +84,7 @@ func _fill_matches(world: Node3D, quality: String) -> bool:
 ## The game's order: the quality is applied before the chapter loads, and the
 ## chapter's own look keeps Low's lighting and lantern cuts.
 func _quality_before_load(viewport: SubViewport) -> void:
-	for key: String in [Registry.WISHING_WELL, Registry.TURN_OF_THE_TIDE]:
+	for key: String in [WISHING_WELL, "turn-of-the-tide@3"]:
 		var world: Node3D = Registry.world_script(key).new()
 		viewport.add_child(world)
 		world.set_process(false)
@@ -92,7 +92,7 @@ func _quality_before_load(viewport: SubViewport) -> void:
 		world.load_level(Registry.definition(key))
 		_check(_fill_matches(world, "low"), key + ": a chapter loaded on Low keeps its look without the bounce light")
 		var lanterns: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("lantern"))
-		_check(lanterns.is_empty() != (key == Registry.WISHING_WELL) and lanterns.all(func(light: OmniLight3D) -> bool: return not light.visible), key + ": lanterns built on Low cast no light")
+		_check(lanterns.is_empty() != (key == WISHING_WELL) and lanterns.all(func(light: OmniLight3D) -> bool: return not light.visible), key + ": lanterns built on Low cast no light")
 		Policy.apply(world, {"graphics_quality": "balanced"})
 		_check(_fill_matches(world, "balanced") and lanterns.all(func(light: OmniLight3D) -> bool: return light.visible), key + ": Balanced brings back the bounce light and the lantern pools")
 		viewport.remove_child(world)
@@ -111,7 +111,7 @@ func _backdrop_motion(world: Node3D, name: String) -> void:
 	world.advance_backdrop(0.25)
 	_check(is_equal_approx(float(material.get_shader_parameter(Backdrop.CLOCK)), float(held) + 0.25) and material.get_shader_parameter(Backdrop.SHOOTING) == 1.0, name + ": the backdrop moves by the world's time")
 	var key: String = world.backdrop_layout_key()
-	_check(key.get_slice("@", 0) == (Backdrop.HOME if name == "island" else "sleeping-lighthouse" if name == "lighthouse" else name.get_slice("@", 0)), name + ": the backdrop is laid out for this place, not " + key)
+	_check(key.get_slice("@", 0) == (Backdrop.HOME if name == "island" else name.get_slice("@", 0)), name + ": the backdrop is laid out for this place, not " + key)
 	_check(is_equal_approx(float(material.get_shader_parameter(Backdrop.LAYOUT)), Backdrop.layout_seed(key)), name + ": the place's layout reaches the sky")
 	# The far layers sit in the world: a pan shifts them, zoom alone does not.
 	var camera: Camera3D = world.camera
@@ -157,10 +157,10 @@ func _layouts() -> void:
 		if seen.has(layout) and seen[layout] != id: _check(false, "%s shares its backdrop layout with %s" % [id, seen[layout]])
 		seen[layout] = id
 	var env := Backdrop.environment()
-	Backdrop.set_layout(env, "turn-of-the-tide@2")
+	Backdrop.set_layout(env, "turn-of-the-tide@3")
 	var once: Variant = env.sky.sky_material.get_shader_parameter(Backdrop.LAYOUT)
-	Backdrop.set_layout(Backdrop.environment(), "high-and-low@1")
-	Backdrop.set_layout(env, "turn-of-the-tide@2")
+	Backdrop.set_layout(Backdrop.environment(), "high-and-low@2")
+	Backdrop.set_layout(env, "turn-of-the-tide@3")
 	_check(env.sky.sky_material.get_shader_parameter(Backdrop.LAYOUT) == once, "a place's layout is the same each time it is built")
 	_check(Backdrop.environment().sky.sky_material.get_shader_parameter(Backdrop.LAYOUT) == Backdrop.layout_seed(Backdrop.HOME), "a new world starts with Home's layout")
 

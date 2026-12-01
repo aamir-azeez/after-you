@@ -15,7 +15,7 @@ extends SceneTree
 const WaterLocks = preload("res://presentation/kit/water_locks.gd")
 ## Turn of the Tide's water block (kit/water_bodies.gd) and its levels.
 const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
-const WaterData = preload("res://content/water/turn_of_the_tide.gd")
+const WaterData = preload("res://content/water/turn_of_the_tide_v3.gd")
 var HARBOUR_LEVELS: Dictionary = WaterData.DATA.bodies.filter(func(body: Dictionary) -> bool: return body.id == "harbour")[0].levels
 var SEA_LEVELS: Dictionary = WaterData.DATA.bodies.filter(func(body: Dictionary) -> bool: return body.id == "sea")[0].levels
 const Registry = preload("res://services/chapter_registry.gd")
@@ -23,10 +23,7 @@ const ChapterIndex = preload("res://content/chapters/index.gd")
 const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
-const LighthouseWorld = preload("res://presentation/lighthouse_world.gd")
-const LightCatalog = preload("res://core/lighthouse/stage_catalog.gd")
-const KEY := "turn-of-the-tide@1"
-const LIGHTHOUSE := "sleeping-lighthouse@1"
+const KEY := "turn-of-the-tide@3"
 ## Pieces per Turn of the Tide stage: {kind: count}.
 const TIDE_PIECES := {"set-the-tide": {"door": 14, "wall": 4}, "slack-water": {"door": 12, "wall": 10}}
 var checks := 0
@@ -190,7 +187,7 @@ func _tide() -> void:
 		for run: Dictionary in locks.runs: counts[run.kind] = int(counts.get(run.kind, 0)) + 1
 		_check(counts == TIDE_PIECES[stage.id], "Each stage gets its pieces from its water: %s %s" % [stage.id, counts])
 		var sim := Simulation.new()
-		sim.simulation_version = 9
+		sim.simulation_version = int(level.simulation_version)
 		sim._reset_trusted(level, str(stage.id), checkpoint, {}, "a")
 		for tide: String in ["low", "half", "high"]:
 			sim._mechanisms.controls["tide"] = tide
@@ -620,7 +617,7 @@ func _unwalkable_mouth() -> void:
 	world.present_history(checkpoint)
 	var locks: WaterLocks = _locks(world)
 	var sim := Simulation.new()
-	sim.simulation_version = 9
+	sim.simulation_version = int(level.simulation_version)
 	sim._reset_trusted(level, str(level.stages[1].id), checkpoint, {}, "a")
 	sim._mechanisms.controls["tide"] = "high"
 	sim._mechanisms.controls["basin"] = "shut"
@@ -640,15 +637,12 @@ func _other_chapters() -> void:
 	for key: String in Registry.keys():
 		# A chapter on the water (its descriptor names a water file) hosts the
 		# kit and its locks, as Tide does.
-		if key.begins_with("turn-of-the-tide") or (key != LIGHTHOUSE and not str(ChapterIndex.data(key).get("water", "")).is_empty()): continue
-		var world: Node3D = LighthouseWorld.new() if key == LIGHTHOUSE else Registry.world_script(key).new()
+		if key.begins_with("turn-of-the-tide") or not str(ChapterIndex.data(key).get("water", "")).is_empty(): continue
+		var world: Node3D = Registry.world_script(key).new()
 		root.add_child(world)
 		world.process_mode = Node.PROCESS_MODE_DISABLED
-		if key == LIGHTHOUSE:
-			world.load_level(LightCatalog.definition(LightCatalog.STAGE_IDS[0]))
-		else:
-			var level := Registry.definition(key)
-			world.load_level(level)
-			world.show_stage(level.stages[0])
+		var level := Registry.definition(key)
+		world.load_level(level)
+		world.show_stage(level.stages[0])
 		_check(world.find_children("WaterLocks", "", true, false).is_empty() and world.find_children("WaterLockStone", "", true, false).is_empty(), "No locks in a chapter without water levels: " + key)
 		world.free()

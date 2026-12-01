@@ -4,7 +4,6 @@ extends SceneTree
 ## Tide stage took seconds. The verdict is exactly verify_entry's, a success
 ## is remembered as verify_entry remembers it, and frames keep drawing.
 const Collection = preload("res://services/shared_replay_collection.gd")
-const Registry = preload("res://services/chapter_registry.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const OTHER := "SSSSSSSSSSSSSSSSSSSSSS"
@@ -17,12 +16,12 @@ func _initialize() -> void: _run.call_deferred()
 func _entry(chapter: String, fixture: String) -> Dictionary:
 	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + fixture + ".json"))
 	var index := int(checkpoint.stage_index) - 1
-	return {"schema_version": 1, "room": {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": chapter, "title": "Saved chapter"}, "pair": {"pair_id": "p0-%d" % index, "branch": 0, "stage_index": index, "a": checkpoint.proof.a.duplicate(true), "b": checkpoint.proof.b.duplicate(true), "checkpoint": checkpoint}}
+	return {"schema_version": 1, "room": {"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": chapter, "title": "Saved chapter"}, "pair": {"pair_id": "p0-%d" % index, "branch": 0, "stage_index": index, "a": checkpoint.proof.turns[0].duplicate(true), "b": checkpoint.proof.turns[-1].duplicate(true), "checkpoint": checkpoint}}
 
 func _run() -> void:
-	var entry := _entry(Registry.WISHING_WELL, "cooperative/the-wishing-well-final-checkpoint")
+	var entry := _entry("the-wishing-well@2", "journey/the-wishing-well-v2-final-checkpoint")
 	var tampered := entry.duplicate(true)
-	tampered.pair.b.actions[0].x = int(tampered.pair.b.actions[0].x) + 1 if int(tampered.pair.b.actions[0].x) < 100 else 99
+	tampered.pair.b.final_state_hash = "0".repeat(64)
 	var frames := [0]
 	var count := func() -> void: frames[0] += 1
 	process_frame.connect(count)

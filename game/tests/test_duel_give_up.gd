@@ -16,7 +16,7 @@ const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const NOOR := "NNNNNNNNNNNNNNNNNNNNNN"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
-const BOARD := "sleeping-lighthouse@2"
+const BOARD := "sleeping-lighthouse@3"
 const HOUR := 3_600_000
 const DAY := 24 * HOUR
 

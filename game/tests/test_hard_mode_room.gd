@@ -16,7 +16,7 @@ const TurnTries = preload("res://services/turn_tries.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const KEY := "relay-isles@2"
+const KEY := "relay-isles@3"
 const Typed = preload("res://services/typed_values.gd")
 
 class FakeApi extends Node:
@@ -56,7 +56,7 @@ class OpenCoordinatorStub extends RefCounted:
 	var chain: Array = []
 	func snapshot() -> Dictionary: return room.duplicate(true)
 	func hard_view() -> Variant: return room.get("hard")
-	func chapter_key() -> String: return "relay-isles@2"
+	func chapter_key() -> String: return "relay-isles@3"
 	func prior_recording() -> Dictionary: return prior.duplicate(true)
 	func memory_chain() -> Array: return chain.duplicate(true)
 	func save_draft(_draft: Dictionary) -> bool: return true
@@ -64,8 +64,7 @@ class OpenCoordinatorStub extends RefCounted:
 var _paths: Array[String] = []
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	await _hard_view()
 	await _reset_journal()
 	await _open_turns_chain()
@@ -104,12 +103,12 @@ func _hard_view() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary, _hard(_snapshot(HOST)))
 	_check(coordinator.snapshot().get("hard") is Dictionary, "A hard room's snapshot says so and is kept")
-	boundary.responses.append(_ok(_hard(_snapshot(HOST, 0, false, 2), 1, {"by": "SSSSSSSSSSSSSSSSSSSSSS", "stage_index": 0, "role": "a", "reason": "drowned", "at": "x"})))
+	boundary.responses.append(_ok(_hard(_snapshot(HOST, 0, 0, 2), 1, {"by": "SSSSSSSSSSSSSSSSSSSSSS", "stage_index": 0, "role": "a", "reason": "drowned", "at": "x"})))
 	_check(not await coordinator.refresh() and int(coordinator.snapshot().revision) == 1, "A hard view naming someone outside the room is refused")
-	boundary.responses.append(_ok(_hard(_snapshot(HOST, 0, false, 3), 1, _last(GUEST))))
+	boundary.responses.append(_ok(_hard(_snapshot(HOST, 0, 0, 3), 1, _last(GUEST))))
 	_check(await coordinator.refresh() and int(coordinator.snapshot().hard.failures) == 1, "A slip the room keeps reads in a refresh")
-	_check(coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, false, 4, 1), 2, _last(HOST))) and int(coordinator.snapshot().branch) == 1, "A room a reset returned is taken as a refresh would take it: " + coordinator.last_code)
-	_check(not coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, false, 3), 1, _last(GUEST))), "An older room is never taken back")
+	_check(coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, 0, 4, 1), 2, _last(HOST))) and int(coordinator.snapshot().branch) == 1, "A room a reset returned is taken as a refresh would take it: " + coordinator.last_code)
+	_check(not coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, 0, 3), 1, _last(GUEST))), "An older room is never taken back")
 	var plain_boundary := Boundary.new()
 	var plain = await _open(plain_boundary)
 	_check(not plain.snapshot().has("hard"), "An ordinary room has no hard field")
@@ -125,7 +124,7 @@ func _reset_journal() -> void:
 	var store := MemoryStore.new()
 	var client := HardRoomClient.new(api, _identity, store)
 	_check(client.bind(ROOM) and client.pending().is_empty() and client.seen() == 0, "A room starts with no reset waiting")
-	var room := _hard(_snapshot(HOST, 0, true, 5))
+	var room := _hard(_snapshot(HOST, 0, 1, 5))
 	_check(client.queue_reset(room, "failed_turn", fixtures["relay-a"]), "A slip's reset is kept before it is sent")
 	var kept: Dictionary = client.pending()
 	_check(kept.base_revision == 5 and kept.branch == 0 and kept.stage_index == 0 and kept.role == "b" and kept.slip.recording_hash == fixtures["relay-a"].recording_hash, "The reset names the room it was played on and carries the slip")
@@ -134,31 +133,31 @@ func _reset_journal() -> void:
 	_check(not answer.ok and not answer.get("settled", false) and Typed.same(client.pending(), kept), "Offline, the reset stays")
 	var reloaded := HardRoomClient.new(api, _identity, store)
 	_check(reloaded.bind(ROOM) and Typed.same(reloaded.pending(), kept), "The kept reset survives the app closing")
-	api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, false, 6, 1), 1))
+	api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, 0, 6, 1), 1))
 	answer = await reloaded.send()
 	_check(answer.ok and reloaded.pending().is_empty() and reloaded.seen() == 1, "Once answered the reset is done and its failure is seen")
 	_check(api.calls[-1].path == "/v2/rooms/%s/hard-reset" % ROOM and Typed.same(api.calls[-1].body, api.calls[-2].body), "The resend is byte for byte the first send")
-	reloaded.queue_reset(_hard(_snapshot(HOST, 0, false, 6, 1), 1, _last(HOST)), "retry", {})
+	reloaded.queue_reset(_hard(_snapshot(HOST, 0, 0, 6, 1), 1, _last(HOST)), "retry", {})
 	api.answers.append({"ok": false, "status": 409, "code": "stale_revision"})
 	answer = await reloaded.send()
 	_check(not answer.ok and answer.settled and reloaded.pending().is_empty(), "A reset the room moved past is dropped, not resent forever")
-	reloaded.queue_reset(_hard(_snapshot(HOST, 0, false, 6, 1), 1, _last(HOST)), "retry", {})
+	reloaded.queue_reset(_hard(_snapshot(HOST, 0, 0, 6, 1), 1, _last(HOST)), "retry", {})
 	api.answers.append({"ok": false, "status": 503, "code": "service_unavailable"})
 	answer = await reloaded.send()
 	_check(not answer.ok and not reloaded.pending().is_empty(), "An outage keeps the reset")
 	api.answers.append({"ok": false, "status": 429, "code": "rate_limited"})
 	answer = await reloaded.send()
 	_check(not answer.ok and not reloaded.pending().is_empty(), "A refusal that passes on its own keeps the reset")
-	api.answers.append({"ok": true, "status": 200, "data": {"room": _snapshot(HOST, 0, false, 7, 2), "failure": _last(HOST)}})
+	api.answers.append({"ok": true, "status": 200, "data": {"room": _snapshot(HOST, 0, 0, 7, 2), "failure": _last(HOST)}})
 	answer = await reloaded.send()
 	_check(not answer.ok and not reloaded.pending().is_empty(), "An answer that does not show the reset keeps it")
 	api.answers.append({"ok": false, "status": 422, "code": "invalid_reason"})
 	answer = await reloaded.send()
 	_check(not answer.ok and answer.settled and reloaded.pending().is_empty(), "Any other definite refusal settles the reset rather than holding the room forever")
-	reloaded.queue_reset(_hard(_snapshot(HOST, 0, false, 8, 1), 1, _last(HOST)), "failed_turn", fixtures["relay-a"])
+	reloaded.queue_reset(_hard(_snapshot(HOST, 0, 0, 8, 1), 1, _last(HOST)), "failed_turn", fixtures["relay-a"])
 	var heavy_key := str(reloaded.pending().idempotency_key)
 	api.answers.append({"ok": false, "status": 413, "code": "payload_too_large"})
-	api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, false, 9, 1), 2))
+	api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, 0, 9, 1), 2))
 	answer = await reloaded.send()
 	_check(answer.ok and not api.calls[-1].body.has("slip") and str(api.calls[-1].body.idempotency_key) != heavy_key and reloaded.pending().is_empty(), "A slip too big for the room goes again without it, as a new request")
 	_check(reloaded.shown() == 2 and reloaded.seen() == 2, "This phone's own slip counts as seen and shown")
@@ -176,25 +175,25 @@ func _open_turns_chain() -> void:
 	var stub := SessionStub.new()
 	stub.room_client = HardRoomClient.new(api, _identity, store)
 	var coordinator := OpenCoordinatorStub.new()
-	coordinator.room = _hard(_snapshot(HOST, 0, true, 5))
+	coordinator.room = _hard(_snapshot(HOST, 0, 1, 5))
 	coordinator.prior = fixtures["relay-a"]
 	coordinator.chain = [fixtures["relay-a"], fixtures["garden-a"]]
 	stub.coordinator = coordinator
 	var run: RefCounted = HardRun.for_room(stub, _path("chain-marks"))
-	_check(stub.room_client.bind(ROOM) and run.fail_together("failed_turn", fixtures["relay-b"], "Sam"), "A slip over a pass queues its reset")
+	_check(stub.room_client.bind(ROOM) and run.fail_together("failed_turn", fixtures["relay-c"], "Sam"), "A slip over a pass queues its reset")
 	var body: Dictionary = stub.room_client.pending()
 	var hashes := func(turns: Array) -> Array: return turns.map(func(turn: Dictionary) -> String: return str(turn.recording_hash))
-	_check(body.slip.recording_hash == fixtures["relay-b"].recording_hash and hashes.call(body.get(HardMode.CHAIN, [])) == hashes.call(coordinator.chain), "The reset carries this phone's copies of the turns under the slip's memory, oldest first")
+	_check(body.slip.recording_hash == fixtures["relay-c"].recording_hash and hashes.call(body.get(HardMode.CHAIN, [])) == hashes.call(coordinator.chain), "The reset carries this phone's copies of the turns under the slip's memory, oldest first")
 	_check(hashes.call(run.last_run.slip.get(HardMode.CHAIN, [])) == hashes.call(coordinator.chain), "and the run kept here holds them too")
 	var reloaded := HardRoomClient.new(api, _identity, store)
 	_check(reloaded.bind(ROOM) and Typed.same(reloaded.pending(), body), "The kept reset survives the app closing, chain and all")
 	api.answers.append({"ok": false, "status": 413, "code": "payload_too_large"})
-	api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, false, 6, 1), 1))
+	api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, 0, 6, 1), 1))
 	var answer: Dictionary = await reloaded.send()
 	_check(answer.ok and not api.calls[-1].body.has("slip") and not api.calls[-1].body.has(HardMode.CHAIN), "A slip too big goes again without its slip and its chain")
 	# Missing copies, a first turn, and no slip: no chain.
 	var bare := HardRoomClient.new(api, _identity, MemoryStore.new())
-	_check(bare.bind(ROOM) and bare.queue_reset(coordinator.room, "failed_turn", fixtures["relay-b"], []) and not bare.pending().has(HardMode.CHAIN), "With no copies of the turns under it the reset carries the slip alone")
+	_check(bare.bind(ROOM) and bare.queue_reset(coordinator.room, "failed_turn", fixtures["relay-c"], []) and not bare.pending().has(HardMode.CHAIN), "With no copies of the turns under it the reset carries the slip alone")
 	bare = HardRoomClient.new(api, _identity, MemoryStore.new())
 	_check(bare.bind(ROOM) and bare.queue_reset(coordinator.room, "retry", {}, coordinator.chain) and bare.pending().keys().size() == 6, "A reset with no slip carries no chain")
 	var journal: Dictionary = store.values.values()[0].duplicate(true)
@@ -210,7 +209,7 @@ func _open_turns_chain() -> void:
 func _coordinator_with_draft(boundary: Boundary, room: Dictionary):
 	var coordinator = await _open(boundary, room)
 	var live: RefCounted = coordinator.create_live_simulation()
-	for input: Dictionary in Simulation.expand_recording_inputs(fixtures["relay-a"]): live.step(input)
+	for input: Dictionary in engine.expand_recording_inputs(fixtures["relay-a"]): live.step(input)
 	_check(coordinator.save_live_draft(live), "A draft of the slipping turn is saved")
 	return coordinator
 
@@ -223,7 +222,7 @@ func _slips_never_held() -> void:
 	stub.room_client = HardRoomClient.new(api, _identity, store)
 	var tries := TurnTries.new(_path("slips"))
 	var revision := 1
-	stub.coordinator = await _coordinator_with_draft(boundary, _hard(_snapshot(HOST, 0, false, revision)))
+	stub.coordinator = await _coordinator_with_draft(boundary, _hard(_snapshot(HOST, 0, 0, revision)))
 	var run: RefCounted = HardRun.for_room(stub, _path("slips-marks"))
 	_check(run.active() and run.together and run.tries_key(KEY) == KEY, "A hard room's run is hard and counts tries per room")
 	# A reset that cannot be kept changes nothing: the draft stays and the
@@ -247,7 +246,7 @@ func _slips_never_held() -> void:
 		if slip > 0: _check(run.fail_together("retry", {}, "Sam"), "Slip %d keeps its reset" % slip)
 		_check(stub.coordinator.draft().is_empty() and stub.coordinator.held_drafts().is_empty(), "Slip %d drops the turn's draft and holds none" % slip)
 		_check(tries.count(slot) > 1 and run.reset_pending(), "Slip %d waits for its reset with the turn's count open" % slip)
-		api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, false, request.body.base_revision + 1, request.body.branch + 1 if slip % 2 == 0 else request.body.branch), slip + 1))
+		api.answers.append(func(request: Dictionary) -> Dictionary: return _reset_answer(request, _snapshot(HOST, 0, 0, request.body.base_revision + 1, request.body.branch + 1 if slip % 2 == 0 else request.body.branch), slip + 1))
 		var answer: Dictionary = await run.send_reset(tries)
 		_check(answer.ok and int(answer.number) == slip + 1 and not run.reset_pending() and int(stub.coordinator.snapshot().hard.failures) == slip + 1, "Slip %d moves the room back to the start" % slip)
 		_check(tries.count(slot) == 0, "Slip %d closes the slipped turn's count once the room took it" % slip)
@@ -258,7 +257,7 @@ func _slips_never_held() -> void:
 	_check(stub.coordinator.held_drafts().is_empty(), "Six slips later the room holds no drafts and can go on")
 	# The friend's reset arriving under a draft of this phone's own drops it too.
 	var snapshot: Dictionary = stub.coordinator.snapshot()
-	_check(not stub.coordinator.draft().is_empty() and stub.coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, false, int(snapshot.revision) + 1, int(snapshot.branch) + 1), 7, _last(GUEST))), "A reset from the friend is taken over a draft")
+	_check(not stub.coordinator.draft().is_empty() and stub.coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, 0, int(snapshot.revision) + 1, int(snapshot.branch) + 1), 7, _last(GUEST))), "A reset from the friend is taken over a draft")
 	_check(stub.coordinator.draft().is_empty() and stub.coordinator.held_drafts().is_empty(), "A hard room's old run leaves no draft and no held draft")
 	HardMode.wait_writes()
 	var kept := HardMode.runs(KEY).filter(func(item: Dictionary) -> bool: return item.mode == HardMode.TOGETHER)
@@ -268,17 +267,17 @@ func _slips_never_held() -> void:
 
 func _stale_turn_after_reset() -> void:
 	var boundary := Boundary.new()
-	var coordinator = await _open(boundary, _hard(_snapshot(HOST, 0, false, 1), 0, null))
+	var coordinator = await _open(boundary, _hard(_snapshot(HOST, 0, 0, 1), 0, null))
 	boundary.responses.append(_error(409, "stale_revision"))
 	_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.pending().get("held", false), "A turn sent after the room started again is refused and held")
 	_check(not coordinator.drop_stale_hard_turn() and coordinator.pending().get("held", false), "While the room has not moved past it, the held turn stays (no slip is made up)")
-	_check(coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, false, 3, 1), 1, _last(GUEST))), "The room's reset arrives")
+	_check(coordinator.adopt_snapshot(_hard(_snapshot(HOST, 0, 0, 3, 1), 1, _last(GUEST))), "The room's reset arrives")
 	_check(coordinator.drop_stale_hard_turn() and coordinator.pending().is_empty() and coordinator.held_drafts().is_empty(), "Once the room started again it goes quietly, never into the held drafts")
 	var refused := Boundary.new()
-	var other = await _open(refused, _hard(_snapshot(HOST, 0, false, 1), 0, null))
+	var other = await _open(refused, _hard(_snapshot(HOST, 0, 0, 1), 0, null))
 	refused.responses.append(_error(409, "recording_context_mismatch"))
 	await other.commit(fixtures["relay-a"])
-	other.adopt_snapshot(_hard(_snapshot(HOST, 0, false, 3, 1), 1, _last(GUEST)))
+	other.adopt_snapshot(_hard(_snapshot(HOST, 0, 0, 3, 1), 1, _last(GUEST)))
 	_check(not other.drop_stale_hard_turn() and not other.pending().is_empty(), "A turn held for any other reason takes the usual held path")
 	var plain := Boundary.new()
 	var ordinary = await _open(plain)
@@ -287,7 +286,7 @@ func _stale_turn_after_reset() -> void:
 	_check(not ordinary.drop_stale_hard_turn() and not ordinary.pending().is_empty(), "An ordinary room keeps its held turn for the player to keep")
 	# A host's first turn refused because the friend joined is rebased, never dropped.
 	var joining := Boundary.new()
-	var lone := _snapshot(HOST, 0, false, 0)
+	var lone := _snapshot(HOST, 0, 0, 0)
 	lone.guest_id = null
 	var host_room = await _open(joining, _hard(lone, 0, null))
 	joining.responses.append(_error(409, "stale_revision"))
@@ -303,13 +302,13 @@ func _friend_reads_once() -> void:
 	var guest_identity := func() -> Dictionary: return {"ready": true, "player_id": GUEST, "epoch": 1}
 	var stub := SessionStub.new()
 	stub.room_client = HardRoomClient.new(api, guest_identity, MemoryStore.new())
-	stub.coordinator = await _open(boundary, _hard(_snapshot(GUEST, 0, false, 9, 1), 1, _last(HOST, 0, "drowned", "b")))
+	stub.coordinator = await _open(boundary, _hard(_snapshot(GUEST, 0, 0, 9, 1), 1, _last(HOST, 0, "drowned", "b")))
 	var run: RefCounted = HardRun.for_room(stub, _path("friend-marks"))
 	var card: Dictionary = run.friend_slip("Sam")
 	_check(card.get("by") == "friend" and card.get("friend") == "Sam" and card.get("reason") == "drowned" and int(card.get("number", 0)) == 1, "The waiting friend gets the slip's card: who, how, where, and the room's slip number")
 	run.mark_shown(int(card.number))
 	_check(run.friend_slip("Sam").is_empty(), "The card shows once")
-	var slip := {"recording": fixtures["relay-b"], "checkpoint": fixtures["initial-checkpoint"], "prior": fixtures["relay-a"]}
+	var slip := {"recording": fixtures["relay-c"], "checkpoint": fixtures["initial-checkpoint"], "prior": fixtures["relay-a"]}
 	var failure := _last(HOST, 0, "drowned", "b")
 	failure.number = 1
 	failure.slip = slip
@@ -325,7 +324,7 @@ func _friend_reads_once() -> void:
 	var newest: Dictionary = HardMode.runs(KEY)[-1] if not HardMode.runs(KEY).is_empty() else {}
 	_check(newest.get("by") == "friend" and newest.friend == "Sam" and newest.reason == "drowned" and newest.slip.prior.recording_hash == fixtures["relay-a"].recording_hash, "It keeps who slipped, how, and the slip with its memory")
 	_check((await run.take_in_failures("Sam")).is_empty() and api.calls.size() == 2, "Once read, the slip is not read again")
-	stub.coordinator.adopt_snapshot(_hard(_snapshot(GUEST, 0, false, 10, 2), 2, _last(GUEST)))
+	stub.coordinator.adopt_snapshot(_hard(_snapshot(GUEST, 0, 0, 10, 2), 2, _last(GUEST)))
 	_check(run.friend_slip("Sam").is_empty(), "Your own slip shows no friend's card")
 	api.queue_free()
 
@@ -348,7 +347,7 @@ func _session_body() -> void:
 	session.capabilities = {"hard_mode_version": 1.0}
 	_check(session.hard_mode_supported(), "A server that says so hosts hard rooms")
 	session._owner = HOST
-	var body := {"idempotency_key": "x".repeat(36), "level_id": "relay-isles", "level_version": 2, "definition_hash": Canonical.digest(level), "mode": "hard"}
+	var body := {"idempotency_key": "x".repeat(36), "level_id": "relay-isles", "level_version": int(level.version), "definition_hash": Registry.descriptor(Registry.RELAY).definition_hash, "mode": "hard"}
 	var index := {"schema_version": 2, "owner_player_id": HOST, "room_ids": [], "standalone_ids": [], "last_room": "", "pending": {"path": "/v2/rooms", "body": body, "request_hash": Canonical.digest({"path": "/v2/rooms", "body": body})}}
 	_check(session._valid_index(index), "A kept hard room creation reloads")
 	body.mode = "easy"
