@@ -456,9 +456,13 @@ func _camera(setup: Dictionary) -> void:
 	var apart := _start_at()
 	apart.carrier = Vector3(6, 0, 0)
 	apart.other = Vector3(-6, 0, 2)
-	var axes := EndingScene.view_axes(0.0)
-	for aspect: float in [4.0 / 3.0, 20.0 / 9.0]:
+	# The game's own angle, then a level's lower one (Fog Marsh's): a frame fits what that camera sees.
+	var angles := [ViewFit.CAMERA_FROM, Vector3(6, 12, 20)]
+	for aspect: float in [4.0 / 3.0, 20.0 / 9.0, 4.0 / 3.0 + 1.0]:
+		var angle: Vector3 = angles[0] if aspect < 2.0 else angles[1]
+		var axes := EndingScene.view_axes(0.0, angle)
 		apart.aspect = aspect
+		apart.view = angle
 		var framed := EndingScene.compile(framing, apart)
 		var end := EndingScene.state(framed, float(framed.duration))
 		var high := ViewFit.fit(float(end.camera.size), aspect) * 0.5

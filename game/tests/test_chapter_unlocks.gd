@@ -8,7 +8,7 @@ extends SceneTree
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
-const Picker = preload("res://presentation/chapter_picker.gd")
+const Picker = preload("res://presentation/chapter_art.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")

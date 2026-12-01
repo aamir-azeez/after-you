@@ -3,12 +3,15 @@ extends RefCounted
 ## "gorge" (presentation only; nothing reaches the simulation):
 ##   "wall": {"from": x_cm, "to": x_cm, "front": z_cm, "rise": cm,
 ##            "open": [[x0_cm, x1_cm], ...]}
-##       the back wall: the Blender gorge rock (assets/models/gorge_rock.glb,
-##       gorge_wall_a and _b in turn) tiled along x from `from` to `to`, its
-##       front face at z `front`, each stretch standing on the bed of the
-##       pool behind it (WaterBodies.bed_at) and rising `rise` above the
-##       highest floor near it, so every tier has rock behind it; left open
-##       where a waterfall pours through (`open`).
+##       the back wall, a layered cliff (assets/models/gorge_strata.glb): each
+##       run between openings is cut into stacks of rock courses, every stack
+##       standing on the bed of the pool behind it (WaterBodies.bed_at) and
+##       rising `rise` above the highest floor near it, so every tier has rock
+##       behind it; left open where a waterfall pours through (`open`). A few
+##       wide stacks have a trickle: one thin stream out of a notch in the top
+##       ledge's lip, spilling over each ledge below with a small splash and
+##       ending in foam where the cliff meets the water or the floor, in the
+##       falls' own running-water look (kit/props.gd _falls_material).
 ##   "base": true
 ##       solid rock under every pool that has its own bed above the block's
 ##       seabed (the water kit's "bed"), from the seabed up to that bed, so a
@@ -17,50 +20,199 @@ extends RefCounted
 ##       soft arcs in a falls' spray, turned to face the world's camera
 ##       (camera_from), so they read from the level's own angle.
 ## The rock folds into the scenery batches (Models.still), so it costs no
-## draw call of its own; the rainbows are one mesh each.
+## draw call of its own; a trickle and a rainbow are one mesh each.
 const Models = preload("res://presentation/kit/models.gd")
 const Props = preload("res://presentation/kit/props.gd")
-const MODEL := "res://assets/models/gorge_rock.glb"
-## One stretch of wall: its width and height as modelled (m).
+const STRATA := "res://assets/models/gorge_strata.glb"
+## The courses of broken, leaning chunks (name, length in m as modelled); a
+## course is 0.9 m tall and sets back STEP from the one below it.
+const COURSES := [["ledge_a", 4.2], ["ledge_b", 3.6], ["ledge_c", 4.8], ["ledge_d", 4.0]]
+const COURSE := 0.9
+const STEP := 0.5
+## Widths of the stacks the wall is cut into (m, cycled) and how many courses
+## each one stops short of its tallest (cycled), so the skyline steps.
+const STACKS := [5.2, 7.0, 4.4, 6.2, 5.6, 4.8, 6.6]
+const DIPS := [0, 2, 0, 3, 1, 0, 2]
+## A floor counts for the wall within this reach of it (m).
 const WALL_WIDE := 4.0
-const WALL_TALL := 5.0
-## Each stretch is laid this many times as wide as modelled: the strata read
-## as long ledges and the wall costs a third fewer triangles.
-const STRETCH := 1.5
+## A trickle: the second of every TRICKLE_EVERY stacks, on stacks at least
+## TRICKLE_STACK wide (m), a stream TRICKLE_WIDE across (m). The wet course
+## ("ledge_wet") is WET_WIDE long, with a notch in its lip WET_NOTCH deep that
+## its ledge top slopes down to over the last WET_RUN: the stream lies on these.
+const TRICKLE_EVERY := 3
+const TRICKLE_STACK := 5.2
+const TRICKLE_WIDE := 0.2
+const WET_WIDE := 2.4
+const WET_NOTCH := 0.06
+const WET_RUN := 0.5
 const BANDS := [Color(0.95, 0.42, 0.38), Color(0.98, 0.72, 0.36), Color(0.98, 0.93, 0.48), Color(0.52, 0.86, 0.52), Color(0.45, 0.66, 0.95), Color(0.62, 0.48, 0.88)]
 ## How see-through a rainbow is at its brightest.
 const RAINBOW_ALPHA := 0.42
 
 ## Builds the dressing's gorge under the world's terrain.
+## Await it: the build pauses between stacks (world._build_step).
 static func build(world: Node3D, data: Dictionary) -> void:
 	if data.is_empty(): return
 	var holder := Node3D.new()
 	holder.name = "Gorge"
 	world.terrain.add_child(holder)
-	if data.has("wall"): _wall(world, data.wall, holder)
-	if bool(data.get("base", false)): _base(world, holder)
+	if data.has("wall"): await _wall(world, data.wall, holder)
+	if bool(data.get("base", false)):
+		_base(world, holder)
+		await world._build_step()
 	for rainbow: Dictionary in data.get("rainbows", []):
 		var at: Array = rainbow.at
 		_rainbow(holder, Vector3(float(at[0]), float(at[1]), float(at[2])) / 100.0, float(rainbow.radius) / 100.0, world.camera_from())
 
+## The wall as stacks of courses, sized from the wall itself. Each run of wall
+## between openings is cut into stacks of 4 to 7 m. A stack is a foot course and
+## then courses up to the wall's top (their count and height come from the
+## stack's own height, each set back a little), and neighbouring stacks stop at
+## different heights, so the skyline steps. A course is whole modules laid along
+## the stack, each stretched a little to fit, the lengths in turn and offset by
+## course so joints don't line up. A fern sits on the lower of two stacks of
+## different height where they meet; some wide stacks have a trickle.
 static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 	var front := float(wall.front) / 100.0
 	var rise := float(wall.get("rise", 500)) / 100.0
-	var x := float(wall.from) / 100.0
-	var end := float(wall.to) / 100.0
-	var index := 0
-	while x < end:
-		var wide := WALL_WIDE * STRETCH * (0.92 + 0.16 * fposmod(float(index) * 0.618, 1.0))
-		var middle := x + wide * 0.5
-		var open: bool = (wall.get("open", []) as Array).any(func(gap: Array) -> bool: return middle * 100.0 > float(gap[0]) and middle * 100.0 < float(gap[1]))
-		if not open:
-			var foot: float = world.waters.bed_at(Vector2(middle * 100.0, 0.0))
-			var top := _floor_top(world, middle) + rise
-			var rock := Models.still(MODEL, "gorge_wall_a" if index % 2 == 0 else "gorge_wall_b", Props.FALLS_COLORS, holder)
-			rock.position = Vector3(middle, foot, front - 0.4 * fposmod(float(index) * 0.37, 1.0))
-			rock.scale = Vector3(wide / WALL_WIDE, maxf(top - foot, 1.0) / WALL_TALL, 1.0)
-		x += wide
-		index += 1
+	var opens: Array = (wall.get("open", []) as Array).duplicate()
+	opens.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var runs: Array = []
+	var at := float(wall.from) / 100.0
+	for gap: Array in opens:
+		if float(gap[0]) / 100.0 > at: runs.append([at, float(gap[0]) / 100.0])
+		at = maxf(at, float(gap[1]) / 100.0)
+	if at < float(wall.to) / 100.0: runs.append([at, float(wall.to) / 100.0])
+	var ground := Node3D.new()
+	ground.name = "Strata"
+	holder.add_child(ground)
+	var number := 0
+	var meets := 0
+	for run: Array in runs:
+		var stacks: Array = []
+		var x: float = run[0]
+		while x < float(run[1]) - 0.1:
+			var wide: float = STACKS[number % STACKS.size()]
+			if float(run[1]) - x - wide < 3.2: wide = float(run[1]) - x
+			var cx := x + wide * 0.5
+			var foot: float = world.waters.bed_at(Vector2(cx * 100.0, 0.0))
+			var height := maxf(_floor_top(world, cx) + rise - foot, 2.2)
+			var count := clampi(roundi(height / 1.0), 2, 11)
+			var stack := {"x0": x, "x1": x + wide, "cx": cx, "foot": foot, "lift": height / (float(count) * COURSE),
+				"level": maxi(2, count - int(DIPS[number % DIPS.size()])), "wet": -1, "tx": cx}
+			if wide >= TRICKLE_STACK and stacks.size() % TRICKLE_EVERY == 1: _plan_trickle(world, stack, front)
+			stacks.append(stack)
+			x += wide
+			number += 1
+		for i in range(stacks.size()):
+			var s: Dictionary = stacks[i]
+			for k in range(int(s.level)):
+				var z := front - STEP * float(k)
+				var y: float = s.foot + float(k) * COURSE * s.lift
+				var spans: Array = [[s.x0, s.x1]]
+				if int(s.wet) >= 0 and k >= int(s.wet):
+					spans = [[s.x0, s.tx - WET_WIDE * 0.5], [s.tx + WET_WIDE * 0.5, s.x1]]
+					_place(ground, "ledge_wet", Vector3(s.tx, y, z), Vector3(1.0, s.lift, 1.0))
+				for span: Array in spans:
+					_course(ground, s, i, k, span, y, z)
+			if int(s.wet) >= 0: _trickle(ground, s, front)
+			if i + 1 < stacks.size() and int(stacks[i + 1].level) != int(s.level):
+				meets += 1
+				if meets % 2 == 1:
+					var low: Dictionary = s if int(s.level) < int(stacks[i + 1].level) else stacks[i + 1]
+					var dir := -1.0 if low == s else 1.0
+					_place(ground, "fern", Vector3(s.x1 + dir * 1.1, low.foot + float(low.level) * COURSE * low.lift + 0.1, front - STEP * float(int(low.level) - 1) - 0.55), Vector3.ONE * 1.2)
+			await world._build_step()
+
+## Course `k` of stack `s` (number `i`) over `span` (x0, x1 in m), at height y and depth z.
+static func _course(ground: Node3D, s: Dictionary, i: int, k: int, span: Array, y: float, z: float) -> void:
+	var length: float = span[1] - span[0]
+	if length < 0.5: return
+	# Each course cuts the stack into its own number of modules, so seams never line up.
+	var modules := maxi(1, roundi(length / (3.2 + 1.6 * float((i * 7 + k * 13) % 5) / 4.0)))
+	var each := length / float(modules)
+	for m in range(modules):
+		var pick: Array = COURSES[(i * 2 + k * 3 + m) % COURSES.size()]
+		var part: String = "ledge_foot" if k == 0 else pick[0]
+		var width: float = 4.0 if k == 0 else pick[1]
+		_place(ground, part, Vector3(span[0] + (float(m) + 0.5) * each, y, z), Vector3(each / width, s.lift, 1.0))
+
+static func _place(parent: Node3D, part: String, at: Vector3, scale: Vector3) -> void:
+	var node := Models.still(STRATA, part, Props.FALLS_COLORS, parent)
+	node.position = at
+	node.scale = scale
+
+## Where stack `s` gets a trickle: sets s.tx (clear of both ends) and s.wet, the
+## lowest wet course. The stream ends on the ledge of the lowest course whose top
+## is not under the pool's lowest water or the highest floor in front, and needs
+## two ledges at least to spill over.
+static func _plan_trickle(world: Node3D, s: Dictionary, front: float) -> void:
+	var tx := clampf(s.cx, s.x0 + WET_WIDE * 0.5 + 1.4, s.x1 - WET_WIDE * 0.5 - 1.4)
+	var low := INF
+	var id: String = world.waters.body_under(Vector2(tx * 100.0, 0.0))
+	for body: Dictionary in world.waters.water.get("bodies", []):
+		if body.id != id: continue
+		for level: float in (body.levels as Dictionary).values(): low = minf(low, level)
+	if low == INF: low = s.foot
+	for island: Dictionary in world.current_level.get("islands", []):
+		var r: Array = island.rect_cm
+		if float(r[0]) / 100.0 <= tx and float(r[2]) / 100.0 >= tx and float(r[1]) / 100.0 < front + 4.0:
+			low = maxf(low, float(island.get("height_cm", 0)) / 100.0)
+	var end := maxi(0, ceili((low - 0.3 - s.foot) / (COURSE * s.lift)) - 1)
+	if int(s.level) - 1 - end < 2: return
+	s.tx = tx
+	s.wet = end
+
+## The trickle of stack `s`: one strip of the falls' running water from the top
+## course's notch down to the lowest wet course's ledge. On each ledge it runs
+## flat along the notch, rolls over the lip, drops down the face (a little proud
+## of the rock) and splashes where it lands; the last ledge ends it in a small
+## pool of foam. The wet course's model is flat at its origin, so the path is exact.
+static func _trickle(parent: Node3D, s: Dictionary, front: float) -> void:
+	var top := int(s.level) - 1
+	var end := int(s.wet)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points: Array = []
+	var falling: Array = []
+	for k in range(top, end - 1, -1):
+		var base: float = s.foot + float(k) * COURSE * s.lift
+		var z := front - STEP * float(k)
+		var sway: float = s.tx + 0.025 * sin(float(k) * 2.1 + float(s.x0))
+		if k == top:
+			points.append(Vector3(sway, _ledge(s, base, -WET_RUN), z - WET_RUN))
+			falling.append(0.0)
+		if k > end:
+			points.append(Vector3(sway, _ledge(s, base, -0.25), z - 0.25))
+			falling.append(0.0)
+			points.append(Vector3(sway, _ledge(s, base, -0.04), z - 0.04))
+			falling.append(0.3)
+			var below: float = base + 0.03
+			points.append(Vector3(sway, _ledge(s, base, 0.0) - 0.04, z + 0.04))
+			falling.append(0.9)
+			points.append(Vector3(sway, lerpf(_ledge(s, base, 0.0), below, 0.5), z + 0.05))
+			falling.append(1.0)
+			points.append(Vector3(sway, below, z + 0.05))
+			falling.append(0.8)
+			Props._falls_foam(tool, Vector3(sway, below + 0.005, z + 0.14), Vector2(0.17, 0.1))
+		else:
+			points.append(Vector3(sway, _ledge(s, base, -WET_RUN * 0.5), z - WET_RUN * 0.5))
+			falling.append(0.0)
+			points.append(Vector3(sway, _ledge(s, base, -0.12), z - 0.12))
+			falling.append(0.0)
+			Props._falls_foam(tool, Vector3(sway, _ledge(s, base, -0.3) + 0.01, z - 0.28), Vector2(0.3, 0.17))
+	Props._falls_strip(tool, TRICKLE_WIDE, points, falling)
+	var flow := MeshInstance3D.new()
+	flow.name = "Trickle"
+	flow.mesh = tool.commit()
+	flow.material_override = Props._falls_material()
+	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(flow)
+
+## Height of the water on a wet course (its base at `base`) `dz` m out from its
+## face: its ledge top slopes down WET_NOTCH over the last WET_RUN to the lip.
+static func _ledge(s: Dictionary, base: float, dz: float) -> float:
+	return base + float(s.lift) * (COURSE - WET_NOTCH * (1.0 + dz / WET_RUN)) + 0.02
 
 ## Rock from the seabed up to each raised pool's own bed, under its rects.
 static func _base(world: Node3D, holder: Node3D) -> void:

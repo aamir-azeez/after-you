@@ -14,7 +14,7 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const Dots = preload("res://presentation/duels/duel_dots.gd")
@@ -241,7 +241,7 @@ static func last_seen(id: Variant) -> Dictionary:
 
 ## The chapter's real capture in a rounded frame, loaded off the main thread.
 static func picture(key: String, frame_size: Vector2, radius: int = 12) -> PanelContainer:
-	var frame := ChapterPicker.picture_frame(frame_size, radius)
+	var frame := ChapterArt.picture_frame(frame_size, radius)
 	ThumbnailShelf.fill(frame.get_child(0) as TextureRect, Thumbnails.path(key))
 	return frame
 

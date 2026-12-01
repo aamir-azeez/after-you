@@ -7,7 +7,6 @@ const LIGHT_COLOR := Parts.LIGHT
 const SLEEP_COLOR := Color("536979")
 const StageCatalog = preload("res://core/lighthouse/stage_catalog.gd")
 ## A held or toggled crossing's deck hangs slack while shut.
-const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 ## The kit bell, for an earlier stage's rung bell left resting (present_history).
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
 ## Two lights, two receivers or two mirrors this close (cm) overlap: their
@@ -88,7 +87,6 @@ func load_level(definition: Dictionary) -> void:
 	_hand_controls.clear()
 	_hand_values.clear()
 	actor_targets.clear()
-	bridge_parts.clear()
 	flowers.clear()
 	_beam_roots.clear()
 	_cable.clear()
@@ -965,8 +963,6 @@ func _fold_key() -> String:
 ## Beams resize their parts by child index (_present_beams).
 func _static_keep() -> Array:
 	var keep := super._static_keep()
-	# A pulled deck's planks and ropes move as the crossing opens and shuts.
-	for piece: RefCounted in crossing_pieces.values(): keep.append_array(piece.moving_parts())
 	keep.append_array(_beam_roots)
 	return keep
 
