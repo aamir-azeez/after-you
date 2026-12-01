@@ -118,6 +118,7 @@ func load_level(definition: Dictionary) -> void:
 	garden = null
 	landing_marker = null
 	lift = null
+	_landed.clear()
 	home_view = false
 	bloomed = false
 	_wake = false
@@ -357,6 +358,9 @@ func _build_bridge(definition: Dictionary) -> void:
 	var low: float = span[0]
 	var high: float = span[1]
 	_lay_deck(definition, _deck, width, depth, across_x, low, high)
+	# A deck that lands in a notch of its bank's top (WalkReach landings) has its end board let into it.
+	for end in range(2):
+		if _landed.has("%s:%d" % [definition.id, end]): _land_end(_deck, across_x, low if end == 0 else high, end == 0)
 	stone_hops.add_row(_deck, across_x, low, high)
 	var memories := Node3D.new()
 	memories.name = "KeptMarks"
@@ -368,6 +372,56 @@ func _build_bridge(definition: Dictionary) -> void:
 	# taut as it opens (kit/pieces/taut_bridge.gd), so it never just shows up.
 	if _pulls_deck(definition):
 		crossing_pieces[str(definition.id)] = TautBridge.build(_deck, across_x, low, high)
+
+## The longest a deck's board is along the run (m), for the board a landing copies.
+const LANDING_BOARD_MAX := 0.5
+
+## Lets the deck's end board into the notch cut in its bank (WalkReach landings,
+## Surfaces.build): a copy of the board at the end (`edge`, deck-local m along
+## the run; `low_end` for the low side), WalkReach.LAND_CM long, laid beyond it
+## in the notch at the same height, so the board's top meets the bank's top. Only
+## boards are copied, never rails, ropes or lit edges, whatever the deck's look.
+func _land_end(deck: Node3D, across_x: bool, edge: float, low_end: bool) -> void:
+	var land := float(WalkReach.LAND_CM) / 100.0
+	var board: MeshInstance3D = null
+	var best := INF
+	for child: Node in deck.get_children():
+		var mesh := child as MeshInstance3D
+		if mesh == null or mesh.mesh == null: continue
+		var box: AABB = mesh.transform * mesh.get_aabb()
+		var from := box.position.x if across_x else box.position.z
+		var size := box.size.x if across_x else box.size.z
+		# A board is short along the run and as thick as a slat; a rail or a lit strip is not.
+		if size > LANDING_BOARD_MAX or box.size.y < 0.03: continue
+		var gap := absf((from if low_end else from + size) - edge)
+		if gap < best:
+			best = gap
+			board = mesh
+	if board == null or best > 0.02: return
+	var copy := board.duplicate() as MeshInstance3D
+	var box: AABB = board.transform * board.get_aabb()
+	var size := box.size.x if across_x else box.size.z
+	var scale := Vector3(land / size, 1.0, 1.0) if across_x else Vector3(1.0, 1.0, land / size)
+	var moved := board.transform
+	moved.basis = moved.basis * Basis.from_scale(scale)
+	var centre := (edge - land * 0.5) if low_end else (edge + land * 0.5)
+	var here := box.get_center()
+	moved.origin += Vector3(centre - here.x, 0.0, 0.0) if across_x else Vector3(0.0, 0.0, centre - here.z)
+	copy.name = "Landing%d" % (0 if low_end else 1)
+	copy.transform = moved
+	deck.add_child(copy)
+
+## A deck that hangs slack lands in a notch cut into each bank it meets, so its
+## end plank sits flush in the bank's top (the pulled decks' own rule).
+func _landings(crossing: Dictionary) -> Array:
+	if not _pulls_deck(crossing): return []
+	# The deck's own span (_open_span, deck-local m from the crossing's drawn centre), in cm.
+	var axis := WalkReach.run_axis(crossing, WalkReach.walkable(current_level))
+	var rect := drawn_rect(crossing)
+	var centre := (float(rect[axis]) + float(rect[axis + 2])) * 0.5
+	var laid := _open_span(crossing, axis == 0)
+	var span := [roundi(centre + float(laid[0]) * 100.0), roundi(centre + float(laid[1]) * 100.0)]
+	return WalkReach.landings(current_level, crossing, span, _plan_stones()).filter(func(landing: Dictionary) -> bool: return not _ground_style(str(landing.island)).is_empty())
 
 ## Whether crossing `definition`'s deck hangs slack while shut and is pulled
 ## taut as it opens (kit/pieces/taut_bridge.gd): every one here, so a beam-lit

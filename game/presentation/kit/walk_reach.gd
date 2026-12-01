@@ -128,6 +128,42 @@ static func open_span(level: Dictionary, crossing: Dictionary, open: Array = [])
 		if int(o[axis]) == int(r[axis + 2]) and _rests_under(other, crossing, axis, surfaces): high = minf(high, float(shown[axis]))
 	return [low, high] if high - low >= 8.0 else [float(drawn[axis]), float(drawn[axis + 2])]
 
+## How far (cm) a deck's end is let into the bank it lands on: the notch cut in the bank's top there.
+const LAND_CM := 12
+## A floor shorter than this many landings along a crossing's run keeps its edge whole.
+const LAND_MIN_RUN := 4
+
+## Where `crossing`'s deck lands on a floor at its own height: a landing notch
+## cut into that floor's top for each end the deck meets a floor's edge,
+## along `span` (the stretch the deck is laid over, cm along the run: the world's
+## own, as some floors reach over a deck's end past what open_span finds),
+## [{island (its id), end (0 low, 1 high along the run), rect ([x0, z0, x1, z1]
+## cm, LAND_CM deep into the floor, as wide as the crossing)}]. The deck is
+## laid LAND_CM into it, its end plank sitting in the notch flush with the
+## floor's top (Surfaces.build cuts it; lighthouse_world lays the deck).
+static func landings(level: Dictionary, crossing: Dictionary, span: Array, open: Array = []) -> Array:
+	var found: Array = []
+	if str(crossing.get("id", "")) in open: return found
+	var surfaces := walkable(level)
+	var axis := run_axis(crossing, surfaces)
+	var drawn := rect(level, crossing, open)
+	var authored: Array = crossing.rect_cm
+	for island: Dictionary in level.get("islands", []):
+		if int(island.get("height_cm", 0)) != int(crossing.get("height_cm", 0)) or str(island.id) in open: continue
+		var shown := rect(level, island, open)
+		# Only a floor spanning the crossing's whole width has its edge under the deck's end.
+		if int(shown[1 - axis]) > int(authored[1 - axis]) or int(shown[3 - axis]) < int(authored[3 - axis]): continue
+		if int(shown[axis + 2]) - int(shown[axis]) < LAND_MIN_RUN * LAND_CM: continue
+		for end in range(2):
+			var edge := int(span[end])
+			if absi((int(shown[axis + 2]) if end == 0 else int(shown[axis])) - edge) > 1: continue
+			# A notch stands NOTCH_CLEAR_CM clear of the deck's sides and ends (the deck is laid LAND_CM
+			# into the floor), so no face of the sill shares a plane with a plank's.
+			var along: Array = [edge - LAND_CM - NOTCH_CLEAR_CM, edge + NOTCH_CLEAR_CM] if end == 0 else [edge - NOTCH_CLEAR_CM, edge + LAND_CM + NOTCH_CLEAR_CM]
+			var across := [maxi(int(drawn[1 - axis]) - NOTCH_CLEAR_CM, int(shown[1 - axis])), mini(int(drawn[3 - axis]) + NOTCH_CLEAR_CM, int(shown[3 - axis]))]
+			found.append({"island": str(island.id), "end": end, "rect": [along[0], across[0], along[1], across[1]] if axis == 0 else [across[0], along[0], across[1], along[1]]})
+	return found
+
 ## The outer edges of `shape` (rectangles that never overlap, cm), the
 ## stretches no other rectangle of it meets: [[from, to], line, outward,
 ## along_x] each, as the water kit's wall runs read them.

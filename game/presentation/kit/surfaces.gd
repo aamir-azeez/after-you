@@ -58,8 +58,11 @@ static func soil(name: String) -> Dictionary:
 ## Builds the island's floor in the named style under parent (whose origin is
 ## the island's height), as `shape`: the rectangles (cm) it is drawn as
 ## (WalkReach.pieces), its own rectangle when left empty. Node names match the
-## plain shore: <id>Floor (the first piece's top) and <id>LowerRock.
-static func build(island: Dictionary, style_name: String, parent: Node3D, with_rock: bool = true, shape: Array = []) -> void:
+## plain shore: <id>Floor (the first piece's top) and <id>LowerRock. `notches`
+## are landings (WalkReach.landings rects, cm) a deck's end sits in: each is cut
+## out of the top down to a sill under the deck, and no trim runs across it, so
+## the end plank meets the floor's top with no lip.
+static func build(island: Dictionary, style_name: String, parent: Node3D, with_rock: bool = true, shape: Array = [], notches: Array = []) -> void:
 	var style: Dictionary = STYLES[style_name]
 	if shape.is_empty(): shape = [island.rect_cm]
 	var whole: Array = shape[0].duplicate()
@@ -80,8 +83,21 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 		# seam), so its side there never lies on what stands by the join.
 		var low := Vector2(float(r[0]) / 100.0 - (0.01 if sides[0] == 0 else 0.0), float(r[1]) / 100.0 - (0.01 if sides[1] == 0 else 0.0))
 		var high := Vector2(float(r[2]) / 100.0 + (0.01 if sides[2] == 0 else 0.0), float(r[3]) / 100.0 + (0.01 if sides[3] == 0 else 0.0))
-		var floor := Primitives.mesh_node(Primitives.cached_box(Vector3(high.x - low.x, 0.20, high.y - low.y)), Primitives.shared_material(style.top), Vector3((low.x + high.x) * 0.5, -0.10, (low.y + high.y) * 0.5), parent)
-		if index == 0: floor.name = str(island.id) + "Floor"
+		var floor: MeshInstance3D = null
+		for solid: Array in _cut_around([low.x, low.y, high.x, high.y], notches):
+			var top := Primitives.mesh_node(Primitives.cached_box(Vector3(solid[2] - solid[0], 0.20, solid[3] - solid[1])), Primitives.shared_material(style.top), Vector3((solid[0] + solid[2]) * 0.5, -0.10, (solid[1] + solid[3]) * 0.5), parent)
+			if floor == null: floor = top
+		for notch: Array in notches:
+			var piece_box := [low.x, low.y, high.x, high.y]
+			var sill := _overlap(piece_box, notch)
+			if sill.is_empty(): continue
+			# A centimetre short of the floor's own edge, so its end face never lies in the plane of
+			# the deck board's end laid over it.
+			for side in range(4):
+				if absf(float(sill[side]) - float(piece_box[side])) < 0.0005: sill[side] = float(sill[side]) + (0.01 if side < 2 else -0.01)
+			if sill[2] - sill[0] < 0.01 or sill[3] - sill[1] < 0.01: continue
+			Primitives.mesh_node(Primitives.cached_box(Vector3(sill[2] - sill[0], 0.20, sill[3] - sill[1])), Primitives.shared_material(style.band), Vector3((sill[0] + sill[2]) * 0.5, SILL_TOP - 0.10, (sill[1] + sill[3]) * 0.5), parent)
+		if index == 0 and floor != null: floor.name = str(island.id) + "Floor"
 		# A soft lip just outside the shape, a little below the walking surface,
 		# grown only past the piece's sides on the bounds. Where another piece
 		# meets a side, the two would overlap in one plane; a cut side stays
@@ -93,9 +109,9 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 		_grown(r, sides, 0.05, 0.12, -0.085, style.skirt, parent)
 		_grown(r, sides, 0.01, 0.12, -0.24, style.band, parent)
 		var lines := str(style.lines)
-		if lines.contains("x"): _seams(style, r, origin, true, parent)
-		if lines == "x" and style.has("alt"): _planks(style, r, origin, parent)
-		if lines.contains("z"): _seams(style, r, origin, false, parent)
+		if lines.contains("x"): _seams(style, r, origin, true, parent, notches)
+		if lines == "x" and style.has("alt"): _planks(style, r, origin, parent, notches)
+		if lines.contains("z"): _seams(style, r, origin, false, parent, notches)
 	# Trims start at the walking surface, so their outer faces never share the
 	# floor's sides (coplanar faces flicker as the camera moves), and stand a
 	# centimetre in from the edge, clear of a deck, tread or lock wall there. They
@@ -103,12 +119,13 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	# ends, so an end never lies on the face of what stands at a corner (a
 	# hatch's rim, a post, a frame).
 	for edge: Array in joined(WalkReach.outline(shape)):
-		var span: Array = edge[0]
-		var length := (float(span[1]) - float(span[0])) / 100.0 - 0.02
-		var middle := (float(span[0]) + float(span[1])) / 200.0
-		var line := float(edge[1]) / 100.0 - float(edge[2]) * 0.03
-		var along_x: bool = edge[3]
-		Primitives.mesh_node(Primitives.cached_box(Vector3(length, TRIM_TOP, 0.04) if along_x else Vector3(0.04, TRIM_TOP, length)), Primitives.shared_material(style.trim), Vector3(middle, TRIM_TOP * 0.5, line) if along_x else Vector3(line, TRIM_TOP * 0.5, middle), parent)
+		for span: Array in _trim_spans(edge, notches):
+			var length := (float(span[1]) - float(span[0])) / 100.0 - 0.02
+			var middle := (float(span[0]) + float(span[1])) / 200.0
+			var line := float(edge[1]) / 100.0 - float(edge[2]) * 0.03
+			var along_x: bool = edge[3]
+			if length <= 0.0: continue
+			Primitives.mesh_node(Primitives.cached_box(Vector3(length, TRIM_TOP, 0.04) if along_x else Vector3(0.04, TRIM_TOP, length)), Primitives.shared_material(style.trim), Vector3(middle, TRIM_TOP * 0.5, line) if along_x else Vector3(line, TRIM_TOP * 0.5, middle), parent)
 	# The skirts of a rockless floor run under the whole drawn shape; the rock
 	# stays under the walkable rectangle.
 	if not with_rock or style.get("rockless", false):
@@ -126,6 +143,73 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 		var rock := lower_rock(center, width, depth, style.rock)
 		if not parent.has_node(str(island.id) + "LowerRock"): rock.name = str(island.id) + "LowerRock"
 		parent.add_child(rock)
+
+## The top of a landing's sill under the deck's end (m, under the floor's top):
+## a deck plank (0.035 thick, laid at -0.02) rests on it, its top flush with the floor.
+const SILL_TOP := -0.045
+
+## `rect` ([x0, z0, x1, z1], m) less each notch (cm rects), as rectangles.
+static func _cut_around(rect: Array, notches: Array) -> Array:
+	var found: Array = [rect]
+	for notch: Array in notches:
+		var next: Array = []
+		for solid: Array in found:
+			var over := _overlap(solid, notch)
+			if over.is_empty():
+				next.append(solid)
+				continue
+			if over[1] > solid[1]: next.append([solid[0], solid[1], solid[2], over[1]])
+			if over[3] < solid[3]: next.append([solid[0], over[3], solid[2], solid[3]])
+			if over[0] > solid[0]: next.append([solid[0], over[1], over[0], over[3]])
+			if over[2] < solid[2]: next.append([over[2], over[1], solid[2], over[3]])
+		# No sliver a few millimetres thick is kept: it would only z-fight with its neighbour.
+		found = next.filter(func(part: Array) -> bool: return float(part[2]) - float(part[0]) > 0.005 and float(part[3]) - float(part[1]) > 0.005)
+	return found
+
+## Where `rect` (m) and a notch (cm) overlap (m), empty when they do not.
+static func _overlap(rect: Array, notch: Array) -> Array:
+	var over := [maxf(float(rect[0]), float(notch[0]) / 100.0), maxf(float(rect[1]), float(notch[1]) / 100.0), minf(float(rect[2]), float(notch[2]) / 100.0), minf(float(rect[3]), float(notch[3]) / 100.0)]
+	return [] if over[2] - over[0] < 0.001 or over[3] - over[1] < 0.001 else over
+
+## The stretches (m) of a line laid on the floor, `from`..`to` along one axis at
+## `fixed` on the other (`half` wide), that no landing's notch crosses: the
+## floor's layers (seams, planks) stop where the top is cut. `along_z` says the
+## run is along z (fixed is x).
+static func _free_runs(from: float, to: float, fixed: float, half: float, along_z: bool, notches: Array) -> Array:
+	var runs: Array = [[from, to]]
+	var across := 0 if along_z else 1
+	for notch: Array in notches:
+		if fixed + half <= float(notch[across]) / 100.0 or fixed - half >= float(notch[across + 2]) / 100.0: continue
+		var cut_from := float(notch[1 - across]) / 100.0
+		var cut_to := float(notch[3 - across]) / 100.0
+		var next: Array = []
+		for run: Array in runs:
+			if cut_to <= float(run[0]) or cut_from >= float(run[1]):
+				next.append(run)
+				continue
+			if cut_from > float(run[0]) + 0.02: next.append([run[0], cut_from])
+			if cut_to < float(run[1]) - 0.02: next.append([cut_to, run[1]])
+		runs = next
+	return runs
+
+## The stretches (cm along its run) of a trim edge no landing crosses: a
+## notch at the edge's line breaks the trim, so the deck's end meets the top.
+static func _trim_spans(edge: Array, notches: Array) -> Array:
+	var spans: Array = [edge[0]]
+	var across := 1 if bool(edge[3]) else 0
+	for notch: Array in notches:
+		if float(notch[across]) > float(edge[1]) + 1.0 or float(notch[across + 2]) < float(edge[1]) - 1.0: continue
+		var from := float(notch[1 - across])
+		var to := float(notch[3 - across])
+		var next: Array = []
+		for span: Array in spans:
+			if to <= float(span[0]) or from >= float(span[1]):
+				next.append(span)
+				continue
+			if from > float(span[0]): next.append([span[0], from])
+			if to < float(span[1]): next.append([to, span[1]])
+		spans = next
+	return spans
 
 ## `edges` (WalkReach outline) with the stretches of one line that meet end
 ## to end joined into one.
@@ -165,7 +249,7 @@ static func _grown(piece: Array, sides: Array, grow: float, tall: float, y: floa
 ## The seam lines of an "x" (along_x: lines across x, every "spacing" along
 ## it) or "z" style over the piece `r` (cm), counted from `origin` (m), each
 ## short of the piece's edges.
-static func _seams(style: Dictionary, r: Array, origin: Vector2, along_x: bool, parent: Node3D) -> void:
+static func _seams(style: Dictionary, r: Array, origin: Vector2, along_x: bool, parent: Node3D, notches: Array = []) -> void:
 	var spacing := float(style.spacing)
 	var low := Vector2(float(r[0]), float(r[1])) / 100.0
 	var high := Vector2(float(r[2]), float(r[3])) / 100.0
@@ -173,9 +257,11 @@ static func _seams(style: Dictionary, r: Array, origin: Vector2, along_x: bool, 
 	var at := origin[axis] + spacing * ceilf((low[axis] + 0.05 - origin[axis]) / spacing)
 	if is_equal_approx(at, low[axis]): at += spacing
 	while at < high[axis] - 0.05:
-		var size := Vector3(0.012, 0.006, high.y - low.y - 0.06) if along_x else Vector3(high.x - low.x - 0.06, 0.006, 0.012)
-		var center := Vector3(at, 0.003, (low.y + high.y) * 0.5) if along_x else Vector3((low.x + high.x) * 0.5, 0.003, at)
-		Primitives.mesh_node(Primitives.cached_box(size), Primitives.shared_material(style.line), center, parent)
+		# The line runs the piece's width, broken where a landing's notch is cut across it.
+		for run: Array in _free_runs(low[1 - axis] + 0.03, high[1 - axis] - 0.03, at, 0.006, along_x, notches):
+			var size := Vector3(0.012, 0.006, run[1] - run[0]) if along_x else Vector3(run[1] - run[0], 0.006, 0.012)
+			var center := Vector3(at, 0.003, (run[0] + run[1]) * 0.5) if along_x else Vector3((run[0] + run[1]) * 0.5, 0.003, at)
+			Primitives.mesh_node(Primitives.cached_box(size), Primitives.shared_material(style.line), center, parent)
 		at += spacing
 
 ## The trims' top over the floor (m), and the lowest a step laid over a
@@ -197,7 +283,7 @@ const JOINT_TOP := 0.006
 ## over this, or the planks and trims cover it.
 const RELIEF_TOP := TRIM_TOP
 
-static func _planks(style: Dictionary, r: Array, origin: Vector2, parent: Node3D) -> void:
+static func _planks(style: Dictionary, r: Array, origin: Vector2, parent: Node3D, notches: Array = []) -> void:
 	var spacing := float(style.spacing)
 	var joints := float(style.get("joints", 0.0))
 	var low := Vector2(float(r[0]), float(r[1])) / 100.0
@@ -215,12 +301,15 @@ static func _planks(style: Dictionary, r: Array, origin: Vector2, parent: Node3D
 	while x + spacing < high.x - 0.05:
 		var middle := x + spacing * 0.5
 		var dark := posmod(index, 2) == 1
-		if dark: Primitives.mesh_node(Primitives.cached_box(Vector3(spacing - 0.03, PLANK_TOP, depth - 0.10)), Primitives.shared_material(style.alt), Vector3(middle, PLANK_TOP * 0.5, middle_z), parent)
+		if dark:
+			for run: Array in _free_runs(low.y + 0.05, high.y - 0.05, middle, (spacing - 0.03) * 0.5, true, notches):
+				Primitives.mesh_node(Primitives.cached_box(Vector3(spacing - 0.03, PLANK_TOP, run[1] - run[0])), Primitives.shared_material(style.alt), Vector3(middle, PLANK_TOP * 0.5, (run[0] + run[1]) * 0.5), parent)
 		if joints > 0.0 and not dark:
 			var top := JOINT_TOP
 			var z := low.y + joints * (0.35 + 0.5 * float(posmod(index, 3)) / 2.0)
 			while z < high.y - 0.15:
-				Primitives.mesh_node(Primitives.cached_box(Vector3(spacing - 0.04, top, 0.012)), Primitives.shared_material(style.line), Vector3(middle, top * 0.5, z), parent)
+				if _free_runs(z - 0.006, z + 0.006, middle, (spacing - 0.04) * 0.5, true, notches).size() == 1:
+					Primitives.mesh_node(Primitives.cached_box(Vector3(spacing - 0.04, top, 0.012)), Primitives.shared_material(style.line), Vector3(middle, top * 0.5, z), parent)
 				z += joints
 		x += spacing
 		index += 1

@@ -19,11 +19,15 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## How long the ropes take to pull the deck taut, or to let it sag (s).
 const SECONDS := 0.9
 ## How deep the slack deck's middle hangs under its ends: this share of the
-## gap, at most SAG_MOST (m).
+## gap, at most SAG_MOST (m). The curve is level at both ends (a parabola eased level over the end FLAT of the gap), so
+## the deck leaves each bank flush with its walking surface and only sags between the banks.
 const SAG_SHARE := 0.4
 const SAG_MOST := 1.1
-## Every slack part hangs this much (m) under where it lies taut, so a deck that shuts level with
-## the water's surface sinks under it instead of z-fighting with it.
+## How much of the gap, at each end, the slack curve eases level over.
+const FLAT := 0.2
+## Every slack part between the banks hangs this much (m) under where it lies taut (eased in over
+## its first few centimetres of sag, so a part at a bank stays flush), so a deck that shuts level
+## with the water's surface sinks under it instead of z-fighting with it.
 const SLACK_DROP := 0.008
 ## A part this thin or thinner (m, a strip laid on a plank) stands off the plank THIN_LIFT (m) more
 ## while hung, as it tilts about its own middle.
@@ -130,12 +134,19 @@ func sag() -> float:
 	return slack() * (1.0 - Motion.ease("inout", _taut)) - bounce
 
 ## How far (m) the deck hangs at `along` (deck-local m along the crossing)
-## under a middle sag of `depth`, and its slope there (rise per metre).
+## under a middle sag of `depth`, and its slope there (rise per metre). Zero,
+## and level, at both ends and past them (the deck's parts laid on a bank).
 func drop_at(along: float, depth: float) -> Vector2:
 	var length := _high - _low
 	var share := clampf((along - _low) / length, 0.0, 1.0)
 	if share <= 0.0 or share >= 1.0: return Vector2.ZERO
-	return Vector2(4.0 * depth * share * (1.0 - share), -4.0 * depth * (1.0 - 2.0 * share) / length)
+	# A parabola, eased to level over the FLAT share of the gap at each end.
+	var edge := minf(share, 1.0 - share)
+	var ease_in := clampf(edge / FLAT, 0.0, 1.0)
+	var window := ease_in * ease_in * (3.0 - 2.0 * ease_in)
+	var bowl := 4.0 * edge * (1.0 - edge)
+	var rise := (4.0 - 8.0 * edge) * window + bowl * (6.0 * ease_in * (1.0 - ease_in) / FLAT if ease_in < 1.0 else 0.0)
+	return Vector2(depth * bowl * window, -depth * rise * (1.0 if share < 0.5 else -1.0) / length)
 
 ## Every part where the sag now puts it: as laid once taut, else dropped onto
 ## the curve and tilted to it, the long ones in their bent lengths.
@@ -224,7 +235,9 @@ func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, li
 		# never overlap and their end faces never z-fight.
 		var narrow := maxf(1.0 - squeeze * absf(sin(tilt)), 0.5)
 		turn = turn * Basis.from_scale(Vector3(narrow, 1.0, 1.0) if _across_x else Vector3(1.0, 1.0, narrow))
-	return Transform3D(Basis.IDENTITY, Vector3(0.0, lift - SLACK_DROP - hang.x, 0.0)) * Transform3D(turn, pivot - turn * pivot)
+	# A part on a bank (no drop) stays exactly as laid; one at the bank's edge eases into SLACK_DROP.
+	var settle := clampf(hang.x / (SLACK_DROP * 4.0), 0.0, 1.0)
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, (lift - SLACK_DROP) * settle - hang.x, 0.0)) * Transform3D(turn, pivot - turn * pivot)
 
 ## Finds the deck's parts (again, should one have been laid since), each put
 ## back as laid first.
