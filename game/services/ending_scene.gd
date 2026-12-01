@@ -172,6 +172,14 @@ static func check(data: Dictionary) -> String:
 		elif not prop.get("size") is Array or (prop.size as Array).size() != (3 if prop.shape == "box" else 2): return "prop %s has the wrong size" % id
 	for id: String in props:
 		if props[id].has("ride") and (not props.has(str(props[id].ride)) or str(props[id].ride) == id): return "prop %s rides on a prop that is not there" % id
+	# Every ride chain must end at a prop that rides nothing: prop_position follows the chain recursively.
+	for id: String in props:
+		var seen: Array = [id]
+		var up := str(props[id].get("ride", ""))
+		while not up.is_empty():
+			if up in seen: return "props ride each other in a loop"
+			seen.append(up)
+			up = str(props[up].get("ride", ""))
 	var hops: Variant = data.get("hops", [])
 	if not hops is Array: return "hops must be a list"
 	for row: Variant in hops:

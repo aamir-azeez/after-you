@@ -288,6 +288,11 @@ func _walk_ride(setup: Dictionary) -> void:
 	for bad: Dictionary in [{"do": "walk", "who": "carrier"}, {"do": "walk", "who": "carrier", "to": "there"}, {"do": "walk", "who": "carrier", "to": [0, 0, 0], "speed": 0.0}]:
 		_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [bad]}).is_empty(), "a bad walk is refused: %s" % [bad])
 	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "props": {"a": {"shape": "box", "size": [1, 1, 1], "ride": "gone"}}, "steps": [{"do": "wait", "time": 1.0}]}).is_empty(), "a rider needs the prop it rides on")
+	var two_loop := {"a": {"shape": "box", "size": [1, 1, 1], "ride": "b"}, "b": {"shape": "box", "size": [1, 1, 1], "ride": "a"}}
+	var three_loop := {"a": {"shape": "box", "size": [1, 1, 1], "ride": "b"}, "b": {"shape": "box", "size": [1, 1, 1], "ride": "c"}, "c": {"shape": "box", "size": [1, 1, 1], "ride": "a"}}
+	for loop: Dictionary in [two_loop, three_loop]:
+		var verdict := EndingScene.check({"cast": {"fallback": "p0"}, "props": loop, "steps": [{"do": "wait", "time": 1.0}]})
+		_check(verdict == "props ride each other in a loop", "props that ride each other in a loop are refused: %s" % verdict)
 
 ## Fog Marsh's pips, sampled every 20 ms from where the level leaves them (the
 ## goal on the north deck, as metres from the stamp desk), stand only on floor
