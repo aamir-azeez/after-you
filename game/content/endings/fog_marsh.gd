@@ -138,20 +138,19 @@ const DATA := {
 		{"do": "wait", "time": 1.1},
 		{"do": "camera", "frame": [[0.65, 1.3, 0.25], [1.7, 0.0, 0.25], [RX + 1.8, -0.3, -2.5], [RX - 1.9, -0.3, -5.0]], "margin": 0.8, "time": 1.4},
 		{"do": "wait", "time": 1.4},
-		# They take the pipsport: it hangs where it was held up, the carrier steps under it, bends, takes it in both hands and
-		# straightens up with it on its head. Then they set off over the gangway to the rocket, one after the other, hopping as they go.
+		# They take the pipsport: it hangs where it was held up, the carrier steps under it and dips, the pipsport drops to its head
+		# and rests on the carrier's carry point as it does in play, and the carrier comes back up with it. Then they set off over the
+		# gangway to the rocket, one after the other, hopping as they go.
 		{"do": "face", "who": "other", "toward": "carrier"},
 		{"do": "move", "who": "carrier", "to": [1.0, 0.0, 0.25], "time": 0.4},
 		{"do": "face", "who": "carrier", "toward": [1.17, 0.0, 0.25]},
 		{"do": "wait", "time": 0.4},
-		{"do": "pose", "who": "carrier", "wobble": {"amp": 0.4, "rate": 0.625, "for": 0.8}, "bob": {"amp": -0.14, "rate": 0.625, "for": 0.8}},
-		{"do": "prop", "id": "pipsport", "to": [1.3, 0.6, 0.75], "scale": 1.4, "time": 0.4},
-		{"do": "prop", "id": "mark", "scale": 1.4, "time": 0.4},
-		{"do": "wait", "time": 0.4},
-		{"do": "prop", "id": "pipsport", "to": [1.0, 1.06, 0.25], "scale": 1.0, "time": 0.4, "arc": 0.2},
-		{"do": "prop", "id": "mark", "scale": 0.7, "time": 0.4},
-		{"do": "wait", "time": 0.4},
+		{"do": "pose", "who": "carrier", "bob": {"amp": -0.12, "rate": 1.0, "for": 0.5}, "wobble": {"amp": 0.25, "rate": 1.0, "for": 0.5}},
+		{"do": "prop", "id": "pipsport", "to": [1.0, 0.94, 0.25], "scale": 1.0, "time": 0.25, "ease": "in"},
+		{"do": "prop", "id": "mark", "scale": 0.7, "time": 0.25, "ease": "in"},
+		{"do": "wait", "time": 0.25},
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
+		{"do": "wait", "time": 0.25},
 		{"do": "face", "who": "carrier", "toward": [3.1, 0.0, -2.8]},
 		{"do": "face", "who": "other", "toward": [3.1, 0.0, -2.8]},
 		{"do": "wait", "time": 0.1},

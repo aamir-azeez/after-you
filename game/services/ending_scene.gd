@@ -509,6 +509,15 @@ static func _shiver(prop: Dictionary, t: float) -> Vector3:
 	var phase := TAU * float(found.rate) * (t - float(found.at))
 	return Vector3(sin(phase), 0.0, cos(phase * 1.31)) * float(found.amp) * strength
 
+## Who prop `id` is carried by at `t` ({"role", "since"}, role "" when it moves on its own): the player holds it on that pip's real carry point.
+static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary:
+	var found: Variant = null
+	for segment: Dictionary in compiled.props[id].moves:
+		if float(segment.at) > t: break
+		found = segment
+	if found == null or not found.has("follow") or str(found.follow).is_empty(): return {"role": "", "since": 0.0}
+	return {"role": str(found.follow), "since": float(found.at)}
+
 ## Where prop `id` is by its own moves alone, a ride aside.
 static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
 	var prop: Dictionary = compiled.props[id]
@@ -575,8 +584,9 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			var end := t if index + 1 >= prop.spins.size() else minf(t, float(prop.spins[index + 1][0]))
 			spin += deg_to_rad(float(prop.spins[index][1])) * (end - begin)
 		var breathe := 1.0 + float(prop.flicker.x) * sin(TAU * float(prop.flicker.y) * t)
+		var carried := carried_by(compiled, id, t)
 		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin,
-			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe}
+			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe, "carried_by": carried.role, "carried_since": carried.since}
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text
 	return result

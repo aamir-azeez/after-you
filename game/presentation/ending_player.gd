@@ -92,6 +92,10 @@ var _badges: Array[Node3D] = []
 var _hidden_items: Array[Node3D] = []
 ## An item prop's meshes by prop id, faded through each mesh's transparency.
 var _item_meshes: Dictionary = {}
+## An item prop's kit piece by prop id (its radius and middle place it on a pip's carry point).
+var _pieces: Dictionary = {}
+## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
+const CARRY_SETTLE := 0.2
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
 ## its tap catcher and caption in `overlay` (a full-screen Control) when given.
@@ -297,6 +301,20 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 	# The world's frame is paused, so the space behind it moves on here, on the
 	# scene's clock and with the scene's camera (kit/space_backdrop.gd).
 	if _world.has_method("advance_backdrop"): _world.advance_backdrop(delta)
+	# An item a pip carries rests on that pip's real carry point, as in play (spirit_visual.gd carry_anchor_position), settling onto it from the scene's own path.
+	var carried: Dictionary = {}
+	for id: String in _pieces:
+		var holder_role := str(now.props[id].carried_by)
+		if holder_role.is_empty(): continue
+		var held: Dictionary = now.props[id]
+		var piece: RefCounted = _pieces[id]
+		var holder: Node3D = _world.actors[slots[holder_role]]
+		var factor: float = holder.hold_overhead(piece.radius)
+		var size: float = float(held.scale) * factor
+		var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
+		var settle := smoothstep(0.0, 1.0, clampf((t - float(held.carried_since)) / CARRY_SETTLE, 0.0, 1.0))
+		var placed: Vector3 = (held.position as Vector3).lerp(_local(holder) + holder.carry_anchor_position() - yaw * (piece.middle * size), settle)
+		carried[id] = {"position": placed, "scale": lerpf(float(held.scale), size, settle), "factor": lerpf(1.0, factor, settle), "yaw": holder.facing.rotation.y, "settle": settle, "was": held.position}
 	for id: String in _props:
 		var prop: Dictionary = now.props[id]
 		var node: Node3D = _props[id]
@@ -306,6 +324,16 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale)
+		if carried.has(id):
+			var hold: Dictionary = carried[id]
+			node.position = hold.position
+			node.scale = Vector3.ONE * float(hold.scale)
+			node.rotation.y = lerp_angle(node.rotation.y, float(hold.yaw), float(hold.settle))
+		elif carried.has(str(spec.get("ride", ""))):
+			# What rides a carried item (the print on the pipsport) keeps its place on it, as the item is drawn.
+			var base: Dictionary = carried[str(spec.ride)]
+			node.position = (base.position as Vector3) + ((prop.position as Vector3) - (base.was as Vector3)) * float(base.factor)
+			node.scale = Vector3.ONE * float(prop.scale) * float(base.factor)
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
 			Parts.glow(node as MeshInstance3D, Parts.LIGHT, clampf(float(prop.alpha), 0.0, 1.0))
@@ -404,6 +432,7 @@ func _build_item(id: String, spec: Dictionary) -> void:
 	var piece: RefCounted = CarriedItemKit.build(str(spec.style), Vector3.ZERO, _root, {"id": id})
 	var node: Node3D = piece.root
 	node.name = id
+	_pieces[id] = piece
 	node.set_meta("ending_prop", id)
 	# A scene's item moves through the air: no shadow stuck down under it.
 	ContactShadows.set_off(node, true)
