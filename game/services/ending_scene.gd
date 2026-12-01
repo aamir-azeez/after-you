@@ -80,7 +80,8 @@ extends RefCounted
 ##   loop:    {"to": a mark} when the clock reaches it, it goes back to that mark.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
-##    "scale": 1, "at", "rot", "alpha"}; it needs no "size".
+##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
+##   A "glow" lights the whole part in "glow_color" at that strength (a lantern, a lit ring).
 const SoundCues = preload("res://services/sound_cues.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")

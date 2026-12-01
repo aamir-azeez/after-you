@@ -408,12 +408,18 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	node.name = id
 	node.set_meta("ending_prop", id)
 	node.scale = Vector3.ONE * float(spec.get("scale", 1.0))
-	if _fades(id, spec):
+	var glows := float(spec.get("glow", 0.0)) > 0.0
+	if glows or _fades(id, spec):
 		var material := (node.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.remove_meta(Primitives.SHARED_META)
+		if glows:
+			material.emission_enabled = true
+			material.emission = Color(str(spec.get("glow_color", "ffffff")))
+			material.emission_energy_multiplier = float(spec.glow)
+		if _fades(id, spec):
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_materials[id] = material
 		node.material_override = material
-		_materials[id] = material
 	var turn: Array = spec.get("rot", [0, 0, 0])
 	node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	node.set_meta("yaw", node.rotation.y)

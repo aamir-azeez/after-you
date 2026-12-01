@@ -16,6 +16,8 @@ const ICONS := {
 }
 ## The gap between a button's icon (or pair tag) and its label.
 const ICON_GAP := 10
+## The white fill of the one primary action on a card.
+const PRIMARY_FILL := Color("eceddb")
 const DEFINITIONS := {
 	"record": {"label": "Record", "icon": "record", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_720AD17C8CC7},
 	"resume": {"label": "Resume", "icon": "play", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_B35F6908BD12},
@@ -45,23 +47,27 @@ const DEFINITIONS := {
 	"skip_wait": {"label": "Skip to end", "icon": "next", "primary": false, "hint": "Jump to the end of the memory."},
 }
 
-static func create(action_id: String, callback: Callable) -> Button:
+static func create(action_id: String, callback: Callable, primary: Variant = null) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size.y = 50
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.focus_mode = Control.FOCUS_ALL
-	apply(button, action_id)
+	apply(button, action_id, primary)
 	button.pressed.connect(callback)
 	return button
 
-static func apply(button: Button, action_id: String) -> void:
+## `primary` overrides the action's own look (null keeps it): a card has one
+## primary (white) action, so single_primary() draws the others quiet.
+static func apply(button: Button, action_id: String, primary: Variant = null) -> void:
 	assert(DEFINITIONS.has(action_id), "Unknown shared button action: " + action_id)
 	var definition: Dictionary = DEFINITIONS[action_id]
 	button.text = definition.label
 	button.icon = ICONS[definition.icon]
 	button.tooltip_text = definition.hint
 	button.set_meta("action_id", action_id)
+	var is_primary: bool = definition.primary if primary == null else bool(primary)
+	button.set_meta("primary", is_primary and action_id not in ["back", "leave_unsaved"])
 	button.add_theme_constant_override("h_separation", ICON_GAP)
 	button.add_theme_constant_override("icon_max_width", 22)
 	if action_id in ["back", "leave_unsaved"]:
@@ -72,21 +78,42 @@ static func apply(button: Button, action_id: String) -> void:
 		button.add_theme_color_override("icon_hover_pressed_color", ControlTheme.DANGER_INK)
 		button.add_theme_color_override("icon_disabled_color", Color("b8aaa5"))
 		return
-	var primary: bool = definition.primary
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var disabled := state == "disabled"
-		var fill := Color("3e5e55") if disabled else Color("eceddb") if primary else Color("254b45")
-		if state == "hover": fill = Color("ffffff") if primary else Color("325e54")
-		if state in ["pressed", "hover_pressed"]: fill = Color("a6d9c4") if primary else Color("386a5e")
-		var foreground := Color("9aaaa3") if disabled else ControlTheme.INK if primary else ControlTheme.CREAM
-		var style := ControlTheme.rounded(fill, 16, Color.TRANSPARENT if primary else Color("54766a"))
+		var fill := Color("3e5e55") if disabled else PRIMARY_FILL if is_primary else Color("254b45")
+		if state == "hover": fill = Color("ffffff") if is_primary else Color("325e54")
+		if state in ["pressed", "hover_pressed"]: fill = Color("a6d9c4") if is_primary else Color("386a5e")
+		var foreground := Color("9aaaa3") if disabled else ControlTheme.INK if is_primary else ControlTheme.CREAM
+		var style := ControlTheme.rounded(fill, 16, Color.TRANSPARENT if is_primary else Color("54766a"))
 		style.content_margin_left = 16
 		style.content_margin_right = 16
 		button.add_theme_stylebox_override(state, style)
 		button.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", foreground)
 		button.add_theme_color_override("icon_" + state + "_color", foreground)
-	button.add_theme_color_override("font_focus_color", ControlTheme.INK if primary else ControlTheme.CREAM)
-	button.add_theme_color_override("icon_focus_color", ControlTheme.INK if primary else ControlTheme.CREAM)
+	button.add_theme_color_override("font_focus_color", ControlTheme.INK if is_primary else ControlTheme.CREAM)
+	button.add_theme_color_override("icon_focus_color", ControlTheme.INK if is_primary else ControlTheme.CREAM)
 	button.add_theme_stylebox_override("focus", ControlTheme.rounded(Color.TRANSPARENT, 16, Color("a6d9c4")))
 	# Icon and label read as one centred group; icon-only actions stay centred.
 	ControlTheme.center_icon_label(button, 16.0)
+
+## Every card has exactly one primary (white) action: the one the player most
+## likely wants, which is the first one on the card (cards list the likeliest
+## first: continue, then the other ways to play, then look-back, and any
+## destructive action last). Later primaries are drawn as ordinary actions.
+## Buttons carry "primary" meta (apply, ChapterControls.button); hidden ones
+## do not count.
+static func single_primary(root: Node) -> void:
+	var lead: Button = null
+	for node: Node in root.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button == null or not button.visible or not bool(button.get_meta("primary", false)): continue
+		if lead == null:
+			lead = button
+			continue
+		demote(button)
+
+## A button as an ordinary (not primary) action.
+static func demote(button: Button) -> void:
+	if button.get_meta("action_id", "") != "": apply(button, str(button.get_meta("action_id")), false)
+	else: ControlTheme.secondary(button)
+	button.set_meta("primary", false)

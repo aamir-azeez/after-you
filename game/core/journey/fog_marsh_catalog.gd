@@ -107,7 +107,7 @@ static func _catch() -> Dictionary:
 		{"block": "hold_door", "pad": _thing("plank-board", [5725, -210], "dock", 0), "routes": ["plank"]},
 		{"block": "relay_lever", "lever": _thing("stair-lever", [5440, -560], "dock", 0), "routes": ["stair"]},
 		{"block": "relay_lever", "lever": _thing("boards-lever", [7910, -280], "landing", 0), "routes": ["north-boards"]},
-		{"block": "pad", "id": "water-gate", "at": [9010, 560], "surface": "reeds", "owner": "p0", "height": 0, "style": "board"},
+		{"block": "pad", "id": "water-gate", "at": [9010, 560], "surface": "reeds", "owner": "p0", "height": 0, "style": "gate_board"},
 		{"block": "fog_lantern", "lever": _thing("north-lantern", [6990, -336], "north", 0), "floods": {"swirl-stones": {}}, "drains": {"bend-boards": {}}},
 		_goal("catch-goal", [6750, -490], "north", 0, {"all": [{"lever_id": "north-lantern"}, {"item_id": "pipsport", "carried": true}]})]
 	return stage
