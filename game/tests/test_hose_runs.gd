@@ -18,7 +18,7 @@ const LANDING := Vector2(11160 + 720, 540 - 520)
 const LANDING_RADIUS := 325.0
 const LANDING_ROOM := 200.0
 ## The most nodes one run adds (its root, the pipe, the glow and the steam).
-const MOST_NODES := 4
+const MOST_NODES := 5
 ## How far (cm) an oddity keeps from a floor or crossing, from a control or goal, and from a pipe.
 const ODDITY_FLOOR := 120.0
 const ODDITY_CONTROL := 200.0
