@@ -294,9 +294,12 @@ func _walk_ride(setup: Dictionary) -> void:
 func _marsh_paths() -> void:
 	var data := _data("fog_marsh")
 	var rocket: Vector3 = Vector3(data.props.rocket.at[0], data.props.rocket.at[1], data.props.rocket.at[2])
-	var floor_rects := [Rect2(-1.1, -11.7, 4.5, 5.6), Rect2(0.64, -6.1, 0.96, 2.8), Rect2(-1.1, -3.3, 4.5, 4.2), Rect2(3.0, -3.1, 1.0, 1.0),
-		Rect2(rocket.x - 3.4, rocket.z - 3.4, 6.8, 6.8)]
-	_check(rocket.x - 3.4 - 3.4 >= 0.3, "the rocket's landing stands clear of the office: %.2f m of water between" % (rocket.x - 3.4 - 3.4))
+	var size := float(data.props.pad.scale)
+	var half := 4.2 * size
+	var floor_rects := [Rect2(-1.1, -11.7, 4.5, 5.6), Rect2(0.64, -6.1, 0.96, 2.8), Rect2(-1.1, -3.3, 4.5, 4.2), Rect2(3.1, -3.3, 1.2, 0.9),
+		Rect2(rocket.x - half, rocket.z - half, half * 2.0, half * 2.0)]
+	_check(rocket.x - half - 3.4 >= 0.3, "the rocket's landing stands clear of the office: %.2f m of water between" % (rocket.x - half - 3.4))
+	var hull := 1.26 * size + 0.3 - 0.02
 	var compiled := EndingScene.compile(data, {"carrier": Vector3(-0.4, 0, -9.7), "other": Vector3(0.05, 0, -9.25), "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0})
 	var off_floor := 0
 	var inside := 0
@@ -313,7 +316,7 @@ func _marsh_paths() -> void:
 			if not on_floor:
 				off_floor += 1
 				worst = "%s at %.2f s (%.2f, %.2f)" % [role, t, at.x, at.z]
-			if flat.length() < 0.6 or flat.distance_to(Vector2(rocket.x, rocket.z)) < 1.56 - 0.001: 
+			if flat.length() < 0.6 or flat.distance_to(Vector2(rocket.x, rocket.z)) < hull: 
 				inside += 1
 				worst = "%s at %.2f s (%.2f, %.2f) in a keep-out" % [role, t, at.x, at.z]
 		t += 0.02

@@ -426,8 +426,8 @@ static func _soft_texture() -> GradientTexture2D:
 		_soft.fill = GradientTexture2D.FILL_RADIAL
 		_soft.fill_from = Vector2(0.5, 0.5)
 		_soft.fill_to = Vector2(1.0, 0.5)
-		_soft.width = 128
-		_soft.height = 128
+		_soft.width = 256
+		_soft.height = 256
 	return _soft
 
 ## A cloud prop (EndingScene: shape "cloud"): `count` soft puffs of the prop's
