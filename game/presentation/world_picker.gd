@@ -35,7 +35,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FLORA := "flora"
 const SPACE := "space"
 ## The one place a world's display name lives: the cover, the chips and the page title read it.
-const TITLES := {"flora": "Flora & Fauna", "space": "Space"}
+const TITLES := {"flora": "Earth", "space": "Space"}
 const PAGE := Color("0b2224")
 const RULE := Color("1f4744")
 const MINT := Color("a6d9c4")
