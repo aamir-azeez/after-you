@@ -141,6 +141,9 @@ const CUES := {
 	# and full, and a stamp's thunk on a desk, the bolt low and dull.
 	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-6.0, -6.0), "db": -1.0, "fixed": true},
 	"ending_stamp": {"clip": BOLT, "range": Vector2(-5.0, -5.0), "db": -2.0, "fixed": true},
+	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
+	"rope_creak": {"clip": WINCH, "range": Vector2(5.0, 5.0), "db": -8.0, "fixed": true},
+	"rope_twang": {"clip": BOLT, "range": Vector2(6.0, 6.0), "db": -4.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/

@@ -19,6 +19,12 @@ const DOZE := &"doze"
 ## body perches on the seat's top over its middle, the feet hang in front of
 ## it, and the resting breath, leaf sway and glance go on.
 const SIT := &"sit"
+## Getting ready to jump (an ending's one tap): crouched low with the weight
+## forward, eyes wide, a small springy bob.
+const READY := &"ready"
+## Sorry to see something go: the head low, the leaf drooping, the body sagging
+## forward, a slow sigh of a breath, eyes open (the Sad face goes with it).
+const SLUMP := &"slump"
 
 ## Breath: torso swells a little, head rides it.
 const BREATH_RATE := 1.75
@@ -63,6 +69,20 @@ const WAKE_LEAF := 0.45
 ## the seat's edge the feet hang (metres).
 const SIT_SINK := 0.03
 const SIT_FEET := 0.06
+## Ready: the squash and lean of the crouch, the bob's rate (rad/s) and size.
+const READY_SQUASH := Vector3(1.12,0.72,1.12)
+const READY_DROP := 0.06
+const READY_LEAN := 0.4
+const READY_BOB_RATE := 7.0
+const READY_BOB := 0.045
+const READY_EYES := 0.3
+## Slump: how low the head sinks, the leaf's droop (within DOZE_LEAF_DROOP, so
+## hats fit), the sag and forward lean, the sigh's rate.
+const SLUMP_HEAD := 0.05
+const SLUMP_LEAF := 0.3
+const SLUMP_DROP := 0.04
+const SLUMP_LEAN := 0.2
+const SLUMP_RATE := 0.9
 
 ## Offsets from the built pose. Every field at its cleared value means the
 ## pose adds nothing.
@@ -148,7 +168,7 @@ class Frame:
 
 ## Whether `pose` has a sampler here.
 static func has_pose(pose: StringName) -> bool:
-	return pose == REST or pose == DOZE or pose == SIT
+	return pose == REST or pose == DOZE or pose == SIT or pose == READY or pose == SLUMP
 
 ## Fills `out` for `pose` at spirit time t. `still` (Reduce motion): the
 ## pose's still frame, which for rest is nothing. `context` carries pose
@@ -159,6 +179,8 @@ static func sample(pose: StringName, t: float, phase: float, still: bool, contex
 		REST: _rest(t, phase, still, out)
 		DOZE: _doze(t, phase, still, context, out)
 		SIT: _sit(t, phase, still, context, out)
+		READY: _ready(t, phase, still, out)
+		SLUMP: _slump(t, phase, still, out)
 
 static func _rest(t: float, phase: float, still: bool, out: Frame) -> void:
 	if still: return
@@ -206,6 +228,26 @@ static func _doze(t: float, phase: float, still: bool, context: Dictionary, out:
 		out.body_lean = Vector3(lean.y, 0.0, -lean.x)
 	else:
 		out.body_lean = Vector3(DOZE_NOD + DOZE_NOD_SWAY * b, 0.0, 0.0)
+
+## Crouched to spring. Reduce motion keeps the crouch and drops the bob.
+static func _ready(t: float, phase: float, still: bool, out: Frame) -> void:
+	var bob := 0.0 if still else sin(t * READY_BOB_RATE + phase)
+	out.torso_scale = READY_SQUASH + Vector3(-0.3, 1.0, -0.3) * READY_BOB * bob
+	out.body_drop = READY_DROP - READY_BOB * 0.5 * bob
+	out.body_lean = Vector3(READY_LEAN, 0.0, 0.0)
+	out.eyes_wide = READY_EYES
+	out.head_lift = -0.01
+	out.sprout_roll = 0.0 if still else -0.12 * bob
+
+## Drooped and sorry. Reduce motion keeps the posture and drops the sigh.
+static func _slump(t: float, phase: float, still: bool, out: Frame) -> void:
+	var b := 0.0 if still else sin(t * SLUMP_RATE + phase * 1.3)
+	out.torso_scale = Vector3(1.03, 0.96, 1.03) + Vector3(0.012, 0.025, 0.012) * b
+	out.head_lift = -SLUMP_HEAD + 0.008 * b
+	out.sprout_roll = SLUMP_LEAF
+	out.body_drop = SLUMP_DROP
+	out.body_lean = Vector3(SLUMP_LEAN, 0.0, 0.0)
+	out.look = Vector2(0.0, -0.25)
 
 ## Perched on a seat. context "seat": the seat's top centre in the facing
 ## pivot's space; "seat_radius": its radius (metres). Reduce motion keeps the
