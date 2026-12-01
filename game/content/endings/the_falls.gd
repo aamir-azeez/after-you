@@ -62,7 +62,7 @@ const DATA := {
 		"rock_n": {"shape": "model", "model": MODEL, "part": "falls_rock_big_a", "colors": ROCK, "scale": 1.0, "rot": [0.8, 0, -0.6], "at": [-4.8, 0.010, 4.40]},
 		"rock_s1": {"shape": "model", "model": MODEL, "part": "falls_rock_small_d", "colors": ROCK, "scale": 0.82, "rot": [1.0, 95, 1.8], "at": [-4.75, 0.039, 5.45]},
 		"rock_s2": {"shape": "model", "model": MODEL, "part": "falls_rock_small_a", "colors": ROCK, "scale": 0.72, "rot": [-1.6, 250, 0.9], "at": [-3.75, 0.055, 5.75]},
-		"rock_s3": {"shape": "model", "model": MODEL, "part": "falls_rock_small_c", "colors": ROCK, "scale": 0.88, "rot": [1.3, 20, -1.4], "at": [-2.75, 0.029, 5.75]},
+		"rock_s3": {"shape": "model", "model": MODEL, "part": "falls_rock_small_e", "colors": ROCK, "scale": 0.88, "rot": [1.3, 20, -1.4], "at": [-2.75, 0.029, 5.75]},
 		"rock_f": {"shape": "model", "model": MODEL, "part": "falls_rock_big_c", "colors": ROCK, "scale": 1.1, "rot": [-0.7, 130, 1.0], "at": [-1.65, -0.006, 5.80]},
 		"rock_post": {"shape": "model", "model": MODEL, "part": "falls_rock_big_b", "colors": ROCK, "scale": 0.92, "rot": [0.9, 210, 0.7], "at": [-0.75, 0.023, 4.95]},
 		"foam_c0": {"shape": "cylinder", "size": [0.32, 0.01], "color": "ffffff", "at": [-6.7, 0.012, 4.60], "alpha": 0.3},
@@ -192,7 +192,7 @@ const DATA := {
 		{"do": "mark", "id": "ready"},
 		{"do": "hold", "id": "jump", "window": 4.0, "miss": "miss"},
 		# A tap: the spring and a real hop onto the raft, pipsport held overhead.
-		{"do": "camera", "who": "carrier", "track": true, "size": 4.6, "time": 0.9},
+		{"do": "camera", "at": [-2.5, 0.9, 4.8], "size": 3.6, "time": 0.9},
 		{"do": "pose", "who": "carrier", "face": "yay", "for": 1.2, "rest": "rest", "hop": 0.75},
 		{"do": "move", "who": "carrier", "to": DECK, "time": 0.75, "arc": 0.6, "carried": true, "ease": "linear"},
 		{"do": "prop", "id": "seat", "alpha": 0.0, "time": 0.3},
