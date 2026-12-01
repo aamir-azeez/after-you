@@ -74,6 +74,9 @@ var _holder: Node3D
 var _trips: Array[Dictionary] = []
 var _last: Dictionary = {}
 var _style := DEFAULT_STYLE
+## The stage plan waiting to be laid (prepare): the pipes are laid at the first
+## look, after the world has drawn everything else of the stage.
+var _view: Dictionary = {}
 var reduced_motion := false
 
 func _init(world: Node3D = null) -> void:
@@ -90,6 +93,7 @@ func clear() -> void:
 	_skipped.clear()
 	_trips.clear()
 	_last.clear()
+	_view = {}
 	_holder = null
 
 ## The nodes this kit drew (the static fold leaves them whole).
@@ -99,15 +103,18 @@ func made() -> Array[Node]:
 ## The pipes laid this stage: {control, gate, pts (the centre line), under
 ## (1 where the pipe runs under a deck), length, group, kind, radius, walls}.
 func links() -> Array[Dictionary]:
+	_ensure_built()
 	return _links
 
 ## The pairs no pipe could be laid for: {control, gate, reason}.
 func skipped() -> Array[Dictionary]:
+	_ensure_built()
 	return _skipped
 
 ## What the pipes lie on the floor over: {rect, y, what}, which marks and
 ## tags keep off (a pipe's floor runs).
 func keep_clear() -> Array:
+	_ensure_built()
 	var found: Array = []
 	for link: Dictionary in _links:
 		var pts: PackedVector3Array = link.pts
@@ -130,6 +137,19 @@ static func _lies_on_floor(link: Dictionary, at: Vector3) -> bool:
 	return false
 
 # --- Building ---------------------------------------------------------------
+
+## A new stage whose pipes are laid at the first look (present, links,
+## skipped or keep_clear), when the world has drawn all it will: props, items
+## and landings count as ground a pipe keeps off.
+func prepare(view: Dictionary) -> void:
+	clear()
+	_view = view
+
+func _ensure_built() -> void:
+	if _view.is_empty(): return
+	var view := _view
+	_view = {}
+	build(view)
 
 ## Lays a pipe for every pair of `view` (the stage's plan) and bakes them.
 func build(view: Dictionary) -> void:
@@ -571,6 +591,7 @@ static func _state_of(link: Dictionary, state: Dictionary) -> String:
 ## Starts a bead down a pipe whose control changed since the last snapshot.
 ## The first snapshot only notes where every control stands.
 func present(state: Dictionary) -> void:
+	_ensure_built()
 	if _links.is_empty(): return
 	for index in range(_links.size()):
 		var link: Dictionary = _links[index]

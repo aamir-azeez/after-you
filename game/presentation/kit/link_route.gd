@@ -227,17 +227,24 @@ func _on_wall(p: Vector2, y: float) -> bool:
 		if Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(r + 0.03).has_point(p): return true
 	return false
 
-## How high a wall standing at the floor's edge there rises: the height the
-## pipe must go over it at (the floor's own top when none rises).
-func lift_at(k: int, edge: Vector2, n: Vector2) -> float:
-	var top: float = float(floors[k].y) + ROOF + r
+## What a wall standing at the floor's edge there asks of the pipe: {top, in}:
+## the height it goes over at (the floor's own top when no wall rises) and how
+## far inside the edge it comes down to the floor (clear of the wall's inner
+## face, walls often stand inside the edge).
+func lift_at(k: int, edge: Vector2, n: Vector2) -> Dictionary:
 	var y: float = floors[k].y
-	for step in range(3):
-		var p := edge + n * (0.02 + 0.05 * float(step))
+	var top: float = y + ROOF + r
+	var inward := r + 0.06
+	var s := -0.3
+	while s <= column_out() + r + 0.04:
+		var p := edge + n * s
 		for box: AABB in _at(_wall_grid, p):
 			if box.end.y < y + 0.01 or box.position.y > y + 3.0: continue
-			if Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(r + 0.02).has_point(p): top = maxf(top, box.end.y + r + 0.03)
-	return top
+			if Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(r + 0.02).has_point(p):
+				top = maxf(top, box.end.y + r + 0.03)
+				if s < 0.0: inward = maxf(inward, 0.03 - s)
+		s += 0.03
+	return {"top": top, "in": inward}
 
 ## The ways between floors and water: for every outer edge of every floor,
 ## every half cell along it, the floor cell just inside and the water cell
@@ -273,7 +280,8 @@ func _find_portals() -> void:
 							wet_id = candidate
 							break
 					if floor_id < 0 or wet_id < 0 or not column_ok(k, edge, n): continue
-					var way := {"edge": edge, "n": n, "k": k, "lift": lift_at(k, edge, n)}
+					var lift := lift_at(k, edge, n)
+					var way := {"edge": edge, "n": n, "k": k, "lift": lift.top, "in": lift.in}
 					for pair: Array in [[floor_id, wet_id], [wet_id, floor_id]]:
 						if not _portals.has(pair[0]): _portals[pair[0]] = {}
 						if not (_portals[pair[0]] as Dictionary).has(pair[1]): _portals[pair[0]][pair[1]] = way
@@ -449,7 +457,7 @@ func _build(start: Vector3, chain: Array) -> Dictionary:
 		if way.is_empty():
 			stats["why"] = "no portal in run %d of %d" % [index, runs.size()]
 			return {}
-		ways.append({"k": k, "down": down, "edge": way.edge, "n": way.n, "column": (way.edge as Vector2) + (way.n as Vector2) * column_out(), "top": float(way.lift), "bottom": 0.0})
+		ways.append({"k": k, "down": down, "edge": way.edge, "n": way.n, "column": (way.edge as Vector2) + (way.n as Vector2) * column_out(), "top": float(way.lift), "in": float(way["in"]), "bottom": 0.0})
 	var line := PackedVector3Array()
 	for index in range(runs.size()):
 		var run: Dictionary = runs[index]
@@ -459,7 +467,7 @@ func _build(start: Vector3, chain: Array) -> Dictionary:
 		if layer < floors.size():
 			var y: float = float(floors[layer].y) + ROOF + r
 			if not before.is_empty():
-				var inside: Vector2 = (before.edge as Vector2) - (before.n as Vector2) * (r + 0.06)
+				var inside: Vector2 = (before.edge as Vector2) - (before.n as Vector2) * float(before["in"])
 				line.append(Vector3(before.column.x, before.top, before.column.y))
 				if float(before.top) > y + 0.001:
 					line.append(Vector3(inside.x, before.top, inside.y))
@@ -467,7 +475,7 @@ func _build(start: Vector3, chain: Array) -> Dictionary:
 				else: line.append(Vector3(before.edge.x, y, before.edge.y))
 			for p: Vector2 in run.pts: line.append(Vector3(p.x, y, p.y))
 			if not after.is_empty():
-				var inside2: Vector2 = (after.edge as Vector2) - (after.n as Vector2) * (r + 0.06)
+				var inside2: Vector2 = (after.edge as Vector2) - (after.n as Vector2) * float(after["in"])
 				if float(after.top) > y + 0.001:
 					line.append(Vector3(inside2.x, y, inside2.y))
 					line.append(Vector3(inside2.x, after.top, inside2.y))
