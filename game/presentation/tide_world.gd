@@ -91,8 +91,6 @@ var _history_tide := ""
 ## the water selector its gate names].
 var _ramps: Dictionary = {}
 var _ramp_on: Dictionary = {}
-## Each control, lever and pad of the chapter by id -> its owner slot.
-var _owners: Dictionary = {}
 ## How far a kept crossing's pennant stands over the highest water over it.
 const MAST_CLEARANCE := 0.25
 ## View-plane boxes of bubbles already placed this frame by _clear_scenery: the
@@ -143,7 +141,6 @@ func _forget_stage() -> void:
 	_history_tide = ""
 	_ramps.clear()
 	_ramp_on.clear()
-	_owners = _mechanism_owners()
 	_bubbles_placed = false
 
 func _terrain_name() -> String:
@@ -178,14 +175,6 @@ func _stepping_stones() -> Array:
 	for id: String in decks:
 		if str(decks[id]) == "stones" and id not in found: found.append(id)
 	found.sort()
-	return found
-
-## Every control, lever and pad of every stage: id -> its owner slot.
-func _mechanism_owners() -> Dictionary:
-	var found := {}
-	for stage: Dictionary in chapter_definition.get("stages", []):
-		for entity: Dictionary in stage.get("controls", []) + stage.get("levers", []) + stage.get("pressure_pads", []):
-			found[str(entity.id)] = str(entity.get("owner_slot", ""))
 	return found
 
 # --- Floors: the water world's walled decks, in Tide's ground and walls ---
@@ -484,7 +473,6 @@ func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D
 # --- Gate links: tide gauges, crests and the catwalks' slack marks ---
 
 func _build_gate_links(view: Dictionary) -> void:
-	var entities: Array = view.get("controls", []) + view.get("levers", []) + view.get("pressure_pads", [])
 	# The tide's own wheel shows on every crossing's gauge, never as a pair tag.
 	pair_tags.skip("tide")
 	for gate: Dictionary in view.get("gates", []):
@@ -512,21 +500,6 @@ func _build_gate_links(view: Dictionary) -> void:
 				_build_dry_mark(route)
 			pair_tags.skip("", str(route.id))
 			continue
-		var others: Array = references.filter(func(id: String) -> bool: return id != "tide")
-		var end := _route_anchor(route)
-		for index in range(others.size()):
-			var id: String = others[index]
-			var entity: Dictionary = {}
-			for item: Dictionary in entities:
-				if item.id == id: entity = item
-			if entity.is_empty(): continue
-			var start := _at(entity) + Vector3(0, 0.025, 0)
-			var spot := end + Vector3(0, 0, (float(index) - float(others.size() - 1) * 0.5) * 0.26)
-			var color := _route_color(id)
-			if _shares_floor(start, spot):
-				var elbow := Vector3(spot.x, start.y, start.z)
-				if start.distance_to(elbow) > 0.01: _floor_cable(start, elbow, 0.016, color.darkened(0.25))
-				if elbow.distance_to(spot) > 0.01: _floor_cable(elbow, spot, 0.016, color.darkened(0.25))
 		# The sea gate out waits on the key from the mill: a large key sign over
 		# the gate, facing the chamber and the gate in.
 		if str(route.id) == "sea-gate-out" and "sea-key" in references: _key_sign(route)
@@ -608,9 +581,6 @@ func _deck_edge_strips() -> Array:
 			var at := centre + (Vector2(0, side * (depth / 2.0 - 0.025)) if across_x else Vector2(side * (width / 2.0 - 0.025), 0))
 			found.append({"rect": Rect2(at - half, half * 2.0), "y": float(route.get("height_cm", 0)) / 100.0, "what": "the edge of " + str(route.id)})
 	return found
-
-func _route_color(id: String) -> Color:
-	return GOLD if _owners.get(id, "") == "p0" else TEAL
 
 func _carries_pad(view: Dictionary, surface_id: String) -> bool:
 	for pad: Dictionary in view.get("pressure_pads", []):

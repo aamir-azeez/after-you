@@ -505,40 +505,23 @@ func _find_spirits() -> void:
 		_spirit_feet[_spirit_count] = at
 		_spirit_count += 1
 
+## Notes which crossings a control's link serves, so no pulley hangs over one
+## (_hangs_pulley): a control on the same floor as its crossing's west end.
+## The links themselves are the stage's pipes (kit/control_links.gd).
 func _build_gate_links(view: Dictionary) -> void:
-	# Only draw a cable where a mechanism and its route share a real floor;
-	# every pair also wears its pair tags (pair_tags), never a path over void.
 	for gate: Dictionary in view.get("gates",[]):
 		var route: Dictionary = {}
 		for candidate: Dictionary in view.bridges+view.get("stairs",[]):
 			if candidate.id == gate.route_id: route = candidate
 		if route.is_empty(): continue
 		var references := PairTags.predicate_references(gate.get("when",{}))
-		var r: Array = route.rect_cm
-		# At the crossing's west end (its near end mark for a crossing that runs west
-		# to east; kit/owner_mark.gd route_ends_of), owned or not.
-		var end := OwnerMark.route_end_points(r)[0]+Vector3(0,float(route.get("from_height_cm",0))/100.0+OwnerMark.ROUTE_LIFT,0)
+		var end := OwnerMark.route_end_points(route.rect_cm)[0]+Vector3(0,float(route.get("from_height_cm",0))/100.0+OwnerMark.ROUTE_LIFT,0)
 		for id: String in references:
 			var entity: Dictionary = {}
 			for item: Dictionary in view.get("controls",[])+view.get("levers",[])+view.get("pressure_pads",[])+view.optics.receivers:
 				if item.id == id: entity = item
 			if entity.is_empty(): continue
-			var start := point(entity.position_cm)+Vector3(0,_control_base_height(entity)+0.025,0)
-			var color := _route_color(id)
-			if _shares_floor(start,end):
-				var elbow := Vector3(end.x,start.y,start.z)
-				var last := elbow if elbow.distance_to(end)>0.01 else start
-				# An owned route's end has its ownership mark at the cable's
-				# height: the cable stops at the mark's edge, never under it.
-				var stop := end
-				if not str(route.get("owner_slot","")).is_empty(): stop = end-(end-last).normalized()*clampf(last.distance_to(end)-0.01,0.0,OwnerMark.REACH+0.01)
-				if elbow.distance_to(end)<=0.01: elbow = stop
-				if start.distance_to(elbow)>0.01: _bar_between(start,elbow,0.016,color.darkened(0.25),terrain)
-				if elbow.distance_to(stop)>0.01: _bar_between(elbow,stop,0.016,color.darkened(0.25),terrain)
-				_cabled[str(route.id)] = true
-
-func _route_color(id: String) -> Color:
-	return GOLD if id in ["path-selector","high-light","crossing-light","near-window"] else TEAL
+			if _shares_floor(point(entity.position_cm)+Vector3(0,_control_base_height(entity)+0.025,0),end): _cabled[str(route.id)] = true
 
 func _shares_floor(a: Vector3, b: Vector3) -> bool:
 	if absf(a.y-b.y)>0.05: return false

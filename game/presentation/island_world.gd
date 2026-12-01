@@ -49,6 +49,7 @@ const BigChange = preload("res://presentation/kit/big_change.gd")
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 ## The lettered tiles that tie a control to the gates it works.
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
+const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const FIREFLY := Color("ffe9a8")
 ## This chapter's scenery data (content/dressing); empty keeps the plain world.
 var dressing: Dictionary = {}
@@ -1099,6 +1100,7 @@ func _static_keep() -> Array:
 	# A goal's parts that light, press or swing stay whole.
 	for piece: RefCounted in goal_pieces.values(): keep += piece.moving_parts()
 	if not _marks_fold(): keep += owner_marks.made() + pair_tags.made()
+	keep += control_links.made()
 	return keep
 
 ## Whether the stage's ownership marks and pair tags fold with the scenery:
@@ -1211,6 +1213,7 @@ func _process(delta: float) -> void:
 	for piece: RefCounted in goal_pieces.values():
 		if piece.moving(): piece.advance(delta)
 	if route_barriers.moving(): route_barriers.advance(delta)
+	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
 	advance_backdrop(delta)
@@ -1612,7 +1615,7 @@ func _barrier_style() -> String:
 ## kit/floor_spots.gd): the route barriers by default. A world that adds its
 ## own appends to this.
 func _pair_keep_clear() -> Array:
-	return route_barriers.discs()
+	return route_barriers.discs() + control_links.keep_clear()
 
 ## The floor point a pair tag's control stands on (kit/pair_tags.gd).
 func _pair_control_anchor(entity: Dictionary) -> Vector3:
@@ -1623,11 +1626,15 @@ func _pair_control_anchor(entity: Dictionary) -> Vector3:
 ## them here, beside its route barriers.
 var owner_marks := OwnerMark.new(self)
 var pair_tags := PairTags.new(self)
+## The shown stage's control links (kit/control_links.gd): a pipe from every
+## control to what it moves, laid over the stage's surfaces.
+var control_links := ControlLinks.new(self)
 
 ## Takes down the shown stage's barriers, marks and tags (another is coming).
 func _clear_stage_marks() -> void:
 	owner_marks.clear()
 	pair_tags.clear()
+	control_links.clear()
 	route_barriers.clear()
 
 ## Puts up the shown stage's route barriers, ownership marks and pair tags
@@ -1640,6 +1647,7 @@ func _build_stage_marks(view: Dictionary, tag_view: Dictionary = {}) -> void:
 	route_barriers.build(view)
 	_build_barrier_extras()
 	var tagged := view if tag_view.is_empty() else tag_view
+	control_links.build(tagged)
 	owner_marks.build(tagged)
 	pair_tags.prepare(tagged)
 
@@ -1653,6 +1661,8 @@ func _build_barrier_extras() -> void:
 func _present_stage_marks(state: Dictionary) -> void:
 	var shared := _marks_state(state)
 	pair_tags.present(shared)
+	control_links.reduced_motion = reduced_motion
+	control_links.present(shared)
 	_present_barriers(shared)
 
 ## The snapshot in the terms the barriers and tags read: "bridges" (route id

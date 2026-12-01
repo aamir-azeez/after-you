@@ -573,51 +573,24 @@ func _build_lever(lever: Dictionary) -> void:
 	_physical_levers[lever.id] = piece.anchor
 	mark_sound("control:%s" % lever.id, piece.anchor)
 
-## Gate links: cables this wide, their centres this high.
-const LINK_WIDTH := 0.025
-const LINK_LIFT := 0.03
-
+## Notes which crossings a control's link serves, so no pulley hangs over one
+## (_hangs_pulley). The links themselves are the stage's pipes
+## (kit/control_links.gd); a theme with "cables": "floor" notes only a crossing
+## whose control stands on the same floor as its near end.
 func _build_gate_links(view: Dictionary) -> void:
-	if str(dressing.get("cables", "")) == "floor":
-		_build_floor_links(view)
-		return
+	var on_floor := str(dressing.get("cables", "")) == "floor"
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
 		for candidate: Dictionary in view.bridges + view.get("stairs", []):
 			if candidate.id == gate.route_id: route = candidate
 		if route.is_empty(): continue
 		var rect: Array = route.rect_cm
-		var end := point([rect[0], (rect[1] + rect[3]) * 0.5]) + Vector3(0, float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0 + 0.03, 0)
+		var height := float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0
+		var end := (OwnerMark.route_ends_of(route, chapter_definition.get("islands", []))[0] if on_floor else point([rect[0], (rect[1] + rect[3]) * 0.5])) + Vector3(0, height + LINK_LIFT, 0)
 		for mechanism: Dictionary in view.get("pressure_pads", []) + view.get("ball_pads", []) + view.get("levers", []):
 			if str(mechanism.id) not in PairTags.references(gate): continue
-			var link_color := _gate_link_color(mechanism)
-			var start := _at(mechanism) + Vector3(0, 0.03, 0)
-			var elbow := Vector3(end.x - 0.18, start.y, start.z)
-			if start.distance_to(elbow) > 0.01: _floor_cable(start, elbow, 0.025, link_color)
-			if elbow.distance_to(end) > 0.01: _floor_cable(elbow, end, 0.025, link_color)
-			_cabled[str(route.id)] = true
-
-## Gate links that never cross the void: a cable runs along a floor the
-## mechanism and its route share; otherwise matching tags mark both ends.
-func _build_floor_links(view: Dictionary) -> void:
-	for gate: Dictionary in view.get("gates", []):
-		var route: Dictionary = {}
-		for candidate: Dictionary in view.bridges + view.get("stairs", []):
-			if candidate.id == gate.route_id: route = candidate
-		if route.is_empty(): continue
-		var rect: Array = route.rect_cm
-		# The cable ends on the crossing's near end mark.
-		var end := OwnerMark.route_ends_of(route, chapter_definition.get("islands", []))[0] + Vector3(0, float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0 + LINK_LIFT, 0)
-		for mechanism: Dictionary in view.get("pressure_pads", []) + view.get("ball_pads", []) + view.get("levers", []):
-			if str(mechanism.id) not in PairTags.references(gate): continue
-			var link_color := _gate_link_color(mechanism)
 			var start := _at(mechanism) + Vector3(0, LINK_LIFT, 0)
-			var elbow := Vector3(end.x, start.y, start.z)
-			# Across a gap the pair tags (pair_tags) tie the two ends instead.
-			if _shares_floor(start, elbow) and _shares_floor(elbow, end):
-				if start.distance_to(elbow) > 0.01: _floor_cable(start, elbow, LINK_WIDTH, link_color)
-				if elbow.distance_to(end) > 0.01: _floor_cable(elbow, end, LINK_WIDTH, link_color)
-				_cabled[str(route.id)] = true
+			if not on_floor or (_shares_floor(start, Vector3(end.x, start.y, start.z)) and _shares_floor(Vector3(end.x, start.y, start.z), end)): _cabled[str(route.id)] = true
 
 ## Both points lie on one walkable island at the same height.
 func _shares_floor(a: Vector3, b: Vector3) -> bool:
@@ -627,9 +600,6 @@ func _shares_floor(a: Vector3, b: Vector3) -> bool:
 		if absf(float(island.get("height_cm", 0)) / 100.0 - (a.y - 0.03)) > 0.06 and absf(float(island.get("height_cm", 0)) / 100.0 - (a.y - 0.025)) > 0.06: continue
 		if a.x*100>=r[0] and a.x*100<=r[2] and a.z*100>=r[1] and a.z*100<=r[3] and b.x*100>=r[0] and b.x*100<=r[2] and b.z*100>=r[1] and b.z*100<=r[3]: return true
 	return false
-
-func _gate_link_color(_mechanism: Dictionary) -> Color:
-	return Color("b6a480")
 
 ## The chapter's floors, whichever stage is shown.
 func _route_islands() -> Array:
@@ -702,6 +672,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	visual.merge({"mirror_orientation": "slash", "emitter_powered": false, "objective_done": bool(state.get("complete", false)), "optics": {"segments": [], "signals": {}}, "bridges": {}, "mirrors": {}, "selectors": {}, "props": {}}, false)
 	super.present(visual, immediate)
 	pair_tags.present(state)
+	control_links.reduced_motion = reduced_motion
+	control_links.present(state)
 	for actor: SpiritVisual in actors.values(): actor.set_celebration(_completion_view, immediate, reduced_motion)
 	if is_instance_valid(garden): _present_garden(false, bool(state.get("complete", false)), immediate)
 	for id: String in _physical_balls:
