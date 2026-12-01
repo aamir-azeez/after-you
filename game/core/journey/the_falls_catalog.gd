@@ -60,7 +60,7 @@ static func source() -> Dictionary:
 			_spot("basket", "wtop", [7320, -574], 810), _spot("basket-end", "etop", [9440, -574], 810)],
 		"islands": [
 			_island("mill", [0, -490, 780, -70], 120), _island("ledge", [1480, -490, 2520, -70], 120), _island("isle", [1480, 70, 2520, 490], 0), _island("beach", [0, 70, 780, 490], 0),
-			_island("bank", [3120, -350, 3720, 630], 200), _island("yard", [4320, -210, 4920, 210], 320), _island("deck", [5120, -210, 5720, 630], 320), _island("loft", [4320, -630, 5720, -350], 440),
+			_island("bank", [3120, -350, 3720, 630], 200), _island("yard", [4320, -210, 4920, 210], 320), _island("deck", [5120, -190, 5720, 630], 320), _island("loft", [4320, -630, 5720, -350], 440),
 			_island("wledge", [6220, -630, 6670, 630], 570), _island("wtop", [6930, -630, 7380, -210], 810), _island("etop", [9380, -630, 9830, -210], 810), _island("eledge", [9380, 210, 9830, 630], 570),
 			_island("look", [10330, -630, 10780, -70], 940), _island("ledge-4", [10330, 210, 10780, 630], 940), _island("rock", [11500, -630, 11650, -238], 940), _island("big", [11790, -630, 12300, 630], 940),
 			_island("far", [12800, -630, 13250, 0], 940)],
@@ -71,11 +71,12 @@ static func source() -> Dictionary:
 			_bridge("log", [10504, -70, 10600, 210], 940, "look", "ledge-4"), _bridge("s1", [10780, -490, 10960, -378], 940, "look", "rock"), _bridge("s2", [10960, -490, 11140, -378], 940, "look", "rock"),
 			_bridge("s3", [11140, -490, 11320, -378], 940, "look", "rock"), _bridge("s4", [11320, -490, 11500, -378], 940, "look", "rock"),
 			_bridge("leap", [11650, -490, 11790, -378], 940, "rock", "big", true), _bridge("rope-span", [10780, 299, 11790, 395], 940, "ledge-4", "big", true),
-			_bridge("middle-steps", [10780, 509, 11790, 605], 940, "ledge-4", "big"), _bridge("far-gate", [12300, -420, 12800, -286], 940, "big", "far")],
+			_bridge("middle-steps", [10780, 509, 11790, 605], 940, "ledge-4", "big"), _bridge("far-gate", [12300, -420, 12800, -286], 940, "big", "far"),
+			_bridge("wheel-low", [5526, -350, 5660, -190], 320, "deck", "loft"), _bridge("wheel-high", [5526, -350, 5660, -190], 440, "deck", "loft")],
 		"stairs": [
 			_stair("ladder", [1896, -70, 2146, 70], "z", "ledge", "isle", 120, 0, true), _stair("down-to-bank", [2520, -350, 3120, -216], "x", "ledge", "bank", 120, 200),
 			_stair("mill-steps", [3720, -140, 4320, -6], "x", "bank", "yard", 200, 320), _stair("riverbed", [3720, 439, 5120, 535], "x", "bank", "deck", 200, 320),
-			_stair("wheel", [5420, -350, 5612, -210], "z", "loft", "deck", 440, 320, true), _stair("attic-ladder", [4620, -350, 4812, -210], "z", "loft", "yard", 440, 320, true),
+			_stair("attic-ladder", [4620, -350, 4812, -210], "z", "loft", "yard", 440, 320, true),
 			_stair("down-to-ledge", [5720, -560, 6220, -426], "x", "loft", "wledge", 440, 570),
 			_stair("west-ladder", [6670, -490, 6930, -356], "x", "wledge", "wtop", 570, 810, true), _stair("spray-steps", [9554, -210, 9650, 210], "z", "etop", "eledge", 810, 570),
 			_stair("down-to-lookout", [9830, -490, 10330, -356], "x", "etop", "look", 810, 940)],
@@ -109,7 +110,7 @@ static func _mill() -> Dictionary:
 		{"block": "pad", "id": "gate-board", "at": [5600, 560], "surface": "deck", "owner": "p0", "height": 320, "style": "gate_board"},
 		{"block": "pad", "id": "winding-board", "at": [5560, -574], "surface": "loft", "owner": "p0", "height": 440, "style": "crank_board"},
 		{"block": "raw", "gates": [{"route_id": "mill-steps", "when": {"not": gate}}, {"route_id": "riverbed", "when": gate}]},
-		{"block": "wheel_ride", "stairs": ["wheel"], "when": gate},
+		{"block": "wheel_ride", "id": "wheel", "low": "wheel-low", "high": "wheel-high", "when": gate},
 		{"block": "relay_lever", "lever": {"id": "hatch", "at": [4880, -574], "surface": "loft", "owner": "p0", "height": 440}, "routes": ["attic-ladder"]},
 		_goal("mill-goal", [5120, -490], "loft", 440, CARRIED)]
 	return stage

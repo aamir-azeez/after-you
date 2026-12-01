@@ -9,6 +9,14 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       in one taut line to a hand winch beside the power spot. While
 ##       the cage rises the wheels and the winch drum turn and the hook rope
 ##       shortens, so the ride is visibly pulled from the winch.
+##   "wheel": a big timber mill wheel standing in the gap between the two
+##       floors, facing the camera, with a bucket hung on one of its paddle
+##       fins by an arm (assets/models/ride_wheel.glb). The bucket is the deck
+##       a pip steps onto at the lower floor; it rises past the wheel's side
+##       and the wheel turns with it, the fin lifting the bucket, so the whole
+##       circle shows and turns while the pip rides (the wheel's angle is the
+##       shown height alone). The wheel's axle is held by a post on the lower
+##       floor and the higher floor's wall.
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
@@ -16,8 +24,22 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## cage's rails are low (RAIL) so a rider's face stays in view. Every moving
 ## part follows the shown height alone (set_height), plus the small bob past
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
-const STYLES := ["plain", "rope_tower"]
+const STYLES := ["plain", "rope_tower", "wheel"]
+const Models = preload("res://presentation/kit/models.gd")
+const RIDE := "res://assets/models/ride_wheel.glb"
 const RAIL := 0.32
+## The wheel ride's model (assets/models/ride_wheel.glb, metres): the paddle fin's
+## middle radius, the bucket's floor size, where its arm's strap plate and the
+## post's axle stand, and how far the arm reaches at its shortest.
+const WHEEL_FIN := 1.6
+const WHEEL_CABIN := Vector2(1.34, 1.40)
+const WHEEL_PLATE := 0.685
+const WHEEL_PIN := 0.2
+const WHEEL_ARM := 0.2
+const WHEEL_ARM_MIN := 0.11
+const WHEEL_AXLE := 1.55
+## The axle stands this high over the lower floor (the post's bearing).
+const WHEEL_AXLE_UP := 0.8
 ## The hook block over the deck, and the tower top over the upper floor (m).
 const HOOK_OVER := 1.15
 const TOWER_OVER := 1.55
@@ -47,6 +69,11 @@ var _drum: Node3D
 var _parts: Array[Node3D] = []
 var _height := 0.0
 var _over := 0.0
+## The wheel ride's turning wheel and arm, and where they stand (parent space).
+var _rim: Node3D
+var _arm: Node3D
+var _hub := Vector3.ZERO
+var _plate_x := 0.0
 
 ## A lift in `style` over `rect` (metres, x and z in parent space), riding
 ## from `bottom` to `top`. `options`: "drive" (Vector3, the power spot a
@@ -81,6 +108,9 @@ func advance(delta: float) -> void:
 
 func _place(height: float) -> void:
 	root.position.y = height
+	if style == "wheel":
+		_turn_wheel(height)
+		return
 	if style != "rope_tower": return
 	var hook := height + HOOK_OVER
 	var wheel_y := _top + TOWER_OVER - WHEEL
@@ -103,7 +133,39 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	anchor = root
 	_parts.append(root)
 	if lift_style == "rope_tower": _rope_tower(rect, parent, options)
+	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
 	else: _plain(rect, parent)
+
+## The wheel ride (`options` "toward": the z side, -1 or 1, the higher floor
+## lies on). The wheel stands beside the bucket on its west side, in the gap's
+## middle; the bucket's arm hooks on a fin at the height the bucket stands.
+func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
+	var toward: float = -1.0 if float(options.get("toward", -1.0)) < 0.0 else 1.0
+	var colors := {"wood": Parts.TIMBER_LIGHT, "wood_dark": Parts.TIMBER_DARK, "metal": Parts.IRON}
+	var cabin := Models.moving(RIDE, "ride_cabin", colors, root)
+	cabin.scale = Vector3(rect.size.x / WHEEL_CABIN.x, 1.0, rect.size.y / WHEEL_CABIN.y)
+	_plate_x = rect.get_center().x - WHEEL_PLATE * cabin.scale.x
+	_hub = Vector3(_plate_x - WHEEL_ARM_MIN - WHEEL_FIN, _bottom + WHEEL_AXLE_UP, rect.get_center().y)
+	_rim = Models.moving(RIDE, "ride_rim", colors, parent)
+	_rim.position = _hub
+	_arm = Models.moving(RIDE, "ride_arm", colors, parent)
+	_parts.append(_rim)
+	_parts.append(_arm)
+	# The post on the lower floor, the axle running to the higher floor's wall.
+	var wall := rect.get_center().y + toward * rect.size.y / 2.0
+	var post := Models.still(RIDE, "ride_post", colors, parent, false)
+	post.position = Vector3(_hub.x, _bottom, wall - toward * (WHEEL_AXLE - 0.01))
+	post.rotation.y = 0.0 if toward < 0.0 else PI
+	_turn_wheel(_bottom)
+
+## The wheel at the bucket's `height`: its pin fin at the bucket's arm, the arm
+## stretched from the bucket's plate to the fin.
+func _turn_wheel(height: float) -> void:
+	var pin := height + WHEEL_PIN
+	var turn := asin(clampf((pin - _hub.y) / WHEEL_FIN, -1.0, 1.0))
+	_rim.rotation.z = turn
+	_arm.position = Vector3(_plate_x, pin, _hub.z)
+	_arm.scale = Vector3((_plate_x - (_hub.x + WHEEL_FIN * cos(turn))) / WHEEL_ARM, 1.0, 1.0)
 
 func _plain(rect: Rect2, parent: Node3D) -> void:
 	var width := rect.size.x

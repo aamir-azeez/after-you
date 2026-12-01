@@ -119,13 +119,13 @@ func _falls() -> void:
 	var world := await _world("falls")
 	var pieces: RefCounted = world.new_pieces
 	_check(pieces.deck_style("span") == "rope" and pieces.deck_style("behind") == "falls_path" and pieces.deck_style("s1") == "stones", "The rope bridge, the path behind the falls and the stones lay their own decks")
-	_check(not world._hangs_pulley({"id": "span"}) and pieces._platforms.size() == 1 and not pieces._platforms[0].lift, "No pulley on them; the punt is a raft")
+	_check(not world._hangs_pulley({"id": "span"}) and pieces._platforms.size() == 2 and pieces._platforms[0].lift and not pieces._platforms[1].lift, "No pulley on them; the wheel ride is a lift and the punt a raft")
 	_check(pieces._curtains.has("behind") and pieces._curtains.behind.visible, "The falls' water hangs over the path while the water gate is shut")
-	_check(pieces._ladders.wheel.wheel and world.pad_pieces["gate-board"].style == "board" and world.pad_pieces.crank.style == "crank_board", "The wheel ride, the gate board and the crank boards come in their own looks")
+	_check(pieces._platforms[0].piece.style == "wheel" and pieces.is_wheel_stop("wheel-high") and world.hands_crossing("wheel-low") == "wheel" and world.pad_pieces["gate-board"].style == "board" and world.pad_pieces.crank.style == "crank_board", "The wheel ride, the gate board and the crank boards come in their own looks")
 	var held := _sim("falls", {"p0": {"x": 250, "z": 1520, "surface_id": "bank", "height": 0}})
-	world.reduced_motion = false
-	world.present(held.snapshot(), false)
-	_check(pieces._ladders.wheel.piece.moving(), "The board held, the wheel turns")
+	world.present(held.snapshot(), true)
+	var wheel: RefCounted = pieces._platforms[0].piece
+	_check(is_equal_approx(wheel.root.position.y, 0.96) and absf(wheel._rim.rotation.z - asin(0.36 / 1.6)) < 0.001, "The board held, the bucket stands at the loft and the wheel has turned with it")
 	var opened := _sim("falls", {"p0": {"x": 700, "z": 1250, "surface_id": "far", "height": 0}})
 	opened.step({"interact": true})
 	world.present(opened.snapshot(), true)

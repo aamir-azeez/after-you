@@ -148,7 +148,6 @@ const KNOWN := {
 	"the-falls beach": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls down-to-lookout": "the lock wall stands where the pools meet, placed by the water block",
 	"the-falls isle": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
-	"the-falls loft": "its edge by the mill wheel ride, an open deck",
 	"the-falls look": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls rock": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls rope-bridge": "a rope bridge sags between its ends: an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",

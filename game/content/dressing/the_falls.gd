@@ -88,7 +88,7 @@ const DATA := {
 		{"slot": "bank", "floor": "wledge", "edge": "left", "depth": 40, "height": 8, "gap": 8, "span": [0.45, 1.0]},
 		{"slot": "shrub", "style": "pot", "floor": "wledge", "edge": "left", "span": [0.45, 1.0], "spacing": 50},
 		{"slot": "bank", "floor": "deck", "edge": "back", "depth": 30, "height": 8, "gap": 8, "span": [0.0, 0.45]},
-		{"kind": "washing_line", "floor": "deck", "edge": "back", "along": 0.235, "size": 0.85},
+		{"kind": "washing_line", "floor": "deck", "edge": "front", "along": 0.235, "size": 0.85},
 		{"slot": "bank", "floor": "big", "edge": "back", "depth": 50, "height": 8, "gap": 10},
 		{"slot": "bench", "floor": "big", "edge": "back", "along": 0.7},
 		{"slot": "shrub", "style": "pot", "floor": "far", "edge": "back", "span": [0.6, 1.0], "spacing": 45},

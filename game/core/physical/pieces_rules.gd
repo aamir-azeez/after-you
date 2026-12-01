@@ -21,8 +21,8 @@ extends RefCounted
 ##   stay on until it gets there and nobody boards a deck still a storey up.
 ## - Sinking stones, the stage's "sinking": [bridge ids]: a stone holds one
 ##   pip; the second to step on pushes it under and the turn ends drowned.
-## - One way stairs, a stair with "one_way": "up" (the pull-up rope ladder
-##   and the wheel ride; core/cooperative/navigation.gd): a pip may climb one
+## - One way stairs, a stair with "one_way": "up" (the pull-up rope
+##   ladder; core/cooperative/navigation.gd): a pip may climb one
 ##   but never go down it.
 ## The carried pipsport (train/new-pieces-carry) adds to these same rules, and
 ## so does the swinging bucket (core/physical/swings.gd), the one piece with a
