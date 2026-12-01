@@ -50,13 +50,16 @@ const BANDS := [Color(0.95, 0.42, 0.38), Color(0.98, 0.72, 0.36), Color(0.98, 0.
 const RAINBOW_ALPHA := 0.42
 
 ## Builds the dressing's gorge under the world's terrain.
+## Await it: the build pauses between stacks (world._build_step).
 static func build(world: Node3D, data: Dictionary) -> void:
 	if data.is_empty(): return
 	var holder := Node3D.new()
 	holder.name = "Gorge"
 	world.terrain.add_child(holder)
-	if data.has("wall"): _wall(world, data.wall, holder)
-	if bool(data.get("base", false)): _base(world, holder)
+	if data.has("wall"): await _wall(world, data.wall, holder)
+	if bool(data.get("base", false)):
+		_base(world, holder)
+		await world._build_step()
 	for rainbow: Dictionary in data.get("rainbows", []):
 		var at: Array = rainbow.at
 		_rainbow(holder, Vector3(float(at[0]), float(at[1]), float(at[2])) / 100.0, float(rainbow.radius) / 100.0, world.camera_from())
@@ -119,6 +122,7 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 					var low: Dictionary = s if int(s.level) < int(stacks[i + 1].level) else stacks[i + 1]
 					var dir := -1.0 if low == s else 1.0
 					_place(ground, "fern", Vector3(s.x1 + dir * 1.1, low.foot + float(low.level) * COURSE * low.lift + 0.1, front - STEP * float(int(low.level) - 1) - 0.55), Vector3.ONE * 1.2)
+			await world._build_step()
 
 ## Course `k` of stack `s` (number `i`) over `span` (x0, x1 in m), at height y and depth z.
 static func _course(ground: Node3D, s: Dictionary, i: int, k: int, span: Array, y: float, z: float) -> void:
