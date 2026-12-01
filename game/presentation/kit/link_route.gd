@@ -192,13 +192,13 @@ func _in_crossing(p: Vector2, grow: float, y: float, wet: bool) -> bool:
 
 ## Whether a pipe may lie on layer `layer` (a floor index, or floors.size()
 ## for water) at plan point `p`.
-func _ok(layer: int, p: Vector2) -> bool:
+func _ok(layer: int, p: Vector2, with_walls: bool = true) -> bool:
 	if layer < floors.size():
 		var y: float = floors[layer].y
 		if not _in_pieces(layer, p, -EDGE): return false
 		for j in range(floors.size()):
 			if j != layer and float(floors[j].y) > y + 0.06 and (floors[j].bounds as Rect2).grow(0.1).has_point(p): return false
-		return not _blocked(p, y, false) and not _in_crossing(p, 0.1, y, false) and not _on_wall(p, y)
+		return not _blocked(p, y, false) and not _in_crossing(p, 0.1, y, false) and not (with_walls and _on_wall(p, y))
 	if _in_any_floor(p, FOOT): return false
 	var sea: Dictionary = water.call(p) if water.is_valid() else {}
 	if sea.is_empty(): return false
@@ -215,6 +215,13 @@ func _valid(id: int) -> bool:
 	var found := _ok(id % _layers, _centre_of(id))
 	_memo[id] = found
 	return found
+
+## Whether the floor cell `id` just inside an edge is open to a pipe that goes
+## over the edge there: the wall at the edge is gone over (lift_at), so it
+## does not count against the cell.
+func _valid_at_edge(id: int) -> bool:
+	if _forced.has(id) or id == _start_id or id % _layers >= floors.size(): return _valid(id)
+	return _ok(id % _layers, _centre_of(id), false)
 
 ## Whether a way down at `edge` going out `n` leaves the pipe clear: no other
 ## floor, crossing or block within its reach.
@@ -290,7 +297,7 @@ func _find_portals() -> void:
 					var floor_id := -1
 					for inset in [0.1, 0.06, 0.15, 0.2]:
 						var candidate := _id(low_cell(edge - n * float(inset)), k)
-						if _valid(candidate):
+						if _valid_at_edge(candidate):
 							floor_id = candidate
 							break
 					var wet_id := -1
