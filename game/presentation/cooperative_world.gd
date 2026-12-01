@@ -674,9 +674,9 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	var visual := state.duplicate()
 	visual.merge({"mirror_orientation": "slash", "emitter_powered": false, "objective_done": bool(state.get("complete", false)), "optics": {"segments": [], "signals": {}}, "bridges": {}, "mirrors": {}, "selectors": {}, "props": {}}, false)
 	super.present(visual, immediate)
-	pair_tags.present(state)
 	control_links.reduced_motion = reduced_motion
 	control_links.present(state)
+	pair_tags.present(state)
 	for actor: SpiritVisual in actors.values(): actor.set_celebration(_completion_view, immediate, reduced_motion)
 	if is_instance_valid(garden): _present_garden(false, bool(state.get("complete", false)), immediate)
 	for id: String in _physical_balls:

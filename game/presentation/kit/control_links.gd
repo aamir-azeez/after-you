@@ -111,10 +111,10 @@ func skipped() -> Array[Dictionary]:
 	_ensure_built()
 	return _skipped
 
-## What the pipes lie on the floor over: {rect, y, what}, which marks and
-## tags keep off (a pipe's floor runs).
+## What the pipes lie on the floor over: {rect, y, what}, which the pair tags
+## keep off (a pipe's floor runs). Empty until the pipes are laid at the first
+## present; the ownership marks, built first, are ground the pipes keep off.
 func keep_clear() -> Array:
-	_ensure_built()
 	var found: Array = []
 	for link: Dictionary in _links:
 		var pts: PackedVector3Array = link.pts

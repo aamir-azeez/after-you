@@ -71,6 +71,8 @@ var stats: Dictionary = {}
 var _memo: Dictionary = {}
 var _portals: Dictionary = {}
 var _forced: Dictionary = {}
+var _start_id := -1
+var _start_at := Vector2.ZERO
 var _origin := Vector2.ZERO
 var _width := 0
 var _height := 0
@@ -156,16 +158,26 @@ func _in_any_floor(p: Vector2, grow: float) -> bool:
 func _blocked(p: Vector2, y: float, wet: bool) -> bool:
 	for block: Dictionary in _at(_block_grid, p):
 		if block.has("y") and not wet and absf(float(block.y) - y) > SAME_FLOOR: continue
-		# A drawn mesh ("high", "low"): only where it stands in the pipe's own
-		# height (a dry pipe rests on `y`, a wet one lies just under it).
-		if block.has("high"):
-			var span_low := y - WET_SPAN if wet else y
-			var span_high := y if wet else y + DRY_SPAN
-			if float(block.high) < span_low + STANDS or float(block.low) > span_high: continue
+		if block.has("high") and not _stands(block, y, wet): continue
 		if block.has("rect"):
 			if (block.rect as Rect2).has_point(p): return true
 		elif p.distance_to(block.centre) < float(block.radius): return true
 	return false
+
+## Whether a drawn mesh block ("high", "low") stands in the pipe's own height
+## (a dry pipe rests on `y`, a wet one lies just under it).
+static func _stands(block: Dictionary, y: float, wet: bool) -> bool:
+	var span_low := y - WET_SPAN if wet else y
+	var span_high := y if wet else y + DRY_SPAN
+	return float(block.high) >= span_low + STANDS and float(block.low) <= span_high
+
+## Whether a drawn mesh the control does not stand in (the start's own meshes
+## are left to its pipe) or a wall on the deck is at `p` on a floor at `y`.
+func _in_the_way(p: Vector2, y: float) -> bool:
+	for block: Dictionary in _at(_block_grid, p):
+		if not block.has("high") or not (block.rect as Rect2).has_point(p): continue
+		if _stands(block, y, false) and not (block.rect as Rect2).has_point(_start_at): return true
+	return _on_wall(p, y)
 
 func _in_crossing(p: Vector2, grow: float, y: float, wet: bool) -> bool:
 	for crossing: Dictionary in _at(_cross_grid, p):
@@ -190,7 +202,10 @@ func _ok(layer: int, p: Vector2) -> bool:
 	return float(sea.low) - SUBMERGE - 2.0 * r > float(sea.bed) + BED_CLEAR
 
 func _valid(id: int) -> bool:
-	if _forced.has(id): return true
+	if id == _start_id: return true
+	# The cells round the control are open to its pipe, but not over what stands
+	# beside it that is not its own.
+	if _forced.has(id): return not _in_the_way(_centre_of(id), float(floors[id % _layers].y))
 	if _memo.has(id): return _memo[id]
 	var found := _ok(id % _layers, _centre_of(id))
 	_memo[id] = found
@@ -296,12 +311,13 @@ func _find_portals() -> void:
 ## n (outward), column, top, bottom}. `own` is the control's disc: its cells
 ## are open to the pipe that starts in it.
 func route(start: Vector3, start_layer: int, ends: Array, own: float = 0.0) -> Dictionary:
+	_forced.clear()
+	_start_id = -1
 	if _portals.is_empty() or _portals_for != allow_under:
 		_memo.clear()
 		_find_portals()
 	var here := Vector2(start.x, start.z)
 	var start_cell := low_cell(here)
-	_forced.clear()
 	for dx in range(-3, 4):
 		for dz in range(-3, 4):
 			var cell := start_cell + Vector2i(dx, dz)
@@ -310,6 +326,8 @@ func route(start: Vector3, start_layer: int, ends: Array, own: float = 0.0) -> D
 			if centre.distance_to(here) <= own + CELL and _in_pieces(start_layer, centre, -EDGE): _forced[_id(cell, start_layer)] = true
 	var start_id := _id(start_cell, start_layer)
 	_forced[start_id] = true
+	_start_id = start_id
+	_start_at = here
 	var low := here
 	var high := here
 	var goals := {}

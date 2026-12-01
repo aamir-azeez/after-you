@@ -1660,9 +1660,9 @@ func _build_barrier_extras() -> void:
 ## shared terms they read (_marks_state).
 func _present_stage_marks(state: Dictionary) -> void:
 	var shared := _marks_state(state)
-	pair_tags.present(shared)
 	control_links.reduced_motion = reduced_motion
 	control_links.present(shared)
+	pair_tags.present(shared)
 	_present_barriers(shared)
 
 ## The snapshot in the terms the barriers and tags read: "bridges" (route id
