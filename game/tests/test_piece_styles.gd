@@ -20,6 +20,13 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const Pulley = preload("res://presentation/kit/pieces/pulley.gd")
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
+const BridgeTops = preload("res://tests/bridge_tops.gd")
+const IslandWorld = preload("res://presentation/island_world.gd")
+const HomeStage = preload("res://presentation/home_stage.gd")
+const HomeLayout = preload("res://presentation/home_layout.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const LevelStages = preload("res://tests/level_tools/level_stages.gd")
+const Main = preload("res://main.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
@@ -58,6 +65,7 @@ func _run() -> void:
 	_check_arrivals(holder)
 	_check_swings(holder)
 	_check_taut(holder)
+	await _check_bridge_clear()
 	_check_closing_fade(holder)
 	holder.free()
 	print("PIECE STYLES: %d checks, %d failures" % [checks, failures])
@@ -574,3 +582,71 @@ func _check_swings(holder: Node3D) -> void:
 	_check(_meshes(spot) > 0 and is_equal_approx(Socket.rest_height("winch"), Socket.WINCH_AXLE), "The winch spot builds, its handle resting at the socket")
 	var handle: RefCounted = CarriedItem.build("winch_handle", AT, holder, {"id": "handle"})
 	_check(handle.style == "winch_handle" and _meshes(handle.root) > 0 and handle.radius > 0.1, "The winch handle builds")
+
+## A crossing's deck never lies within BridgeTops.CLEAR of a floor top it overlaps, at any step of
+## its pull (shut, tightening, the bounce, settled): the z-fight guard. Home's four rope bridges
+## over their islands' shells and one level's bridge over its banks.
+func _check_bridge_clear() -> void:
+	HomeStage._retained_view.clear()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(800, 600)
+	root.add_child(viewport)
+	var home := IslandWorld.new()
+	viewport.add_child(home)
+	home.load_level(HomeLayout.LEVEL)
+	home.set_process(false)
+	var stage := HomeStage.new()
+	var theme_source := Main.new()
+	theme_source._build_theme()
+	stage.theme = theme_source.ui_theme
+	theme_source.free()
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var none: Array[Dictionary] = []
+	stage.configure(home, func() -> bool: return true, none, false)
+	viewport.add_child(stage)
+	stage.set_process(false)
+	for frame in range(6):
+		await process_frame
+		stage._process(0)
+	_check(home.crossing_pieces.size() >= 4, "Home lays its bridges (%d)" % home.crossing_pieces.size())
+	for id: String in home.crossing_pieces: _bridge_clear(home, id, "Home bridge %s" % id)
+	stage.free()
+	home.free()
+	var key := "relay-isles@3"
+	var level := Registry.definition(key)
+	var world: Node3D = Registry.world_script(key).new()
+	viewport.add_child(world)
+	world.set_process(false)
+	await world.load_level(level)
+	var seen := 0
+	for item: Dictionary in LevelStages.stages(key, level):
+		await world.show_stage(item.stage)
+		world.present_history(item.opening)
+		for id: String in world.crossing_pieces:
+			if world.crossing_pieces[id].style != "taut": continue
+			seen += 1
+			_bridge_clear(world, id, "%s bridge %s" % [key, id])
+		if seen > 0: break
+	_check(seen > 0, "%s has a bridge that hangs slack" % key)
+	world.free()
+	viewport.free()
+
+## Every step (a twentieth of a second) of `id`'s deck pulled taut from slack: its tops stay
+## BridgeTops.CLEAR off the floors they overlap.
+func _bridge_clear(world: Node3D, id: String, where: String) -> void:
+	var piece: RefCounted = world.crossing_pieces[id]
+	var decks: Array = []
+	for other: String in world.crossing_pieces: decks.append(world.crossing_pieces[other].deck)
+	var floors := BridgeTops.tops(world, decks)
+	piece.set_open(false, true)
+	piece.set_open(true)
+	var worst := {"gap": INF, "deck": "", "floor": "", "at": Vector3.ZERO}
+	var steps := 0
+	while steps < 80:
+		var found := BridgeTops.tightest(BridgeTops.tops(piece.deck), floors)
+		if float(found.gap) < float(worst.gap): worst = found
+		steps += 1
+		if not piece.moving(): break
+		piece.advance(0.05)
+	_check(not piece.moving() and steps > 10, "%s pulls taut over %d steps" % [where, steps])
+	_check(float(worst.gap) >= BridgeTops.CLEAR, "%s: the deck stays %.1f mm off every floor top it overlaps (%s over %s at %s)" % [where, minf(float(worst.gap), 1.0) * 1000.0, worst.deck, worst.floor, worst.at])

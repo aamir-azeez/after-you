@@ -11,6 +11,7 @@ extends RefCounted
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const Isles = preload("res://presentation/keepsakes/home_isles.gd")
+const World = preload("res://presentation/island_world.gd")
 const NODE_NAME := "HomeBridges"
 ## How wide every Home bridge is (m).
 const WIDTH := 1.2
@@ -52,7 +53,7 @@ static func build(world: Node3D, list: Array) -> void:
 		var deck := Node3D.new()
 		deck.name = "Deck"
 		bridge.add_child(deck)
-		Deck.lay("rope", deck, width, width, true, 0.0, length)
+		Deck.lay("rope", deck, width, width, true, 0.0, length, Deck.STONE_DROP, World.SHELL_BEVEL)
 		Deck.rope_ends(bridge, Vector3.ZERO, width, width, true, 0.0, length)
 		world.crossing_pieces[str(spec.id)] = TautBridge.build(deck, true, 0.0, length)
 		world.pulled_decks.append(deck)

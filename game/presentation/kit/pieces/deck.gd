@@ -45,17 +45,21 @@ const STONE_DROP := 0.53
 ## Lays `style` into `deck` (a crossing `width` by `depth` m, along x when
 ## `across_x`), over its open span `low`..`high` (deck-local m along it); a
 ## "stones" stone reaches `drop` down from its top.
-static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP) -> void:
+static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0) -> void:
 	var length := high - low
 	var middle := (low + high) * 0.5
 	var span := depth if across_x else width
 	match style:
 		"rope":
-			var count := maxi(6, roundi(length / 0.12))
+			# The slats lie over the open gap only: a bank's drawn top (`bank` m past the ends, a
+			# floor's top the slats would cross within a millimetre of) is left bare; the ropes and
+			# posts still reach the ends.
+			var run := maxf(length - 2.0 * bank, 0.12)
+			var count := maxi(6, roundi(run / 0.12))
 			for index in range(count):
-				var along := low + (float(index) + 0.5) * length / float(count)
-				var sag := -SAG * (1.0 - pow((along - middle) / maxf(length * 0.5, 0.01), 2.0))
-				var size := Vector3(length / float(count) - 0.025, 0.035, span * SLAT_SHARE) if across_x else Vector3(span * SLAT_SHARE, 0.035, length / float(count) - 0.025)
+				var along := middle + (-0.5 + (float(index) + 0.5) / float(count)) * run
+				var sag := -SAG * (1.0 - pow((along - middle) / maxf(run * 0.5, 0.01), 2.0))
+				var size := Vector3(run / float(count) - 0.025, 0.035, span * SLAT_SHARE) if across_x else Vector3(span * SLAT_SHARE, 0.035, run / float(count) - 0.025)
 				Parts.box(size, SLAT.darkened(0.06 * float(index % 2)), _on(across_x, along, sag - 0.02, 0.0), deck)
 			# The posts stand for good (rope_ends()).
 			for side: int in [-1, 1]:
