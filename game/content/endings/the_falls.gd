@@ -27,7 +27,7 @@ extends RefCounted
 ## only played when jumped to, and starts with a `restore`.
 
 const MODEL := "res://assets/models/falls_raft.glb"
-const ROCK := {"stone": "8b8f7e", "stone_light": "9ea08c", "stone_dark": "5f6457", "moss": "6f8f5a", "moss_dark": "56734a"}
+const ROCK := {"stone": "8b8f7e", "stone_light": "9ea08c", "stone_dark": "5f6457", "moss": "6f8f5a", "moss_dark": "56734a", "stone_wet": "4d5a52", "lichen": "c3c07e"}
 ## The lookout's east edge, where the pips step off it (0.4 m over the pool).
 const EDGE_C := [-7.45, 0.4, 4.00]
 const EDGE_O := [-7.45, 0.4, 4.85]
