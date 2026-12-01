@@ -27,6 +27,12 @@ const FINAL := "final.json"
 const MAX_TURN_BYTES := 512 * 1024
 const MAX_CHECKPOINT_BYTES := 256 * 1024
 const MAX_STAGES := 8
+## Turns one send-back request carries (WIRE.md section 9).
+const SEND_BACK_TURNS := 16
+## JSON bytes one send-back carries: the smallest turn body any server route
+## takes (backend src/v2/ MAX_V2_BODY_BYTES) less room for the
+## envelope. A wider turn goes alone; it came in a turn body of its own.
+const SEND_BACK_BYTES := 327680 - 1024
 ## Turns read back and kept in memory for this room.
 const CACHE := 48
 
@@ -227,6 +233,19 @@ static func _read(path: String, maximum: int) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	return parsed if parsed is Dictionary else {}
 
+## `records` (full turns) split into send-back requests: up to SEND_BACK_TURNS records and SEND_BACK_BYTES each.
+static func send_back_batches(records: Array) -> Array:
+	var batches: Array = []
+	var bytes := 0
+	for record: Dictionary in records:
+		var size := JSON.stringify(record).to_utf8_buffer().size()
+		if batches.is_empty() or batches[-1].size() == SEND_BACK_TURNS or bytes + size > SEND_BACK_BYTES:
+			batches.append([])
+			bytes = 0
+		batches[-1].append(record)
+		bytes += size
+	return batches
+
 ## The current stage's turns of an open turns room as the server sends it
 ## (WIRE.md section 4), full and in play order, from `room.open_turns.newest` and
 ## this phone's copies: {"turns": [...], "missing": [hashes this phone lacks]}.
@@ -250,12 +269,14 @@ func stage_turns(room: Dictionary) -> Dictionary:
 	return {"turns": turns, "missing": []}
 
 ## The previous stage's checkpoint of `checkpoint` (flat or nested): the
-## chapter's initial one before stage 1, else this phone's proved copy; {}.
-func previous(chapter_key: String, value: Dictionary) -> Dictionary:
+## chapter's initial one before stage 1, else this phone's proved copy, else one in
+## `known` ({checkpoint_hash: flat checkpoint}, a verified attempt's own); {}.
+func previous(chapter_key: String, value: Dictionary, known: Dictionary = {}) -> Dictionary:
 	var stage := Typed.as_int(value.get("stage_index"), -1)
 	if stage < 1: return {}
 	if value.get("proof") is Dictionary and value.proof.get("checkpoint") is Dictionary: return value.proof.checkpoint.duplicate(true)
 	var found: Dictionary = Registry.initial_checkpoint(chapter_key) if stage == 1 else checkpoint(str(value.get("previous_checkpoint_hash", "")))
+	if found.is_empty() and stage > 1 and known.get(value.get("previous_checkpoint_hash")) is Dictionary: found = known[value.previous_checkpoint_hash].duplicate(true)
 	return found if not found.is_empty() and found.get("checkpoint_hash") == value.get("previous_checkpoint_hash") else {}
 
 ## The turns a flat checkpoint names, full, or [] when any is missing.
@@ -281,12 +302,12 @@ func checkpoint_missing(value: Dictionary) -> Array:
 ## from this phone's copies, for replays, room history and posted runs; a
 ## checkpoint that already nests, or the initial one, comes back as it is. {}
 ## when a turn or an earlier checkpoint is missing here.
-func nested(chapter_key: String, value: Dictionary) -> Dictionary:
+func nested(chapter_key: String, value: Dictionary, known: Dictionary = {}) -> Dictionary:
 	if value.is_empty() or value.has("proof") or Typed.as_int(value.get("stage_index"), -1) < 1: return value.duplicate(true)
 	var turns := checkpoint_turns(value)
-	var before := previous(chapter_key, value)
+	var before := previous(chapter_key, value, known)
 	if turns.is_empty() or before.is_empty(): return {}
-	var inner := nested(chapter_key, before)
+	var inner := nested(chapter_key, before, known)
 	if inner.is_empty(): return {}
 	var result := value.duplicate(true)
 	result["proof"] = {"checkpoint": inner, "turns": turns}

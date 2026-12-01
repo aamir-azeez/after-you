@@ -97,12 +97,16 @@ func _new_phone_asks_friend() -> void:
 	await _watch(host, room)
 	h.check(h.server.attempt_states(room) == ["held"], "the host's phone sent the attempt back")
 	await h.step("host leaves replays", func(): h.back(host))
-	# The attempt lists each turn as a fingerprint (open turns), so the recovered
-	# phone gets the attempt itself back now; its parts replay once the friend's
-	# phone has sent the turn copies through the room.
+	# The attempt lists each turn as a fingerprint (open turns): the recovered phone gets the
+	# attempt back, asks the friend's phone for the turn copies, and replays the parts once they arrive.
 	await _watch(guest, room)
 	await h.step("guest leaves replays again", func(): h.back(guest))
+	await _watch(host, room)
+	await h.step("host leaves replays again", func(): h.back(host))
+	await _watch(guest, room)
+	await h.step("guest leaves replays once more", func(): h.back(guest))
 	await h.to_hub(guest)
+	await h.check_replays(guest, room, "recovered phone")
 	h.check(_kept(guest, room).has(0), "the recovered phone keeps the attempt now")
 	h.check(h.server.attempt_states(room) == ["offloaded"], "and the server let it go again")
 	await h.finish()
