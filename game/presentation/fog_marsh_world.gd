@@ -57,7 +57,10 @@ func show_stage(stage: Dictionary) -> void:
 	_hose_look = HoseRun.look().duplicate()
 	_steam_look = HoseRun.steam_look().duplicate()
 	_fx_look = HoseRun.fx_look().duplicate()
-	for look: ShaderMaterial in [_hose_look, _steam_look, _fx_look]: look.set_shader_parameter(&"gain", float(GAIN[number - 1]))
+	for look: ShaderMaterial in [_hose_look, _steam_look, _fx_look]:
+		look.set_shader_parameter(&"gain", float(GAIN[number - 1]))
+		# The first frame already shows this world's clock (held under Reduce motion), not the shared look's.
+		look.set_shader_parameter(&"clock", HoseRun.REST_CLOCK if reduced_motion else time)
 	_movers.clear()
 	for node: Node in terrain.find_children("*", "Node3D", true, false):
 		var kind: String = node.get_meta("dressing_kind", "")
@@ -66,6 +69,7 @@ func show_stage(stage: Dictionary) -> void:
 		for part: Node in node.get_children():
 			if part is MeshInstance3D and part.name in [&"Hose", &"Fx", &"Steam"]: (part as MeshInstance3D).material_override = {"Hose": _hose_look, "Fx": _fx_look}.get(part.name, _steam_look)
 		if kind == "pipe_oddity" and (node as Node3D).visible: _movers.append_array(PipeOddity.movers(node))
+	for mover: Node3D in _movers: PipeOddity.pose(mover, HoseRun.REST_CLOCK if reduced_motion else time)
 
 ## How much louder the marsh's far hiss and rumble (services/sound_cues.gd
 ## CALLS "marsh_hiss") sound on each stage, so they build with the pipes.
