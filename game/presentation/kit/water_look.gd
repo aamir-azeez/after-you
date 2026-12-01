@@ -55,8 +55,12 @@ const MESHES_PER_STEP := 400
 ## A round thing marks only its rim, this wide (metres).
 const RIM := 0.04
 ## A mesh carrying this meta is no footprint of its own (a decoration whose feet are
-## marked by round discs instead, kit/hose_run.gd foot_disc).
+## marked by round discs instead, kit/hose_run.gd foot_discs).
 const NO_FOOT := &"water_no_foot"
+## A mesh carrying this meta holds round feet instead ([x, z, radius] in its own space, each
+## standing in the water as a post does; kit/hose_run.gd foot_discs), reaching this far (m) either way of its height.
+const FEET := &"water_feet"
+const FEET_REACH := 0.4
 ## Ring sources by pass: what moves first, still props after (ripple_from).
 const STILL_LAST: Array[bool] = [false, true]
 ## Anything wider than this both ways is a floor or a whole-stage mesh, not
@@ -516,6 +520,12 @@ func _standing_boxes(water_nodes: Array) -> Array:
 		if not shown: continue
 		# A mesh its shader places (route barriers, pair tags) is not its box,
 		# and anything wide both ways is a floor the water already ends at.
+		if mesh.has_meta(FEET):
+			# An unseen marker holding round feet [x, z, radius] (its own space): each a disc standing in the water.
+			for foot: Vector3 in mesh.get_meta(FEET):
+				var at: Vector3 = into * (mesh.global_transform * Vector3(foot.x, 0.0, foot.y))
+				found.append([AABB(Vector3(at.x - foot.z, at.y - FEET_REACH, at.z - foot.z), Vector3(foot.z * 2.0, FEET_REACH * 2.0, foot.z * 2.0)), true])
+			continue
 		if mesh.material_override is ShaderMaterial or mesh.has_meta(NO_FOOT): continue
 		var box: AABB = into * (mesh.global_transform * mesh.get_aabb())
 		if box.size.x > WIDEST and box.size.z > WIDEST:

@@ -70,7 +70,9 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	_over_fog(root)
 	# The water meets each foot (post, leg or pipe) as it meets a post; the model's own meshes
 	# carry no footprint (a box round the whole model would show as a pale square in the water).
-	for foot: Vector3 in type.feet: HoseRun.foot_disc(root, Vector3(foot.x, 0.0, foot.y) * s, foot.z * s)
+	var marks: Array = []
+	for foot: Vector3 in type.feet: marks.append(foot * s)
+	HoseRun.foot_discs(root, marks)
 	if type.has("mouth"): HoseRun.steam_at(root, (type.mouth as Vector3) * s, float(spec.get("glow", 1.0)), absi(hash("%s" % [spec.get("at", [0, 0])])), STACK_PUFF)
 
 ## The moving parts under `root` (every "Move" node of the oddities the world holds).
