@@ -67,8 +67,7 @@ var shape: Dictionary = {}
 var _dish: Node3D
 var _drum: Node3D
 var _held := false
-## A gate board's gate plank: its centre's height shut and how far it slides up.
-const GATE_SHUT := 0.17
+## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
 const GATE_LIFT := 0.24
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
@@ -138,7 +137,7 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if _arriving(): _dip(0.0)
 	_stop_arrival()
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on else 0.0
-	if _drum != null and style == "gate_board": _drum.position.y = GATE_SHUT + (GATE_LIFT if on else 0.0)
+	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
 	elif _drum != null: _drum.rotation.x = PI * 0.5 if on else 0.0
 	_dip_rest = _dish.position.y
 	if pressed and not immediate: _arrive(-DIP)
@@ -242,14 +241,6 @@ func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
 	Parts.box(Vector3(0.32, 0.02, 0.15), Color("c9b48a"), Vector3.ZERO, _drum)
 
 ## A sluice gate across the board's north edge: two posts and a lintel on the
-## floor, the blue plank in them (`_drum`, shut at GATE_SHUT, slid up while held).
+## floor, the blue plank in them (`_drum`, shut at Parts.SLUICE_SHUT, slid up while held).
 func _make_gate(size: Vector2) -> void:
-	var gate_z := -size.y * 0.5 - 0.1
-	for x: float in [-0.25, 0.25]: Parts.box(Vector3(0.06, 0.62, 0.06), Parts.TIMBER_DARK, Vector3(x, 0.31, gate_z), root)
-	Parts.box(Vector3(0.56, 0.05, 0.07), Parts.TIMBER_DARK, Vector3(0, 0.64, gate_z), root)
-	_drum = Node3D.new()
-	_drum.position = Vector3(0, GATE_SHUT, gate_z)
-	root.add_child(_drum)
-	Parts.box(Vector3(0.44, 0.3, 0.03), Color("6f9fb0"), Vector3.ZERO, _drum)
-	# The cream lip stops 1.5 cm short of each end of the blue plank, so no end face is level with it.
-	Parts.box(Vector3(0.41, 0.03, 0.04), Color("d7e8ea"), Vector3(0, 0.06, 0), _drum)
+	_drum = Parts.sluice_gate(0.56, Vector3(0, 0, -size.y * 0.5 - 0.1), root)

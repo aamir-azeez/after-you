@@ -33,6 +33,7 @@ const Dressing = preload("res://content/dressing/catalog.gd")
 const Looks = preload("res://content/water/looks.gd")
 const IslandWorld = preload("res://presentation/island_world.gd")
 const LevelLayout = preload("res://services/level_layout.gd")
+const FloatPaths = preload("res://tests/float_paths.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const WaitHints = preload("res://presentation/wait_hints.gd")
@@ -80,6 +81,7 @@ func _run() -> void:
 		_check(key in Index.keys(), "HASHED_WORDS_KEPT names %s, which is not a registered chapter" % key)
 	for key: String in Index.keys():
 		_chapter(key, Index.data(key))
+	_float_paths()
 	_own_words()
 	_offering()
 	_home()
@@ -331,6 +333,16 @@ func _wait_hints(key: String, data: Dictionary, level: Dictionary) -> void:
 ## Read from the registry alone: every chapter shows its own summary. Versions of
 ## one chapter id may share theirs. A chapter must never quietly show another
 ## chapter's words.
+## No floating piece sweeps over a floor: every current raft's leg and every
+## moving platform's glide in the latest version of each level stays on open
+## water (tests/float_paths.gd).
+func _float_paths() -> void:
+	for key: String in Index.keys():
+		if Registry.latest_key(key) != key or not Registry.is_journey(key): continue
+		var level := Registry.definition(key)
+		var problems := FloatPaths.problems(level, Index.data(key).get("piece_styles", {}))
+		_check(problems.is_empty(), "%s: floating pieces keep to open water%s" % [key, "" if problems.is_empty() else " (%s)" % "; ".join(problems)])
+
 func _own_words() -> void:
 	var seen: Dictionary = {}
 	for key: String in Registry.keys():

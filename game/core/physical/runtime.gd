@@ -91,6 +91,10 @@ const FELL_FRIEND := "Your friend fell! Try again?"
 ## The card names both in the world's own words (presentation/turn_endings.gd).
 const DROPPED_YOU := "You dropped the %s. It's hard to hold onto it on a %s."
 const DROPPED_FRIEND := "Your friend dropped the %s. It's hard to hold onto it on a %s."
+## A current leg that loses its item floated it away (the pieces rules,
+## core/journey/simulation.gd _after_interact): the item's id fills the line,
+## whoever's turn it was.
+const FLOATED := "The %s floated away in the current."
 const RECORD_KEYS := RecordingPrimitives.RECORD_KEYS
 const OUTCOME_KEYS := ["source_ready", "objective_complete"]
 const CHECKPOINT_KEYS := ["schema_version", "level_id", "level_version", "definition_hash", "stage_index", "completed_stage_id", "next_stage_id", "players", "mechanisms", "previous_checkpoint_hash", "a_recording_hash", "b_recording_hash", "checkpoint_hash", "proof"]
@@ -108,7 +112,8 @@ var complete := false
 ## or under open turns a pip whose floor went from under it over water), with
 ## "fell": true when it fell instead, and "sky": true when that fall was into
 ## the sky; "dropped": the item's id when a carrier dropped it on a crossing
-## needing both hands. {} while nobody has; a turn with one is never kept
+## needing both hands, or "floated": the item's id when a current leg carried
+## it away (the slot is then the live pip's). {} while nobody has; a turn with one is never kept
 ## (keeps_draft).
 var _drowned: Dictionary = {}
 var error := ""
@@ -817,6 +822,7 @@ func commit_reason() -> String:
 func _lost_reason() -> String:
 	if _drowned.is_empty(): return ""
 	var yours := str(_drowned.get("slot", "")) == active_slot
+	if _drowned.has("floated"): return FLOATED % str(_drowned.floated)
 	if _drowned.has("dropped"):
 		var kind := "rope bridge" if level.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == str(_drowned.route)) else "ladder"
 		return (DROPPED_YOU if yours else DROPPED_FRIEND) % [str(_drowned.dropped), kind]

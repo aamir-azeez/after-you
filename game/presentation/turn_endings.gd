@@ -2,7 +2,7 @@ extends RefCounted
 ## Turn endings that are not the usual review: a turn the rules ended early
 ## (journey tide rules: a spirit drowned, or fell off a stone its water left
 ## high; the pieces rules: a pip carrying something stepped onto a crossing
-## needing both hands and dropped it), or under open turns the stage's last turn
+## needing both hands and dropped it; a current carried its item away for good), or under open turns the stage's last turn
 ## (its cap) over without the stage finished, which no pass can follow. Each
 ## kind is data here; the chapter
 ## screen shows any of them the same way (relay_preview.gd _show_ending_card,
@@ -24,6 +24,8 @@ const KINDS := {
 	"drowned": {"badge": &"knocked_out", "water": true, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	"fell": {"badge": &"dizzy", "water": true, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	"dropped": {"badge": &"surprised", "water": false, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	# The item drifts away while the beat plays, so it runs long enough to watch it go.
+	"floated": {"badge": &"surprised", "water": false, "rows": [["try_again"], ["preview", "redo"]], "beat": 120},
 	"last_turn": {"badge": &"sad", "water": false, "rows": [["try_again"], ["preview", "redo"], ["start_over"]], "beat": 30},
 }
 ## Each spirit's colour on a badge, as the world draws them.
@@ -38,12 +40,13 @@ const SLOT_COLORS: Dictionary = preload("res://presentation/spirit_look.gd").SLO
 static func of(snapshot: Dictionary, solo: bool, world: Object = null) -> Dictionary:
 	var drowned: Dictionary = snapshot.get("drowned", {})
 	if drowned.is_empty(): return _last_turn(snapshot)
-	var kind := "dropped" if drowned.has("dropped") else "fell" if drowned.has("fell") else "drowned"
+	var kind := "floated" if drowned.has("floated") else "dropped" if drowned.has("dropped") else "fell" if drowned.has("fell") else "drowned"
 	var ending: Dictionary = KINDS[kind].duplicate(true)
 	ending.kind = kind
 	ending.slot = str(drowned.get("slot", ""))
 	ending.color = SLOT_COLORS.get(ending.slot, "peach")
 	ending.line = PlayerCopy.from_canonical(str(snapshot.get("commit_reason", "")), solo)
+	if kind == "floated": ending.line = PlayerCopy.floated_line(str(drowned.floated))
 	if kind == "dropped":
 		var route := str(drowned.get("route", ""))
 		var crossing := str(world.call("hands_crossing", route)) if world != null and world.has_method("hands_crossing") else "ladder"
