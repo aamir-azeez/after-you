@@ -2,6 +2,7 @@ extends "res://presentation/cooperative_world.gd"
 ## View adapter for the sealed simulation7 snapshot. The physical renderer and
 ## Lighthouse optical geometry remain shared; this file adds no game state.
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 const WaitHints = preload("res://presentation/wait_hints.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const GoalNeeds = preload("res://presentation/kit/goal_needs.gd")
@@ -109,7 +110,7 @@ var _drift_seen_tick := -1
 ## stop's deck (kit/new_pieces.gd ride).
 var _item_decks: Dictionary = {}
 var _current_piece: RefCounted
-## Items drawn faded into the fog (_fade_item), by id.
+## Items drawn faded into the fog (_fade_item): id -> its kit/fade.gd Fade.
 var _fogged_items: Dictionary = {}
 ## The both-hands signs at the feet of the stage's ladders and rope bridges.
 var hands_signs := HandsSigns.new()
@@ -1070,11 +1071,12 @@ func _fade_item(id: String) -> void:
 	var fade: float = _current_piece.item_fade(id)
 	var piece: RefCounted = _item_pieces[id]
 	if fade <= 0.0 and not _fogged_items.has(id): return
-	_fogged_items[id] = true
-	for mesh: Node in piece.root.find_children("*", "MeshInstance3D", true, false):
-		(mesh as MeshInstance3D).transparency = fade
+	if not _fogged_items.has(id): _fogged_items[id] = Fade.new(piece.root)
+	(_fogged_items[id] as RefCounted).set_alpha(1.0 - fade)
 	if fade >= 1.0: piece.root.visible = false
-	elif fade <= 0.0: _fogged_items.erase(id)
+	elif fade <= 0.0:
+		(_fogged_items[id] as RefCounted).restore()
+		_fogged_items.erase(id)
 
 ## A current set an item drifting this tick (the simulation's "item_drifted:<id>"
 ## event): the camera follows it (follow_drift). A snap (immediate present)

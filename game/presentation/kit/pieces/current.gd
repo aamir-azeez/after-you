@@ -44,6 +44,7 @@ const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const STYLES := ["ripples", "chevrons", "bucket", "sack"]
 ## The styles that are a hoist, each with the model and part that hangs from
@@ -410,8 +411,7 @@ func add_rafts(ids: Array, parent: Node3D) -> void:
 	for id: Variant in ids:
 		var piece: RefCounted = CarriedItemKit.build("raft", Vector3.ZERO, parent, {"id": "current_" + str(id)})
 		piece.root.visible = false
-		var meshes: Array = piece.root.find_children("*", "MeshInstance3D", true, false)
-		_rafts[str(id)] = {"piece": piece, "meshes": meshes, "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "ghost": false, "deck": 0.0, "fade": 0.0, "top_y": 0.0, "lost": false}
+		_rafts[str(id)] = {"piece": piece, "fader": Fade.new(piece.root), "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "ghost": false, "deck": 0.0, "fade": 0.0, "top_y": 0.0, "lost": false}
 
 ## Item `id`, resting at `spot` (empty while held): on its raft at that end spot,
 ## the raft drifting there from where it was, else null. Taken off it, the
@@ -464,9 +464,7 @@ func _pose_raft(raft: Dictionary, snap: bool = false, delta: float = 0.0) -> voi
 	raft.top_y = keel + float(Floats.kind("raft").top)
 	if not seen: return
 	piece.place(Vector3(at.x, keel, at.z))
-	var alpha := 1.0 - float(raft.fade) * (1.0 - gone)
-	for mesh: MeshInstance3D in raft.meshes:
-		if not is_equal_approx(mesh.transparency, alpha): mesh.transparency = alpha
+	(raft.fader as RefCounted).set_alpha(float(raft.fade) * (1.0 - gone))
 
 ## How far a raft that is losing its item has faded into the fog (0 not at
 ## all, 1 gone): over the last LOST_FADE metres of its drift to the end of a

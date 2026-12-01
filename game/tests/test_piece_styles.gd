@@ -377,7 +377,7 @@ func _check_taut(holder: Node3D) -> void:
 ## A closing crossing (kit/closing_warning.gd) fades whole, every mesh the
 ## world's closing_parts() names: solid as its warning starts and as it shuts,
 ## out to FADED and back every BLINK * 2 ticks, a steady STEADY under Reduce
-## motion, and every mesh back to its own transparency once it is held again.
+## motion, and every mesh back to its own look once it is held again.
 func _check_closing_fade(holder: Node3D) -> void:
 	var host := GDScript.new()
 	host.source_code = "extends Node3D\nvar reduced_motion := false\nvar parts: Array = []\nfunc closing_parts(_id: String) -> Array:\n\treturn parts\n"
@@ -389,23 +389,34 @@ func _check_closing_fade(holder: Node3D) -> void:
 	world.add_child(deck)
 	var plank := Parts.box(Vector3.ONE * 0.2, Parts.TIMBER, Vector3.ZERO, deck)
 	var rope := Parts.box(Vector3.ONE * 0.1, Parts.CREAM, Vector3.UP, deck)
-	rope.transparency = 0.3
+	var rope_look := (rope.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	rope_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rope_look.albedo_color.a = 0.7
+	rope.material_override = rope_look
+	var shared_look: Material = plank.material_override
+	var shared_alpha := (shared_look as StandardMaterial3D).albedo_color.a
 	world.set("parts", [deck])
 	var warning: RefCounted = ClosingWarning.new(world)
 	var seen: Array = []
+	var copied := false
 	for ticks: int in [25, 24, 23, 22, 21, 20, 15, 10, 5, 1, 0]:
 		warning.show({"bar": ticks})
-		seen.append(plank.transparency)
+		seen.append(1.0 - _alpha(plank))
+		if ticks == 15: copied = plank.material_override != shared_look
 	_check(seen[0] == 0.0 and seen[1] > 0.0 and is_equal_approx(seen[6], ClosingWarning.FADED) and is_zero_approx(seen[7]) and is_equal_approx(seen[8], ClosingWarning.FADED) and is_zero_approx(seen[10]), "A closing crossing fades from solid, out to %.1f and back each blink, and is solid as it shuts (%s)" % [ClosingWarning.FADED, seen])
-	_check(rope.transparency >= 0.3, "A mesh already see-through never comes back more solid while its crossing warns")
+	_check(_alpha(rope) <= 0.7 and copied and (shared_look as StandardMaterial3D).albedo_color.a == shared_alpha, "A mesh already see-through never comes back more solid while its crossing warns, and the shared look is never touched")
 	warning.show({})
-	_check(plank.transparency == 0.0 and is_equal_approx(rope.transparency, 0.3), "Held again, every mesh goes back to its own transparency")
+	_check(plank.material_override == shared_look and rope.material_override == rope_look and is_equal_approx(_alpha(rope), 0.7), "Held again, every mesh goes back to its own look")
 	world.set("reduced_motion", true)
 	warning.show({"bar": 15})
-	var steady := plank.transparency
+	var steady := 1.0 - _alpha(plank)
 	warning.show({"bar": 10})
-	_check(steady == ClosingWarning.STEADY and plank.transparency == ClosingWarning.STEADY, "Under Reduce motion a closing crossing holds a steady half fade")
+	_check(is_equal_approx(steady, ClosingWarning.STEADY) and is_equal_approx(1.0 - _alpha(plank), ClosingWarning.STEADY), "Under Reduce motion a closing crossing holds a steady half fade")
 	world.free()
+
+## How opaque a mesh draws now, through its look's alpha.
+func _alpha(mesh: MeshInstance3D) -> float:
+	return (mesh.material_override as StandardMaterial3D).albedo_color.a
 
 ## Every goal stands two pads, one per pip in its colour, wholly inside the
 ## goal. One pip at the goal presses only its own pad and nothing rings; with

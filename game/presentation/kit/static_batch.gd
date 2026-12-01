@@ -459,7 +459,7 @@ static func _base(node: Node3D, job: Dictionary) -> Dictionary:
 static func _key(leaf: MeshInstance3D, xform: Transform3D, materials: Dictionary) -> String:
 	if leaf.mesh == null or not (leaf.mesh.get_class() in PRIMITIVES or leaf.mesh.has_meta(MODEL_MESH_META)) or leaf.mesh.get_surface_count() != 1: return ""
 	if not leaf.get_meta_list().is_empty() or leaf.material_overlay != null or leaf.get_surface_override_material(0) != null: return ""
-	if leaf.transparency != 0.0 or leaf.sorting_offset != 0.0 or leaf.visibility_range_end != 0.0 or leaf.visibility_range_begin != 0.0: return ""
+	if leaf.sorting_offset != 0.0 or leaf.visibility_range_end != 0.0 or leaf.visibility_range_begin != 0.0: return ""
 	var material := leaf.material_override as StandardMaterial3D
 	if material == null or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or material.albedo_color.a < 1.0 or material.albedo_texture != null: return ""
 	if material.next_pass != null: return ""

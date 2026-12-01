@@ -556,12 +556,13 @@ static func _low_points(mesh: Mesh, band: float) -> Array[Vector2]:
 
 ## A mesh that stands on the ground, drawn solid: every look it draws with
 ## opaque, not a glow, a pool of light, a see-through veil (an unearned
-## keepsake's outline) or a part drawn with no shadow of its own. A mesh the
+## keepsake's outline) or a part drawn with no shadow of its own. A mesh fading
+## through kit/fade.gd draws with an alpha look, so it is not solid. A mesh the
 ## cutaway fades for now (kit/cutaway.gd) is still there: it counts.
 static func _solid(mesh: MeshInstance3D) -> bool:
 	if mesh.mesh == null: return false
 	if mesh.get_meta("cutaway", false): return true
-	if mesh.transparency > 0.0 or mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: return false
+	if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: return false
 	if mesh.material_override != null: return _opaque(mesh.material_override)
 	for surface in range(mesh.mesh.get_surface_count()):
 		var look := mesh.get_surface_override_material(surface)

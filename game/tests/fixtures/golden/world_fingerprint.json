@@ -2274,7 +2274,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "272101430b5372cc2cf088ce2d7329944b41a7195fdcc615097cc929ba402f9c",
+					"hash": "139c02eaaed868279a53e7896e4c620084fa00784b824ec3e20c99ceb8c32518",
 					"nodes": 302,
 					"story_camera": {
 						"_follow_center": [
@@ -2297,7 +2297,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "d5d7f78f0a5c646d",
 						"ContactShadows": "d98e6a98b8e2b1df",
-						"CooperativeIslands": "cf47b01007148b11",
+						"CooperativeIslands": "8cc89defc8a76fcf",
 						"FootprintTrail": "150d92c4415babf9"
 					}
 				},
@@ -3385,7 +3385,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "1544abab5fb60feb6d686693211858c92c5d9dfeff78ed00b6b1ab7144e3d529",
+					"hash": "db21f71d99aa4b812240b7024c956d0b32e83113c009deb4e5bac64120f62c5b",
 					"nodes": 560,
 					"story_camera": {
 						"_follow_center": [
@@ -3409,7 +3409,7 @@
 						"@WorldEnvironment": "d1a9ae3bc7544f94",
 						"ContactShadows": "ff12cc06cdd48886",
 						"FootprintTrail": "fdfd339b0809f750",
-						"WishingWell": "97fda5faf75e6d8a"
+						"WishingWell": "aba548013becf8bd"
 					}
 				},
 				"s0.c.mid": {
@@ -3470,7 +3470,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "0545b2db2251126657535f520f7b883a1234736f6d98230ba224e866a16e7ddb",
+					"hash": "61f0e494a757d7ed10cfd633883fcf54c994bd83b41db4348c998d596303c6ff",
 					"nodes": 560,
 					"story_camera": {
 						"_follow_center": [
@@ -3494,7 +3494,7 @@
 						"@WorldEnvironment": "e4fe556282bd9841",
 						"ContactShadows": "ff12cc06cdd48886",
 						"FootprintTrail": "794b82bd4c958e79",
-						"WishingWell": "bf14982a405b9005"
+						"WishingWell": "36f4eb3ca1229f9a"
 					},
 					"tick": 1
 				},
@@ -3513,7 +3513,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "f0efb3493f9865816677e54ec71caffa2b1cc95ae64d980d54150d4321ad7009",
+					"hash": "b62fff0f9c9d8599a32825a97b35674b78fb42c9267d0bd5ddf27fc83377338d",
 					"nodes": 560,
 					"story_camera": {
 						"_follow_center": [
@@ -3537,7 +3537,7 @@
 						"@WorldEnvironment": "2570d56e777f3bac",
 						"ContactShadows": "ff12cc06cdd48886",
 						"FootprintTrail": "3793d0cbf47e41d4",
-						"WishingWell": "6946ba4b0c6e57fc"
+						"WishingWell": "ee54727bc8220d03"
 					}
 				},
 				"s0.d.mid": {
@@ -5097,7 +5097,7 @@
 				"s1.a.end": "9d8b88787e8420828d9f91b43ae45841af8d12633ea0631749f24a04c57b0003",
 				"s1.b.end": "3987b52873191238a6594f09d6e85dcc614ad3dcdaed7ae98113a93704d5723a",
 				"s1.b.mid": "f206f8880e9e987678cf87ebe832f32c8cf66e3d89eaa87d804188a61516fc0c",
-				"s1.c.end": "dda5d01eedf89d2271647a2eaf9c823f1d8878ac479316c2869a28cf10f5d601",
+				"s1.c.end": "ecfd5f55ad8aaabf5cd998309b13e6a56a8de0fd5228aa6144171541891da6fb",
 				"s1.c.mid": "bfed810cf483d482a79e81fc0f5fabb4d96361c17d8f08b08fc388a4a576cf13",
 				"s1.start": "ce136ed078a0dc1f6bb1015b78dea5c1e84c3751af71cb78211f9cc481c88a44"
 			}
@@ -5129,10 +5129,10 @@
 				"s0.b.end": "3cc487acc9a2e9ea4af5b7e2ff3c033e3594ca42e644ed1c85f26f13ca9d449b",
 				"s0.b.mid": "bf0f8061481be4238979eba65a076d2547ce694ce944cce4607c6408499172bf",
 				"s0.c.below": "333612b4275f1f84e42768de97f3ca96415eeee607729adb4b12b9592809ff46",
-				"s0.c.end": "0894ccf8111361a56e141a970c25f6babf44bba4dd5450a0af20831e078cb949",
+				"s0.c.end": "8ddfa648f9836f38424f54670174ac76618b036beb7d35f0117743f42f2b9e82",
 				"s0.c.mid": "6ebd7eb7aa5e5ac2c68f59858fc984c7e4c804a81c44849c12f48789d915713a",
-				"s0.d.below": "885616a7f8279c944c7e37c37b122b732a91a7dd75b0502ff67f208ea1b19b47",
-				"s0.d.end": "e2574263c309a2b654973ceb1c1177e2ce7e9527c87f15a7ebc091ed73737d50",
+				"s0.d.below": "78a3d940fb78fb295f9be795de791806d2244904a9266eab96cfd9865c120efd",
+				"s0.d.end": "f1b166fe300d89e5dbda0dd1f7363f530128abeb97ccd6ca0eabd58682447bc4",
 				"s0.d.mid": "e1a01542a1e5dfede39ddf3e2942635acb717d176275157104b96d057e9b91b6",
 				"s0.start": "22176d482370d1e105e42bffaa55cc971c093341bd281c8969c2075ebd5db877",
 				"s1.a.end": "6684626fcc1ea7a32f8de711712b631c6a29ec97b7283216b2f9858029719d7d",

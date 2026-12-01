@@ -13,6 +13,7 @@ extends RefCounted
 ## putting everything back but what a beat keeps.
 const Parts = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 
 ## The Tween every call adds to (parallel), or null while only collecting.
 var tween: Tween
@@ -101,14 +102,14 @@ func move(node: Node, property: String, to: Variant, at: float, time: float, tra
 
 ## Fades `part`'s own look (a StandardMaterial3D with alpha) to `alpha` over
 ## `time` seconds, starting `at`. The first call gives the part a copy of its
-## look for this tap (put back with the rest, so the shared look is never
-## touched); GeometryInstance3D.transparency draws nothing in the Compatibility
-## renderer, so a fade goes through the look's own alpha. Reduced motion jumps.
+## look for this tap (kit/fade.gd copy_look, put back with the rest, so the
+## shared look is never touched); a fade goes through the look's own alpha,
+## as every fade in the game does (kit/fade.gd). Reduced motion jumps.
 func fade_look(part: MeshInstance3D, alpha: float, at: float, time: float) -> void:
 	if not _faders.has(part):
-		_faders[part] = (part.material_override as StandardMaterial3D).duplicate()
+		_faders[part] = Fade.copy_look(part.material_override)
 		set_at(part, "material_override", _faders[part], 0.0)
-	var look: StandardMaterial3D = _faders[part]
+	var look: BaseMaterial3D = _faders[part]
 	if reduced:
 		look.albedo_color.a = alpha
 		return
