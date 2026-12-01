@@ -4,7 +4,63 @@ extends RefCounted
 ## have walked and round every lantern lit. Old landmarks stand half seen out
 ## of it: a leaning windmill, huts on stilts, sunken boats, dead trees and reed
 ## beds, with the pipsport bobbing among reeds. Mud on the bed, fireflies in
-## the air, and the post office keeps its stamp desk by the door.
+## the air, and the post office keeps its stamp desk by the door. Odd mossy pipes
+## run along the marsh edges into the fog, more of them each stage.
+
+## Hint pipes (kit/hose_run.gd): odd mossy hoses along the marsh edges that lead off into the fog. Each run is plan points in cm
+## (the first, then each from it: dx, dz, y above the floor, negative under the water); each stage lists them with its own strength.
+const RUN_N0_AT := [-800, -845]
+const RUN_N0 := [[0,0,-36],[100,3,-27],[200,6,-2],[320,11,-2],[580,23,-1],[840,37,1],[1100,51,3]]
+const RUN_N1_AT := [300, -794]
+const RUN_N1 := [[0,0,3],[260,11,4],[520,19,3],[780,22,1],[1040,20,-1]]
+const RUN_N2_AT := [1340, -774]
+const RUN_N2 := [[0,0,-1],[260,-7,-2],[520,-18,-1],[780,-32,1],[875,-37,-26],[1040,-46,-27]]
+const RUN_N3_AT := [2380, -820]
+const RUN_N3 := [[0,0,-27],[90,-4,4],[260,-12,4],[520,-22,3],[780,-27,1],[1040,-27,-1]]
+const RUN_N4_AT := [3420, -847]
+const RUN_N4 := [[0,0,-1],[260,5,-2],[520,14,-1],[780,26,1],[1040,40,3]]
+const RUN_N5_AT := [4460, -807]
+const RUN_N5 := [[0,0,3],[260,14,4],[520,25,3],[655,29,-27],[780,32,-34],[910,34,-1]]
+const RUN_N6_AT := [5370, -773]
+const RUN_N6 := [[0,0,-1],[130,1,-1],[390,-2,-2],[570,-6,-1],[700,-11,-27],[830,-17,-36],[960,-23,-27]]
+const RUN_N7_AT := [6330, -796]
+const RUN_N7 := [[0,0,-27],[130,-7,3],[470,-25,4],[730,-37,3],[990,-47,0]]
+const RUN_N8_AT := [7320, -843]
+const RUN_N8 := [[0,0,0],[260,-4,-1],[520,-4,-2],[780,1,-1],[1040,11,2]]
+const RUN_N9_AT := [8360, -832]
+const RUN_N9 := [[0,0,2],[260,13,4],[520,27,4],[780,40,3],[1040,51,0]]
+const RUN_N10_AT := [9400, -781]
+const RUN_N10 := [[0,0,0],[260,7,-2],[415,9,-27],[520,9,-36],[670,8,-1],[780,6,-1],[1040,-2,2]]
+const RUN_N11_AT := [10440, -783]
+const RUN_N11 := [[0,0,2],[260,-11,4],[520,-25,4],[780,-39,3],[1010,-50,1]]
+const RUN_N12_AT := [11450, -833]
+const RUN_N12 := [[0,0,1],[250,73,3],[450,143,0],[560,173,-36]]
+const RUN_S0_AT := [-600, 791]
+const RUN_S0 := [[0,0,-36],[100,5,-27],[200,10,-2],[320,17,-1],[580,27,1],[830,32,3],[1000,33,-36]]
+const RUN_S1_AT := [400, 824]
+const RUN_S1 := [[0,0,-36],[100,-1,-22],[360,-7,3],[620,-19,1],[880,-33,-1],[1140,-47,-2]]
+const RUN_S2_AT := [1540, 777]
+const RUN_S2 := [[0,0,-2],[110,-5,-2],[235,-11,-27],[360,-15,-36],[485,-18,-27],[610,-20,2],[780,-21,3],[1040,-17,4]]
+const RUN_S3_AT := [2580, 760]
+const RUN_S3 := [[0,0,4],[260,10,3],[520,23,1],[750,36,-1],[920,45,-36]]
+const RUN_S4_AT := [3500, 805]
+const RUN_S4 := [[0,0,-36],[120,6,-19],[380,15,-1],[640,19,1],[900,17,3]]
+const RUN_S5_AT := [4400, 822]
+const RUN_S5 := [[0,0,3],[260,-8,4],[520,-20,3],[780,-34,1],[1040,-48,-1]]
+const RUN_S6_AT := [5440, 774]
+const RUN_S6 := [[0,0,-1],[260,-11,-2],[520,-17,-1],[780,-17,1],[1040,-12,3]]
+const RUN_S7_AT := [6480, 762]
+const RUN_S7 := [[0,0,3],[260,11,4],[520,25,3],[780,39,1],[1040,51,-1]]
+const RUN_S8_AT := [7520, 813]
+const RUN_S8 := [[0,0,-1],[260,9,-2],[520,11,-1],[780,7,1],[1040,-2,3]]
+const RUN_S9_AT := [8560, 811]
+const RUN_S9 := [[0,0,3],[260,-13,4],[520,-27,3],[780,-40,1],[1040,-50,-1]]
+const RUN_S10_AT := [9600, 761]
+const RUN_S10 := [[0,0,-1],[260,-5,-2],[520,-3,-1],[670,0,-27],[780,4,-36],[930,10,-26]]
+const RUN_S11_AT := [10530, 771]
+const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3]]
+const RUN_S12_AT := [11700, 745]
+const RUN_S12 := [[0,0,3],[200,-70,0],[310,-90,-36]]
 
 const DATA := {
 	"theme": "harbour",
@@ -111,4 +167,33 @@ const DATA := {
 		{"kind": "reed_bed", "at": [8700, 1000], "y": -10, "rot": 320},
 		{"kind": "reed_bed", "at": [9100, 1060], "y": -10, "rot": 180},
 		{"kind": "reed_bed", "at": [9900, -800], "y": -10, "rot": 45},
+	
+		# Hint pipes (kit/hose_run.gd): "stage" is the first stage that shows the run; the world
+		# (fog_marsh_world.gd) raises their glow and steam each stage.
+		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N0_AT, "pts": RUN_N0, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N1_AT, "pts": RUN_N1, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N2_AT, "pts": RUN_N2, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N3_AT, "pts": RUN_N3, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N4_AT, "pts": RUN_N4, "glow": 1.0, "vents": [{"at": 0.55, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N5_AT, "pts": RUN_N5, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N6_AT, "pts": RUN_N6, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N7_AT, "pts": RUN_N7, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N8_AT, "pts": RUN_N8, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N9_AT, "pts": RUN_N9, "glow": 1.0, "vents": [{"at": 0.6, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N10_AT, "pts": RUN_N10, "glow": 1.0, "vents": [{"at": 0.6, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_N11_AT, "pts": RUN_N11, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_N12_AT, "pts": RUN_N12, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S0_AT, "pts": RUN_S0, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S1_AT, "pts": RUN_S1, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S2_AT, "pts": RUN_S2, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S3_AT, "pts": RUN_S3, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S4_AT, "pts": RUN_S4, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S5_AT, "pts": RUN_S5, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S6_AT, "pts": RUN_S6, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S7_AT, "pts": RUN_S7, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S8_AT, "pts": RUN_S8, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S9_AT, "pts": RUN_S9, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S10_AT, "pts": RUN_S10, "glow": 1.0},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S11_AT, "pts": RUN_S11, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S12_AT, "pts": RUN_S12, "glow": 1.0},
 	]},}

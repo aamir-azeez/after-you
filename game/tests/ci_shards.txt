@@ -154,6 +154,7 @@ home_scene_navigation 1
 home_stage 2
 home_switches 3
 home_warmup_held_touch 2
+hose_runs 1
 hosted_chapter 2
 hosting_locked 2
 hosting_notification_preferences 2

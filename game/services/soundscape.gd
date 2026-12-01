@@ -831,9 +831,15 @@ func _on_call_due() -> void:
 	_kill_fade(call_voice)
 	call_voice.stream = variant.clip
 	call_voice.pitch_scale = semitones_to_pitch(pick.pitch + float(variant.get("pitch", 0.0)))
-	call_voice.volume_db = float(spec.db) + float(variant.get("db", 0.0)) + pick.gain
+	call_voice.volume_db = float(spec.db) + float(variant.get("db", 0.0)) + pick.gain + _call_lift()
 	call_voice.play()
 	_call_timer.start(variant.clip.get_length() / call_voice.pitch_scale + pick.gap)
+
+## dB the world on screen adds to its calls (a property "call_lift_db"): a
+## place whose far sounds grow stage by stage (Fog Marsh's hiss).
+func _call_lift() -> float:
+	var lift: Variant = _world.get("call_lift_db") if is_instance_valid(_world) else null
+	return float(lift) if lift is float else 0.0
 
 ## The next call of a set: a variant other than `last`, a pitch at least
 ## min_move from `last_pitch`, a gain, and the quiet gap after it ends. Draws
