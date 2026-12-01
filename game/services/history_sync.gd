@@ -41,6 +41,9 @@ func busy() -> bool:
 
 ## Most hashes one turn ask names (backend v2/turn-copies.ts MAX_ASKED), and the asks one pass repeats for turns the answer left out.
 const MAX_ASKED := 128
+## Most hashes one turn acknowledgement names. Must equal the server's MAX_ASKED (backend v2/turn-copies.ts):
+## the ack route checks with the same parseAsked, so a longer owed list would be refused with a 422 forever.
+const MAX_ACKED := 128
 const ASK_ROUNDS := 4
 
 static func copies_path(room_id: String, action: String = "") -> String:
@@ -210,8 +213,9 @@ func missing_turns(server_key: String, owner: String, view: Dictionary, position
 func recover_turns(room_id: String, scope: Dictionary, view: Dictionary, positions: Array = []) -> Array:
 	var copies := OpenTurnStore.new(scope.owner, room_id)
 	# An acknowledgement that did not reach the server goes again (it is idempotent).
+	# Each chunk stands on its own: a chunk that fails stays owed, the others are confirmed.
 	var owed := copies.unacked()
-	if not owed.is_empty(): await _ack_turns(room_id, copies, owed)
+	for from in range(0, owed.size(), MAX_ACKED): await _ack_turns(room_id, copies, owed.slice(from, from + MAX_ACKED))
 	var missing := missing_turns(scope.server_key, scope.owner, view, positions)
 	if missing.is_empty(): return []
 	var pending: Array = missing.keys()
