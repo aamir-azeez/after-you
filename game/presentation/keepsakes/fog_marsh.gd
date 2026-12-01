@@ -4,9 +4,9 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## under the marsh's own low mist (kit/fog.gd's look), a boardwalk out into it
 ## and a lantern on a crooked post over the boardwalk's end. Walking up to the
 ## boardwalk sets it off: the pip walks out along its planks, the lantern
-## lights, the mist rolls back off the water to the far bank and the frog hops
+## lights, the mist thins and fades away where it lies and the frog hops
 ## from its stone onto a lily pad; the pip walks back to the grass as the mist
-## drifts in again, the frog hops home and the lantern dims. A tap lights it
+## fades back in, the frog hops home and the lantern dims. A tap lights it
 ## without the pip. The pip keeps to the planks' middle (they are DECK high)
 ## and only steps down onto the grass.
 ## Together: a mint raft drifts out over the cleared water. Hard: a firefly jar
@@ -46,8 +46,10 @@ const OUT := Vector3(0, DECK, 0.05)
 const MIST: Array = [[Vector3(-0.55, 0, -0.75), Vector2(1.0, 0.6)], [Vector3(0.5, 0, -0.85), Vector2(1.1, 0.6)], [Vector3(0.0, 0, -1.1), Vector2(1.2, 0.5)],
 	[Vector3(-0.6, 0, 0.0), Vector2(0.9, 0.7)], [Vector3(0.6, 0, -0.1), Vector2(1.0, 0.7)], [Vector3(-0.42, 0, 0.5), Vector2(0.8, 0.5)],
 	[Vector3(0.48, 0, 0.45), Vector2(0.8, 0.5)]]
-## Where the mist gathers as it rolls back: toward the far bank.
-const ROLLED := Vector3(0, 0, -0.95)
+## The mist fades out and back in place by the same ease as the level fog round a lamp (fog_cover.gd
+## LANTERN_GROW, 1.8 s there), shortened to fit the keepsake's moment (test_keepsake_props TOTAL_MAX).
+const FADE := 1.2
+const CLEAR_HOLD := 0.1
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	for part: String in ["marsh_pond", "marsh_walk", "marsh_post"]: Models.still(MODEL, part, COLORS, root)
@@ -125,17 +127,15 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			var glow: MeshInstance3D = anim.spawn(anim.fx, SoftMist.cluster([[Vector3.ZERO, Vector2(1.3, 1.3), "front"]]), SoftMist.look(Color(1.0, 0.85, 0.5, 0.55), false, true), LAMP)
 			anim.set_at(glow, "visible", true, 1.0)
 			anim.sound(str(sounds.get("base", "")), 1.0)
-			# The mist rolls back off the water to the far bank.
+			# The mist fades out in place, as the level's fog does round a lit lamp.
 			var mist: MeshInstance3D = parts.fog
-			anim.move(mist, "position", ROLLED, 1.1, 0.9, Tween.TRANS_QUAD, Tween.EASE_OUT)
-			anim.move(mist, "transparency", 1.0, 1.1, 0.9, Tween.TRANS_QUAD, Tween.EASE_OUT)
+			anim.move(mist, "transparency", 1.0, 0.9, FADE)
 			# The frog turns to face the lily pad, then hops onto it, and home again as the mist comes back.
 			var frog: Node3D = parts.frog
 			anim.move(frog.get_node("Turn"), "rotation:y", atan2(PAD.x - FROG.x, PAD.z - FROG.z), 1.6, 0.3)
 			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * u + Vector3(0, sin(u * PI) * 0.3, 0), 1.9, 0.45)
 			anim.sound("drip", 2.3)
-			anim.move(mist, "position", POND, 2.45, 0.95)
-			anim.move(mist, "transparency", 0.0, 2.45, 0.95)
+			anim.move(mist, "transparency", 0.0, 0.9 + FADE + CLEAR_HOLD, FADE)
 			anim.move(frog.get_node("Turn"), "rotation:y", atan2(FROG.x - PAD.x, FROG.z - PAD.z), 2.65, 0.3)
 			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * (1.0 - u) + Vector3(0, sin(u * PI) * 0.25, 0), 2.95, 0.4)
 			anim.set_at(glow, "visible", false, 3.2)
