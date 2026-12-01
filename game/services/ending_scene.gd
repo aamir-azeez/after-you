@@ -143,10 +143,13 @@ const FRAME_MARGIN := 1.0
 const FRAME_LEAST := 1.0
 ## The most a shake may be, as times a big change's.
 const SHAKE_MOST := 4.0
-## How long a scene may last at most (seconds).
+## How long a scene may last at most (seconds). A test-time rule only
+## (tests/test_ending_reach.gd sweeps every finishing place); a scene is compiled
+## from where the pips really finished at runtime and never refused for its length.
 const LONGEST := 60.0
 
-## "" when `data` is a scene this player can play, else what is wrong with it.
+## "" when `data` is a scene this player can play, else what is wrong with it
+## (its shape only: its length is never a runtime question, see LONGEST).
 static func check(data: Dictionary) -> String:
 	var cast: Variant = data.get("cast", {})
 	if not cast is Dictionary or str(cast.get("fallback", "")) not in ["p0", "p1"]: return "cast needs a fallback slot"
@@ -189,7 +192,7 @@ static func check(data: Dictionary) -> String:
 		if kind in ["restore", "loop"] and not marks.has(str(step.get("id", step.get("to", "")))): return "%s names a mark that is not there" % kind
 		if kind == "hold" and not marks.has(str(step.get("miss", ""))): return "a hold needs a miss mark"
 	var compiled := compile(data, {"carrier": Vector3.ZERO, "other": Vector3.RIGHT, "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 10.0})
-	if float(compiled.duration) <= 0.0 or float(compiled.duration) > LONGEST: return "a scene lasts between 0 and %d seconds" % int(LONGEST)
+	if float(compiled.duration) <= 0.0: return "a scene lasts a moment at least"
 	return ""
 
 static func _check_step(step: Variant, props: Dictionary) -> String:
