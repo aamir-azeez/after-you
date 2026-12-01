@@ -24,7 +24,7 @@ const PASTEL_TINT := Color(0.50, 0.78, 0.80)
 const CLEAR_FROM := 0.15
 const CLEAR_TO := 1.30
 ## How see-through the water is at its clearest, and at its deepest at least.
-const CLEAR_ALPHA := 0.24
+const CLEAR_ALPHA := 0.64
 const DEEP_ALPHA := 0.90
 ## Water whose level moves (a tide, a lock's pool) reads deep at every level:
 ## its floor lies at least this far (m) under its lowest level and is not

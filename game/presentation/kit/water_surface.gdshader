@@ -79,10 +79,13 @@ void fragment() {
 	col = mix(col, col * 1.2 + 0.04, lines * 0.45 * smoothstep(0.05, 0.2, d));
 	float sparkle = smoothstep(0.30, 0.42, dot(na, nb)) * smoothstep(0.35, 0.8, big) * smoothstep(0.1, 0.2, d);
 	float alpha = base_color.a;
-	// The seabed shows through thin water and fades to the tint as it deepens.
+	// What lies under thin water still shows, but always through the water's own
+	// colour: it takes the tint at once and more of it the deeper the water
+	// stands (the same share for the floor and for the foot of a wall or a rock;
+	// no depth read, so the share follows the body's depth, not each pixel's).
 	if (floor_on > 0.5) {
 		float deepness = smoothstep(clear_from, clear_to, depth_m);
-		col = mix(mix(col, vec3(0.62, 0.87, 0.85), 0.40), col, deepness);
+		col = mix(col * 0.86, col * 0.8, deepness);
 		alpha = mix(clear_alpha, max(base_color.a, deep_alpha), deepness);
 	}
 	// Rings spreading from each spot, a new one every second, each fading.
