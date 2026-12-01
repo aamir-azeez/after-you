@@ -18,39 +18,44 @@ func _until(condition: Callable, limit_ms: int = 10000) -> bool:
 		await h.frames(1)
 	return condition.call()
 
-## The guest waits for the host's last turn. The read that would show the
-## finished room is out when the guest pulls down the notification shade
-## (focus only) or switches away (paused); its reply lands then. Back in
-## front, the guest's card shows the room finished, not the wait.
+## The host waits for the guest's last turn (the guest closes stage 2). The
+## read that would show the finished room is out when the host pulls down the
+## notification shade (focus only) or switches away (paused); its reply lands
+## then. Back in front, the host's card shows the room finished, not the wait.
 func _read_lands_unfocused(paused: bool) -> void:
 	await _begin("last turn read lands while " + ("paused" if paused else "unfocused"))
 	var room: String = await h.hosted_and_joined()
-	await h.step("host takes stage 1 A", func(): await h.take_turn(host))
+	await h.step("host takes stage 1 turn 1", func(): await h.take_turn(host))
 	await h.step("guest notices", func(): h.nudge(guest))
-	await h.step("guest takes stage 1 B", func(): await h.take_turn(guest))
-	await h.step("guest takes stage 2 A", func(): await h.take_turn(guest))
-	# The guest reads nothing more until this test asks.
-	guest.child().refresh_schedule._due += 600000
+	await h.step("guest takes stage 1 turn 2", func(): await h.take_turn(guest))
 	await h.step("host notices", func(): h.nudge(host))
-	await h.step("host takes the last turn", func(): await h.take_turn(host))
+	await h.step("host takes stage 1 turn 3", func(): await h.take_turn(host))
+	await h.step("guest notices again", func(): h.nudge(guest))
+	await h.step("guest takes stage 2 turn 1", func(): await h.take_turn(guest))
+	await h.step("host notices again", func(): h.nudge(host))
+	await h.step("host takes stage 2 turn 2", func(): await h.take_turn(host))
+	# The host reads nothing more until this test asks.
+	host.child().refresh_schedule._due += 600000
+	await h.step("guest notices the last turn", func(): h.nudge(guest))
+	await h.step("guest takes the last turn", func(): await h.take_turn(guest))
 	h.check(h.server.room_state(room) == "complete", "the room finished on the server")
-	h.check(guest.child().mode == "online_waiting", "the guest still shows the waiting card before reading")
-	guest.api.faults.append({"path": "/v2/rooms/" + room, "method": HTTPClient.METHOD_GET, "kind": "hold"})
-	h.nudge(guest)
-	h.check(await _until(func() -> bool: return guest.api.held > 0), "the guest's room read is out")
-	if paused: guest.background()
-	else: guest.viewport.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	h.check(host.child().mode == "online_waiting", "the host still shows the waiting card before reading")
+	host.api.faults.append({"path": "/v2/rooms/" + room, "method": HTTPClient.METHOD_GET, "kind": "hold"})
+	h.nudge(host)
+	h.check(await _until(func() -> bool: return host.api.held > 0), "the host's room read is out")
+	if paused: host.background()
+	else: host.viewport.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await h.frames(4)
-	guest.api.release_held()
+	host.api.release_held()
 	# The reply is checked (on a worker) and kept while the phone is away.
-	h.check(await _until(func() -> bool: return guest.api.held == 0 and not guest.app.relay_session.busy() and guest.child().journey.chapter_complete()), "the read lands while the phone is away")
+	h.check(await _until(func() -> bool: return host.api.held == 0 and not host.app.relay_session.busy() and host.child().journey.chapter_complete()), "the read lands while the phone is away")
 	await h.frames(6)
-	if paused: guest.foreground()
-	else: guest.viewport.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
-	await h.step("a few seconds pass", func(): h.elapse(guest))
-	await h.step("a few more seconds pass", func(): h.elapse(guest))
-	var child: Node = guest.child()
-	h.check(child != null and child.mode == "complete", "the guest's card shows the finished room, not the wait (at %s)" % [child.mode if child != null else "none"])
+	if paused: host.foreground()
+	else: host.viewport.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await h.step("a few seconds pass", func(): h.elapse(host))
+	await h.step("a few more seconds pass", func(): h.elapse(host))
+	var child: Node = host.child()
+	h.check(child != null and child.mode == "complete", "the host's card shows the finished room, not the wait (at %s)" % [child.mode if child != null else "none"])
 	await h.finish()
 
 ## New room on a finished room's card, tapped while that card's room read is

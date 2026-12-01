@@ -153,7 +153,6 @@ keepsake_props 8
 keyboard_lift 4
 keyboard_lift_wired 1
 label_bubble_tails 7
-late_ball 5
 layout 11
 leaderboard_celebration 18
 leaderboard_replay_check 5
@@ -295,7 +294,6 @@ resume_child_sound 8
 review_access 1
 rolling_home_v2 9
 rolling_home_v2_world 7
-rolling_offer 4
 room_action_hooks 5
 room_actions 10
 room_auto_share 17

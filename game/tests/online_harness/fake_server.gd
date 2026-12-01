@@ -823,17 +823,15 @@ func _v1_transferred(room: Dictionary) -> bool:
 func _finished(room: Dictionary) -> int:
 	return int(room.branch) + (1 if room.transferred or room.stage_index >= _stage_count(room) else 0)
 
+## Open turns attempt (backend/src/v2/history-blob.ts, format 2): each pair's flat checkpoint and every turn as its
+## fingerprint; the phones replay from their own copies.
 func _attempt_blob(room: Dictionary, branch: int) -> Dictionary:
 	var pairs: Array = room.pairs.values().filter(func(pair: Dictionary) -> bool: return int(pair.branch) == branch)
 	pairs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.stage_index) < int(b.stage_index))
 	var turns: Array = room.turns.filter(func(turn: Dictionary) -> bool: return str(turn.turn_id).begins_with("t%d-" % branch))
-	var closed := {}
-	for pair: Dictionary in pairs: closed[int(pair.stage_index)] = true
-	var open: Variant = null
-	for turn: Dictionary in turns:
-		if not closed.has(int(str(turn.turn_id).get_slice("-", 1))): open = turn.recording.duplicate(true)
-	return {"format": "after-you.attempt", "format_version": 1, "room_id": room.room_id, "level_id": room.level_id, "level_version": room.level_version, "definition_hash": room.definition_hash,
-		"position": branch, "branch": branch, "checkpoint": pairs.back().checkpoint.duplicate(true) if not pairs.is_empty() else null, "open_turn": open,
+	return {"format": "after-you.attempt", "format_version": 2, "room_id": room.room_id, "level_id": room.level_id, "level_version": room.level_version, "definition_hash": room.definition_hash,
+		"position": branch, "branch": branch, "checkpoint": pairs.back().checkpoint.duplicate(true) if not pairs.is_empty() else null,
+		"checkpoints": pairs.map(func(pair: Dictionary) -> Dictionary: return pair.checkpoint.duplicate(true)), "turns": turns.map(func(turn: Dictionary) -> Dictionary: return turn.recording.duplicate(true)),
 		"rows": {"turns": turns.map(func(turn: Dictionary) -> Dictionary: return {"turn_id": turn.turn_id, "player_id": turn.player_id, "accepted_revision": turn.accepted_revision, "recording_hash": turn.recording.recording_hash}),
 			"pairs": pairs.map(func(pair: Dictionary) -> Dictionary: return {"pair_id": pair.pair_id, "branch": pair.branch, "stage_index": pair.stage_index, "a_hash": pair.a.recording_hash, "b_hash": pair.b.recording_hash, "checkpoint_hash": pair.checkpoint.checkpoint_hash})}}
 
@@ -848,7 +846,7 @@ func _history_chain(room: Dictionary) -> Array:
 		var blob := _attempt_blob(room, position)
 		var bytes := _blob_bytes(blob)
 		var digest := HistoryStore.digest(bytes)
-		var last_stage := int(blob.checkpoint.stage_index) if blob.checkpoint is Dictionary else (int(str(blob.rows.turns[0].turn_id).get_slice("-", 1)) if blob.open_turn != null else 0)
+		var last_stage := int(blob.checkpoint.stage_index) if blob.checkpoint is Dictionary else (int(str(blob.rows.turns[0].turn_id).get_slice("-", 1)) if not blob.turns.is_empty() else 0)
 		records.append({"position": position, "branch": position, "digest": digest, "link": HistoryStore.link(room, position, records.back().link if position > 0 else HistoryStore.ZERO_LINK, digest, bytes.size()),
 			"byte_length": bytes.size(), "last_stage": last_stage, "state": "held", "acked": [], "wanted": [], "pair_ids": blob.rows.pairs.map(func(pair: Dictionary) -> String: return pair.pair_id)})
 	return records
