@@ -174,6 +174,7 @@ const DATA := {
 		{"do": "tint", "color": "dfe9ea", "alpha": 0.0, "time": 0.8},
 		{"do": "wait", "time": 0.8},
 		{"do": "stop"},
+		{"do": "wait", "time": 0.05},
 		# A missed jump (the window ran out): the carrier hops short and falls
 		# in, comes up laughing and wades back to the near spot; then the scene
 		# goes back to the hold with the ring full.
