@@ -1,59 +1,80 @@
 extends RefCounted
 ## World kit: a hose run, the "hose" style of the landmark slot (kind
-## "hose_run", content/dressing/prop_styles.gd). An odd weathered pipe of damp
-## wooden staves, mossy on top, lashed with rope, lying low across the water on
-## stakes and dipping out of sight where something stands in its way. A run is
-## laid from the dressing's points like a fence is laid from its ends: one baked
-## mesh in one shader (hose_run.gdshader), with its steam in a second
-## (hose_steam.gdshader), three nodes however long it is.
+## "hose_run", content/dressing/prop_styles.gd). An odd chunky pipe of damp
+## dark wooden staves with iron bands, a little moss on top, riding the water on
+## stakes with a slight sag between them and dipping out of sight where something
+## stands in its way. A run is laid from the dressing's points like a fence is laid
+## from its ends: one baked mesh in one shader (hose_run.gdshader), its steam in a
+## second (hose_steam.gdshader) and its glow halos and drips in a third
+## (hose_fx.gdshader, added light that draws over the fog): four nodes however long it is.
 ##
 ## Spec fields: "at" [x, z] cm, "pts" [[dx, dz, y]...] cm from "at" (y above the
 ## floor level, negative under the water; smoothed through a curve),
-## "radius" cm (11), "glow" 0 to 1.2 (how strongly it seeps and pulses; the
+## "radius" cm (22), "glow" 0 to 1.2 (how strongly it seeps and pulses; the
 ## world scales every run by a stage gain), "windows" (sight glasses with bubbles every
-## so far), "vents" [{"at": 0..1 along it, "height": cm, optional "steam": 0..1.2}].
+## so far, each with a halo), "vents" [{"at": 0..1 along it, "height": cm, optional "steam": 0..1.2}].
 ##
 ## Visual only: no collision, nothing a simulation, recording or fingerprint
-## reads. Run toward the way it leads: the pulse and the bubbles travel from the
-## first point to the last. Steam and pulse run on the owning world's clock
+## reads. Run toward the way it leads: a bright pulse and the bubbles travel from
+## the first point to the last, the pulse thinning into the fog as it goes. Steam and pulse run on the owning world's clock
 ## (fog_marsh_world.gd), so Reduce motion holds them still.
 
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const SHADER := preload("res://presentation/kit/hose_run.gdshader")
 const STEAM_SHADER := preload("res://presentation/kit/hose_steam.gdshader")
+const FX_SHADER := preload("res://presentation/kit/hose_fx.gdshader")
 
 ## The pipe's radius (cm) and the sides (staves) it is round.
-const RADIUS := 11.0
+const RADIUS := 22.0
 const STAVES := 8
 ## Metres between rings, and between the curve's samples.
 const RING_STEP := 0.3
 const CURVE_STEP := 0.12
-## The rope lashings: every so far along, this wide (m) and this much thicker.
-const LASH_EVERY := 1.3
-const LASH_WIDTH := 0.08
-const LASH_GROW := 1.16
+## The iron bands: every so far along, this wide (m) and this much thicker.
+const LASH_EVERY := 1.7
+const LASH_WIDTH := 0.13
+const LASH_GROW := 1.1
 ## A sight glass: every so far, centred this far in, this long (m).
-const WINDOW_EVERY := 4.6
-const WINDOW_FIRST := 2.6
-const WINDOW_LENGTH := 0.8
+const WINDOW_EVERY := 5.2
+const WINDOW_FIRST := 2.4
+const WINDOW_LENGTH := 1.3
 ## Stakes under the pipe: every so far, down to this depth (m, the marsh's bed).
-const STAKE_EVERY := 3.1
+## The pipe rides LIFT (m) above the points the dressing gives, which keeps it
+## clear of the water, and sags SAG (m) midway between two stakes.
+const STAKE_EVERY := 3.2
 const STAKE_BED := -1.05
+const LIFT := 0.36
+const SAG := 0.07
 ## A vent's riser: its radius (m) and the puffs each vent lets off.
-const RISER_RADIUS := 0.07
+const RISER_RADIUS := 0.11
 const PUFFS := 4
-## The wood, the moss, the slime under the waterline, the rope and the glass.
-const WOOD := Color("5d4b38")
-const WOOD_PALE := Color("7b6a52")
-const MOSS := Color("6f8f4e")
-const SLIME := Color("46603f")
-const ROPE := Color("b09868")
-const GLASS := Color("35564f")
+## A pulse card's spacing and size (m), and a window halo's size.
+const CARD_EVERY := 1.5
+const CARD_SIZE := 0.9
+const HALO_SIZE := 1.5
+## A drip's size (m) and the share of the spans between stakes that drip.
+const DRIP_SIZE := 0.035
+const DRIP_SHARE := 0.6
+## The wood, the moss, the slime under the waterline, the iron and the glass.
+const WOOD := Color("3a2d22")
+const WOOD_PALE := Color("52412e")
+const MOSS := Color("4c6638")
+const SLIME := Color("2b3a2b")
+const IRON := Color("25292b")
+const RUST := Color("6b3a24")
+const GLASS := Color("3d7a6e")
 ## The clock a held world (Reduce motion) shows.
 const REST_CLOCK := 2.3
+## Steam drift (m) and thickness are packed into 8-bit vertex colour: drift from -DRIFT_MIN over DRIFT_SPAN, thickness up to STEAM_MAX.
+const DRIFT_MIN := 0.15
+const DRIFT_SPAN := 0.5
+const STEAM_MAX := 1.2
+## The glow and steam meshes only hold their anchor points: their shaders move the cards, so the box is grown to match.
+const CARD_MARGIN := 1.5
 
 static var _look: ShaderMaterial
 static var _steam_look: ShaderMaterial
+static var _fx_look: ShaderMaterial
 
 ## Footprint of a run for the dressing's own checks: the box of its points.
 static func extent(spec: Dictionary) -> Dictionary:
@@ -73,47 +94,59 @@ static func extent(spec: Dictionary) -> Dictionary:
 	return {"rect": Rect2(low, high - low).grow(reach), "height": top_y - floor_y + reach * 2.0, "base": floor_y - reach, "flat": false}
 
 ## The run's centre line in metres, in the prop's own space (from "at"): the
-## smoothed curve the pipe lies along. The clearance test reads it.
+## smoothed curve the pipe lies along, lifted clear of the water and sagging between its stakes. The clearance test reads it.
 static func line(spec: Dictionary) -> PackedVector3Array:
 	var points: Array = spec.get("pts", [])
 	var control: Array[Vector3] = []
 	for point: Array in points: control.append(Vector3(float(point[0]), float(point[2]), float(point[1])) / 100.0)
-	return _curve(control)
+	return _riding(_curve(control))
 
 ## Builds the run under `root` (its foot at the prop's origin).
 static func build(root: Node3D, spec: Dictionary) -> void:
 	var path := line(spec)
 	if path.size() < 2: return
+	var cumulative := _cumulative(path)
 	var seed := absi(hash("%s,%s" % [spec.get("at", [0, 0])[0], spec.get("at", [0, 0])[1]]))
 	var radius := float(spec.get("radius", RADIUS)) / 100.0
 	var glow := float(spec.get("glow", 0.5))
-	var stations := _stations(path, radius, seed, bool(spec.get("windows", true)))
+	var stations := _stations(path, cumulative, radius, seed, bool(spec.get("windows", true)))
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tube(body, stations, glow, seed)
-	_stakes(body, stations, seed)
+	_stakes(body, path, cumulative, radius, seed)
 	var vents: Array = spec.get("vents", [])
 	var length: float = stations.back().u
 	var mouths: Array = []
 	for vent: Dictionary in vents:
 		mouths.append(_riser(body, stations, float(vent.get("at", 0.5)) * length, float(vent.get("height", 60)) / 100.0, seed))
-	var run := MeshInstance3D.new()
-	run.name = "Hose"
-	run.mesh = body.commit()
-	run.material_override = look()
-	run.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(run)
+	_add(root, "Hose", body.commit(), look())
+	var fx := SurfaceTool.new()
+	fx.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_fx(fx, path, cumulative, stations, radius, glow, seed)
+	_add(root, "Fx", fx.commit(), fx_look())
 	if mouths.is_empty(): return
 	var steam := SurfaceTool.new()
 	steam.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in range(mouths.size()):
 		_puffs(steam, mouths[index], float((vents[index] as Dictionary).get("steam", glow)), seed + index * 31)
-	var wisps := MeshInstance3D.new()
-	wisps.name = "Steam"
-	wisps.mesh = steam.commit()
-	wisps.material_override = steam_look()
-	wisps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(wisps)
+	_add(root, "Steam", steam.commit(), steam_look())
+
+## A puff of steam off a stack: one "Steam" node under `root` with its vent at `mouth`
+## (the owning world gives it the steam look's clock and gain, as for a run's own vents).
+static func steam_at(root: Node3D, mouth: Vector3, strength: float, seed: int, billow := 1.0) -> void:
+	var steam := SurfaceTool.new()
+	steam.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_puffs(steam, mouth, strength, seed, billow)
+	_add(root, "Steam", steam.commit(), steam_look())
+
+static func _add(root: Node3D, node_name: String, mesh: ArrayMesh, material: ShaderMaterial) -> void:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if node_name != "Hose": node.extra_cull_margin = CARD_MARGIN
+	root.add_child(node)
 
 ## The pipe's look, shared by every run as built. A world that moves it (its
 ## clock, its gain) takes its own copy first (Primitives.own_material's rule).
@@ -121,6 +154,7 @@ static func look() -> ShaderMaterial:
 	if _look != null: return _look
 	_look = ShaderMaterial.new()
 	_look.shader = SHADER
+	_look.render_priority = 1
 	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
 	return _look
 
@@ -133,10 +167,21 @@ static func steam_look() -> ShaderMaterial:
 	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
 	return _steam_look
 
+## The glow's look: added light that draws with the haze, over the fog sheet, so
+## the halos, pulse and drips carry through the fog.
+static func fx_look() -> ShaderMaterial:
+	if _fx_look != null: return _fx_look
+	_fx_look = ShaderMaterial.new()
+	_fx_look.shader = FX_SHADER
+	_fx_look.render_priority = 1
+	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
+	return _fx_look
+
 ## Lets go of the shared looks (SessionRelease, at shutdown).
 static func release() -> void:
 	_look = null
 	_steam_look = null
+	_fx_look = null
 
 # --- The line -----------------------------------------------------------------
 
@@ -156,11 +201,37 @@ static func _curve(control: Array[Vector3]) -> PackedVector3Array:
 	result.append(control.back())
 	return result
 
-## The rings of the pipe: {u (m along), pos, along (unit), radius, color kind}.
-## A lashing or a window is two rings at one spot with different radii.
-static func _stations(path: PackedVector3Array, radius: float, seed: int, windows: bool) -> Array[Dictionary]:
+## The curve as the pipe rides it: lifted clear of the water and sagging midway
+## between stakes (a dive stays under: it is lifted by how dry it is).
+static func _riding(path: PackedVector3Array) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	var u := 0.0
+	for index in range(path.size()):
+		if index > 0: u += path[index].distance_to(path[index - 1])
+		var spot := path[index]
+		var dry := clampf((spot.y * 100.0 + 30.0) / 28.0, 0.0, 1.0)
+		spot.y += (LIFT - SAG * sin(PI * fposmod(u / STAKE_EVERY, 1.0))) * dry
+		result.append(spot)
+	return result
+
+static func _cumulative(path: PackedVector3Array) -> PackedFloat32Array:
 	var cumulative := PackedFloat32Array([0.0])
 	for index in range(1, path.size()): cumulative.append(cumulative[index - 1] + path[index].distance_to(path[index - 1]))
+	return cumulative
+
+## Where the stakes stand (m along): every STAKE_EVERY, wherever the pipe rides clear of the water.
+static func _stake_spots(path: PackedVector3Array, cumulative: PackedFloat32Array, radius: float) -> PackedFloat32Array:
+	var spots := PackedFloat32Array()
+	var length := cumulative[cumulative.size() - 1]
+	var at := STAKE_EVERY
+	while at < length - 0.3:
+		if _at(path, cumulative, at).pos.y > radius * 0.5: spots.append(at)
+		at += STAKE_EVERY
+	return spots
+
+## The rings of the pipe: {u (m along), pos, along (unit), radius, color kind}.
+## A lashing or a window is two rings at one spot with different radii.
+static func _stations(path: PackedVector3Array, cumulative: PackedFloat32Array, radius: float, seed: int, windows: bool) -> Array[Dictionary]:
 	var length := cumulative[cumulative.size() - 1]
 	var marks: Array[Dictionary] = []
 	var lash := LASH_EVERY * (0.6 + 0.4 * _seeded(seed, 1))
@@ -172,10 +243,15 @@ static func _stations(path: PackedVector3Array, radius: float, seed: int, window
 		while at < length - 0.8:
 			var spot := _at(path, cumulative, at)
 			# A window under the water would never be seen.
-			if spot.pos.y > -0.02:
+			if spot.pos.y > radius * 0.5:
 				marks = marks.filter(func(mark: Dictionary) -> bool: return absf(float(mark.u) - at) > WINDOW_LENGTH + 0.2)
 				marks.append({"u": at, "kind": "window"})
 			at += WINDOW_EVERY
+	# An iron band where each stake holds the pipe (a lashing close to it goes).
+	for stake in _stake_spots(path, cumulative, radius):
+		if marks.any(func(mark: Dictionary) -> bool: return mark.kind == "window" and absf(float(mark.u) - stake) < WINDOW_LENGTH * 0.5 + 0.2): continue
+		marks = marks.filter(func(mark: Dictionary) -> bool: return mark.kind != "lash" or absf(float(mark.u) - stake) > 0.45)
+		marks.append({"u": stake, "kind": "lash"})
 	marks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.u) < float(b.u))
 	var result: Array[Dictionary] = []
 	var u := 0.0
@@ -194,18 +270,18 @@ static func _stations(path: PackedVector3Array, radius: float, seed: int, window
 		var stop := minf(float(mark.u) + half, length)
 		if mark.kind == "lash":
 			result.append(_ring(path, cumulative, start, radius, "wood"))
-			result.append(_ring(path, cumulative, start, radius * LASH_GROW, "rope"))
-			result.append(_ring(path, cumulative, stop, radius * LASH_GROW, "rope"))
+			result.append(_ring(path, cumulative, start, radius * LASH_GROW, "iron"))
+			result.append(_ring(path, cumulative, stop, radius * LASH_GROW, "iron"))
 			result.append(_ring(path, cumulative, stop, radius, "wood"))
 		else:
-			# Rope collars round the glass, the glass itself a touch narrower.
+			# Iron collars round the glass, the glass itself a touch narrower.
 			result.append(_ring(path, cumulative, start, radius, "wood"))
-			result.append(_ring(path, cumulative, start, radius * LASH_GROW, "rope"))
-			result.append(_ring(path, cumulative, start + LASH_WIDTH, radius * LASH_GROW, "rope"))
+			result.append(_ring(path, cumulative, start, radius * LASH_GROW, "iron"))
+			result.append(_ring(path, cumulative, start + LASH_WIDTH, radius * LASH_GROW, "iron"))
 			result.append(_ring(path, cumulative, start + LASH_WIDTH, radius * 0.96, "glass"))
 			result.append(_ring(path, cumulative, stop - LASH_WIDTH, radius * 0.96, "glass"))
-			result.append(_ring(path, cumulative, stop - LASH_WIDTH, radius * LASH_GROW, "rope"))
-			result.append(_ring(path, cumulative, stop, radius * LASH_GROW, "rope"))
+			result.append(_ring(path, cumulative, stop - LASH_WIDTH, radius * LASH_GROW, "iron"))
+			result.append(_ring(path, cumulative, stop, radius * LASH_GROW, "iron"))
 			result.append(_ring(path, cumulative, stop, radius, "wood"))
 		u = stop + 0.001
 	result.append(_ring(path, cumulative, length, radius, "wood"))
@@ -238,11 +314,13 @@ static func _frame(along: Vector3) -> Array[Vector3]:
 ## touch), so the pipe reads as boards, with a crack between each pair.
 static func _tube(surface: SurfaceTool, stations: Array[Dictionary], glow: float, seed: int) -> void:
 	var rings: Array = []
+	# UV2.x: 10 in a window, plus this run's own share of the pulse's cycle (0 to 1).
+	var offset := _seeded(seed, 77) * 0.99
 	for station: Dictionary in stations: rings.append(_ring_points(station, seed))
 	for index in range(stations.size() - 1):
 		var a: Dictionary = stations[index]
 		var b: Dictionary = stations[index + 1]
-		var window := 1.0 if a.kind == "glass" and b.kind == "glass" else 0.0
+		var window := 10.0 if a.kind == "glass" and b.kind == "glass" else 0.0
 		for stave in range(STAVES):
 			for half in range(2):
 				var near := stave * 3 + half
@@ -252,7 +330,7 @@ static func _tube(surface: SurfaceTool, stations: Array[Dictionary], glow: float
 					var vertex: Dictionary = quad[corner]
 					surface.set_color(vertex.color)
 					surface.set_uv(Vector2(float(vertex.u), float(vertex.v)))
-					surface.set_uv2(Vector2(window, glow if vertex.glows else 0.0))
+					surface.set_uv2(Vector2(window + offset, glow if vertex.glows else 0.0))
 					surface.set_normal(vertex.normal)
 					surface.add_vertex(vertex.pos)
 
@@ -271,7 +349,7 @@ static func _ring_points(station: Dictionary, seed: int) -> Array:
 		var out: Vector3 = frame[0] * cos(angle) + frame[1] * sin(angle)
 		var push := 1.04 if part == 1 and kind == "wood" else 1.0
 		var pos: Vector3 = station.pos + out * float(station.radius) * push
-		points.append({"pos": pos, "normal": out, "color": _color(kind, stave, float(station.u), out.y, pos.y, seed), "u": station.u, "v": across / float(STAVES), "glows": kind != "rope"})
+		points.append({"pos": pos, "normal": out, "color": _color(kind, stave, float(station.u), out.y, pos.y, seed), "u": station.u, "v": across / float(STAVES), "glows": kind != "iron"})
 	return points
 
 ## The vertex colour of the wood: each stave its own tone and length, moss
@@ -279,29 +357,26 @@ static func _ring_points(station: Dictionary, seed: int) -> Array:
 static func _color(kind: String, stave: int, u: float, top: float, y: float, seed: int) -> Color:
 	var shade: Color
 	match kind:
-		"rope": shade = ROPE * (0.88 + 0.12 * _seeded(seed, int(u * 40.0) + stave))
+		"iron": shade = IRON.lerp(RUST, 0.4 * _seeded(seed, int(u * 40.0) + stave))
 		"glass": shade = GLASS
 		_:
 			shade = WOOD.lerp(WOOD_PALE, 0.55 * _seeded(seed + stave * 7, int(u / 1.7)))
 			var patch := _seeded(seed, int(u * 2.5) * 13 + stave) * 0.7 + 0.3 * sin(u * 0.8 + float(stave))
-			shade = shade.lerp(MOSS, clampf(smoothstep(0.0, 0.8, top) * (0.55 + patch), 0.0, 0.95))
+			shade = shade.lerp(MOSS, clampf(smoothstep(0.0, 0.8, top) * (0.3 + patch * 0.6), 0.0, 0.8))
 			if y < -0.02: shade = shade.lerp(SLIME, 0.7)
 	shade.a = 1.0
 	return shade.srgb_to_linear()
 
 # --- Stakes, risers and steam -------------------------------------------------
 
-## Leaning stakes under the pipe wherever it rides above the water.
-static func _stakes(surface: SurfaceTool, stations: Array[Dictionary], seed: int) -> void:
-	var next := STAKE_EVERY * 0.5
-	for station: Dictionary in stations:
-		if float(station.u) < next or station.kind != "wood": continue
-		next += STAKE_EVERY * (0.85 + 0.3 * _seeded(seed, int(station.u * 10.0)))
-		var pos: Vector3 = station.pos
-		if pos.y < 0.0: continue
-		var lean := Vector3(_seeded(seed, int(station.u * 7.0)) - 0.5, 0.0, _seeded(seed, int(station.u * 5.0)) - 0.5) * 0.12
-		var top := pos - Vector3(0, float(station.radius) * 0.75, 0)
-		_prism(surface, top, Vector3(top.x + lean.x, STAKE_BED, top.z + lean.z), 0.05, 0.034, Color("4a3b2c"), Color("6f8f4e"))
+## Leaning stakes under the pipe wherever it rides above the water, each capped with iron.
+static func _stakes(surface: SurfaceTool, path: PackedVector3Array, cumulative: PackedFloat32Array, radius: float, seed: int) -> void:
+	for at in _stake_spots(path, cumulative, radius):
+		var pos: Vector3 = _at(path, cumulative, at).pos
+		var lean := Vector3(_seeded(seed, int(at * 7.0)) - 0.5, 0.0, _seeded(seed, int(at * 5.0)) - 0.5) * 0.12
+		var top := pos - Vector3(0, radius * 0.85, 0)
+		_prism(surface, top, Vector3(top.x + lean.x, STAKE_BED, top.z + lean.z), 0.085, 0.06, Color("33291f"), Color("4c6638"))
+		_prism(surface, top + Vector3(0, 0.04, 0), top - Vector3(0, 0.05, 0), 0.105, 0.105, IRON, IRON)
 
 ## A five-sided post from `top` down to `foot`, mossy at its head.
 static func _prism(surface: SurfaceTool, top: Vector3, foot: Vector3, wide: float, narrow: float, wood: Color, moss: Color) -> void:
@@ -332,23 +407,58 @@ static func _riser(surface: SurfaceTool, stations: Array[Dictionary], u: float, 
 			radius = float(station.radius)
 			break
 	var rings: Array[Dictionary] = []
-	var stops := [[0.0, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS * LASH_GROW, "rope"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS * LASH_GROW, "rope"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS * 1.5, "wood"], [height, RISER_RADIUS * 1.35, "wood"]]
+	var stops := [[0.0, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS * LASH_GROW, "iron"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS * LASH_GROW, "iron"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS * 1.5, "wood"], [height, RISER_RADIUS * 1.35, "wood"]]
 	for stop: Array in stops:
 		rings.append({"u": 0.0, "pos": base + Vector3(0, float(stop[0]) + radius * 0.5, 0), "along": Vector3.UP, "radius": float(stop[1]), "kind": stop[2]})
 	_tube(surface, rings, 0.0, seed + 5)
 	return base + Vector3(0, height + radius * 0.5, 0)
 
 ## Puffs of steam over `mouth`, staggered through their rise.
-static func _puffs(surface: SurfaceTool, mouth: Vector3, strength: float, seed: int) -> void:
+static func _puffs(surface: SurfaceTool, mouth: Vector3, strength: float, seed: int, billow := 1.0) -> void:
 	for puff in range(PUFFS):
 		var phase := float(puff) / float(PUFFS) + 0.08 * _seeded(seed, puff)
-		var size := 0.3 + 0.1 * _seeded(seed, puff + 9)
+		var size := (0.3 + 0.1 * _seeded(seed, puff + 9)) * billow
 		var drift := (_seeded(seed, puff + 17) - 0.3) * 0.5
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			surface.set_color(Color(phase, size, drift, strength))
+			# Vertex colours are 8-bit 0..1: drift and strength are packed into that range (hose_steam.gdshader unpacks them).
+			surface.set_color(Color(phase, size, (drift + DRIFT_MIN) / DRIFT_SPAN, clampf(strength / STEAM_MAX, 0.0, 1.0)))
 			surface.set_uv(corner)
 			surface.set_normal(Vector3.BACK)
 			surface.add_vertex(mouth)
+
+## The glow's cards (hose_fx.gdshader): a halo round each window, a soft card
+## every CARD_EVERY metres that lights as the pulse goes by, and a drip under the
+## sag between stakes. The shader's vertex data is in _card.
+static func _fx(surface: SurfaceTool, path: PackedVector3Array, cumulative: PackedFloat32Array, stations: Array[Dictionary], radius: float, glow: float, seed: int) -> void:
+	var share := _seeded(seed, 77) * 0.99
+	var length := cumulative[cumulative.size() - 1]
+	for index in range(stations.size() - 1):
+		var a: Dictionary = stations[index]
+		var b: Dictionary = stations[index + 1]
+		if a.kind == "glass" and b.kind == "glass": _card(surface, ((a.pos as Vector3) + (b.pos as Vector3)) * 0.5, share, HALO_SIZE, 0.5, glow, (float(a.u) + float(b.u)) * 0.5, 0.0)
+	var at := CARD_EVERY * 0.5
+	while at < length - 0.3:
+		var spot: Vector3 = _at(path, cumulative, at).pos
+		if spot.y > radius * 0.5: _card(surface, spot, share, CARD_SIZE, 0.0, glow, at, 0.0)
+		at += CARD_EVERY
+	var span := 0
+	while (float(span) + 0.5) * STAKE_EVERY < length - 0.3:
+		var mid := (float(span) + 0.5) * STAKE_EVERY
+		var spot: Vector3 = _at(path, cumulative, mid).pos
+		if _seeded(seed, span + 30) <= DRIP_SHARE and spot.y > radius + 0.1:
+			_card(surface, spot - Vector3(0, radius * 0.98, 0), _seeded(seed, span + 40), DRIP_SIZE, 1.0, glow, mid, spot.y - radius * 0.98)
+		span += 1
+
+## One camera-facing card at `spot` (the shader lifts its corners). COLOR (8 bits a
+## channel): r `share` of the pulse cycle, g `size` m over 2, b `bright` on its own,
+## a `glow` over 1.2; UV the corner; UV2 `along` m and `fall` m (more than 0 makes it a drip).
+static func _card(surface: SurfaceTool, spot: Vector3, share: float, size: float, bright: float, glow: float, along: float, fall: float) -> void:
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		surface.set_color(Color(share, size / 2.0, bright, glow / 1.2))
+		surface.set_uv(corner)
+		surface.set_uv2(Vector2(along, fall))
+		surface.set_normal(Vector3.BACK)
+		surface.add_vertex(spot)
 
 static func _seeded(seed: int, salt: int) -> float:
 	var mixed := absi(hash("%d:%d" % [seed, salt]))

@@ -10,41 +10,39 @@ extends RefCounted
 ## Hint pipes (kit/hose_run.gd): odd mossy hoses along the marsh edges that lead off into the fog. Each run is plan points in cm
 ## (the first, then each from it: dx, dz, y above the floor, negative under the water); each stage lists them with its own strength.
 const RUN_N0_AT := [-800, -845]
-const RUN_N0 := [[0,0,-36],[100,3,-27],[200,6,-2],[320,11,-2],[580,23,-1],[840,37,1],[1100,51,3]]
-const RUN_N1_AT := [300, -794]
-const RUN_N1 := [[0,0,3],[260,11,4],[520,19,3],[780,22,1],[1040,20,-1]]
+const RUN_N0 := [[0,0,-36],[100,3,-27],[200,6,-2],[320,11,-2],[580,23,-1],[840,37,1],[900,39,-28]]
+const RUN_N1_AT := [400, -794]
+const RUN_N1 := [[0,0,3],[260,11,4],[520,19,3],[780,22,1],[880,21,-27]]
 const RUN_N2_AT := [1340, -774]
-const RUN_N2 := [[0,0,-1],[260,-7,-2],[520,-18,-1],[780,-32,1],[875,-37,-26],[1040,-46,-27]]
-const RUN_N3_AT := [2380, -820]
-const RUN_N3 := [[0,0,-27],[90,-4,4],[260,-12,4],[520,-22,3],[780,-27,1],[1040,-27,-1]]
+const RUN_N2 := [[0,0,-1],[260,-7,-2],[520,-18,-1],[750,-30,1],[840,-34,-28]]
+const RUN_N3_AT := [2430, -705]
+const RUN_N3 := [[0,0,-27],[90,-1,4],[260,-3,4],[520,-5,3],[780,-6,1],[1040,-6,-1]]
 const RUN_N4_AT := [3420, -847]
-const RUN_N4 := [[0,0,-1],[260,5,-2],[520,14,-1],[780,26,1],[1040,40,3]]
-const RUN_N5_AT := [4460, -807]
-const RUN_N5 := [[0,0,3],[260,14,4],[520,25,3],[655,29,-27],[780,32,-34],[910,34,-1]]
-const RUN_N6_AT := [5370, -773]
-const RUN_N6 := [[0,0,-1],[130,1,-1],[390,-2,-2],[570,-6,-1],[700,-11,-27],[830,-17,-36],[960,-23,-27]]
-const RUN_N7_AT := [6330, -796]
-const RUN_N7 := [[0,0,-27],[130,-7,3],[470,-25,4],[730,-37,3],[990,-47,0]]
-const RUN_N8_AT := [7320, -843]
-const RUN_N8 := [[0,0,0],[260,-4,-1],[520,-4,-2],[780,1,-1],[1040,11,2]]
+const RUN_N4 := [[0,0,-1],[200,4,-2],[320,9,1],[380,12,-28]]
+const RUN_N5_AT := [4050, -815]
+const RUN_N5 := [[0,0,3],[260,12,4],[520,22,3],[800,28,2],[1010,32,-27]]
+const RUN_N7_AT := [6780, -755]
+const RUN_N7 := [[0,0,-27],[130,-3,3],[470,-6,4],[700,-8,3],[860,-9,-27]]
+const RUN_N8_AT := [7860, -843]
+const RUN_N8 := [[0,0,-27],[100,-1,2],[250,-3,0],[440,-2,-28]]
 const RUN_N9_AT := [8360, -832]
 const RUN_N9 := [[0,0,2],[260,13,4],[520,27,4],[780,40,3],[1040,51,0]]
 const RUN_N10_AT := [9400, -781]
-const RUN_N10 := [[0,0,0],[260,7,-2],[415,9,-27],[520,9,-36],[670,8,-1],[780,6,-1],[1040,-2,2]]
+const RUN_N10 := [[0,0,0],[260,7,-2],[380,8,-27]]
 const RUN_N11_AT := [10440, -783]
-const RUN_N11 := [[0,0,2],[260,-11,4],[520,-25,4],[780,-39,3],[1010,-50,1]]
+const RUN_N11 := [[0,0,2],[260,-11,4],[500,-24,4],[560,-27,-27]]
 const RUN_N12_AT := [11450, -833]
 const RUN_N12 := [[0,0,1],[250,73,3],[450,143,0],[560,173,-36]]
 const RUN_S0_AT := [-600, 791]
-const RUN_S0 := [[0,0,-36],[100,5,-27],[200,10,-2],[320,17,-1],[580,27,1],[830,32,3],[1000,33,-36]]
-const RUN_S1_AT := [400, 824]
-const RUN_S1 := [[0,0,-36],[100,-1,-22],[360,-7,3],[620,-19,1],[880,-33,-1],[1140,-47,-2]]
+const RUN_S0 := [[0,0,-36],[100,5,-27],[200,10,-2],[320,17,-1],[580,27,1],[830,32,3],[890,33,-30]]
+const RUN_S1_AT := [500, 824]
+const RUN_S1 := [[0,0,-36],[100,-1,-22],[360,-7,3],[620,-19,1],[880,-33,-1],[960,-37,-30]]
 const RUN_S2_AT := [1540, 777]
 const RUN_S2 := [[0,0,-2],[110,-5,-2],[235,-11,-27],[360,-15,-36],[485,-18,-27],[610,-20,2],[780,-21,3],[1040,-17,4]]
 const RUN_S3_AT := [2580, 760]
-const RUN_S3 := [[0,0,4],[260,10,3],[520,23,1],[750,36,-1],[920,45,-36]]
-const RUN_S4_AT := [3500, 805]
-const RUN_S4 := [[0,0,-36],[120,6,-19],[380,15,-1],[640,19,1],[900,17,3]]
+const RUN_S3 := [[0,0,4],[260,10,3],[520,23,1],[750,36,-1],[790,38,-28]]
+const RUN_S4_AT := [3620, 805]
+const RUN_S4 := [[0,0,-36],[120,6,-19],[380,15,-1],[640,19,1],[700,20,-30]]
 const RUN_S5_AT := [4400, 822]
 const RUN_S5 := [[0,0,3],[260,-8,4],[520,-20,3],[780,-34,1],[1040,-48,-1]]
 const RUN_S6_AT := [5440, 774]
@@ -61,6 +59,11 @@ const RUN_S11_AT := [10530, 771]
 const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3]]
 const RUN_S12_AT := [11700, 745]
 const RUN_S12 := [[0,0,3],[200,-70,0],[310,-90,-36]]
+
+## The oddities' spots (cm): clear of every floor, crossing and control, and of the pipes.
+const ODDITY_1 := [600, 350]
+const ODDITY_2 := [4850, -225]
+const ODDITY_3 := [10500, -275]
 
 const DATA := {
 	"theme": "harbour",
@@ -170,13 +173,18 @@ const DATA := {
 	
 		# Hint pipes (kit/hose_run.gd): "stage" is the first stage that shows the run; the world
 		# (fog_marsh_world.gd) raises their glow and steam each stage.
+		# One focal oddity a stage, in the open water near the boardwalks (kit/pipe_oddity.gd): a
+		# valve wheel that turns by itself, a gauge whose needle twitches, a junction box that
+		# rattles and hisses. Each shows on its own stage only.
+		{"slot": "landmark", "style": "valve", "stage": 1, "at": ODDITY_1},
+		{"slot": "landmark", "style": "gauge", "stage": 2, "at": ODDITY_2},
+		{"slot": "landmark", "style": "junction", "stage": 3, "at": ODDITY_3, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N0_AT, "pts": RUN_N0, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N1_AT, "pts": RUN_N1, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N2_AT, "pts": RUN_N2, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N3_AT, "pts": RUN_N3, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 1, "at": RUN_N4_AT, "pts": RUN_N4, "glow": 1.0, "vents": [{"at": 0.55, "height": 85, "steam": 1.0}]},
-		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N5_AT, "pts": RUN_N5, "glow": 1.0},
-		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N6_AT, "pts": RUN_N6, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N5_AT, "pts": RUN_N5, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N7_AT, "pts": RUN_N7, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N8_AT, "pts": RUN_N8, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_N9_AT, "pts": RUN_N9, "glow": 1.0, "vents": [{"at": 0.6, "height": 85, "steam": 1.0}]},

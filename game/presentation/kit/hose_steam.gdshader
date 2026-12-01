@@ -5,8 +5,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // Vertex data: VERTEX is the vent's mouth, UV the card's corner (-1 to 1),
 //   COLOR.r where in its rise the puff begins (0 to 1)
 //   COLOR.g its size at birth (m)
-//   COLOR.b how far it drifts as it rises (m)
-//   COLOR.a how thick it is (0 to 1.2): the run's own clue strength
+//   COLOR.b how far it drifts as it rises, packed (b * 0.5 - 0.15 m; HoseRun DRIFT_*)
+//   COLOR.a how thick it is, packed (a * 1.2; HoseRun STEAM_MAX): the run's own clue strength
 // Nothing here reads TIME: `clock` is the world's, so a held world and Reduce
 // motion show a still wisp. The model is never rotated or scaled, so a card's
 // camera-facing offset is added in model space.
@@ -24,8 +24,8 @@ void vertex() {
 	float size = COLOR.g * (0.6 + life * 1.7);
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
-	VERTEX += vec3(COLOR.b * life, life * rise, 0.0) + (right * UV.x + up * UV.y) * size;
-	v_alpha = COLOR.a * gain * smoothstep(0.0, 0.18, life) * pow(1.0 - life, 1.4) * 0.9;
+	VERTEX += vec3((COLOR.b * 0.5 - 0.15) * life, life * rise, 0.0) + (right * UV.x + up * UV.y) * size;
+	v_alpha = COLOR.a * 1.2 * gain * smoothstep(0.0, 0.18, life) * pow(1.0 - life, 1.4) * 0.9;
 }
 
 void fragment() {

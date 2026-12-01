@@ -46,7 +46,12 @@
 		"ui_first",
 		"bell_wood_chime",
 		"ending_splash",
-		"ending_stamp"
+		"ending_stamp",
+		"ending_clear",
+		"ending_hatch",
+		"ending_latch",
+		"ending_ignite",
+		"ending_liftoff"
 	],
 	"chapters": {
 		"a-house-for-two@1": {

@@ -4,9 +4,13 @@ extends "res://presentation/water_world.gd"
 ## content/dressing/fog_marsh.gd). Everything here is presentation; movement and gates
 ## come from the snapshot.
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
+const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 ## This world's own copies of the hint pipes' looks, which its clock and the stage's gain move.
 var _hose_look: ShaderMaterial
 var _steam_look: ShaderMaterial
+var _fx_look: ShaderMaterial
+## The oddities' moving parts (kit/pipe_oddity.gd), posed on the same clock.
+var _movers: Array[Node3D] = []
 
 ## Fog Marsh is a long strip along x (about 115 m, its floors within z +-6.3 m), longer
 ## than the journey family's fixed camera band, so the camera scrolls over all
@@ -23,11 +27,13 @@ func _advance_water(delta: float) -> void:
 	var clock := HoseRun.REST_CLOCK if reduced_motion else time
 	_hose_look.set_shader_parameter(&"clock", clock)
 	_steam_look.set_shader_parameter(&"clock", clock)
+	_fx_look.set_shader_parameter(&"clock", clock)
+	for mover: Node3D in _movers: PipeOddity.pose(mover, clock)
 
 ## The stages in order, the hint pipes' gain on each (they glow, pulse and steam
 ## more as the pips get on) and how much louder the far hiss sounds.
 const STAGES := ["where-the-stream-went", "catch-the-pipsport", "carry-it-home"]
-const GAIN := [0.35, 0.7, 1.0]
+const GAIN := [0.55, 0.78, 1.0]
 
 ## Shows the hint pipes this stage has reached (their "stage" is the first one
 ## that shows them) at this stage's strength. The same after a staged or a direct build.
@@ -36,13 +42,18 @@ func show_stage(stage: Dictionary) -> void:
 	var number := maxi(STAGES.find(displayed_stage_id), 0) + 1
 	_hose_look = HoseRun.look().duplicate()
 	_steam_look = HoseRun.steam_look().duplicate()
-	_hose_look.set_shader_parameter(&"gain", float(GAIN[number - 1]))
-	_steam_look.set_shader_parameter(&"gain", float(GAIN[number - 1]))
+	_fx_look = HoseRun.fx_look().duplicate()
+	for look: ShaderMaterial in [_hose_look, _steam_look, _fx_look]: look.set_shader_parameter(&"gain", float(GAIN[number - 1]))
+	_movers.clear()
 	for node: Node in terrain.find_children("*", "Node3D", true, false):
-		if node.get_meta("dressing_kind", "") != "hose_run": continue
-		(node as Node3D).visible = int((node.get_meta("dressing_spec") as Dictionary).get("stage", 1)) <= number
+		var kind: String = node.get_meta("dressing_kind", "")
+		if kind != "hose_run" and kind != "pipe_oddity": continue
+		var first := int((node.get_meta("dressing_spec") as Dictionary).get("stage", 1))
+		# A run shows from its stage on; an oddity on its own stage only.
+		(node as Node3D).visible = first == number if kind == "pipe_oddity" else first <= number
 		for part: Node in node.get_children():
-			if part is MeshInstance3D: (part as MeshInstance3D).material_override = _hose_look if part.name == "Hose" else _steam_look
+			if part is MeshInstance3D: (part as MeshInstance3D).material_override = {"Hose": _hose_look, "Fx": _fx_look}.get(part.name, _steam_look)
+		if kind == "pipe_oddity" and (node as Node3D).visible: _movers.append_array(PipeOddity.movers(node))
 
 ## How much louder the marsh's far hiss and rumble (services/sound_cues.gd
 ## CALLS "marsh_hiss") sound on each stage, so they build with the pipes.

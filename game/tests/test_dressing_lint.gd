@@ -59,6 +59,7 @@ const WORLD_TEXT_PENDING := []
 const QUAD_USES := {
 	"res://presentation/seed_visual.gd": "the seed's soft glow halo",
 	"res://presentation/kit/pip_wear_kit.gd": "a pip cosmetic's soft glow sprite",
+	"res://presentation/ending_player.gd": "an ending cloud's soft radial sprite (the shared cloud prop, no text)",
 }## Chapters still being built in another session: reported, never failed.
 const ADVISORY_KEYS := []
 ## Published bodies that stand where a pip must stand, by chapter and the body's
