@@ -29,7 +29,7 @@
 			"height_cm": 0,
 			"id": "home-shortcut",
 			"rect_cm": [
-				192,
+				128,
 				32,
 				384,
 				128
@@ -42,9 +42,9 @@
 			"id": "drop-garden",
 			"rect_cm": [
 				528,
-				-160,
+				-224,
 				624,
-				-96
+				-32
 			],
 			"to_surface": "garden"
 		},
@@ -151,7 +151,7 @@
 			"rect_cm": [
 				-64,
 				-64,
-				192,
+				128,
 				448
 			]
 		},
@@ -169,10 +169,10 @@
 			"height_cm": 0,
 			"id": "drop-landing",
 			"rect_cm": [
-				512,
-				-320,
+				480,
+				-352,
 				640,
-				-160
+				-224
 			]
 		},
 		{
@@ -190,7 +190,7 @@
 			"id": "garden",
 			"rect_cm": [
 				384,
-				-96,
+				-32,
 				768,
 				320
 			]
@@ -250,8 +250,8 @@
 					"initial": "home",
 					"kind": "selector",
 					"position_cm": [
-						64,
-						64
+						32,
+						48
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -270,8 +270,8 @@
 					"initial": "bank",
 					"kind": "selector",
 					"position_cm": [
-						128,
-						224
+						32,
+						304
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -417,11 +417,15 @@
 					432
 				],
 				[
-					128,
-					224
+					32,
+					304
 				],
 				[
-					128,
+					104,
+					200
+				],
+				[
+					104,
 					80
 				],
 				[
@@ -785,9 +789,9 @@
 			"id": "service-up",
 			"rect_cm": [
 				768,
-				-64,
+				-32,
 				928,
-				32
+				64
 			],
 			"to_height_cm": 96,
 			"to_surface": "service-landing"
@@ -799,9 +803,9 @@
 			"id": "service-down",
 			"rect_cm": [
 				1088,
-				-64,
+				-32,
 				1280,
-				32
+				64
 			],
 			"to_height_cm": 0,
 			"to_surface": "home-room"

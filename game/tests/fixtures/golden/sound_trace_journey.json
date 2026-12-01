@@ -39,7 +39,7 @@
 					"92 crossing_closing closing:home-shortcut|closing:home-shortcut",
 					"92 switch_set selector:path-selector|selector:path-selector",
 					"117 bridge_closed bridge_opened:home-shortcut|bridge_closed",
-					"289 seed_landed a|drop"
+					"285 seed_landed a|drop"
 				],
 				"b": [
 					"17 lever_pulled lever:bank-gate|lever:bank-gate",
@@ -47,9 +47,9 @@
 					"92 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
 					"92 switch_set selector:path-selector|selector:path-selector",
 					"117 bridge_closed bridge_opened:home-shortcut|bridge_closed",
-					"186 bridge_opened bridge_opened:home-shortcut|bridge_opened:home-shortcut",
-					"186 switch_set selector:return-selector|selector:return-selector",
-					"289 seed_landed a|drop"
+					"180 bridge_opened bridge_opened:home-shortcut|bridge_opened:home-shortcut",
+					"180 switch_set selector:return-selector|selector:return-selector",
+					"285 seed_landed a|drop"
 				],
 				"stage_id": "the-path-you-leave"
 			},
