@@ -26,6 +26,9 @@ extends RefCounted
 ## startled, with the camera on it; the item itself is let go and lands at
 ## the crossing's foot through the world's own set-down
 ## (journey_world _present_items, from the snapshot's items).
+## A floated item (the record with "floated": a current carried it off for
+## good) shows the pip the same way; the item drifts off through the world's
+## own current raft (kit/pieces/current.gd).
 ## Live play,
 ## the memory and a replay show the same, because it reads only the snapshot.
 ## Presentation only.
@@ -122,7 +125,7 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 		return
 	var drowning := str(drowned.slot)
 	_world.camera_focus = drowning
-	if drowned.has("dropped"):
+	if drowned.has("dropped") or drowned.has("floated"):
 		_show_dropped(drowning)
 		return
 	# A world with no water to go into shows any loss as a fall away.

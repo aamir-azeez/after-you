@@ -91,6 +91,18 @@ const RING := 0.3
 const RAFT_SPEED := 2.4
 ## How long the item eases down and the raft fades out on dry ground (s).
 const SETTLE := 0.3
+## A leg whose `stop` can hold has a sluice gate across it (the pad's gate
+## look, Parts.sluice_gate): its plank stands up in the water while the stop
+## holds and the leg is shut, and sinks out of sight under the water when it
+## is open. This wide, this far past the open water's start, this deep under
+## the water when open (m), and the seconds it takes to move.
+const GATE_WIDTH := 1.2
+const GATE_SPAN := 0.35
+const GATE_SUNK := -0.2
+const GATE_TIME := 0.5
+## A raft carrying its item along a leg that loses it fades out over the last
+## this many metres of the drift, into the fog (the item with it).
+const LOST_FADE := 2.0
 
 ## [{"control", "value", "live": Node3D, "faint": Node3D}] per marks leg;
 ## [{"control", "value", "when", "stop", "from_id", "to_id", "start", "end",
@@ -108,6 +120,8 @@ var _riders: Dictionary = {}
 ## it carries the item now}; and each end spot id -> its place.
 var _rafts: Dictionary = {}
 var _spots: Dictionary = {}
+## The end spots of the legs that lose their item (spot id -> true).
+var _lost: Dictionary = {}
 var _clock := 0.0
 
 ## A current in `current_style` under `parent`: `legs` as [{"from": Vector3,
@@ -135,6 +149,7 @@ func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 		var entry := {"control": str(leg.control_id), "value": str(leg.value)}
 		for key: String in ["from_id", "to_id"]:
 			if not style in HOISTS and not str(leg.get(key, "")).is_empty(): _spots[str(leg[key])] = leg.from if key == "from_id" else leg.to
+		if not style in HOISTS and bool(leg.get("loses", false)): _lost[str(leg.get("to_id", ""))] = true
 		if style in HOISTS:
 			_legs.append(_hoist(index, leg, entry))
 			continue
@@ -145,7 +160,38 @@ func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 			_lay(row, leg.from, leg.to, LIVE if shade == "live" else FAINT, LIVE_LIFT if shade == "live" else 0.0)
 			entry[shade] = row
 		(entry.live as Node3D).visible = false
+		if not (leg.get("stop", {}) as Dictionary).is_empty(): _gate(leg, entry)
 		_legs.append(entry)
+
+## The sluice gate across a marks leg that can be stopped: where the leg is
+## first over open water, past the island it starts from, turned across the
+## leg. Written into `entry` as "stop", "gate" (the gate's node), "plank" and
+## "gate_shown" (0 open to 1 shut) with "gate_target"; none when the leg has no
+## open water to stand it in.
+func _gate(leg: Dictionary, entry: Dictionary) -> void:
+	var from: Vector3 = leg.from
+	var flat := Vector3(leg.to.x - from.x, 0, leg.to.z - from.z)
+	var length := flat.length()
+	if length < 0.01: return
+	var along := flat / length
+	var side := Vector3(-along.z, 0, along.x)
+	var reach := 0.0
+	while reach < length - GATE_SPAN:
+		var at := from + along * reach
+		if _afloat(at) and _afloat(at + side * GATE_WIDTH * 0.5) and _afloat(at - side * GATE_WIDTH * 0.5) and _afloat(at + along * GATE_SPAN):
+			var gate := Node3D.new()
+			gate.name = "Gate%s" % str(leg.control_id)
+			gate.position = Vector3(at.x + along.x * GATE_SPAN, from.y, at.z + along.z * GATE_SPAN)
+			gate.basis = Basis(Vector3.UP, atan2(-side.z, side.x))
+			root.add_child(gate)
+			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate), "gate_shown": 0.0, "gate_target": 0.0})
+			_pose_gate(entry)
+			return
+		reach += 0.1
+
+## Puts a leg's gate plank where `gate_shown` has it.
+func _pose_gate(entry: Dictionary) -> void:
+	(entry.plank as Node3D).position.y = lerpf(GATE_SUNK, Parts.SLUICE_SHUT, float(entry.gate_shown))
 
 ## One bucket leg: its posts, line and ring (still, folded with the scenery)
 ## and its trolley, hanging rope and bucket (moving), the bucket at the start.
@@ -239,6 +285,7 @@ func _lay(row: Node3D, from: Vector3, to: Vector3, color: Color, lift: float) ->
 func set_level(level: float, index: int) -> void:
 	if style in HOISTS: return
 	for shade: String in ["live", "faint"]: (_legs[index][shade] as Node3D).position.y = level
+	if _legs[index].has("gate"): (_legs[index].gate as Node3D).position.y = level
 
 ## Each marks leg bright while its control shows its value, faint otherwise.
 func set_controls(controls: Dictionary) -> void:
@@ -252,11 +299,23 @@ func set_controls(controls: Dictionary) -> void:
 ## its leg runs and back down while it does not; an immediate call snaps.
 func present(state: Dictionary, immediate: bool = false) -> void:
 	set_controls(state.get("controls", {}))
-	if not style in HOISTS: return
+	if not style in HOISTS:
+		for leg: Dictionary in _legs:
+			if not leg.has("gate"): continue
+			leg.gate_target = 1.0 if _stopped(leg, state) else 0.0
+			if immediate or reduced_motion: leg.gate_shown = leg.gate_target
+			_pose_gate(leg)
+		return
 	for leg: Dictionary in _legs:
 		leg.target = 1.0 if runs(leg, state) else 0.0
 		if immediate: leg.shown = leg.target
 		_pose(leg)
+
+## Whether a marks leg's `stop` holds in `state` (its gate stands shut).
+func _stopped(leg: Dictionary, state: Dictionary) -> bool:
+	var mechanisms: Variant = state.get("mechanisms")
+	if not mechanisms is Dictionary: return false
+	return Seven.predicate(leg.stop, _stage, state.get("players", {}), mechanisms, state.get("optics", {}).get("signals", {}), _open)
 
 ## Whether a bucket leg runs in `state`: its wheel shows its value, its
 ## `when` holds and its `stop` does not (carried_items.gd, the leg's own terms).
@@ -293,13 +352,17 @@ func seat(id: String) -> Variant:
 	return (_legs[int(_riders[id])].bucket as Node3D).position + Vector3(0, SEAT, 0)
 
 func moving() -> bool:
-	if not style in HOISTS: return _rafts.values().any(func(raft: Dictionary) -> bool: return (bool(raft.on) or bool(raft.ghost)) and (not reduced_motion or raft.at != raft.target))
+	if not style in HOISTS: return _legs.any(func(leg: Dictionary) -> bool: return leg.has("gate") and not is_equal_approx(float(leg.gate_shown), float(leg.gate_target))) or _rafts.values().any(func(raft: Dictionary) -> bool: return (bool(raft.on) or bool(raft.ghost)) and (not reduced_motion or raft.at != raft.target))
 	return _legs.any(func(leg: Dictionary) -> bool: return not is_equal_approx(float(leg.shown), float(leg.target)))
 
 ## A frame: each hoist runs on along its path toward where it is sent.
 func advance(delta: float) -> void:
 	if not style in HOISTS:
 		_clock += delta
+		for leg: Dictionary in _legs:
+			if not leg.has("gate"): continue
+			leg.gate_shown = move_toward(float(leg.gate_shown), float(leg.gate_target), delta / GATE_TIME)
+			_pose_gate(leg)
 		for raft: Dictionary in _rafts.values():
 			if bool(raft.on) or bool(raft.ghost):
 				raft.at = (raft.at as Vector3).move_toward(raft.target, delta * RAFT_SPEED)
@@ -348,7 +411,7 @@ func add_rafts(ids: Array, parent: Node3D) -> void:
 		var piece: RefCounted = CarriedItemKit.build("raft", Vector3.ZERO, parent, {"id": "current_" + str(id)})
 		piece.root.visible = false
 		var meshes: Array = piece.root.find_children("*", "MeshInstance3D", true, false)
-		_rafts[str(id)] = {"piece": piece, "meshes": meshes, "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "ghost": false, "deck": 0.0, "fade": 0.0, "top_y": 0.0}
+		_rafts[str(id)] = {"piece": piece, "meshes": meshes, "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "ghost": false, "deck": 0.0, "fade": 0.0, "top_y": 0.0, "lost": false}
 
 ## Item `id`, resting at `spot` (empty while held): on its raft at that end spot,
 ## the raft drifting there from where it was, else null. Taken off it, the
@@ -363,6 +426,7 @@ func _carry_raft(id: String, spot: String, immediate: bool) -> Variant:
 			_pose_raft(raft, immediate)
 		return null
 	raft.target = _spots[spot]
+	raft.lost = _lost.has(spot)
 	if immediate or not (bool(raft.on) or bool(raft.ghost)): raft.at = raft.target
 	raft.on = true
 	raft.ghost = false
@@ -393,15 +457,28 @@ func _pose_raft(raft: Dictionary, snap: bool = false, delta: float = 0.0) -> voi
 		raft.fade = move_toward(float(raft.fade), fade_to, delta / SETTLE)
 	if bool(raft.ghost) and float(raft.fade) <= 0.0 and not drifting: raft.ghost = false
 	var piece: RefCounted = raft.piece
-	var seen: bool = float(raft.fade) > 0.0
+	var gone := _gone(raft)
+	var seen: bool = float(raft.fade) > 0.0 and gone < 1.0
 	piece.root.visible = seen
 	var keel := Floats.keel("raft", at.y, _clock, 0.0, reduced_motion) if afloat else at.y
 	raft.top_y = keel + float(Floats.kind("raft").top)
 	if not seen: return
 	piece.place(Vector3(at.x, keel, at.z))
-	var alpha := 1.0 - float(raft.fade)
+	var alpha := 1.0 - float(raft.fade) * (1.0 - gone)
 	for mesh: MeshInstance3D in raft.meshes:
 		if not is_equal_approx(mesh.transparency, alpha): mesh.transparency = alpha
+
+## How far a raft that is losing its item has faded into the fog (0 not at
+## all, 1 gone): over the last LOST_FADE metres of its drift to the end of a
+## leg that loses it, so it is out of sight on arrival.
+func _gone(raft: Dictionary) -> float:
+	if not bool(raft.lost) or not bool(raft.on): return 0.0
+	var left := Vector2((raft.at as Vector3).x - (raft.target as Vector3).x, (raft.at as Vector3).z - (raft.target as Vector3).z).length()
+	return 1.0 - clampf(left / LOST_FADE, 0.0, 1.0)
+
+## How far item `id`, riding a raft that is losing it, has faded into the fog.
+func item_fade(id: String) -> float:
+	return _gone(_rafts[id]) if _rafts.has(id) else 0.0
 
 ## Where the item rides: on the raft's deck, eased down to the floor as it
 ## comes to rest on dry ground.
@@ -417,4 +494,5 @@ func moving_parts() -> Array[Node3D]:
 	for leg: Dictionary in _legs:
 		for key: String in ["live", "faint", "trolley", "bucket", "rope"]:
 			if leg.has(key): parts.append(leg[key])
+		if leg.has("plank"): parts.append(leg.plank)
 	return parts

@@ -31,7 +31,7 @@ const OPEN_TIDE_RULES_VERSION := OpenControls.OPEN_TIDE_RULES_VERSION
 const TIDE_RULES := OpenControls.TIDE_RULES
 const OPEN_RULES := OpenControls.OPEN_RULES
 ## What a drowned, fallen or dropped turn says is runtime.gd's DROWNED_YOU,
-## DROWNED_FRIEND, FELL_YOU, FELL_FRIEND, DROPPED_YOU and DROPPED_FRIEND.
+## DROWNED_FRIEND, FELL_YOU, FELL_FRIEND, DROPPED_YOU, DROPPED_FRIEND and FLOATED.
 ## A turn that would end with a spirit left high on a stone.
 const LEFT_HIGH := "A pip is stuck up on the stones."
 ## A turn that would end with a spirit on a closing crossing.
@@ -806,4 +806,9 @@ func _after_interact() -> void:
 			_mechanisms.items[id] = CarriedItems.at_spot(CarriedItems.spot(level, str(leg.to)))
 			if not turned.is_empty(): _legs_taken[id] = turned
 			_events.append("item_drifted:" + id)
+			# A leg that loses its item ends the turn on the spot, whoever's turn it is.
+			if bool(leg.get("loses", false)) and _drowned.is_empty():
+				_drowned = {"slot": active_slot, "route": str(leg.to), "tick": tick, "floated": id}
+				finished = true
+				_events.append("item_floated:" + id)
 			break

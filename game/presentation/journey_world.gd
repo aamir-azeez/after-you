@@ -105,6 +105,8 @@ var _item_pieces: Dictionary = {}
 ## stop's deck (kit/new_pieces.gd ride).
 var _item_decks: Dictionary = {}
 var _current_piece: RefCounted
+## Items drawn faded into the fog (_fade_item), by id.
+var _fogged_items: Dictionary = {}
 ## The both-hands signs at the feet of the stage's ladders and rope bridges.
 var hands_signs := HandsSigns.new()
 ## Light pieces (core/physical/light_pieces.gd): the ring of each item spot in
@@ -130,6 +132,7 @@ func show_stage(stage: Dictionary) -> void:
 	_spot_outlines.clear()
 	_item_decks.clear()
 	_current_piece = null
+	_fogged_items.clear()
 	hands_signs = HandsSigns.new()
 	_cradles.clear()
 	_lamp_cables.clear()
@@ -280,6 +283,7 @@ func _advance_items(delta: float) -> void:
 		for id: String in _item_pieces:
 			var seat: Variant = _current_piece.seat(id)
 			if seat is Vector3: _item_pieces[id].place(seat)
+			_fade_item(id)
 	for piece: RefCounted in _item_pieces.values():
 		piece.reduced_motion = reduced_motion
 		if piece.moving(): piece.advance(delta)
@@ -901,7 +905,7 @@ func _build_items(stage: Dictionary) -> void:
 	for leg: Dictionary in view.get("current_legs", []):
 		var from_spot: Dictionary = CarriedItems.spot(view, str(leg.from))
 		legs.append({"from": _item_point(CarriedItems.at_spot(from_spot)), "to": _item_point(CarriedItems.at_spot(CarriedItems.spot(view, str(leg.to)))), "control_id": str(leg.get("control_id", "")), "value": str(leg.get("value", "")),
-			"from_id": str(leg.from), "to_id": str(leg.to), "when": leg.get("when", {}), "stop": leg.get("stop", {}), "radius": float(from_spot.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0})
+			"from_id": str(leg.from), "to_id": str(leg.to), "when": leg.get("when", {}), "stop": leg.get("stop", {}), "loses": bool(leg.get("loses", false)), "radius": float(from_spot.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0})
 	if not legs.is_empty():
 		# A pin by the first leg's start spot (a hoist's bucket), else by its wheel.
 		var first: Dictionary = view.current_legs[0]
@@ -1064,11 +1068,25 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 			piece.rest(_item_point(item_state), terrain, str(item_state.surface_id).is_empty() and not flying and not seat is Vector3, flying, immediate)
 			if new_pieces != null and not new_pieces.ride(str(item_state.surface_id)).is_empty(): _item_decks[id] = [_item_point(item_state), str(item_state.surface_id)]
 		if seat is Vector3: piece.place(seat)
+		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
 		piece.fit(holder.is_empty() and Solid.solids(chapter_definition.get("item_spots", [])).any(func(spot: Dictionary) -> bool: return str(spot.id) == str(item_state.spot)))
 	for spot_id: String in _spot_outlines:
 		_spot_outlines[spot_id].visible = not items.values().any(func(held: Dictionary) -> bool: return str(held.holder).is_empty() and str(held.spot) == spot_id)
 	_ride_items()
+
+## Item `id` fades into the fog as its raft carries it off for good (the
+## current's leg that loses it), and shows whole otherwise.
+func _fade_item(id: String) -> void:
+	if _current_piece == null: return
+	var fade: float = _current_piece.item_fade(id)
+	var piece: RefCounted = _item_pieces[id]
+	if fade <= 0.0 and not _fogged_items.has(id): return
+	_fogged_items[id] = true
+	for mesh: Node in piece.root.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).transparency = fade
+	if fade >= 1.0: piece.root.visible = false
+	elif fade <= 0.0: _fogged_items.erase(id)
 
 ## The platforms move first, then the items resting on their decks with them.
 func _advance_carriers(delta: float) -> void:

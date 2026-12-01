@@ -57,7 +57,7 @@ static func source() -> Dictionary:
 		# Stage 1 has no pipsport: it bobs out in the channel until stage 2.
 		"items": [{"id": "pipsport", "at": "channel"}],
 		"item_spots": [
-			_spot("channel", "", [6300, 56], 0), _spot("bend", "bend", [6750, 70], 0), _spot("landing", "landing", [7910, -574], 0), _spot("reeds", "reeds", [8740, 266], 0),
+			_spot("channel", "", [6300, 56], 0), _spot("bend", "bend", [6750, 70], 0), _spot("landing", "landing", [7910, -440], 0), _spot("adrift", "", [7330, 300], 0),
 			_spot("pan", "landing-3", [8560, -126], 0), _spot("top-pan", "stilts", [9990, -126], 192), _desk()],
 		"islands": [
 			_island("path", [0, -630, 450, 210], 0), _island("middle", [1950, -280, 2400, 140], 0), _island("boat-steps", [1950, 350, 2400, 630], 0), _island("jetty", [3900, -630, 4350, 210], 0),
@@ -100,7 +100,8 @@ static func _catch() -> Dictionary:
 	stage.current_legs = [
 		{"from": "channel", "to": "bend", "control_id": "current", "value": "NORTH"},
 		{"from": "bend", "to": "landing", "control_id": "current", "value": "SOUTH", "when": held},
-		{"from": "bend", "to": "reeds", "control_id": "current", "value": "SOUTH", "stop": held}]
+		# With no one on the water gate board the current takes it out of reach for good.
+		{"from": "bend", "to": "adrift", "control_id": "current", "value": "SOUTH", "stop": held, "loses": true}]
 	stage.blocks = [
 		{"block": "open_route", "routes": ["over-to-dock", "bank-landing"]},
 		{"block": "selector", "id": "current", "at": [5440, 560], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},

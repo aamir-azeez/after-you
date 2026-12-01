@@ -389,6 +389,7 @@ func _current(one: Dictionary) -> void:
 	_tap(carried)
 	_check(carried._mechanisms.items.pipsport.spot == "eddy" and "item_drifted:pipsport" in carried.snapshot().events, "Set down on the landing with the wheel north, it rides the current at once")
 	_two_ways(checkpoint, held)
+	_floats(checkpoint, held)
 	_pan(checkpoint)
 	_wound(checkpoint)
 	_hatch()
@@ -408,6 +409,53 @@ func _two_ways(checkpoint: Dictionary, held: Dictionary) -> void:
 		_go(sim, [-350, -60])
 		_tap(sim)
 		_check(sim._mechanisms.items.pipsport.spot == case[1], case[2])
+
+## A leg that loses its item (the pipsport's way to the berth, with nobody on
+## the sluice board): the turn ends the moment the wheel turns it, the live
+## pip's and the friend's replay's alike, the item left at the leg's end, and
+## the turn replays to the same end. With the board held the other leg
+## still takes it to the landing and nothing is lost.
+func _floats(checkpoint: Dictionary, held: Dictionary) -> void:
+	var lost := level.duplicate(true)
+	lost.stages[1].current_legs = [
+		{"from": "eddy", "to": "landing", "control_id": "current", "value": "north", "when": {"pad_id": "sluice-board"}},
+		{"from": "eddy", "to": "berth", "control_id": "current", "value": "north", "stop": {"pad_id": "sluice-board"}, "loses": true},
+	]
+	_check(CarriedItems.problems(lost).is_empty(), "A leg may lose its item to open water: %s" % str(CarriedItems.problems(lost)))
+	var onto_floor := lost.duplicate(true)
+	onto_floor.stages[1].current_legs[1].to = "post"
+	_check(not CarriedItems.problems(onto_floor).is_empty(), "A leg that loses its item to a floor is refused")
+	var kept := _sim(lost, "drift", held)
+	_go(kept, TOP)
+	_go(kept, FOOT)
+	_go(kept, [-350, -60])
+	_tap(kept)
+	_check(not kept.finished and kept._mechanisms.items.pipsport.spot == "landing" and kept._drowned.is_empty(), "With the board held it still comes to the landing, nothing lost")
+	var sim := _sim(lost, "drift", checkpoint)
+	_go(sim, TOP)
+	_go(sim, FOOT)
+	_go(sim, [-350, -60])
+	var turn := _tap(sim)
+	var shown: Dictionary = sim.snapshot()
+	_check(sim.finished and str(shown.drowned.get("floated", "")) == "pipsport" and sim._mechanisms.items.pipsport.spot == "berth" and "item_floated:pipsport" in shown.events, "Nobody on the board: the turn ends as the wheel turns, the pipsport left adrift at the berth (%s)" % [shown.drowned])
+	_check(shown.commit_reason == Simulation.FLOATED % "pipsport" and not sim.keeps_draft() and not sim.can_commit(), "It is kept nowhere and says so: %s" % shown.commit_reason)
+	var replayed: Dictionary = proof._verify_raw(lost, _record(sim), checkpoint, {})
+	_check(replayed.valid and replayed.snapshot.drowned == shown.drowned, "The floated turn replays to the same end (%s)" % replayed.get("error", ""))
+	# The friend's replay turns the wheel: the live turn fails the same way.
+	var friend := checkpoint.duplicate(true)
+	var turned := _sim(lost, "drift", friend)
+	_go(turned, TOP)
+	_go(turned, FOOT)
+	_go(turned, [-350, -60])
+	var wheel := _tap(turned)
+	var record := _record(turned)
+	var live := _sim(lost, "drift", friend, record)
+	_until(live, wheel)
+	_check(not live.finished, "Before the replay turns the wheel nothing is lost")
+	_until(live, wheel + 1)
+	shown = live.snapshot()
+	_check(live.finished and str(shown.drowned.get("floated", "")) == "pipsport" and shown.commit_reason == Simulation.FLOATED % "pipsport", "The friend's replay turning the wheel floats it away and ends the live turn")
+	_check(turn == wheel, "Both walks press on the same tick")
 
 ## A pan (train/new-pieces-b's pan block): held by a pip on it or the
 ## pipsport resting in it.

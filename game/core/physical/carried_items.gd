@@ -36,6 +36,10 @@ extends RefCounted
 ##       legs from one spot on one value send it one of two ways (one needs a
 ##       board held, the next is stopped by it). A leg with no control_id goes
 ##       while its `when` holds (a sack lift wound from a winding board).
+##       A leg with "loses": true carries the item away for good: it floats
+##       off to its `to` spot (on open water, no surface) and the turn ends at
+##       once ("floated" on the drowned record: the item's id), the live pip's
+##       turn or the friend's replay alike (core/journey/simulation.gd).
 ##   A pan: a pad that holds while a pip stands on it or an item rests at the
 ##       item spot of the same id ({"any": [{"pad_id": id}, {"item_id", "spot_id": id}]},
 ##       written by train/new-pieces-b's pan block), so the pipsport is a weight.
@@ -396,4 +400,7 @@ static func problems(level: Dictionary) -> Array:
 			elif control.is_empty() or str(leg.get("value", "")) not in control.get("values", []).map(func(v: Variant) -> String: return str(v)): found.append("%s: a current leg from %s turns on %s=%s, which no selector of the stage shows" % [stage.id, leg.get("from", ""), leg.get("control_id", ""), leg.get("value", "")])
 			for key: String in ["when", "stop"]:
 				if leg.has(key) and not leg[key] is Dictionary: found.append("%s: a current leg's %s must be a predicate" % [stage.id, key])
+			if leg.has("loses"):
+				if not leg.loses is bool: found.append("%s: a current leg's loses must be true or false" % stage.id)
+				elif bool(leg.loses) and not str(spots.get(str(leg.get("to", "")), {}).get("surface_id", "")).is_empty(): found.append("%s: a current leg that loses its item floats it to open water, but %s stands on a floor" % [stage.id, leg.get("to", "")])
 	return found

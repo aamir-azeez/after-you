@@ -44,6 +44,22 @@ static func owner_color(slot: String) -> Color:
 static func box(size: Vector3, color: Color, at: Vector3, parent: Node3D) -> MeshInstance3D:
 	return Primitives.mesh_node(Primitives.cached_box(size), Primitives.shared_material(color), at, parent)
 
+## A sluice gate `width` across (x) standing at `at`: two timber posts and a
+## lintel, the blue plank in them. Returns the plank, which sits at SLUICE_SHUT
+## (its middle's height) when the gate is shut; slide it up to open it.
+const SLUICE_SHUT := 0.17
+static func sluice_gate(width: float, at: Vector3, parent: Node3D) -> Node3D:
+	var post := width * 0.5 - 0.03
+	for x: float in [-post, post]: box(Vector3(0.06, 0.62, 0.06), TIMBER_DARK, at + Vector3(x, 0.31, 0), parent)
+	box(Vector3(width, 0.05, 0.07), TIMBER_DARK, at + Vector3(0, 0.64, 0), parent)
+	var plank := Node3D.new()
+	plank.position = at + Vector3(0, SLUICE_SHUT, 0)
+	parent.add_child(plank)
+	box(Vector3(width - 0.12, 0.3, 0.03), Color("6f9fb0"), Vector3.ZERO, plank)
+	# The cream lip stops 1.5 cm short of each end of the blue plank, so no end face is level with it.
+	box(Vector3(width - 0.15, 0.03, 0.04), Color("d7e8ea"), Vector3(0, 0.06, 0), plank)
+	return plank
+
 static func sphere(radius: float, color: Color, at: Vector3, parent: Node3D) -> MeshInstance3D:
 	return Primitives.mesh_node(Primitives.cached_shape(Primitives.sphere_mesh(radius)), Primitives.shared_material(color), at, parent)
 

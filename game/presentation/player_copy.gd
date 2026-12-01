@@ -1728,6 +1728,9 @@ const JOURNEY_FELL_MEMORY := "Your memory fell! Try again?"
 const JOURNEY_DROPPED_YOU := "You dropped the %s. It's hard to hold onto it on a %s."
 const JOURNEY_DROPPED_FRIEND := "Your friend dropped the %s. It's hard to hold onto it on a %s."
 const JOURNEY_DROPPED_MEMORY := "Your memory dropped the %s. It's hard to hold onto it on a %s."
+# A turn that ends with a current carrying its item off for good (owner-approved
+# 2026-12-01); the item's name fills the line, the same for every pip.
+const JOURNEY_FLOATED := "The %s floated away in the current."
 # Carried items by id, as the dropped line names them (an id not listed shows
 # as itself, dashes as spaces).
 const CARRIED_ITEM_NAMES := {"pipsport": "pipsport", "seed": "seed", "handle": "handle"}
@@ -3403,6 +3406,7 @@ const TEXT := {
 	"journey.fell_you": JOURNEY_FELL_YOU,
 	"journey.fell_friend": JOURNEY_FELL_FRIEND,
 	"journey.fell_friend" + SOLO: JOURNEY_FELL_MEMORY,
+	"journey.floated": JOURNEY_FLOATED,
 	"journey.dropped_you": JOURNEY_DROPPED_YOU,
 	"journey.dropped_friend": JOURNEY_DROPPED_FRIEND,
 	"journey.dropped_friend" + SOLO: JOURNEY_DROPPED_MEMORY,
@@ -4277,6 +4281,10 @@ static func dropped_line(yours: bool, solo: bool, item: String, crossing: String
 	var name: String = CARRIED_ITEM_NAMES.get(item, item.replace("-", " "))
 	return text(key) % [name, str(HANDS_CROSSING_NAMES.get(crossing, HANDS_CROSSING_NAMES.ladder))]
 
+## The line a turn ended by a current carrying `item` away says.
+static func floated_line(item: String) -> String:
+	return text("journey.floated") % str(CARRIED_ITEM_NAMES.get(item, item.replace("-", " ")))
+
 static func from_canonical(value: String, solo: bool = false) -> String:
 	var key: String = CANONICAL_KEYS.get(value, "")
 	if key.is_empty(): return str(_solo_lines().get(value, value)) if solo else value
@@ -4293,6 +4301,7 @@ static func _solo_lines() -> Dictionary:
 
 # Ordered formatting tokens are part of the call-site contract.
 const FORMAT_TOKENS := {
+	"journey.floated": ["%s"],
 	"journey.dropped_you": ["%s", "%s"],
 	"journey.dropped_friend": ["%s", "%s"],
 	"journey.dropped_friend" + SOLO: ["%s", "%s"],
