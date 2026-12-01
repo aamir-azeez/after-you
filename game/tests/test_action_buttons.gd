@@ -20,7 +20,6 @@ func _initialize() -> void:
 func _run() -> void:
 	await _shared_buttons()
 	await _one_primary()
-	await _letter_button()
 	await _chapter_scene(Registry.RELAY, "relay-isles-v3-relay", "relay-isles-v3-garden-a")
 	await _chapter_scene(Registry.FIRST_STEPS, "first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow-a")
 	await _chapter_scene(Registry.LIGHTHOUSE, "sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece-a")
@@ -127,35 +126,6 @@ func _fill(card: Control, action_id: String) -> Color:
 	for button: Button in card.find_children("*", "Button", true, false):
 		if button.get_meta("action_id", "") == action_id: return (button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 	return Color.TRANSPARENT
-
-## The chapter letter's envelope on the play screen: bottom left, inside the safe
-## area and clear of the stick, the action buttons and the hint line (both hands).
-func _letter_button() -> void:
-	for left_handed in [false, true]:
-		var viewport := SubViewport.new()
-		viewport.size = Vector2i(1280, 720)
-		root.add_child(viewport)
-		var controls := ChapterControls.new()
-		controls.settings = {"reduced_motion": true, "left_handed": left_handed}
-		viewport.add_child(controls)
-		await _settle()
-		var button: Button = controls.letter_button
-		_check(not button.visible, "The envelope stays away from a chapter with no letter until it is offered")
-		controls.offer_letter(Registry.RELAY)
-		controls.show_play()
-		await _settle()
-		var rect := button.get_global_rect()
-		_check(button.visible and button.is_visible_in_tree() and rect.position.x < 120.0 and rect.end.y > 360.0 and rect.size.x >= 44.0, "The envelope sits at the bottom left (left handed %s): %s" % [left_handed, str(rect)])
-		_check(controls.ui.get_global_rect().encloses(rect), "The envelope stays inside the safe area (left handed %s)" % left_handed)
-		for other: Control in [controls.stick, controls.action_button, controls.finish_button, controls.hint_label, controls.pause_button]:
-			_check(not rect.intersects(other.get_global_rect()), "The envelope clears %s (left handed %s)" % [other.name, left_handed])
-		var asked := {"count": 0}
-		controls.letter_requested.connect(func(): asked.count += 1)
-		button.pressed.emit()
-		_check(asked.count == 1, "Tapping the envelope asks for the letter")
-		viewport.queue_free()
-		await _settle()
-
 
 func _chapter_scene(chapter: String, first_stage: String, next_recording: String) -> void:
 	var path := _new_path(chapter.replace("@", "-"))

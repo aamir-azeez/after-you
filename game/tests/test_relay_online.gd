@@ -864,26 +864,32 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 	await process_frame
 	_check(preview.mode=="online_waiting" and not is_instance_valid(preview._room_options_modal),"Android Back closes Room options before leaving the room: "+context)
 
-## The envelope on the play screen opens the chapter letter over the pause card;
-## its Back tag and Android Back return to the pause card, never the room.
+## The envelope sits on the level page, bottom left, and opens the chapter letter
+## over it; its Back tag and Android Back return to the level page, never the
+## room. The play screen has no envelope.
 func _check_chapter_letter(preview, context: String) -> void:
-	preview._begin()
 	await process_frame
-	_check(preview.mode == "play" and preview.controls.letter_button.visible,"The envelope is on the play screen: "+context)
-	preview.controls.letter_button.pressed.emit()
+	var envelope: Button = preview.overlay.find_child("ChapterLetter",true,false)
+	_check(preview.mode == "ready" and envelope != null and envelope.is_visible_in_tree(),"The envelope is on the level page: "+context)
+	if envelope == null: return
+	var view: Rect2 = preview.get_viewport().get_visible_rect()
+	var rect := envelope.get_global_rect()
+	_check(rect.position.x < view.size.x * 0.25 and rect.end.y > view.size.y * 0.6 and view.encloses(rect),"The envelope sits at the level page's bottom left: "+context+" "+str(rect))
+	envelope.pressed.emit()
 	await process_frame
 	_check(preview.mode == "room_details" and preview.overlay.find_child("ChapterLetter",true,false) != null,"The envelope opens the chapter letter: "+context)
 	var back := _button_named(preview,"Back")
 	if back != null: back.pressed.emit()
 	await process_frame
-	_check(preview.mode == "paused","Back from the letter returns to the pause card: "+context)
-	preview._start_play()
-	preview.controls.letter_requested.emit()
+	_check(preview.mode == "ready" and preview.overlay.find_child("ChapterLetter",true,false) != null,"Back from the letter returns to the level page: "+context)
+	preview.overlay.find_child("ChapterLetter",true,false).pressed.emit()
 	await process_frame
-	_check(preview.mode == "room_details","The envelope opens the letter again after Resume: "+context)
 	preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
-	_check(preview.mode == "paused" and not preview._leaving,"Android Back from the letter returns to the pause card: "+context)
+	_check(preview.mode == "ready" and not preview._leaving,"Android Back from the letter returns to the level page: "+context)
+	preview._begin()
+	await process_frame
+	_check(preview.mode == "play" and not (preview.find_child("ChapterLetter",true,false) != null and preview.find_child("ChapterLetter",true,false).is_visible_in_tree()),"The play screen has no envelope: "+context)
 	preview._show_ready()
 	await process_frame
 
