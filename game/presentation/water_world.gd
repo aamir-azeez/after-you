@@ -372,7 +372,7 @@ func _build_bridge(definition: Dictionary) -> void:
 	# The shared deck builder places every deck at the ground; lift all it made.
 	for node: Node in built: (node as Node3D).position.y += float(definition.get("height_cm", 0)) / 100.0
 	# A row of stones stands in its water from the build (_present_stones only
-	# sinks or lifts it), so the foam edges (kit/water_look.gd) see it before the
+	# sinks or lifts it), so the ring edges (kit/water_look.gd) see it before the
 	# first snapshot.
 	var id := str(definition.id)
 	if _decks.has(id) and id in _standing_routes(current_level): _decks[id].visible = true
@@ -445,8 +445,7 @@ func _dressed_prop(prop: Node3D) -> void:
 ## A dressing prop standing in the water (Props.stands_in_water(), over a
 ## body, off every floor: a pole down to the bed, a boat, a wreck) makes the water's rings where it
 ## meets the surface, at whatever level the water stands, from its foot to its
-## top (WaterLook.ripple_from; the foam band round it comes with the edge
-## maps). Its "Waterline" marker sits halfway up that reach. It darkens no
+## top (WaterLook.ripple_from). Its "Waterline" marker sits halfway up that reach. It darkens no
 ## ground: there is none under it, and the rings are its grounding.
 func _waterline(prop: Node3D) -> void:
 	var spec: Dictionary = prop.get_meta("dressing_spec", {})

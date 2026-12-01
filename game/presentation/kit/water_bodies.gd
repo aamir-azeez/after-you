@@ -7,7 +7,7 @@ extends RefCounted
 ## open (with a flood in a walled stub while it is shut), and the locks
 ## (kit/water_locks.gd) at every opening, from the same plan. Visual only:
 ## nothing here feeds back into a simulation, a recording or a checkpoint.
-## How the water looks (ripples, foam, the seabed, rings, glints) is its
+## How the water looks (ripples, the seabed, rings, glints) is its
 ## `look` (kit/water_look.gd), driven from these same steps.
 ##
 ## Each body is one mesh of its surface and the outer faces of its sides
@@ -1145,7 +1145,7 @@ func build_locks(bake_path: String) -> void:
 	if dressing is Dictionary: locks.spill_style = str(dressing.get("spillway", "trickle"))
 	locks.build(stage_plan, host.terrain)
 	await host._build_step()
-	# Everything that holds the water or stands in it is built: the foam's edges.
+	# Everything that holds the water or stands in it is built: the rings' edges.
 	var flooded: Array = []
 	for flood: Dictionary in floods.values(): flooded.append(flood.node)
 	await look.build_edges(bodies, flooded)

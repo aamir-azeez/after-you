@@ -5,7 +5,7 @@ extends SceneTree
 ##   water that shows its floor has a seabed sheet in the dressing's style,
 ##   laid only under its own water; water whose level moves (the harbour, the
 ##   chamber) reads deep and has none, nor has the open sea ("floor": false);
-## - how deep it reads follows the shown level, and the foam's edge map
+## - how deep it reads follows the shown level, and the edge map
 ##   follows it: the stepping stones stand in the water at low and are under
 ##   it at high, and open water reads open;
 ## - rings spread from the moored boats and from a pip on a stepping stone at
@@ -73,7 +73,7 @@ func _tide(level: Dictionary) -> void:
 		_check(material != null and material.shader == SHADER, "Water body %s draws with the water shader" % id)
 	for flood: Dictionary in waters.floods.values():
 		var fill := (flood.node as Node3D).get_child(0) as MeshInstance3D
-		_check((fill.material_override as ShaderMaterial).shader == SHADER and (fill.material_override as ShaderMaterial).get_shader_parameter(&"edges") == WaterLook.open_texture(), "A walled stub's flood draws as water with no foam edges")
+		_check((fill.material_override as ShaderMaterial).shader == SHADER and (fill.material_override as ShaderMaterial).get_shader_parameter(&"edges") == WaterLook.open_texture(), "A walled stub's flood draws as water with no edge map")
 	# The harbour and the chamber rise and fall with their wheels, so they read
 	# deep at every level and draw no seabed (Looks.MOVING_DEPTH): nothing
 	# standing in them shows its foot as the tide moves.
@@ -91,11 +91,11 @@ func _tide(level: Dictionary) -> void:
 	_check(maps.size() == 3, "The harbour keeps an edge map for each of its levels")
 	_check(stones.is_finite(), "A stepping stone stands in the harbour")
 	if stones.is_finite():
-		_check(_rim(maps.low, stone) > 0.35 and _rim(maps.high, stone) < 0.1, "The stepping stones stand in the water at low (foam rings their rims) and lie under it at high: %.2f, %.2f" % [_rim(maps.low, stone), _rim(maps.high, stone)])
+		_check(_rim(maps.low, stone) > 0.35 and _rim(maps.high, stone) < 0.1, "The stepping stones stand in the water at low (their rims are edges) and lie under it at high: %.2f, %.2f" % [_rim(maps.low, stone), _rim(maps.high, stone)])
 	var open := _open_spot(maps.high)
 	_check(open.is_finite() and WaterLook._solid_at(maps.high, open) < 0.05, "Open water reads open in the edge map")
 	waters.set_level(harbour, float(waters.levels_of(harbour).high), true)
-	_check(is_equal_approx(_param(waters, harbour, &"depth_m"), float(waters.levels_of(harbour).high) - waters.deep_floor(harbour)) and _param(waters, harbour, &"edges") != low_map, "At high the harbour reads deeper and its foam follows the high edges")
+	_check(is_equal_approx(_param(waters, harbour, &"depth_m"), float(waters.levels_of(harbour).high) - waters.deep_floor(harbour)) and _param(waters, harbour, &"edges") != low_map, "At high the harbour reads deeper and its edges follow the high ones")
 	waters.set_level(harbour, float(waters.levels_of(harbour).low), true)
 	# Rings: the moored boats ride the water.
 	look.present()

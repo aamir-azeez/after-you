@@ -1,8 +1,7 @@
 extends RefCounted
 ## How every body of water looks (presentation/kit/water_look.gd), the owner's
-## pick from the water looks board (2026-11-17): soft ripples with a soft foam
-## band where the water meets walls, stones and posts and a shade darker as it
-## deepens, plus three add-ons: the seabed showing through thin water, rings
+## pick from the water looks board (2026-11-17): soft ripples and a shade
+## darker as it deepens, plus three add-ons: the seabed showing through thin water, rings
 ## spreading from what floats or stands at the water, and a few glints. Visual
 ## only: nothing here reaches a simulation, a recording or a checkpoint.
 ##
@@ -25,7 +24,7 @@ const PASTEL_TINT := Color(0.50, 0.78, 0.80)
 const CLEAR_FROM := 0.15
 const CLEAR_TO := 1.30
 ## How see-through the water is at its clearest, and at its deepest at least.
-const CLEAR_ALPHA := 0.24
+const CLEAR_ALPHA := 0.64
 const DEEP_ALPHA := 0.90
 ## Water whose level moves (a tide, a lock's pool) reads deep at every level:
 ## its floor lies at least this far (m) under its lowest level and is not
@@ -52,6 +51,9 @@ const PIP_FOOTING := 0.015
 const PIP_RISE := 0.30
 ## Spots closer than this (metres) share one set of rings.
 const RING_MERGE := 0.30
+## A ring spot fades in and out over this many seconds (a float that leaves the
+## water, a lifted item, a pip stepping on or off a stone), never pops.
+const RING_FADE := 0.8
 
 ## The seabed styles (presentation/kit/seabed.gdshader draws them from the
 ## spot's place in the plan, never a repeating tile): "ground" and "light"
