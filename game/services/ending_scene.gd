@@ -22,6 +22,13 @@ extends RefCounted
 ##             "style" (kit/pieces/carried_item.gd) and no size is the real
 ##             carried item's look; while the scene plays, the world's own item
 ##             of the cast's "holds" is hidden, so the scene's stands in for it.
+##   "hops":   [{"kind": "stone" or "log" (kit/stone_hops.gd TYPES), "spots": [{"prop":
+##             a prop id (its place) or "at": a point, "radius": metres}, ...]}]: the
+##             crossings a pip walks over in the scene, spots in order along each.
+##             A pip drawn between two spots lifts in the same cute hop as it does
+##             over the game's own stepping stones and logs (kit/stone_hops.gd,
+##             laid on the body by presentation/ending_player.gd), whatever walks
+##             it there: no second hop look, and no per-step arcs for stones.
 ##   "steps":  in order. Each starts at the cursor; only "wait" moves the
 ##             cursor on, so the steps between two waits run together.
 ##     wait:    {"time"}
@@ -102,6 +109,7 @@ const SpiritLook = preload("res://presentation/spirit_look.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
+const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 
 const ROLES := ["carrier", "other"]
 const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope"]
@@ -143,6 +151,12 @@ static func check(data: Dictionary) -> String:
 		elif prop.shape == "ring":
 			if not prop.get("size") is Array or (prop.size as Array).is_empty(): return "ring prop %s needs a size" % id
 		elif not prop.get("size") is Array or (prop.size as Array).size() != (3 if prop.shape == "box" else 2): return "prop %s has the wrong size" % id
+	var hops: Variant = data.get("hops", [])
+	if not hops is Array: return "hops must be a list"
+	for row: Variant in hops:
+		if not row is Dictionary or str(row.get("kind", "")) not in StoneHops.TYPES or not row.get("spots") is Array or (row.spots as Array).size() < 2: return "a hop row needs a kind and two or more spots"
+		for spot: Variant in row.spots:
+			if not spot is Dictionary or not (_point(spot.get("at")) is Vector3 or props.has(str(spot.get("prop", "")))): return "a hop spot needs a point or a prop"
 	var steps: Variant = data.get("steps", [])
 	if not steps is Array or (steps as Array).is_empty(): return "a scene needs steps"
 	for index in range((steps as Array).size()):
@@ -215,6 +229,18 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			var length := float(step.get("for", 0.0))
 			if amount <= 0.0 or amount > SHAKE_MOST or length <= 0.0 or length > float(BigChange.SHAKE.max_seconds): return "a shake needs an amount up to %d and for up to %.1f s" % [int(SHAKE_MOST), float(BigChange.SHAKE.max_seconds)]
 	return ""
+
+## The scene's hop rows ("hops") as kit/stone_hops.gd takes them, in the
+## world's space with `origin` the scene's origin.
+static func hop_rows(data: Dictionary, origin: Vector3) -> Array:
+	var rows: Array = []
+	for row: Dictionary in data.get("hops", []):
+		var spots: Array = []
+		for spot: Dictionary in row.spots:
+			var place: Vector3 = origin + (_point(spot.at) if spot.has("at") else _point(data.props[str(spot.prop)].get("at", [0, 0, 0])))
+			spots.append({"at": Vector2(place.x, place.z), "radius": float(spot.get("radius", 0.0))})
+		rows.append({"kind": str(row.kind), "spots": spots})
+	return rows
 
 ## The slot each role plays: {"carrier": slot, "other": slot}. The carrier
 ## carries the cast's item in `snapshot` (a journey snapshot's

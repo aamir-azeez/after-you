@@ -415,7 +415,7 @@ func _falls_clearance() -> void:
 		var spec: Dictionary = data.props[id]
 		if id.begins_with("rock_"):
 			var scale := float(spec.scale)
-			rocks.append({"id": id, "at": EndingScene._point(spec.at), "radius": (0.5375 if str(spec.part).ends_with("big") else 0.28) * scale, "top": float(spec.at[1]) + 0.16 * scale})
+			rocks.append({"id": id, "at": EndingScene._point(spec.at), "radius": (0.5375 if "rock_big" in str(spec.part) else 0.28) * scale, "top": float(spec.at[1]) + 0.16 * scale})
 	_check(rocks.size() >= 6, "the Falls' ending stands rocks in the pool")
 	var inside := 0
 	var crowded := 0

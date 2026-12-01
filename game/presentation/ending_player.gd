@@ -33,6 +33,7 @@ const Actions = preload("res://presentation/action_buttons.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
+const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 
 signal finished(watched: bool)
 
@@ -81,6 +82,8 @@ const ROPE_RADIUS := 0.018
 const ROPE_COLOR := Color("d1b98c")
 const ROPE_STEPS := 14
 var _faces: Dictionary = {}
+## The scene's stepping rocks and logs (EndingScene "hops"): the same hop the game draws over its own.
+var _stone_hops := StoneHops.new()
 ## The role badges ("You", "Waiting") hidden while the scene plays.
 var _badges: Array[Node3D] = []
 ## The world's own carried item, hidden while the scene's stands in for it.
@@ -132,6 +135,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	if view.y > 0.0: at.aspect = view.x / view.y
 	compiled = EndingScene.compile(data, at)
 	compiled["origin_point"] = at.origin
+	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
@@ -263,6 +267,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var target: Vector3 = shown.position
 		var before := _local(actor)
 		actor.global_position = _world.to_global(target)
+		actor.hop_lift = _stone_hops.lift(Vector2(target.x, target.z)) if _stone_hops.active() else 0.0
 		if shown.facing != null: actor.facing_target = float(shown.facing)
 		var face: StringName = shown.face
 		if _faces.get(role, &"") != face:
@@ -579,6 +584,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 		var actor: Node3D = _world.actors.get(slots[role])
 		if not is_instance_valid(actor): continue
 		actor.end_ride()
+		actor.hop_lift = 0.0
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
 	var camera: Camera3D = _world.get("camera")
