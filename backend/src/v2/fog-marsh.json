@@ -398,18 +398,18 @@
 			"id": "landing",
 			"position_cm": [
 				7910,
-				-574
+				-440
 			],
 			"surface_id": "landing"
 		},
 		{
 			"height_cm": 0,
-			"id": "reeds",
+			"id": "adrift",
 			"position_cm": [
-				8740,
-				266
+				7330,
+				300
 			],
-			"surface_id": "reeds"
+			"surface_id": ""
 		},
 		{
 			"height_cm": 0,
@@ -696,10 +696,11 @@
 				{
 					"control_id": "current",
 					"from": "bend",
+					"loses": true,
 					"stop": {
 						"pad_id": "water-gate"
 					},
-					"to": "reeds",
+					"to": "adrift",
 					"value": "SOUTH"
 				}
 			],
@@ -1107,8 +1108,8 @@
 		}
 	},
 	"turn_limits": {
-		"a_ticks": 3150,
-		"b_ticks": 3150
+		"a_ticks": 4050,
+		"b_ticks": 4050
 	},
 	"version": 1
 }

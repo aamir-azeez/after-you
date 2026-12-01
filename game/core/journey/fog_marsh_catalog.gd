@@ -39,7 +39,7 @@ extends RefCounted
 ## stage_copy, so changing them never changes the definition hash.
 ## The turn limits are the fallback until the owner plays it: twice the
 ## longest played carry-over turn of the witness routes, rounded up to whole
-## 5 s, so 105 s every turn (scripts/chapter_turn_limits.py --suggested).
+## 5 s, so 135 s every turn (scripts/chapter_turn_limits.py --suggested).
 
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -51,7 +51,7 @@ static func definition() -> Dictionary:
 
 static func source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "fog-marsh", "version": 1, "premium": false, "closing_ticks": 30,
-		"turn_limits": {"a_ticks":3150,"b_ticks":3150},
+		"turn_limits": {"a_ticks":4050,"b_ticks":4050},
 		"starts": {"p0": {"position_cm": [225, -70], "height_cm": 0, "surface_id": "path"}, "p1": {"position_cm": [2175, 504], "height_cm": 0, "surface_id": "boat-steps"}},
 		"props": [], "drops": [],
 		# Stage 1 has no pipsport: it bobs out in the channel until stage 2.
