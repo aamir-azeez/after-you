@@ -4,10 +4,14 @@ extends RefCounted
 ## one mesh and one draw: a soft blue-green body with lighter tops, a second,
 ## deeper layer seen through it that slides past as the camera follows, and a
 ## slow drift. It thins to nothing in a pocket round the pip being played, and
-## it opens for good wherever the stage's pips have walked and round every
-## lantern lit in it (kit/turn_paths.gd: the stage's recorded history plus the
-## turn being played), so the way walked stays clear between turns while the
-## way ahead is still fog. Every lever, control, pad and the goal is thinned
+## it opens for good wherever the stage's pips have walked
+## (kit/turn_paths.gd: the stage's recorded history plus the turn being
+## played), so the way walked stays clear between turns while the way ahead is
+## still fog. Round a lantern it is open only while the lantern is lit: the
+## world's lever state each snapshot (present()) pushes the fog back over
+## LANTERN_GROW seconds and lets it roll back in over as long when the lantern
+## goes out, a few uniforms and never the mask, so nothing a lantern did is
+## kept. Every lever, control, pad and the goal is thinned
 ## from the start so no control is ever lost. It thickens toward the screen's
 ## edges.
 ##
@@ -46,13 +50,15 @@ const SPOT_ROOM := 0.45
 ## How much fog is left where it has been opened.
 const HAZE := 0.08
 ## How far round a pip's path the fog opens (m), and round a lit lantern,
-## which pushes it back over LANTERN_GROW seconds.
+## which pushes it back (and lets it return) over LANTERN_GROW seconds. At most
+## MAX_LANTERNS a stage draw their light.
 const PATH_RADIUS := 1.3
 const LANTERN_REACH := 5.5
 const LANTERN_GROW := 1.8
+const MAX_LANTERNS := 4
 ## The mask: metres a texel, metres past the floors, a stamp each STAMP_STEP
 ## metres walked (and each RISE_STEP of height), at most TEXELS_A_FRAME texels
-## painted a frame (a path stamp is about 60, a lantern's about 380; each
+## painted a frame (a path stamp is about 60; each
 ## history point read counts as POINT_COST) and an upload at most every
 ## UPLOAD_GAP seconds while it changes.
 const MASK_CELL := 0.5
@@ -83,9 +89,9 @@ uniform float haze = 0.08;
 uniform sampler2D reveal_map : filter_linear, repeat_disable;
 uniform vec4 reveal_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float reveal_base = 0.0;
-uniform vec4 growing = vec4(0.0, -100.0, 0.0, 0.0);
+uniform vec4 lamps[4];
 // The camera is orthographic and the sheet flat, so whatever follows the world
-// (the noise, the mask, the pocket's and the lantern's offsets, the place on
+// (the noise, the mask, the pocket's offset, the place on
 // screen) changes evenly across it: worked out at its corners and carried
 // across exactly, it leaves each pixel plain texture reads.
 varying vec2 broad_uv;
@@ -93,7 +99,8 @@ varying vec2 fine_uv;
 varying vec2 deep_uv;
 varying vec2 reveal_uv;
 varying vec2 from_pocket;
-varying vec2 from_growing;
+varying vec3 sheet_at;
+varying vec2 sheet_slope;
 // Offset from the screen's middle and half the screen's width, in screen heights.
 varying vec3 on_screen;
 
@@ -110,7 +117,8 @@ void vertex() {
 	// The ground this point looks down to, where the cleared fog is kept.
 	reveal_uv = (at - (world_at.y - reveal_base) * slope - reveal_rect.xy) * reveal_rect.zw;
 	from_pocket = at - pocket.xz - (world_at.y - pocket.y) * slope;
-	from_growing = at - growing.xz - (world_at.y - growing.y) * slope;
+	sheet_at = world_at;
+	sheet_slope = slope;
 	vec4 clip = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(world_at, 1.0));
 	float aspect = VIEWPORT_SIZE.x / VIEWPORT_SIZE.y;
 	on_screen = vec3(clip.xy / clip.w * 0.5 * vec2(aspect, 1.0), aspect * 0.5);
@@ -129,8 +137,12 @@ void fragment() {
 	// The mask's outer texels are never painted, so past its edge reads as fog.
 	float open = mix(1.0, haze, texture(reveal_map, reveal_uv).r);
 	open = min(open, smoothstep(pocket_clear, pocket_full, length(from_pocket)));
-	if (growing.w > 0.0) {
-		open = min(open, mix(haze, 1.0, smoothstep(growing.w * 0.5, growing.w + 0.01, length(from_growing))));
+	// A lit lantern's light, at the ground it is seen at along the view.
+	for (int i = 0; i < 4; i++) {
+		if (lamps[i].w > 0.0) {
+			vec2 from_lamp = sheet_at.xz - lamps[i].xz - (sheet_at.y - lamps[i].y) * sheet_slope;
+			open = min(open, mix(haze, 1.0, smoothstep(lamps[i].w * 0.5, lamps[i].w + 0.01, length(from_lamp))));
+		}
 	}
 	vec2 room = vec2(on_screen.z, 0.5) - abs(on_screen.xy);
 	float wash = (1.0 - smoothstep(0.0, 0.22, min(room.x, room.y))) * edge_wash;
@@ -146,9 +158,15 @@ static var _noise: ImageTexture
 
 var node: MeshInstance3D
 var _material: ShaderMaterial
-## Fixed thinned spots [Vector3 (global m), radius (m)] and the lanterns {lever id: global m}.
+## Fixed thinned spots [Vector3 (global m), radius (m)] and the lanterns
+## {lever id: {"at": global m, "from": the radius (m) it set out from, "to": the
+## radius it eases to (LANTERN_REACH lit, 0 out), "since": the world's clock it
+## set out at}}.
 var _spots: Array = []
 var _lanterns: Dictionary = {}
+## The next present() sets the lanterns at once (a new turn, a retry, the first look).
+var _snap := true
+var _shown_lamps := PackedVector4Array()
 ## The terrain's metres to global, fixed once built.
 var _ground := Transform3D()
 ## The mask: its rect (m, x and z), size, the bytes on screen and their
@@ -173,10 +191,9 @@ var _swapping := false
 var _stamped: Dictionary = {}
 var _queue: Array = []
 var _also_shown: Array = []
-## The history being read (points, x z height cm, read up to _read) and its
-## levers; whether the live turn is read yet, and its stamps' keys.
+## The history being read (points, x z height cm, read up to _read); whether
+## the live turn is read yet, and its stamps' keys.
 var _history := PackedInt32Array()
-var _history_levers: Dictionary = {}
 var _read := 0
 var _live_read := false
 var _live_keys: Array = []
@@ -185,8 +202,6 @@ var _live_keys: Array = []
 var _owed: Array = []
 var _before_live := PackedByteArray()
 var _before_live_keys: Dictionary = {}
-## A lantern's clearing growing now: lever id, where, and the world's clock it was lit at.
-var _growing := {}
 var _clock := 0.0
 var _pending_slope := Vector2.INF
 var _view_still := 0.0
@@ -226,7 +241,7 @@ func set_quality(quality: String) -> void:
 ## or this cover built again.
 func show_paths(paths: RefCounted) -> void:
 	_paths = paths
-	if not _growing.is_empty() and not paths.levers_lit().has(_growing.id): _stop_growing()
+	_snap = true
 	if _swapping or not _grew(paths):
 		_start(true)
 		return
@@ -237,11 +252,9 @@ func show_paths(paths: RefCounted) -> void:
 	_live_read = false
 	_before_live = PackedByteArray()
 	_history = paths.history_points
-	_history_levers = paths.history_levers.duplicate()
-	_want_history_lanterns()
 
 ## What the turn being played added (turn_paths note()'s result): its new
-## squares queued, a lantern lit now growing its clearing.
+## squares queued.
 func paths_changed(change: Dictionary) -> void:
 	if _paths == null: return
 	if change.rewound:
@@ -251,11 +264,27 @@ func paths_changed(change: Dictionary) -> void:
 		var entry: Array = _paths.live_points[index]
 		var key := _point_key(int(entry[1]), int(entry[2]), int(entry[3]))
 		_want_live(_key_at(key), PATH_RADIUS, key)
-	for index in range(int(change.from_levers), _paths.live_levers.size()):
-		var id: String = _paths.live_levers[index][1]
-		if not _lanterns.has(id): continue
-		_finish_growing()
-		_growing = {"id": id, "at": _lanterns[id], "since": _clock}
+
+## Each snapshot: the lanterns `levers` (the world's) shows lit push the fog
+## back, the others let it return. A new turn, a retry and the first snapshot
+## set them at once, the rest ease over LANTERN_GROW seconds of the world's clock.
+func present(levers: Dictionary) -> void:
+	var snap := _snap
+	_snap = false
+	for id: String in _lanterns:
+		var lamp: Dictionary = _lanterns[id]
+		var to := LANTERN_REACH if bool(levers.get(id, false)) else 0.0
+		if is_equal_approx(float(lamp.to), to) and not snap: continue
+		lamp.from = to if snap else lamp_radius(id)
+		lamp.to = to
+		lamp.since = _clock
+	_set_lamps()
+
+## How far round lantern `id` the fog is open now (m): 0 when it is out.
+func lamp_radius(id: String) -> float:
+	var lamp: Dictionary = _lanterns[id]
+	var grown := clampf((_clock - float(lamp.since)) / LANTERN_GROW, 0.0, 1.0)
+	return lerpf(float(lamp.from), float(lamp.to), smoothstep(0.0, 1.0, grown))
 
 ## Each frame: the mask painted a bounded share, the lantern's clearing grows,
 ## and the mask goes up when it changed (at most every UPLOAD_GAP).
@@ -264,12 +293,7 @@ func advance(delta: float, clock: float) -> void:
 	_last_delta = maxf(delta, 0.0)
 	_watch_view()
 	_paint_some()
-	if not _growing.is_empty():
-		var grown := clampf((clock - float(_growing.since)) / LANTERN_GROW, 0.0, 1.0)
-		var at: Vector3 = _growing.at
-		_material.set_shader_parameter("growing", Vector4(at.x, at.y, at.z, lerpf(SPOT_RADIUS, LANTERN_REACH, smoothstep(0.0, 1.0, grown))))
-		# Held full grown until its stamp can go on the mask.
-		if grown >= 1.0 and (_live_read or _swapping or _stamped.has(_lantern_key(str(_growing.id)))): _finish_growing()
+	_set_lamps()
 	_since_upload += _last_delta
 	if _dirty and _since_upload >= UPLOAD_GAP: _upload()
 
@@ -284,23 +308,25 @@ func stamp_count() -> int:
 func painting() -> bool:
 	return _swapping or not _live_read or _dirty or not _queue.is_empty() or not _also_shown.is_empty()
 
-func _finish_growing() -> void:
-	if _growing.is_empty(): return
-	var id := str(_growing.id)
-	_stop_growing()
-	_want_live(_lanterns[id], LANTERN_REACH, _lantern_key(id))
-
-func _stop_growing() -> void:
-	_growing = {}
-	_material.set_shader_parameter("growing", Vector4(0, -100, 0, 0))
+## The lanterns' light to the shader, when it moved.
+func _set_lamps() -> void:
+	var lamps := PackedVector4Array()
+	lamps.resize(MAX_LANTERNS)
+	var index := 0
+	for id: String in _lanterns:
+		if index >= MAX_LANTERNS: break
+		var at: Vector3 = _lanterns[id].at
+		lamps[index] = Vector4(at.x, at.y, at.z, lamp_radius(id))
+		index += 1
+	if lamps == _shown_lamps: return
+	_shown_lamps = lamps
+	_material.set_shader_parameter("lamps", lamps)
 
 ## Whether `paths`' history is the one read with more after it (a turn added:
 ## TurnPaths.of appends each turn's new squares in order).
 func _grew(paths: RefCounted) -> bool:
 	var points: PackedInt32Array = paths.history_points
 	if points.size() < _history.size() or points.slice(0, _history.size()) != _history: return false
-	for id: String in _history_levers:
-		if not paths.history_levers.has(id): return false
 	return true
 
 ## The whole mask again from the spots, the history and the live turn: into a
@@ -320,18 +346,12 @@ func _start(swap: bool) -> void:
 	_before_live = PackedByteArray()
 	_read = 0
 	_history = _paths.history_points if _paths != null else PackedInt32Array()
-	_history_levers = _paths.history_levers.duplicate() if _paths != null else {}
 	for spot: Array in _spots: _want(spot[0], float(spot[1]), "spot|%s" % [spot[0]], false)
-	_want_history_lanterns()
-
-func _want_history_lanterns() -> void:
-	for id: String in _history_levers:
-		if _lanterns.has(id): _want(_lanterns[id], LANTERN_REACH, _lantern_key(id), false)
 
 ## A retry or a reset dropped the live turn's later stamps: back to the paint
 ## as it stood with the history alone, and what the turn kept again.
 func _rewind() -> void:
-	if not _growing.is_empty() and not _paths.levers_lit().has(_growing.id): _stop_growing()
+	_snap = true
 	_also_shown.clear()
 	# Before the live turn is read nothing of it is on the paint yet.
 	if not _live_read: return
@@ -364,9 +384,6 @@ func _read_live() -> void:
 	for entry: Array in _paths.live_points:
 		var key := _point_key(int(entry[1]), int(entry[2]), int(entry[3]))
 		_want(_key_at(key), PATH_RADIUS, key, true)
-	for entry: Array in _paths.live_levers:
-		var id: String = entry[1]
-		if _lanterns.has(id) and not (not _growing.is_empty() and str(_growing.id) == id): _want(_lanterns[id], LANTERN_REACH, _lantern_key(id), true)
 
 ## This frame's share, at most TEXELS_A_FRAME texels: the live turn's stamps
 ## onto the mask on screen, the queued stamps, then more of the history;
@@ -407,9 +424,6 @@ func _point_key(x_cm: int, z_cm: int, h_cm: int) -> Vector3i:
 
 func _key_at(key: Vector3i) -> Vector3:
 	return Vector3((key.x + 0.5) * STAMP_STEP, key.z * RISE_STEP, (key.y + 0.5) * STAMP_STEP)
-
-func _lantern_key(id: String) -> String:
-	return "l|" + id
 
 func _want(at: Vector3, radius: float, key: Variant, live: bool) -> void:
 	if _stamped.has(key): return
@@ -508,7 +522,7 @@ func _make(cover: Dictionary, floors: Array, spots: Array, lanterns: Dictionary,
 		low = minf(low, height)
 	for spot: Array in spots: _spots.append([spot[0], maxf(SPOT_RADIUS, float(spot[1]) + SPOT_ROOM)])
 	for id: String in lanterns:
-		_lanterns[id] = lanterns[id]
+		_lanterns[id] = {"at": lanterns[id], "from": 0.0, "to": 0.0, "since": 0.0}
 		_spots.append([lanterns[id], SPOT_RADIUS])
 	var sheet := bounds.grow(MARGIN)
 	var y := top + LIFT

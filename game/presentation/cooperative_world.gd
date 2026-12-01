@@ -669,7 +669,7 @@ func present_turn_paths(history: Dictionary) -> void:
 func note_tick(state: Dictionary) -> void:
 	if not state.has("players") or new_pieces == null or new_pieces.cover == null: return
 	var change := turn_paths.note(state)
-	if new_pieces != null and (change.rewound or change.from_points < turn_paths.live_points.size() or change.from_levers < turn_paths.live_levers.size()):
+	if new_pieces != null and (change.rewound or change.from_points < turn_paths.live_points.size()):
 		new_pieces.paths_changed(change)
 
 func apply_graphics_quality(quality: String) -> void:

@@ -5,15 +5,17 @@ extends SceneTree
 ## - an earlier turn read from its kept memory trace, the same turn simulated
 ##   again (no trace kept) and the squares kept on disk (a restart) are the same,
 ##   and a turn with no inputs or from another stage is left out;
-## - the history holds both starts, every earlier turn's path and the lantern
-##   the second turn lit, and nothing of the turn being played;
+## - the history holds both starts and every earlier turn's path, and nothing
+##   of the turn being played;
 ## - a cover built again mid-turn paints the same mask as the one that watched
 ##   every tick, and going back to tick 0 (a retry) paints the history's mask
 ##   again at once, whatever the turn had opened;
 ## - the next turn paints only what it added, and then shows what a cover
 ##   built on its history shows; a new view keeps the old mask on screen
 ##   until the new one is whole;
-## - the turn being played opens more as its pip walks.
+## - the turn being played opens more as its pip walks;
+## - a lantern opens the fog only while the world shows it lit: put out, the
+##   fog comes back over what it cleared, and the mask never holds its light.
 const Witness = preload("res://tests/fog_marsh_witness.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
@@ -65,7 +67,6 @@ func _paths(evidence: Dictionary) -> void:
 	var again := TurnPaths.of(sim, turns[1], [turns[0]])
 	MemoryTrace.enabled = true
 	_check(kept.points.size() > 300 and kept.points == again.points, "a kept trace and the turn simulated again give the same squares (%d, %d)" % [kept.points.size() / 3, again.points.size() / 3])
-	_check(kept.levers == again.levers and kept.levers.has("north-lantern") and kept.levers.has("boards-lever"), "and the same lit levers: %s" % [kept.levers.keys()])
 	var folder := "user://fog-reveal-%d" % Time.get_ticks_usec()
 	PathsStore.attach(folder)
 	TurnPaths.forget()
@@ -75,16 +76,16 @@ func _paths(evidence: Dictionary) -> void:
 	var restarted := TurnPaths.of(sim, turns[1], [turns[0]])
 	MemoryTrace.enabled = true
 	PathsStore.detach()
-	_check(restarted.points == kept.points and restarted.levers == kept.levers and DirAccess.get_files_at(folder).size() == 2, "after a restart the kept files give the same, one file a turn")
+	_check(restarted.points == kept.points and DirAccess.get_files_at(folder).size() == 2, "after a restart the kept files give the same, one file a turn")
 	for name: String in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(name))
 	DirAccess.remove_absolute(folder)
 	var stripped: Dictionary = turns[1].duplicate()
 	stripped.erase("packed")
 	stripped.erase("actions")
 	var odd := TurnPaths.of(sim, stripped, [evidence.pairs[0].turns[1]])
-	_check(odd.points.size() <= 6 and odd.levers.is_empty(), "a turn with no inputs or from another stage is left out: only the starts")
+	_check(odd.points.size() <= 6, "a turn with no inputs or from another stage is left out: only the starts")
 	var first := TurnPaths.of(sim, {}, [])
-	_check(first.points.size() in [3, 6] and first.levers.is_empty(), "a stage's first turn has only the starts")
+	_check(first.points.size() in [3, 6], "a stage's first turn has only the starts")
 	# The second turn, played live over the first.
 	var paths := TurnPaths.new()
 	paths.set_history(TurnPaths.of(sim, turns[0], []))
@@ -162,7 +163,76 @@ func _paths(evidence: Dictionary) -> void:
 	for index in range(shown.size()): moved += int(watching.mask_bytes()[index] != shown[index])
 	_check(moved > 0, "the new view moves what is seen above the lowest floor (%d texels)" % moved)
 	_check(watching.mask_bytes() == viewed.mask_bytes(), "then shows the same as a cover built under that view")
+	_lamps(level, holder, lanterns, paths)
 	holder.free()
+
+## A lantern clears the fog only while it is lit: lit, the light reaches, put
+## out it eases back to nothing, and none of it is kept on the mask. The same
+## snapshots on the same clock give the same light, and a new turn sets it at once.
+func _lamps(level: Dictionary, holder: Node3D, lanterns: Dictionary, paths: RefCounted) -> void:
+	var id := "north-lantern"
+	var cover: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	var twin: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	cover.show_paths(paths)
+	twin.show_paths(paths)
+	var clock := _settle(cover, 0.0)
+	_settle(twin, 0.0)
+	var walked: PackedByteArray = cover.mask_bytes().duplicate()
+	var out := {id: false}
+	var lit := {id: true}
+	cover.present(out)
+	_check(cover.lamp_radius(id) == 0.0 and _shader_radius(cover) == 0.0, "a lantern that is out opens no fog")
+	cover.present(lit)
+	twin.present(out)
+	twin.present(lit)
+	var halfway := clock + FogCover.LANTERN_GROW * 0.5
+	cover.advance(1.0 / 60.0, halfway)
+	twin.advance(1.0 / 60.0, halfway)
+	var middle: float = cover.lamp_radius(id)
+	_check(middle > 0.0 and middle < FogCover.LANTERN_REACH and is_equal_approx(middle, _shader_radius(cover)), "a lit lantern pushes the fog back over a moment (%.2f m)" % middle)
+	_check(is_equal_approx(middle, twin.lamp_radius(id)), "the same snapshots on the same clock give the same light")
+	clock += FogCover.LANTERN_GROW * 2.0
+	cover.advance(1.0 / 60.0, clock)
+	_check(is_equal_approx(cover.lamp_radius(id), FogCover.LANTERN_REACH) and cover.mask_bytes() == walked, "lit, it reaches its full radius and keeps nothing on the mask")
+	cover.present(out)
+	clock += FogCover.LANTERN_GROW * 0.5
+	cover.advance(1.0 / 60.0, clock)
+	var easing: float = cover.lamp_radius(id)
+	_check(easing > 0.0 and easing < FogCover.LANTERN_REACH, "put out, the fog comes back over a moment (%.2f m left)" % easing)
+	clock += FogCover.LANTERN_GROW * 2.0
+	cover.advance(1.0 / 60.0, clock)
+	_check(cover.lamp_radius(id) == 0.0 and _shader_radius(cover) == 0.0 and cover.mask_bytes() == walked, "and covers all it opened: the walked squares are all that is left open")
+	# Frame by frame through both fades, past their ends: the light only ever moves
+	# one way, never jumps back (no frame where the fog is whole again), and what
+	# the shader is given is what the cover says, with the mask never touched.
+	for target: Dictionary in [lit, out]:
+		cover.present(target)
+		var rising: bool = target[id]
+		var last: float = cover.lamp_radius(id)
+		var smooth := true
+		var jump := 0.0
+		var steps := roundi(FogCover.LANTERN_GROW * 60.0) + 30
+		for _frame in range(steps):
+			clock += 1.0 / 60.0
+			cover.advance(1.0 / 60.0, clock)
+			var now: float = cover.lamp_radius(id)
+			var moved := (now - last) if rising else (last - now)
+			if moved < -0.0001 or not is_equal_approx(now, _shader_radius(cover)) or cover.mask_bytes() != walked: smooth = false
+			jump = maxf(jump, absf(now - last))
+			last = now
+		_check(smooth and is_equal_approx(last, FogCover.LANTERN_REACH if rising else 0.0), "%s fades in one smooth move with no frame back" % ["lighting" if rising else "putting out"])
+		_check(jump < FogCover.LANTERN_REACH * 0.1, "and no frame jumps (largest step %.3f m)" % jump)
+	# A turn that starts with the lantern lit (the world carried over) shows it open at once.
+	cover.show_paths(paths)
+	cover.present(lit)
+	_check(is_equal_approx(cover.lamp_radius(id), FogCover.LANTERN_REACH), "a new turn starts with a lit lantern fully open")
+	cover.show_paths(paths)
+	cover.present(out)
+	_check(cover.lamp_radius(id) == 0.0, "and with it out, closed")
+
+func _shader_radius(cover: RefCounted) -> float:
+	var lamps: PackedVector4Array = cover.node.material_override.get_shader_parameter("lamps")
+	return lamps[0].w
 
 ## Advances `cover` frame by frame until it owes no paint.
 func _settle(cover: RefCounted, clock: float) -> float:
