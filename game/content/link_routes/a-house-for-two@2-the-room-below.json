@@ -1,0 +1,22 @@
+{
+	"digest": "22c57931ee7bf9ba6ae5b9a54cddc1ab6e008d6676b7935d8c5d661eae215eb7",
+	"links": [
+		{
+			"control": "hall-step",
+			"gate": "lower-hall-passage",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "j97pQJqZmT09ws6/jsK1QJqZmT0gXI++",
+			"row": "workshop>lower-hall",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "sunroom-weight",
+			"gate": "sunroom-entry",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

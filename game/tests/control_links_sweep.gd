@@ -11,12 +11,20 @@ extends SceneTree
 ## - a pipe is one baked mesh, drawn once; only its bead moves, and only while
 ##   a trip runs;
 ## - a bead starts when a control changes and never for the first snapshot.
+## - every stage with pipes has a committed bake (content/link_routes/), the
+##   router's result as written by this suite, which a world opens the stage
+##   from instead of routing (kit/control_links.gd); a stale or missing bake
+##   fails here.
 ## A failure names the chapter, the stage, the pipe and what it runs into.
 const Registry = preload("res://services/chapter_registry.gd")
 const Layout = preload("res://services/level_layout.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
+## Set to the absolute path of game/content/link_routes (or 1 for res://) to
+## rewrite the bakes after an intended change: a write run compares nothing and
+## prints each file it wrote. LINKS_ONLY then names chapter ids or full keys.
+const WRITE_ENV := "AFTER_YOU_WRITE_BAKE"
 ## The reasons a pair may have no pipe.
 const ALLOWED := [ControlLinks.ROW, ControlLinks.TOUCH]
 ## A pipe's line keeps this share of its radius from every triangle.
@@ -90,7 +98,8 @@ static func latest_keys() -> Array:
 
 func _run() -> void:
 	_only = OS.get_environment("LINKS_ONLY")
-	if _group().is_empty():
+	var writing := not OS.get_environment(WRITE_ENV).is_empty()
+	if _group().is_empty() and not writing:
 		_pure()
 		_grouped()
 		print("CONTROL LINKS: %d checks, %d failures" % [checks, failures])
@@ -99,9 +108,13 @@ func _run() -> void:
 	var links := 0
 	var skipped := 0
 	var stages := 0
-	for key: String in latest_keys():
+	# The sweep routes afresh: the bakes are what it checks.
+	ControlLinks.use_bakes = false
+	var keys: Array = latest_keys()
+	if writing and "@" in _only: keys = Array(Registry.keys())
+	for key: String in keys:
 		var prefixes: Array = Array(_only.split(",")) if not _only.is_empty() else GROUPS[_group()]
-		if not prefixes.any(func(prefix: String) -> bool: return key.split("@")[0] == prefix): continue
+		if not prefixes.any(func(prefix: String) -> bool: return key == prefix or key.split("@")[0] == prefix): continue
 		var world: Node3D = Registry.world_script(key).new()
 		root.add_child(world)
 		world.set_process(false)
@@ -117,6 +130,7 @@ func _run() -> void:
 			print("LINKS laid %s: %d pipes, %d skipped, %d ms %s" % [where, kit.links().size(), kit.skipped().size(), Time.get_ticks_msec() - started, kit.timing])
 			skipped += kit.skipped().size()
 			stages += 1
+			_bake(kit, key, str(stage.id), where)
 			_coverage(world, kit, view, where)
 			_clearance(world, kit, where)
 			_beads(kit, where)
@@ -127,6 +141,28 @@ func _run() -> void:
 	print("CONTROL LINKS: %d pipes on %d stages, %d pairs skipped" % [links, stages, skipped])
 	print("CONTROL LINKS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## The stage's bake: written in a write run, else the committed one equals the
+## router's result, is the one the world asks for, and loads back to it.
+func _bake(kit: RefCounted, key: String, stage_id: String, where: String) -> void:
+	if kit.links().is_empty() and kit.skipped().is_empty(): return
+	var path := ControlLinks.bake_path(key, stage_id)
+	var text: String = kit.bake_text()
+	var target := OS.get_environment(WRITE_ENV)
+	if not target.is_empty():
+		var out := target.path_join(path.get_file()) if target != "1" else path
+		DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+		var written := FileAccess.open(out, FileAccess.WRITE)
+		written.store_string(text)
+		written.close()
+		print("WROTE ", out)
+		return
+	_check(kit.file == path, "%s: the world opens its pipes from %s (not %s)" % [where, path, kit.file])
+	_check(FileAccess.file_exists(path), "%s: a stage with pipes has its bake: %s" % [where, path])
+	# A Windows checkout may turn the file's line ends into CRLF.
+	var committed := FileAccess.get_file_as_string(path).replace("\r\n", "\n")
+	_check(ControlLinks.bakes_match(committed, text), "%s: the pipe bake matches the router (rewrite it with %s): %s" % [where, WRITE_ENV, path])
+	_check(kit.reload(path) and kit.from_bake and ControlLinks.bakes_match(kit.bake_text(), text), "%s: the pipes load back from their bake: %s" % [where, path])
 
 func _check(ok: bool, what: String) -> void:
 	checks += 1

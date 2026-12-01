@@ -18,7 +18,7 @@ import tempfile
 FAILURE_TEXT = re.compile(r"SCRIPT ERROR|Parse Error|Compilation failed|being destroyed without its completion")
 # The suites' own write switches: one left set in the shell would write into
 # the folder it names, around the scripts' checks. A run passes its own.
-WRITE_SWITCHES = ("AFTER_YOU_WRITE_GOLDEN", "AFTER_YOU_WRITE_FIXTURES", "AFTER_YOU_WRITE_BAKE", "AFTER_YOU_BAKE_KEY")
+WRITE_SWITCHES = ("AFTER_YOU_WRITE_GOLDEN", "AFTER_YOU_WRITE_FIXTURES", "AFTER_YOU_WRITE_BAKE", "AFTER_YOU_BAKE_KEY", "LINKS_ONLY")
 # The service settings CI blanks before any suite runs (verify.yml).
 OFFLINE_CONFIG = {"api_base_url": "", "revenuecat_public_key": ""}
 COPY_IGNORED = shutil.ignore_patterns("android", "node_modules", ".wrangler", "__pycache__")

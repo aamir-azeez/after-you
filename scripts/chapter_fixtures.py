@@ -4,9 +4,11 @@
 2. its row of the chapter manifest golden (no other row may move);
 3. its water lock bakes (content/water_locks/<key>-<stage>.json), when its
    world has water locks;
-4. the backend's copies of its definition and initial checkpoint
+4. its control link bakes (content/link_routes/<key>-<stage>.json), the pipe
+   routes of each stage with pipes;
+5. the backend's copies of its definition and initial checkpoint
    (backend/src/v2/), byte for byte;
-5. the backend constant that holds its definition hash.
+6. the backend constant that holds its definition hash.
 Godot runs headless in a temporary copy of game/ with its own user data
 folders; only what changed is copied back, and every change is printed. A
 released chapter must come out unchanged: if anything would change, nothing is
@@ -30,6 +32,7 @@ from chapter_tools.godot import Game, ToolError, binary
 
 ROOT = Path(__file__).resolve().parent.parent
 BAKES = "game/content/water_locks"
+LINK_BAKES = "game/content/link_routes"
 
 
 def _errors(log: str) -> str:
@@ -60,10 +63,10 @@ def manifest_text(manifest_value: dict) -> bytes:
     return (json.dumps(manifest_value, indent="\t", sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def _run_writers(game: Game, chapter: Chapter, staged: dict[str, bytes]) -> tuple[dict[str, bytes], dict, list[Path]]:
+def _run_writers(game: Game, chapter: Chapter, staged: dict[str, bytes]) -> tuple[dict[str, bytes], dict, list[Path], list[Path]]:
     """Runs the fixture suite, the manifest suite and the bake suite in `game`
     with `staged` in place. Returns (fixtures that changed, the manifest the
-    suite wrote, this chapter's bake files). In place, every file the runs or
+    suite wrote, this chapter's water lock bake files, its control link bake files). In place, every file the runs or
     `staged` touched in game/ is put back afterwards, so the repository is
     written only by apply()."""
     key = chapter.key
@@ -93,13 +96,17 @@ def _run_writers(game: Game, chapter: Chapter, staged: dict[str, bytes]) -> tupl
         ok, log = game.script("res://tests/test_water_locks_bake.gd", [], "bakes", {"AFTER_YOU_WRITE_BAKE": str(bakes), "AFTER_YOU_BAKE_KEY": key})
         if not ok:
             raise ToolError(f"{key}: the water lock bakes were not written:\n{_errors(log)}")
+        link_bakes = game.scratch("link_bakes")
+        ok, log = game.script("res://tests/test_control_links.gd", [], "link_bakes", {"AFTER_YOU_WRITE_BAKE": str(link_bakes), "LINKS_ONLY": key})
+        if not ok:
+            raise ToolError(f"{key}: the control link bakes were not written:\n{_errors(log)}")
     finally:
         if game.in_place:
             # Every fixture the runs left different, even from a run that failed part way.
             now = _snapshot(game.folder)
             _restore(game.folder, before, [path for path in set(now) | set(before) if now.get(path) != before.get(path)])
             _restore(game.folder, originals, touched)
-    return changes, written, sorted(bakes.glob(f"{key}-*.json"))
+    return changes, written, sorted(bakes.glob(f"{key}-*.json")), sorted(link_bakes.glob(f"{key}-*.json"))
 
 
 def plan(game: Game, chapter: Chapter, staged: dict[str, bytes] | None = None, also: tuple[str, ...] = (), republish: bool = False) -> tuple[dict[str, bytes], list[str]]:
@@ -112,7 +119,7 @@ def plan(game: Game, chapter: Chapter, staged: dict[str, bytes] | None = None, a
     root, key = chapter.root, chapter.key
     staged = dict(staged or {})
     old = manifest(root)
-    changes, written, baked = _run_writers(game, chapter, staged)
+    changes, written, baked, link_baked = _run_writers(game, chapter, staged)
     changes.update(staged)
     moved = sorted(other for other, earlier in old["chapters"].items() if other != key and other not in also and written["chapters"].get(other) != earlier)
     if moved and not republish:
@@ -130,6 +137,15 @@ def plan(game: Game, chapter: Chapter, staged: dict[str, bytes] | None = None, a
         notes.append("bakes of stages the chapter no longer has (delete them): " + ", ".join(orphans))
     for path in baked:
         relative = f"{BAKES}/{path.name}"
+        if not (root / relative).is_file() or not same_text((root / relative).read_bytes(), path.read_bytes()):
+            changes[relative] = path.read_bytes()
+    notes.append(f"control links: {len(link_baked)} stage bake(s)" if link_baked else "control links: no pipes in this chapter")
+    current = {path.name for path in link_baked}
+    orphans = sorted(path.relative_to(root).as_posix() for path in (root / LINK_BAKES).glob(f"{key}-*.json") if path.name not in current)
+    if orphans:
+        notes.append("pipe bakes of stages the chapter no longer has (delete them): " + ", ".join(orphans))
+    for path in link_baked:
+        relative = f"{LINK_BAKES}/{path.name}"
         if not (root / relative).is_file() or not same_text((root / relative).read_bytes(), path.read_bytes()):
             changes[relative] = path.read_bytes()
 

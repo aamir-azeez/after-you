@@ -1,0 +1,33 @@
+{
+	"digest": "edc8fc8c58fcbf238a8f90248e3e43ba4f451b809d0f3369e03699121dad696c",
+	"links": [
+		{
+			"control": "high-light",
+			"gate": "high-stair",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "e5AJwJqZmT3MtPy/FK4HwJqZmT3MzAzA",
+			"row": "court>gallery",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "garden-light",
+			"gate": "garden-door",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "zNwlQGZm1j95XNy/mj5fQGZm1j8gdLq/1VljQGZm1j+6PLi/h3xnQGZm1j9+bLa/rqZrQGZm1j9sA7W/TNhvQGZm1j+EAbS/YBF0QGZm1j/FZrO/6VF4QGZm1j8wM7O/n0+NQGZm1j8wM7O/zOaNQGZm1j+tBbO/oE6OQGZm1j8lfbK/HIeOQGZm1j+XmbG/P5COQGZm1j8DW7C/CmqOQGZm1j9qwa6/fBSOQGZm1j/LzKy/fBSOQGZm1j/LzKy/XLCNQGZm1j/knaq/cF6NQGZm1j9xVai/uB6NQGZm1j9086W/NvGMQGZm1j/rd6O/59WMQGZm1j/Y4qC/zcyMQGZm1j85NJ6/zcyMQGZm1j8K15O/zcyMQK8m1j8rGpG/zcyMQIln1T+63I6/zcyMQPUo1D+4Ho2/zcyMQPNq0j8k4Iu/zcyMQIIt0D/+IIu/zcyMQKNwzT9H4Yq/zcyMQF2QCD5H4Yq/59WMQP6a7D2Yuoq/NvGMQDa5zj2KRoq/uB6NQGJ7tz0ehYm/cF6NQIHhpj1Udoi/XLCNQJTrnD0rGoe/fBSOQJqZmT2kcIW/fBSOQJqZmT2kcIW/1HuOQJqZmT2Tk4O/ateOQJqZmT3NnIG/PCePQJqZmT2mGH+/S2uPQJqZmT1IxHq/l6OPQJqZmT2APHa/H9CPQJqZmT1PgXG/jsKVQJqZmT3AzEy+",
+			"row": "lower-room>garden",
+			"under": "00000000000000000000000000000000000000000000",
+			"walls": [
+				{
+					"down": false,
+					"k": 1,
+					"step": true,
+					"v": "AAAAoJmZEUAAAADAzMz0vwAAAAAAAAAAAAAAAAAA8D8AAACgmZkRQAAAAOAoXPG/zczMzMzM+j/hehSuR+G6PzMzMzMzM7M/"
+				}
+			]
+		}
+	],
+	"skipped": []
+}
