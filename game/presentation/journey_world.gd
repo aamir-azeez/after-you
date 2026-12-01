@@ -1080,7 +1080,6 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		_spot_outlines[spot_id].visible = not items.values().any(func(held: Dictionary) -> bool: return str(held.holder).is_empty() and str(held.spot) == spot_id)
 	_ride_items()
 
-<<<<<<< HEAD
 ## Item `id` fades into the fog as its raft carries it off for good (the
 ## current's leg that loses it), and shows whole otherwise.
 func _fade_item(id: String) -> void:
@@ -1093,7 +1092,7 @@ func _fade_item(id: String) -> void:
 		(mesh as MeshInstance3D).transparency = fade
 	if fade >= 1.0: piece.root.visible = false
 	elif fade <= 0.0: _fogged_items.erase(id)
-=======
+
 ## A current set an item drifting this tick (the simulation's "item_drifted:<id>"
 ## event): the camera follows it (follow_drift). A snap (immediate present)
 ## follows nothing, and a tick shown again (the wake's re-present) follows once.
@@ -1119,7 +1118,6 @@ func _drift_point(id: String) -> Variant:
 	var piece: RefCounted = _item_pieces.get(id)
 	if piece == null or not is_instance_valid(piece.root) or not piece.root.visible or not piece.root.is_inside_tree(): return null
 	return to_local(piece.root.global_position)
->>>>>>> origin/train/drift-camera
 
 ## The platforms move first, then the items resting on their decks with them.
 func _advance_carriers(delta: float) -> void:
