@@ -1,6 +1,7 @@
 extends "res://tests/test_home_scene_navigation.gd"
 ## Exercise the real menu buttons and packed scene changes in an isolated,
 ## offline test profile. Store responses are synthetic; no purchase is made.
+const Driver = preload("res://tests/world_picker_driver.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 
 func _run() -> void:
@@ -73,20 +74,21 @@ func _navigate(key: String) -> void:
 	_check(await _wait_for_scene("res://main.tscn"),"Back returns to the real home scene: " + key)
 
 func _chapter_solo(app: Node, key: String) -> Button:
-	## The chooser shows each chapter as one card: its title and a Free to play
-	## or Full Journey line. Its square play button is the only tap target and opens
-	## the chapter solo. Return that target.
+	## The world picker shows each chapter as one line that opens to its title,
+	## a Free to play or Full Journey caption and one Play button, which opens
+	## the chapter solo. Return that button.
 	var item := Registry.descriptor(key)
-	for card: Node in app.overlay.find_children("*","PanelContainer",true,false):
-		if card.get_meta("chapter_key","") != key: continue
-		var title: Label = card.find_child("LevelTitle",true,false)
-		var access: Label = card.find_child("ChapterAccess",true,false)
-		if title == null or title.text != str(item.title) or access == null: return null
-		if access.text != ("Full Journey" if item.premium else "Free to play"): return null
-		var targets: Array[Node] = card.find_children("*","Button",true,false)
-		if targets.size() != 1 or targets[0].name != "ChapterOpen" or not targets[0].text.is_empty() or targets[0].get_meta("completion_variant","") != "solo": return null
-		return targets[0]
-	return null
+	var picker: Control = app.journey_flow.picker
+	if picker == null: return null
+	var play := Driver.button(picker,key)
+	var row: Node = picker.row_for(key)
+	if play == null or row == null: return null
+	var title: Label = row.find_child("Title",true,false)
+	var access: Label = row.find_child("Caption",true,false)
+	if title == null or title.text != str(item.title) or access == null: return null
+	if not access.text.begins_with("Full Journey" if item.premium else "Free to play"): return null
+	if play.get_meta("completion_variant","") != "solo": return null
+	return play
 
 func _button(node: Node, label: String) -> Button:
 	if node is Button and node.text == label: return node

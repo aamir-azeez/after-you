@@ -10,7 +10,7 @@ extends RefCounted
 ## long list of turns has up to 50. Pure building: it keeps nothing.
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const PollenHistory = preload("res://services/pollen_history.gd")
@@ -73,7 +73,7 @@ static func title_type(title_font: Font) -> Font:
 static func picture(level_id: String) -> Control:
 	var key := PollenHistory.chapter_key(level_id)
 	if key.is_empty() or not Thumbnails.has_picture(key): return null
-	var frame := ChapterPicker.picture_frame(PICTURE, 0)
+	var frame := ChapterArt.picture_frame(PICTURE, 0)
 	frame.name = "ChapterPicture"
 	ThumbnailShelf.fill(frame.get_child(0) as TextureRect, Thumbnails.path(key))
 	return frame

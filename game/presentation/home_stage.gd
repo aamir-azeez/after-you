@@ -28,11 +28,6 @@ const EXPLORE_SPEED := 2.2
 const EXPLORE_NOTICE := 0.7
 ## A wandering spirit keeps this far (metres) from every keepsake's ground.
 const SPIRIT_CLEARANCE := 0.4
-## The Home bridge rests lowered. Exploring raises it once the spirit walks
-## within BRIDGE_NOTICE of it and lets it down past BRIDGE_RELEASE, so it never
-## flickers at one distance and is never lowered under the spirit.
-const BRIDGE_NOTICE := 1.0
-const BRIDGE_RELEASE := 1.6
 ## Keepsake box rows: the browser, a status line and the count (same height in every state).
 ## The count shrinks from COUNT_SIZES[0] only when its widest line would not fit.
 const COUNT_SIZES := [19, 17, 15]
@@ -827,7 +822,9 @@ func _process(delta: float) -> void:
 	_ease_pan(step)
 	_frame_camera()
 	# A keepsake left on (the lighthouse's beam) turns only while Home runs.
-	if is_instance_valid(_keepsake_layer): _keepsake_layer.advance_held(step)
+	if is_instance_valid(_keepsake_layer):
+		_keepsake_layer.advance_held(step)
+		_world.note_motion("drawbridge", "drawbridge", _keepsake_layer.bridge_motion())
 	_world.update_spirit_attention()
 	for role: String in _actors:
 		var actor: Node3D = _actors[role]
@@ -1014,7 +1011,7 @@ func set_exploring(on: bool) -> void:
 		_world.actor_targets["a"] = actor.position
 		_goals["a"] = actor.position
 		zoom_target = float(_explore_return.get("zoom_target", DEFAULT_SIZE))
-		_world.home_bridge_raised = false
+		if is_instance_valid(_keepsake_layer): _keepsake_layer.shut_bridges()
 	# The other spirit picks its next goal by the new mode's rules (in view on
 	# Home, clear of the triggers in Explore), not the one it was walking to.
 	for role: String in _actors:
@@ -1051,10 +1048,9 @@ func _walk(actor: Node3D, step: float) -> void:
 	_explore_last = actor.position
 	if moved or _explore_recheck:
 		_explore_recheck = false
-		# The bridge rises as the spirit comes near and carries it only once its
-		# planks are drawn up (home_keepsake_layer.gd).
-		var reach := BRIDGE_RELEASE if _world.home_bridge_raised else BRIDGE_NOTICE
-		_world.home_bridge_raised = _keepsake_layer.near_lowering_crossing(actor.position, reach)
+		# A bridge pulls taut as the spirit comes near and carries it only once it
+		# is (home_keepsake_layer.gd).
+		_keepsake_layer.update_bridges(actor.position)
 		var near: String = _keepsake_layer.nearest(actor.position, EXPLORE_NOTICE)
 		if not near.is_empty() and near != str(_keepsake_layer.selected_item().get("id", "")): select_keepsake(near)
 		else: _update_explore_action()
@@ -1146,7 +1142,7 @@ func _exit_tree() -> void:
 	else:
 		_retained_view = {"zoom_target": zoom_target, "zoom_size": zoom_size, "pan": _exploration.pan}
 	_world.home_presentation_owner = 0
-	_world.home_bridge_raised = false
+	if is_instance_valid(_keepsake_layer): _keepsake_layer.shut_bridges(true)
 	# The greeting is Home-only; never carry it into the next screen.
 	if _greeting_left > 0.0:
 		for role: String in _actors:

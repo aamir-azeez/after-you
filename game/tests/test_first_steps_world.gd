@@ -1,4 +1,5 @@
 extends SceneTree
+const Driver = preload("res://tests/world_picker_driver.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Simulation = preload("res://core/first_steps/simulation.gd")
 const World = preload("res://presentation/first_steps_world.gd")
@@ -104,24 +105,24 @@ func _chooser() -> void:
 	app.set_physics_process(false)
 	app.journey_flow.show_journey()
 	await process_frame
+	var picker: Control = app.journey_flow.picker
+	Driver.contents(picker)
+	await process_frame
+	var first_play := Driver.button(picker,Registry.FIRST_STEPS)
+	var first_row: Control = picker.row_for(Registry.FIRST_STEPS)
+	_check(first_play != null and picker.rows[0]==first_row
+		and first_row.find_child("Title",true,false).text=="First Steps"
+		and first_play.get_meta("completion_chapter","")==Registry.FIRST_STEPS and first_play.get_meta("completion_variant","")=="solo",
+		"First Steps is the first chapter line, and its play button opens it solo")
+	var lighthouse_play := Driver.button(picker,Registry.LIGHTHOUSE_V2)
+	var lighthouse: Control = picker.row_for(Registry.LIGHTHOUSE_V2)
+	await process_frame
+	_check(lighthouse != null and lighthouse.find_child("Title",true,false).text=="Sleeping Lighthouse"
+		and lighthouse_play.get_meta("completion_chapter","")==Registry.LIGHTHOUSE_V2 and lighthouse_play.get_meta("completion_variant","")=="solo"
+		and lighthouse.find_child("Caption",true,false).text.begins_with("Full Journey") and lighthouse.get_meta("full_journey_locked",false),
+		"Lighthouse remains nearby, explicitly solo and marked as Full Journey")
 	var buttons := _buttons(app.overlay)
 	var chooser_buttons: Array = app.overlay.find_children("*","Button",true,false)
-	var chapter_buttons: Array = chooser_buttons.filter(func(button: Button) -> bool: return button.has_meta("completion_chapter"))
-	var first_steps: Array = chooser_buttons.filter(func(button: Button) -> bool: return button.get_meta("completion_chapter","") == Registry.FIRST_STEPS)
-	var first_card: Node = app.overlay.find_child("FreeChapter_first_steps",true,false)
-	_check(first_steps.size()==1 and chapter_buttons[0]==first_steps[0]
-		and first_card != null and first_card.is_ancestor_of(first_steps[0]) and first_steps[0].name=="ChapterOpen" and first_card.get_index()==0
-		and first_card.find_children("*","Button",true,false).size()==1
-		and first_card.find_child("LevelTitle",true,false).text=="First Steps"
-		and first_steps[0].get_meta("completion_variant","")=="solo" and first_steps[0].text.is_empty(),
-		"First Steps is the first chapter card, and its play button opens it solo")
-	var lighthouse: Node = app.overlay.find_child("PaidLevel_sleeping_lighthouse",true,false)
-	var lighthouse_buttons: Array = lighthouse.find_children("*","Button",true,false) if lighthouse != null else []
-	_check(lighthouse != null and lighthouse.find_child("LevelTitle",true,false).text=="Sleeping Lighthouse"
-		and lighthouse_buttons.size()==1 and lighthouse.is_ancestor_of(lighthouse_buttons[0]) and lighthouse_buttons[0].text.is_empty()
-		and lighthouse_buttons[0].get_meta("completion_chapter","")==Registry.LIGHTHOUSE_V2 and lighthouse_buttons[0].get_meta("completion_variant","")=="solo"
-		and lighthouse.find_child("ChapterAccess",true,false).text=="Full Journey" and lighthouse.find_child("ChapterAccess",true,false).get_meta("full_journey_locked",false),
-		"Lighthouse remains nearby, explicitly solo and marked as Full Journey")
 	_check(not buttons.has("Earlier islands") and not buttons.has("01  First Light"),"The chapter chooser lists the chapters alone, with no earlier islands")
 	# Card targets share an empty label: check every control rather than the
 	# text-keyed lookup, which retains only one button per label.
