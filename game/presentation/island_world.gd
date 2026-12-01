@@ -1798,8 +1798,25 @@ func _build_floors(islands: Array) -> void:
 func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 	var style := _ground_style(str(island.id))
 	if style.is_empty(): return false
-	Surfaces.build(island, style, parent, true, drawn_pieces(island))
+	var notches: Array = []
+	for crossing: Dictionary in current_level.get("bridges", []):
+		for landing: Dictionary in _landings(crossing):
+			if landing.island != str(island.id): continue
+			notches.append(landing.rect)
+			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
+	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
 	return true
+
+## The ends of crossings whose deck lands in a notch cut into the floor it
+## meets ("<crossing id>:<end>", set as the floor is built, _dressed_ground),
+## so a deck is laid into a notch only where one was cut.
+var _landed: Dictionary = {}
+
+## Where crossing `crossing`'s deck may land in a notch of the floor it meets
+## (WalkReach landings). None by default: a world whose crossings hang slack
+## between their banks (lighthouse_world) names them.
+func _landings(_crossing: Dictionary) -> Array:
+	return []
 
 ## The rectangle (cm) a walkable surface of the shown plan is drawn to: past
 ## its walkable edge by what the drawn pip reaches over it (kit/walk_reach.gd).

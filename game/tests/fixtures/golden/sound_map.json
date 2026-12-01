@@ -46,7 +46,9 @@
 		"ui_first",
 		"bell_wood_chime",
 		"ending_splash",
-		"ending_stamp"
+		"ending_stamp",
+		"rope_creak",
+		"rope_twang"
 	],
 	"chapters": {
 		"a-house-for-two@2": {

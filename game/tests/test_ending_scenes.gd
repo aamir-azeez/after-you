@@ -64,9 +64,12 @@ func _run() -> void:
 		_frame_rates(setup, name)
 		_skips(setup, name)
 	_handover(setup)
+	_hold(setup)
 	_kit(setup)
 	_screen(setup)
 	_camera(setup)
+	_walk()
+	_falls_clearance()
 	_long_frame(setup)
 	await _flow(setup)
 	_seen_store()
@@ -167,6 +170,7 @@ func _frame_rates(setup: Dictionary, name: String) -> void:
 		var exact := true
 		var index := 0
 		while player.playing:
+			if player.holding(): player.answer()
 			player.advance(float(pattern[index % pattern.size()]))
 			index += 1
 			if not player.playing: break
@@ -215,6 +219,56 @@ func _skips(setup: Dictionary, name: String) -> void:
 	_check(skipped.carrier.is_equal_approx(end.actors.carrier.position) and skipped.other.is_equal_approx(end.actors.other.position), "A skipped %s ends where it plays to" % name)
 	_done(setup, player)
 
+## A hold stops the scene's clock for a one-button prompt: a tap plays on, a
+## window that runs out plays the miss steps and goes back to the hold, the
+## pip that is not asked acts by itself, and a skip ends at the stop.
+func _hold(setup: Dictionary) -> void:
+	var data := {"cast": {"fallback": "p0"}, "props": {"ring": {"shape": "ring", "size": [0.3], "alpha": 0.0}, "seat": {"shape": "outline", "style": "pipsport"}},
+		"steps": [{"do": "move", "who": "carrier", "to": [1, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}, {"do": "mark", "id": "ready"}, {"do": "hold", "id": "jump", "window": 2.0, "miss": "miss"},
+			{"do": "move", "who": "carrier", "to": [2, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}, {"do": "stop"},
+			{"do": "mark", "id": "miss"}, {"do": "restore", "id": "ready"}, {"do": "move", "who": "carrier", "to": [1, 0, 1], "time": 0.5}, {"do": "wait", "time": 0.5}, {"do": "restore", "id": "ready"}, {"do": "loop", "to": "ready"}]}
+	_check(EndingScene.check(data).is_empty(), "a scene with a hold checks: %s" % EndingScene.check(data))
+	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "hold", "id": "a", "window": 1.0, "miss": "gone"}]}).is_empty(), "a hold names a miss mark that exists")
+	var player := _prompted(setup, data, true)
+	player.advance(1.05)
+	_check(player.holding() and is_equal_approx(player.t, 1.0), "the clock stops at the hold")
+	player.advance(1.0)
+	_check(player.holding() and is_equal_approx(player.t, 1.0) and player._jump.visible, "it waits there with the pill up")
+	player.advance(1.1)
+	_check(not player.holding() and player.playing and not player._jump.visible and is_equal_approx(player.t, 2.0), "a window that runs out plays the miss, the pill gone")
+	var back := 0
+	while player.playing and not player.holding() and back < 40:
+		player.advance(0.1)
+		back += 1
+	_check(player.holding() and is_equal_approx(player.t, 1.0), "the miss goes back to the hold")
+	player.advance(0.3)
+	_check(player._waited < 0.4 and player._jump.visible, "the window is full again")
+	_check(player.answer() and not player.holding(), "a tap answers the hold")
+	player.advance(0.5)
+	_check(player.t > 1.0 and player.t < 2.0 and player.playing, "play goes on from the hold")
+	player.advance(1.0)
+	_check(not player.playing, "it ends at the stop, not at the miss steps")
+	player.free()
+	setup.world.present(setup.sim.snapshot(), true)
+	player = _prompted(setup, data, false)
+	player.advance(1.05)
+	_check(player.holding() and not player._jump.visible, "a pip that is not asked has no pill")
+	for step in range(30): player.advance(0.1)
+	_check(player.t > 1.0 and not player.holding(), "and acts by itself")
+	player.free()
+	setup.world.present(setup.sim.snapshot(), true)
+
+## A player with its screen layer (and so its Jump pill); `asked` is prompt_for_me.
+func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:
+	var overlay := Control.new()
+	root.add_child(overlay)
+	var player: Node = EndingPlayer.new()
+	player.prompt_for_me = asked
+	root.add_child(player)
+	player.set_process(false)
+	_check(player.start(setup.world, data, setup.sim.snapshot(), overlay), "the prompted scene starts")
+	return player
+
 ## The world's own frame, camera, pan and zoom come back; the props go.
 func _handover(setup: Dictionary) -> void:
 	var world: Node3D = setup.world
@@ -255,7 +309,9 @@ func _flow(setup: Dictionary) -> void:
 	await process_frame
 	_check(not flow.play_once(func() -> void: calls.append("card")) and calls == ["card"], "A card drawn again does not start the ending by itself again")
 	_check(flow.play(func() -> void: calls.append("card")), "The ending plays again from the card")
-	while flow.playing(): flow._player.advance(0.25)
+	while flow.playing():
+		if flow._player.holding(): flow._player.answer()
+		flow._player.advance(0.25)
 	_check(calls == ["card", "card"] and flow.seen.seen("the-falls"), "Watched to the end, it is seen")
 	await process_frame
 	_check(flow.play(func() -> void: pass) and flow._player.skippable, "A seen ending can be skipped")
@@ -319,6 +375,69 @@ func _kit(setup: Dictionary) -> void:
 	_done(setup, player)
 
 ## A tracking camera, a framed one and a shake.
+## A walk takes the pip from wherever it stands to the point at its own pace,
+## through its via points, in its walking animation, and the scene goes on once
+## it has arrived (unless it walks together with what follows).
+func _walk() -> void:
+	var walking := {"cast": {"fallback": "p0"}, "steps": [
+		{"do": "walk", "who": "other", "to": [-1, 0, 3], "speed": 1.2, "together": true},
+		{"do": "walk", "who": "carrier", "to": [4, 0, 0], "via": [[1, 0, 2]]},
+		{"do": "move", "who": "carrier", "to": [0, 0, 0], "time": 1.0}]}
+	_check(EndingScene.check(walking).is_empty(), "a walk checks: %s" % EndingScene.check(walking))
+	var begin := _start_at()
+	var compiled := EndingScene.compile(walking, begin)
+	var leg := (Vector3(0, 0, 0.25) + Vector3(1, 0, 2)).distance_to(begin.carrier) / EndingScene.WALK_SPEED
+	var full := leg + Vector3(1, 0, 2).distance_to(Vector3(4, 0, 0)) / EndingScene.WALK_SPEED
+	_check(EndingScene.position_of(compiled, "carrier", leg * 0.999).distance_to(begin.origin + Vector3(1, 0, 2)) < 0.05, "a walk goes through its via point")
+	_check(EndingScene.position_of(compiled, "carrier", full + 0.001).is_equal_approx(begin.origin + Vector3(4, 0, 0)) and not EndingScene.state(compiled, full * 0.5).actors.carrier.carried, "a walk arrives on its point and walks, not glides")
+	var other: Dictionary = EndingScene.state(compiled, 0.5).actors.other
+	_check(other.position.distance_to(begin.other) > 0.5 and other.position.distance_to(begin.other) < 0.7 and not other.carried, "a walk's speed is metres a second")
+	var next_at := EndingScene.position_of(compiled, "carrier", full + 0.5)
+	_check(next_at.distance_to(begin.origin + Vector3(4, 0, 0)) > 0.5, "the cursor waits for a walk, so the next step starts when it arrived")
+	_check(float(compiled.duration) >= full + 1.0 and EndingScene.position_of(compiled, "other", 1.0).distance_to(begin.other) > 1.0, "a together walk lets the scene go on while it walks")
+	var bad := walking.duplicate(true)
+	bad.steps[1].speed = 0.0
+	_check(not EndingScene.check(bad).is_empty(), "a walk with no pace is refused")
+	bad.steps[1].speed = 2.0
+	bad.steps[1].via = [[1, 0]]
+	_check(not EndingScene.check(bad).is_empty(), "a walk's bad via point is refused")
+
+## The Falls' ending, played from the lookout's far side: no pip is ever inside
+## one of its rocks, the raft keeps clear of every rock and of the falls' own
+## rock, from the start to the end of every branch, and the scene finishes
+## where the play left the pips (so nothing jumps when the world takes over).
+func _falls_clearance() -> void:
+	var data := _data("the_falls")
+	var begin := {"carrier": Vector3(-10.1, 0.4, 2.5), "other": Vector3(-9.5, 0.4, 3.3), "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0}
+	var compiled := EndingScene.compile(data, begin)
+	var rocks: Array = []
+	for id: String in data.props:
+		var spec: Dictionary = data.props[id]
+		if id.begins_with("rock_"):
+			var scale := float(spec.scale)
+			rocks.append({"id": id, "at": EndingScene._point(spec.at), "radius": (0.5375 if "rock_big" in str(spec.part) else 0.28) * scale, "top": float(spec.at[1]) + 0.16 * scale})
+	_check(rocks.size() >= 6, "the Falls' ending stands rocks in the pool")
+	var inside := 0
+	var crowded := 0
+	var cliff := 0
+	var dropped := 0
+	var t := 0.0
+	while t <= float(compiled.duration):
+		for role: String in EndingScene.ROLES:
+			var pip := EndingScene.position_of(compiled, role, t)
+			for rock: Dictionary in rocks:
+				if Vector2(pip.x - rock.at.x, pip.z - rock.at.z).length() < float(rock.radius) * 0.92 and pip.y < float(rock.top) - 0.04: inside += 1
+		var raft := EndingScene.prop_position(compiled, "raft", t)
+		for rock: Dictionary in rocks:
+			if Vector2(raft.x - rock.at.x, raft.z - rock.at.z).length() < float(rock.radius) + 0.5: crowded += 1
+		if raft.z - 0.45 < 1.1 + 0.5: cliff += 1
+		t += 0.05
+	_check(inside == 0, "no pip clips into a rock in the Falls' ending (%d samples)" % inside)
+	_check(crowded == 0, "the raft never overlaps a rock (%d samples)" % crowded)
+	_check(cliff == 0, "the raft keeps clear of the falls' rock (%d samples)" % cliff)
+	for role: String in EndingScene.ROLES:
+		_check(EndingScene.position_of(compiled, role, float(compiled.stop)).is_equal_approx(begin[role]), "the Falls' ending sends %s back to where the play left it" % role)
+
 func _camera(setup: Dictionary) -> void:
 	var tracking := {"cast": {"fallback": "p0"}, "steps": [
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 0.5}, {"do": "move", "who": "carrier", "to": [4, 0, 0], "time": 2.0},

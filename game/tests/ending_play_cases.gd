@@ -217,6 +217,7 @@ func _to_card(screen: Node, label: String) -> void:
 			continue
 		if screen.ending_flow.playing():
 			_check(screen.mode == EndingFlow.MODE, "%s: the ending plays in the world" % label)
+			if screen.ending_flow._player.holding(): screen.ending_flow._player.answer()
 			screen.ending_flow._player.advance(0.25)
 			continue
 		screen._process(0.1)
@@ -232,7 +233,9 @@ func _watch_again_and_leave(screen: Node, label: String) -> void:
 	_check(screen.mode == "complete" and screen.ending_flow.plays == 1, "%s: the card drawn again starts no ending (%s, %d)" % [label, screen.mode, screen.ending_flow.plays])
 	screen._watch_ending()
 	_check(screen.ending_flow.playing() and screen.ending_flow.plays == 2, "%s: Watch the ending plays it again" % label)
-	while screen.ending_flow.playing(): screen.ending_flow._player.advance(0.25)
+	while screen.ending_flow.playing():
+		if screen.ending_flow._player.holding(): screen.ending_flow._player.answer()
+		screen.ending_flow._player.advance(0.25)
 	_check(screen.mode == "complete", "%s: then the card again" % label)
 	var buttons: Array = screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.is_visible_in_tree() and (button.name == "CardHome" or str(button.get_meta("action_id", "")) == "back"))
 	_check(not buttons.is_empty(), "%s: the card shows, with its way Home" % label)
