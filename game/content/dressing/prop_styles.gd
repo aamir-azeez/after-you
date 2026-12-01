@@ -87,6 +87,7 @@ const SLOTS := {
 		"tower": {"kind": "tower"},
 		"waterfall": {"kind": "waterfall"},
 		"mill": {"kind": "mill_wheel"},
+		"hose": {"kind": "hose_run"},
 	},
 	# Hung on a room's back wall above head height.
 	"wall_hanging": {

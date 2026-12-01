@@ -228,6 +228,14 @@ const CALLS := {
 		"db": -27.0, "gain": Vector2(-3.0, 0.0), "pitch": Vector2(-1.5, 1.5), "min_move": 0.75,
 		"gap": Vector2(2.5, 7.0), "first": Vector2(1.0, 4.0),
 	},
+	# Fog Marsh's far hiss and low rumble out in the fog (a valve's hiss and a
+	# surge of water, pitched down), very faint; the world lifts it stage by
+	# stage (fog_marsh_world.gd call_lift_db).
+	"marsh_hiss": {
+		"variants": [{"clip": VALVE, "pitch": -5.0}, {"clip": WATER_SURGE, "pitch": -11.0, "db": 1.0}, {"clip": VALVE, "pitch": -8.0, "db": -1.0}],
+		"db": -42.0, "gain": Vector2(-2.0, 0.0), "pitch": Vector2(-1.5, 1.5), "min_move": 0.75,
+		"gap": Vector2(7.0, 16.0), "first": Vector2(3.0, 9.0),
+	},
 	# Small waves running up a shore and drawing back, over a place's wash.
 	"shore": {
 		"variants": [{"clip": SHORE_WASH}, {"clip": SHORE_WASH, "pitch": -1.5, "db": -1.5}],

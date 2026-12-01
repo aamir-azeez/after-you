@@ -62,7 +62,7 @@ const DATA := {
 	"shown_after": "the-wishing-well",
 	"dressing": "res://content/dressing/fog_marsh.gd",
 	"water": "res://content/water/fog_marsh.gd",
-	"beds": ["water_far"],
+	"beds": ["water_far", "marsh_hiss"],
 	"ending": "fog_marsh",
 	# Each block's own looks (content/blocks/defaults.gd), and the pieces no
 	# block styles: the stepping stones, and the post office lantern.
