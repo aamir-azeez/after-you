@@ -100,6 +100,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	# hands back on the frame the player had.
 	at.camera = camera.position - _from() if is_instance_valid(camera) else at.origin
 	at.camera_size = camera.size if is_instance_valid(camera) else 10.0
+	at.view = _from()
 	var view := world.get_viewport().get_visible_rect().size
 	if view.y > 0.0: at.aspect = view.x / view.y
 	compiled = EndingScene.compile(data, at)
