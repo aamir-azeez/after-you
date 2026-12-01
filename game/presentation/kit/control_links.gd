@@ -297,6 +297,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		found = router.route(from, start_layer, ends, own)
 		router.allow_under = false
 	if found.is_empty():
+		print("DEBUGS ", control, " ", gate, " ", router.stats, " start ", from, " ends ", ends.map(func(e: Dictionary) -> Vector3: return e.pos))
 		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them"})
 		return
 	var port := float(PORT.get("receiver" if pair.group == "receivers" else str(pair.kind), 0.4))

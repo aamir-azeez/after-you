@@ -48,6 +48,9 @@ const WANDER := 8.0
 ## Water runs and ways down walls keep this far from a crossing's rectangle
 ## (a shut one hangs slack below its deck).
 const CROSS_AWAY := 0.3
+## A drawn mesh this near the control (m) is part of it, not an obstacle to
+## its own pipe.
+const OWN_REACH := 0.3
 ## The height a pipe takes up over a floor, and under water (m); a drawn mesh
 ## whose top is under STANDS over the surface is flat ground, no obstacle.
 const DRY_SPAN := 0.15
@@ -181,7 +184,7 @@ static func _stands(block: Dictionary, y: float, wet: bool) -> bool:
 func _in_the_way(p: Vector2, y: float) -> bool:
 	for block: Dictionary in _at(_block_grid, p):
 		if not block.has("high") or not (block.rect as Rect2).has_point(p): continue
-		if _stands(block, y, false) and not (block.rect as Rect2).has_point(_start_at): return true
+		if _stands(block, y, false) and not (block.rect as Rect2).grow(OWN_REACH).has_point(_start_at): return true
 	return _on_wall(p, y)
 
 func _in_crossing(p: Vector2, grow: float, y: float, wet: bool) -> bool:
