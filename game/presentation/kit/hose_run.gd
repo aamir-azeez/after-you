@@ -38,19 +38,22 @@ const LASH_GROW := 1.1
 const WINDOW_EVERY := 5.2
 const WINDOW_FIRST := 2.4
 const WINDOW_LENGTH := 1.3
-## Stakes under the pipe: every so far, down to this depth (m, the marsh's bed).
+## Stakes under the pipe: every so far, down to this depth (m): a hand under the water's surface (-0.1), where the shader fades them and the water's foam rings each foot (foot_disc).
 ## The pipe rides LIFT (m) above the points the dressing gives, which keeps it
 ## clear of the water, and sags SAG (m) midway between two stakes.
 const STAKE_EVERY := 3.2
-const STAKE_BED := -1.05
+const STAKE_BED := -0.22
+## A foot's footprint disc (kit/hose_run.gd foot_disc): its radius and how far it reaches either side of the water (m).
+const STAKE_FOOT := 0.09
+const FOOT_REACH := 0.8
 const LIFT := 0.36
 const SAG := 0.07
 ## A vent's riser: its radius (m) and the puffs each vent lets off.
 const RISER_RADIUS := 0.11
-const PUFFS := 4
+const PUFFS := 3
 ## A pulse card's spacing and size (m), and a window halo's size.
 const CARD_EVERY := 1.5
-const CARD_SIZE := 0.9
+const CARD_SIZE := 0.55
 const HALO_SIZE := 1.5
 ## A drip's size (m) and the share of the spans between stakes that drip.
 const DRIP_SIZE := 0.035
@@ -113,13 +116,14 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tube(body, stations, glow, seed)
-	_stakes(body, path, cumulative, radius, seed)
+	var feet := _stakes(body, path, cumulative, radius, seed)
 	var vents: Array = spec.get("vents", [])
 	var length: float = stations.back().u
 	var mouths: Array = []
 	for vent: Dictionary in vents:
 		mouths.append(_riser(body, stations, float(vent.get("at", 0.5)) * length, float(vent.get("height", 60)) / 100.0, seed))
 	_add(root, "Hose", body.commit(), look())
+	for foot: Vector3 in feet: foot_disc(root, foot, STAKE_FOOT)
 	var fx := SurfaceTool.new()
 	fx.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_fx(fx, path, cumulative, stations, radius, glow, seed)
@@ -370,13 +374,35 @@ static func _color(kind: String, stave: int, u: float, top: float, y: float, see
 # --- Stakes, risers and steam -------------------------------------------------
 
 ## Leaning stakes under the pipe wherever it rides above the water, each capped with iron.
-static func _stakes(surface: SurfaceTool, path: PackedVector3Array, cumulative: PackedFloat32Array, radius: float, seed: int) -> void:
+static func _stakes(surface: SurfaceTool, path: PackedVector3Array, cumulative: PackedFloat32Array, radius: float, seed: int) -> Array[Vector3]:
+	var feet: Array[Vector3] = []
 	for at in _stake_spots(path, cumulative, radius):
 		var pos: Vector3 = _at(path, cumulative, at).pos
 		var lean := Vector3(_seeded(seed, int(at * 7.0)) - 0.5, 0.0, _seeded(seed, int(at * 5.0)) - 0.5) * 0.12
 		var top := pos - Vector3(0, radius * 0.85, 0)
 		_prism(surface, top, Vector3(top.x + lean.x, STAKE_BED, top.z + lean.z), 0.085, 0.06, Color("33291f"), Color("4c6638"))
 		_prism(surface, top + Vector3(0, 0.04, 0), top - Vector3(0, 0.05, 0), 0.105, 0.105, IRON, IRON)
+		feet.append(Vector3(top.x + lean.x, 0.0, top.z + lean.z))
+	return feet
+
+## A round footprint for the water kit (water_look.gd `_standing_boxes`): an unseen cylinder
+## (draw layers 0, so nothing renders it) standing in the water at `at`, which the water meets
+## as it meets a post: its foam rings the foot. The baked meshes here carry no footprint of
+## their own (a shader mesh is skipped there), so a stake or a leg marks its own.
+static func foot_disc(root: Node3D, at: Vector3, radius: float) -> void:
+	var disc := MeshInstance3D.new()
+	disc.name = "Foot"
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = FOOT_REACH
+	mesh.radial_segments = 8
+	mesh.rings = 1
+	disc.mesh = mesh
+	disc.layers = 0
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.position = Vector3(at.x, at.y, at.z)
+	root.add_child(disc)
 
 ## A five-sided post from `top` down to `foot`, mossy at its head.
 static func _prism(surface: SurfaceTool, top: Vector3, foot: Vector3, wide: float, narrow: float, wood: Color, moss: Color) -> void:

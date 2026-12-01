@@ -49,7 +49,9 @@ void fragment() {
 	// The cracks between staves.
 	float f = fract(UV.y * 8.0);
 	float seam = smoothstep(0.8, 1.0, f) + smoothstep(0.2, 0.0, f);
-	vec3 emit = glow_color * strength * (seam * (1.0 + 4.0 * pulse) + 0.12 + 1.4 * pulse);
+	vec3 emit = glow_color * strength * (seam * (1.0 + 7.0 * pulse) + 0.12 + 2.4 * pulse);
+	// A hot pale core in the pulse, so it reads over the green stripes as a bright band.
+	emit += vec3(0.95, 1.0, 0.8) * strength * 2.2 * pulse * pulse;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.9;
 	float lit = clamp(strength * pulse, 0.0, 1.0);
@@ -61,11 +63,11 @@ void fragment() {
 		}
 		ROUGHNESS = 0.2;
 		float own = 0.55 + 0.45 * gain;
-		emit = glow_color * own * (1.6 + 1.6 * pulse * gain + b * 3.0);
+		emit = glow_color * own * (1.6 + 0.7 * pulse * gain + b * 3.0);
 		ALBEDO = mix(COLOR.rgb, glow_color * 0.5, 0.5);
 		lit = 1.0;
 	}
 	EMISSION = emit;
-	float under = smoothstep(-0.3, -0.02, v_height);
+	float under = smoothstep(-0.2, -0.08, v_height);
 	ALPHA = clamp(0.9 + 0.1 * lit, 0.0, 1.0) * under;
 }
