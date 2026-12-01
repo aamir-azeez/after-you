@@ -57,7 +57,6 @@ const KNOWN_GAPS := {
 ## be added quietly and one that gets fixed comes off.
 const KNOWN_CLOSE := {
 	"conservatory@2 the-way-light-returns|crossing-light|lower-crossing": "it clips a rail beside the gallery's edge where the pipe goes over it",
-	"long-way-home@3 a-place-beside-you|hall-lamp|garden-door": "its first metre leaves the lamp post's own base",
 }
 var _seen_gaps: Array[String] = []
 var checks := 0

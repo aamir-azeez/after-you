@@ -260,7 +260,7 @@ const WRITES := {
 	"res://services/friend_room_events_client.gd": [3, "unkeyed: the publication keeps its own id across launches; acks and alert switches set a state"],
 	"res://services/friends_client.gd": [5, "unkeyed: each names the request or friend code it acts on"],
 	"res://services/hard_room_client.gd": [1, "keyed: the hard reset"],
-	"res://services/history_sync.gd": [3, "unkeyed: parts go by room and position; acks and wants repeat safely"],
+	"res://services/history_sync.gd": [6, "unkeyed: parts go by room and position; acks, wants and send-backs of turn copies name the hashes they carry and repeat safely"],
 	"res://services/leaderboard_client.gd": [3, "unkeyed: PUT sets the name switch; a report names its entry; a room's run post names its room and the board takes a run once (known)"],
 	"res://services/photo_transfer_client.gd": [3, "keyed: sessions and restore acks"],
 	"res://services/platform_games/platform_link_client.gd": [5, "keyed: link and restore; unlink sets a state"],
