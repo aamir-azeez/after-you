@@ -5,9 +5,9 @@ extends Control
 ## cream die-cut border and a soft lift, laid out as one composition. Space is
 ## a night cover: a blotchy ringed planet, a moon, a rocket with a pip at its
 ## window and a constellation. Both keep the title's corner quiet.
-## PAPER_VARIANT and NIGHT_VARIANT (1 to 3) pick the layout.
-const PAPER_VARIANT := 1
-const NIGHT_VARIANT := 2
+## PAPER_VARIANT (2, Garden path) and NIGHT_VARIANT (1 Climb, 3 Big planet) pick the layout.
+const PAPER_VARIANT := 2
+const NIGHT_VARIANT := 1
 
 const SAGE := [Color("c4cba6"), Color("b3bf98"), Color("9fb283"), Color("86a06f"), Color("d3c7a1")]
 const BORDER := Color("fbf8ea")
@@ -86,6 +86,15 @@ static func _moved(parts: Array, at: Vector2, rot: float = 0.0, sc: float = 1.0)
 		var pts := PackedVector2Array()
 		for p: Vector2 in part[0]: pts.append(at + (p * sc).rotated(rot))
 		out.append([pts, part[1], float(part[2]) * sc])
+	return out
+
+## The same picture mirrored left to right about its origin.
+static func _flipped(parts: Array) -> Array:
+	var out: Array = []
+	for part: Array in parts:
+		var pts := PackedVector2Array()
+		for p: Vector2 in part[0]: pts.append(Vector2(-p.x, p.y))
+		out.append([pts, part[1], part[2]])
 	return out
 
 static func _fern(length: float, bend: float, tones: Array, seed_: float = 1.0) -> Array:
@@ -220,21 +229,9 @@ func _draw_paper() -> void:
 	var h := size.y
 	var u := minf(w, h)
 	var fern_tones: Array = [SAGE[2], SAGE[3], SAGE[1]]
-	var pale_tones: Array = [SAGE[0], SAGE[1]]
 	var rose := Color("e9b3a6")
 	var butter := Color("f1d2a0")
 	match PAPER_VARIANT:
-		1: # Sheet: the big fern holds the right edge, the small things step down to the snail.
-			_stick(_fern(u * 0.78, 0.5, fern_tones, 2.0), Vector2(w * 1.03, h * 0.86), deg_to_rad(-104.0), 1.0, 3.2)
-			_stick(_fern(u * 0.44, -0.55, pale_tones, 4.0), Vector2(w * 0.66, h * 0.9), deg_to_rad(-72.0), 1.0, 3.2)
-			_stick(_pip(PEACH), Vector2(w * 0.74, h * 0.2), deg_to_rad(-8.0), u * 0.0034)
-			_stick(_pip(MINT), Vector2(w * 0.81, h * 0.17), deg_to_rad(10.0), u * 0.0030)
-			_stick(_leaf(u * 0.36, u * 0.11, 0.12, SAGE[1], 7.0), Vector2(w * 0.66, h * 0.37), deg_to_rad(-24.0))
-			_stick(_leaf(u * 0.22, u * 0.07, -0.1, SAGE[4], 9.0), Vector2(w * 0.9, h * 0.07), deg_to_rad(140.0))
-			_stick(_stem(u * 0.3, u * 0.03, 0.55, SAGE[2], 3.0) + _flower(u * 0.07, rose, Color("f1c48a"), 5, 3.0), Vector2(w * 0.6, h * 0.45), 0.0)
-			_stick(_stem(u * 0.26, -u * 0.03, 0.5, SAGE[1], 5.0) + _flower(u * 0.05, butter, Color("d9a06e"), 6, 5.0), Vector2(w * 0.86, h * 0.46), 0.0)
-			_stick(_butterfly(0.82), Vector2(w * 0.5, h * 0.33), deg_to_rad(24.0), u * 0.0032)
-			_stick(_snail(), Vector2(w * 0.6, h * 0.66), 0.0, u * 0.0025)
 		2: # Garden path: a long leaf is the ground, the snail carries a pip across it.
 			_stick(_fern(u * 0.62, 0.55, fern_tones, 2.0), Vector2(w * 1.02, h * 0.5), deg_to_rad(-122.0), 1.0, 3.2)
 			_stick(_leaf(u * 0.9, u * 0.12, -0.1, SAGE[1], 7.0), Vector2(w * 0.32, h * 0.78), deg_to_rad(-6.0))
@@ -243,18 +240,9 @@ func _draw_paper() -> void:
 			_stick(_snail(), Vector2(w * 0.62, h * 0.73), 0.0, u * 0.0026)
 			_stick(_pip(PEACH, Vector2(1.5, -1)), Vector2(w * 0.595, h * 0.47), deg_to_rad(-6.0), u * 0.0028)
 			_stick(_butterfly(0.9), Vector2(w * 0.52, h * 0.22), deg_to_rad(-16.0), u * 0.003)
-			for spec: Array in [[0.74, 0.1, rose, 0.052], [0.9, 0.24, butter, 0.04]]:
-				_stick(_stem(u * 0.3, u * 0.025, 0.5, SAGE[2], 3.0) + _flower(u * float(spec[3]), spec[2], Color("f1c48a"), 5, 3.0 + float(spec[0])), Vector2(w * float(spec[0]), h * float(spec[1])), 0.0)
-		3: # Frame: leaves arc round the top right, the small family sits in the clear middle.
-			_stick(_fern(u * 0.7, 0.75, fern_tones, 2.0), Vector2(w * 0.5, h * -0.04), deg_to_rad(8.0), 1.0, 3.2)
-			_stick(_fern(u * 0.66, 0.7, pale_tones, 4.0), Vector2(w * 1.04, h * 0.98), deg_to_rad(-96.0), 1.0, 3.2)
-			_stick(_leaf(u * 0.3, u * 0.09, 0.1, SAGE[1], 7.0), Vector2(w * 0.7, h * 0.34), deg_to_rad(-40.0))
-			_stick(_stem(u * 0.3, u * 0.03, 0.55, SAGE[2], 3.0) + _flower(u * 0.07, rose, Color("f1c48a"), 5, 3.0), Vector2(w * 0.93, h * 0.2), 0.0)
-			_stick(_stem(u * 0.24, -u * 0.03, 0.5, SAGE[1], 5.0) + _flower(u * 0.05, butter, Color("d9a06e"), 6, 5.0), Vector2(w * 0.7, h * 0.18), 0.0)
-			_stick(_pip(PEACH), Vector2(w * 0.5, h * 0.62), deg_to_rad(-6.0), u * 0.0034)
-			_stick(_pip(MINT), Vector2(w * 0.43, h * 0.65), deg_to_rad(8.0), u * 0.0028)
-			_stick(_snail(), Vector2(w * 0.66, h * 0.62), 0.0, u * 0.0026)
-			_stick(_butterfly(0.85), Vector2(w * 0.6, h * 0.42), deg_to_rad(18.0), u * 0.0032)
+			for spec: Array in [[0.74, 0.1, rose, 0.052, true], [0.9, 0.24, butter, 0.04, false]]:
+				var bloom := _stem(u * 0.3, u * 0.025, 0.5, SAGE[2], 3.0) + _flower(u * float(spec[3]), spec[2], Color("f1c48a"), 5, 3.0 + float(spec[0]))
+				_stick(_flipped(bloom) if spec[4] else bloom, Vector2(w * float(spec[0]), h * float(spec[1])), 0.0)
 
 # --- Space ---
 
@@ -269,9 +257,6 @@ func _draw_night() -> void:
 	var planet := Vector2(w * 0.8, h * 0.34)
 	var radius := u * 0.2
 	match NIGHT_VARIANT:
-		2:
-			planet = Vector2(w * 0.78, h * 0.3)
-			radius = u * 0.17
 		3:
 			planet = Vector2(w * 0.88, h * 0.5)
 			radius = u * 0.42
@@ -282,21 +267,13 @@ func _draw_night() -> void:
 			_constellation([Vector2(0.5, 0.1), Vector2(0.56, 0.2), Vector2(0.64, 0.15), Vector2(0.7, 0.07), Vector2(0.6, 0.03)], w, h, u)
 			_planet(planet, radius, -0.2)
 			_moon(Vector2(w * 0.2, h * 0.7), u * 0.06)
-			_trail(Vector2(w * 0.3, h * 0.99), Vector2(w * 0.57, h * 0.76), u)
-			_rocket(Vector2(w * 0.6, h * 0.7), u * 0.0058, deg_to_rad(36.0))
-		2:
-			_constellation([Vector2(0.46, 0.14), Vector2(0.52, 0.24), Vector2(0.6, 0.2), Vector2(0.58, 0.08)], w, h, u)
-			_planet(planet, radius, -0.2)
-			_ground(Vector2(w * 0.78, h * 1.62), h * 0.92)
-			_moon(Vector2(w * 0.28, h * 0.66), u * 0.045)
-			_rocket(Vector2(w * 0.74, h * 0.62), u * 0.0058, 0.0)
-			_stick(_pip(PEACH, Vector2(2, -2)), Vector2(w * 0.56, h * 0.725), 0.0, u * 0.0034, 0.0)
-			_stick(_pip(MINT, Vector2(2, -2)), Vector2(w * 0.63, h * 0.73), 0.0, u * 0.0030, 0.0)
+			_trail(Vector2(w * 0.6, h * 0.6), u * 0.0058, deg_to_rad(36.0), u)
+			_rocket(Vector2(w * 0.6, h * 0.6), u * 0.0058, deg_to_rad(36.0))
 		3:
 			_constellation([Vector2(0.46, 0.09), Vector2(0.53, 0.17), Vector2(0.62, 0.12), Vector2(0.68, 0.04)], w, h, u)
 			_planet(planet, radius, -0.3)
 			_moon(Vector2(w * 0.2, h * 0.72), u * 0.045)
-			_trail(Vector2(w * 0.18, h * 0.95), Vector2(w * 0.5, h * 0.72), u)
+			_trail(Vector2(w * 0.52, h * 0.69), u * 0.0046, deg_to_rad(52.0), u)
 			_rocket(Vector2(w * 0.52, h * 0.69), u * 0.0046, deg_to_rad(52.0))
 
 func _glow_at(at: Vector2, r: float) -> void:
@@ -384,25 +361,13 @@ func _planet(c: Vector2, r: float, tilt: float) -> void:
 	_ring_band(c, r * 1.75, r * 0.42, r * 0.2, tilt, true, Color("e8d3ad"))
 	_ring_band(c, r * 1.42, r * 0.34, r * 0.12, tilt, true, Color("d4b78f"))
 
-func _ground(c: Vector2, r: float) -> void:
-	draw_circle(c, r, Color("9aa3c8"))
-	draw_circle(c, r - 3.0, Color("b4bcdc"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in range(9):
-		var a := deg_to_rad(rng.randf_range(-132.0, -62.0))
-		var at := c + Vector2(cos(a), sin(a)) * (r * rng.randf_range(0.82, 0.97))
-		var cr := rng.randf_range(0.012, 0.03) * r
-		draw_circle(at, cr, Color("8f98bf"))
-		draw_circle(at + Vector2(-cr * 0.2, -cr * 0.2), cr * 0.72, Color("a2abd0"))
-
-## Smoke puffs the rocket left behind, growing as they go.
-func _trail(from: Vector2, to: Vector2, u: float) -> void:
-	var ctrl := Vector2(from.x + (to.x - from.x) * 0.1, to.y + (from.y - to.y) * 0.1)
+## Smoke puffs from the flame's tail straight back along the rocket's own axis, drawn over the planet and rings.
+func _trail(at: Vector2, s: float, angle: float, u: float) -> void:
+	var back := Vector2(0, 1).rotated(angle)
+	var tail := at + back * 52.0 * s
 	for i in range(9):
 		var t := i / 8.0
-		var p := from.lerp(ctrl, t).lerp(ctrl.lerp(to, t), t)
-		draw_circle(p, u * (0.012 + t * 0.03), Color(0.78, 0.84, 1.0, 0.05 + t * 0.12))
+		draw_circle(tail + back * u * 0.3 * t, u * (0.018 + t * 0.03), Color(0.8, 0.86, 1.0, 0.8 - t * 0.55))
 
 func _rocket(at: Vector2, s: float, angle: float) -> void:
 	draw_set_transform(at, angle, Vector2(s, s))
