@@ -38,18 +38,20 @@ const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"},
 ## placed on a moved floor (points: the surface they stand on). The garden walk
 ## is also wider: 224 cm deep, 96 before.
 const ISLANDS := {
-	"partner-bank": [-640, 352, -256, 672], "selector-landing": [-64, -64, 192, 448], "near-porch": [960, 160, 1088, 288],
-	"service-landing": [928, -128, 1088, 64], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
+	"partner-bank": [-640, 352, -256, 672], "selector-landing": [-64, -64, 128, 448], "near-porch": [960, 160, 1088, 288],
+	"service-landing": [928, -128, 1088, 64],
+	"garden": [384, -32, 768, 320], "drop-landing": [480, -352, 640, -224], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
 }
 const CROSSINGS := {
 	"friend-crossing": [-256, 352, -64, 448], "near-crossing": [768, 176, 960, 272], "porch-door": [1088, 176, 1280, 272],
 	"garden-arch": [704, 320, 768, 512], "garden-door": [1280, 320, 1344, 512], "bank-steps": [-544, 160, -448, 352],
-	"service-up": [768, -64, 928, 32], "service-down": [1088, -64, 1280, 32],
+	"service-up": [768, -32, 928, 64], "service-down": [1088, -32, 1280, 64],
+	"home-shortcut": [128, 32, 384, 128], "drop-garden": [528, -224, 624, -32],
 }
 const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
-	"the-path-you-leave": [[-416, 432], [-16, 432], [128, 224], [128, 80], [512, 80], [640, 224]],
+	"the-path-you-leave": [[-416, 432], [-16, 432], [32, 304], [104, 200], [104, 80], [512, 80], [640, 224]],
 	"a-place-beside-you": [[736, 32], [736, 288], [736, 624], [800, 624], [1312, 624], [1312, 272], [1568, 272], [1568, 96]],
 }
 
@@ -125,7 +127,7 @@ static func _base_definition_v2() -> Dictionary:
 
 static func _base_leave_a_path() -> Dictionary:
 	return {"id":"the-path-you-leave","version":1,"title":"The Path You Leave","first_player_slot":"p0","kind":"route_endpoint","levers":[],"pressure_pads":[],"ball_pads":[],
-		"controls":[_base_selector("path-selector",[64,64],"selector-landing","p0",["home","friend"],"home"),_base_selector("return-selector",[128,224],"selector-landing","p1",["bank","garden"],"bank")],
+		"controls":[_base_selector("path-selector",[32,48],"selector-landing","p0",["home","friend"],"home"),_base_selector("return-selector",[32,304],"selector-landing","p1",["bank","garden"],"bank")],
 		"gates":[{"route_id":"court-landing"},{"route_id":"upper-stair"},{"route_id":"recovery-stair"},{"route_id":"drop-garden"},
 			{"route_id":"friend-crossing","when":{"all":[{"control_id":"path-selector","value":"friend"},{"control_id":"return-selector","value":"bank"}]}},
 			{"route_id":"home-shortcut","when":{"any":[{"control_id":"path-selector","value":"home"},{"control_id":"return-selector","value":"garden"}]}}],
