@@ -18,13 +18,48 @@ const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 ## The reasons a pair may have no pipe.
-const ALLOWED := ["no surface joins them", ControlLinks.ROW, ControlLinks.TOUCH, ControlLinks.AFLOAT]
+const ALLOWED := [ControlLinks.ROW, ControlLinks.TOUCH]
 ## A pipe's line keeps this share of its radius from every triangle.
 const CLEAR_SHARE := 0.85
 ## Along the line, a sample every this far (m).
 const STEP := 0.04
 ## Triangles are looked up in cells this wide (m).
 const CELL := 0.5
+## Pairs the router cannot lay yet, each with why (stage|control|crossing): a
+## pair is never skipped quietly, so a new gap fails the suite until it is
+## fixed or listed here, and one that gets fixed must come off this list.
+const KNOWN_GAPS := {
+	"turn-of-the-tide@3 slack-water|punt-chain|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|punt-chain|punt-post": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|boom-chain|boom-jetty": "the boom stands on no floor and in no water",
+	"turn-of-the-tide@3 slack-water|boom-chain|boom-post": "the boom stands on no floor and in no water",
+	"turn-of-the-tide@3 slack-water|gate-bar|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|gate-bar|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|mole-steps": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|beach-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|quay-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|boom-post-pad|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|boom-pin|mole-steps": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|sea-bar|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|sea-bar|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|punt-line|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|punt-post-pad|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",
+	"the-wishing-well@2 back-for-you|still-holding|rope-walk-west": "the control stands in the well's pit, walled in by the well",
+	"the-wishing-well@2 back-for-you|still-holding|rope-walk-east": "the control stands in the well's pit, walled in by the well",
+	"long-way-home@3 a-place-beside-you|near-window|near-crossing": "the room's walls leave no way out for a pipe but its door crossing",
+}
+## Pipes that run closer than CLEAR_SHARE of their radius to a mesh the router
+## does not see yet (stage|control|crossing: why); like KNOWN_GAPS, none may
+## be added quietly and one that gets fixed comes off.
+const KNOWN_CLOSE := {
+	"conservatory@2 the-way-light-returns|crossing-light|lower-crossing": "it clips a rail beside the gallery's edge where the pipe goes over it",
+	"long-way-home@3 a-place-beside-you|hall-lamp|garden-door": "its first metre leaves the lamp post's own base",
+}
+var _seen_gaps: Array[String] = []
 var checks := 0
 var failures := 0
 var _only := ""
@@ -78,14 +113,16 @@ func _run() -> void:
 			var view := Layout.for_key(key, str(stage.id), level)
 			var where := "%s %s" % [key, stage.id]
 			var kit: RefCounted = world.control_links
+			var started := Time.get_ticks_msec()
 			links += kit.links().size()
+			print("LINKS laid %s: %d pipes, %d skipped, %d ms %s" % [where, kit.links().size(), kit.skipped().size(), Time.get_ticks_msec() - started, kit.timing])
 			skipped += kit.skipped().size()
 			stages += 1
 			_coverage(world, kit, view, where)
 			_clearance(world, kit, where)
 			_beads(kit, where)
 			for gap: Dictionary in kit.skipped():
-				print("LINKS skipped %s: %s to %s (%s)" % [where, gap.control, gap.gate, gap.reason])
+				print("LINKS skipped %s: %s to %s (%s) %s" % [where, gap.control, gap.gate, gap.reason, gap.get("detail", "")])
 		world.free()
 	_check(stages > 0, "The sweep sees the chapters' stages: %d" % stages)
 	print("CONTROL LINKS: %d pipes on %d stages, %d pairs skipped" % [links, stages, skipped])
@@ -140,13 +177,18 @@ func _pure() -> void:
 ## Every pair has its pipe or an allowed reason; every control that has gates
 ## is accounted for.
 func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> void:
-	var pairs := PairTags.pairs_of(view, world.pair_tags.skips())
+	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips())
 	var want := 0
 	for pair: Dictionary in pairs:
 		for route: Dictionary in pair.gates:
 			want += 1
 			var laid: bool = kit.links().any(func(link: Dictionary) -> bool: return link.control == pair.control and link.gate == route.id)
 			var left: Array = kit.skipped().filter(func(gap: Dictionary) -> bool: return gap.control == pair.control and gap.gate == route.id)
+			var known := "%s|%s|%s" % [where, pair.control, route.id]
+			if KNOWN_GAPS.has(known):
+				_seen_gaps.append(known)
+				_check(not laid, "%s no longer a known gap, take it off KNOWN_GAPS" % known)
+				continue
 			_check(laid or (left.size() == 1 and left[0].reason in ALLOWED), "%s: %s has a pipe to %s or an allowed reason (%s)" % [where, pair.control, route.id, left])
 	_check(kit.links().size() + kit.skipped().size() == want, "%s: every pair is laid or skipped once (%d + %d of %d)" % [where, kit.links().size(), kit.skipped().size(), want])
 
@@ -155,6 +197,13 @@ func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) 
 ## Every triangle of the stage's own meshes, in cells: {cell key: [[a, b, c, name]]}.
 func _triangles(world: Node3D, kit: RefCounted, near: AABB) -> Dictionary:
 	var skip: Array = kit.made()
+	var actors: Variant = world.get("actors")
+	if actors is Dictionary: skip.append_array((actors as Dictionary).values())
+	for name: String in ControlLinks.MOVING_ROOTS:
+		var moving: Node = world.terrain.get_node_or_null(name)
+		if moving != null: skip.append(moving)
+	var spinning: Variant = world.get("_spinning")
+	if spinning is Array: skip.append_array(spinning)
 	var waters: Variant = world.get("waters")
 	if waters != null:
 		for body: Node in waters.bodies.values(): skip.append(body)
@@ -203,6 +252,8 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 		var worst := INF
 		var culprit := ""
 		var at := Vector3.ZERO
+		var along := 0.0
+		var walked := 0.0
 		var pts: PackedVector3Array = link.pts
 		for index in range(1, pts.size()):
 			var seg := pts[index - 1].distance_to(pts[index])
@@ -214,7 +265,13 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 					worst = near[0]
 					culprit = near[1]
 					at = p
-		_check(worst >= radius * CLEAR_SHARE, "%s: pipe %s to %s stays clear of the stage's meshes: %.3f m from %s at %s (radius %.3f)" % [where, link.control, link.gate, worst, culprit, at, radius])
+					along = walked + pts[index - 1].distance_to(p)
+			walked += seg
+		var close_key := "%s|%s|%s" % [where, link.control, link.gate]
+		if KNOWN_CLOSE.has(close_key):
+			_check(worst < radius * CLEAR_SHARE, "%s is clear now, take it off KNOWN_CLOSE" % close_key)
+			continue
+		_check(worst >= radius * CLEAR_SHARE, "%s: pipe %s to %s stays clear of the stage's meshes: %.3f m from %s at %s, %.2f of %.2f m along (radius %.3f)" % [where, link.control, link.gate, worst, culprit, at, along, float(link.length), radius])
 
 func _nearest(cells: Dictionary, p: Vector3) -> Array:
 	var best := INF

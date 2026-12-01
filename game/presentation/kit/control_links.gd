@@ -29,6 +29,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const PropStyles = preload("res://content/dressing/prop_styles.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 
 ## The look of each style of the "link" slot: pipe and fitting colours, the
 ## pipe's radius (m) and the bead's colour.
@@ -43,15 +44,25 @@ const ROW := "its row of stones shares the pipe"
 const TOUCH := "the control and its crossing touch"
 const AFLOAT := "the control stands on no floor"
 ## The control's own footprint a pipe starts beyond (m), by what it is.
-const PORT := {"lever": 0.42, "other": 0.42, "receiver": 0.42}
+const PORT := {"lever": 0.42, "other": 0.5, "receiver": 0.7}
 ## A pad's own radius is added to this.
 const PAD_PORT := 0.16
 ## Margin kept round everything a pipe lies beside (m), beyond its radius.
 const MARGIN := 0.1
 ## Margin kept round a drawn mesh (m), beyond the pipe's radius.
-const MESH_MARGIN := 0.03
+const MESH_MARGIN := 0.08
+## A mesh wider than this (m) is split into cells SPLIT wide (_split).
+const BIG_MESH := 2.0
+const SPLIT := 0.2
+## The most indices of a mesh that is split (_split).
+const MAX_SPLIT_INDICES := 24000
+## The last try ends a pipe this near its crossing (m), where its foot is crowded.
+const WIDE_REACH := 1.3
 ## The nodes under the terrain that hold the water kit's walls.
 const WALL_ROOTS := ["Parapets", "SeaWalls", "WalledCrossings"]
+## What moves with the snapshot (the current's hoists, buckets and arrows) is
+## no ground a pipe keeps off: the same pipes lie whatever state is shown.
+const MOVING_ROOTS := ["Current"]
 ## A bend's radius (m): along a surface, and the small elbow over an edge.
 const BEND := 0.2
 const ELBOW := 0.07
@@ -64,11 +75,18 @@ const BEAD_SPEED := 5.0
 const BEAD_MIN := 0.7
 const BEAD_MAX := 1.6
 const BEAD_RADIUS := 0.075
+## Drawn before the fog sheet (kit/fog_cover.gd, priority -1), so fog covers a
+## bead like everything else of the stage.
+const BEAD_PRIORITY := -2
 const SIDES := 8
 
 var _world: Node3D
 var _links: Array[Dictionary] = []
 var _skipped: Array[Dictionary] = []
+## Controls whose floor no pipe leaves (every way tried): their other pairs are not searched again.
+var _enclosed: Dictionary = {}
+## How long the last build took, by step (ms), for a test to read.
+var timing: Dictionary = {}
 var _made: Array[Node] = []
 var _holder: Node3D
 var _trips: Array[Dictionary] = []
@@ -79,7 +97,7 @@ var _style := DEFAULT_STYLE
 var _view: Dictionary = {}
 ## The boxes of the meshes and of the water kit's walls drawn before the
 ## scenery folded (before_fold).
-var _unfolded: Array[AABB] = []
+var _unfolded: Array[Dictionary] = []
 var _unfolded_walls: Array = []
 var reduced_motion := false
 
@@ -95,6 +113,7 @@ func clear() -> void:
 	_made.clear()
 	_links.clear()
 	_skipped.clear()
+	_enclosed.clear()
 	_trips.clear()
 	_last.clear()
 	_view = {}
@@ -109,8 +128,39 @@ func made() -> Array[Node]:
 ## batches no longer show apart (_mesh_blocks).
 func before_fold() -> void:
 	if _view.is_empty() or _world == null or _world.get("terrain") == null: return
-	_unfolded = _mesh_boxes()
+	_unfolded = _live_meshes()
 	_unfolded_walls = _walls()
+
+## The stage's pairs: the pair tags' (a control and each crossing its gates
+## name) and, for every control the current reads (a leg's wheel, and what
+## its `when` or `stop` reads), a gate at each spot a leg starts from, since
+## that control moves what rests there ({id: "current:<spot>", spot}). Used by
+## the sweep too.
+static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for pair: Dictionary in PairTags.pairs_of(view, skips):
+		found.append(pair.duplicate())
+	var spots: Dictionary = {}
+	for leg: Dictionary in view.get("current_legs", []):
+		var ids: Array[String] = []
+		if leg.has("control_id"): ids.append(str(leg.control_id))
+		for key: String in ["when", "stop"]:
+			if leg.get(key) is Dictionary:
+				for id: String in PairTags.predicate_references(leg[key]):
+					if id not in ids: ids.append(id)
+		for id: String in ids:
+			if not spots.has(id): spots[id] = []
+			if str(leg.from) not in spots[id]: spots[id].append(str(leg.from))
+	for id: String in spots:
+		var input := PairTags.input_of(view, id)
+		if input.is_empty(): continue
+		var gates: Array = (spots[id] as Array).filter(func(spot: String) -> bool: return not PairTags.skipped(skips, id, "current:" + spot)).map(func(spot: String) -> Dictionary: return {"id": "current:" + spot, "spot": spot})
+		if gates.is_empty(): continue
+		var mine := found.filter(func(pair: Dictionary) -> bool: return pair.control == id)
+		if mine.is_empty():
+			found.append({"control": id, "entity": input.entity, "kind": input.kind, "group": input.group, "prompted": false, "gates": gates, "values": {}, "inputs": [], "index": found.size()})
+		else: mine[0].gates = mine[0].gates + gates
+	return found
 
 ## The pipes laid this stage: {control, gate, pts (the centre line), under
 ## (1 where the pipe runs under a deck), length, group, kind, radius, walls}.
@@ -173,14 +223,20 @@ func build(view: Dictionary) -> void:
 	if not LOOKS.has(_style): _style = DEFAULT_STYLE
 	var look: Dictionary = LOOKS[_style]
 	var radius := float(look.radius)
-	var pairs := PairTags.pairs_of(view, _world.pair_tags.skips())
+	var pairs := pairs_of(view, _world.pair_tags.skips())
 	if pairs.is_empty(): return
+	timing = {}
+	var clock := Time.get_ticks_msec()
 	var router := _router(view, radius)
+	var spent: Dictionary = timing
+	spent["router"] = Time.get_ticks_msec() - clock
 	var routes: Dictionary = {}
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []): routes[str(route.id)] = route
 	for pair: Dictionary in pairs:
 		for route: Dictionary in pair.gates:
 			_lay(view, router, pair, route, radius)
+	timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
+	timing["spent"] = router.spent
 	if _links.is_empty(): return
 	_holder = Node3D.new()
 	_holder.name = "ControlLinks"
@@ -217,9 +273,13 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 			var low := INF
 			for level: float in (levels.get(body, waters.levels_of(body)) as Dictionary).values(): low = minf(low, level)
 			return {"low": low, "bed": WaterBodies.bed_in(waters.water, at * 100.0)}
+	var clock := Time.get_ticks_msec()
 	router.blocks = _blocks(view, radius)
+	timing["blocks"] = Time.get_ticks_msec() - clock
 	router.walls = _walls()
+	timing["walls"] = Time.get_ticks_msec() - clock - int(timing.blocks)
 	router.prepare()
+	timing["prepare"] = Time.get_ticks_msec() - clock - int(timing.blocks) - int(timing.walls)
 	return router
 
 ## The boxes of the walls, parapets and fenders the water kit built round the
@@ -260,24 +320,30 @@ func _blocks(view: Dictionary, radius: float) -> Array:
 			var entry := {"owner": "", "rect": (extent.rect as Rect2).grow(grow)}
 			if heights.has(str(spec.get("surface", ""))): entry["y"] = heights[str(spec.surface)]
 			found.append(entry)
-	found.append_array(_mesh_blocks(radius))
+	found.append_array(_mesh_blocks(radius, heights.values()))
 	return found
 
 ## The boxes of the meshes the world drew that stand over a floor (a prop, a
 ## pad, a pulley, a landing), whatever drew them, by height; the water, the
-## walls (_walls), fog and this kit's own nodes are left out. Once the scenery
-## has folded, its meshes are the boxes noted by before_fold and the pieces
-## drawn since.
-func _mesh_blocks(radius: float) -> Array:
+## walls (_walls), fog, the pips and this kit's own nodes are left out. Once
+## the scenery has folded, its meshes are the ones noted by before_fold and the
+## pieces drawn since.
+func _mesh_blocks(radius: float, tops: Array) -> Array:
 	var found: Array = []
-	for box: AABB in _unfolded + _mesh_boxes(not _unfolded.is_empty()):
-		found.append({"owner": "", "rect": Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(radius + MESH_MARGIN), "low": box.position.y, "high": box.end.y})
+	var meshes: Array[Dictionary] = _unfolded + _live_meshes(not _unfolded.is_empty())
+	for entry: Dictionary in meshes:
+		var mesh: Mesh = entry.mesh
+		var box: AABB = (entry.xf as Transform3D) * mesh.get_aabb()
+		var boxes: Array[AABB] = [box]
+		if box.size.x > BIG_MESH or box.size.z > BIG_MESH: boxes = _split(mesh, entry.xf, tops)
+		for part: AABB in boxes:
+			found.append({"owner": "", "rect": Rect2(Vector2(part.position.x, part.position.z), Vector2(part.size.x, part.size.z)).grow(radius + MESH_MARGIN), "low": part.position.y, "high": part.end.y})
 	return found
 
-## The boxes of the visible meshes under the terrain, without the batches the
-## fold made when `unbatched`.
-func _mesh_boxes(unbatched := false) -> Array[AABB]:
-	var found: Array[AABB] = []
+## The visible meshes under the terrain ({id, mesh, xf}), without the batches
+## the fold made when `unbatched`.
+func _live_meshes(unbatched := false) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
 	var skip: Array = _made.duplicate()
 	var waters: Variant = _world.get("waters")
 	if waters != null:
@@ -285,6 +351,14 @@ func _mesh_boxes(unbatched := false) -> Array[AABB]:
 	for name: String in WALL_ROOTS:
 		var root: Node = _world.terrain.get_node_or_null(name)
 		if root != null: skip.append(root)
+	for name: String in MOVING_ROOTS:
+		var moving: Node = _world.terrain.get_node_or_null(name)
+		if moving != null: skip.append(moving)
+	var spinning: Variant = _world.get("_spinning")
+	if spinning is Array: skip.append_array(spinning)
+	# The pips move: no pipe keeps off where one stood.
+	var actors: Variant = _world.get("actors")
+	if actors is Dictionary: skip.append_array((actors as Dictionary).values())
 	for node: Node in _world.terrain.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null or not mesh_node.is_visible_in_tree() or str(node.name).begins_with("FogCover"): continue
@@ -293,8 +367,67 @@ func _mesh_boxes(unbatched := false) -> Array[AABB]:
 		for holder: Node in skip:
 			if is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node)): excluded = true
 		if excluded: continue
-		found.append(mesh_node.global_transform * mesh_node.get_aabb())
+		found.append({"id": node.get_instance_id(), "mesh": mesh_node.mesh, "xf": mesh_node.global_transform})
 	return found
+
+## A big mesh (a whole room's walls, a well, a mill) as the boxes of the
+## triangles that stand up from its floor, in cells SPLIT wide, so a pipe may
+## run across the open ground inside it. Flat floors and ceilings hold nothing.
+func _split(mesh: Mesh, to_world: Transform3D, tops: Array) -> Array[AABB]:
+	var size := 0
+	if mesh is ArrayMesh:
+		for surface in range(mesh.get_surface_count()):
+			var indices: int = mesh.surface_get_array_index_len(surface)
+			size += indices if indices > 0 else mesh.surface_get_array_len(surface)
+	# Terrain-sized meshes stay one box (the walk over their triangles costs more than a stage's pipes).
+	if size > MAX_SPLIT_INDICES: return [to_world * mesh.get_aabb()]
+	var cells: Dictionary = {}
+	var faces := mesh.get_faces()
+	for index in range(0, faces.size(), 3):
+		var a := to_world * faces[index]
+		var b := to_world * faces[index + 1]
+		var c := to_world * faces[index + 2]
+		var low := a.min(b).min(c)
+		var high := a.max(b).max(c)
+		var first := Vector2i(int(floorf(low.x / SPLIT)), int(floorf(low.z / SPLIT)))
+		var last := Vector2i(int(floorf(high.x / SPLIT)), int(floorf(high.z / SPLIT)))
+		var count := (last.x - first.x + 1) * (last.y - first.y + 1)
+		# A big flat face lying at a floor's top (the room's own floor) holds nothing.
+		if high.y - low.y < 0.01 and count > 25 and tops.any(func(top: float) -> bool: return absf(low.y - top) < LinkRoute.ROOF + 0.005): continue
+		if count > 6000: continue
+		for ix in range(first.x, last.x + 1):
+			for iz in range(first.y, last.y + 1):
+				var key := Vector2i(ix, iz)
+				if cells.has(key): cells[key] = [minf(cells[key][0], low.y), maxf(cells[key][1], high.y)]
+				else: cells[key] = [low.y, high.y]
+	# Neighbouring cells of one height make one box, along x then along z.
+	var keys: Array = cells.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var rows: Array[Dictionary] = []
+	for key: Vector2i in keys:
+		var low: float = cells[key][0]
+		var high: float = cells[key][1]
+		var last: Dictionary = rows[-1] if not rows.is_empty() else {}
+		if not last.is_empty() and int(last.z) == key.y and int(last.x1) == key.x - 1 and absf(float(last.low) - low) < 0.03 and absf(float(last.high) - high) < 0.03:
+			last["x1"] = key.x
+			last["low"] = minf(float(last.low), low)
+			last["high"] = maxf(float(last.high), high)
+		else: rows.append({"z": key.y, "x0": key.x, "x1": key.x, "low": low, "high": high})
+	var found: Array[AABB] = []
+	var open: Dictionary = {}
+	for row: Dictionary in rows:
+		var id := "%d,%d" % [row.x0, row.x1]
+		var above: Dictionary = open.get(id, {})
+		if not above.is_empty() and int(above.z1) == int(row.z) - 1 and absf(float(above.low) - float(row.low)) < 0.03 and absf(float(above.high) - float(row.high)) < 0.03:
+			above["z1"] = row.z
+		else:
+			if not above.is_empty(): found.append(_cell_box(above))
+			open[id] = {"x0": row.x0, "x1": row.x1, "z0": row.z, "z1": row.z, "low": row.low, "high": row.high}
+	for id: String in open: found.append(_cell_box(open[id]))
+	return found
+
+static func _cell_box(run: Dictionary) -> AABB:
+	return AABB(Vector3(float(run.x0) * SPLIT, run.low, float(run.z0) * SPLIT), Vector3(float(int(run.x1) - int(run.x0) + 1) * SPLIT, float(run.high) - float(run.low), float(int(run.z1) - int(run.z0) + 1) * SPLIT))
 
 ## Lays the pipe for control `pair` and crossing `route`, or names why not.
 func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictionary, radius: float) -> void:
@@ -302,27 +435,46 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	var gate := str(route.id)
 	var anchor: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
 	var start_layer := _floor_at(router, Vector2(anchor.x, anchor.z), anchor.y, str(pair.entity.get("surface_id", "")))
+	# A control on no floor (a post, a boat) stands in the water: its pipe starts there.
+	if start_layer < 0 and router.water.is_valid() and not (router.water.call(Vector2(anchor.x, anchor.z)) as Dictionary).is_empty():
+		start_layer = router.floors.size()
 	if start_layer < 0:
 		_skipped.append({"control": control, "gate": gate, "reason": AFLOAT})
 		return
 	var ends: Array = []
-	for end: Vector3 in _world.call(&"_pair_gate_anchors", route):
-		var layer := _floor_at(router, Vector2(end.x, end.z), end.y, "", [str(route.get("from_surface", "")), str(route.get("to_surface", ""))])
-		if layer >= 0: ends.append({"pos": Vector3(end.x, float(router.floors[layer].y), end.z), "layer": layer})
+	if route.has("spot"):
+		ends = _spot_ends(view, router, str(route.spot))
+	else:
+		for end: Vector3 in _world.call(&"_pair_gate_anchors", route):
+			var layer := _floor_at(router, Vector2(end.x, end.z), end.y, "", [str(route.get("from_surface", "")), str(route.get("to_surface", ""))])
+			if layer >= 0: ends.append({"pos": Vector3(end.x, float(router.floors[layer].y), end.z), "layer": layer})
 	if ends.is_empty():
 		# A row of stepping stones shows one pipe for the whole row.
 		var row := _links.any(func(link: Dictionary) -> bool: return link.control == control and link.row == str(route.get("from_surface", "")) + ">" + str(route.get("to_surface", "")))
 		_skipped.append({"control": control, "gate": gate, "reason": ROW if row else "the crossing's ends are on no floor"})
 		return
-	var from := Vector3(anchor.x, float(router.floors[start_layer].y), anchor.z)
+	if _enclosed.has(control) and ends.all(func(end: Dictionary) -> bool: return int(end.layer) != start_layer):
+		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them", "detail": "its floor is closed in (%s)" % _enclosed[control]})
+		return
+	var from := Vector3(anchor.x, float(router.floors[start_layer].y) if start_layer < router.floors.size() else anchor.y, anchor.z)
 	var own := maxf(0.45, float(pair.entity.get("radius_cm", 0)) / 100.0 + 0.3)
 	var found := router.route(from, start_layer, ends, own)
 	if found.is_empty():
 		router.allow_under = true
 		found = router.route(from, start_layer, ends, own)
+		if found.is_empty():
+			router.allow_void = true
+			found = router.route(from, start_layer, ends, own)
+			if found.is_empty():
+				router.goal_reach = WIDE_REACH
+				found = router.route(from, start_layer, ends, own)
+				router.goal_reach = LinkRoute.GOAL_REACH
+			router.allow_void = false
 		router.allow_under = false
 	if found.is_empty():
-		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them"})
+		var ends_on: Array = ends.map(func(end: Dictionary) -> String: return "%s@%.1f,%.1f" % [router.floors[end.layer].id if int(end.layer) < router.floors.size() else "water", end.pos.x, end.pos.z])
+		if (router.stats.get("reached", []) as Array).size() <= 1: _enclosed[control] = str(router.stats)
+		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them", "detail": "from %s@%.1f,%.1f to %s; %s" % [router.floors[start_layer].id if start_layer < router.floors.size() else "water", from.x, from.z, ends_on, router.stats]})
 		return
 	var port := float(PORT.get("receiver" if pair.group == "receivers" else str(pair.kind), 0.4))
 	if str(pair.kind) == "pad": port = float(pair.entity.get("radius_cm", 30)) / 100.0 + PAD_PORT
@@ -335,6 +487,21 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	var length := 0.0
 	for index in range(1, line.size()): length += line[index - 1].distance_to(line[index])
 	_links.append({"control": control, "gate": gate, "pts": line, "under": under, "length": length, "group": pair.group, "kind": pair.kind, "radius": radius, "row": str(route.get("from_surface", "")) + ">" + str(route.get("to_surface", "")), "walls": found.get("walls", []), "floors": router.floors})
+
+## Where a pipe to the item spot `id` ends: on the floor the spot stands on, or
+## in the water it floats in (the current's channel).
+func _spot_ends(view: Dictionary, router: LinkRoute, id: String) -> Array:
+	var spot := CarriedItems.spot(view, id)
+	if spot.is_empty(): return []
+	var at: Vector3 = _world.call(&"_item_point", CarriedItems.at_spot(spot)) if _world.has_method(&"_item_point") else Vector3.ZERO
+	if at == Vector3.ZERO: return []
+	var surface := str(spot.get("surface_id", ""))
+	if not surface.is_empty():
+		var layer := _floor_at(router, Vector2(at.x, at.z), at.y, surface)
+		return [{"pos": Vector3(at.x, float(router.floors[layer].y), at.z), "layer": layer}] if layer >= 0 else []
+	if router.water.is_valid() and not (router.water.call(Vector2(at.x, at.z)) as Dictionary).is_empty():
+		return [{"pos": Vector3(at.x, 0.0, at.z), "layer": router.floors.size()}]
+	return []
 
 static func _floor_at(router: LinkRoute, at: Vector2, y: float, surface: String, among: Array = []) -> int:
 	var best := -1
@@ -592,7 +759,7 @@ static func _glow(colour: Color, alpha: float) -> StandardMaterial3D:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color(colour.r, colour.g, colour.b, alpha)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.render_priority = 20
+	material.render_priority = BEAD_PRIORITY
 	return material
 
 ## The beads, which the static fold must leave whole.
