@@ -72,6 +72,11 @@ func present(levers: Dictionary) -> void:
 
 ## The banks' slow drift at `seconds` on the world's clock: each blot sways
 ## within DRIFT of its rest, which every keep-clear rule already allows for.
+## The banks faded out by `share` (0 whole, 1 gone), as the cover's set_clear.
+func set_clear(share: float) -> void:
+	node.transparency = clampf(share, 0.0, 1.0)
+	node.visible = share < 1.0
+
 func drift(seconds: float) -> void:
 	for index in range(_puffs.size()):
 		if _cleared[index]: continue

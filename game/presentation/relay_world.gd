@@ -1,7 +1,7 @@
 extends "res://presentation/island_world.gd"
 ## A view of the v2 surface graph. Walkability and checkpoint state stay in core.
 ## Floors, the plates (pads in the style they resolve to), the crossings (the
-## bridge kit), the scenery and the seed's throw all come from island_world's
+## taut bridge), the scenery and the seed's throw all come from island_world's
 ## shared build; this world adds the relay nest, and the garden planter as its
 ## goal piece (island_world _build_goal), a pad per pip, lit once planted. Its
 ## camera follows the live spirit, and its barriers, marks and tags stand, as

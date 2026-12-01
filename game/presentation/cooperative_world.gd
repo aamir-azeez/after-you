@@ -461,15 +461,13 @@ func _stepping_stones() -> Array:
 	if new_pieces == null: return []
 	return current_level.get("bridges", []).map(func(route: Dictionary) -> String: return str(route.id)).filter(func(id: String) -> bool: return new_pieces.deck_style(id) == "stones")
 
-## Every plank or rope crossing a gate on the shown stage opens and shuts
-## hangs slack while shut and is pulled taut as it opens
-## (kit/pieces/taut_bridge.gd): a pad, plate, crank or lever holds or works
-## it. Stones, the path behind the falls and a platform's stops show their own
-## cause; a crossing with no gate here stays as it is all stage.
+## Every plank or rope crossing hangs slack while shut and is pulled taut as
+## it opens (kit/pieces/taut_bridge.gd), gated on the shown stage or not: a
+## crossing this stage never opens still hangs in view, never missing. Stones,
+## the path behind the falls and a platform's stops show their own cause.
 func _pulls_deck(definition: Dictionary) -> bool:
 	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else "plank"
-	if style not in ["plank", "rope"]: return false
-	return current_level.get("gates", []).any(func(gate: Dictionary) -> bool: return str(gate.get("route_id", "")) == str(definition.id))
+	return style in ["plank", "rope"]
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.
@@ -771,6 +769,11 @@ func _carry(role: String, actor: Node3D) -> Vector3:
 	target.x = clampf(target.x, root.position.x - room.x, root.position.x + room.x)
 	target.z = clampf(target.z, root.position.z - room.y, root.position.z + room.y)
 	return target - (actor_targets[role] as Vector3)
+
+## All the level's fog faded by `share` (0 whole, 1 gone); an ending's player
+## sets it from the scene's clock (ending_player.gd FOG_FADE).
+func set_fog_clear(share: float) -> void:
+	if new_pieces != null: new_pieces.set_fog_clear(share)
 
 func _advance_camera(delta: float) -> void:
 	drowning.advance(delta)
