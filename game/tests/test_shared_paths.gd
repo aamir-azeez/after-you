@@ -194,7 +194,6 @@ const LOOK_SOURCE := "OwnLook\\.|TurnLooks|SlotLooks|slot_looks|Outfit\\.from\\(
 const WORLD_RUNNERS := {
 	"res://main.gd": "home",
 	"res://relay_preview.gd": "dressed",
-	"res://lighthouse_preview.gd": "dressed",
 	"res://presentation/shared_replay_view.gd": "dressed",
 	"res://services/world_prewarm.gd": "unseen: built off screen to warm a chapter, never shown",
 }
@@ -237,7 +236,6 @@ const POLLEN_AMOUNTS := ["POLLEN_TAIL_FIRST", "POLLEN_TAIL_STEP"]
 ## (g) Scripts that write a file without AtomicFile, and why.
 const SAVE_EXEMPT := {
 	"res://services/atomic_file.gd": "the shared path",
-	"res://core/lighthouse/room_proof.gd": "core never loads services; it keeps its own verified temp file and rename",
 	"res://services/gl_warmup.gd": "a stamp: a torn one only warms the shaders again",
 	"res://presentation/chapter_loading_card.gd": "a timing cache: a torn one is read as empty",
 	"res://services/backup_plan.gd": "the backup agent's list, written again on every call",
@@ -389,8 +387,7 @@ const PAIR_TAGS_OWNER := "res://presentation/island_world.gd"
 ## keep_clear) or a world hook (_mark_stair, _marks_goal).
 const OWNER_MARK_OVERRIDES := {
 	"res://presentation/island_world.gd": "builds every stage's marks (build) and holds the default hooks (_mark_stair, _marks_goal)",
-	"res://presentation/lighthouse_world.gd": "a goal whose style wears a mark carries its owner's (_marks_goal)",
-	"res://presentation/wishing_well_world.gd": "folding stairs and the rope ladder have their own feet, from the well's scenery (_mark_stair)",
+	"res://presentation/light_world.gd": "a goal whose style wears a mark carries its owner's (_marks_goal)",
 	"res://presentation/wishing_well_v2_world.gd": "folding stairs and the rope ladder have their own feet, from the well's scenery (_mark_stair)",
 	"res://presentation/wishing_well_scenery.gd": "the bucket's mark rides the bucket (mark); the ladder top's mark steps east of a bell frame that hides it (_mark_stair's feet); marks keep off the notch (keep_clear)",
 }
@@ -406,16 +403,14 @@ const ROUTE_BARRIERS_OWNERS := ["res://presentation/island_world.gd", "res://pre
 ## Worlds that leave a closed stair's chain out themselves (route_barriers.skip();
 ## a whole chapter says it in its descriptor's "stair_gates" instead) or pick
 ## the "barrier" look in code rather than in their dressing (_barrier_style), with why.
-const ROUTE_BARRIER_OVERRIDES := {
-	"res://presentation/first_steps_world.gd": "the lift is a stair the engine runs, not one that opens: its car shows whether it runs, so it wears no chain (skip)",
-}
+const ROUTE_BARRIER_OVERRIDES := {}
 ## Scripts that work out a chapter turn's sounds, which run each tick through
 ## the refusal finder first.
 const TURN_SOUND_SCREENS := ["res://relay_preview.gd", "res://presentation/shared_replay_view.gd"]
 ## Flat diamonds drawn outside the kit: how many, and why each is no ownership mark.
 const FLAT_DIAMONDS := {
 	"res://presentation/island_world.gd": [1, "the first island's plate glyph: a plate either spirit presses"],
-	"res://presentation/lighthouse_world.gd": [2, "the emitter pad's glyph and the path selector's pointer"],
+	"res://presentation/light_world.gd": [2, "the emitter pad's glyph and the path selector's pointer"],
 	"res://presentation/kit/pieces/selector.gd": [1, "a valve wheel's pointer head"],
 }
 ## Rings the size of the second spirit's mark drawn outside the kit: how many, and why.
@@ -445,7 +440,6 @@ const PIECE_KITS := "res://presentation/kit/pieces/"
 const PIECE_BUILDERS := {
 	"res://presentation/cooperative_world.gd": "builds every pad, lever, selector and pulley post in the style its piece resolves to",
 	"res://presentation/island_world.gd": "builds every island world's pads from its family's layout in the style each resolves to (_build_pad), every goal in the style it resolves to (_build_goal), and its crossings as the bridge kit draws them (_build_crossings)",
-	"res://presentation/first_steps_world.gd": "builds its lift in the style it resolves to (lift)",
 	"res://presentation/keepsakes/home_bridges.gd": "lays Home's bridges as the shared rope deck and taut bridge pieces (one rule for the level's gap and every keepsake isle)",
 	"res://presentation/kit/new_pieces.gd": "builds the new pieces' decks, moving platforms, rope ladders and swings (rules 20) in the styles they resolve to, for cooperative_world",
 	"res://presentation/kit/prop_rules.gd": "builds nothing: reads how wide each pad and goal style is drawn (drawn_radius), so the level checker keeps pieces apart as drawn",
@@ -458,14 +452,13 @@ const PIN_READERS := {
 ## Worlds that extend a piece builder, with what they add, or why they still
 ## draw one piece themselves.
 const PIECE_OVERRIDES := {
-	"res://presentation/wishing_well_world.gd": "the well floor's pad is the bucket the well's winch lowers and raises on its rope (_build_physical_pad, wishing_well_scenery.gd): it moves with the well's rig, so it stays with it; every other pad comes from the kit",
-	"res://presentation/wishing_well_v2_world.gd": "the well floor's pad is the bucket the well's winch lowers and raises on its rope (_build_physical_pad, wishing_well_scenery.gd), as @1's; every other pad comes from the kit",
+	"res://presentation/wishing_well_v2_world.gd": "the well floor's pad is the bucket the well's winch lowers and raises on its rope (_build_physical_pad, wishing_well_scenery.gd); every other pad comes from the kit",
 	"res://presentation/journey_world.gd": "a selector's value bubble over its lever (_build_selector)",
 	"res://presentation/tide_world.gd": "a valve's water sign (_build_selector) and every lever's on lamp (_build_lever)",
 	"res://presentation/long_way_home_world.gd": "the porch and garden pads' word labels and the cables to the greeting window (_build_physical_pad)",
 }
 ## The base builders the overrides extend.
-const PIECE_BASES := ["res://presentation/island_world.gd", "res://presentation/lighthouse_world.gd", "res://presentation/cooperative_world.gd"]
+const PIECE_BASES := ["res://presentation/island_world.gd", "res://presentation/light_world.gd", "res://presentation/cooperative_world.gd"]
 
 ## (x) The one builder of a world's Environment and its space backdrop sky.
 const SPACE_BACKDROP := "res://presentation/kit/space_backdrop.gd"
@@ -489,8 +482,6 @@ const STAGE_TURN_READERS := ["res://core/physical/open_turns.gd", "res://service
 ## Scripts that read a pair's turns raw on purpose, or whose pairs are no stage's, with why.
 const RAW_PAIR_ALLOWED := {
 	"res://services/replay_transfer.gd": "fills a pair's first and closing turns from full copies; its passes come back inside the nested checkpoint (OpenTurnStore.nested)",
-	"res://lighthouse_preview.gd": "the Sleeping Lighthouse plays two turns a stage on its own engine (borrowed_light.gd), never open turns",
-	"res://services/lighthouse_migration.gd": "converts Lighthouse @1 pairs, two turns a stage, never open turns",
 	"res://services/sound_cues.gd": "its pairs are a look's pulled and let-go cues, no stage's turns",
 }
 const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1"]
@@ -509,7 +500,7 @@ const GROUND_CALL := "\\bContactShadows\\.ground(_cm)?\\("
 const FLOOR_GROUNDS := {
 	"res://presentation/kit/surfaces.gd": "every ground style's floor",
 	"res://presentation/island_world.gd": "the floating grass shell (plain floors, Home's isles)",
-	"res://presentation/lighthouse_world.gd": "the Lighthouse family's plain stone floors",
+	"res://presentation/light_world.gd": "the plain stone floors of the light worlds",
 	"res://presentation/house_world.gd": "A House for Two's timber rooms",
 	"res://presentation/wishing_well_scenery.gd": "the Wishing Well's stone tiers",
 	"res://presentation/kit/props.gd": "a bank, which is ground itself",
@@ -1021,7 +1012,7 @@ func _piece_styles() -> void:
 		_check(_found("\"(?:lever_looks|stand_spots)\"|\\.(?:lever_looks|stand_spots)\\b|kit/lever_looks\\.gd", source) == 0, "%s keeps a per-world piece switch: pin or pick a piece style (content/dressing/piece_styles.gd)" % path)
 		if _found("(?:pre)?load\\(\\s*\"" + PIECE_KITS + "(?:lever|selector|pad|goal|lift|bridge|deck|raft|rope_ladder|pulley)\\.gd\"", source) > 0:
 			builders[path] = true
-			_check(PIECE_BUILDERS.has(path), "%s builds a piece itself: worlds build pieces through island_world, cooperative_world and lighthouse_world, or add it to PIECE_BUILDERS with why" % path)
+			_check(PIECE_BUILDERS.has(path), "%s builds a piece itself: worlds build pieces through island_world, cooperative_world and light_world, or add it to PIECE_BUILDERS with why" % path)
 		if _found("\\.get\\(\\s*\"piece_styles\"|\\[\"piece_styles\"\\]|\\.piece_styles\\b|\\bPieceStyles\\.PINS\\b", source) > 0:
 			readers[path] = true
 			_check(PIN_READERS.has(path), "%s reads piece pins itself: ask content/dressing/piece_styles.gd style(), or add it to PIN_READERS with why" % path)

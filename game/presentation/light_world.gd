@@ -5,8 +5,6 @@ extends "res://presentation/island_world.gd"
 const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
 const SLEEP_COLOR := Color("536979")
-## A held or toggled crossing's deck hangs slack while shut.
-const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 var _tower_lamp: MeshInstance3D
 var _deck: Node3D
 var _mirror_pivot: Node3D

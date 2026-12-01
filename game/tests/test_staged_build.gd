@@ -267,15 +267,26 @@ func _screen_for(key: String, path: String, saved: bool = false) -> Node:
 		var journal := Journey.new(file, null, key)
 		journal.load_data()
 		var first := str(journal._level.stages[0].id)
-		_check(journal.accept_recording(_fixture(first + "-a")) and journal.accept_recording(_fixture(first + "-b")), key + ": a saved first stage")
+		_check(_accept_stage(journal, key, first), key + ": a saved first stage")
 	screen.journey = Journey.new(file, null, key)
 	return screen
 
-func _fixture(name: String) -> Dictionary:
-	for folder: String in ["cooperative", "journey", "first_steps"]:
-		var file := "res://tests/fixtures/" + folder + "/" + name + ".json"
-		if FileAccess.file_exists(file): return JSON.parse_string(FileAccess.get_file_as_string(file))
-	return {}
+## A stage's recorded turns in play order (its fixtures a, b, c ...).
+func _turns(key: String, stage_id: String) -> Array:
+	var turns: Array = []
+	var prefix: String = Golden.fixture_prefixes(key).stages + stage_id + "-"
+	for letter: String in OpenTurns.LETTERS:
+		var turn := Golden.fixture(prefix + letter + ".json")
+		if turn.is_empty(): break
+		turns.append(turn)
+	return turns
+
+## Every turn of a stage, in order, accepted into `journal`.
+func _accept_stage(journal: RefCounted, key: String, stage_id: String) -> bool:
+	var turns := _turns(key, stage_id)
+	var accepted := turns.size() >= 2
+	for turn: Dictionary in turns: accepted = journal.accept_recording(turn) and accepted
+	return accepted
 
 func _screen(key: String, saved: bool = false) -> void:
 	var label := key + (" saved" if saved else "") + " screen"
@@ -325,7 +336,10 @@ func _screen(key: String, saved: bool = false) -> void:
 	_check(_fingerprint(staged.world, key, true, "screen").hash == expected.hash, key + " screen: the same world as a screen built at once")
 	staged.set_physics_process(false)
 	staged._begin()
-	_check(staged.mode == "play", key + " screen: a turn starts on the staged world")
+	direct.set_physics_process(false)
+	direct._begin()
+	# A first turn on a later stage opens by playing back the friend's last turn (watch); the rest start playing.
+	_check(staged.mode in ["play", "watch"] and staged.mode == direct.mode, key + " screen: a turn starts on the staged world as on one built at once (%s, %s)" % [staged.mode, direct.mode])
 	direct_view.free()
 	staged_view.free()
 
@@ -340,7 +354,7 @@ func _finished_screen(key: String) -> void:
 		var journal := Journey.new(file, null, key)
 		journal.load_data()
 		for stage: Dictionary in journal._level.stages:
-			_check(journal.accept_recording(_fixture(str(stage.id) + "-a")) and journal.accept_recording(_fixture(str(stage.id) + "-b")), label + ": a kept stage " + str(stage.id))
+			_check(_accept_stage(journal, key, str(stage.id)), label + ": a kept stage " + str(stage.id))
 		_check(journal.chapter_complete(), label + ": the journal is finished")
 		var view := _viewport()
 		if staged_open: Preview.request_staged_build(Registry.solo_scene(key))
@@ -371,7 +385,11 @@ func _replay_screen(key: String) -> void:
 	var label := key + " replay screen"
 	var stages: Array = Registry.definition(key).stages
 	var pairs: Array = []
-	for stage: Dictionary in stages: pairs.append({"a": _fixture(str(stage.id) + "-a"), "b": _fixture(str(stage.id) + "-b")})
+	for stage: Dictionary in stages:
+		var turns := _turns(key, str(stage.id))
+		var pair := {"a": turns[0], "b": turns[-1]}
+		if turns.size() > 2: pair["passes"] = turns.slice(1, turns.size() - 1)
+		pairs.append(pair)
 	var context := {"schema_version": 1, "chapter_key": key, "selected_stage_index": pairs.size() - 1, "accepted_pairs": pairs, "visibility_key": "staged-build-test"}
 	_check(Preview.SoloReplayLaunch.write(context), label + ": Main's replay hand-off is written")
 	var view := _viewport()

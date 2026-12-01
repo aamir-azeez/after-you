@@ -57,6 +57,7 @@ func _run() -> void:
 
 ## Writes the input folder; returns the hashes the rows are checked by.
 func _write_input(input: String) -> Dictionary:
+	# The checkpoint carries the first stage's other two turns (a pass and the closing turn) in its proof.
 	for name: String in ["set-the-tide-a", "set-the-tide-checkpoint", "slack-water-a", "slack-water-b"]:
 		_save(input.path_join("tide-1/%s.json" % name), FileAccess.get_file_as_string(TIDE_FILES + "%s.json" % name))
 	# A second spirit left on the sand bar as it shuts, over the published first turn.
@@ -101,7 +102,8 @@ func _check_refusals() -> void:
 func _check_rows(made: Dictionary, hashes: Dictionary) -> void:
 	var stages: Dictionary = made.stages
 	var set_one: Dictionary = stages.get("turn-of-the-tide@3 / set-the-tide", {})
-	_check(set_one.get("b", {}).get("drowned", 0) == 1 and set_one.get("b", {}).get("unfinished", 0) == 1, "The drowned second turn is counted, unfinished: %s" % set_one.get("b", {}))
+	# Its later turns: the drowned one and the pass (both unfinished), then the closing turn.
+	_check(set_one.get("b", {}).get("turns", 0) == 3 and set_one.get("b", {}).get("drowned", 0) == 1 and set_one.get("b", {}).get("unfinished", 0) == 2, "The drowned second turn is counted, unfinished: %s" % set_one.get("b", {}))
 	_check(int(set_one.get("b", {}).get("closing", 0)) >= 1, "The crossing closing under it is counted")
 	_check(set_one.get("a", {}).get("drowned", -1) == 0 and set_one.get("a", {}).get("unfinished", -1) == 0, "The first turn finished dry")
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TIDE_FILES + "set-the-tide-a.json"))
@@ -111,7 +113,7 @@ func _check_rows(made: Dictionary, hashes: Dictionary) -> void:
 	_check(float(still.get("seconds", 0.0)) > 0.0 and not str(still.get("where", "")).is_empty() and still.get("turn") == hashes.tide_a.left(8), "The longest still spot names its place and turn: %s" % still)
 	var slack: Dictionary = stages.get("turn-of-the-tide@3 / slack-water", {})
 	_check(slack.get("a", {}).get("turns", 0) == 1 and slack.get("b", {}).get("turns", 0) == 1, "The second stage's turns replay from the first stage's checkpoint")
-	_check(int(made.blobs) == 1 and stages.keys().any(func(name: String) -> bool: return name.begins_with("relay-isles@3")), "The history blob is read through its check")
+	_check(int(made.blobs) == 1 and stages.keys().any(func(name: String) -> bool: return name.begins_with("relay-isles@")), "The history blob is read through its check")
 	_check(not made.notes.any(func(note: String) -> bool: return note.contains("turn-of-the-tide")), "Every Tide turn replays: %s" % [made.notes])
 	_check(int(made.replayed) >= 4, "The four Tide turns replay (%d)" % made.replayed)
 

@@ -16,7 +16,6 @@ const Soundscape = preload("res://services/soundscape.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Preview = preload("res://relay_preview.gd")
-const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -26,8 +25,7 @@ const HASH_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 var _paths: Array[String] = []
 
 func _run() -> void:
-	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b", "initial-checkpoint", "relay-checkpoint", "final-checkpoint"]:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
+	_load_fixtures()
 	_clear_default_store()
 	_catalog()
 	_track()
@@ -386,7 +384,7 @@ func _screen() -> void:
 	app.set_process(false)
 	await process_frame
 	_check(not app.run_reactions.is_visible_in_tree(), "No pill before a turn is played")
-	var inputs: Array = Simulation.expand_recording_inputs(fixtures["relay-a"])
+	var inputs: Array = engine.expand_recording_inputs(fixtures["relay-a"])
 	# The same turn played once without reactions, then again (Retry) with them.
 	app._begin()
 	await process_frame
@@ -428,9 +426,9 @@ func _screen() -> void:
 	await process_frame
 	var memory_slot := str(fixtures["relay-a"].player_slot)
 	_check(app.mode == "play" and app.run_player.live_slot != memory_slot, "The next turn plays alongside the memory")
-	for index in range(29): app.advance_input(Simulation.expand_recording_inputs(fixtures["relay-b"])[index])
+	for index in range(29): app.advance_input(engine.expand_recording_inputs(fixtures["relay-b"])[index])
 	_check(app.world.actors[memory_slot].expression_target() != Look.HAPPY, "The memory waits for its tick")
-	app.advance_input(Simulation.expand_recording_inputs(fixtures["relay-b"])[29])
+	app.advance_input(engine.expand_recording_inputs(fixtures["relay-b"])[29])
 	_check(app.world.actors[memory_slot].expression_target() == Look.HAPPY, "The memory makes the face on the same tick")
 	var captioned := false
 	for bubble: Control in _bubbles(app.hud): captioned = captioned or bubble.find_child("BubbleCaption", true, false) != null

@@ -25,6 +25,7 @@ extends SceneTree
 
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const Codec = preload("res://core/v2/recording_codec.gd")
 const HistoryStore = preload("res://services/history_store.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
 const StageCatalog = preload("res://core/journey/stage_catalog.gd")
@@ -181,7 +182,7 @@ static func _walk(value: Variant, found: Dictionary) -> void:
 	for field: Variant in value: _walk(value[field], found)
 
 static func _is_recording(value: Dictionary) -> bool:
-	return value.get("actions") is Array and str(value.get("role", "")) in ["a", "b"] and value.get("stage_id") is String and value.has("duration_ticks") and value.get("level_id") is String and value.get("definition_hash") is String
+	return (value.get("actions") is Array or Codec.is_packed(value)) and str(value.get("role", "")) in ["a", "b"] and value.get("stage_id") is String and value.has("duration_ticks") and value.get("level_id") is String and value.get("definition_hash") is String
 
 static func _is_checkpoint(value: Dictionary) -> bool:
 	return value.get("checkpoint_hash") is String and value.has("next_stage_id") and value.get("players") is Dictionary and value.get("level_id") is String
@@ -209,12 +210,19 @@ static func replay(key: String, recording: Dictionary, found: Dictionary) -> Dic
 	if checkpoint.is_empty() and initial.get("checkpoint_hash") == recording.get("checkpoint_hash"): checkpoint = initial
 	if checkpoint.is_empty(): return {"note": "time only: the checkpoint it was played from is not in the folder"}
 	var prior: Dictionary = {}
+	# Open turns: the turns of the stage before the one it plays over, first turn first.
+	var chain: Array = []
 	if recording.role == "b":
 		prior = found.recordings.get(str(recording.get("source_recording_hash", "")), {})
 		if prior.is_empty(): return {"note": "time only: its partner's first turn is not in the folder"}
+		var earlier: Dictionary = prior
+		while earlier.get("role") == "b":
+			earlier = found.recordings.get(str(earlier.get("source_recording_hash", "")), {})
+			if earlier.is_empty(): return {"note": "time only: an earlier turn of its stage is not in the folder"}
+			chain.push_front(earlier)
 	var engine: Script = Registry.simulation_script(key)
 	var sim: RefCounted = engine.new()
-	if not Registry.reset_simulation(sim, key, level, str(recording.stage_id), checkpoint, prior, str(recording.role), recording):
+	if not Registry.reset_simulation(sim, key, level, str(recording.stage_id), checkpoint, prior, str(recording.role), recording, chain):
 		return {"note": "did not replay: " + str(sim.error)}
 	var stage := StageCatalog.stage_definition(level, str(recording.stage_id))
 	var drowned := 0

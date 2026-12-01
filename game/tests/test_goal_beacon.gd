@@ -6,47 +6,34 @@ extends SceneTree
 ##   that ends on a condition alone) and its second turn's goal;
 ## - Turn of the Tide's Slack Water gets three post beacons for the
 ##   first turn and the lantern's for the second, hidden until the screen plays
-##   a live turn; an open post's lamp is lit and its pieces move while a shut
-##   one stands grey and still with its lamp out; beside a post the live
-##   spirit sees only its ring; a ready turn hides them; Reduce motion holds
-##   them still; the beacon never folds;
-## - at the stage start the posts are off screen, so the edge pointer shows; it
-##   is worked out again only when the camera moves; the opening glance brings
-##   the posts on screen and the pointer goes;
-## - the screen: the first try's opening glance holds the turn at tick 0 and a
-##   key ends it; Reduce motion and a second try skip it; a card (pause) ends
-##   it and hides the beacon, and resuming shows it again; the goal card names
-##   the place;
-## - a chapter that does not opt in builds no beacon.
+##   a live turn and the open turns guide is due (test_open_hints.gd has the
+##   guide's timing); an open post's lamp is lit and its pieces move while a
+##   shut one stands grey and still with its lamp out; beside a post the live
+##   spirit sees only its ring; Reduce motion holds them still; the beacon
+##   never folds;
+## - with the posts off screen the edge pointer shows; it is worked out again
+##   only when the camera moves;
+## - no other chapter asks for the beacon in its descriptor.
 const Registry = preload("res://services/chapter_registry.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
-const Index = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
-const Journey = preload("res://services/relay_journey.gd")
 const TideWitness = preload("res://tests/turn_of_the_tide_v3_witness.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const SLACK := "slack-water"
 const TIDE := "turn-of-the-tide@3"
 var checks := 0
 var failures := 0
-var directory := ""
 
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	root.size = Vector2i(2340, 1080)
-	directory = "user://goal-beacon-%d" % Time.get_ticks_usec()
-	DirAccess.make_dir_recursive_absolute(directory)
 	_spots_of()
 	_slack(TIDE)
-	await _screen()
 	_opt_in()
-	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
-	DirAccess.remove_absolute(directory)
 	print("GOAL BEACON: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -76,24 +63,29 @@ func _slack(key: String) -> void:
 	world.present(a.snapshot(), true)
 	_check(not beacon.visible and not beacon.shown(), "%s: hidden until the screen plays a live turn" % key)
 	world.set_goal_beacon_live(true)
+	_check(not beacon.visible, "%s: live, the guide waits at the start" % key)
+	world.present(_due(a.snapshot()), false)
 	_check(beacon.visible and beacon._beacons.a.all(func(item: Dictionary) -> bool: return item.root.visible) and not beacon._beacons.b[0].root.visible, "%s: live, the first turn's posts show and the lantern's does not" % key)
 	_check(beacon._beacons.a.all(func(item: Dictionary) -> bool: return _tint(item) != item.tints[0]), "%s: every post is shut at the start, so every beacon stands dim" % key)
-	var open: Dictionary = a.snapshot().duplicate()
+	var open: Dictionary = _due(a.snapshot())
 	open.bridges = a.snapshot().bridges.duplicate()
 	open.bridges[str(beacon._spots.a[0].surface)] = true
 	world.present(open, false)
 	var index := 0
 	_check( _tint(beacon._beacons.a[index]) == beacon._beacons.a[index].tints[0] and _tint(beacon._beacons.a[(index + 1) % 3]) != beacon._beacons.a[(index + 1) % 3].tints[0], "%s: an open post burns bright while the shut ones stay dim" % key)
 	var lit: Dictionary = beacon._beacons.a[index]
-	var shut: Dictionary = beacon._beacons.a[(index + 1) % 3]
+	# The shut post that stands farthest from the lit one: the spirit beside the lit post is not near it.
+	var shut: Dictionary = beacon._beacons.a[1]
+	for other: Dictionary in beacon._beacons.a.slice(1):
+		if (other.root as Node3D).position.distance_to((lit.root as Node3D).position) > (shut.root as Node3D).position.distance_to((lit.root as Node3D).position): shut = other
 	_check(_lamp(lit) == GoalBeacon.LAMP_LIT and _lamp(shut) == GoalBeacon.LAMP_OUT and _motion(lit) == 1.0 and _motion(shut) == 0.0, "%s: the open post's lamp is lit and it moves; a shut one's is out and it stands still" % key)
 	var beside: Dictionary = open.duplicate()
 	beside.players = open.players.duplicate(true)
 	beside.players[str(open.active_slot)].x = int(roundf((lit.root as Node3D).position.x * 100.0))
-	beside.players[str(open.active_slot)].z = int(roundf((lit.root as Node3D).position.z * 100.0)) - 60
+	beside.players[str(open.active_slot)].z = int(roundf((lit.root as Node3D).position.z * 100.0)) - 85
 	world.present(beside, false)
 	_check(lit.nodes[GoalBeacon.RING].visible and not lit.nodes[GoalBeacon.LAMP].visible and shut.nodes[GoalBeacon.LAMP].visible, "%s: beside a post the live spirit sees only its ring" % key)
-	world.present(a.snapshot(), false)
+	world.present(_due(a.snapshot()), false)
 	# The pointer: the posts are far west of the bell, so off screen.
 	world._frame_camera()
 	beacon.follow(world.camera)
@@ -103,21 +95,12 @@ func _slack(key: String) -> void:
 	beacon.follow(world.camera)
 	beacon.follow(world.camera)
 	_check(beacon.placements == placed, "%s: a still camera works the pointer out no more" % key)
-	# The opening glance brings the posts on screen.
-	var length: float = world.glance_at_goal()
-	_check(is_equal_approx(length, world.GLANCE_TO + world.GLANCE_BACK), "%s: the glance runs %.1f s" % [key, length])
-	for _frame in range(int(world.GLANCE_TO * 60.0) - 6): world._advance_camera(1.0 / 60.0)
-	_check(beacon.on_screen(world.camera) and not beacon._pointer.visible and beacon.placements > placed, "%s: the glance brings the posts on screen and the pointer goes" % key)
-	_check(is_zero_approx(world.glance_at_goal()), "%s: with a post on screen there is nothing to glance at" % key)
-	world.end_glance()
-	# Played to its post: a ready turn hides them.
+	# Played to its post, the first turn is the second one's memory.
 	_check(TideWitness._play(a, TideWitness.routes(key)[SLACK].turns[0]).is_empty(), "%s: the first turn's recorded route plays to a post" % key)
-	world.present(a.snapshot(), false)
-	_check(a.can_commit() and not beacon.visible and not beacon._pointer.visible, "%s: a ready turn hides the beacons and the pointer" % key)
 	# The second turn's beacon stands at the lantern.
 	var b := Simulation.new()
 	Registry.reset_simulation(b, key, level, SLACK, one.checkpoint, a.export_recording(), "b")
-	world.present(b.snapshot(), false)
+	world.present(_due(b.snapshot()), false)
 	_check(beacon.visible and beacon._beacons.b[0].root.visible and not beacon._beacons.a[0].root.visible, "%s: the second turn's beacon shows at the lantern" % key)
 	world.set_goal_beacon_live(false)
 	_check(not beacon.visible, "%s: out of live play it hides" % key)
@@ -128,62 +111,13 @@ func _slack(key: String) -> void:
 	_check(_motion(still._goal_beacon._beacons.a[0]) == 0.0, "%s: Reduce motion holds every piece still" % key)
 	still.free()
 
-## The screen: the opening glance on Slack Water.
-func _screen() -> void:
-	var key := TIDE
-	var one := _stage_one(key)
-	if one.is_empty(): return
-	for reduced: bool in [false, true]:
-		var journal := Journey.new(directory.path_join("glance-%s.json" % reduced), null, key)
-		journal.load_data()
-		for recording: Dictionary in one.turns: _check(journal.accept_recording(recording), "Stage one is accepted: " + journal.last_error)
-		var screen: Node = load(Index.data(key).scene).instantiate()
-		screen.journey = journal
-		screen.settings = {"sound": false, "haptics": false, "reduced_motion": reduced, "assistance": true}
-		root.add_child(screen)
-		screen.set_physics_process(false)
-		await process_frame
-		screen._begin()
-		if reduced:
-			_check(not screen._glancing and not screen.world.glancing(), "Reduce motion skips the opening glance")
-		else:
-			_check(screen._glancing and screen.world.glancing(), "The first try opens with a glance at the posts")
-			for _frame in range(10): screen._physics_process(1.0 / 30.0)
-			_check(int(screen.sim.tick) == 0 and screen._glancing, "The glance holds the turn at tick 0 (tick %d)" % int(screen.sim.tick))
-			var key_press := InputEventKey.new()
-			key_press.pressed = true
-			key_press.keycode = KEY_SPACE
-			screen._input(key_press)
-			screen._physics_process(1.0 / 30.0)
-			_check(not screen._glancing and int(screen.sim.tick) == 1 and not screen.world.glancing(), "A key ends the glance and the turn starts on the next frame")
-			var detail: String = screen.controls.objective_panel.detail_label.text
-			_check(detail == PlayerCopy.TURN_OF_THE_TIDE_SLACK_GOAL_A, "The goal card names the place (%s)" % detail)
-			var beacon: GoalBeacon = screen.world._goal_beacon
-			_check(beacon.visible, "In play the beacons show")
-			screen._pause()
-			_check(screen.mode == "paused" and not beacon.visible and not beacon._pointer.visible, "The pause card hides the beacons and the pointer")
-			screen._start_play()
-			_check(beacon.visible, "Resuming shows them again")
-			screen._begin()
-			_check(screen._live_tries == 2 and not screen._glancing and not screen.world.glancing(), "A second try opens without a glance")
-		root.remove_child(screen)
-		screen.free()
-		await process_frame
-
-## A chapter without "goal_beacon" builds none.
+## Only Turn of the Tide's descriptor asks for the beacon (every open turns
+## chapter gets the guide without it); a pad's beacon ring fits its pad.
 func _opt_in() -> void:
 	var key := TIDE
 	var level := Registry.definition(key)
-	var descriptor: Dictionary = ChapterIndex.data(key).duplicate(true)
-	descriptor.goal_beacon = false
-	var world: Node3D = Registry.world_script(key).new()
-	world.descriptor_override = descriptor
-	root.add_child(world)
-	world.reduced_motion = true
-	world.set_process(false)
-	world.load_level(level)
-	_check(world._goal_beacon == null and is_zero_approx(world.glance_at_goal()), "Without the descriptor's goal_beacon there is no beacon and no glance")
-	world.free()
+	var descriptor: Dictionary
+	var world: Node3D
 	for other: String in ChapterIndex.keys():
 		if not other.begins_with("turn-of-the-tide"): _check(not ChapterIndex.data(other).goal_beacon, "%s leaves the beacon off" % other)
 	# A pad's beacon ring breathes on the pad's board, inside its square
@@ -207,6 +141,12 @@ func _opt_in() -> void:
 		if not seated: _check(shown == [true, true, true], "Every step keeps its beacon's ring, the bollard step's too: nobody sits there")
 		else: _check(shown == [true, true, false], "A seat on the bollard step's pad takes its beacon's ring; the other steps keep theirs")
 		world.free()
+
+## `state` as the guide's wait ends: the open turns guide shows its beacons once due.
+func _due(state: Dictionary) -> Dictionary:
+	var due: Dictionary = state.duplicate()
+	due.tick = GoalBeacon.GUIDE_AFTER_TICKS
+	return due
 
 func _stage_one(key: String) -> Dictionary:
 	var played: Dictionary = TideWitness.play(key, {"set-the-tide": TideWitness.routes(key)["set-the-tide"]})

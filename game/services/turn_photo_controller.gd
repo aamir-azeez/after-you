@@ -474,15 +474,12 @@ func _accepted_target(value: Variant, room: String, key: String) -> Dictionary:
 	var role: String = str(r.turn_id).right(1)
 	var index := int(r.stage_index)
 	if not RoomStages.within(index, level): return {}
-	if not Typed.equal(r.turn_id, "t%d-%d-%s" % [int(r.branch), index, role]) or not Typed.equal(r.stage_id, level.stages[index].id) or not Typed.equal(r.pair_id, ("p%d-%d" % [int(r.branch), index] if role == "b" else null)):
+	if not Typed.equal(r.turn_id, "t%d-%d-%s" % [int(r.branch), index, role]) or not Typed.equal(r.stage_id, level.stages[index].id) or not (r.pair_id == null or Typed.equal(r.pair_id, "p%d-%d" % [int(r.branch), index])):
 		return {}
 	if not Typed.equal(s.get("api_version"), 2) or not Typed.equal(s.get("schema_version"), 2) or not Typed.equal(s.get("room_id"), room) or not _range(s.get("revision"), int(r.accepted_revision), 256) or _owner not in [s.get("host_id"), s.get("guest_id")]:
 		return {}
-	var first: Variant = s.get("host_id") if level.stages[index].first_player_slot == "p0" else s.get("guest_id")
-	var second: Variant = s.get("guest_id") if level.stages[index].first_player_slot == "p0" else s.get("host_id")
-	if not Typed.equal(_owner, (first if role == "a" else second)):
-		return {}
-	return {"room_id": room, "turn_id": r.turn_id, "recording_hash": r.recording_hash, "owner_player_id": _owner, "branch": r.branch, "stage_index": index, "stage_id": r.stage_id, "role": role, "gameplay_key": key}
+	# The receipt is the caller's own (caller-scoped), so the caller played this turn.
+	return {"room_id": room, "turn_id": r.turn_id, "recording_hash": r.recording_hash, "owner_player_id": _owner, "branch": r.branch, "stage_index": index, "stage_id": r.stage_id, "role": "a" if role == "a" else "b", "gameplay_key": key}
 
 func _read_payload(value: Variant, expected: Dictionary) -> Dictionary:
 	if not value is Dictionary or not _exact(value, ["photo", "jpeg_base64"]) or not _metadata(value.photo, expected):

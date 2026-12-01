@@ -149,7 +149,12 @@ static func recall(journey: RefCounted, value: Variant) -> Dictionary:
 	if not pairs.is_empty():
 		var last: Variant = pairs[-1]
 		if not last is Dictionary or not last.get("a") is Dictionary or not last.get("b") is Dictionary: return {}
-		if checkpoint.get("a_recording_hash") != last.a.get("recording_hash") or checkpoint.get("b_recording_hash") != last.b.get("recording_hash"): return {}
+		var hashes: Variant = checkpoint.get("turn_hashes")
+		if hashes is Array:
+			# Open turns: the checkpoint names every turn of the stage in order.
+			var held: Array = OpenTurns.pair_turns(last).map(func(turn: Variant) -> Variant: return turn.get("recording_hash") if turn is Dictionary else null)
+			if held != hashes: return {}
+		elif checkpoint.get("a_recording_hash") != last.a.get("recording_hash") or checkpoint.get("b_recording_hash") != last.b.get("recording_hash"): return {}
 	return {"pairs": pairs.size(), "checkpoint": checkpoint.duplicate(true), "a_verified": true}
 
 

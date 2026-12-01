@@ -2533,6 +2533,12 @@ func _fast_forward_wait() -> bool:
 	if memory_wait.skipping and mode == "play":
 		var reached: Dictionary = _wait().skip_tick(sim, _turn_sounds, advance_input)
 		if not reached.is_empty(): _update_hud(reached)
+		elif running and bool(sim.get("finished")):
+			# Open turns: the stage completed before the memory's last tick, inside the silent steps: the turn ends from there.
+			var done: Dictionary = sim.snapshot()
+			_update_hud(done)
+			if done.get("drowned", {}).is_empty(): _finish()
+			else: _begin_drown_beat()
 		return true
 	var holding: bool = mode == "play" and memory_wait.waiting() and controls.fast_forward_held()
 	controls.dim_stick(holding or _standing_still())

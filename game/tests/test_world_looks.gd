@@ -13,8 +13,8 @@ extends "res://tests/test_world_fingerprint.gd"
 ## - Each stage grounds its pieces and props (kit/contact_shadows.gd): every
 ##   floor is a ground, what stands still on it is baked into it, and what
 ##   moves draws in one MultiMesh.
-## - Driven through its fixture scenarios, Turn of the Tide @3 (not pinned by
-##   the world fingerprint) changes no cached look in place.
+## - Driven through its recorded turns, Turn of the Tide @3 changes no cached
+##   look in place.
 
 ## The most meshes a chapter stage draws, shown and folded (each visible
 ## mesh surface and overlay; a label or a multimesh is one). Turn of the
@@ -41,16 +41,6 @@ func _run() -> void:
 	_check(Primitives.changed_shared_looks().is_empty(), key + ": its scenarios change no cached look in place: %s" % [Primitives.changed_shared_looks()])
 	print("WORLD LOOKS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
-
-## Turn of the Tide @3 has no replay golden chain of its own: its stage fixtures (each stage's first two turns).
-func _native_chain(key: String) -> Dictionary:
-	var spec := super._native_chain(key)
-	if not spec.is_empty() or key != "turn-of-the-tide@3": return spec
-	var stages: Array = []
-	for stage_id: String in ["set-the-tide", "slack-water"]:
-		var prefix := "journey/turn-of-the-tide-v3-" + stage_id
-		stages.append([prefix + "-a.json", prefix + "-b.json", prefix + "-checkpoint.json"])
-	return {"stages": stages}
 
 ## Shows a stage as a chapter screen does, lets it settle (a world places its
 ## bubbles, then folds, in its first frames) and counts what it draws.

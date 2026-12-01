@@ -277,7 +277,7 @@ func _first_view(entry: Dictionary) -> Dictionary:
 	_mount(viewport, world, false)
 	world.load_level(Registry.definition(KEY))
 	_history(world, entry.stage, entry.checkpoint)
-	world.present(entry.a_start.duplicate(true), true)
+	world.present(entry.turns[0].start.duplicate(true), true)
 	_frames(world, 30)
 	var result := {"print": _fingerprint(world, KEY, false, "prewarm"), "batches": StaticBatch._kept_batches.size(), "geometry": DefinitionGeometry._kept.size()}
 	viewport.free()

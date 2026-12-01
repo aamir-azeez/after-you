@@ -53,7 +53,7 @@ func _fixture(path: String) -> Dictionary:
 
 ## The first stage's three open turns, then the next stage's first turn.
 func _contributions(chapter: String) -> Array[Dictionary]:
-	var names := {"first-steps@2": ["first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow"], "relay-isles@3": ["relay-isles-v3-relay", "relay-isles-v3-garden"], "sleeping-lighthouse@3": ["sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece"]}[chapter]
+	var names: Array = {"first-steps@2": ["first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow"], "relay-isles@3": ["relay-isles-v3-relay", "relay-isles-v3-garden"], "sleeping-lighthouse@3": ["sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece"]}[chapter]
 	var folder:="res://tests/fixtures/journey/"
 	return [_fixture(folder+names[0]+"-a.json"),_fixture(folder+names[0]+"-b.json"),_fixture(folder+names[0]+"-c.json"),_fixture(folder+names[1]+"-a.json")]
 
@@ -126,7 +126,7 @@ func _chapter(chapter: String) -> void:
 		_check(journal.read_only and journal.last_error == PlayerCopy.LIGHTHOUSE_JOURNEY_D2BF9FC4AD99,chapter+": unknown/nondefault backup settings still hold the whole journal")
 		_check(_bytes(path)==before,chapter+": rejected backup and valid primary are both retained unchanged")
 	var tampered:=primary.duplicate(true)
-	tampered.relay.pairs[0].a.recording_hash="f".repeat(64)
+	tampered.relay.pairs[0].b.recording_hash="f".repeat(64)
 	_write(path,tampered)
 	_write(path+".backup",backup)
 	before=_bytes(path)

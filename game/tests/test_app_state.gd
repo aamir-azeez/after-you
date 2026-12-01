@@ -343,8 +343,8 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.journey_flow.show_journey()
 	# The chooser card names the chapter once and its play button opens it solo;
 	# its visible Full Journey line stays gold while the chapter is locked.
-	var locked: Button = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE_V2)
-	var lighthouse_card: Node = app.journey_flow.picker.row_for(Main.ChapterRegistry.LIGHTHOUSE_V2)
+	var locked: Button = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE)
+	var lighthouse_card: Node = app.journey_flow.picker.row_for(Main.ChapterRegistry.LIGHTHOUSE)
 	var marker: Label = lighthouse_card.find_child("Caption",true,false) if lighthouse_card != null else null
 	_check(locked != null and _find_label(lighthouse_card,"Sleeping Lighthouse") != null and marker != null and marker.text.begins_with("Full Journey") and lighthouse_card.get_meta("full_journey_locked",false) and marker.is_visible_in_tree(),"Unowned Lighthouse is marked as Full Journey in the actual chooser")
 	locked.pressed.emit()
@@ -371,8 +371,8 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.store_flow._buy_full_journey(yearly)
 	_check(probe.buys.size() == 2,"Already entitled users are never sent to another purchase")
 	app.journey_flow.show_journey()
-	locked = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE_V2)
-	lighthouse_card = app.journey_flow.picker.row_for(Main.ChapterRegistry.LIGHTHOUSE_V2)
+	locked = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE)
+	lighthouse_card = app.journey_flow.picker.row_for(Main.ChapterRegistry.LIGHTHOUSE)
 	marker = lighthouse_card.find_child("Caption",true,false) if lighthouse_card != null else null
 	_check(lighthouse_card != null and locked != null and marker != null and not lighthouse_card.get_meta("full_journey_locked",true) and marker.get_theme_color("font_color") != ChapterArt.GOLD,"Owned Lighthouse has no locked marker")
 	probe.active = false

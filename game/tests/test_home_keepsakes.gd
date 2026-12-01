@@ -8,10 +8,12 @@ const Collection = preload("res://services/shared_replay_collection.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Index = preload("res://content/chapters/index.gd")
 const SevenCatalog = preload("res://core/journey/stage_catalog.gd")
 const Server = preload("res://tests/open_turns_server.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const Golden = preload("res://tests/golden_support.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
 const HIGH_AND_LOW := "high-and-low@2"
 const WISHING_WELL := "the-wishing-well@2"
@@ -302,7 +304,7 @@ func _journey_awards() -> void:
 		_check(_accept_stage(well, well_ledger, WISHING_WELL, stage.id, place) and not _mark(well_ledger, place, "friend"), "An accepted well stage earns its solo keepsake only with its closing turn: " + stage.id)
 	well_ledger.deactivate()
 	var well_last: Dictionary = well_level.stages[1]
-	var well_room := {"family":"chapter","room_id":GOOD,"host_id":HOST,"guest_id":GUEST,"chapter_key":WISHING_WELL,"title":well_level.title}
+	var well_room := {"family":"chapter","room_id":GOOD,"host_id":HOST,"guest_id":GUEST,"chapter_key":WISHING_WELL,"title":RoomChapterTitle.title(WISHING_WELL)}
 	var well_pair := _pair(WISHING_WELL, well_last.id, 1)
 	_check(Collection.verify_entry({"schema_version":1,"room":well_room,"pair":well_pair},HOST), "A shared well pair verifies natively under rules 9 for its Together keepsake")
 	for chapter: String in [CONSERVATORY, LONG_WAY_HOME]:
@@ -324,7 +326,7 @@ func _journey_awards() -> void:
 		var generation: int = ledger._storage.data.generation
 		_check(journey.fork_from_stage(0) and ledger._storage.data.generation == generation, "Revisiting a later chapter preserves its earned objects")
 		ledger.deactivate()
-		var room := {"family":"chapter","room_id":GOOD,"host_id":HOST,"guest_id":GUEST,"chapter_key":chapter,"title":definition.title}
+		var room := {"family":"chapter","room_id":GOOD,"host_id":HOST,"guest_id":GUEST,"chapter_key":chapter,"title":RoomChapterTitle.title(chapter)}
 		var last: Dictionary = definition.stages[1]
 		var pair := _pair(chapter,last.id,1)
 		var entry := {"schema_version":1,"room":room,"pair":pair}
@@ -423,7 +425,12 @@ func _late_receipt_cache() -> void:
 	store.fail = true
 	_check(await host.room.commit(turns[-1]) and host.room.pending().is_empty(), "Cosmetic failure never rolls back the accepted closing turn")
 	_check(failed_ledger.earned_descriptors().is_empty() and int(host.room.snapshot().get("stage_index", -1)) == 1, "The room moves on and the failed ledger claims nothing")
-	_check(not replays.memories("chapter:" + room_id).is_empty(), "The accepted proof is preserved in the participant replay cache")
+	# The coordinator hands a receipt that outlived its branch to the cache (relay_room_coordinator.gd _accept_receipt); here the same evidence goes in directly, from the stage's own fixtures.
+	var closed := Golden.fixture(Golden.fixture_prefixes(Registry.RELAY).stages + "relay-checkpoint.json")
+	var evidence := {"owner": HOST, "epoch": identity_epoch, "origin": host.room.snapshot().duplicate(true),
+		"receipt": {"operation": "turns", "room_id": room_id, "pair_id": "p0-0", "branch": 0, "stage_index": 0, "recording_hash": turns[-1].recording_hash, "checkpoint_hash": closed.checkpoint_hash},
+		"pair": {"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a": turns[0], "b": turns[-1], "checkpoint": closed}}
+	_check(replays.cache_accepted_receipt(evidence) and not replays.memories("chapter:" + room_id).is_empty(), "The accepted proof is preserved in the participant replay cache")
 	failed_ledger.deactivate()
 	Keepsakes._unclaimed.clear()
 	var reopened := Collection.new(null, _identity, replay_store)

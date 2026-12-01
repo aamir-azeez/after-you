@@ -96,9 +96,10 @@ func _test_relay_socket_readiness() -> void:
 	_check(Registry.reset_simulation(simulation, Registry.RELAY, level, "relay", initial, {}, "a"), "Relay starts from its existing exact checkpoint")
 	var state: Dictionary = simulation.snapshot()
 	var before := Canonical.digest(state)
+	await world.show_stage(level.stages[0])
 	world.present(state, true)
-	_check(world.garden_state == "ready" and not world.goal_pieces.garden.bell.get_meta("lit") and not state.bridges["relay-east"],
-		"Relay's ungated socket is ready even when its separate approach bridge is closed")
+	_check(world.garden == null and world.garden_state == "closed" and not state.bridges["relay-east"],
+		"Relay plants no garden, its approach bridge shut")
 	_check(not state.has("gate_open") and not state.has("lift_ready") and Canonical.digest(state) == before,
 		"Relay readiness does not invent or add legacy gate and lift fields")
 	var first := _turns("relay-isles-v3-relay")
@@ -106,20 +107,18 @@ func _test_relay_socket_readiness() -> void:
 	_check(first_complete.valid, "Existing first Relay turns still verify")
 	if first_complete.valid:
 		world.present(first_complete.snapshot, true)
-		_check(world.garden_state == "ready" and not world.bloomed and _flowers_at(world, 0.001),
-			"Completing the relay socket does not falsely bloom the final garden")
+		_check(world.garden == null and world.garden_state == "closed" and not world.bloomed,
+			"Completing the relay stage does not falsely bloom the final garden")
+	var middle := _fixture("journey/relay-isles-v3-relay-checkpoint")
 	var last := _turns("relay-isles-v3-garden")
-	var final_complete: Dictionary = engine.verify_recording(level, last[2], _fixture("journey/relay-isles-v3-relay-checkpoint"), last[1], [last[0]])
+	await world.show_stage(level.stages[1])
+	var final_complete: Dictionary = engine.verify_recording(level, last[2], middle, last[1], [last[0]])
 	_check(final_complete.valid, "Existing final Relay turns still verify")
 	if final_complete.valid:
 		var final_before := Canonical.digest(final_complete.snapshot)
 		world.present(final_complete.snapshot, true)
-		_check(world.garden_state == "completed" and world.goal_pieces.garden.bell.get_meta("lit") and _flowers_at(world, 1.0) and Canonical.digest(final_complete.snapshot) == final_before,
-			"Only the actual final Relay completion blooms the garden, without changing its proof")
-	world.load_level(level)
-	world.present(state, true)
-	_check(world.garden_petals.size() == 4 and world.garden_state == "ready" and _flowers_at(world, 0.001),
-		"Reopening Relay replaces the old completed cue and keeps one clean ready planter")
+		_check(world.garden == null and world.garden_state == "closed" and not world.bloomed and Canonical.digest(final_complete.snapshot) == final_before,
+			"Even the Relay's final completion plants and blooms no garden, and leaves its proof unchanged")
 	world.queue_free()
 	await process_frame
 

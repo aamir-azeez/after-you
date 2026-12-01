@@ -175,11 +175,14 @@ func _chapter_scene(chapter: String, first_stage: String, next_recording: String
 	app.settings = _settings()
 	viewport.add_child(app)
 	app.set_physics_process(false)
-	app.set_process(false)
 	app.world.set_process(false)
 	await _settle()
 	app.backgrounded = false
-	_check(app.mode == "ready" and app.journey.pairs().size() == 1, "The actual scene opens at the retained checkpoint: " + chapter)
+	# The chapter prepares itself over frames; stop them once it is ready.
+	var deadline := Time.get_ticks_msec() + 30000
+	while app.mode == "loading" and Time.get_ticks_msec() < deadline: await process_frame
+	app.set_process(false)
+	_check(app.mode == "ready" and app.journey.pairs().size() == 1, "The actual scene opens at the retained checkpoint: %s (%s, %d pairs)" % [chapter, app.mode, app.journey.pairs().size()])
 	if app.mode == "ready":
 		var simulation: Script = Registry.simulation_script(chapter)
 		var inputs: Array = simulation.expand_recording_inputs(_fixture("journey/" + next_recording + ".json"))
@@ -199,15 +202,19 @@ func _exercise_scene(app: Node3D, path: String, inputs: Array, chapter: String) 
 	_check(_accepted_bytes(app.journey) == accepted_bytes, "Pause cannot alter accepted pairs or checkpoint bytes: " + chapter)
 	var saved_before_resume := _save_bytes(path)
 	if not _press_action(app.controls.overlay, "resume", chapter): return
-	_check(app.mode == "play" and app.running and app.sim.tick == live_tick and Canonical.same(app.sim.export_recording(), live_record), "Resume retains the exact tick and recorded inputs: " + chapter)
+	_check(app.mode in ["play", "watch"] and app.running and app.sim.tick == live_tick and Canonical.same(app.sim.export_recording(), live_record), "Resume retains the exact tick and recorded inputs: " + chapter)
 	_check(_save_bytes(path) == saved_before_resume, "Resume rewrites no primary, backup or temporary save bytes: " + chapter)
 	app.controls.pause_button.pressed.emit()
 	var saved_before_retry := _save_bytes(path)
 	var draft_before_retry: Dictionary = app.journey.draft()
 	if not _press_action(app.controls.overlay, "retry", chapter): return
-	_check(app.mode == "play" and app.running and app.sim.tick == 0, "Retry starts this current turn again from tick zero: " + chapter)
+	_check(app.mode in ["play", "watch"] and app.running and app.sim.tick == 0, "Retry starts this current turn again from tick zero: " + chapter)
 	_check(_accepted_bytes(app.journey) == accepted_bytes, "Retry preserves accepted recordings and the current checkpoint bytes: " + chapter)
 	_check(_save_bytes(path) == saved_before_retry and Canonical.same(app.journey.draft(), draft_before_retry), "Starting Retry keeps the last durable draft until new input is saved: " + chapter)
+	# The friend's turn plays back first; the seven new ticks are this turn's own.
+	for _tick in range(100000):
+		if app.mode != "watch": break
+		app.advance_input({})
 	for index in range(7): app.advance_input(inputs[index])
 	app.controls.pause_button.pressed.emit()
 	_check(app.mode == "paused" and int(app.journey.draft().get("duration_ticks", -1)) == 7, "The new rehearsal saves only its seven new ticks, not the old twenty: " + chapter)

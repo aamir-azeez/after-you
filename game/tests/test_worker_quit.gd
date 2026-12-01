@@ -47,9 +47,6 @@ func _run() -> void:
 	root.remove_child(left)
 	left.free()
 	_check(Reaper.holds(left_thread), "A screen leaving mid-setup hands its running worker to the reaper")
-	# Another such screen stays in the tree and leaves during the real quit.
-	var app := await _screen_setting_up("stays")
-	var held: Thread = app._prefetch_thread
 	# Solo replays on Main with its verifier waiting for more sources.
 	var main := Main.new()
 	main.saves = Storage.new(directory + "/save.json")
@@ -78,6 +75,10 @@ func _run() -> void:
 		OS.delay_msec(2500)
 		return copy)
 	_check(Reaper.pending_count() == pending + 1, "A cloud save worker belongs to the reaper from its start")
+	# Another such screen stays in the tree and leaves during the real quit. It
+	# starts last, so its setup is still running when the checks above are done.
+	var app := await _screen_setting_up("stays")
+	var held: Thread = app._prefetch_thread
 	await process_frame
 	_check(held.is_alive(), "A next-turn setup is still running at quit")
 	print("WORKER QUIT: %d checks, %d failures" % [checks, failures])

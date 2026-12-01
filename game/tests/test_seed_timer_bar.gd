@@ -127,6 +127,9 @@ func _check_chapter(key: String) -> void:
 	screen.settings = SETTINGS.duplicate()
 	root.add_child(screen)
 	screen.set_physics_process(false)
+	# A chapter that loads its proofs first (the Lighthouse) opens on its ready card a few frames later.
+	var deadline := Time.get_ticks_msec() + 30000
+	while screen.mode == "loading" and Time.get_ticks_msec() < deadline: await process_frame
 	screen.set_process(false)
 	await process_frame
 	screen.world.set_process(false)

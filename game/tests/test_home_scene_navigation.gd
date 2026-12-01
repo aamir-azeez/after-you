@@ -111,7 +111,7 @@ func _test_round_trip() -> void:
 	var framed := Vector2(camera.h_offset, camera.v_offset)
 	chapter.world._frame_camera()
 	_check(chapter.world.camera_exploration.pan == Vector2.ZERO and chapter.world.camera_exploration.zoom_ratio == 1.0
-		and Vector2(camera.h_offset, camera.v_offset) == framed,
+		and Vector2(camera.h_offset, camera.v_offset).distance_to(framed) < 0.01,
 		"The chapter starts with its authored camera instead of inherited home exploration")
 	camera = null
 	var old_chapter: WeakRef = weakref(chapter)

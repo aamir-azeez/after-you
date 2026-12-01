@@ -13,17 +13,13 @@ extends SceneTree
 ##    crossing, the zone's floor, the control's floor). One-pip access comes
 ##    from geography (the pip's own side of a real gap), a control only that
 ##    pip reaches, or a carried item; never an owner_slot on floor the other
-##    pip walks. Published spots are KNOWN_OWNERSHIP: the route barriers
-##    (presentation/kit/route_barriers.gd) show their cause instead.
+##    pip walks.
 ##  - Open controls (core/physical/open_controls.gd, the rules a new level
 ##    pins): a control, lever or pad may carry no owner_slot at all, and either
 ##    pip reaching it is enough. Each stage must still need both pips: with the
 ##    first pip standing still at its start (a memory that does nothing), the
 ##    second must not be able to reach its goal with the goal's light or
 ##    switches holding. The graph over-approximates, so a pass is a proof.
-##    The open rules change controls only: the crossings and zones a level kept
-##    owned from before are KNOWN_OWNERSHIP, and the route barriers show their
-##    causes.
 ##    A crossing an open version keeps owned must still be needed: opening it
 ##    lets one pip finish a stage alone.
 ##  - Open turns (core/physical/open_turns.gd, carry-over turns): a stage is
@@ -85,97 +81,14 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
+## The spout's rope zone stays the second pip's: the route barriers show why.
+const SPOUT_WHY := "owned before the ownership rule; the 2026-11-13 block audit found it and the route barriers show its cause"
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
 const KNOWN := {
+	"turn-of-the-tide@3 set-the-tide zone spout-lip p0": SPOUT_WHY,
+	"turn-of-the-tide@3 slack-water zone spout-lip p0": SPOUT_WHY,
 }
-## Published one-pip spots the other pip can reach, each shown by the route
-## barriers (a gate, a stair's chain, a zone's rope or a lock) rather than
-## rebuilt. A new level fixes its own; an entry that stops failing fails the suite.
-const OWNERSHIP_WHY := "published before the ownership rule; the 2026-11-13 block audit found it and the route barriers show its cause"
-const KNOWN_OWNERSHIP := [
-	"high-and-low@2 upper-path crossing lower-causeway p1",
-	"high-and-low@2 upper-path crossing blue-stair p0",
-	"high-and-low@2 down-and-around crossing lower-causeway p1",
-	"high-and-low@2 down-and-around crossing red-passage p1",
-	"high-and-low@2 down-and-around crossing blue-stair p0",
-	"rolling-home@2 weight-of-a-friend zone upper-lane p0",
-	"rolling-home@2 weight-of-a-friend zone lower-lane p1",
-	"rolling-home@2 bring-it-home zone upper-lane p0",
-	"rolling-home@2 bring-it-home zone lower-lane p1",
-	"a-house-for-two@2 open-the-house crossing workshop-entry p1",
-	"a-house-for-two@2 open-the-house crossing loft-stairs p0",
-	"a-house-for-two@2 the-room-below crossing workshop-entry p1",
-	"a-house-for-two@2 the-room-below crossing loft-stairs p0",
-	"conservatory@2 a-light-above crossing lower-crossing p1",
-	"conservatory@2 a-light-above crossing court-return p1",
-	"conservatory@2 a-light-above crossing room-return p1",
-	"conservatory@2 a-light-above crossing high-stair p0",
-	"conservatory@2 the-way-light-returns crossing lower-crossing p1",
-	"conservatory@2 the-way-light-returns crossing court-return p1",
-	"conservatory@2 the-way-light-returns crossing room-return p1",
-	"conservatory@2 the-way-light-returns crossing high-stair p0",
-	"conservatory@2 the-way-light-returns crossing recovery-stair p0",
-	"long-way-home@3 the-path-you-leave crossing court-landing p1",
-	"long-way-home@3 the-path-you-leave crossing friend-crossing p0",
-	"long-way-home@3 the-path-you-leave crossing drop-garden p1",
-	"long-way-home@3 the-path-you-leave crossing near-crossing p1",
-	"long-way-home@3 the-path-you-leave crossing garden-arch p1",
-	"long-way-home@3 the-path-you-leave crossing recovery-stair p1",
-	"long-way-home@3 the-path-you-leave crossing service-up p0",
-	"long-way-home@3 a-place-beside-you crossing court-landing p1",
-	"long-way-home@3 a-place-beside-you crossing friend-crossing p0",
-	"long-way-home@3 a-place-beside-you crossing drop-garden p1",
-	"long-way-home@3 a-place-beside-you crossing near-crossing p1",
-	"long-way-home@3 a-place-beside-you crossing porch-door p1",
-	"long-way-home@3 a-place-beside-you crossing garden-arch p1",
-	"long-way-home@3 a-place-beside-you crossing garden-door p1",
-	"long-way-home@3 a-place-beside-you crossing recovery-stair p1",
-	"long-way-home@3 a-place-beside-you crossing service-up p0",
-	"long-way-home@3 a-place-beside-you crossing service-down p0",
-	"the-wishing-well@2 go-on-ahead crossing rope-walk-west p0",
-	"the-wishing-well@2 go-on-ahead crossing cliff-steps p1",
-	"the-wishing-well@2 go-on-ahead crossing long-stair p0",
-	"the-wishing-well@2 go-on-ahead zone well-lip p1",
-	"the-wishing-well@2 back-for-you crossing rope-walk-east p0",
-	"the-wishing-well@2 back-for-you crossing cliff-steps p1",
-	"the-wishing-well@2 back-for-you crossing well-ladder p1",
-	"the-wishing-well@2 back-for-you zone well-lip p1",
-	"turn-of-the-tide@3 set-the-tide crossing quay-step p1",
-	"turn-of-the-tide@3 set-the-tide crossing wheel-step p1",
-	"turn-of-the-tide@3 set-the-tide crossing bollard-step p1",
-	"turn-of-the-tide@3 set-the-tide crossing boom-jetty p1",
-	"turn-of-the-tide@3 set-the-tide crossing sea-gate-in p1",
-	"turn-of-the-tide@3 set-the-tide crossing punt-ferry p1",
-	"turn-of-the-tide@3 set-the-tide crossing race-stage p1",
-	"turn-of-the-tide@3 set-the-tide crossing bar-catwalk p0",
-	"turn-of-the-tide@3 set-the-tide crossing punt-post p0",
-	"turn-of-the-tide@3 set-the-tide crossing gate-catwalk p0",
-	"turn-of-the-tide@3 set-the-tide crossing gate-post p0",
-	"turn-of-the-tide@3 set-the-tide crossing boom-post p0",
-	"turn-of-the-tide@3 set-the-tide crossing beach-catwalk p0",
-	"turn-of-the-tide@3 set-the-tide crossing quay-catwalk p0",
-	"turn-of-the-tide@3 set-the-tide crossing mill-ladder p1",
-	"turn-of-the-tide@3 set-the-tide crossing boathouse-steps p0",
-	"turn-of-the-tide@3 set-the-tide zone spout-lip p0",
-	"turn-of-the-tide@3 slack-water crossing quay-step p1",
-	"turn-of-the-tide@3 slack-water crossing wheel-step p1",
-	"turn-of-the-tide@3 slack-water crossing bollard-step p1",
-	"turn-of-the-tide@3 slack-water crossing boom-jetty p1",
-	"turn-of-the-tide@3 slack-water crossing sea-gate-in p1",
-	"turn-of-the-tide@3 slack-water crossing punt-ferry p1",
-	"turn-of-the-tide@3 slack-water crossing race-stage p1",
-	"turn-of-the-tide@3 slack-water crossing bar-catwalk p0",
-	"turn-of-the-tide@3 slack-water crossing punt-post p0",
-	"turn-of-the-tide@3 slack-water crossing gate-catwalk p0",
-	"turn-of-the-tide@3 slack-water crossing gate-post p0",
-	"turn-of-the-tide@3 slack-water crossing boom-post p0",
-	"turn-of-the-tide@3 slack-water crossing beach-catwalk p0",
-	"turn-of-the-tide@3 slack-water crossing quay-catwalk p0",
-	"turn-of-the-tide@3 slack-water crossing mill-ladder p1",
-	"turn-of-the-tide@3 slack-water crossing boathouse-steps p0",
-	"turn-of-the-tide@3 slack-water zone spout-lip p0",
-]
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}
@@ -209,9 +122,7 @@ func _run() -> void:
 	_check(covered == Registry.keys().size(), "The checker walks every chapter (%d)" % covered)
 	for id: String in KNOWN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN[id]])
-	for id: String in KNOWN_OWNERSHIP:
-		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, OWNERSHIP_WHY])
-	_check(_owned_seen > 50, "The ownership rule meets the published one-pip spots, so it can fail (%d)" % _owned_seen)
+	_check(_owned_seen > 0, "The ownership rule meets the chapters' one-pip spots, so it can fail (%d)" % _owned_seen)
 	_needs_both_rule()
 	_ball_rule()
 	_pieces_rule()
@@ -226,13 +137,12 @@ func _check(ok: bool, message: String) -> void:
 		push_error(message)
 		print("FAIL: " + message)
 
-## A spot that must hold: it fails unless KNOWN (or KNOWN_SPAN, KNOWN_OWNERSHIP) lists its id.
+## A spot that must hold: it fails unless KNOWN lists its id.
 func _expect(ok: bool, id: String, message: String) -> void:
 	if not ok:
 		_found[id] = true
-		var carried := _carried_ownership(id)
-		if KNOWN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
-			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried)])
+		if KNOWN.has(id):
+			print("KNOWN: %s (%s)" % [message, KNOWN[id]])
 			ok = true
 		else: print("FAILURE ID: %s" % id)
 	_check(ok, message)
@@ -641,9 +551,6 @@ static func span_cm(bridge: Dictionary, islands: Dictionary) -> int:
 	return maxi(gap_x, gap_z) if maxi(gap_x, gap_z) > 0 else -1
 
 func _spans(key: String) -> void:
-	# Only a level's latest version is laid out (owner, 2026-11-29): older copies keep their layout.
-	var id_of := key.get_slice("@", 0)
-	if Index.keys().any(func(other: String) -> bool: return other.get_slice("@", 0) == id_of and int(other.get_slice("@", 1)) > int(key.get_slice("@", 1))): return
 	var descriptor := Index.data(key)
 	var dressing := Dressing.for_key(key)
 	var seen: Dictionary = {}

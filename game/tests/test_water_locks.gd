@@ -25,7 +25,7 @@ const Simulation = preload("res://core/journey/simulation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const KEY := "turn-of-the-tide@3"
 ## Pieces per Turn of the Tide stage: {kind: count}.
-const TIDE_PIECES := {"set-the-tide": {"door": 14, "wall": 4}, "slack-water": {"door": 12, "wall": 10}}
+const TIDE_PIECES := {"set-the-tide": {"door": 18, "wall": 4}, "slack-water": {"door": 16, "wall": 10}}
 var checks := 0
 var failures := 0
 
@@ -474,13 +474,11 @@ func _sealed_pits(world: Node3D, locks: WaterLocks, sim: Simulation, stage: Dict
 ## whose gate opens it only over dry water: they stand in the open channel, its
 ## water all round them. The posts and the gate and bar catwalks have gates
 ## that tie them to no tide value, so Slack Water can hold them open at high
-## tide over their
-## terrace-high decks, and the race stage can be kept (entered at low tide) and
-## walked at high: those are walled dry like any crossing.
+## tide over their terrace-high decks: those are walled dry like any crossing.
 func _in_open_water(world: Node3D, stage: Dictionary) -> void:
 	var walled_stubs: Array = world.waters.walled.filter(func(id: String) -> bool: return world._is_stub(world._route(id)))
 	walled_stubs.sort()
-	var expected: Array = ["bar-catwalk", "boom-post", "gate-catwalk", "gate-post", "punt-post", "race-stage"] if str(stage.id) == "slack-water" else []
+	var expected: Array = ["bar-catwalk", "boom-post", "gate-catwalk", "gate-post", "punt-post"] if str(stage.id) == "slack-water" else []
 	_check(walled_stubs == expected, "Only the stubs open under their water are walled: %s %s" % [stage.id, walled_stubs])
 	for route: Dictionary in world.chapter_definition.bridges:
 		var id := str(route.id)

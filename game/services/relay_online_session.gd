@@ -1211,13 +1211,10 @@ func _photo_hint_target(receipt: Dictionary, room: Dictionary) -> Dictionary:
 	var index := int(receipt.stage_index)
 	if not RoomStages.within(index, level): return {}
 	var role: String = str(receipt.turn_id).right(1)
-	if not Typed.equal(receipt.turn_id, "t%d-%d-%s" % [int(receipt.branch), index, role]) or not Typed.equal(receipt.stage_id, level.stages[index].id) or not Typed.equal(receipt.pair_id, ("p%d-%d" % [int(receipt.branch), index] if role == "b" else null)):
+	if not Typed.equal(receipt.turn_id, "t%d-%d-%s" % [int(receipt.branch), index, role]) or not Typed.equal(receipt.stage_id, level.stages[index].id) or not (receipt.pair_id == null or Typed.equal(receipt.pair_id, "p%d-%d" % [int(receipt.branch), index])):
 		return {}
-	var first: Variant = room.get("host_id") if level.stages[index].first_player_slot == "p0" else room.get("guest_id")
-	var second: Variant = room.get("guest_id") if level.stages[index].first_player_slot == "p0" else room.get("host_id")
-	if _owner != (first if role == "a" else second):
-		return {}
-	return {"room_id": receipt.room_id, "turn_id": receipt.turn_id, "recording_hash": receipt.recording_hash, "owner_player_id": _owner, "branch": receipt.branch, "stage_index": index, "stage_id": receipt.stage_id, "role": role, "gameplay_key": receipt.idempotency_key}
+	# The receipt is this phone's own accepted turn, so the owner played it.
+	return {"room_id": receipt.room_id, "turn_id": receipt.turn_id, "recording_hash": receipt.recording_hash, "owner_player_id": _owner, "branch": receipt.branch, "stage_index": index, "stage_id": receipt.stage_id, "role": "a" if role == "a" else "b", "gameplay_key": receipt.idempotency_key}
 
 func _photo_hint_error() -> bool:
 	last_error = PlayerCopy.RELAY_ONLINE_SESSION_E8DD10D9AA25

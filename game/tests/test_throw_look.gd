@@ -127,4 +127,4 @@ func _every_mark_has_its_icon() -> void:
 				var to: Vector3 = world.terrain.to_global(spot.to) - at
 				_check(Vector2(heading.x, heading.z).normalized().dot(Vector2(to.x, to.z).normalized()) > 0.99 and absf(heading.y) < 0.001, "The icon points where the throw lands: " + where)
 		world.free()
-	_check(marks >= 6, "Every throwing chapter's marks are checked: %d" % marks)
+	_check(marks >= 5, "Every throwing chapter's marks are checked: %d" % marks)

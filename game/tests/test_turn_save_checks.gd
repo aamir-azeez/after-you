@@ -155,7 +155,7 @@ func _visible_wait() -> void:
 	app.set_physics_process(false)
 	await process_frame
 	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + "relay-a")): app.advance_input(input)
+	_play_turn(app, _fixture(RELAY_FILES + "relay-a"))
 	# As if the last replay-backed work here had taken a second.
 	app.journey._last_setup_usec = 1000000
 	app._finish()
@@ -175,7 +175,7 @@ func _visible_wait() -> void:
 	var ready_sim: RefCounted = app.sim
 	app._begin()
 	_check(app.mode == "play" and app.sim == ready_sim and app.journey.is_live_simulation(app.sim), "Start turn plays the simulation the ready card set up instead of setting it up again")
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + "relay-b")): app.advance_input(input)
+	_play_turn(app, _fixture(RELAY_FILES + "relay-b"))
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 	# A loaded machine may still show the short wait card here (its check or a
@@ -186,7 +186,7 @@ func _visible_wait() -> void:
 	_press(app.overlay, "Save turn")
 	await _until(app, "ready")
 	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + "relay-c")): app.advance_input(input)
+	_play_turn(app, _fixture(RELAY_FILES + "relay-c"))
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 	await _until(app, "review")
@@ -200,8 +200,10 @@ func _visible_wait() -> void:
 		var shown_sim: RefCounted = app.sim
 		if name == "garden-b": app.sim.step(RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + "garden-b"))[0])
 		app._begin()
-		_check(app.mode == "play" and app.sim.tick == 0 and app.journey.is_live_simulation(app.sim) and (app.sim == shown_sim) == (name != "garden-b"), "Start turn after the ready card: " + name)
-		for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + name)): app.advance_input(input)
+		# A first try first watches the friend's turn; the live turn waits at its hand-off meanwhile (_watch).
+		var live: Variant = app._watch.get("live") if app.mode == "watch" else app.sim
+		_check(app.mode in ["play", "watch"] and (app.mode == "watch" or app.sim.tick == 0) and app.journey.is_live_simulation(live) and (live == shown_sim) == (name != "garden-b"), "Start turn after the ready card: " + name)
+		_play_turn(app, _fixture(RELAY_FILES + name))
 		app._finish()
 		if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 		await _until(app, "review")
@@ -225,6 +227,11 @@ func _visible_wait() -> void:
 	reopened.set_process(false)
 	reopened.set_physics_process(false)
 	await process_frame
+	# The final scene is set up on a worker behind the wait card first.
+	await _until(reopened, "complete")
+	_check(reopened.mode == "turn_wait", "A reopened finished chapter sets its final scene up on a worker behind the wait card")
+	reopened.set_process(true)
+	await _until(reopened, "complete")
 	_check(reopened.mode == "complete" and Canonical.same(reopened.sim.snapshot(), shown), "The finished scene after Save turn equals the scene rebuilt from the saved chain")
 	viewport.queue_free()
 	await process_frame
@@ -258,7 +265,7 @@ func _prefetch_scene() -> void:
 	# Leave while the next turn is being set up.
 	for name: String in ["relay-b", "relay-c"]:
 		app._begin()
-		for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(RELAY_FILES + name)): app.advance_input(input)
+		_play_turn(app, _fixture(RELAY_FILES + name))
 		app._finish()
 		if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 		await _until(app, "review")
@@ -287,7 +294,7 @@ func _prefetch_scene() -> void:
 
 func _play_to_review(app: Node, recording: String) -> void:
 	app._begin()
-	for input: Dictionary in RelaySimulation.expand_recording_inputs(_fixture(recording)): app.advance_input(input)
+	_play_turn(app, _fixture(recording))
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 	await _until(app, "review")
@@ -329,6 +336,19 @@ func _shows(node: Node, text: String) -> bool:
 	return false
 
 ## Presses a shown, enabled button; a missing one is a failed check, not a script error.
+## Plays a turn's recorded inputs on the screen: a later turn first plays the
+## friend's turn back up to where its live pip takes over.
+func _play_turn(app: Node, recording: Dictionary) -> void:
+	var guard := 0
+	while app.mode == "watch" and guard < 6000:
+		app._physics_process(1.0 / 30.0)
+		guard += 1
+	var frames: Array = RelaySimulation.expand_recording_inputs(recording)
+	guard = 0
+	while app.mode == "play" and app.running and int(app.sim.tick) < frames.size() and guard < 6000:
+		guard += 1
+		app.advance_input(frames[int(app.sim.tick)])
+
 func _press(node: Node, text: String) -> void:
 	var button := _button(node, text)
 	_check(button != null, "'%s' is shown" % text)

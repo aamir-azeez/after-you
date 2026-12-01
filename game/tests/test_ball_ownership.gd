@@ -23,6 +23,29 @@ func _run() -> void:
 func _fixture(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/"+path))
 
+func _ownership_colors() -> void:
+	var world := World.new()
+	root.add_child(world)
+	world.load_level(HomeLayout.LEVEL)
+	var seen: Dictionary = {}
+	for status: String in ["held_a", "flying", "held_b"]:
+		var state := HomeLayout.opening()
+		state.seed.status = status
+		seen[status] = true
+		var before := JSON.stringify(state)
+		world.present(state,true)
+		var expected: Color = World.GOLD if status == "held_a" else World.TEAL if status == "held_b" else World.CREAM
+		var material := world.seed.material_override as StandardMaterial3D
+		# The body stays the icon's white seed, tinted only while held; emission and glow carry the colour.
+		var body: Color = SeedVisual.WHITE.lerp(expected, 0.4 if status in ["held_a", "held_b"] else 0.0)
+		var glow := world.seed.get_node_or_null("SeedGlow") as MeshInstance3D
+		var halo: Color = (glow.material_override as StandardMaterial3D).albedo_color if glow != null else Color.BLACK
+		_check(material.albedo_color == body and material.emission == expected and Color(halo, 1.0) == expected,"Seed tint follows its holder: "+status)
+		_check(JSON.stringify(state)==before,"Seed presentation leaves the snapshot unchanged")
+	_check(seen.has("held_a") and seen.has("flying") and seen.has("held_b"),"Color checks include source, free flight and actual catch")
+	world.queue_free()
+	await process_frame
+
 ## Rolling Home's closing turn of Bring it Home, replayed over the turns before it:
 ## the first state the ball shows for each controller (a pip, the other pip, nobody)
 ## and the state it ends fitted in, all from the exact verified route.

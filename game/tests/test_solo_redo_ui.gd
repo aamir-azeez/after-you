@@ -50,7 +50,7 @@ func _run() -> void:
 func _saved_turn() -> void:
 	var path := _seeded("saved")
 	var app := _open(Registry.RELAY, path)
-	_check(app.mode == "ready" and _panel(app) != null and _texts(app) == ["Record", OVER], "The chapter's first page has the panel with Record and Start over: " + str(_texts(app)))
+	_check(app.mode == "ready" and _panel(app) != null and _texts(app) == ["Record"], "The chapter's first page has the panel with Record alone, nothing yet to start over: " + str(_texts(app)))
 	_check(app.overlay.find_child("TurnNewsHeading", true, false) == null, "Nothing has happened yet, so no heading leads the panel")
 	await _play(app, _fixture("relay-a"))
 	_check(_texts(app).filter(func(text: String) -> bool: return text != "React") == ["Preview", "Try again", "Save turn"] and _home_corner(app), "The review card matches the room's, Retry above Save turn, Home at its top left: " + str(_texts(app)))
@@ -296,6 +296,10 @@ func _texts(app: Node) -> Array[String]:
 ## Plays a recording on the real screen up to its review.
 func _play(app: Node, recording: Dictionary) -> void:
 	app._begin()
+	# A turn after the first plays the friend's turn back before its own ticks.
+	for _tick in range(100000):
+		if app.mode != "watch": break
+		app.advance_input({})
 	for input: Dictionary in app._simulation.expand_recording_inputs(recording): app.advance_input(input)
 	app._finish()
 	if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)

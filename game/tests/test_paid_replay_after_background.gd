@@ -20,9 +20,15 @@ func _run() -> void:
 	var key := KEY
 	var stage: String = Registry.definition(key).stages[0].id
 	var prefix: String = Golden.fixture_prefixes(key).stages
-	# The stage's first turn and its closing turn; the pass between them stays in the checkpoint.
-	var pair := {"a": Golden.fixture(prefix + stage + "-a.json"), "b": Golden.fixture(prefix + stage + "-c.json"), "checkpoint": Golden.fixture(prefix + stage + "-checkpoint.json")}
-	_check(not pair.a.is_empty() and not pair.b.is_empty() and not pair.checkpoint.is_empty(), "The chapter's first stage has fixture turns")
+	# The stage's first turn and its closing turn, the pass between them kept as the journal keeps it.
+	var turns: Array = []
+	for letter: String in "abcdefgh":
+		var turn := Golden.fixture(prefix + stage + "-" + letter + ".json")
+		if turn.is_empty(): break
+		turns.append(turn)
+	var pair := {"a": turns[0], "b": turns[-1]}
+	if turns.size() > 2: pair["passes"] = turns.slice(1, turns.size() - 1)
+	_check(turns.size() >= 2, "The chapter's first stage has fixture turns")
 	_check(SoloReplayLaunch.write({"schema_version": 1, "chapter_key": key, "selected_stage_index": 0, "accepted_pairs": [pair], "visibility_key": "paid:away-test"}), "A replay hand-off is written")
 	var store := AccessTests.Store.new()
 	store._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}

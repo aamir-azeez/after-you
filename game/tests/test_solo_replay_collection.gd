@@ -186,7 +186,7 @@ func _persisted_trust(archive_path: String) -> void:
 	var bad_path := path + ".bad.json"
 	var bad_verified := path + ".bad-verified.json"
 	var level := Registry.definition(Registry.RELAY)
-	var bad_chain := ChapterChain.read(Registry.RELAY).pairs[0]
+	var bad_chain: Dictionary = ChapterChain.read(Registry.RELAY).pairs[0]
 	var tampered: Dictionary = bad_chain.b.duplicate(true)
 	tampered.final_state_hash = "0".repeat(64)
 	var envelope := Save.defaults()

@@ -5,6 +5,8 @@ extends SceneTree
 ## look and name; the see-through pip, its faint name and the timer mark.
 ## Real whole runs come from tests/whole_runs.gd (each a final checkpoint in
 ## the shared blob format). Synthetic ids only.
+const RecordingCodec = preload("res://core/v2/recording_codec.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Track = preload("res://services/race_ghost_track.gd")
 const WholeRuns = preload("res://tests/whole_runs.gd")
 const RaceGhost = preload("res://services/race_ghost.gd")
@@ -67,13 +69,17 @@ func _tracks(row: Dictionary) -> void:
 	var total := 0
 	var moved := false
 	for part: Dictionary in parts:
+		# The stage's turns share one timeline when they carry over: it counts once in the run's time (services/leaderboard_runs.gd).
+		var turns := OpenTurns.pair_turns(part.pair)
+		var lengths: Array = turns.map(func(turn: Dictionary) -> int: return int(turn.duration_ticks))
+		var carried: bool = turns.all(func(turn: Dictionary) -> bool: return turn.has(OpenTurns.HANDOFF_TICK))
+		for share: int in (OpenTurns.timeline_shares(lengths) if carried else lengths): total += share
 		for role: String in ["a", "b"]:
 			var track := Track.build(str(row.board), part.pair, role)
 			var where := "%s stage %d turn %s" % [row.board, int(part.pair.stage_index), role]
 			_check(not track.is_empty() and str(track.slot) == str(part.pair[role].player_slot), "%s has a track for its own player" % where)
 			if track.is_empty(): continue
 			_check(int(track.duration_ticks) == int(part.pair[role].duration_ticks), "%s is as long as the turn: %d of %d ticks" % [where, int(track.duration_ticks), int(part.pair[role].duration_ticks)])
-			total += int(track.duration_ticks)
 			if Track.point(track, 0) != Track.point(track, int(track.duration_ticks)): moved = true
 			_check(Track.point(track, -5) == Track.point(track, 0) and Track.point(track, 1 << 20) == Track.point(track, int(track.duration_ticks)), "%s holds its first and last points past either end" % where)
 	_check(moved, "%s's ghost walks" % row.board)
@@ -84,7 +90,11 @@ func _tracks(row: Dictionary) -> void:
 	# A turn this build plays differently from its recording (a replay check off) shows no ghost, never a wrong one.
 	for role: String in ["a", "b"]:
 		var off: Dictionary = first.duplicate(true)
-		off[role].replay_checks[-1].state_hash = "0".repeat(64)
+		var listed: Array = RecordingCodec.checks(off[role]).duplicate(true)
+		listed[0].state_hash = "0".repeat(16)
+		off[role].erase(RecordingCodec.PACKED_KEY)
+		off[role].actions = RecordingCodec.actions(first[role])
+		off[role].replay_checks = listed
 		_check(Track.build(str(row.board), off, role).is_empty(), "%s turn %s: a replay check that does not match gives no track" % [row.board, role])
 
 ## The service: the race found by its room, the replay fetched once and kept,

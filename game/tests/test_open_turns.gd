@@ -836,7 +836,6 @@ func _solo_dots(journal: RefCounted, turn: int, first: String) -> void:
 	screen.mode = "replay"
 	_check(screen._open_turns_view().is_empty(), "A Solo replay shows no turn dots")
 	screen.free()
-	_check(Journey.new("", null, Registry.RELAY).open_turns().is_empty(), "A chapter without open turns counts none in Solo")
 
 func _check(okay: bool, label: String) -> void:
 	checks += 1

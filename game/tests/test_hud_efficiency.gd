@@ -29,8 +29,7 @@ func _run() -> void:
 			var case := _chapter_case(key,role)
 			if not case.is_empty(): await _observe(case,controls,role=="a")
 	_check(reports.size()==4,"Both chapter roles of both chapters ran")
-	for label: String in ["journey_hint","journey_ready"]:
-		_check(coverage.has(label),"Observed native HUD branch: "+label)
+	_check(coverage.has("journey_hint"),"Observed native HUD branch: journey_hint")
 	var proof: Array = []
 	for report: Dictionary in reports:
 		proof.append({"id":report.id,"native_snapshots":report.native_snapshots,"input_sha256":report.input_sha256,
@@ -123,15 +122,14 @@ func _check_visible(case: Dictionary, state: Dictionary, controls: CanvasLayer) 
 	var duration := int(state.get("duration_ticks",600))
 	var expected_progress := clampf(snappedf(float(state.tick)/30.0,controls.turn_progress.step),controls.turn_progress.min_value,controls.turn_progress.max_value)
 	_check(controls.timer_label.text==SeedTimerBar.format_remaining(float(duration-int(state.tick))/30.0) and is_equal_approx(controls.turn_progress.value,expected_progress),case.id+" timer and progress follow every native tick with the existing bar precision")
-	_check(controls.finish_button.disabled==not bool(state.get("can_commit",false)) and controls.action_button.disabled==not bool(state.get("context_action",{}).get("enabled",false)),case.id+" action gates follow native state")
+	# Open turns: Finish also ends a turn that may pass or end early.
+	var can_finish := bool(state.get("can_commit",false)) or bool(state.get("can_pass",false)) or bool(state.get("can_end_early",false))
+	_check(controls.finish_button.disabled==not can_finish and controls.action_button.disabled==not bool(state.get("context_action",{}).get("enabled",false)),case.id+" action gates follow native state")
 	if case.key==CONSERVATORY:
-		if case.role=="a" and state.get("can_commit",false):
-			coverage["journey_ready"]=true
-			_check(controls.hint_label.text==PlayerCopy.MAIN_1AAC5BE95E22,"Ready Journey source keeps the Finish instruction")
-		else:
-			coverage["journey_hint"]=true
-			var expected := PlayerCopy.CONSERVATORY_ABOVE_HINT_A if case.role=="a" else PlayerCopy.CONSERVATORY_ABOVE_HINT_B
-			_check(controls.hint_label.text==expected,"Native Journey stage uses its published role hint")
+		# Open turns never say a turn is ready: the stage's role hint stays.
+		coverage["journey_hint"]=true
+		var expected := PlayerCopy.CONSERVATORY_ABOVE_HINT_A if case.role=="a" else PlayerCopy.CONSERVATORY_ABOVE_HINT_B
+		_check(controls.hint_label.text==expected,"Native Journey stage uses its published role hint")
 
 func _visible(controls: CanvasLayer) -> Dictionary:
 	var panel: PanelContainer = controls.objective_panel

@@ -704,7 +704,7 @@ func _tide() -> void:
 	checkpoint.next_stage_id = str(level.stages[1].id)
 	checkpoint.mechanisms.latched_bridges = ["sand-1", "slipway"]
 	var sim: RefCounted = Simulation.new()
-	sim.simulation_version = 9
+	sim.simulation_version = Registry.preferred_rules(TURN_OF_THE_TIDE)
 	sim._reset_trusted(level, str(level.stages[1].id), checkpoint, {}, "a")
 	var plain := _world(TURN_OF_THE_TIDE)
 	var folded := _world(TURN_OF_THE_TIDE)

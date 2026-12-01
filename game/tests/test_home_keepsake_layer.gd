@@ -119,7 +119,7 @@ func _cleared(level: String, solo: bool, friend: bool, into: Array[Dictionary] =
 		if item.family != level: continue
 		var earned := item.duplicate(true)
 		earned.solo = solo
-		earned.friend = friend and item.friend_available
+		earned.friend = friend
 		into.append(earned)
 	return into
 
@@ -128,7 +128,7 @@ func _everything() -> Array[Dictionary]:
 	for item: Dictionary in Catalog.all():
 		var earned := item.duplicate(true)
 		earned.solo = true
-		earned.friend = item.friend_available
+		earned.friend = true
 		all.append(earned)
 	return all
 

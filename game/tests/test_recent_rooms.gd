@@ -1,6 +1,7 @@
 extends SceneTree
 const Session = preload("res://services/relay_online_session.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
@@ -73,7 +74,8 @@ func _room(id: String, hosted: bool = false) -> Dictionary:
 		"checkpoint":JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-initial-checkpoint.json")),
 		"a_turn_id":null,"completed_pair_ids":[],"invite_expires_at":"2026-09-28T00:00:00Z","created_at":"2026-09-21T00:00:00Z","updated_at":"2026-09-27T00:00:00Z",
 		"active_role":"a","first_player_id":GUEST if hosted else HOST,"active_player_id":GUEST if hosted else HOST,
-		"player_slot":"p0" if hosted else "p1","stage_id":level.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required"}
+		"player_slot":"p0" if hosted else "p1","stage_id":level.stages[0].id,"recording_a":null,"validation":"structural_client_replay_required","simulation_version":int(level.simulation_version),
+		"open_turns":{"turn":1,"cap":OpenTurns.cap(level.stages[0]),"must_finish":false,"pass_bytes":262144,"turn_hashes":[],"newest":null,"closing":null}}
 	if hosted: value["invite_code"] = "A1".repeat(10)
 	return value
 func _run() -> void:

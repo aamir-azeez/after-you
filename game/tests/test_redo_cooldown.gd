@@ -5,8 +5,6 @@ extends "res://tests/test_redo_navigation.gd"
 ## closed request panel.
 
 func _run() -> void:
-	for name: String in ["relay-a","relay-b","garden-a","garden-b","initial-checkpoint","relay-checkpoint","final-checkpoint"]:
-		fixtures[name]=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/"+name+".json"))
 	var viewport := SubViewport.new()
 	viewport.size=Vector2i(1280,720)
 	viewport.handle_input_locally=true
@@ -27,11 +25,14 @@ func _run() -> void:
 	app.api=api
 	api.exists=true
 	api.joined=true
-	api.index=1
-	api.has_a=true
-	api.revision=4
-	# On the second stage the guest is A: the one who answers a redo request.
+	# On the second stage the guest played the first turn: the one who answers a redo request.
+	api.play_to(1,1)
 	api.player_id=GUEST
+	OpenTurnStore.erase_owner(GUEST)
+	var held := OpenTurnStore.new(GUEST,ROOM)
+	for name: String in FakeApi.TURNS[0]:
+		fixtures[name]=FakeApi.fixture(name)
+		_check(held.keep_turn(0,fixtures[name]),"The phone keeps its copy of "+name)
 	app.identity_read_state=Main.IdentityReadState.LOADED
 	app.identity_data={"player_id":GUEST,"device_token":"synthetic-device-token"}
 	app.relay_session=Session.new(api,app._relay_identity,MemoryStore.new())

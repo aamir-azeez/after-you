@@ -6,6 +6,7 @@ extends SceneTree
 ## does not replay and prove every stage again in one frame.
 ## - The screen shows the wait card, keeps drawing frames, then the completion
 ##   card on that scene; a journey without the proof is rebuilt as before.
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 
@@ -87,7 +88,7 @@ func _chapter(key: String) -> void:
 	# turn: then the worker sets the scene up from the proven checkpoint again.
 	var last: Dictionary = screen.journey.pairs()[-1]
 	var proof: Dictionary = screen.journey.checkpoint().get("proof", {})
-	screen.prior = last.a.duplicate(true)
+	screen.prior = OpenTurns.closing_memory(last).prior.duplicate(true)
 	screen.checkpoint = proof.get("checkpoint", {}).duplicate(true)
 	screen._show_completed()
 	_check(screen.mode == "complete" and screen._scene_thread == null, key + " screen: a turn that started at the last pair's checkpoint is reused")

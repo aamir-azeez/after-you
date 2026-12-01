@@ -100,6 +100,7 @@ func _run() -> void:
 		var sim: RefCounted = engine.new()
 		var checkpoint := Registry.initial_checkpoint(key)
 		var stage_id := str(level.stages[0].id)
+		sim.simulation_version = Registry.preferred_rules(key)
 		sim._reset_trusted(level, stage_id, checkpoint, {}, "a")
 		sim.step({"move_x": 1.0, "move_z": 0.0, "interact": false})
 		_check(sim._level_digest() == Canonical.digest(sim.level) and sim._level_digest() == Canonical.digest(level), key + ": the engine's cached digest is its definition's digest")

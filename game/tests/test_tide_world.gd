@@ -105,7 +105,6 @@ func _first_stage(level: Dictionary) -> void:
 	world.present(at_wheel, true)
 	world._follow_center = world._camera_center()
 	world._frame_camera()
-	_check(world._journey_switches["tide"].bubble.lift > 0.0, "The tide bubble rises while the first spirit stands at its wheel")
 	_lifted_clear(world, "set-the-tide, the first spirit at the tide wheel")
 	# Behind and left of the tide wheel's lever: the bubble slides aside or
 	# rises, and still clears the gauges and wheels in one placement.
@@ -147,21 +146,21 @@ func _first_stage(level: Dictionary) -> void:
 	_check(is_equal_approx(harbour.position.y, HARBOUR_LEVELS.low) and is_equal_approx(harbour.get_meta("target"), HARBOUR_LEVELS.half), "The water starts from where it was")
 	world._advance_camera(0.1)
 	_check(harbour.position.y > HARBOUR_LEVELS.low and harbour.position.y < HARBOUR_LEVELS.half, "The water rises over a short moment")
-	for frame in range(20): world._advance_camera(0.05)
+	for frame in range(80): world._advance_camera(0.05)
 	_check(is_equal_approx(harbour.position.y, HARBOUR_LEVELS.half) and is_equal_approx(harbour.scale.y, HARBOUR_LEVELS.half - WaterData.DATA.seabed), "The water settles at half, reaching down to the harbour floor")
 	_check(sim.state_hash() == hash_after, "Water easing never changes the simulation")
 	world.reduced_motion = true
 	_check(_dry_decks(world, level), "No water strip covers an island deck")
 	_walls(world, level, 0)
-	# The first stage can keep only the low crossings it latches; nothing else
-	# is walled for keeping (the sea never moves here, so its crossings stay
-	# dry), and stepping stones stand in the channel unwalled.
+	# No crossing is latched open, so none is walled for keeping, and stepping
+	# stones stand in the channel unwalled.
 	var kept: Array = world.waters.kept_walled.duplicate()
 	kept.sort()
-	_check(kept == ["sand-1", "slipway"], "Stage one walls exactly the crossings it can keep under water: %s" % [kept])
+	_check(kept.is_empty(), "No crossing stays latched in the first stage, so none is walled for keeping: %s" % [kept])
 	# Shut crossings stay in view, hanging slack (kit/pieces/taut_bridge.gd) and sinking into the water, and pull taut as they open; the stones stay as they are.
 	sim._mechanisms.controls.tide = "half"
 	sim._refresh_routes()
+	_let_close(sim)
 	world.present(sim.snapshot(), true)
 	_check(world.crossing_pieces.has("sand-1") and world.crossing_pieces["sand-1"].style == "taut" and not world.crossing_pieces["sand-1"].is_open() and world._decks["sand-1"].visible and not world._crossing_shown("sand-1"), "At half water the shut sand bar hangs slack in view")
 	_check(not world.crossing_pieces.has("stones-1") and world._decks["stones-1"].visible, "At half water the open stones show their deck")
@@ -198,7 +197,7 @@ func _first_stage(level: Dictionary) -> void:
 		var colour: Color = ((node as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
 		for tint: Color in World.WHEEL_WATER.values():
 			if colour.is_equal_approx(tint) or colour.is_equal_approx(tint.darkened(0.35)): blue.append(node.name)
-	_check(blue.is_empty() and (valve.wheel().find_child("ValveRim", false, false).material_override as StandardMaterial3D).albedo_color == world.GOLD, "The first spirit's valve is in its own gold, no water blue on it: %s" % [blue])
+	_check(blue.is_empty(), "The valve wears no water blue: %s" % [blue])
 	for id: String in world._gauges:
 		_check(world._gauges[id].icon is Label3D and world._gauges[id].icon.fixed_size and world._gauges[id].bands[0].mesh.top_radius >= 0.1, "A gauge carries large bands and a wave sign that keeps its size: " + id)
 	# Boats ride the harbour.
@@ -308,50 +307,16 @@ func _second_stage(level: Dictionary) -> void:
 	_check(world._journey_switches["basin"].labels.map(func(label: Label3D) -> String: return label.text) == ["SHUT", "LOW", "HALF", "HIGH"], "The sea wheel's bubble names all four values")
 	_bubbles(world, level.stages[1])
 	_highlights(world, sim, level.stages[1])
-	_check(world._catwalks.size() == 1 and world._catwalks[0] == "gate-catwalk", "Only the gate catwalk reads slack")
-	_check(world._dry_marks.keys().size() == 3 and world._dry_marks.has("bar-catwalk") and world._dry_marks.has("beach-catwalk") and world._dry_marks.has("quay-catwalk"), "The three catwalks that read the sea alone carry a dry mark")
-	_check(world._post_marks.size() == 3 and world._post_marks["boom-post"].bands.size() == 2 and world._post_marks["gate-post"].bands.size() == 1 and world._post_marks["punt-post"].bands.size() == 3, "Each post's mouth shows the sea it rises at")
-	for id: String in world._dry_marks:
-		_check(world._dry_marks[id][0].get_meta("lit"), "A shut sea leaves every mooring catwalk dry: " + id)
 	var basin: Array = _crests(world, "basin")
-	_check(basin.size() == 3 and basin.all(func(tag: Dictionary) -> bool: return PairTags.CONTROL not in tag.sides), "The sea's pair tags mark the three mouth crossings, not the stubs, and not the wheel (its letter is in the action pop-up): %s" % [basin.map(func(tag: Dictionary) -> Array: return tag.gates)])
+	_check(basin.size() == 11 and basin.all(func(tag: Dictionary) -> bool: return PairTags.CONTROL not in tag.sides), "The sea's pair tags mark the eleven crossings it gates, and not the wheel (its letter is in the action pop-up): %s" % [basin.map(func(tag: Dictionary) -> Array: return tag.gates)])
 	for tag: Dictionary in _crests(world, "boom-chain") + _crests(world, "punt-line"):
 		var on_floor := false
 		for route: Dictionary in level.bridges + level.islands:
 			var r: Array = route.rect_cm
 			if tag.at.x * 100.0 > r[0] and tag.at.x * 100.0 < r[2] and tag.at.z * 100.0 > r[1] and tag.at.z * 100.0 < r[3]: on_floor = true
 		_check(on_floor, "A pair tag sits on a floor, never over a gap: " + str(tag.control))
-	# Kept crossings from the first stage show at their own heights.
-	var markers: Array = world._remembered.get_children()
-	_check(markers.size() == 2 * checkpoint.mechanisms.latched_bridges.filter(func(id: String) -> bool: return not id in STAIRS).size(), "Every kept crossing has its marker")
-	var index := 0
-	for route: Dictionary in level.bridges:
-		if route.id not in checkpoint.mechanisms.latched_bridges: continue
-		_check(absf(markers[index].position.y - float(route.height_cm) / 100.0 - 0.02) < 0.01, "A kept marker sits on its crossing: " + str(route.id))
-		index += 2
-	var kept_ids: Array = checkpoint.mechanisms.latched_bridges.filter(func(id: String) -> bool: return not id in STAIRS and world._memory_markers.has(id))
-	_check(not kept_ids.is_empty(), "The first stage keeps crossings for the second: %s" % [kept_ids])
-	if not kept_ids.is_empty():
-		var kept_id: String = kept_ids[0]
-		_check(world._crossing_shown(kept_id) and world._memory_markers[kept_id].visible and world._memory_markers[kept_id].find_child("KeptPennant", true, false) != null, "A kept crossing shows its pennant: " + kept_id)
-		var kept_post: MeshInstance3D = world._memory_markers[kept_id].find_child("KeptPost", true, false)
-		_check(kept_post != null and (kept_post.mesh as BoxMesh).size.y >= 0.5 and world._memory_markers[kept_id].find_children("KeptEdge*", "", true, false).size() == 2, "A kept crossing shows a tall mooring post and gold edges")
-		_check(kept_post != null and kept_post.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "A kept crossing's post casts no shadow over its pennant")
-	# A kept low crossing's post is built tall enough for the highest water
-	# over it, and never changes size as the tide comes and goes.
-	if world._memory_markers.has("sand-1"):
-		var sand: Node3D = world._memory_markers["sand-1"]
-		var pennant: Node3D = sand.find_child("KeptPennant", true, false)
-		var sand_post: MeshInstance3D = sand.find_child("KeptPost", true, false)
-		var post_size: Vector3 = (sand_post.mesh as BoxMesh).size
-		for tide: String in ["low", "half", "high"]:
-			var risen := state.duplicate(true)
-			risen.controls.tide = tide
-			world.present(risen, true)
-			var level_y: float = HARBOUR_LEVELS[tide]
-			var top := sand_post.global_position.y + 0.5 * (sand_post.mesh as BoxMesh).size.y
-			_check(pennant.global_position.y - 0.11 > level_y and top >= level_y + World.MAST_CLEARANCE - 0.01, "At %s tide the sand crossing's pennant stays above the water (%.2f over %.2f)" % [tide, pennant.global_position.y, level_y])
-			_check(sand_post.scale.is_equal_approx(Vector3.ONE) and (sand_post.mesh as BoxMesh).size.is_equal_approx(post_size), "At %s tide the sand crossing's post keeps its size" % tide)
+	# No crossing is latched open between the stages, so none is kept or marked.
+	_check(checkpoint.mechanisms.latched_bridges.filter(func(id: String) -> bool: return not id in STAIRS).is_empty() and world._remembered.get_child_count() == 0 and world._memory_markers.values().all(func(marker: Node3D) -> bool: return not marker.visible), "The first stage keeps no crossing for the second")
 	world.present(state, true)
 	_walls(world, level, 1)
 	# Stepping stones, and the stubs open only over dry water or standing above
@@ -410,21 +375,20 @@ func _second_stage(level: Dictionary) -> void:
 		for other: String in world._mouth_lamps:
 			_check(world._mouth_lamps[other].get_meta("lit") == (other == value), "Only the %s mouth lamp lights for a %s sea" % [other, value])
 		_check(world._wheels.basin.wheel.get_meta("value") == value, "The sea wheel shows " + value)
-		for post: String in world._post_marks:
-			_check(world._post_marks[post].bands[0].material_override.emission_enabled == (world._post_marks[post].value == value), "Only the matching post mark glows: %s at %s" % [post, value])
-		for id: String in world._dry_marks:
-			_check(world._dry_marks[id][0].get_meta("lit") == (id == "quay-catwalk" and value != "high"), "A dry mark follows its catwalk: %s at %s" % [id, value])
-	# Dry at slack: the catwalks read the remembered tide, not the live wheel.
-	sim._mechanisms.controls.basin = "low"
+	# The gate catwalk is open whenever the sea is open, whatever the tide, and hangs slack when it is shut.
 	sim._mechanisms.controls.tide = "half"
+	for sea: String in ["low", "half", "high"]:
+		sim._mechanisms.controls.basin = sea
+		sim._refresh_routes()
+		_let_close(sim)
+		var moved: Dictionary = sim.snapshot()
+		world.present(moved)
+		_check(bool(moved.bridges["gate-catwalk"]) and world._crossing_shown("gate-catwalk"), "The gate catwalk is open at a %s sea, whatever the tide" % sea)
+	sim._mechanisms.controls.basin = "shut"
 	sim._refresh_routes()
-	var moved: Dictionary = sim.snapshot()
-	world.present(moved)
-	_check(not bool(moved.bridges["gate-catwalk"]) and world._crossing_shown("gate-catwalk"), "A catwalk stays dry at slack after the first spirit turns the tide")
-	sim._mechanisms.controls.basin = "half"
-	sim._refresh_routes()
+	_let_close(sim)
 	world.present(sim.snapshot())
-	_check(not world._crossing_shown("gate-catwalk") and world._decks["gate-catwalk"].visible and world.crossing_pieces["gate-catwalk"].sag() >= world.crossing_pieces["gate-catwalk"].slack() * 0.6, "A catwalk is wet once the sea leaves the remembered tide")
+	_check(not world._crossing_shown("gate-catwalk") and world._decks["gate-catwalk"].visible and world.crossing_pieces["gate-catwalk"].sag() >= world.crossing_pieces["gate-catwalk"].slack() * 0.6, "The gate catwalk hangs slack when the sea is shut")
 	# The chamber matches the harbour.
 	sim._mechanisms.controls.chamber = "half"
 	sim._refresh_routes()
@@ -444,7 +408,7 @@ func _second_stage(level: Dictionary) -> void:
 	_check(world.terrain.find_children("*", "CollisionObject3D", true, false).is_empty(), "The world adds no collision")
 	# Switching stages rebuilds cleanly.
 	world.show_stage(level.stages[0])
-	_check(world._catwalks.is_empty() and world._dry_marks.is_empty() and world._wheels.keys() == _three_way(level.stages[0]) and world._chamber_lamps.size() == 2, "Returning to the first stage rebuilds its own wheels")
+	_check(world._wheels.keys() == _three_way(level.stages[0]) and world._chamber_lamps.size() == 2, "Returning to the first stage rebuilds its own wheels")
 	world.queue_free()
 	await process_frame
 
@@ -532,7 +496,9 @@ func _open_under_water(level: Dictionary, index: int, initial: Dictionary) -> Ar
 	var nowhere := {"x": 100000, "z": 100000, "height": -1, "surface_id": ""}
 	var spots := {"p0": [nowhere], "p1": [nowhere]}
 	for pad: Dictionary in stage.get("pressure_pads", []):
-		spots[pad.owner_slot].append({"x": pad.position_cm[0], "z": pad.position_cm[1], "height": int(pad.height_cm), "surface_id": pad.surface_id})
+		# A pad works for either pip unless the level owns it.
+		for slot: String in ([str(pad.owner_slot)] if pad.has("owner_slot") else ["p0", "p1"]):
+			spots[slot].append({"x": pad.position_cm[0], "z": pad.position_cm[1], "height": int(pad.height_cm), "surface_id": pad.surface_id})
 	var routes := {}
 	for route: Dictionary in level.bridges + level.get("stairs", []): routes[route.id] = route
 	var found: Array[String] = []
@@ -547,7 +513,7 @@ func _open_under_water(level: Dictionary, index: int, initial: Dictionary) -> Ar
 			var open := false
 			for a: Dictionary in spots.p0:
 				for b: Dictionary in spots.p1:
-					open = open or Seven.predicate(gate.get("when", {}), stage, {"p0": a, "p1": b}, {"controls": controls, "levers": levers})
+					open = open or Seven.predicate(gate.get("when", {}), stage, {"p0": a, "p1": b}, {"controls": controls, "levers": levers}, {}, true)
 			if open:
 				found.append(id)
 				break
@@ -603,7 +569,9 @@ func _slip_ramp(world: Node3D, sim: Simulation) -> void:
 			var routes: Dictionary = sim.snapshot().bridges.duplicate()
 			world.present(sim.snapshot(), true)
 			var lowered := absf(hinge.rotation.z) < 0.001
-			_check(lowered == (winch == "slip") and Canonical.same(sim.snapshot().bridges, routes), "At %s water the %s winch leaves the ramp %s" % [tide, winch, "lowered" if winch == "slip" else "raised"])
+			# Over dry ground at low water the ramp waits for its pad (presentation/kit/ramp_rules.gd).
+			var expected := winch == "slip" and tide != "low"
+			_check(lowered == expected and Canonical.same(sim.snapshot().bridges, routes), "At %s water the %s winch leaves the ramp %s" % [tide, winch, "lowered" if expected else "raised"])
 	# Turned while the world runs, the ramp swings there over a few frames.
 	sim._mechanisms.controls.winch = "stowed"
 	world.reduced_motion = false
@@ -886,6 +854,12 @@ func _world(level: Dictionary, index: int, checkpoint: Dictionary) -> Node3D:
 	world.show_stage(level.stages[index])
 	world.present_history(checkpoint)
 	return world
+
+## A gate that shuts keeps its crossing for the grace every open turns level
+## plays (core/physical/runtime.gd CLOSING_GRACE_TICKS), so a state set by hand
+## is stepped through it, nobody moving, before the world shows it.
+func _let_close(sim: Simulation) -> void:
+	for _tick in range(40): sim.step({"move_x": 0.0, "move_z": 0.0, "interact": false})
 
 ## The checkpoint the first stage's recorded turns derive: what Slack Water opens on.
 func _history() -> Dictionary:

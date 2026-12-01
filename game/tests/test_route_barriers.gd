@@ -20,7 +20,7 @@ extends SceneTree
 ##    pop for a teeter.
 const Registry = preload("res://services/chapter_registry.gd")
 const Golden = preload("res://tests/golden_support.gd")
-const ReplayGolden = preload("res://tests/test_replay_golden.gd")
+const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Stages = preload("res://tests/level_tools/level_stages.gd")
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
@@ -332,20 +332,17 @@ func _sounds() -> void:
 # --- Fixtures ---------------------------------------------------------------------
 
 func _chain(key: String) -> Array:
-	for name: String in ReplayGolden.CHAINS.get(key, {}):
-		var spec: Dictionary = ReplayGolden.CHAINS[key][name]
-		if spec.has("stages"): return spec.stages
-	for name: String in ReplayGolden.CHAINS.get(key, {}):
-		var spec: Dictionary = ReplayGolden.CHAINS[key][name]
-		if not spec.has("bundle") or not str(spec.get("entry", "")).is_empty(): continue
-		var bundle := Golden.fixture(spec.bundle)
-		if not bundle.get("pairs") is Array or not bundle.get("checkpoints") is Array or bundle.checkpoints.size() != bundle.pairs.size() + 1: continue
-		var stages: Array = []
-		for index in range(bundle.pairs.size()): stages.append([bundle.pairs[index].a, bundle.pairs[index].b, bundle.checkpoints[index + 1]])
-		return stages
-	return []
+	var level := Registry.definition(key)
+	var names := Golden.fixture_prefixes(key)
+	if level.is_empty() or names.is_empty(): return []
+	for stage: Dictionary in level.stages:
+		if Golden.fixture(names.stages + str(stage.id) + "-a.json").is_empty(): return []
+	var chain := ChapterChain.read(key)
+	var stages: Array = []
+	for index in range(chain.pairs.size()): stages.append([chain.pairs[index].a, chain.pairs[index].turns[1], chain.checkpoints[index + 1]])
+	return stages
 
-## Plays each stage's fixture turns: no spirit crosses a shown barrier, and the
+## Plays each stage's first two fixture turns: no spirit crosses a shown barrier, and the
 ## memory's pushes in the second turn are the first turn's own. Returns the
 ## stages walked.
 func _fixtures(key: String) -> int:

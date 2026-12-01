@@ -28,8 +28,8 @@ func _suite() -> String:
 
 ## Which world fingerprint suites' chapters each coverage suite walks.
 const SPLIT := {
-	"gl_warmup_coverage": ["world_fingerprint", "world_fingerprint_lighthouse", "world_fingerprint_lighthouse_v2"],
-	"gl_warmup_coverage_journey": ["world_fingerprint_physical", "world_fingerprint_journey", "world_fingerprint_tide_v2"],
+	"gl_warmup_coverage": ["world_fingerprint"],
+	"gl_warmup_coverage_journey": ["world_fingerprint_physical", "world_fingerprint_journey"],
 }
 
 ## The world fingerprint suites whose chapters this suite walks.
@@ -47,7 +47,7 @@ func _run() -> void:
 		for key: String in SUITES[suite]:
 			pinned[key] = true
 			if suite not in _groups(): continue
-			var stages := _lighthouse_snapshots() if key == LIGHTHOUSE else _snapshots(key)
+			var stages := _snapshots(key)
 			_passes(key, false, stages)
 	if _owns_the_rest():
 		for key: String in Registry.keys():
@@ -180,7 +180,7 @@ func _check_made() -> void:
 		_check(order.size() == total and leads, "The warm-up draws everything once, %s's programs first" % chapter)
 	_check(Warmup.order("").size() == total, "With no chapter in view it draws everything once")
 	for chapter: String in Warmup.CHAPTERS:
-		_check(chapter in Registry.keys() or chapter == LIGHTHOUSE, "gl_warmup.gd CHAPTERS names a chapter that exists: " + chapter)
+		_check(chapter in Registry.keys(), "gl_warmup.gd CHAPTERS names a chapter that exists: " + chapter)
 	for item: Dictionary in Warmup.MATERIALS:
 		_check(Warmup.material_key(Warmup.material_for(item)) == item, "The warm-up's material for %s has exactly that key" % str(item))
 	for item: Dictionary in Warmup.LABELS:

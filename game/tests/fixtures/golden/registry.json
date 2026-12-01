@@ -1,35 +1,34 @@
 {
 	"chapters": {
-		"a-house-for-two@1": {
-			"definition_digest": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
-			"definition_typed_digest": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+		"a-house-for-two@2": {
+			"definition_digest": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
+			"definition_typed_digest": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The shutters are open.",
-				"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+				"definition_hash": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 				"ending": "",
-				"key": "a-house-for-two@1",
+				"key": "a-house-for-two@2",
 				"level_id": "a-house-for-two",
-				"level_version": 1,
-				"local_path": "user://a-house-for-two-journey-v1.json",
+				"level_version": 2,
+				"local_path": "user://a-house-for-two-journey-v2.json",
 				"premium": true,
 				"recording_version": 6,
-				"simulation_version": 8,
+				"simulation_version": 21,
 				"stage_count": 2,
 				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 				"title": "A House for Two"
 			},
-			"initial_checkpoint_hash": "6fa39b9341276410053fee929f3131b5fe057fed112783c41e7364a74332f85f",
-			"initial_checkpoint_typed_digest": "150d70b873a6e74c2cd73749c36141ed5e68a2f4c23e73dc550806e0eb8b1dce",
+			"initial_checkpoint_hash": "c013f0266f957a579545e19783fba25bb2110d452624717fd9e0ede71bea1c82",
+			"initial_checkpoint_typed_digest": "a2c068b4a9f828783ce2dc94763c006b475fb02edb5afea920cb77c908884dc1",
 			"is_cooperative": true,
 			"is_journey": false,
-			"keepsake_local_path": "user://a-house-for-two-journey-v1.json",
+			"keepsake_local_path": "user://a-house-for-two-journey-v2.json",
 			"keepsake_places": [
 				"a-house-for-two/open-the-house",
 				"a-house-for-two/the-room-below"
 			],
-			"offered_key": "a-house-for-two@1",
 			"paid_entry": {
 				"key": "a-house-for-two",
 				"stages": 2,
@@ -38,25 +37,25 @@
 				"together": true
 			},
 			"preferred_rules": [
-				8,
+				21,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "150d70b873a6e74c2cd73749c36141ed5e68a2f4c23e73dc550806e0eb8b1dce",
+				"both_fields": "a2c068b4a9f828783ce2dc94763c006b475fb02edb5afea920cb77c908884dc1",
 				"final": {
-					"fixture": "cooperative/a-house-for-two-final-checkpoint.json",
-					"fixture_hash": "ce2eaba0e1eaa79f972b3e27ffd951176d3cd6ed84620c21a75d9e321bf399d8",
-					"previous_hash": "55ca5c119fb605027722c20b42ebcad8e4859e3c4246d5f8226091d58ea19502",
+					"fixture": "cooperative/a-house-for-two-v2-final-checkpoint.json",
+					"fixture_hash": "f7f6fc00191f351b11022501f83f800fd607acc33e2ee40c4efe23c6703e9990",
+					"previous_hash": "0db91d9f518c28320fe728c776938e1a3dbbc3deceb1baf8f06a36878ef2b29a",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "302322a72aae5e3c6e7b200c1406b1c85c6606cfd0ee4ebfad4406ce814a8f3b"
+					"previous_typed_digest": "d034ffe848cfc1d776899de84092e528eb0c99a7fcc0ad3ac05ad17b1c9be8cf"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "cooperative/open-the-house-checkpoint.json",
-					"fixture_hash": "55ca5c119fb605027722c20b42ebcad8e4859e3c4246d5f8226091d58ea19502",
-					"previous_hash": "6fa39b9341276410053fee929f3131b5fe057fed112783c41e7364a74332f85f",
+					"fixture": "cooperative/a-house-for-two-v2-open-the-house-checkpoint.json",
+					"fixture_hash": "0db91d9f518c28320fe728c776938e1a3dbbc3deceb1baf8f06a36878ef2b29a",
+					"previous_hash": "c013f0266f957a579545e19783fba25bb2110d452624717fd9e0ede71bea1c82",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "c64567c3eff5c1f2487c1ce277d82a9552ae235b9bc259b4e7f6571ef1a9f130"
+					"previous_typed_digest": "e6dad7e6a1a3138e1cda5592b785b21403009e103ba24e143d59d2aa1bfefb81"
 				},
 				"no_proof": {}
 			},
@@ -64,8 +63,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "2b0043671c18f4d286c424fee6e569fc98efaa54dd674d6de74ccfacfd315cb1"
+					"simulation_version": 21,
+					"state_hash": "56be9c9b02c272afc8082f32f4e812ac920278b8986a483bb2f0fc2cf5fa3477"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -73,17 +72,11 @@
 					"simulation_version": 6,
 					"state_hash": ""
 				},
-				"recording_6": {
+				"recording_21": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 6,
-					"state_hash": "1785cf6636cc1fb1d792e82e02d75d089410659968e36626f044bc88e144a86c"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "2b0043671c18f4d286c424fee6e569fc98efaa54dd674d6de74ccfacfd315cb1"
+					"simulation_version": 21,
+					"state_hash": "56be9c9b02c272afc8082f32f4e812ac920278b8986a483bb2f0fc2cf5fa3477"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -93,25 +86,25 @@
 				}
 			},
 			"resolve": {
-				"descriptor": "a-house-for-two@1",
-				"float_version": "a-house-for-two@1",
+				"descriptor": "a-house-for-two@2",
+				"float_version": "a-house-for-two@2",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "a-house-for-two@1"
+				"triple": "a-house-for-two@2"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "a-house-for-two@1",
+					"chapter_key": "a-house-for-two@2",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "HouseForTwo",
+				"root_name": "AHouseForTwoV2",
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[6, 8]",
-			"solo_scene": "res://house.tscn",
+			"solo_replay_stamp": "[21]",
+			"solo_scene": "res://a_house_for_two_v2.tscn",
 			"stage_ids": [
 				"open-the-house",
 				"the-room-below"
@@ -122,63 +115,58 @@
 					"hint_b": "Go to the bell in the loft.",
 					"is_authored_stage": true,
 					"title": "Open the House",
-					"typed_digest": "f4cf6ad84db778d028e1a71ccd15d6124e16845ae52bad761b15bc7da04f982b"
+					"typed_digest": "507190a5b9e04c6f78c6deedcbfb23feaefb712a32b44b0293d9d4cfc4379ce7"
 				},
 				"the-room-below": {
 					"hint_a": "Look for a way down and retrieve the ball.",
 					"hint_b": "Open the sunroom.",
 					"is_authored_stage": true,
 					"title": "The Room Below",
-					"typed_digest": "3389a7697f4e26f51a14d4a8019078e200535df78b88838d391c8230db1b6301"
+					"typed_digest": "eb57d4052795319538a81a84f3b8c3a3a67effadb8df10b4d4c1882775a5df0a"
 				}
 			},
 			"supported_rules": [
 				[
-					6,
-					"int"
-				],
-				[
-					8,
+					21,
 					"int"
 				]
 			],
-			"supported_rules_text": "[6, 8]",
+			"supported_rules_text": "[21]",
 			"thumbnail": {
-				"key": "a-house-for-two@1",
+				"key": "a-house-for-two@2",
 				"texture": "res://assets/paid_levels/a-house-for-two.png"
 			},
 			"world_script": "res://presentation/house_world.gd"
 		},
-		"conservatory@1": {
-			"definition_digest": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
-			"definition_typed_digest": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+		"conservatory@2": {
+			"definition_digest": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
+			"definition_typed_digest": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Both lights are able to reach the garden.",
-				"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+				"definition_hash": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 				"ending": "",
-				"key": "conservatory@1",
+				"key": "conservatory@2",
 				"level_id": "conservatory",
-				"level_version": 1,
-				"local_path": "user://conservatory-journey-v1.json",
+				"level_version": 2,
+				"local_path": "user://conservatory-journey-v2.json",
 				"premium": true,
 				"recording_version": 7,
-				"simulation_version": 8,
+				"simulation_version": 18,
 				"stage_count": 2,
-				"summary": "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again.",
+				"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 				"title": "Conservatory"
 			},
-			"initial_checkpoint_hash": "db70e84595ae8d7bba9849fd153a75f2270e5e596c245ff9998e005f81c06c37",
-			"initial_checkpoint_typed_digest": "435299619df85568fc4c7ee86137c0a7cabeaa9bd9cdbbd534840756e4eb310b",
+			"initial_checkpoint_hash": "999aed124034d5ca51de1246e611f8433e85f00d88dd9b11af06fa963629fd88",
+			"initial_checkpoint_typed_digest": "05924a960dcfbee01c1fdd93b960a7654b7caf0770cd02ed776b9adc89b4dc4b",
 			"is_cooperative": true,
 			"is_journey": true,
-			"keepsake_local_path": "user://conservatory-journey-v1.json",
+			"keepsake_local_path": "user://conservatory-journey-v2.json",
 			"keepsake_places": [
 				"conservatory/a-light-above",
 				"conservatory/the-way-light-returns"
 			],
-			"offered_key": "conservatory@1",
 			"paid_entry": {
 				"key": "conservatory",
 				"stages": 2,
@@ -187,25 +175,25 @@
 				"together": true
 			},
 			"preferred_rules": [
-				8,
+				18,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "435299619df85568fc4c7ee86137c0a7cabeaa9bd9cdbbd534840756e4eb310b",
+				"both_fields": "05924a960dcfbee01c1fdd93b960a7654b7caf0770cd02ed776b9adc89b4dc4b",
 				"final": {
-					"fixture": "journey/conservatory-final-checkpoint.json",
-					"fixture_hash": "b0de9d150c18fd96bfaa482d0765e7c036097988be3fa2098c872d28091a858f",
-					"previous_hash": "86d53ae9d10a4f4f2e84b7fb198972563b2a10383e1a7dc1edc8965cfc2d6cae",
+					"fixture": "journey/conservatory-v2-final-checkpoint.json",
+					"fixture_hash": "9df1cd1f2231c4bed3b58d9e2054743ba27bca4234842566bb05f6dfbe9c9cb3",
+					"previous_hash": "05e357f5460f7c1b1a2ee42e55c57c234f14da82cc88b5ccfef65137092e035b",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "113eaed319912bc0e226bb0e80c25f7b87263ab739c988d58cb47bbb7f98e87a"
+					"previous_typed_digest": "2579e929d2a734dbd78309b024493e614965b1aba1c6dc1a675228a4e1c1cb05"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "journey/a-light-above-checkpoint.json",
-					"fixture_hash": "86d53ae9d10a4f4f2e84b7fb198972563b2a10383e1a7dc1edc8965cfc2d6cae",
-					"previous_hash": "db70e84595ae8d7bba9849fd153a75f2270e5e596c245ff9998e005f81c06c37",
+					"fixture": "journey/conservatory-v2-a-light-above-checkpoint.json",
+					"fixture_hash": "05e357f5460f7c1b1a2ee42e55c57c234f14da82cc88b5ccfef65137092e035b",
+					"previous_hash": "999aed124034d5ca51de1246e611f8433e85f00d88dd9b11af06fa963629fd88",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "664564ace281358dc512a7a7876c953e356eba1d7542c88a44d74ec7bcff8006"
+					"previous_typed_digest": "f9550e6eed559c6fbf4a46da43803794b774b34f0e441a6f281e5c0baf7a3c25"
 				},
 				"no_proof": {}
 			},
@@ -213,8 +201,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "d62cd510943f23b64be94c7759c7c5979e454bcbc6f8374721a7ae066cc95b69"
+					"simulation_version": 18,
+					"state_hash": "eea6a4ab5e8678b5e04f34baa49c72b35328f3679baa37b45f7d66f55a3cac1b"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -222,17 +210,11 @@
 					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_7": {
+				"recording_18": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 7,
-					"state_hash": "52a565e1394496b8b642fce77cad7d2c9505d35120cb00fc20b789a0ff7aa07a"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "d62cd510943f23b64be94c7759c7c5979e454bcbc6f8374721a7ae066cc95b69"
+					"simulation_version": 18,
+					"state_hash": "eea6a4ab5e8678b5e04f34baa49c72b35328f3679baa37b45f7d66f55a3cac1b"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -242,25 +224,25 @@
 				}
 			},
 			"resolve": {
-				"descriptor": "conservatory@1",
-				"float_version": "conservatory@1",
+				"descriptor": "conservatory@2",
+				"float_version": "conservatory@2",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "conservatory@1"
+				"triple": "conservatory@2"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "conservatory@1",
+					"chapter_key": "conservatory@2",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "Conservatory",
+				"root_name": "ConservatoryV2",
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[7, 8]",
-			"solo_scene": "res://conservatory.tscn",
+			"solo_replay_stamp": "[18]",
+			"solo_scene": "res://conservatory_v2.tscn",
 			"stage_ids": [
 				"a-light-above",
 				"the-way-light-returns"
@@ -283,72 +265,67 @@
 			},
 			"supported_rules": [
 				[
-					7,
-					"int"
-				],
-				[
-					8,
+					18,
 					"int"
 				]
 			],
-			"supported_rules_text": "[7, 8]",
+			"supported_rules_text": "[18]",
 			"thumbnail": {
-				"key": "conservatory@1",
+				"key": "conservatory@2",
 				"texture": "res://assets/paid_levels/conservatory.png"
 			},
 			"world_script": "res://presentation/conservatory_world.gd"
 		},
-		"first-steps@1": {
-			"definition_digest": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
-			"definition_typed_digest": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+		"first-steps@2": {
+			"definition_digest": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
+			"definition_typed_digest": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 			"descriptor": {
-				"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-				"checkpoint_title": "A way up, safely kept.",
-				"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-				"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "The loft is open and the garden is growing.",
+				"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 				"ending": "",
-				"key": "first-steps@1",
+				"key": "first-steps@2",
 				"level_id": "first-steps",
-				"level_version": 1,
-				"local_path": "user://first-steps-journey-v1.json",
+				"level_version": 2,
+				"local_path": "user://first-steps-journey-v2.json",
 				"premium": false,
-				"recording_version": 4,
-				"simulation_version": 8,
+				"recording_version": 7,
+				"simulation_version": 20,
 				"stage_count": 2,
 				"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 				"title": "First Steps"
 			},
-			"initial_checkpoint_hash": "b12ac49480a223783c2d276f7b44e7dcfadcbc5deb86b1483a0e9df1e218fbbd",
-			"initial_checkpoint_typed_digest": "ce9d2b2b76c122e20707eeaa9c1cf6ce9358bd4f907509da64449f203cf322d0",
-			"is_cooperative": false,
-			"is_journey": false,
-			"keepsake_local_path": "user://first-steps-journey-v1.json",
+			"initial_checkpoint_hash": "fdf69c66fba526334003365b03888fc43b0ea6cd4ea49bfaa0f7f3f185c99789",
+			"initial_checkpoint_typed_digest": "6e45fa58867e02f642d375355ca9f138af64bc6f12d5276f145b454dc3487531",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://first-steps-journey-v2.json",
 			"keepsake_places": [
 				"first-steps/a-little-lift",
 				"first-steps/a-place-to-grow"
 			],
-			"offered_key": "first-steps@1",
 			"paid_entry": {},
 			"preferred_rules": [
-				8,
+				20,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "ce9d2b2b76c122e20707eeaa9c1cf6ce9358bd4f907509da64449f203cf322d0",
+				"both_fields": "6e45fa58867e02f642d375355ca9f138af64bc6f12d5276f145b454dc3487531",
 				"final": {
-					"fixture": "first_steps/final-checkpoint.json",
-					"fixture_hash": "9d50cdd9c7d70549475f11e6b4c60c8637f515b47790f8b92e5c1f1cc9a80797",
-					"previous_hash": "1e38d30c0a0e0fbc46fc3af2ea660f860db9c7010b13b6093b39841c1f68dd82",
+					"fixture": "journey/first-steps-v2-final-checkpoint.json",
+					"fixture_hash": "8dcf1dbdbbb97fb940a6db75dcdafbbeb8fbf9483edd1f820fc843d03e6eed05",
+					"previous_hash": "615e578604e8c1a770d1b30b4a34dec54e5b2abcaec8bef37174230decaae50b",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "f5d7a79fd42f16dcf8cf105de9126e90185b7a0706586f4851ef9b7a3aefe7ba"
+					"previous_typed_digest": "72026113d47a1f5c8d14e265e27f6d0f3d40d5d7308d891f5bbfc189a647433a"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "first_steps/lift-checkpoint.json",
-					"fixture_hash": "1e38d30c0a0e0fbc46fc3af2ea660f860db9c7010b13b6093b39841c1f68dd82",
-					"previous_hash": "b12ac49480a223783c2d276f7b44e7dcfadcbc5deb86b1483a0e9df1e218fbbd",
+					"fixture": "journey/first-steps-v2-a-little-lift-checkpoint.json",
+					"fixture_hash": "615e578604e8c1a770d1b30b4a34dec54e5b2abcaec8bef37174230decaae50b",
+					"previous_hash": "fdf69c66fba526334003365b03888fc43b0ea6cd4ea49bfaa0f7f3f185c99789",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "ed30546055737e3511ea998d80ccdf389af7faf22e805050528a791bd3412415"
+					"previous_typed_digest": "ad9e012ad5b1132c5d4c6555b2e625c7d8c10780f8e23949e8df78f676c6ff9e"
 				},
 				"no_proof": {}
 			},
@@ -356,152 +333,131 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "760831cfb7786e1f61dd2b31857f6ccf0d80f8dfe0440cd39513c62191482098"
+					"simulation_version": 20,
+					"state_hash": "1694c8153dc94afe818ab90da0c9cd3a3c6749a5f45d748ecfdd188148cd00df"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
 					"ok": false,
-					"simulation_version": 1,
+					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_4": {
+				"recording_20": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 4,
-					"state_hash": "272094e3632f9ffabf70a21ba7f4f12ee2d73d519c61b1596dac96c2004474db"
-				},
-				"recording_5": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 5,
-					"state_hash": "75bfcbe8b7cdc6ebaa78632e8481bd06887716d33a3c30ecb50dc873ff270795"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "760831cfb7786e1f61dd2b31857f6ccf0d80f8dfe0440cd39513c62191482098"
+					"simulation_version": 20,
+					"state_hash": "1694c8153dc94afe818ab90da0c9cd3a3c6749a5f45d748ecfdd188148cd00df"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
-					"simulation_version": 99,
+					"simulation_version": 7,
 					"state_hash": ""
 				}
 			},
 			"resolve": {
-				"descriptor": "first-steps@1",
-				"float_version": "first-steps@1",
+				"descriptor": "first-steps@2",
+				"float_version": "first-steps@2",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "first-steps@1"
+				"triple": "first-steps@2"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "first-steps@1",
-					"script": "res://relay_preview.gd"
+					"chapter_key": "first-steps@2",
+					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "FirstSteps",
+				"root_name": "FirstStepsV2",
 				"root_type": "Node3D"
 			},
-			"simulation_script": "res://core/first_steps/simulation.gd",
-			"solo_replay_stamp": "[4, 5, 8]",
-			"solo_scene": "res://first_steps_preview.tscn",
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://first_steps_v2.tscn",
 			"stage_ids": [
 				"a-little-lift",
 				"a-place-to-grow"
 			],
 			"stage_presentation": {
 				"a-little-lift": {
-					"hint_a": "Stand on the power pad. Keep it glowing, then finish your recording.",
-					"hint_b": "Step onto the low lift. Ride up, walk to the bell and ring it.",
-					"is_authored_stage": true,
-					"title": null,
-					"typed_digest": "87b604235b604d68d148967e130a667a799f0f39cd6c1755e464d00c080f8ede"
+					"hint_a": "The lift goes up while someone stands on a spot. Send your friend up.",
+					"hint_b": "Ride up, then stand on the loft's spot to bring your friend up too. Meet at the bell.",
+					"is_authored_stage": false,
+					"title": "A Little Lift",
+					"typed_digest": "7b3c65e023364d71059a857d1826a20e26aada446de8dd2fd46358bce1ad986d"
 				},
 				"a-place-to-grow": {
-					"hint_a": "Take the seed upstairs. Throw from the marked edge, then open the garden with the other pad.",
-					"hint_b": "Catch the seed at the lower ring. Bring it to the garden and plant when the leaves open.",
-					"is_authored_stage": true,
-					"title": null,
-					"typed_digest": "e030011ff39ecf652a7ae96c05eaafea9932e9b271bae9ea323b42bacb8c2a32"
+					"hint_a": "Take the seed from beside the pedestal. Throw it from the marked edge, or ride the lift down with it.",
+					"hint_b": "Put the seed in the garden and meet beside it.",
+					"is_authored_stage": false,
+					"title": "A Place to Grow",
+					"typed_digest": "b491079ff0dedc6b90893f3b470cb50f5ba2799d457a7c3b6b62c4e96496ede0"
 				}
 			},
 			"supported_rules": [
 				[
-					4,
-					"int"
-				],
-				[
-					5,
-					"int"
-				],
-				[
-					8,
+					20,
 					"int"
 				]
 			],
-			"supported_rules_text": "[4, 5, 8]",
+			"supported_rules_text": "[20]",
 			"thumbnail": {
-				"key": "first-steps@1",
+				"key": "first-steps@2",
 				"texture": "res://assets/chapter_thumbnails/first-steps.png"
 			},
-			"world_script": "res://presentation/first_steps_world.gd"
+			"world_script": "res://presentation/journey_world.gd"
 		},
-		"high-and-low@1": {
-			"definition_digest": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
-			"definition_typed_digest": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+		"high-and-low@2": {
+			"definition_digest": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
+			"definition_typed_digest": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Your progress is saved.",
-				"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+				"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 				"ending": "",
-				"key": "high-and-low@1",
+				"key": "high-and-low@2",
 				"level_id": "high-and-low",
-				"level_version": 1,
-				"local_path": "user://high-and-low-journey-v1.json",
+				"level_version": 2,
+				"local_path": "user://high-and-low-journey-v2.json",
 				"premium": false,
 				"recording_version": 6,
-				"simulation_version": 8,
+				"simulation_version": 18,
 				"stage_count": 2,
 				"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 				"title": "High and Low"
 			},
-			"initial_checkpoint_hash": "ae492157f9a91ef5408a0dfdf732ded844b6b2107481c7b3fd9a85fa3fa159ff",
-			"initial_checkpoint_typed_digest": "bec76a74a362eb706f8901931c9bc787dd264cdcf4f4424e7a6f1f67d2b041e9",
+			"initial_checkpoint_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
+			"initial_checkpoint_typed_digest": "07fa85d441f054ad8e8fd64621d8b3aa7c4181db244ac88b190ecdce5e7e586d",
 			"is_cooperative": true,
 			"is_journey": false,
-			"keepsake_local_path": "user://high-and-low-journey-v1.json",
+			"keepsake_local_path": "user://high-and-low-journey-v2.json",
 			"keepsake_places": [
 				"high-and-low/upper-path",
 				"high-and-low/down-and-around"
 			],
-			"offered_key": "high-and-low@1",
 			"paid_entry": {},
 			"preferred_rules": [
-				8,
+				18,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "bec76a74a362eb706f8901931c9bc787dd264cdcf4f4424e7a6f1f67d2b041e9",
+				"both_fields": "07fa85d441f054ad8e8fd64621d8b3aa7c4181db244ac88b190ecdce5e7e586d",
 				"final": {
-					"fixture": "cooperative/high-and-low-final-checkpoint.json",
-					"fixture_hash": "c7e223c3520f1d4406172347d167be49451551a45a0893e99458d1fc87388e6a",
-					"previous_hash": "2eff51c458d478662a682be6d4108ab408169d4df8e66b92461a320422d6bf02",
+					"fixture": "cooperative/high-and-low-v2-final-checkpoint.json",
+					"fixture_hash": "c433be8484da78c801d6da703b8ec59db5953bbcc58abdd65169c9abe08a7014",
+					"previous_hash": "e232464c6ae15302e3300d3e455b97f765a0ea194884cc8f648cb1016abf4da3",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "50a51b35e49f2d714763a1a2330612ec11b170392f82395bb16072e5567c7115"
+					"previous_typed_digest": "7d8bc423276bbed63011999c8a9624c04e0aa45add2ecaa46f9ddb711186adb2"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "cooperative/upper-path-checkpoint.json",
-					"fixture_hash": "2eff51c458d478662a682be6d4108ab408169d4df8e66b92461a320422d6bf02",
-					"previous_hash": "ae492157f9a91ef5408a0dfdf732ded844b6b2107481c7b3fd9a85fa3fa159ff",
+					"fixture": "cooperative/high-and-low-v2-upper-path-checkpoint.json",
+					"fixture_hash": "e232464c6ae15302e3300d3e455b97f765a0ea194884cc8f648cb1016abf4da3",
+					"previous_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "1fe35111de84d1d863c46d4d7be2e4c6db929c455bc2724ec3edd59b90f47547"
+					"previous_typed_digest": "e70ff6a08c4222729c5c44bdd982e565108491cee6640999dc0ee994738465f4"
 				},
 				"no_proof": {}
 			},
@@ -509,8 +465,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "1cea831d6d14793e97ddcc01fdc3562466e4efc0fd86b5e104c79ad9f4fad920"
+					"simulation_version": 18,
+					"state_hash": "989c674a47fbb5d48aa7f988d9b0a09e84963f15b9e03ff4e254ce51792316fd"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -518,17 +474,11 @@
 					"simulation_version": 6,
 					"state_hash": ""
 				},
-				"recording_6": {
+				"recording_18": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 6,
-					"state_hash": "84d07641326832fe64a65992ad7e1d14db0f410a46b8778baa152195bba43851"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "1cea831d6d14793e97ddcc01fdc3562466e4efc0fd86b5e104c79ad9f4fad920"
+					"simulation_version": 18,
+					"state_hash": "989c674a47fbb5d48aa7f988d9b0a09e84963f15b9e03ff4e254ce51792316fd"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -538,25 +488,25 @@
 				}
 			},
 			"resolve": {
-				"descriptor": "high-and-low@1",
-				"float_version": "high-and-low@1",
+				"descriptor": "high-and-low@2",
+				"float_version": "high-and-low@2",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "high-and-low@1"
+				"triple": "high-and-low@2"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "high-and-low@1",
+					"chapter_key": "high-and-low@2",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "HighAndLow",
+				"root_name": "HighAndLowV2",
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[6, 8]",
-			"solo_scene": "res://high_and_low.tscn",
+			"solo_replay_stamp": "[18]",
+			"solo_scene": "res://high_and_low_v2.tscn",
 			"stage_ids": [
 				"upper-path",
 				"down-and-around"
@@ -567,63 +517,58 @@
 					"hint_b": "Reach the garden bell.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "622d2d8d6b1bc46f04e9e5f7a85ed0f4f79fef0e1891280556fbde8a58be6fc7"
+					"typed_digest": "8356988f402d090d2497d7e4d928d3fe8d91c2a8697bcfa8f63890e551bd425d"
 				},
 				"upper-path": {
 					"hint_a": "Help your partner reach the loft.",
 					"hint_b": "Reach the bell above.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "a1611465f3e76e406225287d31e864e9279d1969357df806770a65eb09181bda"
+					"typed_digest": "64905b186851b63c8bf38fad41cabca3b5ecd30c4ac28f2913c83860e9b0970d"
 				}
 			},
 			"supported_rules": [
 				[
-					6,
-					"int"
-				],
-				[
-					8,
+					18,
 					"int"
 				]
 			],
-			"supported_rules_text": "[6, 8]",
+			"supported_rules_text": "[18]",
 			"thumbnail": {
-				"key": "high-and-low@1",
+				"key": "high-and-low@2",
 				"texture": "res://assets/chapter_thumbnails/high-and-low.png"
 			},
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
-		"long-way-home@1": {
-			"definition_digest": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
-			"definition_typed_digest": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
+		"long-way-home@3": {
+			"definition_digest": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
+			"definition_typed_digest": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both at home.",
-				"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
+				"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 				"ending": "",
-				"key": "long-way-home@1",
+				"key": "long-way-home@3",
 				"level_id": "long-way-home",
-				"level_version": 1,
-				"local_path": "user://long-way-home-journey-v1.json",
+				"level_version": 3,
+				"local_path": "user://long-way-home-journey-v3.json",
 				"premium": true,
 				"recording_version": 7,
-				"simulation_version": 8,
+				"simulation_version": 18,
 				"stage_count": 2,
-				"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
+				"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 				"title": "Long Way Home"
 			},
-			"initial_checkpoint_hash": "dcef55b693a2f05a436b685032677d654d212f616858cddf206440f8a1e3dfc9",
-			"initial_checkpoint_typed_digest": "d1c00d2e09475d10abaa292dfba397f1c2a7a7619768f56c1087fb32c6202284",
+			"initial_checkpoint_hash": "0623584bb29b6ac6b3d6b1ed09c38b6d0669976140ff5f573b5439595c2679ce",
+			"initial_checkpoint_typed_digest": "f5d796873caa0243eac58111e346799c68000368df043705c829d8be850103ba",
 			"is_cooperative": true,
 			"is_journey": true,
-			"keepsake_local_path": "user://long-way-home-journey-v1.json",
+			"keepsake_local_path": "user://long-way-home-journey-v3.json",
 			"keepsake_places": [
 				"long-way-home/the-path-you-leave",
 				"long-way-home/a-place-beside-you"
 			],
-			"offered_key": "long-way-home@2",
 			"paid_entry": {
 				"key": "long-way-home",
 				"stages": 2,
@@ -632,25 +577,25 @@
 				"together": true
 			},
 			"preferred_rules": [
-				8,
+				18,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "d1c00d2e09475d10abaa292dfba397f1c2a7a7619768f56c1087fb32c6202284",
+				"both_fields": "f5d796873caa0243eac58111e346799c68000368df043705c829d8be850103ba",
 				"final": {
-					"fixture": "journey/long-way-home-final-checkpoint.json",
-					"fixture_hash": "198d7f92d000d994bebc537fe51945e376f536dd38dd72ba718680624794d776",
-					"previous_hash": "282f6b0f8bbe682449e0fcb6759e68808d9bd26987d3b7ede9d434ab4f9eba7b",
+					"fixture": "journey/long-way-home-v3-final-checkpoint.json",
+					"fixture_hash": "26a5891ccc87b94290047a4be94cdbde3ea23d4157a8a2f0639665b04c8f32ae",
+					"previous_hash": "140d57f1cd282e5a0ddff1098ef485a8d1f30ad9083f196095340eaade4528f0",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "857b5c551852f65452635ab8d08e8104bc693a156cec8e10e87e51e50b58b9e6"
+					"previous_typed_digest": "be224da4f2ba46a99eb2e8c06a20bfb26c0f6cb98209780b08e873c029128926"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "journey/the-path-you-leave-checkpoint.json",
-					"fixture_hash": "282f6b0f8bbe682449e0fcb6759e68808d9bd26987d3b7ede9d434ab4f9eba7b",
-					"previous_hash": "dcef55b693a2f05a436b685032677d654d212f616858cddf206440f8a1e3dfc9",
+					"fixture": "journey/long-way-home-v3-the-path-you-leave-checkpoint.json",
+					"fixture_hash": "140d57f1cd282e5a0ddff1098ef485a8d1f30ad9083f196095340eaade4528f0",
+					"previous_hash": "0623584bb29b6ac6b3d6b1ed09c38b6d0669976140ff5f573b5439595c2679ce",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "a7fb5763fdc8fd6efccbdbb9c579fba668c54f0ae13f95603a12be252d55c5ce"
+					"previous_typed_digest": "211180a6ea8ba6d46892557c6faf475747936f714b42a308cef3ec5219be389a"
 				},
 				"no_proof": {}
 			},
@@ -658,8 +603,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "21993bc7f8870d21c3f9560f886c665c285728d813f87aef2b02b268e1438e01"
+					"simulation_version": 18,
+					"state_hash": "15ee33cd08ee6e8fb4fb04b0754ce0cd9bd3f31cf6fdb83cc18cb9ccc2e6ad79"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -667,17 +612,11 @@
 					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_7": {
+				"recording_18": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 7,
-					"state_hash": "be3b11c1827c0cb864425017f66ad0bc464c74ea7978c1f234edc0ffe9beccd8"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "21993bc7f8870d21c3f9560f886c665c285728d813f87aef2b02b268e1438e01"
+					"simulation_version": 18,
+					"state_hash": "15ee33cd08ee6e8fb4fb04b0754ce0cd9bd3f31cf6fdb83cc18cb9ccc2e6ad79"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -687,168 +626,25 @@
 				}
 			},
 			"resolve": {
-				"descriptor": "long-way-home@1",
-				"float_version": "long-way-home@1",
+				"descriptor": "long-way-home@3",
+				"float_version": "long-way-home@3",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "long-way-home@1"
+				"triple": "long-way-home@3"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "long-way-home@1",
+					"chapter_key": "long-way-home@3",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "LongWayHome",
+				"root_name": "LongWayHomeV3",
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[7, 8]",
-			"solo_scene": "res://long_way_home.tscn",
-			"stage_ids": [
-				"the-path-you-leave",
-				"a-place-beside-you"
-			],
-			"stage_presentation": {
-				"a-place-beside-you": {
-					"hint_a": "Pick a window to greet your friend when they come home.",
-					"hint_b": "Follow the open path and light the second window.",
-					"is_authored_stage": false,
-					"title": "A Place Beside You",
-					"typed_digest": "345827c38a3570d44df2b76cd052e2a3b96e80cb785344b1f184418118e9669a"
-				},
-				"the-path-you-leave": {
-					"hint_a": "Leave a trail for your friend and then go to the garden on your own.",
-					"hint_b": "Reach the garden.",
-					"is_authored_stage": false,
-					"title": "The Path You Leave",
-					"typed_digest": "ea45ef514174bab22868f24cceb99e1722e273114da660d2ced80ee7c6de5b25"
-				}
-			},
-			"supported_rules": [
-				[
-					7,
-					"int"
-				],
-				[
-					8,
-					"int"
-				]
-			],
-			"supported_rules_text": "[7, 8]",
-			"thumbnail": {
-				"key": "long-way-home@1",
-				"texture": "res://assets/paid_levels/long-way-home.png"
-			},
-			"world_script": "res://presentation/long_way_home_world.gd"
-		},
-		"long-way-home@2": {
-			"definition_digest": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
-			"definition_typed_digest": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
-			"descriptor": {
-				"checkpoint_text": "Your friend can carry on from here.",
-				"checkpoint_title": "A path kept",
-				"completion_text": "You're both at home.",
-				"definition_hash": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
-				"ending": "",
-				"key": "long-way-home@2",
-				"level_id": "long-way-home",
-				"level_version": 2,
-				"local_path": "user://long-way-home-journey-v2.json",
-				"premium": true,
-				"recording_version": 7,
-				"simulation_version": 9,
-				"stage_count": 2,
-				"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
-				"title": "Long Way Home"
-			},
-			"initial_checkpoint_hash": "a079c45d70b145923b67c06382e52e55cc8e4d7682670f50eab0b90cfd3f200c",
-			"initial_checkpoint_typed_digest": "fa1ba7856d00750948d34fc5dcb21c3a4d9fa070bc84e028553227538f47f855",
-			"is_cooperative": true,
-			"is_journey": true,
-			"keepsake_local_path": "user://long-way-home-journey-v2.json",
-			"keepsake_places": [
-				"long-way-home/the-path-you-leave",
-				"long-way-home/a-place-beside-you"
-			],
-			"offered_key": "long-way-home@2",
-			"paid_entry": {
-				"key": "long-way-home",
-				"stages": 2,
-				"texture": "res://assets/paid_levels/long-way-home.png",
-				"title": "Long Way Home",
-				"together": true
-			},
-			"preferred_rules": [
-				9,
-				"int"
-			],
-			"previous_checkpoint": {
-				"both_fields": "fa1ba7856d00750948d34fc5dcb21c3a4d9fa070bc84e028553227538f47f855",
-				"final": {
-					"fixture": "journey/long-way-home-v2-final-checkpoint.json",
-					"fixture_hash": "eda22d3d43772a7ab9dfc6772e816000165f570c26b20d6842282273dbc8f358",
-					"previous_hash": "ffd835669da6856e7e3d8b041d20078a0d99193125faa1b51ed4ade81cc01578",
-					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "ce23d22b2abf3e915704d6b23ed402ec23be48f234a0d915e27921a2c6dfca52"
-				},
-				"initial": {},
-				"mid": {
-					"fixture": "journey/long-way-home-v2-the-path-you-leave-checkpoint.json",
-					"fixture_hash": "ffd835669da6856e7e3d8b041d20078a0d99193125faa1b51ed4ade81cc01578",
-					"previous_hash": "a079c45d70b145923b67c06382e52e55cc8e4d7682670f50eab0b90cfd3f200c",
-					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "ad6105648f1706c3bc975b9391ae93f824b135de15e49005cad51081904ee192"
-				},
-				"no_proof": {}
-			},
-			"reset_simulation": {
-				"default": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 9,
-					"state_hash": "55aa2db942f790ee5202bbb7e2b51ae4791cc0fdca58835822173c2c282fdcc7"
-				},
-				"recording_1": {
-					"error": "Unsupported recording version.",
-					"ok": false,
-					"simulation_version": 7,
-					"state_hash": ""
-				},
-				"recording_9": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 9,
-					"state_hash": "55aa2db942f790ee5202bbb7e2b51ae4791cc0fdca58835822173c2c282fdcc7"
-				},
-				"recording_99": {
-					"error": "Unsupported recording version.",
-					"ok": false,
-					"simulation_version": 7,
-					"state_hash": ""
-				}
-			},
-			"resolve": {
-				"descriptor": "long-way-home@2",
-				"float_version": "long-way-home@2",
-				"other_version": "",
-				"tampered_hash": "",
-				"triple": "long-way-home@2"
-			},
-			"scene": {
-				"exists": true,
-				"packed": true,
-				"properties": {
-					"chapter_key": "long-way-home@2",
-					"script": "res://cooperative_preview.gd"
-				},
-				"root_name": "LongWayHome",
-				"root_type": "Node3D"
-			},
-			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[9]",
-			"solo_scene": "res://long_way_home_v2.tscn",
+			"solo_replay_stamp": "[18]",
+			"solo_scene": "res://long_way_home_v3.tscn",
 			"stage_ids": [
 				"the-path-you-leave",
 				"a-place-beside-you"
@@ -871,68 +667,67 @@
 			},
 			"supported_rules": [
 				[
-					9,
+					18,
 					"int"
 				]
 			],
-			"supported_rules_text": "[9]",
+			"supported_rules_text": "[18]",
 			"thumbnail": {
-				"key": "long-way-home@2",
+				"key": "long-way-home@3",
 				"texture": "res://assets/paid_levels/long-way-home.png"
 			},
-			"world_script": "res://presentation/long_way_home_v2_world.gd"
+			"world_script": "res://presentation/long_way_home_world.gd"
 		},
-		"relay-isles@2": {
-			"definition_digest": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
-			"definition_typed_digest": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+		"relay-isles@3": {
+			"definition_digest": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
+			"definition_typed_digest": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 			"descriptor": {
-				"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-				"checkpoint_title": "A little light, well stored.",
-				"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-				"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "Three islands are awake and the garden is growing.",
+				"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 				"ending": "",
-				"key": "relay-isles@2",
+				"key": "relay-isles@3",
 				"level_id": "relay-isles",
-				"level_version": 2,
-				"local_path": "user://relay-journey-v2.json",
+				"level_version": 3,
+				"local_path": "user://relay-isles-journey-v3.json",
 				"premium": false,
-				"recording_version": 2,
-				"simulation_version": 8,
+				"recording_version": 7,
+				"simulation_version": 20,
 				"stage_count": 2,
 				"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 				"title": "The Relay Isles"
 			},
-			"initial_checkpoint_hash": "85f4d0562df3488e0e4be232295f674b8f68a5248b41bd496a2d880bf8ddcd6b",
-			"initial_checkpoint_typed_digest": "97a1d4d0858dfc4da88531bc1ffbfbf2537a642d0aee6045c6e533edf25bd8d1",
-			"is_cooperative": false,
-			"is_journey": false,
-			"keepsake_local_path": "user://relay-journey-v2.json",
+			"initial_checkpoint_hash": "3866ce8f76a61e57f091c9c5d0cc1f5e14fb2c6dc7b40aafce374a5ae71f869d",
+			"initial_checkpoint_typed_digest": "4620ce9c1e47d333be1b21225deb0818cd172b2e339ef2a10806f79a5c388850",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://relay-isles-journey-v3.json",
 			"keepsake_places": [
 				"relay-isles/relay",
 				"relay-isles/garden"
 			],
-			"offered_key": "relay-isles@2",
 			"paid_entry": {},
 			"preferred_rules": [
-				8,
+				20,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "97a1d4d0858dfc4da88531bc1ffbfbf2537a642d0aee6045c6e533edf25bd8d1",
+				"both_fields": "4620ce9c1e47d333be1b21225deb0818cd172b2e339ef2a10806f79a5c388850",
 				"final": {
-					"fixture": "v2/final-checkpoint.json",
-					"fixture_hash": "2187ef32ad58d5f1c812ad21942b021216c5a47809ad46b0e000c886cfd9a2d5",
-					"previous_hash": "fc857da3f69d5ba78fc1a888f52a1d26ad44e9810b462f5a538f1b5fbd12f6d1",
+					"fixture": "journey/relay-isles-v3-final-checkpoint.json",
+					"fixture_hash": "c89018ba359a6c5226825e5eaa4a85ef5e3f07323ec1d6f9c252aa1ed2c4c285",
+					"previous_hash": "cb995e290e3d4b295e45b84f6734ced5b28c64daca0f891a33dae13d10d26987",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "2d4dcb756ec7cab5f1fa9829d062a6d2ab3888ebd383a31042552bd6edf88557"
+					"previous_typed_digest": "a89f0dcad20ef957f2dc60d52b2d3636aaf62c143e23faff1982c1c3237e7640"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "v2/relay-checkpoint.json",
-					"fixture_hash": "fc857da3f69d5ba78fc1a888f52a1d26ad44e9810b462f5a538f1b5fbd12f6d1",
-					"previous_hash": "85f4d0562df3488e0e4be232295f674b8f68a5248b41bd496a2d880bf8ddcd6b",
+					"fixture": "journey/relay-isles-v3-relay-checkpoint.json",
+					"fixture_hash": "cb995e290e3d4b295e45b84f6734ced5b28c64daca0f891a33dae13d10d26987",
+					"previous_hash": "3866ce8f76a61e57f091c9c5d0cc1f5e14fb2c6dc7b40aafce374a5ae71f869d",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "4cfccf9acfb01a4a8e5b288200722d278b9f2341be7f1fb473e59959cc852543"
+					"previous_typed_digest": "d0332ab528d8301e013988fc8a40c4ef97670f1942b64cb4e44817bdbb44871d"
 				},
 				"no_proof": {}
 			},
@@ -940,120 +735,110 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "e37aa63992d3397910de9c04d9240e16c6b1de6c37bca80bc6b76f823cd96e73"
+					"simulation_version": 20,
+					"state_hash": "fe16cdb11ca4ae5f25b995e9874c69f400af1094da2897b7874b2697c9917148"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
 					"ok": false,
-					"simulation_version": 2,
+					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_2": {
+				"recording_20": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 2,
-					"state_hash": "8de636fd91528262be997e37c3ea4196e9dde3058258871ca7a1882613520c23"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "e37aa63992d3397910de9c04d9240e16c6b1de6c37bca80bc6b76f823cd96e73"
+					"simulation_version": 20,
+					"state_hash": "fe16cdb11ca4ae5f25b995e9874c69f400af1094da2897b7874b2697c9917148"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
-					"simulation_version": 2,
+					"simulation_version": 7,
 					"state_hash": ""
 				}
 			},
 			"resolve": {
-				"descriptor": "relay-isles@2",
-				"float_version": "relay-isles@2",
+				"descriptor": "relay-isles@3",
+				"float_version": "relay-isles@3",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "relay-isles@2"
+				"triple": "relay-isles@3"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"script": "res://relay_preview.gd"
+					"chapter_key": "relay-isles@3",
+					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "RelayIsles",
+				"root_name": "RelayIslesV3",
 				"root_type": "Node3D"
 			},
-			"simulation_script": "res://core/v2/simulation_v2.gd",
-			"solo_replay_stamp": "[2, 8]",
-			"solo_scene": "res://relay_preview.tscn",
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://relay_isles_v3.tscn",
 			"stage_ids": [
 				"relay",
 				"garden"
 			],
 			"stage_presentation": {
 				"garden": {
-					"hint_a": "Take the seed from the relay. Hold the next plate and throw.",
-					"hint_b": "Follow both bridges, catch the seed and plant it.",
-					"is_authored_stage": true,
-					"title": null,
-					"typed_digest": "0f26389dd873c0f848cc3aca435046f262708cb1e15d05bad7eb38333c36abbf"
+					"hint_a": "The rope bridge needs both hands. Throw the seed over from the mark.",
+					"hint_b": "Plant the seed and meet by the garden lamp.",
+					"is_authored_stage": false,
+					"title": "The Garden",
+					"typed_digest": "e15743258d95c31b78d1b0ff917c9e4f8546548a92a6ccad3d069fcf106fd8d7"
 				},
 				"relay": {
-					"hint_a": "Hold the west plate and throw to the middle island.",
-					"hint_b": "Catch the seed, then place it in the relay socket.",
-					"is_authored_stage": true,
-					"title": null,
-					"typed_digest": "f75b19efc6e0915c0d1dfba87eb64c47007eea3b36ee4622954c0503b18f9e5f"
+					"hint_a": "Take the seed from its pedestal. A plate on each shore holds the bridge.",
+					"hint_b": "Put the seed in the nest and meet by the bell.",
+					"is_authored_stage": false,
+					"title": "The Relay",
+					"typed_digest": "dad86aa81d0b163c3eaef90fe6ff51fd1fef0182fc3897c6d463e7c94c3de128"
 				}
 			},
 			"supported_rules": [
 				[
-					2,
-					"int"
-				],
-				[
-					8,
+					20,
 					"int"
 				]
 			],
-			"supported_rules_text": "[2, 8]",
+			"supported_rules_text": "[20]",
 			"thumbnail": {
-				"key": "relay-isles@2",
+				"key": "relay-isles@3",
 				"texture": "res://assets/chapter_thumbnails/relay-isles.png"
 			},
-			"world_script": "res://presentation/relay_world.gd"
+			"world_script": "res://presentation/journey_world.gd"
 		},
-		"rolling-home@1": {
-			"definition_digest": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
-			"definition_typed_digest": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+		"rolling-home@2": {
+			"definition_digest": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
+			"definition_typed_digest": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Your progress is saved.",
-				"definition_hash": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+				"definition_hash": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 				"ending": "",
-				"key": "rolling-home@1",
+				"key": "rolling-home@2",
 				"level_id": "rolling-home",
-				"level_version": 1,
-				"local_path": "user://rolling-home-journey-v1.json",
+				"level_version": 2,
+				"local_path": "user://rolling-home-journey-v2.json",
 				"premium": true,
 				"recording_version": 6,
-				"simulation_version": 8,
+				"simulation_version": 21,
 				"stage_count": 2,
 				"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 				"title": "Rolling Home"
 			},
-			"initial_checkpoint_hash": "f652f965b48492e806db3c3a7031de7f1ae2e388a1b603a0ca711e09faad6a1f",
-			"initial_checkpoint_typed_digest": "e5764972eafae809b18770937d78a6077c467aa6721d9324abeef8de1e74d120",
+			"initial_checkpoint_hash": "069b53c7e745e732334c747a516c9f53dad6b1a2e661b8f764e82f4f77458d22",
+			"initial_checkpoint_typed_digest": "ea74cc56c8947bd777ff615951b12754cfee6fc4ae630922f4236d412e3f2e7a",
 			"is_cooperative": true,
 			"is_journey": false,
-			"keepsake_local_path": "user://rolling-home-journey-v1.json",
+			"keepsake_local_path": "user://rolling-home-journey-v2.json",
 			"keepsake_places": [
 				"rolling-home/weight-of-a-friend",
 				"rolling-home/bring-it-home"
 			],
-			"offered_key": "rolling-home@1",
 			"paid_entry": {
 				"key": "rolling-home",
 				"stages": 2,
@@ -1062,25 +847,25 @@
 				"together": true
 			},
 			"preferred_rules": [
-				8,
+				21,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "e5764972eafae809b18770937d78a6077c467aa6721d9324abeef8de1e74d120",
+				"both_fields": "ea74cc56c8947bd777ff615951b12754cfee6fc4ae630922f4236d412e3f2e7a",
 				"final": {
-					"fixture": "cooperative/rolling-home-final-checkpoint.json",
-					"fixture_hash": "2e180eb5100583f11d8eceb77433ed0bef7bf53211e0418d3e5a017c06027a32",
-					"previous_hash": "31eec0a76404fe15d43d0bc630ca632522446747dd8505f908ed27aa365d43e6",
+					"fixture": "cooperative/rolling-home-v2-final-checkpoint.json",
+					"fixture_hash": "49b7471196d065bf0d2533f135a28d6b5329e22b9b30938b9be7d31dad02ae46",
+					"previous_hash": "c5ef4031cdb9734b128e3af37531fd2c3b7436971e27e089cc91c606a97511d5",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "57a2d3993a92418c273349f392a2b5ae5d420172ca08b540cef4fa75974cd1ec"
+					"previous_typed_digest": "ef64bd544529025befda7d7a222c76580a520f62a7f11592e6fa397bf752640a"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "cooperative/weight-of-a-friend-checkpoint.json",
-					"fixture_hash": "31eec0a76404fe15d43d0bc630ca632522446747dd8505f908ed27aa365d43e6",
-					"previous_hash": "f652f965b48492e806db3c3a7031de7f1ae2e388a1b603a0ca711e09faad6a1f",
+					"fixture": "cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json",
+					"fixture_hash": "c5ef4031cdb9734b128e3af37531fd2c3b7436971e27e089cc91c606a97511d5",
+					"previous_hash": "069b53c7e745e732334c747a516c9f53dad6b1a2e661b8f764e82f4f77458d22",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "fce430e7bee9caea1ba97805b283ccc41594d03d603d0f5d263eb1d9012a048a"
+					"previous_typed_digest": "623c3079b1b9545b0befc45ecdec7645b297abcb023af519da11b78fc9b87937"
 				},
 				"no_proof": {}
 			},
@@ -1088,8 +873,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "60f707707be6129978cf601a15d96e9201cbe58d110f1b93047e5ea8858ab0b1"
+					"simulation_version": 21,
+					"state_hash": "ed7039c97bfa77c2d9438435839a4b414b16bcd4cdf3e9e25665ef4b8f9402f3"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1097,17 +882,11 @@
 					"simulation_version": 6,
 					"state_hash": ""
 				},
-				"recording_6": {
+				"recording_21": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 6,
-					"state_hash": "94ef4c19126840250a06baab48f6d503c8d386072827a0cc857ff6f33ae3a703"
-				},
-				"recording_8": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 8,
-					"state_hash": "60f707707be6129978cf601a15d96e9201cbe58d110f1b93047e5ea8858ab0b1"
+					"simulation_version": 21,
+					"state_hash": "ed7039c97bfa77c2d9438435839a4b414b16bcd4cdf3e9e25665ef4b8f9402f3"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1117,25 +896,25 @@
 				}
 			},
 			"resolve": {
-				"descriptor": "rolling-home@1",
-				"float_version": "rolling-home@1",
+				"descriptor": "rolling-home@2",
+				"float_version": "rolling-home@2",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "rolling-home@1"
+				"triple": "rolling-home@2"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "rolling-home@1",
+					"chapter_key": "rolling-home@2",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "RollingHome",
+				"root_name": "RollingHomeV2",
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[6, 8]",
-			"solo_scene": "res://rolling_home.tscn",
+			"solo_replay_stamp": "[21]",
+			"solo_scene": "res://rolling_home_v2.tscn",
 			"stage_ids": [
 				"weight-of-a-friend",
 				"bring-it-home"
@@ -1146,58 +925,54 @@
 					"hint_b": "Roll the ball home.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "506a78cee70272b2d2808ca69f3c75b218e0cf75c8c4c864ab58b41b4b8207ad"
+					"typed_digest": "cd12b194e3c2e4607e78bf73a53b8447e8fdef2f7452e919795d878fad5065b7"
 				},
 				"weight-of-a-friend": {
 					"hint_a": "Help your partner cross with the ball's weight.",
 					"hint_b": "Find what keeps both crossings open.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "52303418d194942a86d6b7a89270276fee9548f2030ddc70c1061db804fa5408"
+					"typed_digest": "edaf8dd1dec53e97008e1decc7c49019b4cb2b32c2eefa9834edbe54c2b6bc19"
 				}
 			},
 			"supported_rules": [
 				[
-					6,
-					"int"
-				],
-				[
-					8,
+					21,
 					"int"
 				]
 			],
-			"supported_rules_text": "[6, 8]",
+			"supported_rules_text": "[21]",
 			"thumbnail": {
-				"key": "rolling-home@1",
+				"key": "rolling-home@2",
 				"texture": "res://assets/paid_levels/rolling-home.png"
 			},
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
-		"sleeping-lighthouse@2": {
-			"definition_digest": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
-			"definition_typed_digest": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
+		"sleeping-lighthouse@3": {
+			"definition_digest": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
+			"definition_typed_digest": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The lighthouse is on.",
-				"definition_hash": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
+				"definition_hash": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 				"ending": "",
-				"key": "sleeping-lighthouse@2",
+				"key": "sleeping-lighthouse@3",
 				"level_id": "sleeping-lighthouse",
-				"level_version": 2,
-				"local_path": "user://sleeping-lighthouse-journey-v2.json",
+				"level_version": 3,
+				"local_path": "user://sleeping-lighthouse-journey-v3.json",
 				"premium": true,
-				"recording_version": 8,
-				"simulation_version": 11,
+				"recording_version": 7,
+				"simulation_version": 20,
 				"stage_count": 6,
 				"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 				"title": "Sleeping Lighthouse"
 			},
-			"initial_checkpoint_hash": "bcf47388dba77a54bae03fab7f33e0b5c8aa5b8deafdb8d4ecb8aaca5b2d4024",
-			"initial_checkpoint_typed_digest": "bdc8c4d02e49eab9e62a037d7bc217093bd1fd816a4aac0ecd31d611f5dafdb6",
-			"is_cooperative": false,
-			"is_journey": false,
-			"keepsake_local_path": "",
+			"initial_checkpoint_hash": "30a9eb4d7b20cdbbe790a10dc14796c36008b97553a608ddedaa12962a6e312e",
+			"initial_checkpoint_typed_digest": "f4ec6b11bc6ab2028319f67d1a5727f182cd050d8a646a9a770b14d10d5df708",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://sleeping-lighthouse-journey-v3.json",
 			"keepsake_places": [
 				"sleeping-lighthouse/borrowed-light",
 				"sleeping-lighthouse/missing-piece",
@@ -1206,7 +981,6 @@
 				"sleeping-lighthouse/what-carried-you",
 				"sleeping-lighthouse/a-welcome-left-on"
 			],
-			"offered_key": "sleeping-lighthouse@2",
 			"paid_entry": {
 				"key": "sleeping-lighthouse",
 				"stages": 6,
@@ -1215,25 +989,25 @@
 				"together": true
 			},
 			"preferred_rules": [
-				11,
+				20,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "bdc8c4d02e49eab9e62a037d7bc217093bd1fd816a4aac0ecd31d611f5dafdb6",
+				"both_fields": "f4ec6b11bc6ab2028319f67d1a5727f182cd050d8a646a9a770b14d10d5df708",
 				"final": {
-					"fixture": "lighthouse/v2-chain.json#6",
-					"fixture_hash": "98b985b91f52e13e96efad7190b234d82cd9aac6567c65d6741b1ab7349e60a1",
-					"previous_hash": "d135d3453f0231b60e1eb9c856fbbcaaf1cda7073c84ccd452c171b6ea332283",
+					"fixture": "journey/sleeping-lighthouse-v3-final-checkpoint.json",
+					"fixture_hash": "0ec264c36533bacfea554b224709e26b2d1046f551c1ba9d3f175acf47328d0a",
+					"previous_hash": "9f604892826eaa621f5bf814dcb3c0137f9108ef75d0bb933b6ff70982e841e6",
 					"previous_stage_index": "f:5.000000",
-					"previous_typed_digest": "b92495ced23bead00673fc1a8cee8901f45d58261627b96695aca6c5d6f70d6f"
+					"previous_typed_digest": "344bcc95ca2edd91c56874f570453cdd0c027e2fc25097710b25a730db4d5c4c"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "lighthouse/v2-chain.json#3",
-					"fixture_hash": "158aac8587a4ca7c575d45e3140c35c13e41dbc3b406eedd79bdc28f36f36dd1",
-					"previous_hash": "3bc79a21b1b89c51f2bf055227459340e2d8c2d6adc5adb5b928e82af79bf77a",
-					"previous_stage_index": "f:2.000000",
-					"previous_typed_digest": "4aa901709289238dd91a7ee4504b0015fe7c9edaa2447ecbfcf2d23b8957fba8"
+					"fixture": "journey/sleeping-lighthouse-v3-borrowed-light-checkpoint.json",
+					"fixture_hash": "bd0be3ef55a20141a0066c6b45f12e6cd215eac87dd6ccbdaa6b726ba809ace2",
+					"previous_hash": "30a9eb4d7b20cdbbe790a10dc14796c36008b97553a608ddedaa12962a6e312e",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "1b9a5df5e8a1201bd2ae3dbe835d9949e05f1128d2116208933a68893776fc3b"
 				},
 				"no_proof": {}
 			},
@@ -1241,48 +1015,48 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 11,
-					"state_hash": "a9cc2f16ba0b93c743552d18d1446c9d3177553c896bed3e2713649a104d7257"
+					"simulation_version": 20,
+					"state_hash": "89e17403c23ada5cc4620924c3a14360412c8a2b6763015de2243fb552574428"
 				},
 				"recording_1": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 11,
-					"state_hash": "a9cc2f16ba0b93c743552d18d1446c9d3177553c896bed3e2713649a104d7257"
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
 				},
-				"recording_11": {
+				"recording_20": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 11,
-					"state_hash": "a9cc2f16ba0b93c743552d18d1446c9d3177553c896bed3e2713649a104d7257"
+					"simulation_version": 20,
+					"state_hash": "89e17403c23ada5cc4620924c3a14360412c8a2b6763015de2243fb552574428"
 				},
 				"recording_99": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 11,
-					"state_hash": "a9cc2f16ba0b93c743552d18d1446c9d3177553c896bed3e2713649a104d7257"
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
 				}
 			},
 			"resolve": {
-				"descriptor": "sleeping-lighthouse@2",
-				"float_version": "sleeping-lighthouse@2",
+				"descriptor": "sleeping-lighthouse@3",
+				"float_version": "sleeping-lighthouse@3",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "sleeping-lighthouse@2"
+				"triple": "sleeping-lighthouse@3"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "sleeping-lighthouse@2",
+					"chapter_key": "sleeping-lighthouse@3",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "SleepingLighthouse",
+				"root_name": "SleepingLighthouseV3",
 				"root_type": "Node3D"
 			},
-			"simulation_script": "res://core/lighthouse/room_simulation.gd",
-			"solo_replay_stamp": "[11]",
-			"solo_scene": "res://sleeping_lighthouse_v2.tscn",
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://sleeping_lighthouse_v3.tscn",
 			"stage_ids": [
 				"borrowed-light",
 				"missing-piece",
@@ -1293,112 +1067,111 @@
 			],
 			"stage_presentation": {
 				"a-welcome-left-on": {
-					"hint_a": "The lens has reached the tower. Turn the upper mirror, then hold its light pad. Leave that half of the welcome shining.",
-					"hint_b": "Meet your friend's light at the tower. Align the lower mirror, then stand on the crest and leave the light on together.",
+					"hint_a": "Hold the tower pad while your friend is on Rest Rock.",
+					"hint_b": "Turn both mirrors so the welcome and the beacon shine. Come back while the bridge is lit.",
 					"is_authored_stage": false,
 					"title": "A Welcome, Left On",
-					"typed_digest": "86b47003c4682bebaf55ac158eb9ae1e640aaa6990f6043303e57f061f6a81c7"
+					"typed_digest": "dc07a4f6b8e1f55acad79a0635c8aa8c631bd6ed631a4e20572d556ad7058e94"
 				},
 				"after-the-first-bell": {
-					"hint_a": "Light the first path long enough for your partner to reach Rest Rock, then light the second. Record both parts before finishing.",
-					"hint_b": "Follow the first light to Rest Rock, then the second to the tower bell. A path keeps your footsteps once you enter it.",
+					"hint_a": "Hold the path pad and turn the selector: the first path, then the second.",
+					"hint_b": "Cross each path as it lights, and turn the mirrors to keep it lit.",
 					"is_authored_stage": false,
 					"title": "After the First Bell",
-					"typed_digest": "eeb18ec9ed017a9f24dd2e06ef47e7735f60adf75ca6441a05053c39aec98455"
+					"typed_digest": "48e1fd009dcb4ba3cb8f3e2af64363ae3ed077ebc8421173c21e25cf1312e5d7"
 				},
 				"borrowed-light": {
-					"hint_a": "Stand on the light pad. Keep it shining, then finish your recording.",
-					"hint_b": "Turn the mirror toward the receiver. Cross the lit bridge and ring the Court bell.",
+					"hint_a": "The lamp shines while someone stands on the light pad.",
+					"hint_b": "Turn the mirrors toward the bridge. Leave a light on for your friend.",
 					"is_authored_stage": false,
 					"title": "Borrowed Light",
-					"typed_digest": "d6ad3143dc8234284e815451da6b629ffd1d516b5b2fcf3638cf9f01c512e612"
+					"typed_digest": "43afa72891d381666913ff2fab802ab89f580aca913a9e5a0d73f53c904a2461"
 				},
 				"missing-piece": {
-					"hint_a": "Turn the Court mirror toward North. Leave the path lit for your partner.",
-					"hint_b": "Follow the lit bridge. Take the lens, then fit it into the matching Court cradle.",
+					"hint_a": "The court lamp shines while someone stands on its pad.",
+					"hint_b": "Bring the lens over the lit bridge and set it in its cradle.",
 					"is_authored_stage": false,
 					"title": "The Missing Piece",
-					"typed_digest": "10813282fb9d96bf8cd1d83957e71f243705147a17886e1568c5abdd2f9024b8"
+					"typed_digest": "bfd5e2db4841a5c61e303311260f7f0231c0d9f3b26e630d26cf7e27e1f42c26"
 				},
 				"two-promises": {
-					"hint_a": "The fitted lens has two paths. Turn the upper mirror toward North and leave that promise lit.",
-					"hint_b": "Your friend's North light is kept. Cross the safe South bridge and align the other mirror so both symbols shine.",
+					"hint_a": "Send the lens's light north, then hold the pad on the north isle.",
+					"hint_b": "Cross south while the bridge is lit and turn the mirror to the south promise.",
 					"is_authored_stage": false,
 					"title": "Two Promises",
-					"typed_digest": "e005ae394d4ef68e97a86408b14e64461f1424cddc8d05eb3df172bbc518232b"
+					"typed_digest": "ea6dae9f348412ac08b31fef2e594597f21c5366b28d7016f659a82cae9b2356"
 				},
 				"what-carried-you": {
-					"hint_a": "The paths remember. Take the Court lens and leave it on the matching perch at Rest Rock for your partner.",
-					"hint_b": "Meet your friend's recording at Rest Rock. Take the lens they leave, then fit it into the tower projector.",
+					"hint_a": "Hold the tower pad so the tower bridge stays lit.",
+					"hint_b": "Taking the lens darkens its path. Throw it from the court's edge to Rest Rock.",
 					"is_authored_stage": false,
 					"title": "What Carried You Can Come With You",
-					"typed_digest": "df37f96dc82cc3f610a05a1534065ebd099b6f5f1eaa64349c6187c6244c53ef"
+					"typed_digest": "f2ec224119c97027d12721b2d9be786b13c54542ed364274bf95a99b4c4baa3d"
 				}
 			},
 			"supported_rules": [
 				[
-					11,
+					20,
 					"int"
 				]
 			],
-			"supported_rules_text": "[11]",
+			"supported_rules_text": "[20]",
 			"thumbnail": {
-				"key": "sleeping-lighthouse@2",
+				"key": "sleeping-lighthouse@3",
 				"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
 			},
-			"world_script": "res://presentation/lighthouse_room_world.gd"
+			"world_script": "res://presentation/journey_world.gd"
 		},
-		"the-wishing-well@1": {
-			"definition_digest": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
-			"definition_typed_digest": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+		"the-wishing-well@2": {
+			"definition_digest": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
+			"definition_typed_digest": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both out of the well.",
-				"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+				"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 				"ending": "",
-				"key": "the-wishing-well@1",
+				"key": "the-wishing-well@2",
 				"level_id": "the-wishing-well",
-				"level_version": 1,
-				"local_path": "user://the-wishing-well-journey-v1.json",
+				"level_version": 2,
+				"local_path": "user://the-wishing-well-journey-v2.json",
 				"premium": false,
-				"recording_version": 6,
-				"simulation_version": 9,
+				"recording_version": 7,
+				"simulation_version": 20,
 				"stage_count": 2,
 				"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 				"title": "The Wishing Well"
 			},
-			"initial_checkpoint_hash": "b5ec1360fc810f97a4b13bac694907915e2a7428acff5602f9cd6e920b08e4a8",
-			"initial_checkpoint_typed_digest": "f2c6fecf8e85b0b703ccaaf6d1628c1a867295f2e0309cd0a5caba983503d60d",
+			"initial_checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+			"initial_checkpoint_typed_digest": "0717745ef656b23f628d2578e63a7cdabca0609fc7b71673da0899e3a6990a17",
 			"is_cooperative": true,
-			"is_journey": false,
-			"keepsake_local_path": "user://the-wishing-well-journey-v1.json",
+			"is_journey": true,
+			"keepsake_local_path": "user://the-wishing-well-journey-v2.json",
 			"keepsake_places": [
 				"the-wishing-well/go-on-ahead",
 				"the-wishing-well/back-for-you"
 			],
-			"offered_key": "the-wishing-well@1",
 			"paid_entry": {},
 			"preferred_rules": [
-				9,
+				20,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "f2c6fecf8e85b0b703ccaaf6d1628c1a867295f2e0309cd0a5caba983503d60d",
+				"both_fields": "0717745ef656b23f628d2578e63a7cdabca0609fc7b71673da0899e3a6990a17",
 				"final": {
-					"fixture": "cooperative/the-wishing-well-final-checkpoint.json",
-					"fixture_hash": "178efb40c77baa92c328b67fdaecf8dced058336425ae596b5ee84077af7d7a5",
-					"previous_hash": "91c471d03ce4113e253e551ec44bfdff8a83e7108fcd2cb85378c27697663bbf",
+					"fixture": "journey/the-wishing-well-v2-final-checkpoint.json",
+					"fixture_hash": "c59d8655e157e5ac7cc18cb19a31868241098de54a4ebb0fd25b3e679a71bd69",
+					"previous_hash": "e580a14119e4aa9ec1e91bca1f68a0f5e12a0a6ac6031c885596989b48b00da9",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "942b248b700b121a340f850c412a468c996dc8342f71ce6c2f7f0773fecf6f57"
+					"previous_typed_digest": "ae088d9a2ad72ff8ed0db03158e1421f6ee5b5f2b67589b1fedcf0c433ffc6f8"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "cooperative/go-on-ahead-checkpoint.json",
-					"fixture_hash": "91c471d03ce4113e253e551ec44bfdff8a83e7108fcd2cb85378c27697663bbf",
-					"previous_hash": "b5ec1360fc810f97a4b13bac694907915e2a7428acff5602f9cd6e920b08e4a8",
+					"fixture": "journey/the-wishing-well-v2-go-on-ahead-checkpoint.json",
+					"fixture_hash": "e580a14119e4aa9ec1e91bca1f68a0f5e12a0a6ac6031c885596989b48b00da9",
+					"previous_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "8d2dcfa35d4e8d77f4d6e42ae187176445200f1171f559a9dcda41137706a3f0"
+					"previous_typed_digest": "6d685825ba9e2c4687fc8dda430394268034c84623e642ea06a20ecad4b454bb"
 				},
 				"no_proof": {}
 			},
@@ -1406,48 +1179,48 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 9,
-					"state_hash": "03ff33e4d455e9c5b7795e35a11c54c38682dada9d54aa4d5ddc1ab694623508"
+					"simulation_version": 20,
+					"state_hash": "3abe5616fa30906d526f3d0f4a6dcb50f6c76515b9997d3cbec3aa300c532c44"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
 					"ok": false,
-					"simulation_version": 6,
+					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_9": {
+				"recording_20": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 9,
-					"state_hash": "03ff33e4d455e9c5b7795e35a11c54c38682dada9d54aa4d5ddc1ab694623508"
+					"simulation_version": 20,
+					"state_hash": "3abe5616fa30906d526f3d0f4a6dcb50f6c76515b9997d3cbec3aa300c532c44"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
-					"simulation_version": 6,
+					"simulation_version": 7,
 					"state_hash": ""
 				}
 			},
 			"resolve": {
-				"descriptor": "the-wishing-well@1",
-				"float_version": "the-wishing-well@1",
+				"descriptor": "the-wishing-well@2",
+				"float_version": "the-wishing-well@2",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "the-wishing-well@1"
+				"triple": "the-wishing-well@2"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "the-wishing-well@1",
+					"chapter_key": "the-wishing-well@2",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "TheWishingWell",
+				"root_name": "TheWishingWellV2",
 				"root_type": "Node3D"
 			},
-			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[9]",
-			"solo_scene": "res://the_wishing_well.tscn",
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://the_wishing_well_v2.tscn",
 			"stage_ids": [
 				"go-on-ahead",
 				"back-for-you"
@@ -1456,82 +1229,81 @@
 				"back-for-you": {
 					"hint_a": "They're still holding on. Bring the ladder down.",
 					"hint_b": "Get out of the well and sound the bell.",
-					"is_authored_stage": true,
+					"is_authored_stage": false,
 					"title": "Back for You",
-					"typed_digest": "1f6c126c434c58a43103540a8b62d97881eb4647c3c0c93b258a69f8402cb549"
+					"typed_digest": "691dea971bf9e6cbb15b5b4e8bc74c40c1ccb1091976376bfea179143de08076"
 				},
 				"go-on-ahead": {
 					"hint_a": "Hop down and hold the rope.",
 					"hint_b": "Go on ahead.",
-					"is_authored_stage": true,
+					"is_authored_stage": false,
 					"title": "Go On Ahead",
-					"typed_digest": "0cf2cd6217a28d6f34750aa4a736a6a6378719bd04c64779bc0d9ec15248a323"
+					"typed_digest": "053f086a3c5c86b86b90d6faa151851f3a912b4cea3e33f4562918034fc90067"
 				}
 			},
 			"supported_rules": [
 				[
-					9,
+					20,
 					"int"
 				]
 			],
-			"supported_rules_text": "[9]",
+			"supported_rules_text": "[20]",
 			"thumbnail": {
-				"key": "the-wishing-well@1",
+				"key": "the-wishing-well@2",
 				"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
 			},
-			"world_script": "res://presentation/wishing_well_world.gd"
+			"world_script": "res://presentation/wishing_well_v2_world.gd"
 		},
-		"turn-of-the-tide@1": {
-			"definition_digest": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
-			"definition_typed_digest": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+		"turn-of-the-tide@3": {
+			"definition_digest": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
+			"definition_typed_digest": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The harbour lantern is alight.",
-				"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+				"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 				"ending": "",
-				"key": "turn-of-the-tide@1",
+				"key": "turn-of-the-tide@3",
 				"level_id": "turn-of-the-tide",
-				"level_version": 1,
-				"local_path": "user://turn-of-the-tide-journey-v1.json",
+				"level_version": 3,
+				"local_path": "user://turn-of-the-tide-journey-v3.json",
 				"premium": true,
 				"recording_version": 7,
-				"simulation_version": 9,
+				"simulation_version": 19,
 				"stage_count": 2,
-				"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+				"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 				"title": "Turn of the Tide"
 			},
-			"initial_checkpoint_hash": "1c3ba392686c8a0e2e8b5d8c842a040b4201c641ee153025e1ad5ca2edab12ee",
-			"initial_checkpoint_typed_digest": "fec6399a4ec88ec965d68f99f77b0ff2e555d8d9e4c37c3978b3dff687b80753",
+			"initial_checkpoint_hash": "c6ce930df10772a27e87d2581d2b86b818833d462119b0c44702857f3fb94276",
+			"initial_checkpoint_typed_digest": "a355baba532da719a4170faed322938be7843cf8d72fb2c455517cd0e3522707",
 			"is_cooperative": true,
 			"is_journey": true,
-			"keepsake_local_path": "user://turn-of-the-tide-journey-v1.json",
+			"keepsake_local_path": "user://turn-of-the-tide-journey-v3.json",
 			"keepsake_places": [
 				"turn-of-the-tide/set-the-tide",
 				"turn-of-the-tide/slack-water"
 			],
-			"offered_key": "turn-of-the-tide@2",
 			"paid_entry": {},
 			"preferred_rules": [
-				9,
+				19,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "fec6399a4ec88ec965d68f99f77b0ff2e555d8d9e4c37c3978b3dff687b80753",
+				"both_fields": "a355baba532da719a4170faed322938be7843cf8d72fb2c455517cd0e3522707",
 				"final": {
-					"fixture": "journey/turn-of-the-tide-final-checkpoint.json",
-					"fixture_hash": "084a33935fdc7f09167811605858cb007e71d28921d05c64d23afc480e68930a",
-					"previous_hash": "724ceaff768b312b63398f5f8be7b65ae9a2e197ccc777edb0896e60ea650362",
+					"fixture": "journey/turn-of-the-tide-v3-final-checkpoint.json",
+					"fixture_hash": "ff1cb5971338bd48a8b8f47f5ebd25dd4a3ad485c4d14e52e12eea2e48e2d437",
+					"previous_hash": "9877f622bbd122c71a9790485fcde8e8a3e4b76829aef8b72e208f07d5b1fc51",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "17d189334c87b3e428fc234a2acf9bb903c6ac0d0d5ffb4b2b689c34729745ba"
+					"previous_typed_digest": "62285fa67e70e8296dbcd7dc6d5349842e94f9a3d76716ac88592a2079c55855"
 				},
 				"initial": {},
 				"mid": {
-					"fixture": "journey/set-the-tide-checkpoint.json",
-					"fixture_hash": "724ceaff768b312b63398f5f8be7b65ae9a2e197ccc777edb0896e60ea650362",
-					"previous_hash": "1c3ba392686c8a0e2e8b5d8c842a040b4201c641ee153025e1ad5ca2edab12ee",
+					"fixture": "journey/turn-of-the-tide-v3-set-the-tide-checkpoint.json",
+					"fixture_hash": "9877f622bbd122c71a9790485fcde8e8a3e4b76829aef8b72e208f07d5b1fc51",
+					"previous_hash": "c6ce930df10772a27e87d2581d2b86b818833d462119b0c44702857f3fb94276",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "9f66d81d8bdb7f546056715d6886d4132dbf6bb9a83cdce59ad12d4f1107a736"
+					"previous_typed_digest": "7856af929aaa4a61bbe5376e129e8644db40ac140a8364b82a270354640d271e"
 				},
 				"no_proof": {}
 			},
@@ -1539,8 +1311,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 9,
-					"state_hash": "a687011db1bd6cfc898d57538b28017e29c04151cecf1a4e37c2721709980029"
+					"simulation_version": 19,
+					"state_hash": "79a6afbc32cade278caead84b22497d02a82da605771ae58c3538dbbe98534f8"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1548,11 +1320,11 @@
 					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_9": {
+				"recording_19": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 9,
-					"state_hash": "a687011db1bd6cfc898d57538b28017e29c04151cecf1a4e37c2721709980029"
+					"simulation_version": 19,
+					"state_hash": "79a6afbc32cade278caead84b22497d02a82da605771ae58c3538dbbe98534f8"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1562,25 +1334,25 @@
 				}
 			},
 			"resolve": {
-				"descriptor": "turn-of-the-tide@1",
-				"float_version": "turn-of-the-tide@1",
+				"descriptor": "turn-of-the-tide@3",
+				"float_version": "turn-of-the-tide@3",
 				"other_version": "",
 				"tampered_hash": "",
-				"triple": "turn-of-the-tide@1"
+				"triple": "turn-of-the-tide@3"
 			},
 			"scene": {
 				"exists": true,
 				"packed": true,
 				"properties": {
-					"chapter_key": "turn-of-the-tide@1",
+					"chapter_key": "turn-of-the-tide@3",
 					"script": "res://cooperative_preview.gd"
 				},
-				"root_name": "TurnOfTheTide",
+				"root_name": "TurnOfTheTideV3",
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[9]",
-			"solo_scene": "res://turn_of_the_tide.tscn",
+			"solo_replay_stamp": "[19]",
+			"solo_scene": "res://turn_of_the_tide_v3.tscn",
 			"stage_ids": [
 				"set-the-tide",
 				"slack-water"
@@ -1588,143 +1360,10 @@
 			"stage_presentation": {
 				"set-the-tide": {
 					"hint_a": "Turn the tide for your friend and wait on a step by the wheel.",
-					"hint_b": "Cross when the tide is right and ring the harbour bell.",
+					"hint_b": "",
 					"is_authored_stage": false,
 					"title": "Set the Tide",
-					"typed_digest": "42a5e9891193dd41bef7bfd4604ad686a8da9f94a985615600e14c16bc8dfc08"
-				},
-				"slack-water": {
-					"hint_a": "Pull what you can reach while the sea is shut. Then open it, pull the rest and turn the sea wheel to your post's level.",
-					"hint_b": "A crossing stays open once you step on it. Fetch the pin, key or line at the mill, then light the lantern.",
-					"is_authored_stage": false,
-					"title": "Slack Water",
-					"typed_digest": "1c2a0841cb50a83cb8f62ac9a5b77695b77e61496ef1b478f57bdbf2cba41a38"
-				}
-			},
-			"supported_rules": [
-				[
-					9,
-					"int"
-				]
-			],
-			"supported_rules_text": "[9]",
-			"thumbnail": {
-				"key": "turn-of-the-tide@1",
-				"texture": "res://assets/chapter_thumbnails/turn-of-the-tide.png"
-			},
-			"world_script": "res://presentation/tide_world.gd"
-		},
-		"turn-of-the-tide@2": {
-			"definition_digest": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
-			"definition_typed_digest": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
-			"descriptor": {
-				"checkpoint_text": "Your friend can carry on from here.",
-				"checkpoint_title": "A path kept",
-				"completion_text": "The harbour lantern is alight.",
-				"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
-				"ending": "",
-				"key": "turn-of-the-tide@2",
-				"level_id": "turn-of-the-tide",
-				"level_version": 2,
-				"local_path": "user://turn-of-the-tide-journey-v2.json",
-				"premium": true,
-				"recording_version": 7,
-				"simulation_version": 10,
-				"stage_count": 2,
-				"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-				"title": "Turn of the Tide"
-			},
-			"initial_checkpoint_hash": "1752714b098bd288d32588f267d41be6c037456ca4b3e6ba915e6ef91fd261cd",
-			"initial_checkpoint_typed_digest": "755984e86e02a4aa72c0c5b7f8200caa4146973f4a463061c0759836ed6e0f7a",
-			"is_cooperative": true,
-			"is_journey": true,
-			"keepsake_local_path": "user://turn-of-the-tide-journey-v2.json",
-			"keepsake_places": [
-				"turn-of-the-tide/set-the-tide",
-				"turn-of-the-tide/slack-water"
-			],
-			"offered_key": "turn-of-the-tide@2",
-			"paid_entry": {},
-			"preferred_rules": [
-				10,
-				"int"
-			],
-			"previous_checkpoint": {
-				"both_fields": "755984e86e02a4aa72c0c5b7f8200caa4146973f4a463061c0759836ed6e0f7a",
-				"final": {
-					"fixture": "journey/turn-of-the-tide-v2-final-checkpoint.json",
-					"fixture_hash": "155d5b51c1ea40c9f64d830921c564e0717d4568afecb16d874ec3dbefaa9ce5",
-					"previous_hash": "461a3ec7f9cc70fb037c0dfe56dc4e6733e4fbb3aef478c07ea10f206f4141a7",
-					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "e5ee77c88575c823b70742cfefb24f85acd66447f15b6e9f619e8fb86ea80e8c"
-				},
-				"initial": {},
-				"mid": {
-					"fixture": "journey/turn-of-the-tide-v2-set-the-tide-checkpoint.json",
-					"fixture_hash": "461a3ec7f9cc70fb037c0dfe56dc4e6733e4fbb3aef478c07ea10f206f4141a7",
-					"previous_hash": "1752714b098bd288d32588f267d41be6c037456ca4b3e6ba915e6ef91fd261cd",
-					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "b2d191e5d65191086431883ff8e8dd6a64b3e5323725106b10c7368a965b463c"
-				},
-				"no_proof": {}
-			},
-			"reset_simulation": {
-				"default": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 10,
-					"state_hash": "5c17f211bfe3b09c01a79bfefd9fd2c0973974c0fb46ef6ccd96344f41abafbf"
-				},
-				"recording_1": {
-					"error": "Unsupported recording version.",
-					"ok": false,
-					"simulation_version": 7,
-					"state_hash": ""
-				},
-				"recording_10": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 10,
-					"state_hash": "5c17f211bfe3b09c01a79bfefd9fd2c0973974c0fb46ef6ccd96344f41abafbf"
-				},
-				"recording_99": {
-					"error": "Unsupported recording version.",
-					"ok": false,
-					"simulation_version": 7,
-					"state_hash": ""
-				}
-			},
-			"resolve": {
-				"descriptor": "turn-of-the-tide@2",
-				"float_version": "turn-of-the-tide@2",
-				"other_version": "",
-				"tampered_hash": "",
-				"triple": "turn-of-the-tide@2"
-			},
-			"scene": {
-				"exists": true,
-				"packed": true,
-				"properties": {
-					"chapter_key": "turn-of-the-tide@2",
-					"script": "res://cooperative_preview.gd"
-				},
-				"root_name": "TurnOfTheTideV2",
-				"root_type": "Node3D"
-			},
-			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[10]",
-			"solo_scene": "res://turn_of_the_tide_v2.tscn",
-			"stage_ids": [
-				"set-the-tide",
-				"slack-water"
-			],
-			"stage_presentation": {
-				"set-the-tide": {
-					"hint_a": "Turn the tide for your friend and wait on a step by the wheel.",
-					"hint_b": "Cross when the tide is right and ring the harbour bell.",
-					"is_authored_stage": false,
-					"title": "Set the Tide",
-					"typed_digest": "42a5e9891193dd41bef7bfd4604ad686a8da9f94a985615600e14c16bc8dfc08"
+					"typed_digest": "1396abb3536a2e7dbb349951637ca9141730194b42e4c6ca24541bfa334533a3"
 				},
 				"slack-water": {
 					"hint_a": "Pull what you can reach while the sea is shut. Then open it, pull the rest and turn the sea wheel to your post's level.",
@@ -1736,13 +1375,13 @@
 			},
 			"supported_rules": [
 				[
-					10,
+					19,
 					"int"
 				]
 			],
-			"supported_rules_text": "[10]",
+			"supported_rules_text": "[19]",
 			"thumbnail": {
-				"key": "turn-of-the-tide@2",
+				"key": "turn-of-the-tide@3",
 				"texture": "res://assets/chapter_thumbnails/turn-of-the-tide.png"
 			},
 			"world_script": "res://presentation/tide_world.gd"
@@ -1758,35 +1397,35 @@
 			"exact": {
 				"chapters": [
 					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The loft is open and the garden is growing.",
+						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 						"ending": "",
-						"key": "first-steps@1",
+						"key": "first-steps@2",
 						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://first-steps-journey-v2.json",
 						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 5,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 						"title": "First Steps"
 					},
 					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 						"ending": "",
-						"key": "relay-isles@2",
+						"key": "relay-isles@3",
 						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
 						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -1795,15 +1434,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+						"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 						"ending": "",
-						"key": "high-and-low@1",
+						"key": "high-and-low@2",
 						"level_id": "high-and-low",
-						"level_version": 1,
-						"local_path": "user://high-and-low-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://high-and-low-journey-v2.json",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -1812,15 +1451,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+						"definition_hash": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 						"ending": "",
-						"key": "rolling-home@1",
+						"key": "rolling-home@2",
 						"level_id": "rolling-home",
-						"level_version": 1,
-						"local_path": "user://rolling-home-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://rolling-home-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 						"title": "Rolling Home"
@@ -1829,15 +1468,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+						"definition_hash": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 						"ending": "",
-						"key": "a-house-for-two@1",
+						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
-						"level_version": 1,
-						"local_path": "user://a-house-for-two-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://a-house-for-two-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 						"title": "A House for Two"
@@ -1846,49 +1485,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+						"definition_hash": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 						"ending": "",
-						"key": "conservatory@1",
+						"key": "conservatory@2",
 						"level_id": "conservatory",
-						"level_version": 1,
-						"local_path": "user://conservatory-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://conservatory-journey-v2.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again.",
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
-						"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
-						"ending": "",
-						"key": "long-way-home@1",
-						"level_id": "long-way-home",
-						"level_version": 1,
-						"local_path": "user://long-way-home-journey-v1.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 8,
-						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+						"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 						"ending": "",
-						"key": "the-wishing-well@1",
+						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
-						"level_version": 1,
-						"local_path": "user://the-wishing-well-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://the-wishing-well-journey-v2.json",
 						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 9,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 						"title": "The Wishing Well"
@@ -1897,49 +1519,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
+						"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 						"ending": "",
-						"key": "long-way-home@2",
+						"key": "long-way-home@3",
 						"level_id": "long-way-home",
-						"level_version": 2,
-						"local_path": "user://long-way-home-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+						"completion_text": "The lighthouse is on.",
+						"definition_hash": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 						"ending": "",
-						"key": "turn-of-the-tide@1",
-						"level_id": "turn-of-the-tide",
-						"level_version": 1,
-						"local_path": "user://turn-of-the-tide-journey-v1.json",
+						"key": "sleeping-lighthouse@3",
+						"level_id": "sleeping-lighthouse",
+						"level_version": 3,
+						"local_path": "user://sleeping-lighthouse-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
-						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
-						"ending": "",
-						"key": "sleeping-lighthouse@2",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 2,
-						"local_path": "user://sleeping-lighthouse-journey-v2.json",
-						"premium": true,
-						"recording_version": 8,
-						"simulation_version": 11,
+						"simulation_version": 20,
 						"stage_count": 6,
 						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 						"title": "Sleeping Lighthouse"
@@ -1948,17 +1553,17 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
+						"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 						"ending": "",
-						"key": "turn-of-the-tide@2",
+						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
-						"level_version": 2,
-						"local_path": "user://turn-of-the-tide-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://turn-of-the-tide-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 10,
+						"simulation_version": 19,
 						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
 					}
 				],
@@ -1971,27 +1576,9 @@
 				"valid": false
 			},
 			"first_steps_list_float_entries": {
-				"chapters": [
-					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
-						"ending": "",
-						"key": "first-steps@1",
-						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
-						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 5,
-						"stage_count": 2,
-						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
-						"title": "First Steps"
-					}
-				],
-				"error": "",
-				"valid": true
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
 			},
 			"first_steps_list_missing_selected": {
 				"chapters": [],
@@ -2008,96 +1595,68 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_a-house-for-two@1": {
+			"flipped_premium_a-house-for-two@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_conservatory@1": {
+			"flipped_premium_conservatory@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_first-steps@1": {
+			"flipped_premium_first-steps@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_high-and-low@1": {
+			"flipped_premium_high-and-low@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_long-way-home@1": {
+			"flipped_premium_long-way-home@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_long-way-home@2": {
+			"flipped_premium_relay-isles@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_relay-isles@2": {
+			"flipped_premium_rolling-home@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_rolling-home@1": {
+			"flipped_premium_sleeping-lighthouse@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_sleeping-lighthouse@2": {
+			"flipped_premium_the-wishing-well@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"flipped_premium_the-wishing-well@1": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
-			"flipped_premium_turn-of-the-tide@1": {
+			"flipped_premium_turn-of-the-tide@3": {
 				"chapters": [
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+						"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 						"ending": "",
-						"key": "turn-of-the-tide@1",
+						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
-						"level_version": 1,
-						"local_path": "user://turn-of-the-tide-journey-v1.json",
+						"level_version": 3,
+						"local_path": "user://turn-of-the-tide-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
+						"simulation_version": 19,
 						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-						"title": "Turn of the Tide"
-					}
-				],
-				"error": "",
-				"valid": true
-			},
-			"flipped_premium_turn-of-the-tide@2": {
-				"chapters": [
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
-						"ending": "",
-						"key": "turn-of-the-tide@2",
-						"level_id": "turn-of-the-tide",
-						"level_version": 2,
-						"local_path": "user://turn-of-the-tide-journey-v2.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 10,
-						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
 					}
 				],
@@ -2107,18 +1666,18 @@
 			"legacy_relay": {
 				"chapters": [
 					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 						"ending": "",
-						"key": "relay-isles@2",
+						"key": "relay-isles@3",
 						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
 						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 2,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -2128,27 +1687,9 @@
 				"valid": true
 			},
 			"legacy_relay_negotiated": {
-				"chapters": [
-					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
-						"ending": "",
-						"key": "relay-isles@2",
-						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
-						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 8,
-						"stage_count": 2,
-						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
-						"title": "The Relay Isles"
-					}
-				],
-				"error": "",
-				"valid": true
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
 			},
 			"legacy_relay_partial": {
 				"chapters": [],
@@ -2158,35 +1699,35 @@
 			"negotiated_lists": {
 				"chapters": [
 					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The loft is open and the garden is growing.",
+						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 						"ending": "",
-						"key": "first-steps@1",
+						"key": "first-steps@2",
 						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://first-steps-journey-v2.json",
 						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 						"title": "First Steps"
 					},
 					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 						"ending": "",
-						"key": "relay-isles@2",
+						"key": "relay-isles@3",
 						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
 						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -2195,15 +1736,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+						"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 						"ending": "",
-						"key": "high-and-low@1",
+						"key": "high-and-low@2",
 						"level_id": "high-and-low",
-						"level_version": 1,
-						"local_path": "user://high-and-low-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://high-and-low-journey-v2.json",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -2212,15 +1753,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+						"definition_hash": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 						"ending": "",
-						"key": "rolling-home@1",
+						"key": "rolling-home@2",
 						"level_id": "rolling-home",
-						"level_version": 1,
-						"local_path": "user://rolling-home-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://rolling-home-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 						"title": "Rolling Home"
@@ -2229,15 +1770,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+						"definition_hash": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 						"ending": "",
-						"key": "a-house-for-two@1",
+						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
-						"level_version": 1,
-						"local_path": "user://a-house-for-two-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://a-house-for-two-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 						"title": "A House for Two"
@@ -2246,49 +1787,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+						"definition_hash": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 						"ending": "",
-						"key": "conservatory@1",
+						"key": "conservatory@2",
 						"level_id": "conservatory",
-						"level_version": 1,
-						"local_path": "user://conservatory-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://conservatory-journey-v2.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again.",
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
-						"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
-						"ending": "",
-						"key": "long-way-home@1",
-						"level_id": "long-way-home",
-						"level_version": 1,
-						"local_path": "user://long-way-home-journey-v1.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 8,
-						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+						"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 						"ending": "",
-						"key": "the-wishing-well@1",
+						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
-						"level_version": 1,
-						"local_path": "user://the-wishing-well-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://the-wishing-well-journey-v2.json",
 						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 9,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 						"title": "The Wishing Well"
@@ -2297,49 +1821,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
+						"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 						"ending": "",
-						"key": "long-way-home@2",
+						"key": "long-way-home@3",
 						"level_id": "long-way-home",
-						"level_version": 2,
-						"local_path": "user://long-way-home-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+						"completion_text": "The lighthouse is on.",
+						"definition_hash": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 						"ending": "",
-						"key": "turn-of-the-tide@1",
-						"level_id": "turn-of-the-tide",
-						"level_version": 1,
-						"local_path": "user://turn-of-the-tide-journey-v1.json",
+						"key": "sleeping-lighthouse@3",
+						"level_id": "sleeping-lighthouse",
+						"level_version": 3,
+						"local_path": "user://sleeping-lighthouse-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
-						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
-						"ending": "",
-						"key": "sleeping-lighthouse@2",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 2,
-						"local_path": "user://sleeping-lighthouse-journey-v2.json",
-						"premium": true,
-						"recording_version": 8,
-						"simulation_version": 11,
+						"simulation_version": 20,
 						"stage_count": 6,
 						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 						"title": "Sleeping Lighthouse"
@@ -2348,17 +1855,17 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
+						"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 						"ending": "",
-						"key": "turn-of-the-tide@2",
+						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
-						"level_version": 2,
-						"local_path": "user://turn-of-the-tide-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://turn-of-the-tide-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 10,
+						"simulation_version": 19,
 						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
 					}
 				],
@@ -2373,35 +1880,35 @@
 			"preferred_versions": {
 				"chapters": [
 					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The loft is open and the garden is growing.",
+						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 						"ending": "",
-						"key": "first-steps@1",
+						"key": "first-steps@2",
 						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://first-steps-journey-v2.json",
 						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 						"title": "First Steps"
 					},
 					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 						"ending": "",
-						"key": "relay-isles@2",
+						"key": "relay-isles@3",
 						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
 						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -2410,15 +1917,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+						"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 						"ending": "",
-						"key": "high-and-low@1",
+						"key": "high-and-low@2",
 						"level_id": "high-and-low",
-						"level_version": 1,
-						"local_path": "user://high-and-low-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://high-and-low-journey-v2.json",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -2427,15 +1934,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+						"definition_hash": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 						"ending": "",
-						"key": "rolling-home@1",
+						"key": "rolling-home@2",
 						"level_id": "rolling-home",
-						"level_version": 1,
-						"local_path": "user://rolling-home-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://rolling-home-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 						"title": "Rolling Home"
@@ -2444,15 +1951,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+						"definition_hash": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 						"ending": "",
-						"key": "a-house-for-two@1",
+						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
-						"level_version": 1,
-						"local_path": "user://a-house-for-two-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://a-house-for-two-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 						"title": "A House for Two"
@@ -2461,49 +1968,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+						"definition_hash": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 						"ending": "",
-						"key": "conservatory@1",
+						"key": "conservatory@2",
 						"level_id": "conservatory",
-						"level_version": 1,
-						"local_path": "user://conservatory-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://conservatory-journey-v2.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again.",
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
-						"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
-						"ending": "",
-						"key": "long-way-home@1",
-						"level_id": "long-way-home",
-						"level_version": 1,
-						"local_path": "user://long-way-home-journey-v1.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 8,
-						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+						"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 						"ending": "",
-						"key": "the-wishing-well@1",
+						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
-						"level_version": 1,
-						"local_path": "user://the-wishing-well-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://the-wishing-well-journey-v2.json",
 						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 9,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 						"title": "The Wishing Well"
@@ -2512,49 +2002,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
+						"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 						"ending": "",
-						"key": "long-way-home@2",
+						"key": "long-way-home@3",
 						"level_id": "long-way-home",
-						"level_version": 2,
-						"local_path": "user://long-way-home-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+						"completion_text": "The lighthouse is on.",
+						"definition_hash": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 						"ending": "",
-						"key": "turn-of-the-tide@1",
-						"level_id": "turn-of-the-tide",
-						"level_version": 1,
-						"local_path": "user://turn-of-the-tide-journey-v1.json",
+						"key": "sleeping-lighthouse@3",
+						"level_id": "sleeping-lighthouse",
+						"level_version": 3,
+						"local_path": "user://sleeping-lighthouse-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
-						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
-						"ending": "",
-						"key": "sleeping-lighthouse@2",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 2,
-						"local_path": "user://sleeping-lighthouse-journey-v2.json",
-						"premium": true,
-						"recording_version": 8,
-						"simulation_version": 11,
+						"simulation_version": 20,
 						"stage_count": 6,
 						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 						"title": "Sleeping Lighthouse"
@@ -2563,17 +2036,17 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
+						"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 						"ending": "",
-						"key": "turn-of-the-tide@2",
+						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
-						"level_version": 2,
-						"local_path": "user://turn-of-the-tide-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://turn-of-the-tide-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 10,
+						"simulation_version": 19,
 						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
 					}
 				],
@@ -2581,27 +2054,9 @@
 				"valid": true
 			},
 			"relay_float_version": {
-				"chapters": [
-					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
-						"ending": "",
-						"key": "relay-isles@2",
-						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
-						"premium": false,
-						"recording_version": 2,
-						"simulation_version": "f:2.000000",
-						"stage_count": 2,
-						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
-						"title": "The Relay Isles"
-					}
-				],
-				"error": "",
-				"valid": true
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
 			},
 			"relay_version_Nil_<null>": {
 				"chapters": [],
@@ -2631,35 +2086,35 @@
 			"reversed_input": {
 				"chapters": [
 					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The loft is open and the garden is growing.",
+						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 						"ending": "",
-						"key": "first-steps@1",
+						"key": "first-steps@2",
 						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://first-steps-journey-v2.json",
 						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 5,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 						"title": "First Steps"
 					},
 					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 						"ending": "",
-						"key": "relay-isles@2",
+						"key": "relay-isles@3",
 						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
 						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -2668,15 +2123,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+						"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 						"ending": "",
-						"key": "high-and-low@1",
+						"key": "high-and-low@2",
 						"level_id": "high-and-low",
-						"level_version": 1,
-						"local_path": "user://high-and-low-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://high-and-low-journey-v2.json",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -2685,15 +2140,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+						"definition_hash": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 						"ending": "",
-						"key": "rolling-home@1",
+						"key": "rolling-home@2",
 						"level_id": "rolling-home",
-						"level_version": 1,
-						"local_path": "user://rolling-home-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://rolling-home-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 						"title": "Rolling Home"
@@ -2702,15 +2157,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+						"definition_hash": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 						"ending": "",
-						"key": "a-house-for-two@1",
+						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
-						"level_version": 1,
-						"local_path": "user://a-house-for-two-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://a-house-for-two-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 						"title": "A House for Two"
@@ -2719,49 +2174,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+						"definition_hash": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 						"ending": "",
-						"key": "conservatory@1",
+						"key": "conservatory@2",
 						"level_id": "conservatory",
-						"level_version": 1,
-						"local_path": "user://conservatory-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://conservatory-journey-v2.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again.",
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
-						"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
-						"ending": "",
-						"key": "long-way-home@1",
-						"level_id": "long-way-home",
-						"level_version": 1,
-						"local_path": "user://long-way-home-journey-v1.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 8,
-						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+						"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 						"ending": "",
-						"key": "the-wishing-well@1",
+						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
-						"level_version": 1,
-						"local_path": "user://the-wishing-well-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://the-wishing-well-journey-v2.json",
 						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 9,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 						"title": "The Wishing Well"
@@ -2770,49 +2208,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
+						"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 						"ending": "",
-						"key": "long-way-home@2",
+						"key": "long-way-home@3",
 						"level_id": "long-way-home",
-						"level_version": 2,
-						"local_path": "user://long-way-home-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+						"completion_text": "The lighthouse is on.",
+						"definition_hash": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 						"ending": "",
-						"key": "turn-of-the-tide@1",
-						"level_id": "turn-of-the-tide",
-						"level_version": 1,
-						"local_path": "user://turn-of-the-tide-journey-v1.json",
+						"key": "sleeping-lighthouse@3",
+						"level_id": "sleeping-lighthouse",
+						"level_version": 3,
+						"local_path": "user://sleeping-lighthouse-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
-						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
-						"ending": "",
-						"key": "sleeping-lighthouse@2",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 2,
-						"local_path": "user://sleeping-lighthouse-journey-v2.json",
-						"premium": true,
-						"recording_version": 8,
-						"simulation_version": 11,
+						"simulation_version": 20,
 						"stage_count": 6,
 						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 						"title": "Sleeping Lighthouse"
@@ -2821,17 +2242,17 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
+						"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 						"ending": "",
-						"key": "turn-of-the-tide@2",
+						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
-						"level_version": 2,
-						"local_path": "user://turn-of-the-tide-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://turn-of-the-tide-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 10,
+						"simulation_version": 19,
 						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
 					}
 				],
@@ -2861,35 +2282,35 @@
 			"unknown_chapter": {
 				"chapters": [
 					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The loft is open and the garden is growing.",
+						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
 						"ending": "",
-						"key": "first-steps@1",
+						"key": "first-steps@2",
 						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://first-steps-journey-v2.json",
 						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 5,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 						"title": "First Steps"
 					},
 					{
-						"checkpoint_text": "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap pips and bring the light to the far island.",
-						"checkpoint_title": "A little light, well stored.",
-						"completion_text": "Three islands are awake. You can now play your two saved stages together as one memory.",
-						"definition_hash": "705b79d266c8acb0b94e7c9955579466654d26492455cca4b6ff27f15684b07b",
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b",
 						"ending": "",
-						"key": "relay-isles@2",
+						"key": "relay-isles@3",
 						"level_id": "relay-isles",
-						"level_version": 2,
-						"local_path": "user://relay-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
 						"premium": false,
-						"recording_version": 2,
-						"simulation_version": 8,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -2898,15 +2319,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "233aed81c13323217c915a88a9e38bea85ec607b0a850f1cb14dbd7ca921786f",
+						"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
 						"ending": "",
-						"key": "high-and-low@1",
+						"key": "high-and-low@2",
 						"level_id": "high-and-low",
-						"level_version": 1,
-						"local_path": "user://high-and-low-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://high-and-low-journey-v2.json",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -2915,15 +2336,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "a329a4713d4265dbc7073bfdb3ce2790b2048571374e53ac2b0e0623192482f3",
+						"definition_hash": "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868",
 						"ending": "",
-						"key": "rolling-home@1",
+						"key": "rolling-home@2",
 						"level_id": "rolling-home",
-						"level_version": 1,
-						"local_path": "user://rolling-home-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://rolling-home-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 						"title": "Rolling Home"
@@ -2932,15 +2353,15 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "0a42185e8ce24dba36c9af6036f19e0ecd6e809be06132351cf6e0cfaae0e2ac",
+						"definition_hash": "6753c1a6d4e61b2ce1c085a3662915ebf45a8acb7658e2c68c7247f1d3505934",
 						"ending": "",
-						"key": "a-house-for-two@1",
+						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
-						"level_version": 1,
-						"local_path": "user://a-house-for-two-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://a-house-for-two-journey-v2.json",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 8,
+						"simulation_version": 21,
 						"stage_count": 2,
 						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 						"title": "A House for Two"
@@ -2949,49 +2370,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "c680ff2a6b359cc2fa501812ebe0be038ddae5d645a094e300626820de170a91",
+						"definition_hash": "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11",
 						"ending": "",
-						"key": "conservatory@1",
+						"key": "conservatory@2",
 						"level_id": "conservatory",
-						"level_version": 1,
-						"local_path": "user://conservatory-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://conservatory-journey-v2.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 8,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again.",
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
-						"definition_hash": "7a90a4a6cb1ab74b27c12c2ed8219d2bbfcd6fd2fe09dc377ae986748ebab064",
-						"ending": "",
-						"key": "long-way-home@1",
-						"level_id": "long-way-home",
-						"level_version": 1,
-						"local_path": "user://long-way-home-journey-v1.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 8,
-						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "d7a4fe1b5b14a724d2e009a2e508488a9b79c8a74a72bdddbfc554a923f2be06",
+						"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
 						"ending": "",
-						"key": "the-wishing-well@1",
+						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
-						"level_version": 1,
-						"local_path": "user://the-wishing-well-journey-v1.json",
+						"level_version": 2,
+						"local_path": "user://the-wishing-well-journey-v2.json",
 						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 9,
+						"recording_version": 7,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 						"title": "The Wishing Well"
@@ -3000,49 +2404,32 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "3c8cc4e1f4372f9628f9fc15d0542705f9635660b56dc8722b9d10d86a3d41de",
+						"definition_hash": "96f76802aafb96e708ddf4e7549d329d540821a06ebda850943e0afbe5a43630",
 						"ending": "",
-						"key": "long-way-home@2",
+						"key": "long-way-home@3",
 						"level_id": "long-way-home",
-						"level_version": 2,
-						"local_path": "user://long-way-home-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
+						"simulation_version": 18,
 						"stage_count": 2,
-						"summary": "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night.",
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "b1f2631f1d53f1af716d0df965a123b0eb40b60366bfa5a3aa7c9b23f5e66574",
+						"completion_text": "The lighthouse is on.",
+						"definition_hash": "56d9e744b6c98ec4b87e153144711aa337f326fcfd4a1eae2d8f9243e64724ea",
 						"ending": "",
-						"key": "turn-of-the-tide@1",
-						"level_id": "turn-of-the-tide",
-						"level_version": 1,
-						"local_path": "user://turn-of-the-tide-journey-v1.json",
+						"key": "sleeping-lighthouse@3",
+						"level_id": "sleeping-lighthouse",
+						"level_version": 3,
+						"local_path": "user://sleeping-lighthouse-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 9,
-						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "925adf59d94b970e614451ed67386e4d3dc7d5e706470764a54b9ed4c0e4703f",
-						"ending": "",
-						"key": "sleeping-lighthouse@2",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 2,
-						"local_path": "user://sleeping-lighthouse-journey-v2.json",
-						"premium": true,
-						"recording_version": 8,
-						"simulation_version": 11,
+						"simulation_version": 20,
 						"stage_count": 6,
 						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 						"title": "Sleeping Lighthouse"
@@ -3051,157 +2438,119 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "0d4e986d91faced3e3ae23ab78cd81f8b613d66560770e54929b2a9028ce3841",
+						"definition_hash": "168ac29afc5c9e1f3d7ae4de8466c650699f347ac9fcf7db11f6c12625239058",
 						"ending": "",
-						"key": "turn-of-the-tide@2",
+						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
-						"level_version": 2,
-						"local_path": "user://turn-of-the-tide-journey-v2.json",
+						"level_version": 3,
+						"local_path": "user://turn-of-the-tide-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 10,
+						"simulation_version": 19,
 						"stage_count": 2,
-						"summary": "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount.",
+						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
 					}
 				],
 				"error": "",
 				"valid": true
 			},
-			"unsupported_version_a-house-for-two@1": {
+			"unsupported_version_a-house-for-two@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_conservatory@1": {
+			"unsupported_version_conservatory@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_first-steps@1": {
-				"chapters": [
-					{
-						"checkpoint_text": "The lift has a memory of the way up. Your pips remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden.",
-						"checkpoint_title": "A way up, safely kept.",
-						"completion_text": "The loft is open and the garden is growing. Your two saved stages can be played as a single memory.",
-						"definition_hash": "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b",
-						"ending": "",
-						"key": "first-steps@1",
-						"level_id": "first-steps",
-						"level_version": 1,
-						"local_path": "user://first-steps-journey-v1.json",
-						"premium": false,
-						"recording_version": 4,
-						"simulation_version": 5,
-						"stage_count": 2,
-						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
-						"title": "First Steps"
-					}
-				],
-				"error": "",
-				"valid": true
-			},
-			"unsupported_version_high-and-low@1": {
+			"unsupported_version_first-steps@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_long-way-home@1": {
+			"unsupported_version_high-and-low@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_long-way-home@2": {
+			"unsupported_version_long-way-home@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_relay-isles@2": {
+			"unsupported_version_relay-isles@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_rolling-home@1": {
+			"unsupported_version_rolling-home@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_sleeping-lighthouse@2": {
+			"unsupported_version_sleeping-lighthouse@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_the-wishing-well@1": {
+			"unsupported_version_the-wishing-well@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_turn-of-the-tide@1": {
+			"unsupported_version_turn-of-the-tide@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_turn-of-the-tide@2": {
+			"wrong_recording_version_a-house-for-two@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_a-house-for-two@1": {
+			"wrong_recording_version_conservatory@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_conservatory@1": {
+			"wrong_recording_version_first-steps@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_first-steps@1": {
+			"wrong_recording_version_high-and-low@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_high-and-low@1": {
+			"wrong_recording_version_long-way-home@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_long-way-home@1": {
+			"wrong_recording_version_relay-isles@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_long-way-home@2": {
+			"wrong_recording_version_rolling-home@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_relay-isles@2": {
+			"wrong_recording_version_sleeping-lighthouse@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_rolling-home@1": {
+			"wrong_recording_version_the-wishing-well@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_sleeping-lighthouse@2": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
-			"wrong_recording_version_the-wishing-well@1": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
-			"wrong_recording_version_turn-of-the-tide@1": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
-			"wrong_recording_version_turn-of-the-tide@2": {
+			"wrong_recording_version_turn-of-the-tide@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -3209,209 +2558,182 @@
 		},
 		"keepsakes": {
 			"chapters": [
-				"first-steps@1",
-				"relay-isles@2",
-				"sleeping-lighthouse@1",
-				"high-and-low@1",
-				"rolling-home@1",
-				"a-house-for-two@1",
-				"conservatory@1",
-				"the-wishing-well@1",
-				"long-way-home@1",
-				"long-way-home@2",
-				"turn-of-the-tide@1",
-				"turn-of-the-tide@2"
+				"first-steps@2",
+				"relay-isles@3",
+				"high-and-low@2",
+				"rolling-home@2",
+				"a-house-for-two@2",
+				"conservatory@2",
+				"the-wishing-well@2",
+				"long-way-home@3",
+				"sleeping-lighthouse@3",
+				"turn-of-the-tide@3"
 			],
-			"lighthouse_local_path": "user://lighthouse-journey-v3.json",
 			"rows": [
 				{
-					"chapter_key": "first-steps@1",
+					"chapter_key": "first-steps@2",
 					"family": "first-steps",
-					"friend_available": true,
 					"id": "first-steps/a-little-lift",
 					"stage_id": "a-little-lift",
 					"title": "A Little Lift"
 				},
 				{
-					"chapter_key": "first-steps@1",
+					"chapter_key": "first-steps@2",
 					"family": "first-steps",
-					"friend_available": true,
 					"id": "first-steps/a-place-to-grow",
 					"stage_id": "a-place-to-grow",
 					"title": "A Place to Grow"
 				},
 				{
-					"chapter_key": "relay-isles@2",
+					"chapter_key": "relay-isles@3",
 					"family": "relay-isles",
-					"friend_available": true,
 					"id": "relay-isles/relay",
 					"stage_id": "relay",
 					"title": "The Relay"
 				},
 				{
-					"chapter_key": "relay-isles@2",
+					"chapter_key": "relay-isles@3",
 					"family": "relay-isles",
-					"friend_available": true,
 					"id": "relay-isles/garden",
 					"stage_id": "garden",
 					"title": "The Garden"
 				},
 				{
-					"chapter_key": "sleeping-lighthouse@1",
-					"family": "sleeping-lighthouse",
-					"friend_available": true,
-					"id": "sleeping-lighthouse/borrowed-light",
-					"stage_id": "borrowed-light",
-					"title": "Borrowed Light"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@1",
-					"family": "sleeping-lighthouse",
-					"friend_available": true,
-					"id": "sleeping-lighthouse/missing-piece",
-					"stage_id": "missing-piece",
-					"title": "The Missing Piece"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@1",
-					"family": "sleeping-lighthouse",
-					"friend_available": true,
-					"id": "sleeping-lighthouse/two-promises",
-					"stage_id": "two-promises",
-					"title": "Two Promises"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@1",
-					"family": "sleeping-lighthouse",
-					"friend_available": true,
-					"id": "sleeping-lighthouse/after-the-first-bell",
-					"stage_id": "after-the-first-bell",
-					"title": "After the First Bell"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@1",
-					"family": "sleeping-lighthouse",
-					"friend_available": true,
-					"id": "sleeping-lighthouse/what-carried-you",
-					"stage_id": "what-carried-you",
-					"title": "What Carried You Can Come With You"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@1",
-					"family": "sleeping-lighthouse",
-					"friend_available": true,
-					"id": "sleeping-lighthouse/a-welcome-left-on",
-					"stage_id": "a-welcome-left-on",
-					"title": "A Welcome, Left On"
-				},
-				{
-					"chapter_key": "high-and-low@1",
+					"chapter_key": "high-and-low@2",
 					"family": "high-and-low",
-					"friend_available": true,
 					"id": "high-and-low/upper-path",
 					"stage_id": "upper-path",
 					"title": "Upper Path"
 				},
 				{
-					"chapter_key": "high-and-low@1",
+					"chapter_key": "high-and-low@2",
 					"family": "high-and-low",
-					"friend_available": true,
 					"id": "high-and-low/down-and-around",
 					"stage_id": "down-and-around",
 					"title": "Down and Around"
 				},
 				{
-					"chapter_key": "rolling-home@1",
+					"chapter_key": "rolling-home@2",
 					"family": "rolling-home",
-					"friend_available": true,
 					"id": "rolling-home/weight-of-a-friend",
 					"stage_id": "weight-of-a-friend",
 					"title": "Weight of a Friend"
 				},
 				{
-					"chapter_key": "rolling-home@1",
+					"chapter_key": "rolling-home@2",
 					"family": "rolling-home",
-					"friend_available": true,
 					"id": "rolling-home/bring-it-home",
 					"stage_id": "bring-it-home",
 					"title": "Bring It Home"
 				},
 				{
-					"chapter_key": "a-house-for-two@1",
+					"chapter_key": "a-house-for-two@2",
 					"family": "a-house-for-two",
-					"friend_available": true,
 					"id": "a-house-for-two/open-the-house",
 					"stage_id": "open-the-house",
 					"title": "Open the House"
 				},
 				{
-					"chapter_key": "a-house-for-two@1",
+					"chapter_key": "a-house-for-two@2",
 					"family": "a-house-for-two",
-					"friend_available": true,
 					"id": "a-house-for-two/the-room-below",
 					"stage_id": "the-room-below",
 					"title": "The Room Below"
 				},
 				{
-					"chapter_key": "conservatory@1",
+					"chapter_key": "conservatory@2",
 					"family": "conservatory",
-					"friend_available": true,
 					"id": "conservatory/a-light-above",
 					"stage_id": "a-light-above",
 					"title": "A Light Above"
 				},
 				{
-					"chapter_key": "conservatory@1",
+					"chapter_key": "conservatory@2",
 					"family": "conservatory",
-					"friend_available": true,
 					"id": "conservatory/the-way-light-returns",
 					"stage_id": "the-way-light-returns",
 					"title": "The Way Light Returns"
 				},
 				{
-					"chapter_key": "the-wishing-well@1",
+					"chapter_key": "the-wishing-well@2",
 					"family": "the-wishing-well",
-					"friend_available": true,
 					"id": "the-wishing-well/go-on-ahead",
 					"stage_id": "go-on-ahead",
 					"title": "Go On Ahead"
 				},
 				{
-					"chapter_key": "the-wishing-well@1",
+					"chapter_key": "the-wishing-well@2",
 					"family": "the-wishing-well",
-					"friend_available": true,
 					"id": "the-wishing-well/back-for-you",
 					"stage_id": "back-for-you",
 					"title": "Back for You"
 				},
 				{
-					"chapter_key": "long-way-home@1",
+					"chapter_key": "long-way-home@3",
 					"family": "long-way-home",
-					"friend_available": true,
 					"id": "long-way-home/the-path-you-leave",
 					"stage_id": "the-path-you-leave",
 					"title": "The Path You Leave"
 				},
 				{
-					"chapter_key": "long-way-home@1",
+					"chapter_key": "long-way-home@3",
 					"family": "long-way-home",
-					"friend_available": true,
 					"id": "long-way-home/a-place-beside-you",
 					"stage_id": "a-place-beside-you",
 					"title": "A Place Beside You"
 				},
 				{
-					"chapter_key": "turn-of-the-tide@1",
+					"chapter_key": "sleeping-lighthouse@3",
+					"family": "sleeping-lighthouse",
+					"id": "sleeping-lighthouse/borrowed-light",
+					"stage_id": "borrowed-light",
+					"title": "Borrowed Light"
+				},
+				{
+					"chapter_key": "sleeping-lighthouse@3",
+					"family": "sleeping-lighthouse",
+					"id": "sleeping-lighthouse/missing-piece",
+					"stage_id": "missing-piece",
+					"title": "The Missing Piece"
+				},
+				{
+					"chapter_key": "sleeping-lighthouse@3",
+					"family": "sleeping-lighthouse",
+					"id": "sleeping-lighthouse/two-promises",
+					"stage_id": "two-promises",
+					"title": "Two Promises"
+				},
+				{
+					"chapter_key": "sleeping-lighthouse@3",
+					"family": "sleeping-lighthouse",
+					"id": "sleeping-lighthouse/after-the-first-bell",
+					"stage_id": "after-the-first-bell",
+					"title": "After the First Bell"
+				},
+				{
+					"chapter_key": "sleeping-lighthouse@3",
+					"family": "sleeping-lighthouse",
+					"id": "sleeping-lighthouse/what-carried-you",
+					"stage_id": "what-carried-you",
+					"title": "What Carried You Can Come With You"
+				},
+				{
+					"chapter_key": "sleeping-lighthouse@3",
+					"family": "sleeping-lighthouse",
+					"id": "sleeping-lighthouse/a-welcome-left-on",
+					"stage_id": "a-welcome-left-on",
+					"title": "A Welcome, Left On"
+				},
+				{
+					"chapter_key": "turn-of-the-tide@3",
 					"family": "turn-of-the-tide",
-					"friend_available": true,
 					"id": "turn-of-the-tide/set-the-tide",
 					"stage_id": "set-the-tide",
 					"title": "Set the Tide"
 				},
 				{
-					"chapter_key": "turn-of-the-tide@1",
+					"chapter_key": "turn-of-the-tide@3",
 					"family": "turn-of-the-tide",
-					"friend_available": true,
 					"id": "turn-of-the-tide/slack-water",
 					"stage_id": "slack-water",
 					"title": "Slack Water"
@@ -3419,45 +2741,28 @@
 			]
 		},
 		"keys_order": [
-			"first-steps@1",
-			"relay-isles@2",
-			"high-and-low@1",
-			"rolling-home@1",
-			"a-house-for-two@1",
-			"conservatory@1",
-			"long-way-home@1",
-			"the-wishing-well@1",
-			"long-way-home@2",
-			"turn-of-the-tide@1",
-			"sleeping-lighthouse@2",
-			"turn-of-the-tide@2"
+			"first-steps@2",
+			"relay-isles@3",
+			"high-and-low@2",
+			"rolling-home@2",
+			"a-house-for-two@2",
+			"conservatory@2",
+			"the-wishing-well@2",
+			"long-way-home@3",
+			"sleeping-lighthouse@3",
+			"turn-of-the-tide@3"
 		],
-		"lighthouse_key": {
-			"definition": {},
-			"descriptor": {},
-			"initial_checkpoint": {},
-			"is_cooperative": false,
-			"is_journey": false,
-			"keepsake_local_path": "user://lighthouse-journey-v3.json",
-			"preferred_rules": -1,
-			"previous_checkpoint": {},
-			"simulation_script": "",
-			"solo_replay_stamp": "lighthouse:3",
-			"solo_scene": "",
-			"supported_rules": [],
-			"world_script": ""
-		},
 		"offered_keys_order": [
-			"first-steps@1",
-			"relay-isles@2",
-			"high-and-low@1",
-			"rolling-home@1",
-			"a-house-for-two@1",
-			"conservatory@1",
-			"the-wishing-well@1",
-			"long-way-home@2",
-			"sleeping-lighthouse@2",
-			"turn-of-the-tide@2"
+			"first-steps@2",
+			"relay-isles@3",
+			"high-and-low@2",
+			"rolling-home@2",
+			"a-house-for-two@2",
+			"conservatory@2",
+			"the-wishing-well@2",
+			"long-way-home@3",
+			"sleeping-lighthouse@3",
+			"turn-of-the-tide@3"
 		],
 		"paid_levels": [
 			"sleeping-lighthouse",
@@ -3467,90 +2772,69 @@
 			"long-way-home"
 		],
 		"solo_replay": {
-			"legacy_chapters": [
-				"first-steps@1",
-				"relay-isles@2",
-				"high-and-low@1",
-				"rolling-home@1",
-				"a-house-for-two@1",
-				"conservatory@1",
-				"long-way-home@1"
-			],
-			"legacy_group_stamp": "lighthouse:3|first-steps@1:[4, 5, 8]|relay-isles@2:[2, 8]|high-and-low@1:[6, 8]|rolling-home@1:[6, 8]|a-house-for-two@1:[6, 8]|conservatory@1:[7, 8]|long-way-home@1:[7, 8]",
-			"lighthouse_stamp": "lighthouse:3",
 			"verified_path": "user://solo-replay-verified.json",
 			"verified_schema": 2,
 			"verifier_version": 1
 		},
 		"thumbnails": {
 			"entries": {
-				"a-house-for-two@1": {
-					"key": "a-house-for-two@1",
+				"a-house-for-two@2": {
+					"key": "a-house-for-two@2",
 					"texture": "res://assets/paid_levels/a-house-for-two.png"
 				},
-				"conservatory@1": {
-					"key": "conservatory@1",
+				"conservatory@2": {
+					"key": "conservatory@2",
 					"texture": "res://assets/paid_levels/conservatory.png"
 				},
-				"first-steps@1": {
-					"key": "first-steps@1",
+				"first-steps@2": {
+					"key": "first-steps@2",
 					"texture": "res://assets/chapter_thumbnails/first-steps.png"
 				},
-				"high-and-low@1": {
-					"key": "high-and-low@1",
+				"high-and-low@2": {
+					"key": "high-and-low@2",
 					"texture": "res://assets/chapter_thumbnails/high-and-low.png"
 				},
-				"long-way-home@1": {
-					"key": "long-way-home@1",
+				"long-way-home@3": {
+					"key": "long-way-home@3",
 					"texture": "res://assets/paid_levels/long-way-home.png"
 				},
-				"long-way-home@2": {
-					"key": "long-way-home@2",
-					"texture": "res://assets/paid_levels/long-way-home.png"
-				},
-				"relay-isles@2": {
-					"key": "relay-isles@2",
+				"relay-isles@3": {
+					"key": "relay-isles@3",
 					"texture": "res://assets/chapter_thumbnails/relay-isles.png"
 				},
-				"rolling-home@1": {
-					"key": "rolling-home@1",
+				"rolling-home@2": {
+					"key": "rolling-home@2",
 					"texture": "res://assets/paid_levels/rolling-home.png"
 				},
 				"sleeping-lighthouse": {
 					"key": "sleeping-lighthouse",
 					"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
 				},
-				"sleeping-lighthouse@2": {
-					"key": "sleeping-lighthouse@2",
+				"sleeping-lighthouse@3": {
+					"key": "sleeping-lighthouse@3",
 					"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
 				},
-				"the-wishing-well@1": {
-					"key": "the-wishing-well@1",
+				"the-wishing-well@2": {
+					"key": "the-wishing-well@2",
 					"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
 				},
-				"turn-of-the-tide@1": {
-					"key": "turn-of-the-tide@1",
-					"texture": "res://assets/chapter_thumbnails/turn-of-the-tide.png"
-				},
-				"turn-of-the-tide@2": {
-					"key": "turn-of-the-tide@2",
+				"turn-of-the-tide@3": {
+					"key": "turn-of-the-tide@3",
 					"texture": "res://assets/chapter_thumbnails/turn-of-the-tide.png"
 				}
 			},
 			"keys": [
-				"first-steps@1",
+				"first-steps@2",
 				"sleeping-lighthouse",
-				"relay-isles@2",
-				"high-and-low@1",
-				"rolling-home@1",
-				"a-house-for-two@1",
-				"conservatory@1",
-				"long-way-home@1",
-				"the-wishing-well@1",
-				"long-way-home@2",
-				"turn-of-the-tide@1",
-				"sleeping-lighthouse@2",
-				"turn-of-the-tide@2"
+				"relay-isles@3",
+				"high-and-low@2",
+				"rolling-home@2",
+				"a-house-for-two@2",
+				"conservatory@2",
+				"the-wishing-well@2",
+				"long-way-home@3",
+				"sleeping-lighthouse@3",
+				"turn-of-the-tide@3"
 			]
 		},
 		"unknown_key": {

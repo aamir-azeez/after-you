@@ -77,6 +77,9 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	# the event, names the cue. (remember() tracks every field it sees.)
 	var levers_known := cooperative and seen.has("levers")
 	var controls_known := journey and seen.has("controls")
+	# Who carried each item before this tick (a throw is the carrier's).
+	var carriers: Dictionary = seen.get("carriers", NO_TABLE)
+	seen["carriers"] = _carriers(state)
 	var levers := _changed(seen, "levers", state) if cooperative else NONE
 	var controls := _changed(seen, "controls", state) if journey else NONE
 	var props := _changed(seen, "props", state) if cooperative else NONE
@@ -117,7 +120,14 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event == "garden_bloomed": cue = "island_bloomed"
 		elif journey and ITEM_THROWS.has(event.get_slice(":", 0)):
 			cue = ITEM_THROWS[event.get_slice(":", 0)]
-			_add(out, cue, Soundscape.event_source(cue, role))
+			var source := Soundscape.event_source(cue, role)
+			# Either spirit may throw: a throw is named by the turn of its
+			# thrower (the friend's replay is the other turn), so the second
+			# spirit's own throw is not taken for the first spirit's.
+			if event.begins_with("item_thrown:") and carriers.has(event.get_slice(":", 1)) and role in ["a", "b"]:
+				var live_thrower := not _is_ghost(state, str(carriers[event.get_slice(":", 1)]))
+				source = "%s|%s" % [role if live_thrower else ("b" if role == "a" else "a"), cue]
+			_add(out, cue, source)
 			continue
 		elif cooperative and PHYSICAL.has(event): cue = PHYSICAL[event]
 		elif cooperative and event.begins_with("selector:"): cue = SoundCues.look_cue(PieceStyles.style("selector", event.trim_prefix("selector:"), chapter, dressing), "switch_set")
@@ -207,6 +217,16 @@ static func _changed(seen: Dictionary, field: String, state: Dictionary) -> Arra
 				seen.previous_controls[str(id)] = was
 		before[id] = value
 	return changed
+
+## {item id: slot} for what each pip carries now (journey chapters only).
+static func _carriers(state: Dictionary) -> Dictionary:
+	var held := {}
+	var players: Variant = state.get("players")
+	if not players is Dictionary: return held
+	for slot: Variant in players:
+		var player: Variant = players[slot]
+		if player is Dictionary and not str(player.get("carrying", "")).is_empty(): held[str(player.carrying)] = str(slot)
+	return held
 
 static func _status(prop: Variant) -> String:
 	return str(prop.get("status", "")) if prop is Dictionary else str(prop)

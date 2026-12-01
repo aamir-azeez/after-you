@@ -228,7 +228,7 @@ static func _manifest_valid(value: Variant, owner: String, room_id: String) -> b
 	# Open turns name later turns c, d ...; a turn's letter says whose it was.
 	var open := OpenTurns.pinned(level)
 	for item: Variant in value.turns:
-		if not item is Dictionary or not _exact(item, ["turn_id", "player_id", "accepted_revision", "recording_hash"]) or not Coordinator._pattern(item.turn_id, RoomStages.OPEN_TURN_ID if open else RoomStages.TURN_ID) or not RoomStages.within(int(item.turn_id.get_slice("-", 1)), level) or turns.has(item.turn_id) or not _hash(item.recording_hash) or not _integer(item.accepted_revision, 1, int(room.revision)) or not _revision_free(revisions, item, open): return false
+		if not item is Dictionary or not _exact(item, ["turn_id", "player_id", "accepted_revision", "recording_hash"]) or not Coordinator._pattern(item.turn_id, RoomStages.TURN_ID) or not RoomStages.within(int(item.turn_id.get_slice("-", 1)), level) or turns.has(item.turn_id) or not _hash(item.recording_hash) or not _integer(item.accepted_revision, 1, int(room.revision)) or not _revision_free(revisions, item, open): return false
 		var id: String = item.turn_id
 		if int(id.substr(1).get_slice("-", 0)) > room.branch: return false
 		var stage: Dictionary = level.stages[int(id.get_slice("-", 1))]

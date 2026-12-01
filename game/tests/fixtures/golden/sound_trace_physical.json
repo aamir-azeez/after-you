@@ -1,44 +1,38 @@
 {
 	"chapters": {
-		"a-house-for-two@1": [
+		"a-house-for-two@2": [
 			{
 				"a": [
-					"24 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
-					"88 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
-					"88 lever_pulled lever:workshop-lever|lever:workshop-lever",
-					"170 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs"
+					"22 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
+					"108 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
+					"108 lever_pulled lever:workshop-lever|lever:workshop-lever",
+					"317 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs"
 				],
 				"b": [
-					"24 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
-					"88 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
-					"88 lever_pulled lever:workshop-lever|lever:workshop-lever",
-					"170 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
-					"223 bell_rung b|bell",
-					"223 island_bloomed b|stage_complete"
+					"22 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
+					"108 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
+					"108 lever_pulled lever:workshop-lever|lever:workshop-lever",
+					"317 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
+					"461 lever_pulled lever:stair-top-lever|lever:stair-top-lever"
 				],
 				"stage_id": "open-the-house"
 			},
 			{
 				"a": [
-					"26 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
 					"26 lever_pulled lever:loft-lever|lever:loft-lever",
 					"37 seed_landed a|drop",
-					"335 handoff_offered a|handoff_offer"
+					"91 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage"
 				],
 				"b": [
-					"26 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
 					"26 lever_pulled lever:loft-lever|lever:loft-lever",
 					"37 seed_landed a|drop",
-					"335 handoff_offered a|handoff_offer",
-					"337 seed_caught b|handoff_claim",
-					"353 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
-					"446 bell_rung b|bell",
-					"446 island_bloomed b|stage_complete"
+					"91 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"325 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry"
 				],
 				"stage_id": "the-room-below"
 			}
 		],
-		"high-and-low@1": [
+		"high-and-low@2": [
 			{
 				"a": [
 					"30 lever_pulled lever:shore-lever|lever:shore-lever",
@@ -47,8 +41,7 @@
 				"b": [
 					"30 lever_pulled lever:shore-lever|lever:shore-lever",
 					"64 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
-					"133 bell_rung b|bell",
-					"133 island_bloomed b|stage_complete"
+					"108 lever_pulled lever:stair-top-lever|lever:stair-top-lever"
 				],
 				"stage_id": "upper-path"
 			},
@@ -62,73 +55,74 @@
 				"b": [
 					"8 lever_pulled lever:loft-lever|lever:loft-lever",
 					"35 seed_landed a|drop",
+					"55 seed_landed b|drop",
 					"60 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
 					"60 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
-					"225 bell_rung b|bell",
-					"225 island_bloomed b|stage_complete"
+					"147 lever_pulled lever:garden-lever|lever:garden-lever"
 				],
 				"stage_id": "down-and-around"
 			}
 		],
-		"rolling-home@1": [
+		"rolling-home@2": [
 			{
 				"a": [
-					"46 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle"
+					"16 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle"
 				],
 				"b": [
-					"46 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
-					"140 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
-					"140 lever_pulled lever:middle-lever|lever:middle-lever",
-					"260 bell_rung b|bell",
-					"260 island_bloomed b|stage_complete"
+					"16 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
+					"121 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
+					"121 lever_pulled lever:middle-lever|lever:middle-lever"
 				],
 				"stage_id": "weight-of-a-friend"
 			},
 			{
 				"a": [
-					"2 lever_pulled lever:home-lever|lever:home-lever",
-					"315 handoff_offered a|handoff_offer"
+					"42 bridge_opened bridge_opened:far-home|bridge_opened:far-home"
 				],
 				"b": [
-					"2 lever_pulled lever:home-lever|lever:home-lever",
-					"315 handoff_offered a|handoff_offer",
-					"317 seed_caught b|handoff_claim",
-					"334 bridge_opened bridge_opened:far-home|bridge_opened:far-home",
-					"334 lever_pulled lever:route-lever|lever:route-lever",
-					"561 island_bloomed b|stage_complete",
-					"561 ball_home b|prop_fitted"
+					"42 bridge_opened bridge_opened:far-home|bridge_opened:far-home"
 				],
 				"stage_id": "bring-it-home"
 			}
 		],
-		"the-wishing-well@1": [
+		"the-wishing-well@2": [
 			{
 				"a": [
-					"13 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
-					"13 winch_wound lever:garden-gate|lever:garden-gate",
-					"406 well_plunk a|drop",
-					"406 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair"
+					"11 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
+					"30 winch_unwound a|swing_creak:well-crane"
 				],
 				"b": [
-					"13 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
-					"13 winch_wound lever:garden-gate|lever:garden-gate",
-					"406 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair",
-					"406 well_plunk a|drop",
-					"463 bell_rung b|bell",
-					"463 island_bloomed b|stage_complete"
+					"11 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
+					"30 winch_unwound b|swing_creak:well-crane",
+					"60 seed_thrown b|swing:well-crane",
+					"120 winch_unwound b|swing_creak:well-crane",
+					"150 seed_thrown b|swing:well-crane",
+					"364 winch_unwound b|swing_creak:well-crane",
+					"394 seed_thrown b|swing:well-crane",
+					"454 winch_unwound b|swing_creak:well-crane",
+					"483 well_plunk b|drop",
+					"483 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair",
+					"484 seed_thrown b|swing:well-crane"
 				],
 				"stage_id": "go-on-ahead"
 			},
 			{
 				"a": [
-					"231 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
-					"231 winch_wound lever:winch-lever|lever:winch-lever"
+					"9 well_plunk a|drop",
+					"9 bridge_opened bridge_opened:rope-walk-west|bridge_opened:rope-walk-west",
+					"9 bridge_opened bridge_opened:rope-walk-east|bridge_opened:rope-walk-east",
+					"20 item_taken:handle a|item_taken:handle",
+					"30 seed_thrown a|seed_thrown"
 				],
 				"b": [
-					"231 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
-					"231 winch_wound lever:winch-lever|lever:winch-lever",
-					"301 bell_rung b|bell",
-					"394 island_bloomed b|stage_complete"
+					"9 bridge_opened bridge_opened:rope-walk-west|bridge_opened:rope-walk-west",
+					"9 bridge_opened bridge_opened:rope-walk-east|bridge_opened:rope-walk-east",
+					"9 well_plunk a|drop",
+					"20 item_taken:handle b|item_taken:handle",
+					"30 seed_thrown a|seed_thrown",
+					"138 seed_caught b|seed_caught",
+					"216 item_put:handle b|item_put:handle",
+					"216 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder"
 				],
 				"stage_id": "back-for-you"
 			}

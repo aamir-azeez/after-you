@@ -47,7 +47,6 @@ chapter_unlock_join 5
 chapter_unlocks 6
 choice_buttons 0
 ci_shards 1
-comfort_social_integration 11
 compressed_rooms_client 1
 connectivity 8
 conservatory_v2 12
@@ -147,10 +146,7 @@ invite_links 15
 ios_free_chapters 19
 ios_platform 13
 item_throws 5
-journey_corrections 8
 journey_proofs 31
-journey_seven 44
-journey_world 13
 keepsake_held 17
 keepsake_leave 4
 keepsake_props 8
@@ -225,7 +221,6 @@ photo_preferences 12
 photo_resume_after_restart 5
 photo_transfer_client 3
 photo_transfer_screen 2
-physical_runtime 9
 picker_flows 10
 piece_styles 3
 pieces 4
@@ -413,10 +408,7 @@ worker_quit 13
 world_cover 8
 world_fingerprint 17
 world_fingerprint_journey 14
-world_fingerprint_lighthouse 8
-world_fingerprint_lighthouse_v2 9
 world_fingerprint_physical 9
-world_fingerprint_tide_v2 17
 world_kit 4
 world_looks 13
 world_prewarm 12

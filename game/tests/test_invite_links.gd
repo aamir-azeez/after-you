@@ -2,7 +2,6 @@ extends "res://tests/test_friends_navigation.gd"
 ## Invite links through the real app with a fake native inbox: cold and warm delivery,
 ## duplicates, invalid links and confirmation before any request.
 const Driver = preload("res://tests/world_picker_driver.gd")
-const Registry = preload("res://services/chapter_registry.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")

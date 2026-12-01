@@ -13,12 +13,6 @@ const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const GOLDEN := "chapter_manifest.json"
-## A chapter's fixtures are <family fixture_dir>/<level_id>[-v<version>]-definition.json
-## and -initial-checkpoint.json; these chapters predate that naming.
-const FIXTURE_OVERRIDES := {
-	"relay-isles@2": ["v2/definition.json", "v2/initial-checkpoint.json"],
-	"first-steps@1": ["first_steps/definition.json", "first_steps/initial-checkpoint.json"],
-}
 var checks := 0
 var failures := 0
 
@@ -56,7 +50,7 @@ func _row(key: String) -> Dictionary:
 	var server: Variant = data.get("server")
 	if not _check(server is Dictionary and server.get("flag") is String and server.get("max_branches") is int, "Descriptor names its server flag and branch cap: " + key):
 		server = {"flag": "<missing>", "max_branches": -1}
-	_check((server.flag == "") == (key == Registry.RELAY), "Only Relay is always creatable; give %s its own server flag (default \"false\"), got \"%s\"" % [key, server.flag])
+	_check(server.flag != "", "Give %s its own server flag (default \"false\"); the backend retires it once the chapter has shipped (RETIRED_FLAGS)" % key)
 	var fixtures := _fixtures(key, kind, level)
 	_check(Canonical.digest(Golden.fixture(fixtures[0])) == descriptor.definition_hash, "Definition fixture %s is the registry definition of %s" % [fixtures[0], key])
 	_check(Canonical.same(Golden.fixture(fixtures[1]), initial), "Initial checkpoint fixture %s is the registry's for %s" % [fixtures[1], key])
@@ -89,11 +83,9 @@ func _row(key: String) -> Dictionary:
 
 func _fixtures(key: String, kind: String, level: Dictionary) -> Array[String]:
 	var result: Array[String] = []
-	if FIXTURE_OVERRIDES.has(key):
-		result.assign(FIXTURE_OVERRIDES[key])
-	else:
-		var stem := "%s/%s%s" % [Families.row(kind).get("fixture_dir", ""), level.id, "" if int(level.version) == 1 else "-v%d" % int(level.version)]
-		result.assign([stem + "-definition.json", stem + "-initial-checkpoint.json"])
+	# A chapter's fixtures are <family fixture_dir>/<level_id>[-v<version>]-definition.json and -initial-checkpoint.json (no suffix on a first version).
+	var stem := "%s/%s%s" % [Families.row(kind).get("fixture_dir", ""), level.id, "" if int(level.version) == 1 else "-v%d" % int(level.version)]
+	result.assign([stem + "-definition.json", stem + "-initial-checkpoint.json"])
 	for path: String in result:
 		_check(FileAccess.file_exists("res://tests/fixtures/" + path), "Fixture named in the manifest exists: %s (%s)" % [path, key])
 	return result

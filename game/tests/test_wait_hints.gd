@@ -22,6 +22,10 @@ class HintWorld extends Node3D:
 	var calls: Array = []
 	func set_wait_hints(on: bool, ticks: int = -1) -> void: calls.append([on, ticks])
 
+## The screen's simulation, as far as the wait's start reads it.
+class StillSim extends RefCounted:
+	func snapshot() -> Dictionary: return {}
+
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
@@ -95,6 +99,7 @@ func _screen_wiring() -> void:
 		var preview := Preview.new()
 		var world := HintWorld.new()
 		preview.world = world
+		preview.sim = StillSim.new()
 		preview.settings = {}
 		preview.online_session = item[1]
 		preview._begin_memory_wait(item[2], prior if item[0].ends_with("second turn") or item[0].ends_with("replay") else {}, item[3])

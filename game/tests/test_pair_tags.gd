@@ -99,7 +99,7 @@ func _run() -> void:
 		world.free()
 	_hud()
 	_check(stages > 10 and tagged > 30, "The sweep sees the chapters' pair tags: %d tiles on %d stages" % [tagged, stages])
-	_check(_goals > 30, "The sweep sees the chapters' goals: %d" % _goals)
+	_check(_goals > 25, "The sweep sees the chapters' goals: %d" % _goals)
 	print("PAIR TAGS: slowest layout %.1f ms (%s)" % [float(_slowest[0]) / 1000.0, _slowest[1]])
 	_check(PairTags.cached_letters() > 0, "Letters are cached once made")
 	_check(SessionRelease._releases.has(Callable(PairTags, "release_cached")), "The letter cache lets go at session end (SessionRelease)")
@@ -138,7 +138,7 @@ func _hud() -> void:
 	var view := CooperativeCatalog.stage_definition(level, str(level.stages[1].id))
 	var wired := PairTags.pairs_of(view, world.pair_tags.skips())
 	var lever: Dictionary = wired.filter(func(pair: Dictionary) -> bool: return pair.kind == &"lever")[0]
-	var slot := str(lever.entity.owner_slot)
+	var slot := str(lever.entity.get("owner_slot", "p0"))
 	var at: Vector3 = world._pair_control_anchor(lever.entity)
 	var far := {"active_slot": slot, "players": {"p0": {"x": 99999, "z": 99999, "height": 0}, "p1": {"x": -99999, "z": -99999, "height": 0}}, "levers": {}, "hold_pads": {}, "bridges": {}, "context_action": {"id": "", "label": "", "enabled": false, "target_id": ""}}
 	var near := far.duplicate(true)
@@ -203,7 +203,7 @@ func _hud() -> void:
 	if not pads.is_empty():
 		var pad: Dictionary = pads[0]
 		var on_pad := far.duplicate(true)
-		on_pad.active_slot = str(pad.entity.owner_slot)
+		on_pad.active_slot = str(pad.entity.get("owner_slot", "p0"))
 		var spot: Vector3 = world._pair_control_anchor(pad.entity)
 		on_pad.players[on_pad.active_slot] = {"x": spot.x * 100.0, "z": spot.z * 100.0, "height": spot.y * 100.0}
 		controls.update_state("", 10.0, on_pad, true)

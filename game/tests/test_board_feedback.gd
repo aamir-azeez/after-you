@@ -14,6 +14,7 @@ const Line = preload("res://presentation/board_status_line.gd")
 const Flow = preload("res://presentation/board_feedback_flow.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Client = preload("res://services/leaderboard_client.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const Placings = preload("res://services/leaderboard_placings.gd")
 const Screen = preload("res://presentation/leaderboard_screen.gd")
 const Celebration = preload("res://presentation/leaderboard_celebration.gd")
@@ -52,7 +53,9 @@ class FakeApi extends Node:
 		var name: String = {HTTPClient.METHOD_GET: "GET", HTTPClient.METHOD_PUT: "PUT", HTTPClient.METHOD_POST: "POST"}.get(method, "?")
 		requests.append([name, path, body])
 		await Engine.get_main_loop().process_frame
-		return replies.get(name + " " + path, {"ok": false, "code": "not_found"}).duplicate(true)
+		# An open turns room's run posts to a path of its own (leaderboard_client.gd post_room).
+		var route := Client.POST_PATH if name == "POST" and path.begins_with(Client.POST_PATH + "/") else path
+		return replies.get(name + " " + route, {"ok": false, "code": "not_found"}).duplicate(true)
 
 class FakeSession extends RefCounted:
 	var on := true
@@ -148,7 +151,7 @@ func _lighthouse_final() -> Dictionary:
 	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
 	var turns: Array = []
 	var stage: Dictionary = final
-	while stage.get("proof") is Dictionary:
+	while stage.get("proof") is Dictionary and not stage.proof.is_empty():
 		turns.append_array(stage.proof.turns)
 		stage = stage.proof.checkpoint
 	for turn: Dictionary in turns:
@@ -996,7 +999,8 @@ func _platform_rule() -> void:
 	file.close()
 	Runs.use_path(RUNS_PATH)
 	_check(Runs.runs_of(OWNER)[0].refused == "" and not Runs.runs_of(OWNER)[0].has("room"), "a mark that is not one is dropped")
-	# The end card.
+	# The end card. A finished run posts from this phone's own copies of its turns.
+	for room_id: String in [room_one, "P2P2P2P2P2P2P2P2P2P2P2", "P3P3P3P3P3P3P3P3P3P3P3", "P4P4P4P4P4P4P4P4P4P4P0", "P4P4P4P4P4P4P4P4P4P4P1", "P6P6P6P6P6P6P6P6P6P6P6"]: _keep_run(room_id)
 	_fresh_runs()
 	_clear(PLACINGS_PATH)
 	Placings.use_shared(Placings.new(PLACINGS_PATH))
@@ -1016,7 +1020,7 @@ func _platform_rule() -> void:
 	await _frames(5)
 	var text := line.find_child("BoardStatusText", true, false) as Label
 	_check(text.text == PlayerCopy.BOARD_LINE_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES and line.visible, "this player without an account is asked to sign in: %s" % text.text)
-	_check(host.api.requests.size() == 2 and host.api.requests[0][1] == board_path and host.api.requests[1][0] == "POST" and host.api.requests[1][1] == Client.POST_PATH and host.api.requests[1][2] == {"schema_version": 1, "room_id": room_one}, "the card's board read, then one post of the room it did not list: %s" % [host.api.requests])
+	_check(host.api.requests.size() == 2 and host.api.requests[0][1] == board_path and host.api.requests[1][0] == "POST" and host.api.requests[1][1] == Client.POST_PATH + "/" + room_one and host.api.requests[1][2].has("checkpoint"), "the card's board read, then one post of the room it did not list: %s" % [host.api.requests])
 	_check(not Celebration.showing(room.ui) and not Placings.shared().was_shown(OWNER, entry_one), "and nothing celebrated, though it would place first")
 	_check(not (line.find_child("BoardStatusSignIn", true, false) as Button).visible, "with no platform service on this phone, no Sign in button")
 	_check(Runs.runs_of(OWNER)[0].refused == Runs.REFUSED_YOU, "the run is noted refused")
@@ -1062,13 +1066,13 @@ func _platform_rule() -> void:
 	sign_in.pressed.emit()
 	await _frames(10)
 	var posts: Array = host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST")
-	_check(posts.any(func(request: Array) -> bool: return request[2].room_id == room_three), "linked, it posts the run again: %s" % [host.api.requests])
+	_check(posts.any(func(request: Array) -> bool: return request[1] == Client.POST_PATH + "/" + room_three), "linked, it posts the run again: %s" % [host.api.requests])
 	_check(_kept(OWNER, entry_three).refused == "" and not line.visible, "posted: no mark, and the card says nothing about the check")
 	var shown: Node = room.ui.find_child(Celebration.NODE_NAME, false, false)
 	_check(shown != null and shown.placing.entry_id == entry_three and shown.placing.rank == 1, "and its place is celebrated as for any run")
 	# Linking also posted the earlier refused run of this player (Settings links the same way).
-	_check(posts.any(func(request: Array) -> bool: return request[2].room_id == room_one) and _kept(OWNER, entry_one).refused == "", "this player's other refused run went again once linked: %s" % [posts])
-	_check(not posts.any(func(request: Array) -> bool: return request[2].room_id == room_two), "a run only the partner kept off is not this player's to post")
+	_check(posts.any(func(request: Array) -> bool: return request[1] == Client.POST_PATH + "/" + room_one) and _kept(OWNER, entry_one).refused == "", "this player's other refused run went again once linked: %s" % [posts])
+	_check(not posts.any(func(request: Array) -> bool: return request[1] == Client.POST_PATH + "/" + room_two), "a run only the partner kept off is not this player's to post")
 	Celebration.close_over(room.ui)
 	line.queue_free()
 	await _frames(1)
@@ -1104,7 +1108,7 @@ func _platform_rule() -> void:
 	line = flow.line_for(_snapshot(late_room, _lighthouse_final(), _now_iso(-3 * 3600)), Registry.LIGHTHOUSE)
 	room.card.add_child(line)
 	await _frames(8)
-	_check(host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST" and request[2].room_id == late_room) and (line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES, "a run finished hours ago is still posted or explained: %s" % [host.api.requests])
+	_check(host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST" and request[1] == Client.POST_PATH + "/" + late_room) and (line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES, "a run finished hours ago is still posted or explained: %s" % [host.api.requests])
 	line.queue_free()
 	# One the board rules out (ten faster runs) is never asked about.
 	var slow_room := "P7P7P7P7P7P7P7P7P7P7P7"
@@ -1131,7 +1135,7 @@ func _platform_rule() -> void:
 	var home := Flow.new(host)
 	home.service_home()
 	await _frames(4)
-	_check(host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST" and request[2].room_id == room_one) and _kept(OWNER, entry_one).refused == "", "Home posts a linked player's refused run: %s" % [host.api.requests])
+	_check(host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST" and request[1] == Client.POST_PATH + "/" + room_one) and _kept(OWNER, entry_one).refused == "", "Home posts a linked player's refused run: %s" % [host.api.requests])
 	host.api.requests.clear()
 	Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
 	home._next_check = 0
@@ -1166,9 +1170,22 @@ func _platform_rule() -> void:
 	root.remove_child(games)
 	games.queue_free()
 	if real != null: root.add_child(real)
+	OpenTurnStore.erase_owner(OWNER)
 	room.queue_free()
 	_drop(host)
 	await _frames(2)
+
+## This phone's copies of the Lighthouse's finished run in `room`: every turn, every stage's
+## checkpoint and the final one, as a room played here leaves them.
+func _keep_run(room: String) -> void:
+	var store := OpenTurnStore.new(OWNER, room)
+	var stage: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
+	var final := stage
+	while stage.get("proof") is Dictionary and not stage.proof.is_empty():
+		for turn: Dictionary in stage.proof.turns: _check(store.keep_turn(int(stage.stage_index) - 1, turn), "The phone keeps a turn of the run")
+		_check(store.keep_checkpoint(stage), "The phone keeps the stage's checkpoint")
+		stage = stage.proof.checkpoint
+	_check(store.keep_final(final), "The phone keeps the finished run")
 
 func _kept(owner: String, entry: String) -> Dictionary:
 	for run: Dictionary in Runs.runs_of(owner):

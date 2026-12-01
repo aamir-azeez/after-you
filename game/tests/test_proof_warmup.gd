@@ -8,6 +8,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const Warmup = preload("res://services/journey_proof_warmup.gd")
+const Chain = preload("res://tests/chapter_chain.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 
 var checks := 0
@@ -176,9 +177,7 @@ func _forget() -> void:
 
 ## A stage's recorded turns in order: its fixtures a, b, c ...
 func _turns(chapter: String, stage: String) -> Array:
-	var turns: Array = []
-	for letter: String in "abcdefgh":
-		var path := "res://tests/fixtures/%s/%s-%s-%s.json" % ["cooperative" if Registry.is_cooperative(chapter) else "journey", chapter.replace("@", "-v"), stage, letter]
-		if not FileAccess.file_exists(path): break
-		turns.append(JSON.parse_string(FileAccess.get_file_as_string(path)))
-	return turns
+	var level := Registry.definition(chapter)
+	for index in range(level.stages.size()):
+		if str(level.stages[index].id) == stage: return Chain.read(chapter).pairs[index].turns
+	return []
