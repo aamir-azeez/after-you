@@ -17,8 +17,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       stands free inside a room.
 ##   "planter": the garden planter a seed is planted in (kit/pieces/socket.gd
 ##       planter()), its soil wide enough for the plate; the soil glows as
-##       the goal lights. The world names its root for the socket, so a
-##       planting finds the soil right under it (plant_animation.gd soil()).
+##       the goal lights.
 ##
 ## Every style stands one plate on its base: a squircle (kit/squircle.gd, a soft
 ## rounded square) split down its middle into two pads, the first pip's west

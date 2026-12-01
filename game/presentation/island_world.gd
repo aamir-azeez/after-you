@@ -940,7 +940,6 @@ func _present_seed(value: Dictionary, immediate: bool) -> void:
 		thrown_from=seed.position
 	var shown := status not in ["planted","missed"]
 	_seed_throw.present(status=="flying", target, shown, CREAM, immediate, thrown_from)
-	preload("res://presentation/plant_animation.gd").on_seed(self, seed, _seed_status, value, target, immediate)
 	_seed_status=status
 	_seed_holder=holder if actors.has(holder) else ""
 	var material := seed.material_override as StandardMaterial3D
@@ -1068,8 +1067,7 @@ func _fold_slice_usec() -> int:
 var _fold_job: Dictionary = {}
 
 ## Nodes whose children are looked up or walked one by one after the build;
-## they and everything under them stay as built. The planter's cylinders give
-## the planting animation its soil height (plant_animation.gd). The route
+## they and everything under them stay as built. The route
 ## barriers' mesh shows and wiggles piece by piece, the ball rings follow the
 ## balls, and a pad's lit parts change.
 func _static_keep() -> Array:

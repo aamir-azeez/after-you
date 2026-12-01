@@ -3,7 +3,9 @@ const Session = preload("res://services/relay_online_session.gd")
 const Client = preload("res://services/redo_client.gd")
 const Recent = preload("res://tests/test_recent_rooms.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const HOST := Recent.HOST
 const ROOM := Recent.ROOM
@@ -44,6 +46,7 @@ class Api:
 			room.active_player_id=HOST
 			room.a_turn_id=null
 			room.recording_a=null
+			room.open_turns={"turn":1,"cap":OpenTurns.cap(Registry.definition(Registry.RELAY).stages[0]),"must_finish":false,"pass_bytes":262144,"turn_hashes":[],"newest":null,"closing":null}
 			var hash_body := body.duplicate(true)
 			hash_body.operation="fork"
 			receipt={"room":room.duplicate(true),"receipt":{"schema_version":2,"room_id":ROOM,"idempotency_key":body.idempotency_key,"request_hash":Canonical.digest(hash_body),"operation":"fork","accepted_revision":room.revision,"branch":room.branch,"stage_index":room.stage_index,"stage_id":room.stage_id,"checkpoint_hash":room.checkpoint.checkpoint_hash,"turn_id":null,"recording_hash":null,"pair_id":null}}
@@ -66,9 +69,11 @@ func _check(value: bool, label: String) -> bool:
 func _room(id: String, has_a: bool) -> Dictionary:
 	var level := Registry.definition(Registry.RELAY)
 	var chapter := Registry.descriptor(Registry.RELAY)
+	var first: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-relay-a.json"))
 	return {"api_version":2,"schema_version":2,"room_id":id,"revision":2 if has_a else 1,"branch":0,"stage_index":0,"level_id":chapter.level_id,"level_version":chapter.level_version,"definition_hash":chapter.definition_hash,"host_id":HOST,"guest_id":Recent.GUEST,
-		"checkpoint":JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/initial-checkpoint.json")),"a_turn_id":"t0-0-a" if has_a else null,"completed_pair_ids":[],"invite_expires_at":"2026-09-28T00:00:00Z","created_at":"2026-09-21T00:00:00Z","updated_at":"2026-09-27T00:00:00Z",
-		"active_role":"b" if has_a else "a","first_player_id":HOST,"active_player_id":Recent.GUEST if has_a else HOST,"player_slot":"p0","invite_code":"A1".repeat(10),"stage_id":level.stages[0].id,"recording_a":JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-a.json")) if has_a else null,"validation":"structural_client_replay_required"}
+		"checkpoint":JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-initial-checkpoint.json")),"a_turn_id":"t0-0-a" if has_a else null,"completed_pair_ids":[],"invite_expires_at":"2026-09-28T00:00:00Z","created_at":"2026-09-21T00:00:00Z","updated_at":"2026-09-27T00:00:00Z",
+		"active_role":"b" if has_a else "a","first_player_id":HOST,"active_player_id":Recent.GUEST if has_a else HOST,"player_slot":"p0","invite_code":"A1".repeat(10),"stage_id":level.stages[0].id,"recording_a":OpenTurnStore.strip(first) if has_a else null,"validation":"structural_client_replay_required","simulation_version":int(level.simulation_version),
+		"open_turns":{"turn":2 if has_a else 1,"cap":OpenTurns.cap(level.stages[0]),"must_finish":false,"pass_bytes":262144,"turn_hashes":[first.recording_hash] if has_a else [],"newest":first if has_a else null,"closing":null}}
 func _run() -> void:
 	var api := Api.new()
 	root.add_child(api)

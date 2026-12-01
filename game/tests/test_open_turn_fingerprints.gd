@@ -273,9 +273,3 @@ func _core_flat_checkpoints() -> void:
 	var forged := flat.duplicate(true)
 	forged.players.p0.x = int(forged.players.p0.x) + 1
 	_check(not engine.verify_checkpoint(level, forged).valid, "A flat checkpoint that does not hash to itself is refused")
-	# Published rules never take a flat checkpoint.
-	var published: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/turn-of-the-tide-v2-final-checkpoint.json"))
-	var chapter := Registry.resolve(published)
-	var script: Script = Registry.simulation_script(chapter)
-	var definition := Registry.definition(chapter)
-	_check(script.verify_checkpoint(definition, published).valid and not script.verify_checkpoint(definition, KnownCheckpoints.flat(published)).valid, "Rules before open turns still need the nested proof (%s)" % chapter)

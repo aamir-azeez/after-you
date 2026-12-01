@@ -5,6 +5,8 @@ const Session = preload("res://services/relay_online_session.gd")
 const Client = preload("res://services/redo_client.gd")
 const Recent = preload("res://tests/test_recent_rooms.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const RoomRunReset = preload("res://services/room_run_reset.gd")
 const HOST := Recent.HOST
@@ -41,7 +43,8 @@ class Api:
 			room.revision += 1
 			room.branch += 1
 			room.a_turn_id = "t%d-0-a" % int(room.branch)
-			room.recording_a = body.recording.duplicate(true)
+			room.recording_a = OpenTurnStore.strip(body.recording)
+			room.open_turns = _open_view(body.recording)
 			return _ok(_receipt(room, body, "turns", room.a_turn_id, body.recording.recording_hash))
 		if path.ends_with("/fork"):
 			if start_over == null or body.get("redo_request_id") != start_over.request_id or int(body.stage_index) != 0: return {"ok": false, "status": 409, "code": "redo_request_missing"}
@@ -51,10 +54,15 @@ class Api:
 			room.active_player_id = HOST
 			room.a_turn_id = null
 			room.recording_a = null
+			room.open_turns = _open_view({})
 			start_over = null
 			run_from = int(room.branch)
 			return _ok(_receipt(room, body, "fork", null, null))
 		return {"ok": false, "status": 404, "code": "not_found"}
+	## The stage's open turns view with `first` as its only turn, or none yet.
+	static func _open_view(first: Dictionary) -> Dictionary:
+		var stage: Dictionary = Registry.definition(Registry.RELAY).stages[0]
+		return {"turn": 2 if not first.is_empty() else 1, "cap": OpenTurns.cap(stage), "must_finish": false, "pass_bytes": 262144, "turn_hashes": [first.recording_hash] if not first.is_empty() else [], "newest": first.duplicate(true) if not first.is_empty() else null, "closing": null}
 	func _receipt(room: Dictionary, body: Dictionary, operation: String, turn_id: Variant, recording_hash: Variant) -> Dictionary:
 		var hashed := body.duplicate(true)
 		hashed.operation = operation
@@ -75,10 +83,14 @@ func _check(value: bool, label: String) -> bool:
 func _room() -> Dictionary:
 	var level := Registry.definition(Registry.RELAY)
 	var chapter := Registry.descriptor(Registry.RELAY)
+	var first := _recording()
 	return {"api_version": 2, "schema_version": 2, "room_id": ROOM, "revision": 2, "branch": 0, "stage_index": 0, "level_id": chapter.level_id, "level_version": chapter.level_version, "definition_hash": chapter.definition_hash, "host_id": HOST, "guest_id": GUEST,
-		"checkpoint": JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/initial-checkpoint.json")), "a_turn_id": "t0-0-a", "completed_pair_ids": [], "invite_expires_at": "2026-09-28T00:00:00Z", "created_at": "2026-09-21T00:00:00Z", "updated_at": "2026-09-27T00:00:00Z",
+		"checkpoint": JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-initial-checkpoint.json")), "a_turn_id": "t0-0-a", "completed_pair_ids": [], "invite_expires_at": "2026-09-28T00:00:00Z", "created_at": "2026-09-21T00:00:00Z", "updated_at": "2026-09-27T00:00:00Z",
 		"active_role": "b", "first_player_id": HOST, "active_player_id": GUEST, "player_slot": "p0", "invite_code": "A1".repeat(10), "stage_id": level.stages[0].id,
-		"recording_a": JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-a.json")), "validation": "structural_client_replay_required"}
+		"recording_a": OpenTurnStore.strip(first), "validation": "structural_client_replay_required", "simulation_version": int(level.simulation_version), "open_turns": Api._open_view(first)}
+
+func _recording() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-relay-a.json"))
 
 func _run() -> void:
 	var api := Api.new()
@@ -101,7 +113,7 @@ func _run() -> void:
 	_check(not coordinator.replacing() and not coordinator.my_turn() and coordinator.snapshot().a_turn_id == "t0-0-a", "Keep it as it is goes back to the saved turn")
 	# Saving replaces it in one request, and the receipt names the new branch.
 	var old_hash: String = coordinator.snapshot().recording_a.recording_hash
-	var recording: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-a.json"))
+	var recording := _recording()
 	_check(coordinator.begin_replace(), "Play my turn again starts")
 	var saved: bool = await coordinator.commit(recording)
 	if not _check(saved, "The replacement saves"): push_error(coordinator.last_error)

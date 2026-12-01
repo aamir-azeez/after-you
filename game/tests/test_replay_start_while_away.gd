@@ -6,6 +6,7 @@ extends SceneTree
 const Preview = preload("res://relay_preview.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
+const Chain = preload("res://tests/chapter_chain.gd")
 
 var checks := 0
 var failures := 0
@@ -14,10 +15,11 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	var level := Registry.definition(Registry.RELAY)
 	var pairs: Array = []
-	for stage: Dictionary in level.stages:
-		pairs.append({"a": _fixture("v2/" + str(stage.id) + "-a"), "b": _fixture("v2/" + str(stage.id) + "-b")})
+	for pair: Dictionary in Chain.read(Registry.RELAY).pairs:
+		# A stage's passes between its first and closing turn ride in the pair (open turns).
+		var turns: Array = pair.turns
+		pairs.append({"a": pair.a, "b": pair.b, "passes": turns.slice(1, turns.size() - 1)} if turns.size() > 2 else {"a": pair.a, "b": pair.b})
 	var context := {"schema_version": 1, "chapter_key": Registry.RELAY, "selected_stage_index": 0, "accepted_pairs": [pairs[0]], "visibility_key": "relay:away-test"}
 	_check(SoloReplayLaunch.write(context), "A replay hand-off is written")
 	Preview.staged_build_usec = 1500
@@ -64,10 +66,6 @@ func _button(node: Node, text: String) -> Button:
 
 func _frames(count: int) -> void:
 	for frame in range(count): await process_frame
-
-func _fixture(name: String) -> Dictionary:
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + name + ".json"))
-	return value if value is Dictionary else {}
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1

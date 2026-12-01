@@ -1,9 +1,8 @@
 extends RefCounted
 ## A chapter's floors and crossings as a graph, built from the real Navigation:
 ## surfaces (islands, bridges, stairs), and per slot the edges a walker can
-## step along. Shared by the level checker (tests/test_level_checker.gd), the
-## flat map plan (tests/level_tools/map_plan.gd) and Turn of the Tide's own
-## graph (tests/turn_of_the_tide_graph.gd, which adds its phases and explorer).
+## step along. Shared by the level checker (tests/test_level_checker.gd) and the
+## flat map plan (tests/level_tools/map_plan.gd).
 ##
 ## Edges: a walker of one slot can step from surface a onto surface b. Each is
 ## found by walking 1 cm at a time with Navigation.at across the place where

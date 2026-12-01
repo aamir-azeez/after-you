@@ -128,7 +128,7 @@ func _run() -> void:
 		_check(not free.grant_card, "The monthly Full Journey Pollen card never shows" + label)
 		# Free places: the chapters Play Solo lists.
 		var free_places: Array = Catalog.all().filter(func(item: Dictionary) -> bool: return "free_chapter_" + str(item.family).replace("-", "_") in free.free_card_names)
-		var free_total: int = free_places.reduce(func(total: int, item: Dictionary) -> int: return total + (2 if item.friend_available else 1), 0)
+		var free_total: int = free_places.reduce(func(total: int, item: Dictionary) -> int: return total + 2, 0)
 		var free_hard: int = HardMode.eligible_keys().filter(func(key: String) -> bool: return "free_chapter_" + key.get_slice("@", 0).replace("-", "_") in free.free_card_names).size()
 		_check(free_total == 16 and free_hard == 4, "The free chapters hold 16 keepsake places and 4 hard chapters" + label)
 		var free_upgrades: int = States.states(States.entries(true), [], {}, app.hard_together()).upgrades[1]

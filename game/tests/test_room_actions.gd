@@ -10,6 +10,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
+const Chain = preload("res://tests/chapter_chain.gd")
 const SETTINGS := {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 
 ## The owner's mapping for the wide panel (one state per column), and the
@@ -262,7 +263,7 @@ func _labels() -> void:
 func _solo_cards() -> void:
 	var path := "user://room-actions-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	paths.append(path)
-	_check(Retained.seed(path, Registry.RELAY), "Seed the published older journal")
+	_check(Retained.seed(path, Registry.RELAY), "Seed an empty journal")
 	var app: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
 	app.chapter_key = Registry.RELAY
 	app.journey = Journey.new(path, null, Registry.RELAY)
@@ -271,13 +272,15 @@ func _solo_cards() -> void:
 	app.set_process(false)
 	app.set_physics_process(false)
 	for frame in range(3): await process_frame
-	_check(_texts(app) == ["Record", "Start over"], "The older rules' first turn: Record, Start over: " + str(_texts(app)))
+	_check(_texts(app) == ["Record"], "A fresh journal's first turn: Record alone: " + str(_texts(app)))
 	_check(_texts(app) == _table_texts(app, "ready_panel", PANEL_ROWS), "The first panel is exactly the table's rows")
-	_check(app.journey.accept_recording(_fixture("relay-a")), "The first turn is saved")
+	var turns: Array = []
+	for pair: Dictionary in Chain.read(Registry.RELAY).pairs: turns.append_array(pair.turns)
+	_check(app.journey.accept_recording(turns[0]), "The first turn is saved")
 	app._show_ready()
 	_check(_texts(app) == ["Record", PlayerCopy.REDO_PLAY_AGAIN, "Start over"], "The second turn's panel follows the table: " + str(_texts(app)))
 	_check(_texts(app) == _table_texts(app, "ready_panel", PANEL_ROWS), "The panel is exactly the table's rows")
-	for name: String in ["relay-b", "garden-a", "garden-b"]: _check(app.journey.accept_recording(_fixture(name)), "Saved " + name)
+	for index in range(1, turns.size()): _check(app.journey.accept_recording(turns[index]), "Saved turn " + str(index + 1))
 	app._show_ready()
 	_check(app.mode == "complete" and _texts(app) == [PlayerCopy.REDO_PLAY_AGAIN, "Replays", "Start over"], "The finished panel follows the table: " + str(_texts(app)))
 	_check(_texts(app) == _table_texts(app, "complete_panel", PANEL_ROWS), "The finished panel is exactly the table's rows")
@@ -297,9 +300,6 @@ func _texts(app: Node) -> Array:
 
 func _facts_from(values: Dictionary) -> Callable:
 	return func(name: String, _state: String) -> bool: return values.get(name, false)
-
-func _fixture(name: String) -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/" + name + ".json"))
 
 func _check(condition: bool, description: String) -> void:
 	checks += 1

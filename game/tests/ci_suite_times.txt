@@ -165,7 +165,6 @@ level_tools 15
 level_unlocks 4
 level_view 45
 level_view_falls 50
-level_view_tide 65
 level_view_water 30
 license_catalog 1
 licenses 12
@@ -227,7 +226,6 @@ pieces 4
 pieces_world 3
 pip_avatar 7
 pip_outfit 18
-plant_animation 6
 platform_achievements 9
 platform_boards 9
 platform_games_bundle 0

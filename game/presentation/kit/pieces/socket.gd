@@ -15,8 +15,7 @@ extends RefCounted
 ##       an item spot its base and leaves stay inside the spot's radius.
 ##   garden(): the garden planter the seed is planted in, a low stone drum
 ##       with dark soil and a ring the colour the world gives. Its drum and
-##       soil are cylinders right under the root: the planting finds the soil
-##       there (plant_animation.gd soil()).
+##       soil are cylinders right under the root.
 ##   landing(): the ring of eight cream ticks round a teal ring that marks
 ##       where a thrown seed lands, the ring the landing spot's radius.
 ##   pedestal(): First Steps' stone pedestal, a drum, a cream cap a little

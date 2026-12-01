@@ -362,7 +362,7 @@ class PairCoordinator:
 		invalidated = true
 
 	func chapter_key() -> String:
-		return "relay-isles@2"
+		return "relay-isles@3"
 
 var checks := 0
 var failures := 0

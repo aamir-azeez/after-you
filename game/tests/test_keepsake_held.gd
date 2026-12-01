@@ -64,7 +64,7 @@ func _home(look: Array, families: Array = [GLASS, LIGHT]) -> Dictionary:
 		if not item.family in families: continue
 		var earned := item.duplicate(true)
 		earned.solo = true
-		earned.friend = bool(look[1]) and item.friend_available
+		earned.friend = bool(look[1])
 		items.append(earned)
 	var hard := {}
 	if look[2]:

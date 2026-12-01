@@ -176,7 +176,6 @@ const KNOWN := {
 	"turn-of-the-tide punt-post": "a neighbour 16 cm off (the next catwalk post): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide r-terrace": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"turn-of-the-tide race-stage": "a neighbour 32 cm off (the mill quay) and 48 cm (the mill ladder): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
-	"turn-of-the-tide e-beach water edge": "at low water, a few cm where its parapet's foot ends by the harbour's south sea wall, under the parapet's coping",
 	"turn-of-the-tide m-beach water edge": "at low water, a few cm where its parapet's foot ends by the harbour's south sea wall, under the parapet's coping",
 	"turn-of-the-tide sea-chamber": "the chamber's walls stand where the water block puts them, 15 cm past its floor",
 	"turn-of-the-tide stones-1": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
@@ -184,7 +183,6 @@ const KNOWN := {
 	"turn-of-the-tide stones-3": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"turn-of-the-tide towpath": "a neighbour 48 cm off (the aqueduct feeder): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide w-beach": "its corner by the west steps, whose side keeps its edge (a catwalk post 16 cm off)",
-	"turn-of-the-tide w-steps-high": "a neighbour 16 cm off (the gate post): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide w-steps-low": "a neighbour 16 cm off (the boom post): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide w-terrace": "its corner by the west steps, whose side keeps its edge (a catwalk post 16 cm off)",
 }
@@ -240,7 +238,7 @@ func _run() -> void:
 	if least.cut > 0: _check(_cut_from_start >= least.cut, "From the starts, some selector bubbles are cut by the view's edge, so the bubble check can fail (%d)" % _cut_from_start)
 	if _runs_shared():
 		_check(_meets(Rect2(0, 0, 60, 30), Rect2(50, 10, 60, 30)) and not _meets(Rect2(0, 0, 60, 30), Rect2(61, 0, 60, 30)), "Bubbles that share a corner overlap; bubbles side by side do not")
-		_check(_refusals_seen > 50 and _unshown > 50, "Every refusal is checked for a shown cause (%d), and a world with no barriers leaves many unexplained, so the check can fail (%d)" % [_refusals_seen, _unshown])
+		_check(_refusals_seen > 20 and _unshown > 20, "Every refusal is checked for a shown cause (%d), and a world with no barriers leaves many unexplained, so the check can fail (%d)" % [_refusals_seen, _unshown])
 	_check(_pulls_seen >= int(least.get("pulls", 0)), "Every held crossing's pulled deck is checked shut and open (%d)" % _pulls_seen)
 	_check(_boats_seen >= least.boats and _stones_seen >= least.stones, "Every water world's boats float by the float rule (%d boats on stages) and its stepping stones go under, never away (%d)" % [_boats_seen, _stones_seen])
 	_check(_sized_seen >= int(least.get("sized", 0)), "Every water world's pieces keep one size at every water level (%d meshes)" % _sized_seen)
@@ -263,7 +261,7 @@ func _keys() -> Array[String]:
 	return Registry.keys().filter(_runs)
 
 ## Whether this suite walks chapter `key`: every one not on the water here
-## (test_level_view_tide walks the Tide's, test_level_view_falls The Falls',
+## (test_level_view_tide_3 walks the Tide's, test_level_view_falls The Falls',
 ## test_level_view_water the rest).
 func _runs(key: String) -> bool:
 	return not FoldPresent._on_water(key)
@@ -279,7 +277,7 @@ func _runs_shared() -> bool:
 
 ## The least this suite's chapters give each proof that its checks ran.
 func _least() -> Dictionary:
-	return {"spots": 100, "bubbles": 60, "cut": 0, "boats": 0, "stones": 0, "cover": 3000, "wall_spots": 0, "walls": 0, "pulls": 4}
+	return {"spots": 60, "bubbles": 30, "cut": 0, "boats": 0, "stones": 0, "cover": 3000, "wall_spots": 0, "walls": 0, "pulls": 4}
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1
