@@ -443,7 +443,7 @@ func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void
 	var mark := str(spec.get("twang", ""))
 	if sag == 0.0 and not mark.is_empty() and compiled.marks.has(mark) and not reduced_motion:
 		var age := t - float(compiled.marks[mark])
-		if age >= 0.0 and age < 0.9: hum = 0.05 * exp(-4.0 * age) * sin(age * 38.0)
+		if age >= 0.0 and age < 1.2: hum = 0.16 * exp(-3.2 * age) * sin(age * 34.0)
 	var points := PackedVector3Array()
 	for index in range(ROPE_STEPS + 1):
 		var u := float(index) / ROPE_STEPS
