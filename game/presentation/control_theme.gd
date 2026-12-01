@@ -493,6 +493,29 @@ static func danger(button: Button, icon: Texture2D = null) -> void:
 		# Keep the back-arrow and its label together as one centred group.
 		center_icon_label(button, inset)
 
+static func danger_quiet(button: Button, icon: Texture2D = null) -> void:
+	## A destructive action that stays out of the way: no fill, a thin coral
+	## edge and coral text (a card's Start over, listed after the safe actions).
+	if icon != null:
+		button.icon = icon
+		button.add_theme_constant_override("icon_max_width",22)
+	if button.icon != null:
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+		button.add_theme_constant_override("h_separation",10)
+	for state: String in ["normal","hover","pressed","hover_pressed","disabled"]:
+		var disabled := state == "disabled"
+		var fill := Color.TRANSPARENT
+		if state == "hover": fill = Color(DANGER_FILL, 0.16)
+		if state in ["pressed","hover_pressed"]: fill = Color(DANGER_FILL, 0.28)
+		var foreground := Color("8f8480") if disabled else DANGER_FILL
+		button.add_theme_stylebox_override(state,padded(rounded(fill,14,Color(DANGER_EDGE, 0.55) if not disabled else Color("786a66")),20.0,8.0))
+		button.add_theme_color_override("font_color" if state == "normal" else "font_"+state+"_color",foreground)
+		button.add_theme_color_override("icon_"+state+"_color",foreground)
+	button.add_theme_stylebox_override("focus",padded(rounded(Color.TRANSPARENT,14,Color("f5d1c9")),20.0,8.0))
+	button.add_theme_color_override("font_focus_color",DANGER_FILL)
+	button.add_theme_color_override("icon_focus_color",DANGER_FILL)
+
 static func inset_button(button: Button, horizontal: float = 16, vertical: float = 8) -> void:
 	# Off the tree a button's states it has no override for read Godot's own
 	# styles, not After You's theme: copied then, a tapped button (touch keeps
