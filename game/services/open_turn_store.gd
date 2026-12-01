@@ -27,6 +27,12 @@ const FINAL := "final.json"
 const MAX_TURN_BYTES := 512 * 1024
 const MAX_CHECKPOINT_BYTES := 256 * 1024
 const MAX_STAGES := 8
+## Room history asks the friend's phone for the turns this phone lost (services/history_sync.gd).
+## After this many asks in a row that brought back nothing, the phone stops waiting: it
+## confirms the attempt anyway so the server can release it, and its parts stay plain
+## results with no replay.
+const GIVE_UP_ASKS := 8
+const ASK_FILE := "asks.json"
 ## Turns one send-back request carries (WIRE.md section 9).
 const SEND_BACK_TURNS := 16
 ## JSON bytes one send-back carries: the smallest turn body any server route
@@ -50,6 +56,44 @@ func _init(owner_id: String = "", room: String = "", root_path: String = ROOT) -
 func directory() -> String:
 	if not Typed.valid_id(owner) or not Typed.valid_id(room_id): return ""
 	return root.path_join(owner).path_join(room_id)
+
+## The ask bookkeeping: {"fruitless": asks in a row that brought nothing back, "unacked":
+## hashes kept whose acknowledgement did not reach the server}. Both survive a restart.
+func _asks() -> Dictionary:
+	var base := directory()
+	var value := _read(base.path_join(ASK_FILE), 4096) if not base.is_empty() else {}
+	var unacked: Array = []
+	if value.get("unacked") is Array:
+		for name: Variant in value.unacked:
+			if name is String and _hash(name) and not name in unacked: unacked.append(name)
+	return {"fruitless": clampi(Typed.as_int(value.get("fruitless"), 0), 0, GIVE_UP_ASKS), "unacked": unacked}
+
+func _save_asks(value: Dictionary) -> void:
+	var base := directory()
+	if base.is_empty(): return
+	DirAccess.make_dir_recursive_absolute(base)
+	AtomicFile.write_text(base.path_join(ASK_FILE), JSON.stringify(value))
+
+func fruitless_asks() -> int:
+	return _asks().fruitless
+
+## One ask finished: it brought turns back (`progress`) or it did not.
+func note_ask(progress: bool) -> void:
+	var value := _asks()
+	value.fruitless = 0 if progress else mini(int(value.fruitless) + 1, GIVE_UP_ASKS)
+	_save_asks(value)
+
+## Hashes kept here whose acknowledgement still has to reach the server.
+func unacked() -> Array:
+	return _asks().unacked
+
+## `hashes` are acknowledged (`done`) or still owed an acknowledgement.
+func note_acks(hashes: Array, done: bool) -> void:
+	var value := _asks()
+	var owed: Array = value.unacked.filter(func(name: String) -> bool: return not name in hashes)
+	if not done: owed.append_array(hashes)
+	value.unacked = owed
+	_save_asks(value)
 
 ## A turn's fingerprint (WIRE.md section 2): a record without `packed` or `actions`.
 static func fingerprint(record: Variant) -> bool:

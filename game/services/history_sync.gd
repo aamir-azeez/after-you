@@ -153,7 +153,8 @@ func _sync_room(room_id: String) -> Dictionary:
 				asked_turns.append(position)
 				var still: Array = await recover_turns(room_id, scope, view, [position])
 				lacking += still.size()
-				turns_ok = still.is_empty()
+				# Nothing came back after GIVE_UP_ASKS asks: confirm anyway, those parts stay results with no replay.
+				turns_ok = still.is_empty() or OpenTurnStore.new(scope.owner, room_id).fruitless_asks() >= OpenTurnStore.GIVE_UP_ASKS
 			if local and quiet and turns_ok and not item.acked_by_you and store.has(scope.server_key, scope.owner, room_id, position, item.link):
 				var ack: Dictionary = await _transport.call(HTTPClient.METHOD_POST, path(room_id, position, "ack"), {"schema_version": 1, "link": item.link}, false)
 				if not ack.get("ok", false): return ack
@@ -207,10 +208,14 @@ func missing_turns(server_key: String, owner: String, view: Dictionary, position
 ## sent it (send_back_turns, on its next pass). Keeps each copy and confirms it. Returns the
 ## hashes still missing (of `positions`' attempts, or of every attempt kept); never fails the pass.
 func recover_turns(room_id: String, scope: Dictionary, view: Dictionary, positions: Array = []) -> Array:
+	var copies := OpenTurnStore.new(scope.owner, room_id)
+	# An acknowledgement that did not reach the server goes again (it is idempotent).
+	var owed := copies.unacked()
+	if not owed.is_empty(): await _ack_turns(room_id, copies, owed)
 	var missing := missing_turns(scope.server_key, scope.owner, view, positions)
 	if missing.is_empty(): return []
-	var copies := OpenTurnStore.new(scope.owner, room_id)
 	var pending: Array = missing.keys()
+	var progress := false
 	for _round in range(ASK_ROUNDS):
 		var kept: Array = []
 		var more := false
@@ -226,11 +231,20 @@ func recover_turns(room_id: String, scope: Dictionary, view: Dictionary, positio
 				if copy is Dictionary and OpenTurnStore.full(copy) and str(copy.recording_hash) in batch and copies.keep_turn(int(missing[copy.recording_hash]), copy): batch_kept.append(copy.recording_hash)
 			if batch_kept.is_empty(): continue
 			kept.append_array(batch_kept)
-			var acked: Dictionary = await _transport.call(HTTPClient.METHOD_POST, copies_path(room_id, "ack"), {"schema_version": 1, "recording_hashes": batch_kept}, false)
-			if not acked.get("ok", false): return pending.filter(func(name: String) -> bool: return not name in kept)
+			progress = true
+			if not await _ack_turns(room_id, copies, batch_kept):
+				copies.note_ask(true)
+				return pending.filter(func(name: String) -> bool: return not name in kept)
 		pending = pending.filter(func(name: String) -> bool: return not name in kept)
 		if pending.is_empty() or not more or kept.is_empty(): break
+	copies.note_ask(progress)
 	return pending
+
+## Tells the server this phone holds `hashes` again; a failure is remembered and retried by the next pass.
+func _ack_turns(room_id: String, copies: RefCounted, hashes: Array) -> bool:
+	var acked: Dictionary = await _transport.call(HTTPClient.METHOD_POST, copies_path(room_id, "ack"), {"schema_version": 1, "recording_hashes": hashes}, false)
+	copies.note_acks(hashes, acked.get("ok", false))
+	return acked.get("ok", false)
 
 ## Sends the friend's phone the turns it asked for that this phone keeps, read from the room
 ## (the same `open_turns.wanted` a turn poll carries). Skipped when this phone keeps no turns of
