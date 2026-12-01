@@ -54,6 +54,9 @@ const AROUND: Array[Vector2] = [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vec
 const MESHES_PER_STEP := 400
 ## A round thing marks only its rim, this wide (metres).
 const RIM := 0.04
+## A mesh carrying this meta is no footprint of its own (a decoration whose feet are
+## marked by round discs instead, kit/hose_run.gd foot_disc).
+const NO_FOOT := &"water_no_foot"
 ## Ring sources by pass: what moves first, still props after (ripple_from).
 const STILL_LAST: Array[bool] = [false, true]
 ## Anything wider than this both ways is a floor or a whole-stage mesh, not
@@ -513,7 +516,7 @@ func _standing_boxes(water_nodes: Array) -> Array:
 		if not shown: continue
 		# A mesh its shader places (route barriers, pair tags) is not its box,
 		# and anything wide both ways is a floor the water already ends at.
-		if mesh.material_override is ShaderMaterial: continue
+		if mesh.material_override is ShaderMaterial or mesh.has_meta(NO_FOOT): continue
 		var box: AABB = into * (mesh.global_transform * mesh.get_aabb())
 		if box.size.x > WIDEST and box.size.z > WIDEST:
 			# A wide dressing prop standing in the water (a wreck, a hut on

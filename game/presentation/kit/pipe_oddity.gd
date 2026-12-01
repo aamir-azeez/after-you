@@ -19,23 +19,30 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 const MODEL := "res://assets/models/marsh_pipe_gear.glb"
-const COLORS := {"wood": Color("5a4a3a"), "wood_dark": Color("33291f"), "iron": Color("25292b"), "copper": Color("c4703e"), "face": Color("e9e1c8"), "moss": Color("4c6638")}
+const COLORS := {"wood": Color("5a4a3a"), "wood_dark": Color("33291f"), "iron": Color("25292b"), "copper": Color("c4703e"), "face": Color("e9e1c8"), "moss": Color("4c6638"), "pipe": Color("34402e"), "seam": Color("7fcf5a")}
 ## Each type: the still part (or ""), the part that moves, how it moves, the half
 ## footprint (m, x then z) and the height (m) at size 1, and where a stack lets its steam off.
 const TYPES := {
-	"valve": {"still": "pipe_valve", "mover": "pipe_valve_rim", "motion": "turn", "half": Vector2(0.7, 0.3), "height": 1.25},
-	"gauge": {"still": "pipe_gauge", "mover": "pipe_gauge_needle", "motion": "twitch", "half": Vector2(0.55, 0.3), "height": 1.2},
-	"junction": {"still": "", "mover": "pipe_junction", "motion": "rattle", "half": Vector2(0.8, 0.3), "height": 1.4, "mouth": Vector3(0.18, 1.36, 0.0)},
+	"valve": {"still": "pipe_valve", "mover": "pipe_valve_rim", "motion": "turn", "half": Vector2(0.7, 0.3), "height": 1.25, "feet": [Vector3(-0.42, 0.0, 0.13), Vector3(0.42, 0.0, 0.13)]},
+	"gauge": {"still": "pipe_gauge", "mover": "pipe_gauge_needle", "motion": "twitch", "half": Vector2(0.55, 0.3), "height": 1.3, "feet": [Vector3(0.0, 0.0, 0.13)]},
+	"junction": {"still": "", "mover": "pipe_junction", "motion": "rattle", "half": Vector2(1.3, 0.3), "height": 1.55, "mouth": Vector3(0.18, 1.5, 0.0),
+		"feet": [Vector3(-0.3, -0.17, 0.13), Vector3(-0.3, 0.17, 0.13), Vector3(0.3, -0.17, 0.13), Vector3(0.3, 0.17, 0.13), Vector3(-1.1, 0.0, 0.21), Vector3(1.1, 0.0, 0.21)]},
 }
 ## How solid the oddities draw: they draw in the see-through pass after the fog sheet, so
 ## the fog does not wash them out (as the pipes do, kit/hose_run.gdshader).
 const SOLID := 0.95
-## The wheel's turn (radians a second); the needle's rest angle; a rattle's cycle (s).
-const TURN := 0.45
+## The wheel's steady turn (radians a second) and its push: every PUSH_EVERY seconds something
+## shoves it on PUSH radians in a quick jerk. The needle's rest angle and its slow swing; a rattle's cycle (s).
+const TURN := 0.35
+const PUSH_EVERY := 1.4
+const PUSH := 0.4
 const NEEDLE_REST := 0.2
+const NEEDLE_SWING := 0.55
+## The meta that tells the water kit a mesh is no footprint (water_look.gd NO_FOOT, same name; not preloaded here, as the water kit loads the props).
+const NO_FOOT := &"water_no_foot"
 const RATTLE_EVERY := 3.2
 ## How much bigger than a pipe vent's its stack's steam billows.
-const STACK_PUFF := 1.8
+const STACK_PUFF := 1.1
 
 ## Half the footprint (m) and the height (m) for the dressing's checks.
 static func half(spec: Dictionary) -> Vector2:
@@ -61,6 +68,9 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	root.add_child(move)
 	Models.moving(MODEL, str(type.mover), COLORS, move, false).scale = Vector3.ONE * s
 	_over_fog(root)
+	# The water meets each foot (post, leg or pipe) as it meets a post; the model's own meshes
+	# carry no footprint (a box round the whole model would show as a pale square in the water).
+	for foot: Vector3 in type.feet: HoseRun.foot_disc(root, Vector3(foot.x, 0.0, foot.y) * s, foot.z * s)
 	if type.has("mouth"): HoseRun.steam_at(root, (type.mouth as Vector3) * s, float(spec.get("glow", 1.0)), absi(hash("%s" % [spec.get("at", [0, 0])])), STACK_PUFF)
 
 ## The moving parts under `root` (every "Move" node of the oddities the world holds).
@@ -74,7 +84,12 @@ static func movers(root: Node) -> Array[Node3D]:
 static func pose(node: Node3D, clock: float) -> void:
 	match str(node.get_meta("motion")):
 		"turn":
-			node.rotation.z = -clock * TURN
+			var beat := clock / PUSH_EVERY
+			var since := fposmod(beat, 1.0)
+			var snap := clampf(since / 0.14, 0.0, 1.0)
+			# Out of the shove fast, a little past, then back to rest: the jerk.
+			var shove := 1.0 - pow(1.0 - snap, 3.0) + 0.12 * sin(snap * PI) * (1.0 - snap)
+			node.rotation.z = -(clock * TURN + (floorf(beat) + shove) * PUSH)
 		"twitch":
 			var tick := clock * 2.3
 			var count := floori(tick)
@@ -82,7 +97,7 @@ static func pose(node: Node3D, clock: float) -> void:
 			var kick := _hash(float(count))
 			var burst := 1.0 if kick > 0.55 else 0.0
 			var jitter := burst * exp(-since * 5.0) * sin(clock * 55.0) * 0.16
-			node.rotation.z = NEEDLE_REST + 0.25 * sin(clock * 0.9) - 1.3 * burst * kick * exp(-since * 2.5) + jitter
+			node.rotation.z = NEEDLE_REST + NEEDLE_SWING * sin(clock * 0.9) - 2.0 * burst * kick * exp(-since * 2.5) + jitter
 		"rattle":
 			var phase := fposmod(clock / RATTLE_EVERY + float(node.get_meta("share")), 1.0)
 			var burst := smoothstep(0.0, 0.06, phase) * (1.0 - smoothstep(0.3, 0.42, phase))
@@ -96,6 +111,7 @@ static func _over_fog(root: Node3D) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var source := (node as MeshInstance3D).material_override as StandardMaterial3D
 		if source == null: continue
+		node.set_meta(NO_FOOT, true)
 		var look: StandardMaterial3D = _over.get(source)
 		if look == null:
 			look = source.duplicate() as StandardMaterial3D

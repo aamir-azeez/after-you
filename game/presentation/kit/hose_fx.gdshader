@@ -34,9 +34,10 @@ void vertex() {
 	if (UV2.y <= 0.0) {
 		float pulse = hose_pulse(UV2.x, COLOR.r, clock);
 		float strength = COLOR.a * 1.2 * gain;
-		v_alpha = (COLOR.b * (0.4 + 0.6 * gain) + 1.1 * pulse) * strength;
+		v_alpha = (COLOR.b * (0.4 + 0.6 * gain) + (COLOR.b > 0.1 ? 0.45 : 0.7) * pulse) * strength;
 		v_tint = glow_color;
-		size *= 0.8 + 0.4 * pulse;
+		v_alpha = min(v_alpha, 0.7);
+		size *= 0.85 + 0.2 * pulse;
 	} else {
 		float life = fract(clock * drip_rate + COLOR.r);
 		v_tint = drip_color;

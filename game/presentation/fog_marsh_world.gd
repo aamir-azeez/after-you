@@ -35,6 +35,20 @@ func _advance_water(delta: float) -> void:
 const STAGES := ["where-the-stream-went", "catch-the-pipsport", "carry-it-home"]
 const GAIN := [0.55, 0.78, 1.0]
 
+## Whether a hint pipe or oddity shows on stage `number`: a run from its stage on, an
+## oddity on its own stage only.
+static func _shows(spec: Dictionary, kind: String, number: int) -> bool:
+	var first := int(spec.get("stage", 1))
+	return first == number if kind == "pipe_oddity" else first <= number
+
+## A pipe or oddity of a later stage is hidden as it is built, so the water's foam
+## (which marks the feet of what shows) never rings the feet of what is not there yet.
+func _dressed_prop(prop: Node3D) -> void:
+	super._dressed_prop(prop)
+	var kind: String = prop.get_meta("dressing_kind", "")
+	if kind != "hose_run" and kind != "pipe_oddity": return
+	prop.visible = _shows(prop.get_meta("dressing_spec") as Dictionary, kind, maxi(STAGES.find(_dressing_stage_id()), 0) + 1)
+
 ## Shows the hint pipes this stage has reached (their "stage" is the first one
 ## that shows them) at this stage's strength. The same after a staged or a direct build.
 func show_stage(stage: Dictionary) -> void:
@@ -48,11 +62,9 @@ func show_stage(stage: Dictionary) -> void:
 	for node: Node in terrain.find_children("*", "Node3D", true, false):
 		var kind: String = node.get_meta("dressing_kind", "")
 		if kind != "hose_run" and kind != "pipe_oddity": continue
-		var first := int((node.get_meta("dressing_spec") as Dictionary).get("stage", 1))
-		# A run shows from its stage on; an oddity on its own stage only.
-		(node as Node3D).visible = first == number if kind == "pipe_oddity" else first <= number
+		(node as Node3D).visible = _shows(node.get_meta("dressing_spec") as Dictionary, kind, number)
 		for part: Node in node.get_children():
-			if part is MeshInstance3D: (part as MeshInstance3D).material_override = {"Hose": _hose_look, "Fx": _fx_look}.get(part.name, _steam_look)
+			if part is MeshInstance3D and part.name in [&"Hose", &"Fx", &"Steam"]: (part as MeshInstance3D).material_override = {"Hose": _hose_look, "Fx": _fx_look}.get(part.name, _steam_look)
 		if kind == "pipe_oddity" and (node as Node3D).visible: _movers.append_array(PipeOddity.movers(node))
 
 ## How much louder the marsh's far hiss and rumble (services/sound_cues.gd
