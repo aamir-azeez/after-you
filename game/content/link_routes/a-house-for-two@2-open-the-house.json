@@ -1,0 +1,73 @@
+{
+	"digest": "d18b112c720570c23e2d0f1ef558727e9613b4672cbdbe8506598d8b330cb31e",
+	"links": [
+		{
+			"control": "workshop-lever",
+			"gate": "workshop-entry",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "7VGXP5qZmT0Nl7I/oML1PpqZmT3I9ag/",
+			"row": "foyer>workshop",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "workshop-lever",
+			"gate": "workshop-return",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "Z8amP5qZmT2GS5I/8L2CP5qZmT0ghlw/gtx5P5qZmT2HJ1A/MiFvP5qZmT2ILkM/8EllP5qZmT0imzU/vVZcP5qZmT1UbSc/mEdUP5qZmT0hpRg/gRxNP5qZmT2GQgk/IFyPPpqZmT1wFC6/",
+			"row": "foyer>workshop",
+			"under": "000000000",
+			"walls": []
+		},
+		{
+			"control": "workshop-step",
+			"gate": "loft-stairs",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "pFAvP5qZmT0+Cs0/QIBcP5qZmT2Mzo++/EpfP5qZmT029a++kXtkP5qZmT0+ccy+/hFsP5qZmT2jQuW+RA52P5qZmT1kafq+MDiBP5qZmT3B8gW/LJyIP5qZmT1/2wy/VLgeQJqZmT1wPYq/",
+			"row": "workshop>loft",
+			"under": "000000000",
+			"walls": []
+		},
+		{
+			"control": "stair-weight",
+			"gate": "loft-stairs",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "FHJOwJqZmT1I8TC/O+wOwJqZmT0QTkE/r7UMwJqZmT1PoE8/JeYKwJqZmT1Ycl4/nn0JwJqZmT0pxG0/GHwIwJqZmT3DlX0/leEHwJqZmT2U84Y/FK4HwJqZmT0qXI8/FK4HwJqZmT18FC5AFK4HwJqZmT2F6zFAFK4HwJqZmT0zMztAFK4HwCeelT2ikTxAFK4HwM6riT1bsD1AFK4HwCCFaz1cjz5AFK4HwNbEMz2mLj9AFK4HwIQt2Dw4jj9AFK4HwBDXozsUrj9AFK4HwClcH78Urj9AFK4HwLg/JL+Gyj9AFK4HwLc/KL/bH0BAFK4HwClcK78UrkBAFK4HwA2VLb8xdUFAFK4HwGLqLr8wdUJAFK4HwClcL78UrkNAFK4HwClcL78UrkNAopEHwClcL7/45kRATTwHwClcL7/35kVAFK4GwClcL78UrkZA9+YFwClcL79NPEdA+OYEwClcL7+ikUdAFK4DwClcL78UrkdAsEdRPylcL78UrkdAPitWPylcL7+ikUdAPitaPylcL79NPEdAsEddPylcL78UrkZAk4BfPylcL7/35kVA6NVgPylcL7/45kRAr0dhPylcL78UrkNAr0dhPylcL78UrkNAr0dhP2LqLr8wdUJAr0dhPw2VLb8xdUFArkdhPylcK78UrkBArkdhP7c/KL/bH0BArkdhP7g/JL+Gyj9ArkdhPylcH78Urj9ArkdhPxDXozsUrj9ArkdhP4Qt2Dw4jj9ArkdhP9fEMz2mLj9ArkdhPyCFaz1cjz5ArkdhP86riT1bsD1ArkdhPyeelT2ikTxArkdhP5qZmT0zMztArkdhP5qZmT2F6zFAr0dhP5qZmT0AADBApHFhP5qZmT0TYS9Age9hP5qZmT35yy5ASMFiP5qZmT2zQC5A9+ZjP5qZmT1Avy1AkGBlP5qZmT2fRy1AES5nP5qZmT3T2SxA2pL2P5qZmT17jOw/JL78P5qZmT0i2eY/zREBQJqZmT0crOA/nGEDQJqZmT1oBdo/gk4FQJqZmT0E5dI/fdgGQJqZmT3ySss/jf8HQJqZmT0zN8M/HIUrQJqZmT2wR2G/",
+			"row": "workshop>loft",
+			"under": "00000000000000000000000000000000000000000000000000000000000000000000",
+			"walls": [
+				{
+					"down": true,
+					"k": 0,
+					"v": "AAAAgML1AMAAAACgcD0GQAAAAAAAAAAAAAAAAAAA8D8AAACAwvUAwAAAAIDC9QdAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
+				},
+				{
+					"down": false,
+					"k": 1,
+					"v": "AAAAwPUo7D8AAACgcD0GQAAAAAAAAAAAAAAAAAAA8D8AAADA9SjsPwAAAIDC9QdAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
+				}
+			]
+		},
+		{
+			"control": "stair-top-lever",
+			"gate": "loft-stairs",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "E/q0QGZm1j8I79S/jsK1QGZm1j+gcL2/",
+			"row": "workshop>loft",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "entry-weight",
+			"gate": "workshop-entry",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

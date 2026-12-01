@@ -1610,7 +1610,7 @@ func _build_stage_marks(view: Dictionary, tag_view: Dictionary = {}) -> void:
 	route_barriers.build(view)
 	_build_barrier_extras()
 	var tagged := view if tag_view.is_empty() else tag_view
-	control_links.prepare(tagged)
+	control_links.prepare(tagged, ControlLinks.bake_path(_chapter_key(), displayed_stage_id))
 	owner_marks.build(tagged)
 	pair_tags.prepare(tagged)
 

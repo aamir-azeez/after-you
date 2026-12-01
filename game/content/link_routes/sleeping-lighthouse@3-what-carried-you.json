@@ -1,0 +1,26 @@
+{
+	"digest": "ec76e84c424c712d640603d7b9692ec73c9c99a5646002888b8e6b1ab4a7563b",
+	"links": [],
+	"skipped": [
+		{
+			"control": "cradle-eye",
+			"gate": "court-rest",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "perch-eye",
+			"gate": "court-rest",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "tower-eye",
+			"gate": "rest-tower",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "projector-eye",
+			"gate": "rest-tower",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

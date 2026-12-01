@@ -80,6 +80,23 @@ const BEAD_RADIUS := 0.075
 const BEAD_PRIORITY := -2
 const SIDES := 8
 
+## Where a stage's laid pipes are baked: one JSON file per chapter stage,
+## {"digest", "links", "skipped"}, written by the control links sweep
+## (tests/control_links_sweep.gd) from the same router. Routing costs seconds
+## on a big stage, and the routes depend only on the level, so a stage opens
+## from its bake and only routes when the bake is missing or its digest differs.
+const BAKE_DIR := "res://content/link_routes/"
+## Bump whenever the router would lay a pipe differently for the same level,
+## so every bake falls back (logged) until it is rewritten.
+const BAKE_VERSION := 1
+## The numbers of a bake are compared to this far (m): the same router may land a
+## last digit apart on another platform.
+const BAKE_TOLERANCE := 0.0005
+## Off in the sweep, which routes afresh to check the bakes.
+static var use_bakes := true
+## Bake files already found missing or stale, so each logs once.
+static var _unbaked: Dictionary = {}
+
 var _world: Node3D
 var _links: Array[Dictionary] = []
 var _skipped: Array[Dictionary] = []
@@ -95,6 +112,14 @@ var _style := DEFAULT_STYLE
 ## The stage plan waiting to be laid (prepare): the pipes are laid at the first
 ## look, after the world has drawn everything else of the stage.
 var _view: Dictionary = {}
+var _bake_file := ""
+## Whether the last build took its pipes from the bake, and its digest.
+var from_bake := false
+var digest := ""
+## The bake file and the stage the last build was asked for (a test reloads from them).
+var file := ""
+var _built_view: Dictionary = {}
+var _built_radius := 0.0
 ## The boxes of the meshes and of the water kit's walls drawn before the
 ## scenery folded (before_fold).
 var _unfolded: Array[Dictionary] = []
@@ -117,6 +142,9 @@ func clear() -> void:
 	_trips.clear()
 	_last.clear()
 	_view = {}
+	_bake_file = ""
+	from_bake = false
+	file = ""
 	_holder = null
 
 ## The nodes this kit drew (the static fold leaves them whole).
@@ -203,40 +231,52 @@ static func _lies_on_floor(link: Dictionary, at: Vector3) -> bool:
 ## A new stage whose pipes are laid at the first look (present, links,
 ## skipped or keep_clear), when the world has drawn all it will: props, items
 ## and landings count as ground a pipe keeps off.
-func prepare(view: Dictionary) -> void:
+func prepare(view: Dictionary, bake_file := "") -> void:
 	clear()
 	_unfolded.clear()
 	_unfolded_walls.clear()
 	_view = view
+	_bake_file = bake_file
 
 func _ensure_built() -> void:
 	if _view.is_empty(): return
 	var view := _view
+	var file := _bake_file
 	_view = {}
-	build(view)
+	build(view, file)
 
-## Lays a pipe for every pair of `view` (the stage's plan) and bakes them.
-func build(view: Dictionary) -> void:
+## Where a chapter stage's pipes are baked.
+static func bake_path(chapter_key: String, stage_id: String) -> String:
+	return BAKE_DIR + "%s-%s.json" % [chapter_key, stage_id]
+
+## Lays a pipe for every pair of `view` (the stage's plan) and bakes them. The
+## routes come from the bake file `bake_file` when it was made from this very
+## stage (its digest), else from the router (logged once in a debug build).
+func build(view: Dictionary, bake_file := "") -> void:
 	clear()
 	if _world == null or _world.get("terrain") == null: return
 	_style = str(_world.dressing.get("link", DEFAULT_STYLE)) if _world.get("dressing") != null else DEFAULT_STYLE
 	if not LOOKS.has(_style): _style = DEFAULT_STYLE
 	var look: Dictionary = LOOKS[_style]
 	var radius := float(look.radius)
-	var pairs := pairs_of(view, _world.pair_tags.skips())
+	var skips: Array = _world.pair_tags.skips()
+	var pairs := pairs_of(view, skips)
 	if pairs.is_empty(): return
 	timing = {}
 	var clock := Time.get_ticks_msec()
-	var router := _router(view, radius)
-	var spent: Dictionary = timing
-	spent["router"] = Time.get_ticks_msec() - clock
-	var routes: Dictionary = {}
-	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []): routes[str(route.id)] = route
-	for pair: Dictionary in pairs:
-		for route: Dictionary in pair.gates:
-			_lay(view, router, pair, route, radius)
-	timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
-	timing["spent"] = router.spent
+	digest = _digest(view, skips)
+	file = bake_file
+	_built_view = view
+	_built_radius = radius
+	if not (use_bakes and not bake_file.is_empty() and _load_bake(bake_file, radius, view)):
+		var router := _router(view, radius)
+		var spent: Dictionary = timing
+		spent["router"] = Time.get_ticks_msec() - clock
+		for pair: Dictionary in pairs:
+			for route: Dictionary in pair.gates:
+				_lay(view, router, pair, route, radius)
+		timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
+		timing["spent"] = router.spent
 	if _links.is_empty(): return
 	_holder = Node3D.new()
 	_holder.name = "ControlLinks"
@@ -245,10 +285,9 @@ func build(view: Dictionary) -> void:
 	_bake(look)
 	for index in range(_links.size()): _links[index]["bead"] = _bead(look, index)
 
-## The plan the router reads, from the stage and the world's own geometry.
-func _router(view: Dictionary, radius: float) -> LinkRoute:
-	var router := LinkRoute.new()
-	router.r = radius
+## The stage's floors as the router reads them (also what a baked pipe keeps).
+func _floors(view: Dictionary) -> Array:
+	var found: Array = []
 	for island: Dictionary in view.get("islands", []):
 		var pieces: Array = []
 		for piece: Array in _world.call(&"drawn_pieces", island):
@@ -256,7 +295,14 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 		if pieces.is_empty(): pieces.append(_rect(island.rect_cm))
 		var bounds: Rect2 = pieces[0]
 		for piece: Rect2 in pieces: bounds = bounds.merge(piece)
-		router.floors.append({"id": str(island.id), "y": float(island.get("height_cm", 0)) / 100.0, "pieces": pieces, "bounds": bounds})
+		found.append({"id": str(island.id), "y": float(island.get("height_cm", 0)) / 100.0, "pieces": pieces, "bounds": bounds})
+	return found
+
+## The plan the router reads, from the stage and the world's own geometry.
+func _router(view: Dictionary, radius: float) -> LinkRoute:
+	var router := LinkRoute.new()
+	router.r = radius
+	router.floors = _floors(view)
 	for route: Dictionary in view.get("bridges", []):
 		var top := float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0
 		router.crossings.append({"rect": _rect(route.rect_cm), "y": top, "low": top})
@@ -572,6 +618,118 @@ static func _smooth(pts: PackedVector3Array) -> PackedVector3Array:
 			out.append(p0.lerp(b, t).lerp(b.lerp(p1, t), t))
 	out.append(pts[pts.size() - 1])
 	return out
+
+# --- Bakes ------------------------------------------------------------------
+
+## A digest of what the routes are worked out from: the stage's plan, the
+## world's dressing and water, the pairs the tags skip and the bake version.
+func _digest(view: Dictionary, skips: Array) -> String:
+	var dressing: Variant = _world.get("dressing")
+	var waters: Variant = _world.get("waters")
+	var shape := [BAKE_VERSION, view, dressing if dressing is Dictionary else {}, skips]
+	if waters != null and not (waters.water as Dictionary).is_empty(): shape.append([waters.water, waters.water_levels()])
+	return JSON.stringify(shape, "", true).sha256_text()
+
+## The numbers of a bake are the exact floats the router made (base64 of their
+## bytes), so a stage opened from its bake draws what the router would.
+static func _pack32(values: PackedFloat32Array) -> String:
+	return Marshalls.raw_to_base64(values.to_byte_array())
+
+static func _pack64(values: PackedFloat64Array) -> String:
+	return Marshalls.raw_to_base64(values.to_byte_array())
+
+## The laid pipes and the pairs left out, as the bake file's text (what a bake
+## is rewritten from).
+func bake_text() -> String:
+	var links: Array = []
+	for link: Dictionary in _links:
+		var flat := PackedFloat32Array()
+		for p: Vector3 in link.pts: flat.append_array(PackedFloat32Array([p.x, p.y, p.z]))
+		var under := ""
+		for flag: int in (link.under as PackedByteArray): under += str(flag)
+		var walls: Array = []
+		for wall: Dictionary in link.walls:
+			var edge: Vector2 = wall.edge
+			var n: Vector2 = wall.n
+			var column: Vector2 = wall.column
+			var kept := {"k": int(wall.k), "down": bool(wall.down), "v": _pack64(PackedFloat64Array([edge.x, edge.y, n.x, n.y, column.x, column.y, wall.top, wall["in"], wall.bottom]))}
+			if wall.has("step"): kept["step"] = true
+			walls.append(kept)
+		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "pts": _pack32(flat), "under": under, "walls": walls})
+	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}, "\t", true) + "\n"
+
+## Whether two bake texts hold the same pipes: the same names and walls, every
+## number within BAKE_TOLERANCE.
+static func bakes_match(a_text: String, b_text: String) -> bool:
+	var a: Variant = JSON.parse_string(a_text)
+	var b: Variant = JSON.parse_string(b_text)
+	if not (a is Dictionary and b is Dictionary): return false
+	if a.get("digest") != b.get("digest") or JSON.stringify(a.get("skipped"), "", true) != JSON.stringify(b.get("skipped"), "", true): return false
+	var left: Array = a.get("links", [])
+	var right: Array = b.get("links", [])
+	if left.size() != right.size(): return false
+	for index in range(left.size()):
+		var x: Dictionary = left[index]
+		var y: Dictionary = right[index]
+		for key: String in ["control", "gate", "group", "kind", "row", "under"]:
+			if x.get(key) != y.get(key): return false
+		if not _close(Marshalls.base64_to_raw(x.pts).to_float32_array(), Marshalls.base64_to_raw(y.pts).to_float32_array()): return false
+		if (x.walls as Array).size() != (y.walls as Array).size(): return false
+		for at in range((x.walls as Array).size()):
+			var u: Dictionary = x.walls[at]
+			var v: Dictionary = y.walls[at]
+			if u.k != v.k or u.down != v.down or u.get("step", false) != v.get("step", false): return false
+			if not _close(Marshalls.base64_to_raw(u.v).to_float64_array(), Marshalls.base64_to_raw(v.v).to_float64_array()): return false
+	return true
+
+static func _close(a: Variant, b: Variant) -> bool:
+	if a.size() != b.size(): return false
+	for index in range(a.size()):
+		if absf(float(a[index]) - float(b[index])) > BAKE_TOLERANCE: return false
+	return true
+
+## Lays the pipes again from the bake at `from` (a test round-trips a bake).
+func reload(from: String) -> bool:
+	var before := _links
+	var gaps := _skipped
+	_links = []
+	_skipped = []
+	from_bake = false
+	if not _load_bake(from, _built_radius, _built_view):
+		_links = before
+		_skipped = gaps
+		return false
+	for index in range(mini(before.size(), _links.size())): _links[index]["bead"] = before[index].get("bead")
+	return true
+
+## Takes the pipes from the bake at `path` when it was made from this stage.
+## False (and logged once in a debug build) when it is missing or stale.
+func _load_bake(path: String, radius: float, view: Dictionary) -> bool:
+	var baked: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not (baked is Dictionary and str(baked.get("digest", "")) == digest and baked.get("links") is Array and baked.get("skipped") is Array):
+		if OS.is_debug_build() and not _unbaked.has(path):
+			_unbaked[path] = true
+			print("Control links: no current bake at %s; routing from the plan." % path)
+		return false
+	var floors := _floors(view)
+	for entry: Dictionary in baked.links:
+		var line := PackedVector3Array()
+		var flat := Marshalls.base64_to_raw(str(entry.pts)).to_float32_array()
+		for index in range(0, flat.size(), 3): line.append(Vector3(flat[index], flat[index + 1], flat[index + 2]))
+		var under := PackedByteArray()
+		for flag in (str(entry.under) as String): under.append(int(flag))
+		var length := 0.0
+		for index in range(1, line.size()): length += line[index - 1].distance_to(line[index])
+		var walls: Array = []
+		for wall: Dictionary in entry.walls:
+			var v := Marshalls.base64_to_raw(str(wall.v)).to_float64_array()
+			var kept := {"k": int(wall.k), "down": bool(wall.down), "edge": Vector2(v[0], v[1]), "n": Vector2(v[2], v[3]), "column": Vector2(v[4], v[5]), "top": v[6], "in": v[7], "bottom": v[8]}
+			if wall.has("step"): kept["step"] = true
+			walls.append(kept)
+		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors})
+	for gap: Dictionary in baked.skipped: _skipped.append(gap)
+	from_bake = true
+	return true
 
 # --- Meshes -----------------------------------------------------------------
 

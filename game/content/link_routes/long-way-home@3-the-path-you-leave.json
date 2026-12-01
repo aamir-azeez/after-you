@@ -1,0 +1,72 @@
+{
+	"digest": "51ad05dbd8efb73967cd272bede6ef17d534063b1d3393bf77dc950c333aa08a",
+	"links": [
+		{
+			"control": "path-selector",
+			"gate": "friend-crossing",
+			"group": "controls",
+			"kind": "other",
+			"pts": "2KP3PpqZmT2kyI4/ANejvpqZmT0M12NA",
+			"row": "partner-bank>selector-landing",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "path-selector",
+			"gate": "home-shortcut",
+			"group": "controls",
+			"kind": "other",
+			"pts": "CNeQP5qZmT1fbzs/CNejP5qZmT1gj0I/",
+			"row": "selector-landing>garden",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "return-selector",
+			"gate": "friend-crossing",
+			"group": "controls",
+			"kind": "other",
+			"pts": "SOFkP5qZmT3NvCNAANejvpqZmT0M12NA",
+			"row": "partner-bank>selector-landing",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "return-selector",
+			"gate": "home-shortcut",
+			"group": "controls",
+			"kind": "other",
+			"pts": "DH+vP5qZmT24xt8/qHC9P5qZmT3gepQ/",
+			"row": "selector-landing>garden",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "bank-gate",
+			"gate": "bank-steps",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "mS1jwJqZmT1IBY1A1qOQwJqZmT3Yo3BA",
+			"row": "source-court>partner-bank",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "court-gate",
+			"gate": "bank-steps",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "KDSMwJqZmT3b46U/1qOQwJqZmT2AFK4/",
+			"row": "source-court>partner-bank",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "bank-gate",
+			"gate": "friend-crossing",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

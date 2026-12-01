@@ -1,0 +1,42 @@
+{
+	"digest": "077470dc6762e19b8e666c1539cd7df678e4da399d5f2c0d7ea9afde87795f4c",
+	"links": [
+		{
+			"control": "heavy-pad",
+			"gate": "middle-far",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "ziwuP5qZmT0AAAAAVLheQJqZmT0AAAAA",
+			"row": "middle>far-bank",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "middle-lever",
+			"gate": "middle-far",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "SAkSQJqZmT1RGGg/VLheQJqZmT3AzEw+",
+			"row": "middle>far-bank",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "shore-step",
+			"gate": "shore-middle",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "CvGkwJqZmT0z24y/SOE6wJqZmT3AzEy+",
+			"row": "shore>middle",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "heavy-pad",
+			"gate": "shore-middle",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

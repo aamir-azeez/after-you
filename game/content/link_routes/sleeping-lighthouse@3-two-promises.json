@@ -1,0 +1,32 @@
+{
+	"digest": "fafb916532dc237492b01ecb0a30b8c0788316ca6086fbdec76ce78e7eb17966",
+	"links": [
+		{
+			"control": "north-promise",
+			"gate": "court-north",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "qeDXv5qZmT2QwpDAoOtRv5qZmT18FG7A",
+			"row": "court>north",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "south-way",
+			"gate": "court-south",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "tmOnv5qZmT0qwmZAoOtRv5qZmT0ghWtA",
+			"row": "court>south",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "south-promise",
+			"gate": "court-south",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

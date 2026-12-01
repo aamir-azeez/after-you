@@ -1,0 +1,18 @@
+{
+	"digest": "a475bbdd8f9fb06c203dc8d46e57818f4cfbfe8a845689464a7f506e7522793e",
+	"links": [],
+	"skipped": [
+		{
+			"control": "still-holding",
+			"detail": "from well-floor@11.6,0.0 to [\"cliff@12.1,-1.4\", \"rope-rock@14.4,-1.4\"]; { \"portals\": 146, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
+			"gate": "rope-walk-west",
+			"reason": "no surface joins them"
+		},
+		{
+			"control": "still-holding",
+			"detail": "its floor is closed in ({ \"portals\": 146, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] })",
+			"gate": "rope-walk-east",
+			"reason": "no surface joins them"
+		}
+	]
+}

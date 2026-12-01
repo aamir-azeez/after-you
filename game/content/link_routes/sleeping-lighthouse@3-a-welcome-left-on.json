@@ -1,0 +1,11 @@
+{
+	"digest": "dd05550956b9aafab64d8a8aa9a9ab82bf42793db053da36381764a39ea0150d",
+	"links": [],
+	"skipped": [
+		{
+			"control": "tower-eye",
+			"gate": "rest-tower",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

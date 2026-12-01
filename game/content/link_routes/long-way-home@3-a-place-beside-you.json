@@ -1,0 +1,80 @@
+{
+	"digest": "b92646c9653cd39969aeb8892b9b8018a33c0ccc46eaacada842236000a5ac50",
+	"links": [
+		{
+			"control": "near-window",
+			"gate": "porch-door",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "fDhVQZqZmT0oHEM/4PZSQZqZmT0obX0/H3NSQZqZmT1EE4Y/UwdSQZqZmT16po0/fLNRQZqZmT00cJU/mHdRQZqZmT1xcJ0/qVNRQZqZmT00p6U/r0dRQZqZmT16FK4/r0dRQZqZmT2wR+E/",
+			"row": "near-porch>home-room",
+			"under": "000000000",
+			"walls": []
+		},
+		{
+			"control": "hall-lamp",
+			"gate": "garden-arch",
+			"group": "controls",
+			"kind": "other",
+			"pts": "FLoZQeF6hD9bB5C/HSsWQeF6hD8O/pm/h5oVQeF6hD+nXZu/7AgVQeF6hD+aVZy/THYUQeF6hD/o5Zy/qOITQeF6hD+SDp2/AE4TQeF6hD+Wz5y/UrgSQeF6hD/1KJy/+6YSQeF6hD+8D5y/YBYSQeF6hD8xT5u/YYURQeF6hD+psZq//PMQQeF6hD8iN5q/M2IQQeF6hD+e35m/BNAPQeF6hD8bq5m/cT0PQeF6hD+amZm/16MOQeF6hD+amZm/PEwOQSo7hD+amZm/jQQOQQR8gz+amZm/zcwNQXA9gj+amZm/+6QNQW5/gD+amZm/Fo0NQfuDfD+amZm/H4UNQT0Kdz+amZm/H4UNQaRwHb+amZm/Yn0NQWLqIr+dqJm/KWYNQUNlJ7+l1Zm/dj8NQUjhKr+0IJq/RwkNQXBeLb/IiZq/nsMMQbvcLr/iEJu/eW4MQSlcL78Btpu/R+EKQSlcL79QuJ6/Iwn8QClcL7+kTLO/uvD5QClcL79c1bS/jNb3QClcL7+tFra/mrr1QClcL7+XELe/45zzQClcL78Zw7e/aH3xQClcL780Lri/KFzvQClcL7/oUbi/9SjqQClcL7/oUbi/69HpQClcL79tPbi/mZnpQClcL7/9/7e/AIDpQClcL7+Wmbe/HoXpQClcL787Cre/9ajpQClcL7/pUba/hevpQClcL7+icLW/hevpQClcL7+icLW/nTbqQOUXL79bj7S/DnTqQBhLLr8J17O/16PqQML1LL+uR7O/+cXqQOQXK79H4bK/dNrqQH6xKL/Xo7K/SOHqQI/CJb9cj7K/SOHqQBDXoztcj7K/SOHqQIQt2DylT7K/SOHqQNfEMz1/kLG/SOHqQCCFaz3rUbC/SOHqQM6riT3pk66/SOHqQCeelT14Vqy/SOHqQJqZmT2Zmam/SOHqQJqZmT3HyaC/dNrqQJqZmT2Kj52/+cXqQJqZmT2BYJq/16PqQJqZmT2vPJe/DnTqQJqZmT0SJJS/nTbqQJqZmT2rFpG/hevpQJqZmT16FI6/hevpQJqZmT16FI6/baDpQJqZmT1JEou//GLpQJqZmT3iBIi/MzPpQJqZmT1G7IS/ERHpQJqZmT10yIG/lvzoQJqZmT3YMn2/wvXoQJqZmT1cvna/wvXoQJqZmT0M1yNA",
+			"row": "garden>garden-walk",
+			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000",
+			"walls": [
+				{
+					"down": true,
+					"k": 7,
+					"v": "AAAAYLgeIkAAAABAMzPzvwAAAAAAAPC/AAAAAAAAAAAAAADgo7AhQAAAAEAzM/O/j8L1KFyP8D/hehSuR+G6P+xRuB6F6+W/"
+				},
+				{
+					"down": false,
+					"k": 6,
+					"v": "AAAAAClcHUAAAACgR+HyvwAAAAAAAAAAAAAAAAAA8L8AAAAAKVwdQAAAAIDrUfa/MzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
+				}
+			]
+		},
+		{
+			"control": "hall-lamp",
+			"gate": "garden-door",
+			"group": "controls",
+			"kind": "other",
+			"pts": "SNUoQeF6hD9bB5C/PmQsQeF6hD8M/pm/1PQsQeF6hD+lXZu/cIYtQeF6hD+ZVZy/DxkuQeF6hD/o5Zy/tKwuQeF6hD+SDp2/XEEvQeF6hD+Wz5y/CtcvQeF6hD/1KJy/YugvQeF6hD+7D5y//HgwQeF6hD8xT5u//AkxQeF6hD+psZq/YJsxQeF6hD8iN5q/Ki0yQeF6hD+e35m/WL8yQeF6hD8bq5m/7FEzQeF6hD+amZm/huszQeF6hD+amZm/IkM0QSo7hD+amZm/0Io0QQR8gz+amZm/kMI0QXA9gj+amZm/Yuo0QW5/gD+amZm/RwI1QfuDfD+amZm/Pgo1QT0Kdz+amZm/Pgo1QaRwHb+amZm//BE1QWLqIr+dqJm/NCk1QUNlJ7+m1Zm/6E81QUjhKr+0IJq/FoY1QXBeLb/IiZq/wMs1QbvcLr/iEJu/5CA2QSlcL78Ctpu/Klw2QSlcL7/1KJy/BM02QSlcL7+9+Zy/TD43QSlcL78tt52/ALA3QSlcL79FYZ6/ICI4QSlcL78F+J6/r5Q4QSlcL79ue5+/qgc5QSlcL79/65+/sExRQSlcL78vfrW/OlxSQSlcL79SW7a/CmxTQSlcL79BELe/IXxUQSlcL7/6nLe/gIxVQSlcL79+Abi/J51WQSlcL7/OPbi/FK5XQSlcL7/oUbi/PgqHQSlcL7/oUbi/3ZCHQSlcL7/t7Le/qxOIQSlcL7/8vba/ppKIQSlcL78WxbS/zg2JQSlcL785ArK/JIWJQSlcL79nda6/p/iJQSlcL7+eHqq/1RuMQSlcL78CUpO/+IOMQSlcL78uRY6/K9mMQSlcL786loi/cBuNQSlcL78kRYK/xkqNQSlcL7/bo3a/LGeNQSlcL78ueWe/pHCNQSlcL789Cle/pHCNQSlcL78/CldAXGaNQSlcL791GltAg0eNQSlcL7+Nwl5AGRSNQSlcL7+JAmJAH8yMQSlcL79n2mRAlG+MQSlcL78pSmdAeP6LQSlcL7/NUWlAF19eQSlcL79xPqtAAkheQSlcL7+XWKtAgDReQSlcL7/qd6tAkiReQSlcL79qnKtAORheQSlcL78WxqtAcg9eQSlcL7/w9KtAPgpeQSlcL7/2KKxAPgpeQSlcL7/2KKxAHQdeQXg3L78GW6xAjQReQWXJLr/8g6xAkAJeQfARLr/Yo6xAIwFeQRgRLb+ZuqxASQBeQd7GK79AyKxAAABeQUIzKr/NzKxAAABeQRDXozvNzKxACfhdQYQt2DzNzKxAJOBdQdfEMz3NzKxAUrhdQSCFaz3NzKxAkoBdQc6riT3NzKxA5DhdQSeelT3NzKxASOFcQZqZmT3NzKxA/ghcQZqZmT3NzKxAXotbQZqZmT1AyKxAPA5bQZqZmT2ZuqxAnJFaQZqZmT3Yo6xAehVaQZqZmT38g6xA2plZQZqZmT0GW6xAuB5ZQZqZmT32KKxAFa5XQZqZmT0ghatA",
+			"row": "garden-walk>home-room",
+			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+			"walls": [
+				{
+					"down": true,
+					"k": 7,
+					"v": "AAAAQDMzJkAAAABAMzPzvwAAAAAAAPA/AAAAAAAAAAAAAADAR6EmQAAAAEAzM/O/j8L1KFyP8D/hehSuR+G6P+xRuB6F6+W/"
+				},
+				{
+					"down": false,
+					"k": 9,
+					"v": "AAAAgOtRK0AAAACgmZkVQAAAAAAAAPA/AAAAAAAAAAAAAAAAAMArQAAAAKCZmRVAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
+				}
+			]
+		},
+		{
+			"control": "walk-gate",
+			"gate": "garden-door",
+			"group": "controls",
+			"kind": "other",
+			"pts": "FO4HQZqZmT1ReMVAexROQZqZmT2E67FA",
+			"row": "garden-walk>home-room",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "near-window",
+			"detail": "from home-room@13.6,0.3 to [\"garden@7.5,2.2\", \"near-porch@9.8,2.2\"]; { \"portals\": 164, \"visited\": 268, \"edges\": { \"edges\": 86, \"inside\": 72, \"wet\": 1, \"column\": 13, \"step\": 0, \"ways\": 0, \"blocked\": 72 }, \"reached\": [\"home-room\"] }",
+			"gate": "near-crossing",
+			"reason": "no surface joins them"
+		},
+		{
+			"control": "porch-shutter",
+			"gate": "porch-door",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

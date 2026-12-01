@@ -1,0 +1,11 @@
+{
+	"digest": "cdfa6213b68735480066e44b8567a35fcbd3c47f207285686369d43bc705a9ef",
+	"links": [],
+	"skipped": [
+		{
+			"control": "north-eye",
+			"gate": "court-north",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}
