@@ -23,9 +23,9 @@ const DRESSING := {"tide": 1, "journey_left": 2, "journey_right": 3, "brook": 4}
 ## level's own between the Home islands too (home_layout.gd), so a bridge spans
 ## the same everywhere.
 const ISLES := {
-	"tide": {"center": Vector2(11.8, 0.2), "size": Vector2(5.4, 7.0), "bridge": [Vector2(6.1, 0.0), Vector2(9.1, 0.0)], "crank_side": 1.0},
+	"tide": {"center": Vector2(11.8, 0.2), "size": Vector2(5.4, 7.0), "bridge": [Vector2(6.1, 0.0), Vector2(9.1, 0.0)]},
 	"journey_left": {"center": Vector2(-4.3, -10.7), "size": Vector2(5.6, 9.6), "bridge": [Vector2(-3.5, -2.9), Vector2(-3.5, -5.9)]},
-	"journey_right": {"center": Vector2(4.3, -10.7), "size": Vector2(5.6, 9.6), "bridge": [Vector2(3.7, -2.9), Vector2(3.7, -5.9)], "crank_side": 1.0},
+	"journey_right": {"center": Vector2(4.3, -10.7), "size": Vector2(5.6, 9.6), "bridge": [Vector2(3.7, -2.9), Vector2(3.7, -5.9)]},
 	"brook": {"center": Vector2(13.4, -10.3), "size": Vector2(5.6, 8.0), "bridge": [Vector2(13.9, -3.3), Vector2(13.9, -6.3)], "pan": Vector2(0.75, 0.45)},
 }
 const GAP := 3.0
