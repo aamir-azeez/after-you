@@ -77,7 +77,7 @@ const DATA := {
 		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 4.40], "alpha": 0.0},
 		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.65, 0.195, 5.80], "alpha": 0.0},
 		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.75, 0.195, 4.95], "alpha": 0.0},
-		"post": {"shape": "model", "model": MODEL, "part": "falls_post", "colors": {"post_wood": "8a6a4a", "post_dark": "5f4733", "rope": "d1b98c", "stone": "8b8f7e", "moss": "6f8f5a"}, "scale": 1.3, "at": [-0.75, 0.17, 4.95]},
+		"post": {"shape": "model", "model": MODEL, "part": "falls_post", "colors": {"post_wood": "8a6a4a", "post_dark": "5f4733", "rope": "d1b98c", "rope_dark": "a8905f", "stone": "8b8f7e", "moss": "6f8f5a"}, "scale": 1.3, "at": [-0.75, 0.17, 4.95]},
 		"post_shade": {"shape": "cylinder", "size": [0.3, 0.01], "color": "2c3a28", "at": [-0.75, 0.178, 4.95], "alpha": 0.3},
 		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_dark": "7e5f44", "log_end": "d8bd8e", "log_ring": "b08e63", "plank": "b8925f", "beam": "6f533c", "rope": "d1b98c", "moss": "6f8f5a", "moss_dark": "56734a"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0]},
 		"raft_wake": {"shape": "box", "size": [1.5, 0.01, 1.0], "color": "ffffff", "at": [-2.4, 0.012, 4.35], "rot": [0, RAFT_YAW, 0], "alpha": 0.22},
@@ -192,7 +192,7 @@ const DATA := {
 		{"do": "mark", "id": "ready"},
 		{"do": "hold", "id": "jump", "window": 4.0, "miss": "miss"},
 		# A tap: the spring and a real hop onto the raft, pipsport held overhead.
-		{"do": "camera", "at": [-2.5, 0.9, 4.8], "size": 3.6, "time": 0.9},
+		{"do": "camera", "at": [-2.5, 0.7, 4.8], "size": 3.6, "time": 0.9},
 		{"do": "pose", "who": "carrier", "face": "yay", "for": 1.2, "rest": "rest", "hop": 0.75},
 		{"do": "move", "who": "carrier", "to": DECK, "time": 0.75, "arc": 0.6, "carried": true, "ease": "linear"},
 		{"do": "prop", "id": "seat", "alpha": 0.0, "time": 0.3},
