@@ -17,7 +17,7 @@ import tempfile
 
 FAILURE_TEXT = re.compile(r"SCRIPT ERROR|Parse Error|Compilation failed|being destroyed without its completion")
 # The suites' own write switches: one left set in the shell would write into
-# the folder it names, around the scripts' checks. A run passes its own.
+# the folder it names, around the scripts' checks. A run never passes one.
 WRITE_SWITCHES = ("AFTER_YOU_WRITE_GOLDEN", "AFTER_YOU_WRITE_FIXTURES", "AFTER_YOU_WRITE_BAKE", "AFTER_YOU_BAKE_KEY")
 # The service settings CI blanks before any suite runs (verify.yml).
 OFFLINE_CONFIG = {"api_base_url": "", "revenuecat_public_key": ""}
@@ -37,7 +37,7 @@ def binary(explicit: str = "") -> str:
     return found
 
 
-def run(godot: str, game: Path, state: Path, args: list[str], timeout: int = 900, env: dict[str, str] | None = None) -> tuple[bool, str]:
+def run(godot: str, game: Path, state: Path, args: list[str], timeout: int = 900) -> tuple[bool, str]:
     """Runs one headless Godot process in `game` with user data under `state`.
     Returns (passed, log): passed is a zero exit with no script error in the log."""
     environment = {name: value for name, value in os.environ.items() if name not in WRITE_SWITCHES}
@@ -46,7 +46,6 @@ def run(godot: str, game: Path, state: Path, args: list[str], timeout: int = 900
         folder.mkdir(parents=True, exist_ok=True)
         environment[name] = str(folder)
     environment["GODOT_SILENCE_ROOT_WARNING"] = "1"
-    environment.update(env or {})
     try:
         result = subprocess.run([godot, "--headless", "--path", str(game), *args], capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=timeout, env=environment)
@@ -101,13 +100,13 @@ class Game:
         else:
             shutil.rmtree(self.work, ignore_errors=True)
 
-    def run(self, args: list[str], name: str, timeout: int = 900, env: dict[str, str] | None = None) -> tuple[bool, str]:
+    def run(self, args: list[str], name: str, timeout: int = 900) -> tuple[bool, str]:
         self.runs += 1
-        return run(self.godot, self.folder, self.work / "state" / f"{self.runs:02d}-{name}", args, timeout, env)
+        return run(self.godot, self.folder, self.work / "state" / f"{self.runs:02d}-{name}", args, timeout)
 
-    def script(self, path: str, user_args: list[str], name: str, env: dict[str, str] | None = None) -> tuple[bool, str]:
+    def script(self, path: str, user_args: list[str], name: str) -> tuple[bool, str]:
         """Runs a res:// SceneTree script with user arguments after "--"."""
-        return self.run(["--script", path, *(["--", *user_args] if user_args else [])], name, env=env)
+        return self.run(["--script", path, *(["--", *user_args] if user_args else [])], name)
 
     def scratch(self, name: str) -> Path:
         """A fresh folder for a run's output, outside the game folder."""

@@ -1,9 +1,12 @@
 """Runs scripts/new_chapter.py in a temporary copy of the repository and checks
 what it leaves there:
 - a cooperative chapter, a premium journey chapter and a later version of a
-  journey chapter each create their files and add their shared lines;
-- running any of them again, asking for a version the family cannot tell
-  apart, or naming a stage id another chapter uses, writes nothing;
+  journey chapter (conservatory@3 from conservatory@2) each create their files
+  and add their shared lines; the version's descriptor has no version_of or
+  superseded_by, and the output says the earlier version is deleted by hand;
+- running any of them again, asking for a version of a key that is gone or
+  not the latest, a key already registered, or a stage id another chapter
+  uses, writes nothing;
 - every file that existed before only gains lines (a family catalog's KEYS
   line gains its key), and only the shared files that list chapters change;
 - ci_shards.txt stays sorted;
@@ -17,7 +20,7 @@ imports the copy, writes the new chapters' fixtures, manifest rows and backend
 copies with scripts/chapter_fixtures.py, checks that only the manifest golden
 changed and only by the new chapters' rows, and runs the new suites with the
 descriptor, registry, manifest, thumbnail, Home, shard, scrolling camera, fold
-and Lighthouse release suites, which each read every registered chapter. Then
+suites, which each read every registered chapter. Then
 the journey chapter's own run becomes its routes (scripts/chapter_recording.py)
 with every fixture unchanged, replays (scripts/chapter_recheck.py), and gets
 turn limits of its own, equal on open turns (scripts/chapter_turn_limits.py). Each Godot process
@@ -56,8 +59,13 @@ RUNS = [
     ("conservatory@3", ["--version-of", "conservatory@2", "--shard", "3"]),
 ]
 REFUSED = [
+    # Pre-open versions are deleted, so these keys no longer exist.
     ["--version-of", "high-and-low@1", "--shard", "1"],
-    ["--key", "conservatory@1", "--family", "journey", "--title", "Again", "--shard", "1"],
+    ["--version-of", "conservatory@1", "--shard", "1"],
+    # Not the latest version of its chapter (conservatory@3 exists once the runs above are done).
+    ["--version-of", "conservatory@2", "--shard", "1"],
+    # Already registered.
+    ["--key", "the-falls@1", "--family", "journey", "--title", "Again", "--shard", "1"],
     # Stage ids that name another chapter's stage, so its suite would write over that chapter's fixtures.
     ["--key", "stage-clash@1", "--family", "journey", "--title", "Stage Clash", "--shard", "1", "--stages", "a-light-above,stage-clash-second"],
     ["--key", "stage-clash@1", "--family", "cooperative", "--title", "Stage Clash", "--shard", "1", "--stages", "stage-clash-first,upper-path"],
@@ -68,7 +76,7 @@ SHARED = {
     "backend/src/flags.ts",
 }
 EXISTING_SUITES = ["chapter_descriptors", "chapter_manifest", "chapter_registry", "registry_golden", "chapter_thumbnail_catalog", "ci_shards",
-                   "home_keepsake_layer", "home_keepsake_states", "keepsake_props", "scrolling_camera", "fold_present", "lighthouse_v2_release"]
+                   "home_keepsake_layer", "home_keepsake_states", "keepsake_props", "scrolling_camera", "fold_present"]
 # The chapter unlock chain reads every offered chapter and its keepsake, so a
 # new chapter must keep the chain whole (services/chapter_unlocks.gd).
 EXISTING_SUITES += ["chapter_unlocks"]
@@ -114,8 +122,13 @@ def check_scaffold(repo: Path, before: dict[str, bytes]) -> list[str]:
                 path, _, added = rest.partition(": ")
                 text = (repo / path).read_text(encoding="utf-8")
                 check(added.removesuffix(" in KEYS") in text, f"{key}: added line is in {path}: {added}")
+            elif kind == "note":
+                if "--version-of" in args:
+                    check(rest.startswith(f"{args[1]} is untouched") and "delete it by hand" in rest, f"{key}: the output says the earlier version is deleted by hand: {rest}")
+                else:
+                    check(False, f"{key}: only a new version prints a note: {line}")
             else:
-                check(False, f"{key}: output is only created and added lines: {line}")
+                check(False, f"{key}: output is only created, added and note lines: {line}")
     after = snapshot(repo)
     for args in [args for _, args in RUNS] + REFUSED:
         result = scaffold(repo, args)
@@ -143,6 +156,7 @@ def check_scaffold(repo: Path, before: dict[str, bytes]) -> list[str]:
         stem = key.split("@")[0].replace("-", "_") + ("" if key.endswith("@1") else "_v" + key.split("@")[1])
         text = after.get(f"game/content/chapters/{stem}.gd", b"").decode("utf-8")
         new = "--version-of" not in args
+        check(not re.search(r'"(version_of|superseded_by|continues_earlier)"', text), f"{key}: its descriptor names no version_of, superseded_by or continues_earlier")
         check(('"home_keepsake": {' in text) == new and (f"game/presentation/keepsakes/{stem}.gd" in after) == new,
               f"{key}: {'its own Home keepsake and builder' if new else 'no Home keepsake of its own'}")
     descriptors = (ROOT / "game/tests/test_chapter_descriptors.gd").read_text(encoding="utf-8")
