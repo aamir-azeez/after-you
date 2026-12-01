@@ -41,12 +41,6 @@ const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const OPEN_VIEW_KEYS := ["turn", "cap", "must_finish", "pass_bytes", "turn_hashes", "newest", "closing"]
 ## In _missing_turns: the room's earlier stages are not proved here and their pair rows are wanted.
 const EARLIER_STAGES := "earlier-stages"
-## Turns one send-back request carries (WIRE.md section 9).
-const SEND_BACK_TURNS := 16
-## JSON bytes one send-back carries: the smallest turn body any server route
-## takes (backend src/v2/ MAX_V2_BODY_BYTES) less room for the
-## envelope. A wider turn goes alone; it came in a turn body of its own.
-const SEND_BACK_BYTES := 327680 - 1024
 ## Whole-journal bytes, the same as RelayOnlineStore.VALUE_BYTES.
 const MAX_BYTES := 8388608
 ## Journal values under comfort rules (8 and up), Turn of the Tide's long turns included.
@@ -1033,16 +1027,7 @@ func _send_back_wanted(view: Variant) -> void:
 	for wanted: Variant in view.open_turns.wanted:
 		var found: Dictionary = _turns.find_turn(str(wanted))
 		if not found.is_empty(): turns.append(found.record)
-	# Batches stay within the turn body bound: up to SEND_BACK_TURNS records and SEND_BACK_BYTES, a wider turn alone.
-	var batches: Array = []
-	var bytes := 0
-	for record: Dictionary in turns:
-		var size := JSON.stringify(record).to_utf8_buffer().size()
-		if batches.is_empty() or batches[-1].size() == SEND_BACK_TURNS or bytes + size > SEND_BACK_BYTES:
-			batches.append([])
-			bytes = 0
-		batches[-1].append(record)
-		bytes += size
+	var batches := OpenTurnStore.send_back_batches(turns)
 	for batch: Array in batches:
 		var sent := await _request(HTTPClient.METHOD_POST, _room_path() + "/turn-copies", {"schema_version": 1, "turns": batch})
 		if not sent.get("ok", false): return

@@ -10,6 +10,9 @@ extends RefCounted
 ##   is waiting for the room;
 ## - offloaded and on this phone, when the friend's phone asked: send the bytes back;
 ## - offloaded and not on this phone: ask the friend's phone for it and report it.
+## An open turns attempt (format 2) lists its turns as fingerprints, so after the
+## attempts the pass also asks the friend's phone, through the room's turn send-back,
+## for the turns this phone lacks, and sends back the ones the friend asked for.
 
 const Store = preload("res://services/history_store.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
@@ -35,6 +38,13 @@ func _init(transport: Callable, eligibility: Callable, history_store: RefCounted
 
 func busy() -> bool:
 	return _busy or _checking
+
+## Most hashes one turn ask names (backend v2/turn-copies.ts MAX_ASKED), and the asks one pass repeats for turns the answer left out.
+const MAX_ASKED := 128
+const ASK_ROUNDS := 4
+
+static func copies_path(room_id: String, action: String = "") -> String:
+	return "/v2/rooms/" + room_id + "/turn-copies" + ("/" + action if not action.is_empty() else "")
 
 static func path(room_id: String, position: int = -1, action: String = "") -> String:
 	var value := "/v2/rooms/" + room_id + "/history"
@@ -122,6 +132,8 @@ func _sync_room(room_id: String) -> Dictionary:
 		return {"ok": true, "mode": "v1", "missing": [], "acknowledged": [], "view": view}
 	var missing: Array = []
 	var acknowledged: Array = []
+	var asked_turns: Array = []
+	var lacking := 0
 	for item: Dictionary in view.attempts:
 		var position := int(item.position)
 		var local: bool = store.has(scope.server_key, scope.owner, room_id, position, item.link)
@@ -133,7 +145,17 @@ func _sync_room(room_id: String) -> Dictionary:
 			# Re-read: a turn, photo or redo may have started while this ran.
 			scope = _eligibility.call(room_id)
 			var quiet: bool = scope.get("ok", false) and scope.get("offload_enabled", false) and not scope.gameplay_pending and not scope.photo_pending and not scope.redo_pending
-			if local and quiet and not item.acked_by_you and store.has(scope.server_key, scope.owner, room_id, position, item.link):
+			# An open turns attempt lists its turns as fingerprints: this phone confirms it, and so lets the
+			# server release its copy, only once it holds the turns too (the friend's phone sends them while
+			# the server still holds the room).
+			var turns_ok := true
+			if local and not item.acked_by_you:
+				asked_turns.append(position)
+				var still: Array = await recover_turns(room_id, scope, view, [position])
+				lacking += still.size()
+				# Nothing came back after GIVE_UP_ASKS asks: confirm anyway, those parts stay results with no replay.
+				turns_ok = still.is_empty() or OpenTurnStore.new(scope.owner, room_id).fruitless_asks() >= OpenTurnStore.GIVE_UP_ASKS
+			if local and quiet and turns_ok and not item.acked_by_you and store.has(scope.server_key, scope.owner, room_id, position, item.link):
 				var ack: Dictionary = await _transport.call(HTTPClient.METHOD_POST, path(room_id, position, "ack"), {"schema_version": 1, "link": item.link}, false)
 				if not ack.get("ok", false): return ack
 				acknowledged.append(position)
@@ -145,7 +167,11 @@ func _sync_room(room_id: String) -> Dictionary:
 			missing.append(position)
 			var asked := await want(room_id, position)
 			if not asked.get("ok", false): return asked
-	return {"ok": true, "mode": "attempts", "missing": missing, "acknowledged": acknowledged, "view": view}
+	# Turn copies are best effort: a failure waits for the next pass and never fails the attempts above.
+	await send_back_turns(room_id, scope)
+	var kept: Array = view.attempts.map(func(item: Dictionary) -> int: return int(item.position)).filter(func(position: int) -> bool: return not position in asked_turns)
+	if not kept.is_empty(): lacking += (await recover_turns(room_id, scope, view, kept)).size()
+	return {"ok": true, "mode": "attempts", "missing": missing, "acknowledged": acknowledged, "lacking_turns": lacking, "view": view}
 
 ## Sends this phone's exact bytes of an attempt back to the server.
 func upload(room_id: String, scope: Dictionary, position: int) -> Dictionary:
@@ -156,6 +182,86 @@ func upload(room_id: String, scope: Dictionary, position: int) -> Dictionary:
 ## Asks the friend's phone (through the server) for an attempt this phone lacks.
 func want(room_id: String, position: int) -> Dictionary:
 	return await _transport.call(HTTPClient.METHOD_POST, path(room_id, position, "want"), {"schema_version": 1}, false)
+
+## The turns the attempts this phone keeps name (their flat checkpoints' turn_hashes) and it lacks:
+## {recording_hash: stage index}. A turn an attempt holds in full is kept first.
+func missing_turns(server_key: String, owner: String, view: Dictionary, positions: Array = []) -> Dictionary:
+	var room_id: String = view.room.room_id
+	var copies := OpenTurnStore.new(owner, room_id)
+	var missing := {}
+	for item: Dictionary in view.attempts:
+		if not positions.is_empty() and not int(item.position) in positions: continue
+		var loaded: Dictionary = store.read_attempt(server_key, owner, room_id, int(item.position)) if store.has(server_key, owner, room_id, int(item.position), item.link) else {}
+		if not loaded.get("ok", false): continue
+		var blob: Variant = JSON.parse_string(loaded.bytes.get_string_from_utf8())
+		if not blob is Dictionary or not Typed.equal(blob.get("format_version"), 2.0) or not blob.get("checkpoints") is Array: continue
+		_keep_held_turns(copies, blob)
+		for flat: Variant in blob.checkpoints:
+			if not flat is Dictionary or not flat.get("turn_hashes") is Array: continue
+			var stage := Typed.as_int(flat.get("stage_index"), 0) - 1
+			for name: Variant in flat.turn_hashes:
+				if stage >= 0 and name is String and _hash(name) and not copies.has_turn(stage, name): missing[name] = stage
+	return missing
+
+## Asks the friend's phone, through the room, for every turn missing_turns names: what the
+## server still holds in full comes back at once, the rest once the friend's phone has
+## sent it (send_back_turns, on its next pass). Keeps each copy and confirms it. Returns the
+## hashes still missing (of `positions`' attempts, or of every attempt kept); never fails the pass.
+func recover_turns(room_id: String, scope: Dictionary, view: Dictionary, positions: Array = []) -> Array:
+	var copies := OpenTurnStore.new(scope.owner, room_id)
+	# An acknowledgement that did not reach the server goes again (it is idempotent).
+	var owed := copies.unacked()
+	if not owed.is_empty(): await _ack_turns(room_id, copies, owed)
+	var missing := missing_turns(scope.server_key, scope.owner, view, positions)
+	if missing.is_empty(): return []
+	var pending: Array = missing.keys()
+	var progress := false
+	for _round in range(ASK_ROUNDS):
+		var kept: Array = []
+		var more := false
+		for from in range(0, pending.size(), MAX_ASKED):
+			var batch := pending.slice(from, from + MAX_ASKED)
+			var asked: Dictionary = await _transport.call(HTTPClient.METHOD_POST, copies_path(room_id, "want"), {"schema_version": 1, "recording_hashes": batch}, false)
+			if not asked.get("ok", false): return pending.filter(func(name: String) -> bool: return not name in kept)
+			var data: Variant = asked.get("data")
+			if not data is Dictionary or not data.get("copies") is Array: continue
+			more = more or data.get("more") == true
+			var batch_kept: Array = []
+			for copy: Variant in data.copies:
+				if copy is Dictionary and OpenTurnStore.full(copy) and str(copy.recording_hash) in batch and copies.keep_turn(int(missing[copy.recording_hash]), copy): batch_kept.append(copy.recording_hash)
+			if batch_kept.is_empty(): continue
+			kept.append_array(batch_kept)
+			progress = true
+			if not await _ack_turns(room_id, copies, batch_kept):
+				copies.note_ask(true)
+				return pending.filter(func(name: String) -> bool: return not name in kept)
+		pending = pending.filter(func(name: String) -> bool: return not name in kept)
+		if pending.is_empty() or not more or kept.is_empty(): break
+	copies.note_ask(progress)
+	return pending
+
+## Tells the server this phone holds `hashes` again; a failure is remembered and retried by the next pass.
+func _ack_turns(room_id: String, copies: RefCounted, hashes: Array) -> bool:
+	var acked: Dictionary = await _transport.call(HTTPClient.METHOD_POST, copies_path(room_id, "ack"), {"schema_version": 1, "recording_hashes": hashes}, false)
+	copies.note_acks(hashes, acked.get("ok", false))
+	return acked.get("ok", false)
+
+## Sends the friend's phone the turns it asked for that this phone keeps, read from the room
+## (the same `open_turns.wanted` a turn poll carries). Skipped when this phone keeps no turns of
+## the room; one room read otherwise. Best effort.
+func send_back_turns(room_id: String, scope: Dictionary) -> void:
+	var copies := OpenTurnStore.new(scope.owner, room_id)
+	if copies.held().is_empty(): return
+	var read: Dictionary = await _transport.call(HTTPClient.METHOD_GET, "/v2/rooms/" + room_id, {}, false)
+	var room: Variant = read.get("data") if read.get("ok", false) else null
+	if not room is Dictionary or not room.get("open_turns") is Dictionary or not room.open_turns.get("wanted") is Array: return
+	var turns: Array = []
+	for wanted: Variant in room.open_turns.wanted:
+		var found: Dictionary = copies.find_turn(str(wanted))
+		if not found.is_empty(): turns.append(found.record)
+	for batch: Array in OpenTurnStore.send_back_batches(turns):
+		var sent: Dictionary = await _transport.call(HTTPClient.METHOD_POST, copies_path(room_id), {"schema_version": 1, "turns": batch}, false)
+		if not sent.get("ok", false): return
 
 ## Before a fork or redo on a finished room whose last attempt left the server:
 ## sends it back from this phone. {ok:false, code:"history_missing"} when this phone
@@ -218,10 +324,19 @@ func local_pair(server_key: String, owner: String, room_id: String, chapter_key:
 static func _open_checkpoint(owner: String, room_id: String, chapter_key: String, blob: Dictionary, stage: int) -> Dictionary:
 	var copies := OpenTurnStore.new(owner, room_id)
 	var flats: Array = blob.get("checkpoints", []) if blob.get("checkpoints") is Array else []
+	_keep_held_turns(copies, blob)
+	# The attempt's own flat checkpoints stand in for the earlier stages this phone never proved.
+	var known := {}
 	for item: Variant in flats:
-		if not item is Dictionary or not item.get("turn_hashes") is Array: continue
-		for turn: Variant in blob.get("turns", []):
-			if OpenTurnStore.full(turn) and turn.recording_hash in item.turn_hashes: copies.keep_turn(Typed.as_int(item.get("stage_index"), 0) - 1, turn)
+		if item is Dictionary and item.get("checkpoint_hash") is String: known[item.checkpoint_hash] = item
 	for item: Variant in flats:
-		if item is Dictionary and Typed.as_int(item.get("stage_index"), -1) == stage + 1: return copies.nested(chapter_key, item)
+		if item is Dictionary and Typed.as_int(item.get("stage_index"), -1) == stage + 1: return copies.nested(chapter_key, item, known)
 	return {}
+
+## Keeps every turn a format 2 attempt still holds in full, under the stage its flat checkpoint names.
+static func _keep_held_turns(copies: RefCounted, blob: Dictionary) -> void:
+	if not blob.get("checkpoints") is Array or not blob.get("turns") is Array: return
+	for item: Variant in blob.checkpoints:
+		if not item is Dictionary or not item.get("turn_hashes") is Array: continue
+		for turn: Variant in blob.turns:
+			if OpenTurnStore.full(turn) and turn.recording_hash in item.turn_hashes: copies.keep_turn(Typed.as_int(item.get("stage_index"), 0) - 1, turn)

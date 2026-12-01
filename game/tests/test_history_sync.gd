@@ -8,6 +8,7 @@ const Sync = preload("res://services/history_sync.gd")
 const Store = preload("res://services/history_store.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 
 const SERVER := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -21,9 +22,14 @@ class Server:
 	var calls: Array = []
 	var uploads: Array = []
 	var fail_get := ""
+	## Open turns: what the room's turn send-back answers a want with, and whether its acknowledgement fails.
+	var copies_answer: Array = []
+	var fail_turn_ack := false
 	func call_api(method: int, path: String, body: Variant, raw: bool) -> Dictionary:
 		calls.append("%s %s" % ["GET" if method == HTTPClient.METHOD_GET else "POST", path])
 		if fail_get == path: return {"ok": false, "status": 503, "code": "unavailable"}
+		if path.ends_with("/turn-copies/want"): return {"ok": true, "status": 200, "data": {"schema_version": 1, "copies": copies_answer.duplicate(true), "more": false}}
+		if path.ends_with("/turn-copies/ack"): return {"ok": false, "status": 503, "code": "unavailable"} if fail_turn_ack else {"ok": true, "status": 200, "data": {}}
 		if path.ends_with("/history"): return {"ok": true, "status": 200, "data": view.duplicate(true)}
 		var position := int(path.get_slice("/history/", 1).get_slice("/", 0))
 		if path.ends_with("/ack"):
@@ -155,10 +161,43 @@ func _run() -> void:
 	_check(Canonical.same(first.get("a"), a1) and Canonical.same(first.get("b"), b1) and Canonical.same(first.get("checkpoint"), middle) and first.get("stage_index") == 0, "The first part rebuilds from the nested checkpoint")
 	_check(Canonical.same(second.get("b"), b2) and Canonical.same(second.get("checkpoint"), last) and second.get("checkpoint", {}).get("stage_index") == 2.0, "The last part is the attempt's own checkpoint")
 	_check(held.local_pair(SERVER, OWNER, ROOM, CHAPTER, "p1-0").is_empty() and fresh.local_pair(SERVER, OWNER, ROOM, CHAPTER, "p0-0").is_empty(), "A part this phone lacks is empty")
+	# Open turns attempt on a phone that lost its turns: asked for, bounded, and its acknowledgement retried.
+	var flat_a := {"stage_index": 1, "turn_hashes": [a1.recording_hash, b1.recording_hash]}
+	var open_blob := JSON.stringify({"format": "after-you.attempt", "format_version": 2, "room_id": ROOM, "position": 0, "checkpoint": flat_a, "checkpoints": [flat_a], "turns": []}).to_utf8_buffer()
+	var open_store := Store.new(root + "-d")
+	var open_sync := Sync.new(server.call_api, scope.read, open_store)
+	var open_record := {"position": 0, "digest": Store.digest(open_blob), "byte_length": open_blob.size(), "link": Store.link({"room_id": ROOM, "level_id": vectors.room.level_id, "level_version": vectors.room.level_version, "definition_hash": vectors.room.definition_hash}, 0, Store.ZERO_LINK, Store.digest(open_blob), open_blob.size())}
+	_check(open_store.save(SERVER, OWNER, ROOM, open_record, PackedByteArray([Store.ENCODING_RAW]) + open_blob), "A format 2 attempt is kept without its turns")
+	server.view = {"schema_version": 1, "mode": "attempts", "head": open_record.link, "room": facts, "partner_supports": true, "attempts": [_attempt({"digest": open_record.digest, "byte_length": open_record.byte_length, "links": [open_record.link]}, 0, "held")]}
+	server.blobs[0] = PackedByteArray([Store.ENCODING_RAW]) + open_blob
+	server.calls.clear()
+	for pass_number in range(1, OpenTurnStore.GIVE_UP_ASKS):
+		result = await open_sync.sync_room(ROOM)
+		_check(result.get("ok", false) and result.acknowledged.is_empty() and result.lacking_turns == 2, "Pass %d: the missing turns are asked for and the attempt is not confirmed yet" % pass_number)
+	_check(not server.calls.any(func(call: String) -> bool: return call.ends_with("/history/0/ack")), "No history confirmation is sent while turns may still arrive")
+	result = await open_sync.sync_room(ROOM)
+	_check(result.get("ok", false) and result.acknowledged == [0] and result.lacking_turns == 2, "After %d fruitless asks the attempt is confirmed anyway" % OpenTurnStore.GIVE_UP_ASKS)
+	# Turns that do come back are kept and confirmed; a lost confirmation goes again on the next pass.
+	server.view.attempts[0].acked_by_you = false
+	server.copies_answer = [a1, b1]
+	server.fail_turn_ack = true
+	server.calls.clear()
+	result = await open_sync.sync_room(ROOM)
+	_check(result.get("ok", false) and result.lacking_turns == 0 and OpenTurnStore.new(OWNER, ROOM).has_turn(0, a1.recording_hash) and OpenTurnStore.new(OWNER, ROOM).fruitless_asks() == 0, "Turns that come back are kept and the count starts over")
+	_check(OpenTurnStore.new(OWNER, ROOM).unacked().size() == 2, "A turn acknowledgement that failed is remembered")
+	server.fail_turn_ack = false
+	server.calls.clear()
+	result = await open_sync.sync_room(ROOM)
+	_check(server.calls.filter(func(call: String) -> bool: return call.ends_with("/turn-copies/ack")).size() == 1 and OpenTurnStore.new(OWNER, ROOM).unacked().is_empty(), "The next pass sends the lost acknowledgement again")
+	server.calls.clear()
+	result = await open_sync.sync_room(ROOM)
+	_check(not server.calls.any(func(call: String) -> bool: return call.ends_with("/turn-copies/ack") or call.ends_with("/turn-copies/want")), "Nothing more is asked or acknowledged once the turns are held")
+	OpenTurnStore.erase_owner(OWNER)
+	open_store.erase_owner(OWNER)
 	kept.erase_owner(OWNER)
 	store.erase_owner(OWNER)
 	other.erase_owner(OWNER)
-	for path: String in [root, root + "-b", root + "-c"]:
+	for path: String in [root, root + "-b", root + "-c", root + "-d"]:
 		DirAccess.remove_absolute(path.path_join(SERVER.left(16)))
 		DirAccess.remove_absolute(path)
 	print("History sync: %d checks, %d failures" % [checks, failures])
