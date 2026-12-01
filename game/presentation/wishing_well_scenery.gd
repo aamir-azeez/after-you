@@ -1,13 +1,12 @@
 extends RefCounted
-## The Wishing Well's own scenery and moving rig, shared by every version's
-## world: @1's on the cooperative world (wishing_well_world.gd) and @2's on the
-## journey world (wishing_well_v2_world.gd). A garden below a stone cliff, an
+## The Wishing Well's own scenery and moving rig, used by its journey world
+## (wishing_well_v2_world.gd). A garden below a stone cliff, an
 ## open-fronted well sunk into the cliff's east end, a rope-walk to a long
 ## winch wall, the bucket that lowers on its rope, the folding stairs and the
 ## rope ladder. Each world forwards its hooks here; everything is presentation,
 ## movement and gates come from the snapshot. Where things stand comes from the
 ## level (the cliff's west edge, the gardens, the tower's east end, the stairs),
-## so a shorter version drops what lies off its floors and @1 draws as before.
+## so a shorter level drops what lies off its floors.
 const Props = preload("res://presentation/kit/props.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -51,6 +50,11 @@ const DRUM_RADIUS := 0.09
 const BELL_SHADE := Rect2(-0.53, -1.6, 1.06, 1.94)
 ## Cliff face blocks and ivy stand this far (m) clear of a swing's crane.
 const CRANE_CLEAR := 0.4
+## Dressing on the cliff face sinks this far (m) into the rock, so its back never
+## shows and never lies on the face (the rock's courses use the same idea).
+const FACE_EMBED := 0.01
+## Hanging ivy stands this far (m) off the face.
+const IVY_OFF := 0.02
 ## The world this draws into (an island world of the cooperative lineage).
 var w: Node3D
 var _bucket: Node3D
@@ -218,6 +222,17 @@ func _build_rock(island: Dictionary, top_hole: Array, body_hole: Array, top_colo
 			var width := float(piece[2] - piece[0]) / 100.0
 			w.box(Vector3(width, 0.025, 0.012), STONE_DARK, Vector3(float(piece[0] + piece[2]) / 200.0, course, front + 0.004), raised)
 	w._surface_built(island, raised)
+
+## The z (m) of the rock's drawn front face for floor `id`, read from the same
+## drawn rectangle `_build_rock` builds, so dressing never guesses where it is.
+func _face_z(id: String) -> float:
+	for island: Dictionary in w.chapter_definition.get("islands", []):
+		if str(island.id) == id: return float(w.drawn_rect(island)[3]) / 100.0
+	return 0.0
+
+## The centre z (m) of a box `depth` deep that hangs on the face at `face`.
+static func _on_face(face: float, depth: float) -> float:
+	return face + depth * 0.5 - FACE_EMBED
 
 ## Every piece of `shape` less `hole`.
 static func _cut(shape: Array, hole: Array) -> Array:
@@ -486,7 +501,7 @@ func _build_ladder(stair: Dictionary) -> void:
 		if shade.grow(OwnerMark.REACH).has_point(Vector2(head.x, head.z)): head.x = shade.end.x + OwnerMark.REACH + OwnerMark.CLEAR
 	_stair_marks[stair.id] = {"anchor": low, "away": Vector3.LEFT, "kind": &"ladder", "head": head}
 
-## @1's gate links: ropes over the well's rig to each crossing.
+## The gate links: ropes over the well's rig to each crossing.
 func gate_links(view: Dictionary) -> void:
 	var cliff: float = w._surface_height("cliff")
 	var tower: float = w._surface_height("tower")
@@ -601,28 +616,29 @@ func _dress() -> void:
 	var tower: float = w._surface_height("tower")
 	var cliff_rect: Array = _floor("cliff")
 	var tower_rect: Array = _floor("tower")
-	# The cliff's west edge and the tower's east end, in m (@1: -12.8 and 28.16).
+	# The cliff's west edge and the tower's east end, in m (-12.8 and 28.16 on the base level).
 	var west := float(cliff_rect[0]) / 100.0
 	var tower_east := int(tower_rect[2])
 	var steps_x := _stair_x("cliff-steps")
 	var stair_x := _stair_x("long-stair")
+	var face := _face_z("cliff")
 	# Sandstone coping and weathered blocks along the cliff face.
 	# The coping sits just under the cliff top and short of its ends.
 	for span: Array in [[west, 11.29], [11.90, 12.31]]:
-		w.box(Vector3(span[1] - span[0], 0.07, 0.10), SAND_TRIM, Vector3((span[0] + span[1]) * 0.5, cliff - 0.041, -0.13), props)
+		w.box(Vector3(span[1] - span[0], 0.07, 0.10), SAND_TRIM, Vector3((span[0] + span[1]) * 0.5, cliff - 0.041, _on_face(face, 0.10)), props)
 	for index in range(26):
 		var x := -12.4 + float(index) * 0.93 + 0.2 * sin(index * 2.3)
 		if x > 11.0 and x < 12.2: continue
 		if x - 0.21 < west or not _clear_of_cranes(x): continue
 		var y := cliff - 0.55 - 0.32 * float(index % 4)
-		w.box(Vector3(0.34 + 0.08 * float(index % 3), 0.18, 0.03), STONE.lightened(0.06 + 0.04 * float(index % 2)), Vector3(x, y, -0.148), props)
+		w.box(Vector3(0.34 + 0.08 * float(index % 3), 0.18, 0.03), STONE.lightened(0.06 + 0.04 * float(index % 2)), Vector3(x, y, _on_face(face, 0.03)), props)
 	await w._build_step()
 	# Ivy hangs down the face between the stair hinges, and inside the shaft.
 	for index in range(15):
 		var x := -11.3 + float(index) * 1.55
 		if absf(x - steps_x) < 0.7 or absf(x - stair_x) < 0.7 or (x > 10.9 and x < 12.3): continue
 		if x - 0.2 < west or not _clear_of_cranes(x): continue
-		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3)}, Vector3(x, cliff - 0.02, -0.15), props)
+		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3)}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
 	_kit_prop({"kind": "ivy", "length": 90}, Vector3(11.42, cliff - 0.22, -0.47), props)
 	_kit_prop({"kind": "ivy", "length": 60}, Vector3(11.80, cliff - 0.22, -0.47), props)
 	await w._build_step()

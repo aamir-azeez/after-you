@@ -1,13 +1,12 @@
 extends RefCounted
-## The Sleeping Lighthouse, version 3, on the shared journey world: version
-## 1's golden hour (content/dressing/sleeping_lighthouse.gd), with every isle
+## The Sleeping Lighthouse on the shared journey world: its golden hour, with every isle
 ## dressed on every stage (the journey keeps all six isles in view from the
 ## start) and the camera following the live pip across the isles and in depth.
 
 
 ## The isles moved out (core/journey/sleeping_lighthouse_v3_catalog.gd ISLES):
 ## north 80 cm north, south 80 cm south and the tower 180 cm east, so the
-## props that stand on them moved with them. Versions 1 and 2 keep V1's.
+## props that stand on them moved with them.
 const NORTH := [
 	{"kind": "bank", "rect": [-260, -670, 160, -580], "surface": "north", "height": 12, "top": "8fa56c"},
 	{"kind": "pine", "at": [-190, -635], "surface": "north", "size": 0.85},

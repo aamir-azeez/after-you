@@ -1,13 +1,12 @@
 extends RefCounted
-## a-house-for-two@2: a-house-for-two@1's definition as version 2 on open
-## turns with the shared ball (core/physical/open_turns.gd pins a level with a
-## ball to 17, runtime.gd _shared_ball), so it never shares a record with an
-## earlier version, its controls carry no owner, either pip pushes the ball in
+## a-house-for-two@2: A House for Two on open turns with the shared ball
+## (core/physical/open_turns.gd pins a level with a ball to 17, runtime.gd
+## _shared_ball). Its controls carry no owner, either pip pushes the ball in
 ## any turn, live or as a memory, and a stage passes back and forth until both
 ## pips end a turn at its bell, up to its cap. Its turns are the fallback
 ## until the owner plays it: twice the longest carry-over witness turn, at
 ## least 60 s (60 s every turn; scripts/chapter_turn_limits.py --suggested). Its
-## in-play hints are @1's own (the cooperative family's stage_hud is authored).
+## in-play hints are the cooperative family's own (its stage_hud is authored).
 ##
 ## The ball is still the idea; only what open play needs changed. Open the
 ## House: the ball still opens the way into the workshop and, on the stair
@@ -52,6 +51,7 @@ static func definition() -> Dictionary:
 			gate.lever_id = ""
 			gate.pad_id = HALL_STEP.id
 	below.source_policy = {"kind": "hold_switch", "pad_id": HALL_STEP.id, "prop_id": "house-ball", "minimum_hold_ticks": 15}
+	_spread(level)
 	return level
 
 # The authored base this chapter is built from.
@@ -128,3 +128,33 @@ static func _base_goal(id: String, at: Array, surface: String, owner: String) ->
 
 static func _base_gate(route: String, pad: String = "", lever: String = "") -> Dictionary:
 	return {"route_id": route, "pad_id": "", "ball_pad_id": pad, "lever_id": lever}
+## The rooms spread out (2026-11-29): a plank bridge that a pad, lever or ball
+## holds shut hangs slack, and the old 64 cm gaps (foyer to workshop, hall to
+## sunroom) read as a hop, so every crossing spans 192 cm
+## (tests/test_level_checker.gd MIN_SPAN_CM asks 160). The workshop, the loft
+## and the hall move 128 cm east and the sunroom 256; every crossing, stair,
+## hatch, bench, control and goal moves with its room.
+const SHIFT := {"workshop": 128, "loft": 128, "lower-hall": 128, "sunroom": 256}
+const CROSSINGS := {
+	"workshop-entry": [-192, 64, 0, 160], "workshop-return": [-192, -160, 0, -64],
+	"lower-hall-passage": [320, -48, 512, 48], "sunroom-entry": [832, -48, 1024, 48], "loft-stairs": [320, -160, 512, -64],
+}
+
+static func _spread(level: Dictionary) -> void:
+	for island: Dictionary in level.islands: island.rect_cm = _moved(island.rect_cm, island.id)
+	for route: Dictionary in level.bridges + level.stairs: route.rect_cm = CROSSINGS[route.id].duplicate()
+	for field: String in ["drops", "obstacles"]:
+		for thing: Dictionary in level.get(field, []): thing.rect_cm = _moved(thing.rect_cm, thing.surface_id)
+	for stage: Dictionary in level.stages:
+		for field: String in ["levers", "pressure_pads", "ball_pads"]:
+			for spot: Dictionary in stage.get(field, []): _shift(spot)
+		_shift(stage.goal)
+		for point: Array in stage.receiver_route_cm:
+			point[0] = int(point[0]) + (0 if int(point[0]) <= -160 else (128 if int(point[0]) <= 736 else 256))
+
+static func _moved(rect: Array, surface: String) -> Array:
+	var by: int = SHIFT.get(surface, 0)
+	return [int(rect[0]) + by, int(rect[1]), int(rect[2]) + by, int(rect[3])]
+
+static func _shift(spot: Dictionary) -> void:
+	spot.position_cm = [int(spot.position_cm[0]) + int(SHIFT.get(spot.surface_id, 0)), int(spot.position_cm[1])]

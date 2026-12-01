@@ -79,7 +79,7 @@ const NEST_BASE := 0.42
 ## A ring's tube reaches this far past its radius (Primitives.ring_mesh).
 const RING_TUBE := 0.025
 ## A pedestal's drum height, its cap (radius, height), the top a seed rests on
-## (@1's seed_height_cm 205 on its 160 cm loft) and its stone (metres).
+## (First Steps' seed_height_cm 205 on its 160 cm loft) and its stone (metres).
 const DRUM_HEIGHT := 0.35
 const CAP := Vector2(0.37, 0.10)
 const PEDESTAL_TOP := 0.45

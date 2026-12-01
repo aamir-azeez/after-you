@@ -1,12 +1,11 @@
 extends RefCounted
-## high-and-low@2: high-and-low@1's definition as version 2, pinned to open
-## controls and open turns (core/physical/open_turns.gd: 14), so it never
-## shares a record with an earlier version, its controls carry no owner, and a
+## high-and-low@2: High and Low, pinned to open controls and open turns
+## (core/physical/open_turns.gd: 14). Its controls carry no owner, and a
 ## stage passes back and forth until both pips end a turn at its bell, up to
 ## its cap. Its turns are the fallback until the owner plays it: twice the
 ## longest carry-over witness turn, at least 60 s (60 s every turn;
-## scripts/chapter_turn_limits.py --suggested). Its in-play hints are @1's own (the
-## cooperative family's stage_hud is authored).
+## scripts/chapter_turn_limits.py --suggested). Its in-play hints are the
+## cooperative family's own (its stage_hud is authored).
 ##
 ## Both pips finish at the bell, so each stage's one way across needs a way
 ## back for the pip that held it open. Upper Path: the blue stair still opens

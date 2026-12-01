@@ -14,6 +14,7 @@ const PEN = preload("res://assets/fonts/pen-date.ttf")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
 const CREAM := Color("eceddb")
+const PenFont = preload("res://presentation/letter/pen_font.gd")
 const PAPER := Color("f7f3e6")
 const PAPER_EDGE := Color("e2dac6")
 const RULE := Color(0.82, 0.78, 0.69, 0.55)
@@ -62,7 +63,9 @@ var _reduced_motion := false
 var _tween: Tween
 
 ## title: the chapter's name; letter: Registry.letter; back: the room's shared
-## Back button, which this view wears as the tag.
+## Back button, which this view wears as the tag. The letter may carry "to" (the
+## envelope's address line) and "from" (a name written under the sign-off); the
+## caller sets them where the letter is from a friend, so this view knows no mode.
 func configure(title: String, letter: Dictionary, title_font: Font, reduced_motion: bool, back: Button) -> void:
 	_letter = letter
 	_reduced_motion = reduced_motion
@@ -237,20 +240,29 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 12)
 	sheet.add_child(lines)
-	lines.add_child(_pen_label(str(letter.get("greeting", "")), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT))
+	lines.add_child(_pen_label(str(letter.get("greeting", "")), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
 	body = LetterText.new()
 	body.name = "LetterBody"
 	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
 	lines.add_child(_pen_label(str(letter.get("signoff", "")), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
+	var from := str(letter.get("from", ""))
+	if not from.is_empty():
+		var written := _pen_label(from, GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		written.name = "LetterFrom"
+		lines.add_child(written)
 	return sheet
 
-func _pen_label(text: String, size: int, align: HorizontalAlignment) -> Label:
+func _pen_label(text: String, size: int, align: HorizontalAlignment, wrap: bool = false) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = align
-	label.add_theme_font_override("font", PEN)
+	# A long name wraps instead of running off the paper.
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_override("font", PenFont.for_text(text))
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", INK)
 	return label
@@ -347,9 +359,14 @@ class Envelope extends Button:
 		var y := size.y * 0.58
 		var line := ADDRESS_SIZE * 1.25
 		var address: Array = letter.get("address", [])
-		PEN.draw_string(get_canvas_item(), Vector2(x, y), PlayerCopy.LETTER_TO, HORIZONTAL_ALIGNMENT_LEFT, -1, ADDRESS_SIZE, INK)
-		if address.size() > 0: PEN.draw_string(get_canvas_item(), Vector2(x + 24, y + line), str(address[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(ADDRESS_SIZE * 0.92), INK)
-		if address.size() > 1: PEN.draw_string(get_canvas_item(), Vector2(x + 24, y + line * 1.85), str(address[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(ADDRESS_SIZE * 0.78), SOFT_INK)
+		var to := str(letter.get("to", PlayerCopy.LETTER_TO))
+		var to_size := ADDRESS_SIZE
+		# A long name shrinks to the envelope's width, never clips.
+		var room := size.x - x - size.x * 0.04
+		while to_size > 18 and PenFont.for_text(to).get_string_size(to, HORIZONTAL_ALIGNMENT_LEFT, -1, to_size).x > room: to_size -= 2
+		PenFont.for_text(to).draw_string(get_canvas_item(), Vector2(x, y), to, HORIZONTAL_ALIGNMENT_LEFT, -1, to_size, INK)
+		if address.size() > 0: PenFont.for_text(str(address[0])).draw_string(get_canvas_item(), Vector2(x + 24, y + line), str(address[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(ADDRESS_SIZE * 0.92), INK)
+		if address.size() > 1: PenFont.for_text(str(address[1])).draw_string(get_canvas_item(), Vector2(x + 24, y + line * 1.85), str(address[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(ADDRESS_SIZE * 0.78), SOFT_INK)
 
 	## A ring over the stamp's left edge with the post office's name in it,
 	## and wavy cancel lines running left onto the paper.

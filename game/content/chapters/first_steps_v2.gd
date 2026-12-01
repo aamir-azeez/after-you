@@ -28,7 +28,7 @@ const DATA := {
 	"thumbnail": "res://assets/chapter_thumbnails/first-steps.png",
 	"dressing": "res://content/dressing/first_steps.gd",
 	# The loft bell keeps its bell, the garden's lamp is a low crest beside the
-	# planter, the seed is the seed every world draws, resting on @1's stone
+	# planter, the seed is the seed every world draws, resting on its stone
 	# pedestal or in the garden planter (kit/pieces/socket.gd).
 	"piece_styles": {"loft-bell": "bell", "garden-lamp": "crest", "seed": "seed", "seed-pedestal": "pedestal", "garden": "planter"},
 	"keepsakes": [

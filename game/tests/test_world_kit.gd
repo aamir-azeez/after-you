@@ -26,6 +26,7 @@ func _run() -> void:
 	_check_materials()
 	_check_cutaway()
 	_check_badges()
+	await _check_badge_separation()
 	_check_label_bubbles()
 	_check_looks()
 	_check_view_fit()
@@ -162,6 +163,39 @@ func _check_badges() -> void:
 	var share := float(badge.font_size) * badge.pixel_size / 2.0 * 720.0
 	_check(badge.fixed_size and share > 20.0 and share < 28.0, "Badge letters land near 24 px on a 720 px view in every chapter: %.1f" % share)
 	spirit.free()
+
+## Badges that would cover each other on screen rise apart (kit/badge_label.gd):
+## "You" and "Memory" over two pips standing close stay readable, and settle
+## back once the pips part.
+func _check_badge_separation() -> void:
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 8.0
+	root.add_child(camera)
+	camera.position = Vector3(0, 1.5, 10)
+	camera.make_current()
+	var near_a := Node3D.new()
+	var near_b := Node3D.new()
+	root.add_child(near_a)
+	root.add_child(near_b)
+	near_b.position.x = 0.25
+	var you := Badges.make(near_a)
+	you.text = "You"
+	var memory := Badges.make(near_b)
+	memory.text = "Memory"
+	for _frame in range(90): await process_frame
+	var line: float = you.get_script().LINE
+	_check(is_zero_approx(you.offset.y) and memory.offset.y > line * 0.95, "Close pips' badges stack: the later badge rises one line (%.1f)" % memory.offset.y)
+	near_b.position.x = 5.0
+	for _frame in range(180): await process_frame
+	_check(absf(memory.offset.y) < 1.0, "The badge settles back once the pips part (%.1f)" % memory.offset.y)
+	you.visible = false
+	near_b.position.x = 0.25
+	for _frame in range(90): await process_frame
+	_check(absf(memory.offset.y) < 1.0, "A hidden badge leaves no gap for the other")
+	camera.free()
+	near_a.free()
+	near_b.free()
 
 func _check_looks() -> void:
 	var world: Node3D = LightWorld.new()

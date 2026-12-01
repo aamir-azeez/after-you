@@ -3,8 +3,7 @@ extends RefCounted
 ## with the new pieces (core/physical/pieces_rules.gd: 16, the tide rules with
 ## open controls and open turns, plus carried items and moving platforms), so
 ## a stage passes back and forth until both pips end a turn at its goal, up to
-## its cap. first-steps@1 keeps its own engine (core/first_steps/) and replays
-## unchanged. The same cottage garden in cm: the meadow shore, the plank loft
+## its cap. The cottage garden in cm: the meadow shore, the plank loft
 ## 160 cm up and the little lift between them.
 ##   1 a-little-lift (orange first, the host's pip): the lift is a weight lift.
 ##     It stands at the loft while anyone stands on the power spot on the
@@ -17,7 +16,7 @@ extends RefCounted
 ##     pedestal is solid (core/solid_footprint.gd): pips walk round it and take
 ##     the seed from beside it, on any side. The garden lamp on the shore lights
 ##     once the seed rests in the garden planter beside it; both pips meet
-##     there. The seed goes down either way: thrown from @1's marked edge of
+##     there. The seed goes down either way: thrown from the marked edge of
 ##     the loft to the landing ring on the shore (a throw, carried_items.gd;
 ##     the other pip catches it there or it lands), or carried down the lift.
 ##     Both pips come down the same lift.
@@ -50,7 +49,7 @@ static func source() -> Dictionary:
 		"props": [], "drops": [],
 		# Away until the garden stage puts it on the pedestal.
 		"items": [{"id": "seed", "at": "away"}],
-		# The pedestal keeps @1's place and size: its drum (28 cm) is solid, and a
+		# The pedestal's drum (28 cm) is solid, and a
 		# pip takes the seed from up to 20 cm off the drum's edge, on any side.
 		"item_spots": [
 			{"id": "seed-pedestal", "surface_id": "loft", "position_cm": [230, -90], "height_cm": LOFT, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}},
@@ -59,7 +58,7 @@ static func source() -> Dictionary:
 			# (tests/test_level_checker.gd, pieces drawn into each other).
 			{"id": "landing", "surface_id": "shore", "position_cm": [-370, -5], "height_cm": 0, "radius_cm": 66}],
 		"islands": [{"id": "shore", "rect_cm": [-600, -240, -120, 240], "height_cm": 0}, {"id": "loft", "rect_cm": [80, -240, 500, 240], "height_cm": LOFT}],
-		# The lift's two stops share @1's lift rectangle.
+		# The lift's two stops share one lift rectangle.
 		"bridges": [{"id": "lift-low", "rect_cm": [-120, -90, 80, 90], "from_surface": "shore", "to_surface": "loft", "height_cm": 0},
 			{"id": "lift-high", "rect_cm": [-120, -90, 80, 90], "from_surface": "shore", "to_surface": "loft", "height_cm": LOFT}],
 		"stairs": [],
@@ -75,7 +74,7 @@ static func _lift() -> Dictionary:
 static func _garden() -> Dictionary:
 	var stage := _stage("a-place-to-grow", "p1", LAMP)
 	stage.item_starts = {"seed": "seed-pedestal"}
-	# @1's throw: from the marked edge of the loft to the ring on the shore.
+	# The throw: from the marked edge of the loft to the ring on the shore.
 	stage.throws = [{"id": "seed-throw", "mark": {"position_cm": [140, -90], "surface_id": "loft", "height_cm": LOFT, "radius_cm": 30}, "to": "landing", "flight_ticks": 90, "catch_cm": 90}]
 	stage.blocks = [_weight_lift(), {"block": "ring_bell", "id": "garden-lamp", "at": LAMP, "surface": "shore", "owner": "p1", "height": 0, "radius": 60, "plate": true,
 		"when": {"item_id": "seed", "spot_id": "garden"}}]

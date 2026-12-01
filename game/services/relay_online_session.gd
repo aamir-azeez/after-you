@@ -38,13 +38,12 @@ const ServerSwitches = preload("res://services/server_switches.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const FacePacks = preload("res://services/face_packs.gd")
 ## Every rules version this build can replay, for a server that allows at most
-## 8 entries (every server before room level 2): 10 = the tide rules of
-## turn-of-the-tide@2. Saved joins keep their exact body: each array ever sent
+## 8 entries (every server before room level 2): 10 = the tide rules. Saved joins keep their exact body: each array ever sent
 ## stays listed in _valid_index.
 const JOIN_SIMULATION_VERSIONS := [2, 4, 5, 6, 7, 8, 9, 10]
 ## Rules sent only to a server that answered room level 2 and accepts the
-## longer list: 11 = sleeping-lighthouse@2, and chapters with more than two
-## stages; 12 and 13 = open controls (comfort and tide rules with controls for
+## longer list: 11 = rules no chapter plays now, kept so saved joins match;
+## 12 and 13 = open controls (comfort and tide rules with controls for
 ## either pip, core/journey/simulation.gd); 18 and 19 = open controls with
 ## carry-over open turns (core/physical/open_turns.gd); 20 = 19 with the new
 ## pieces (core/physical/pieces_rules.gd); 21 = 18 with the shared ball

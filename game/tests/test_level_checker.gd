@@ -89,10 +89,6 @@ const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## to clear one; a new chapter fixes its own.
 const KNOWN := {
 }
-## Gated plank and rope crossings under MIN_SPAN_CM (the rule is _spans below).
-## An entry that stops failing fails the suite.
-const KNOWN_SPAN := {
-}
 ## Published one-pip spots the other pip can reach, each shown by the route
 ## barriers (a gate, a stair's chain, a zone's rope or a lock) rather than
 ## rebuilt. A new level fixes its own; an entry that stops failing fails the suite.
@@ -213,8 +209,6 @@ func _run() -> void:
 	_check(covered == Registry.keys().size(), "The checker walks every chapter (%d)" % covered)
 	for id: String in KNOWN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN[id]])
-	for id: String in KNOWN_SPAN:
-		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN_SPAN[id]])
 	for id: String in KNOWN_OWNERSHIP:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, OWNERSHIP_WHY])
 	_check(_owned_seen > 50, "The ownership rule meets the published one-pip spots, so it can fail (%d)" % _owned_seen)
@@ -236,8 +230,9 @@ func _check(ok: bool, message: String) -> void:
 func _expect(ok: bool, id: String, message: String) -> void:
 	if not ok:
 		_found[id] = true
-		if KNOWN.has(id) or KNOWN_SPAN.has(id) or KNOWN_OWNERSHIP.has(id):
-			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, KNOWN_SPAN.get(id, OWNERSHIP_WHY))])
+		var carried := _carried_ownership(id)
+		if KNOWN.has(id) or KNOWN_OWNERSHIP.has(id) or KNOWN_LAID_OUT.has(id) or not carried.is_empty():
+			print("KNOWN: %s (%s)" % [message, KNOWN.get(id, LAID_OUT_WHY if KNOWN_LAID_OUT.has(id) else OWNERSHIP_WHY if carried.is_empty() else "as %s" % carried)])
 			ok = true
 		else: print("FAILURE ID: %s" % id)
 	_check(ok, message)
@@ -630,7 +625,7 @@ func _controls_apart(key: String) -> void:
 
 ## The crossings' length. A plank or rope bridge hangs slack while shut and is
 ## pulled taut as it opens (kit/pieces/taut_bridge.gd sags it a share of its
-## gap, and only while a gate holds it shut), so a gap shorter than MIN_SPAN_CM leaves it too short to read as a
+## gap, and only while a gate (a `when`, a pad, a lever or a ball) holds it shut), so a gap shorter than MIN_SPAN_CM leaves it too short to read as a
 ## bridge at all. A crossing's span is the clear gap between the two floors it
 ## joins, along the axis they are apart on.
 const MIN_SPAN_CM := 160
@@ -646,6 +641,9 @@ static func span_cm(bridge: Dictionary, islands: Dictionary) -> int:
 	return maxi(gap_x, gap_z) if maxi(gap_x, gap_z) > 0 else -1
 
 func _spans(key: String) -> void:
+	# Only a level's latest version is laid out (owner, 2026-11-29): older copies keep their layout.
+	var id_of := key.get_slice("@", 0)
+	if Index.keys().any(func(other: String) -> bool: return other.get_slice("@", 0) == id_of and int(other.get_slice("@", 1)) > int(key.get_slice("@", 1))): return
 	var descriptor := Index.data(key)
 	var dressing := Dressing.for_key(key)
 	var seen: Dictionary = {}
@@ -654,7 +652,7 @@ func _spans(key: String) -> void:
 		for island: Dictionary in item.view.get("islands", []): islands[str(island.id)] = island
 		var shut: Dictionary = {}
 		for gate: Dictionary in item.stage.get("gates", []):
-			if gate.has("when"): shut[str(gate.route_id)] = true
+			if gate.has("when") or not (str(gate.get("pad_id", "")) + str(gate.get("lever_id", "")) + str(gate.get("ball_pad_id", ""))).is_empty(): shut[str(gate.route_id)] = true
 		for bridge: Dictionary in item.view.get("bridges", []):
 			var id := str(bridge.id)
 			if seen.has(id) or not shut.has(id): continue

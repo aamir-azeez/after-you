@@ -1,7 +1,6 @@
 extends RefCounted
-## turn-of-the-tide@3: turn-of-the-tide@2's definition as version 3, pinned to open
-## controls and open turns after the tide rules (core/physical/open_turns.gd:
-## 15), so it never shares a record with an earlier version, its controls carry
+## turn-of-the-tide@3: Turn of the Tide, pinned to open controls and open turns
+## after the tide rules (core/physical/open_turns.gd: 15). Its controls carry
 ## no owner, and a stage passes back and forth until both pips end a turn at its goal,
 ## up to its cap. Its words are the descriptor's copy and stage_copy, never the
 ## definition's. Its turns are the fallback until the owner plays it: twice the longest carry-over witness turn, at least 60 s
@@ -29,20 +28,20 @@ const CAPS := {"set-the-tide": 10, "slack-water": 20}
 const STONE_BAR := {"id": "stone-bar", "position_cm": [1370, 96], "radius_cm": 28, "surface_id": "r-terrace", "height_cm": 48}
 const HELD := {"set-the-tide": {"slipway": "wheel-step-pad"}, "slack-water": {"boom-jetty": "boom-post-pad", "punt-ferry": "punt-post-pad"}}
 const SEA_KEY := {"position_cm": [-768, 80], "surface_id": "mole-terrace", "height_cm": 48}
-## The bollard line stands two flags west of @2's spot, so the gangway lever
+## The bollard line stands two flags west of the old spot, so the gangway lever
 ## and its lamp in front no longer draw over the line's housing on screen
 ## (tests/test_level_checker.gd, controls drawn into each other).
 const LINE := {"position_cm": [1024, -448]}
-## The basin valve stands 80 cm east of @2's spot, so its dial no longer
+## The basin valve stands 80 cm east of the old spot, so its dial no longer
 ## stands over the gate bar and its lamp on the catwalk behind it.
 const BASIN := {"position_cm": [-232, -64]}
-## The goals stand 50 cm and 48 cm farther from the levers beside them than @2's
+## The goals stand 50 cm and 48 cm farther from the levers beside them than the old
 ## spots, so the stone bar and the sea key no longer draw into the plate goals'
 ## frames on screen (tests/test_level_checker.gd, controls drawn into each other).
 const GOALS := {"set-the-tide": [1490, 0], "slack-water": [-880, 0]}
 ## A closing crossing keeps its floor for the one grace every open turns level
 ## plays (core/physical/runtime.gd CLOSING_GRACE_TICKS, which the engine reads),
-## not @2's longer 45 ticks.
+## not the longer 45 ticks.
 const CLOSING_TICKS := 25
 
 static func definition() -> Dictionary:
@@ -74,7 +73,7 @@ static func definition() -> Dictionary:
 	return level
 
 ## The floors spread out (2026-11-28): a plank or rope crossing that a gate
-## holds shut hangs slack, and the 64 and 128 cm gaps of @2 (the lock and sea
+## holds shut hangs slack, and the old 64 and 128 cm gaps (the lock and sea
 ## gates, the first three crossings) left it too short to read, so every gated
 ## crossing spans at least 160 cm. The mole stands 192 cm further west and the
 ## sea chamber 96, so each sea gate spans 160 (the ferry and the boom jetty 384);

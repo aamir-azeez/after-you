@@ -71,6 +71,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec4 lit_tint : source_color = vec4(0.84, 0.90, 0.88, 1.0);
 uniform vec4 deep_tint : source_color = vec4(0.55, 0.69, 0.68, 1.0);
 uniform float density = 0.78;
+uniform float clear_share = 0.0;
 uniform float edge_wash = 0.6;
 uniform sampler2D noise : filter_linear, repeat_enable;
 uniform float drift_time = 0.0;
@@ -136,7 +137,7 @@ void fragment() {
 	float fog = thick * open;
 	// Lighter tops over a deeper blue-green body: the fog has depth.
 	ALBEDO = mix(deep_tint.rgb, lit_tint.rgb, smoothstep(0.18, 0.8, broad * 0.75 + (1.0 - deep) * 0.25));
-	ALPHA = clamp(fog + wash * (1.0 - fog), 0.0, 0.95);
+	ALPHA = clamp(fog + wash * (1.0 - fog), 0.0, 0.95) * (1.0 - clear_share);
 }
 """
 
@@ -210,6 +211,11 @@ func follow(at: Vector3) -> void:
 ## The drift at `seconds` on the world's clock.
 func drift(seconds: float) -> void:
 	_material.set_shader_parameter("drift_time", seconds)
+
+## The whole cover faded out by `share` (0 whole, 1 gone): an ending clearing the air.
+func set_clear(share: float) -> void:
+	_material.set_shader_parameter("clear_share", clampf(share, 0.0, 1.0))
+	node.visible = share < 1.0
 
 ## Low quality: one layer.
 func set_quality(quality: String) -> void:

@@ -15,7 +15,7 @@ const DATA := {
 	"letter": {"stamp": "house", "address": [PlayerCopy.LETTER_NEW_HOUSE, PlayerCopy.LETTER_NEW_HOUSE_LINE],
 		"postmark": PlayerCopy.LETTER_POST_HOUSE, "signoff": PlayerCopy.LETTER_BACK_IN_A_BIT},
 	"thumbnail": "res://assets/paid_levels/a-house-for-two.png",
-	"dressing": "res://content/dressing/house.gd",
+	"dressing": "res://content/dressing/a_house_for_two_v2.gd",
 	"keepsakes": [
 		{"stage_id": "open-the-house", "title": "Open the House"},
 		{"stage_id": "the-room-below", "title": "The Room Below"},

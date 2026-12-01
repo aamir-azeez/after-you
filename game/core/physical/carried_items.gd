@@ -79,8 +79,8 @@ extends RefCounted
 ## Otherwise it lands at the landing spot, where anyone picks it up. Either
 ## pip throws and catches, the friend's replay as the live pip. A stage never completes while an
 ## item flies (core/journey/simulation.gd _may_complete), so a checkpoint never
-## holds one. Nothing in a throw names a level: First Steps @2 throws the seed
-## from the loft's edge, and Relay Isles @3 can throw from its plate.
+## holds one. Nothing in a throw names a level: First Steps throws the seed
+## from the loft's edge, and Relay Isles can throw from its plate.
 ##
 ## Predicate terms (Seven.predicate, the level graph, the server's
 ## protocol-items.ts): {"item_id", "carried": true} while a pip holds it;

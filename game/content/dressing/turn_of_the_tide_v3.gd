@@ -1,6 +1,5 @@
 extends RefCounted
-## Turn of the Tide's version 3 dressing: the version 1 and 2 look
-## (turn_of_the_tide.gd) with every prop moved onto the spread-out floors
+## Turn of the Tide's dressing, with every prop on the spread-out floors
 ## (core/journey/turn_of_the_tide_v3_catalog.gd SPREAD: the mole 192 cm west, the
 ## sea chamber 96, the mill and east terraces 64 east, the rock 256).
 ## Turn of the Tide at dusk: pale sand beaches, terracotta terraces and honey

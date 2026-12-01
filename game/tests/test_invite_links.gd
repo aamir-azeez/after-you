@@ -1,6 +1,8 @@
 extends "res://tests/test_friends_navigation.gd"
 ## Invite links through the real app with a fake native inbox: cold and warm delivery,
 ## duplicates, invalid links and confirmation before any request.
+const Driver = preload("res://tests/world_picker_driver.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -384,9 +386,7 @@ func _waiting_link_outlives_main() -> void:
 	await _frames(2)
 	app._invite_link_received({"ok":true,"type":ShareCodes.FRIEND,"id":PEER})
 	_check(app.invite_link_pending == PEER,"A link waits while Play Solo is open")
-	var open: Button = null
-	for button: Button in app.overlay.find_children("ChapterOpen","Button",true,false):
-		if button.is_visible_in_tree() and not button.disabled and open == null: open = button
+	var open: Button = Driver.button(app.journey_flow.picker,Registry.FIRST_STEPS)
 	_check(open != null,"Play Solo offers a chapter")
 	if open == null: return
 	open.pressed.emit()

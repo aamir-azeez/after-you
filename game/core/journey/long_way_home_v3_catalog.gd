@@ -1,7 +1,6 @@
 extends RefCounted
-## long-way-home@3: long-way-home@2's definition as version 3, pinned to open
-## controls and open turns (core/physical/open_turns.gd: 14), so it never
-## shares a record with an earlier version, its controls carry no owner, and a
+## long-way-home@3: the Long Way Home, pinned to open controls and open turns
+## (core/physical/open_turns.gd: 14). Its controls carry no owner, and a
 ## stage passes back and forth until both pips end a turn at its window, up to its cap.
 ## Its words are the descriptor's copy and stage_copy, never the
 ## definition's. Its turns are the fallback until the owner plays it: twice the longest carry-over witness turn, at least 60 s
@@ -33,7 +32,7 @@ const COURT_GATE := {"id": "court-gate", "position_cm": [-400, 112], "radius_cm"
 const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"}, {"control_id": "walk-gate", "value": "rose"}]}, {"all": [{"control_id": "hall-lamp", "value": "moss"}, {"control_id": "walk-gate", "value": "moss"}]}]}
 
 ## The floors and crossings spread out (2026-11-28): a plank bridge that a gate
-## holds shut hangs slack, and the 64 to 128 cm gaps of @2 left it too short to
+## holds shut hangs slack, and the old 64 to 128 cm gaps left it too short to
 ## read, so every gated crossing spans at least 192 cm (tests/test_level_checker.gd
 ## MIN_SPAN_CM asks 160). New rects of what moved, then the shift of everything
 ## placed on a moved floor (points: the surface they stand on). The garden walk
@@ -115,8 +114,8 @@ static func _base_definition() -> Dictionary:
 		"drops":[{"id":"garden-descent","rect_cm":[536,-264,584,-216],"surface_id":"upper-lane","destination_surface":"drop-landing","height_cm":0}],
 		"stages":[_base_leave_a_path(),_base_welcome_home()]}
 
-## Version 2 keeps the house and the first stage, and gives the finale three
-## ways to win. It plays only rules 9, so it never shares a record with @1.
+## The house and the first stage, with a finale of three ways to win.
+## It plays only rules 9.
 static func _base_definition_v2() -> Dictionary:
 	var level := _base_definition()
 	level.version = 2

@@ -1,5 +1,5 @@
 extends RefCounted
-## The Conservatory, version 2: version 1's look, with the fork balcony over
+## The Conservatory's look, with the fork balcony over
 ## the court's west side laid as a plank deck. Its posts, rails and the fern
 ## trough meeting the back wall are the world's (conservatory_world.gd
 ## _build_balcony), since they stand over the court's walkable floor. The west
@@ -25,7 +25,7 @@ const COURT_BACK := [
 	{"kind": "fern", "at": [-340, -494], "surface": "court", "y": 14},
 	{"kind": "fern", "at": [-220, -496], "surface": "court", "y": 14, "size": 0.85},
 ]
-## Hung over the court's west side (version 2 hangs it further west, clear of its balcony).
+## Hung over the court's west side (further west, clear of the balcony).
 const WEST_BASKET := {"kind": "basket", "at": [-520, -436], "surface": "court", "y": 150, "wall": true}
 ## The rest of the court, the gallery and the garden.
 const COURT_AND_GALLERY := [

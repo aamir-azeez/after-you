@@ -1,6 +1,6 @@
 extends RefCounted
-## The Wishing Well @2 at dusk: @1's lit windows with flower boxes down the
-## cliff face (content/dressing/the_wishing_well.gd), five along @2's cliff
+## The Wishing Well at dusk: lit windows with flower boxes down the
+## cliff face, five along the cliff
 ## clear of the crane and both stairs, and fireflies over the
 ## planting. The well, its bucket, the winch house and every route stay the
 ## world's own (presentation/wishing_well_scenery.gd).

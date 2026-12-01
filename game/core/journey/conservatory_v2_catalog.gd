@@ -1,7 +1,6 @@
 extends RefCounted
-## conservatory@2: conservatory@1's definition as version 2, pinned to open
-## controls and open turns (core/physical/open_turns.gd: 14), so it never
-## shares a record with an earlier version, its controls carry no owner, and a
+## conservatory@2: the Conservatory, pinned to open controls and open turns
+## (core/physical/open_turns.gd: 14). Its controls carry no owner, and a
 ## stage passes back and forth until both pips end a turn in its lit garden, up to its cap.
 ## Its words are the descriptor's copy and stage_copy, never the
 ## definition's. Its turns are the fallback until the owner plays it: twice the longest carry-over witness turn, at least 60 s
@@ -19,7 +18,7 @@ extends RefCounted
 ## at the hatch-wait spot on the balcony, beside the hatch. The second spirit
 ## walks under the balcony as it walks under the gallery.
 ##
-## The Way Light Returns is @1's but for its return shutter: a pad in the
+## The Way Light Returns has a return shutter held by a pad in the
 ## lower room rather than a lever, so the shutter stays up only while someone
 ## stands on it, away from both returns: it holds the room return, and a
 ## second plate on the court holds the court return. One spirit holds a plate
@@ -83,7 +82,7 @@ static func definition() -> Dictionary:
 	return level
 
 ## The floors spread out (2026-11-28): a plank bridge that a gate holds shut
-## hangs slack, and @1's 64 and 96 cm gaps left it too short to read, so every
+## hangs slack, and the old 64 and 96 cm gaps left it too short to read, so every
 ## gated crossing spans at least 160 cm. The mirror room moved east 96 cm, the
 ## lower room 64 and the garden 128; everything placed on them moved with them.
 const SPREAD_CM := {"mirror-room": [96, 0], "lower-room": [64, 0], "garden": [128, 0]}

@@ -44,7 +44,7 @@ const EARLIER_STAGES := "earlier-stages"
 ## Turns one send-back request carries (WIRE.md section 9).
 const SEND_BACK_TURNS := 16
 ## JSON bytes one send-back carries: the smallest turn body any server route
-## takes (backend src/v2/protocol-relay.ts MAX_V2_BODY_BYTES) less room for the
+## takes (backend src/v2/ MAX_V2_BODY_BYTES) less room for the
 ## envelope. A wider turn goes alone; it came in a turn body of its own.
 const SEND_BACK_BYTES := 327680 - 1024
 ## Whole-journal bytes, the same as RelayOnlineStore.VALUE_BYTES.
@@ -60,7 +60,7 @@ const JOURNAL_NODES_PER_TWO_STAGES := 140000
 const MAX_PAIR_BYTES := 2097152
 const MAX_PAIR_NODES := 220000
 ## Highest room rules number this build understands (9 = comfort alias,
-## 11 = sleeping-lighthouse@2, 12 and 13 = open controls, 18 and 19 = carry-over
+## 11 = no chapter plays it now but it stays listed, 12 and 13 = open controls, 18 and 19 = carry-over
 ## open turns, 20 = the new pieces, 21 = the shared ball). A room is still held
 ## to its chapter's own rules.
 const MAX_SIMULATION_VERSION := 21

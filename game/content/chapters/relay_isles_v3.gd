@@ -29,11 +29,11 @@ const DATA := {
 		},
 	},
 	"thumbnail": "res://assets/chapter_thumbnails/relay-isles.png",
-	# @2's garden crossing: the meadow shores, the plank relay isle and the
+	# The garden crossing: the meadow shores, the plank relay isle and the
 	# cottage garden.
 	"dressing": "res://content/dressing/relay_isles.gd",
 	# The seed is the seed every world draws, its pedestal First Steps' stone drum,
-	# its nest @2's relay socket and the garden @2's planter (kit/pieces/socket.gd).
+	# its nest the relay socket and the garden a planter (kit/pieces/socket.gd).
 	"piece_styles": {"seed": "seed", "seed-pedestal": "pedestal", "relay-socket": "nest", "garden": "planter"},
 	"keepsakes": [
 		{"stage_id": "relay", "title": "The Relay"},

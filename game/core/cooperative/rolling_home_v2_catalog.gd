@@ -1,14 +1,13 @@
 extends RefCounted
-## rolling-home@2: rolling-home@1's definition as version 2 on open turns with
-## the shared ball (core/physical/open_turns.gd pins a level with a ball to 17,
-## runtime.gd _shared_ball), so it never shares a record with an earlier
-## version, its controls carry no owner, either pip pushes the ball in any
+## rolling-home@2: Rolling Home on open turns with the shared ball
+## (core/physical/open_turns.gd pins a level with a ball to 17, runtime.gd
+## _shared_ball). Its controls carry no owner, either pip pushes the ball in any
 ## turn, live or as a memory, and a stage passes back and forth until it ends:
 ## both pips at the far bell, then the ball in its cradle with both pips home.
 ## Its turns are the fallback until the owner plays it: twice the longest
 ## carry-over witness turn, at least 60 s (60 s every turn;
-## scripts/chapter_turn_limits.py --suggested). Its in-play hints are @1's own (the
-## cooperative family's stage_hud is authored).
+## scripts/chapter_turn_limits.py --suggested). Its in-play hints are the
+## cooperative family's own (its stage_hud is authored).
 ##
 ## The ball is still the idea; only what open play needs changed. Weight of a
 ## Friend: the shore bridge lowers for a pip on the shore step, away from it,

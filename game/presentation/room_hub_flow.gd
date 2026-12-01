@@ -34,7 +34,7 @@ extends Node
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
 const RoomHubScreen = preload("res://presentation/room_hub_screen.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
@@ -436,7 +436,7 @@ func together_chapters() -> Array[Dictionary]:
 	var unlocks: Dictionary = host._chapter_unlocks()
 	var result: Array[Dictionary] = []
 	for offered: String in ChapterRegistry.offered_keys():
-		var item := ChapterPicker.entry(offered)
+		var item := ChapterArt.entry(offered)
 		if free_only and item.premium: continue
 		var tag := ""
 		if known and not host.relay_session.supports_creation(offered): tag = " · unavailable online"

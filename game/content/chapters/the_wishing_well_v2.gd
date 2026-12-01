@@ -7,7 +7,7 @@ const DATA := {
 	"definition": ["res://core/journey/the_wishing_well_v2_catalog.gd", "definition"],
 	# The steps' looks come from the blocks (content/blocks/defaults.gd).
 	"block_source": ["res://core/journey/the_wishing_well_v2_catalog.gd", "source"],
-	# @1's cliff, well, rope bucket and winch house on the journey world.
+	# The cliff, well, rope bucket and winch house on the journey world.
 	"world": "res://presentation/wishing_well_v2_world.gd",
 	"scene": "res://the_wishing_well_v2.tscn",
 	"stair_gates": false,
@@ -21,7 +21,7 @@ const DATA := {
 		"summary": PlayerCopy.WISHING_WELL_SUMMARY,
 		"completion": PlayerCopy.WISHING_WELL_COMPLETION,
 	},
-	# @1's words until the owner's text pass (PENDING-OWNER.md).
+	# The first words until the owner's text pass (PENDING-OWNER.md).
 	"stage_copy": {
 		"go-on-ahead": {
 			"title": PlayerCopy.WISHING_WELL_AHEAD_TITLE,

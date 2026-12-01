@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## An engine opts in by calling blocked() from its walkable_at() with the
 ## level's entities, and within_reach() wherever it now asks whether a pip is
-## near an entity. First Steps @2's pedestal was its first user. The dressing
+## near an entity. First Steps' pedestal was its first user. The dressing
 ## lint stops judging a solid entity's spot as one a pip stands inside
 ## (presentation/kit/prop_rules.gd).
 ##

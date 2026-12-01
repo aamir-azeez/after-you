@@ -7,7 +7,7 @@
 			"rect_cm": [
 				-192,
 				64,
-				-128,
+				0,
 				160
 			],
 			"to_surface": "workshop"
@@ -19,7 +19,7 @@
 			"rect_cm": [
 				-192,
 				-160,
-				-128,
+				0,
 				-64
 			],
 			"to_surface": "workshop"
@@ -29,9 +29,9 @@
 			"height_cm": 0,
 			"id": "lower-hall-passage",
 			"rect_cm": [
-				192,
+				320,
 				-48,
-				384,
+				512,
 				48
 			],
 			"to_surface": "lower-hall"
@@ -41,9 +41,9 @@
 			"height_cm": 0,
 			"id": "sunroom-entry",
 			"rect_cm": [
-				704,
+				832,
 				-48,
-				768,
+				1024,
 				48
 			],
 			"to_surface": "sunroom"
@@ -55,9 +55,9 @@
 			"height_cm": 0,
 			"id": "loft-hatch",
 			"rect_cm": [
-				464,
+				592,
 				64,
-				528,
+				656,
 				128
 			],
 			"requires_lever": "loft-lever",
@@ -80,9 +80,9 @@
 			"height_cm": 0,
 			"id": "workshop",
 			"rect_cm": [
-				-128,
+				0,
 				-256,
-				192,
+				320,
 				256
 			]
 		},
@@ -90,9 +90,9 @@
 			"height_cm": 160,
 			"id": "loft",
 			"rect_cm": [
-				384,
+				512,
 				-256,
-				704,
+				832,
 				256
 			]
 		},
@@ -100,9 +100,9 @@
 			"height_cm": 0,
 			"id": "lower-hall",
 			"rect_cm": [
-				384,
+				512,
 				-256,
-				704,
+				832,
 				256
 			]
 		},
@@ -110,9 +110,9 @@
 			"height_cm": 0,
 			"id": "sunroom",
 			"rect_cm": [
-				768,
+				1024,
 				-256,
-				1152,
+				1408,
 				256
 			]
 		}
@@ -121,9 +121,9 @@
 		{
 			"id": "workshop-bench",
 			"rect_cm": [
+				112,
 				-16,
-				-16,
-				80,
+				208,
 				80
 			],
 			"surface_id": "workshop"
@@ -210,7 +210,7 @@
 					30
 				],
 				"position_cm": [
-					576,
+					704,
 					-128
 				],
 				"radius_cm": 60,
@@ -227,7 +227,7 @@
 				{
 					"id": "workshop-lever",
 					"position_cm": [
-						32,
+						160,
 						144
 					],
 					"radius_cm": 28,
@@ -240,7 +240,7 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						432,
+						560,
 						-208
 					],
 					"radius_cm": 28,
@@ -251,7 +251,7 @@
 				{
 					"id": "workshop-step",
 					"position_cm": [
-						-64,
+						64,
 						208
 					],
 					"radius_cm": 32,
@@ -277,15 +277,15 @@
 					-112
 				],
 				[
-					128,
+					256,
 					-112
 				],
 				[
-					576,
+					704,
 					-112
 				],
 				[
-					576,
+					704,
 					-128
 				]
 			],
@@ -304,7 +304,7 @@
 				{
 					"id": "sunroom-weight",
 					"position_cm": [
-						592,
+						720,
 						0
 					],
 					"prop_id": "house-ball",
@@ -336,7 +336,7 @@
 					30
 				],
 				"position_cm": [
-					960,
+					1216,
 					112
 				],
 				"radius_cm": 60,
@@ -353,7 +353,7 @@
 				{
 					"id": "loft-lever",
 					"position_cm": [
-						560,
+						688,
 						80
 					],
 					"radius_cm": 28,
@@ -368,7 +368,7 @@
 				{
 					"id": "hall-step",
 					"position_cm": [
-						640,
+						768,
 						-192
 					],
 					"radius_cm": 32,
@@ -378,31 +378,31 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					416,
+					544,
 					0
 				],
 				[
-					560,
+					688,
 					0
 				],
 				[
-					560,
+					688,
 					96
 				],
 				[
-					656,
+					784,
 					96
 				],
 				[
-					656,
+					784,
 					0
 				],
 				[
-					960,
+					1216,
 					0
 				],
 				[
-					960,
+					1216,
 					112
 				]
 			],
@@ -424,9 +424,9 @@
 			"from_surface": "workshop",
 			"id": "loft-stairs",
 			"rect_cm": [
-				192,
+				320,
 				-160,
-				384,
+				512,
 				-64
 			],
 			"to_height_cm": 160,

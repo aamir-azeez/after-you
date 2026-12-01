@@ -1,5 +1,5 @@
 extends RefCounted
-## High and Low, version 2: version 1's meadow, with the shore's hedge ending
+## High and Low's meadow, with the shore's hedge ending
 ## short of the signpost, so the two no longer stand in each other.
 
 

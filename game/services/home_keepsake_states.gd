@@ -7,8 +7,7 @@ extends RefCounted
 ## decides a state. Pure and static.
 ##
 ## A chapter is joined to its marks by its level id (the part of its key before
-## "@"), so every version of a chapter, and the Sleeping Lighthouse's split keys
-## (stages under @1, Hard marks under @2), meet in one keepsake. Per keepsake:
+## "@"), so marks under any version of a chapter meet in one keepsake. Per keepsake:
 ##   base      the chapter cleared solo or with a friend (every stage in one
 ##             mode, as the chapter picker's tick), or either Hard mark
 ##   together  cleared with a friend, or the together Hard mark

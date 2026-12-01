@@ -62,7 +62,8 @@ extends RefCounted
 ## "bounce" (drops and bounces to rest: something let fall).
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
-##    "scale": 1, "at", "rot", "alpha"}; it needs no "size".
+##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
+##   A "glow" lights the whole part in "glow_color" at that strength (a lantern, a lit ring).
 const SoundCues = preload("res://services/sound_cues.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -168,7 +169,9 @@ static func cast(data: Dictionary, snapshot: Dictionary) -> Dictionary:
 ## The scene as keyframes. `at`: where things stand when it starts, in the
 ## world's own space: "carrier" and "other" (the pips), "origin" (the scene's
 ## origin), "camera" (the point the camera looks at), "camera_size" and
-## "aspect" (the view's width over its height; 16:9 when not given).
+## "aspect" (the view's width over its height; 16:9 when not given) and
+## "view" (where the camera stands from what it looks at; the game's own
+## ViewFit.CAMERA_FROM when not given: a frame fits points as that angle sees them).
 static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	var origin: Vector3 = at.origin
 	var actors := {}
@@ -176,6 +179,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": []}
 	var camera := {"start": at.camera, "moves": [], "start_size": float(at.camera_size), "sizes": [], "orbits": [], "shakes": []}
 	var aspect := float(at.get("aspect", ViewFit.BASE.x / ViewFit.BASE.y))
+	var view: Vector3 = at.get("view", ViewFit.CAMERA_FROM)
 	var screen := {"bars": [], "tints": [], "tint_colors": []}
 	var props := {}
 	for id: String in data.get("props", {}):
@@ -219,7 +223,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					for item: Variant in step.frame:
 						if str(item) in ROLES: points.append_array([position_of(compiled, str(item), cursor), position_of(compiled, str(item), cursor) + Vector3.UP * FOLLOW_LIFT])
 						else: points.append(origin + _point(item))
-					var fitted := frame(points, float(step.get("margin", FRAME_MARGIN)), _track(camera.orbits, 0.0, cursor + time), aspect)
+					var fitted := frame(points, float(step.get("margin", FRAME_MARGIN)), _track(camera.orbits, 0.0, cursor + time), aspect, view)
 					move.to = fitted.center
 					size = fitted.size
 				elif bool(step.get("track", false)):
@@ -308,8 +312,8 @@ static func camera_center(compiled: Dictionary, t: float) -> Vector3:
 ## that fit `points` with `margin` metres round them in a view turned `orbit`
 ## degrees, `aspect` wide per unit of height. Once ViewFit has grown the size
 ## for that screen, the view fits them exactly on its tighter side.
-static func frame(points: Array, margin: float, orbit: float, aspect: float) -> Dictionary:
-	var axes := view_axes(orbit)
+static func frame(points: Array, margin: float, orbit: float, aspect: float, from: Vector3 = ViewFit.CAMERA_FROM) -> Dictionary:
+	var axes := view_axes(orbit, from)
 	var low := Vector2(INF, INF)
 	var high := Vector2(-INF, -INF)
 	var mean := Vector3.ZERO
@@ -326,8 +330,8 @@ static func frame(points: Array, margin: float, orbit: float, aspect: float) -> 
 
 ## The camera's own axes in a view turned `orbit` degrees: x across the
 ## screen, y up it (as look_at builds them from ViewFit.CAMERA_FROM).
-static func view_axes(orbit: float) -> Basis:
-	var back := (Basis(Vector3.UP, deg_to_rad(orbit)) * ViewFit.CAMERA_FROM).normalized()
+static func view_axes(orbit: float, from: Vector3 = ViewFit.CAMERA_FROM) -> Basis:
+	var back := (Basis(Vector3.UP, deg_to_rad(orbit)) * from).normalized()
 	var across := Vector3.UP.cross(back).normalized()
 	return Basis(across, back.cross(across), back)
 

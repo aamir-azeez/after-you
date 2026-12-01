@@ -90,7 +90,7 @@ const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 const SCREEN_BACK := &"screen_back"
 const Changelog = preload("res://services/changelog.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
-const ChapterPicker = preload("res://presentation/chapter_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Toast = preload("res://presentation/toast.gd")
 const FriendPlayIcon = preload("res://presentation/friend_play_icon.gd")
@@ -905,9 +905,6 @@ func _screen_shell(title: String, back_callback: Callable) -> Dictionary:
 	outer.add_child(header)
 	return {"margin":margin,"outer":outer,"header":header}
 
-## Locked Full Journey art is dimmed and desaturated by the shared chapter picker.
-const LOCKED_PICTURE_TINT := ChapterPicker.LOCKED_PICTURE_TINT
-
 ## Every chapter's hard marks (HardMode.states); together ones only where
 ## the server has said it hosts hard rooms (`together`, or the relay session
 ## when null).
@@ -1087,8 +1084,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			else: _show_home()
 
 func _replay_preview_thumb(key: String, min_size: Vector2, radius: int) -> Control:
-	# One framed picture for every chapter view; the chapter picker owns it.
-	return ChapterPicker.thumbnail(key,min_size,radius)
+	# One framed picture for every chapter view; chapter_art.gd owns it.
+	return ChapterArt.thumbnail(key,min_size,radius)
 
 func _open_photo_transfer() -> void:
 	if _online_gated() or _offline_blocked(): return

@@ -8,6 +8,8 @@ const FakeApi = preload("res://tests/fake_rooms_api.gd")
 const Shared = preload("res://services/shared_replay_collection.gd")
 const OnlineSession = preload("res://services/relay_online_session.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Driver = preload("res://tests/world_picker_driver.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 
 class Memory extends RefCounted:
@@ -206,74 +208,72 @@ func _settings_licenses(app: Node, viewport: SubViewport, expected: Array[String
 func _journey_rows(app: Node, viewport: SubViewport, can_drag: bool) -> void:
 	app.journey_flow.show_journey()
 	await _settle()
+	var picker: Control = app.journey_flow.picker
+	Driver.contents(picker)
+	await _settle()
 	var lists: Array[Node] = app.overlay.find_children("*", "ScrollContainer", true, false)
 	_check(lists.size() == 1, "Journey chapters use one bounded list at small landscape size")
 	if lists.size() != 1: return
 	var scroll := lists[0] as ScrollContainer
-	# Each chapter card, Lighthouse included, is a plain panel whose square
-	# play button is its only target.
-	var cards: Array[Button] = []
-	for button: Button in scroll.find_children("*", "Button", true, false):
-		if button.has_meta("completion_chapter"): cards.append(button)
-	_check(_rows(scroll).is_empty() and cards.size() == scroll.find_children("*", "Button", true, false).size(), "The chapter grid holds only play buttons, with no labelled buttons")
-	_check(cards.size() == Chapters.offered_keys().size(), "Journey includes every chapter")
-	var choices := {}
-	for card: Button in cards:
-		var choice := str(card.get_meta("completion_chapter", "")) + ":" + str(card.get_meta("completion_variant", ""))
-		choices[choice] = int(choices.get(choice, 0)) + 1
+	# Each chapter is one line of the contents; its Play opens once the line is.
+	var families := {}
+	for key: String in Chapters.offered_keys():
+		if not Chapters.solo_scene(key).is_empty(): families[key.get_slice("@", 0)] = true
+	var lines: Array[Control] = []
+	for row: Control in picker.rows: lines.append(row)
+	_check(lines.size() == families.size(), "Journey includes every chapter, one line each")
 	var overlay_labels: Array[String] = []
 	for button: Button in app.overlay.find_children("*", "Button", true, false): overlay_labels.append(button.text)
 	_check(overlay_labels.count("Story") == 0 and overlay_labels.count("Earlier islands") == 0, "Production omits Story and the earlier islands")
-	for key: String in Chapters.offered_keys():
-		_check(choices.get(key + ":solo", 0) == 1 and choices.get(key + ":friend", 0) == 0, "Each bundled chapter has exactly one solo card and no Together: " + key)
+	for row: Control in lines:
+		var key := str(row.get_meta("chapter_key"))
+		var play := Driver.button(picker, key)
+		_check(play != null and play.get_meta("completion_variant", "") == "solo", "Each chapter has a solo Play and no Together: " + key)
+		await _settle()
 	_check(Rect2(Vector2.ZERO, Vector2(viewport.size)).encloses(scroll.get_global_rect()), "Journey list fits the small viewport")
-	_check(scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page, "The complete chapter chooser genuinely overflows its list")
-	for card: Button in cards:
-		var panel := _chapter_panel(card)
-		_check(panel != null and card.mouse_filter == Control.MOUSE_FILTER_PASS and card.focus_mode == Control.FOCUS_ALL and panel.mouse_filter == Control.MOUSE_FILTER_PASS, "Each play button passes drags on and is the card's focus stop")
-		if panel == null: continue
-		_check(panel.find_children("*", "Button", true, false).size() == 1 and panel.get_global_rect().grow(0.5).encloses(card.get_global_rect()) and card.size.x >= 48 and card.size.y >= 48, "One 48+ play target sits inside each card: " + str(panel.name))
+	picker.select_chapter(-1)
+	await _settle()
+	_check(scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page, "The complete chapter list genuinely overflows")
+	for row: Control in lines:
+		var head := row.find_child("ChapterLine", true, false) as Button
+		_check(head != null and head.focus_mode == Control.FOCUS_ALL and row.mouse_filter == Control.MOUSE_FILTER_PASS and head.size.y >= 48 and row.get_global_rect().grow(0.5).encloses(head.get_global_rect()), "Each line is a focus stop at least 48 tall: " + str(row.name))
 	if can_drag:
-		# A drag may start on the picture, the text or the play button; none opens a chapter.
-		for card: Button in cards:
-			var panel := _chapter_panel(card)
-			for part: String in ["LevelPicture", "LevelTitle", "ChapterOpen"]:
+		# A drag may start on a line's name or its head; none opens a chapter.
+		for row: Control in lines:
+			for part: String in ["Title", "ChapterLine"]:
 				scroll.scroll_vertical = 0
 				await _settle()
-				scroll.ensure_control_visible(panel)
+				scroll.ensure_control_visible(row)
 				await _settle()
-				_check(scroll.get_global_rect().grow(0.5).encloses(panel.get_global_rect()), "Each chapter card is visible before dispatching its drag: " + str(panel.name))
+				_check(scroll.get_global_rect().grow(0.5).encloses(row.get_global_rect()), "Each chapter line is visible before dispatching its drag: " + str(row.name) + " " + str(row.get_global_rect()) + " in " + str(scroll.get_global_rect()))
 				var previous := scroll.scroll_vertical
 				var distance := Vector2(0, -110 if previous == 0 else 110)
-				var start: Control = card if part == "ChapterOpen" else panel.find_child(part, true, false) as Control
+				var start: Control = row.find_child(part, true, false) as Control
 				await _drag(viewport, start.get_global_rect().get_center(), distance)
 				var retained: bool = is_instance_valid(scroll) and scroll.is_inside_tree() and app.mode == "journey" and app.relay_child == null
-				_check(retained, "Dragging a chapter card leaves the real chapter menu open: " + part)
+				_check(retained, "Dragging a chapter line leaves the real chapter menu open: " + part)
 				if not retained: return
-				_check(scroll.scroll_vertical != previous and card.get_draw_mode() != BaseButton.DRAW_PRESSED,"Each chapter card routes an actual viewport drag into native scrolling and drops its pressed look: " + part)
-			# A short tap on the picture or the title is not a target.
-			for part: String in ["LevelPicture", "LevelTitle"]:
-				scroll.ensure_control_visible(panel)
-				await _settle()
-				var point := (panel.find_child(part, true, false) as Control).get_global_rect().get_center()
-				_pointer(viewport, point, true)
-				_pointer(viewport, point, false)
-				await _settle()
-				_check(app.mode == "journey" and app.relay_child == null and is_instance_valid(scroll) and scroll.is_inside_tree(), "Tapping a card's " + part + " does not open it: " + str(panel.name))
-		# The peeking row is where a drag naturally starts. Pressing it must not
-		# jump the list before the finger moves.
+				_check(scroll.scroll_vertical != previous and picker.selected == -1, "Each chapter line routes an actual viewport drag into native scrolling without opening: " + part)
+		# A peeking line is where a drag naturally starts. Pressing it must not
+		# jump the list before the finger moves. A part header can sit at the
+		# fold at the top of the list, so the list is moved until a line is cut.
 		scroll.scroll_vertical = 0
 		await _settle()
 		var peeking: Control = null
-		for card: Button in cards:
-			var rect := _chapter_panel(card).get_global_rect()
-			if rect.intersects(scroll.get_global_rect()) and not scroll.get_global_rect().grow(0.5).encloses(rect): peeking = _chapter_panel(card)
-		_check(peeking != null, "A chapter card peeks below the visible rows")
+		for row: Control in lines:
+			var rect := row.get_global_rect()
+			if rect.position.y > scroll.get_global_rect().end.y - 30.0:
+				scroll.scroll_vertical = int(rect.position.y + 30.0 - scroll.get_global_rect().end.y)
+				await _settle()
+				peeking = row
+				break
+		_check(peeking != null and peeking.get_global_rect().intersects(scroll.get_global_rect()) and not scroll.get_global_rect().grow(0.5).encloses(peeking.get_global_rect()), "A chapter line peeks below the visible lines")
 		if peeking != null:
+			var base := scroll.scroll_vertical
 			var start := Vector2(peeking.get_global_rect().get_center().x, scroll.get_global_rect().end.y - 12.0)
 			_pointer(viewport, start, true)
 			await _settle()
-			_check(scroll.scroll_vertical == 0, "Pressing a peeking card leaves the list where it was")
+			_check(scroll.scroll_vertical == base, "Pressing a peeking line leaves the list where it was")
 			for step: int in range(1, 9):
 				var motion := InputEventMouseMotion.new()
 				motion.position = start + Vector2(0, -15.0 * step)
@@ -283,8 +283,7 @@ func _journey_rows(app: Node, viewport: SubViewport, can_drag: bool) -> void:
 				viewport.push_input(motion, true)
 			_pointer(viewport, start + Vector2(0, -120), false)
 			await _settle()
-			_check(app.mode == "journey" and app.relay_child == null and scroll.scroll_vertical > 0, "Dragging up from the peeking card scrolls without opening it")
-
+			_check(app.mode == "journey" and app.relay_child == null and scroll.scroll_vertical > base and picker.selected == -1, "Dragging up from the peeking line scrolls without opening it")
 
 ## Together with nothing saved yet: its empty state, read from this phone alone,
 ## and a refresh that finds no rooms.

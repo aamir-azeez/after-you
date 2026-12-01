@@ -79,8 +79,8 @@ func _find_garden_bounds() -> void:
 func _completion_garden_position(_goal: Dictionary) -> Vector3:
 	return Vector3(13.65+_home_along(),0,4.00)
 
-## How far the house stands east of where version 1 put it (m), for the
-## things this world places by hand; version 3 spreads the floors out.
+## How far the house stands east of HOME_WEST_CM (m), for the
+## things this world places by hand, since the floors are spread out.
 func _home_along() -> float:
 	for island: Dictionary in chapter_definition.islands:
 		if island.id == "home-room": return float(island.rect_cm[0]-HOME_WEST_CM)/100.0

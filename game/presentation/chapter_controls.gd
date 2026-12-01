@@ -2,6 +2,8 @@ extends CanvasLayer
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Shared chapter controls. Puzzle progression and persistence stay with the owner.
 signal pause_requested
+## The envelope was tapped: the screen shows the chapter's letter (show_letter).
+signal letter_requested
 ## The redo chip beside the try pill was tapped (presentation/redo_flow.gd).
 signal redo_chip_pressed
 signal action_requested
@@ -25,6 +27,12 @@ const PairChip = preload("res://presentation/kit/pair_chip.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const HomeSquare = preload("res://presentation/kit/home_square.gd")
+const LetterView = preload("res://presentation/letter/letter_view.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const ENVELOPE_ICON = preload("res://assets/ui/envelope.svg")
+## The envelope button: above the stick's corner (below it in the left-handed
+## layout, which keeps the action buttons there), clear of every other bottom corner control.
+const LETTER_BUTTON_RECT := Rect2(16, -276, 52, 52)
 ## A card's Home square: as tall as the card's rows, so its touch target stays.
 const CARD_HOME_SIDE := 54.0
 const CREAM := Color("eceddb")
@@ -35,6 +43,8 @@ var settings: Dictionary = {}
 var solo := false
 var ui: Control
 var hud: Control
+## The play screen's envelope (offer_letter).
+var letter_button: Button
 var overlay: Control
 var stick: Control
 var action_button: Button
@@ -454,6 +464,21 @@ func _build_ui() -> void:
 	stick.position = Vector2(8, -218)
 	stick.size = Vector2(Joystick.HIT_SIZE, Joystick.HIT_SIZE)
 	hud.add_child(stick)
+	letter_button = Button.new()
+	letter_button.name = "ChapterLetter"
+	letter_button.visible = false
+	letter_button.focus_mode = Control.FOCUS_ALL
+	letter_button.accessibility_name = "Chapter letter"
+	letter_button.tooltip_text = "Chapter letter"
+	ControlTheme.secondary(letter_button)
+	letter_button.icon = ENVELOPE_ICON
+	letter_button.expand_icon = true
+	letter_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter_button.add_theme_constant_override("icon_max_width", 28)
+	letter_button.pressed.connect(func(): letter_requested.emit())
+	ButtonTicks.quiet(letter_button)
+	hud.add_child(letter_button)
+	_anchor_rect(letter_button, Control.PRESET_BOTTOM_LEFT, LETTER_BUTTON_RECT)
 	action_button = button("Interact", func(): action_requested.emit())
 	action_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	action_button.position = Vector2(-240, -178)
@@ -603,8 +628,8 @@ func _protect_world_label(label: Label) -> void:
 	label.add_theme_constant_override("shadow_outline_size", 12)
 
 
-func button_for(action_id: String, callback: Callable) -> Button:
-	return Actions.create(action_id, callback)
+func button_for(action_id: String, callback: Callable, primary: Variant = null) -> Button:
+	return Actions.create(action_id, callback, primary)
 
 
 func button(text: String, callback: Callable, primary: bool=true) -> Button:
@@ -613,6 +638,7 @@ func button(text: String, callback: Callable, primary: bool=true) -> Button:
 	button.custom_minimum_size.y = 50
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.pressed.connect(callback)
+	button.set_meta("primary", primary)
 	if not primary: ControlTheme.secondary(button)
 	return button
 
@@ -640,6 +666,8 @@ func card(title: String, body: String) -> VBoxContainer:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_stack = stack
 	stack.minimum_size_changed.connect(func(): _layout_card.call_deferred())
+	# One primary (white) action per card, whichever builder adds the buttons.
+	stack.child_order_changed.connect(func(): _single_primary.call_deferred(stack))
 	var heading_label := _label(title, 32)
 	heading_label.add_theme_font_override("font", title_font)
 	heading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -655,6 +683,33 @@ func card(title: String, body: String) -> VBoxContainer:
 	stack.add_child(paragraph)
 	_layout_card.call_deferred()
 	return stack
+
+func _single_primary(stack: Variant) -> void:
+	if is_instance_valid(stack) and stack.is_inside_tree(): Actions.single_primary(stack)
+
+## The envelope shows on the play screen when the chapter has a letter.
+func offer_letter(chapter_key: String) -> void:
+	letter_button.visible = not Registry.letter(chapter_key).is_empty()
+
+## The chapter's letter over the dimmed world; Back runs `back`. `names` (a
+## friends room's) is {"to": the player's name, "from": the friend's name}: the
+## greeting and address say "To <to>" and the friend signs under the sign-off.
+## A missing name leaves the letter's own words.
+func show_letter(title: String, chapter_key: String, back: Callable, names: Dictionary = {}) -> void:
+	var letter := LetterView.new()
+	show_card_layer(letter)
+	letter.configure(title, with_names(Registry.letter(chapter_key), names), title_font, bool(settings.get("reduced_motion", false)), button_for("back", back))
+
+## A letter with the player's and the friend's names written in (see show_letter).
+static func with_names(letter: Dictionary, names: Dictionary) -> Dictionary:
+	var out := letter.duplicate()
+	var to := str(names.get("to", "")).strip_edges()
+	var from := str(names.get("from", "")).strip_edges()
+	if not to.is_empty():
+		out.greeting = PlayerCopy.LETTER_GREETING_NAMED % to
+		out.to = PlayerCopy.LETTER_TO_NAMED % to
+	if not from.is_empty(): out.from = from
+	return out
 
 ## A whole-screen card of its own (a chapter's letter, presentation/letter/
 ## letter_view.gd) over the dimmed world, in place of the plain card.

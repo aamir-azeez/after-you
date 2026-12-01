@@ -760,7 +760,7 @@ const JOIN_BEFORE_UPDATE := "This room is from an older version of the game. Onc
 # Chapter unlocks (services/chapter_unlocks.gd): a locked chapter's card, and
 # the line a tap on it shows. %s is the chapter before it.
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"
-## Under the last card of every chapter picker (presentation/chapter_picker.gd).
+## Under the last chapter of the world picker (presentation/world_picker.gd).
 const CHAPTERS_COMING_SOON := "More chapters coming soon."
 const CHAPTER_LOCKED := "Finish %s to open this chapter."
 const CHAPTER_LOCKED_FULL_JOURNEY := "This chapter is part of the Full Journey."
@@ -1592,7 +1592,6 @@ const PHOTO_RESUME_OPEN := "Open room"
 # Room options section headings (owner approved 2026-10-18).
 const ROOM_OPTIONS_INVITE := "Invite"
 const ROOM_OPTIONS_TURNS := "Turns"
-const ROOM_OPTIONS_CHAPTER := "Chapter"
 const ROOM_OPTIONS_SAFETY := "Safety"
 ## The way to report or block a room partner: the Room options row and the pause cards' flag.
 const REPORT_OR_BLOCK := "Report or block player"
@@ -1610,7 +1609,7 @@ const REDO_KEEP_TRYING := "Keep trying"
 const REDO_ASKED_FOR := "%s asked for a redo"
 const REDO_FIRST_TURN := "Your first turn"
 const REDO_NOT_NOW := "Not now"
-const REDO_PLAY_AGAIN := "Redo last turn"
+const REDO_PLAY_AGAIN := "Play last turn again"
 const REDO_KEEP := "Keep it as it is"
 const REDO_RETRY := "Retry request"
 const REDO_AGAIN_NOTE := "Your turn again"
@@ -1805,6 +1804,9 @@ const LIGHTHOUSE_SUMMARY := "The striped lighthouse over the water has been dark
 # envelope's address, postmark and sign-off from these.
 const LETTER_GREETING := "To my favourite pip,"
 const LETTER_TO := "To my favourite pip"
+# A friends room's letter: the player's own name on the greeting and the address.
+const LETTER_GREETING_NAMED := "To %s,"
+const LETTER_TO_NAMED := "To %s"
 const LETTER_OPEN := "Open the letter"
 const LETTER_SEE_YOU_SOON := "See you soon!"
 const LETTER_BACK_IN_A_BIT := "Back in a bit!"
