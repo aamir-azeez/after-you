@@ -103,13 +103,6 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	if pad.id not in ["near-window","garden-window"]: return
 	var at := _at(pad)
 	_world_label("PORCH" if pad.id == "near-window" else "GARDEN",at+PAD_TOP,terrain)
-	# Both pads visibly feed the same first window. They select a route, not
-	# extra windows or another completion objective.
-	var end := Vector3(12.00+_home_along(),0.02,-0.30)
-	var elbow := Vector3(11.50+_home_along(),0.02,at.z)
-	_bar_between(at+Vector3(0,0.02,0),elbow,0.016,TEAL.darkened(0.2),terrain)
-	_bar_between(elbow,Vector3(elbow.x,0.02,end.z),0.016,TEAL.darkened(0.2),terrain)
-	_bar_between(Vector3(elbow.x,0.02,end.z),end,0.016,TEAL.darkened(0.2),terrain)
 
 ## The hall lamp's globe stands just right of its switch; the bubble floats
 ## left of it so the globe stays in view.

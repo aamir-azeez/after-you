@@ -34,7 +34,7 @@ const BUILT_WITHIN := ["stone_wall", "shells"]
 ## Fields the themes fill that a published file may leave out (High and Low @2
 ## has no pulley, item spot or swing): left off the resolved copy when its
 ## published file lacks them, so the rest still has to match exactly.
-const THEME_ONLY := ["pulley", "item_spot", "swing"]
+const THEME_ONLY := ["pulley", "item_spot", "swing", "link"]
 ## theme -> [published key it was taken from, least share of its props written as slots]
 const SOURCES := {
 	"garden": ["high-and-low@2", 0.85],

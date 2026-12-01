@@ -27,13 +27,6 @@ func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 	# the loft. Keep both spirits visible during the shared celebration.
 	return Cutaway.anyone_below(raised,state)
 
-func _gate_link_color(mechanism: Dictionary) -> Color:
-	match str(mechanism.id):
-		"entry-weight": return Color("e5b773")
-		"stair-weight": return Color("84b6cc")
-		"sunroom-weight": return Color("8cc59a")
-	return CREAM
-
 func present_history(checkpoint: Dictionary) -> void:
 	super.present_history(checkpoint)
 	if is_instance_valid(_house_memories):

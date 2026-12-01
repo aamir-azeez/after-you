@@ -1,0 +1,336 @@
+extends SceneTree
+## The control links sweep (test_control_links*.gd run its groups). Control links (presentation/kit/control_links.gd), in every stage of the
+## latest version of every chapter:
+## - every wired control gets a pipe to each crossing its gates name, or is
+##   named in skipped() with a reason the list below allows (a pair no surface
+##   joins; a pair of light mirrors and lamps, whose beams show the link);
+## - no pipe lies in a floor, deck, wall, rail or prop: the line of each pipe
+##   keeps its radius clear of every mesh the stage's world draws (the real
+##   meshes, measured triangle by triangle), apart from the pipe's own meshes,
+##   the water's surface and fog;
+## - a pipe is one baked mesh, drawn once; only its bead moves, and only while
+##   a trip runs;
+## - a bead starts when a control changes and never for the first snapshot.
+## A failure names the chapter, the stage, the pipe and what it runs into.
+const Registry = preload("res://services/chapter_registry.gd")
+const Layout = preload("res://services/level_layout.gd")
+const PairTags = preload("res://presentation/kit/pair_tags.gd")
+const ControlLinks = preload("res://presentation/kit/control_links.gd")
+const LinkRoute = preload("res://presentation/kit/link_route.gd")
+## The reasons a pair may have no pipe.
+const ALLOWED := [ControlLinks.ROW, ControlLinks.TOUCH]
+## A pipe's line keeps this share of its radius from every triangle.
+const CLEAR_SHARE := 0.85
+## Along the line, a sample every this far (m).
+const STEP := 0.04
+## Triangles are looked up in cells this wide (m).
+const CELL := 0.5
+## Pairs the router cannot lay yet, each with why (stage|control|crossing): a
+## pair is never skipped quietly, so a new gap fails the suite until it is
+## fixed or listed here, and one that gets fixed must come off this list.
+const KNOWN_GAPS := {
+	"turn-of-the-tide@3 slack-water|punt-chain|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|punt-chain|punt-post": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|boom-chain|boom-jetty": "the boom stands on no floor and in no water",
+	"turn-of-the-tide@3 slack-water|boom-chain|boom-post": "the boom stands on no floor and in no water",
+	"turn-of-the-tide@3 slack-water|gate-bar|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|gate-bar|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|mole-steps": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|beach-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|basin|quay-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|boom-post-pad|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|boom-pin|mole-steps": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|sea-bar|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|sea-bar|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|punt-line|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"turn-of-the-tide@3 slack-water|punt-post-pad|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",
+	"the-wishing-well@2 back-for-you|still-holding|rope-walk-west": "the control stands in the well's pit, walled in by the well",
+	"the-wishing-well@2 back-for-you|still-holding|rope-walk-east": "the control stands in the well's pit, walled in by the well",
+	"long-way-home@3 a-place-beside-you|near-window|near-crossing": "the room's walls leave no way out for a pipe but its door crossing",
+}
+## Pipes that run closer than CLEAR_SHARE of their radius to a mesh the router
+## does not see yet (stage|control|crossing: why); like KNOWN_GAPS, none may
+## be added quietly and one that gets fixed comes off.
+const KNOWN_CLOSE := {
+	"conservatory@2 the-way-light-returns|crossing-light|lower-crossing": "it clips a rail beside the gallery's edge where the pipe goes over it",
+	"long-way-home@3 a-place-beside-you|hall-lamp|garden-door": "its first metre leaves the lamp post's own base",
+}
+var _seen_gaps: Array[String] = []
+var checks := 0
+var failures := 0
+var _only := ""
+## The chapters each suite sweeps (key prefixes: the latest version of each),
+## so no suite runs past CI's timeout; test_control_links itself checks every
+## latest chapter is in one group.
+const GROUPS := {
+	"water": ["fog-marsh", "the-falls"],
+	"tide": ["turn-of-the-tide"],
+	"garden": ["high-and-low", "rolling-home", "a-house-for-two", "the-wishing-well"],
+	"journey": ["conservatory", "first-steps", "relay-isles", "sleeping-lighthouse", "long-way-home"],
+}
+
+## The group this suite sweeps; "" for the routing checks and the group list.
+func _group() -> String:
+	return ""
+
+func _initialize() -> void: _run.call_deferred()
+
+## The latest version of each chapter.
+static func latest_keys() -> Array:
+	var best := {}
+	for key: String in Registry.keys():
+		var id := key.split("@")[0]
+		if not best.has(id) or int(key.split("@")[1]) > int(str(best[id]).split("@")[1]): best[id] = key
+	var found: Array = best.values()
+	found.sort()
+	return found
+
+func _run() -> void:
+	_only = OS.get_environment("LINKS_ONLY")
+	if _group().is_empty():
+		_pure()
+		_grouped()
+		print("CONTROL LINKS: %d checks, %d failures" % [checks, failures])
+		quit(1 if failures else 0)
+		return
+	var links := 0
+	var skipped := 0
+	var stages := 0
+	for key: String in latest_keys():
+		var prefixes: Array = Array(_only.split(",")) if not _only.is_empty() else GROUPS[_group()]
+		if not prefixes.any(func(prefix: String) -> bool: return key.split("@")[0] == prefix): continue
+		var world: Node3D = Registry.world_script(key).new()
+		root.add_child(world)
+		world.set_process(false)
+		var level := Registry.definition(key)
+		world.load_level(level)
+		for stage: Dictionary in level.stages:
+			world.show_stage(stage)
+			var view := Layout.for_key(key, str(stage.id), level)
+			var where := "%s %s" % [key, stage.id]
+			var kit: RefCounted = world.control_links
+			var started := Time.get_ticks_msec()
+			links += kit.links().size()
+			print("LINKS laid %s: %d pipes, %d skipped, %d ms %s" % [where, kit.links().size(), kit.skipped().size(), Time.get_ticks_msec() - started, kit.timing])
+			skipped += kit.skipped().size()
+			stages += 1
+			_coverage(world, kit, view, where)
+			_clearance(world, kit, where)
+			_beads(kit, where)
+			for gap: Dictionary in kit.skipped():
+				print("LINKS skipped %s: %s to %s (%s) %s" % [where, gap.control, gap.gate, gap.reason, gap.get("detail", "")])
+		world.free()
+	_check(stages > 0, "The sweep sees the chapters' stages: %d" % stages)
+	print("CONTROL LINKS: %d pipes on %d stages, %d pairs skipped" % [links, stages, skipped])
+	print("CONTROL LINKS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if ok: return
+	failures += 1
+	print("FAIL: ", what)
+
+## Every latest chapter is in exactly one group.
+func _grouped() -> void:
+	for key: String in latest_keys():
+		var found := 0
+		for group: String in GROUPS:
+			if (GROUPS[group] as Array).has(key.split("@")[0]): found += 1
+		_check(found == 1, "%s is in one sweep group (%d)" % [key, found])
+
+## The routing on a small made-up stage: over an edge, down a wall, across the
+## water under its surface and up the other wall, clear of a prop.
+func _pure() -> void:
+	var router := LinkRoute.new()
+	router.r = 0.045
+	router.floors = [
+		{"id": "high", "y": 1.0, "pieces": [Rect2(0, 0, 4, 3)], "bounds": Rect2(0, 0, 4, 3)},
+		{"id": "low", "y": 0.0, "pieces": [Rect2(7, 0, 4, 3)], "bounds": Rect2(7, 0, 4, 3)},
+	]
+	router.water = func(at: Vector2) -> Dictionary: return {"low": -0.2, "bed": -1.0} if at.x > -20.0 else {}
+	router.blocks = [{"rect": Rect2(3.0, 0.8, 1.5, 0.6)}]
+	router.prepare()
+	var found := router.route(Vector3(1.0, 1.0, 1.5), 0, [{"pos": Vector3(9.0, 0.0, 1.5), "layer": 1}])
+	_check(not found.is_empty(), "A pipe joins a high floor to a low one across water: %s" % router.stats)
+	if found.is_empty(): return
+	var pts: PackedVector3Array = found.pts
+	var wet := false
+	var dry_after := false
+	for p: Vector3 in pts:
+		if p.y < -0.2: wet = true
+		_check(p.y < -0.2 - 0.04 or p.y > 0.0, "The pipe is under the water or over a floor: %s" % p)
+		if wet and p.y > -0.2: dry_after = true
+	_check(wet and dry_after, "It goes down into the water and up again")
+	_check(pts[0].y > 1.0 and pts[pts.size() - 1].y > 0.0, "It starts on the high floor and ends on the low one")
+	_check(found.walls.size() == 2, "Two walls: %d" % found.walls.size())
+	# No floor of its own near: no pipe.
+	var lone := LinkRoute.new()
+	lone.floors = router.floors
+	lone.prepare()
+	_check(lone.route(Vector3(1.0, 1.0, 1.5), 0, [{"pos": Vector3(9.0, 0.0, 1.5), "layer": 1}]).is_empty(), "With no water between them (a gap), no pipe is laid")
+
+## Every pair has its pipe or an allowed reason; every control that has gates
+## is accounted for.
+func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> void:
+	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips())
+	var want := 0
+	for pair: Dictionary in pairs:
+		for route: Dictionary in pair.gates:
+			want += 1
+			var laid: bool = kit.links().any(func(link: Dictionary) -> bool: return link.control == pair.control and link.gate == route.id)
+			var left: Array = kit.skipped().filter(func(gap: Dictionary) -> bool: return gap.control == pair.control and gap.gate == route.id)
+			var known := "%s|%s|%s" % [where, pair.control, route.id]
+			if KNOWN_GAPS.has(known):
+				_seen_gaps.append(known)
+				_check(not laid, "%s no longer a known gap, take it off KNOWN_GAPS" % known)
+				continue
+			_check(laid or (left.size() == 1 and left[0].reason in ALLOWED), "%s: %s has a pipe to %s or an allowed reason (%s)" % [where, pair.control, route.id, left])
+	_check(kit.links().size() + kit.skipped().size() == want, "%s: every pair is laid or skipped once (%d + %d of %d)" % [where, kit.links().size(), kit.skipped().size(), want])
+
+# --- The real meshes --------------------------------------------------------
+
+## Every triangle of the stage's own meshes, in cells: {cell key: [[a, b, c, name]]}.
+func _triangles(world: Node3D, kit: RefCounted, near: AABB) -> Dictionary:
+	var skip: Array = kit.made()
+	var actors: Variant = world.get("actors")
+	if actors is Dictionary: skip.append_array((actors as Dictionary).values())
+	for name: String in ControlLinks.MOVING_ROOTS:
+		var moving: Node = world.terrain.get_node_or_null(name)
+		if moving != null: skip.append(moving)
+	var spinning: Variant = world.get("_spinning")
+	if spinning is Array: skip.append_array(spinning)
+	var waters: Variant = world.get("waters")
+	if waters != null:
+		for body: Node in waters.bodies.values(): skip.append(body)
+	var cells := {}
+	for node: Node in world.terrain.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null or not mesh_node.is_visible_in_tree(): continue
+		var excluded := false
+		for holder: Node in skip:
+			if is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node)): excluded = true
+		if excluded or str(node.name).begins_with("FogCover"): continue
+		var box := mesh_node.global_transform * mesh_node.get_aabb()
+		if not box.intersects(near): continue
+		var to_world := mesh_node.global_transform
+		var faces := mesh_node.mesh.get_faces()
+		var label := str(world.terrain.get_path_to(node))
+		for index in range(0, faces.size(), 3):
+			var a := to_world * faces[index]
+			var b := to_world * faces[index + 1]
+			var c := to_world * faces[index + 2]
+			var low := a.min(b).min(c)
+			var high := a.max(b).max(c)
+			if not AABB(low, high - low).intersects(near): continue
+			for ix in range(int(floorf(low.x / CELL)), int(floorf(high.x / CELL)) + 1):
+				for iz in range(int(floorf(low.z / CELL)), int(floorf(high.z / CELL)) + 1):
+					var key := Vector2i(ix, iz)
+					if not cells.has(key): cells[key] = []
+					cells[key].append([a, b, c, label])
+	return cells
+
+## No pipe lies in the stage's real geometry.
+func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
+	if kit.links().is_empty(): return
+	var box := AABB()
+	var first := true
+	for link: Dictionary in kit.links():
+		for p: Vector3 in link.pts:
+			if first:
+				box = AABB(p, Vector3.ZERO)
+				first = false
+			else: box = box.expand(p)
+	box = box.grow(1.0)
+	var cells := _triangles(world, kit, box)
+	for link: Dictionary in kit.links():
+		var radius: float = link.radius
+		var worst := INF
+		var culprit := ""
+		var at := Vector3.ZERO
+		var along := 0.0
+		var walked := 0.0
+		var pts: PackedVector3Array = link.pts
+		for index in range(1, pts.size()):
+			var seg := pts[index - 1].distance_to(pts[index])
+			var count := maxi(1, int(ceilf(seg / STEP)))
+			for s in range(count + 1):
+				var p := pts[index - 1].lerp(pts[index], float(s) / float(count))
+				var near := _nearest(cells, p)
+				if float(near[0]) < worst:
+					worst = near[0]
+					culprit = near[1]
+					at = p
+					along = walked + pts[index - 1].distance_to(p)
+			walked += seg
+		var close_key := "%s|%s|%s" % [where, link.control, link.gate]
+		if KNOWN_CLOSE.has(close_key):
+			_check(worst < radius * CLEAR_SHARE, "%s is clear now, take it off KNOWN_CLOSE" % close_key)
+			continue
+		_check(worst >= radius * CLEAR_SHARE, "%s: pipe %s to %s stays clear of the stage's meshes: %.3f m from %s at %s, %.2f of %.2f m along (radius %.3f)" % [where, link.control, link.gate, worst, culprit, at, along, float(link.length), radius])
+
+func _nearest(cells: Dictionary, p: Vector3) -> Array:
+	var best := INF
+	var name := ""
+	var cx := int(floorf(p.x / CELL))
+	var cz := int(floorf(p.z / CELL))
+	for ix in range(cx - 1, cx + 2):
+		for iz in range(cz - 1, cz + 2):
+			for tri: Array in cells.get(Vector2i(ix, iz), []):
+				var d := _distance(p, tri[0], tri[1], tri[2])
+				if d < best:
+					best = d
+					name = tri[3]
+	return [best, name]
+
+## The distance from `p` to triangle `a`, `b`, `c` (closest point, Ericson).
+static func _distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
+	var ab := b - a
+	var ac := c - a
+	var ap := p - a
+	var d1 := ab.dot(ap)
+	var d2 := ac.dot(ap)
+	if d1 <= 0.0 and d2 <= 0.0: return p.distance_to(a)
+	var bp := p - b
+	var d3 := ab.dot(bp)
+	var d4 := ac.dot(bp)
+	if d3 >= 0.0 and d4 <= d3: return p.distance_to(b)
+	var vc := d1 * d4 - d3 * d2
+	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0: return p.distance_to(a + ab * (d1 / (d1 - d3)))
+	var cp := p - c
+	var d5 := ab.dot(cp)
+	var d6 := ac.dot(cp)
+	if d6 >= 0.0 and d5 <= d6: return p.distance_to(c)
+	var vb := d5 * d2 - d1 * d6
+	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0: return p.distance_to(a + ac * (d2 / (d2 - d6)))
+	var va := d3 * d6 - d5 * d4
+	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0: return p.distance_to(b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))))
+	var denom := 1.0 / (va + vb + vc)
+	return p.distance_to(a + ab * (vb * denom) + ac * (vc * denom))
+
+## One mesh of pipes, one bead per pipe; a bead runs when its control changes.
+func _beads(kit: RefCounted, where: String) -> void:
+	if kit.links().is_empty(): return
+	var pipes := 0
+	for node: Node in kit.made():
+		pipes += node.find_children("Pipes", "MeshInstance3D", true, false).size()
+	_check(pipes == 1, "%s: one baked mesh of pipes (%d)" % [where, pipes])
+	var link: Dictionary = kit.links()[0]
+	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
+	kit.present(state)
+	_check(not kit.moving(), "%s: the first snapshot starts no bead" % where)
+	match str(link.kind):
+		"lever": state.levers[link.control] = true
+		"pad": state.hold_pads[link.control] = true
+		_:
+			state.controls[link.control] = "x"
+			state.optics.signals[link.control] = true
+	kit.present(state)
+	_check(kit.moving(), "%s: a control changing starts a bead on its pipe" % where)
+	kit.advance(100.0)
+	_check(not kit.moving(), "%s: the bead ends its trip" % where)
+	kit.forget()

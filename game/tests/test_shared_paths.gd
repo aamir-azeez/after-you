@@ -62,6 +62,8 @@ extends SceneTree
 ##     and any other flat diamond (a thin square box turned 45 degrees) is in FLAT_DIAMONDS
 ##     with why it is no ownership mark; test_owner_marks.gd and test_pair_tags.gd, which
 ##     must stay in CI, check every built stage's marks and pair tags.
+##     presentation/kit/control_links.gd alone lays the pipe from each control to what it
+##     moves (island_world keeps and builds it; test_control_links*.gd sweep every latest chapter).
 ## (t) route barriers: presentation/kit/route_barriers.gd alone draws the gates, stair
 ##     chains, zone ropes and locks, from each stage's owned crossings, stairs, zones and
 ##     controls, kept by island_world alone with the stage's ownership marks and pair
@@ -379,6 +381,10 @@ const PLAYER_COPY := "res://presentation/player_copy.gd"
 ## (t) The ownership mark and gate tag kits, and the scripts that place them with what they mark.
 const OWNER_MARK := "res://presentation/kit/owner_mark.gd"
 const PAIR_TAGS := "res://presentation/kit/pair_tags.gd"
+## The one kit that lays a pipe from each control to what it moves, and the one
+## script that keeps and builds it for every world.
+const CONTROL_LINKS := "res://presentation/kit/control_links.gd"
+const CONTROL_LINKS_OWNER := "res://presentation/island_world.gd"
 ## The one script that keeps a world's pair tags (pair_tags) and ownership
 ## marks (owner_marks), and builds them for every stage (_build_stage_marks).
 const PAIR_TAGS_OWNER := "res://presentation/island_world.gd"
@@ -1056,7 +1062,10 @@ func _level_hints() -> void:
 	var tags := {}
 	for path: String in _sources:
 		var source: String = _sources[path]
-		if path == OWNER_MARK or path == PAIR_TAGS: continue
+		if path == OWNER_MARK or path == PAIR_TAGS or path == CONTROL_LINKS: continue
+		_check(_found("\\bfunc\\s+_(?:route_color|gate_link_color|build_floor_links)\\(", source) == 0, "%s draws a control's cable itself: every control's pipe comes from the stage's wiring through presentation/kit/control_links.gd" % path)
+		var links_alias := _alias(source, CONTROL_LINKS)
+		_check(path == CONTROL_LINKS_OWNER or _found("\\b(?:ControlLinks" + ("|" + links_alias if not links_alias.is_empty() else "") + ")\\.new\\(", source) == 0, "%s keeps control links of its own: worlds share island_world's control_links" % path)
 		_check(_found("\\bfunc\\s+_(?:ownership_mark|link_tag|crest_glyph|route_crest|route_symbol)\\(", source) == 0, "%s draws ownership marks or pair tags itself: marks come from presentation/kit/owner_mark.gd, pair tags from the stage's wiring through presentation/kit/pair_tags.gd" % path)
 		var diamonds := _flat_diamonds(source)
 		var allowed: Array = FLAT_DIAMONDS.get(path, [0, ""])

@@ -261,7 +261,7 @@ static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
 		var route_id := str(gate.get("route_id", ""))
 		if not routes.has(route_id): continue
 		for control: String in references(gate):
-			if not entities.has(control) or _skipped(skips, control, route_id): continue
+			if not entities.has(control) or skipped(skips, control, route_id): continue
 			if not by_control.has(control):
 				by_control[control] = {"control": control, "entity": entities[control], "kind": _kind(view, control), "group": groups[control], "prompted": groups[control] in PROMPTED, "gates": [], "values": {}, "index": found.size()}
 				found.append(by_control[control])
@@ -677,7 +677,7 @@ func _pair(control: String) -> Dictionary:
 		if pair.control == control: return pair
 	return {}
 
-static func _skipped(skips: Array, control: String, gate: String) -> bool:
+static func skipped(skips: Array, control: String, gate: String) -> bool:
 	for entry: Array in skips:
 		if (entry[0] == control or str(entry[0]).is_empty()) and (str(entry[1]).is_empty() or entry[1] == gate): return true
 	return false
@@ -690,6 +690,13 @@ static func _kind(view: Dictionary, id: String) -> StringName:
 	for pad: Dictionary in view.get("pressure_pads", []) + view.get("ball_pads", []):
 		if str(pad.get("id", "")) == id: return &"pad"
 	return &"other"
+
+## The control `id` of `view`, as {entity, group, kind} ({} for none).
+static func input_of(view: Dictionary, id: String) -> Dictionary:
+	var groups: Dictionary = {}
+	var entities := _entities(view, groups)
+	if not entities.has(id): return {}
+	return {"entity": entities[id], "group": groups[id], "kind": _kind(view, id)}
 
 ## Every input of `view` by id; `groups` gets each one's GROUPS list (the
 ## later list wins an id two lists share, as the entity does).
