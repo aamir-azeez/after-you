@@ -145,14 +145,19 @@ func _id(cell: Vector2i, layer: int) -> int:
 func low_cell(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int((p.x - _origin.x) / CELL), 0, _width - 1), clampi(int((p.y - _origin.y) / CELL), 0, _height - 1))
 
+## Whether `p` is within `rect` grown by `grow` (negative shrinks it; a
+## rectangle thinner than that holds nothing).
+static func _within(rect: Rect2, p: Vector2, grow: float) -> bool:
+	return p.x >= rect.position.x - grow and p.x <= rect.end.x + grow and p.y >= rect.position.y - grow and p.y <= rect.end.y + grow
+
 func _in_pieces(k: int, p: Vector2, grow: float) -> bool:
 	for piece: Rect2 in floors[k].pieces:
-		if piece.grow(grow).has_point(p): return true
+		if _within(piece, p, grow): return true
 	return false
 
 func _in_any_floor(p: Vector2, grow: float) -> bool:
 	for entry: Array in _at(_floor_grid, p):
-		if (entry[1] as Rect2).grow(grow).has_point(p): return true
+		if _within(entry[1] as Rect2, p, grow): return true
 	return false
 
 func _blocked(p: Vector2, y: float, wet: bool) -> bool:

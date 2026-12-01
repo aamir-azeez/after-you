@@ -214,10 +214,6 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 					worst = near[0]
 					culprit = near[1]
 					at = p
-		if worst < radius * CLEAR_SHARE:
-			var nd: Node = world.terrain.get_node_or_null(culprit.split("/@")[0]) if not culprit.is_empty() else null
-			var mi := nd as MeshInstance3D
-			print("DEBUG culprit ", culprit, " aabb ", (mi.global_transform * mi.get_aabb()) if mi != null else "none", " pts ", Array(link.pts).filter(func(q: Vector3) -> bool: return q.distance_to(at) < 0.7))
 		_check(worst >= radius * CLEAR_SHARE, "%s: pipe %s to %s stays clear of the stage's meshes: %.3f m from %s at %s (radius %.3f)" % [where, link.control, link.gate, worst, culprit, at, radius])
 
 func _nearest(cells: Dictionary, p: Vector3) -> Array:
