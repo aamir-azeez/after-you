@@ -61,6 +61,8 @@ var radius := 0.0
 ## The spirit carrying it, or null while it rests.
 var holder: SpiritVisual = null
 var _rest_at := Vector3.ZERO
+## Where it was when it last asked the shadows to gather again (rest()).
+var _rested_seen := Transform3D(Basis.IDENTITY, Vector3.INF)
 var _floating := false
 var _flying := false
 var _clock := 0.0
@@ -211,7 +213,12 @@ func rest(at: Vector3, parent: Node3D, floating: bool, flying: bool = false, imm
 	# Set down it has its shadow again, where it now rests; afloat, the water's
 	# rings show it, and in a throw's flight it has none.
 	ContactShadows.set_off(root, floating or flying)
-	ContactShadows.touch()
+	# Every shadow layer gathers again when it moved on purpose, so only a
+	# change of place asks (a world presented each tick leaves a still item be).
+	var seen := root.global_transform if root.is_inside_tree() else Transform3D(Basis.IDENTITY, Vector3.INF)
+	if not seen.is_equal_approx(_rested_seen):
+		_rested_seen = seen
+		ContactShadows.touch()
 
 ## Where it rests now (a deck it rests on moves it), a handoff aside.
 func place(at: Vector3) -> void:

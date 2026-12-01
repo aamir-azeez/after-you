@@ -383,9 +383,11 @@ static func _dispatch(ids: Array, variant: String) -> void:
 ## The places `count` finished stages of `chapter` earn, a place a stage in
 ## order. A level can have more stages than places (The Falls, Fog Marsh), and
 ## its places all earned is the level marked done (chapter_completion.gd), so
-## its last place waits for its last stage.
+## its last place waits for its last stage. The stage count is the cached
+## descriptor's: a draft save lands here every second of play, and building the
+## whole definition for a count cost a frame 2 ms.
 static func _prefix_places(chapter: String, count: int) -> Array[String]:
-	return earned_places(Catalog.chapter_places(chapter), Registry.definition(chapter).get("stages", []).size(), count)
+	return earned_places(Catalog.chapter_places(chapter), int(Registry.descriptor(chapter).get("stage_count", 0)), count)
 
 ## Of a level's `places` (in stage order) on `stages` stages, those `count`
 ## finished stages earn; all of them only once the last stage is finished.
