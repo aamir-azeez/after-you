@@ -129,9 +129,11 @@ static func open_span(level: Dictionary, crossing: Dictionary, open: Array = [])
 	return [low, high] if high - low >= 8.0 else [float(drawn[axis]), float(drawn[axis + 2])]
 
 ## How far (cm) a deck's end is let into the bank it lands on: the notch cut in the bank's top there.
-const LAND_CM := 12
+const LAND_CM := 6
 ## A floor shorter than this many landings along a crossing's run keeps its edge whole.
 const LAND_MIN_RUN := 4
+## How close (cm) another crossing may lie to a landing's notch before the notch is left uncut.
+const LAND_ASIDE_CM := 8
 
 ## Where `crossing`'s deck lands on a floor at its own height: a landing notch
 ## cut into that floor's top for each end the deck meets a floor's edge,
@@ -160,9 +162,22 @@ static func landings(level: Dictionary, crossing: Dictionary, span: Array, open:
 			# A notch stands NOTCH_CLEAR_CM clear of the deck's sides and ends (the deck is laid LAND_CM
 			# into the floor), so no face of the sill shares a plane with a plank's.
 			var along: Array = [edge - LAND_CM - NOTCH_CLEAR_CM, edge + NOTCH_CLEAR_CM] if end == 0 else [edge - NOTCH_CLEAR_CM, edge + LAND_CM + NOTCH_CLEAR_CM]
+			# As wide as the deck, NOTCH_CLEAR_CM a side clear of it: the cut floor's side faces never share a plane with the
+			# deck board's.
 			var across := [maxi(int(drawn[1 - axis]) - NOTCH_CLEAR_CM, int(shown[1 - axis])), mini(int(drawn[3 - axis]) + NOTCH_CLEAR_CM, int(shown[3 - axis]))]
-			found.append({"island": str(island.id), "end": end, "rect": [along[0], across[0], along[1], across[1]] if axis == 0 else [across[0], along[0], across[1], along[1]]})
+			var notch: Array = [along[0], across[0], along[1], across[1]] if axis == 0 else [across[0], along[0], across[1], along[1]]
+			if _beside_crossing(level, crossing, notch): continue
+			found.append({"island": str(island.id), "end": end, "rect": notch})
 	return found
+
+## Whether another crossing (a stair or bridge, as drawn) lies under or within LAND_ASIDE_CM of `notch` (cm): a
+## notch is never cut where it would run under or beside one.
+static func _beside_crossing(level: Dictionary, crossing: Dictionary, notch: Array) -> bool:
+	for other: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if str(other.id) == str(crossing.get("id", "")): continue
+		var r := rect(level, other)
+		if int(r[0]) < int(notch[2]) + LAND_ASIDE_CM and int(r[2]) > int(notch[0]) - LAND_ASIDE_CM and int(r[1]) < int(notch[3]) + LAND_ASIDE_CM and int(r[3]) > int(notch[1]) - LAND_ASIDE_CM: return true
+	return false
 
 ## The outer edges of `shape` (rectangles that never overlap, cm), the
 ## stretches no other rectangle of it meets: [[from, to], line, outward,

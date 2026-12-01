@@ -19,16 +19,18 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## How long the ropes take to pull the deck taut, or to let it sag (s).
 const SECONDS := 0.9
 ## How deep the slack deck's middle hangs under its ends: this share of the
-## gap, at most SAG_MOST (m). The curve is level at both ends (a parabola eased level over the end FLAT of the gap), so
+## gap, at most SAG_MOST (m). The curve is level at both ends (a parabola eased level over the end FLAT of the gap, smooth to its bend), so
 ## the deck leaves each bank flush with its walking surface and only sags between the banks.
 const SAG_SHARE := 0.4
 const SAG_MOST := 1.1
 ## How much of the gap, at each end, the slack curve eases level over.
-const FLAT := 0.2
+const FLAT := 0.3
 ## Every slack part between the banks hangs this much (m) under where it lies taut (eased in over
 ## its first few centimetres of sag, so a part at a bank stays flush), so a deck that shuts level
 ## with the water's surface sinks under it instead of z-fighting with it.
 const SLACK_DROP := 0.008
+## A bent length that would hang less than this (m) stays level as laid, so none is left a hair under a plane it lies on.
+const HUNG_MIN := 0.0065
 ## A part this thin or thinner (m, a strip laid on a plank) stands off the plank THIN_LIFT (m) more
 ## while hung, as it tilts about its own middle.
 const THIN := 0.01
@@ -140,13 +142,20 @@ func drop_at(along: float, depth: float) -> Vector2:
 	var length := _high - _low
 	var share := clampf((along - _low) / length, 0.0, 1.0)
 	if share <= 0.0 or share >= 1.0: return Vector2.ZERO
-	# A parabola, eased to level over the FLAT share of the gap at each end.
+	# The slope from the curve itself (a centred difference), so the tilt always matches the drop.
+	var step := 0.002
+	var ahead := _bowl(minf(share + step, 1.0))
+	var behind := _bowl(maxf(share - step, 0.0))
+	return Vector2(depth * _bowl(share), -depth * (ahead - behind) / (2.0 * step * length))
+
+## The sag's shape at `share` (0..1 along the gap): a parabola, 1 at the middle, eased level at both
+## ends by a window that is smooth to its second derivative (a quintic over the FLAT share of the
+## gap), so the curve has neither a corner nor a jump in its bend where the flat end meets the sag.
+func _bowl(share: float) -> float:
 	var edge := minf(share, 1.0 - share)
 	var ease_in := clampf(edge / FLAT, 0.0, 1.0)
-	var window := ease_in * ease_in * (3.0 - 2.0 * ease_in)
-	var bowl := 4.0 * edge * (1.0 - edge)
-	var rise := (4.0 - 8.0 * edge) * window + bowl * (6.0 * ease_in * (1.0 - ease_in) / FLAT if ease_in < 1.0 else 0.0)
-	return Vector2(depth * bowl * window, -depth * rise * (1.0 if share < 0.5 else -1.0) / length)
+	var window := ease_in * ease_in * ease_in * (ease_in * (ease_in * 6.0 - 15.0) + 10.0)
+	return 4.0 * edge * (1.0 - edge) * window
 
 ## Every part where the sag now puts it: as laid once taut, else dropped onto
 ## the curve and tilted to it, the long ones in their bent lengths.
@@ -223,6 +232,10 @@ func unbake() -> void:
 func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, lift: float = 0.0) -> Transform3D:
 	var along := pivot.x if _across_x else pivot.z
 	var hang := drop_at(along, depth)
+	# A bent length (a rail, an edge strip) that would hang under HUNG_MIN, in the first few centimetres at a bank, stays
+	# exactly as laid: hung a few millimetres or tilted a hair, it would share a plane with the spirit shadow laid on
+	# the deck and with a board's end.
+	if stretch and hang.x < HUNG_MIN: return Transform3D.IDENTITY
 	var tilt := atan(hang.y)
 	var turn := Basis(Vector3.BACK, tilt) if _across_x else Basis(Vector3.RIGHT, -tilt)
 	if stretch:
