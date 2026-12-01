@@ -417,8 +417,8 @@ static func shadow_pairs(world: Node3D, view: Dictionary, gap: float) -> Array[S
 ##  - Over a body of water a point passes only for a kind that may stand in
 ##    open water (Props.stands_in_water()) when the prop reaches the water's
 ##    bed (its lowest mesh at most PropRules.BED_GRACE over it; a boat floats) and
-##    makes the water's rings (WaterLook.ripple_from: its waterline, with the
-##    foam every mesh crossing a level gets), so at every level, low tide too.
+##    makes the water's rings (WaterLook.ripple_from: its waterline), so at every
+##    level, low tide too.
 ##  - No mesh of a prop cuts into a walking space (the floor's slab or the
 ##    room a spirit walks in), a control's place, any other shown mesh of the
 ##    world (a floor, a deck, a wall, a piece) but the ground under it, or

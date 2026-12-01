@@ -2,9 +2,9 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
 // Every body of water's look (presentation/kit/water_look.gd, values from
 // content/water/looks.gd). Soft ripples from two panning reads of one small
-// tiling slope texture, a soft foam band where the water meets what stands in
-// it (one small edge map per body and level), a shade darker as it deepens,
-// clear enough to show the seabed while thin, rings round up to eight spots
+// tiling slope texture, a shade darker as it deepens,
+// clear enough to show the seabed while thin, rings (one small edge map per body
+// and level keeps them off what stands in the water) round up to eight spots
 // and a few glints. Nothing here reads TIME: `clock` is the kit's own,
 // advanced with the world, so a held world and a still show still water.
 // No vertex lift, no depth read and no screen read.
@@ -63,7 +63,6 @@ void fragment() {
 	}
 	// Wide, slow light and shade (no texture read).
 	float big = 0.5 + 0.25 * sin(p.x * 0.21 + sin(p.y * 0.13) * 1.7) + 0.25 * sin(p.y * 0.17 - p.x * 0.07 + 1.3);
-	float blot = 0.5 + 0.3 * sin(p.x * 0.37 + clock * 0.02 + sin(p.y * 0.29) * 2.1) + 0.2 * sin(p.y * 0.53 - p.x * 0.19);
 	float deep_shade = mix(1.0, 0.64, clamp(depth_m / 1.4, 0.0, 1.0));
 	vec3 base = base_color.rgb;
 	vec3 shallow = mix(base, vec3(0.72, 0.90, 0.86), 0.30) * deep_shade * 1.08;
@@ -74,26 +73,17 @@ void fragment() {
 	vec2 nb = detail > 0.5 ? texture(ripples, p * 0.47 + vec2(-clock * 0.016, clock * 0.021)).rg * 2.0 - 1.0 : vec2(-na.y, na.x) * 0.8;
 	vec2 slope = (na + nb) * 0.5 * 0.55;
 	vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
-	float ripple = 0.5 + 0.5 * (na.x * nb.y);
 	// Soft lighter streaks where the two layers agree.
 	float along = abs(slope.x + slope.y);
 	float lines = smoothstep(0.18, 0.32, along) * (1.0 - smoothstep(0.32, 0.5, along));
 	col = mix(col, col * 1.2 + 0.04, lines * 0.45 * smoothstep(0.05, 0.2, d));
 	float sparkle = smoothstep(0.30, 0.42, dot(na, nb)) * smoothstep(0.35, 0.8, big) * smoothstep(0.1, 0.2, d);
-	// Foam: a soft band where the water meets something, and a thinner broken
-	// ring a little further out, both faded by the slow blot.
-	float fd = d + (ripple - 0.5) * 0.05;
-	float band = 1.0 - smoothstep(0.02, 0.06 + 0.03 * blot, fd);
-	float ring_at = 0.11 + 0.02 * sin(clock * 0.8 + blot * 6.0);
-	float fring = (1.0 - smoothstep(0.0, 0.018, abs(fd - ring_at))) * smoothstep(0.45, 0.75, blot + (ripple - 0.5) * 0.4);
-	float foam = clamp(band * mix(0.35, 0.8, smoothstep(0.25, 0.75, blot)) + fring * 0.35, 0.0, 1.0) * top;
-	col = mix(col, vec3(0.97, 0.98, 0.95), foam);
-	float alpha = mix(base_color.a, 1.0, foam);
+	float alpha = base_color.a;
 	// The seabed shows through thin water and fades to the tint as it deepens.
 	if (floor_on > 0.5) {
 		float deepness = smoothstep(clear_from, clear_to, depth_m);
 		col = mix(mix(col, vec3(0.62, 0.87, 0.85), 0.40), col, deepness);
-		alpha = max(mix(clear_alpha, max(base_color.a, deep_alpha), deepness), foam);
+		alpha = mix(clear_alpha, max(base_color.a, deep_alpha), deepness);
 	}
 	// Rings spreading from each spot, a new one every second, each fading.
 	float ringv = 0.0;

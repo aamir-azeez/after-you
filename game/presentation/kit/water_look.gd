@@ -5,13 +5,12 @@ extends RefCounted
 ## content/water/looks.gd; the shader is kit/water_surface.gdshader.
 ##
 ## - Each body's surface (and its walled stubs' floods) draws with one
-##   ShaderMaterial: soft ripples, a soft foam band where the water meets
-##   what stands in it, a shade darker as it deepens, clear enough to show the
+##   ShaderMaterial: soft ripples, a shade darker as it deepens, clear enough to show the
 ##   seabed while thin, rings and glints.
 ## - The seabed: a sheet under each body that shows it (its wet cells only, so
 ##   it never runs under a floor), in the dressing's "seabed" style, drawn by
 ##   kit/seabed.gdshader from the plan so it never repeats.
-## - The foam reads one small edge map per body and level: the share of solid
+## - The rings read one small edge map per body and level: the share of solid
 ##   ground round each spot, blurred, worked out once per stage build from the
 ##   water's own wet cells and the footprints of what crosses that level
 ##   (walls, stones, posts), and shared through kit/definition_geometry.gd.
@@ -39,7 +38,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 
 ## The edge map's raster (metres a cell) before it is blurred, and the mip
 ## of it the shader reads (1: 8 cm cells, each the share of solid in it; the
-## shader reads its own mips too, for the foam's wider reach).
+## shader reads its own mips too, for its wider reach).
 const RASTER := 0.04
 const EDGE_MIP := 1
 ## The map reaches this far past the water on every side (a multiple of the
@@ -97,9 +96,15 @@ var _switches: Dictionary = {}
 ## Things that make rings at the water: [node, strength, height (how far
 ## above or below the level it still does), pip (judged at its own spot)].
 var _sources: Array = []
-## Ring spots worked out, and the ones last written (both kept at 8 long).
+## Ring spots worked out (x, z, phase, strength) with the source each came
+## from, and the ones last worked out (all kept at 8 long).
 var _spots := PackedVector4Array()
+var _keys := PackedInt32Array()
 var _written := PackedVector4Array()
+## What the shader shows: per source, [x, z, phase, strength, level, target].
+## A spot fades in over Looks.RING_FADE seconds when its source reaches the
+## water and out when it leaves, at the place it left, so rings never pop.
+var _shown: Dictionary = {}
 var _spot_count := 0
 var _written_count := -1
 var _quality := ""
@@ -108,6 +113,7 @@ var _warm := -1.0
 func _init(world: Node3D) -> void:
 	host = world
 	_spots.resize(8)
+	_keys.resize(8)
 	_written.resize(8)
 
 ## A new stage: forgets the last one's bodies and sources, and takes the
@@ -117,6 +123,7 @@ func start(block: Dictionary) -> void:
 	_sources.clear()
 	_spot_count = 0
 	_written_count = -1
+	_shown.clear()
 	_quality = ""
 	_warm = -1.0
 	_seabed = float(block.get("seabed", 0.0))
@@ -272,6 +279,7 @@ func advance(delta: float) -> void:
 	clock += delta
 	for id: String in bodies:
 		for material: ShaderMaterial in bodies[id].materials: material.set_shader_parameter(CLOCK, clock)
+	_fade(delta)
 
 ## Each snapshot: the graphics quality, how warm the light makes the glints,
 ## and where rings spread.
@@ -290,12 +298,59 @@ func present() -> void:
 		_set_all(WARM, warm)
 	_find_spots(GraphicsPolicy.water_rings(quality))
 	if _spot_count == _written_count and _spots == _written: return
+	var first := _written_count < 0
 	_written_count = _spot_count
 	for index in range(8): _written[index] = _spots[index]
+	# Every source's target: on while it stands at the water, off after.
+	for entry: Array in _shown.values(): entry[5] = 0.0
+	for index in range(_spot_count):
+		var spot := _spots[index]
+		var entry: Array = _shown.get(_keys[index], [])
+		if entry.is_empty():
+			# A new spot fades in, except on a stage's first look or still water.
+			entry = [0.0, 0.0, 0.0, 0.0, 1.0 if first or bool(host.reduced_motion) else 0.0, 1.0]
+			_shown[_keys[index]] = entry
+		entry[0] = spot.x
+		entry[1] = spot.y
+		entry[2] = spot.z
+		entry[3] = spot.w
+		entry[5] = 1.0
+	if bool(host.reduced_motion):
+		for key: int in _shown.keys():
+			_shown[key][4] = _shown[key][5]
+			if _shown[key][5] <= 0.0: _shown.erase(key)
+	_write_rings()
+
+## Moves every spot's level toward its target and writes the rings when one
+## moved. Allocates nothing while no spot fades.
+func _fade(delta: float) -> void:
+	var moved := false
+	for key: int in _shown.keys():
+		var entry: Array = _shown[key]
+		if entry[4] == entry[5]: continue
+		entry[4] = move_toward(float(entry[4]), float(entry[5]), delta / Looks.RING_FADE)
+		moved = true
+		if entry[4] <= 0.0 and entry[5] <= 0.0: _shown.erase(key)
+	if moved: _write_rings()
+
+## The shader's spots: each source's rings at its level, the ones fading in or
+## standing first, at most 8.
+func _write_rings() -> void:
+	var drawn := PackedVector4Array()
+	drawn.resize(8)
+	var count := 0
+	var keys: Array = _shown.keys()
+	keys.sort()
+	for pass_on: bool in [true, false]:
+		for key: int in keys:
+			var entry: Array = _shown[key]
+			if (entry[5] > 0.0) != pass_on or count >= 8: continue
+			drawn[count] = Vector4(entry[0], entry[1], entry[2], float(entry[3]) * float(entry[4]))
+			count += 1
 	for entry: Dictionary in bodies.values():
 		for material: ShaderMaterial in entry.materials:
-			material.set_shader_parameter(RINGS, _written)
-			material.set_shader_parameter(RING_COUNT, _spot_count if entry.rings else 0)
+			material.set_shader_parameter(RINGS, drawn)
+			material.set_shader_parameter(RING_COUNT, count if entry.rings else 0)
 
 ## The kit's shown ring spots (x, z, phase, strength), for tests and captures.
 func ring_spots() -> PackedVector4Array:
@@ -317,12 +372,12 @@ func _find_spots(cap: int) -> void:
 	_spot_count = 0
 	for index in range(8): _spots[index] = Vector4.ZERO
 	for still: bool in STILL_LAST:
-		for source: Array in _sources:
-			if bool(source[4]) == still: _add_spot(source, cap)
+		for index in range(_sources.size()):
+			if bool(_sources[index][4]) == still: _add_spot(_sources[index], index, cap)
 
 ## The spot of one source standing at the water, unless the cap is reached
 ## or a spot already near it rings for it.
-func _add_spot(source: Array, cap: int) -> void:
+func _add_spot(source: Array, key: int, cap: int) -> void:
 	if _spot_count >= cap: return
 	var node: Node3D = source[0]
 	if not is_instance_valid(node) or not node.visible or not node.is_inside_tree(): return
@@ -331,8 +386,9 @@ func _add_spot(source: Array, cap: int) -> void:
 	if not (_pip_in_water(at) if source[3] else _at_water(plan, at.y, float(source[2]))): return
 	for index in range(_spot_count):
 		if Vector2(_spots[index].x, _spots[index].y).distance_to(plan) < Looks.RING_MERGE: return
-	# Each spot keeps its own beat, from where it is.
-	var phase := fposmod(sin(plan.x * 12.9898 + plan.y * 78.233) * 43758.5453, 1.0)
+	# Each source keeps its own beat, wherever it goes.
+	var phase := fposmod(sin(float(key) * 12.9898 + 4.1414) * 43758.5453, 1.0)
+	_keys[_spot_count] = key
 	_spots[_spot_count] = Vector4(plan.x, plan.y, phase, float(source[1]))
 	_spot_count += 1
 
@@ -546,7 +602,7 @@ static func _edge_map(rect: Rect2, wet: Array[Rect2], solids: Array[Rect2], roun
 	for each: Rect2 in solids: raster.fill_rect(_cells(each, rect), Color.WHITE)
 	for each: Rect2 in rounds:
 		# A round thing's edge (an ellipse if stretched), a raster row at a
-		# time: what the water meets is its rim, so foam rings it.
+		# time: what the water meets is its rim.
 		var middle := each.get_center()
 		var half := each.size * 0.5
 		var inner := half - Vector2(RIM, RIM)
