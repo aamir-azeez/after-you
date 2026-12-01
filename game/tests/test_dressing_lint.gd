@@ -417,7 +417,7 @@ static func shadow_pairs(world: Node3D, view: Dictionary, gap: float) -> Array[S
 ##  - Over a body of water a point passes only for a kind that may stand in
 ##    open water (Props.stands_in_water()) when the prop reaches the water's
 ##    bed (its lowest mesh at most PropRules.BED_GRACE over it; a boat floats) and
-##    makes the water's rings (WaterLook.ripple_from: its waterline), so at every
+##    is marked in_water (water_world._waterline: it sends no rings), so at every
 ##    level, low tide too.
 ##  - No mesh of a prop cuts into a walking space (the floor's slab or the
 ##    room a spirit walks in), a control's place, any other shown mesh of the
@@ -430,9 +430,6 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 	for node: Node3D in props:
 		for mesh: Node in node.find_children("*", "MeshInstance3D", true, false): owner_of[mesh] = node
 	var waters: Variant = world.get("waters")
-	var rings: Array = []
-	if waters != null:
-		for source: Array in waters.look._sources: rings.append(source[0])
 	# Every shown opaque mesh as a box: ground tops, walls, and each prop's own.
 	var grounds: Array = []
 	var walls: Array = []
@@ -466,7 +463,7 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 		var base := float(levels.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0
 		var low := INF
 		for shape: Dictionary in shapes: low = minf(low, float(shape.low))
-		var wading := rings.any(func(source: Node) -> bool: return is_instance_valid(source) and (source == prop or prop.is_ancestor_of(source)))
+		var wading := prop.has_meta("in_water")
 		# Where it meets the ground: the meshes whose foot is its lowest.
 		var off: Array = []
 		var wet := false

@@ -94,17 +94,19 @@ void fragment() {
 		if (i >= ring_count) break;
 		float r = length(p - rings[i].xy);
 		if (r > 0.95) continue;
-		float aa = max(fwidth(r), 0.002);
+		// Never thinner than a pixel and a soft 1.5 cm edge, so a ring never aliases.
+		float aa = max(fwidth(r), 0.006);
 		for (int k = 0; k < 3; k++) {
 			float ph = fract(rings[i].z + clock * 0.32 + float(k) / 3.0);
 			float rad = 0.12 + ph * 0.75;
 			float w = 0.016 + 0.012 * ph;
-			float l = 1.0 - smoothstep(w, w + aa * 2.5, abs(r - rad));
+			float l = 1.0 - smoothstep(w - aa, w + aa * 2.5, abs(r - rad));
 			l *= smoothstep(0.0, 0.1, ph) * pow(1.0 - ph, 0.9) * rings[i].w;
 			ringv = max(ringv, l);
 		}
 	}
-	ringv *= smoothstep(0.01, 0.05, d) * top;
+	// The edge map's 8 cm cells would stair-step a hard cut, so the ring fades out over the last 10 cm.
+	ringv *= smoothstep(0.0, 0.1, d) * top;
 	col = mix(col, vec3(0.97, 1.0, 0.98), ringv * 0.9);
 	alpha = max(alpha, ringv * 0.9);
 	// A few tiny glints that wink in and out, warmer and more often by lamps.
