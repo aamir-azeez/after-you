@@ -26,6 +26,7 @@ const Icons = preload("res://presentation/kit/icons.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const HomeSquare = preload("res://presentation/kit/home_square.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ENVELOPE_ICON = preload("res://assets/ui/envelope.svg")
 ## The lobby envelope's side, as tall as the card Home square beside it.
@@ -668,8 +669,9 @@ func _single_primary(stack: Variant) -> void:
 	if is_instance_valid(stack) and stack.is_inside_tree(): Actions.single_primary(stack)
 
 ## The lobby's envelope: the chapter's letter, when the chapter has one (else null).
-## `open` runs on a tap (it calls show_letter).
-func letter_button(chapter_key: String, open: Callable) -> Button:
+## `open` runs on a tap (it calls show_letter). A letter `readable` is false for
+## (ChapterUnlocks.letter_open) is greyed and faded, and a tap does nothing.
+func letter_button(chapter_key: String, open: Callable, readable: bool) -> Button:
 	if Registry.letter(chapter_key).is_empty(): return null
 	var envelope := Button.new()
 	envelope.name = "ChapterLetter"
@@ -683,7 +685,10 @@ func letter_button(chapter_key: String, open: Callable) -> Button:
 	envelope.expand_icon = true
 	envelope.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	envelope.add_theme_constant_override("icon_max_width", 28)
-	envelope.pressed.connect(open)
+	if readable: envelope.pressed.connect(open)
+	else:
+		envelope.disabled = true
+		ChapterArt.fade_locked(envelope)
 	ButtonTicks.quiet(envelope)
 	return envelope
 

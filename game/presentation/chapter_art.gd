@@ -13,6 +13,12 @@ const GOLD := Color("f1c48a")
 ## never reads brighter than owned art.
 const LOCKED_PICTURE_TINT := Color(0.50,0.56,0.58)
 const LOCKED_PICTURE_SATURATION := 0.3
+## A locked chapter's small controls (its letter) are greyed and faded with the picture's tint.
+const LOCKED_FADE := 0.6
+
+## Greys and fades a locked chapter's control (its letter envelope).
+static func fade_locked(control: CanvasItem) -> void:
+	control.modulate = Color(LOCKED_PICTURE_TINT, LOCKED_FADE)
 const CHOOSER_ICON = preload("res://assets/ui/social/chevron-right.svg")
 
 static var _thumb_masks: Dictionary = {}
