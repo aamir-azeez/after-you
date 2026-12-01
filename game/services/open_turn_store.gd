@@ -33,6 +33,9 @@ const MAX_STAGES := 8
 ## results with no replay.
 const GIVE_UP_ASKS := 8
 const ASK_FILE := "asks.json"
+## Most bytes the asks file is read with: a 64-hex hash is about 67 bytes in it, so this keeps
+## some 900 owed acknowledgements. A file past the cap reads as empty, which would drop the owed list.
+const MAX_ASK_BYTES := 64 * 1024
 ## Turns one send-back request carries (WIRE.md section 9).
 const SEND_BACK_TURNS := 16
 ## JSON bytes one send-back carries: the smallest turn body any server route
@@ -61,7 +64,7 @@ func directory() -> String:
 ## hashes kept whose acknowledgement did not reach the server}. Both survive a restart.
 func _asks() -> Dictionary:
 	var base := directory()
-	var value := _read(base.path_join(ASK_FILE), 4096) if not base.is_empty() else {}
+	var value := _read(base.path_join(ASK_FILE), MAX_ASK_BYTES) if not base.is_empty() else {}
 	var unacked: Array = []
 	if value.get("unacked") is Array:
 		for name: Variant in value.unacked:

@@ -25,11 +25,17 @@ class Server:
 	## Open turns: what the room's turn send-back answers a want with, and whether its acknowledgement fails.
 	var copies_answer: Array = []
 	var fail_turn_ack := false
+	## The number (1 is the first sent) of the one turn acknowledgement that fails, and the size of each one sent.
+	var fail_ack_number := 0
+	var ack_sizes: Array = []
 	func call_api(method: int, path: String, body: Variant, raw: bool) -> Dictionary:
 		calls.append("%s %s" % ["GET" if method == HTTPClient.METHOD_GET else "POST", path])
 		if fail_get == path: return {"ok": false, "status": 503, "code": "unavailable"}
 		if path.ends_with("/turn-copies/want"): return {"ok": true, "status": 200, "data": {"schema_version": 1, "copies": copies_answer.duplicate(true), "more": false}}
-		if path.ends_with("/turn-copies/ack"): return {"ok": false, "status": 503, "code": "unavailable"} if fail_turn_ack else {"ok": true, "status": 200, "data": {}}
+		if path.ends_with("/turn-copies/ack"):
+			ack_sizes.append((body as Dictionary).recording_hashes.size())
+			var failed := fail_turn_ack or ack_sizes.size() == fail_ack_number
+			return {"ok": false, "status": 503, "code": "unavailable"} if failed else {"ok": true, "status": 200, "data": {}}
 		if path.ends_with("/history"): return {"ok": true, "status": 200, "data": view.duplicate(true)}
 		var position := int(path.get_slice("/history/", 1).get_slice("/", 0))
 		if path.ends_with("/ack"):
@@ -192,6 +198,23 @@ func _run() -> void:
 	server.calls.clear()
 	result = await open_sync.sync_room(ROOM)
 	_check(not server.calls.any(func(call: String) -> bool: return call.ends_with("/turn-copies/ack") or call.ends_with("/turn-copies/want")), "Nothing more is asked or acknowledged once the turns are held")
+	# A long owed list goes out in acknowledgements of at most MAX_ACKED (the server refuses more); a failed chunk alone stays owed.
+	var owed_hashes: Array = []
+	for n in range(300): owed_hashes.append(str(n + 1).lpad(64, "0"))
+	var empty_view := {"schema_version": 1, "mode": "attempts", "room": {"room_id": ROOM}, "attempts": []}
+	var owed_scope := {"owner": OWNER, "server_key": SERVER}
+	OpenTurnStore.new(OWNER, ROOM).note_acks(owed_hashes, false)
+	server.ack_sizes.clear()
+	await open_sync.recover_turns(ROOM, owed_scope, empty_view)
+	_check(server.ack_sizes == [128, 128, 44] and OpenTurnStore.new(OWNER, ROOM).unacked().is_empty(), "300 owed acknowledgements go out as 3 acks of at most 128 and are all confirmed: %s" % [server.ack_sizes])
+	OpenTurnStore.new(OWNER, ROOM).note_acks(owed_hashes, false)
+	server.ack_sizes.clear()
+	server.fail_ack_number = 2
+	await open_sync.recover_turns(ROOM, owed_scope, empty_view)
+	var still_owed: Array = OpenTurnStore.new(OWNER, ROOM).unacked()
+	_check(server.ack_sizes == [128, 128, 44] and still_owed.size() == 128 and owed_hashes.slice(128, 256).all(func(name: String) -> bool: return name in still_owed), "If one chunk fails, only that chunk stays owed: %d owed" % still_owed.size())
+	server.fail_ack_number = 0
+	OpenTurnStore.new(OWNER, ROOM).note_acks(still_owed, true)
 	OpenTurnStore.erase_owner(OWNER)
 	open_store.erase_owner(OWNER)
 	kept.erase_owner(OWNER)
