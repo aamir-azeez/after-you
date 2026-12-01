@@ -55,8 +55,9 @@ func show_stage(stage: Dictionary) -> void:
 	await super.show_stage(stage)
 	var number := maxi(STAGES.find(displayed_stage_id), 0) + 1
 	_hose_look = HoseRun.look().duplicate()
-	_steam_look = HoseRun.steam_look().duplicate()
-	_fx_look = HoseRun.fx_look().duplicate()
+	# Steam and glow draw where the props' do (under the fog cover), so the fog lies over them too.
+	_steam_look = HoseRun.steam_look(_glow_order()).duplicate()
+	_fx_look = HoseRun.fx_look(_glow_order()).duplicate()
 	for look: ShaderMaterial in [_hose_look, _steam_look, _fx_look]:
 		look.set_shader_parameter(&"gain", float(GAIN[number - 1]))
 		# The first frame already shows this world's clock (held under Reduce motion), not the shared look's.

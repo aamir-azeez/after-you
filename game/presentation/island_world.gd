@@ -1971,13 +1971,17 @@ func _ground_style(island_id: String) -> String:
 	var style := str(ground.get(island_id, ground.get("*", "")))
 	return style if Surfaces.has_style(style) else ""
 
+## Where see-through light on the ground draws in this world: its look's "glow_order" (under a
+## fog cover), or null where the look says nothing.
+func _glow_order() -> Variant:
+	return Look.preset(str(dressing.get("look", ""))).get("glow_order")
+
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.
 func _build_dressing() -> void:
 	var specs := Props.expand(DressingCatalog.stage_props(dressing, _dressing_stage_id()))
 	var lit := bool(dressing.get("lit", true))
-	# Lamp light on the ground draws where this world's look says (under a fog cover).
-	var glow_order: Variant = Look.preset(str(dressing.get("look", ""))).get("glow_order")
+	var glow_order: Variant = _glow_order()
 	var anchors: Array[Vector3] = []
 	for spec: Dictionary in specs:
 		await _build_step()

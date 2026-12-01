@@ -15,8 +15,6 @@ extends RefCounted
 
 const Models = preload("res://presentation/kit/models.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
-const Primitives = preload("res://presentation/kit/primitives.gd")
-const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 const MODEL := "res://assets/models/marsh_pipe_gear.glb"
 const COLORS := {"wood": Color("5a4a3a"), "wood_dark": Color("33291f"), "iron": Color("25292b"), "copper": Color("c4703e"), "face": Color("e9e1c8"), "moss": Color("4c6638"), "pipe": Color("34402e"), "seam": Color("7fcf5a")}
@@ -28,9 +26,6 @@ const TYPES := {
 	"junction": {"still": "", "mover": "pipe_junction", "motion": "rattle", "half": Vector2(1.3, 0.3), "height": 1.55, "mouth": Vector3(0.18, 1.5, 0.0),
 		"feet": [Vector3(-0.3, -0.17, 0.13), Vector3(-0.3, 0.17, 0.13), Vector3(0.3, -0.17, 0.13), Vector3(0.3, 0.17, 0.13), Vector3(-1.1, 0.0, 0.21), Vector3(1.1, 0.0, 0.21)]},
 }
-## How solid the oddities draw: they draw in the see-through pass after the fog sheet, so
-## the fog does not wash them out (as the pipes do, kit/hose_run.gdshader).
-const SOLID := 0.95
 ## The wheel's steady turn (radians a second) and its push: every PUSH_EVERY seconds something
 ## shoves it on PUSH radians in a quick jerk. The needle's rest angle and its slow swing; a rattle's cycle (s).
 const TURN := 0.35
@@ -67,13 +62,15 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	move.set_meta("share", float(absi(hash("%s" % [spec.get("at", [0, 0])])) % 1000) / 1000.0)
 	root.add_child(move)
 	Models.moving(MODEL, str(type.mover), COLORS, move, false).scale = Vector3.ONE * s
-	_over_fog(root)
+	# Solid like any prop, so a fog cover lies over it as it lies over the piers; the water
+	# kit leaves its meshes out of the footprints (the feet below are its marks).
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false): node.set_meta(NO_FOOT, true)
 	# The water meets each foot (post, leg or pipe) as it meets a post; the model's own meshes
 	# carry no footprint (a box round the whole model would show as a pale square in the water).
 	var marks: Array = []
 	for foot: Vector3 in type.feet: marks.append(foot * s)
 	HoseRun.foot_discs(root, marks)
-	if type.has("mouth"): HoseRun.steam_at(root, (type.mouth as Vector3) * s, float(spec.get("glow", 1.0)), absi(hash("%s" % [spec.get("at", [0, 0])])), STACK_PUFF)
+	if type.has("mouth"): HoseRun.steam_at(root, (type.mouth as Vector3) * s, float(spec.get("glow", 1.0)), absi(hash("%s" % [spec.get("at", [0, 0])])), STACK_PUFF, spec.get("glow_order"))
 
 ## The moving parts under `root` (every "Move" node of the oddities the world holds).
 static func movers(root: Node) -> Array[Node3D]:
@@ -105,30 +102,6 @@ static func pose(node: Node3D, clock: float) -> void:
 			var burst := smoothstep(0.0, 0.06, phase) * (1.0 - smoothstep(0.3, 0.42, phase))
 			node.position = (node.get_meta("rest") as Vector3) + Vector3(sin(clock * 61.0), 0.0, sin(clock * 47.0 + 1.0)) * 0.03 * burst
 			node.rotation.z = sin(clock * 73.0) * 0.05 * burst
-
-## The see-through, over-the-fog copy of a model's material, one per source material.
-static var _over: Dictionary = {}
-
-static func _over_fog(root: Node3D) -> void:
-	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var source := (node as MeshInstance3D).material_override as StandardMaterial3D
-		if source == null: continue
-		node.set_meta(NO_FOOT, true)
-		var look: StandardMaterial3D = _over.get(source)
-		if look == null:
-			look = source.duplicate() as StandardMaterial3D
-			if look.has_meta(Primitives.SHARED_META): look.remove_meta(Primitives.SHARED_META)
-			look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			look.albedo_color.a = SOLID
-			look.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-			look.render_priority = 1
-			if _over.is_empty(): SessionRelease.on_exit(Callable(load("res://presentation/kit/pipe_oddity.gd"), "release"))
-			_over[source] = look
-		(node as MeshInstance3D).material_override = look
-
-## Lets go of the copies (SessionRelease, at shutdown).
-static func release() -> void:
-	_over.clear()
 
 static func _hash(value: float) -> float:
 	return fposmod(sin(value * 12.9898) * 43758.5453, 1.0)

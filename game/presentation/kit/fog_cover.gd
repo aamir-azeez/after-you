@@ -34,6 +34,8 @@ const Look = preload("res://presentation/kit/look.gd")
 ## The sheet's height over the stage's highest floor (m): tall landmarks stand
 ## up out of it, everything lower is under it. MARGIN: how far past the floors
 ## it reaches (m), past any camera's view.
+## Its draw order among see-through things (see above).
+const ORDER := -1
 const LIFT := 1.4
 const MARGIN := 40.0
 ## The pocket round the played pip: clear within POCKET_CLEAR (m), full fog
@@ -520,7 +522,7 @@ func _make(cover: Dictionary, floors: Array, spots: Array, lanterns: Dictionary,
 		surface.add_vertex(corners[corner])
 	_material = ShaderMaterial.new()
 	_material.shader = _cover_shader()
-	_material.render_priority = -1
+	_material.render_priority = ORDER
 	_material.set_shader_parameter("noise", _noise_texture())
 	_material.set_shader_parameter("lit_tint", cover.get("color", Color("d6e6e2")))
 	_material.set_shader_parameter("deep_tint", cover.get("deep", Color("8db0ae")))

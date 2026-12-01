@@ -1,9 +1,9 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_back, specular_schlick_ggx;
+render_mode depth_draw_opaque, cull_back, specular_schlick_ggx;
 #include "res://presentation/kit/hose_pulse.gdshaderinc"
 // A hose run's body (kit/hose_run.gd): chunky dark stave pipe with iron bands, one mesh a run.
-// It draws in the see-through pass after the fog sheet (render_priority 1), so the fog does not
-// wash it out; it fades out where it dips under the water.
+// Solid like any prop, so a fog cover lies over it as over the piers; it is cut off where it
+// dips under the water (alpha scissor, so it stays in the solid pass).
 // Vertex data:
 //   COLOR.rgb  the wood, moss and iron, already worked out per vertex (linear)
 //   COLOR.a    1 on the pipe (it may glow), 0 on its stakes
@@ -54,7 +54,6 @@ void fragment() {
 	emit += vec3(0.95, 1.0, 0.8) * strength * 2.2 * pulse * pulse;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.9;
-	float lit = clamp(strength * pulse, 0.0, 1.0);
 	if (window > 0.5) {
 		float b = 0.0;
 		for (int i = 0; i < 3; i++) {
@@ -65,9 +64,9 @@ void fragment() {
 		float own = 0.55 + 0.45 * gain;
 		emit = glow_color * own * (1.6 + 0.7 * pulse * gain + b * 3.0);
 		ALBEDO = mix(COLOR.rgb, glow_color * 0.5, 0.5);
-		lit = 1.0;
 	}
 	EMISSION = emit;
 	float under = smoothstep(-0.2, -0.08, v_height);
-	ALPHA = clamp(0.9 + 0.1 * lit, 0.0, 1.0) * under;
+	ALPHA = under;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

@@ -8,6 +8,8 @@ const Dressing = preload("res://content/dressing/fog_marsh.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const Props = preload("res://presentation/kit/props.gd")
+const FogCover = preload("res://presentation/kit/fog_cover.gd")
+const Look = preload("res://presentation/kit/look.gd")
 const World = preload("res://presentation/fog_marsh_world.gd")
 const STAGES := ["where-the-stream-went", "catch-the-pipsport", "carry-it-home"]
 ## How far (cm) a pipe above the water keeps from any floor or crossing.
@@ -57,7 +59,8 @@ func _run() -> void:
 ## One run: it builds under a bare node in few nodes, and wherever it rides above the water it keeps ROOM from every floor and crossing and the landing.
 func _check_run(spec: Dictionary, floors: Array) -> void:
 	var holder := Node3D.new()
-	var root := Props.build(spec.merged({"kind": "hose_run"}), holder, 0.0, true)
+	var root := Props.build(_as_built(spec.merged({"kind": "hose_run"})), holder, 0.0, true)
+	_check_fogged(root, "run at %s" % [spec.at])
 	_check(root != null and root.find_children("*", "MeshInstance3D", true, false).size() <= MOST_NODES - 1, "run at %s builds in few nodes" % [spec.at])
 	holder.free()
 	var at := Vector2(spec.at[0], spec.at[1])
@@ -93,13 +96,32 @@ func _check_oddities(props: Dictionary, floors: Array, runs: Array) -> void:
 				_check(at.distance_to(Vector2(run.at[0], run.at[1]) + Vector2(point.x, point.z) * 100.0) >= ODDITY_PIPE + reach * 0.5, "oddity at %s keeps off the pipe at %s" % [spec.at, run.at])
 		_check(at.distance_to(LANDING) > LANDING_RADIUS + LANDING_ROOM, "oddity at %s keeps off the rocket landing" % [spec.at])
 		var holder := Node3D.new()
-		var root := Props.build(spec.merged({"kind": "pipe_oddity", "type": spec.style}), holder, 0.0, true)
+		var root := Props.build(_as_built(spec.merged({"kind": "pipe_oddity", "type": spec.style})), holder, 0.0, true)
+		_check_fogged(root, "oddity at %s" % [spec.at])
 		var movers := PipeOddity.movers(root)
 		_check(movers.size() == 1, "oddity at %s has one moving part" % [spec.at])
 		for clock: float in [0.0, 0.7, 2.3, 41.9]:
 			for mover: Node3D in movers: PipeOddity.pose(mover, clock)
 		_check(spec.style != "junction" or root.get_node_or_null("Steam") != null, "the junction box lets off steam")
 		holder.free()
+
+## A spec as the world builds it: with its look's "glow_order" (island_world.gd _build_dressing).
+static func _as_built(spec: Dictionary) -> Dictionary:
+	return spec.merged({"glow_order": Look.preset(str(Dressing.DATA.look)).glow_order}, true)
+
+## The fog cover lies over every part of it, as over the piers: each material is solid (drawn
+## before every see-through thing) or draws before the cover (FogCover.ORDER).
+func _check_fogged(root: Node3D, what: String) -> void:
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		var materials: Array[Material] = [mesh.material_override]
+		for index in range(mesh.mesh.get_surface_count() if mesh.mesh != null else 0): materials.append(mesh.get_active_material(index))
+		for material: Material in materials:
+			if material == null: continue
+			var solid := false
+			if material is BaseMaterial3D: solid = (material as BaseMaterial3D).transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]
+			elif material is ShaderMaterial: solid = not (material as ShaderMaterial).shader.code.contains("blend_")
+			_check(solid or material.render_priority < FogCover.ORDER, "%s: %s takes the fog (solid, or drawn before the cover)" % [what, node.name])
 
 ## Every [x, z] under a key that names a spot (cm) in the definition, whatever depth.
 func _points(value: Variant, found: Array) -> void:

@@ -6,7 +6,7 @@ extends RefCounted
 ## stands in its way. A run is laid from the dressing's points like a fence is laid
 ## from its ends: one baked mesh in one shader (hose_run.gdshader), its steam in a
 ## second (hose_steam.gdshader) and its glow halos and drips in a third
-## (hose_fx.gdshader, added light that draws over the fog): five nodes however long it is (the unseen "Feet" marker for the water kit included).
+## (hose_fx.gdshader, added light): five nodes however long it is (the unseen "Feet" marker for the water kit included).
 ##
 ## Spec fields: "at" [x, z] cm, "pts" [[dx, dz, y]...] cm from "at" (y above the
 ## floor level, negative under the water; smoothed through a curve),
@@ -17,9 +17,12 @@ extends RefCounted
 ## Visual only: no collision, nothing a simulation, recording or fingerprint
 ## reads. Run toward the way it leads: a bright pulse and the bubbles travel from
 ## the first point to the last, the pulse thinning into the fog as it goes. Steam and pulse run on the owning world's clock
-## (fog_marsh_world.gd), so Reduce motion holds them still.
+## (fog_marsh_world.gd), so Reduce motion holds them still. Under a fog cover it fogs like any
+## prop: the pipe is solid, and its steam and glow draw at the look's "glow_order" (the spec's,
+## island_world.gd), under the cover as a lamp's light on the ground does.
 
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const SHADER := preload("res://presentation/kit/hose_run.gdshader")
 const STEAM_SHADER := preload("res://presentation/kit/hose_steam.gdshader")
 const FX_SHADER := preload("res://presentation/kit/hose_fx.gdshader")
@@ -75,8 +78,8 @@ const STEAM_MAX := 1.2
 const CARD_MARGIN := 1.5
 
 static var _look: ShaderMaterial
-static var _steam_look: ShaderMaterial
-static var _fx_look: ShaderMaterial
+static var _steam_looks: Dictionary = {}
+static var _fx_looks: Dictionary = {}
 
 ## Footprint of a run for the dressing's own checks: the box of its points.
 static func extent(spec: Dictionary) -> Dictionary:
@@ -128,21 +131,21 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	var fx := SurfaceTool.new()
 	fx.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_fx(fx, path, cumulative, stations, radius, glow, seed)
-	_add(root, "Fx", fx.commit(), fx_look())
+	_add(root, "Fx", fx.commit(), fx_look(spec.get("glow_order")))
 	if mouths.is_empty(): return
 	var steam := SurfaceTool.new()
 	steam.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in range(mouths.size()):
 		_puffs(steam, mouths[index], float((vents[index] as Dictionary).get("steam", glow)), seed + index * 31)
-	_add(root, "Steam", steam.commit(), steam_look())
+	_add(root, "Steam", steam.commit(), steam_look(spec.get("glow_order")))
 
 ## A puff of steam off a stack: one "Steam" node under `root` with its vent at `mouth`
 ## (the owning world gives it the steam look's clock and gain, as for a run's own vents).
-static func steam_at(root: Node3D, mouth: Vector3, strength: float, seed: int, billow := 1.0) -> void:
+static func steam_at(root: Node3D, mouth: Vector3, strength: float, seed: int, billow := 1.0, order: Variant = null) -> void:
 	var steam := SurfaceTool.new()
 	steam.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_puffs(steam, mouth, strength, seed, billow)
-	_add(root, "Steam", steam.commit(), steam_look())
+	_add(root, "Steam", steam.commit(), steam_look(order))
 
 static func _add(root: Node3D, node_name: String, mesh: ArrayMesh, material: ShaderMaterial) -> void:
 	var node := MeshInstance3D.new()
@@ -159,34 +162,33 @@ static func look() -> ShaderMaterial:
 	if _look != null: return _look
 	_look = ShaderMaterial.new()
 	_look.shader = SHADER
-	_look.render_priority = 1
 	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
 	return _look
 
-## The steam's look: it draws with the haze, over the fog sheet.
-static func steam_look() -> ShaderMaterial:
-	if _steam_look != null: return _steam_look
-	_steam_look = ShaderMaterial.new()
-	_steam_look.shader = STEAM_SHADER
-	_steam_look.render_priority = 1
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
-	return _steam_look
+## The steam's look and the glow's (added light: halos, pulse and drips), one shared copy for
+## each draw order: `order` is the spec's "glow_order" (a world's look under a fog cover, so
+## the fog lies over them as over the pipe), or with the haze when there is none.
+static func steam_look(order: Variant = null) -> ShaderMaterial:
+	return _shared(_steam_looks, STEAM_SHADER, order)
 
-## The glow's look: added light that draws with the haze, over the fog sheet, so
-## the halos, pulse and drips carry through the fog.
-static func fx_look() -> ShaderMaterial:
-	if _fx_look != null: return _fx_look
-	_fx_look = ShaderMaterial.new()
-	_fx_look.shader = FX_SHADER
-	_fx_look.render_priority = 1
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
-	return _fx_look
+static func fx_look(order: Variant = null) -> ShaderMaterial:
+	return _shared(_fx_looks, FX_SHADER, order)
+
+static func _shared(looks: Dictionary, shader: Shader, order: Variant) -> ShaderMaterial:
+	var priority := SoftMist.GLOW_ORDER if order == null else int(order)
+	if not looks.has(priority):
+		var look := ShaderMaterial.new()
+		look.shader = shader
+		look.render_priority = priority
+		SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
+		looks[priority] = look
+	return looks[priority]
 
 ## Lets go of the shared looks (SessionRelease, at shutdown).
 static func release() -> void:
 	_look = null
-	_steam_look = null
-	_fx_look = null
+	_steam_looks.clear()
+	_fx_looks.clear()
 
 # --- The line -----------------------------------------------------------------
 
