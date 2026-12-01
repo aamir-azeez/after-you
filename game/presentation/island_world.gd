@@ -334,12 +334,21 @@ func _drawn_meshes() -> int:
 func revealing() -> bool:
 	return _revealing
 
+## The meshes under node (itself too) that draw while the world shows: a
+## part's size is what it draws, not what it holds hidden (a pulled deck keeps
+## its bent lengths and baked planks hidden), or frames fill short.
+func _shown_meshes(node: Node) -> int:
+	var drawn := 1 if node is GeometryInstance3D and (node as GeometryInstance3D).is_visible_in_tree() else 0
+	for mesh: Node in node.find_children("*", "GeometryInstance3D", true, false):
+		if (mesh as GeometryInstance3D).is_visible_in_tree(): drawn += 1
+	return drawn
+
 ## The parts under node that reveal_staged hides and shows again, as
 ## [node, meshes].
 func _reveal_parts(node: Node, parts: Array[Array], share: int) -> void:
 	for child: Node in node.get_children():
 		if not child is Node3D or not (child as Node3D).visible: continue
-		var meshes := child.find_children("*", "GeometryInstance3D", true, false).size() + (1 if child is GeometryInstance3D else 0)
+		var meshes := _shown_meshes(child)
 		if meshes == 0: continue
 		if child.get_script() == null and meshes <= share: parts.append([child, meshes])
 		else: _reveal_parts(child, parts, share)
