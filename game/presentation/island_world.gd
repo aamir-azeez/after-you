@@ -585,6 +585,10 @@ func island_dressing(cx: float, cz: float, width: float, depth: float, variant: 
 		var root := cylinder(0.025,0.7+i*0.07,root_color,Vector3(cx+sin(i*2.8)*(width/2-0.2),-1.35,cz+cos(i)*depth/2),parent)
 		root.rotation.z=sin(i)*0.3
 
+## How far (m) an island's drawn top reaches past its walkable floor (the shell's bevel, _island_shell).
+## A deck that starts at the walkable edge lies over this much of the top (keepsakes/home_bridges.gd).
+const SHELL_BEVEL := 0.18
+
 ## An island's floating landform under `parent`, for islands a screen adds
 ## to the level's own (Home's keepsake isles, presentation/keepsakes/home_isles.gd).
 ## Its sides match the level's islands (island_soil).
@@ -599,7 +603,7 @@ func _island_shell(cx: float, cz: float, width: float, depth: float, grass: Colo
 	# Decorative bevels extend outwards; they never remove a walkable corner.
 	var hx := width/2.0
 	var hz := depth/2.0
-	var outline: Array[Vector2] = [Vector2(-hx,-hz-0.18),Vector2(hx,-hz-0.18),Vector2(hx+0.18,-hz),Vector2(hx+0.18,hz),Vector2(hx,hz+0.18),Vector2(-hx,hz+0.18),Vector2(-hx-0.18,hz),Vector2(-hx-0.18,-hz)]
+	var outline: Array[Vector2] = [Vector2(-hx,-hz-SHELL_BEVEL),Vector2(hx,-hz-SHELL_BEVEL),Vector2(hx+SHELL_BEVEL,-hz),Vector2(hx+SHELL_BEVEL,hz),Vector2(hx,hz+SHELL_BEVEL),Vector2(-hx,hz+SHELL_BEVEL),Vector2(-hx-SHELL_BEVEL,hz),Vector2(-hx-SHELL_BEVEL,-hz)]
 	var layers: Array = []
 	for layer in range(4):
 		var points: Array[Vector3] = []
