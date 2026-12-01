@@ -64,6 +64,7 @@ func _run() -> void:
 		_frame_rates(setup, name)
 		_skips(setup, name)
 	_handover(setup)
+	_hold(setup)
 	_kit(setup)
 	_screen(setup)
 	_camera(setup)
@@ -167,6 +168,7 @@ func _frame_rates(setup: Dictionary, name: String) -> void:
 		var exact := true
 		var index := 0
 		while player.playing:
+			if player.holding(): player.answer()
 			player.advance(float(pattern[index % pattern.size()]))
 			index += 1
 			if not player.playing: break
@@ -215,6 +217,56 @@ func _skips(setup: Dictionary, name: String) -> void:
 	_check(skipped.carrier.is_equal_approx(end.actors.carrier.position) and skipped.other.is_equal_approx(end.actors.other.position), "A skipped %s ends where it plays to" % name)
 	_done(setup, player)
 
+## A hold stops the scene's clock for a one-button prompt: a tap plays on, a
+## window that runs out plays the miss steps and goes back to the hold, the
+## pip that is not asked acts by itself, and a skip ends at the stop.
+func _hold(setup: Dictionary) -> void:
+	var data := {"cast": {"fallback": "p0"}, "props": {"ring": {"shape": "ring", "size": [0.3], "alpha": 0.0}, "seat": {"shape": "outline", "style": "pipsport"}},
+		"steps": [{"do": "move", "who": "carrier", "to": [1, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}, {"do": "mark", "id": "ready"}, {"do": "hold", "id": "jump", "window": 2.0, "miss": "miss"},
+			{"do": "move", "who": "carrier", "to": [2, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}, {"do": "stop"},
+			{"do": "mark", "id": "miss"}, {"do": "restore", "id": "ready"}, {"do": "move", "who": "carrier", "to": [1, 0, 1], "time": 0.5}, {"do": "wait", "time": 0.5}, {"do": "restore", "id": "ready"}, {"do": "loop", "to": "ready"}]}
+	_check(EndingScene.check(data).is_empty(), "a scene with a hold checks: %s" % EndingScene.check(data))
+	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "hold", "id": "a", "window": 1.0, "miss": "gone"}]}).is_empty(), "a hold names a miss mark that exists")
+	var player := _prompted(setup, data, true)
+	player.advance(1.05)
+	_check(player.holding() and is_equal_approx(player.t, 1.0), "the clock stops at the hold")
+	player.advance(1.0)
+	_check(player.holding() and is_equal_approx(player.t, 1.0) and player._jump.visible, "it waits there with the pill up")
+	player.advance(1.1)
+	_check(not player.holding() and player.playing and not player._jump.visible and is_equal_approx(player.t, 2.0), "a window that runs out plays the miss, the pill gone")
+	var back := 0
+	while player.playing and not player.holding() and back < 40:
+		player.advance(0.1)
+		back += 1
+	_check(player.holding() and is_equal_approx(player.t, 1.0), "the miss goes back to the hold")
+	player.advance(0.3)
+	_check(player._waited < 0.4 and player._jump.visible, "the window is full again")
+	_check(player.answer() and not player.holding(), "a tap answers the hold")
+	player.advance(0.5)
+	_check(player.t > 1.0 and player.t < 2.0 and player.playing, "play goes on from the hold")
+	player.advance(1.0)
+	_check(not player.playing, "it ends at the stop, not at the miss steps")
+	player.free()
+	setup.world.present(setup.sim.snapshot(), true)
+	player = _prompted(setup, data, false)
+	player.advance(1.05)
+	_check(player.holding() and not player._jump.visible, "a pip that is not asked has no pill")
+	for step in range(30): player.advance(0.1)
+	_check(player.t > 1.0 and not player.holding(), "and acts by itself")
+	player.free()
+	setup.world.present(setup.sim.snapshot(), true)
+
+## A player with its screen layer (and so its Jump pill); `asked` is prompt_for_me.
+func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:
+	var overlay := Control.new()
+	root.add_child(overlay)
+	var player: Node = EndingPlayer.new()
+	player.prompt_for_me = asked
+	root.add_child(player)
+	player.set_process(false)
+	_check(player.start(setup.world, data, setup.sim.snapshot(), overlay), "the prompted scene starts")
+	return player
+
 ## The world's own frame, camera, pan and zoom come back; the props go.
 func _handover(setup: Dictionary) -> void:
 	var world: Node3D = setup.world
@@ -255,7 +307,9 @@ func _flow(setup: Dictionary) -> void:
 	await process_frame
 	_check(not flow.play_once(func() -> void: calls.append("card")) and calls == ["card"], "A card drawn again does not start the ending by itself again")
 	_check(flow.play(func() -> void: calls.append("card")), "The ending plays again from the card")
-	while flow.playing(): flow._player.advance(0.25)
+	while flow.playing():
+		if flow._player.holding(): flow._player.answer()
+		flow._player.advance(0.25)
 	_check(calls == ["card", "card"] and flow.seen.seen("the-falls"), "Watched to the end, it is seen")
 	await process_frame
 	_check(flow.play(func() -> void: pass) and flow._player.skippable, "A seen ending can be skipped")

@@ -60,6 +60,24 @@ extends RefCounted
 ## Times are seconds. "ease" is "inout" (default), "in", "out", "linear",
 ## "back" (runs a little past and settles: a landing, a pop into place) or
 ## "bounce" (drops and bounces to rest: something let fall).
+## More prop shapes: "ring" (size [radius]) is a goal's flat cream ring that
+## glows lit by its alpha (a spot a pip stands on); "outline" (a "style") is
+## that carried item's dotted outline lying flat (the pedestal's, for a spot
+## that wants the item set there); "rope" ({"from": a point, "to": a prop id,
+## "length": metres}) is a rope from the point to the prop, hanging slack while
+## the prop is nearer than its length and drawn straight once it is not.
+## Scenes that wait for the player (a one-button prompt, as the Falls' Jump)
+## use marks, which are only names for moments:
+##   mark:    {"id"} names the moment the cursor is at.
+##   restore: {"id"} puts every pip, prop, the camera and the wash back as they
+##            were at that mark, at once (a branch that begins where another did).
+##   hold:    {"id", "window", "miss"}: the player stops here, the scene's clock
+##            held, a one-button prompt up for `window` seconds. A tap plays on
+##            from here; a window that runs out jumps to the mark named by
+##            "miss", whose steps end in a `loop`.
+##   stop:    the play ends here (the steps after it are branches played only
+##            when jumped to), so a scene's end is its stop, not its last step.
+##   loop:    {"to": a mark} when the clock reaches it, it goes back to that mark.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
@@ -72,9 +90,9 @@ const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope"]
 const EASES := Motion.EASES
-const STEPS := ["wait", "move", "face", "pose", "camera", "sound", "prop", "caption", "bars", "tint", "shake"]
+const STEPS := ["wait", "move", "face", "pose", "camera", "sound", "prop", "caption", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "loop"]
 ## A prop riding on a pip sits this high over the pip's feet (its carried seed's height).
 const FOLLOW_LIFT := 1.06
 ## A framed camera's margin round what it frames when the step names none, and
@@ -99,14 +117,26 @@ static func check(data: Dictionary) -> String:
 		if prop.shape == "model":
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
-		if prop.shape == "item":
-			if str(prop.get("style", "")).is_empty(): return "item prop %s needs a style" % id
+		if prop.shape in ["item", "outline"]:
+			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
+		elif prop.shape == "rope":
+			if not _point(prop.get("from")) is Vector3 or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
+		elif prop.shape == "ring":
+			if not prop.get("size") is Array or (prop.size as Array).is_empty(): return "ring prop %s needs a size" % id
 		elif not prop.get("size") is Array or (prop.size as Array).size() != (3 if prop.shape == "box" else 2): return "prop %s has the wrong size" % id
 	var steps: Variant = data.get("steps", [])
 	if not steps is Array or (steps as Array).is_empty(): return "a scene needs steps"
 	for index in range((steps as Array).size()):
 		var problem := _check_step(steps[index], props)
 		if not problem.is_empty(): return "step %d: %s" % [index, problem]
+	var marks := {}
+	for step: Variant in steps:
+		if step is Dictionary and str(step.get("do", "")) == "mark": marks[str(step.get("id", ""))] = true
+	for step: Variant in steps:
+		if not step is Dictionary: continue
+		var kind := str(step.get("do", ""))
+		if kind in ["restore", "loop"] and not marks.has(str(step.get("id", step.get("to", "")))): return "%s names a mark that is not there" % kind
+		if kind == "hold" and not marks.has(str(step.get("miss", ""))): return "a hold needs a miss mark"
 	var compiled := compile(data, {"carrier": Vector3.ZERO, "other": Vector3.RIGHT, "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 10.0})
 	if float(compiled.duration) <= 0.0 or float(compiled.duration) > LONGEST: return "a scene lasts between 0 and %d seconds" % int(LONGEST)
 	return ""
@@ -142,6 +172,12 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if not props.has(str(step.get("id", ""))): return "unknown prop %s" % step.get("id", "")
 			if step.has("to") and not _point(step.to) is Vector3: return "a prop's to is a point"
 			if step.has("follow") and str(step.follow) not in ROLES + [""]: return "unknown follow %s" % step.follow
+		"mark", "restore":
+			if str(step.get("id", "")).is_empty(): return "%s needs an id" % step.do
+		"hold":
+			if str(step.get("id", "")).is_empty() or float(step.get("window", 0.0)) <= 0.0: return "a hold needs an id and a window"
+		"loop":
+			if str(step.get("to", "")).is_empty(): return "a loop needs a mark to go to"
 		"caption":
 			if str(step.get("text", "")).is_empty() or float(step.get("for", 0.0)) <= 0.0: return "a caption needs text and for"
 		"bars":
@@ -186,7 +222,8 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		var spec: Dictionary = data.props[id]
 		props[id] = {"start": origin + _point(spec.get("at", [0, 0, 0])), "moves": [], "start_alpha": float(spec.get("alpha", 1.0)), "alphas": [],
 			"shows": [[-1.0, bool(spec.get("shown", true))]], "spins": []}
-	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0}
+	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
+		"marks": {}, "holds": [], "loops": [], "stop": -1.0}
 	var cursor := 0.0
 	var ends := 0.0
 	for step: Dictionary in data.get("steps", []):
@@ -253,13 +290,48 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					_append(prop.moves, {"at": cursor, "time": 0.0, "ease": "linear", "arc": 0.0, "to": Vector3.ZERO, "follow": rider}, prop_position(compiled, str(step.id), cursor))
 				if step.has("to"):
 					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "to": origin + _point(step.to)}, prop_position(compiled, str(step.id), cursor))
+			"mark":
+				compiled.marks[str(step.id)] = cursor
+			"restore":
+				_restore(compiled, float(compiled.marks[str(step.id)]), cursor)
+			"hold":
+				compiled.holds.append({"at": cursor, "id": str(step.id), "window": float(step.window), "miss": str(step.miss)})
+			"stop":
+				compiled.stop = cursor
+			"loop":
+				compiled.loops.append({"at": cursor, "to": str(step.to)})
 			"caption":
 				compiled.captions.append({"at": cursor, "until": cursor + float(step.get("for", 1.0)), "text": str(step.text)})
 				ends = maxf(ends, cursor + float(step.get("for", 1.0)))
 		ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
+	for hold: Dictionary in compiled.holds: hold.miss_at = float(compiled.marks.get(hold.miss, 0.0))
+	for loop: Dictionary in compiled.loops: loop.to_at = float(compiled.marks.get(loop.to, 0.0))
 	compiled.events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	return compiled
+
+## Puts everything back as it stood at `at`, now, in no time (a restore step).
+static func _restore(compiled: Dictionary, at: float, now: float) -> void:
+	for role: String in ROLES:
+		var actor: Dictionary = compiled.actors[role]
+		_append(actor.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": position_of(compiled, role, at), "carried": true}, position_of(compiled, role, now))
+	var camera: Dictionary = compiled.camera
+	_append(camera.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": camera_center(compiled, at)}, camera_center(compiled, now))
+	_append(camera.sizes, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(camera.sizes, camera.start_size, at)}, _track(camera.sizes, camera.start_size, now))
+	_append(camera.orbits, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(camera.orbits, 0.0, at)}, _track(camera.orbits, 0.0, now))
+	var screen: Dictionary = compiled.screen
+	_append(screen.bars, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(screen.bars, 0.0, at)}, _track(screen.bars, 0.0, now))
+	_append(screen.tints, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(screen.tints, 0.0, at)}, _track(screen.tints, 0.0, now))
+	var wash: Variant = _latest(screen.tint_colors, at)
+	if wash != null: screen.tint_colors.append({"at": now, "color": wash.color})
+	for id: String in compiled.props:
+		var prop: Dictionary = compiled.props[id]
+		var shown := false
+		for change: Array in prop.shows:
+			if float(change[0]) <= at: shown = bool(change[1])
+		prop.shows.append([now, shown])
+		_append(prop.alphas, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.alphas, prop.start_alpha, at))}, _track(prop.alphas, prop.start_alpha, now))
+		_append(prop.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": prop_position(compiled, id, at)}, prop_position(compiled, id, now))
 
 static func _append(segments: Array, segment: Dictionary, from: Variant) -> void:
 	segment.from = from

@@ -12,6 +12,14 @@ extends Node
 ## under the scene is pressed. finished(watched) comes once: true when the
 ## scene reached its end (played or skipped), false when stop() cut it short.
 ## The caller presents its snapshot again afterwards.
+##
+## A scene may stop for the player (EndingScene "hold": the Falls' Jump): the
+## scene's clock stands still, a one-button pill sits in Finish's spot with a
+## ring draining over its window, a tap plays on and a window that runs out
+## plays the scene's own miss and goes back to the hold. Nothing of it is
+## recorded or sent: it is only this screen's play. When the local player does
+## not steer the pip it asks of (`prompt_for_me` false) there is no pill and
+## the pip simply does it, a moment after the hold begins.
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -21,6 +29,10 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const Actions = preload("res://presentation/action_buttons.gd")
+const Motion = preload("res://presentation/kit/motion.gd")
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
+const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 
 ## Every ending starts by fading the world's own fog to clear over this long
 ## (seconds on the scene's clock, so a replay and "Watch the ending" match).
@@ -29,6 +41,9 @@ const FOG_FADE := 1.2
 signal finished(watched: bool)
 
 var skippable := false
+## False when another player steers the pip a hold asks of: no prompt, and it acts by itself.
+var prompt_for_me := true
+var left_handed := false
 var reduced_motion := false
 ## A soundscape (services/soundscape.gd) for the scene's fixed cues, or null.
 var soundscape: Node
@@ -52,6 +67,23 @@ var _tint: ColorRect
 const BAR_SHARE := 0.1
 const BAR_COLOR := Color(0.03, 0.04, 0.05)
 var _held: Dictionary = {}
+## The scene's prop specs (EndingScene "props").
+var compiled_specs: Dictionary = {}
+## The hold the scene is stopped at ({} when playing), how long it has waited,
+## and the holds already answered (forgotten again when a loop goes back past them).
+var _hold: Dictionary = {}
+var _waited := 0.0
+var _released: Dictionary = {}
+var _jump: Button
+var _ring: Control
+## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
+const PROMPT_IN := 0.25
+const AUTO_ACT := 1.6
+## Rope props by id: their mesh nodes, and the tube they are drawn as.
+var _ropes: Dictionary = {}
+const ROPE_RADIUS := 0.018
+const ROPE_COLOR := Color("d1b98c")
+const ROPE_STEPS := 14
 var _faces: Dictionary = {}
 ## The role badges ("You", "Waiting") hidden while the scene plays.
 var _badges: Array[Node3D] = []
@@ -104,6 +136,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	var view := world.get_viewport().get_visible_rect().size
 	if view.y > 0.0: at.aspect = view.x / view.y
 	compiled = EndingScene.compile(data, at)
+	compiled["origin_point"] = at.origin
 	_build_props(data.get("props", {}))
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
@@ -112,8 +145,22 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	_apply(EndingScene.state(compiled, 0.0), 0.0, true)
 	return true
 
+## Where the play ends: the scene's stop, else the end of its steps.
 func duration() -> float:
-	return float(compiled.get("duration", 0.0))
+	var stop := float(compiled.get("stop", -1.0))
+	return stop if stop >= 0.0 else float(compiled.get("duration", 0.0))
+
+func holding() -> bool:
+	return not _hold.is_empty()
+
+## Answers the hold that is waiting, as a tap on its pill does (and the pip that
+## is not asked does by itself). True when one was waiting.
+func answer() -> bool:
+	if _hold.is_empty(): return false
+	_released[_hold.id] = true
+	_hold = {}
+	_show_prompt(false)
+	return true
 
 ## A frame moves the scene on by at most this (seconds), so a hitch or the app
 ## coming back never jumps a must-watch scene to its end unseen.
@@ -125,15 +172,62 @@ func _process(delta: float) -> void:
 ## Moves the scene on by `delta` seconds (the frame's, or a test's).
 func advance(delta: float) -> void:
 	if not playing or delta <= 0.0: return
+	if not _hold.is_empty():
+		_wait(delta)
+		return
 	var before := t
-	t = minf(t + delta, duration())
+	var reach := minf(t + delta, float(compiled.duration))
+	var stop := float(compiled.get("stop", -1.0))
+	var next := {"at": INF}
+	if stop >= 0.0 and before < stop and stop <= reach: next = {"kind": "stop", "at": stop}
+	for loop: Dictionary in compiled.get("loops", []):
+		if loop.at > before and loop.at <= reach and loop.at < float(next.at): next = {"kind": "loop", "at": loop.at, "to": loop.to_at}
+	for hold: Dictionary in compiled.get("holds", []):
+		if not _released.has(hold.id) and hold.at >= before - 0.0001 and hold.at <= reach and hold.at < float(next.at): next = {"kind": "hold", "at": hold.at, "hold": hold}
+	if next.at == INF:
+		t = reach
+		_fire(before, t)
+		_apply(EndingScene.state(compiled, t), delta, false)
+		# With a stop, the scene ends there (the steps after it are branches that loop back).
+		if stop < 0.0 and t >= float(compiled.duration): _end(true)
+		return
+	t = float(next.at)
 	_fire(before, t)
+	match str(next.kind):
+		"stop":
+			_apply(EndingScene.state(compiled, t), delta, false)
+			_end(true)
+		"loop":
+			t = float(next.to)
+			for hold: Dictionary in compiled.holds:
+				if hold.at >= t - 0.0001: _released.erase(hold.id)
+			_apply(EndingScene.state(compiled, t), delta, false)
+		"hold":
+			_hold = next.hold
+			_waited = 0.0
+			_show_prompt(prompt_for_me)
+			_apply(EndingScene.state(compiled, t), delta, false)
+
+## The clock stands still; the pips keep their own idle. A tap answers, the
+## window running out is a miss: the scene goes to its miss steps.
+func _wait(delta: float) -> void:
+	_waited += delta
+	if not prompt_for_me and _waited >= AUTO_ACT:
+		answer()
+		return
+	if prompt_for_me and _waited >= float(_hold.window):
+		var hold := _hold
+		answer()
+		t = float(hold.miss_at)
+		_fire(t - 0.001, t)
 	_apply(EndingScene.state(compiled, t), delta, false)
-	if t >= duration(): _end(true)
+	_draw_prompt()
 
 ## Jumps to the end when the scene may be skipped. True when it did.
 func skip() -> bool:
 	if not playing or not skippable: return false
+	_hold = {}
+	_show_prompt(false)
 	t = duration()
 	_apply(EndingScene.state(compiled, t), 0.0, true)
 	_end(true)
@@ -204,9 +298,22 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 	for id: String in _props:
 		var prop: Dictionary = now.props[id]
 		var node: Node3D = _props[id]
-		node.visible = prop.shown and float(prop.alpha) > 0.0
+		var spec: Dictionary = compiled_specs.get(id, {})
+		var kind := str(spec.get("shape", ""))
+		node.visible = prop.shown and (float(prop.alpha) > 0.0 or kind in ["ring", "rope"])
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		if kind == "ring":
+			# A spot's ring is lit by its alpha, as a goal's ring is.
+			Parts.glow(node as MeshInstance3D, Parts.LIGHT, clampf(float(prop.alpha), 0.0, 1.0))
+			continue
+		if kind == "outline":
+			var material: StandardMaterial3D = node.get_meta(SocketKit.OUTLINE_MATERIAL_META)
+			material.albedo_color.a = clampf(float(prop.alpha), 0.0, 1.0)
+			continue
+		if kind == "rope":
+			_draw_rope(node as MeshInstance3D, spec, now)
+			continue
 		if _materials.has(id): (_materials[id] as StandardMaterial3D).albedo_color.a = clampf(float(prop.alpha), 0.0, 1.0)
 		for mesh: GeometryInstance3D in _item_meshes.get(id, []): mesh.transparency = 1.0 - clampf(float(prop.alpha), 0.0, 1.0)
 	var screen: Dictionary = now.get("screen", {})
@@ -224,6 +331,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		_caption.visible = not _caption.text.is_empty()
 
 func _build_props(specs: Dictionary) -> void:
+	compiled_specs = specs
 	_root = Node3D.new()
 	_root.name = "EndingScene"
 	# Named and marked, so nothing of it is ever folded into the scenery.
@@ -236,6 +344,31 @@ func _build_props(specs: Dictionary) -> void:
 			continue
 		if str(spec.shape) == "model":
 			_props[id] = _model_prop(id, spec)
+			continue
+		if str(spec.shape) == "ring":
+			var ring := Parts.ring(float((spec.size as Array)[0]), Parts.CREAM, Vector3.ZERO, _root)
+			ring.name = id
+			ring.set_meta("ending_prop", id)
+			ring.set_meta("yaw", 0.0)
+			_props[id] = ring
+			continue
+		if str(spec.shape) == "outline":
+			var outline := SocketKit.outline(_root, str(spec.style), float(spec.get("lift", 0.0)))
+			outline.name = id
+			outline.set_meta("ending_prop", id)
+			outline.set_meta("yaw", deg_to_rad(float((spec.get("rot", [0, 0, 0]) as Array)[1])))
+			_props[id] = outline
+			continue
+		if str(spec.shape) == "rope":
+			var rope := MeshInstance3D.new()
+			rope.name = id
+			rope.set_meta("ending_prop", id)
+			rope.set_meta("yaw", 0.0)
+			rope.material_override = Primitives.fresh_material(Color(str(spec.get("color", "d1b98c"))))
+			rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_root.add_child(rope)
+			_props[id] = rope
+			_ropes[id] = spec
 			continue
 		var size: Array = spec.size
 		var mesh: Mesh
@@ -298,6 +431,62 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	node.set_meta("yaw", node.rotation.y)
 	return node
 
+## A rope from its fixed end to a tie on another prop (EndingScene "rope"): a
+## little tube through points that sag while the rope is longer than the gap
+## and are straight when it is not; after the scene's mark named by "twang"
+## it hums for a moment while taut. Rebuilt every frame (a few dozen faces).
+func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void:
+	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
+	var from := _spec_point(spec.get("from", [0, 0, 0]))
+	var raft: Node3D = _props.get(str(spec.to))
+	var tie := _spec_point(spec.get("tie", [0, 0, 0]))
+	var to: Vector3 = raft.position + Basis(Vector3.UP, raft.rotation.y) * tie
+	from += origin
+	var length := float(spec.length)
+	var gap := from.distance_to(to)
+	var sag := 0.0 if gap >= length else minf(0.9, 0.5 * sqrt(length * length - gap * gap))
+	var hum := 0.0
+	var mark := str(spec.get("twang", ""))
+	if sag == 0.0 and not mark.is_empty() and compiled.marks.has(mark) and not reduced_motion:
+		var age := t - float(compiled.marks[mark])
+		if age >= 0.0 and age < 0.9: hum = 0.05 * exp(-4.0 * age) * sin(age * 38.0)
+	var points := PackedVector3Array()
+	for index in range(ROPE_STEPS + 1):
+		var u := float(index) / ROPE_STEPS
+		var line := from.lerp(to, u)
+		points.append(line + Vector3.DOWN * (sag * 4.0 * u * (1.0 - u)) + Vector3.UP * (hum * sin(PI * u)))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	for index in range(points.size()):
+		var ahead: Vector3 = points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
+		var along := ahead.normalized() if ahead.length() > 0.0001 else Vector3.RIGHT
+		var side := along.cross(Vector3.UP)
+		if side.length() < 0.01: side = along.cross(Vector3.RIGHT)
+		side = side.normalized()
+		var up := side.cross(along).normalized()
+		var ring: Array = []
+		for corner in range(4):
+			var angle := TAU * corner / 4.0
+			ring.append(points[index] + (side * cos(angle) + up * sin(angle)) * ROPE_RADIUS)
+		rings.append(ring)
+	for index in range(rings.size() - 1):
+		for corner in range(4):
+			var next := (corner + 1) % 4
+			var a: Vector3 = rings[index][corner]
+			var b: Vector3 = rings[index][next]
+			var c: Vector3 = rings[index + 1][corner]
+			var d: Vector3 = rings[index + 1][next]
+			for vertex: Vector3 in [a, c, b, b, c, d]:
+				tool.add_vertex(vertex)
+	tool.generate_normals()
+	node.mesh = tool.commit()
+	node.position = Vector3.ZERO
+	node.rotation = Vector3.ZERO
+
+static func _spec_point(value: Variant) -> Vector3:
+	return Vector3(float(value[0]), float(value[1]), float(value[2]))
+
 func _fades(id: String, spec: Dictionary) -> bool:
 	if float(spec.get("alpha", 1.0)) < 1.0: return true
 	return not compiled.props[id].alphas.is_empty()
@@ -344,6 +533,48 @@ func _build_layer(overlay: Control) -> void:
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption.visible = false
 	_layer.add_child(_caption)
+	_build_prompt(_layer)
+
+## The Jump pill: Finish's own spot, size and look (action_buttons.gd "jump",
+## chapter_controls.gd), its ring draining over the hold's window.
+func _build_prompt(overlay_layer: Control) -> void:
+	_jump = Actions.create("jump", answer)
+	_jump.name = "Jump"
+	_jump.visible = false
+	_jump.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT if left_handed else Control.PRESET_BOTTOM_RIGHT)
+	_jump.size = Vector2(210, 54)
+	_jump.position = Vector2(28, -100) if left_handed else Vector2(-240, -100)
+	_jump.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay_layer.add_child(_jump)
+	_ring = Control.new()
+	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring.size = Vector2(40, 40)
+	_ring.draw.connect(_paint_ring)
+	_jump.add_child(_ring)
+
+func _show_prompt(shown: bool) -> void:
+	if is_instance_valid(_jump): _jump.visible = shown
+	if shown: _draw_prompt()
+
+## Slides the pill in from the screen's edge, then drains its ring.
+func _draw_prompt() -> void:
+	if not is_instance_valid(_jump) or _hold.is_empty(): return
+	var slide := 1.0 - Motion.ease("back", clampf(_waited / PROMPT_IN, 0.0, 1.0))
+	var home := 28.0 if left_handed else -240.0
+	_jump.position.x = home + slide * (-260.0 if left_handed else 260.0)
+	var font := _jump.get_theme_font("font")
+	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _jump.get_theme_font_size("font_size")).x
+	var icon := 22.0
+	var group := icon + float(Actions.ICON_GAP) + label
+	_ring.position = Vector2((_jump.size.x - group) * 0.5 + icon * 0.5 - _ring.size.x * 0.5, (_jump.size.y - _ring.size.y) * 0.5)
+	_ring.queue_redraw()
+
+func _paint_ring() -> void:
+	var window := float(_hold.get("window", 1.0)) if not _hold.is_empty() else 1.0
+	var left := clampf(1.0 - _waited / window, 0.0, 1.0)
+	var middle := _ring.size * 0.5
+	_ring.draw_arc(middle, 17.0, 0.0, TAU, 40, Color(1, 1, 1, 0.22), 3.0, true)
+	if left > 0.0: _ring.draw_arc(middle, 17.0, -PI * 0.5, -PI * 0.5 + TAU * left, 40, ControlTheme.CREAM, 3.5, true)
 
 func _tapped(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: skip()
@@ -379,6 +610,9 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()
+	_ropes.clear()
+	_hold = {}
+	_released.clear()
 	_materials.clear()
 	_held.clear()
 	_faces.clear()
