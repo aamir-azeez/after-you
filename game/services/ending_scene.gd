@@ -50,7 +50,9 @@ extends RefCounted
 ##              them all on the screen it plays on, narrow or wide (a role is
 ##              its pip, feet to leaf, where it stands when the step begins)
 ##     shake:   {"amount": 1 is a big change's shake (kit/big_change.gd), "for":
-##              seconds, at most its max_seconds}: a short sway of the view for
+##              seconds, at most its max_seconds, "hold": 0 to under 1, the share of the
+##              time it stays at full strength before fading (a rumble that keeps
+##              building beat on beat)}: a short sway of the view for
 ##              a splash or a slam. The Haptics and Reduce motion settings turn
 ##              it off, as they do a big change's
 ##     bars:    {"show": true or false, "time", "ease"}: letterbox bars slide in
@@ -338,7 +340,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				_append(camera.sizes, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": size}, _track(camera.sizes, camera.start_size, cursor))
 			"shake":
 				var length := minf(float(step["for"]), float(BigChange.SHAKE.max_seconds))
-				camera.shakes.append({"at": cursor, "for": length, "amount": float(step.get("amount", 1.0))})
+				camera.shakes.append({"at": cursor, "for": length, "amount": float(step.get("amount", 1.0)), "hold": clampf(float(step.get("hold", 0.0)), 0.0, 0.95)})
 				ends = maxf(ends, cursor + length)
 			"bars":
 				_append(screen.bars, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": 1.0 if bool(step.show) else 0.0}, _track(screen.bars, 0.0, cursor))
@@ -488,7 +490,7 @@ static func view_axes(orbit: float, from: Vector3 = ViewFit.CAMERA_FROM) -> Basi
 static func shake_at(compiled: Dictionary, t: float) -> Vector2:
 	var found: Variant = _latest(compiled.camera.get("shakes", []), t)
 	if found == null: return Vector2.ZERO
-	return BigChange.offset(t - float(found.at), float(found["for"])) * float(found.amount)
+	return BigChange.offset(t - float(found.at), float(found["for"]), float(found.get("hold", 0.0))) * float(found.amount)
 
 ## Where prop `id` is at `t`: its own place, and a rider keeps its offset from the prop it rides on.
 static func prop_position(compiled: Dictionary, id: String, t: float) -> Vector3:

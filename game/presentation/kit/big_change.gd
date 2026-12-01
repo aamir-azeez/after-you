@@ -50,8 +50,9 @@ static func is_big(kind: String, chapter_key: String = "") -> bool:
 
 ## The shake's offset in the camera's plane (x across, y up), as shares of
 ## the view's height, `age` seconds into a shake `seconds` long. Zero outside it.
-static func offset(age: float, seconds: float) -> Vector2:
+## `hold` (0 to under 1) is the share of the time it stays at full strength before fading (0 fades all the way, as a big change's does).
+static func offset(age: float, seconds: float, hold: float = 0.0) -> Vector2:
 	if seconds <= 0.0 or age < 0.0 or age >= seconds: return Vector2.ZERO
-	var envelope := smoothstep(0.0, float(SHAKE.ease_in), age) * (1.0 - age / seconds)
+	var envelope := smoothstep(0.0, float(SHAKE.ease_in), age) * (1.0 - clampf((age / seconds - hold) / (1.0 - hold), 0.0, 1.0))
 	var phase := age * float(SHAKE.hz) * TAU
 	return Vector2(sin(phase * 1.37 + 1.1) * 0.4, sin(phase)) * float(SHAKE.size) * envelope
