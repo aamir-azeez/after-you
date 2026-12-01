@@ -108,8 +108,10 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "pose", "who": "carrier", "hop": 0.5},
 		{"do": "pose", "who": "other", "hop": 0.5},
-		{"do": "wait", "time": 0.6},
-		# The camera swings out to the landing: a rocket stands there, hidden in fog. The fog lifts off it.
+		# The camera follows the marsh's glowing pipe (the dressing's south hint runs, S11 and S12) east past the office to
+		# where it dives into the fog, then swings out to the landing: a rocket stands there, hidden in fog. The fog lifts off it.
+		{"do": "camera", "at": [5.6, -1.2, 1.6], "size": 4.6, "time": 1.4},
+		{"do": "wait", "time": 1.4},
 		{"do": "camera", "frame": [[RX, 6.8, -5.2], [RX, -0.6, -5.2], [RX - 3.4, -0.6, -1.8], [RX + 3.4, -0.6, -8.6]], "margin": 0.8, "time": 1.6},
 		{"do": "wait", "time": 0.7},
 		{"do": "prop", "id": "pad", "show": true},
