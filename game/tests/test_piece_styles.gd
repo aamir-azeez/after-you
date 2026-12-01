@@ -337,7 +337,7 @@ func _check_taut(holder: Node3D) -> void:
 		piece.unbake()
 		var tilt: float = absf(end.basis.get_euler().z if across_x else end.basis.get_euler().x)
 		_check(deck.visible and absf(middle.position.y - (-0.05 - piece.slack() * 0.984375)) < 0.01 and end.position.y > middle.position.y + 0.2 and tilt > 0.2 and absf(middle.basis.get_euler().length()) < 0.3, "Shut %s: the deck hangs slack, its middle under the banks (%.2f m) and its end planks higher and tilted to the curve" % [where, middle.position.y])
-		_check(not rail.visible and lengths.size() == TautBridge.BENDS and lengths.all(func(length: Node3D) -> bool: return length.visible) and lowest.call() < 0.5 - piece.slack() * 0.8, "Shut %s: its rail bends along the curve in short lengths" % where)
+		_check(not rail.visible and lengths.size() == clampi(ceili(2.0 / TautBridge.BEND), 2, TautBridge.BENDS) and lengths.all(func(length: Node3D) -> bool: return length.visible) and lowest.call() < 0.5 - piece.slack() * 0.8, "Shut %s: its rail bends along the curve in short lengths" % where)
 		piece.set_open(true)
 		var frames := 0
 		var halfway := false

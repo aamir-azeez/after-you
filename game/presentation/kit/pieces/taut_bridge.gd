@@ -39,7 +39,7 @@ const BOUNCE := 0.04
 ## bends along the curve in lengths of about BEND m, at most BENDS of them.
 const LONG := 0.5
 const BEND := 0.2
-const BENDS := 8
+const BENDS := 24
 ## A bent length of an edge trim (BEND_TRIM to BEND_LINE across; a rope is already slimmer) is drawn
 ## BEND_THIN as wide, about its middle: sagged, it hangs through whatever stands under the
 ## deck, and a full width face would lie flat with that frame's faces.
