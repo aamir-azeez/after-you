@@ -1050,11 +1050,13 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 		_toast("Replay could not be opened. Please try again.")
 		return
 	RelayPreview.request_staged_build(scene)
+	RelayPreview.request_letter_unlocks(_chapter_unlocks)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
 	_hand_over_tester_check(scene)
 	if opening.change_scene(scene) != OK:
 		RelayPreview.request_staged_build("")
+		RelayPreview.request_letter_unlocks(Callable())
 		HardMode.drop()
 		ChapterAccess.drop_hand_over()
 		opening.cancel()
@@ -1889,6 +1891,7 @@ func _enter_online_relay() -> void:
 	relay_child = RelayPreview.new()
 	relay_child.chapter_key = relay_session.chapter_key()
 	relay_child.online_session = relay_session
+	relay_child.letter_unlocks = _chapter_unlocks
 	# The room's world builds over frames behind its loading card, not in this frame.
 	relay_child.staged_room_open = true
 	relay_child.photo_native = photo_native

@@ -146,8 +146,15 @@ static func reason(key: String, state: Dictionary, note: bool = false) -> String
 ## sentence for a tap. True when it locked it.
 ## A chapter reached but locked by its Fruit price is locked the same way, its
 ## note the price while the server sells levels.
+## The one check for reading a chapter's letter (About this chapter): the same
+## open() every way to play asks. Every letter surface asks it; a locked
+## chapter's letter is shown greyed and cannot be opened.
+static func letter_open(key: String, state: Dictionary) -> bool:
+	return open(key, state)
+
 static func lock_entry(item: Dictionary, state: Dictionary) -> bool:
 	var key := str(item.get("key", ""))
+	item.letter_readable = letter_open(key, state)
 	if reached(key, state) and not fruit_locked(key, state): return false
 	item.locked = true
 	item.note = reason(key, state, true)

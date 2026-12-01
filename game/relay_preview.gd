@@ -9,6 +9,7 @@ signal closed
 signal new_room_requested(chapter: String)
 
 const Registry = preload("res://services/chapter_registry.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const ForgivingCatches = preload("res://services/forgiving_catches.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
@@ -90,6 +91,9 @@ var chapter: Dictionary = {}
 var _simulation: Script
 var journey: RefCounted = Journey.new()
 var online_session: RefCounted
+## The player's chapter unlock state, read on demand (Main._chapter_unlocks): the
+## letter is readable only where ChapterUnlocks.letter_open says so.
+var letter_unlocks := Callable()
 var friend_presence: Node
 ## The phone's live socket (services/live_connection.gd), or null. A hint for
 ## this room asks the poll for one read now, and while the socket is healthy
@@ -295,6 +299,7 @@ var _leave_after_load := false
 ## build however fast the machine is; 0 leaves the slice to the world.
 static var staged_build_usec := 0
 static var _staged_request := ""
+static var _letter_unlocks := Callable()
 ## Main's online room open (main.gd _enter_online_relay) sets this before
 ## adding the room screen: its world builds the same staged way, straight to
 ## the room's stage, behind this screen's own loading card. It built in the
@@ -307,6 +312,10 @@ var _leave_after_build := false
 ## Main asks for one staged build of the scene it is about to open.
 static func request_staged_build(scene: String) -> void:
 	_staged_request = scene
+
+## Main hands the next solo lobby its unlock state (letter_unlocks), as it hands the staged build.
+static func request_letter_unlocks(source: Callable) -> void:
+	_letter_unlocks = source
 
 ## True while the world is still being built (the chapter card waits for it).
 func building() -> bool:
@@ -332,6 +341,9 @@ func _ready() -> void:
 		journey = online_session.coordinator
 		chapter_key = journey.chapter_key()
 	chapter = Registry.descriptor(chapter_key)
+	if online_session == null:
+		letter_unlocks = _letter_unlocks
+		_letter_unlocks = Callable()
 	if chapter.is_empty():
 		_build_ui()
 		_show_error(PlayerCopy.RELAY_PREVIEW_7D6EECC5B2C3)
@@ -783,7 +795,7 @@ func _show_ready() -> void:
 		if online_session != null: _add_friend_strip(panel, joined)
 		_add_news(RoomPageBuilder.group(panel, 4), news)
 		_add_room_panel_actions(panel, facts)
-		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter)
+		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
 		if envelope != null: _room_ready_panel.add_letter(envelope)
 	else:
 		var card := _plain_card(title,body)
@@ -794,7 +806,7 @@ func _show_ready() -> void:
 		if invited: _add_friend_status(card, joined)
 		_add_room_actions(card, "ready_card", "invite", facts)
 		_add_room_actions(card, "ready_card", "turn", facts)
-		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter)
+		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
 		if envelope != null: card.add_child(envelope)
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
@@ -1352,10 +1364,16 @@ func _viewer_saved_turn(room: Dictionary) -> bool:
 	return not room.is_empty() and str(room.get("active_role", "")) == "b" and _viewer_is_first(room)
 
 
+## Whether this player may read the chapter's letter (ChapterUnlocks.letter_open).
+## Without an unlock state the letter stays shut.
+func _letter_readable() -> bool:
+	return letter_unlocks.is_valid() and ChapterUnlocks.letter_open(chapter_key, letter_unlocks.call())
+
+
 ## The envelope on the level page: the chapter's letter over the dimmed world,
 ## whose Back returns to the level page (ChapterControls.show_letter).
 func _show_chapter_letter() -> void:
-	if mode != "ready": return
+	if mode != "ready" or not _letter_readable(): return
 	_leave_room_page()
 	mode = "room_details"
 	controls.show_letter(str(chapter.title), chapter_key, _show_ready, _letter_names())

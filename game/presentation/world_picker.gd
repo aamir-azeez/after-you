@@ -754,7 +754,7 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", 12)
 	line.add_child(caption)
-	if not Registry.letter(str(item.key)).is_empty(): line.add_child(_letter_button(index))
+	if not Registry.letter(str(item.key)).is_empty(): line.add_child(_letter_button(index, bool(item.get("letter_readable", false))))
 	detail.add_child(line)
 	var go := _pill(config.button_text(), Color("c9cbb0") if locked else PAPER, UiTokens.INK, 26)
 	go.name = "WorldPlay"
@@ -772,7 +772,8 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	detail.add_child(go)
 
 ## The envelope beside the stage line: the chapter's letter, as About this chapter shows it.
-func _letter_button(index: int) -> Button:
+## A letter the player cannot read yet (ChapterUnlocks.letter_open) is greyed and faded; a tap does nothing.
+func _letter_button(index: int, readable: bool) -> Button:
 	var button := Button.new()
 	button.name = "ChapterLetterButton"
 	button.tooltip_text = "About this chapter"
@@ -786,12 +787,16 @@ func _letter_button(index: int) -> Button:
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(mark)
-	button.pressed.connect(open_letter.bind(index))
+	if readable: button.pressed.connect(open_letter.bind(index))
+	else:
+		button.disabled = true
+		ChapterArt.fade_locked(button)
 	return button
 
 ## Lays chapter `index`'s letter over the picker; its Back tag takes it away again.
 func open_letter(index: int) -> void:
 	if index < 0 or index >= entries.size() or is_instance_valid(_letter): return
+	if not bool(entries[index].get("letter_readable", false)): return
 	var key := str(entries[index].key)
 	var back_tag := Button.new()
 	back_tag.text = PlayerCopy.LEADERBOARD_BACK
