@@ -95,6 +95,7 @@ func _files() -> void:
 	for name: String in SCENES: _check(name in found, "The %s ending exists" % name)
 	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "sound", "cue": "spirit_drowned"}]}).is_empty(), "A scene plays fixed cues only, never a turn's")
 	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "pose", "who": "carrier", "face": "nope"}]}).is_empty(), "A scene's faces are the pips' own")
+	_check(EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "wait", "time": EndingScene.LONGEST * 2.0}]}).is_empty(), "A scene's length is never refused when it is played, only swept by tests/test_ending_reach.gd")
 
 ## A descriptor's "ending" names a valid scene file.
 func _descriptors() -> void:
