@@ -573,6 +573,9 @@ func _build_lever(lever: Dictionary) -> void:
 	_physical_levers[lever.id] = piece.anchor
 	mark_sound("control:%s" % lever.id, piece.anchor)
 
+## How high a link's ends sit over the floor (m).
+const LINK_LIFT := 0.03
+
 ## Notes which crossings a control's link serves, so no pulley hangs over one
 ## (_hangs_pulley). The links themselves are the stage's pipes
 ## (kit/control_links.gd); a theme with "cables": "floor" notes only a crossing

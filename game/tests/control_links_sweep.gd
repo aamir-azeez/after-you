@@ -18,7 +18,7 @@ const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 ## The reasons a pair may have no pipe.
-const ALLOWED := ["no surface joins them", ControlLinks.ROW]
+const ALLOWED := ["no surface joins them", ControlLinks.ROW, ControlLinks.TOUCH, ControlLinks.AFLOAT]
 ## A pipe's line keeps this share of its radius from every triangle.
 const CLEAR_SHARE := 0.85
 ## Along the line, a sample every this far (m).

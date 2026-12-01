@@ -38,12 +38,20 @@ const LOOKS := {
 const DEFAULT_STYLE := "pipe"
 ## Why a pair has no pipe of its own: its row of stones has one.
 const ROW := "its row of stones shares the pipe"
+## The other reasons a pair may have no pipe: the control stands at its
+## crossing (nothing to run), or on no floor (a boat or a stone in the water).
+const TOUCH := "the control and its crossing touch"
+const AFLOAT := "the control stands on no floor"
 ## The control's own footprint a pipe starts beyond (m), by what it is.
 const PORT := {"lever": 0.42, "other": 0.42, "receiver": 0.42}
 ## A pad's own radius is added to this.
 const PAD_PORT := 0.16
 ## Margin kept round everything a pipe lies beside (m), beyond its radius.
 const MARGIN := 0.1
+## Margin kept round a drawn mesh (m), beyond the pipe's radius.
+const MESH_MARGIN := 0.03
+## The nodes under the terrain that hold the water kit's walls.
+const WALL_ROOTS := ["Parapets", "SeaWalls", "WalledCrossings"]
 ## A bend's radius (m): along a surface, and the small elbow over an edge.
 const BEND := 0.2
 const ELBOW := 0.07
@@ -184,7 +192,7 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 ## floors (kit/water_bodies.gd), in terrain space.
 func _walls() -> Array:
 	var found: Array = []
-	for name: String in ["Parapets", "SeaWalls", "WalledCrossings"]:
+	for name: String in WALL_ROOTS:
 		var root: Node = _world.terrain.get_node_or_null(name)
 		if root == null: continue
 		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
@@ -217,6 +225,30 @@ func _blocks(view: Dictionary, radius: float) -> Array:
 			var entry := {"owner": "", "rect": (extent.rect as Rect2).grow(grow)}
 			if heights.has(str(spec.get("surface", ""))): entry["y"] = heights[str(spec.surface)]
 			found.append(entry)
+	found.append_array(_mesh_blocks(radius))
+	return found
+
+## The boxes of the meshes the world drew that stand over a floor (a prop, a
+## pad, a pulley, a landing), whatever drew them, by height; the water, the
+## walls (_walls), fog and this kit's own nodes are left out.
+func _mesh_blocks(radius: float) -> Array:
+	var found: Array = []
+	var skip: Array = _made.duplicate()
+	var waters: Variant = _world.get("waters")
+	if waters != null:
+		for body: Node in waters.bodies.values(): skip.append(body)
+	for name: String in WALL_ROOTS:
+		var root: Node = _world.terrain.get_node_or_null(name)
+		if root != null: skip.append(root)
+	for node: Node in _world.terrain.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null or not mesh_node.is_visible_in_tree() or str(node.name).begins_with("FogCover"): continue
+		var excluded := false
+		for holder: Node in skip:
+			if is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node)): excluded = true
+		if excluded: continue
+		var box := mesh_node.global_transform * mesh_node.get_aabb()
+		found.append({"owner": "", "rect": Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(radius + MESH_MARGIN), "low": box.position.y, "high": box.end.y})
 	return found
 
 ## Lays the pipe for control `pair` and crossing `route`, or names why not.
@@ -226,7 +258,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	var anchor: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
 	var start_layer := _floor_at(router, Vector2(anchor.x, anchor.z), anchor.y, str(pair.entity.get("surface_id", "")))
 	if start_layer < 0:
-		_skipped.append({"control": control, "gate": gate, "reason": "the control stands on no floor"})
+		_skipped.append({"control": control, "gate": gate, "reason": AFLOAT})
 		return
 	var ends: Array = []
 	for end: Vector3 in _world.call(&"_pair_gate_anchors", route):
@@ -251,7 +283,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	if str(pair.kind) == "pad": port = float(pair.entity.get("radius_cm", 30)) / 100.0 + PAD_PORT
 	var line := _smooth(_start_after(found.pts, anchor, port))
 	if line.size() < 2:
-		_skipped.append({"control": control, "gate": gate, "reason": "the control and its crossing touch"})
+		_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
 		return
 	var under := PackedByteArray()
 	for p: Vector3 in line: under.append(1 if _under_deck(router, p) else 0)

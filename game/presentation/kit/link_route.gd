@@ -12,8 +12,9 @@ extends RefCounted
 ##   floors:    [{id, y, pieces: [Rect2], bounds: Rect2}] the drawn shapes
 ##   crossings: [{rect: Rect2, y, low}] bridges and stairs (a stair: y its highest)
 ##   blocks:    [{rect: Rect2} or {centre: Vector2, radius}], each with an
-##              optional "y" (only floors within SAME_FLOOR of it) and "owner"
-##              (the control it belongs to: its own pipe starts inside it)
+##              optional "y" (only floors within SAME_FLOOR of it), "owner"
+##              (the control it belongs to: its own pipe starts inside it) and
+##              "low"/"high" (a drawn mesh: only at the pipe's own height)
 ##   water:     Callable(Vector2) -> {low (lowest level), bed} or {} (none)
 ## Blocks are already grown by the caller's own margins; this file grows only
 ## by the pipe's radius, FOOT and EDGE.
@@ -47,6 +48,11 @@ const WANDER := 8.0
 ## Water runs and ways down walls keep this far from a crossing's rectangle
 ## (a shut one hangs slack below its deck).
 const CROSS_AWAY := 0.3
+## The height a pipe takes up over a floor, and under water (m); a drawn mesh
+## whose top is under STANDS over the surface is flat ground, no obstacle.
+const DRY_SPAN := 0.15
+const WET_SPAN := 0.14
+const STANDS := 0.035
 ## The lookup grid's cell (metres).
 const BUCKET := 2.0
 
@@ -150,6 +156,12 @@ func _in_any_floor(p: Vector2, grow: float) -> bool:
 func _blocked(p: Vector2, y: float, wet: bool) -> bool:
 	for block: Dictionary in _at(_block_grid, p):
 		if block.has("y") and not wet and absf(float(block.y) - y) > SAME_FLOOR: continue
+		# A drawn mesh ("high", "low"): only where it stands in the pipe's own
+		# height (a dry pipe rests on `y`, a wet one lies just under it).
+		if block.has("high"):
+			var span_low := y - WET_SPAN if wet else y
+			var span_high := y if wet else y + DRY_SPAN
+			if float(block.high) < span_low + STANDS or float(block.low) > span_high: continue
 		if block.has("rect"):
 			if (block.rect as Rect2).has_point(p): return true
 		elif p.distance_to(block.centre) < float(block.radius): return true
@@ -169,7 +181,7 @@ func _ok(layer: int, p: Vector2) -> bool:
 		if not _in_pieces(layer, p, -EDGE): return false
 		for j in range(floors.size()):
 			if j != layer and float(floors[j].y) > y + 0.06 and (floors[j].bounds as Rect2).grow(0.1).has_point(p): return false
-		return not _blocked(p, y, false) and not _in_crossing(p, 0.1, y, false)
+		return not _blocked(p, y, false) and not _in_crossing(p, 0.1, y, false) and not _on_wall(p, y)
 	if _in_any_floor(p, FOOT): return false
 	var sea: Dictionary = water.call(p) if water.is_valid() else {}
 	if sea.is_empty(): return false
@@ -205,6 +217,14 @@ func _in_wall(p: Vector2, y: float, reach: float) -> bool:
 	for box: AABB in _at(_wall_grid, p):
 		if box.end.y < y - 3.0 or box.position.y > y + 1.0: continue
 		if Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(reach).has_point(p): return true
+	return false
+
+## Whether a wall box that stands over the floor's top is within the pipe's
+## reach of `p` (a parapet or fence on the deck).
+func _on_wall(p: Vector2, y: float) -> bool:
+	for box: AABB in _at(_wall_grid, p):
+		if box.end.y < y + STANDS or box.position.y > y + DRY_SPAN: continue
+		if Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(r + 0.03).has_point(p): return true
 	return false
 
 ## How high a wall standing at the floor's edge there rises: the height the
