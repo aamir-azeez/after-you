@@ -74,6 +74,9 @@ const SHADE_SHADER = preload("res://presentation/kit/ground_shade.gdshader")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
+## Every shadow's draw order: before every other see-through thing, a fog cover's
+## (kit/fog_cover.gd ORDER) included, since a shadow lies on the ground under them all.
+const ORDER := -2
 const NODE_NAME := "ContactShadows"
 const GROUP := &"contact_shadow"
 ## Floor tops a still thing can be baked into (ground()).
@@ -291,6 +294,7 @@ static func ground(parent: Node3D, rect: Rect2, top: float, worn: bool, pieces: 
 	overlay.set_meta(Cutaway.HIDE, true)
 	var look := ShaderMaterial.new()
 	look.shader = SHADE_SHADER
+	look.render_priority = ORDER
 	look.set_shader_parameter("dark_tint", Vector3(TINT.r, TINT.g, TINT.b))
 	overlay.material_override = look
 	node.set_meta(OVERLAY_META, overlay)
@@ -576,6 +580,7 @@ static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = SHADER
+		_material.render_priority = ORDER
 		_material.set_shader_parameter("tint", Vector3(TINT.r, TINT.g, TINT.b))
 		SessionRelease.on_exit(_release)
 	return _material
@@ -587,6 +592,7 @@ static func single_material(half: Vector2, fade: float, round: float) -> ShaderM
 	if not _singles.has(key):
 		var look := ShaderMaterial.new()
 		look.shader = SHADER
+		look.render_priority = ORDER
 		look.set_shader_parameter("tint", Vector3(TINT.r, TINT.g, TINT.b))
 		look.set_shader_parameter("from_instance", false)
 		look.set_shader_parameter("shape", key)

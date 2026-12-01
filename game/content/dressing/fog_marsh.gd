@@ -56,9 +56,7 @@ const RUN_S9 := [[0,0,3],[260,-13,4],[520,-27,3],[780,-40,1],[1040,-50,-1]]
 const RUN_S10_AT := [9600, 761]
 const RUN_S10 := [[0,0,-1],[260,-5,-2],[520,-3,-1],[670,0,-27],[780,4,-36],[930,10,-26]]
 const RUN_S11_AT := [10530, 771]
-const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3]]
-const RUN_S12_AT := [11700, 745]
-const RUN_S12 := [[0,0,3],[200,-70,0],[310,-90,-36]]
+const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3],[1370,-96,0],[1480,-116,-36]]
 
 ## The oddities' spots (cm): clear of every floor, crossing and control, and of the pipes.
 const ODDITY_1 := [600, 350]
@@ -203,5 +201,4 @@ const DATA := {
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S9_AT, "pts": RUN_S9, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S10_AT, "pts": RUN_S10, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S11_AT, "pts": RUN_S11, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
-		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S12_AT, "pts": RUN_S12, "glow": 1.0},
 	]},}

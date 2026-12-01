@@ -21,6 +21,8 @@ const LANDING_RADIUS := 325.0
 const LANDING_ROOM := 200.0
 ## The most nodes one run adds (its root, the pipe, the glow and the steam).
 const MOST_NODES := 5
+## The marsh water's surface (m; content/water/fog_marsh.gd "still").
+const WATER := -0.10
 ## How far (cm) an oddity keeps from a floor or crossing, from a control or goal, and from a pipe.
 const ODDITY_FLOOR := 120.0
 const ODDITY_CONTROL := 200.0
@@ -66,6 +68,8 @@ func _check_run(spec: Dictionary, floors: Array) -> void:
 	var at := Vector2(spec.at[0], spec.at[1])
 	var line := HoseRun.line(spec)
 	var reach := float(spec.get("radius", HoseRun.RADIUS))
+	for end: Vector3 in [line[0], line[line.size() - 1]]:
+		_check(end.y + reach / 100.0 <= WATER, "run at %s has no loose end: each goes under the water (top at %.2f m)" % [spec.at, end.y + reach / 100.0])
 	var worst := INF
 	for point: Vector3 in line:
 		if point.y * 100.0 < -reach * 0.5: continue
@@ -109,19 +113,14 @@ func _check_oddities(props: Dictionary, floors: Array, runs: Array) -> void:
 static func _as_built(spec: Dictionary) -> Dictionary:
 	return spec.merged({"glow_order": Look.preset(str(Dressing.DATA.look)).glow_order}, true)
 
-## The fog cover lies over every part of it, as over the piers: each material is solid (drawn
-## before every see-through thing) or draws before the cover (FogCover.ORDER).
+## The fog cover lies over every part of it, as over the piers (FogCover.lies_over).
 func _check_fogged(root: Node3D, what: String) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		var materials: Array[Material] = [mesh.material_override]
 		for index in range(mesh.mesh.get_surface_count() if mesh.mesh != null else 0): materials.append(mesh.get_active_material(index))
 		for material: Material in materials:
-			if material == null: continue
-			var solid := false
-			if material is BaseMaterial3D: solid = (material as BaseMaterial3D).transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]
-			elif material is ShaderMaterial: solid = not (material as ShaderMaterial).shader.code.contains("blend_")
-			_check(solid or material.render_priority < FogCover.ORDER, "%s: %s takes the fog (solid, or drawn before the cover)" % [what, node.name])
+			if material != null: _check(FogCover.lies_over(material), "%s: the fog lies over its %s" % [what, node.name])
 
 ## Every [x, z] under a key that names a spot (cm) in the definition, whatever depth.
 func _points(value: Variant, found: Array) -> void:

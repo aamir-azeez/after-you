@@ -50,7 +50,13 @@ const STAKE_BED := -0.22
 const STAKE_FOOT := 0.09
 const LIFT := 0.36
 const SAG := 0.07
-## A vent's riser: its radius (m) and the puffs each vent lets off.
+## Every end of a run goes under the water: at DIVE (m) the lift is gone and the pipe's top is under
+## the water's surface (-0.1). An end the dressing leaves higher gets one more point past it, along
+## its own way, DIVE_SLOPE metres out for each metre it drops, so no pipe ever stops in the air.
+const DIVE := -0.36
+const DIVE_SLOPE := 2.5
+## A vent's riser: its radius (m) and the puffs each vent lets off. It ends in an iron rain cap, the
+## steam escaping from under it.
 const RISER_RADIUS := 0.11
 const PUFFS := 3
 ## A pulse card's spacing and size (m), and a window halo's size.
@@ -104,7 +110,20 @@ static func line(spec: Dictionary) -> PackedVector3Array:
 	var points: Array = spec.get("pts", [])
 	var control: Array[Vector3] = []
 	for point: Array in points: control.append(Vector3(float(point[0]), float(point[2]), float(point[1])) / 100.0)
+	if control.size() >= 2: _dive(control)
 	return _riding(_curve(control))
+
+## Takes each end of `control` under the water (DIVE), past where it stops if it stops higher.
+static func _dive(control: Array[Vector3]) -> void:
+	for end: int in [control.size() - 1, 0]:
+		var at := control[end]
+		if at.y <= DIVE + 0.001: continue
+		var inward := control[1] if end == 0 else control[end - 1]
+		var away := Vector3(at.x - inward.x, 0.0, at.z - inward.z).normalized()
+		var past := at + away * maxf(0.15, (at.y - DIVE) * DIVE_SLOPE)
+		past.y = DIVE
+		if end == 0: control.push_front(past)
+		else: control.append(past)
 
 ## Builds the run under `root` (its foot at the prop's origin).
 static func build(root: Node3D, spec: Dictionary) -> void:
@@ -434,7 +453,7 @@ static func _riser(surface: SurfaceTool, stations: Array[Dictionary], u: float, 
 			radius = float(station.radius)
 			break
 	var rings: Array[Dictionary] = []
-	var stops := [[0.0, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS * LASH_GROW, "iron"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS * LASH_GROW, "iron"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS * 1.5, "wood"], [height, RISER_RADIUS * 1.35, "wood"]]
+	var stops := [[0.0, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS, "wood"], [height * 0.45, RISER_RADIUS * LASH_GROW, "iron"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS * LASH_GROW, "iron"], [height * 0.45 + LASH_WIDTH, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS, "wood"], [height - 0.1, RISER_RADIUS * 1.5, "iron"], [height - 0.04, RISER_RADIUS * 1.5, "iron"], [height - 0.04, RISER_RADIUS * 0.7, "iron"], [height + 0.04, RISER_RADIUS * 0.7, "iron"], [height + 0.04, RISER_RADIUS * 2.4, "iron"], [height + 0.13, RISER_RADIUS * 0.35, "iron"], [height + 0.14, 0.0, "iron"]]
 	for stop: Array in stops:
 		rings.append({"u": 0.0, "pos": base + Vector3(0, float(stop[0]) + radius * 0.5, 0), "along": Vector3.UP, "radius": float(stop[1]), "kind": stop[2]})
 	_tube(surface, rings, 0.0, seed + 5)

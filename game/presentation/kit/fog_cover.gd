@@ -196,6 +196,13 @@ var _last_delta := 0.0
 
 ## The cover for a look preset's "cover" {"color", "deep", "density", "edge"}
 ## over `floors` (rects in cm with height_cm) under `parent`, thinned round
+## Whether the cover lies over a material: it is solid (drawn before every see-through
+## thing) or draws before the cover.
+static func lies_over(look: Material) -> bool:
+	if look is BaseMaterial3D and (look as BaseMaterial3D).transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]: return true
+	if look is ShaderMaterial and (look as ShaderMaterial).shader != null and not (look as ShaderMaterial).shader.code.contains("blend_"): return true
+	return look.render_priority < ORDER
+
 ## `spots` [Vector3 (global m), radius (m)] and the `lanterns` {lever id: global
 ## m}; null when the look has no cover.
 static func build(look_name: String, floors: Array, spots: Array, lanterns: Dictionary, parent: Node3D) -> RefCounted:
