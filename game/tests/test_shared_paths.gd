@@ -461,7 +461,7 @@ const PIN_READERS := {
 const PIECE_OVERRIDES := {
 	"res://presentation/wishing_well_v2_world.gd": "the well floor's pad is the bucket the well's winch lowers and raises on its rope (_build_physical_pad, wishing_well_scenery.gd); every other pad comes from the kit",
 	"res://presentation/journey_world.gd": "a selector's value bubble over its lever (_build_selector)",
-	"res://presentation/tide_world.gd": "a valve's water sign (_build_selector) and every lever's on lamp (_build_lever)",
+	"res://presentation/tide_world.gd": "a valve's water sign (_build_selector)",
 	"res://presentation/long_way_home_world.gd": "the porch and garden pads' word labels and the cables to the greeting window (_build_physical_pad)",
 }
 ## The base builders the overrides extend.
@@ -1024,7 +1024,9 @@ func _piece_styles() -> void:
 		if _found("\\.get\\(\\s*\"piece_styles\"|\\[\"piece_styles\"\\]|\\.piece_styles\\b|\\bPieceStyles\\.PINS\\b", source) > 0:
 			readers[path] = true
 			_check(PIN_READERS.has(path), "%s reads piece pins itself: ask content/dressing/piece_styles.gd style(), or add it to PIN_READERS with why" % path)
-		if path not in PIECE_BASES and _found("\\bfunc\\s+_(?:build_bell|build_lever|build_selector|build_physical_pad|build_pad)\\(", source) > 0:
+		# A lever, winch or bolt shows its own state by its pose, so no world dresses one with a lamp.
+		_check(path in PIECE_BASES or _found("\\bfunc\\s+_build_lever\\(", source) == 0, "%s overrides _build_lever: a lever shows its own state, so a world adds no lamp or mark to it (pick a lever style in content/dressing/piece_styles.gd)" % path)
+		if path not in PIECE_BASES and _found("\\bfunc\\s+_(?:build_bell|build_selector|build_physical_pad|build_pad)\\(", source) > 0:
 			overrides[path] = true
 			_check(PIECE_OVERRIDES.has(path), "%s extends a piece builder: style the piece through content/dressing/piece_styles.gd, or add it to PIECE_OVERRIDES with what it adds" % path)
 	for path: String in PIECE_BUILDERS:

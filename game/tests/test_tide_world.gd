@@ -227,11 +227,11 @@ func _first_stage(level: Dictionary) -> void:
 		world.waters.set_level("harbour", float(HARBOUR_LEVELS[tide]), true)
 		_check(world._boats.all(func(boat: Node3D) -> bool: return absf(boat.position.y - (float(HARBOUR_LEVELS[tide]) - float(rowboat.draft))) <= float(rowboat.bob) + 0.0001), "Every moored boat sits its draft deep at " + tide + " water")
 	world.waters.set_level("harbour", float(HARBOUR_LEVELS.half), true)
-	# The spout and the sluice lamp follow the lever.
-	_check(not world._spout.visible and not world._lever_lamps.sluice.lamp.get_meta("lit"), "The spout is dry while the sluice is off")
+	# The spout follows the lever.
+	_check(not world._spout.visible, "The spout is dry while the sluice is off")
 	sim._mechanisms.levers["sluice"] = true
 	world.present(sim.snapshot(), true)
-	_check(world._spout.visible and world._lever_lamps.sluice.lamp.get_meta("lit") and not world._lever_lamps.line.lamp.get_meta("lit"), "The spout runs and its lamp lights only while the sluice is on")
+	_check(world._spout.visible, "The spout runs while the sluice is on")
 	# Cutaway: only the aqueduct ever fades, and only over a spirit it hides.
 	var span: Node3D = world._surface_nodes["aq-span"]
 	var quay: Node3D = world._surface_nodes["m-quay"]
