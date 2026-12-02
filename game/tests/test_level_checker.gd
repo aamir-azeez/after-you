@@ -59,8 +59,7 @@ extends SceneTree
 ##  - Props (content/dressing, kit/props.gd extents): two props standing in
 ##    each other on a stage, and two controls or pieces drawn into each other: a
 ##    lever, selector, pad, goal, item spot, throw mark or landing as wide as
-##    its look draws it, and what its world builds beside it (Tide's lever
-##    lamps), each swept up its height toward the camera
+##    its look draws it, each swept up its height toward the camera
 ##    (kit/prop_rules.gd control_bodies). Props against routes, pads, levers, goals and
 ##    starts, and the camera's view of them, are tests/test_dressing_lint.gd's.
 ##    Scenery a world builds in code is not dressing and is not covered here.
@@ -513,18 +512,13 @@ func _props(key: String) -> void:
 ## lever's knob over the housing of the lever behind it, a nest inside a
 ## landing's ticks, a crank board's windlass on a bell's frame), each as wide
 ## as its look draws it in the chapter's piece styles. Dressing props are
-## _props'; controls and the pieces a world builds beside them are never
-## dressing, so this is where they meet.
+## _props'; controls and pieces are never dressing, so this is where they meet.
 func _controls_apart(key: String) -> void:
-	var world: Script = Registry.world_script(key)
-	var extras := Callable()
-	if world != null and world.get_script_method_list().any(func(method: Dictionary) -> bool: return method.name == "control_extras"):
-		extras = func(spot: Dictionary) -> Array: return world.call("control_extras", spot)
 	var descriptor := Index.data(key)
 	var dressing := Dressing.for_key(key)
 	var styles := func(slot: String, id: String) -> String: return PieceStyles.style(slot, id, descriptor, dressing)
 	for item: Dictionary in _stages_of(key):
-		var bodies := PropRules.control_bodies(item.view, extras, styles)
+		var bodies := PropRules.control_bodies(item.view, styles)
 		for a in range(bodies.size()):
 			for b in range(a + 1, bodies.size()):
 				var one: Dictionary = bodies[a]
@@ -595,7 +589,7 @@ func _controls_rule() -> void:
 		"islands": [{"id": "f", "rect_cm": [-400, -200, 200, 200], "height_cm": 0}],
 		"item_spots": [{"id": "nest", "surface_id": "f", "position_cm": [40, 0], "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}},
 			{"id": "landing", "surface_id": "f", "position_cm": [-10, 0], "radius_cm": 20}]}
-	var bodies := PropRules.control_bodies(crowded, Callable(), styles)
+	var bodies := PropRules.control_bodies(crowded, styles)
 	var nest: Dictionary = bodies.filter(func(body: Dictionary) -> bool: return body.id == "nest")[0]
 	var landing: Dictionary = bodies.filter(func(body: Dictionary) -> bool: return body.id == "landing")[0]
 	_check(PropRules.bodies_touch(nest, landing) and not PropRules.bodies_touch(nest.merged({"radius": 0.3}, true), landing.merged({"radius": 0.2}, true)), "A nest inside a landing's ticks draws into it, though their reaches stand apart")
@@ -604,8 +598,8 @@ func _controls_rule() -> void:
 	# one piece, no ring of its own; one reaching past the pad's edge is drawn.
 	var on_pad := crowded.merged({"pressure_pads": [{"id": "pad", "surface_id": "f", "position_cm": [-290, 10], "radius_cm": 48}]}, true)
 	var past := on_pad.merged({"pressure_pads": [{"id": "pad", "surface_id": "f", "position_cm": [-280, 20], "radius_cm": 48}]}, true)
-	var marked := func(view: Dictionary) -> bool: return PropRules.control_bodies(view, Callable(), styles).any(func(body: Dictionary) -> bool: return body.at == Vector2(-3, 0))
-	_check(not marked.call(on_pad) and marked.call(past) and PropRules.control_bodies(on_pad, Callable(), styles).size() == 3, "A throw mark wholly inside a pad is drawn by the pad, one reaching past it by its own ring")
+	var marked := func(view: Dictionary) -> bool: return PropRules.control_bodies(view, styles).any(func(body: Dictionary) -> bool: return body.at == Vector2(-3, 0))
+	_check(not marked.call(on_pad) and marked.call(past) and PropRules.control_bodies(on_pad, styles).size() == 3, "A throw mark wholly inside a pad is drawn by the pad, one reaching past it by its own ring")
 
 ## The prop rule on small cases, so it can fail at all.
 func _share_rule() -> void:

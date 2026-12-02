@@ -23,11 +23,9 @@ const MOUTH_X := [-704, -512]
 const SEA_GATE_Z := 5.20
 ## The sea chamber (the water block's "chamber" body) stands in walls to here.
 const CHAMBER_WALL_TOP := 0.74
-## The status lamps' sizes (kit/props.gd lamp_post, 1.45 m at size 1): beside
-## a lever, on the chamber's inner corners, and at each harbour mouth.
-const LEVER_LAMP := 0.62
-## How far east of its lever a lever's lamp stands (metres).
-const LEVER_LAMP_SHIFT := 0.24
+## The status lamps' sizes (kit/props.gd lamp_post, 1.45 m at size 1): on the
+## chamber's inner corners and at each harbour mouth. A lever, winch or bolt
+## shows its own state, so none stands beside one.
 const CHAMBER_LAMP := 0.45
 const MOUTH_LAMP := 0.9
 const SPOUT := Color(0.80, 0.93, 0.95, 0.86)
@@ -75,7 +73,6 @@ const MOUTHS := {"half": "boom-jetty", "low": "sea-gate-out", "high": "punt-ferr
 var _wheels: Dictionary = {}
 var _gauges: Dictionary = {}
 var _mouth_lamps: Dictionary = {}
-var _lever_lamps: Dictionary = {}
 var _catwalks: Array[String] = []
 var _slack_marks: Array[MeshInstance3D] = []
 ## Catwalks that read the sea alone: id -> marks lit while that catwalk is dry.
@@ -129,7 +126,6 @@ func _forget_stage() -> void:
 	_wheels.clear()
 	_gauges.clear()
 	_mouth_lamps.clear()
-	_lever_lamps.clear()
 	_catwalks.clear()
 	_slack_marks.clear()
 	_dry_marks.clear()
@@ -438,26 +434,6 @@ func _water_icon(id: String, at: Vector3, tint: Color) -> Node3D:
 			box(Vector3(0.23, 0.03, 0.02), tint, Vector3(0, -0.10, 0.0), icon)
 			box(Vector3(0.17, 0.07, 0.02), tint.lightened(0.2), Vector3(0, -0.05, 0.005), icon)
 	return icon
-
-## Every lever and selector takes its style (the dressing's brass, or a pinned
-## machine); a lever also carries a lamp that says whether it is on, whatever
-## its style.
-func _build_lever(lever: Dictionary) -> void:
-	super._build_lever(lever)
-	if lever.get("kind", "") == "selector": return
-	# Levers toggle, so a lamp beside the handle says plainly whether it is on.
-	var lamp := _status_lamp(_at(lever) + Vector3(LEVER_LAMP_SHIFT, 0, 0), LEVER_LAMP, "LeverLamp_" + str(lever.id))
-	# Open controls: a lever either pip works has no owner, so its lamp lights cream.
-	var owner := str(lever.get("owner_slot", ""))
-	_lever_lamps[lever.id] = {"lamp": lamp, "color": CREAM if owner.is_empty() else GOLD if owner == "p0" else TEAL}
-
-## What this world stands beside a control, for the level checker's controls
-## drawn into each other (presentation/kit/prop_rules.gd control_bodies): a
-## lever's lamp.
-static func control_extras(spot: Dictionary) -> Array:
-	if str(spot.get("kind", "")) != "levers": return []
-	var lamp := Props.extent({"kind": "lamp_post", "size": LEVER_LAMP})
-	return [{"offset": Vector2(LEVER_LAMP_SHIFT, 0.0), "radius": (lamp.rect as Rect2).size.x * 0.5, "top": float(lamp.height)}]
 
 ## A lamp that says a state (_lamp() lights it): the kit lamp post
 ## (kit/props.gd) at `at`, `size` times its height, standing on its own
@@ -938,7 +914,6 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 		gauge.icon.modulate = GOLD if lit else Color(GOLD, 0.5)
 		gauge.post.set_meta("lit", lit)
 	for value: String in _mouth_lamps: _lamp(_mouth_lamps[value], TEAL, basin == value)
-	for id: String in _lever_lamps: _lamp(_lever_lamps[id].lamp, _lever_lamps[id].color, bool(levers.get(id, false)))
 	var matched := controls.has("chamber") and str(controls.get("chamber")) == tide
 	for lamp: MeshInstance3D in _chamber_lamps: _lamp(lamp, GOLD, matched)
 	for hinge: Node3D in _sea_gates:
@@ -1009,7 +984,6 @@ func _static_keep() -> Array:
 	for group: Dictionary in [_decks, _memory_markers]: keep.append_array(group.values())
 	for wheel: Dictionary in _wheels.values(): keep.append(wheel.wheel)
 	for gauge: Dictionary in _gauges.values(): keep.append_array([gauge.post, gauge.icon] + gauge.bands)
-	for lamp: Dictionary in _lever_lamps.values(): keep.append(lamp.lamp)
 	keep.append_array(_mouth_lamps.values())
 	keep.append_array(_chamber_lamps)
 	keep.append_array(_sea_gates)

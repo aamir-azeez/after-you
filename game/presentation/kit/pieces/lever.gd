@@ -23,7 +23,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## control keeps a pip's body out of (core/solid_footprint.gd HAND: 32 cm),
 ## so a pip working it stands beside it and never hides its pull. A machine
 ## keeps its east side no further than the plain housing (EAST_SIDE), so a
-## lamp or mark a world stands beside a lever stays clear.
+## mark a world stands beside a lever stays clear.
 ## A machine eases over PULL_SECONDS; a handle snaps. Either then overshoots
 ## its stop a little and settles (HANDLE_OVER, MACHINE_OVER) unless the call
 ## was immediate. Every part's place follows from the shown value and that
