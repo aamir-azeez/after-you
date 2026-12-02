@@ -302,6 +302,7 @@ pollen_store 3
 pollen_surfaces 3
 pollen_wallet 3
 premium_open_cost 1
+preview_skip 2
 proof_warmup 2
 public_duels 2
 purchase_recovery 2

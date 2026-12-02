@@ -2030,12 +2030,9 @@ func _watch_turn(shown: Dictionary, closing: bool) -> bool:
 ## One physics tick of the playback: Skip to end, Hold to fast-forward or
 ## one ordinary tick, then the hand-off once it is over.
 func _step_watch() -> void:
-	if memory_wait.auto_skip_due(): memory_wait.skipping = true
-	if memory_wait.skipping:
-		var reached: Dictionary = _wait().skip_tick(sim, _turn_sounds, _advance_watch)
-		if not reached.is_empty(): _watch_state = reached
-	elif controls.has_method("fast_forward_held") and controls.fast_forward_held(): _wait().fast_forward_tick(_advance_watch, func() -> bool: return running and mode == "watch" and not backgrounded)
-	else: _advance_watch(MemoryWait.STILL_INPUT)
+	var held: bool = controls.has_method("fast_forward_held") and controls.fast_forward_held()
+	var reached: Dictionary = _wait().playback_tick(sim, _turn_sounds, _advance_watch, held, func() -> bool: return running and mode == "watch" and not backgrounded)
+	if not reached.is_empty(): _watch_state = reached
 	if mode != "watch": return
 	if memory_wait.waiting(): _update_hud(_watch_state)
 	else: _hand_off()
@@ -2341,7 +2338,8 @@ func _physics_process(_delta: float) -> void:
 		if replay_cursor >= replay_frames.size():
 			if not _next_stretch(): _finish_replay_playback()
 			return
-		input = replay_frames[replay_cursor]
+		_step_replay()
+		return
 	elif _fast_forward_wait():
 		return
 	elif _standing_still():
@@ -2360,6 +2358,27 @@ func _physics_process(_delta: float) -> void:
 		action_pressed = false
 	advance_input(input)
 
+
+## One physics tick of a replay (the Preview of a turn, a saved turn): Skip to
+## end, Hold to fast-forward or one ordinary tick, through the same stepper as
+## a wait (MemoryWait.playback_tick). A skip steps the turn's own recorded
+## inputs silently, so the world, cues and item drops are those of watching it.
+func _step_replay() -> void:
+	var held: bool = controls.has_method("fast_forward_held") and controls.fast_forward_held()
+	var skipped := memory_wait.skipping
+	var sounds := func(state: Dictionary) -> Dictionary: return _turn_sounds(state, memory_wait.playback_input())
+	var reached: Dictionary = _wait().playback_tick(sim, sounds, _advance_replay, held, _replaying_now, false)
+	if not reached.is_empty(): _update_hud(reached)
+	# A skip can reach the turn's end inside its silent ticks: it ends as it would watched.
+	if skipped and mode == "replay" and running and bool(sim.get("finished")): _finish_replay_playback()
+
+## One tick of the replay by its recorded input, the cursor where a skip left the simulation.
+func _advance_replay(input: Dictionary) -> void:
+	replay_cursor = Journey.tick_of(sim)
+	advance_input(input)
+
+func _replaying_now() -> bool:
+	return running and mode == "replay" and not backgrounded
 
 func advance_input(input: Dictionary) -> void:
 	if _room_context_lost:
@@ -2541,9 +2560,10 @@ func _update_memory_wait_hud() -> void:
 	if not is_instance_valid(controls) or not controls.has_method("show_memory_wait"): return
 	if mode == "play" and memory_wait.waiting(): controls.show_memory_wait(_memory_wait_label(), memory_wait.remaining_ratio(), memory_wait.skipping)
 	elif mode == "watch" and controls.has_method("show_playback"): controls.show_playback(_memory_wait_label(), memory_wait.remaining_ratio(), memory_wait.skipping)
-	else: controls.hide_memory_wait()
-	# A replay is watched too: the stick's spot fills toward its end.
-	if mode == "replay" and controls.has_method("show_watching"): controls.show_watching(float(replay_cursor) / maxf(1.0, replay_frames.size()))
+	elif mode != "replay": controls.hide_memory_wait()
+	# A replay is watched too, with Fast-forward and Skip as in a wait; the stick's spot fills toward its end.
+	if mode == "replay" and controls.has_method("show_playback"): controls.show_playback(PlayerCopy.REPLAY_WATCHING, memory_wait.replay_ratio(), memory_wait.skipping)
+	elif mode == "replay" and controls.has_method("show_watching"): controls.show_watching(float(replay_cursor) / maxf(1.0, replay_frames.size()))
 	elif mode != "watch" and controls.has_method("hide_watching"): controls.hide_watching()
 	# Wait hints step aside for the fast-forward mark.
 	if is_instance_valid(world) and world.has_method("hush_wait_hints"): world.hush_wait_hints(controls.has_method("fast_forwarding") and controls.fast_forwarding())
@@ -2610,7 +2630,9 @@ func _playing_turn() -> bool:
 ## Skip to end: the rest of the memory goes by on the next physics ticks.
 ## The draft is saved first, so an app closed mid-skip keeps the press.
 func _skip_memory_wait() -> void:
-	if not running or backgrounded or mode not in ["play", "watch"] or not memory_wait.waiting(): return
+	if not running or backgrounded or mode not in ["play", "watch", "replay"]: return
+	if mode == "replay" and not memory_wait.replaying(): return
+	if mode != "replay" and not memory_wait.waiting(): return
 	if _room_context_lost: return
 	# The playback before a hand-off has no draft yet.
 	if mode == "play" and not _persist_draft(): return
@@ -2645,7 +2667,7 @@ func _update_hud(state: Dictionary) -> void:
 	if turn.is_empty(): title = title.trim_suffix(" · ")
 	if controls.has_method("show_turns"): controls.show_turns(open, _own_room_color())
 	controls.set("solo", online_session == null)
-	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch"])
+	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	_update_run_pill(int(state.tick))
 
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the
@@ -3236,6 +3258,7 @@ func _start_replay(recording: Dictionary, start: Dictionary, source: Dictionary)
 	_replay_runs = [recording, source]
 	replay_frames = _simulation.expand_recording_inputs(recording)
 	replay_cursor = 0
+	memory_wait.begin_replay(replay_frames)
 	overlay.visible = false
 	hud.visible = true
 	world.present(sim.snapshot(), true)
@@ -3326,7 +3349,9 @@ func _play_stretch() -> void:
 	_replay_chain = _replay_turns.slice(0, index - 1)
 	_start_replay(_replay_turns[index], _replay_from, _replay_turns[index - 1])
 	_replay_chain = []
-	if mode == "replay" and int(stretch.ticks) >= 0: replay_frames = replay_frames.slice(0, int(stretch.ticks))
+	if mode == "replay" and int(stretch.ticks) >= 0:
+		replay_frames = replay_frames.slice(0, int(stretch.ticks))
+		memory_wait.begin_replay(replay_frames)
 
 ## The stretch played out: the next one takes over in the same world. False
 ## after the last.
@@ -3334,7 +3359,10 @@ func _next_stretch() -> bool:
 	if _replay_stretch + 1 >= _replay_stretches.size(): return false
 	_replay_stretch += 1
 	_continue_replay_context = true
+	# Skip to end runs the whole replay: the next stretch goes on skipping.
+	var skipping := memory_wait.skipping
 	_play_stretch()
+	memory_wait.skipping = skipping
 	_continue_replay_context = false
 	return true
 

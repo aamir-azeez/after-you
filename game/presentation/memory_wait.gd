@@ -93,6 +93,12 @@ var _carried := false
 ## turn's hand-off, from its start, stepped through its recorded inputs.
 var _watching := false
 var _frames: Array = []
+## A replay of a recorded turn (begin_replay): the preview of your own turn or a
+## saved one, stepped through its recorded inputs `_replay_end` of them. The
+## doze and its ring work as in the turn itself; Fast-forward and Skip to end
+## run the whole replay through the same steppers as a wait.
+var _replaying := false
+var _replay_end := 0
 ## Skip to end is under way (see skip_tick).
 var skipping := false
 ## The player's Always skip waits: the screen presses its own Skip to end as
@@ -124,6 +130,8 @@ func begin(role: String, prior_ticks: int, carried: bool = false) -> void:
 	_carried = carried
 	_watching = false
 	_frames = []
+	_replaying = false
+	_replay_end = 0
 	_objective_tick = -1
 	_waiting = false
 	_tick = 0
@@ -155,13 +163,34 @@ func begin_playback(ticks: int, frames: Array) -> void:
 	_watching = true
 	_waiting = _prior_end > 0
 
+## A recorded turn replays (after begin): `frames` are its inputs from tick
+## zero. Unlike begin_playback the live pip still dozes by the goal as it did
+## in the turn; the replay is over (replaying() false) at its last tick or
+## when its turn ends.
+func begin_replay(frames: Array) -> void:
+	_frames = frames
+	_replay_end = frames.size()
+	_replaying = _replay_end > 0
+
+## True while a replay (begin_replay) has ticks left.
+func replaying() -> bool:
+	return _replaying
+
+## How much of the replay is still ahead (1 to 0).
+func replay_ratio() -> float:
+	return clampf(float(_replay_end - _tick) / float(maxi(1, _replay_end)), 0.0, 1.0) if _replaying else 0.0
+
+## Whether a Fast-forward or Skip has ticks to play: a wait, or a replay.
+func has_ticks() -> bool:
+	return _waiting or _replaying
+
 ## Whether this turn is the friend's playback before the hand-off.
 func watching() -> bool:
 	return _watching
 
 ## The input a playback steps next (its recorded one); still otherwise.
 func playback_input() -> Dictionary:
-	return _frames[_tick] if _watching and _tick < _frames.size() else STILL_INPUT
+	return _frames[_tick] if (_watching or _replaying) and _tick < _frames.size() else STILL_INPUT
 
 ## The prior recording's length, read the same way on every screen.
 static func prior_ticks(prior: Variant) -> int:
@@ -212,7 +241,7 @@ func remaining_ratio() -> float:
 
 ## The last tick before the memory ends; a skip steps silently up to here.
 func last_waiting_tick() -> int:
-	return _prior_end - 1
+	return _replay_end - 1 if _replaying else _prior_end - 1
 
 func ring_pending() -> bool:
 	return _arrived and _holding
@@ -242,13 +271,25 @@ func step_silently(state: Dictionary, sounds: Dictionary) -> void:
 	if hold.is_empty(): soundscape.note_turn_events(sounds.get("cues", []), sounds.get("sources", []))
 	else: soundscape.note_turn_events(sounds.get("cues", []), sounds.get("sources", []), hold)
 
+## One physics tick of a turn watched with Skip to end and Hold to fast-forward:
+## the Skip under way (or Always skip waits, when `allow_auto`), the held
+## Fast-forward, or one ordinary tick, all through the screen's own `advance`.
+## Returns the state a skip reached while it goes on, else {}. One path for the
+## friend's turn before the hand-off and for a replay.
+func playback_tick(sim: RefCounted, sounds: Callable, advance: Callable, held: bool, playing: Callable, allow_auto: bool = true) -> Dictionary:
+	if allow_auto and auto_skip_due(): skipping = true
+	if skipping: return skip_tick(sim, sounds, advance)
+	if held: fast_forward_tick(advance, playing)
+	else: advance.call(STILL_INPUT)
+	return {}
+
 ## One physics tick of Hold to fast-forward: the same ticks through the
 ## screen's own `advance` (which shows and sounds each one), up to
 ## FAST_FORWARD_TICKS of them, at least one. `playing` says the turn still runs.
 func fast_forward_tick(advance: Callable, playing: Callable) -> void:
 	var started: int = clock_usec.call()
 	for index in range(FAST_FORWARD_TICKS):
-		if not _waiting or not playing.call(): return
+		if not has_ticks() or not playing.call(): return
 		if index > 0 and clock_usec.call() - started > step_budget_usec: return
 		advance.call(STILL_INPUT)
 
@@ -266,7 +307,7 @@ func skip_tick(sim: RefCounted, sounds: Callable, advance: Callable) -> Dictiona
 		_skip_spent_usec = 0
 	var last := last_waiting_tick()
 	var state: Dictionary = {}
-	while skipping and _waiting and _tick < last and not bool(sim.get("finished")) and str(sim.get("error")).is_empty():
+	while skipping and has_ticks() and _tick < last and not bool(sim.get("finished")) and str(sim.get("error")).is_empty():
 		state = sim.step(playback_input())
 		step_silently(state, sounds.call(state))
 		if _skip_spent_usec + clock_usec.call() - started > skip_budget_usec:
@@ -276,7 +317,7 @@ func skip_tick(sim: RefCounted, sounds: Callable, advance: Callable) -> Dictiona
 				show(state, false)
 			_skip_spent_usec += clock_usec.call() - started
 			return state
-	var arriving := skipping and _waiting
+	var arriving := skipping and has_ticks()
 	skipping = false
 	if not arriving: return {}
 	show(sim.snapshot(), true)
@@ -331,6 +372,7 @@ func _observe(state: Dictionary, sounds: Dictionary) -> PackedInt32Array:
 	if seed is Dictionary and str(seed.get("status", "")) == "held" and str(seed.get("owner", "")) == str(state.get("active_slot", "")):
 		_carried_seed = seed
 	_find_keys(state)
+	if _replaying: _replaying = _tick < _replay_end and not bool(state.get("finished", false))
 	if _watching:
 		_waiting = _tick < _prior_end and not bool(state.get("finished", false))
 		return hold

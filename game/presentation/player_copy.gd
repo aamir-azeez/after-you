@@ -858,6 +858,8 @@ const HUB_JOIN_WAIT_EXPIRED := "The last request is still running. Tap Join agai
 # The finished spirit waits while its friend's memory plays on. %s is the
 # friend's nickname, or "a friend".
 const MEMORY_WAIT_FOR := "Waiting for %s"
+## The wait row over a replay (the Preview of your turn, a saved turn) with its Fast-forward and Skip to end.
+const REPLAY_WATCHING := "Watching the replay"
 # Empty lists: the title and line under each list's empty-state art.
 const EMPTY_ROOMS_TITLE := "No rooms yet"
 const EMPTY_ROOMS_TEXT := "Host a room and it waits here for your friend."
