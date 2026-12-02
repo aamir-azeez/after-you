@@ -14,7 +14,8 @@ extends SceneTree
 ## a floor's edge and the like are what most of them hold.
 ##
 ## AY_CLIP_KEYS=a,b limits the chapters; AY_CLIP_PRINT=1 prints every finding
-## (also the known and advisory ones) for reading.
+## (also the known and advisory ones) for reading, AY_CLIP_FULL=1 sweeps the
+## advisory chapters' moving parts and pips too.
 const Registry = preload("res://services/chapter_registry.gd")
 const Chain = preload("res://tests/chapter_chain.gd")
 const ClipFaults = preload("res://tests/clip_faults.gd")
@@ -33,6 +34,7 @@ var checks := 0
 var failures := 0
 var _known_seen: Dictionary = {}
 var _print_all := false
+var _full := false
 ## Advisory chapter -> {kind of clip: count}.
 var _advisory: Dictionary = {}
 var _kind_cleaner := RegEx.create_from_string("( at \\([^)]*\\))|(\\d+\\.\\d+x\\d+\\.\\d+x\\d+)|(tick \\d+)|(\\(depth[^)]*\\))|(\\(\\d+% of its body\\))|(stands at \\([^)]*\\))")
@@ -50,6 +52,7 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	_print_all = OS.get_environment("AY_CLIP_PRINT") == "1"
+	_full = OS.get_environment("AY_CLIP_FULL") == "1"
 	# The scenery folds into big batches; the sweep reads every mesh on its own.
 	StaticBatch.enabled = false
 	var keys: Array[String] = Registry.keys()
@@ -91,6 +94,9 @@ func _chapter(key: String) -> void:
 		for turn in range(recorded.size()):
 			# The first and the last turn of a stage: the middle ones replay the same places.
 			if turn != 0 and turn != recorded.size() - 1: continue
+			# A chapter not gated yet is read as each stage starts only (its moving parts and
+			# pips take minutes); AY_CLIP_FULL=1 plays its turns too.
+			if key not in GATED and not _full and turn != 0: continue
 			await _turn(key, world, engine, level, stage, checkpoint, recorded, turn, reported)
 	viewport.free()
 
@@ -116,6 +122,7 @@ func _turn(key: String, world: Node3D, engine: Script, level: Dictionary, stage:
 	_check(solids.size() > 20, "The clipping sweep sees the built scenery: " + where)
 	# Everything against everything, once, as the stage starts.
 	for hit: Dictionary in ClipFaults.faults(solids): _report(key, where, "static", hit, reported)
+	if key not in GATED and not _full: return
 	var inputs: Array = engine.expand_recording_inputs(record)
 	var swept := 0
 	for tick in range(inputs.size()):
