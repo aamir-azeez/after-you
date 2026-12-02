@@ -493,8 +493,8 @@ func _wound(checkpoint: Dictionary) -> void:
 	var on: Dictionary = checkpoint.duplicate(true)
 	on.players.p1 = {"x": -350, "z": 300, "height": 0, "surface_id": "quay"}
 	var turning := _sim(wound, "drift", on)
-	turning.step({})
-	_check(turning._mechanisms.items.pipsport.spot == "eddy", "Someone on the winding board winds it along")
+	_still(turning, int(turning._hoist_ticks.landing))
+	_check(turning._mechanisms.items.pipsport.spot == "eddy", "Someone on the winding board winds it along, arriving when the lift does")
 	var bad := wound.duplicate(true)
 	bad.stages[1].current_legs[0].erase("when")
 	_check(not CarriedItems.problems(bad).is_empty(), "A leg with neither a wheel nor a when is refused")

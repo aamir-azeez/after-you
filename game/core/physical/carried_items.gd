@@ -36,6 +36,19 @@ extends RefCounted
 ##       legs from one spot on one value send it one of two ways (one needs a
 ##       board held, the next is stopped by it). A leg with no control_id goes
 ##       while its `when` holds (a sack lift wound from a winding board).
+##       Its carrier (a bucket or sack on a line) travels: it winds a tick
+##       further up its path while `when` holds and `stop` does not and a
+##       tick back down otherwise, hoist_ticks for the whole way, and the
+##       world draws it where the simulation has it (kit/pieces/current.gd).
+##       An item in it rides with it and reaches `to` only when it gets
+##       there; let go on the way, it rides back down still in the bucket.
+##       Off its start (not at tick 0) the bucket is away from `from`: an
+##       item there is out of reach, and one put down in that ring (the live
+##       pip's or the friend's replay's) rests loose at the pip's feet and the
+##       bucket comes back empty, so the live world wins over what the
+##       recording did, as a replayed pip falls where a floor has moved away
+##       (simulation.gd _carriers_away, lay's `gone`). A wound leg's `from`
+##       starts no other leg of its stage.
 ##       A leg with "loses": true carries the item away for good: it floats
 ##       off to its `to` spot (on open water, no surface) and the turn ends at
 ##       once ("floated" on the drowned record: the item's id), the live pip's
@@ -90,8 +103,9 @@ extends RefCounted
 ## protocol-items.ts): {"item_id", "carried": true} while a pip holds it;
 ## {"item_id", "spot_id"} while it rests at that spot.
 ## Pure static code shared by the engine, the catalogs, the level tools and
-## the server's mirror; it preloads only open_controls.gd.
+## the server's mirror; it preloads only open_controls.gd and pieces_rules.gd.
 const OpenControls = preload("res://core/physical/open_controls.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const RULES := [OpenControls.PIECES_RULES_VERSION]
 ## How near a pip's centre must be to an item to pick it up (cm).
@@ -117,6 +131,11 @@ const CATCH_WINDOW_TICKS := 15
 const STATE_KEYS := ["holder", "spot", "x", "z", "height", "surface_id"]
 ## The place of an item not in the level (yet, or any more): no spot may take the name.
 const AWAY := "away"
+## A wound leg's carrier runs this fast along its path (cm a second): up off
+## its start to HOIST_OVER_CM over the higher of its two spots, across under
+## the line, and down onto its end (kit/pieces/current.gd draws that path).
+const HOIST_CM_A_SECOND := 240
+const HOIST_OVER_CM := 12
 
 ## Whether rules `version` play carried items and currents.
 static func on(version: int) -> bool:
@@ -248,6 +267,32 @@ static func route_ends(route: Dictionary) -> Array:
 static func _level(player: Dictionary, point: Dictionary) -> bool:
 	return absi(int(player.height) - int(point.height)) <= LEVEL_CM
 
+## Whether current leg `leg` is wound (it has no wheel): a bucket or sack
+## lift whose carrier travels over ticks while its `when` holds.
+static func wound(leg: Dictionary) -> bool:
+	return not leg.has("control_id")
+
+## The ticks wound leg `leg` of `level` takes from its start to its end, at
+## least one: its path in whole cm at HOIST_CM_A_SECOND, rounded up. Integers
+## only, so every device agrees.
+static func hoist_ticks(level: Dictionary, leg: Dictionary) -> int:
+	var from := spot(level, str(leg.from))
+	var to := spot(level, str(leg.to))
+	var x := int(to.position_cm[0]) - int(from.position_cm[0])
+	var z := int(to.position_cm[1]) - int(from.position_cm[1])
+	var path := absi(int(to.get("height_cm", 0)) - int(from.get("height_cm", 0))) + 2 * HOIST_OVER_CM + _root(x * x + z * z)
+	return maxi(1, (path * PiecesRules.TICKS_A_SECOND + HOIST_CM_A_SECOND - 1) / HOIST_CM_A_SECOND)
+
+## The whole square root of `value` (0 or more), rounded down.
+static func _root(value: int) -> int:
+	if value < 2: return value
+	var root := value
+	var next := (root + 1) / 2
+	while next < root:
+		root = next
+		next = (root + value / root) / 2
+	return root
+
 ## Whether `player` stands within `reach` of `point` ({x, z, height}) at its height.
 static func _by(player: Dictionary, point: Dictionary, reach: int) -> bool:
 	return _level(player, point) and Vector2i(int(player.x), int(player.z)).distance_squared_to(Vector2i(int(point.x), int(point.z))) <= reach * reach
@@ -282,15 +327,16 @@ static func can_hand(level: Dictionary, hands: Dictionary, giver: Dictionary, ta
 ## floor whose counted ring it stands in (the nearest when rings overlap), else
 ## at its feet; at its feet on a platform's stop in `stops` (the stage's stops
 ## the platforms stand at now, by id), where it rides as a pip does; {} on any
-## other crossing.
-static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}) -> Dictionary:
+## other crossing. A spot in `gone` (its carrier is away now: a wound bucket
+## up the line) takes nothing, so the item rests at the pip's feet there.
+static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}, gone: Dictionary = {}) -> Dictionary:
 	var surface := str(player.surface_id)
 	if stops.has(surface): return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": surface}
 	if not level.get("islands", []).any(func(island: Dictionary) -> bool: return str(island.id) == surface): return {}
 	var best: Dictionary = {}
 	var best_away := 0
 	for found: Dictionary in level.get("item_spots", []):
-		if str(found.get("surface_id", "")) != surface: continue
+		if str(found.get("surface_id", "")) != surface or gone.has(str(found.id)): continue
 		var place := {"x": found.position_cm[0], "z": found.position_cm[1], "height": found.get("height_cm", 0)}
 		# A solid spot (a pedestal) takes the item from beside it, on any side.
 		var near := Solid.within_reach(found, Vector2i(int(player.x), int(player.z)), BODY_CM) if not Solid.of(found).is_empty() else _by(player, place, int(found.get("radius_cm", SPOT_RADIUS_CM)))
@@ -301,11 +347,6 @@ static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}) -
 			best_away = away
 	if not best.is_empty(): return at_spot(best)
 	return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": surface}
-
-## Whether a put down by `player` rests in an item spot (it then wins over a
-## hand over to a partner standing near, so a goal's pedestal is never missed).
-static func lays_at_spot(level: Dictionary, player: Dictionary, stops: Dictionary = {}) -> bool:
-	return not str(lay(level, player, stops).get("spot", "")).is_empty()
 
 ## The throw of `stage` whose mark `player` stands in, or {}.
 static func throw_at(stage: Dictionary, player: Dictionary) -> Dictionary:
@@ -375,6 +416,15 @@ static func problems(level: Dictionary) -> Array:
 	for stage: Dictionary in level.get("stages", []):
 		var controls: Dictionary = {}
 		for control: Dictionary in stage.get("controls", []): controls[str(control.id)] = control
+		# A wound leg's carrier is known by its start, which starts no other leg.
+		var starts_at: Dictionary = {}
+		var wound_at: Dictionary = {}
+		for leg: Variant in stage.get("current_legs", []):
+			if not leg is Dictionary: continue
+			var from := str(leg.get("from", ""))
+			if starts_at.has(from) and (wound_at.has(from) or wound(leg)): found.append("%s: a wound current leg from %s shares its start with another leg" % [stage.id, from])
+			starts_at[from] = true
+			if wound(leg): wound_at[from] = true
 		var starts: Variant = stage.get("item_starts", {})
 		if not starts is Dictionary: found.append("%s: item_starts must map item ids to places" % stage.id)
 		else:

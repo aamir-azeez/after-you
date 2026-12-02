@@ -339,6 +339,7 @@ render_efficiency 2
 replay_golden 3
 replay_golden_journey 1
 replay_golden_physical 3
+replay_item_drop 2
 replay_loading_feedback 2
 replay_photo_contributions 1
 replay_row_taps 2

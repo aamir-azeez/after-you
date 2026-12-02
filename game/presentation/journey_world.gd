@@ -894,7 +894,8 @@ func _build_items(stage: Dictionary) -> void:
 	for leg: Dictionary in view.get("current_legs", []):
 		var from_spot: Dictionary = CarriedItems.spot(view, str(leg.from))
 		legs.append({"from": _item_point(CarriedItems.at_spot(from_spot)), "to": _item_point(CarriedItems.at_spot(CarriedItems.spot(view, str(leg.to)))), "control_id": str(leg.get("control_id", "")), "value": str(leg.get("value", "")),
-			"from_id": str(leg.from), "to_id": str(leg.to), "when": leg.get("when", {}), "stop": leg.get("stop", {}), "loses": bool(leg.get("loses", false)), "radius": float(from_spot.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0})
+			"from_id": str(leg.from), "to_id": str(leg.to), "when": leg.get("when", {}), "stop": leg.get("stop", {}), "loses": bool(leg.get("loses", false)), "radius": float(from_spot.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0,
+			"ticks": CarriedItems.hoist_ticks(view, leg) if CarriedItems.wound(leg) else 0})
 	if not legs.is_empty():
 		# A pin by the first leg's start spot (a hoist's bucket), else by its wheel.
 		var first: Dictionary = view.current_legs[0]
