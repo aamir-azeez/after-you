@@ -45,6 +45,8 @@ const BUCKET_FLOOR := 0.05
 const BUCKET_RING := 0.07
 ## A throw ring stays this far (m) inside the bucket's staves.
 const THROW_GAP := 0.06
+## The icon in a bucket's throw ring is this many times the ring's size.
+const ICON_FILL := 1.5
 const BAIL_TOP := 1.30
 ## The empty bucket hangs this far above the floor, just under its pulley, and
 ## lowers only while someone stands in it (the rope pad is held). The pad, the
@@ -358,7 +360,11 @@ func throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> bool
 	if not is_instance_valid(_bucket): return false
 	var local := at - _bucket_rest
 	var fits := BUCKET_RADIUS - THROW_GAP - Vector2(local.x, local.z).length()
-	ThrowMark.mark(clampf(fits, 0.08, radius), Vector3(local.x, BUCKET_FLOOR, local.z), toward - _bucket_rest, _bucket, id)
+	var ring := clampf(fits, 0.08, radius)
+	ThrowMark.mark(ring, Vector3(local.x, BUCKET_FLOOR, local.z), toward - _bucket_rest, _bucket, id)
+	# On so small a ring the icon's strokes would vanish: it fills the ring.
+	var icon := _bucket.find_child(ThrowMark.ICON + "_" + id, false, false) as Node3D
+	if icon != null: icon.scale = Vector3.ONE * ring * ICON_FILL
 	return true
 
 ## Where the world draws a spirit standing that the chapter does not list:
