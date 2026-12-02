@@ -256,7 +256,9 @@ func tie_winders(pads: Dictionary) -> void:
 			var pad: Variant = pads.get(id)
 			if pad == null or pad.style not in ["crank", "crank_board"]: continue
 			var top: Vector3 = pad.rope_point()
-			var wheel := Vector3(leg.end.x, float(leg.line) + 0.06, leg.end.z)
+			# To the wheel at the end of the line nearer the crank.
+			var near: Vector3 = leg.end if Vector2(leg.end.x - top.x, leg.end.z - top.z).length() <= Vector2(leg.start.x - top.x, leg.start.z - top.z).length() else leg.start
+			var wheel := Vector3(near.x, float(leg.line) + 0.06, near.z)
 			var span := wheel - top
 			var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_RADIUS * 2.0, span.length(), ROPE_RADIUS * 2.0), Primitives.shared_material(ROPE), top + span / 2.0, root)
 			rope.name = "WinderRope_" + id

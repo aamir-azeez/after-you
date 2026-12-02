@@ -1,11 +1,16 @@
 {
-	"digest": "dd05550956b9aafab64d8a8aa9a9ab82bf42793db053da36381764a39ea0150d",
-	"links": [],
-	"skipped": [
+	"digest": "98939a841bb4c1d7f6ce0e7026acd21007c22086c768824d47faf5dc7a7d2342",
+	"links": [
 		{
 			"control": "tower-eye",
 			"gate": "rest-tower",
-			"reason": "the control and its crossing touch"
+			"group": "receivers",
+			"kind": "other",
+			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"row": "rest-rock>tower",
+			"under": "000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }
