@@ -5,7 +5,7 @@ extends RefCounted
 ##            "open": [[x0_cm, x1_cm], ...]}
 ##       the back wall, a layered cliff (assets/models/gorge_strata.glb): each
 ##       run between openings is cut into stacks of rock courses, every stack
-##       standing on the bed of the pool behind it (WaterBodies.bed_at) and
+##       standing on the lowest bed of the pools behind it (WaterBodies.bed_at) and
 ##       rising `rise` above the highest floor near it, so every tier has rock
 ##       behind it; left open where a waterfall pours through (`open`). A few
 ##       wide stacks have a trickle: one thin stream out of a notch in the top
@@ -95,7 +95,7 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 			var wide: float = STACKS[number % STACKS.size()]
 			if float(run[1]) - x - wide < 3.2: wide = float(run[1]) - x
 			var cx := x + wide * 0.5
-			var foot: float = world.waters.bed_at(Vector2(cx * 100.0, 0.0))
+			var foot := _foot(world, x, x + wide)
 			var height := maxf(_floor_top(world, cx) + rise - foot, 2.2)
 			var count := clampi(roundi(height / 1.0), 2, 11)
 			var stack := {"x0": x, "x1": x + wide, "cx": cx, "foot": foot, "lift": height / (float(count) * COURSE),
@@ -123,6 +123,14 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 					var dir := -1.0 if low == s else 1.0
 					_place(ground, "fern", Vector3(s.x1 + dir * 1.1, low.foot + float(low.level) * COURSE * low.lift + 0.1, front - STEP * float(int(low.level) - 1) - 0.55), Vector3.ONE * 1.2)
 			await world._build_step()
+
+## The lowest bed under a stack's width (x0 to x1, m): a stack across two pools
+## stands on the lower one's bed, so no gap is left under its foot where the bed
+## steps up.
+static func _foot(world: Node3D, x0: float, x1: float) -> float:
+	var foot := INF
+	for x: float in [x0 + 0.01, (x0 + x1) * 0.5, x1 - 0.01]: foot = minf(foot, world.waters.bed_at(Vector2(x * 100.0, 0.0)))
+	return foot
 
 ## Course `k` of stack `s` (number `i`) over `span` (x0, x1 in m), at height y and depth z.
 static func _course(ground: Node3D, s: Dictionary, i: int, k: int, span: Array, y: float, z: float) -> void:
@@ -200,7 +208,7 @@ static func _trickle(parent: Node3D, s: Dictionary, front: float) -> void:
 			falling.append(0.0)
 			points.append(Vector3(sway, _ledge(s, base, -0.12), z - 0.12))
 			falling.append(0.0)
-			Props._falls_foam(tool, Vector3(sway, _ledge(s, base, -0.3) + 0.01, z - 0.28), Vector2(0.3, 0.17))
+			Props._falls_foam(tool, Vector3(sway, _ledge(s, base, -WET_RUN), z - 0.28), Vector2(0.3, 0.17))
 	Props._falls_strip(tool, TRICKLE_WIDE, points, falling)
 	var flow := MeshInstance3D.new()
 	flow.name = "Trickle"
@@ -210,7 +218,8 @@ static func _trickle(parent: Node3D, s: Dictionary, front: float) -> void:
 	parent.add_child(flow)
 
 ## Height of the water on a wet course (its base at `base`) `dz` m out from its
-## face: its ledge top slopes down WET_NOTCH over the last WET_RUN to the lip.
+## face: its ledge top slopes down WET_NOTCH over the last WET_RUN to the lip, and
+## the water lies 2 cm over it (the foam on the flat part too, never a few mm).
 static func _ledge(s: Dictionary, base: float, dz: float) -> float:
 	return base + float(s.lift) * (COURSE - WET_NOTCH * (1.0 + dz / WET_RUN)) + 0.02
 
