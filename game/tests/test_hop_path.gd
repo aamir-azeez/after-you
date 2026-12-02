@@ -7,14 +7,15 @@ extends SceneTree
 ## - the rule in the simulation: holding a direction chains hops, letting go
 ##   mid-hop lands on the next stone, a turn-around waits for the landing, input
 ##   that flickers across tick boundaries never leaves a pip off a stone, both
-##   pips stand on adjacent stones, a carrier is turned back at the first stone, one that steps
-##   on the leap still drops the item, a hop with no
+##   pips stand on adjacent stones, a carrier that steps onto a stone drops its item and the turn
+##   ends (live and a friend's replay), the stones take both hands (a sign at each foot), a hop with no
 ##   stone to land on (the crossing shut) falls like any pip that loses its floor;
 ## - the guard: at the end of every tick, a pip that is not in the air is on a
 ##   stone top, a landing or the shore, never on the water between stones, and
 ##   every hop crossing the real levels have is checked the same way;
 ## - a level without hops pays nothing and its states carry no "hop".
-const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
+const HandsSigns = preload("res://presentation/kit/hands_signs.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
@@ -167,7 +168,7 @@ func _rule() -> void:
 		ok = _step(sim, level, {"move_x": 1.0}) and ok
 		if int(sim._players.p0.x) >= int(stones[1][0]) and not sim._players.p0.has("hop"): break
 	_check(ok and HopPath.on_stone(rows[0], int(sim._players.p0.x)) and int(sim._players.p0.x) >= int(stones[1][0]), "A pip hops onto the stone beside its friend's")
-	# Stepping stones are a both-hands crossing: a carrier is turned back at the first stone, nothing dropped.
+	# Stepping stones are a both-hands crossing: a carrier that steps onto the first stone drops the item and the turn ends.
 	sim = _sim(level)
 	for tick in range(10):
 		if int(sim._players.p0.x) >= -156: break
@@ -175,15 +176,34 @@ func _rule() -> void:
 	sim.step({})
 	sim.step({"interact": true})
 	var carried := str(sim.snapshot().players.p0.get("carrying", ""))
-	var edge := int(sim._players.p0.x)
-	for tick in range(60): sim.step({"move_x": 1.0})
-	_check(carried == "pipsport" and str(sim.snapshot().players.p0.get("carrying", "")) == "pipsport" and not sim.finished and int(sim._players.p0.x) <= 16 and str(sim._players.p0.surface_id) != "hop-a", "A pip carrying the pipsport is turned back at the first stone, still holding it: %s at %d (edge %d)" % [sim.snapshot().players.p0.get("carrying", ""), int(sim._players.p0.x), edge])
-	var held_pip: Dictionary = sim.snapshot().players.p0
-	_check(BarrierRefusals.turned_back(level, held_pip, Vector2(1, 0)) and not BarrierRefusals.turned_back(level, held_pip, Vector2(-1, 0)), "The world shows the turned-back carrier's can't (a teeter) pushing into the stones, not away from them")
-	# The same pip once it puts the item down hops across.
-	sim.step({"interact": true})
-	for tick in range(60): sim.step({"move_x": 1.0})
-	_check(str(sim.snapshot().players.p0.get("carrying", "")) == "" and int(sim._players.p0.x) > 40, "A pip that put the pipsport down hops the stones")
+	var shown := {}
+	for tick in range(60):
+		shown = sim.step({"move_x": 1.0})
+		if sim.finished: break
+	_check(carried == "pipsport" and sim.finished and str(shown.get("drowned", {}).get("dropped", "")) == "pipsport" and str(sim._players.p0.surface_id) == "hop-a", "A pip carrying the pipsport drops it stepping onto the first stone (both hands) and the turn ends: %s" % shown.get("drowned", {}))
+	# A friend's replayed carrier drops it the same way: p1 hops the same bank onto the stone.
+	sim = _sim(level)
+	sim._players.p1 = sim._players.p0.duplicate()
+	sim._mechanisms.items["pipsport"].holder = "p1"
+	var frame: Dictionary = sim.quantize_input({"move_x": 1.0})
+	for tick in range(200):
+		if str(sim._players.p1.surface_id) == "hop-a": break
+		sim._move(frame, "p1")
+	sim.step({})
+	_check(sim.finished and str(sim._drowned.get("dropped", "")) == "pipsport" and str(sim._drowned.get("slot", "")) == "p1", "A friend's replayed carrier drops the pipsport on the first stone too: %s" % sim._drowned)
+	_check(CarriedItems.hands_routes(level).has("hop-a") and HandsSigns.feet(level.bridges[0]).size() == 2 and _signs_match(level), "A hop row takes both hands and shows its two hands sign, one at each foot, and the signs are exactly the both-hands set")
+
+## The hands signs built for `level` name exactly the crossings CarriedItems.hands_routes names.
+func _signs_match(level: Dictionary) -> bool:
+	var signs := HandsSigns.new()
+	var parent := Node3D.new()
+	signs.build(level, parent)
+	var shown := {}
+	for entry: Dictionary in signs.signs: shown[entry.route] = true
+	var hands := CarriedItems.hands_routes(level)
+	var same := shown.size() == hands.size() and hands.keys().all(func(id: Variant) -> bool: return shown.has(id))
+	parent.free()
+	return same
 
 ## Input that flickers every tick, in every rhythm, never leaves a pip off a stone.
 func _flicker() -> void:
@@ -222,12 +242,13 @@ func _fall() -> void:
 func _leap() -> void:
 	for carrying: bool in [true, false]:
 		var level := _level()
-		# The first crossing is plain here so the carrier reaches the leap (a carrier is turned back at stones too).
+		# The first crossing is plain here so the carrier reaches the leap (stepping stones drop a carrier too).
 		if carrying: level.bridges[0].erase("hop")
 		level.bridges = [level.bridges[0], {"id": "leap", "rect_cm": [700, -60, 840, 60], "height_cm": 0, "from_surface": "middle", "to_surface": "east", "hands": true}]
 		level.islands[2].rect_cm = [840, -60, 1040, 60]
 		level.stages[0].gates = [{"route_id": "hop-a"}, {"route_id": "leap"}]
 		level.stages[0].pressure_pads = []
+		_check(CarriedItems.hands_routes(level).has("leap") and _signs_match(level), "The leap takes both hands and shows its sign")
 		var sim := _sim(level)
 		for tick in range(10):
 			if int(sim._players.p0.x) >= -156: break

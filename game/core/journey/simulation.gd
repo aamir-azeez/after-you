@@ -51,7 +51,6 @@ var _ready_branch := ""
 var _carrying := false
 var _item_order: Array = []
 var _hands: Dictionary = {}
-var _no_carry: Dictionary = {}
 var _legs_taken: Dictionary = {}
 ## The pieces rules' throws (carried_items.gd), set at reset: the stage's throws by
 ## id, and each item in flight: {"throw": its id, "from": {x, z, height},
@@ -252,11 +251,9 @@ static func _corner(stop: Dictionary) -> Array:
 ## where the deck is this tick. So riders stay on until it gets there, and no
 ## pip boards a deck still on its way, the live pip and the friend's replay
 ## alike.
-func _may_step(previous: Dictionary, position: Dictionary, slot: String = "") -> bool:
+func _may_step(previous: Dictionary, position: Dictionary) -> bool:
 	var left := str(previous.surface_id)
 	var reached := str(position.surface_id)
-	# A hop row turns a carrier back: the step is refused, the item stays held.
-	if left != reached and _no_carry.has(reached) and not CarriedItems.held_by(_mechanisms.items, slot).is_empty(): return false
 	if _platforms.is_empty() or left == reached: return true
 	return _deck_meets(left, int(position.height)) and _deck_meets(reached, int(previous.height))
 
@@ -663,7 +660,6 @@ func _reset_items() -> void:
 	_carrying = CarriedItems.on(simulation_version) and CarriedItems.declared(level)
 	_item_order = []
 	_hands = {}
-	_no_carry = {}
 	_legs_taken = {}
 	_throws = {}
 	_flights = {}
@@ -675,7 +671,6 @@ func _reset_items() -> void:
 	_item_order = _mechanisms.items.keys()
 	_item_order.sort()
 	_hands = CarriedItems.hands_routes(level)
-	_no_carry = CarriedItems.no_carry_routes(level)
 
 ## The pieces rules: a pip that steps onto a crossing needing both hands
 ## while it carries an item drops it, and the turn ends ("dropped" on the

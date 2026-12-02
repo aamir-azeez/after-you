@@ -555,7 +555,7 @@ func _try_move(delta: Vector2i, cells: Dictionary, routes: Dictionary, slot: Str
 		_players[slot] = gone.at
 		_lose_footing(slot, str(gone.route))
 		return true
-	if _in_solid(position, previous) or not _may_step(previous, position, slot): return false
+	if _in_solid(position, previous) or not _may_step(previous, position): return false
 	var pushed: Variant = _pushes(previous, x, z, int(position.height), delta, slot, slot == active_slot or _shared_ball(), cells)
 	if pushed == null: return false
 	for id: String in pushed: _mechanisms.props[id] = pushed[id]
@@ -602,7 +602,7 @@ func _shared_ball() -> bool:
 
 ## Whether a pip may step from `previous` to `position` (a facade's own
 ## floors that move: the journey's platforms). Always, here.
-func _may_step(_previous: Dictionary, _position: Dictionary, _slot: String = "") -> bool:
+func _may_step(_previous: Dictionary, _position: Dictionary) -> bool:
 	return true
 
 ## Whether `position` stands in a solid spot on its own floor. With `from`

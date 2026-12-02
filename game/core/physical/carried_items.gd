@@ -207,20 +207,13 @@ static func _wanted(value: Variant, spot_id: String) -> String:
 			if not found.is_empty(): return found
 	return ""
 
-## The ids of `level`'s crossings that need both hands.
+## The ids of `level`'s crossings that need both hands: a "hands" stair or bridge (a ladder, a rope bridge, the
+## leap) and every hop row (stepping stones, core/physical/hop_path.gd). The one place that decides it: the drop
+## (simulation.gd _drop_on_hands) and the two hands sign (kit/hands_signs.gd) both read this set.
 static func hands_routes(level: Dictionary) -> Dictionary:
 	var found: Dictionary = {}
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if bool(route.get("hands", false)): found[str(route.id)] = true
-	return found
-
-## The ids of `level`'s crossings that refuse a carrier (the step is turned back, nothing dropped): every hop row
-## (core/physical/hop_path.gd: stepping stones are a both-hands crossing). A ladder, rope bridge or the Falls' leap
-## still takes the item from a carrier that steps on (hands_routes, simulation.gd _drop_on_hands).
-static func no_carry_routes(level: Dictionary) -> Dictionary:
-	var found: Dictionary = {}
-	for route: Dictionary in level.get("bridges", []):
-		if route.has("hop"): found[str(route.id)] = true
+		if bool(route.get("hands", false)) or route.has("hop"): found[str(route.id)] = true
 	return found
 
 ## Where an item dropped by `player` on "hands" crossing `route_id` lands:
