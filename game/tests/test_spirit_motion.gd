@@ -2,6 +2,7 @@ extends SceneTree
 
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Look = preload("res://presentation/spirit_look.gd")
+const IslandWorld = preload("res://presentation/island_world.gd")
 
 var checks := 0
 var failures := 0
@@ -22,6 +23,7 @@ func _run() -> void:
 	_test_completion_dance()
 	_test_happy_eyes()
 	_test_teeter()
+	_test_level_stop_jolt()
 	print("AFTER YOU SPIRIT MOTION: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures>0 else 0)
 
@@ -62,6 +64,43 @@ func _test_completion_dance() -> void:
 			still = still and spirit.upper_body.position == Vector3.ZERO and spirit.upper_body.scale == Vector3.ONE
 		_check(still, "Immediate seeks and reduced motion latch completion without a delayed celebration")
 	spirit.free()
+
+## A level's pip stops its jolt as soon as its tick target stops (island_world
+## _target_walking hands the walking flag to advance_motion), not when the drawn
+## speed has eased out. Ticks arrive 30 a second and the drawn position lerps
+## toward each one. Returns [stop resets while the target walks, frames from the
+## target's last move to the stop reset] (-1 when there is none).
+func _level_stop_run(use_hint: bool) -> Array:
+	var world := IslandWorld.new()
+	var spirit := Spirit.new()
+	root.add_child(spirit)
+	var delta := 1.0 / 60.0
+	var target := Vector3(1, 0, 0)
+	spirit.position = target
+	var walking_resets := 0
+	var last_move := -1
+	var stop_reset := -1
+	for frame in range(150):
+		if frame < 60 and frame % 2 == 0:
+			target += Vector3(0.04, 0, 0)
+			last_move = frame
+		var previous := spirit.position
+		spirit.position = spirit.position.lerp(target, minf(delta * 14.0, 1.0))
+		var moving: Variant = world._target_walking("a", target, delta) if use_hint else null
+		spirit.advance_motion(spirit.position - previous, delta, false, moving)
+		if spirit.stop_age == 0.0:
+			if frame < 60: walking_resets += 1
+			elif stop_reset < 0: stop_reset = frame
+	world.free()
+	spirit.free()
+	return [walking_resets, stop_reset - last_move if stop_reset >= 0 else -1]
+
+func _test_level_stop_jolt() -> void:
+	var hinted := _level_stop_run(true)
+	var drawn := _level_stop_run(false)
+	_check(hinted[0] == 0, "A level pip's stop jolt never fires while its tick target keeps walking")
+	_check(hinted[1] >= 0 and hinted[1] <= 4, "A level pip's stop jolt fires within a tick and a half of its target stopping (%d frames)" % hinted[1])
+	_check(drawn[1] < 0 or drawn[1] > hinted[1] + 8, "Without the target hint the stop waits for the drawn speed to ease out (%d frames)" % drawn[1])
 
 func _happy_shown(spirit: Node3D) -> bool:
 	return spirit.expression()==Look.HAPPY

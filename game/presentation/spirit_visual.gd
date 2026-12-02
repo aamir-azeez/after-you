@@ -504,7 +504,11 @@ func _clear_reaction() -> void:
 	_reaction_age=0.0
 	_reaction_duration=0.0
 
-func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool) -> void:
+## moving, when a world knows it (levels: the tick target is still advancing),
+## decides walking for the start and stop events instead of the drawn speed,
+## which eases out for a fraction of a second after the target stops. Home and
+## replays without it read the drawn speed, as before.
+func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, moving: Variant = null) -> void:
 	if delta<=0.0:
 		return
 	_reduced_motion=reduced_motion
@@ -563,7 +567,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool) -
 		return
 	start_age=minf(MOTION_EVENT_END,start_age+delta)
 	stop_age=minf(MOTION_EVENT_END,stop_age+delta)
-	var walking := speed>0.025
+	var walking: bool = speed>0.025 if moving==null else bool(moving)
 	if walking and not _walking: start_age=0.0
 	elif _walking and not walking and motion_blend>=STOP_FROM: stop_age=0.0
 	_advance_drop(displacement,delta,walking)
