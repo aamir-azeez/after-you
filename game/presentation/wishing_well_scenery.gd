@@ -43,8 +43,8 @@ const BUCKET_LIP := 0.20
 ## The top of the bucket's floor disc, and the gold ring's reach in from its edge.
 const BUCKET_FLOOR := 0.05
 const BUCKET_RING := 0.07
-## A throw ring keeps this far (m) clear of the gold ring.
-const THROW_GAP := 0.03
+## A throw ring stays this far (m) inside the bucket's staves.
+const THROW_GAP := 0.06
 const BAIL_TOP := 1.30
 ## The empty bucket hangs this far above the floor, just under its pulley, and
 ## lowers only while someone stands in it (the rope pad is held). The pad, the
@@ -357,7 +357,7 @@ func build_bucket(pad: Dictionary) -> void:
 func throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> bool:
 	if not is_instance_valid(_bucket): return false
 	var local := at - _bucket_rest
-	var fits := BUCKET_RADIUS - BUCKET_RING - THROW_GAP - Vector2(local.x, local.z).length()
+	var fits := BUCKET_RADIUS - THROW_GAP - Vector2(local.x, local.z).length()
 	ThrowMark.mark(clampf(fits, 0.08, radius), Vector3(local.x, BUCKET_FLOOR, local.z), toward - _bucket_rest, _bucket, id)
 	return true
 
