@@ -1,20 +1,31 @@
 {
-	"digest": "ec76e84c424c712d640603d7b9692ec73c9c99a5646002888b8e6b1ab4a7563b",
-	"links": [],
-	"skipped": [
-		{
-			"control": "cradle-eye",
-			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
-		},
+	"digest": "387ba7ecbfb6b066707708f6c34f0a2504422dd8d96f7a7a59ed372f9702097f",
+	"links": [
 		{
 			"control": "perch-eye",
 			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
+			"group": "receivers",
+			"kind": "other",
+			"pts": "2xqvP5qZmT2OVLm+0KOwP5qZmT0g16O+rhDGP5qZmT0Xq5u+",
+			"row": "court>rest-rock",
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "tower-eye",
 			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"row": "rest-rock>tower",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "cradle-eye",
+			"gate": "court-rest",
 			"reason": "the control and its crossing touch"
 		},
 		{

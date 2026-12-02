@@ -1,22 +1,26 @@
 {
-	"digest": "22c57931ee7bf9ba6ae5b9a54cddc1ab6e008d6676b7935d8c5d661eae215eb7",
+	"digest": "1c792c9ed54c6dca61624c4ff10837558d727e3caed60bb3381232db33aa7012",
 	"links": [
 		{
 			"control": "hall-step",
 			"gate": "lower-hall-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "j97pQJqZmT09ws6/jsK1QJqZmT0gXI++",
+			"pts": "j6LxQJqZmT3hOui/jsK1QJqZmT0gXI++002iQJqZmT0eMYi+",
 			"row": "workshop>lower-hall",
-			"under": "00",
+			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
+		},
 		{
 			"control": "sunroom-weight",
 			"gate": "sunroom-entry",
-			"reason": "the control and its crossing touch"
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "RznsQJqZmT3Sevi8jsL1QJqZmT0A16O90OoFQZqZmT0EVpu9",
+			"row": "lower-hall>sunroom",
+			"under": "000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }
