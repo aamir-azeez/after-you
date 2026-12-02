@@ -29,9 +29,12 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## wheel turns. Every leg has its bright and faint rows built once; set_controls
 ## shows one of each, so a leg's two rows are its moving parts.
 ## A bucket's pose is a function of how far along its path it is (0 at the
-## start, 1 at the end); each frame it runs toward where the snapshot says at
-## BUCKET_SPEED, and an immediate present snaps it, so live play, the memory
-## and a replay show it the same.
+## start, 1 at the end). A wound leg's (no wheel) is the sim's own: the
+## snapshot's "hoists" has its ticks along, out of the leg's "ticks"
+## (CarriedItems.hoist_ticks), and it is drawn right there on every present, so
+## live play, the memory and a replay show it where the sim has it. A wheel
+## leg's runs toward where the snapshot says at BUCKET_SPEED, and an immediate
+## present snaps it.
 ## A marks leg carries its items on a raft (add_rafts): an item resting at a
 ## leg's end spot is drawn on a little log raft, and when the snapshot has it
 ## at another end spot the raft glides there in a straight line along the leg
@@ -41,6 +44,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## and fades. An immediate present snaps it, so live play, the memory and a
 ## replay show it the same.
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
@@ -74,7 +78,7 @@ const ROPE := Color("d1b98c")
 ## travels this far over it (clear of the higher floor's edge), and the posts
 ## stand this far beside the line (m).
 const LINE_OVER := 1.15
-const TRAVEL_OVER := 0.12
+const TRAVEL_OVER := CarriedItems.HOIST_OVER_CM / 100.0
 const POST_SIDE := 0.5
 const POST := 0.09
 ## Where the bucket's rope ties on: its bail's top over its foot, and the
@@ -82,8 +86,9 @@ const POST := 0.09
 const BAIL_TOP := 0.36
 const HOOK := 0.205
 const ROPE_RADIUS := 0.012
-## How fast a bucket runs along its path (m/s): up, across and down.
-const BUCKET_SPEED := 2.4
+## How fast a bucket runs along its path (m/s): up, across and down (the
+## sim's own pace for a wound leg, CarriedItems.hoist_ticks).
+const BUCKET_SPEED := CarriedItems.HOIST_CM_A_SECOND / 100.0
 ## An item rides on the bucket's floor, this far over its foot (m).
 const SEAT := 0.02
 ## The ring where the item goes in (m), when the leg gives no radius.
@@ -107,8 +112,8 @@ const LOST_FADE := 2.0
 
 ## [{"control", "value", "live": Node3D, "faint": Node3D}] per marks leg;
 ## [{"control", "value", "when", "stop", "from_id", "to_id", "start", "end",
-## "line", "travel", "trolley", "bucket", "rope", "shown", "target"}] per
-## bucket leg.
+## "line", "travel", "trolley", "bucket", "rope", "shown", "target", "ticks"}]
+## per bucket leg ("ticks": a wound leg's path in sim ticks, else 0).
 var _legs: Array = []
 ## A bucket style's stage (Seven.predicate reads its pads and controls) and
 ## whether its controls are open to either pip.
@@ -127,9 +132,9 @@ var _clock := 0.0
 
 ## A current in `current_style` under `parent`: `legs` as [{"from": Vector3,
 ## "to": Vector3, "control_id", "value"}] in the parent's space (a bucket leg
-## also "from_id" and "to_id", its spots, and "when" and "stop" as the stage
-## gives them). `keep` (Callable(Vector3) -> bool, in the parent's space) says
-## where a mark may lie: over open water; an empty one keeps every mark.
+## also "from_id" and "to_id", its spots, "when" and "stop" as the stage
+## gives them, and a wound one "ticks", CarriedItems.hoist_ticks). `keep`
+## (Callable(Vector3) -> bool, in the parent's space) says where a mark may lie: over open water; an empty one keeps every mark.
 ## `stage` is the stage the legs belong to, read by a bucket's `when` and `stop`.
 static func build(current_style: String, legs: Array, parent: Node3D, keep: Callable = Callable(), stage: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/current.gd").new()
@@ -201,7 +206,7 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	var end: Vector3 = leg.to
 	var line_y := maxf(start.y, end.y) + LINE_OVER
 	entry.merge({"when": leg.get("when", {}), "stop": leg.get("stop", {}), "from_id": str(leg.get("from_id", "")), "to_id": str(leg.get("to_id", "")),
-		"start": start, "end": end, "line": line_y, "travel": maxf(start.y, end.y) + TRAVEL_OVER, "shown": 0.0, "target": 0.0})
+		"start": start, "end": end, "line": line_y, "travel": maxf(start.y, end.y) + TRAVEL_OVER, "shown": 0.0, "target": 0.0, "ticks": int(leg.get("ticks", 0))})
 	var rig := Node3D.new()
 	rig.name = "Hoist%d" % index
 	root.add_child(rig)
@@ -297,7 +302,8 @@ func set_controls(controls: Dictionary) -> void:
 		(leg.faint as Node3D).visible = not live
 
 ## Each snapshot: the marks lit by their wheels, or each bucket sent up while
-## its leg runs and back down while it does not; an immediate call snaps.
+## its leg runs and back down while it does not; an immediate call snaps. A
+## wound bucket stands where the snapshot's "hoists" has it, always.
 func present(state: Dictionary, immediate: bool = false) -> void:
 	set_controls(state.get("controls", {}))
 	if not style in HOISTS:
@@ -308,8 +314,12 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 			_pose_gate(leg)
 		return
 	for leg: Dictionary in _legs:
-		leg.target = 1.0 if runs(leg, state) else 0.0
-		if immediate: leg.shown = leg.target
+		if str(leg.control).is_empty() and int(leg.ticks) > 0:
+			leg.target = clampf(float(state.get("hoists", {}).get(str(leg.from_id), 0)) / int(leg.ticks), 0.0, 1.0)
+			leg.shown = leg.target
+		else:
+			leg.target = 1.0 if runs(leg, state) else 0.0
+			if immediate: leg.shown = leg.target
 		_pose(leg)
 
 ## Whether a marks leg's `stop` holds in `state` (its gate stands shut).
@@ -339,7 +349,7 @@ func carry(id: String, spot: String, immediate: bool = false) -> Variant:
 	if not spot.is_empty():
 		for index in range(_legs.size()):
 			var leg: Dictionary = _legs[index]
-			var riding := spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) == 1.0 and (float(leg.shown) >= 1.0 or (not immediate and int(_riders.get(id, -1)) == index)))
+			var riding := spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) >= 1.0 and (float(leg.shown) >= 1.0 or (not immediate and int(_riders.get(id, -1)) == index)))
 			if riding:
 				_riders[id] = index
 				return seat(id)

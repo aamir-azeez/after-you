@@ -192,13 +192,15 @@ func _hoist(holder: Node3D) -> void:
 	_check(piece.carry("pipsport", "bucket-top") == null, "Back down, the item stays on the floor at the end")
 	piece.present({"controls": {"pool": "HIGH"}})
 	_check(piece.carry("pipsport", "bucket-top") == null, "An item already at the end waits there while the bucket comes up")
-	var board: RefCounted = CurrentKit.build("bucket", [{"from": start, "to": end, "control_id": "", "value": "", "when": {"pad_id": "winding-board"}}], holder, Callable(), {"pressure_pads": [{"id": "winding-board", "surface_id": "deck", "position_cm": [0, 0], "height_cm": 0, "radius_cm": 32, "owner_slot": ""}]})
+	var board: RefCounted = CurrentKit.build("bucket", [{"from": start, "to": end, "control_id": "", "value": "", "from_id": "bucket", "to_id": "bucket-top", "ticks": 40, "when": {"pad_id": "winding-board"}}], holder, Callable(), {"pressure_pads": [{"id": "winding-board", "surface_id": "deck", "position_cm": [0, 0], "height_cm": 0, "radius_cm": 32, "owner_slot": ""}]})
 	var standing := {"p0": {"x": 0, "z": 0, "height": 0, "surface_id": "deck"}, "p1": {"x": 500, "z": 500, "height": 0, "surface_id": "deck"}}
-	board.present({"controls": {}, "players": standing, "mechanisms": {"controls": {}, "levers": {}, "items": {}}}, true)
-	_check((board._legs[0].bucket as Node3D).position.is_equal_approx(end), "A leg wound from a board runs while someone stands on it")
+	board.present({"controls": {}, "players": standing, "mechanisms": {"controls": {}, "levers": {}, "items": {}}, "hoists": {"bucket": 40}})
+	_check((board._legs[0].bucket as Node3D).position.is_equal_approx(end) and not board.moving(), "A leg wound from a board stands where the sim's hoists have it, at once: at the end")
+	board.present({"controls": {}, "players": standing, "mechanisms": {"controls": {}, "levers": {}, "items": {}}, "hoists": {"bucket": 20}})
+	_check(is_equal_approx(float(board._legs[0].shown), 0.5) and not board.moving(), "halfway along at half its ticks")
 	standing.p0.x = 300
-	board.present({"controls": {}, "players": standing, "mechanisms": {"controls": {}, "levers": {}, "items": {}}}, true)
-	_check((board._legs[0].bucket as Node3D).position.is_equal_approx(start), "and its bucket goes back down once they step off")
+	board.present({"controls": {}, "players": standing, "mechanisms": {"controls": {}, "levers": {}, "items": {}}, "hoists": {"bucket": 0}})
+	_check((board._legs[0].bucket as Node3D).position.is_equal_approx(start), "and back at its start at 0")
 
 func _walk(sim: RefCounted, target: Array) -> void:
 	for axis: String in ["x", "z"]:

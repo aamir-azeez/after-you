@@ -57,6 +57,11 @@ var _legs_taken: Dictionary = {}
 ## "left": ticks}.
 var _throws: Dictionary = {}
 var _flights: Dictionary = {}
+## Each wound leg's carrier (a bucket or sack lift) by its start spot: how far
+## along its path it is, in ticks, from 0 at the start to _hoist_ticks at the
+## end (CarriedItems.hoist_ticks, set at reset).
+var _hoists: Dictionary = {}
+var _hoist_ticks: Dictionary = {}
 var _optics: Dictionary = {"segments":[],"signals":{}}
 ## Fixed once a reset sets the level and stage (_reset_mechanics): every
 ## bridge and stair in order, and each gate's route with its condition (null
@@ -581,6 +586,8 @@ func snapshot() -> Dictionary:
 			var swings: Dictionary = {}
 			for swing: Dictionary in _swing_plan: swings[str(swing.id)] = Swings.view(swing, int(_swing_counts[str(swing.id)]), bool(_swing_braked.get(str(swing.id), false)))
 			value["swings"]=swings
+		# The pieces rules: where each wound carrier is along its path.
+		if not _hoists.is_empty(): value["hoists"]=_hoists.duplicate()
 		# The pieces rules: what each pip carries on its back.
 		if _carrying:
 			for slot: String in value.players: value.players[slot]["carrying"]=CarriedItems.held_by(_mechanisms.items,slot)
@@ -601,13 +608,16 @@ func _state_body() -> Dictionary:
 	# The pieces rules: a stage with swings hashes each beat counter.
 	if not _swing_plan.is_empty(): value["swings"]=_swing_counts.duplicate()
 	if not _decks.is_empty(): value["decks"]=_decks.duplicate(true)
+	# Only a stage with a wound carrier, so other hashes stay.
+	if not _hoists.is_empty(): value["hoists"]=_hoists.duplicate()
 	return value
 
 ## Open turns: the journey's own world values (runtime.gd save_world): entry
 ## latches, the closing crossings as ticks left, who drowned or fell, who
 ## stands left high on a stone (tide rules only), each item's last leg, what
-## flies and each deck on its way (none while every deck stands at its stop,
-## as before decks travelled). The ready branch, holds and surfaces are a
+## flies, each deck on its way (none while every deck stands at its stop,
+## as before decks travelled) and each wound carrier's place along its path
+## (only a stage with one). The ready branch, holds and surfaces are a
 ## first turn's own part or a tick's, so they stay out.
 func _save_extra(world: Dictionary) -> void:
 	world["entry_latches"] = _sorted_latches()
@@ -621,6 +631,7 @@ func _save_extra(world: Dictionary) -> void:
 	# Only a stage with swings, so every other world hashes as before.
 	if not _swing_plan.is_empty(): world["swings"] = _swing_counts.duplicate()
 	if not _decks.is_empty(): world["decks"] = _decks.duplicate(true)
+	if not _hoists.is_empty(): world["hoists"] = _hoists.duplicate()
 
 func _load_extra(world: Dictionary) -> void:
 	_entry_latches = {}
@@ -633,6 +644,7 @@ func _load_extra(world: Dictionary) -> void:
 	_flights = world.flights.duplicate(true)
 	for id: Variant in world.get("swings", {}): _swing_counts[str(id)] = int(world.swings[id])
 	_decks = world.get("decks", {}).duplicate(true)
+	for id: Variant in world.get("hoists", {}): _hoists[str(id)] = int(world.hoists[id])
 
 func _sorted_latches() -> Array:
 	var result:=_entry_latches.keys()
@@ -663,8 +675,15 @@ func _reset_items() -> void:
 	_legs_taken = {}
 	_throws = {}
 	_flights = {}
+	_hoists = {}
+	_hoist_ticks = {}
 	if not _carrying: return
 	for thrown: Dictionary in stage.get("throws", []): _throws[str(thrown.id)] = thrown
+	# Each wound carrier starts the stage at its start.
+	for leg: Dictionary in stage.get("current_legs", []):
+		if not CarriedItems.wound(leg): continue
+		_hoists[str(leg.from)] = 0
+		_hoist_ticks[str(leg.from)] = CarriedItems.hoist_ticks(level, leg)
 	if not _mechanisms.get("items") is Dictionary: _mechanisms["items"] = CarriedItems.initial(level)
 	var starts: Dictionary = stage.get("item_starts", {})
 	for id: Variant in starts: _mechanisms.items[str(id)] = CarriedItems.placed(level, str(starts[id]))
@@ -706,7 +725,7 @@ func _item_action(slot: String) -> Dictionary:
 		return _action("", "", false, "")
 	if _hands.has(str(player.surface_id)): return _action("", "", false, "")
 	for id: String in _item_order:
-		if CarriedItems.carriable(CarriedItems.item(level, id)) and CarriedItems.can_pick(player, items[id], level): return _action("take", CarriedItems.LABELS.take, true, id)
+		if CarriedItems.carriable(CarriedItems.item(level, id)) and not _riding(items[id]) and CarriedItems.can_pick(player, items[id], level): return _action("take", CarriedItems.LABELS.take, true, id)
 	return _action("", "", false, "")
 
 ## `slot`'s press on an item, the live pip's or the friend's replay's.
@@ -782,15 +801,28 @@ func _lay(player: Dictionary) -> Dictionary:
 	return CarriedItems.lay(level, player, _standing_stops(), _carriers_away())
 
 ## The item spots whose carrier is away now: the start of each wound leg (no
-## wheel: a bucket or sack lift) while its `when` holds and its `stop` does not,
-## so its bucket hangs up the line or at its end. An item put down in that ring,
+## wheel: a bucket or sack lift) whose bucket is anywhere but its start (up the
+## line, at its end, or on its way back down). An item put down in that ring,
 ## the live pip's or the friend's replay's, finds no bucket and rests at the
 ## pip's feet; the bucket comes back empty (carried_items.gd lay).
 func _carriers_away() -> Dictionary:
 	var away: Dictionary = {}
-	for leg: Dictionary in stage.get("current_legs", []):
-		if not leg.has("control_id") and _leg_may_go(leg): away[str(leg.from)] = true
+	for id: String in _hoists:
+		if int(_hoists[id]) > 0: away[id] = true
 	return away
+
+## Whether item `state` rides in a wound carrier that is off its start, out of
+## reach until it gets to the end (or back down to the start).
+func _riding(state: Dictionary) -> bool:
+	return str(state.holder).is_empty() and int(_hoists.get(str(state.spot), 0)) > 0
+
+## Each wound carrier a tick along its path: up while its leg may go, back down
+## otherwise; the world draws it there (kit/pieces/current.gd).
+func _wind(legs: Array) -> void:
+	for leg: Dictionary in legs:
+		if not CarriedItems.wound(leg): continue
+		var id := str(leg.from)
+		_hoists[id] = mini(int(_hoists[id]) + 1, int(_hoist_ticks[id])) if _leg_may_go(leg) else maxi(int(_hoists[id]) - 1, 0)
 
 ## Whether leg `leg`'s `when` holds and its `stop` does not, now.
 func _leg_may_go(leg: Dictionary) -> bool:
@@ -808,10 +840,12 @@ func _standing_stops() -> Dictionary:
 ## wheel shows the leg's value, `when` holds and `stop` does not; then it
 ## takes no other leg on that wheel value until the wheel turns or a pip
 ## handles it, so it moves one leg per turn of the wheel and never two a tick.
+## A wound leg's item rides its carrier and reaches the end with it.
 func _after_interact() -> void:
 	if not _carrying: return
 	if not _flights.is_empty(): _advance_flights()
 	var legs: Array = stage.get("current_legs", [])
+	if not _hoists.is_empty(): _wind(legs)
 	for id: String in _item_order:
 		var state: Dictionary = _mechanisms.items[id]
 		if _legs_taken.has(id):
@@ -823,7 +857,9 @@ func _after_interact() -> void:
 			# A leg with no wheel goes while its `when` holds (a winding board).
 			var turned := "%s=%s" % [leg.control_id, leg.value] if leg.has("control_id") else ""
 			if not turned.is_empty() and (str(_mechanisms.controls.get(str(leg.control_id), "")) != str(leg.value) or str(_legs_taken.get(id, "")) == turned): continue
-			if not _leg_may_go(leg): continue
+			if CarriedItems.wound(leg):
+				if int(_hoists[str(leg.from)]) < int(_hoist_ticks[str(leg.from)]): continue
+			elif not _leg_may_go(leg): continue
 			_mechanisms.items[id] = CarriedItems.at_spot(CarriedItems.spot(level, str(leg.to)))
 			if not turned.is_empty(): _legs_taken[id] = turned
 			_events.append("item_drifted:" + id)

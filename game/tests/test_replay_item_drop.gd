@@ -11,12 +11,18 @@ extends SceneTree
 ##   the replay's put finds no bucket: the pipsport rests on the dock at the
 ##   replay's feet on every tick after, never at the desk; let go, the bucket
 ##   comes back empty; the turn plays again to the same record;
-## - turn 2 with the winch wound only after the put: the bucket carries it up;
-## - the live pip putting it in while the other pip winds rests it the same way.
+## - turn 2 with the winch wound only after the put: the bucket carries it up,
+##   reaching the desk on the very tick its travel does;
+## - the live pip putting it in while the other pip winds rests it the same way;
+## - the bucket travels over ticks (simulation.gd _hoists): an item put in while
+##   it comes back down rests on the dock; put in once it is back at the start
+##   and wound, it rides up out of reach and arrives with it; the world's
+##   bucket (kit/pieces/current.gd) stands where the sim has it on every tick.
 const Simulation = preload("res://core/journey/simulation.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Level = preload("res://tests/carried_items_level.gd")
+const CurrentKit = preload("res://presentation/kit/pieces/current.gd")
 const POST := [-350, 70]
 const WINCH := [100, 80]
 const OFF_WINCH := [250, 0]
@@ -36,6 +42,7 @@ func _run() -> void:
 		_away_bucket(a)
 		_bucket_down(a)
 	_live_put()
+	_travel()
 	print("REPLAY ITEM DROP: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -98,8 +105,12 @@ func _bucket_down(a: Dictionary) -> void:
 	_until(sim, int(a.put_tick) + 2)
 	_check(sim._mechanisms.items.pipsport.spot == "post", "With nobody winding, the replay's put lands in the bucket")
 	_go(sim, WINCH)
-	sim.step({})
-	_check(sim._mechanisms.items.pipsport.spot == "desk", "Wound once it is in, the bucket carries it up to the desk")
+	var ticks := int(sim._hoist_ticks.post)
+	var early := false
+	while int(sim._hoists.post) < ticks and not sim.finished:
+		early = early or sim._mechanisms.items.pipsport.spot != "post"
+		sim.step({})
+	_check(not early and int(sim._hoists.post) == ticks and sim._mechanisms.items.pipsport.spot == "desk", "Wound once it is in, the bucket carries it up and it reaches the desk with the bucket, %d ticks along" % ticks)
 
 ## The live pip's own put while the other pip winds rests at its feet too.
 func _live_put() -> void:
@@ -111,6 +122,77 @@ func _live_put() -> void:
 	_tap(sim)
 	var state: Dictionary = sim._mechanisms.items.pipsport
 	_check(state.spot == "" and state.surface_id == "dock", "The live pip's put beside the away bucket rests on the dock (%s)" % [state])
+
+## The bucket's travel: the other pip winds from the start (on the winch board
+## in the checkpoint) and the test moves it off and on the board.
+func _travel() -> void:
+	var wound: Dictionary = start.duplicate(true)
+	wound.players.p1 = {"x": WINCH[0], "z": WINCH[1], "height": 48, "surface_id": "loft"}
+	var sim := _sim(level, "hand-up", wound)
+	var leg: Dictionary = level.stages[0].current_legs[0]
+	var ticks := int(sim._hoist_ticks.post)
+	_check(ticks == CarriedItems.hoist_ticks(level, leg) and ticks > 1 and int(sim._hoists.post) == 0, "The bucket starts at its start with a path %d ticks long" % ticks)
+	sim.step({})
+	_check(int(sim._hoists.post) == 1 and sim._carriers_away().has("post"), "Wound, it is off its start after one tick and away")
+	_go(sim, POST)
+	_until_hoist(sim, ticks)
+	_check(int(sim._hoists.post) == ticks, "It stops at the top")
+	# Down: the winder steps off, and the put lands while the bucket is on its way.
+	_wind(sim, false)
+	_still(sim, 3)
+	_check(int(sim._hoists.post) == ticks - 3, "Let go, it comes back down a tick at a time (%d)" % sim._hoists.post)
+	_tap(sim)
+	var state: Dictionary = sim._mechanisms.items.pipsport
+	_check(int(sim._hoists.post) > 0 and state.spot == "" and state.holder == "" and state.surface_id == "dock", "Put in while it comes down, the pipsport rests on the dock (%s)" % [state])
+	var stayed := true
+	while int(sim._hoists.post) > 0 and not sim.finished:
+		sim.step({})
+		stayed = stayed and str(sim._mechanisms.items.pipsport.spot).is_empty()
+	_check(stayed and int(sim._hoists.post) == 0, "It stays on the dock while the bucket gets back to the start")
+	_check(sim.context_action().id == "take", "Back at the start, the pip takes it up again")
+	_tap(sim)
+	_tap(sim)
+	_check(sim._mechanisms.items.pipsport.spot == "post" and not sim._carriers_away().has("post"), "Put in at the start, it lands in the bucket")
+	# Up: drawn by the world's bucket on every tick.
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var post := CarriedItems.spot(level, "post")
+	var desk := CarriedItems.spot(level, "desk")
+	var from := Vector3(float(post.position_cm[0]), float(post.height_cm), float(post.position_cm[1])) / 100.0
+	var to := Vector3(float(desk.position_cm[0]), float(desk.height_cm), float(desk.position_cm[1])) / 100.0
+	var piece: RefCounted = CurrentKit.build("bucket", [{"from": from, "to": to, "control_id": "", "value": "", "from_id": "post", "to_id": "desk", "when": leg.when, "ticks": ticks}], holder, Callable(), level.stages[0])
+	var bucket: Node3D = piece._legs[0].bucket
+	piece.present(sim.snapshot(), true)
+	_check(bucket.position.is_equal_approx(from), "The world's bucket stands at the start with the sim's")
+	_wind(sim, true)
+	var drawn := true
+	var rode := true
+	var reach := true
+	var last := bucket.position
+	while int(sim._hoists.post) < ticks and not sim.finished:
+		sim.step({})
+		var snapshot: Dictionary = sim.snapshot()
+		var at := int(snapshot.get("hoists", {}).get("post", -1))
+		piece.present(snapshot)
+		drawn = drawn and float(piece._legs[0].shown) == float(at) / ticks and not piece.moving() and not bucket.position.is_equal_approx(last)
+		last = bucket.position
+		if at < ticks:
+			var seat: Variant = piece.carry("pipsport", str(sim._mechanisms.items.pipsport.spot))
+			rode = rode and sim._mechanisms.items.pipsport.spot == "post" and seat is Vector3 and (seat as Vector3).is_equal_approx(bucket.position + Vector3(0, CurrentKit.SEAT, 0))
+			reach = reach and sim.context_action().id != "take"
+	_check(drawn, "On every tick the world draws the bucket at the sim's travel over its ticks, with nothing left to animate")
+	_check(rode and reach, "The pipsport rides in it, drawn on its floor and out of reach, until it gets to the top")
+	_check(sim._mechanisms.items.pipsport.spot == "desk" and bucket.position.is_equal_approx(to), "It reaches the desk the tick the bucket does")
+	holder.free()
+
+## Puts the other pip on the winch board or off it.
+func _wind(sim: RefCounted, on: bool) -> void:
+	var at: Array = WINCH if on else OFF_WINCH
+	sim._players.p1.x = at[0]
+	sim._players.p1.z = at[1]
+
+func _until_hoist(sim: RefCounted, at: int) -> void:
+	while int(sim._hoists.post) < at and not sim.finished: sim.step({})
 
 # --- Helpers -----------------------------------------------------------------------
 
