@@ -35,11 +35,14 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## A marks leg carries its items on a raft (add_rafts): an item resting at a
 ## leg's end spot is drawn on a little log raft, and when the snapshot has it
 ## at another end spot the raft glides there in a straight line along the leg
-## at RAFT_SPEED, never jumping. Over open water it bobs, its deck clear of the
-## water (kit/floats.gd); on dry ground the item eases down onto the floor and
-## the raft fades out. Taken off mid-glide, the empty raft finishes its glide
-## and fades. An immediate present snaps it, so live play, the memory and a
-## replay show it the same.
+## at RAFT_SPEED, never jumping. A leg's end spots lie on open water (a spot
+## beside a floor is a mooring, 44 cm off its edge: tests/float_paths.gd keeps
+## every end spot and every glide clear of floors), so the raft always sits on
+## the water, bobbing with its deck clear of it (kit/floats.gd). Once it has
+## shown it stays: taken off, the empty raft finishes its glide and rests
+## moored at its end, and only a raft that carries its item away for good
+## (a leg that loses it) fades into the fog. An immediate present snaps it, so
+## live play, the memory and a replay show it the same.
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -90,8 +93,6 @@ const SEAT := 0.02
 const RING := 0.3
 ## How fast a raft drifts along its leg (m/s).
 const RAFT_SPEED := 2.4
-## How long the item eases down and the raft fades out on dry ground (s).
-const SETTLE := 0.3
 ## A leg whose `stop` can hold has a sluice gate across it (the pad's gate
 ## look, Parts.sluice_gate): its plank stands up in the water while the stop
 ## holds and the leg is shut, and sinks out of sight under the water when it
@@ -101,6 +102,8 @@ const GATE_WIDTH := 1.2
 const GATE_SPAN := 0.35
 const GATE_SUNK := -0.2
 const GATE_TIME := 0.5
+## The gate stands at least this far (m) from the leg's start, past the raft moored there.
+const MOORED_CLEAR := 1.0
 ## A raft carrying its item along a leg that loses it fades out over the last
 ## this many metres of the drift, into the fog (the item with it).
 const LOST_FADE := 2.0
@@ -118,7 +121,8 @@ var _open := false
 var _riders: Dictionary = {}
 ## A marks style's rafts: item id -> {"piece": its raft, "at": where the raft
 ## is (the parent's space), "target": the end spot it drifts to, "on": whether
-## it carries the item now}; and each end spot id -> its place.
+## it carries the item now, "shown": whether it has appeared (it stays once it
+## has)}; and each end spot id -> its place.
 var _rafts: Dictionary = {}
 var _spots: Dictionary = {}
 ## The end spots of the legs that lose their item (spot id -> true).
@@ -165,7 +169,7 @@ func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 		_legs.append(entry)
 
 ## The sluice gate across a marks leg that can be stopped: where the leg is
-## first over open water, past the island it starts from, turned across the
+## first over open water, past the raft moored at its start, turned across the
 ## leg. Written into `entry` as "stop", "gate" (the gate's node), "plank" and
 ## "gate_shown" (0 open to 1 shut) with "gate_target"; none when the leg has no
 ## open water to stand it in.
@@ -176,7 +180,7 @@ func _gate(leg: Dictionary, entry: Dictionary) -> void:
 	if length < 0.01: return
 	var along := flat / length
 	var side := Vector3(-along.z, 0, along.x)
-	var reach := 0.0
+	var reach := MOORED_CLEAR
 	while reach < length - GATE_SPAN:
 		var at := from + along * reach
 		if _afloat(at) and _afloat(at + side * GATE_WIDTH * 0.5) and _afloat(at - side * GATE_WIDTH * 0.5) and _afloat(at + along * GATE_SPAN):
@@ -353,7 +357,7 @@ func seat(id: String) -> Variant:
 	return (_legs[int(_riders[id])].bucket as Node3D).position + Vector3(0, SEAT, 0)
 
 func moving() -> bool:
-	if not style in HOISTS: return _legs.any(func(leg: Dictionary) -> bool: return leg.has("gate") and not is_equal_approx(float(leg.gate_shown), float(leg.gate_target))) or _rafts.values().any(func(raft: Dictionary) -> bool: return (bool(raft.on) or bool(raft.ghost)) and (not reduced_motion or raft.at != raft.target))
+	if not style in HOISTS: return _legs.any(func(leg: Dictionary) -> bool: return leg.has("gate") and not is_equal_approx(float(leg.gate_shown), float(leg.gate_target))) or _rafts.values().any(func(raft: Dictionary) -> bool: return bool(raft.shown) and (not reduced_motion or raft.at != raft.target))
 	return _legs.any(func(leg: Dictionary) -> bool: return not is_equal_approx(float(leg.shown), float(leg.target)))
 
 ## A frame: each hoist runs on along its path toward where it is sent.
@@ -365,9 +369,9 @@ func advance(delta: float) -> void:
 			leg.gate_shown = move_toward(float(leg.gate_shown), float(leg.gate_target), delta / GATE_TIME)
 			_pose_gate(leg)
 		for raft: Dictionary in _rafts.values():
-			if bool(raft.on) or bool(raft.ghost):
+			if bool(raft.shown):
 				raft.at = (raft.at as Vector3).move_toward(raft.target, delta * RAFT_SPEED)
-				_pose_raft(raft, false, delta)
+				_pose_raft(raft)
 		return
 	for leg: Dictionary in _legs:
 		var runs_m := _path(leg)
@@ -404,67 +408,51 @@ func _pose(leg: Dictionary) -> void:
 	rope.scale = Vector3(1, maxf(top - low, 0.01), 1)
 	rope.position = Vector3(over.x, (top + low) / 2.0, over.z)
 
-## One raft for each of `ids` (the items), hidden until it carries one; a
+## One raft for each of `ids` (the items), hidden until it first carries one; a
 ## bucket style has none.
 func add_rafts(ids: Array, parent: Node3D) -> void:
 	if style in HOISTS: return
 	for id: Variant in ids:
 		var piece: RefCounted = CarriedItemKit.build("raft", Vector3.ZERO, parent, {"id": "current_" + str(id)})
 		piece.root.visible = false
-		_rafts[str(id)] = {"piece": piece, "fader": Fade.new(piece.root), "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "ghost": false, "deck": 0.0, "fade": 0.0, "top_y": 0.0, "lost": false}
+		_rafts[str(id)] = {"piece": piece, "fader": Fade.new(piece.root), "at": Vector3.ZERO, "target": Vector3.ZERO, "on": false, "shown": false, "top_y": 0.0, "lost": false}
 
 ## Item `id`, resting at `spot` (empty while held): on its raft at that end spot,
 ## the raft drifting there from where it was, else null. Taken off it, the
-## empty raft finishes its glide and fades.
+## empty raft finishes its glide and rests moored there.
 func _carry_raft(id: String, spot: String, immediate: bool) -> Variant:
 	if not _rafts.has(id): return null
 	var raft: Dictionary = _rafts[id]
 	if spot.is_empty() or not _spots.has(spot):
-		if bool(raft.on):
-			raft.on = false
-			raft.ghost = not immediate and not reduced_motion and float(raft.fade) > 0.0
-			_pose_raft(raft, immediate)
+		raft.on = false
+		if bool(raft.shown): _pose_raft(raft)
 		return null
 	raft.target = _spots[spot]
 	raft.lost = _lost.has(spot)
-	if immediate or not (bool(raft.on) or bool(raft.ghost)): raft.at = raft.target
+	if immediate or not bool(raft.shown): raft.at = raft.target
 	raft.on = true
-	raft.ghost = false
-	_pose_raft(raft, immediate)
+	raft.shown = true
+	_pose_raft(raft)
 	return _raft_seat(id)
 
 ## Whether open water is under `at`: as the world says, else anywhere.
 func _afloat(at: Vector3) -> bool:
 	return not _keep.is_valid() or bool(_keep.call(at))
 
-## Sets the raft's body. It is drawn while it carries the item over open water
-## or along its leg, or while an emptied raft finishes its glide; its keel its
-## draft under the surface over water (bobbing), on the ground else. Arriving
-## on dry ground the item eases down off the deck and the raft fades out over
-## SETTLE seconds (at once when `snap` or Reduce motion).
-func _pose_raft(raft: Dictionary, snap: bool = false, delta: float = 0.0) -> void:
+## Sets the raft's body: drawn from its first showing on, its keel its draft
+## under the surface and bobbing (kit/floats.gd), whether it carries the item,
+## glides, or rests empty at its mooring. Only a raft losing its item for good
+## fades into the fog.
+func _pose_raft(raft: Dictionary) -> void:
 	var at: Vector3 = raft.at
-	var afloat := _afloat(at)
-	var drifting: bool = at != (raft.target as Vector3)
-	var carrying: bool = bool(raft.on)
-	var deck_to := 1.0 if carrying and (drifting or afloat) else 0.0
-	var fade_to := 1.0 if (carrying and (drifting or afloat)) or (bool(raft.ghost) and drifting) else 0.0
-	if snap or reduced_motion:
-		raft.deck = deck_to
-		raft.fade = fade_to
-	else:
-		raft.deck = move_toward(float(raft.deck), deck_to, delta / SETTLE)
-		raft.fade = move_toward(float(raft.fade), fade_to, delta / SETTLE)
-	if bool(raft.ghost) and float(raft.fade) <= 0.0 and not drifting: raft.ghost = false
-	var piece: RefCounted = raft.piece
 	var gone := _gone(raft)
-	var seen: bool = float(raft.fade) > 0.0 and gone < 1.0
-	piece.root.visible = seen
-	var keel := Floats.keel("raft", at.y, _clock, 0.0, reduced_motion) if afloat else at.y
+	var piece: RefCounted = raft.piece
+	piece.root.visible = bool(raft.shown) and gone < 1.0
+	var keel := Floats.keel("raft", at.y, _clock, 0.0, reduced_motion)
 	raft.top_y = keel + float(Floats.kind("raft").top)
-	if not seen: return
+	if not piece.root.visible: return
 	piece.place(Vector3(at.x, keel, at.z))
-	(raft.fader as RefCounted).set_alpha(float(raft.fade) * (1.0 - gone))
+	(raft.fader as RefCounted).set_alpha(1.0 - gone)
 
 ## How far a raft that is losing its item has faded into the fog (0 not at
 ## all, 1 gone): over the last LOST_FADE metres of its drift to the end of a
@@ -478,13 +466,12 @@ func _gone(raft: Dictionary) -> float:
 func item_fade(id: String) -> float:
 	return _gone(_rafts[id]) if _rafts.has(id) else 0.0
 
-## Where the item rides: on the raft's deck, eased down to the floor as it
-## comes to rest on dry ground.
+## Where the item rides: on the raft's deck.
 func _raft_seat(id: String) -> Variant:
 	if not _rafts.has(id) or not bool(_rafts[id].on): return null
 	var raft: Dictionary = _rafts[id]
 	var at: Vector3 = raft.at
-	return Vector3(at.x, lerpf(at.y, float(raft.top_y), float(raft.deck)), at.z)
+	return Vector3(at.x, float(raft.top_y), at.z)
 
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = []

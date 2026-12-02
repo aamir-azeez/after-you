@@ -342,6 +342,20 @@ func _float_paths() -> void:
 		var level := Registry.definition(key)
 		var problems := FloatPaths.problems(level, Index.data(key).get("piece_styles", {}))
 		_check(problems.is_empty(), "%s: floating pieces keep to open water%s" % [key, "" if problems.is_empty() else " (%s)" % "; ".join(problems)])
+	# The guard catches a raft over its island, and a mooring too far off to reach.
+	var marsh := Registry.definition("fog-marsh@1").duplicate(true)
+	var pins: Dictionary = Index.data("fog-marsh@1").get("piece_styles", {})
+	_check(FloatPaths.problems(marsh, pins).is_empty(), "Fog Marsh's rafts are moored on open water, within reach of an edge")
+	var on_floor := marsh.duplicate(true)
+	_move_spot(on_floor, "bend", [6750, 70])
+	_check(FloatPaths.problems(on_floor, pins).any(func(text: String) -> bool: return text.contains("drifts over bend")), "A raft resting at a spot over its island is flagged")
+	var far := marsh.duplicate(true)
+	_move_spot(far, "bend", [7322, 35])
+	_check(FloatPaths.problems(far, pins).any(func(text: String) -> bool: return text.contains("cannot be reached")), "A mooring too far off its island's edge to reach is flagged")
+
+func _move_spot(level: Dictionary, id: String, at: Array) -> void:
+	for spot: Dictionary in level.item_spots:
+		if str(spot.id) == id: spot.position_cm = at
 
 func _own_words() -> void:
 	var seen: Dictionary = {}

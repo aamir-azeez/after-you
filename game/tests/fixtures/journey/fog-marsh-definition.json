@@ -379,8 +379,8 @@
 			"height_cm": 0,
 			"id": "channel",
 			"position_cm": [
-				6300,
-				56
+				7022,
+				300
 			],
 			"surface_id": ""
 		},
@@ -388,18 +388,28 @@
 			"height_cm": 0,
 			"id": "bend",
 			"position_cm": [
-				6750,
-				70
+				7022,
+				35
 			],
+			"radius_cm": 48,
+			"solid": {
+				"radius_cm": 40,
+				"reach_cm": 20
+			},
 			"surface_id": "bend"
 		},
 		{
 			"height_cm": 0,
 			"id": "landing",
 			"position_cm": [
-				7910,
-				-440
+				7506,
+				-300
 			],
+			"radius_cm": 48,
+			"solid": {
+				"radius_cm": 40,
+				"reach_cm": 20
+			},
 			"surface_id": "landing"
 		},
 		{
