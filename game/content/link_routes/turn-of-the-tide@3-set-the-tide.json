@@ -1,5 +1,5 @@
 {
-	"digest": "1e16dfed12bb88e4ff53ed75ad3c04c1e205c905dd5bc35cac807a00426efbee",
+	"digest": "e835018ae7147750cba4177c072a134815838696213979640e9108296a29b453",
 	"links": [
 		{
 			"control": "winch",
@@ -166,16 +166,6 @@
 					"v": "AAAAwMzMEkAAAABguB4BwAAAAAAAAPA/AAAAAAAAAAAAAADA9agTQAAAAGC4HgHAj8L1KFyP8D/hehSuR+G6P4XrUbgehdO/"
 				}
 			]
-		},
-		{
-			"control": "stone-bar",
-			"gate": "stones-3",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "FcaBQXsUDj8Mrgo/r0eBQXsUDj+AwvU+",
-			"row": "e-terrace-east>r-terrace",
-			"under": "00",
-			"walls": []
 		},
 		{
 			"control": "bollard-pad",
