@@ -7,12 +7,14 @@ extends SceneTree
 ## - the rule in the simulation: holding a direction chains hops, letting go
 ##   mid-hop lands on the next stone, a turn-around waits for the landing, input
 ##   that flickers across tick boundaries never leaves a pip off a stone, both
-##   pips stand on adjacent stones, a carried item rides along, a hop with no
+##   pips stand on adjacent stones, a carrier is turned back at the first stone, one that steps
+##   on the leap still drops the item, a hop with no
 ##   stone to land on (the crossing shut) falls like any pip that loses its floor;
 ## - the guard: at the end of every tick, a pip that is not in the air is on a
 ##   stone top, a landing or the shore, never on the water between stones, and
 ##   every hop crossing the real levels have is checked the same way;
 ## - a level without hops pays nothing and its states carry no "hop".
+const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
@@ -165,7 +167,7 @@ func _rule() -> void:
 		ok = _step(sim, level, {"move_x": 1.0}) and ok
 		if int(sim._players.p0.x) >= int(stones[1][0]) and not sim._players.p0.has("hop"): break
 	_check(ok and HopPath.on_stone(rows[0], int(sim._players.p0.x)) and int(sim._players.p0.x) >= int(stones[1][0]), "A pip hops onto the stone beside its friend's")
-	# A carried item rides along.
+	# Stepping stones are a both-hands crossing: a carrier is turned back at the first stone, nothing dropped.
 	sim = _sim(level)
 	for tick in range(10):
 		if int(sim._players.p0.x) >= -156: break
@@ -173,8 +175,15 @@ func _rule() -> void:
 	sim.step({})
 	sim.step({"interact": true})
 	var carried := str(sim.snapshot().players.p0.get("carrying", ""))
+	var edge := int(sim._players.p0.x)
 	for tick in range(60): sim.step({"move_x": 1.0})
-	_check(carried == "pipsport" and str(sim.snapshot().players.p0.get("carrying", "")) == "pipsport" and int(sim._players.p0.x) > 0, "A pip carrying the pipsport hops with it: %s then %s at %d" % [carried, sim.snapshot().players.p0.get("carrying", ""), int(sim._players.p0.x)])
+	_check(carried == "pipsport" and str(sim.snapshot().players.p0.get("carrying", "")) == "pipsport" and not sim.finished and int(sim._players.p0.x) <= 16 and str(sim._players.p0.surface_id) != "hop-a", "A pip carrying the pipsport is turned back at the first stone, still holding it: %s at %d (edge %d)" % [sim.snapshot().players.p0.get("carrying", ""), int(sim._players.p0.x), edge])
+	var held_pip: Dictionary = sim.snapshot().players.p0
+	_check(BarrierRefusals.turned_back(level, held_pip, Vector2(1, 0)) and not BarrierRefusals.turned_back(level, held_pip, Vector2(-1, 0)), "The world shows the turned-back carrier's can't (a teeter) pushing into the stones, not away from them")
+	# The same pip once it puts the item down hops across.
+	sim.step({"interact": true})
+	for tick in range(60): sim.step({"move_x": 1.0})
+	_check(str(sim.snapshot().players.p0.get("carrying", "")) == "" and int(sim._players.p0.x) > 40, "A pip that put the pipsport down hops the stones")
 
 ## Input that flickers every tick, in every rhythm, never leaves a pip off a stone.
 func _flicker() -> void:
@@ -208,12 +217,13 @@ func _fall() -> void:
 	for tick in range(30): sim.step({"move_x": 1.0})
 	_check(not sim.finished and str(sim._players.p0.surface_id) == "middle" and not sim._players.p0.has("hop"), "A pip at a shut crossing stays on its bank")
 
-## The falls' last stones carry the pipsport (stones hop with it) but the leap after them needs both hands
-## ("hands": a crossing that takes the item): a carrier that steps onto it drops the item and the turn ends,
-## an empty-handed pip crosses.
+## The leap after the falls' last stones is a plain both-hands crossing ("hands"): a carrier that steps on drops the
+## item and the turn ends (the shared dropped card), an empty-handed pip crosses.
 func _leap() -> void:
 	for carrying: bool in [true, false]:
 		var level := _level()
+		# The first crossing is plain here so the carrier reaches the leap (a carrier is turned back at stones too).
+		if carrying: level.bridges[0].erase("hop")
 		level.bridges = [level.bridges[0], {"id": "leap", "rect_cm": [700, -60, 840, 60], "height_cm": 0, "from_surface": "middle", "to_surface": "east", "hands": true}]
 		level.islands[2].rect_cm = [840, -60, 1040, 60]
 		level.stages[0].gates = [{"route_id": "hop-a"}, {"route_id": "leap"}]
@@ -229,7 +239,7 @@ func _leap() -> void:
 		for tick in range(400):
 			shown = sim.step({"move_x": 1.0})
 			if sim.finished or str(sim._players.p0.surface_id) == "east": break
-		if carrying: _check(held and sim.finished and str(shown.drowned.get("dropped", "")) == "pipsport" and str(sim._players.p0.surface_id) == "leap", "A pip carrying the pipsport hops the stones but drops it stepping onto the leap (both hands): %s" % shown.get("drowned", {}))
+		if carrying: _check(held and sim.finished and str(shown.drowned.get("dropped", "")) == "pipsport" and str(sim._players.p0.surface_id) == "leap", "A pip carrying the pipsport drops it stepping onto the leap (both hands) and the turn ends: %s" % shown.get("drowned", {}))
 		else: _check(not sim.finished and str(sim._players.p0.surface_id) == "east", "An empty-handed pip hops the stones and crosses the leap")
 
 ## A level without a hop row keeps its states as they were.

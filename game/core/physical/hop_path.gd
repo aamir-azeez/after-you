@@ -16,6 +16,12 @@ extends RefCounted
 ## every other state, hash and recording stays as it was. All integer ticks and
 ## centimetres.
 ##
+## A hop row is a both-hands crossing (owner, 2026-12-01): a pip carrying an item is turned back at the first
+## stone (the step is refused and nothing is dropped; core/journey/simulation.gd _may_step,
+## CarriedItems.no_carry_routes), live and in a friend's replay alike, and the world shows the same "can't"
+## wobble as at a drop (presentation/barrier_refusals.gd). The other both-hands crossings (a ladder, a rope bridge,
+## the Falls' leap) still make a carrier drop the item and end the turn.
+##
 ## A crossing's run is its long side. Each stone fills the crossing's width, so
 ## the lane a pip walks is all stone; the water between stones is MIN_GAP to
 ## MAX_GAP of a stone wide, the end gaps half of that so the first and last

@@ -46,6 +46,7 @@ const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Navigation = preload("res://core/cooperative/navigation.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## A spirit held back by barriers bumps again after this many ticks (1 s).
 const REPEAT_TICKS := 30
 ## Once it goes more than this many ticks (0.2 s) without being held back (it
@@ -159,7 +160,10 @@ func _refused(slot: String, frame: Dictionary, player: Variant, state: Dictionar
 	var found := RouteBarriers.refusal(_view, state.get("bridges", {}), player, slot, into, Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK)
 	if not found.is_empty() and found.kind == RouteBarriers.STAIR and not _stair_gates: found = {}
 	var edge := found.is_empty()
-	if edge:
+	if edge and turned_back(_view, player, into):
+		# A carrier turned back at a hop row: the same "can't" wobble as a drop.
+		found = {"kind": RouteBarriers.EDGE, "id": str(player.get("surface_id", ""))}
+	elif edge:
 		if not drop_off(_view, state.get("bridges", {}), player, into, Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK): return {}
 		found = {"kind": RouteBarriers.EDGE, "id": str(player.get("surface_id", ""))}
 	var last: Variant = _pushing.get(slot)
@@ -170,6 +174,18 @@ func _refused(slot: String, frame: Dictionary, player: Variant, state: Dictionar
 		return {}
 	_pushing[slot] = {"tick": tick, "held": tick, "edge": edge}
 	return {"slot": slot, "kind": found.kind, "id": found.id, "push": into}
+
+## Whether a pip holding an item (the snapshot's "carrying") is pushing into a crossing that refuses carriers
+## (core/physical/carried_items.gd no_carry_routes: a hop row).
+static func turned_back(view: Dictionary, player: Dictionary, push: Vector2) -> bool:
+	if str(player.get("carrying", "")).is_empty(): return false
+	var refusing := CarriedItems.no_carry_routes(view)
+	if refusing.is_empty(): return false
+	var probe := Vector2(float(player.x), float(player.z)) + push * float(Runtime.PLAYER_RADIUS + Runtime.MOVE_PER_TICK)
+	for route: Dictionary in view.get("bridges", []):
+		var r: Array = route.rect_cm
+		if refusing.has(str(route.id)) and Rect2(float(r[0]), float(r[1]), float(r[2] - r[0]), float(r[3] - r[1])).has_point(probe): return true
+	return false
 
 ## Whether what stops a step from `player` (cm) along `push` (a unit Vector2)
 ## is a drop: walking out from the spirit's edge (its centre stops `radius`
