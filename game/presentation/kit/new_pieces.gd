@@ -93,7 +93,9 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 		# The rock lip over the path and the falls' water pouring off it, shown
 		# while the path is shut (kit/pieces/falls_curtain.gd).
 		# Beside the deck at the deck's own height, so whatever lifts the deck lifts it.
-		_curtains[str(definition.id)] = FallsCurtain.build(_rect(_world.drawn_rect(definition)), deck.position.y, deck.get_parent() as Node3D)
+		# Its water lands in the pool below the path (the world's, when it has one).
+		var pool: float = _world.pool_drop(definition) if _world.has_method("pool_drop") else FallsCurtain.POOL
+		_curtains[str(definition.id)] = FallsCurtain.build(_rect(_world.drawn_rect(definition)), deck.position.y, deck.get_parent() as Node3D, pool)
 	elif style == "rope":
 		# The posts stand for good; shut, the deck hangs slack between them
 		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).

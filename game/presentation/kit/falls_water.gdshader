@@ -1,18 +1,28 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_schlick_ggx;
 // A waterfall's water (kit/props.gd "waterfall"): one mesh per fall, drawn
-// over its Blender cliff. COLOR.r picks the part:
-//   1  running water: each tier's strip runs flat over its lip (COLOR.g 0),
-//      then falls (COLOR.g 1). UV.x is across (0 to 1), UV.y metres along
-//      the flow; UV2 is the strip's width and length in metres. COLOR.b 1
-//      is a sheet hanging free of rock (clean ends, thicker water).
-//   0  foam lying where the water lands, on a ledge or the pool. UV is the
+// over its Blender cliff. Every part is a quad or a strip of this one mesh,
+// told apart by its vertex colour:
+//   alpha 1, r 1  running water: each tier's strip runs flat over its lip
+//      (COLOR.g 0), bends over the round crest (g about 0.3 to 0.5), then falls
+//      (g 1). UV.x is across (0 to 1), UV.y metres along the flow; UV2 is the
+//      strip's width and length in metres. COLOR.b 1 is a sheet hanging free of
+//      rock (a curtain, a tongue of a pour).
+//   alpha 1, r 0  foam where the water lands, on a ledge or the pool: a heaped
+//      churn along the landing line with rings spreading out from it. UV is the
 //      spot in -1 to 1 (across, out); UV2 its half size in metres.
-// Bright streaks run down the sheet and thin out to a soft edge where it meets
-// the rock; it whitens as it nears the foot. The foam churns and sends rings
-// out over the pool, as the water's own rings do. Nothing here reads TIME:
-// `clock` is the world's (presentation/water_world.gd), so a held world and
-// Reduce motion show still water. No depth, screen or texture reads.
+//   alpha 0.6  splash: a droplet thrown up off the landing and falling back.
+//      The quad's centre is where it starts (VERTEX), UV the corner (-1 to 1),
+//      COLOR.g its seed, UV2 its height and reach in metres, COLOR.b its size.
+//   alpha 0.3  mist: a soft puff rising and thinning off the landing (same
+//      fields as a splash).
+// The sheet is thick and bright at the crest and thins as it falls, breaking
+// into streaks and a ragged, dissolving foot; its sides are soft and ragged
+// too. Nothing here reads TIME: `clock` is the world's (presentation/
+// water_world.gd), so a held world and Reduce motion show still water and a
+// capture steps it exactly. Splash and mist are made in the vertex stage from
+// `clock` (no particle node, no per-frame work). No depth, screen or texture
+// reads.
 
 uniform vec4 water_color : source_color = vec4(0.72, 0.87, 0.91, 0.78);
 uniform vec4 foam_color : source_color = vec4(0.97, 0.99, 1.0, 1.0);
@@ -27,51 +37,117 @@ float noise(vec2 p) {
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+void vertex() {
+	// Splash and mist: a quad that leaves its landing spot, rises and falls
+	// back (a splash) or drifts up and thins (mist), always facing the camera.
+	if (COLOR.a < 0.75) {
+		float seed = COLOR.g;
+		bool mist = COLOR.a < 0.45;
+		float rate = mist ? 0.16 + 0.1 * hash12(vec2(seed, 1.7)) : 0.55 + 0.45 * hash12(vec2(seed, 1.7));
+		float life = fract(clock * rate + seed * 7.0);
+		float arc = 4.0 * life * (1.0 - life);
+		float out_dir = hash12(vec2(seed, 5.3)) - 0.5;
+		// Splash: up along an arc, out over the pool (toward +z, the fall's face).
+		// Mist: up and out slowly, growing.
+		float reach = UV2.y;
+		vec3 drift = vec3(out_dir * reach * 1.6 * life, UV2.x * (mist ? life : arc), reach * (0.3 + 0.7 * hash12(vec2(seed, 9.1))) * life);
+		float size = COLOR.b * (mist ? mix(0.7, 1.6, life) : mix(1.0, 0.45, life));
+		vec3 right = normalize(inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[0].xyz);
+		vec3 up = normalize(inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[1].xyz);
+		VERTEX += drift + (right * UV.x + up * UV.y) * size;
+		// Passed on: how far along its life it is, in COLOR.b.
+		COLOR.b = life;
+	}
+}
+
 void fragment() {
 	vec3 col;
 	float alpha;
-	if (COLOR.r > 0.5) {
+	if (COLOR.a < 0.75) {
+		float life = COLOR.b;
+		float d = length(UV);
+		bool mist = COLOR.a < 0.45;
+		if (mist) {
+			// A soft puff: faded in and out, never a hard disc.
+			alpha = (1.0 - smoothstep(0.1, 1.0, d)) * sin(life * 3.14159) * 0.3;
+			col = foam_color.rgb;
+		} else {
+			// A droplet: a bright, soft disc that thins as it falls back.
+			alpha = (1.0 - smoothstep(0.45, 1.0, d)) * smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.55, 1.0, life)) * 0.9;
+			col = foam_color.rgb;
+		}
+	} else if (COLOR.r > 0.5) {
 		float falling = COLOR.g;
-		// COLOR.b 1: a sheet hanging free of rock (the curtain over the path
-		// behind the falls): thick water, more white, a clean edge at its ends.
+		// COLOR.b 1: a sheet hanging free of rock: thick water, more white, soft
+		// ragged sides.
 		float sheet = COLOR.b;
 		float width = UV2.x;
+		float length_m = UV2.y;
 		float across = UV.x * width;
+		float to_end = length_m - UV.y;
 		// Faster and longer streaks once the water drops.
-		float along = UV.y - clock * mix(0.7, 2.1, falling);
+		float along = UV.y - clock * mix(1.1, 2.1, falling);
 		float stretch = mix(1.6, 0.55, falling);
 		float a = noise(vec2(across * 7.0, along * stretch));
 		float b = noise(vec2(across * 19.0 + 3.1, along * stretch * 2.3));
-		float streak = smoothstep(mix(0.52, 0.4, sheet), 0.86, a * 0.62 + b * 0.38);
+		// Streaks that pull apart the nearer the foot: more gaps.
+		float apart = falling * (1.0 - smoothstep(0.0, 2.2, to_end));
+		float streak = smoothstep(mix(0.52, 0.4, sheet) + apart * 0.1, 0.86, a * 0.62 + b * 0.38);
+		// The round crest: where the water bends over the lip it is thick, bright
+		// and a little clearer in its body, then it settles into the fall.
+		float crest = smoothstep(0.05, 0.3, falling) * (1.0 - smoothstep(0.5, 0.95, falling));
 		// White and broken as it nears the foot.
-		float white = smoothstep(UV2.y - 0.9, UV2.y, UV.y) * falling;
-		// The soft, ragged edge into the rock; a free sheet's end is a clean
-		// white line, water seen side on.
+		float white = smoothstep(length_m - 1.1, length_m - 0.1, UV.y) * falling;
+		// Soft ragged sides, wider on a free sheet; the fringe wobbles as it flows.
 		float edge = min(across, width - across);
-		float ragged = mix(0.12 + 0.12 * noise(vec2(UV.y * 2.3 - clock * 1.2, step(0.5, UV.x) * 7.0)), 0.02, sheet);
-		float soft = smoothstep(0.0, ragged, edge);
-		streak = max(streak, sheet * (1.0 - smoothstep(0.04, 0.1, edge)));
+		float side = step(0.5, UV.x) * 7.0;
+		float wobble = noise(vec2(UV.y * 2.3 - clock * 1.2, side));
+		float ragged = min(mix(0.12 + 0.12 * wobble, 0.1 + 0.34 * wobble, sheet), width * 0.4);
+		float soft = smoothstep(0.0, ragged, edge + (wobble - 0.5) * 0.08);
+		// A free sheet's edge catches the light in a thin fringe, not a hard line.
+		float fringe = sheet * (1.0 - smoothstep(0.0, ragged * 0.6, edge)) * 0.35;
 		// Fine glints running down with the water.
 		float glint = step(0.993, hash12(floor(vec2(across * 26.0, along * 9.0)))) * falling;
-		float bright = clamp(streak * 0.85 + white * 0.75 + glint, 0.0, 1.0);
+		float bright = clamp(streak * 0.85 + white * 0.55 + glint + crest * 0.45 + fringe, 0.0, 1.0);
 		col = mix(water_color.rgb * mix(0.92, 1.0, falling), foam_color.rgb, bright);
+		// Thick at the crest, thinner and holed toward the foot.
+		float thick = mix(mix(water_color.a, 0.74, sheet), 1.0, max(bright * 0.9, crest * 0.8));
+		float thin = mix(1.0, 0.62, falling * smoothstep(0.0, length_m, UV.y) * (1.0 - crest));
+		// The foot breaks up: noise eats the water away over its last metre or so
+		// instead of ending in a line, and the foam and spray take over.
+		float noise_foot = noise(vec2(across * 5.0 + 11.0, along * 1.4));
+		float dissolve = mix(1.0, smoothstep(0.0, 1.0, (to_end + (noise_foot - 0.5) * 0.9) / 1.1), falling * mix(0.75, 1.0, sheet));
 		// Faded in where it starts, so the stream above the top lip comes from
 		// the banks rather than ending square.
-		alpha = mix(mix(water_color.a, 0.94, sheet), 1.0, bright * 0.9) * soft * smoothstep(0.0, 0.8, UV.y);
+		alpha = thick * thin * soft * dissolve * smoothstep(0.0, 0.8, UV.y);
 	} else {
 		vec2 half_m = UV2;
 		vec2 p = UV * half_m;
-		float r = length(UV);
+		// Distance (m) from the landing line: the long axis of the quad, then
+		// out from it to either side (a stadium, so a wide fall's ends round off).
+		float h_long = max(half_m.x, half_m.y);
+		float h_short = max(min(half_m.x, half_m.y), 0.001);
+		vec2 q = abs(p);
+		float along_line = half_m.x >= half_m.y ? q.x : q.y;
+		float off_line = half_m.x >= half_m.y ? q.y : q.x;
+		float over = max(along_line - (h_long - h_short), 0.0);
 		float churn = noise(p * 3.2 + vec2(clock * 0.9, -clock * 0.6)) * 0.6 + noise(p * 7.5 - vec2(clock * 0.5, clock * 1.1)) * 0.4;
+		float churn_far = noise(p * 1.7 - vec2(clock * 0.35, clock * 0.5));
+		float dist = length(vec2(over, off_line)) + (churn - 0.5) * 0.22 * min(h_short * 2.0, 1.0);
+		float dn = dist / h_short;
+		float scale = min(h_short, 0.9);
 		// Heaped white where the water lands, frayed at its rim.
-		float heap = 1.0 - smoothstep(0.25, 0.62, r + (churn - 0.5) * 0.35);
-		// Rings spreading out over the pool and fading, broken by the churn.
-		float ph = fract(r * 2.4 - clock * 0.42);
-		float ring = (1.0 - smoothstep(0.0, 0.1, abs(ph - 0.5))) * smoothstep(0.3, 0.55, r) * smoothstep(0.35, 0.7, churn);
-		float flecks = smoothstep(0.62, 0.8, churn) * (1.0 - smoothstep(0.5, 0.9, r));
-		float foam = clamp(max(heap * mix(0.75, 1.0, churn), max(ring * 0.7, flecks * 0.6)), 0.0, 1.0);
-		col = foam_color.rgb;
-		alpha = foam * (1.0 - smoothstep(0.78, 1.0, r));
+		float heap = 1.0 - smoothstep(0.1 * scale, 0.46 * scale + 0.06, dist);
+		// Rings spreading out over the pool: three or four, thick and bright near
+		// the landing, thinning and fading with distance, broken by the churn.
+		float wave = 0.34 * mix(0.6, 1.0, scale);
+		float ph = fract(dist / wave - clock * 0.4);
+		float ring = (1.0 - smoothstep(0.0, mix(0.16, 0.08, dn), abs(ph - 0.5))) * smoothstep(0.28 * scale, 0.55 * scale + 0.04, dist) * smoothstep(0.28, 0.62, churn_far * 0.5 + churn * 0.5) * (1.0 - smoothstep(0.35, 0.95, dn));
+		// Flecks and bubbles over the churn.
+		float flecks = smoothstep(0.62, 0.8, churn) * (1.0 - smoothstep(0.3, 0.8, dn));
+		float foam = clamp(max(heap * mix(0.8, 1.0, churn), max(ring * 0.75, flecks * 0.65)), 0.0, 1.0);
+		col = foam_color.rgb * mix(0.94, 1.0, churn);
+		alpha = foam * (1.0 - smoothstep(0.75, 1.0, dn));
 	}
 	ALBEDO = col;
 	ALPHA = alpha;

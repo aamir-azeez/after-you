@@ -558,6 +558,10 @@ func _build_step(run: Dictionary, stone: Node3D) -> bool:
 		rock.basis = Basis.looking_at(-lower_side, Vector3.UP) * Basis.from_scale(Vector3(length / float(count) / STEP_WIDE * 1.04, maxf(float(run.lip) - foot, 0.1), 1.0))
 	return true
 
+## How far back over the higher pool the water is seen running to a lip (m): the
+## river's own moving surface, fading in, so a pour is fed by water that flows.
+const UPSTREAM := 2.4
+
 ## A pour breaks into tongues about this wide (m).
 const TONGUE := 1.2
 ## Where a pour's face would turn away from the camera, its tongues turn this
@@ -576,7 +580,7 @@ static func _pour_mesh(length: float, fall: float, turn: float) -> ArrayMesh:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if fall < RAPIDS_BELOW:
 		# Rapids: the water speeds over a low step and runs on in a churn.
-		Props._falls_strip(tool, length, [Vector3(0, 0.02, -0.5), Vector3(0, 0.02, 0), Vector3(0, -fall * 0.55, 0.16), Vector3(0, -fall + 0.02, 0.42), Vector3(0, -fall + 0.02, 0.9)], [0.0, 0.35, 0.9, 0.75, 0.3])
+		Props._falls_strip(tool, length, [Vector3(0, 0.02, -UPSTREAM), Vector3(0, 0.02, -UPSTREAM * 0.4), Vector3(0, 0.02, 0), Vector3(0, -fall * 0.55, 0.16), Vector3(0, -fall + 0.02, 0.42), Vector3(0, -fall + 0.02, 0.9)], [0.0, 0.0, 0.35, 0.9, 0.75, 0.3])
 	else:
 		# A pour: flat to the lip and rolling over its round edge, then in
 		# tongues thrown out and curving down as they fall (a parabola: out as
@@ -584,7 +588,7 @@ static func _pour_mesh(length: float, fall: float, turn: float) -> ArrayMesh:
 		# its arc and swings the other edge out, so its face turns toward the
 		# camera even where the drop faces away; gaps open between the tongues
 		# as they turn, so the pour reads as water arcing off a lip, not a chute.
-		Props._falls_strip(tool, length, [Vector3(0, 0.03, -0.6), Vector3(0, 0.03, -0.04), Vector3(0, 0.0, 0.06)], [0.0, 0.0, 0.3])
+		Props._falls_strip(tool, length, [Vector3(0, 0.03, -UPSTREAM), Vector3(0, 0.03, -UPSTREAM * 0.4), Vector3(0, 0.03, -0.12), Vector3(0, 0.0, 0.06)], [0.0, 0.0, 0.0, 0.3])
 		var throw := _pour_throw(fall)
 		var count := maxi(2, roundi(length / TONGUE))
 		var wide := _tongue_wide(length)
@@ -607,6 +611,7 @@ static func _pour_mesh(length: float, fall: float, turn: float) -> ArrayMesh:
 	# The foam reaches out over where every tongue's edges land.
 	var foam_out := _foam_out(fall) + (0.0 if fall < RAPIDS_BELOW else _tongue_wide(length) * 0.5 * absf(sin(turn)))
 	Props._falls_foam(tool, Vector3(0, -fall + 0.03, pour_reach(length, fall, turn)), Vector2(length * 0.5 + 0.15, foam_out))
+	Props._falls_spray(tool, Vector3(0, -fall + 0.05, pour_reach(length, fall, turn)), length, fall)
 	if _pours.is_empty(): SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
 	_pours[key] = tool.commit()
 	return _pours[key]
