@@ -15,6 +15,7 @@ extends RefCounted
 ## stays under a pip's knees (TOP). Built once per stage; present() rewrites
 ## the blots only when a lantern changes, drift() moves them a little.
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 const STYLES := ["mist"]
 const COLOR := Color(0.96, 0.97, 0.96, 0.68)
 ## Blots this far apart along x and z (m), this long (x) and deep (z) at
@@ -41,6 +42,8 @@ const KEEP := 0.45
 const CLEAR := 2.6
 
 var node: MultiMeshInstance3D
+## Fades the banks' own copy of the haze look (set_clear), never the shared one.
+var _fade: RefCounted
 var _puffs: Array[Transform3D] = []
 var _lanterns: Dictionary = {}
 var _lit: Dictionary = {}
@@ -74,7 +77,7 @@ func present(levers: Dictionary) -> void:
 ## within DRIFT of its rest, which every keep-clear rule already allows for.
 ## The banks faded out by `share` (0 whole, 1 gone), as the cover's set_clear.
 func set_clear(share: float) -> void:
-	node.transparency = clampf(share, 0.0, 1.0)
+	_fade.set_alpha(1.0 - share)
 	node.visible = share < 1.0
 
 func drift(seconds: float) -> void:
@@ -156,6 +159,7 @@ func _make(view: Dictionary, lanterns: Dictionary, parent: Node3D) -> void:
 	node.name = "MarshFog"
 	node.multimesh = multimesh
 	node.material_override = SoftMist.look(COLOR, true)
+	_fade = Fade.new(node)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 

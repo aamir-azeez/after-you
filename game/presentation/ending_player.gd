@@ -23,6 +23,7 @@ extends Node
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -93,8 +94,8 @@ var _stone_hops := StoneHops.new()
 var _badges: Array[Node3D] = []
 ## The world's own carried item, hidden while the scene's stands in for it.
 var _hidden_items: Array[Node3D] = []
-## An item prop's meshes by prop id, faded through each mesh's transparency.
-var _item_meshes: Dictionary = {}
+## An item prop's kit/fade.gd Fade by prop id.
+var _item_fades: Dictionary = {}
 ## An item prop's kit piece by prop id (its radius and middle place it on a pip's carry point).
 var _pieces: Dictionary = {}
 ## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
@@ -351,7 +352,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			_draw_rope(node as MeshInstance3D, spec, now)
 			continue
 		if _materials.has(id): (_materials[id] as StandardMaterial3D).albedo_color.a = clampf(float(prop.alpha), 0.0, 1.0)
-		for mesh: GeometryInstance3D in _item_meshes.get(id, []): mesh.transparency = 1.0 - clampf(float(prop.alpha), 0.0, 1.0)
+		if _item_fades.has(id): (_item_fades[id] as RefCounted).set_alpha(float(prop.alpha))
 	var screen: Dictionary = now.get("screen", {})
 	if is_instance_valid(_tint):
 		var wash: Color = screen.get("tint", Color.BLACK)
@@ -445,7 +446,7 @@ func _build_item(id: String, spec: Dictionary) -> void:
 	node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	node.set_meta("yaw", node.rotation.y)
 	_props[id] = node
-	if _fades(id, spec): _item_meshes[id] = node.find_children("*", "GeometryInstance3D", true, false)
+	if _fades(id, spec): _item_fades[id] = Fade.new(node)
 
 ## One soft round sprite shared by every cloud: white, fading to nothing at its rim.
 static var _soft: GradientTexture2D
@@ -706,7 +707,8 @@ func _end(watched: bool, tell: bool = true) -> void:
 	for item: Node3D in _hidden_items:
 		if is_instance_valid(item): item.visible = true
 	_hidden_items.clear()
-	_item_meshes.clear()
+	for fade: RefCounted in _item_fades.values(): fade.restore()
+	_item_fades.clear()
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()

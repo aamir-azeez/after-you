@@ -7,6 +7,7 @@ extends SceneTree
 ## MultiMesh that follows it and hides what is hidden, carried or afloat.
 ## Every chapter stage's world bakes them (test_world_looks checks it there).
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
 const Lever = preload("res://presentation/kit/pieces/lever.gd")
@@ -214,7 +215,7 @@ func _check_unseen(holder: Node3D) -> void:
 	hidden.visible = false
 	var clear := Primitives.mesh_node(Primitives.cached_box(Vector3(0.3, 1.2, 0.3)), Primitives.shared_material(Color(0.8, 0.8, 0.8, 0.4)), Vector3(-1, 0.6, 0), thing)
 	var faded := _box(thing, Vector3(0.3, 1.2, 0.3), Vector3(0, 0.6, 1))
-	faded.transparency = 0.5
+	Fade.new(faded).set_alpha(0.5)
 	var unlit := _box(thing, Vector3(0.3, 1.2, 0.3), Vector3(0, 0.6, -1))
 	unlit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var veil := Primitives.mesh_node(Primitives.cached_box(Vector3(0.3, 1.2, 0.3)), KeepsakeParts.ghost(), Vector3(1, 0.6, 1), thing)

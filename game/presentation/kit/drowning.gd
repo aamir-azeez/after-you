@@ -34,6 +34,7 @@ extends RefCounted
 ## Presentation only.
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
+const Fade = preload("res://presentation/kit/fade.gd")
 ## How far under the water a drowned spirit sinks (metres).
 const DEPTH := 0.55
 ## Bubbles rising where a spirit went under: [x offset, z offset, start phase
@@ -103,7 +104,9 @@ var _shoved := Vector3.ZERO
 ## A dropped item: whether the spirit shown is startled by its drop.
 var _dropped := false
 var puff: Array[MeshInstance3D] = []
-var _faded: Dictionary = {}
+## The falling spirit's fade (kit/fade.gd), and each puff ball's.
+var _faded: RefCounted
+var _puff_fades: Dictionary = {}
 
 func _init(world: Node3D) -> void:
 	_world = world
@@ -115,6 +118,7 @@ func forget() -> void:
 	ring = null
 	bubbles.clear()
 	puff.clear()
+	_puff_fades.clear()
 
 ## Each snapshot: its "drowned" ({} for none), and where the pip is shoved to
 ## first when it was knocked off (terrain space, null for none).
@@ -204,11 +208,11 @@ func _show_fall_away(falling: String, shoved: Variant = null) -> void:
 	var spirit: Node3D = _world.actors[falling]
 	if spirit.pose() == &"doze": spirit.set_pose(&"rest", {}, true)
 	spirit.set_expression(SpiritLook.SURPRISED, _world.reduced_motion)
-	_faded.clear()
-	for part: Node in spirit.find_children("*", "GeometryInstance3D", true, false):
-		_faded[part] = (part as GeometryInstance3D).transparency
+	if _faded != null: _faded.restore()
+	_faded = Fade.new(spirit)
 	if puff.is_empty() or not is_instance_valid(puff[0]):
 		puff.clear()
+		_puff_fades.clear()
 		for spec: Array in PUFF:
 			var ball: MeshInstance3D = _world.sphere(float(spec[3]), Color(Parts.CREAM, 0.8), Vector3.ZERO, _world.terrain)
 			ball.name = "FallPuff"
@@ -257,8 +261,7 @@ func _place_away() -> void:
 	spirit.scale = Vector3.ONE * maxf(size, 0.01)
 	spirit.position = at
 	_world.actor_targets[slot] = at
-	for part: Variant in _faded:
-		if is_instance_valid(part): (part as GeometryInstance3D).transparency = maxf(float(_faded[part]), fade)
+	_faded.set_alpha(1.0 - fade)
 	# The puff blooms as the pip fades out, where it is then.
 	var since := _age - (AWAY_FADE if reduced else (SHOVE if shoved else AWAY_WOBBLE) + AWAY_TUMBLE * (1.0 - AWAY_FADE_SHARE * 0.5))
 	for index in range(puff.size()):
@@ -269,7 +272,12 @@ func _place_away() -> void:
 		var bloom := 1.0 if reduced else clampf(since / PUFF_LIFE, 0.0, 1.0)
 		ball.position = at + Vector3(float(spec[0]), float(spec[1]) + 0.15, float(spec[2])) * (1.0 + bloom)
 		ball.scale = Vector3.ONE * (1.0 + PUFF_GROW * bloom)
-		ball.transparency = 0.4 if reduced else bloom
+		_puff_fade(ball).set_alpha(0.6 if reduced else 1.0 - bloom)
+
+## The kit/fade.gd fade of puff ball `ball`, made when it first blooms.
+func _puff_fade(ball: MeshInstance3D) -> RefCounted:
+	if not _puff_fades.has(ball): _puff_fades[ball] = Fade.new(ball)
+	return _puff_fades[ball]
 
 ## A spirit tipped over by `angle` (radians) toward `push` (its rotation).
 static func _tip(push: Vector3, angle: float) -> Vector3:
@@ -332,9 +340,8 @@ func clear() -> void:
 		if _away:
 			(actors[slot] as Node3D).rotation = Vector3.ZERO
 			(actors[slot] as Node3D).scale = Vector3.ONE
-	for part: Variant in _faded:
-		if is_instance_valid(part): (part as GeometryInstance3D).transparency = float(_faded[part])
-	_faded.clear()
+	if _faded != null: _faded.restore()
+	_faded = null
 	for ball: MeshInstance3D in puff:
 		if is_instance_valid(ball): ball.visible = false
 	if _world.camera_focus == slot: _world.camera_focus = ""

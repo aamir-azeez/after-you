@@ -324,9 +324,7 @@ static func _area(item: Dictionary) -> float:
 ## (a throw mark wholly inside a pad is the pad's, LevelLayout.mark_pad):
 ## its reach (radius_cm), or wider where its look is (a board's corners, a
 ## crank board's windlass, a bell's frame, a pedestal's cap, a landing's
-## ticks: the kits' drawn_radius). A world adds what it builds beside a control
-## (control_extras(spot) on its script: [{offset, radius, top}], metres, such
-## as Tide's lamp beside each lever). Two bodies on one floor draw into each
+## ticks: the kits' drawn_radius). Two bodies on one floor draw into each
 ## other when, each swept up its height along the camera's VIEW, they come
 ## nearer than their radii: the front one's top then stands over the back
 ## one's base.
@@ -339,11 +337,10 @@ const GoalKit = preload("res://presentation/kit/pieces/goal.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 
 ## The bodies of `view`'s controls and pieces: {id, at, radius, top, y};
-## `extras` is the world script's control_extras (an invalid Callable adds
-## none) and `styles` the chapter's piece style of a slot and piece id
+## `styles` is the chapter's piece style of a slot and piece id
 ## (content/dressing/piece_styles.gd style(); invalid: every piece as wide
 ## as its reach and no item spots, whose look it cannot tell).
-static func control_bodies(view: Dictionary, extras: Callable = Callable(), styles: Callable = Callable()) -> Array:
+static func control_bodies(view: Dictionary, styles: Callable = Callable()) -> Array:
 	var found: Array = []
 	var along := sweep(view)
 	var landings: Dictionary = {}
@@ -355,9 +352,6 @@ static func control_bodies(view: Dictionary, extras: Callable = Callable(), styl
 		var at := Vector2(float(spot.position_cm[0]), float(spot.position_cm[1])) / 100.0
 		var y := float(spot.height_cm) / 100.0
 		found.append({"id": str(spot.id), "at": at, "radius": radius, "top": CONTROL_TOP if kind in TALL_CONTROLS else 0.0, "y": y, "sweep": along})
-		if not extras.is_valid() or not (kind in TALL_CONTROLS or kind in FLAT_CONTROLS): continue
-		for extra: Dictionary in extras.call(spot):
-			found.append({"id": str(spot.id), "at": at + (extra.offset as Vector2), "radius": float(extra.radius), "top": float(extra.top), "y": y, "sweep": along})
 	return found
 
 ## How far from its centre `spot` (LevelLayout.spots) is drawn on its floor

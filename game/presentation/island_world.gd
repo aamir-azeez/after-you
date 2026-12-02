@@ -405,7 +405,7 @@ func load_level(level: Dictionary) -> void:
 	actor_targets.clear()
 	crossing_pieces.clear()
 	pulled_decks.clear()
-	crank_pads.clear()
+	bridge_cranks.clear()
 	sound_anchors.clear()
 	flowers.clear()
 	bloomed = false
@@ -1085,8 +1085,8 @@ func _static_keep() -> Array:
 	for piece: RefCounted in crossing_pieces.values(): keep += piece.moving_parts()
 	# Home's rope-bridge decks move as a bridge pulls taut.
 	keep += pulled_decks
-	for cranks: Array in crank_pads.values():
-		for piece: RefCounted in cranks: keep += piece.moving_parts()
+	for crank: Dictionary in bridge_cranks.values():
+		for piece: RefCounted in crank.values(): keep += piece.moving_parts()
 	if not _marks_fold(): keep += owner_marks.made() + pair_tags.made()
 	keep += control_links.made()
 	return keep
@@ -1722,8 +1722,8 @@ var crossing_pieces: Dictionary = {}
 ## The decks of rope bridges a screen lays over this world (Home's, keepsakes/home_bridges.gd): their planks
 ## and ropes move as a bridge pulls taut, so the fold never takes them.
 var pulled_decks: Array[Node3D] = []
-## The crank pads a screen lays beside those bridges (Home's), by bridge id: their drums turn as the bridge pulls, so the fold never takes them.
-var crank_pads: Dictionary = {}
+## The approach plate and winch a screen lays at those bridges (Home's), by bridge id ({"plate", "winch"}): the plate sinks underfoot and the drums turn as the bridge pulls, so the fold never takes them.
+var bridge_cranks: Dictionary = {}
 ## Every goal piece the shown stage draws (_build_goal), by goal id: a world
 ## draws each of its goals through the goal kit, never a look of its own.
 var goal_pieces: Dictionary = {}

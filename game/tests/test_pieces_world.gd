@@ -84,6 +84,16 @@ func _marsh() -> void:
 				if Rect2(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]).grow(Fog.KEEP * 100.0 - 1.0).has_point(at): clean = false
 			if not level.islands.any(func(island: Dictionary) -> bool: return Rect2(island.rect_cm[0], island.rect_cm[1], island.rect_cm[2] - island.rect_cm[0], island.rect_cm[3] - island.rect_cm[1]).has_point(at)): clean = false
 	_check(clean, "No puff lies on or near a crossing, a stair or water")
+	# The fog fades through its own copy of the haze look (kit/fade.gd), never the shared one.
+	var haze: Material = fog.node.material_override
+	var haze_alpha := (haze as StandardMaterial3D).albedo_color.a
+	fog.set_clear(0.5)
+	var half: StandardMaterial3D = fog.node.material_override
+	_check(half != haze and is_equal_approx(half.albedo_color.a, haze_alpha * 0.5) and is_equal_approx((haze as StandardMaterial3D).albedo_color.a, haze_alpha) and fog.node.visible, "Half cleared, the fog draws at half through its own copy of the look; the shared look is untouched")
+	fog.set_clear(1.0)
+	_check(not fog.node.visible, "Cleared, the fog is hidden")
+	fog.set_clear(0.0)
+	_check(fog.node.material_override == haze and fog.node.visible, "Back whole, the fog draws with the shared look again")
 	# Lit, the lantern clears the fog round it.
 	var sim := _sim("marsh", {"p0": {"x": 780, "z": 300, "surface_id": "stilts", "height": 96}})
 	world.present(sim.snapshot(), true)

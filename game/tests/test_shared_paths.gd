@@ -428,6 +428,7 @@ const FALL_SHADER := "fall_effect.gdshader"
 const FALL_EFFECT_SURFACES := {
 	"res://presentation/pip_wear/orchard_skin.gd": "the Orchard skin's falling petals",
 	"res://services/gl_warmup.gd": "warms the kit's shader (FallEffect.SHADER) with the others",
+	"res://presentation/kit/fade.gd": "fades a part with a veil uniform through the kit's own instance uniform name (FallEffect.VEIL_META)",
 	"res://presentation/kit/trail_kit.gd": "falls nothing: a trail mark takes its look from the kit's integer hash (fall_draws), so a turn's marks match in every replay",
 }
 ## The kit's instance uniforms, which only the kit sets and only its shader declares.
@@ -460,7 +461,7 @@ const PIN_READERS := {
 const PIECE_OVERRIDES := {
 	"res://presentation/wishing_well_v2_world.gd": "the well floor's pad is the bucket the well's winch lowers and raises on its rope (_build_physical_pad, wishing_well_scenery.gd); every other pad comes from the kit",
 	"res://presentation/journey_world.gd": "a selector's value bubble over its lever (_build_selector)",
-	"res://presentation/tide_world.gd": "a valve's water sign (_build_selector) and every lever's on lamp (_build_lever)",
+	"res://presentation/tide_world.gd": "a valve's water sign (_build_selector)",
 	"res://presentation/long_way_home_world.gd": "the porch and garden pads' word labels and the cables to the greeting window (_build_physical_pad)",
 }
 ## The base builders the overrides extend.
@@ -564,6 +565,7 @@ func _initialize() -> void:
 	_space_backdrop()
 	_water_worlds()
 	_contact_shadows()
+	_fades()
 	_thrown()
 	_stage_turns()
 	_suites()
@@ -1022,7 +1024,9 @@ func _piece_styles() -> void:
 		if _found("\\.get\\(\\s*\"piece_styles\"|\\[\"piece_styles\"\\]|\\.piece_styles\\b|\\bPieceStyles\\.PINS\\b", source) > 0:
 			readers[path] = true
 			_check(PIN_READERS.has(path), "%s reads piece pins itself: ask content/dressing/piece_styles.gd style(), or add it to PIN_READERS with why" % path)
-		if path not in PIECE_BASES and _found("\\bfunc\\s+_(?:build_bell|build_lever|build_selector|build_physical_pad|build_pad)\\(", source) > 0:
+		# A lever, winch or bolt shows its own state by its pose, so no world dresses one with a lamp.
+		_check(path in PIECE_BASES or _found("\\bfunc\\s+_build_lever\\(", source) == 0, "%s overrides _build_lever: a lever shows its own state, so a world adds no lamp or mark to it (pick a lever style in content/dressing/piece_styles.gd)" % path)
+		if path not in PIECE_BASES and _found("\\bfunc\\s+_(?:build_bell|build_selector|build_physical_pad|build_pad)\\(", source) > 0:
 			overrides[path] = true
 			_check(PIECE_OVERRIDES.has(path), "%s extends a piece builder: style the piece through content/dressing/piece_styles.gd, or add it to PIECE_OVERRIDES with what it adds" % path)
 	for path: String in PIECE_BUILDERS:
@@ -1193,6 +1197,35 @@ func _space_backdrop() -> void:
 		if path != SPACE_BACKDROP and _found("\\bEnvironment\\.new\\(", _sources[path]) > 0: builders.append(path)
 	_check(builders == OWN_ENVIRONMENTS.keys(), "Worlds and the warm-up take their Environment from %s (SpaceBackdrop.environment); others build their own: %s" % [SPACE_BACKDROP, builders])
 	_check(_found("\\bSpaceBackdrop\\.environment\\(", str(_sources.get("res://presentation/island_world.gd", ""))) > 0 and _found("\\bSpaceBackdrop\\.environment\\(", str(_sources.get("res://services/gl_warmup.gd", ""))) > 0, "island_world and the GL warm-up build the same Environment (SpaceBackdrop.environment)")
+# (z) Fades ------------------------------------------------------------------------
+
+## GeometryInstance3D.transparency draws nothing in the Compatibility renderer
+## (the game's), so a mesh's fade, its tween or its warning blink never shows.
+## Every fade goes through presentation/kit/fade.gd (a copy of the part's look
+## faded through its alpha). The names a material goes by when its own
+## `.transparency` (the alpha mode) is set or read; any other receiver is a mesh.
+const MATERIAL_NAMES := ["material", "mat", "look", "veiled", "glow_material", "_ghost", "base", "BaseMaterial3D)"]
+## Script path -> why it may still touch a mesh's own transparency. None needed.
+const MESH_TRANSPARENCY: Dictionary = {}
+
+func _fades() -> void:
+	var access := RegEx.create_from_string("([\\w\\)]+)\\.transparency\\b")
+	var tweened := RegEx.create_from_string("(?:tween_property|set_at|move|\\bset)\\([^\\n]*\"transparency\"")
+	var found := {}
+	for path: String in _sources:
+		if path == "res://presentation/kit/fade.gd": continue
+		var source: String = _sources[path]
+		var bad := 0
+		for hit: RegExMatch in access.search_all(source):
+			if hit.get_string(1) not in MATERIAL_NAMES: bad += 1
+		bad += tweened.search_all(source).size()
+		if bad > 0: found[path] = true
+		var allowed := int(MESH_TRANSPARENCY.get(path, [0])[0])
+		_check(bad == allowed, "%s uses a mesh's own transparency %d times (MESH_TRANSPARENCY allows %d): it draws nothing in Compatibility; fade through presentation/kit/fade.gd" % [path, bad, allowed])
+	for path: String in MESH_TRANSPARENCY:
+		_check(found.has(path), "MESH_TRANSPARENCY names %s, which uses no mesh transparency now: delete it" % path)
+	_check(tweened.search_all("tween.tween_property(part, \"transparency\", 1.0, 0.5)").size() == 1 and access.search_all("part.transparency = 0.5").size() == 1 and access.search_all("part.transparency = 0.5")[0].get_string(1) == "part", "A tweened or set mesh transparency is found, with its receiver")
+
 # (z) Contact shadows -------------------------------------------------------------
 
 func _contact_shadows() -> void:

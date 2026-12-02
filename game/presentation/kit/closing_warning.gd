@@ -8,20 +8,21 @@ extends RefCounted
 ## friend's replay, a memory and a replay all blink alike; Reduce motion holds
 ## it at a steady half fade instead. Held, crank and rope bridges and stones
 ## all close this way, so every one warns the same.
-## It fades through each mesh's own transparency (GeometryInstance3D), so no
-## material is copied or made and a deck's batches fade like any mesh; every
-## mesh goes back to the transparency it had once the crossing is held again
-## or has shut. Presentation only.
+## It fades through kit/fade.gd (a copy of each mesh's look for the warning,
+## never the shared one) so a deck's batches fade like any mesh; every mesh goes
+## back to the look it had once the crossing is held again or has shut.
+## Presentation only.
+const Fade = preload("res://presentation/kit/fade.gd")
+
 ## Ticks a blink takes to fade out, then as many to come back: three blinks a
 ## second at 30 ticks. Other warnings blink on this timing too.
 const BLINK := 5
-## The crossing's transparency at the bottom of a blink, and held under Reduce motion.
+## How faded (0 solid) the crossing is at the bottom of a blink, and held under Reduce motion.
 const FADED := 0.7
 const STEADY := 0.5
 
 var _world: Node3D
-## Route id -> {mesh: the transparency it had before the warning}, for every
-## crossing warning now.
+## Route id -> its parts' kit/fade.gd Fade, for every crossing warning now.
 var _fading: Dictionary = {}
 ## Route id -> the most ticks left seen in this warning: a blink starts from
 ## solid, wherever the warning is first seen.
@@ -44,9 +45,7 @@ func show(closing: Dictionary) -> void:
 		var ticks := int(closing[key])
 		_first[id] = maxi(int(_first.get(id, ticks)), ticks)
 		var amount := STEADY if _world.reduced_motion else fade(ticks, int(_first[id]))
-		var meshes: Dictionary = _meshes(id)
-		for mesh: Variant in meshes:
-			if is_instance_valid(mesh): (mesh as GeometryInstance3D).transparency = maxf(float(meshes[mesh]), amount)
+		_fade_of(id).set_alpha(1.0 - amount)
 
 ## How faded (0 solid, FADED most) a crossing `ticks` from shutting is, its
 ## warning first seen `first` ticks from shutting: a smooth blink every
@@ -55,23 +54,16 @@ static func fade(ticks: int, first: int) -> float:
 	var blink := (1.0 - cos(PI * float(ticks) / float(BLINK))) * 0.5
 	return FADED * blink * clampf(float(first - ticks) / float(BLINK), 0.0, 1.0)
 
-## Route `id`'s meshes and the transparency each had, found on its first
-## warning (and again should a fold have swapped them).
-func _meshes(id: String) -> Dictionary:
-	var had: Dictionary = _fading.get(id, {})
-	if not had.is_empty() and had.keys().all(func(mesh: Variant) -> bool: return is_instance_valid(mesh)): return had
-	var meshes: Dictionary = {}
-	for part: Node3D in _world.closing_parts(id):
-		if not is_instance_valid(part): continue
-		var found: Array = part.find_children("*", "GeometryInstance3D", true, false)
-		if part is GeometryInstance3D: found.append(part)
-		for mesh: GeometryInstance3D in found: meshes[mesh] = had.get(mesh, mesh.transparency)
-	_fading[id] = meshes
-	return meshes
+## Route `id`'s fade, made on its first warning (and again should a fold have swapped its meshes).
+func _fade_of(id: String) -> RefCounted:
+	var had: RefCounted = _fading.get(id)
+	if had != null and had.intact(): return had
+	if had != null: had.restore()
+	var made: RefCounted = Fade.new(_world.closing_parts(id).filter(func(part: Variant) -> bool: return is_instance_valid(part)))
+	_fading[id] = made
+	return made
 
 func _restore(id: String) -> void:
-	var meshes: Dictionary = _fading.get(id, {})
-	for mesh: Variant in meshes:
-		if is_instance_valid(mesh): (mesh as GeometryInstance3D).transparency = float(meshes[mesh])
+	if _fading.has(id): (_fading[id] as RefCounted).restore()
 	_fading.erase(id)
 	_first.erase(id)
