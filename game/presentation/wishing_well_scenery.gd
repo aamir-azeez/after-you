@@ -14,6 +14,7 @@ const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
+const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const STONE := Color("9a8d76")
 const STONE_DARK := Color("6d6656")
 const STONE_LIGHT := Color("bcae90")
@@ -74,7 +75,7 @@ var _bucket_routes: Array[String] = []
 var _riders: Dictionary = {}
 var _folds: Dictionary = {}
 var _ladder: Node3D
-var _ladder_rungs: Array[Node3D] = []
+var _ladder_piece: RefCounted
 var _ladder_roll: Node3D
 var _ladder_shown := 0.0
 var _ladder_open := false
@@ -91,7 +92,7 @@ func _init(world: Node3D) -> void:
 ## them in a script variable, so its scenery fold (kit/static_batch.gd, which
 ## reads a world's variables) keeps them as they are.
 func held() -> Array:
-	return [_bucket, _bucket_rope, _windlass, _folds, _ladder, _ladder_rungs, _ladder_roll, _rope_rails]
+	return [_bucket, _bucket_rope, _windlass, _folds, _ladder, _ladder_roll, _rope_rails]
 
 ## Marks keep clear of the notch rim and its hatch, which lie at their height.
 func keep_clear() -> void:
@@ -113,7 +114,7 @@ func reset(stage: Dictionary) -> void:
 	_stair_marks.clear()
 	_rope_rails.clear()
 	_ladder = null
-	_ladder_rungs.clear()
+	_ladder_piece = null
 	_ladder_roll = null
 	_ladder_shown = 0.0
 	_ladder_open = false
@@ -465,28 +466,19 @@ func build_stair(stair: Dictionary) -> void:
 	pivot.rotation.x = _folds[stair.id].fold
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
 
-## The well ladder is a rope ladder that unrolls from the winch drum down into
-## the pit. Its rungs follow the exact ramp the simulation walks.
+## The well ladder is the shared ladder (kit/pieces/ladder.gd) that the winch
+## lets down from its drum into the pit; it follows the exact ramp the
+## simulation walks.
 func _build_ladder(stair: Dictionary) -> void:
 	var r: Array = w.drawn_rect(stair)
 	var low := Vector3(float(r[0]) / 100.0, float(stair.from_height_cm) / 100.0, float(r[1] + r[3]) / 200.0)
 	var high := Vector3(float(r[2]) / 100.0, float(stair.to_height_cm) / 100.0, low.z)
 	var width := float(r[3] - r[1]) / 100.0
-	_ladder = Node3D.new()
+	var rect := Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0)
+	_ladder_piece = Ladder.build(rect, low.y, high.y, true, high.y >= low.y, w.terrain, 0.12)
+	_ladder_piece.set_amount(0.0)
+	_ladder = _ladder_piece.root
 	_ladder.name = "WellLadder"
-	w.terrain.add_child(_ladder)
-	var count := 16
-	for index in range(count):
-		var along := 1.0 - (float(index) + 0.5) / float(count)
-		var rung := Node3D.new()
-		rung.position = low.lerp(high, along)
-		_ladder.add_child(rung)
-		w.box(Vector3(0.05, 0.035, width), TIMBER, Vector3(0, 0.02, 0), rung)
-		for side: int in [-1, 1]:
-			var span := (high - low) / float(count)
-			w._bar_between(Vector3(-span.x * 0.5, 0.06 - span.y * 0.5, side * width * 0.5), Vector3(span.x * 0.5, 0.06 + span.y * 0.5, side * width * 0.5), 0.02, ROPE, rung)
-		rung.visible = false
-		_ladder_rungs.append(rung)
 	_ladder_roll = Node3D.new()
 	_ladder_roll.name = "RolledLadder"
 	_ladder_roll.position = high + Vector3(-0.02, 0.12, 0)
@@ -572,8 +564,7 @@ func _set_fold(id: String, amount: float) -> void:
 func _set_ladder(amount: float) -> void:
 	_ladder_shown = amount
 	if _ladder == null: return
-	var shown := int(round(amount * _ladder_rungs.size()))
-	for index in range(_ladder_rungs.size()): _ladder_rungs[index].visible = index < shown
+	_ladder_piece.set_amount(amount)
 	if _ladder_roll != null: _ladder_roll.scale = Vector3.ONE * lerpf(1.0, 0.45, amount)
 
 # --- Dressing: visual only, never on a route, never over a spirit or control ---

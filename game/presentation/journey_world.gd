@@ -908,7 +908,8 @@ func _build_items(stage: Dictionary) -> void:
 		# A rope bridge's slats and hand ropes are its own cause; rungs that
 		# stay would draw over its gap while it is shut.
 		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) == "rope"
-		if hands.has(str(route.id)) and not rope:
+		# A two way stair that needs both hands is the ladder piece (kit/pieces/ladder.gd), rungs and all.
+		if hands.has(str(route.id)) and not rope and not _is_ladder_piece(str(route.id)):
 			_ladder_rungs(route)
 			await _build_step()
 	# Each foot's two hands sign, shown while a carrier stands near it.
@@ -933,6 +934,14 @@ func _build_items(stage: Dictionary) -> void:
 		landing.position = _at(target)
 		terrain.add_child(landing)
 		SocketKit.landing(landing, float(target.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0)
+
+## Whether stair `id` is drawn as the shared ladder piece (kit/pieces/ladder.gd): a
+## two way stair that needs both hands, which draws its own rungs.
+func _is_ladder_piece(id: String) -> bool:
+	if new_pieces == null: return false
+	for stair: Dictionary in chapter_definition.get("stairs", []):
+		if str(stair.id) == id: return bool(stair.get("hands", false)) and not stair.has("one_way")
+	return false
 
 ## What crossing `id` needing both hands looks like, as the dropped card
 ## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's ladder is a
