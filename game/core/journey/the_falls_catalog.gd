@@ -65,7 +65,7 @@ static func source() -> Dictionary:
 			_island("look", [10330, -630, 10780, -70], 940), _island("ledge-4", [10330, 210, 10780, 630], 940), _island("rock", [11500, -630, 11650, -238], 940), _island("big", [11790, -630, 12300, 630], 940),
 			_island("far", [12800, -630, 13250, 0], 940)],
 		"bridges": [
-			_bridge("footbridge", [780, -350, 1480, -216], 120, "mill", "ledge"), _bridge("stones", [780, 210, 1480, 344], 0, "beach", "isle"),
+			_bridge("footbridge", [780, -350, 1480, -216], 120, "mill", "ledge"), _bridge("stones", [780, 210, 1480, 344], 0, "beach", "isle", false, "stone"),
 			_bridge("walkway", [4920, -70, 5120, 64], 320, "yard", "deck"),
 			_bridge("rope-bridge", [7380, -471, 9380, -375], 810, "wtop", "etop", true), _bridge("behind", [6670, 369, 9380, 465], 570, "wledge", "eledge"),
 			_bridge("log", [10504, -70, 10600, 210], 940, "look", "ledge-4"), _bridge("s1", [10780, -490, 10960, -378], 940, "look", "rock"), _bridge("s2", [10960, -490, 11140, -378], 940, "look", "rock"),
@@ -158,9 +158,11 @@ static func _spot(id: String, surface: String, at: Array, height: int) -> Dictio
 static func _island(id: String, rect: Array, height: int) -> Dictionary:
 	return {"id": id, "rect_cm": rect, "height_cm": height}
 
-static func _bridge(id: String, rect: Array, height: int, from: String, to: String, hands: bool = false) -> Dictionary:
+static func _bridge(id: String, rect: Array, height: int, from: String, to: String, hands: bool = false, hop: String = "") -> Dictionary:
 	var bridge := {"id": id, "rect_cm": rect, "from_surface": from, "to_surface": to, "height_cm": height}
 	if hands: bridge["hands"] = true
+	# A row of hop landings (core/physical/hop_path.gd): the pips hop it stone to stone.
+	if not hop.is_empty(): bridge["hop"] = hop
 	return bridge
 
 static func _stair(id: String, rect: Array, axis: String, from: String, to: String, low: int, high: int, hands: bool = false) -> Dictionary:

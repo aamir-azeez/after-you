@@ -11,6 +11,8 @@ extends "res://presentation/water_world.gd"
 ## gates, spout, foreshore, ramps, gauges and lamps through its hooks (its
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
+const HopRow = preload("res://presentation/kit/hop_row.gd")
+const HopPath = preload("res://core/physical/hop_path.gd")
 const PUNT := "res://assets/models/punt.glb"
 ## How far a raised ramp stands up (radians), and how fast it swings (radians a second).
 const RAMP_RAISED := 0.95
@@ -271,24 +273,25 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 				var along := (float(index) + 0.5) / 6.0 * length - length * 0.5
 				box(Vector3(0.016, 0.006, lane - 0.12) if across_x else Vector3(lane - 0.12, 0.006, 0.016), SAND.darkened(0.12), Vector3(along, 0.005, 0) if across_x else Vector3(0, 0.005, along), deck)
 		"stones":
-			var count := clampi(int(round(length / 0.42)), 3, 5)
-			# Neighbouring stones, and the end ones and the terraces, never
-			# overlap: their tops share one height.
-			var radius := minf(0.26, minf(lane * 0.5 - 0.02, length / float(count) * 0.5 - 0.01))
+			# The shared hop row (kit/hop_row.gd): stones close enough to hop, each its own width
+			# and tone, seeded from the deck's place. Neighbouring stones, the end ones and the
+			# terraces never overlap: their tops share one height.
+			var row := HopRow.plan(length, lane, HopPath.seed_of(route.rect_cm), 36, true)
 			# Each stone is one column from its top down under the channel's bed,
 			# built once at the length that holds for every level and every height
 			# it stands at (water_world.stone_drop: its open height, STONE_TALL
 			# over it left high, its foot always STONE_FOOT under the bed): the
 			# water only covers more or less of it, and it only moves whole.
 			var column := stone_drop(route)
-			for index in range(count):
-				var along := (float(index) + 0.5) / float(count) * length - length * 0.5
-				var at := Vector3(along, -column * 0.5, 0) if across_x else Vector3(0, -column * 0.5, along)
-				var stone := cylinder(radius, column, STONE.darkened(0.04 * float(index % 2)), at, deck)
-				stone.name = "SteppingStone"
+			for stone: Dictionary in row:
+				var radius := float(stone.width) * 0.5
+				var along := float(stone.along) - length * 0.5
+				var at := Vector3(along, -column * 0.5, 0.0) if across_x else Vector3(0.0, -column * 0.5, along)
+				var stone_node := cylinder(radius, column, HopRow.tint(STONE, stone).darkened(0.02), at, deck)
+				stone_node.name = "SteppingStone"
 				# A pip hops from this stone to the next (kit/stone_hops.gd).
-				StoneHops.mark(stone, "stone", radius)
-				cylinder(radius * 0.8, 0.012, STONE.lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
+				StoneHops.mark(stone_node, "stone", radius)
+				cylinder(radius * 0.8, 0.012, HopRow.tint(STONE, stone).lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
 		"towpath":
 			box(Vector3(width, 0.10, depth), COPING.darkened(0.08), Vector3(0, -0.05, 0), deck)
 			var flags := int(length / 0.48)
