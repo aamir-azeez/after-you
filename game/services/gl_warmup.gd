@@ -96,7 +96,7 @@ const MATERIALS: Array[Dictionary] = [
 ## Which listed keys each chapter draws: "m" indices into MATERIALS, "s" into
 ## shaders(), "l" into LABELS. Kept by tests/test_gl_warmup_coverage.gd.
 const CHAPTERS := {
-	"first-steps@2": {"m": [0,  1,  3,  4,  5,  6,  8,  9,  12,  13], "s": [0,  4,  7,  12,  20,  21,  22], "l": [2]},
+	"first-steps@2": {"m": [0,  1,  3,  5,  6,  8,  9,  12,  13], "s": [0,  4,  7,  12,  20,  21,  22], "l": [2]},
 	"relay-isles@3": {"m": [0,  1,  4,  5,  6,  8,  12], "s": [0,  1,  4,  7,  12,  20,  21,  22], "l": [0,  2]},
 	"high-and-low@2": {"m": [0,  1,  4,  6,  8,  12,  13], "s": [0,  7,  12,  16,  20,  21,  22], "l": [2]},
 	"rolling-home@2": {"m": [0,  1,  4,  6,  8,  12], "s": [0,  7,  12,  20,  21,  22], "l": [2]},

@@ -164,7 +164,7 @@ func before_fold() -> void:
 ## its `when` or `stop` reads), a gate at each spot a leg starts from, since
 ## that control moves what rests there ({id: "current:<spot>", spot}). Used by
 ## the sweep too.
-static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
+static func pairs_of(view: Dictionary, skips: Array = [], shown: Array = []) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for pair: Dictionary in PairTags.pairs_of(view, skips):
 		found.append(pair.duplicate())
@@ -188,6 +188,29 @@ static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
 		if mine.is_empty():
 			found.append({"control": id, "entity": input.entity, "kind": input.kind, "group": input.group, "prompted": false, "gates": gates, "values": {}, "inputs": [], "index": found.size()})
 		else: mine[0].gates = mine[0].gates + gates
+	# A link some piece already shows physically (shown_by) gets no pipe.
+	var kept: Array[Dictionary] = []
+	for pair: Dictionary in found:
+		pair.gates = (pair.gates as Array).filter(func(gate: Dictionary) -> bool: return not PairTags.skipped(shown, str(pair.control), str(gate.id)))
+		if not (pair.gates as Array).is_empty(): kept.append(pair)
+	return kept
+
+## The [control, crossing] pairs that need no pipe: the world's pieces already
+## link them physically (a lift's rope to its power spots, kit/new_pieces.gd
+## shown_links; a crank's rope to its hoist, kit/pieces/current.gd), or the
+## water level is their visible cause (a body's selector). Empty for a world with no new pieces.
+static func shown_by(world: Node3D) -> Array:
+	var pieces: Variant = world.get("new_pieces") if world != null else null
+	var found: Array = pieces.shown_links() if pieces != null else []
+	var current: Variant = world.get("_current_piece") if world != null else null
+	if current != null: found.append_array(current.shown())
+	# What moves because the water level changes needs no link: the water is the
+	# visible cause. A control that sets a body's level (its selector) has none
+	# drawn to what that level floats, sinks or covers.
+	var waters: Variant = world.get("waters") if world != null else null
+	if waters != null:
+		for body: Dictionary in waters.water.get("bodies", []):
+			if not str(body.get("selector", "")).is_empty(): found.append([str(body.selector), ""])
 	return found
 
 ## The pipes laid this stage: {control, gate, pts (the centre line), under
@@ -260,11 +283,12 @@ func build(view: Dictionary, bake_file := "") -> void:
 	var look: Dictionary = LOOKS[_style]
 	var radius := float(look.radius)
 	var skips: Array = _world.pair_tags.skips()
-	var pairs := pairs_of(view, skips)
+	var shown := shown_by(_world)
+	var pairs := pairs_of(view, skips, shown)
 	if pairs.is_empty(): return
 	timing = {}
 	var clock := Time.get_ticks_msec()
-	digest = _digest(view, skips)
+	digest = _digest(view, skips, shown)
 	file = bake_file
 	_built_view = view
 	_built_radius = radius
@@ -623,10 +647,11 @@ static func _smooth(pts: PackedVector3Array) -> PackedVector3Array:
 
 ## A digest of what the routes are worked out from: the stage's plan, the
 ## world's dressing and water, the pairs the tags skip and the bake version.
-func _digest(view: Dictionary, skips: Array) -> String:
+func _digest(view: Dictionary, skips: Array, shown: Array = []) -> String:
 	var dressing: Variant = _world.get("dressing")
 	var waters: Variant = _world.get("waters")
 	var shape := [BAKE_VERSION, view, dressing if dressing is Dictionary else {}, skips]
+	if not shown.is_empty(): shape.append(shown)
 	if waters != null and not (waters.water as Dictionary).is_empty(): shape.append([waters.water, waters.water_levels()])
 	return JSON.stringify(shape, "", true).sha256_text()
 

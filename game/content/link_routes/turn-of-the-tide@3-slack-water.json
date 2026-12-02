@@ -1,5 +1,5 @@
 {
-	"digest": "b4ed293aac90f3b6bf8cb42379392cd4ffd31f0df916a405ae7847ed318f9388",
+	"digest": "2aa2e65c14d5c518ded6250905f4b302f8bdfa6b23ba2422d8fa4a32f3fe55af",
 	"links": [
 		{
 			"control": "gate-bar",
@@ -28,56 +28,6 @@
 			"kind": "lever",
 			"pts": "ud5gwHsUDj9TAJm/rkeBwHsUDj9wFC4/",
 			"row": "w-terrace>gate-post",
-			"under": "00",
-			"walls": []
-		},
-		{
-			"control": "basin",
-			"gate": "gate-catwalk",
-			"group": "controls",
-			"kind": "other",
-			"pts": "JxwiwHsUDj/52Iu/wPUowHsUDj/I9ai/",
-			"row": "w-terrace>gate-catwalk",
-			"under": "00",
-			"walls": []
-		},
-		{
-			"control": "basin",
-			"gate": "bar-catwalk",
-			"group": "controls",
-			"kind": "other",
-			"pts": "PU4zwHsUDj8EQEa/Q2V8wHsUDj9j64u/dUd+wHsUDj+LU42/+9F/wHsUDj/PQI+/a4KAwHsUDj8ws5G/AvCAwHsUDj+tqpS/wzGBwHsUDj9GJ5i/rkeBwHsUDj/8KJy/rkeBwHsUDj/I9ai/",
-			"row": "w-terrace>bar-catwalk",
-			"under": "000000000",
-			"walls": []
-		},
-		{
-			"control": "basin",
-			"gate": "boom-post",
-			"group": "controls",
-			"kind": "other",
-			"pts": "hccmwHsUDj8sRWu+KFxPwHsUDj9wFC4/",
-			"row": "w-terrace>boom-post",
-			"under": "00",
-			"walls": []
-		},
-		{
-			"control": "basin",
-			"gate": "gate-post",
-			"group": "controls",
-			"kind": "other",
-			"pts": "e+AtwHsUDj9Mwau+rkeBwHsUDj9wFC4/",
-			"row": "w-terrace>gate-post",
-			"under": "00",
-			"walls": []
-		},
-		{
-			"control": "basin",
-			"gate": "punt-post",
-			"group": "controls",
-			"kind": "other",
-			"pts": "HgUcwHsUDj9iuB2+wPUowHsUDj9wFC4/",
-			"row": "w-terrace>punt-post",
 			"under": "00",
 			"walls": []
 		},
@@ -146,42 +96,6 @@
 			"reason": "no surface joins them"
 		},
 		{
-			"control": "basin",
-			"detail": "from w-terrace@-2.3,-0.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 22, \"visited\": 196, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] }",
-			"gate": "boom-jetty",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "basin",
-			"detail": "its floor is closed in ({ \"portals\": 22, \"visited\": 196, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
-			"gate": "mole-steps",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "basin",
-			"detail": "its floor is closed in ({ \"portals\": 22, \"visited\": 196, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
-			"gate": "sea-gate-out",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "basin",
-			"detail": "its floor is closed in ({ \"portals\": 22, \"visited\": 196, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
-			"gate": "punt-ferry",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "basin",
-			"detail": "its floor is closed in ({ \"portals\": 22, \"visited\": 196, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
-			"gate": "beach-catwalk",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "basin",
-			"detail": "its floor is closed in ({ \"portals\": 22, \"visited\": 196, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
-			"gate": "quay-catwalk",
-			"reason": "no surface joins them"
-		},
-		{
 			"control": "boom-post-pad",
 			"detail": "from water@-3.4,1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 22, \"visited\": 18, \"edges\": {  }, \"reached\": [\"water\"] }",
 			"gate": "boom-jetty",
@@ -204,16 +118,6 @@
 			"detail": "its floor is closed in ({ \"portals\": 124, \"visited\": 173, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
 			"gate": "punt-ferry",
 			"reason": "no surface joins them"
-		},
-		{
-			"control": "chamber",
-			"gate": "sea-gate-in",
-			"reason": "the control and its crossing touch"
-		},
-		{
-			"control": "chamber",
-			"gate": "sea-gate-out",
-			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "punt-chain",

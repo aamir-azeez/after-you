@@ -108,3 +108,36 @@ static func glow(node: MeshInstance3D, color: Color, energy: float) -> void:
 	mat.emission_enabled = energy > 0.0
 	mat.emission = color
 	mat.emission_energy_multiplier = energy
+
+## A hand winch (the crank stand of the lift, kit/pieces/lift.gd, and of a
+## "crank" pad, kit/pieces/pad.gd): a timber frame whose drum lies along x, the
+## rope leaving it towards +z. Built at `at`, scaled WINCH_SIZE, facing `toward`
+## (a flat direction); returns {frame, drum}, the drum turning on x.
+const WINCH_SIZE := 1.35
+## How far from a spot's centre it stands, towards what it pulls: beside the
+## pip on the spot, never behind it.
+const WINCH_OFFSET := 0.66
+const WINCH_DRUM := 0.13
+## Where the rope leaves the drum, over the floor (m).
+const WINCH_TOP := (0.46 + WINCH_DRUM) * WINCH_SIZE
+static func hand_winch(at: Vector3, toward: Vector3, parent: Node3D) -> Dictionary:
+	var frame := Node3D.new()
+	frame.name = "LiftWinch"
+	frame.position = at
+	frame.rotation.y = atan2(toward.x, toward.z)
+	frame.scale = Vector3.ONE * WINCH_SIZE
+	parent.add_child(frame)
+	for side in [-1, 1]:
+		box(Vector3(0.06, 0.62, 0.08), TIMBER, Vector3(side * 0.24, 0.31, 0), frame)
+		box(Vector3(0.10, 0.06, 0.34), TIMBER_DARK, Vector3(side * 0.24, 0.03, 0), frame)
+	var drum := Node3D.new()
+	drum.name = "WinchDrum"
+	drum.position = Vector3(0, 0.46, 0)
+	frame.add_child(drum)
+	var barrel := rod(WINCH_DRUM, 0.42, TIMBER_LIGHT, Vector3.ZERO, drum)
+	barrel.name = "Barrel"
+	rod(WINCH_DRUM + 0.012, 0.30, Color("c9b48a"), Vector3.ZERO, drum)
+	# The crank handle turns with the drum.
+	box(Vector3(0.03, 0.22, 0.03), IRON, Vector3(0.29, 0.10, 0), drum)
+	rod(0.025, 0.12, BRASS, Vector3(0.34, 0.2, 0), drum)
+	return {"frame": frame, "drum": drum}

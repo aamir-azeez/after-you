@@ -8,7 +8,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       timber tower, over a second wheel at the tower's back corner and down
 ##       in one taut line to a hand winch beside the power spot. While
 ##       the cage rises the wheels and the winch drum turn and the hook rope
-##       shortens, so the ride is visibly pulled from the winch.
+##       shortens, so the ride is visibly pulled from the winch. A power spot
+##       in the "crank" pad style (kit/pieces/pad.gd) is its own winch: the
+##       tower's corner wheel on that spot's side takes a second rope from it.
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
@@ -17,6 +19,10 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## part follows the shown height alone (set_height), plus the small bob past
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
 const STYLES := ["plain", "rope_tower"]
+## The styles whose own rope runs to the spots that power the lift: a control
+## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
+## links out, asked through shows_link).
+const SHOWS_LINK := ["rope_tower"]
 const RAIL := 0.32
 ## The hook block over the deck, and the tower top over the upper floor (m).
 const HOOK_OVER := 1.15
@@ -33,8 +39,6 @@ const DRIVE_ROPE := 0.06
 ## The winch's size, and how far from the power spot's centre it stands,
 ## towards the tower: beside the pip on the spot, on the camera's side of its
 ## rope, never behind the pip.
-const WINCH_SIZE := 1.35
-const WINCH_OFFSET := 0.66
 ## How far past its stop the deck bobs as a ride ends (m): a centimetre, so
 ## a rider's feet stay on it.
 const OVER := 0.012
@@ -44,17 +48,24 @@ var _top := 1.0
 var _rope: Node3D
 var _wheels: Array[Node3D] = []
 var _drum: Node3D
+## The "crank" pads whose drums turn with the ride.
+var _cranks: Array[RefCounted] = []
 var _parts: Array[Node3D] = []
 var _height := 0.0
 var _over := 0.0
 
 ## A lift in `style` over `rect` (metres, x and z in parent space), riding
 ## from `bottom` to `top`. `options`: "drive" (Vector3, the power spot a
-## rope_tower's winch stands beside).
+## rope_tower's winch stands beside), "cranks" (the "crank" pads, kit/pieces/
+## pad.gd, that power it with their own stand and rope).
 static func build(lift_style: String, rect: Rect2, bottom: float, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/lift.gd").new()
 	piece._make(lift_style if lift_style in STYLES else "plain", rect, bottom, top, parent, options)
 	return piece
+
+## Whether a lift in `lift_style` draws its own rope to the spots that power it.
+static func shows_link(lift_style: String) -> bool:
+	return lift_style in SHOWS_LINK
 
 ## Shows the deck at `height` (m, parent space).
 func set_height(height: float) -> void:
@@ -90,6 +101,7 @@ func _place(height: float) -> void:
 	var turn := (height - _bottom) / WHEEL
 	for wheel: Node3D in _wheels: wheel.rotation.z = -turn
 	if _drum != null: _drum.rotation.x = (height - _bottom) / DRUM
+	for crank: RefCounted in _cranks: crank.spin((height - _bottom) / DRUM)
 
 func moving_parts() -> Array[Node3D]:
 	return _parts
@@ -173,45 +185,48 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	_rope.position = center + Vector3(0, wheel_y, 0)
 	Parts.cylinder(ROPE_WIDTH * 0.6, 1.0, ROPE, Vector3.ZERO, _rope)
 	_parts.append(_rope)
-	# Over the top to a second wheel at the back corner on the drive's side,
-	# down that post and along the floor to the winch.
-	var drive: Vector3 = options.get("drive", center + Vector3(-width, 0, -depth))
-	var corner_x := -post_x if drive.x < center.x else post_x
-	var corner := center + Vector3(corner_x, wheel_y, -post_z)
+	# Over the top to a second wheel at a back corner on the side of each spot
+	# that powers the lift, down that post and along the floor to the winch.
+	var cranks: Array = options.get("cranks", [])
+	var corners: Dictionary = {}
+	if options.has("drive") or cranks.is_empty():
+		var drive: Vector3 = options.get("drive", center + Vector3(-width, 0, -depth))
+		var corner := _corner(-post_x if drive.x < center.x else post_x, center, top_y, wheel_y, post_z, corners, parent)
+		_winch(drive, corner + Vector3(signf(corner.x - center.x) * WHEEL, 0, 0), parent)
+	for crank: RefCounted in cranks:
+		var corner := _corner(-post_x if crank.at.x < center.x else post_x, center, top_y, wheel_y, post_z, corners, parent)
+		_crank(crank, corner + Vector3(signf(corner.x - center.x) * WHEEL, 0, 0), parent)
+	for part: Node3D in _wheels: _parts.append(part)
+
+## The tower's back corner wheel on side `x` (from the centre), the hook rope
+## going over the top to it; made once per side (`corners`).
+func _corner(x: float, center: Vector3, top_y: float, wheel_y: float, post_z: float, corners: Dictionary, parent: Node3D) -> Vector3:
+	if corners.has(x): return corners[x]
+	var corner := center + Vector3(x, wheel_y, -post_z)
 	_wheels.append(_wheel(corner, parent))
 	_bar(center + Vector3(0, top_y + 0.12, 0), corner + Vector3(0, WHEEL + 0.02, 0), ROPE_WIDTH, ROPE, parent)
-	for part: Node3D in _wheels: _parts.append(part)
-	_winch(drive, corner + Vector3(signf(corner_x) * WHEEL, 0, 0), parent)
+	corners[x] = corner
+	return corner
 
 ## A hand winch on a timber frame just behind `spot` (towards the tower's
 ## back), its rope laid along the floor to `to`.
 func _winch(spot: Vector3, to: Vector3, parent: Node3D) -> void:
 	var toward := Vector3(to.x - spot.x, 0, to.z - spot.z).normalized()
-	var at := spot + toward * WINCH_OFFSET
-	var frame := Node3D.new()
-	frame.name = "LiftWinch"
-	frame.position = at
+	var at := spot + toward * Parts.WINCH_OFFSET
 	# The drum lies across the rope, which leaves it towards the tower.
-	frame.rotation.y = atan2(toward.x, toward.z)
-	frame.scale = Vector3.ONE * WINCH_SIZE
-	parent.add_child(frame)
-	for side in [-1, 1]:
-		Parts.box(Vector3(0.06, 0.62, 0.08), Parts.TIMBER, Vector3(side * 0.24, 0.31, 0), frame)
-		Parts.box(Vector3(0.10, 0.06, 0.34), Parts.TIMBER_DARK, Vector3(side * 0.24, 0.03, 0), frame)
-	_drum = Node3D.new()
-	_drum.name = "WinchDrum"
-	_drum.position = Vector3(0, 0.46, 0)
-	frame.add_child(_drum)
-	var barrel := Parts.rod(DRUM, 0.42, Parts.TIMBER_LIGHT, Vector3.ZERO, _drum)
-	barrel.name = "Barrel"
-	Parts.rod(DRUM + 0.012, 0.30, ROPE, Vector3.ZERO, _drum)
-	# The crank handle turns with the drum.
-	Parts.box(Vector3(0.03, 0.22, 0.03), Parts.IRON, Vector3(0.29, 0.10, 0), _drum)
-	Parts.rod(0.025, 0.12, Parts.BRASS, Vector3(0.34, 0.2, 0), _drum)
+	var winch := Parts.hand_winch(at, toward, parent)
+	_drum = winch.drum
 	_parts.append(_drum)
 	# Off the top of the drum, one taut line up over the tower's corner wheel,
 	# high over the floor: the pull reads from the winch to the wheels.
-	_bar(at + Vector3(0, (0.46 + DRUM) * WINCH_SIZE, 0), to, DRIVE_ROPE, ROPE, parent)
+	_bar(at + Vector3(0, Parts.WINCH_TOP, 0), to, DRIVE_ROPE, ROPE, parent)
+
+## A "crank" pad's own stand: turned to face the tower's corner wheel `to`,
+## then its rope runs from the pad's drum up to that wheel.
+func _crank(pad: RefCounted, to: Vector3, parent: Node3D) -> void:
+	pad.face(to)
+	_bar(pad.rope_point(), to, DRIVE_ROPE, ROPE, parent)
+	_cranks.append(pad)
 
 func _wheel(at: Vector3, parent: Node3D) -> Node3D:
 	var wheel := Node3D.new()
