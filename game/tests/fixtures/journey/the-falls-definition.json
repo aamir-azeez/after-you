@@ -1116,6 +1116,10 @@
 		},
 		{
 			"axis": "z",
+			"carry_cm": [
+				0,
+				-2
+			],
 			"from_height_cm": 440,
 			"from_surface": "loft",
 			"hands": true,

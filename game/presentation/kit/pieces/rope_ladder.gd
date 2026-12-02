@@ -24,6 +24,14 @@ const BELT_SPEED := 0.7
 ## boards stand this far apart along the loop (m), the rim is cut into this
 ## many bars and the hub has this many spokes each side.
 const HUB_DEPTH := 0.95
+## The wheel's pit in the higher floor it runs under: a stone-lined slot round
+## the wheel's turning, PIT_GAP all round its rim (m), the axle ending on
+## stone bearing blocks BEARING_GAP either side of its ends.
+const PIT_GAP := 0.14
+const BEARING_GAP := 0.12
+const AXLE_EXTRA := 0.2
+const WALL := 0.1
+const SLAB := 0.2
 const BOARD_GAP := 0.42
 const RIM_BARS := 18
 const SPOKES := 6
@@ -44,6 +52,8 @@ var _belt: Node3D
 var _boards: Array[Node3D] = []
 var _loop: Dictionary = {}
 var _phase := 0.0
+## How fast the boards go round, m a second along the slope.
+var _speed := BELT_SPEED
 
 ## A ladder in `style` on `stair` (its plan rect in metres as a Rect2, its
 ## foot and head heights in metres, along x when `along_x`, rising toward +
@@ -63,13 +73,19 @@ func set_pulled(pulled: bool, _immediate: bool = false) -> void:
 func set_turning(on: bool) -> void:
 	_turning = on and _wheel != null
 
+## The boards go up the slope as fast as the stair carries a pip standing on
+## it: `cm_a_tick` along the plan (PiecesRules.WHEEL_CARRY_CM), 30 ticks a second.
+func carry(cm_a_tick: float) -> void:
+	if _wheel == null or cm_a_tick <= 0.0: return
+	_speed = cm_a_tick * 30.0 / 100.0 * float(_loop.length) / maxf(float(_loop.run), 0.01)
+
 func moving() -> bool:
 	return _turning
 
 func advance(delta: float) -> void:
 	if not _turning: return
-	_phase += maxf(delta, 0.0) * BELT_SPEED
-	_wheel.rotate_object_local(Vector3.FORWARD, maxf(delta, 0.0) * BELT_SPEED / float(_loop.radius))
+	_phase += maxf(delta, 0.0) * _speed
+	_wheel.rotate_object_local(Vector3.FORWARD, maxf(delta, 0.0) * _speed / float(_loop.radius))
 	_lay_boards()
 
 func moving_parts() -> Array[Node3D]:
@@ -114,6 +130,45 @@ func _make(ladder_style: String, rect: Rect2, foot: float, head: float, along_x:
 	if along_x: roll.rotation = Vector3(PI / 2.0, 0, 0)
 	for edge: float in [-1.0, 1.0]: Parts.torus(0.095, 0.015, ROPE, top + Vector3(0, 0.1, 0) + side * edge * 0.8, _rolled).rotation = Vector3(PI / 2.0, 0, 0) if along_x else Vector3(0, 0, PI / 2.0)
 
+## The wheel's numbers (m) for a stair `run` long (plan) rising `rise`, `across`
+## wide: the rim's radius, the hub's place from the foot (along the run, up),
+## the wheel's width between its rims, and the axle's half length.
+static func wheel_numbers(run: float, rise: float, across: float) -> Dictionary:
+	var chord := Vector2(run, rise)
+	var normal := Vector2(-chord.y, chord.x).normalized()
+	var hub := chord * 0.5 - normal * HUB_DEPTH
+	var width := across * 0.8
+	return {"radius": hub.length(), "hub": hub, "width": width, "axle": (width + AXLE_EXTRA) * 0.5}
+
+## The pit (cm, [x0, z0, x1, z1]) a carrying stair's wheel turns in under the
+## floor at its head: from a hand's breadth short of the head's edge on, past
+## the rim along the run (PIT_GAP, then the stone lining) and past the axle ends
+## across it (BEARING_GAP, then the lining). The pool's rock block is cut away
+## there (kit/gorge.gd). `drawn` is the stair's drawn rect (cm).
+## [] for a stair that is not drawn as a wheel.
+static func pit_cm(stair: Dictionary, drawn: Array) -> Array:
+	if not stair.has("carry_cm"): return []
+	var along_x: bool = str(stair.axis) == "x"
+	var axis := 0 if along_x else 1
+	var rising := int(stair.to_height_cm) >= int(stair.from_height_cm)
+	var low := float(drawn[axis]) / 100.0
+	var high := float(drawn[axis + 2]) / 100.0
+	var numbers := wheel_numbers(high - low, absf(float(stair.to_height_cm - stair.from_height_cm)) / 100.0, (float(drawn[3 - axis]) - float(drawn[1 - axis])) / 100.0)
+	# Forward is toward the head: +axis when it rises that way, else -axis.
+	var sign := 1.0 if rising else -1.0
+	var foot := low if rising else high
+	var head := high if rising else low
+	# Out past the stone lining (its outer faces stand WALL beyond the gap, and the cut a little further, so no face lies in another's plane).
+	var reach := foot + sign * (float(numbers.hub.x) + float(numbers.radius) + PIT_GAP + WALL + 0.02)
+	var middle := (float(drawn[1 - axis]) + float(drawn[3 - axis])) * 0.005
+	var half := float(numbers.axle) + BEARING_GAP + WALL + 0.02
+	# From a hand's breadth short of the head, so no sliver of the floor's edge stands before it.
+	var start := head - sign * 0.06
+	var along := [minf(start, reach), maxf(start, reach)]
+	var across := [middle - half, middle + half]
+	var rect := [along[0], across[0], along[1], across[1]] if along_x else [across[0], along[0], across[1], along[1]]
+	return rect.map(func(value: float) -> int: return roundi(value * 100.0))
+
 ## The wheel ride: its frame has x along the stair toward its head, y up and z
 ## across. The hub hangs HUB_DEPTH under the stair's middle and the rim passes
 ## through the foot and the head, so the paddle boards that run along the
@@ -133,7 +188,7 @@ func _make_wheel(bottom: Vector3, top: Vector3, side: Vector3, _along_x: bool) -
 	var foot_a := atan2(-hub2.y, -hub2.x)
 	var head_a := atan2(chord.y - hub2.y, chord.x - hub2.x)
 	var sweep := head_a - (foot_a - TAU)
-	_loop = {"foot": -hub2, "head": chord - hub2, "radius": radius, "head_angle": head_a, "sweep": sweep, "length": chord.length()}
+	_loop = {"foot": -hub2, "head": chord - hub2, "radius": radius, "head_angle": head_a, "sweep": sweep, "length": chord.length(), "run": chord.x}
 	var origin := Node3D.new()
 	origin.name = "RideFrame"
 	origin.transform = Transform3D(frame, hub)
@@ -177,6 +232,33 @@ func _make_wheel(bottom: Vector3, top: Vector3, side: Vector3, _along_x: bool) -
 	_lay_boards()
 	_hung = _wheel
 	_rolled = _wheel
+	_make_pit(origin, chord - hub2, radius, width)
+
+## The pit the wheel turns in under the higher floor (frame as _make_wheel's):
+## a stone-lined slot PIT_GAP clear of the rim all round, a side wall each side,
+## a back wall and a floor, up to the floor's slab; the axle ends rest on a
+## stone bearing block jutting from each side wall. The world cuts the floor's
+## rock and the water walls away from the same rectangle (pit_cm).
+func _make_pit(origin: Node3D, head: Vector2, radius: float, width: float) -> void:
+	var axle := (width + AXLE_EXTRA) * 0.5
+	var inner := axle + BEARING_GAP
+	var far := radius + PIT_GAP
+	var top := head.y - 0.02 - SLAB + 0.01
+	var bottom := -far - WALL
+	var near := head.x + 0.03
+	var tall := top - bottom
+	var long := far + WALL - near
+	var liner := Parts.STONE.darkened(0.3)
+	var pit := Node3D.new()
+	pit.name = "WheelPit"
+	origin.add_child(pit)
+	for edge: float in [-1.0, 1.0]:
+		Parts.box(Vector3(long, tall, WALL), liner, Vector3(near + long * 0.5, bottom + tall * 0.5, edge * (inner + WALL * 0.5)), pit)
+		# The bearing block under the axle's end, jutting from the side wall.
+		var block := inner - axle + 0.06
+		Parts.box(Vector3(0.34, 0.3, block), Parts.STONE, Vector3(0, -0.035 - 0.15, edge * (inner - block * 0.5)), pit)
+	Parts.box(Vector3(WALL, tall, (inner + WALL) * 2.0), liner, Vector3(far + WALL * 0.5, bottom + tall * 0.5, 0), pit)
+	Parts.box(Vector3(long, WALL, inner * 2.0), liner, Vector3(near + long * 0.5, bottom + WALL * 0.5, 0), pit)
 
 ## Puts each paddle board where the belt has it: along the stair's slope while
 ## it is on the top run, then round the lower rim back to the foot.

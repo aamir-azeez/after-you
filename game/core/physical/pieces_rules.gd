@@ -24,6 +24,9 @@ extends RefCounted
 ## - One way stairs, a stair with "one_way": "up" (the pull-up rope ladder
 ##   and the wheel ride; core/cooperative/navigation.gd): a pip may climb one
 ##   but never go down it.
+## - Carrying crossings: a bridge or stair with "carry_cm": [x, z] carries each
+##   pip standing on it that many cm a tick while it is open, an escalator
+##   (core/journey/simulation.gd _carry_riders). The wheel ride is one.
 ## The carried pipsport (train/new-pieces-carry) adds to these same rules, and
 ## so does the swinging bucket (core/physical/swings.gd), the one piece with a
 ## state of its own: a beat counter kept in the world, never in a checkpoint.
@@ -40,6 +43,11 @@ const LIGHT_PIECES := "res://core/physical/light_pieces.gd"
 const RULES := [OpenControls.PIECES_RULES_VERSION]
 ## How fast a deck travels, cm a second: a lift (its stops share a rectangle)
 ## and a raft. The world draws its decks at the same pace (kit/new_pieces.gd).
+## How far a wheel ride (an escalator stair) carries a pip standing on it, cm
+## a tick toward its top; the paddle boards turn at the same pace
+## (kit/pieces/rope_ladder.gd). Walking is MOVE_PER_TICK (8), so walking up
+## it is five times as fast as standing.
+const WHEEL_CARRY_CM := 2
 const LIFT_CM_A_SECOND := 80
 const RAFT_CM_A_SECOND := 160
 ## The simulation's ticks a second (runtime.gd TICK_RATE).
@@ -68,6 +76,8 @@ static func uses(level: Dictionary) -> Array:
 	var found: Array = []
 	for stair: Dictionary in level.get("stairs", []):
 		if stair.has("one_way"): found.append("one way stair %s" % stair.id)
+	for crossing: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if crossing.has("carry_cm"): found.append("carrying crossing %s" % crossing.id)
 	found.append_array(Swings.uses(level))
 	for stage: Dictionary in level.get("stages", []):
 		for key: String in ["platforms", "sinking"]:
@@ -91,6 +101,9 @@ static func problems(level: Dictionary) -> Array:
 	for bridge: Dictionary in level.get("bridges", []): bridges[bridge.id] = bridge
 	for stair: Dictionary in level.get("stairs", []):
 		if stair.has("one_way") and str(stair.one_way) != "up": found.append("stair %s: one_way must be \"up\"" % stair.id)
+	for crossing: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if crossing.has("carry_cm") and not (crossing.carry_cm is Array and crossing.carry_cm.size() == 2 and crossing.carry_cm.all(func(each: Variant) -> bool: return each is int or each is float)):
+			found.append("crossing %s: carry_cm must be [x, z] cm a tick" % crossing.id)
 	for stage: Dictionary in level.get("stages", []):
 		var gated: Dictionary = {}
 		for gate: Dictionary in stage.get("gates", []): gated[str(gate.get("route_id", ""))] = true
@@ -131,6 +144,13 @@ static func deck_at(from: Array, to: Array, done: int, ticks: int) -> Array:
 	var at: Array = []
 	for axis in range(3): at.append(int(from[axis]) + (int(to[axis]) - int(from[axis])) * done / ticks)
 	return at
+
+## The "carry_cm" [x, z] of a crossing that carries whoever stands on it `cm`
+## a tick toward its higher end (a stair: from_height_cm to to_height_cm along
+## its axis, from the rect's low edge to its high edge).
+static func carry_up(stair: Dictionary, cm: int) -> Array:
+	var sign := 1 if int(stair.to_height_cm) > int(stair.from_height_cm) else -1
+	return [cm * sign, 0] if stair.axis == "x" else [0, cm * sign]
 
 ## The platform `route` is a stop of on `stage`, or {}.
 static func platform_of(stage: Dictionary, route: String) -> Dictionary:

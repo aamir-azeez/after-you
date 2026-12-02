@@ -47,6 +47,9 @@ const Proof = preload("res://core/physical/two_pair_proof.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const FirstStepsV2 = preload("res://core/journey/first_steps_v2_catalog.gd")
 const Navigation = preload("res://core/cooperative/navigation.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
+const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 const SERVER_FIXTURES := "res://tests/fixtures/memory_rides/"
 var checks := 0
 var failures := 0
@@ -68,6 +71,7 @@ func _run() -> void:
 	_ladder()
 	_stones()
 	_crossings()
+	_wheel_clear()
 	_graph()
 	print("PIECES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -83,7 +87,7 @@ func _blocks() -> void:
 	var source := Witness.source()
 	_check(StageBlocks.problems(source).is_empty(), "The witness's blocks have no problems: %s" % [StageBlocks.problems(source)])
 	_check(PiecesRules.problems(level).is_empty(), "The witness's pieces are sound: %s" % [PiecesRules.problems(level)])
-	_check(PiecesRules.uses(level).size() == 7, "It uses both one way stairs, platforms and not on both stages, and stones on the falls: %s" % [PiecesRules.uses(level)])
+	_check(PiecesRules.uses(level).size() == 8, "It uses both one way stairs, the wheel's carry, platforms and not on both stages, and stones on the falls: %s" % [PiecesRules.uses(level)])
 	var marsh: Dictionary = level.stages[0]
 	_check(marsh.platforms == [{"id": "lift", "stops": ["lift-low", "lift-high"]}, {"id": "raft", "stops": ["raft-north", "raft-south"]}], "The lift and the raft are the marsh's platforms: %s" % [marsh.platforms])
 	var pan := {"any": [{"pad_id": "pan"}, {"item_id": "pipsport", "spot_id": "pan"}]}
@@ -423,10 +427,97 @@ func _crossings() -> void:
 	var still := _sim("falls", {"p0": _at(150, 1560, "bank", 0)})
 	_walk(still, [150, 1650])
 	_check(still._players.p0.surface_id == "bank", "With nobody on the gate board the wheel stands still")
+	_escalator()
 	var pan := _sim("falls", {"p0": _at(1100, 1550, "cliff", 0)})
 	_check(not bool(pan._routes.foot), "The footbridge is up with its pan empty")
 	_walk(pan, [1150, 1550])
 	_check(bool(pan._routes.foot), "A pip in the pan brings it down")
+
+## The wheel ride is an escalator (a crossing's "carry_cm", core/journey/
+## simulation.gd _carry_riders): a pip standing on it is carried toward the top
+## 2 cm a tick, walking with it adds to that, and a wheel that is not turning
+## carries no one. The live pip and the friend's replay agree.
+func _escalator() -> void:
+	var wheel := _stair("wheel")
+	_check(wheel.get("carry_cm") == [0, PiecesRules.WHEEL_CARRY_CM], "The wheel ride carries toward its top (+z here): %s" % [wheel.get("carry_cm")])
+	_check(PiecesRules.problems(level).is_empty() and PiecesRules.uses(level).has("carrying crossing wheel"), "A carrying crossing is sound and counted among the new pieces")
+	var on := {"p0": _at(150, 1610, "wheel", 10), "p1": _at(250, 1520, "bank", 0)}
+	var stand := _sim("falls", on)
+	_check(stand._players.p0.surface_id == "wheel" and bool(stand._routes.wheel), "A pip standing on the turning wheel is on it")
+	for tick in range(5): stand.step({})
+	_check(int(stand._players.p0.z) == 1610 + 5 * PiecesRules.WHEEL_CARRY_CM and stand._players.p0.surface_id == "wheel", "Standing still it is carried 2 cm a tick: %s" % [stand._players.p0])
+	_idle(stand, 60)
+	_check(stand._players.p0.surface_id == "loft" and int(stand._players.p0.height) == 96 and int(stand._players.p0.z) >= 1700, "The end sets it down on the loft, flush: %s" % [stand._players.p0])
+	var landed := int(stand._players.p0.z)
+	_idle(stand, 10)
+	_check(int(stand._players.p0.z) == landed, "And the loft carries nothing")
+	var walker := _sim("falls", on)
+	for tick in range(5): walker.step({"move_z": 1.0})
+	_check(int(walker._players.p0.z) == 1610 + 5 * (8 + PiecesRules.WHEEL_CARRY_CM), "Walking up adds its pace to the wheel's: %s" % [walker._players.p0])
+	var stopped := _sim("falls", on)
+	stopped._routes.wheel = false
+	stopped._carry_riders()
+	_check(int(stopped._players.p0.z) == 1610, "A wheel that is not turning carries no one")
+	var first := _sim("falls", on)
+	_idle(first, 20)
+	var replay := _sim("falls", on, first.export_recording(), "b")
+	_idle(replay, 20)
+	_check(replay._players.p0 == first._players.p0 and replay._players.p1 == first._players.p1, "The friend's replay of a standing pip is carried exactly as it was live: %s vs %s" % [first._players.p0, replay._players.p0])
+	var let_go := _sim("falls", on, first.export_recording(), "b")
+	_walk(let_go, [350, 1520])
+	_idle(let_go, 60)
+	_check(let_go._players.p0.surface_id != "loft", "Replayed in a world where the gate board is let go, the pip is not carried to the top: %s" % [let_go._players.p0])
+
+## The Falls' wheel (the-falls@1 stage 2) turns clear of every floor beside it:
+## at every turn angle its rim and axle stay out of each floor's footprint but
+## the pit cut for it (kit/pieces/rope_ladder.gd pit_cm, the rock and the water
+## walls leave that rectangle), a PIT_GAP all round past the rim and the axle
+## ends on the bearing blocks, and the deck it meets only touches at the foot.
+func _wheel_clear() -> void:
+	var falls := Registry.definition("the-falls@1")
+	var wheel: Dictionary = {}
+	for stair: Dictionary in falls.stairs:
+		if stair.id == "wheel": wheel = stair
+	_check(not wheel.is_empty() and wheel.has("carry_cm"), "The Falls' wheel is a carrying stair")
+	if wheel.is_empty(): return
+	var drawn := WalkReach.rect(falls, wheel)
+	var pit := RopeLadder.pit_cm(wheel, drawn)
+	var axis := 0 if wheel.axis == "x" else 1
+	var rising: bool = int(wheel.to_height_cm) >= int(wheel.from_height_cm)
+	var sign := 1.0 if rising else -1.0
+	var foot := float(drawn[axis] if rising else drawn[axis + 2])
+	var head := float(drawn[axis + 2] if rising else drawn[axis])
+	var numbers := RopeLadder.wheel_numbers((float(drawn[axis + 2]) - float(drawn[axis])) / 100.0, absf(float(wheel.to_height_cm - wheel.from_height_cm)) / 100.0, (float(drawn[3 - axis]) - float(drawn[1 - axis])) / 100.0)
+	var radius := float(numbers.radius)
+	var middle := (float(drawn[1 - axis]) + float(drawn[3 - axis])) * 0.5
+	var axle := float(numbers.axle) * 100.0
+	# The floors' footprints (rock and walls stand under them): the loft less its pit, every other floor whole.
+	var footprints: Array = []
+	for island: Dictionary in falls.islands:
+		var pieces: Array = [island.rect_cm]
+		pieces = pieces.reduce(func(found: Array, piece: Array) -> Array: return found + WalkReach.minus(piece, pit), [])
+		footprints.append_array(pieces)
+	var worst := 0.0
+	var culprit := ""
+	var inside := 0
+	var far := 0.0
+	for degrees in range(360):
+		var angle := deg_to_rad(float(degrees))
+		var along := foot + sign * (float(numbers.hub.x) + cos(angle) * radius) * 100.0
+		var box := [along, middle - axle, along, middle + axle] if axis == 0 else [middle - axle, along, middle + axle, along]
+		far = maxf(far, absf(along - head))
+		for piece: Array in footprints:
+			# How far the rim's centreline reaches into this footprint (cm); touching is clear.
+			var depth := minf(minf(float(piece[2]) - float(box[0]), float(box[2]) - float(piece[0])), minf(float(piece[3]) - float(box[1]), float(box[3]) - float(piece[1])))
+			if depth > 1.0: inside += 1
+			if depth > worst: culprit = "angle %d along %.0f piece %s" % [degrees, along, piece]
+			worst = maxf(worst, depth)
+	_check(inside == 0, "At no turn angle does the wheel reach into a floor's rock or wall (deepest %.1f cm: %s; drawn %s pit %s)" % [worst, culprit, drawn, pit])
+	var back := foot + sign * (float(numbers.hub.x) + radius) * 100.0
+	var pit_far := float(pit[axis + 2] if rising else pit[axis])
+	_check(absf(pit_far - back) >= RopeLadder.PIT_GAP * 100.0 - 1.0, "The pit stands %.0f cm clear of the rim's far side" % absf(pit_far - back))
+	_check(float(pit[3 - axis] - pit[1 - axis]) * 0.5 >= axle + RopeLadder.BEARING_GAP * 100.0 - 1.0 and absf(float(pit[1 - axis] + pit[3 - axis]) * 0.5 - middle) <= 1.0, "The pit is centred on the wheel with its bearing blocks inside it")
+	_check(absf(float(pit[axis] if rising else pit[axis + 2]) - head) <= 7.0, "The pit starts at the head's edge, so the landing stays flush")
 
 func _graph() -> void:
 	var graph := LevelGraph.new(level)

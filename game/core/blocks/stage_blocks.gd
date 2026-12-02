@@ -72,7 +72,9 @@ extends RefCounted
 ## Ladders, the wheel ride and rope bridges also say "hands": true (both
 ## hands needed: a pip that steps on carrying an item drops it and the turn ends).
 ##   wheel_ride            J  "stairs" ridden up only, on a big wheel that
-##                            turns while "when" holds
+##                            turns while "when" holds and carries whoever
+##                            stands on it up (optional "carry" cm a tick,
+##                            PiecesRules.WHEEL_CARRY_CM; walking adds to it)
 ##   falls_path            J  "routes" behind a waterfall, dry while "lever"
 ##                            (its water gate) is on
 ##   swinging_bucket       J  swing "id" hung from a crane at "pivot" [x, z]
@@ -97,6 +99,7 @@ extends RefCounted
 ## {"item_id", "spot_id"} with the pan's own id as its spot.
 
 const Solid = preload("res://core/solid_footprint.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const COOPERATIVE := "cooperative"
 const JOURNEY := "journey"
@@ -403,6 +406,7 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 					if stair.id == str(id):
 						stair["one_way"] = "up"
 						stair["hands"] = true
+						if str(block.block) == "wheel_ride": stair["carry_cm"] = PiecesRules.carry_up(stair, int(block.get("carry", PiecesRules.WHEEL_CARRY_CM)))
 				_add(level, stage, "gates", {"route_id": str(id), "when": block.when.duplicate(true)} if block.has("when") and not block.when.is_empty() else {"route_id": str(id)})
 		"swinging_bucket":
 			var swing := {"id": str(block.id), "pivot_cm": block.pivot.duplicate(),
