@@ -364,7 +364,10 @@ func throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> bool
 	ThrowMark.mark(ring, Vector3(local.x, BUCKET_FLOOR, local.z), toward - _bucket_rest, _bucket, id)
 	# On so small a ring the icon's strokes would vanish: it fills the ring.
 	var icon := _bucket.find_child(ThrowMark.ICON + "_" + id, false, false) as Node3D
-	if icon != null: icon.scale = Vector3.ONE * ring * ICON_FILL
+	if icon == null: return true
+	icon.scale = Vector3.ONE * ring * ICON_FILL
+	# The bucket's own batch would take the icon in and lose it; it stays a mesh of its own.
+	icon.set_meta("rides_bucket", true)
 	return true
 
 ## Where the world draws a spirit standing that the chapter does not list:
