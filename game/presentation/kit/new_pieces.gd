@@ -61,6 +61,8 @@ var _ladders: Dictionary = {}
 var _curtains: Dictionary = {}
 ## [{"node", "lever"}]: water in a pan while its lantern burns.
 var _fills: Array = []
+## [control, crossing] pairs a piece shows a link for (shown_links).
+var _shown: Array = []
 var fog: RefCounted
 var cover: RefCounted
 ## Swing id -> its piece (kit/pieces/swing.gd).
@@ -126,7 +128,13 @@ func build(lantern_spots: Dictionary) -> void:
 		for index in range(stops.size()): anchors.append(Vector3(_rect(stops[index].rect_cm).get_center().x, heights[index], _rect(stops[index].rect_cm).get_center().y))
 		var entry := {"stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
 		if lift:
-			entry.piece = Lift.build(_world._piece_style("lift", str(platform.id)), rect, heights.min(), heights.max(), _world.terrain, _drive(platform))
+			var lift_style: String = _world._piece_style("lift", str(platform.id))
+			var drive := _drive(platform)
+			entry.piece = Lift.build(lift_style, rect, heights.min(), heights.max(), _world.terrain, drive)
+			# Its own rope to those spots shows their link (shown_links).
+			if Lift.shows_link(lift_style):
+				for id: String in drive.ids:
+					for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
 		else:
@@ -327,16 +335,33 @@ func _fill_pans(platform: Dictionary, lantern_spots: Dictionary) -> void:
 				_fills.append({"node": water, "lever": lever})
 
 ## A lift's options: its winch rope runs to the first pad its rising gate
-## wants held (the power spot), when it has one.
+## wants held (the power spot) that is not a "crank" pad, when it has one; a
+## "crank" pad it wants has its own winch and rope to the tower ("cranks").
+## "ids" names every pad the lift's ropes reach.
 func _drive(platform: Dictionary) -> Dictionary:
 	var high := str(platform.stops[platform.stops.size() - 1])
+	var options := {"ids": []}
+	var cranks: Array = []
 	for gate: Dictionary in _view.get("gates", []):
 		if str(gate.route_id) != high: continue
 		var found := {"pads": [], "levers": []}
 		_terms(gate.get("when", {}), found, false)
 		for pad: Dictionary in _view.get("pressure_pads", []):
-			if str(pad.id) in found.pads: return {"drive": _world._at(pad)}
-	return {}
+			if str(pad.id) not in found.pads or str(pad.id) in options.ids: continue
+			var piece: Variant = _world.pad_pieces.get(pad.id)
+			if piece != null and piece.style == "crank":
+				cranks.append(piece)
+				options.ids.append(str(pad.id))
+			elif not options.has("drive"):
+				options["drive"] = _world._at(pad)
+				options.ids.append(str(pad.id))
+	if not cranks.is_empty(): options["cranks"] = cranks
+	return options
+
+## The [control, crossing] pairs a piece already shows a physical link for (a
+## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
+func shown_links() -> Array:
+	return _shown.duplicate(true)
 
 ## The pads a gate wants held and the levers it wants on (not under a "not").
 static func _terms(when: Dictionary, found: Dictionary, negated: bool) -> void:

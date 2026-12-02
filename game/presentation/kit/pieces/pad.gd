@@ -7,7 +7,14 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       rim a square-cornered frame just inside its edge that the world
 ##       lights, in the owner's colour. Held, it sinks a little into the floor.
 ##   "crank_board": the board with a windlass beside it (a crank board that
-##       keeps a rope bridge tight): its drum turns over while held.
+##       keeps a rope bridge tight): its drum turns over while held, or, with
+##       the option "driven", as far as its owner winds it (wind(), Home's
+##       cranks turn with the bridge they pull).
+##   "crank": the board with a hand winch standing beside it (the lift's own,
+##       Parts.hand_winch): the rope up to what it pulls is a real one, drawn
+##       by that piece (the lift, kit/pieces/lift.gd, turns the stand to face
+##       its tower, runs the rope from rope_point() and spins the drum with the
+##       ride), so no pipe link is needed. Held, the pad dips like a board's.
 ##   "gate_board": the board with a little sluice gate at its north edge (a
 ##       board that opens the water gate): the blue plank slides up between
 ##       its two posts while held, and drops shut when it is let go.
@@ -28,8 +35,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## (kit/static_batch.gd), so a board draws its planks and its rim.
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
-const STYLES := ["board", "crank_board", "gate_board", "pan"]
+const STYLES := ["board", "crank_board", "crank", "gate_board", "pan"]
 const DEFAULT_STYLE := "board"
+## A "crank" pad's stand: how far from the pad's centre it stands (m), just
+## off the board's edge.
+const CRANK_OFFSET := 0.54
 ## Board: its planks' top over the floor, and how far it sinks while held.
 const BOARD_TOP := 0.06
 const BOARD_SINK := 0.025
@@ -66,6 +76,8 @@ var shape: Dictionary = {}
 ## A pan's dish or a board's top, which sinks while held; a crank board's drum.
 var _dish: Node3D
 var _drum: Node3D
+## A "crank" pad's winch frame, turned to face what it pulls (face).
+var _stand: Node3D
 var _held := false
 ## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
 const GATE_LIFT := 0.24
@@ -82,6 +94,7 @@ static func drawn_radius(pad_style: String, radius_m: float) -> float:
 		"board": return half * sqrt(2.0)
 		"crank_board": return maxf(half * sqrt(2.0), Vector2(0.205, half + 0.125).length())
 		"gate_board": return maxf(half * sqrt(2.0), Vector2(0.25, half + 0.125).length())
+		"crank": return maxf(half * sqrt(2.0), CRANK_OFFSET + 0.25)
 	return radius_m
 
 ## Half the side of a board `radius_m` across (m).
@@ -157,6 +170,24 @@ func rest_rim() -> Vector3:
 func top() -> float:
 	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BOARD_TOP)
 
+## A "crank" pad's stand turns to face `to` (parent space): its rope leaves
+## the drum towards it.
+func face(to: Vector3) -> void:
+	if _stand == null: return
+	var toward := Vector3(to.x - at.x, 0, to.z - at.z).normalized()
+	_stand.position = toward * CRANK_OFFSET
+	_stand.rotation.y = atan2(toward.x, toward.z)
+
+## Where a crank pad's rope leaves its drum (parent space); a "crank" pad after face().
+func rope_point() -> Vector3:
+	# A crank board's windlass sits at its north edge, its drum's top 0.43 m up.
+	if _stand == null: return at + Vector3(0, 0.43, -half_size.y - 0.1)
+	return at + _stand.position + Vector3(0, Parts.WINCH_TOP, 0)
+
+## Turns a "crank" pad's drum to `angle` (radians), as the lift's own drum turns.
+func spin(angle: float) -> void:
+	if _drum != null: _drum.rotation.x = angle
+
 func moving() -> bool:
 	return _arriving()
 
@@ -229,6 +260,12 @@ func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
 	if heavy: Parts.ring(0.16, Parts.CREAM, Vector3(0, BOARD_RIM - 0.005, 0), _dish)
 	if style == "gate_board":
 		_make_gate(size)
+		return
+	if style == "crank":
+		_driven = true
+		var winch := Parts.hand_winch(Vector3(0, 0, CRANK_OFFSET), Vector3(0, 0, 1), root)
+		_stand = winch.frame
+		_drum = winch.drum
 		return
 	if style != "crank_board": return
 	var frame_z := -size.y * 0.5 - 0.1

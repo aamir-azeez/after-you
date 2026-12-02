@@ -1,68 +1,6 @@
 {
-	"digest": "24619a7022b9c25e9bbfd9cd5036f9bfb57305b8a949c471cdd87cb32e15dab2",
+	"digest": "12e4c8728c5abc27c596e3abe4fe6bbfd6470706c001de338ab2d9d3c1f7d9ec",
 	"links": [
-		{
-			"control": "stream",
-			"gate": "log",
-			"group": "controls",
-			"kind": "other",
-			"pts": "eFHRQpqZF0G60pm/9ijSQpqZF0Fgj4K/",
-			"row": "look>ledge-4",
-			"under": "00",
-			"walls": []
-		},
-		{
-			"control": "stream",
-			"gate": "middle-steps",
-			"group": "controls",
-			"kind": "other",
-			"pts": "hYDQQpqZF0GsEGe/3orQQpqZF0GSoDS/iIvQQpqZF0GGby2/hIrQQpqZF0Eudya/1ofQQpqZF0GKtx+/fIPQQpqZF0GZMBm/dH3QQpqZF0Fc4hK/wnXQQpqZF0HUzAy/wnXQQpqZF0HUzAy/8G3QQpqZF0F6tga/imfQQpqZF0HKZQC/kGLQQpqZF0GItfO+AV/QQpqZF0HPKua+31zQQpqZF0FoK9i+KVzQQpqZF0FWt8m+KVzQQpqZF0Efhau+KVzQQqORF0GjkaC+KVzQQr55F0Hgm5e+KVzQQuxRF0HYo5C+KVzQQiwaF0GIqYu+KVzQQn7SFkHyrIi+KVzQQuJ6FkEVroe+KVzQQtYI90AVroe+31zQQph/9kAqXIe+AV/QQk4P9kBnZoa+kGLQQvi39UDOzIS+imfQQpZ59UBej4K+8G3QQihU9UAwXH++wnXQQq5H9UD1UXi+wnXQQq5H9UD1UXi+lH3QQq5H9UB6uG+++4PQQq5H9UAtSGW+9ojQQq5H9UAPAVm+hIzQQq5H9UAe40q+po7QQq5H9UBc7jq+XI/QQq5H9UDHIim+XI/QQq5H9UAn18E/po7QQq5H9UDejsQ/hIzQQq5H9UB+HMc/9ojQQq5H9UAHgMk/+4PQQq5H9UB4ucs/lH3QQq5H9UDSyM0/wnXQQq5H9UAUrs8/wnXQQq5H9UAUrs8/8G3QQp1W9UCbV9E/imfQQmmD9UDFs9I/kGLQQhLO9UCPwtM/AV/QQpk29kD7g9Q/31zQQv689kAJ+NQ/KVzQQkBh90C4HtU/KVzQQuJ6FkG4HtU/KVzQQn7SFkFvXtU/KVzQQiwaF0GVHdY/KVzQQuxRF0EpXNc/KVzQQr55F0ErGtk/KVzQQqORF0GcV9s/KVzQQpqZF0F7FN4/KVzQQpqZF0HRluc/31zQQpqZF0FPiOo/AV/QQpqZF0EYVO0/kGLQQpqZF0Ev+u8/imfQQpqZF0GRevI/8G3QQpqZF0FA1fQ/wnXQQpqZF0E8Cvc/wnXQQpqZF0E8Cvc/lH3QQpqZF0E4P/k/+4PQQpqZF0Hmmfs/9ojQQpqZF0FJGv4/hIzQQpqZF0EvYABApo7QQpqZF0EUxgFAXI/QQpqZF0HTPgNAXI/QQpqZF0GzHiVAgpHQQpqZF0GOQylA9ZfQQpqZF0GZKS1AtKLQQpqZF0HS0DBAwbHQQpqZF0E5OTRAGcXQQpqZF0HPYjdAvtzQQpqZF0GUTTpAXI/WQpqZF0H0KKxA",
-			"row": "ledge-4>big",
-			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 12,
-					"v": "AAAAIIULWkAAAAAAUrjevwAAAAAAAAAAAAAAAAAA8D8AAAAghQtaQAAAAKDC9dC/MzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
-				},
-				{
-					"down": false,
-					"k": 13,
-					"v": "AAAAIIULWkAAAADgehT+PwAAAAAAAAAAAAAAAAAA8L8AAAAghQtaQAAAAADXo/o/MzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
-				}
-			]
-		},
-		{
-			"control": "stream",
-			"gate": "s1",
-			"group": "controls",
-			"kind": "other",
-			"pts": "mCnRQpqZF0Hstdy/XI/WQpqZF0HYo4DA",
-			"row": "look>rock",
-			"under": "00",
-			"walls": []
-		},
-		{
-			"control": "stream",
-			"gate": "s4",
-			"group": "controls",
-			"kind": "other",
-			"pts": "I2LRQpqZF0GkGL+/JJHWQpqZF0Ekzv2/u7LWQpqZF0ESQv+/a9TWQpqZF0ExOQDANPbWQpqZF0GIrwDAFxjXQpqZF0EQBAHAEzrXQpqZF0HINgHAKFzXQpqZF0GwRwHAWp7XQpqZF0GwRwHAaarXQpqZF0E9TAHAc7bXQpqZF0HkWQHAd8LXQpqZF0GmcAHAd87XQpqZF0GBkAHAcdrXQpqZF0F3uQHAZubXQpqZF0GG6wHAZubXQpqZF0GG6wHAW/LXQpqZF0GVHQLAVv7XQpqZF0GLRgLAVQrYQpqZF0FmZgLAWhbYQpqZF0EofQLAZCLYQpqZF0HPigLAcy7YQpqZF0FcjwLAe1TYQpqZF0FcjwLAbl/YQqORF0FcjwLAZGjYQr55F0FcjwLAXG/YQuxRF0FcjwLAV3TYQiwaF0FcjwLAU3fYQn7SFkFcjwLAUnjYQuJ6FkFcjwLAUnjYQh+F90BcjwLAUHnYQufV9kDEjALASnzYQotG9kD+hALAQIHYQgrX9UAIeALAM4jYQmWH9UDjZQLAIZHYQpxX9UCPTgLAC5zYQq5H9UAMMgLACrfYQq5H9UCG6wHA68vYQq5H9UBvxAHAveDYQq5H9UBivAHAgfXYQq5H9UBg0wHANwrZQq5H9UBpCQLA3h7ZQq5H9UB8XgLAdzPZQq5H9UCa0gLAwvXkQq5H9UB8FE7AhQvlQq5H9UBSuE7ALBLlQp5R9UBi6k7AnBflQmxv9UBYE0/A1xvlQhqh9UA0M0/A3R7lQqjm9UD1SU/ArSDlQhRA9kCcV0/ASCHlQmCt9kApXE/ASCHlQuJ6FkEpXE/ARyLlQn7SFkEpXE/AQyXlQiwaF0EpXE/APirlQuxRF0EpXE/ANjHlQr55F0EpXE/ALDrlQqORF0EpXE/AH0XlQpqZF0EpXE/AQXXlQpqZF0EpXE/A8X3lQpqZF0GcV0/AmoblQpqZF0H1SU/API/lQpqZF0E0M0/A1pflQpqZF0FYE0/AaqDlQpqZF0Fi6k7A9qjlQpqZF0FSuE7A9qjlQpqZF0FSuE7AL7HlQpqZF0GSmU7AyrjlQpqZF0GIqk7Ax7/lQpqZF0E4607AJsblQpqZF0GgW0/A58vlQpqZF0G++0/ACtHlQpqZF0GWy1DA9XLmQpqZF0GpJ2/Ao3vmQpqZF0G39XDAvYLmQpqZF0EO03LAQojmQpqZF0Guv3TANIzmQpqZF0GZu3bAko7mQpqZF0HNxnjAXI/mQpqZF0FK4XrAXI/mQpqZF0HYo4DA",
-			"row": "look>rock",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 12,
-					"v": "AAAAwEcBW0AAAACA61EAwAAAAAAAAPA/AAAAAAAAAAAAAABACg9bQAAAAIDrUQDAMzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
-				},
-				{
-					"down": false,
-					"k": 14,
-					"v": "AAAAgOuxXEAAAAAghesJwAAAAAAAAPC/AAAAAAAAAAAAAAAAKaRcQAAAACCF6wnAMzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
-				}
-			]
-		},
 		{
 			"control": "look-crank",
 			"gate": "rope-span",
@@ -105,16 +43,5 @@
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "stream",
-			"gate": "s2",
-			"reason": "its row of stones shares the pipe"
-		},
-		{
-			"control": "stream",
-			"gate": "s3",
-			"reason": "its row of stones shares the pipe"
-		}
-	]
+	"skipped": []
 }

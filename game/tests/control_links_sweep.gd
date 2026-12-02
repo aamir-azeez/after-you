@@ -212,7 +212,7 @@ func _pure() -> void:
 ## Every pair has its pipe or an allowed reason; every control that has gates
 ## is accounted for.
 func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> void:
-	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips())
+	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips(), ControlLinks.shown_by(world))
 	var want := 0
 	for pair: Dictionary in pairs:
 		for route: Dictionary in pair.gates:

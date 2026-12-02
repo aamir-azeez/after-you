@@ -1,27 +1,6 @@
 {
-	"digest": "8295e3a274b573308a55803112e37841221eef36cfcc7deac5b382d4094fbcaf",
+	"digest": "cd019494a00fe29bf4f1aed8658223637b79430060b0412c3c9d58f1ad521692",
 	"links": [
-		{
-			"control": "pool",
-			"gate": "stones",
-			"group": "controls",
-			"kind": "other",
-			"pts": "hesaQDMzoz+uZ2zAL2+nQDMzoz9R1yu/h+anQDMzoz+KVSe/K0ioQDMzoz+CjyK/HZSoQDMzoz85hR2/XMqoQDMzoz+vNhi/6eqoQDMzoz/ioxK/wvWoQDMzoz/UzAy/w/WoQDMzoz+QwvW+w/WoQDMzoz8fhau+w/WoQHzzoj+jkaC+w/WoQFY0oj/gm5e+w/WoQML1oD/Yo5C+w/WoQMA3nz+IqYu+w/WoQE/6nD/yrIi+w/WoQHA9mj8Vroe+w/WoQPBR2L4Vroe+w/WoQA3X274qXIe+w/WoQFS43r5nZoa+wvWoQMT14L7OzIS+wvWoQFyP4r5ej4K+wvWoQB+F474wXH++wvWoQArX4771UXi+wvWoQArX4771UXi+YfmoQArX477g03C+PQSpQArX477EtWm+VxapQArX476i92K+ry+pQArX4757mVy+RFCpQArX475Lm1a+F3ipQArX474W/VC+Xsy0QArX4767ixk+lxe1QArX475iKCQ+I1W1QArX475Sei8+AoW1QArX476MgTs+NKe1QArX474PPkg+uLu1QArX477dr1U+j8K1QArX47701mM+j8K1QArX47701mM+j8K1QE084742I3E+j8K1QBVs4b6DBHw+kMK1QGRm3r5uPYI+kMK1QDcr2r4fQ4U+kMK1QJG61L5XE4c+kMK1QHAUzr4Uroc+kMK1QBDXozsUroc+kMK1QIQt2DzxrIg+kMK1QNfEMz2HqYs+kMK1QCCFaz3Wo5A+kMK1QM6riT3fm5c+kMK1QCeelT2ikaA+kMK1QJqZmT0ehas+kMK1QJqZmT2PwvU+j8K1QJqZmT0Urgc/msq1QJqZmT2v1ws/veK1QJqZmT34yw8/9gq2QJqZmT3wihM/R0O2QJqZmT2WFBc/sIu2QJqZmT3qaBo/L+S2QJqZmT3shx0/KFzvQJqZmT3oURhA",
-			"row": "beach>isle",
-			"under": "000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 0,
-					"v": "AAAAYLgeFUAAAAAAUrjevwAAAAAAAAAAAAAAAAAA8D8AAABguB4VQAAAAKDC9dC/ZmZmZmZm9D/hehSuR+G6P3oUrkfhety/"
-				},
-				{
-					"down": false,
-					"k": 3,
-					"v": "AAAAAFK4FkAAAADgUbjePwAAAAAAAAAAAAAAAAAA8L8AAAAAUrgWQAAAAIDC9dA/MzMzMzMzsz/hehSuR+G6P3oUrkfhety/"
-				}
-			]
-		},
 		{
 			"control": "pan",
 			"gate": "footbridge",
@@ -40,27 +19,6 @@
 					"down": false,
 					"k": 1,
 					"v": "AAAAgBSuMUAAAADgUbjevwAAAAAAAAAAAAAAAAAA8D8AAACAFK4xQAAAAIDC9dC/ZmZmZmZm9D/hehSuR+G6P3oUrkfhety/"
-				}
-			]
-		},
-		{
-			"control": "winch",
-			"gate": "current:bucket",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "M5C+QTMzoz+aTQHAvwK/QTMzoz/buDS/MAK/QTMzoz9kgC2/h/u+QTMzoz/5gSa/xO6+QTMzoz+cvR+/5Nu+QTMzoz9MMxm/6sK+QTMzoz8J4xK/1qO+QTMzoz/UzAy/1qO+QTMzoz/UzAy/jIS+QTMzoz97tga/82q+QTMzoz/LZQC/Cle+QTMzoz+MtfO+0ki+QTMzoz/VKua+SUC+QTMzoz90K9i+cT2+QTMzoz9ot8m+cT2+QTMzoz8ehau+cT2+QXzzoj+ikaC+cT2+QVY0oj/fm5e+cT2+QcL1oD/Wo5C+cT2+QcA3nz+HqYu+cT2+QU/6nD/xrIi+cT2+QXA9mj8Uroe+cT2+QavEx74Uroe+SUC+QYFY0L4pXIe+0ki+QRld175mZoa+Cle+QXLS3L7OzIS+82q+QY644L5ej4K+jIS+QWsP474vXH++1qO+QQrX4770UXi+1qO+QQrX4770UXi+IMO+QQrX4757uG++udy+QQrX4740SGW+ovC+QQrX474eAVm+2/6+QQrX474440q+ZAe/QQrX476F7jq+PAq/QQrX474CIym+PAq/QQrX477AUTg+PQq/QQrX47701mM+PQq/QU084742I3E+PQq/QRVs4b6DBHw+Pgq/QWRm3r5uPYI+Pgq/QTcr2r4fQ4U+Pgq/QZG61L5XE4c+Pgq/QXAUzr4Uroc+Pgq/QRDXozsUroc+Pgq/QYQt2DzxrIg+Pgq/QdfEMz2HqYs+Pgq/QSCFaz3Wo5A+Pgq/Qc6riT3fm5c+Pgq/QSeelT2ikaA+Pgq/QZqZmT0ehas+Pgq/QZqZmT2PwvU+PQq/QZqZmT0Urgc/QAy/QZqZmT2v1ws/SBK/QZqZmT34yw8/Vhy/QZqZmT3wihM/aiq/QZqZmT2VFBc/hDy/QZqZmT3paBo/pFK/QZqZmT3qhx0/1qPAQZqZmT0Qrkc/",
-			"row": ">",
-			"under": "000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 1,
-					"v": "AAAAIK7HN0AAAADgUbjevwAAAAAAAAAAAAAAAAAA8D8AAAAgrsc3QAAAAIDC9dC/ZmZmZmZm9D/hehSuR+G6P3oUrkfhety/"
-				},
-				{
-					"down": false,
-					"k": 2,
-					"v": "AAAAwEfhN0AAAADgUbjePwAAAAAAAAAAAAAAAAAA8L8AAADAR+E3QAAAAIDC9dA/MzMzMzMzsz/hehSuR+G6P3oUrkfhety/"
 				}
 			]
 		}

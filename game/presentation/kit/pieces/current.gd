@@ -145,6 +145,7 @@ static func build(current_style: String, legs: Array, parent: Node3D, keep: Call
 	return piece
 
 var _keep: Callable
+var _shown: Array = []
 
 func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 	style = current_style
@@ -246,6 +247,37 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	entry.merge({"trolley": trolley, "bucket": bucket, "rope": rope})
 	_pose(entry)
 	return entry
+
+## Joins each crank pad (kit/pieces/pad.gd, "crank" or "crank_board") a hoist
+## leg waits on to that leg: a rope from the pad's drum up to the line's end
+## wheel, so the winder is tied to what it winds and needs no pipe. `pads` maps
+## pad id -> pad piece. The legs' [pad, "current:<start spot>"] pairs it
+## joined are in shown().
+func tie_winders(pads: Dictionary) -> void:
+	for leg: Dictionary in _legs:
+		if not leg.has("line"): continue
+		var ids: Array = []
+		_pads_of(leg.get("when", {}), ids)
+		for id: String in ids:
+			var pad: Variant = pads.get(id)
+			if pad == null or pad.style not in ["crank", "crank_board"]: continue
+			var top: Vector3 = pad.rope_point()
+			var wheel := Vector3(leg.end.x, float(leg.line) + 0.06, leg.end.z)
+			var span := wheel - top
+			var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_RADIUS * 2.0, span.length(), ROPE_RADIUS * 2.0), Primitives.shared_material(ROPE), top + span / 2.0, root)
+			rope.name = "WinderRope_" + id
+			rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
+			_shown.append([id, "current:" + str(leg.from_id)])
+
+## The [control, crossing] pairs tie_winders joined with a rope.
+func shown() -> Array:
+	return _shown.duplicate(true)
+
+static func _pads_of(when: Dictionary, found: Array) -> void:
+	for key: String in ["all", "any"]:
+		for child: Variant in when.get(key, []):
+			if child is Dictionary: _pads_of(child, found)
+	if when.has("pad_id"): found.append(str(when.pad_id))
 
 ## The sack lift's hook post, a short timber post with an iron crook standing
 ## beside the ring where the item goes in, so the start reads as the hook.
