@@ -1,5 +1,5 @@
 """Generate After You's synthesised world cues: bell, well plunk, reel, water, bird calls,
-the hand-worked controls (winch, bolt, valve), drips, sloshes, shore washes and the
+the hand-worked controls (winch, bolt, valve), the crossings' taut and slack sounds (rope, and with water under them), drips, sloshes, shore washes and the
 quiet UI confirmations (a toggle's tick, Pollen's sparkle) and the Wood chime
 result sound a pip may wear.
 
@@ -309,6 +309,54 @@ def bolt() -> list[float]:
     return one_shot(mellow(out, 4500.0))
 
 
+def rope_creak(seed: int, f0: float, f1: float, seconds: float) -> list[float]:
+    """A rope deck's stick-slip creak: band-passed noise whose pitch sweeps from
+    f0 to f1 Hz, broken into small grains where the fibres catch and let go."""
+    src, bp, rng = noise(seconds, seed), Biquad("bp", f0, 2.2), random.Random(seed + 1)
+    grain = [rng.uniform(0.45, 1.0) for _ in range(24)]
+    out = []
+    for i, x in enumerate(src):
+        u = i / len(src)
+        bp.set(f0 + (f1 - f0) * u)
+        out.append(bp(x) * soft_onset(u, 0.2) * (1 - u) ** 0.6 * grain[int(u * 23.999)])
+    return out
+
+
+def water_wash(seconds: float, seed: int) -> list[float]:
+    """A soft swell of water under a crossing: low noise that rises and settles."""
+    lp, src = Biquad("lp", 700), noise(seconds, seed)
+    return [lp(x) * math.sin(math.pi * i / len(src)) ** 2 for i, x in enumerate(src)]
+
+
+def bridge_taut(water: bool) -> list[float]:
+    """A crossing pulled taut (the rope set, or with water under it): the rope
+    creaks up in pitch as it takes the weight, then a soft tug and a faint hum."""
+    out = silence(0.42)
+    overlay(out, rope_creak(201, 520.0, 1150.0, 0.3), 0.0, 0.5)
+    overlay(out, thunk(110.0, 0.1, 0.03), 0.27, 0.8)
+    overlay(out, tone(lambda t: 330.0, 0.14, lambda t: soft_onset(t, 0.004) * math.exp(-t / 0.05)), 0.27, 0.12)
+    if water:
+        overlay(out, water_wash(0.38, 205), 0.02, 0.35)
+        overlay(out, droplet(1150.0, 0.045), 0.3, 0.06)
+    return one_shot(mellow(out, 4500.0))
+
+
+def bridge_slack(water: bool) -> list[float]:
+    """A crossing let go (the same creak falling in pitch): the rope eases off, a
+    soft tug at the start and the planks settling with two small knocks. With
+    water under it, a light splash and a drip follow."""
+    out = silence(0.5)
+    overlay(out, thunk(105.0, 0.08, 0.025), 0.0, 0.5)
+    overlay(out, rope_creak(211, 1050.0, 480.0, 0.3), 0.03, 0.45)
+    overlay(out, thunk(150.0, 0.07, 0.02), 0.22, 0.6)
+    overlay(out, thunk(128.0, 0.06, 0.018), 0.31, 0.35)
+    if water:
+        splash, bp = noise(0.2, 215), Biquad("bp", 1300, 0.8)
+        overlay(out, [bp(x) * soft_onset(i / RATE, 0.004) * math.exp(-i / RATE / 0.05) for i, x in enumerate(splash)], 0.26, 0.22)
+        overlay(out, droplet(1250.0, 0.05), 0.4, 0.1)
+    return one_shot(mellow(out, 4500.0))
+
+
 def valve() -> list[float]:
     """An iron valve wheel turned: the spindle creaks round (stick-slip ticks
     ringing its iron housing, the ring gliding up as it turns), easing as it
@@ -490,6 +538,10 @@ CUES = {
     "slosh": slosh,
     "shore-wash": shore_wash,
     "tick": tick,
+    "bridge-taut": lambda: bridge_taut(False),
+    "bridge-slack": lambda: bridge_slack(False),
+    "bridge-taut-water": lambda: bridge_taut(True),
+    "bridge-slack-water": lambda: bridge_slack(True),
     "sparkle": sparkle,
     "wood-chime": wood_chime,
 }
@@ -515,6 +567,10 @@ APPROVED = {
     "slosh": "8024f468133f8ae2565273aec9fdb367e960242496c4119de944e539a20283ef",
     "shore-wash": "ee845a89d4464ff905b09f816cbad44fca07dd3d7070ee189392188aab44835d",
     "tick": "349de2096de8ce965ac139effddc5e90430af17e51e017bc7b0fcb8686d7ffa1",
+    "bridge-taut": "8ca88ddb1add9275f26d2fd2cced6e2f886b8beff0b1e346cd2c789a5f7302af",
+    "bridge-slack": "f8b3c9ac50cb637039b22ee4d65b243311544ee63ed5b41540285015263be569",
+    "bridge-taut-water": "cf7edb38defddeacce80ecd5801b9c822ab0bd103b1953c10a3f30b867d0dbcb",
+    "bridge-slack-water": "1e4c4b77dfa6afc2660bfe45b2c0d5e99834cfb7f7e3bfd731e4686c690a9aa9",
     "sparkle": "b87bbf727ea49ea4b309b1f7ca0f01d8aff2edc2c52d4a8b5628c48d765b9b01",
     "wood-chime": "736c38a9150a0b1cc2d22f658fb767fe96c5b807ed331f52faabc6985e2aa193",
 }

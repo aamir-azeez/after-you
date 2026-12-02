@@ -111,10 +111,9 @@
 				"a": [
 					"97 switch_set selector:path-selector|selector:path-selector",
 					"118 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
-					"187 crossing_closing closing:court-rest|closing:court-rest",
+					"187 bridge_closed closing:court-rest|closing:court-rest",
 					"193 switch_set selector:path-selector|selector:path-selector",
-					"196 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
-					"212 bridge_closed bridge_opened:court-rest|bridge_closed"
+					"196 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
 				],
 				"b": [
 					"97 switch_set selector:path-selector|selector:path-selector",
@@ -133,14 +132,12 @@
 				"b": [
 					"17 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
 					"167 item_taken:lens b|item_taken:lens",
-					"167 crossing_closing closing:court-rest|closing:court-rest",
-					"192 bridge_closed bridge_opened:court-rest|bridge_closed",
+					"167 bridge_closed closing:court-rest|closing:court-rest",
 					"219 seed_thrown b|seed_thrown",
 					"278 seed_landed a|seed_landed",
 					"278 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
 					"337 item_taken:lens b|item_taken:lens",
-					"337 crossing_closing closing:court-rest|closing:court-rest",
-					"362 bridge_closed bridge_opened:court-rest|bridge_closed",
+					"337 bridge_closed closing:court-rest|closing:court-rest",
 					"399 item_put:lens b|item_put:lens"
 				],
 				"stage_id": "what-carried-you"

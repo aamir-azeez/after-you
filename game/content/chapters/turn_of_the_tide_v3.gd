@@ -68,7 +68,7 @@ const DATA := {
 			"hard": PlayerCopy.KEEPSAKE_TIDE_POOL_HARD,
 			"top": PlayerCopy.KEEPSAKE_TIDE_POOL_TOP,
 		},
-		"sounds": {"base": "water_rise", "together": "water_fall", "hard": "crossing_closing", "top": "bell_rung"},
+		"sounds": {"base": "water_rise", "together": "water_fall", "hard": "bridge_closed_water", "top": "bell_rung"},
 	},
 	"server": {"flag": "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }
