@@ -65,6 +65,8 @@ const ODDITY_3 := [10500, -275]
 
 const DATA := {
 	"theme": "harbour",
+	# The water gate lets the stream through: no drawn link (water_world _build_gate_links).
+	"water_driven": ["water-gate"],
 	"look": "fog",
 	"seabed": "mud",
 	# The close follow camera (island_world._follow_data).

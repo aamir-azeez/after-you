@@ -31,6 +31,9 @@ const DATA := {
 	"lever": "winch",
 	"selector": "valve",
 	"spillway": "falls",
+	# The mill steps and the old riverbed run with water while the mill sluice keeps them shut (kit/stair_cascade.gd).
+	"flooded_stairs": ["mill-steps", "riverbed"],
+	"water_driven": ["gate-board"],
 	"carried_item": "pipsport",
 	"current": "ripples",
 	"props": {"*": [

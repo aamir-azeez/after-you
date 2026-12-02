@@ -119,7 +119,7 @@ const SLOTS := {
 	# same in every style; only its look changes.
 	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}},
 	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}},
-	"pad": {"board": {}, "crank_board": {}, "gate_board": {}, "pan": {}},
+	"pad": {"board": {}, "crank_board": {}, "pan": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
 	"lift": {"plain": {}, "rope_tower": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
