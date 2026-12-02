@@ -7,6 +7,9 @@ const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
+const HardMode = preload("res://services/hard_mode.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 
 var checks := 0
 var failures := 0
@@ -40,6 +43,7 @@ func _run() -> void:
 	_check(not Unlocks.letter_open(locked_key, fresh), "%s is locked to a fresh player: its letter does not read" % locked_key)
 	_entries(open_key, locked_key, fresh)
 	_buttons(open_key, locked_key)
+	await _hard_picker(open_key, fresh)
 	print("LETTER LOCK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -52,6 +56,56 @@ func _entries(open_key: String, locked_key: String, fresh: Dictionary) -> void:
 	_check(bool(open_item.get("letter_readable", false)), "The picker reads an unlocked chapter's letter")
 	_check(not bool(locked_item.get("letter_readable", true)), "The picker does not read a locked chapter's letter")
 	_check(bool(locked_item.get("locked", false)), "A locked chapter stays locked in the picker")
+
+## Hard's picker follows the same rule for its own lock: a chapter Hard has not opened shows its
+## envelope greyed and a tap does not open the letter, however open the chapter is in Normal.
+func _hard_picker(key: String, fresh: Dictionary) -> void:
+	var shut := _hard_entries(key, fresh, {})
+	_check(not bool(shut[0].get("letter_readable", true)), "A chapter Hard has not opened has its letter shut")
+	var open := _hard_entries(key, fresh, {key: {"solo": true}})
+	_check(bool(open[0].get("letter_readable", false)), "A chapter Hard has opened reads its letter")
+	var picker := await _picker(shut)
+	picker.select_chapter(0)
+	await process_frame
+	var envelope := picker.rows[0].find_child("ChapterLetterButton", true, false) as Button
+	_check(envelope != null and envelope.disabled, "A locked Hard envelope is disabled")
+	if envelope != null:
+		_check(envelope.modulate.is_equal_approx(Color(ChapterArt.LOCKED_PICTURE_TINT, ChapterArt.LOCKED_FADE)), "A locked Hard envelope is greyed and faded")
+		envelope.pressed.emit()
+	picker.open_letter(0)
+	await process_frame
+	_check(picker.get_node_or_null("ChapterLetter") == null, "A locked Hard envelope does not open the letter")
+	picker.free()
+	picker = await _picker(open)
+	picker.select_chapter(0)
+	await process_frame
+	envelope = picker.rows[0].find_child("ChapterLetterButton", true, false) as Button
+	_check(envelope != null and not envelope.disabled, "An open Hard envelope is enabled")
+	picker.open_letter(0)
+	await process_frame
+	_check(picker.get_node_or_null("ChapterLetter") != null, "An open Hard envelope opens the letter")
+	picker.free()
+
+## The Hard picker's entries for `key` as Main builds them (JourneyFlow.entries).
+func _hard_entries(key: String, state: Dictionary, marks: Dictionary) -> Array[Dictionary]:
+	var item := ChapterArt.entry(key)
+	item.locked = false
+	Unlocks.lock_entry(item, state)
+	var items: Array[Dictionary] = [item]
+	return HardMode.picker_entries(items, marks)
+
+func _picker(items: Array[Dictionary]) -> WorldPicker:
+	var config := WorldPickerConfig.new()
+	config.entries = items
+	config.hard = HardMode.SOLO
+	config.hard_on = true
+	config.hard_chip = true
+	config.start = WorldPicker.FLORA
+	var picker := WorldPicker.new(config)
+	root.add_child(picker)
+	await process_frame
+	await process_frame
+	return picker
 
 ## The lobby's envelope: locked is greyed, faded, disabled and inert; unlocked opens.
 func _buttons(open_key: String, locked_key: String) -> void:

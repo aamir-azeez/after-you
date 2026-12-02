@@ -167,6 +167,8 @@ static func picker_entries(entries: Array[Dictionary], marks: Dictionary) -> Arr
 			var open := unlocked(marks, str(item.key))
 			item.locked = not open
 			item.note = PlayerCopy.HARD_OPEN_NOTE if open else PlayerCopy.HARD_LOCKED_NOTE
+			# A letter follows the mode it is shown in: a chapter Hard has not opened keeps its letter shut.
+			item.letter_readable = bool(item.get("letter_readable", false)) and open
 		shown.append(item)
 	return shown
 
