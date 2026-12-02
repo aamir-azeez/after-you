@@ -303,6 +303,7 @@ pollen_surfaces 3
 pollen_wallet 3
 premium_open_cost 1
 proof_warmup 2
+prop_variation 2
 public_duels 2
 purchase_recovery 2
 purchase_session 1

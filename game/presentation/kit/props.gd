@@ -183,8 +183,8 @@ static func expand(specs: Array) -> Array:
 			item["at"] = [at.x, at.y]
 			for key: String in ["surface", "y"]:
 				if spec.has(key) and not item.has(key): item[key] = spec[key]
-			if spec.get("vary", false):
-				vary(item, index, at.x, (to - from) / float(maxi(count - 1, 1)))
+			if bool(spec.get("vary", true)) and (count > 1 or spec.get("vary", false)):
+				vary(item, index, at.x, (to - from) / float(maxi(count - 1, 1)), not bool(spec.get("vary", false)))
 				_keep_within(item, from, to)
 			result.append(item)
 	return result
@@ -194,8 +194,19 @@ static func expand(specs: Array) -> Array:
 ## With `step` (cm, the row's step from one prop to the next) it also slips
 ## up to a quarter step along the row and a few cm across it, so a row never
 ## reads as a grid.
-static func vary(item: Dictionary, index: int, x: float, step: Vector2 = Vector2.ZERO) -> void:
+## `gentle` is the default for every repeated row that does not ask for
+## "vary": true: size within 8%, a turn within 12 degrees, a slip of a tenth
+## of a step and 2 cm across, so a tidy row stays tidy. A row opts out with
+## "vary": false.
+static func vary(item: Dictionary, index: int, x: float, step: Vector2 = Vector2.ZERO, gentle: bool = false) -> void:
 	var seed := absi(hash("%d,%d" % [index, roundi(x)]))
+	if gentle:
+		item["size"] = float(item.get("size", 1.0)) * (0.92 + 0.16 * _seeded(seed, 1))
+		item["rot"] = float(item.get("rot", 0)) + roundf(24.0 * _seeded(seed, 2) - 12.0)
+		if step == Vector2.ZERO or not item.has("at"): return
+		var nudge := step * (_seeded(seed, 3) - 0.5) * 0.2 + step.orthogonal().normalized() * (_seeded(seed, 4) - 0.5) * GENTLE_ACROSS
+		item["at"] = [roundi(float(item.at[0]) + nudge.x), roundi(float(item.at[1]) + nudge.y)]
+		return
 	item["size"] = float(item.get("size", 1.0)) * (0.8 + 0.2 * _seeded(seed, 1))
 	item["rot"] = float(item.get("rot", 0)) + roundf(360.0 * _seeded(seed, 2))
 	if step == Vector2.ZERO or not item.has("at"): return
@@ -216,6 +227,7 @@ static func _keep_within(item: Dictionary, from: Vector2, to: Vector2) -> void:
 
 ## How far (cm) a varied row's props wander across it, all told.
 const VARY_ACROSS := 6.0
+const GENTLE_ACROSS := 4.0
 
 ## The height (cm above its surface) a prop stands at on this bank: the top
 ## face of its top layer. Never the bank's own height, which is under it.
@@ -252,8 +264,8 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"lantern": _lantern(root, s, lit)
 		"lamp_post": _lamp_post(root, s, lit)
 		"bench": _bench(root, s)
-		"pot": _pot(root, s)
-		"fern": _fern(root, s, bool(spec.get("pot", true)))
+		"pot": _pot(root, s, spec)
+		"fern": _fern(root, s, bool(spec.get("pot", true)), spec)
 		"crate": _crate(root, s, bool(spec.get("stack", false)))
 		"signpost": _signpost(root, s)
 		"cottage": _cottage(root, s, float(spec.get("width", 160)) / 100.0, float(spec.get("depth", 110)) / 100.0, lit)
@@ -400,14 +412,30 @@ static func _lamp_post(root: Node3D, s: float, lit: bool) -> void:
 static func _bench(root: Node3D, s: float) -> void:
 	_model(root, "bench", "bench", {"seat": TIMBER_LIGHT, "frame": TIMBER}, Vector3.ONE * s)
 
-## Potted plants (assets/models/garden_pots.glb).
-static func _pot(root: Node3D, s: float) -> void:
-	_model(root, "garden_pots", "potted_plant", {"pot": POT, "soil": SOIL, "leaf": LEAF, "leaf_dark": LEAF_DARK, "bloom": BLOSSOMS[0]}, Vector3.ONE * s)
+## Pot tints a pot may take: the same clay, a little warmer, paler or cooler.
+const POT_TINTS := [Color("b97b5a"), Color("c78b64"), Color("a96f52"), Color("c99a78"), Color("9d7a62")]
+
+## One pot's seed from where it stands, the same every build.
+static func _pot_seed(spec: Dictionary) -> int:
+	var at: Array = spec.get("at", [0, 0])
+	return absi(hash("pot%d,%d" % [roundi(float(at[0])), roundi(float(at[1]))]))
+
+## The clay of the pot at `spec`: its own pick from POT_TINTS.
+static func _pot_tint(spec: Dictionary) -> Color:
+	return POT_TINTS[_pot_seed(spec) % POT_TINTS.size()]
+
+## Potted plants (assets/models/garden_pots.glb). Each pot picks its own
+## clay and bloom colour by its spot, and about one in eight has no bloom
+## showing. (A fern would reach past a pot's footprint, so none stands in one.)
+static func _pot(root: Node3D, s: float, spec: Dictionary = {}) -> void:
+	var seed := _pot_seed(spec)
+	var bloom: Color = BLOSSOMS[(seed / 5) % BLOSSOMS.size()] if _seeded(seed, 12) >= 0.125 else LEAF
+	_model(root, "garden_pots", "potted_plant", {"pot": _pot_tint(spec), "soil": SOIL, "leaf": LEAF, "leaf_dark": LEAF_DARK, "bloom": bloom}, Vector3.ONE * s)
 
 ## A fern, in a pot or (pot false) growing straight out of the ground, its fronds that
 ## much lower.
-static func _fern(root: Node3D, s: float, pot: bool = true) -> void:
-	if pot: _model(root, "garden_pots", "fern", {"pot": POT, "soil": SOIL}, Vector3.ONE * s)
+static func _fern(root: Node3D, s: float, pot: bool = true, spec: Dictionary = {}) -> void:
+	if pot: _model(root, "garden_pots", "fern", {"pot": _pot_tint(spec), "soil": SOIL}, Vector3.ONE * s)
 	var fronds := _model(root, "garden_pots", "fern_fronds", {"leaf": LEAF, "leaf_dark": LEAF_DARK}, Vector3.ONE * s)
 	if not pot: fronds.position.y -= 0.17 * s
 
