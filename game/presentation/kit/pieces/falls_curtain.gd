@@ -14,6 +14,7 @@ extends RefCounted
 const Models = preload("res://presentation/kit/models.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 ## The lip's top over the path (m), and how deep the shelf runs back behind it.
 const LIP_TOP := 1.5
 const SHELF := 4.2
@@ -32,6 +33,14 @@ const SPRING_WIDE := 1.0
 const OVERLAP := 0.4
 const MIST := Color(0.97, 0.99, 0.99, 0.45)
 const SHELF_STONE := Color("7f8371")
+## The rock's courses (the gorge's) stand round a core set this far inside, each
+## a little back from the one under it, and stop this far under the bed's top.
+const CORE_INSET := 0.7
+const FACE_STEP := 0.25
+const COURSES_UNDER := 0.35
+## The bed model is this wide across (m); its streams are drawn in this many rows.
+const BED_WIDE := 2.3
+const BED_ROWS := 16
 
 ## The shelf (static) and the curtain (returned: shown while the path is shut)
 ## for path `rect` (m, plan) at `height` (m, in `parent`'s space: the deck's
@@ -51,21 +60,53 @@ static func build(rect: Rect2, height: float, parent: Node3D, pool: float = POOL
 	var k: float = LIP_TOP / float(Props.FALLS_LIP_TOP)
 	var lip_depth: float = float(Props.FALLS_LIP) * k
 	# --- The rock, for good ---
-	var face := Models.still(Props.FALLS_MODEL, "falls_back", Props.FALLS_COLORS, place)
-	face.position = Vector3(0, 0, back)
-	face.scale = Vector3(span / float(Props.FALLS_TIER), k, k)
+	# What stands on the path's level (the wall and its cheeks) is marked for the
+	# contact shadow, so the shelf sits on the ledge instead of lying pasted on it.
+	var face_root := Node3D.new()
+	face_root.name = "ShelfFace"
+	place.add_child(face_root)
+	ContactShadows.mark(face_root)
+	# The wall across the whole shelf, its moss laid again unstretched, and a
+	# layered cliff at each end that closes it off (the falls' own cheeks).
+	Props.falls_back_across(face_root, Vector3(0, 0, back), span / float(Props.FALLS_LIP_WIDE), k)
+	for side: float in [-1.0, 1.0]:
+		var cheek := Models.still(Props.FALLS_MODEL, "falls_cheek_" + ("left" if side < 0.0 else "right"), Props.FALLS_COLORS, face_root)
+		cheek.position = Vector3(side * (span * 0.5 - 0.7), 0, back - 0.45)
+		cheek.scale = Vector3.ONE * k
 	var crown := Vector3(0, LIP_TOP, back - lip_depth)
 	var reach := SHELF - lip_depth
 	var bed := Models.still(Props.FALLS_MODEL, "falls_bed", Props.FALLS_COLORS, place)
 	bed.position = crown
-	bed.scale = Vector3(span / float(Props.FALLS_TIER), k, reach / 2.6)
-	# The rock under the bed, down into the gorge's water, so nothing floats.
-	var mass := Primitives.mesh_node(Primitives.box_mesh(Vector3(span, LIP_TOP - pool + 0.4 - 0.14, SHELF - 0.02)), Primitives.shared_material(SHELF_STONE), Vector3(0, (LIP_TOP - 0.14 + pool - 0.4) * 0.5, back - 0.02 - (SHELF - 0.02) * 0.5), place)
-	mass.name = "ShelfRock"
+	bed.scale = Vector3(span / BED_WIDE, k, reach / 2.6)
+	# The rock under the bed, down into the gorge's water, so nothing floats: the
+	# gorge's own courses of broken, mossy chunks round its ends and back, over a
+	# plain core set well inside them.
+	var bottom := pool - 0.4
+	var under := Node3D.new()
+	under.name = "ShelfRock"
+	place.add_child(under)
+	var core := LIP_TOP - 0.14 - bottom
+	var core_deep := SHELF - 0.02 - CORE_INSET
+	Primitives.mesh_node(Primitives.box_mesh(Vector3(span - CORE_INSET * 2.0, core, core_deep)), Primitives.shared_material(SHELF_STONE), Vector3(0, bottom + core * 0.5, back - 0.02 - core_deep * 0.5), under)
+	var Gorge: Script = load("res://presentation/kit/gorge.gd")
+	var faces := [[Vector3(0, 0, back - SHELF), PI, span], [Vector3(-span * 0.5, 0, back - SHELF * 0.5), -PI * 0.5, SHELF], [Vector3(span * 0.5, 0, back - SHELF * 0.5), PI * 0.5, SHELF]]
+	for index in range(faces.size()):
+		var holder := Node3D.new()
+		holder.name = "ShelfCourses%d" % index
+		holder.position = faces[index][0]
+		holder.rotation.y = faces[index][1]
+		under.add_child(holder)
+		var half: float = float(faces[index][2]) * 0.5
+		Gorge.rock_face(holder, -half, half, bottom, LIP_TOP - COURSES_UNDER, 0.0, FACE_STEP, index)
 	for side: float in [-1.0, 1.0]:
 		var bank := Models.still(Props.FALLS_MODEL, "falls_bank_" + ("left" if side < 0.0 else "right"), Props.FALLS_COLORS, place)
 		bank.position = crown + Vector3(side * (span * 0.5 - 0.5), 0, lip_depth)
-		bank.scale = Vector3(k * 0.45, k, reach / 3.0)
+		bank.scale = Vector3.ONE * k
+		# Never stretched to the shelf's depth (its moss would smear): more banks, end to end.
+		for more in range(1, ceili(reach / (float(Props.FALLS_BANKS) * k)) ):
+			var next := Models.still(Props.FALLS_MODEL, "falls_bank_" + ("left" if side < 0.0 else "right"), Props.FALLS_COLORS, place)
+			next.position = bank.position - Vector3(0, 0, float(more) * float(Props.FALLS_BANKS) * k * 0.85)
+			next.scale = Vector3.ONE * k
 	# --- The springs and their streams ---
 	var wide := maxf(span - INSET * 2.0, 0.4)
 	var count := clampi(roundi(wide / SPRING_EVERY), 1, 6)
@@ -92,7 +133,7 @@ static func build(rect: Rect2, height: float, parent: Node3D, pool: float = POOL
 		var points: Array = []
 		var falling: Array = []
 		var widths: Array = []
-		var bed_rows := 5
+		var bed_rows := BED_ROWS
 		for step in range(bed_rows):
 			var t := float(step) / float(bed_rows)
 			points.append(Vector3(x, LIP_TOP + 0.05, lerpf(head_z + 0.2, back - lip_depth - 0.6, t)))

@@ -424,6 +424,10 @@ const MARK_SIZED_RINGS := {}
 
 ## (s) The one falling effect kit, its shader, and each script that uses it with what for.
 const FALL_EFFECT := "res://presentation/kit/fall_effect.gd"
+## The cliff's back part carries moss drapes: only props.gd stretches it (falls_back_across,
+## which lays the moss again unstretched), so a drape never turns into a flat blade.
+const FALLS_BACK_PART := "\"falls_back\""
+const FALLS_BACK_KIT := "res://presentation/kit/props.gd"
 const FALL_SHADER := "fall_effect.gdshader"
 const FALL_EFFECT_SURFACES := {
 	"res://presentation/pip_wear/orchard_skin.gd": "the Orchard skin's falling petals",
@@ -985,6 +989,9 @@ func _chapter_lists() -> void:
 # (s) Falling wear effects ---------------------------------------------------
 
 func _falls() -> void:
+	for path: String in _sources:
+		if path == FALLS_BACK_KIT: continue
+		_check(not (_sources[path] as String).contains(FALLS_BACK_PART), "%s places the cliff's back part itself: stretch it through presentation/kit/props.gd falls_back_across, so its moss stays soft" % path)
 	var seen := {}
 	var placed := {}
 	for path: String in _sources:

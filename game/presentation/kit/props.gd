@@ -716,6 +716,38 @@ static func falls_tiers(spec: Dictionary) -> Array:
 		z -= FALLS_LIP * k
 	return tiers
 
+## The cliff's back part stretched `wide` times across while its height and depth
+## scale by `k` (a shelf as long as a path: the model is 2 m across). Stretched
+## whole, its moss drapes would turn into long flat blades, so the moss is left
+## off the stretched rock and laid again at the model's own shape (scale k, never
+## stretched), a drape about every MOSS_EVERY m along the lip, each hugging its
+## edge and hanging a short way down. A part stretched less than STRETCH_MOST
+## keeps its own moss. Returns the stretched rock.
+const FALLS_LIP_WIDE := 2.32
+const MOSS_EVERY := 3.2
+const STRETCH_MOST := 1.5
+static func falls_back_across(parent: Node3D, at: Vector3, wide: float, k: float) -> Node3D:
+	var rock := Models.still(FALLS_MODEL, "falls_back", FALLS_COLORS, parent)
+	rock.position = at
+	rock.scale = Vector3(wide, k, k)
+	var stretch := wide / k
+	if stretch < 1.0 / STRETCH_MOST or stretch > STRETCH_MOST:
+		_drop_slots(rock, true)
+		var span := FALLS_LIP_WIDE * wide
+		var count := maxi(1, roundi(span / MOSS_EVERY))
+		for index in range(count):
+			var moss := Models.still(FALLS_MODEL, "falls_back", FALLS_COLORS, parent)
+			moss.name = "falls_back_moss"
+			_drop_slots(moss, false)
+			moss.position = at + Vector3(((float(index) + 0.5) / float(count) - 0.5) * span, 0, 0)
+			moss.scale = Vector3.ONE * k
+	return rock
+
+## Frees a still part's moss leaves (`moss` true) or all its others.
+static func _drop_slots(part: Node3D, moss: bool) -> void:
+	for leaf: Node in part.get_children():
+		if str(leaf.name).begins_with("moss") == moss: leaf.free()
+
 ## A waterfall's footprint before it turns (m at size 1, x across, y toward
 ## the camera, from its "at"), and its height.
 static func _falls_box(spec: Dictionary) -> Array:

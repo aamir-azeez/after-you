@@ -137,6 +137,17 @@ static func _course(ground: Node3D, s: Dictionary, i: int, k: int, span: Array, 
 		var width: float = 4.0 if k == 0 else pick[1]
 		_place(ground, part, Vector3(span[0] + (float(m) + 0.5) * each, y, z), Vector3(each / width, s.lift, 1.0))
 
+## A face of the gorge's own rock courses from `foot` up to `top` (m), `x0` to
+## `x1` along `parent`, its front standing at `front` (parent z) and each course
+## above set back `step` (m): the broken, leaning chunks with their moss skirts,
+## for a rock mass that must read as the same cliff (a shelf's ends and back).
+## Turn `parent` to face it. `index` (any whole number) varies the chunk rhythm.
+static func rock_face(parent: Node3D, x0: float, x1: float, foot: float, top: float, front: float, step: float, index: int) -> void:
+	var count := maxi(2, ceili((top - foot) / COURSE))
+	var stack := {"lift": (top - foot) / (float(count) * COURSE)}
+	for k in range(count):
+		_course(parent, stack, index, k, [x0, x1], foot + float(k) * COURSE * float(stack.lift), front - step * float(k))
+
 static func _place(parent: Node3D, part: String, at: Vector3, scale: Vector3) -> void:
 	var node := Models.still(STRATA, part, Props.FALLS_COLORS, parent)
 	node.position = at
