@@ -5,9 +5,6 @@ extends Control
 ## cream die-cut border and a soft lift, laid out as one composition. Space is
 ## a night cover: a blotchy ringed planet, a moon, a rocket with a pip at its
 ## window and a constellation. Both keep the title's corner quiet.
-## PAPER_VARIANT (2, Garden path) and NIGHT_VARIANT (1 Climb, 3 Big planet) pick the layout.
-const PAPER_VARIANT := 2
-const NIGHT_VARIANT := 1
 
 const SAGE := [Color("c4cba6"), Color("b3bf98"), Color("9fb283"), Color("86a06f"), Color("d3c7a1")]
 const BORDER := Color("fbf8ea")
@@ -231,18 +228,16 @@ func _draw_paper() -> void:
 	var fern_tones: Array = [SAGE[2], SAGE[3], SAGE[1]]
 	var rose := Color("e9b3a6")
 	var butter := Color("f1d2a0")
-	match PAPER_VARIANT:
-		2: # Garden path: a long leaf is the ground, the snail carries a pip across it.
-			_stick(_fern(u * 0.62, 0.55, fern_tones, 2.0), Vector2(w * 1.02, h * 0.5), deg_to_rad(-122.0), 1.0, 3.2)
-			_stick(_leaf(u * 0.9, u * 0.12, -0.1, SAGE[1], 7.0), Vector2(w * 0.32, h * 0.78), deg_to_rad(-6.0))
-			_stick(_leaf(u * 0.4, u * 0.09, 0.2, SAGE[3], 8.0), Vector2(w * 0.86, h * 0.74), deg_to_rad(-52.0))
-			_stick(_pip(MINT), Vector2(w * 0.43, h * 0.55), deg_to_rad(6.0), u * 0.0028)
-			_stick(_snail(), Vector2(w * 0.62, h * 0.73), 0.0, u * 0.0026)
-			_stick(_pip(PEACH, Vector2(1.5, -1)), Vector2(w * 0.595, h * 0.47), deg_to_rad(-6.0), u * 0.0028)
-			_stick(_butterfly(0.9), Vector2(w * 0.52, h * 0.22), deg_to_rad(-16.0), u * 0.003)
-			for spec: Array in [[0.74, 0.1, rose, 0.052, true], [0.9, 0.24, butter, 0.04, false]]:
-				var bloom := _stem(u * 0.3, u * 0.025, 0.5, SAGE[2], 3.0) + _flower(u * float(spec[3]), spec[2], Color("f1c48a"), 5, 3.0 + float(spec[0]))
-				_stick(_flipped(bloom) if spec[4] else bloom, Vector2(w * float(spec[0]), h * float(spec[1])), 0.0)
+	_stick(_fern(u * 0.62, 0.55, fern_tones, 2.0), Vector2(w * 1.02, h * 0.5), deg_to_rad(-122.0), 1.0, 3.2)
+	_stick(_leaf(u * 0.9, u * 0.12, -0.1, SAGE[1], 7.0), Vector2(w * 0.32, h * 0.78), deg_to_rad(-6.0))
+	_stick(_leaf(u * 0.4, u * 0.09, 0.2, SAGE[3], 8.0), Vector2(w * 0.86, h * 0.74), deg_to_rad(-52.0))
+	_stick(_pip(MINT), Vector2(w * 0.43, h * 0.55), deg_to_rad(6.0), u * 0.0028)
+	_stick(_snail(), Vector2(w * 0.62, h * 0.73), 0.0, u * 0.0026)
+	_stick(_pip(PEACH, Vector2(1.5, -1)), Vector2(w * 0.595, h * 0.47), deg_to_rad(-6.0), u * 0.0028)
+	_stick(_butterfly(0.9), Vector2(w * 0.52, h * 0.22), deg_to_rad(-16.0), u * 0.003)
+	for spec: Array in [[0.74, 0.1, rose, 0.052, true], [0.9, 0.24, butter, 0.04, false]]:
+		var bloom := _stem(u * 0.3, u * 0.025, 0.5, SAGE[2], 3.0) + _flower(u * float(spec[3]), spec[2], Color("f1c48a"), 5, 3.0 + float(spec[0]))
+		_stick(_flipped(bloom) if spec[4] else bloom, Vector2(w * float(spec[0]), h * float(spec[1])), 0.0)
 
 # --- Space ---
 
@@ -256,25 +251,13 @@ func _draw_night() -> void:
 		draw_rect(Rect2(0, h * i / bands, w, h / bands + 1.0), Color("0e1634").lerp(Color("1e2b5e"), t * t))
 	var planet := Vector2(w * 0.8, h * 0.34)
 	var radius := u * 0.2
-	match NIGHT_VARIANT:
-		3:
-			planet = Vector2(w * 0.88, h * 0.5)
-			radius = u * 0.42
 	_glow_at(planet, radius * 2.6)
 	_stars(w, h)
-	match NIGHT_VARIANT:
-		1:
-			_constellation([Vector2(0.5, 0.1), Vector2(0.56, 0.2), Vector2(0.64, 0.15), Vector2(0.7, 0.07), Vector2(0.6, 0.03)], w, h, u)
-			_planet(planet, radius, -0.2)
-			_moon(Vector2(w * 0.2, h * 0.7), u * 0.06)
-			_trail(Vector2(w * 0.6, h * 0.6), u * 0.0058, deg_to_rad(36.0), u)
-			_rocket(Vector2(w * 0.6, h * 0.6), u * 0.0058, deg_to_rad(36.0))
-		3:
-			_constellation([Vector2(0.46, 0.09), Vector2(0.53, 0.17), Vector2(0.62, 0.12), Vector2(0.68, 0.04)], w, h, u)
-			_planet(planet, radius, -0.3)
-			_moon(Vector2(w * 0.2, h * 0.72), u * 0.045)
-			_trail(Vector2(w * 0.52, h * 0.69), u * 0.0046, deg_to_rad(52.0), u)
-			_rocket(Vector2(w * 0.52, h * 0.69), u * 0.0046, deg_to_rad(52.0))
+	_constellation([Vector2(0.5, 0.1), Vector2(0.56, 0.2), Vector2(0.64, 0.15), Vector2(0.7, 0.07), Vector2(0.6, 0.03)], w, h, u)
+	_planet(planet, radius, -0.2)
+	_moon(Vector2(w * 0.2, h * 0.7), u * 0.06)
+	_trail(Vector2(w * 0.6, h * 0.6), u * 0.0058, deg_to_rad(36.0), u)
+	_rocket(Vector2(w * 0.6, h * 0.6), u * 0.0058, deg_to_rad(36.0))
 
 func _glow_at(at: Vector2, r: float) -> void:
 	if _glow == null:
