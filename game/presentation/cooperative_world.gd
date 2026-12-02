@@ -509,6 +509,7 @@ func _hang_pulleys(view: Dictionary) -> void:
 		_pulleys[id] = piece
 		_weights[id] = piece.weight
 		piece.weight.set_meta("rest_y", piece.weight.position.y)
+		piece.weight.set_meta("drop", piece.drop())
 		await _build_step()
 
 ## A world that builds walls in front of its pulley posts after them gives
@@ -775,7 +776,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		if pad_pieces.has(id): pad_pieces[id].set_held(pressed, immediate or reduced_motion)
 	_present_barriers(state)
 	for id: String in _weights:
-		_weights[id].position.y = float(_weights[id].get_meta("rest_y")) - (0.7 if state.get("bridges", {}).get(id, false) else 0.0)
+		_weights[id].position.y = float(_weights[id].get_meta("rest_y")) - (float(_weights[id].get_meta("drop")) if state.get("bridges", {}).get(id, false) else 0.0)
 	for id: String in _pulleys: _pulleys[id].set_laid(bool(state.get("bridges", {}).get(id, false)))
 	if is_instance_valid(_goal_beacon): _goal_beacon.present(state)
 	if new_pieces != null: new_pieces.present(state, immediate or reduced_motion)

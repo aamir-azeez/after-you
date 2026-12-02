@@ -5,7 +5,9 @@ extends RefCounted
 ## so it never reads as a pad to press: a seed, a dotted arc and an arrowhead,
 ## the arc pointing where the throw lands. A mark wholly inside a pad (the
 ## pad is the throw spot, LevelLayout.mark_pad) draws no ring: its icon lies
-## on the pad's top instead and sinks with it (on_pad()). Every world draws
+## on the pad's top instead and sinks with it (on_pad()); where that pad is
+## drawn as something else (the Wishing Well's bucket) the mark keeps its ring
+## and icon, drawn on that thing's floor (a world's _draw_throw_mark). Every world draws
 ## throw marks and throw pads only through here (tests/test_throw_look.gd
 ## checks every throw has its icon).
 ##

@@ -917,22 +917,29 @@ func _build_items(stage: Dictionary) -> void:
 		_bubbles.append(bubble)
 	# A throw's mark is a cream ring with the throw icon where the thrower
 	# stands, unless it lies wholly inside a pad, which is then the throw spot
-	# and carries the icon (LevelLayout.mark_pad, kit/throw_mark.gd), or has
-	# it on the floor at the mark where the pad is drawn as something else (a
-	# rope bucket); its landing the seed landing's ring of ticks the landing
-	# spot's size (kit/pieces/socket.gd).
+	# and carries the icon (LevelLayout.mark_pad, kit/throw_mark.gd); where
+	# that pad is drawn as something else (a rope bucket) the mark keeps its
+	# own ring and icon, drawn where the pip stands (_draw_throw_mark); its
+	# landing the seed landing's ring of ticks the landing spot's size
+	# (kit/pieces/socket.gd).
 	for thrown: Dictionary in view.get("throws", []):
 		var target: Dictionary = CarriedItems.spot(view, str(thrown.to))
 		var pad := LevelLayout.mark_pad(view, thrown.mark)
 		var radius := float(thrown.mark.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0
 		if pad.is_empty(): ThrowMark.mark(radius, _at(thrown.mark), _at(target), terrain, str(thrown.id))
 		elif pad_pieces.has(pad.id): ThrowMark.on_pad(pad_pieces[pad.id], _at(target), str(thrown.id))
-		else: ThrowMark.icon(radius, _at(thrown.mark), _at(target), terrain, str(thrown.id))
+		else: _draw_throw_mark(_at(thrown.mark), _at(target), radius, str(thrown.id))
 		var landing := Node3D.new()
 		landing.name = "ThrowLanding_" + str(thrown.id)
 		landing.position = _at(target)
 		terrain.add_child(landing)
 		SocketKit.landing(landing, float(target.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0)
+
+## A throw mark's cream ring and icon at `at`, pointing at `toward`, for a mark
+## inside a pad this world draws as something else. A world whose pad stands off
+## the floor draws them on it.
+func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> void:
+	ThrowMark.mark(radius, at, toward, terrain, id)
 
 ## What crossing `id` needing both hands looks like, as the dropped card
 ## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's ladder is a
