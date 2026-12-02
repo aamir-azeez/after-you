@@ -36,6 +36,9 @@ const Motion = preload("res://presentation/kit/motion.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const EndingCrossings = preload("res://presentation/ending_crossings.gd")
+const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
+const Spirit = preload("res://presentation/spirit_visual.gd")
 
 ## Every ending starts by fading the world's own fog to clear over this long
 ## (seconds on the scene's clock, so a replay and "Watch the ending" match).
@@ -46,7 +49,6 @@ signal finished(watched: bool)
 var skippable := false
 ## False when another player steers the pip a hold asks of: no prompt, and it acts by itself.
 var prompt_for_me := true
-var left_handed := false
 var reduced_motion := false
 ## A soundscape (services/soundscape.gd) for the scene's fixed cues, or null.
 var soundscape: Node
@@ -81,6 +83,17 @@ var _jump: Button
 var _ring: Control
 ## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
 const PROMPT_IN := 0.25
+## The prompt is one big button in the middle of the safe area (a tap moment must be unmissable): its height, its width as a
+## share of the safe width (between the least and the most, px), its icon, its label size and the ring round the icon.
+const PROMPT_HEIGHT := 120.0
+const PROMPT_WIDTH_SHARE := 0.55
+const PROMPT_WIDTH_LEAST := 300.0
+const PROMPT_WIDTH_MOST := 480.0
+const PROMPT_ICON := 44.0
+const PROMPT_FONT := 40
+const PROMPT_RING := 68.0
+## A pip that moves without its walk animation (a hopping walk) turns to where it goes above this speed (m/s).
+const TRAVEL_FACES := 0.025
 const AUTO_ACT := 1.6
 ## Rope props by id: their mesh nodes, and the tube they are drawn as.
 var _ropes: Dictionary = {}
@@ -100,6 +113,15 @@ var _item_fades: Dictionary = {}
 var _pieces: Dictionary = {}
 ## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
 const CARRY_SETTLE := 0.2
+## An item prop's carry scale by prop id: what a pip's overhead carry draws it at (1, or less for anything wider than
+## the head's carry), which it keeps wherever it is put down, so a placed item is the size it was carried at.
+var _carry_factors: Dictionary = {}
+## The slack bridges the pips cross (EndingCrossings), pulled taut as the scene begins: their pieces by crossing id,
+## and whether each was open before the scene.
+var _pulled: Dictionary = {}
+var _pulled_was: Dictionary = {}
+## A pip's kit/fade.gd Fade by role, for a scene that fades it ("fade" poses).
+var _actor_fades: Dictionary = {}
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
 ## its tap catcher and caption in `overlay` (a full-screen Control) when given.
@@ -145,6 +167,17 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	var view := world.get_viewport().get_visible_rect().size
 	if view.y > 0.0: at.aspect = view.x / view.y
 	compiled = EndingScene.compile(data, at)
+	# A bridge the walk crosses that hangs slack is pulled taut first: the scene waits for it (the lead), then the pips set off.
+	var shut := EndingCrossings.shut_on_route(world, compiled)
+	if not shut.is_empty():
+		at.lead = 0.0 if reduced_motion else EndingCrossings.lead(shut.size())
+		compiled = EndingScene.compile(data, at)
+		var pieces: Dictionary = world.get("crossing_pieces")
+		for id: String in shut:
+			_pulled[id] = pieces[id]
+			_pulled_was[id] = false
+			(pieces[id] as RefCounted).reduced_motion = reduced_motion
+			(pieces[id] as RefCounted).call("set_open", true, reduced_motion)
 	compiled["origin_point"] = at.origin
 	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
@@ -239,6 +272,7 @@ func skip() -> bool:
 	_hold = {}
 	_show_prompt(false)
 	t = duration()
+	for piece: RefCounted in _pulled.values(): piece.call("set_open", true, true)
 	_apply(EndingScene.state(compiled, t), 0.0, true)
 	_end(true)
 	return true
@@ -279,6 +313,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var before := _local(actor)
 		actor.global_position = _world.to_global(target)
 		actor.visible = not bool(shown.hidden)
+		_fade_actor(role, actor, float(shown.alpha))
 		actor.hop_lift = _stone_hops.lift(Vector2(target.x, target.z)) if _stone_hops.active() else 0.0
 		if shown.facing != null: actor.facing_target = float(shown.facing)
 		var face: StringName = shown.face
@@ -288,8 +323,16 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		actor.set_pose(shown.rest, {}, immediate)
 		actor.set_ride_pose(0.0, Vector3.ZERO if reduced_motion else shown.lean)
 		if immediate: actor.reset_motion()
-		elif delta > 0.0: actor.advance_motion(Vector3.ZERO if shown.carried else target - before, delta, reduced_motion)
+		elif delta > 0.0:
+			var travel := target - before
+			# A move without the walk animation (a hopping walk, lifted by the hop) still turns to where it goes, as a walk does.
+			if shown.carried and Vector2(travel.x, travel.z).length() / delta > TRAVEL_FACES: actor.facing_target = atan2(travel.x, travel.z)
+			actor.advance_motion(Vector3.ZERO if shown.carried else travel, delta, reduced_motion)
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
+	# The world's own frame is paused, so the bridges being pulled taut move on here.
+	if delta > 0.0:
+		for piece: RefCounted in _pulled.values():
+			if piece.call("moving"): piece.call("advance", delta)
 	if _world.has_method("update_spirit_attention"): _world.update_spirit_attention()
 	var camera: Camera3D = _world.get("camera")
 	if is_instance_valid(camera):
@@ -320,7 +363,8 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
 		var settle := smoothstep(0.0, 1.0, clampf((t - float(held.carried_since)) / CARRY_SETTLE, 0.0, 1.0))
 		var placed: Vector3 = (held.position as Vector3).lerp(_local(holder) + holder.carry_anchor_position() - yaw * (piece.middle * size), settle)
-		carried[id] = {"position": placed, "scale": lerpf(float(held.scale), size, settle), "factor": lerpf(1.0, factor, settle), "yaw": holder.facing.rotation.y, "settle": settle, "was": held.position}
+		var rest_factor := float(_carry_factors.get(id, 1.0))
+		carried[id] = {"position": placed, "scale": lerpf(float(held.scale) * rest_factor, size, settle), "factor": lerpf(rest_factor, factor, settle), "yaw": holder.facing.rotation.y, "settle": settle, "was": held.position}
 	for id: String in _props:
 		var prop: Dictionary = now.props[id]
 		var node: Node3D = _props[id]
@@ -329,7 +373,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.visible = prop.shown and (float(prop.alpha) > 0.0 or kind in ["ring", "rope"])
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
-		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale)
+		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
 		if carried.has(id):
 			var hold: Dictionary = carried[id]
 			node.position = hold.position
@@ -340,6 +384,12 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var base: Dictionary = carried[str(spec.ride)]
 			node.position = (base.position as Vector3) + ((prop.position as Vector3) - (base.was as Vector3)) * float(base.factor)
 			node.scale = Vector3.ONE * float(prop.scale) * float(base.factor)
+		elif _carry_factors.has(str(spec.get("ride", ""))):
+			# What rides an item put down keeps its place on it, at the size the item is drawn at.
+			var rest_factor := float(_carry_factors[str(spec.ride)])
+			var parent: Dictionary = now.props[str(spec.ride)]
+			node.position = (parent.position as Vector3) + ((prop.position as Vector3) - (parent.position as Vector3)) * rest_factor
+			node.scale = Vector3.ONE * float(prop.scale) * rest_factor
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
 			Parts.glow(node as MeshInstance3D, Parts.LIGHT, clampf(float(prop.alpha), 0.0, 1.0))
@@ -366,6 +416,12 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 	if is_instance_valid(_caption):
 		_caption.text = str(now.caption)
 		_caption.visible = not _caption.text.is_empty()
+
+## A pip at `alpha` (1 whole): through its own kit/fade.gd Fade, made when the scene first fades it.
+func _fade_actor(role: String, actor: Node3D, alpha: float) -> void:
+	if alpha >= 1.0 and not _actor_fades.has(role): return
+	if not _actor_fades.has(role): _actor_fades[role] = Fade.new(actor)
+	(_actor_fades[role] as RefCounted).set_alpha(alpha)
 
 func _build_props(specs: Dictionary) -> void:
 	compiled_specs = specs
@@ -439,6 +495,7 @@ func _build_item(id: String, spec: Dictionary) -> void:
 	var node: Node3D = piece.root
 	node.name = id
 	_pieces[id] = piece
+	_carry_factors[id] = minf(piece.radius, Spirit.CARRY_RADIUS_MOST) / piece.radius if piece.radius > 0.0 else 1.0
 	node.set_meta("ending_prop", id)
 	# A scene's item moves through the air: no shadow stuck down under it.
 	ContactShadows.set_off(node, true)
@@ -634,20 +691,20 @@ func _build_layer(overlay: Control) -> void:
 	_layer.add_child(_caption)
 	_build_prompt(_layer)
 
-## The Jump pill: Finish's own spot, size and look (action_buttons.gd "jump",
-## chapter_controls.gd), its ring draining over the hold's window.
+## The Jump button: the shared "jump" action (action_buttons.gd, chapter_controls.gd's look) grown into one big button in the
+## middle of the safe area, breathing as the fast-forward badge does, its ring draining over the hold's window.
 func _build_prompt(overlay_layer: Control) -> void:
 	_jump = Actions.create("jump", answer)
 	_jump.name = "Jump"
 	_jump.visible = false
-	_jump.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT if left_handed else Control.PRESET_BOTTOM_RIGHT)
-	_jump.size = Vector2(210, 54)
-	_jump.position = Vector2(28, -100) if left_handed else Vector2(-240, -100)
 	_jump.mouse_filter = Control.MOUSE_FILTER_STOP
+	_jump.add_theme_font_size_override("font_size", PROMPT_FONT)
+	_jump.add_theme_constant_override("icon_max_width", int(PROMPT_ICON))
+	_jump.custom_minimum_size = Vector2(0.0, PROMPT_HEIGHT)
 	overlay_layer.add_child(_jump)
 	_ring = Control.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ring.size = Vector2(40, 40)
+	_ring.size = Vector2.ONE * PROMPT_RING
 	_ring.draw.connect(_paint_ring)
 	_jump.add_child(_ring)
 
@@ -655,25 +712,32 @@ func _show_prompt(shown: bool) -> void:
 	if is_instance_valid(_jump): _jump.visible = shown
 	if shown: _draw_prompt()
 
-## Slides the pill in from the screen's edge, then drains its ring.
+## Centres the button on the safe area (by position from the top left, never by anchors, which a later layout would undo),
+## pops it in, breathes it, and drains its ring.
 func _draw_prompt() -> void:
 	if not is_instance_valid(_jump) or _hold.is_empty(): return
-	var slide := 1.0 - Motion.ease("back", clampf(_waited / PROMPT_IN, 0.0, 1.0))
-	var home := 28.0 if left_handed else -240.0
-	_jump.position.x = home + slide * (-260.0 if left_handed else 260.0)
+	var view := _world.get_viewport()
+	var safe := SafeArea.rect(view)
+	var width := minf(clampf(safe.size.x * PROMPT_WIDTH_SHARE, PROMPT_WIDTH_LEAST, PROMPT_WIDTH_MOST), safe.size.x)
+	_jump.size = Vector2(width, PROMPT_HEIGHT)
+	_jump.pivot_offset = _jump.size * 0.5
+	_jump.position = safe.get_center() - view.get_visible_rect().position - _jump.size * 0.5
+	var pop := Motion.ease("back", clampf(_waited / PROMPT_IN, 0.0, 1.0))
+	var breath := 1.0 if reduced_motion else 1.0 + (FastForwardBadge.PULSE_SCALE - 1.0) * 0.5 * (1.0 - cos(TAU * _waited / FastForwardBadge.PULSE))
+	_jump.scale = Vector2.ONE * lerpf(0.4, 1.0, pop) * breath
 	var font := _jump.get_theme_font("font")
-	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _jump.get_theme_font_size("font_size")).x
-	var icon := 22.0
-	var group := icon + float(Actions.ICON_GAP) + label
-	_ring.position = Vector2((_jump.size.x - group) * 0.5 + icon * 0.5 - _ring.size.x * 0.5, (_jump.size.y - _ring.size.y) * 0.5)
+	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_FONT).x
+	var group := PROMPT_ICON + float(Actions.ICON_GAP) + label
+	_ring.position = Vector2((_jump.size.x - group) * 0.5 + PROMPT_ICON * 0.5 - _ring.size.x * 0.5, (_jump.size.y - _ring.size.y) * 0.5)
 	_ring.queue_redraw()
 
 func _paint_ring() -> void:
 	var window := float(_hold.get("window", 1.0)) if not _hold.is_empty() else 1.0
 	var left := clampf(1.0 - _waited / window, 0.0, 1.0)
 	var middle := _ring.size * 0.5
-	_ring.draw_arc(middle, 17.0, 0.0, TAU, 40, Color(1, 1, 1, 0.22), 3.0, true)
-	if left > 0.0: _ring.draw_arc(middle, 17.0, -PI * 0.5, -PI * 0.5 + TAU * left, 40, ControlTheme.CREAM, 3.5, true)
+	var radius := PROMPT_RING * 0.5 - 6.0
+	_ring.draw_arc(middle, radius, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 5.0, true)
+	if left > 0.0: _ring.draw_arc(middle, radius, -PI * 0.5, -PI * 0.5 + TAU * left, 48, ControlTheme.CREAM, 6.0, true)
 
 func _tapped(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: skip()
@@ -688,6 +752,14 @@ func _end(watched: bool, tell: bool = true) -> void:
 		actor.hop_lift = 0.0
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
+	for fade: RefCounted in _actor_fades.values(): fade.restore()
+	_actor_fades.clear()
+	# The bridges the scene pulled taut go back as the world had them (its snapshot is presented again after).
+	for id: String in _pulled:
+		var deck: Variant = (_pulled[id] as RefCounted).get("deck")
+		if is_instance_valid(deck): (_pulled[id] as RefCounted).call("set_open", bool(_pulled_was[id]), true)
+	_pulled.clear()
+	_pulled_was.clear()
 	var camera: Camera3D = _world.get("camera")
 	if is_instance_valid(camera) and _held.has("camera"):
 		var kept: Dictionary = _held.camera
@@ -712,6 +784,8 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()
+	_pieces.clear()
+	_carry_factors.clear()
 	_ropes.clear()
 	_hold = {}
 	_released.clear()
