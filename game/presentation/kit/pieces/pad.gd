@@ -15,9 +15,6 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       by that piece (the lift, kit/pieces/lift.gd, turns the stand to face
 ##       its tower, runs the rope from rope_point() and spins the drum with the
 ##       ride), so no pipe link is needed. Held, the pad dips like a board's.
-##   "gate_board": the board with a little sluice gate at its north edge (a
-##       board that opens the water gate): the blue plank slides up between
-##       its two posts while held, and drops shut when it is let go.
 ##   "pan": a weight lift's pan (rules 20's weight_lift block): a wide brass
 ##       dish on a timber cradle, nothing over it (a pip stands in it). Held
 ##       (something heavy in it), it sinks down its cradle.
@@ -35,7 +32,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## (kit/static_batch.gd), so a board draws its planks and its rim.
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
-const STYLES := ["board", "crank_board", "crank", "gate_board", "pan"]
+const STYLES := ["board", "crank_board", "crank", "pan"]
 const DEFAULT_STYLE := "board"
 ## A "crank" pad's stand: how far from the pad's centre it stands (m), just
 ## off the board's edge.
@@ -79,8 +76,6 @@ var _drum: Node3D
 ## A "crank" pad's winch frame, turned to face what it pulls (face).
 var _stand: Node3D
 var _held := false
-## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
-const GATE_LIFT := 0.24
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
@@ -93,7 +88,6 @@ static func drawn_radius(pad_style: String, radius_m: float) -> float:
 	match pad_style:
 		"board": return half * sqrt(2.0)
 		"crank_board": return maxf(half * sqrt(2.0), Vector2(0.205, half + 0.125).length())
-		"gate_board": return maxf(half * sqrt(2.0), Vector2(0.25, half + 0.125).length())
 		"crank": return maxf(half * sqrt(2.0), CRANK_OFFSET + 0.25)
 	return radius_m
 
@@ -150,8 +144,7 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if _arriving(): _dip(0.0)
 	_stop_arrival()
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on else 0.0
-	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
-	elif _drum != null: _drum.rotation.x = PI * 0.5 if on else 0.0
+	if _drum != null: _drum.rotation.x = PI * 0.5 if on else 0.0
 	_dip_rest = _dish.position.y
 	if pressed and not immediate: _arrive(-DIP)
 
@@ -258,9 +251,6 @@ func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
 	var frame := (half_size - Vector2.ONE * RIM_EDGE) * 2.0
 	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh(frame, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(color), Vector3(0, BOARD_RIM, 0), _dish)
 	if heavy: Parts.ring(0.16, Parts.CREAM, Vector3(0, BOARD_RIM - 0.005, 0), _dish)
-	if style == "gate_board":
-		_make_gate(size)
-		return
 	if style == "crank":
 		_driven = true
 		var winch := Parts.hand_winch(Vector3(0, 0, CRANK_OFFSET), Vector3(0, 0, 1), root)
@@ -276,8 +266,3 @@ func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
 	root.add_child(_drum)
 	Parts.rod(0.07, 0.30, Parts.TIMBER, Vector3.ZERO, _drum)
 	Parts.box(Vector3(0.32, 0.02, 0.15), Color("c9b48a"), Vector3.ZERO, _drum)
-
-## A sluice gate across the board's north edge: two posts and a lintel on the
-## floor, the blue plank in them (`_drum`, shut at Parts.SLUICE_SHUT, slid up while held).
-func _make_gate(size: Vector2) -> void:
-	_drum = Parts.sluice_gate(0.56, Vector3(0, 0, -size.y * 0.5 - 0.1), root)

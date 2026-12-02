@@ -398,6 +398,7 @@ const OWNER_MARK_OVERRIDES := {
 	"res://presentation/wishing_well_scenery.gd": "the bucket's mark rides the bucket (mark); the ladder top's mark steps east of a bell frame that hides it (_mark_stair's feet); marks keep off the notch (keep_clear)",
 }
 const PAIR_TAG_OVERRIDES := {
+	"res://presentation/water_world.gd": "no pipe or tag runs to a flooded stair: the water on it is the cause (skip)",
 	"res://presentation/tide_world.gd": "the tide wheel shows on the gauges and the second spirit's stubs on their mouth marks (skip); the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
 	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
 }
@@ -409,7 +410,9 @@ const ROUTE_BARRIERS_OWNERS := ["res://presentation/island_world.gd", "res://pre
 ## Worlds that leave a closed stair's chain out themselves (route_barriers.skip();
 ## a whole chapter says it in its descriptor's "stair_gates" instead) or pick
 ## the "barrier" look in code rather than in their dressing (_barrier_style), with why.
-const ROUTE_BARRIER_OVERRIDES := {}
+const ROUTE_BARRIER_OVERRIDES := {
+	"res://presentation/water_world.gd": "a stair the dressing lists in flooded_stairs shows water running down it instead of a chain (kit/stair_cascade.gd)",
+}
 ## Scripts that work out a chapter turn's sounds, which run each tick through
 ## the refusal finder first.
 const TURN_SOUND_SCREENS := ["res://relay_preview.gd", "res://presentation/shared_replay_view.gd"]
