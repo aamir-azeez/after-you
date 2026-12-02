@@ -29,6 +29,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const PropStyles = preload("res://content/dressing/prop_styles.gd")
+const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 
 ## The look of each style of the "link" slot: pipe and fitting colours, the
@@ -59,6 +60,13 @@ const COLLAR := 2.1
 const COLLAR_LONG := 0.07
 ## Margin kept round everything a pipe lies beside (m), beyond its radius.
 const MARGIN := 0.1
+## A pipe keeps this far (m, past its radius) from a raft's swept footprint, and
+## its end stops this much further off the raft's side (a port).
+const RAFT_GAP := 0.03
+const RAFT_PORT := 0.05
+## The ring round a moored raft a pipe's end lies in (m): reaches the corners of
+## the raft's footprint grown by the pipe, so a pipe that stops at the raft's side is "in".
+const RAFT_RING := 0.7
 ## Margin kept round a drawn mesh (m), beyond the pipe's radius.
 const MESH_MARGIN := 0.08
 ## A mesh wider than this (m) is split into cells SPLIT wide (_split).
@@ -417,7 +425,38 @@ func _blocks(view: Dictionary, radius: float) -> Array:
 			if heights.has(str(spec.get("surface", ""))): entry["y"] = heights[str(spec.surface)]
 			found.append(entry)
 	found.append_array(_mesh_blocks(radius, heights.values()))
+	# A raft rests at its moorings and glides between them: its whole swept
+	# footprint is solid for a pipe in the water (the raft is a moving mesh, so
+	# the mesh blocks above leave it out).
+	for rect: Rect2 in raft_swept():
+		found.append({"owner": "", "wet": true, "rect": rect.grow(radius + RAFT_GAP)})
 	return found
+
+## Where the current's raft lies as it rests at its moorings and glides between
+## them (x, z metres), in every stage; empty when the stage's current is a hoist
+## or there is none.
+func raft_swept() -> Array[Rect2]:
+	var piece: Variant = _world.get("_current_piece") if _world != null else null
+	return piece.raft_swept() if piece != null else ([] as Array[Rect2])
+
+## Item spot `id` as a moored raft's: {"centre", "rest" (the raft's footprint
+## there), "ports": where a pipe may stop at its side, clear of every floor},
+## or {} when no raft rests at the spot.
+func _raft_spot(view: Dictionary, id: String) -> Dictionary:
+	var piece: Variant = _world.get("_current_piece") if _world != null else null
+	if piece == null: return {}
+	var moored: Dictionary = piece.moorings()
+	if not moored.has(id): return {}
+	var at := Vector2((moored[id] as Vector3).x, (moored[id] as Vector3).z)
+	var half: Vector2 = CarriedItemKit.FOOTPRINTS.raft / 2.0
+	var reach := half + Vector2.ONE * (_built_radius + RAFT_GAP + RAFT_PORT)
+	var floors := _floors(view)
+	var ports: Array[Vector2] = []
+	for offset: Vector2 in [Vector2(reach.x, 0), Vector2(-reach.x, 0), Vector2(0, reach.y), Vector2(0, -reach.y)]:
+		var port := at + offset
+		var dry := floors.any(func(floor: Dictionary) -> bool: return (floor.pieces as Array).any(func(piece_rect: Rect2) -> bool: return piece_rect.grow(LinkRoute.FOOT).has_point(port)))
+		if not dry: ports.append(port)
+	return {"centre": at, "rest": Rect2(at - half, half * 2.0), "ports": ports}
 
 ## The boxes of the meshes the world drew that stand over a floor (a prop, a
 ## pad, a pulley, a landing), whatever drew them, by height; the water, the
@@ -591,6 +630,9 @@ func _spot_ends(view: Dictionary, router: LinkRoute, id: String) -> Array:
 	if spot.is_empty(): return []
 	var at: Vector3 = _world.call(&"_item_point", CarriedItems.at_spot(spot)) if _world.has_method(&"_item_point") else Vector3.ZERO
 	if at == Vector3.ZERO: return []
+	var raft := _raft_spot(view, id)
+	if not raft.is_empty():
+		return (raft.ports as Array).map(func(port: Vector2) -> Dictionary: return {"pos": Vector3(port.x, 0.0, port.y), "layer": router.floors.size()})
 	var surface := str(spot.get("surface_id", ""))
 	if not surface.is_empty():
 		var layer := _floor_at(router, Vector2(at.x, at.z), at.y, surface)
@@ -611,6 +653,9 @@ func target_of(view: Dictionary, route: Dictionary) -> Dictionary:
 		var spot := CarriedItems.spot(view, str(route.spot))
 		if spot.is_empty() or not _world.has_method(&"_item_point"): return {}
 		var at: Vector3 = _world.call(&"_item_point", CarriedItems.at_spot(spot))
+		var raft := _raft_spot(view, str(route.spot))
+		# A moored raft is solid: the pipe stops at its side, in a ring round it.
+		if not raft.is_empty(): return {"centre": raft.centre, "radius": RAFT_RING, "ports": raft.ports, "swept": raft_swept().map(func(rect: Rect2) -> Rect2: return rect.grow(_built_radius + RAFT_GAP))}
 		return {"centre": Vector2(at.x, at.z), "radius": SPOT_FOOT}
 	if route.has("rect_cm"): return {"rect": _rect(route.rect_cm)}
 	return {}
@@ -631,6 +676,14 @@ static func _join_target(line: PackedVector3Array, target: Dictionary) -> Packed
 		if rect.has_point(flat): return line
 		goal = Vector2(clampf(flat.x, rect.position.x, rect.end.x), clampf(flat.y, rect.position.y, rect.end.y))
 		goal += (rect.get_center() - goal).normalized() * minf(TARGET_IN, rect.size.length() * 0.25)
+	elif target.has("ports"):
+		# Stops at the raft's side: the port nearest the line's last point that
+		# the last stretch can reach without crossing the raft's footprint.
+		var best := INF
+		for port: Vector2 in target.ports:
+			if flat.distance_to(port) < best and _clear_of(flat, port, target):
+				best = flat.distance_to(port)
+				goal = port
 	else:
 		var centre: Vector2 = target.centre
 		var reach := float(target.radius) * 0.6
@@ -639,6 +692,16 @@ static func _join_target(line: PackedVector3Array, target: Dictionary) -> Packed
 	var out := line.duplicate()
 	out.append(Vector3(goal.x, last.y, goal.y))
 	return out
+
+## Whether the straight run `a` to `b` stays out of the raft's swept footprint
+## (the target's "swept", already grown by the pipe).
+static func _clear_of(a: Vector2, b: Vector2, target: Dictionary) -> bool:
+	var steps := maxi(1, int(ceilf(a.distance_to(b) / 0.02)))
+	for step in range(steps + 1):
+		var p := a.lerp(b, float(step) / float(steps))
+		for rect: Rect2 in target.swept:
+			if rect.has_point(p): return false
+	return true
 
 ## The point along `pts` where it first reaches `dist` from `centre` (x, z),
 ## walking from the start; the start itself when it never does.
@@ -743,6 +806,8 @@ func _digest(view: Dictionary, skips: Array, shown: Array = []) -> String:
 	var dressing: Variant = _world.get("dressing")
 	var waters: Variant = _world.get("waters")
 	var shape := [BAKE_VERSION, view, dressing if dressing is Dictionary else {}, skips]
+	var swept := raft_swept()
+	if not swept.is_empty(): shape.append(swept)
 	if not shown.is_empty(): shape.append(shown)
 	if waters != null and not (waters.water as Dictionary).is_empty(): shape.append([waters.water, waters.water_levels()])
 	return JSON.stringify(shape, "", true).sha256_text()
