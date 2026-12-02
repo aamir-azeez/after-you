@@ -8,6 +8,9 @@ extends SceneTree
 ##   keeps its radius clear of every mesh the stage's world draws (the real
 ##   meshes, measured triangle by triangle), apart from the pipe's own meshes,
 ##   the water's surface and fog;
+## - every pipe joins its control at one end and its crossing at the other: its
+##   first point lies inside the control's footprint and its last inside the
+##   crossing's rectangle (or the item spot's ring), never beside them;
 ## - a pipe is one baked mesh, drawn once; only its bead moves, and only while
 ##   a trip runs;
 ## - a bead starts when a control changes and never for the first snapshot.
@@ -27,6 +30,10 @@ const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const WRITE_ENV := "AFTER_YOU_WRITE_BAKE"
 ## The reasons a pair may have no pipe.
 const ALLOWED := [ControlLinks.ROW, ControlLinks.TOUCH]
+## The joined ends of a pipe run into their control and crossing, so the
+## clearance check leaves those stretches out (the footprint and the crossing's
+## rectangle, grown by the pipe's radius and this much, m).
+const JOIN_SLACK := 0.2
 ## A pipe's line keeps this share of its radius from every triangle.
 const CLEAR_SHARE := 0.85
 ## Along the line, a sample every this far (m).
@@ -212,7 +219,7 @@ func _pure() -> void:
 ## Every pair has its pipe or an allowed reason; every control that has gates
 ## is accounted for.
 func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> void:
-	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips())
+	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips(), ControlLinks.shown_by(world))
 	var want := 0
 	for pair: Dictionary in pairs:
 		for route: Dictionary in pair.gates:
@@ -269,6 +276,26 @@ func _triangles(world: Node3D, kit: RefCounted, near: AABB) -> Dictionary:
 					cells[key].append([a, b, c, label])
 	return cells
 
+## Every pipe starts inside its control's footprint and ends inside what it opens.
+func _joined(kit: RefCounted, where: String) -> void:
+	for link: Dictionary in kit.links():
+		var pts: PackedVector3Array = link.pts
+		var anchor: Vector3 = link.get("anchor", Vector3.INF)
+		var near := Vector2(pts[0].x, pts[0].z).distance_to(Vector2(anchor.x, anchor.z))
+		_check(anchor != Vector3.INF and near <= float(link.foot), "%s: pipe %s to %s starts inside its control (%.2f m from its middle, footprint %.2f m)" % [where, link.control, link.gate, near, float(link.get("foot", 0.0))])
+		var target: Dictionary = link.get("target", {})
+		var end := Vector2(pts[pts.size() - 1].x, pts[pts.size() - 1].z)
+		_check(not target.is_empty() and ControlLinks.in_target(target, end, 0.0), "%s: pipe %s to %s ends inside what it opens (%s)" % [where, link.control, link.gate, target])
+
+## Whether `p` lies in a joined end of `link`: the control's footprint or the
+## crossing, grown by the pipe's radius.
+static func _in_join(link: Dictionary, p: Vector3) -> bool:
+	var grow := float(link.radius) + JOIN_SLACK
+	var anchor: Vector3 = link.get("anchor", Vector3.INF)
+	if anchor != Vector3.INF and Vector2(p.x, p.z).distance_to(Vector2(anchor.x, anchor.z)) <= float(link.get("foot", 0.0)) + grow: return true
+	var target: Dictionary = link.get("target", {})
+	return not target.is_empty() and ControlLinks.in_target(target, Vector2(p.x, p.z), grow)
+
 ## No pipe lies in the stage's real geometry.
 func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 	if kit.links().is_empty(): return
@@ -295,6 +322,7 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 			var count := maxi(1, int(ceilf(seg / STEP)))
 			for s in range(count + 1):
 				var p := pts[index - 1].lerp(pts[index], float(s) / float(count))
+				if _in_join(link, p): continue
 				var near := _nearest(cells, p)
 				if float(near[0]) < worst:
 					worst = near[0]

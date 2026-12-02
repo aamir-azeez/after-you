@@ -1,14 +1,14 @@
 {
-	"digest": "19b2cb5617cae6c04265e6d8f0928dcdfbd1c5e3037dab9d6adad78e3f1272bc",
+	"digest": "ccdc32bec5357febe8c73a6c9f269e83b9a2c2dd52f3e4bf4a3e264916a900fb",
 	"links": [
 		{
 			"control": "crossing-light",
 			"gate": "lower-crossing",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "FDQHQZqZmT1lBli/dgXsQJqZmT2F35W/Pv/qQJqZmT0LA5e/DPfpQJqZmT2P8Ze/4uzoQJqZmT0Tq5i/wODnQJqZmT2WL5m/pNLmQJqZmT0Yf5m/kMLlQJqZmT2YmZm/Xo/iQJqZmT2YmZm/9ijgQJqZmT2ZmZm/vnnfQA2VnT2ZmZm/YureQGaHqT2ZmZm/4nreQKRwvT2ZmZm/PCveQMpQ2T2ZmZm/c/vdQNMn/T2ZmZm/hevdQOJ6FD6ZmZm/hevdQOJ65D+ZmZm/l9vdQME35z+ZmZm/zqvdQDJ16T+ZmZm/KFzdQDQz6z+ZmZm/qOzcQMhx7D+ZmZm/TF3cQO4w7T+ZmZm/FK7bQKVw7T+ZmZm/hevVQKVw7T+ZmZm/TTzVQO4w7T+ZmZm/8azUQMhx7D+ZmZm/cD3UQDQz6z+ZmZm/y+3TQDJ16T+ZmZm/Ar7TQME35z+ZmZm/FK7TQOJ65D+ZmZm/FK7TQDoK3z+ZmZm/uJ7TQGRm3D+ZmZm/o3DTQG892j+ZmZm/1yPTQFuP2D+YmZm/UrjSQChc1z+YmZm/FS7SQNaj1j+YmZm/H4XRQGZm1j+YmZm/KlzPQGZm1j+YmZm/pGWrQGZm1j+YmZm/L6CqQGZm1j/hWZm/vO+pQGZm1j+7mpi/SlSpQGZm1j8oXJe/2s2oQGZm1j8lnpW/bFyoQGZm1j+1YJO/AACoQGZm1j/Wo5C/AACoQGZm1j/Wo5C/6LSnQGZm1j+loY2/d3enQGZm1j8/lIq/rkenQGZm1j+ie4e/jCWnQGZm1j/QV4S/ERGnQGZm1j/IKIG/PQqnQGZm1j8W3Xu/PQqnQGZm1j9vPWq/PQqnQK8m1j+xw2S/PQqnQIln1T/QSGC/PQqnQPUo1D/LzFy/PQqnQPNq0j+jT1q/PQqnQIIt0D9Y0Vi/PQqnQKNwzT/qUVi/PQqnQFhm5j3qUVi/ERGnQOXuzj30KFi/jCWnQLW7uz0Trle/rkenQMrMrD1H4Va/d3enQCEioj2PwlW/6LSnQLy7mz3sUVS/AACoQJqZmT1dj1K/AACoQJqZmT1dj1K/D0WoQJqZmT2JnFC/ZXCoQJqZmT0Vm06/BIKoQJqZmT0Bi0y/6HmoQJqZmT1ObEq/FVioQJqZmT36Pki/iRyoQJqZmT0IA0a/sOKTQJqZmT3I0BC+qHWSQJqZmT06GL696TKRQJqZmT01JSm9dBqQQJqZmT2Aelc8SCyPQJqZmT2HbZA9ZWiOQJqZmT0D9AU+y86NQJqZmT1pr0Y+Xo+CQJqZmT3QzMw/",
+			"pts": "ACAOQZqZmT3rUTa/dgXsQJqZmT2F35W/Pv/qQJqZmT0LA5e/DPfpQJqZmT2P8Ze/4uzoQJqZmT0Tq5i/wODnQJqZmT2WL5m/pNLmQJqZmT0Yf5m/kMLlQJqZmT2YmZm/Xo/iQJqZmT2YmZm/9ijgQJqZmT2ZmZm/vnnfQA2VnT2ZmZm/YureQGaHqT2ZmZm/4nreQKRwvT2ZmZm/PCveQMpQ2T2ZmZm/c/vdQNMn/T2ZmZm/hevdQOJ6FD6ZmZm/hevdQOJ65D+ZmZm/l9vdQME35z+ZmZm/zqvdQDJ16T+ZmZm/KFzdQDQz6z+ZmZm/qOzcQMhx7D+ZmZm/TF3cQO4w7T+ZmZm/FK7bQKVw7T+ZmZm/hevVQKVw7T+ZmZm/TTzVQO4w7T+ZmZm/8azUQMhx7D+ZmZm/cD3UQDQz6z+ZmZm/y+3TQDJ16T+ZmZm/Ar7TQME35z+ZmZm/FK7TQOJ65D+ZmZm/FK7TQDoK3z+ZmZm/uJ7TQGRm3D+ZmZm/o3DTQG892j+ZmZm/1yPTQFuP2D+YmZm/UrjSQChc1z+YmZm/FS7SQNaj1j+YmZm/H4XRQGZm1j+YmZm/KlzPQGZm1j+YmZm/pGWrQGZm1j+YmZm/L6CqQGZm1j/hWZm/vO+pQGZm1j+7mpi/SlSpQGZm1j8oXJe/2s2oQGZm1j8lnpW/bFyoQGZm1j+1YJO/AACoQGZm1j/Wo5C/AACoQGZm1j/Wo5C/6LSnQGZm1j+loY2/d3enQGZm1j8/lIq/rkenQGZm1j+ie4e/jCWnQGZm1j/QV4S/ERGnQGZm1j/IKIG/PQqnQGZm1j8W3Xu/PQqnQGZm1j9vPWq/PQqnQK8m1j+xw2S/PQqnQIln1T/QSGC/PQqnQPUo1D/LzFy/PQqnQPNq0j+jT1q/PQqnQIIt0D9Y0Vi/PQqnQKNwzT/qUVi/PQqnQFhm5j3qUVi/ERGnQOXuzj30KFi/jCWnQLW7uz0Trle/rkenQMrMrD1H4Va/d3enQCEioj2PwlW/6LSnQLy7mz3sUVS/AACoQJqZmT1dj1K/AACoQJqZmT1dj1K/D0WoQJqZmT2JnFC/ZXCoQJqZmT0Vm06/BIKoQJqZmT0Bi0y/6HmoQJqZmT1ObEq/FVioQJqZmT36Pki/iRyoQJqZmT0IA0a/sOKTQJqZmT3I0BC+qHWSQJqZmT06GL696TKRQJqZmT01JSm9dBqQQJqZmT2Aelc8SCyPQJqZmT2HbZA9ZWiOQJqZmT0D9AU+y86NQJqZmT1pr0Y+Xo+CQJqZmT3QzMw/1JtyQJqZmT2L6c0/",
 			"row": "court>lower-room",
-			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
 					"down": false,
@@ -29,9 +29,9 @@
 			"gate": "court-return",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "cS0zwJqZmT32dBZAkML1v5qZmT0AAIA/",
+			"pts": "zVw9wJqZmT0fGSZAkML1v5qZmT0AAIA/XxPHv5qZmT0iCXA/",
 			"row": "court>mirror-room",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -39,9 +39,9 @@
 			"gate": "room-return",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "4q6OQJqZmT1SYOs/Xo+CQJqZmT0AAIA/",
+			"pts": "H4WSQJqZmT0UrgZAXo+CQJqZmT0AAIA/YM5yQJqZmT1B1nA/",
 			"row": "mirror-room>lower-room",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		}
 	],
