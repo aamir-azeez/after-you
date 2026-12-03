@@ -474,10 +474,10 @@ func _move(frame: Dictionary, slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
 	var rows := _hop_rows()
 	if rows.is_empty():
-		_walk(frame, slot)
+		_walk_frame(frame, slot)
 		return
 	var before := Vector2i(int(_players[slot].x), int(_players[slot].z))
-	_walk(_hop_frame(frame, slot), slot)
+	_walk_frame(_hop_frame(frame, slot), slot)
 	_hop_settle(rows, slot, before)
 
 ## This definition's hop rows (core/physical/hop_path.gd), looked up once: [] for a level with none, which then pays nothing.
@@ -522,7 +522,7 @@ func _hop_settle(rows: Array, slot: String, before: Vector2i) -> void:
 	if heading == 0: return
 	player["hop"] = [heading, 0] if axis == 0 else [0, heading]
 
-func _walk(frame: Dictionary, slot: String) -> void:
+func _walk_frame(frame: Dictionary, slot: String) -> void:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
 	var delta := Vector2i(roundi(direction.x * MOVE_PER_TICK / 100.0), roundi(direction.y * MOVE_PER_TICK / 100.0))
 	_walk(delta, slot)
