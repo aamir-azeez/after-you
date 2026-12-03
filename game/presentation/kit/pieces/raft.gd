@@ -92,7 +92,7 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	var ends: Array[Vector3] = []
 	for index in 2:
 		var toward := dir if index == 0 else -dir
-		var foot: Vector3 = (first - reach if index == 0 else last + reach) - Vector3(0, 0.65, 0)
+		var foot: Vector3 = (first - reach if index == 0 else last + reach) - Vector3(0, MooringPost.TIE.y, 0)
 		MooringPost.build(parent, foot, toward, Parts.TIMBER, Parts.TIMBER_DARK, ROPE)
 		ends.append(MooringPost.tie_point(foot, toward))
 	var rope := Parts.box(Vector3(0.02, 0.02, ends[0].distance_to(ends[1])), ROPE, (ends[0] + ends[1]) * 0.5, parent)

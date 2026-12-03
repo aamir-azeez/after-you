@@ -1,6 +1,6 @@
 extends RefCounted
-## The one mooring post: a turned timber post with a rope wound snugly round
-## its groove and a tail leaving toward whatever it ties to (Blender kit,
+## The one mooring post: a turned timber post with two turns of rope tied snugly low on it
+## (plain post top above) and a tail sagging down toward whatever it ties to (Blender kit,
 ## models/mooring_post.py; slots wood, wood_dark, rope). Every tie-off to a post
 ## places it through here: the log raft's end posts (pieces/raft.gd) and the
 ## Falls ending's far-bank post (content/endings/the_falls.gd names the same
@@ -10,7 +10,7 @@ const MODEL := "res://assets/models/mooring_post.glb"
 const PART := "mooring_post"
 ## Where the rope's tail ends, in the model (the post's foot at the origin,
 ## the tail leaving along -x) at scale 1.
-const TIE := Vector3(-0.24, 0.65, 0.0)
+const TIE := Vector3(-0.2, 0.31, 0.0)
 ## The model's rope radius at scale 1 (m), the same round rope as the hoist's.
 const ROPE_RADIUS := 0.011
 

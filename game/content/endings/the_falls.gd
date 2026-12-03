@@ -82,7 +82,7 @@ const DATA := {
 		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_dark": "7e5f44", "log_end": "d8bd8e", "log_ring": "b08e63", "plank": "b8925f", "beam": "6f533c", "rope": "d1b98c", "moss": "6f8f5a", "moss_dark": "56734a"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0]},
 		"raft_wake": {"shape": "box", "size": [1.5, 0.01, 1.0], "color": "ffffff", "at": [-2.4, 0.012, 4.35], "rot": [0, RAFT_YAW, 0], "alpha": 0.22},
 		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.165, 4.35], "rot": [0, RAFT_YAW, 0]},
-		"rope": {"shape": "rope", "from": [-1.062, 1.015, 4.95], "to": "raft", "tie": [0.6, 0.106, 0], "length": 2.11, "twang": "snag", "at": [0, 0, 0]},
+		"rope": {"shape": "rope", "from": [-1.01, 0.573, 4.95], "to": "raft", "tie": [0.6, 0.106, 0], "length": 2.0, "twang": "snag", "at": [0, 0, 0]},
 		"ripple": {"shape": "cylinder", "size": [0.55, 0.01], "color": "ffffff", "at": [-2.6, 0.016, 5.0], "shown": false, "alpha": 0.0},
 		"splash": {"shape": "sphere", "size": [0.3, 0.6], "color": "ffffff", "at": [-2.45, 0.06, 4.50], "shown": false, "alpha": 0.0},
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0]},
