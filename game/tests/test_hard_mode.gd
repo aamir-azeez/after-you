@@ -39,6 +39,7 @@ func _run() -> void:
 	_room_checks()
 	await _marks_look()
 	_room_actions()
+	await _redo_screen_hard()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
 	_clear_runs()
@@ -336,6 +337,36 @@ func _room_actions() -> void:
 		_check(RoomActions.applies(id, facts.call(false, false, accept)) and not RoomActions.applies(id, facts.call(true, false, accept)), id + " is offered in normal play only")
 	_check(RoomActions.applies("record", facts.call(true, false)) and not RoomActions.applies("record", facts.call(true, true)) and RoomActions.applies("record", facts.call(false, true)), "With a hard draft saved, only Resume goes on")
 	_check(RoomActions.applies("hard_again", facts.call(true, false)) and not RoomActions.applies("hard_again", facts.call(false, false)), "Play Hard again shows only for a hard run")
+
+## The redo recovery screen offers Play last turn again only when the run allows it; Keep stays.
+class FakeRedoClient extends RefCounted:
+	var last_error := ""
+	func _context() -> Dictionary: return {"room": "r"}
+	func pending() -> Dictionary: return {}
+	func view() -> Dictionary: return {"request": {"status": "pending"}}
+	func can_accept() -> bool: return true
+	func can_cancel() -> bool: return false
+	func can_request() -> bool: return false
+
+func _redo_screen_hard() -> void:
+	const RedoScreen = preload("res://presentation/redo_screen.gd")
+	for offer: bool in [false, true]:
+		var screen := RedoScreen.new()
+		screen.client = FakeRedoClient.new()
+		screen.offer_play = offer
+		root.add_child(screen)
+		await process_frame
+		var texts := _texts(screen)
+		_check(texts.has(PlayerCopy.REDO_KEEP), "The redo screen keeps Keep it as it is")
+		_check(texts.has(PlayerCopy.REDO_PLAY_AGAIN) == offer, "The redo screen offers Play last turn again only outside a hard run (offer %s)" % offer)
+		screen.queue_free()
+		await process_frame
+
+func _texts(node: Node) -> Array:
+	var found: Array = []
+	if node is Button: found.append(node.text)
+	for child: Node in node.get_children(): found.append_array(_texts(child))
+	return found
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1

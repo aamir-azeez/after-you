@@ -7,6 +7,8 @@ signal closed
 var client: RefCounted
 var accepted := false
 var allow_mutations := true
+## Whether the friend's request can be played again here: not in a hard run (relay_preview.gd _open_redo).
+var offer_play := true
 var _owner: Dictionary = {}
 var _content: VBoxContainer
 var _margin: MarginContainer
@@ -108,7 +110,7 @@ func _render() -> void:
 		var labels := {"pending":pending_line,"declined":"Request declined","cancelled":"Request cancelled","accepted":"Redo accepted"}
 		_label(labels.get(request.status,"Request pending"))
 	if client.can_accept():
-		_button(PlayerCopy.REDO_PLAY_AGAIN,func(): _act("accept"))
+		if offer_play: _button(PlayerCopy.REDO_PLAY_AGAIN,func(): _act("accept"))
 		_button(PlayerCopy.REDO_KEEP,func(): _act("decline"))
 	elif client.can_cancel(): _button("Cancel request",func(): _act("cancel"))
 	elif client.can_request(): _button(client.request_label() if client.has_method("request_label") else PlayerCopy.REDO_ASK,func(): _act("request"))
