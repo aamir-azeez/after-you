@@ -1,14 +1,14 @@
 {
-	"digest": "5fee35d2ca39c463ec84324f635c55b024b649abf9c4b436247d6f2a42819c43",
+	"digest": "dbdca2e16363ece291d137d6c9eba868bb0fda8a3398930cd1508357cc4a9d83",
 	"links": [
 		{
 			"control": "north-promise",
 			"gate": "court-north",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "qeDXv5qZmT2QwpDAoOtRv5qZmT18FG7A",
+			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
 			"row": "court>north",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -16,17 +16,21 @@
 			"gate": "court-south",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "tmOnv5qZmT0qwmZAoOtRv5qZmT0ghWtA",
+			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
 			"row": "court>south",
-			"under": "00",
+			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
+		},
 		{
 			"control": "south-promise",
 			"gate": "court-south",
-			"reason": "the control and its crossing touch"
+			"group": "receivers",
+			"kind": "other",
+			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
+			"row": "court>south",
+			"under": "000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

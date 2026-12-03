@@ -1,14 +1,14 @@
 {
-	"digest": "93172baa67158a8b15570d65f74d6abcd7f0a6cb1ea92255ff6ec325e1d0e811",
+	"digest": "6dc4ff5a9b8433abbb9e65b365fa0242b17ffbc0bf90bbd29790e2cea47afd4d",
 	"links": [
 		{
 			"control": "gate-bar",
 			"gate": "sea-gate-in",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "9lBswHsUDj/3KKa/4HqUwHsUDj8g16O+",
+			"pts": "KaBfwHsUDj8qXMC/4HqUwHsUDj8g16O+WFOlwHsUDj8tVZq+",
 			"row": "w-terrace>sea-chamber",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -16,9 +16,9 @@
 			"gate": "boom-post",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "ZxJawHsUDj+bAZe/+ChcwHsUDj9wFC4/",
+			"pts": "e8BZwHsUDj98fLu/+ChcwHsUDj9wFC4/XMNbwHsUDj/JMKo/",
 			"row": "w-terrace>boom-post",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -26,9 +26,9 @@
 			"gate": "gate-post",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "ud5gwHsUDj9TAJm/rkeBwHsUDj9wFC4/",
+			"pts": "pPBbwHsUDj+kILy/rkeBwHsUDj9wFC4/BquBwHsUDj+FDKo/",
 			"row": "w-terrace>gate-post",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -36,9 +36,9 @@
 			"gate": "sea-gate-in",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "SOGawHsUDj8CAJe/SOGawHsUDj8g16O+",
+			"pts": "SOGawHsUDj/ieru/SOGawHsUDj8g16O+WFOlwHsUDj8tVZq+",
 			"row": "w-terrace>sea-chamber",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -46,9 +46,9 @@
 			"gate": "gate-post",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "FY6YwHsUDj8/ype/ehSOwHsUDj9wFC4/",
+			"pts": "FSKawHsUDj9xxbu/ehSOwHsUDj9wFC4/FL+LwHsUDj8PqKg/",
 			"row": "w-terrace>gate-post",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -56,9 +56,9 @@
 			"gate": "punt-post",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "rbWVwHsUDj9DKpu/RhiVwHsUDj86Q5W/JOCUwHsUDj9eVZO/rqCUwHsUDj8me5G/4lmUwHsUDj+StI+/wAuUwHsUDj+jAY6/S7aTwHsUDj9XYoy/gFmTwHsUDj+v1oq/kMI1wHsUDj9wFC4/",
+			"pts": "rjeZwHsUDj8M17y/R9mWwHsUDj+eGaa/BQGWwHsUDj/6qp6/hAyVwHsUDj8AiJe/xPuTwHsUDj+ysJC/w86SwHsUDj8OJYq/hIWRwHsUDj8W5YO/BiCQwHsUDj+P4Xu/kMI1wHsUDj9wFC4/NFQ0wHsUDj94kKk/",
 			"row": "w-terrace>punt-post",
-			"under": "000000000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -66,9 +66,9 @@
 			"gate": "sea-gate-out",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "rpMUwXsUDj8iXAU/CtcTwXsUDj+AwvU+",
+			"pts": "9vsXwXsUDj/q0TU/CtcTwXsUDj+AwvU+jKwOwXsUDj+0lug+",
 			"row": "sea-chamber>mole-terrace",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		}
 	],

@@ -1,14 +1,14 @@
 {
-	"digest": "a262ad111f0ea901dcabaa8bc9e30b0530cfb5422db620de653ae7965137d3bb",
+	"digest": "74c0e8674b0e96f4fe77d834c220be6351301cf7d80b932426d883b10482370b",
 	"links": [
 		{
 			"control": "far-step",
 			"gate": "far-home",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "j+bQQJqZmT3MvLY/ruQHQZqZmT3H+is/Zt4IQZqZmT2gWyU/0s0JQZqZmT35vh0/8bIKQZqZmT3TJBU/xo0LQZqZmT0ujQs/Tl4MQZqZmT0J+AA/iiQNQZqZmT3Kyuo+r0cRQZqZmT3AzEw+",
+			"pts": "XInHQJqZmT3NJMU/ruQHQZqZmT3H+is/Zt4IQZqZmT2gWyU/0s0JQZqZmT35vh0/8bIKQZqZmT3TJBU/xo0LQZqZmT0ujQs/Tl4MQZqZmT0J+AA/iiQNQZqZmT3Kyuo+r0cRQZqZmT3AzEw+SWAaQZqZmT3KYUA+",
 			"row": "far-bank>home",
-			"under": "000000000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -16,9 +16,9 @@
 			"gate": "far-home",
 			"group": "ball_pads",
 			"kind": "pad",
-			"pts": "mTlAQZqZmT1u/Vs/R+E6QZqZmT3AzMw+",
+			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
 			"row": "far-bank>home",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		}
 	],

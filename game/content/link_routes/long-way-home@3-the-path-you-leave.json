@@ -1,14 +1,24 @@
 {
-	"digest": "b53c80dc048010a4727b60018540cac5167eac81b69d2d1072a1d7d3053b206c",
+	"digest": "32ae3c8cf7d2a6b210d79b56cb5274e515c4fd8c216faa3a41204746406fe8a6",
 	"links": [
 		{
 			"control": "path-selector",
 			"gate": "friend-crossing",
 			"group": "controls",
 			"kind": "other",
-			"pts": "2qNQPpqZmT0AgHc/EA6MvpqZmT1Cyj1AklKTvpqZmT0k80FAzkSZvpqZmT0BIUZAxOSdvpqZmT3YU0pAdDKhvpqZmT2qi05A3S2jvpqZmT12yFJAANejvpqZmT09CldAANejvpqZmT0M12NA",
+			"pts": "Z2aOPpqZmT0exSc/EA6MvpqZmT1Cyj1AklKTvpqZmT0k80FAzkSZvpqZmT0BIUZAxOSdvpqZmT3YU0pAdDKhvpqZmT2qi05A3S2jvpqZmT12yFJAANejvpqZmT09CldAANejvpqZmT0M12NA3Xkvv5qZmT1fLGVA",
 			"row": "partner-bank>selector-landing",
-			"under": "000000000",
+			"under": "0000000000",
+			"walls": []
+		},
+		{
+			"control": "path-selector",
+			"gate": "home-shortcut",
+			"group": "controls",
+			"kind": "other",
+			"pts": "D9f9PpqZmT1L4QQ/gBQuP5qZmT0wXA8/YCGqP5qZmT0QuBE/",
+			"row": "selector-landing>garden",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -16,9 +26,9 @@
 			"gate": "friend-crossing",
 			"group": "controls",
 			"kind": "other",
-			"pts": "CIWLvZqZmT0WvlZAANejvpqZmT0M12NA",
+			"pts": "5Xo4PpqZmT321ElAANejvpqZmT0M12NA3Xkvv5qZmT1fLGVA",
 			"row": "partner-bank>selector-landing",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -26,9 +36,19 @@
 			"gate": "home-shortcut",
 			"group": "controls",
 			"kind": "other",
-			"pts": "cv3sPpqZmT323CNAsEdhP5qZmT3gepQ/",
+			"pts": "9ii+PpqZmT3XgzdAsEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
 			"row": "selector-landing>garden",
-			"under": "00",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "bank-gate",
+			"gate": "friend-crossing",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "KbBGwJqZmT2QbJFASOE6wJqZmT0ghYtAANggwJqZmT1O9YpA",
+			"row": "partner-bank>selector-landing",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -36,9 +56,9 @@
 			"gate": "bank-steps",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "mS1jwJqZmT1IBY1A1qOQwJqZmT3Yo3BA",
+			"pts": "hf9TwJqZmT2kFJJA1qOQwJqZmT3Yo3BAf06RwJqZmT35Xl5A",
 			"row": "source-court>partner-bank",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -46,22 +66,11 @@
 			"gate": "bank-steps",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "KDSMwJqZmT3b46U/1qOQwJqZmT2AFK4/",
+			"pts": "pOyDwJqZmT3jmpY/1qOQwJqZmT2AFK4/f06RwJqZmT02ntI/",
 			"row": "source-court>partner-bank",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "path-selector",
-			"gate": "home-shortcut",
-			"reason": "the control and its crossing touch"
-		},
-		{
-			"control": "bank-gate",
-			"gate": "friend-crossing",
-			"reason": "the control and its crossing touch"
-		}
-	]
+	"skipped": []
 }

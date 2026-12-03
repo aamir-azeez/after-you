@@ -43,10 +43,20 @@ const ROW := "its row of stones shares the pipe"
 ## crossing (nothing to run), or on no floor (a boat or a stone in the water).
 const TOUCH := "the control and its crossing touch"
 const AFLOAT := "the control stands on no floor"
-## The control's own footprint a pipe starts beyond (m), by what it is.
-const PORT := {"lever": 0.42, "other": 0.5, "receiver": 0.7}
-## A pad's own radius is added to this.
-const PAD_PORT := 0.16
+## The control's own footprint (m), by what it is: a pipe runs into it and a
+## collar ring shows where it enters. A pad's footprint is its radius plus PAD_FOOT.
+const FOOT := {"lever": 0.3, "other": 0.4, "receiver": 0.55}
+const PAD_FOOT := 0.05
+## How far into its footprint a pipe's end reaches: this share of the footprint's
+## radius from the control's middle, so it ends under the control's own body.
+const START_IN := 0.45
+## A pipe reaches this far (m) into the crossing it opens, and to within TARGET_FOOT
+## of the middle of an item spot (the ring an item sits in).
+const TARGET_IN := 0.05
+const SPOT_FOOT := 0.3
+## The collar ring where a pipe enters its control and its crossing.
+const COLLAR := 2.1
+const COLLAR_LONG := 0.07
 ## Margin kept round everything a pipe lies beside (m), beyond its radius.
 const MARGIN := 0.1
 ## Margin kept round a drawn mesh (m), beyond the pipe's radius.
@@ -88,7 +98,7 @@ const SIDES := 8
 const BAKE_DIR := "res://content/link_routes/"
 ## Bump whenever the router would lay a pipe differently for the same level,
 ## so every bake falls back (logged) until it is rewritten.
-const BAKE_VERSION := 1
+const BAKE_VERSION := 2
 ## The numbers of a bake are compared to this far (m): the same router may land a
 ## last digit apart on another platform.
 const BAKE_TOLERANCE := 0.0005
@@ -120,6 +130,7 @@ var digest := ""
 var file := ""
 var _built_view: Dictionary = {}
 var _built_radius := 0.0
+var _built_pairs: Array[Dictionary] = []
 ## The boxes of the meshes and of the water kit's walls drawn before the
 ## scenery folded (before_fold).
 var _unfolded: Array[Dictionary] = []
@@ -292,6 +303,7 @@ func build(view: Dictionary, bake_file := "") -> void:
 	file = bake_file
 	_built_view = view
 	_built_radius = radius
+	_built_pairs = pairs
 	if not (use_bakes and not bake_file.is_empty() and _load_bake(bake_file, radius, view)):
 		var router := _router(view, radius)
 		var spent: Dictionary = timing
@@ -301,6 +313,7 @@ func build(view: Dictionary, bake_file := "") -> void:
 				_lay(view, router, pair, route, radius)
 		timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
 		timing["spent"] = router.spent
+	_attach(view, pairs)
 	if _links.is_empty(): return
 	_holder = Node3D.new()
 	_holder.name = "ControlLinks"
@@ -308,6 +321,19 @@ func build(view: Dictionary, bake_file := "") -> void:
 	_made.append(_holder)
 	_bake(look)
 	for index in range(_links.size()): _links[index]["bead"] = _bead(look, index)
+
+## Each laid pipe's two ends: the control it runs into (the middle of its
+## footprint, `foot` m across) and the crossing or spot it opens (`target`),
+## whether it was routed now or read from its bake.
+func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
+	for link: Dictionary in _links:
+		for pair: Dictionary in pairs:
+			if str(pair.control) != str(link.control): continue
+			for route: Dictionary in pair.gates:
+				if str(route.id) != str(link.gate): continue
+				link["anchor"] = _world.call(&"_pair_control_anchor", pair.entity)
+				link["foot"] = foot_of(pair)
+				link["target"] = target_of(view, route)
 
 ## The stage's floors as the router reads them (also what a baked pipe keeps).
 func _floors(view: Dictionary) -> Array:
@@ -546,10 +572,10 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		if (router.stats.get("reached", []) as Array).size() <= 1: _enclosed[control] = str(router.stats)
 		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them", "detail": "from %s@%.1f,%.1f to %s; %s" % [router.floors[start_layer].id if start_layer < router.floors.size() else "water", from.x, from.z, ends_on, router.stats]})
 		return
-	var port := float(PORT.get("receiver" if pair.group == "receivers" else str(pair.kind), 0.4))
-	if str(pair.kind) == "pad": port = float(pair.entity.get("radius_cm", 30)) / 100.0 + PAD_PORT
-	var line := _smooth(_start_after(found.pts, anchor, port))
-	if line.size() < 2:
+	var line := _smooth(_start_after(found.pts, anchor, foot_of(pair) * START_IN))
+	var target := target_of(view, route)
+	if line.size() >= 2 and not target.is_empty(): line = _join_target(line, target)
+	if line.size() < 2 or (not target.is_empty() and in_target(target, Vector2(line[0].x, line[0].z), 0.0)):
 		_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
 		return
 	var under := PackedByteArray()
@@ -571,6 +597,72 @@ func _spot_ends(view: Dictionary, router: LinkRoute, id: String) -> Array:
 		return [{"pos": Vector3(at.x, float(router.floors[layer].y), at.z), "layer": layer}] if layer >= 0 else []
 	if router.water.is_valid() and not (router.water.call(Vector2(at.x, at.z)) as Dictionary).is_empty():
 		return [{"pos": Vector3(at.x, 0.0, at.z), "layer": router.floors.size()}]
+	return []
+
+## The radius of a control's footprint (m): what a pipe runs into.
+static func foot_of(pair: Dictionary) -> float:
+	if str(pair.kind) == "pad": return float(pair.entity.get("radius_cm", 30)) / 100.0 + PAD_FOOT
+	return float(FOOT.get("receiver" if pair.group == "receivers" else str(pair.kind), 0.4))
+
+## What a pipe to `route` runs into: {"rect"} (a crossing's own rectangle, in
+## metres) or {"centre", "radius"} (an item spot); empty when there is none.
+func target_of(view: Dictionary, route: Dictionary) -> Dictionary:
+	if route.has("spot"):
+		var spot := CarriedItems.spot(view, str(route.spot))
+		if spot.is_empty() or not _world.has_method(&"_item_point"): return {}
+		var at: Vector3 = _world.call(&"_item_point", CarriedItems.at_spot(spot))
+		return {"centre": Vector2(at.x, at.z), "radius": SPOT_FOOT}
+	if route.has("rect_cm"): return {"rect": _rect(route.rect_cm)}
+	return {}
+
+## Whether `at` (x, z) is in `target`, grown by `grow` (m).
+static func in_target(target: Dictionary, at: Vector2, grow: float) -> bool:
+	if target.has("rect"): return (target.rect as Rect2).grow(grow).has_point(at)
+	return at.distance_to(target.centre) <= float(target.radius) + grow
+
+## `line` carried on to run into `target`: from its last point to the nearest
+## point of the crossing (a little way in), or to within the spot's ring.
+static func _join_target(line: PackedVector3Array, target: Dictionary) -> PackedVector3Array:
+	var last := line[line.size() - 1]
+	var flat := Vector2(last.x, last.z)
+	var goal := flat
+	if target.has("rect"):
+		var rect: Rect2 = target.rect
+		if rect.has_point(flat): return line
+		goal = Vector2(clampf(flat.x, rect.position.x, rect.end.x), clampf(flat.y, rect.position.y, rect.end.y))
+		goal += (rect.get_center() - goal).normalized() * minf(TARGET_IN, rect.size.length() * 0.25)
+	else:
+		var centre: Vector2 = target.centre
+		var reach := float(target.radius) * 0.6
+		if flat.distance_to(centre) > reach: goal = centre + (flat - centre).normalized() * reach
+	if goal.distance_to(flat) < 0.005: return line
+	var out := line.duplicate()
+	out.append(Vector3(goal.x, last.y, goal.y))
+	return out
+
+## The point along `pts` where it first reaches `dist` from `centre` (x, z),
+## walking from the start; the start itself when it never does.
+static func _leaves(pts: PackedVector3Array, centre: Vector2, dist: float) -> Array:
+	for index in range(1, pts.size()):
+		var a := Vector2(pts[index - 1].x, pts[index - 1].z).distance_to(centre)
+		var b := Vector2(pts[index].x, pts[index].z).distance_to(centre)
+		if a < dist and b >= dist:
+			return [pts[index - 1].lerp(pts[index], (dist - a) / maxf(b - a, 0.0001)), pts[index] - pts[index - 1]]
+	return []
+
+## The point along `pts`, walking back from its end, where it first leaves `target`.
+static func _enters(pts: PackedVector3Array, target: Dictionary) -> Array:
+	for index in range(pts.size() - 1, 0, -1):
+		var a := pts[index - 1]
+		var b := pts[index]
+		if in_target(target, Vector2(a.x, a.z), 0.0) or not in_target(target, Vector2(b.x, b.z), 0.0): continue
+		var low := 0.0
+		var high := 1.0
+		for _step in range(12):
+			var mid := (low + high) * 0.5
+			if in_target(target, Vector2(a.lerp(b, mid).x, a.lerp(b, mid).z), 0.0): high = mid
+			else: low = mid
+		return [a.lerp(b, high), b - a]
 	return []
 
 static func _floor_at(router: LinkRoute, at: Vector2, y: float, surface: String, among: Array = []) -> int:
@@ -724,6 +816,7 @@ func reload(from: String) -> bool:
 		_links = before
 		_skipped = gaps
 		return false
+	_attach(_built_view, _built_pairs)
 	for index in range(mini(before.size(), _links.size())): _links[index]["bead"] = before[index].get("bead")
 	return true
 
@@ -767,8 +860,14 @@ func _bake(look: Dictionary) -> void:
 		_tube(pipe, pts, radius)
 		_cap(pipe, pts[0], (pts[0] - pts[1]).normalized(), radius)
 		_cap(pipe, pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized(), radius)
-		_band(fit, pts[0], pts[1] - pts[0], radius * 1.7, 0.06)
-		_band(fit, pts[pts.size() - 1], pts[pts.size() - 1] - pts[pts.size() - 2], radius * 1.7, 0.06)
+		# A collar ring where the pipe enters its control and its crossing.
+		var anchor: Vector3 = link.get("anchor", pts[0])
+		var enter: Array = _leaves(pts, Vector2(anchor.x, anchor.z), float(link.get("foot", 0.0))) if link.has("foot") else []
+		if enter.is_empty(): enter = [pts[0], pts[1] - pts[0]]
+		_band(fit, enter[0], enter[1], radius * COLLAR, COLLAR_LONG)
+		var arrive: Array = _enters(pts, link.target) if not (link.get("target", {}) as Dictionary).is_empty() else []
+		if arrive.is_empty(): arrive = [pts[pts.size() - 1], pts[pts.size() - 1] - pts[pts.size() - 2]]
+		_band(fit, arrive[0], arrive[1], radius * COLLAR, COLLAR_LONG)
 		var run := 0.0
 		var next := STRAP_EVERY * 0.5
 		for index in range(1, pts.size()):
