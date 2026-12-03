@@ -13,6 +13,11 @@ extends RefCounted
 ## with a tick in place of its icon. So a pip at the goal sees what is still
 ## missing, with no words, at phone size.
 ##
+## A need on a piece the level draws (a selector at a value, a lever pulled, a
+## pad held) shows a small copy of that very piece instead, built by its own
+## kit in the style the world resolves for it and set to the wanted state
+## (_miniature); a need no kit can copy keeps the icon below.
+##
 ## Needs come from the definition alone: "all" is read as its parts, each a
 ## need; anything else ("any", "not", a leaf) is one need, met exactly when
 ## the rule says. Each kind of need has an icon (ICONS); a kind not listed
@@ -29,6 +34,10 @@ const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const SelectorKit = preload("res://presentation/kit/pieces/selector.gd")
+const LeverKit = preload("res://presentation/kit/pieces/lever.gd")
+const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 ## Need kind (the term's key) -> icon.
 const ICONS := {"item_id": "item", "lever_id": "lamp", "signal_id": "lamp", "control_id": "dial", "pad_id": "ring"}
 const DEFAULT_ICON := "stone"
@@ -40,6 +49,8 @@ const TOKEN_HEIGHT := 0.03
 const GAP := 0.5
 const ICON_BASE := 0.07
 const ITEM_FIT := 0.26
+## How big a piece's copy is drawn on its token: its widest side (m).
+const PIECE_FIT := 0.34
 const SLATE := Color("6b7480")
 const TICK := Color("3f8f5a")
 ## The sign's backing board past the tokens, and its thickness (m).
@@ -52,6 +63,7 @@ const POST := 0.035
 var needs: Array[Dictionary] = []
 var _stage: Dictionary = {}
 var _open := false
+var _piece_style := Callable()
 
 ## The needs of `when` (a goal_policy "when"), in order.
 static func terms(when: Dictionary) -> Array[Dictionary]:
@@ -73,9 +85,11 @@ static func icon(term: Dictionary) -> String:
 ## Builds the sign for each need of `stage`'s goal under `root` (the goal's
 ## root): its centre at `at` (root space), turned and leaned to face the
 ## camera (kit/view_fit.gd CAMERA_FROM), on a post down to the floor when
-## `post` is set; `item_style` names an item's style (Callable(id) -> String).
-func build(stage: Dictionary, root: Node3D, at: Vector3, post: bool, item_style: Callable) -> void:
+## `post` is set; `item_style` names an item's style (Callable(id) -> String),
+## `piece_style` a piece's (Callable(slot, id) -> String, the world's own).
+func build(stage: Dictionary, root: Node3D, at: Vector3, post: bool, item_style: Callable, piece_style: Callable = Callable()) -> void:
 	_stage = stage
+	_piece_style = piece_style
 	_open = stage.get("pressure_pads", []).any(func(pad: Dictionary) -> bool: return str(pad.get("owner_slot", "")).is_empty())
 	var list := terms(stage.get("goal_policy", {}).get("when", {}))
 	if list.is_empty(): return
@@ -101,7 +115,7 @@ func build(stage: Dictionary, root: Node3D, at: Vector3, post: bool, item_style:
 		holder.position = spot + Vector3(0, TOKEN_HEIGHT, 0)
 		holder.scale = Vector3.ONE * (TOKEN / ICON_BASE)
 		board.add_child(holder)
-		_icon(icon(term), term, Vector3.ZERO, holder, item_style)
+		if not _miniature(term, holder): _icon(icon(term), term, Vector3.ZERO, holder, item_style)
 		var tick := Node3D.new()
 		tick.name = "GoalNeedTick"
 		tick.position = spot + Vector3(0, TOKEN_HEIGHT, 0)
@@ -142,6 +156,83 @@ func moving_parts() -> Array[Node3D]:
 		parts.append(need.icon)
 		parts.append(need.tick)
 	return parts
+
+## Builds a small copy of the piece `term` waits on under `holder` (which is
+## scaled TOKEN / ICON_BASE), by the piece's own kit and style, at the wanted
+## state, fitted to the token; an upright piece (lever, selector) stands up the
+## sign's face, a pad lies on it. False when the stage has no such piece.
+func _miniature(term: Dictionary, holder: Node3D) -> bool:
+	if not _piece_style.is_valid(): return false
+	var found := _piece_of(term)
+	if found.is_empty(): return false
+	var def: Dictionary = found.def
+	var id := str(def.id)
+	var values := Array(def.get("values", []))
+	var index := values.find(term.get("value"))
+	if found.slot == "selector" and index < 0: return false
+	var mini := Node3D.new()
+	mini.name = "GoalNeedPiece"
+	holder.add_child(mini)
+	var piece: RefCounted
+	var upright := true
+	match str(found.slot):
+		"selector":
+			piece = SelectorKit.build(str(_piece_style.call("selector", id)), Vector3.ZERO, mini, {"owner": str(def.get("owner_slot", "")), "id": "need-" + id, "values": values, "marks": values.map(func(_value: Variant) -> int: return 1)})
+			piece.set_value(index, true)
+		"lever":
+			piece = LeverKit.build(str(_piece_style.call("lever", id)), Vector3.ZERO, mini, {"owner": str(def.get("owner_slot", ""))})
+			piece.set_pulled(true, true)
+		_:
+			upright = false
+			piece = PadKit.build(str(_piece_style.call("pad", id)), Vector3.ZERO, float(def.get("radius_cm", 40)) / 100.0, mini, {"owner": str(def.get("owner_slot", "")), "id": "need-" + id, "shadow": false})
+			piece.set_held(true, true)
+	piece.root.remove_from_group(ContactShadows.GROUP)
+	var box := _bounds(mini)
+	var widest := maxf(box.size.x, maxf(box.size.y, box.size.z))
+	if widest <= 0.001:
+		holder.remove_child(mini)
+		mini.free()
+		return false
+	# Fitted to the token; the holder's scale is the icons', so undo it.
+	var fit := PIECE_FIT * ICON_BASE / TOKEN / widest
+	if upright: mini.rotation.x = -PI / 2.0
+	mini.scale = Vector3.ONE * fit
+	var centre := mini.basis * box.get_center()
+	var depth := (box.size.z if upright else box.size.y) * fit
+	mini.position = Vector3(-centre.x, -centre.y + depth * 0.5, -centre.z)
+	return true
+
+## The piece a need waits on, {slot, def}, or empty: a selector for a control's
+## value, a lever for a lever pulled, a pad for a pad held.
+func _piece_of(term: Dictionary) -> Dictionary:
+	if term.has("control_id") or term.has("lever_id"):
+		var key := "control_id" if term.has("control_id") else "lever_id"
+		for list: String in ["controls", "levers"]:
+			for def: Variant in _stage.get(list, []):
+				if not def is Dictionary or str(def.get("id", "")) != str(term[key]): continue
+				if str(def.get("kind", "")) == "selector": return {"slot": "selector", "def": def}
+				if key == "lever_id" and list == "levers": return {"slot": "lever", "def": def}
+	elif term.has("pad_id"):
+		for def: Variant in _stage.get("pressure_pads", []):
+			if def is Dictionary and str(def.get("id", "")) == str(term.pad_id): return {"slot": "pad", "def": def}
+	return {}
+
+## The union of `node`'s meshes' boxes in its own space (m).
+static func _bounds(node: Node3D) -> AABB:
+	var union := AABB()
+	var first := true
+	for mesh: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var shape: Mesh = (mesh as MeshInstance3D).mesh
+		if shape == null: continue
+		var placed := Transform3D.IDENTITY
+		var walk: Node = mesh
+		while walk != node:
+			placed = (walk as Node3D).transform * placed
+			walk = walk.get_parent()
+		var box: AABB = placed * shape.get_aabb()
+		union = box if first else union.merge(box)
+		first = false
+	return union
 
 func _icon(kind: String, term: Dictionary, at: Vector3, root: Node3D, item_style: Callable) -> void:
 	match kind:

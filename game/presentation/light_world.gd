@@ -129,7 +129,7 @@ func load_level(definition: Dictionary) -> void:
 		_build_beacon(definition.goal, definition.optics.receivers)
 	elif definition.has("goal"):
 		_build_bell(definition.goal)
-		_goal_piece.add_needs(definition, func(id: String) -> String: return _piece_style("carried_item", id))
+		_goal_piece.add_needs(definition, func(id: String) -> String: return _piece_style("carried_item", id), _piece_style)
 		# The goal with its plate, base and need sign is a big step of its own.
 		await _build_step()
 	for socket: Dictionary in definition.get("sockets", []):

@@ -267,9 +267,11 @@ func missing() -> bool:
 	return _missing
 
 ## Puts a token for each need of `stage`'s goal (kit/goal_needs.gd);
-## `item_style` (Callable(id) -> String) names a carried item's style.
-func add_needs(stage: Dictionary, item_style: Callable) -> void:
-	needs.build(stage, root, NEED_SIGNS[style].at, NEED_SIGNS[style].post, item_style)
+## `item_style` (Callable(id) -> String) names a carried item's style,
+## `piece_style` (Callable(slot, id) -> String) the style of a lever, selector
+## or pad a need waits on, which its token shows a copy of.
+func add_needs(stage: Dictionary, item_style: Callable, piece_style: Callable = Callable()) -> void:
+	needs.build(stage, root, NEED_SIGNS[style].at, NEED_SIGNS[style].post, item_style, piece_style)
 
 ## The plate's top over the goal's floor while free (m).
 func _plate_top() -> float:
