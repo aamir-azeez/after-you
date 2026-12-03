@@ -2,6 +2,7 @@ extends "res://presentation/light_world.gd"
 ## Physical chapter scenery reuses Lighthouse terrain, bridges, bells and spirits.
 ## All movement, ownership and gate decisions come from the simulation snapshot.
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 const BallRotationBlur = preload("res://presentation/ball_rotation_blur.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
@@ -553,7 +554,7 @@ func _lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float,
 func _build_stair(stair: Dictionary) -> void:
 	# A one way stair is a pull-up rope ladder (rules 20); a stair that needs
 	# both hands (nothing carried up it) is a fixed timber ladder.
-	if (stair.has("one_way") or bool(stair.get("hands", false))) and new_pieces != null:
+	if (stair.has("one_way") or CarriedItems.hands_routes({"stairs": [stair]}).has(str(stair.id))) and new_pieces != null:
 		new_pieces.build_ladder(stair)
 		return
 	var r := drawn_rect(stair)

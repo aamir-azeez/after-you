@@ -943,7 +943,7 @@ func _build_items(stage: Dictionary) -> void:
 func _is_ladder_piece(id: String) -> bool:
 	if new_pieces == null: return false
 	for stair: Dictionary in chapter_definition.get("stairs", []):
-		if str(stair.id) == id: return bool(stair.get("hands", false)) and not stair.has("one_way")
+		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and not stair.has("one_way")
 	return false
 ## A throw mark's cream ring and icon at `at`, pointing at `toward`, for a mark
 ## inside a pad this world draws as something else. A world whose pad stands off
