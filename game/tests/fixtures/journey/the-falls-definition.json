@@ -175,6 +175,32 @@
 				-286
 			],
 			"to_surface": "far"
+		},
+		{
+			"from_surface": "deck",
+			"hands": true,
+			"height_cm": 320,
+			"id": "wheel-low",
+			"rect_cm": [
+				5526,
+				-350,
+				5660,
+				-190
+			],
+			"to_surface": "loft"
+		},
+		{
+			"from_surface": "deck",
+			"hands": true,
+			"height_cm": 440,
+			"id": "wheel-high",
+			"rect_cm": [
+				5526,
+				-350,
+				5660,
+				-190
+			],
+			"to_surface": "loft"
 		}
 	],
 	"closing_ticks": 30,
@@ -246,7 +272,7 @@
 			"id": "deck",
 			"rect_cm": [
 				5120,
-				-210,
+				-190,
 				5720,
 				630
 			]
@@ -680,7 +706,15 @@
 					}
 				},
 				{
-					"route_id": "wheel",
+					"route_id": "wheel-low",
+					"when": {
+						"not": {
+							"pad_id": "gate-board"
+						}
+					}
+				},
+				{
+					"route_id": "wheel-high",
 					"when": {
 						"pad_id": "gate-board"
 					}
@@ -734,6 +768,15 @@
 						"reach_cm": 20
 					},
 					"surface_id": "loft"
+				}
+			],
+			"platforms": [
+				{
+					"id": "wheel",
+					"stops": [
+						"wheel-low",
+						"wheel-high"
+					]
 				}
 			],
 			"pressure_pads": [
@@ -1169,22 +1212,6 @@
 				0,
 				-2
 			],
-			"from_height_cm": 440,
-			"from_surface": "loft",
-			"hands": true,
-			"id": "wheel",
-			"one_way": "up",
-			"rect_cm": [
-				5420,
-				-350,
-				5612,
-				-210
-			],
-			"to_height_cm": 320,
-			"to_surface": "deck"
-		},
-		{
-			"axis": "z",
 			"from_height_cm": 440,
 			"from_surface": "loft",
 			"hands": true,

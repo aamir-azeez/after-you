@@ -80,10 +80,6 @@ var _stops: Dictionary = {}
 ## "done": ticks travelled, "ticks": the whole way} (PiecesRules.deck_ticks).
 ## A deck at its stop has none.
 var _decks: Dictionary = {}
-
-## The pieces rules: the crossings that carry whoever stands on them, by id,
-## each with its "carry_cm" [x, z] a tick (_carry_riders).
-var _carriers: Dictionary = {}
 var _sinking: Array = []
 var _surfaces_before: Dictionary = {}
 ## The pieces rules' swings (core/physical/swings.gd), set at reset: the
@@ -163,7 +159,6 @@ func _reset_mechanics() -> void:
 	_platforms = []
 	_stops = {}
 	_decks = {}
-	_carriers = {}
 	_sinking = []
 	_surfaces_before = {}
 	_swing_plan = []
@@ -181,8 +176,6 @@ func _reset_mechanics() -> void:
 				_stops[str(id)] = _platforms.size()
 			_platforms.append([platform, stops, stops.all(func(stop: Dictionary) -> bool: return stop.rect_cm == stops[0].rect_cm)])
 		for id: Variant in stage.get("sinking", []): _sinking.append(str(id))
-		for route: Dictionary in _route_defs:
-			if route.has("carry_cm"): _carriers[str(route.id)] = Vector2i(int(route.carry_cm[0]), int(route.carry_cm[1]))
 
 ## The pieces rules: each pip's surface as the tick began (who stepped onto a
 ## stone last), and each travelling deck a tick further along.
@@ -192,19 +185,6 @@ func _before_moves() -> void:
 	for id: String in _decks.keys():
 		_decks[id].done = int(_decks[id].done) + 1
 		if int(_decks[id].done) >= int(_decks[id].ticks): _decks.erase(id)
-	if not _carriers.is_empty(): _carry_riders()
-
-## The pieces rules: a moving surface carries who stands on it, an escalator
-## whole. Each pip on an open crossing with a "carry_cm" is taken that many cm
-## along it this tick, before it walks its own step (so walking with the
-## carry adds to it and walking against it takes from it). It is the same walk
-## as the pip's own (_walk), so the crossing's end sets it down on the floor
-## beyond, and a closed crossing carries no one. Whole cm a tick, no clock:
-## the live pip and the friend's replay, both walking this one world, agree.
-func _carry_riders() -> void:
-	for slot: String in SLOTS:
-		var carry: Vector2i = _carriers.get(str(_players[slot].surface_id), Vector2i.ZERO)
-		if carry != Vector2i.ZERO and bool(_routes.get(str(_players[slot].surface_id), false)): _walk(carry, slot)
 
 func _advance_source() -> void:
 	super._advance_source()

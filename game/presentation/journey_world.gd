@@ -910,8 +910,10 @@ func _build_items(stage: Dictionary) -> void:
 		# A rope bridge's slats and hand ropes are its own cause; rungs that
 		# stay would draw over its gap while it is shut. Stepping stones have no rungs.
 		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) == "rope"
+		# A wheel ride's bucket is its own look: no rungs over it.
+		var wheel: bool = new_pieces != null and new_pieces.is_wheel_stop(str(route.id))
 		# A two way stair that needs both hands is the ladder piece (kit/pieces/ladder.gd), rungs and all.
-		if hands.has(str(route.id)) and not rope and not route.has("hop") and not _is_ladder_piece(str(route.id)):
+		if hands.has(str(route.id)) and not rope and not route.has("hop") and not wheel and not _is_ladder_piece(str(route.id)):
 			_ladder_rungs(route)
 			await _build_step()
 	# Each foot's two hands sign, shown while a carrier stands near it.
@@ -953,13 +955,15 @@ func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -
 
 ## What crossing `id` needing both hands looks like, as the dropped card
 ## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's ladder is a
-## "rope_ladder" or the "wheel" (kit/pieces/rope_ladder.gd), a rope deck a
-## "rope_bridge", a hop row "stones", and anything else with rungs a "ladder".
+## "rope_ladder", a stop of a platform drawn as a wheel ride (kit/pieces/lift.gd)
+## the "wheel", a rope deck a "rope_bridge", a hop row "stones", and anything
+## else with rungs a "ladder".
 func hands_crossing(id: String) -> String:
 	for stair: Dictionary in chapter_definition.get("stairs", []):
-		if str(stair.id) == id and stair.has("one_way"): return "wheel" if _piece_style("ladder", id) == "wheel" else "rope_ladder"
+		if str(stair.id) == id and stair.has("one_way"): return "rope_ladder"
 	for route: Dictionary in chapter_definition.get("bridges", []):
 		if str(route.id) == id and route.has("hop"): return "stones"
+	if new_pieces != null and new_pieces.is_wheel_stop(id): return "wheel"
 	if new_pieces != null and chapter_definition.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == id) and new_pieces.deck_style(id) == "rope": return "rope_bridge"
 	return "ladder"
 
