@@ -426,6 +426,24 @@
 			"surface_id": "etop"
 		},
 		{
+			"height_cm": 940,
+			"id": "stream-basket",
+			"position_cm": [
+				10700,
+				-570
+			],
+			"surface_id": "look"
+		},
+		{
+			"height_cm": 940,
+			"id": "stream-basket-end",
+			"position_cm": [
+				11880,
+				-570
+			],
+			"surface_id": "big"
+		},
+		{
 			"height_cm": 120,
 			"id": "foot-goal-pedestal",
 			"position_cm": [
@@ -903,6 +921,15 @@
 					]
 				}
 			],
+			"current_legs": [
+				{
+					"from": "stream-basket",
+					"to": "stream-basket-end",
+					"when": {
+						"pad_id": "look-crank"
+					}
+				}
+			],
 			"entry_latch_routes": [],
 			"first_player_slot": "p1",
 			"gates": [
@@ -957,7 +984,14 @@
 				{
 					"route_id": "rope-span",
 					"when": {
-						"pad_id": "look-crank"
+						"any": [
+							{
+								"pad_id": "look-crank"
+							},
+							{
+								"pad_id": "big-crank"
+							}
+						]
 					}
 				},
 				{
@@ -1028,6 +1062,16 @@
 					],
 					"radius_cm": 32,
 					"surface_id": "look"
+				},
+				{
+					"height_cm": 940,
+					"id": "big-crank",
+					"position_cm": [
+						11900,
+						300
+					],
+					"radius_cm": 32,
+					"surface_id": "big"
 				},
 				{
 					"height_cm": 940,

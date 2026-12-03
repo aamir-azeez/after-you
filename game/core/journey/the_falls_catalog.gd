@@ -28,9 +28,12 @@ extends RefCounted
 ##     end is held, and the west one winds the basket line across; the water
 ##     gate lever on the east top dries the path behind the falls.
 ##   4 the-last-stones: the stream wheel shows the floating log (HIGH), the
-##     middle steps (MID) or the sinking stones (LOW); the lookout crank board
-##     keeps the rope bridge tight; the leap needs both hands; the far gate is
-##     held by its board outside or by the bar pulled inside.
+##     middle steps (MID) or the sinking stones (LOW); stones, the leap and the
+##     rope bridge take both hands, so the pipsport goes round by the log and
+##     the middle steps or over in the basket line; the lookout crank board
+##     winds the basket across and keeps the rope bridge tight, and so does the
+##     crank board on the big stone; the far gate is held by its board outside
+##     or by the bar pulled inside.
 ## No player words here: the title and hints are the descriptor's copy and
 ## stage_copy, so changing them never changes the definition hash.
 ## The turn limits are the fallback until the owner plays it: twice the
@@ -57,7 +60,8 @@ static func source() -> Dictionary:
 		"item_spots": [
 			_spot("post", "isle", [1584, 434], 0), _spot("pan", "isle", [2416, 434], 0), _spot("bucket", "isle", [2416, 126], 0), _spot("bucket-top", "ledge", [2364, -406], 120),
 			_spot("hook", "yard", [4400, 154], 320), _spot("sack-top", "loft", [4400, -574], 440),
-			_spot("basket", "wtop", [7320, -574], 810), _spot("basket-end", "etop", [9440, -574], 810)],
+			_spot("basket", "wtop", [7320, -574], 810), _spot("basket-end", "etop", [9440, -574], 810),
+			_spot("stream-basket", "look", [10700, -570], 940), _spot("stream-basket-end", "big", [11880, -570], 940)],
 		"islands": [
 			_island("mill", [0, -490, 780, -70], 120), _island("ledge", [1480, -490, 2520, -70], 120), _island("isle", [1480, 70, 2520, 490], 0), _island("beach", [0, 70, 780, 490], 0),
 			_island("bank", [3120, -350, 3720, 630], 200), _island("yard", [4320, -210, 4920, 210], 320), _island("deck", [5120, -210, 5720, 630], 320), _island("loft", [4320, -630, 5720, -350], 440),
@@ -130,12 +134,13 @@ static func _behind() -> Dictionary:
 static func _stones() -> Dictionary:
 	var stage := _stage("the-last-stones", "p1", [13025, -210])
 	stage.item_starts = {"pipsport": "p0"}
+	stage.current_legs = [{"from": "stream-basket", "to": "stream-basket-end", "when": {"pad_id": "look-crank"}}]
 	stage.blocks = [
 		{"block": "open_route", "routes": ["down-to-lookout", "leap"]},
 		{"block": "selector", "id": "stream", "at": [10420, -140], "surface": "look", "owner": "p0", "height": 940, "values": ["HIGH", "MID", "LOW"], "initial": "HIGH"},
 		{"block": "selector_gate", "selector": "stream", "routes": {"log": "HIGH", "middle-steps": "MID"}},
 		{"block": "sinking_stones", "stones": ["s1", "s2", "s3", "s4"], "when": {"control_id": "stream", "value": "LOW"}},
-		{"block": "crank_bridge", "pads": [_pad("look-crank", [10720, -140], "look", 940)], "routes": ["rope-span"]},
+		{"block": "crank_bridge", "pads": [_pad("look-crank", [10720, -140], "look", 940), _pad("big-crank", [11900, 300], "big", 940)], "routes": ["rope-span"]},
 		{"block": "pad", "id": "gate-step", "at": [12240, 560], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
 		{"block": "lever", "id": "bar", "at": [13160, -574], "surface": "far", "owner": "p0", "height": 940},
 		{"block": "raw", "gates": [{"route_id": "far-gate", "when": {"any": [{"pad_id": "gate-step"}, {"lever_id": "bar"}]}}]},
