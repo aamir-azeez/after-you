@@ -15,6 +15,7 @@
 		{
 			"from_surface": "beach",
 			"height_cm": 0,
+			"hop": "stone",
 			"id": "stones",
 			"rect_cm": [
 				780,
@@ -76,6 +77,7 @@
 		{
 			"from_surface": "look",
 			"height_cm": 940,
+			"hop": "stone",
 			"id": "s1",
 			"rect_cm": [
 				10780,
@@ -88,6 +90,7 @@
 		{
 			"from_surface": "look",
 			"height_cm": 940,
+			"hop": "stone",
 			"id": "s2",
 			"rect_cm": [
 				10960,
@@ -100,6 +103,7 @@
 		{
 			"from_surface": "look",
 			"height_cm": 940,
+			"hop": "stone",
 			"id": "s3",
 			"rect_cm": [
 				11140,
@@ -112,6 +116,7 @@
 		{
 			"from_surface": "look",
 			"height_cm": 940,
+			"hop": "stone",
 			"id": "s4",
 			"rect_cm": [
 				11320,

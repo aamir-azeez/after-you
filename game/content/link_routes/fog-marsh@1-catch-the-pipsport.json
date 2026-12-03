@@ -1,5 +1,5 @@
 {
-	"digest": "13fdfcbae9a918be41344e478bc934ddf1b7a4824c829b510c3842328bed66a6",
+	"digest": "9c0485d66753a2ce873280e69f09719ffe20b7dc638f726879a4b0485c7e8ad0",
 	"links": [
 		{
 			"control": "plank-board",
@@ -123,22 +123,6 @@
 					"down": true,
 					"k": 4,
 					"v": "AAAA4CjcTUAAAACAFK7/PwAAAAAAAPA/AAAAAAAAAAAAAAAArvdNQAAAAIAUrv8/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
-		},
-		{
-			"control": "water-gate",
-			"gate": "current:bend",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "ZvOzQpqZmT0pp69AAxytQpqZmT3NkhxA5w6tQpqZmT0WRhtAEgGtQpqZmT3cNRpAhfKsQpqZmT0iYhlAQeOsQpqZmT3myhhARNOsQpqZmT0pcBhAj8KsQpqZmT3qURhAXI+sQpqZmT3sURhAH0WsQpqZmT3sURhALDqsQieelT3sURhANjGsQs6riT3sURhAPiqsQiCFaz3sURhAQyWsQtbEMz3sURhARyKsQoQt2DzsURhASCGsQhDXozvsURhASCGsQh+F673sURhASSCsQoepC77sURhATR2sQg2VHb7sURhAUhisQh+FK77sURhAWhGsQr55Nb7rURhAZAisQupyO77qURhAcf2rQqRwPb7qURhA7PGrQqRwPb7qURhAKOKrQqRwPb5JShhAb9KrQqRwPb5nMxhAwsKrQqRwPb5EDRhAH7OrQqRwPb7h1xdAh6OrQqRwPb49kxdA+5OrQqRwPb5YPxdAEfScQqRwPb7kE4I/c9KcQqRwPb4dqYA/vbCcQqRwPb6ZAH8/8I6cQqRwPb7iMn0/Cm2cQqRwPb4W6Xs/DEucQqRwPb42I3s/9iicQqRwPb5A4Xo/j8KPQqRwPb5A4Xo/",
-			"row": ">",
-			"under": "00000000000000000000000000000000000110",
-			"walls": [
-				{
-					"down": true,
-					"k": 9,
-					"v": "AAAAgOuRVUAAAACAPQoDQAAAAAAAAPC/AAAAAAAAAAAAAAAAKYRVQAAAAIA9CgNAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
 				}
 			]
 		}

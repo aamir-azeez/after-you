@@ -15,6 +15,7 @@
 		{
 			"from_surface": "path",
 			"height_cm": 0,
+			"hop": "stone",
 			"id": "reed-stones",
 			"rect_cm": [
 				450,
@@ -147,6 +148,7 @@
 		{
 			"from_surface": "bank",
 			"height_cm": 0,
+			"hop": "stone",
 			"id": "swirl-stones",
 			"rect_cm": [
 				8000,

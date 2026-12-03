@@ -1,10 +1,10 @@
 {
 	"catch_assistance": true,
-	"checkpoint_hash": "dc7b5f6e785ab968fa97625e0217b91d0a21ef60e0c4943a44fd32b41b304ec2",
+	"checkpoint_hash": "90fdcc9f17035e82475c7978299587a03126c26914657707d88fa9cb44f22b25",
 	"completed": true,
-	"definition_hash": "f3d2eee2cf984e215795cadc5e123cc1dead063ab4c9d2f4159751017f92171b",
+	"definition_hash": "821f619ddffe2a9ddac27cd83d8b5db66d7fc1aed6486dab84235233d1f4f5b1",
 	"duration_ticks": 587,
-	"final_state_hash": "0f53c40ed461d384c746bde55ba738cb544f66c0024a1770fab9ceff3d2a8859",
+	"final_state_hash": "b862596b8ac6308ae3f850126ce8bd48770b2cb6837d9c122b4593e098a0ae26",
 	"handoff_hash": "",
 	"handoff_tick": 202,
 	"level_id": "the-falls",
@@ -13,15 +13,15 @@
 		"objective_complete": true,
 		"source_ready": true
 	},
-	"packed": "ARN4AADQAZwAAgAAAwAAbGQAAj8AUACcAgDnAgAAAwAABmQAAlgAPgCcAgDOQgCcAgDnWpwAAs4AngMAAC7c+abjGIRw7nEfX8w9aJ873Ha6UkDQi0kWbBAvt2vtdKVodluQvfk8eGn7RzPiEF5CP21pFFTSuooLveHXMg0xHa9G/GireW1Bq25dVMxYhRVKY7ZjAfk+glqlgH1a8yeJeQ4PJxXUMFaXz8H82Z95AXNy/csU+ybH5mJuPnJjKXbJnLuqQRbD7XjDr0XZ62qIaaTuBHcMIV4Rg0+wFY0+CGjqVlj76C2PRjATHlaG9BYJONfQwVKQ4bhFvRt6sGTGCA18gOPnOSLfPya9kje+mWmA1lE3KHXcRVVSU0o3",
+	"packed": "ARN4AADQAZwAAgAAAwAAbGQAAj8AUACcAgDnAgAAAwAABmQAAlgAPgCcAgDOQgCcAgDnWpwAAs4AngMAAHRToPDj5qS5moV2Juc6TtOqsblRITXRE94pfRXXb9i0ZkMaKDJWLdRRTYZANu+kyquns3tQPMx4yjRFZ4VPNznkLadWe57vGbd3NAza+QQlGM3LFEIDm4XOy/Qqfb14A87dPbxXbYssgmFiNL7ZQcpOnkk+s8NCcUAnBHB9Sedug7kTujzg0ZVnTx/6vKWIkIaQQQTjfc3qRILLj2WgwGw9qyKb5dVIwtCJInpZmxJk6FyxYr0op4E3uANfl7pFJlynkRUyDLsKCD1pL8nKa28uE1ee7Sjn86sFHQUA1w7J",
 	"player_slot": "p1",
-	"recording_hash": "673d83f6556f5100668149163aabaf4b90f828c177de7592f8181cfb5a7292c2",
+	"recording_hash": "fa4bd50f91639d9e8f7a8b0da92dcca187c9c5b9ff1b1cfb705552ccacf5a0be",
 	"role": "b",
 	"schema_version": 7,
 	"simulation_version": 20,
-	"source_recording_hash": "d18a61f629a6b5da7ddfd06c02e2e239c1ca0ae050567f16057645ad8349cb3c",
+	"source_recording_hash": "5bb76d4fefbbd71f26b4a0223d82200d5fd25bb01246e6a5768c20e9c6124413",
 	"stage_id": "foot-of-the-falls",
 	"stage_version": 1,
-	"start_hash": "b929733f8a4bbb3c1ec7f242a88fb546a6a71f2bc649d286385c2a496211b872",
+	"start_hash": "d4c4ff3c77ae9103c1c2fec1fccb7d5a3d868db190edf9993b7043c20ffa52c8",
 	"tick_rate": 30
 }
