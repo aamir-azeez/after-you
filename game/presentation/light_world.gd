@@ -264,7 +264,32 @@ func _build_bridge(definition: Dictionary) -> void:
 	# A crossing that opens and shuts hangs slack while shut and is pulled
 	# taut as it opens (kit/pieces/taut_bridge.gd), so it never just shows up.
 	if _pulls_deck(definition):
-		crossing_pieces[str(definition.id)] = TautBridge.build(_deck, across_x, low, high)
+		crossing_pieces[str(definition.id)] = TautBridge.build(_deck, across_x, low, high, _deck_room(definition, across_x, low, high))
+
+## The plan points (cm) along the middle of crossing `definition`'s open span (`low`..`high`, deck-local m),
+## from a tenth to nine tenths of the way: where its slack deck hangs deepest.
+func _span_points(definition: Dictionary, across_x: bool, low: float, high: float) -> Array:
+	var rect := drawn_rect(definition)
+	var centre := Vector2(float(rect[0] + rect[2]) * 0.5, float(rect[1] + rect[3]) * 0.5)
+	var found: Array = []
+	for step in range(1, 10):
+		var along := (low + (high - low) * float(step) / 10.0) * 100.0
+		found.append(centre + (Vector2(along, 0.0) if across_x else Vector2(0.0, along)))
+	return found
+
+## How far (m) crossing `definition`'s deck may hang between its ends before it meets what lies under
+## it: the top of any lower floor under the span, and (a water world) the highest its water stands.
+## INF when nothing is there. The slack deck stays clear of it (kit/pieces/taut_bridge.gd).
+func _deck_room(definition: Dictionary, across_x: bool, low: float, high: float) -> float:
+	var height := float(definition.get("height_cm", 0)) / 100.0
+	var room := INF
+	for at: Vector2 in _span_points(definition, across_x, low, high):
+		for island: Dictionary in current_level.get("islands", []):
+			var top := float(island.get("height_cm", 0)) / 100.0
+			if top >= height: continue
+			var r: Array = island.rect_cm
+			if at.x >= float(r[0]) and at.x <= float(r[2]) and at.y >= float(r[1]) and at.y <= float(r[3]): room = minf(room, height - top)
+	return room
 
 ## The longest a deck's board is along the run (m), for the board a landing copies.
 const LANDING_BOARD_MAX := 0.5

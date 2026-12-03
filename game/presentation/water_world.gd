@@ -146,6 +146,16 @@ func _standing_routes(stage: Dictionary) -> Array:
 		if str(id) not in standing: standing.append(str(id))
 	return standing
 
+## A deck over water also stays clear of the highest the water under its span ever stands.
+func _deck_room(definition: Dictionary, across_x: bool, low: float, high: float) -> float:
+	var room := super(definition, across_x, low, high)
+	var height := float(definition.get("height_cm", 0)) / 100.0
+	for at: Vector2 in _span_points(definition, across_x, low, high):
+		var body := waters.body_under(at)
+		if body.is_empty() or waters.levels_of(body).is_empty(): continue
+		room = minf(room, height - float(Array(waters.levels_of(body).values()).max()))
+	return room
+
 ## A crossing standing in the water is a row of stones that sink and rise:
 ## never pulled taut.
 func _pulls_deck(definition: Dictionary) -> bool:

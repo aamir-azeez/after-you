@@ -322,6 +322,13 @@ func _check_arrivals(holder: Node3D) -> void:
 ## part stands exactly as laid and the rail is whole again; shutting sags it
 ## back; a part laid later is found; an immediate call or reduce motion snaps.
 func _check_taut(holder: Node3D) -> void:
+	# The slack sag stays clear of what lies under the deck, but a deck standing in the water by design keeps its sag.
+	var gap_deck := Node3D.new()
+	holder.add_child(gap_deck)
+	var roomy: RefCounted = TautBridge.build(gap_deck, true, -5.0, 5.0)
+	var cleared: RefCounted = TautBridge.build(gap_deck, true, -5.0, 5.0, 0.75)
+	var sunk: RefCounted = TautBridge.build(gap_deck, true, -5.0, 5.0, 0.2)
+	_check(roomy.slack() == TautBridge.SAG_MOST and absf(cleared.slack() - (0.75 - TautBridge.CLEAR)) < 0.001 and sunk.slack() == TautBridge.SAG_MOST, "A slack deck hangs %.2f m, clear of %.2f m of room under it by %.2f m, and %.2f m with none to spare" % [roomy.slack(), 0.75, TautBridge.CLEAR, sunk.slack()])
 	for across_x: bool in [true, false]:
 		var deck := Node3D.new()
 		deck.position = Vector3(2.0, 0.0, -1.0)

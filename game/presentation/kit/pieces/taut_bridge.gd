@@ -9,7 +9,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## Opening, the ropes wind in: the sag eases out over SECONDS (Motion "inout")
 ## and the deck snaps level with a small bounce (Motion.arrival); shutting
 ## plays the same pull back, sagging down again.
-##   var piece := TautBridge.build(deck, across_x, low, high)
+##   var piece := TautBridge.build(deck, across_x, low, high, room)
 ##   piece.set_open(state.bridges[id], immediate)   # each snapshot
 ##   if piece.moving(): piece.advance(delta)       # each frame
 ## Only the deck's own parts move, and only while it changes; open, every
@@ -23,6 +23,11 @@ const SECONDS := 0.9
 ## the deck leaves each bank flush with its walking surface and only sags between the banks.
 const SAG_SHARE := 0.4
 const SAG_MOST := 1.1
+## How far (m) the slack middle stays clear of the rock or water under it. A deck with less room than
+## SUNK (m) under it stands in the water or on the rock by design (a jetty the tide covers, a boardwalk
+## at the waterline), so it keeps its full sag and dips in, as it always has.
+const CLEAR := 0.12
+const SUNK := 0.5
 ## How much of the gap, at each end, the slack curve eases level over.
 const FLAT := 0.3
 ## Every slack part between the banks hangs this much (m) under where it lies taut (eased in over
@@ -55,6 +60,8 @@ var _across_x := true
 ## The gap's ends along the crossing, in deck-local metres.
 var _low := 0.0
 var _high := 1.0
+## How far (m) the middle may hang before it meets the ground or the water under the deck (INF: no limit).
+var _room := INF
 ## How taut the deck is (0 slack, 1 taut) and where it is going.
 var _taut := 0.0
 var _target := 0.0
@@ -81,9 +88,12 @@ var _hidden: Array = []
 var _shown := NAN
 
 ## Pulls `deck` (a crossing's deck node, along x when `across_x`, its gap
-## low..high in deck-local metres along the crossing), slack until set_open.
-static func build(pulled: Node3D, across_x: bool, low: float, high: float) -> RefCounted:
+## low..high in deck-local metres along the crossing), slack until set_open. `room` is how far (m)
+## the deck may hang between its ends before it meets the rock or the water under it: the slack
+## sag stays CLEAR above that, never deeper than the gap allows.
+static func build(pulled: Node3D, across_x: bool, low: float, high: float, room: float = INF) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/taut_bridge.gd").new()
+	piece._room = room
 	piece._make(pulled, across_x, low, high)
 	return piece
 
@@ -101,7 +111,8 @@ func _make(pulled: Node3D, across_x: bool, low: float, high: float) -> void:
 
 ## How deep the slack deck's middle hangs (m).
 func slack() -> float:
-	return minf((_high - _low) * SAG_SHARE, SAG_MOST)
+	var sag := minf((_high - _low) * SAG_SHARE, SAG_MOST)
+	return sag if _room < SUNK else minf(sag, _room - CLEAR)
 
 ## Pulls the crossing taut or lets it sag; immediate (or reduce motion) snaps.
 func set_open(on: bool, immediate: bool = false) -> void:
