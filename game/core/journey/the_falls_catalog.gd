@@ -64,7 +64,7 @@ static func source() -> Dictionary:
 			_spot("stream-basket", "look", [10700, -570], 940), _spot("stream-basket-end", "big", [11880, -570], 940)],
 		"islands": [
 			_island("mill", [0, -490, 780, -70], 120), _island("ledge", [1480, -490, 2520, -70], 120), _island("isle", [1480, 70, 2520, 490], 0), _island("beach", [0, 70, 780, 490], 0),
-			_island("bank", [3120, -350, 3720, 630], 200), _island("yard", [4320, -210, 4920, 210], 320), _island("deck", [5120, -190, 5720, 630], 320), _island("loft", [4320, -630, 5720, -350], 440),
+			_island("bank", [3120, -350, 3720, 630], 200), _island("yard", [4320, -210, 4920, 210], 320), _island("deck", [5120, -240, 5720, 630], 320), _island("loft", [4320, -630, 5720, -350], 440),
 			_island("wledge", [6220, -630, 6670, 630], 570), _island("wtop", [6930, -630, 7380, -210], 810), _island("etop", [9380, -630, 9830, -210], 810), _island("eledge", [9380, 210, 9830, 630], 570),
 			_island("look", [10330, -630, 10780, -70], 940), _island("ledge-4", [10330, 210, 10780, 630], 940), _island("rock", [11500, -630, 11650, -238], 940), _island("big", [11790, -630, 12300, 630], 940),
 			_island("far", [12800, -630, 13250, 0], 940)],
@@ -76,7 +76,7 @@ static func source() -> Dictionary:
 			_bridge("s3", [11140, -490, 11320, -378], 940, "look", "rock"), _bridge("s4", [11320, -490, 11500, -378], 940, "look", "rock"),
 			_bridge("leap", [11650, -490, 11790, -378], 940, "rock", "big", true), _bridge("rope-span", [10780, 299, 11790, 395], 940, "ledge-4", "big", true),
 			_bridge("middle-steps", [10780, 509, 11790, 605], 940, "ledge-4", "big"), _bridge("far-gate", [12300, -420, 12800, -286], 940, "big", "far"),
-			_bridge("wheel-low", [5526, -350, 5660, -190], 320, "deck", "loft"), _bridge("wheel-high", [5526, -350, 5660, -190], 440, "deck", "loft")],
+			_bridge("wheel-low", [5553, -350, 5633, -240], 320, "deck", "loft"), _bridge("wheel-high", [5553, -350, 5633, -240], 440, "deck", "loft")],
 		"stairs": [
 			_stair("ladder", [1896, -70, 2146, 70], "z", "ledge", "isle", 120, 0, true), _stair("down-to-bank", [2520, -350, 3120, -216], "x", "ledge", "bank", 120, 200),
 			_stair("mill-steps", [3720, -140, 4320, -6], "x", "bank", "yard", 200, 320), _stair("riverbed", [3720, 439, 5120, 535], "x", "bank", "deck", 200, 320),

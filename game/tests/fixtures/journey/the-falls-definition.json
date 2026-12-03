@@ -182,10 +182,10 @@
 			"height_cm": 320,
 			"id": "wheel-low",
 			"rect_cm": [
-				5526,
+				5553,
 				-350,
-				5660,
-				-190
+				5633,
+				-240
 			],
 			"to_surface": "loft"
 		},
@@ -195,10 +195,10 @@
 			"height_cm": 440,
 			"id": "wheel-high",
 			"rect_cm": [
-				5526,
+				5553,
 				-350,
-				5660,
-				-190
+				5633,
+				-240
 			],
 			"to_surface": "loft"
 		}
@@ -272,7 +272,7 @@
 			"id": "deck",
 			"rect_cm": [
 				5120,
-				-190,
+				-240,
 				5720,
 				630
 			]
@@ -776,7 +776,8 @@
 					"stops": [
 						"wheel-low",
 						"wheel-high"
-					]
+					],
+					"tips": "wheel-high"
 				}
 			],
 			"pressure_pads": [
@@ -1208,10 +1209,6 @@
 		},
 		{
 			"axis": "z",
-			"carry_cm": [
-				0,
-				-2
-			],
 			"from_height_cm": 440,
 			"from_surface": "loft",
 			"hands": true,

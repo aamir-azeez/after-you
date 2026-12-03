@@ -152,7 +152,7 @@ func build(lantern_spots: Dictionary) -> void:
 		var lift: bool = stops.all(func(stop: Dictionary) -> bool: return stop.rect_cm == stops[0].rect_cm)
 		var anchors: Array = []
 		for index in range(stops.size()): anchors.append(Vector3(_rect(stops[index].rect_cm).get_center().x, heights[index], _rect(stops[index].rect_cm).get_center().y))
-		var entry := {"stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
+		var entry := {"id": str(platform.id), "stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
 		if lift:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
@@ -194,6 +194,10 @@ func present(state: Dictionary, immediate: bool) -> void:
 		entry.at = index
 		if entry.lift:
 			entry.target = float(entry.heights[index])
+			if entry.piece.style == "wheel":
+				var over := int(state.get("tips", {}).get(entry.id, {}).get("over", 0))
+				entry.piece.set_tip(float(over) / float(PiecesRules.wheel_tip_ticks()), immediate)
+				entry.piece.set_sway(not _world.reduced_motion)
 			if immediate:
 				entry.shown = entry.target
 				entry.piece.set_height(entry.shown)
@@ -221,6 +225,14 @@ func present(state: Dictionary, immediate: bool) -> void:
 ## to (kit/pieces/swing.gd shove), null for no such swing.
 func shove(id: String, at: Vector3) -> Variant:
 	return _swings[id].shove(at) if _swings.has(id) else null
+
+## Where a pip at `at` (terrain space) that wheel ride car `id` tipped off is
+## shoved to: past the car's east end, where it tips, null for no such car.
+func tip_shove(id: String, at: Vector3) -> Variant:
+	for entry: Dictionary in _platforms:
+		if str(entry.id) != id: continue
+		return Vector3(entry.anchors[0].x + entry.half.x + 0.5, at.y, at.z)
+	return null
 
 func moving() -> bool:
 	if _swings.values().any(func(piece: RefCounted) -> bool: return piece.moving()): return true

@@ -74,7 +74,8 @@ extends RefCounted
 ##   wheel_ride            J  a big wheel carrying its bucket (platform "id") up
 ##                            from the stop "low" to the stop "high" while
 ##                            "when" holds and down while it does not; both
-##                            stops need both hands
+##                            stops need both hands. A pip left on the car at
+##                            the top tips off (PiecesRules WHEEL_STAY_TICKS)
 ##   falls_path            J  "routes" behind a waterfall, dry while "lever"
 ##                            (its water gate) is on
 ##   swinging_bucket       J  swing "id" hung from a crane at "pivot" [x, z]
@@ -403,7 +404,7 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 				# Sinking stones are a hop row: the pips hop them stone to stone (core/physical/hop_path.gd).
 				_hop_row(level, str(stone))
 		"wheel_ride":
-			_platform(level, stage, str(block.id), {str(block.low): {"not": block.when.duplicate(true)}, str(block.high): block.when.duplicate(true)})
+			_platform(level, stage, str(block.id), {str(block.low): {"not": block.when.duplicate(true)}, str(block.high): block.when.duplicate(true)}, str(block.high))
 			_needs_hands(level, str(block.low))
 			_needs_hands(level, str(block.high))
 		"rope_ladder":
@@ -517,11 +518,13 @@ static func _pan(level: Dictionary, stage: Dictionary, pad: Variant, items: Arra
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the
 ## stage's "platforms" entry naming them.
-static func _platform(level: Dictionary, stage: Dictionary, id: String, stops: Dictionary) -> void:
+static func _platform(level: Dictionary, stage: Dictionary, id: String, stops: Dictionary, tips: String = "") -> void:
 	for route: String in stops:
 		var when: Dictionary = stops[route]
 		_add(level, stage, "gates", {"route_id": route, "when": when.duplicate(true)} if not when.is_empty() else {"route_id": route})
-	_add(level, stage, "platforms", {"id": id, "stops": stops.keys()})
+	var platform := {"id": id, "stops": stops.keys()}
+	if not tips.is_empty(): platform["tips"] = tips
+	_add(level, stage, "platforms", platform)
 
 ## One gate in the family's own form. Cooperative gates list every condition,
 ## "" for none, and all must hold; journey gates hold a "when" tree.

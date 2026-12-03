@@ -770,10 +770,13 @@ func _present_seats(state: Dictionary, immediate: bool) -> void:
 			elif pose == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST, {}, true)
 
 ## A pip a swing knocked off is shoved past the lane's edge the bucket heads
-## for (kit/new_pieces.gd shove), from where the snapshot has it.
+## for (kit/new_pieces.gd shove), from where the snapshot has it; one a wheel
+## ride's car tipped off, past the car's end (tip_shove).
 func _knock_shove(knocked: Dictionary) -> Variant:
 	var slot := str(knocked.get("slot", ""))
-	if new_pieces == null or not knocked.has("swing") or not actor_targets.has(slot): return null
+	if new_pieces == null or not actor_targets.has(slot): return null
+	if knocked.has("tipped"): return new_pieces.tip_shove(str(knocked.tipped), actor_targets[slot])
+	if not knocked.has("swing"): return null
 	return new_pieces.shove(str(knocked.swing), actor_targets[slot])
 
 # --- Light pieces (core/physical/light_pieces.gd) ---

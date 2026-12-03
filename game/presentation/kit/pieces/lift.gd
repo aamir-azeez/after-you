@@ -18,7 +18,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       and the wheel turns with it, the fin lifting the bucket, so the whole
 ##       circle shows and turns while the pip rides (the wheel's angle is the
 ##       shown height alone). The wheel's axle is held by a post on the lower
-##       floor and the higher floor's wall.
+##       floor and the higher floor's wall. The bucket hangs a little tippy
+##       from its strap plate (it sways a degree or two, set_sway), and a pip
+##       left on it at the top is carried on over: the wheel turns past the top
+##       and the bucket tips its east end down (set_tip, PiecesRules
+##       WHEEL_TIP_DEGREES, core/journey/simulation.gd _advance_tips).
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
@@ -32,12 +36,13 @@ const STYLES := ["plain", "rope_tower", "wheel"]
 ## links out, asked through shows_link).
 const SHOWS_LINK := ["rope_tower"]
 const Models = preload("res://presentation/kit/models.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const RIDE := "res://assets/models/ride_wheel.glb"
 const RAIL := 0.32
 ## The wheel ride's model (assets/models/ride_wheel.glb, metres): the paddle fin's
 ## middle radius, the bucket's floor size, where its arm's strap plate and the
 ## post's axle stand, and how far the arm reaches at its shortest.
-const WHEEL_FIN := 1.6
+const WHEEL_FIN := float(PiecesRules.WHEEL_RIM_CM) / 100.0
 const WHEEL_CABIN := Vector2(1.34, 1.40)
 const WHEEL_PLATE := 0.685
 const WHEEL_PIN := 0.2
@@ -46,6 +51,12 @@ const WHEEL_ARM_MIN := 0.11
 const WHEEL_AXLE := 1.55
 ## The axle stands this high over the lower floor (the post's bearing).
 const WHEEL_AXLE_UP := 0.8
+## The bucket's sway on its plate: how far it rocks (rad) and how fast (rad/s).
+const SWAY := 0.035
+const SWAY_RATE := 2.3
+## How fast the car shows its tip move (of the whole tip a second), about the
+## pace the simulation's ticks give it.
+const TIP_RATE := 0.5
 ## The hook block over the deck, and the tower top over the upper floor (m).
 const HOOK_OVER := 1.15
 const TOWER_OVER := 1.55
@@ -80,6 +91,14 @@ var _rim: Node3D
 var _arm: Node3D
 var _hub := Vector3.ZERO
 var _plate_x := 0.0
+## The bucket hung on its plate (it sways and tips about the pin), how far over
+## the top the car has gone (0 to 1, shown and wanted), whether it sways and the
+## sway's clock.
+var _hang: Node3D
+var _tip := 0.0
+var _tip_to := 0.0
+var _sways := false
+var _clock := 0.0
 
 ## A lift in `style` over `rect` (metres, x and z in parent space), riding
 ## from `bottom` to `top`. `options`: "drive" (Vector3, the power spot a
@@ -110,11 +129,28 @@ func arrive(direction: float) -> void:
 	_arrive(OVER * signf(direction))
 	_place(_height)
 
+## The wheel ride's car goes over the top by `progress` (0 to 1 of
+## WHEEL_TIP_DEGREES), at once when `immediate`, else eased.
+func set_tip(progress: float, immediate: bool) -> void:
+	_tip_to = clampf(progress, 0.0, 1.0)
+	if immediate or style != "wheel":
+		_tip = _tip_to
+		_place(_height + _over)
+
+## Whether the wheel ride's bucket rocks on its plate.
+func set_sway(on: bool) -> void:
+	if on == _sways: return
+	_sways = on and style == "wheel"
+	if not _sways: _place(_height + _over)
+
 func moving() -> bool:
-	return _arriving()
+	return _arriving() or _sways or not is_equal_approx(_tip, _tip_to)
 
 func advance(delta: float) -> void:
 	_over = _arrival_step(delta)
+	if style == "wheel":
+		_clock += maxf(delta, 0.0)
+		_tip = move_toward(_tip, _tip_to, maxf(delta, 0.0) * TIP_RATE)
 	_place(_height + _over)
 
 func _place(height: float) -> void:
@@ -154,9 +190,18 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var toward: float = -1.0 if float(options.get("toward", -1.0)) < 0.0 else 1.0
 	var colors := {"wood": Parts.TIMBER_LIGHT, "wood_dark": Parts.TIMBER_DARK, "metal": Parts.IRON}
-	var cabin := Models.moving(RIDE, "ride_cabin", colors, root)
-	cabin.scale = Vector3(rect.size.x / WHEEL_CABIN.x, 1.0, rect.size.y / WHEEL_CABIN.y)
-	_plate_x = rect.get_center().x - WHEEL_PLATE * cabin.scale.x
+	var scale := Vector3(rect.size.x / WHEEL_CABIN.x, 1.0, rect.size.y / WHEEL_CABIN.y)
+	# The bucket hangs on its strap plate: the pivot stands there, the bucket
+	# back where it was inside it, so it sways and tips about the pin.
+	var pin := Vector3(-WHEEL_PLATE * scale.x, WHEEL_PIN, 0.0)
+	_hang = Node3D.new()
+	_hang.name = "RideHang"
+	_hang.position = pin
+	root.add_child(_hang)
+	var cabin := Models.moving(RIDE, "ride_cabin", colors, _hang)
+	cabin.scale = scale
+	cabin.position = -pin
+	_plate_x = rect.get_center().x - WHEEL_PLATE * scale.x
 	_hub = Vector3(_plate_x - WHEEL_ARM_MIN - WHEEL_FIN, _bottom + WHEEL_AXLE_UP, rect.get_center().y)
 	_rim = Models.moving(RIDE, "ride_rim", colors, parent)
 	_rim.position = _hub
@@ -171,13 +216,20 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	_turn_wheel(_bottom)
 
 ## The wheel at the bucket's `height`: its pin fin at the bucket's arm, the arm
-## stretched from the bucket's plate to the fin.
+## stretched from the bucket's plate to the fin. Past the top (_tip) the wheel
+## turns on, the arm swings up with its fin, and the bucket tips its east end
+## down, away from the wheel; held at a stop it rocks a little.
 func _turn_wheel(height: float) -> void:
 	var pin := height + WHEEL_PIN
-	var turn := asin(clampf((pin - _hub.y) / WHEEL_FIN, -1.0, 1.0))
+	var over := deg_to_rad(float(PiecesRules.WHEEL_TIP_DEGREES)) * _tip
+	var turn := asin(clampf((pin - _hub.y) / WHEEL_FIN, -1.0, 1.0)) + over
 	_rim.rotation.z = turn
-	_arm.position = Vector3(_plate_x, pin, _hub.z)
-	_arm.scale = Vector3((_plate_x - (_hub.x + WHEEL_FIN * cos(turn))) / WHEEL_ARM, 1.0, 1.0)
+	var plate := Vector3(_plate_x, pin, _hub.z)
+	var reach := _hub + Vector3(WHEEL_FIN * cos(turn), WHEEL_FIN * sin(turn), 0.0) - plate
+	_arm.position = plate
+	_arm.rotation.z = atan2(-reach.y, -reach.x)
+	_arm.scale = Vector3(reach.length() / WHEEL_ARM, 1.0, 1.0)
+	_hang.rotation.z = (SWAY * sin(_clock * SWAY_RATE) if _sways else 0.0) - over
 
 func _plain(rect: Rect2, parent: Node3D) -> void:
 	var width := rect.size.x

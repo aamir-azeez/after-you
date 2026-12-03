@@ -99,7 +99,7 @@ func _blocks() -> void:
 	_check(_gate(falls, "wheel-high") == {"pad_id": "gate-board"} and _gate(falls, "wheel-low") == {"not": {"pad_id": "gate-board"}}, "The wheel ride's bucket stands high while the gate board is held, low otherwise")
 	_check(_stair("ladder").get("hands") == true and level.bridges.filter(func(bridge: Dictionary) -> bool: return bridge.get("hands", false)).map(func(bridge: Dictionary) -> String: return bridge.id) == ["span", "wheel-low", "wheel-high"], "Ladders, the wheel ride's stops and the rope bridge need both hands")
 	_check(_gate(falls, "foot") == {"any": [{"pad_id": "foot-pan"}, {"item_id": "pipsport", "spot_id": "foot-pan"}]}, "The footbridge is down while its pan holds a pip or the pipsport")
-	_check(falls.platforms == [{"id": "wheel", "stops": ["wheel-low", "wheel-high"]}, {"id": "punt", "stops": ["punt-a", "punt-b"]}], "The wheel ride and a plain platform name their own stops")
+	_check(falls.platforms == [{"id": "wheel", "stops": ["wheel-low", "wheel-high"], "tips": "wheel-high"}, {"id": "punt", "stops": ["punt-a", "punt-b"]}], "The wheel ride and a plain platform name their own stops")
 	var styles := BlockDefaults.styles(source)
 	_check(styles.get("lantern") == "lantern" and styles.get("pan") == "pan" and styles.get("top-pan") == "pan" and styles.get("rope") == "rope_wheel" and styles.get("crank") == "crank_board" and styles.get("span") == "rope" and styles.get("s1") == "stones" and styles.get("wheel") == "wheel" and styles.get("behind") == "falls_path" and styles.get("foot-pan") == "pan" and styles.get("gate-board") == "board", "Each new piece's block gives its look by default: %s" % [styles])
 	var bad := Witness.source()
