@@ -83,15 +83,14 @@ var _jump: Button
 var _ring: Control
 ## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
 const PROMPT_IN := 0.25
-## The prompt is one big button in the middle of the safe area (a tap moment must be unmissable): its height, its width as a
-## share of the safe width (between the least and the most, px), its icon, its label size and the ring round the icon.
+## The prompt is one big button in the middle of the safe area (a tap moment must be unmissable): its height, its icon (drawn at
+## this size from a texture imported at twice it), its label size, the padding either side of the icon and label (the card is
+## exactly that wide, never wider) and the ring round the icon (it stays clear of the label).
 const PROMPT_HEIGHT := 120.0
-const PROMPT_WIDTH_SHARE := 0.55
-const PROMPT_WIDTH_LEAST := 300.0
-const PROMPT_WIDTH_MOST := 480.0
-const PROMPT_ICON := 44.0
+const PROMPT_ICON := 40.0
 const PROMPT_FONT := 40
-const PROMPT_RING := 68.0
+const PROMPT_PAD := 40.0
+const PROMPT_RING := 52.0
 ## A pip that moves without its walk animation (a hopping walk) turns to where it goes above this speed (m/s).
 const AUTO_ACT := 1.6
 ## Rope props by id: their mesh nodes, and the tube they are drawn as.
@@ -698,6 +697,14 @@ func _build_prompt(overlay_layer: Control) -> void:
 	_jump.add_theme_font_size_override("font_size", PROMPT_FONT)
 	_jump.add_theme_constant_override("icon_max_width", int(PROMPT_ICON))
 	_jump.custom_minimum_size = Vector2(0.0, PROMPT_HEIGHT)
+	# Not in a Container, so nothing centres the label for it: the icon and label sit left, PROMPT_PAD in from each side.
+	_jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_jump.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		if not _jump.has_theme_stylebox_override(state): continue
+		var style := _jump.get_theme_stylebox(state)
+		style.content_margin_left = PROMPT_PAD
+		style.content_margin_right = PROMPT_PAD
 	overlay_layer.add_child(_jump)
 	_ring = Control.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -715,17 +722,17 @@ func _draw_prompt() -> void:
 	if not is_instance_valid(_jump) or _hold.is_empty(): return
 	var view := _world.get_viewport()
 	var safe := SafeArea.rect(view)
-	var width := minf(clampf(safe.size.x * PROMPT_WIDTH_SHARE, PROMPT_WIDTH_LEAST, PROMPT_WIDTH_MOST), safe.size.x)
+	var font := _jump.get_theme_font("font")
+	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_FONT).x
+	var width := minf(PROMPT_PAD * 2.0 + PROMPT_ICON + float(Actions.ICON_GAP) + label, safe.size.x)
 	_jump.size = Vector2(width, PROMPT_HEIGHT)
 	_jump.pivot_offset = _jump.size * 0.5
 	_jump.position = safe.get_center() - view.get_visible_rect().position - _jump.size * 0.5
 	var pop := Motion.ease("back", clampf(_waited / PROMPT_IN, 0.0, 1.0))
 	var breath := 1.0 if reduced_motion else 1.0 + (FastForwardBadge.PULSE_SCALE - 1.0) * 0.5 * (1.0 - cos(TAU * _waited / FastForwardBadge.PULSE))
 	_jump.scale = Vector2.ONE * lerpf(0.4, 1.0, pop) * breath
-	var font := _jump.get_theme_font("font")
-	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_FONT).x
-	var group := PROMPT_ICON + float(Actions.ICON_GAP) + label
-	_ring.position = Vector2((_jump.size.x - group) * 0.5 + PROMPT_ICON * 0.5 - _ring.size.x * 0.5, (_jump.size.y - _ring.size.y) * 0.5)
+	# The ring is centred on the icon: PROMPT_PAD in from the left, at mid height.
+	_ring.position = Vector2(PROMPT_PAD + PROMPT_ICON * 0.5, PROMPT_HEIGHT * 0.5) - _ring.size * 0.5
 	_ring.queue_redraw()
 
 func _paint_ring() -> void:
