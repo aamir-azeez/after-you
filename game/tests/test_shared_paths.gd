@@ -545,6 +545,7 @@ const NO_CONTACT_SHADOW := {
 	"res://presentation/kit/pieces/pad.gd": "a board lies flat on the floor and sinks into it, and a goal's two pads stand on the goal's own disc, which casts its shadow",
 	"res://presentation/kit/pieces/raft.gd": "rides the water (the water's rings show it)",
 	"res://presentation/kit/pieces/rope_ladder.gd": "a stair is ground itself",
+	"res://presentation/kit/pieces/ladder.gd": "a ladder is ground itself, like the rope ladder: it lies along a stair",
 	"res://presentation/kit/pieces/taut_bridge.gd": "a crossing's deck is ground itself, slack or taut",
 }
 

@@ -550,8 +550,9 @@ func _lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float,
 	else: super._lay_deck(definition, deck, width, depth, across_x, low, high)
 
 func _build_stair(stair: Dictionary) -> void:
-	# A one way stair is a pull-up rope ladder (rules 20).
-	if stair.has("one_way") and new_pieces != null:
+	# A one way stair is a pull-up rope ladder (rules 20); a stair that needs
+	# both hands (nothing carried up it) is a fixed timber ladder.
+	if (stair.has("one_way") or bool(stair.get("hands", false))) and new_pieces != null:
 		new_pieces.build_ladder(stair)
 		return
 	var r := drawn_rect(stair)

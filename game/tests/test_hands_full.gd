@@ -13,6 +13,7 @@ extends SceneTree
 ##   ending card's "dropped" kind and its line names the item and the
 ##   crossing in the world's words, the sound map thuds, and the sign goes;
 ## - empty-handed the pip climbs onto the loft and no sign ever shows;
+## - a two-way both-hands stair is a fixed timber ladder (kit/pieces/rope_ladder.gd), never rolled up;
 ## - the line's words: each kind of crossing, the friend's and the memory's.
 const World = preload("res://presentation/journey_world.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -40,6 +41,8 @@ func _run() -> void:
 	_check(HandsSigns.feet({"id": "rope", "rect_cm": [0, 0, 64, 100], "axis": "z", "from_height_cm": 0, "to_height_cm": 80, "one_way": "up"}).size() == 1, "A one-way rope ladder has a sign at its foot only")
 	_check(world._bubbles.has(signs.signs[0].bubble), "The sign is one of the world's bubbles, placed and bobbed with them")
 	_check(world.hands_crossing("ladder") == "ladder", "The witness ladder is a ladder")
+	var timber: RefCounted = world.new_pieces._ladders.get("ladder", {}).get("piece")
+	_check(timber != null and timber.style == "timber" and world.terrain.find_child("Ladder", true, false) != null and world.new_pieces._ladders.ladder.fixed, "A two-way stair that needs both hands is drawn as a fixed timber ladder, not treads")
 	_carrying(level, world)
 	_empty_handed(level, world)
 	_words()

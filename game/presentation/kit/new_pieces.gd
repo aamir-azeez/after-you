@@ -14,6 +14,8 @@ extends RefCounted
 ##   - each one way stair as a pull-up rope ladder (kit/pieces/rope_ladder.gd,
 ##     "ladder" style), hung while a pip is at its foot or on it, rolled up at
 ##     its head otherwise, or as a wheel ride ("wheel"), turning while open;
+##   - each two way stair that needs both hands ("hands") as the shared ladder
+##     (kit/pieces/ladder.gd), always standing;
 ##   - water in a weight lift's pan while a lantern its lift reads burns (the
 ##     lantern pump fills the pan);
 ##   - each swing (core/physical/swings.gd) in its "swing" style
@@ -35,6 +37,7 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
+const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const Fog = preload("res://presentation/kit/fog.gd")
 const FogCover = preload("res://presentation/kit/fog_cover.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
@@ -109,19 +112,23 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).
 		Deck.rope_ends(deck.get_parent() as Node3D, deck.position, width, depth, across_x, low, high)
 
-## A one way stair's ladder, in place of the world's treads.
+## A one way stair's ladder, in place of the world's treads; a two way stair
+## that needs both hands is the shared ladder (kit/pieces/ladder.gd) instead.
 func build_ladder(stair: Dictionary) -> void:
 	var rect := _rect(_world.drawn_rect(stair))
 	var foot := float(stair.from_height_cm) / 100.0
 	var head := float(stair.to_height_cm) / 100.0
 	var rising := head >= foot
-	var piece: RefCounted = RopeLadder.build(_world._piece_style("ladder", str(stair.id)), rect, minf(foot, head), maxf(foot, head), str(stair.axis) == "x", rising, _world.terrain)
-	if stair.has("carry_cm"): piece.carry(Vector2(float(stair.carry_cm[0]), float(stair.carry_cm[1])).length())
+	var piece: RefCounted
+	if stair.has("one_way"):
+		piece = RopeLadder.build(_world._piece_style("ladder", str(stair.id)), rect, minf(foot, head), maxf(foot, head), str(stair.axis) == "x", rising, _world.terrain)
+		if stair.has("carry_cm"): piece.carry(Vector2(float(stair.carry_cm[0]), float(stair.carry_cm[1])).length())
+	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain)
 	var foot_at := rect.get_center()
 	var half := (rect.size.x if str(stair.axis) == "x" else rect.size.y) * 0.5 * (-1.0 if rising else 1.0)
 	if str(stair.axis) == "x": foot_at.x += half
 	else: foot_at.y += half
-	_ladders[str(stair.id)] = {"piece": piece, "rect": rect, "foot": foot_at, "low": minf(foot, head), "high": maxf(foot, head), "wheel": piece.style == "wheel"}
+	_ladders[str(stair.id)] = {"piece": piece, "rect": rect, "foot": foot_at, "low": minf(foot, head), "high": maxf(foot, head), "wheel": piece.style == "wheel", "fixed": piece.style == Ladder.STYLE}
 
 ## The platforms and the fog, once the stage's crossings and levers stand.
 func build(lantern_spots: Dictionary) -> void:
@@ -185,6 +192,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 	for fill: Dictionary in _fills: fill.node.visible = bool(state.get("levers", {}).get(fill.lever, false))
 	for id: String in _ladders:
 		var ladder: Dictionary = _ladders[id]
+		if ladder.fixed: continue
 		if ladder.wheel:
 			ladder.piece.set_turning(bool(routes.get(id, false)) and not immediate)
 			continue
