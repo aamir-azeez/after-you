@@ -15,6 +15,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## (Motion.arrival), then rests exactly on the stop.
 const STYLES := ["logs"]
 const Models = preload("res://presentation/kit/models.gd")
+const MooringPost = preload("res://presentation/kit/mooring_post.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const MODEL := "res://assets/models/raft.glb"
 const LOG := Color("8a6a4c")
@@ -84,8 +85,15 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	mast.position = corner
 	# The ring faces along the rope's line.
 	if Vector2(line.x, line.z).length() > 0.01: mast.rotation.y = atan2(line.x, line.z)
-	var reach := line.normalized() * 0.5
-	for post: Vector3 in [first - reach, last + reach]:
-		Parts.box(Vector3(0.07, 0.95, 0.07), Parts.TIMBER_DARK, post - Vector3(0, 0.6, 0) + Vector3(0, 0.3, 0), parent)
-	var rope := Parts.box(Vector3(0.02, 0.02, line.length() + 1.0), ROPE, (first + last) * 0.5, parent)
-	if line.length() > 0.01: rope.basis = Basis.looking_at(line.normalized(), Vector3.UP if absf(line.normalized().y) < 0.99 else Vector3.RIGHT)
+	var dir := line.normalized()
+	var reach := dir * 0.5
+	# A mooring post beyond each end, its rope wound on and leaving toward the other
+	# post, the line's rope running between the two tails at the ring's height.
+	var ends: Array[Vector3] = []
+	for index in 2:
+		var toward := dir if index == 0 else -dir
+		var foot: Vector3 = (first - reach if index == 0 else last + reach) - Vector3(0, 0.65, 0)
+		MooringPost.build(parent, foot, toward, Parts.TIMBER, Parts.TIMBER_DARK, ROPE)
+		ends.append(MooringPost.tie_point(foot, toward))
+	var rope := Parts.box(Vector3(0.02, 0.02, ends[0].distance_to(ends[1])), ROPE, (ends[0] + ends[1]) * 0.5, parent)
+	if line.length() > 0.01: rope.basis = Basis.looking_at(dir, Vector3.UP if absf(line.normalized().y) < 0.99 else Vector3.RIGHT)
