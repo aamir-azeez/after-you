@@ -14,7 +14,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       its wheel under the eaves; a flour sack hangs from it.
 ##
 ## The weight hangs ROPE_X out from the post at REST_Y, the crossing gone. Its
-## world drops it 0.7 m while the crossing is laid (cooperative_world's
+## world drops it drop() m while the crossing is laid (cooperative_world's
 ## _weights), then calls set_laid(), which runs the rope down to the weight
 ## and lights a lantern. Every part keeps a few millimetres off its
 ## neighbours' faces, and their widths are odd millimetres, so no face lands on
@@ -33,6 +33,10 @@ const STYLES := ["lantern_hook", "theme_hanger", "little_roof"]
 ## The weight's centre: out from the post and over its foot (m).
 const ROPE_X := 0.14
 const REST_Y := 0.45
+## How far (m) the weight drops while its crossing is laid, over open air.
+const DROP := 0.7
+## Over a floor it drops only until its underside is this far (m) above it.
+const FLOOR_CLEAR := 0.01
 const ROPE_WIDTH := 0.022
 ## A lantern's glow while its crossing is laid.
 const GLOW := 0.9
@@ -76,6 +80,25 @@ var _glass: MeshInstance3D
 ## Where the rope leaves the wheel (post space) and meets the weight (its space).
 var _rope_top := 1.0
 var _hang := 0.1
+## Whether the weight hangs over one of the floors at the post's foot.
+var _over_floor := false
+
+## How far (m) the weight drops while the crossing is laid: DROP over open air,
+## and over a floor only as far as lets its underside rest on it, never into it.
+func drop() -> float:
+	if not _over_floor: return DROP
+	var bottom := 0.0
+	for node: Node in weight.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null: continue
+		var placed := Transform3D.IDENTITY
+		var up: Node = mesh
+		while up != weight:
+			placed = (up as Node3D).transform * placed
+			up = up.get_parent()
+		var box: AABB = placed * mesh.mesh.get_aabb()
+		bottom = minf(bottom, box.position.y)
+	return clampf(REST_Y + bottom - FLOOR_CLEAR, 0.0, DROP)
 
 ## A pulley post in `pulley_style` on the spot `at` (parent space) under
 ## `parent`; an unknown style builds the first. `ground` holds the floors at
@@ -142,6 +165,7 @@ func _make(pulley_style: String, at: Vector3, parent: Node3D, ground: Array[Rect
 	weight.name = "Weight"
 	weight.position = Vector3(ROPE_X, REST_Y, 0)
 	root.add_child(weight)
+	_over_floor = ground.any(func(area: Rect2) -> bool: return area.has_point(Vector2(ROPE_X, 0.0)))
 	match pulley_style:
 		"theme_hanger": _make_hanger(ground)
 		"little_roof": _make_roof()

@@ -15,6 +15,7 @@ const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
+const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
 const STONE := Color("9a8d76")
 const STONE_DARK := Color("6d6656")
 const STONE_LIGHT := Color("bcae90")
@@ -32,10 +33,21 @@ const GOLD := OwnerMark.GOLD
 const NOTCH := [1130, -38, 1190, -16]
 const SHAFT := [1120, -48, 1200, -16]
 const FOLD_RATE := 2.4
+## A folded stair hangs this far (m) off the cliff face, its steps clear of the rock.
+const FOLD_OFF := 0.11
+## Cliff face dressing keeps this far (m) from a stair's steps.
+const STAIR_CLEAR := 0.05
 ## The held rope reads as a big wooden bucket the friend stands in: about the
 ## walkable well floor across, a low lip, an open front and a tall bail.
 const BUCKET_RADIUS := 0.40
 const BUCKET_LIP := 0.20
+## The top of the bucket's floor disc, and the gold ring's reach in from its edge.
+const BUCKET_FLOOR := 0.05
+const BUCKET_RING := 0.07
+## A throw ring stays this far (m) inside the bucket's staves.
+const THROW_GAP := 0.06
+## The icon in a bucket's throw ring is this many times the ring's size.
+const ICON_FILL := 1.5
 const BAIL_TOP := 1.30
 ## The empty bucket hangs this far above the floor, just under its pulley, and
 ## lowers only while someone stands in it (the rope pad is held). The pad, the
@@ -224,6 +236,16 @@ func _build_rock(island: Dictionary, top_hole: Array, body_hole: Array, top_colo
 			w.box(Vector3(width, 0.025, 0.012), STONE_DARK, Vector3(float(piece[0] + piece[2]) / 200.0, course, front + 0.004), raised)
 	w._surface_built(island, raised)
 
+## The z (m) of the front of the rock's drawn pieces of floor `id` at x (m): the
+## face a prop standing at x meets.
+func _rock_front(id: String, x: float) -> float:
+	var front := -INF
+	for island: Dictionary in w.chapter_definition.get("islands", []):
+		if str(island.id) != id: continue
+		for piece: Array in w.drawn_pieces(island):
+			if float(piece[0]) / 100.0 <= x and x <= float(piece[2]) / 100.0: front = maxf(front, float(piece[3]) / 100.0)
+	return front if is_finite(front) else _face_z(id)
+
 ## The z (m) of the rock's drawn front face for floor `id`, read from the same
 ## drawn rectangle `_build_rock` builds, so dressing never guesses where it is.
 func _face_z(id: String) -> float:
@@ -255,7 +277,9 @@ func _build_well() -> void:
 	# Low front rim and side kerbs; the east kerb leaves the ladder's gap open.
 	w.box(Vector3(right - left + 0.12, 0.22, 0.10), STONE_LIGHT, Vector3((left + right) * 0.5, 0.11, front + 0.05), well)
 	# The west kerb stops a centimetre short of the shaft, off the cliff's side there.
-	w.box(Vector3(0.09, 0.30, 0.64), STONE_LIGHT, Vector3(left - 0.055, 0.15, 0.16), well)
+	# It starts at the rock's drawn front there, not inside the rock.
+	var rock := _rock_front("cliff", left - 0.055)
+	w.box(Vector3(0.09, 0.30, front - rock), STONE_LIGHT, Vector3(left - 0.055, 0.15, (front + rock) * 0.5), well)
 	w.box(Vector3(0.10, 0.30, 0.08), STONE_LIGHT, Vector3(right + 0.05, 0.15, -0.12), well)
 	w.box(Vector3(0.10, 0.30, 0.08), STONE_LIGHT, Vector3(right + 0.05, 0.15, 0.44), well)
 	# A dark pool edge at the back makes the pit read as a well, not a ledge.
@@ -307,8 +331,8 @@ func build_bucket(pad: Dictionary) -> void:
 	_bucket_rest = at
 	_bucket_pad = str(pad.id)
 	_bucket_surface = str(pad.surface_id)
-	w.cylinder(BUCKET_RADIUS, 0.05, TIMBER.darkened(0.15), Vector3(0, 0.025, 0), bucket)
-	var outline: MeshInstance3D = w.ring(BUCKET_RADIUS - 0.07, GOLD, Vector3(0, 0.06, 0), bucket)
+	w.cylinder(BUCKET_RADIUS, BUCKET_FLOOR, TIMBER.darkened(0.15), Vector3(0, BUCKET_FLOOR * 0.5, 0), bucket)
+	var outline: MeshInstance3D = w.ring(BUCKET_RADIUS - BUCKET_RING, GOLD, Vector3(0, 0.06, 0), bucket)
 	w._physical_pads[pad.id] = outline
 	# Open controls: a bucket either pip may hold carries no owner's mark.
 	if pad.has("owner_slot"): w.owner_marks.mark(str(pad.owner_slot), &"bucket", str(pad.id), Vector3.ZERO, bucket)
@@ -329,6 +353,23 @@ func build_bucket(pad: Dictionary) -> void:
 		var point := Vector3(-cos(PI * t) * BUCKET_RADIUS, BUCKET_LIP + sin(PI * t) * (BAIL_TOP - BUCKET_LIP), 0)
 		w._bar_between(previous, point, 0.022, STONE_DARK.lightened(0.2), bucket)
 		previous = point
+
+## The throw mark of a throw whose mark lies in the rope pad, on the bucket's
+## floor (it rides the bucket up and down): the ring is as big as the bucket's
+## floor holds round the mark, pointing at `toward`. False with no bucket.
+func throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> bool:
+	if not is_instance_valid(_bucket): return false
+	var local := at - _bucket_rest
+	var fits := BUCKET_RADIUS - THROW_GAP - Vector2(local.x, local.z).length()
+	var ring := clampf(fits, 0.08, radius)
+	ThrowMark.mark(ring, Vector3(local.x, BUCKET_FLOOR, local.z), toward - _bucket_rest, _bucket, id)
+	# On so small a ring the icon's strokes would vanish: it fills the ring.
+	var icon := _bucket.find_child(ThrowMark.ICON + "_" + id, false, false) as Node3D
+	if icon == null: return true
+	icon.scale = Vector3.ONE * ring * ICON_FILL
+	# The bucket's own batch would take the icon in and lose it; it stays a mesh of its own.
+	icon.set_meta("rides_bucket", true)
+	return true
 
 ## Where the world draws a spirit standing that the chapter does not list:
 ## a rider stands in the bucket, on its floor plate. The dressing lint sweeps
@@ -384,6 +425,46 @@ func _build_winch_house() -> void:
 	w.mesh_node(roof, TIMBER, at + Vector3(0, 1.07, 0), house)
 	var wheel: MeshInstance3D = w.ring(0.36, TIMBER, at + Vector3(-0.26, 0.62, 0.30), house)
 	wheel.rotation.z = PI / 2.0
+
+## The x ranges (m) the folding stairs hang over, a little wider than their steps.
+func _stair_spans() -> Array:
+	var spans: Array = []
+	for stair: Dictionary in w.chapter_definition.get("stairs", []):
+		if stair.axis == "x": continue
+		var r: Array = w.drawn_rect(stair)
+		spans.append([float(r[0]) / 100.0 - STAIR_CLEAR, float(r[2]) / 100.0 + STAIR_CLEAR])
+	return spans
+
+## `from` to `to` (m) less every stair span: [[from, to], ...].
+func _less_stairs(from: float, to: float) -> Array:
+	var left: Array = [[from, to]]
+	for span: Array in _stair_spans():
+		var next: Array = []
+		for part: Array in left:
+			if span[1] <= part[0] or span[0] >= part[1]: next.append(part)
+			else:
+				if span[0] > part[0]: next.append([part[0], span[0]])
+				if span[1] < part[1]: next.append([span[1], part[1]])
+		left = next
+	return left
+
+## Whether x (m) with `margin` either side lies over a folding stair.
+func _on_stair(x: float, margin: float) -> bool:
+	return _stair_spans().any(func(span: Array) -> bool: return x + margin > float(span[0]) and x - margin < float(span[1]))
+
+## Whether (x, z) (m) lies within `reach` of a pulley post.
+func _near_pulley(x: float, z: float, reach: float) -> bool:
+	var posts: Variant = w.get("_pulleys")
+	if not posts is Dictionary: return false
+	return posts.values().any(func(piece: RefCounted) -> bool: return Vector2(piece.root.position.x, piece.root.position.z).distance_to(Vector2(x, z)) < reach)
+
+## Whether a cliff-top prop `margin` wide at (x, z) (m) lies on a standing stone.
+func _on_stone(x: float, z: float, margin: float) -> bool:
+	for obstacle: Dictionary in w.chapter_definition.get("obstacles", []):
+		if str(obstacle.surface_id) != "cliff": continue
+		var r: Array = obstacle.rect_cm
+		if x > float(r[0]) / 100.0 - margin and x < float(r[2]) / 100.0 + margin and z > float(r[1]) / 100.0 - margin and z < float(r[3]) / 100.0 + margin: return true
+	return false
 
 ## Draws a cliff stone, a garden bed or a tower rope drum; false for any other.
 func build_obstacle(obstacle: Dictionary) -> bool:
@@ -462,8 +543,9 @@ func build_stair(stair: Dictionary) -> void:
 	for side: int in [-1, 1]:
 		w._bar_between(Vector3(side * (width * 0.5 + 0.02), 0.02, 0), Vector3(side * (width * 0.5 + 0.02), -top_y + 0.02, run), 0.04, TIMBER, pivot)
 	# Folded, it leans just off the face rather than through it.
-	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07}
+	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07, "z": top_z}
 	pivot.rotation.x = _folds[stair.id].fold
+	pivot.position.z = top_z + FOLD_OFF
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
 
 ## The well ladder is the shared ladder (kit/pieces/ladder.gd) that the winch
@@ -560,6 +642,8 @@ func _set_fold(id: String, amount: float) -> void:
 	if _bucket_down and id in _bucket_routes: shown = minf(amount, clampf(_bucket_shown / ROUTE_LEAD, 0.0, 1.0))
 	var eased := shown * shown * (3.0 - 2.0 * shown)
 	(fold.pivot as Node3D).rotation.x = lerpf(float(fold.fold), 0.0, eased)
+	# Closed, the stair hangs this far off the face; opening, its hinge settles on the edge.
+	(fold.pivot as Node3D).position.z = lerpf(float(fold.z) + FOLD_OFF, float(fold.z), eased)
 
 func _set_ladder(amount: float) -> void:
 	_ladder_shown = amount
@@ -587,12 +671,13 @@ func _dress() -> void:
 	var face := _face_z("cliff")
 	# Sandstone coping and weathered blocks along the cliff face.
 	# The coping sits just under the cliff top and short of its ends.
-	for span: Array in [[west, 11.29], [11.90, 12.31]]:
-		w.box(Vector3(span[1] - span[0], 0.07, 0.10), SAND_TRIM, Vector3((span[0] + span[1]) * 0.5, cliff - 0.041, _on_face(face, 0.10)), props)
+	for run: Array in [[west, 11.29], [11.90, 12.31]]:
+		for span: Array in _less_stairs(run[0], run[1]):
+			w.box(Vector3(span[1] - span[0], 0.07, 0.10), SAND_TRIM, Vector3((span[0] + span[1]) * 0.5, cliff - 0.041, _on_face(face, 0.10)), props)
 	for index in range(26):
 		var x := -12.4 + float(index) * 0.93 + 0.2 * sin(index * 2.3)
 		if x > 11.0 and x < 12.2: continue
-		if x - 0.21 < west or not _clear_of_cranes(x): continue
+		if x - 0.21 < west or not _clear_of_cranes(x) or _on_stair(x, 0.26): continue
 		var y := cliff - 0.55 - 0.32 * float(index % 4)
 		w.box(Vector3(0.34 + 0.08 * float(index % 3), 0.18, 0.03), STONE.lightened(0.06 + 0.04 * float(index % 2)), Vector3(x, y, _on_face(face, 0.03)), props)
 	await w._build_step()
@@ -618,23 +703,23 @@ func _dress() -> void:
 	w.box(Vector3(float(bank_cm) / 100.0, 0.30, 0.42), STONE, Vector3(bank_x, cliff + 0.15, -2.29), props)
 	w.box(Vector3(float(bank_cm - 2) / 100.0, 0.05, 0.40), MOSS, Vector3(bank_x, cliff + 0.32, -2.29), props)
 	for x: float in [-10.6, -6.4, -2.2, 2.0, 5.6, 9.2]:
-		if x - 0.5 < west: continue
+		if x - 0.5 < west or _on_stone(x, -2.36, 0.5): continue
 		_kit_prop({"kind": "tree", "size": 0.9 + 0.12 * absf(sin(x))}, Vector3(x, cliff + 0.32, -2.36), props)
 	await w._build_step()
 	for index in range(24):
 		var x := -12.4 + float(index) * 1.05
-		if x - 0.3 < west: continue
+		if x - 0.3 < west or _on_stone(x, -2.18, 0.4): continue
 		_kit_prop({"kind": "bush", "size": 0.6, "flowers": index % 4 == 1}, Vector3(x, cliff + 0.32, -2.18), props)
-	if -4.2 - 0.5 >= west: _kit_prop({"kind": "bench"}, Vector3(-4.2, cliff + 0.32, -2.30), props)
+	if -4.2 - 0.5 >= west and not _on_stone(-4.2, -2.30, 0.6): _kit_prop({"kind": "bench"}, Vector3(-4.2, cliff + 0.32, -2.30), props)
 	for at: Vector3 in [Vector3(-8.2, cliff + 0.32, -2.20), Vector3(0.2, cliff + 0.32, -2.20), Vector3(11.0, cliff + 0.32, -2.20)]:
-		if at.x - 0.3 < west: continue
+		if at.x - 0.3 < west or _on_stone(at.x, at.z, 0.3): continue
 		_lantern(at, 0.85, true, props)
 	await w._build_step()
 	# Low cover on the cliff top: flat, so nothing looks like a new obstacle.
 	for index in range(22):
 		var x := -12.2 + float(index) * 1.1
 		if x > 10.9 and x < 12.4: continue
-		if x - 0.3 < west: continue
+		if x - 0.3 < west or _on_stone(x, -1.98, 0.25): continue
 		_kit_prop({"kind": "tuft"}, Vector3(x, cliff, -1.98 + 0.06 * float(index % 2)), props)
 	await w._build_step()
 	# Garden: a low picket fence just past the front edge, with lanterns.
@@ -657,6 +742,7 @@ func _dress() -> void:
 	for index in range(40):
 		var x := -12.6 + float(index) * 0.58
 		if not _over_garden(x, 0.15): continue
+		if _near_pulley(x, 2.84, 0.32): continue
 		_kit_prop({"kind": "tuft"}, Vector3(x, 0.0, 2.84), props)
 		if index % 3 == 0 and _over_garden(x + 0.2, 0.05): _flower_dot(Vector3(x + 0.2, 0.08, 2.82), props)
 		# A grass fringe softens the back edge above the gap.
@@ -675,7 +761,8 @@ func _dress() -> void:
 	for x: float in [16.5, 20.6, 24.8]:
 		if x + 0.3 > east: continue
 		_lantern(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.0, props)
-	for x: float in [17.2, 18.1, 25.9]:
+	# Between two merlons (they stand every 0.48 m from 15.9), not on one.
+	for x: float in [17.58, 18.06, 25.74]:
 		if x + 0.3 > east: continue
 		_kit_prop({"kind": "pot"}, Vector3(x, tower + 0.34, -2.12), props)
 	await w._build_step()

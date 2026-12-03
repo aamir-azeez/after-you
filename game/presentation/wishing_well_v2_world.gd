@@ -65,6 +65,12 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 func spirit_supports() -> Array:
 	return well.spirit_supports()
 
+## The handle's throw mark lies in the rope pad, which this world draws as the
+## bucket: its ring and icon ride on the bucket's floor, where the pip stands
+## to throw, instead of lying under it on the well floor.
+func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> void:
+	if not well.throw_mark(at, toward, radius, id): super._draw_throw_mark(at, toward, radius, id)
+
 func _build_obstacle(obstacle: Dictionary) -> void:
 	if not well.build_obstacle(obstacle): super._build_obstacle(obstacle)
 
