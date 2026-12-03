@@ -201,6 +201,12 @@ func _gate(leg: Dictionary, entry: Dictionary) -> void:
 			gate.basis = Basis(Vector3.UP, atan2(-side.z, side.x))
 			root.add_child(gate)
 			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate), "gate_shown": 0.0, "gate_target": 0.0})
+			var proto := FileAccess.open("res://cascade_style.txt", FileAccess.READ)
+			if proto != null and proto.get_as_text().strip_edges() == "dam":
+				# prototype: the gate stands in a stone dam wall that runs out to both banks' worth of stone
+				for sx: float in [-1.0, 1.0]:
+					Parts.box(Vector3(2.2, 0.7, 0.3), Color("b9ad98"), Vector3(sx * (GATE_WIDTH * 0.5 + 1.1), 0.1, 0), gate)
+					Parts.box(Vector3(2.24, 0.06, 0.36), Color("8d8168"), Vector3(sx * (GATE_WIDTH * 0.5 + 1.1), 0.48, 0), gate)
 			_pose_gate(entry)
 			return
 		reach += 0.1
