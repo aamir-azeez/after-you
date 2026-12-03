@@ -1,5 +1,5 @@
 {
-	"digest": "24619a7022b9c25e9bbfd9cd5036f9bfb57305b8a949c471cdd87cb32e15dab2",
+	"digest": "7d6a71759127477133096edbbd654a6de5276cffa5ab78588c2f1010a045dcd6",
 	"links": [
 		{
 			"control": "stream",
@@ -83,6 +83,26 @@
 					"v": "AAAAIIXLWkAAAADgehT+PwAAAAAAAAAAAAAAAAAA8L8AAAAghctaQAAAAADXo/o/MzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
 				}
 			]
+		},
+		{
+			"control": "look-crank",
+			"gate": "current:stream-basket",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "rF7WQpqZF0GarfC/9ijWQpqZF0E+CqfA",
+			"row": ">",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "big-crank",
+			"gate": "rope-span",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "wRftQpqZF0GQDEpAwvXsQpqZF0EghUtA",
+			"row": "ledge-4>big",
+			"under": "00",
+			"walls": []
 		},
 		{
 			"control": "gate-step",
