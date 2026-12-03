@@ -14,7 +14,7 @@ func show_stage(stage: Dictionary) -> void:
 func _has_completion_garden(_stage_id: String) -> bool: return true
 
 func _completion_garden_position(_goal: Dictionary) -> Vector3:
-	return Vector3(7.10,0,2.50)
+	return Vector3(8.60,0,2.45)
 
 func _completion_garden_scale_vector() -> Vector3:
 	# A wide shallow bed leaves the source's entire accepted waiting region

@@ -218,8 +218,8 @@ func show_stage(stage: Dictionary) -> void:
 	if _has_completion_garden(stage_id):
 		garden = Node3D.new()
 		garden.name = "HomeGarden"
-		garden.position = _completion_garden_position(goal)
 		garden.scale = _completion_garden_scale_vector()
+		garden.position = _garden_on_floor(_completion_garden_position(goal), garden.scale, goal)
 		garden.set_meta("celebration_clear_point", Vector2(_at(goal).x, _at(goal).z))
 		terrain.add_child(garden)
 		# A warm planted bed in dressed chapters; the plain look keeps its slate disc.
@@ -371,6 +371,26 @@ func _completion_garden_scale() -> float:
 
 func _completion_garden_scale_vector() -> Vector3:
 	return Vector3.ONE * _completion_garden_scale()
+
+## The completion garden's bed is a disc 1.45 m out at scale 1, so its centre
+## stays that far (times its scale) inside the floor under its goal. A spot
+## that would hang past the floor's edge is pulled in to it, for any level.
+func _garden_on_floor(at: Vector3, scale: Vector3, goal: Dictionary) -> Vector3:
+	var goal_at := _at(goal)
+	for island: Dictionary in current_level.get("islands", []):
+		var r: Array = drawn_rect(island)
+		var low_x := float(r[0]) / 100.0
+		var low_z := float(r[1]) / 100.0
+		var high_x := float(r[2]) / 100.0
+		var high_z := float(r[3]) / 100.0
+		if goal_at.x < low_x or goal_at.x > high_x or goal_at.z < low_z or goal_at.z > high_z: continue
+		var half_x := 1.45 * scale.x
+		var half_z := 1.45 * scale.z
+		return Vector3(_fit_between(at.x, low_x + half_x, high_x - half_x), at.y, _fit_between(at.z, low_z + half_z, high_z - half_z))
+	return at
+
+func _fit_between(value: float, low: float, high: float) -> float:
+	return (low + high) * 0.5 if low > high else clampf(value, low, high)
 
 func _has_completion_garden(stage_id: String) -> bool:
 	return stage_id in ["down-and-around", "bring-it-home"]
