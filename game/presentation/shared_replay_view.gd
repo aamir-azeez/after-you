@@ -159,6 +159,7 @@ func _ready() -> void:
 	add_child(controls)
 	controls.pause_requested.connect(_pause)
 	controls.finish_requested.connect(_pause)
+	controls.skip_wait_requested.connect(_skip_replay)
 	if sequence.is_empty(): sequence = [entry]
 	if not _current() or sequence.size() > RoomStages.MAX_STAGES:
 		_show_error(_unverified_text())
@@ -318,6 +319,7 @@ func _start_part() -> void:
 	_refusals.begin(str(entry.room.chapter_key), definition, sim.snapshot(), memory)
 	sim.catch_assistance = bool(watched.get("catch_assistance", true))
 	memory_wait.begin("b", OpenTurnStore.replay_ticks(memory, turns.slice(0, index - 1)), OpenTurnStore.carried(memory))
+	memory_wait.begin_replay(_frames.slice(0, _end))
 	# Both turns' reactions made during the run, at their ticks (a chapter's recordings name their spirit).
 	run_player.begin()
 	var tracks := RunReactionStore.new()
@@ -359,17 +361,48 @@ func _resume() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not running or backgrounded or not _current(): return
+	# Skip to end and Hold to fast-forward go a step every physics tick; plain play keeps its 30 a second.
+	if memory_wait.skipping or controls.fast_forward_held():
+		_tick_time = 0.0
+		_step()
+		return
 	_tick_time += delta
 	while _tick_time >= 1.0 / 30.0 and running:
 		_tick_time -= 1.0 / 30.0
 		if cursor >= _end: _finished(); break
-		var input: Dictionary = _frames[cursor]
-		var snapshot: Dictionary = _refusals.annotate(sim.step(input), input)
-		cursor += 1
-		memory_wait.step(snapshot, _cues(snapshot), false)
-		run_player.step(int(snapshot.get("tick", cursor)))
-		_update_hud(snapshot)
-		if cursor >= _end: _finished()
+		_step()
+
+## One step of the replay: Skip to end, Hold to fast-forward or one ordinary tick,
+## through the same stepper as a wait and the chapter screen's replay
+## (MemoryWait.playback_tick). A skip steps the recorded inputs silently.
+func _step() -> void:
+	var skipped := memory_wait.skipping
+	var sounds := func(state: Dictionary) -> Dictionary: return _cues(_refusals.annotate(state, memory_wait.playback_input()))
+	var reached: Dictionary = memory_wait.playback_tick(sim, sounds, _advance, controls.fast_forward_held(), _replaying_now, false)
+	if not reached.is_empty(): _update_hud(reached)
+	# A skip can end the turn's run inside its silent ticks.
+	if running and mode == "replay" and cursor < _end and skipped and bool(sim.get("finished")): cursor = _end
+	if running and mode == "replay" and cursor >= _end: _finished()
+
+## One tick by its recorded input, the cursor where a skip left the simulation.
+func _advance(_input: Dictionary) -> void:
+	cursor = int(sim.get("tick"))
+	if cursor >= _end: return
+	var input: Dictionary = _frames[cursor]
+	var snapshot: Dictionary = _refusals.annotate(sim.step(input), input)
+	cursor += 1
+	memory_wait.step(snapshot, _cues(snapshot), false)
+	run_player.step(int(snapshot.get("tick", cursor)))
+	_update_hud(snapshot)
+
+func _replaying_now() -> bool:
+	return running and mode == "replay" and not backgrounded
+
+## Skip to end (the controls' button): the rest of the replay goes by.
+func _skip_replay() -> void:
+	if not _replaying_now() or not memory_wait.replaying(): return
+	memory_wait.skipping = true
+	_update_hud()
 
 ## The watched turn's cues, as its chapter screen plays them; never haptics.
 ## `snapshot` is the tick's, already marked with its pushes into barriers.
@@ -381,9 +414,10 @@ func _update_hud(snapshot: Dictionary = {}) -> void:
 	state.context_action = {"label": "Replay", "enabled": false}
 	state.message = _words.message
 	# The stick's spot shows the replay being watched, filling toward its end.
-	if mode == "replay": controls.show_watching(float(cursor) / maxf(1.0, _end))
-	else: controls.hide_watching()
-	controls.update_state(_words.hud + _display_title, float(_end - cursor) / 30.0, state, false)
+	# Fast-forward and Skip to end beside the wait row; the stick's spot shows the replay filling toward its end.
+	if mode == "replay": controls.show_playback(PlayerCopy.REPLAY_WATCHING, memory_wait.replay_ratio(), memory_wait.skipping)
+	else: controls.hide_memory_wait()
+	controls.update_state(_words.hud + _display_title, float(_end - cursor) / 30.0, state, mode == "replay")
 	controls.action_button.hide()
 	controls.finish_button.hide()
 
@@ -401,6 +435,12 @@ func _pause() -> void:
 	if not _board_run(): controls.card_report(_open_safety)
 	card.add_child(controls.button_for("back", _leave))
 
+## The next part of the replay goes on skipping when Skip to end is under way.
+func _start_part_skipping() -> void:
+	var skipping := memory_wait.skipping
+	_start_part()
+	memory_wait.skipping = skipping
+
 func _finished() -> void:
 	running = false
 	if sim.snapshot().get("complete", false):
@@ -413,12 +453,12 @@ func _show_finished() -> void:
 	# Open turns: the stage's next stretch first, then the next stage.
 	if _stretch + 1 < _stretches(OpenTurns.pair_turns(entry.pair)).size():
 		_stretch += 1
-		_start_part()
+		_start_part_skipping()
 		return
 	if _part_index + 1 < sequence.size():
 		_part_index += 1
 		_stretch = 0
-		_start_part()
+		_start_part_skipping()
 		return
 	running = false
 	mode = "complete"

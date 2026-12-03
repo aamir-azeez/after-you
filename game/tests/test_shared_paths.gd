@@ -139,6 +139,13 @@ extends SceneTree
 ##     RAW_PAIR_ALLOWED says why. tests/open_turns_surfaces.gd (test_open_turns_replays_<n>
 ##     and test_open_turns_rooms_<n>), which must stay in CI, opens every surface on every
 ##     open level.
+## (ac) playback controls: every screen that plays a recorded turn (the Preview of a turn, a
+##     saved replay, a friend's turn before the hand-off, a shared replay) gives it the doze
+##     wait's Fast-forward and Skip to end: it starts the stepper with MemoryWait begin_replay or
+##     begin_playback, steps through memory_wait.gd playback_tick (Skip, Hold to fast-forward or
+##     one tick, one path), shows the wait row with the controls' show_playback and takes the
+##     Skip button's skip_wait_requested. Each such screen is in PLAYBACK_SURFACES.
+##     test_preview_skip.gd, which must stay in CI, plays a turn every way and compares them.
 ##
 ## Every allow-list entry says why. An entry that no longer matches anything
 ## fails, so the lists shrink as code moves. KNOWN_FAILURES holds the checks
@@ -497,7 +504,15 @@ const RAW_PAIR_ALLOWED := {
 const HopPathScript = preload("res://core/physical/hop_path.gd")
 const CarriedItemsScript = preload("res://core/physical/carried_items.gd")
 const HandsSignsScript = preload("res://presentation/kit/hands_signs.gd")
-const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row"]
+const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip"]
+## (ac) The screens that play a recorded turn, each with the controls' Fast-forward and Skip to end.
+const PLAYBACK_SURFACES := ["res://relay_preview.gd", "res://presentation/shared_replay_view.gd"]
+const PLAYBACK_STARTS := "\\.(?:begin_replay|begin_playback)\\("
+const PLAYBACK_PARTS := {
+	"MemoryWait playback_tick (Skip, Hold to fast-forward or one tick)": "\\.playback_tick\\(",
+	"the controls' show_playback (the wait row, Fast-forward and Skip)": "\\.show_playback\\(",
+	"the Skip button's skip_wait_requested": "\\.skip_wait_requested\\.connect\\(",
+}
 ## (w) The one reader of the ready line, and the one builder of the goal beacon.
 const READY_LINE := "MAIN_1AAC5BE95E22"
 const READY_LINE_READER := "res://relay_preview.gd"
@@ -576,6 +591,7 @@ func _initialize() -> void:
 	_fades()
 	_thrown()
 	_stage_turns()
+	_playback_controls()
 	_suites()
 	for id: String in KNOWN_FAILURES:
 		_check(_known_seen.has(id), "KNOWN_FAILURES names '%s', which no check reached: delete it" % id)
@@ -1384,6 +1400,23 @@ func _hops() -> void:
 		for stage: Dictionary in level.stages:
 			for id: Variant in stage.get("sinking", []): _check(flagged.has(str(id)), "%s: sinking stone %s is not a hop row (mark the bridge \"hop\")" % [entry[1], id])
 		_check(not rows.is_empty(), "%s lists its hop crossings in its data" % entry[1])
+
+# (ac) Playback controls ----------------------------------------------------------
+
+func _playback_controls() -> void:
+	var seen := {}
+	for path: String in _sources:
+		if path == "res://presentation/memory_wait.gd": continue
+		var source: String = _sources[path]
+		if _found(PLAYBACK_STARTS, source) == 0: continue
+		seen[path] = true
+		_check(path in PLAYBACK_SURFACES, "%s plays a recorded turn (MemoryWait begin_replay or begin_playback): add it to PLAYBACK_SURFACES and give it the Fast-forward and Skip to end controls" % path)
+	for path: String in PLAYBACK_SURFACES:
+		_check(seen.has(path), "PLAYBACK_SURFACES names %s, which plays no recorded turn through MemoryWait now: delete it" % path)
+		var source: String = _sources.get(path, "")
+		for part: String in PLAYBACK_PARTS:
+			_check(_found(PLAYBACK_PARTS[part], source) > 0, "%s plays a recorded turn without %s" % [path, part])
+	_check(_found(PLAYBACK_STARTS, "memory_wait.begin_replay(frames)") == 1 and _found(PLAYBACK_PARTS.values()[0], "memory_wait.playback_tick(sim)") == 1, "The playback scans find what they should")
 
 # (ab) A finished stage's turns ------------------------------------------------
 
