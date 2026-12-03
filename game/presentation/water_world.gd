@@ -66,7 +66,7 @@ var _spinning: Array[Node3D] = []
 ## a pour, a curtain): this world's own copy of the look, gathered once a
 ## stage, whose clock is the world's, so it runs with the world, holds still
 ## with Reduce motion and never moves another world's water.
-var _flow_look: ShaderMaterial
+var _flow_looks: Dictionary = {}
 var _flows_gathered := false
 ## The water world's own clock (seconds), for every bob.
 var _clock := 0.0
@@ -449,16 +449,18 @@ func _advance_water(delta: float) -> void:
 		for part: Node3D in _spinning:
 			if is_instance_valid(part): part.rotation.z = time * float(part.get_meta("spin"))
 		if not _flows_gathered: _gather_flows()
-		if _flow_look != null: _flow_look.set_shader_parameter(&"clock", time)
+		for look: ShaderMaterial in _flow_looks.values(): look.set_shader_parameter(&"clock", time)
 
-## Moves this stage's running water onto the world's own copy of the falls' look.
+## Moves this stage's running water onto the world's own copies of the falls'
+## look (the wide one and the narrow stream's).
 func _gather_flows() -> void:
 	_flows_gathered = true
-	var shared: ShaderMaterial = Props._falls_material()
+	var shared: Array = [Props._falls_material(), Props._stream_material()]
 	for node: Node in terrain.find_children("*", "MeshInstance3D", true, false):
-		if (node as MeshInstance3D).material_override != shared: continue
-		if _flow_look == null: _flow_look = shared.duplicate()
-		(node as MeshInstance3D).material_override = _flow_look
+		var used: Material = (node as MeshInstance3D).material_override
+		if used not in shared: continue
+		if not _flow_looks.has(used): _flow_looks[used] = used.duplicate()
+		(node as MeshInstance3D).material_override = _flow_looks[used]
 
 func _dressed_prop(prop: Node3D) -> void:
 	super._dressed_prop(prop)

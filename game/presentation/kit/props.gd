@@ -724,6 +724,7 @@ const FALLS_FRONT := 1.0
 const FALLS_SHARES := [1.15, 1.0, 0.9, 0.85, 0.8]
 
 static var _falls_look: ShaderMaterial
+static var _stream_look: ShaderMaterial
 
 ## A waterfall's tiers at size 1, lowest first: {y, z (its lip's front), k
 ## (the model's scale), h (its drop)}. "height" (cm) is the whole drop and
@@ -988,9 +989,21 @@ static func _falls_material() -> ShaderMaterial:
 	SessionRelease.on_exit(Callable(load("res://presentation/kit/props.gd"), "release_falls"))
 	return _falls_look
 
+## The same water for a narrow stream (kit/gorge.gd's trickles): sides that stay
+## put, so it keeps its width instead of pinching to a thread.
+static func _stream_material() -> ShaderMaterial:
+	if _stream_look != null: return _stream_look
+	_stream_look = ShaderMaterial.new()
+	_stream_look.shader = FALLS_WATER
+	_stream_look.set_shader_parameter("edge_reach", 0.14)
+	_stream_look.set_shader_parameter("edge_wave", 0.25)
+	SessionRelease.on_exit(Callable(load("res://presentation/kit/props.gd"), "release_falls"))
+	return _stream_look
+
 ## Lets go of the falls' look (SessionRelease, at shutdown).
 static func release_falls() -> void:
 	_falls_look = null
+	_stream_look = null
 
 ## A mill wheel's radius (m at size 1).
 const MILL_WHEEL_RADIUS := 0.62
