@@ -15,6 +15,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       by that piece (the lift, kit/pieces/lift.gd, turns the stand to face
 ##       its tower, runs the rope from rope_point() and spins the drum with the
 ##       ride), so no pipe link is needed. Held, the pad dips like a board's.
+##   "gate_board": the board with a little sluice gate at its north edge (a
+##       board that opens the water gate): the blue plank slides up between
+##       its two posts while held, and drops shut when it is let go.
 ##   "pan": a weight lift's pan (rules 20's weight_lift block): a wide brass
 ##       dish on a timber cradle, nothing over it (a pip stands in it). Held
 ##       (something heavy in it), it sinks down its cradle.
@@ -80,6 +83,8 @@ var _held := false
 var _driven := false
 ## How many turns a driven crank makes while its bridge pulls taut.
 const CRANK_TURNS := 1.5
+## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
+const GATE_LIFT := 0.24
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
@@ -149,7 +154,8 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if _arriving(): _dip(0.0)
 	_stop_arrival()
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on else 0.0
-	if _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
+	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
+	elif _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
 	_dip_rest = _dish.position.y
 	if pressed and not immediate: _arrive(-DIP)
 

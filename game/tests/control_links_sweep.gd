@@ -140,6 +140,7 @@ func _run() -> void:
 			_bake(kit, key, str(stage.id), where)
 			_coverage(world, kit, view, where)
 			_clearance(world, kit, where)
+			_raft(kit, where)
 			_beads(kit, where)
 			for gap: Dictionary in kit.skipped():
 				print("LINKS skipped %s: %s to %s (%s) %s" % [where, gap.control, gap.gate, gap.reason, gap.get("detail", "")])
@@ -295,6 +296,25 @@ static func _in_join(link: Dictionary, p: Vector3) -> bool:
 	if anchor != Vector3.INF and Vector2(p.x, p.z).distance_to(Vector2(anchor.x, anchor.z)) <= float(link.get("foot", 0.0)) + grow: return true
 	var target: Dictionary = link.get("target", {})
 	return not target.is_empty() and ControlLinks.in_target(target, Vector2(p.x, p.z), grow)
+
+## No pipe point lies in a raft's swept footprint: where the current's raft rests
+## at its moorings and glides between them (a moving mesh, so _clearance does not
+## see it). Sampled every STEP along each pipe, the pipe's radius grown by CLEAR_SHARE.
+func _raft(kit: RefCounted, where: String) -> void:
+	var swept: Array[Rect2] = kit.raft_swept()
+	if swept.is_empty(): return
+	var worst := ""
+	for link: Dictionary in kit.links():
+		var grow := float(link.radius) * CLEAR_SHARE
+		var pts: PackedVector3Array = link.pts
+		for index in range(1, pts.size()):
+			var count := maxi(1, int(ceilf(pts[index - 1].distance_to(pts[index]) / STEP)))
+			for s in range(count + 1):
+				var p := pts[index - 1].lerp(pts[index], float(s) / float(count))
+				for rect: Rect2 in swept:
+					if rect.grow(grow).has_point(Vector2(p.x, p.z)) and worst.is_empty():
+						worst = "pipe %s to %s at %s" % [link.control, link.gate, p]
+	_check(worst.is_empty(), "%s: no pipe lies in the raft's swept footprint (%d footprints): %s" % [where, swept.size(), worst])
 
 ## No pipe lies in the stage's real geometry.
 func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:

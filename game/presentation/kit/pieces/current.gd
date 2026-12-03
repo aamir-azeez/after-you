@@ -107,6 +107,8 @@ const GATE_WIDTH := 1.2
 const GATE_SPAN := 0.35
 const GATE_SUNK := -0.2
 const GATE_TIME := 0.5
+## A raft's swept footprint is taken every this far along its glide (m).
+const RAFT_SWEEP_STEP := 0.2
 ## The gate stands at least this far (m) from the leg's start, past the raft moored there.
 const MOORED_CLEAR := 1.0
 ## A raft carrying its item along a leg that loses it fades out over the last
@@ -130,6 +132,8 @@ var _riders: Dictionary = {}
 ## has)}; and each end spot id -> its place.
 var _rafts: Dictionary = {}
 var _spots: Dictionary = {}
+## A marks style's raft glides: [[from, to]] (the parent's space), one per leg.
+var _runs: Array = []
 ## The end spots of the legs that lose their item (spot id -> true).
 var _lost: Dictionary = {}
 var _clock := 0.0
@@ -161,6 +165,7 @@ func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 		for key: String in ["from_id", "to_id"]:
 			if not style in HOISTS and not str(leg.get(key, "")).is_empty(): _spots[str(leg[key])] = leg.from if key == "from_id" else leg.to
 		if not style in HOISTS and bool(leg.get("loses", false)): _lost[str(leg.get("to_id", ""))] = true
+		if not style in HOISTS: _runs.append([leg.from, leg.to])
 		if style in HOISTS:
 			_legs.append(_hoist(index, leg, entry))
 			continue
@@ -274,6 +279,25 @@ func tie_winders(pads: Dictionary) -> void:
 			rope.name = "WinderRope_" + id
 			rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 			_shown.append([id, "current:" + str(leg.from_id)])
+
+## The raft's moorings (end spot id -> where it rests, the parent's space);
+## empty for a hoist.
+func moorings() -> Dictionary:
+	return _spots.duplicate()
+
+## Where a raft's body lies as it rests and glides, one footprint every
+## RAFT_SWEEP_STEP along each leg (x, z metres; the parent's space): what
+## nothing else of the stage may run through (a link pipe keeps off it, kit/control_links.gd).
+## Empty for a hoist.
+func raft_swept() -> Array[Rect2]:
+	var found: Array[Rect2] = []
+	var size: Vector2 = CarriedItemKit.FOOTPRINTS.raft
+	for run: Array in _runs:
+		var a := Vector2((run[0] as Vector3).x, (run[0] as Vector3).z)
+		var b := Vector2((run[1] as Vector3).x, (run[1] as Vector3).z)
+		var count := maxi(1, int(ceilf(a.distance_to(b) / RAFT_SWEEP_STEP)))
+		for step in range(count + 1): found.append(Rect2(a.lerp(b, float(step) / float(count)) - size / 2.0, size))
+	return found
 
 ## The [control, crossing] pairs tie_winders joined with a rope.
 func shown() -> Array:
