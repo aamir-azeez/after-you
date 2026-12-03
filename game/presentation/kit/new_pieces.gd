@@ -116,6 +116,7 @@ func build_ladder(stair: Dictionary) -> void:
 	var head := float(stair.to_height_cm) / 100.0
 	var rising := head >= foot
 	var piece: RefCounted = RopeLadder.build(_world._piece_style("ladder", str(stair.id)), rect, minf(foot, head), maxf(foot, head), str(stair.axis) == "x", rising, _world.terrain)
+	if stair.has("carry_cm"): piece.carry(Vector2(float(stair.carry_cm[0]), float(stair.carry_cm[1])).length())
 	var foot_at := rect.get_center()
 	var half := (rect.size.x if str(stair.axis) == "x" else rect.size.y) * 0.5 * (-1.0 if rising else 1.0)
 	if str(stair.axis) == "x": foot_at.x += half

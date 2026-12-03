@@ -861,7 +861,8 @@ func _wall_layout() -> Dictionary:
 	var routes: Array = definition.get("bridges", []) + definition.get("stairs", [])
 	# Walls stand at the floors' and crossings' drawn edges (kit/walk_reach.gd).
 	var drawn: Array = islands.map(func(island: Dictionary) -> Array: return host.drawn_pieces(island))
-	var route_rects: Array = routes.map(crossing_rect)
+	# A wheel's pit leaves its mouth in the wall at the floor it runs under.
+	var route_rects: Array = routes.map(crossing_rect) + (host.wheel_pits(definition) if host.has_method("wheel_pits") else [])
 	var key := [&"water_wall_layout", islands, routes, drawn, route_rects, water]
 	if DefinitionGeometry.has(key): return DefinitionGeometry.kept(key)
 	var holes: Array = basin_rects()

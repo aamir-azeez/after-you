@@ -32,6 +32,7 @@ const Props = preload("res://presentation/kit/props.gd")
 ## Scenery as data (content/dressing) and the ground styles it names.
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
+const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 ## A piece's style (content/dressing/piece_styles.gd) and the pad kit.
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
@@ -1852,7 +1853,10 @@ func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 			if landing.island != str(island.id): continue
 			notches.append(landing.rect)
 			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
-	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
+	# The rock under a floor stands round the pits cut into it (wheel_pits).
+	var rocks: Array = [island.rect_cm]
+	for pit: Array in wheel_pits(current_level): rocks = rocks.reduce(func(found: Array, rock: Array) -> Array: return found + WalkReach.minus(rock, pit), [])
+	Surfaces.build(island.merged({"rocks_cm": rocks}, true) if rocks != [island.rect_cm] else island, style, parent, true, drawn_pieces(island), notches)
 	return true
 
 ## The ends of crossings whose deck lands in a notch cut into the floor it
@@ -1876,6 +1880,16 @@ func drawn_rect(surface: Dictionary) -> Array:
 		for piece: Array in shape: found = [mini(found[0], piece[0]), mini(found[1], piece[1]), maxi(found[2], piece[2]), maxi(found[3], piece[3])]
 		return found
 	return WalkReach.rect(current_level, surface, _plan_stones())
+
+## The pits (cm) the wheels of `definition`'s carrying stairs turn in, under the
+## floor at their heads (kit/pieces/rope_ladder.gd pit_cm): the rock and the
+## water walls are cut away there, so a wheel never runs into a wall.
+func wheel_pits(definition: Dictionary) -> Array:
+	var found: Array = []
+	for stair: Dictionary in definition.get("stairs", []):
+		var pit: Array = RopeLadder.pit_cm(stair, drawn_rect(stair))
+		if not pit.is_empty(): found.append(pit)
+	return found
 
 ## Where a wall that holds water stands round a crossing of the shown plan
 ## (WalkReach wall_rect).
