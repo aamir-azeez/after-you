@@ -50,6 +50,13 @@ func set_amount(amount: float) -> void:
 	for part: Dictionary in _parts:
 		(part.node as Node3D).visible = amount > 0.0 and float(part.at) <= amount + 0.0001
 
+## Every rail tile and rung: a ladder let down shows and hides them one by one
+## (set_amount), so the static fold keeps each whole.
+func moving_parts() -> Array[Node3D]:
+	var parts: Array[Node3D] = []
+	for part: Dictionary in _parts: parts.append(part.node as Node3D)
+	return parts
+
 func _make(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D, overrun: float) -> void:
 	style = STYLE
 	var low := minf(foot, head)

@@ -100,17 +100,21 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 	# A stone is built once, down to its water's bed (water_world.gd stone_drop).
 	var drop: float = _world.stone_drop(definition) if style == "stones" and _world.has_method("stone_drop") else Deck.STONE_DROP
 	if not style.is_empty(): Deck.lay(style, deck, width, depth, across_x, low, high, drop, 0.0, HopPath.seed_of(definition.rect_cm))
-	if style == "falls_path":
-		# The rock lip over the path and the falls' water pouring off it, shown
-		# while the path is shut (kit/pieces/falls_curtain.gd).
-		# Beside the deck at the deck's own height, so whatever lifts the deck lifts it.
-		# Its water lands in the pool below the path (the world's, when it has one).
-		var pool: float = _world.pool_drop(definition) if _world.has_method("pool_drop") else FallsCurtain.POOL
-		_curtains[str(definition.id)] = FallsCurtain.build(_rect(_world.drawn_rect(definition)), deck.position.y, deck.get_parent() as Node3D, pool)
-	elif style == "rope":
+	if style == "rope":
 		# The posts stand for good; shut, the deck hangs slack between them
 		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).
 		Deck.rope_ends(deck.get_parent() as Node3D, deck.position, width, depth, across_x, low, high)
+
+## The rock lip over a falls path and the falls' water pouring off it, shown
+## while the path is shut (kit/pieces/falls_curtain.gd), built in a step of
+## its own once the deck stands (the world's _finish_bridge): the deck's
+## stones and this are each big enough to fill a step. Beside the deck at the
+## deck's own height, so whatever lifts the deck lifts it. Its water lands in
+## the pool below the path (the world's, when it has one).
+func build_curtain(definition: Dictionary, deck: Node3D) -> void:
+	if deck_style(str(definition.id)) != "falls_path": return
+	var pool: float = _world.pool_drop(definition) if _world.has_method("pool_drop") else FallsCurtain.POOL
+	_curtains[str(definition.id)] = FallsCurtain.build(_rect(_world.drawn_rect(definition)), deck.position.y, deck.get_parent() as Node3D, pool)
 
 ## A one way stair's ladder, in place of the world's treads; a two way stair
 ## that needs both hands is the shared ladder (kit/pieces/ladder.gd) instead.

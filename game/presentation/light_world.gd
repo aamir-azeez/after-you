@@ -110,6 +110,7 @@ func load_level(definition: Dictionary) -> void:
 	for bridge_definition: Dictionary in definition.bridges:
 		_build_bridge(bridge_definition)
 		await _build_step()
+		await _finish_bridge(bridge_definition)
 	for emitter: Dictionary in definition.optics.emitters:
 		_build_source(definition.get("plate", {}), emitter)
 	await _build_step()
@@ -226,6 +227,11 @@ func _shore(island: Dictionary, color: Color) -> void:
 	for x_side in [-1, 1]:
 		var stone := sphere(0.13, Color("85949c"), center + Vector3(x_side * (width / 2.0 - 0.25), 0.045, depth / 2.0 - 0.22), terrain)
 		stone.scale = Vector3(1.4, 0.5, 0.9)
+
+## What a crossing adds once its deck stands, in steps of its own (a deck's
+## big parts each fill a step). Await it.
+func _finish_bridge(_definition: Dictionary) -> void:
+	pass
 
 func _build_bridge(definition: Dictionary) -> void:
 	var rect := drawn_rect(definition)

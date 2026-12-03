@@ -547,6 +547,12 @@ func _pulls_deck(definition: Dictionary) -> bool:
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.
+func _finish_bridge(definition: Dictionary) -> void:
+	var deck: Node3D = _decks.get(definition.id)
+	if new_pieces == null or deck == null or new_pieces.deck_style(str(definition.id)) != "falls_path": return
+	new_pieces.build_curtain(definition, deck)
+	await _build_step()
+
 func _lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float) -> void:
 	if new_pieces != null and new_pieces.lays(definition): new_pieces.lay_deck(definition, deck, width, depth, across_x, low, high)
 	else: super._lay_deck(definition, deck, width, depth, across_x, low, high)

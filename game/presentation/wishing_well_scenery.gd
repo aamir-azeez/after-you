@@ -104,7 +104,7 @@ func _init(world: Node3D) -> void:
 ## them in a script variable, so its scenery fold (kit/static_batch.gd, which
 ## reads a world's variables) keeps them as they are.
 func held() -> Array:
-	return [_bucket, _bucket_rope, _windlass, _folds, _ladder, _ladder_roll, _rope_rails]
+	return [_bucket, _bucket_rope, _windlass, _folds, _ladder, _ladder_roll, _rope_rails, _ladder_piece.moving_parts() if _ladder_piece != null else []]
 
 ## Marks keep clear of the notch rim and its hatch, which lie at their height.
 func keep_clear() -> void:
