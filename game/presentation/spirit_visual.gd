@@ -136,6 +136,17 @@ var _walking := false
 ## frame from the drawn position; the root, shadow and ring never move, and
 ## Reduce motion draws none.
 var hop_lift := 0.0
+## How deep the pip crouches (0 to 1) on a landing's rim before a hop or after one, and which kind of piece
+## it last hopped on; `hop_landed` fires as its feet come back down on one (kit/stone_hops.gd apply()).
+var hop_crouch := 0.0
+var hop_kind := ""
+signal hop_landed(kind: String)
+## How much of the hop Reduce motion keeps: a tiny lift, no squash.
+const HOP_REDUCED := 0.3
+## The squash a pip lands a hop with, and how high its feet tuck in the air (m).
+const HOP_LAND := 0.08
+const HOP_TUCK := 0.045
+const HOP_CROUCH := 0.14
 var facing_target := 0.0
 ## Where the world's recorded movement has the spirit now, in its parent's
 ## space (a world sets it each frame, from the simulation's tick positions,
@@ -233,6 +244,10 @@ var _teeter_age := TEETER_DURATION
 var _teeter_toward := Vector2.ZERO
 
 func _init(color: Color=Look.PEACH) -> void:
+	# A hop ends in the same little landing squash a drop does (landing_squash()).
+	hop_landed.connect(func(_kind: String) -> void:
+		land_age=0.0
+		_land_amount=HOP_LAND)
 	facing.name="Facing"
 	add_child(facing)
 	upper_body.name="UpperBody"
@@ -341,6 +356,7 @@ func reset_motion() -> void:
 	_drop=0.0
 	_walking=false
 	hop_lift=0.0
+	hop_crouch=0.0
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -665,11 +681,15 @@ func _apply_pose(amount: float) -> void:
 		launch=0.0
 		reunion=0.0
 		lean=Vector2.ZERO
-	facing.position.y=0.0 if _reduced_motion else hop_lift
+	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
+	facing.position.y=hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
 	# Positive X pitch leans +Z; negative Z roll leans +X in the facing pivot.
 	upper_body.rotation=Vector3(0.035*amount+lean.y,sway*0.14,cos(stride_phase+expression_phase*0.18)*0.032*amount-lean.x+sway*0.24-turn_lean())
 	var squash := compression*0.18-hop*0.035-launch*0.065
+	if not _reduced_motion:
+		# Down into the take-off (and down from a landing) while moving; an airborne pip stretches a little.
+		squash+=hop_crouch*motion_blend*HOP_CROUCH-minf(hop_lift/0.16,1.0)*0.05
 	# A ride's hop: crouch to take off, stretch with the feet tucked, squash to land.
 	var ride_tuck := 0.0
 	if _hop_age<_hop_duration and not _reduced_motion:
@@ -769,6 +789,7 @@ func _apply_pose(amount: float) -> void:
 		feet[index].rotation.x=sin(foot_phase)*0.22*amount if swinging else 0.0
 		feet[index].rotation.x -= tap*0.22
 		if rest.body_shift!=Vector3.ZERO or rest.feet_forward!=0.0: feet[index].position+=rest.body_shift+Vector3(0,0,rest.feet_forward)
+		if hop_lift>0.0 and not _reduced_motion: feet[index].position.y+=minf(hop_lift/0.08,1.0)*HOP_TUCK
 		if (ride_tuck!=0.0 or _ride_sit!=0.0) and not _reduced_motion: feet[index].position+=Vector3(0,ride_tuck+_ride_sit*0.04,_ride_sit*0.18)
 	if not _doze_zs.is_empty(): _apply_doze_zs(idle)
 

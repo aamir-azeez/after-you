@@ -1,6 +1,8 @@
 extends Node3D
 
 signal footstep(spirit: String)
+## A pip's feet came down on a stone or log after a hop (kit/stone_hops.gd): its slot and the piece kind.
+signal hopped(spirit: String, kind: String)
 signal reunion
 ## A mechanism started moving (direction 1 up or out, -1 down or in) or
 ## stopped (0); sent on changes only. The soundscape plays its loop
@@ -684,6 +686,9 @@ func _create_spirit(color: Color, slot_id: String = "") -> Node3D:
 		var slot: Variant = actors.find_key(spirit)
 		if spirit.visible: footstep.emit("" if slot == null else str(slot))
 		if is_instance_valid(footprints): footprints.step(spirit))
+	spirit.hop_landed.connect(func(kind: String):
+		var slot: Variant = actors.find_key(spirit)
+		if spirit.visible: hopped.emit("" if slot == null else str(slot), kind))
 	spirit.reunion_started.connect(func():
 		if spirit.visible: _reunion_pending=true)
 	return spirit
@@ -1214,7 +1219,7 @@ func _process(delta: float) -> void:
 		actor.travel_target=target
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
-		actor.hop_lift=stone_hops.lift(Vector2(actor.position.x,actor.position.z)) if stone_hops.active() else 0.0
+		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z))
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()

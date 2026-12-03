@@ -39,7 +39,10 @@ func _arc() -> void:
 		_check(hops.lift(at.call(0.0)) == 0.0 and hops.lift(at.call(1.2)) == 0.0 and hops.lift(at.call(-1.2)) == 0.0, "A pip on a stone's middle is not lifted")
 		var peak: float = hops.lift(at.call(0.6))
 		_check(is_equal_approx(peak, StoneHops.TYPES.stone.height), "Half way between two stones is the top of the hop")
-		_check(hops.lift(at.call(0.3)) > 0.0 and hops.lift(at.call(0.3)) < peak and hops.lift(at.call(0.9)) < peak, "The hop rises and falls either side of the top")
+		_check(hops.lift(at.call(0.5)) > 0.0 and hops.lift(at.call(0.5)) < peak and hops.lift(at.call(0.7)) < peak, "The hop rises and falls either side of the top")
+		_check(hops.lift(at.call(0.3)) == 0.0 and hops.lift(at.call(0.39)) == 0.0 and hops.lift(at.call(0.81)) == 0.0 and hops.lift(at.call(0.9)) == 0.0, "Anywhere on a stone's top, rim included, the pip rests: it is never drawn mid-hop on a stone")
+		var crouch := hops.apply_probe(at.call(0.35))
+		_check(crouch.y > 0.0 and crouch.x == 0.0 and hops.apply_probe(at.call(0.6)).y == 0.0 and hops.apply_probe(at.call(0.0)).y == 0.0, "A pip crouches over the last stretch of a landing and never in the air or mid-stone")
 		_check(hops.lift(at.call(1.8)) > 0.0 and hops.lift(at.call(-1.8)) > 0.0, "The first and last stones are hopped to from the banks")
 		_check(hops.lift(at.call(-2.5)) == 0.0 and hops.lift(at.call(2.5)) == 0.0, "On the banks there is no hop")
 		_check(hops.lift(at.call(0.6, 1.0)) == 0.0, "Far beside the row there is no hop")
@@ -58,7 +61,26 @@ func _body() -> void:
 	_check(is_equal_approx(spirit.facing.position.y, 0.1), "The body lifts by the hop")
 	_check(spirit.transform == placed and spirit.ground_shadow.transform == shadow, "The root and the shadow never move")
 	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, true)
-	_check(spirit.facing.position.y == 0.0, "Reduce motion draws no hop")
+	_check(spirit.facing.position.y > 0.0 and spirit.facing.position.y < 0.1, "Reduce motion keeps a tiny lift")
+	spirit.hop_lift = 0.0
+	spirit.hop_crouch = 1.0
+	spirit.motion_blend = 1.0
+	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	var crouched: float = spirit.upper_body.scale.y
+	spirit.hop_crouch = 0.0
+	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	_check(crouched < spirit.upper_body.scale.y, "A walking pip on a landing's rim is squashed down before it springs")
+	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, true)
+	var lifted := 0
+	var landed: Array = [0, ""]
+	spirit.hop_landed.connect(func(kind: String) -> void:
+		landed[0] += 1
+		landed[1] = kind)
+	var hops := _row(true)
+	for along: float in [0.3, 0.5, 0.6, 0.7, 0.9]:
+		hops.apply(spirit, Vector2(10 + along, 4))
+		if spirit.hop_lift > 0.0: lifted += 1
+	_check(lifted == 3 and landed == [1, "stone"], "A hop lands once, naming the piece, as the feet come back to the stone")
 	spirit.reset_motion()
 	_check(spirit.hop_lift == 0.0 and spirit.facing.position.y == 0.0, "A reset lands the pip")
 	spirit.free()

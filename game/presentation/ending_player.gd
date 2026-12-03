@@ -314,7 +314,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		actor.global_position = _world.to_global(target)
 		actor.visible = not bool(shown.hidden)
 		_fade_actor(role, actor, float(shown.alpha))
-		actor.hop_lift = _stone_hops.lift(Vector2(target.x, target.z)) if _stone_hops.active() else 0.0
+		_stone_hops.apply(actor, Vector2(target.x, target.z))
 		if shown.facing != null: actor.facing_target = float(shown.facing)
 		var face: StringName = shown.face
 		if _faces.get(role, &"") != face:
@@ -766,6 +766,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 		actor.visible = true
 		actor.end_ride()
 		actor.hop_lift = 0.0
+		actor.hop_crouch = 0.0
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
 	for fade: RefCounted in _actor_fades.values(): fade.restore()
