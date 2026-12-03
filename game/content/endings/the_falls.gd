@@ -37,7 +37,9 @@ const N := [-4.8, 0.17, 4.40]
 const S1 := [-4.75, 0.17, 5.45]
 const S2 := [-3.75, 0.17, 5.75]
 const S3 := [-2.75, 0.17, 5.75]
-const F := [-1.65, 0.17, 5.80]
+## The far stone the other crosses to (a stepping rock), then the rope post's flat top beside the post (not in it).
+const RF := [-1.65, 0.17, 5.80]
+const F := [-1.15, 0.17, 5.25]
 const SNAG := [-3.0, 0.02, 3.80]
 const DECK := [-3.0, 0.15, 3.80]
 const RAFT_YAW := -15
@@ -75,7 +77,7 @@ const DATA := {
 		"foam_post": {"shape": "cylinder", "size": [0.62, 0.01], "color": "ffffff", "at": [-0.75, 0.012, 4.95], "alpha": 0.3},
 		# The goal's cream ring, lit by its alpha while a pip is on the spot.
 		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 4.40], "alpha": 0.0},
-		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.65, 0.195, 5.80], "alpha": 0.0},
+		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.15, 0.195, 5.25], "alpha": 0.0},
 		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.75, 0.195, 4.95], "alpha": 0.0},
 		"post": {"shape": "model", "model": MODEL, "part": "falls_post", "colors": {"post_wood": "8a6a4a", "post_dark": "5f4733", "rope": "d1b98c", "stone": "8b8f7e", "moss": "6f8f5a"}, "scale": 1.3, "at": [-0.75, 0.17, 4.95]},
 		"post_shade": {"shape": "cylinder", "size": [0.3, 0.01], "color": "2c3a28", "at": [-0.75, 0.178, 4.95], "alpha": 0.3},
@@ -130,6 +132,10 @@ const DATA := {
 		{"do": "sound", "cue": "slosh"},
 		{"do": "walk", "who": "other", "to": S3, "speed": 1.6, "together": true},
 		{"do": "wait", "time": 0.7},
+		{"do": "face", "who": "other", "toward": RF},
+		{"do": "sound", "cue": "slosh"},
+		{"do": "walk", "who": "other", "to": RF, "speed": 1.6, "together": true},
+		{"do": "wait", "time": 0.5},
 		{"do": "face", "who": "other", "toward": F},
 		{"do": "sound", "cue": "slosh"},
 		{"do": "walk", "who": "other", "to": F, "speed": 1.6, "together": true},
@@ -254,6 +260,7 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": N},
 		{"do": "pose", "who": "carrier", "hop": 0.75},
 		{"do": "move", "who": "carrier", "to": N, "time": 0.75, "arc": 0.6, "carried": true, "ease": "linear"},
+		{"do": "walk", "who": "other", "to": RF, "speed": 1.6, "together": true},
 		{"do": "walk", "who": "other", "to": S3, "speed": 1.6, "together": true},
 		{"do": "wait", "time": 0.75},
 		{"do": "walk", "who": "carrier", "to": C1, "speed": 1.6, "together": true},
