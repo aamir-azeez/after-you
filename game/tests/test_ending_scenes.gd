@@ -324,12 +324,14 @@ func _marsh_paths() -> void:
 			if not on_floor:
 				off_floor += 1
 				worst = "%s at %.2f s (%.2f, %.2f)" % [role, t, at.x, at.z]
-			if flat.length() < 0.6 or flat.distance_to(Vector2(rocket.x, rocket.z)) < hull: 
+			# Only the hatch lane (the door's width, from its front plane in) is the way in: a pip goes in there, fading.
+			var hatch := absf(at.x - rocket.x) < 0.3 and at.z <= rocket.z + 1.35 * size + 0.2
+			if flat.length() < 0.6 or (flat.distance_to(Vector2(rocket.x, rocket.z)) < hull and not hatch): 
 				inside += 1
 				worst = "%s at %.2f s (%.2f, %.2f) in a keep-out" % [role, t, at.x, at.z]
 		t += 0.02
 	_check(off_floor == 0, "the pips only ever stand on floor: %s" % worst)
-	_check(inside == 0, "and never inside the desk or the rocket's hull: %s" % worst)
+	_check(inside == 0, "and never inside the desk or the rocket's hull but at its hatch: %s" % worst)
 
 ## A player with its screen layer (and so its Jump pill); `asked` is prompt_for_me.
 func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:

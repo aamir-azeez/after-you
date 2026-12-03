@@ -86,7 +86,6 @@ func play(then: Callable) -> bool:
 	if not player.start(host.world, data, _snapshot, host.overlay):
 		player.queue_free()
 		return false
-	player.left_handed = bool(host.settings.get("left_handed", false))
 	player.prompt_for_me = asked(player.slots.carrier)
 	_player = player
 	_then = then

@@ -55,6 +55,8 @@ extends RefCounted
 ##     pose:    {"who", "face": a spirit_look.gd expression, "for": seconds,
 ##              "rest": rest|doze|sit, "hop": seconds, "wake", "bump", "cheer",
 ##              "hidden": true|false (a pip that has gone indoors, or comes out),
+##              "fade": 0..1 over "time" ("ease"): the pip fades to that strength
+##              through kit/fade.gd (into a dark doorway; never a pop),
 ##              "wobble": {"amp": radians, "rate": per second, "for"},
 ##              "bob": {"amp": metres, "rate": per second, "for"}}
 ##     camera:  {"at": a point, or "who": a role, "size": metres of view
@@ -83,7 +85,11 @@ extends RefCounted
 ##     sound:   {"cue": a fixed cue of services/sound_cues.gd, "variant"}
 ##     prop:    {"id", "to", "time", "ease", "arc", "show", "alpha",
 ##              "follow": a role it rides on ("" lets go), "spin": degrees a second,
-##              "scale": a size to grow or shrink to (1 is as built),
+##              "scale": a size to grow or shrink to (1 is as built; an item
+##              prop, shape "item", keeps the size it is carried at and takes none),
+##              "turn": degrees to turn to about its own origin over "time" (0 is
+##              as built, so a door that opens by a turn shuts by turning back to
+##              0, never short by a spin's drift),
 ##              "shiver": {"amp": metres, "rate": per second, "for": seconds}
 ##              shakes it on the spot, building to a peak and easing away
 ##              (a rocket rumbling on its pad; its riders shake with it)}
@@ -159,6 +165,7 @@ static func check(data: Dictionary) -> String:
 		var prop: Variant = props[id]
 		if not prop is Dictionary or str(prop.get("shape", "")) not in SHAPES: return "prop %s needs a shape" % id
 		if not _point(prop.get("at", [0, 0, 0])) is Vector3: return "prop %s needs a point" % id
+		if prop.shape == "item" and prop.has("scale"): return "an item keeps the size it is carried at (prop %s)" % id
 		if prop.shape == "model":
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
@@ -224,6 +231,7 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if not step.has("who"): return "a pose needs who"
 			if step.has("face") and not SpiritLook.has(StringName(str(step.face))): return "unknown face %s" % step.face
 			if step.has("rest") and not SpiritIdle.has_pose(StringName(str(step.rest))): return "unknown rest %s" % step.rest
+			if step.has("fade") and (float(step.fade) < 0.0 or float(step.fade) > 1.0): return "a pose's fade is from 0 to 1"
 		"camera":
 			if bool(step.get("home", false)): return ""
 			if step.has("frame"):
@@ -242,6 +250,7 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if step.has("to") and not _point(step.to) is Vector3: return "a prop's to is a point"
 			if step.has("follow") and str(step.follow) not in ROLES + [""]: return "unknown follow %s" % step.follow
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
+			if step.has("scale") and str(props[str(step.id)].shape) == "item": return "an item keeps the size it is carried at"
 		"mark", "restore":
 			if str(step.get("id", "")).is_empty(): return "%s needs an id" % step.do
 		"hold":
@@ -289,12 +298,14 @@ static func cast(data: Dictionary, snapshot: Dictionary) -> Dictionary:
 ## origin), "camera" (the point the camera looks at), "camera_size" and
 ## "aspect" (the view's width over its height; 16:9 when not given) and
 ## "view" (where the camera stands from what it looks at; the game's own
-## ViewFit.CAMERA_FROM when not given: a frame fits points as that angle sees them).
+## ViewFit.CAMERA_FROM when not given: a frame fits points as that angle sees them) and
+## "lead" (seconds before the first step, 0 when not given: the player's, while the
+## bridges the pips cross are pulled taut, with the bridge cue at 0).
 static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	var origin: Vector3 = at.origin
 	var actors := {}
 	for role: String in ROLES:
-		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": [], "hides": []}
+		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": [], "hides": [], "alphas": []}
 	var camera := {"start": at.camera, "moves": [], "start_size": float(at.camera_size), "sizes": [], "orbits": [], "shakes": []}
 	var aspect := float(at.get("aspect", ViewFit.BASE.x / ViewFit.BASE.y))
 	var view: Vector3 = at.get("view", ViewFit.CAMERA_FROM)
@@ -304,15 +315,18 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		var spec: Dictionary = data.props[id]
 		var flicker: Dictionary = spec.get("flicker", {})
 		props[id] = {"start": origin + _point(spec.get("at", [0, 0, 0])), "moves": [], "start_alpha": float(spec.get("alpha", 1.0)), "alphas": [],
-			"shows": [[-1.0, bool(spec.get("shown", true))]], "spins": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
+			"shows": [[-1.0, bool(spec.get("shown", true))]], "spins": [], "turns": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
 			"ride": str(spec.get("ride", "")), "shivers": [], "flicker": Vector2(float(flicker.get("amp", 0.0)), float(flicker.get("rate", 1.0)))}
 	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
 		"marks": {}, "holds": [], "loops": [], "stop": -1.0}
 	# A rider keeps its offset from the prop it rides on.
 	for id: String in props:
 		if not str(props[id].ride).is_empty(): props[id].ride_offset = props[id].start - props[str(props[id].ride)].start
-	var cursor := 0.0
-	var ends := 0.0
+	# A scene may begin after a lead ("lead" in `at`: the player's, while the bridges its pips cross are pulled taut): nothing moves before it.
+	var lead := maxf(float(at.get("lead", 0.0)), 0.0)
+	var cursor := lead
+	var ends := lead
+	if lead > 0.0: compiled.events.append({"at": 0.0, "kind": "sound", "cue": "bridge_opened", "variant": 0})
 	for step: Dictionary in data.get("steps", []):
 		var time := float(step.get("time", 0.0))
 		var ease := str(step.get("ease", "inout"))
@@ -357,6 +371,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				for wave: String in ["wobble", "bob"]:
 					if step.has(wave): actor[wave + "s"].append({"at": cursor, "until": cursor + float(step[wave].get("for", 1.0)), "amp": float(step[wave].get("amp", 0.0)), "rate": float(step[wave].get("rate", 1.0))})
 				if step.has("hidden"): actor.hides.append({"at": cursor, "hidden": bool(step.hidden)})
+				if step.has("fade"): _append(actor.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.fade)}, _track(actor.alphas, 1.0, cursor))
 				for kind: String in ["hop", "wake", "bump", "cheer"]:
 					if step.has(kind): compiled.events.append({"at": cursor, "kind": kind, "who": str(step.who), "time": float(step[kind]) if kind == "hop" else 0.0})
 			"camera":
@@ -397,6 +412,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("show"): prop.shows.append([cursor, bool(step.show)])
 				if step.has("alpha"): _append(prop.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(prop.alphas, prop.start_alpha, cursor))
 				if step.has("spin"): prop.spins.append([cursor, float(step.spin)])
+				if step.has("turn"): _append(prop.turns, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.turn)}, _track(prop.turns, 0.0, cursor))
 				if step.has("shiver"):
 					var shiver: Dictionary = step.shiver
 					prop.shivers.append({"at": cursor, "until": cursor + float(shiver.get("for", 1.0)), "amp": float(shiver.get("amp", 0.03)), "rate": float(shiver.get("rate", 14.0))})
@@ -435,6 +451,7 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 	for role: String in ROLES:
 		var hide: Variant = _latest(compiled.actors[role].hides, at)
 		compiled.actors[role].hides.append({"at": now, "hidden": hide != null and bool(hide.hidden)})
+		_append(compiled.actors[role].alphas, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(compiled.actors[role].alphas, 1.0, at))}, _track(compiled.actors[role].alphas, 1.0, now))
 	var camera: Dictionary = compiled.camera
 	_append(camera.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": camera_center(compiled, at)}, camera_center(compiled, now))
 	_append(camera.sizes, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(camera.sizes, camera.start_size, at)}, _track(camera.sizes, camera.start_size, now))
@@ -452,6 +469,7 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 		prop.shows.append([now, shown])
 		_append(prop.alphas, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.alphas, prop.start_alpha, at))}, _track(prop.alphas, prop.start_alpha, now))
 		_append(prop.scales, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.scales, prop.start_scale, at))}, _track(prop.scales, prop.start_scale, now))
+		_append(prop.turns, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.turns, 0.0, at))}, _track(prop.turns, 0.0, now))
 		_append(prop.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": own_position(compiled, id, at)}, own_position(compiled, id, now))
 
 static func _append(segments: Array, segment: Dictionary, from: Variant) -> void:
@@ -609,7 +627,8 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var hide: Variant = _latest(actor.hides, t)
 		result.actors[role] = {"position": position_of(compiled, role, t) + Vector3.UP * _wave(actor.bobs, t),
 			"carried": walking and bool(move.carried), "hidden": hide != null and bool(hide.hidden), "face": face.face if face != null and t < float(face.until) else &"",
-			"rest": rest.rest if rest != null else SpiritIdle.REST, "lean": Vector3(0, 0, _wave(actor.wobbles, t)), "facing": facing}
+			"rest": rest.rest if rest != null else SpiritIdle.REST, "lean": Vector3(0, 0, _wave(actor.wobbles, t)), "facing": facing,
+			"alpha": float(_track(actor.alphas, 1.0, t))}
 	result.camera = {"center": camera_center(compiled, t), "size": _track(compiled.camera.sizes, compiled.camera.start_size, t),
 		"orbit": _track(compiled.camera.get("orbits", []), 0.0, t), "shake": shake_at(compiled, t)}
 	var screen: Dictionary = compiled.get("screen", {})
@@ -626,6 +645,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			if begin > t: break
 			var end := t if index + 1 >= prop.spins.size() else minf(t, float(prop.spins[index + 1][0]))
 			spin += deg_to_rad(float(prop.spins[index][1])) * (end - begin)
+		spin += deg_to_rad(float(_track(prop.turns, 0.0, t)))
 		var breathe := 1.0 + float(prop.flicker.x) * sin(TAU * float(prop.flicker.y) * t)
 		var carried := carried_by(compiled, id, t)
 		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin,
