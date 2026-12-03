@@ -326,6 +326,8 @@ func _wait_hints(key: String, data: Dictionary, level: Dictionary) -> void:
 					_check(str(data.piece_styles.get(control.id, "")) == "valve", "The %s wheel of %s is a valve" % [control.id, key])
 	for id: String in data.lever_actions:
 		_check(levers.has(id) and data.lever_actions[id] is String and not str(data.lever_actions[id]).is_empty(), "Lever action %s of %s names a lever with words" % [id, key])
+	for id: String in data.linkages:
+		_check((levers.has(id) or selectors.has(id)) and preload("res://presentation/kit/pieces/linkage.gd").is_style(str(data.linkages[id])), "Linkage %s of %s is a chain, rope or rod from a lever or wheel" % [id, key])
 	for id: String in data.seats:
 		_check(pads.has(id), "Seat %s of %s is a pressure pad" % [id, key])
 		_check(Props.extent(data.seats[id]).height > 0.05 and not data.seats[id].has("at"), "Seat %s of %s is a prop the kit builds, placed by its pad" % [id, key])

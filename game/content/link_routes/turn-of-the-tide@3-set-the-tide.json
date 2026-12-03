@@ -1,5 +1,5 @@
 {
-	"digest": "f521e724460c55acb50b6583bea5adacb6a3214d706a18de3087f975e3d365c6",
+	"digest": "50001addda8549ccc3be5054c93a8a15135474bfbbf5ebfaae0b40b0d97e9b67",
 	"links": [
 		{
 			"control": "winch",
@@ -168,16 +168,6 @@
 			]
 		},
 		{
-			"control": "stone-bar",
-			"gate": "stones-3",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "e3GCQXsUDj++NVU/YamCQXsUDj8XpUE/MreCQXsUDj80Qjs/YLuCQXsUDj+lJDU/7LWCQXsUDj9qTC8/1qaCQXsUDj+CuSk/HI6CQXsUDj/uayQ/wWuCQXsUDj+uYx8/r0eBQXsUDj+AwvU+0kh/QXsUDj+lT+o+",
-			"row": "e-terrace-east>r-terrace",
-			"under": "0000000000",
-			"walls": []
-		},
-		{
 			"control": "bollard-pad",
 			"gate": "jetty-3",
 			"group": "pressure_pads",
@@ -197,26 +187,6 @@
 					"v": "AAAA4FG4GEAAAABguB4BwAAAAAAAAPC/AAAAAAAAAAAAAADgKNwXQAAAAGC4HgHAj8L1KFyP8D/hehSuR+G6P4XrUbgehdO/"
 				}
 			]
-		},
-		{
-			"control": "lock",
-			"gate": "lock-west",
-			"group": "controls",
-			"kind": "other",
-			"pts": "HoUjQXsUDj+EwvU+XI8iQXsUDj+AwvU+tQgeQXsUDj+0lug+",
-			"row": "e-terrace-west>lock-chamber",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "lock",
-			"gate": "lock-east",
-			"group": "controls",
-			"kind": "other",
-			"pts": "zdUlQXsUDj+IYps+kMIlQXsUDj8gXI8+yNUuQXsUDj8l54Y+",
-			"row": "lock-chamber>e-terrace-east",
-			"under": "000",
-			"walls": []
 		},
 		{
 			"control": "line",
@@ -240,11 +210,5 @@
 			]
 		}
 	],
-	"skipped": [
-		{
-			"control": "gangway",
-			"gate": "jetty-3",
-			"reason": "the control and its crossing touch"
-		}
-	]
+	"skipped": []
 }

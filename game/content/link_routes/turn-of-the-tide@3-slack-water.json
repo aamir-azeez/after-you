@@ -1,77 +1,6 @@
 {
-	"digest": "6dc4ff5a9b8433abbb9e65b365fa0242b17ffbc0bf90bbd29790e2cea47afd4d",
-	"links": [
-		{
-			"control": "gate-bar",
-			"gate": "sea-gate-in",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "KaBfwHsUDj8qXMC/4HqUwHsUDj8g16O+WFOlwHsUDj8tVZq+",
-			"row": "w-terrace>sea-chamber",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-bar",
-			"gate": "boom-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "e8BZwHsUDj98fLu/+ChcwHsUDj9wFC4/XMNbwHsUDj/JMKo/",
-			"row": "w-terrace>boom-post",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-bar",
-			"gate": "gate-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "pPBbwHsUDj+kILy/rkeBwHsUDj9wFC4/BquBwHsUDj+FDKo/",
-			"row": "w-terrace>gate-post",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "sea-gate-in",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "SOGawHsUDj/ieru/SOGawHsUDj8g16O+WFOlwHsUDj8tVZq+",
-			"row": "w-terrace>sea-chamber",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "gate-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "FSKawHsUDj9xxbu/ehSOwHsUDj9wFC4/FL+LwHsUDj8PqKg/",
-			"row": "w-terrace>gate-post",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "punt-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "rjeZwHsUDj8M17y/R9mWwHsUDj+eGaa/BQGWwHsUDj/6qp6/hAyVwHsUDj8AiJe/xPuTwHsUDj+ysJC/w86SwHsUDj8OJYq/hIWRwHsUDj8W5YO/BiCQwHsUDj+P4Xu/kMI1wHsUDj9wFC4/NFQ0wHsUDj94kKk/",
-			"row": "w-terrace>punt-post",
-			"under": "0000000000",
-			"walls": []
-		},
-		{
-			"control": "sea-key",
-			"gate": "sea-gate-out",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "9vsXwXsUDj/q0TU/CtcTwXsUDj+AwvU+jKwOwXsUDj+0lug+",
-			"row": "sea-chamber>mole-terrace",
-			"under": "000",
-			"walls": []
-		}
-	],
+	"digest": "2d2a4f54759a33bd29e49179f05d018019fe92a41028669ed1be5470855cb4fb",
+	"links": [],
 	"skipped": [
 		{
 			"control": "boom-chain",
@@ -85,61 +14,49 @@
 		},
 		{
 			"control": "gate-bar",
-			"detail": "from w-terrace@-3.4,-1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 22, \"visited\": 177, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] }",
-			"gate": "boom-jetty",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "gate-bar",
-			"detail": "its floor is closed in ({ \"portals\": 22, \"visited\": 177, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
+			"detail": "from w-terrace@-3.4,-1.6 to [\"mole-terrace@-9.1,0.0\", \"sea-chamber@-7.2,0.0\"]; { \"portals\": 20, \"visited\": 85, \"edges\": { \"edges\": 72, \"inside\": 66, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 0, \"blocked\": 38, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] }",
 			"gate": "sea-gate-out",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "boom-post-pad",
-			"detail": "from water@-3.4,1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 22, \"visited\": 18, \"edges\": {  }, \"reached\": [\"water\"] }",
+			"detail": "from water@-3.4,1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 20, \"visited\": 18, \"edges\": {  }, \"reached\": [\"water\"] }",
 			"gate": "boom-jetty",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "boom-pin",
-			"detail": "from m-quay@1.3,-5.1 to [\"mole-terrace@-11.4,-1.8\", \"mole-terrace@-10.6,-1.0\"]; { \"portals\": 124, \"visited\": 783, \"edges\": { \"edges\": 75, \"inside\": 43, \"wet\": 26, \"column\": 2, \"step\": 0, \"ways\": 4, \"blocked\": 27, \"crossing\": 14, \"off\": 2 }, \"reached\": [\"m-quay\", \"water\", \"m-terrace\", \"e-quay\", \"e-terrace-west\"] }",
+			"detail": "from m-quay@1.3,-5.1 to [\"mole-terrace@-11.4,-1.8\", \"mole-terrace@-10.6,-1.0\"]; { \"portals\": 122, \"visited\": 783, \"edges\": { \"edges\": 75, \"inside\": 43, \"wet\": 26, \"column\": 2, \"step\": 0, \"ways\": 4, \"blocked\": 27, \"crossing\": 14, \"off\": 2 }, \"reached\": [\"m-quay\", \"water\", \"m-terrace\", \"e-quay\", \"e-terrace-west\"] }",
 			"gate": "mole-steps",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "sea-bar",
-			"detail": "from w-terrace@-4.8,-1.6 to [\"mole-terrace@-9.1,0.0\", \"sea-chamber@-7.2,0.0\"]; { \"portals\": 124, \"visited\": 173, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] }",
-			"gate": "sea-gate-out",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "sea-bar",
-			"detail": "its floor is closed in ({ \"portals\": 124, \"visited\": 173, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] })",
+			"detail": "from w-terrace@-4.8,-1.6 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 122, \"visited\": 9, \"edges\": { \"edges\": 72, \"inside\": 66, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 0, \"blocked\": 38, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] }",
 			"gate": "punt-ferry",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "punt-chain",
-			"detail": "from w-quay@-1.7,-5.1 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 124, \"visited\": 258, \"edges\": { \"edges\": 73, \"inside\": 48, \"wet\": 23, \"column\": 2, \"step\": 0, \"ways\": 0, \"blocked\": 29, \"crossing\": 14, \"off\": 5 }, \"reached\": [\"w-quay\"] }",
+			"detail": "from w-quay@-1.7,-5.1 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 122, \"visited\": 256, \"edges\": { \"edges\": 73, \"inside\": 48, \"wet\": 23, \"column\": 2, \"step\": 0, \"ways\": 0, \"blocked\": 29, \"crossing\": 14, \"off\": 5 }, \"reached\": [\"w-quay\"] }",
 			"gate": "punt-ferry",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "punt-chain",
-			"detail": "its floor is closed in ({ \"portals\": 124, \"visited\": 258, \"edges\": { \"edges\": 73, \"inside\": 48, \"wet\": 23, \"column\": 2, \"step\": 0, \"ways\": 0, \"blocked\": 29, \"crossing\": 14, \"off\": 5 }, \"reached\": [\"w-quay\"] })",
+			"detail": "its floor is closed in ({ \"portals\": 122, \"visited\": 256, \"edges\": { \"edges\": 73, \"inside\": 48, \"wet\": 23, \"column\": 2, \"step\": 0, \"ways\": 0, \"blocked\": 29, \"crossing\": 14, \"off\": 5 }, \"reached\": [\"w-quay\"] })",
 			"gate": "punt-post",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "punt-line",
-			"detail": "from m-terrace@2.9,-1.6 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 136, \"visited\": 960, \"edges\": { \"edges\": 78, \"inside\": 55, \"wet\": 15, \"column\": 4, \"step\": 0, \"ways\": 4, \"blocked\": 30, \"off\": 25 }, \"reached\": [\"m-terrace\", \"water\", \"m-quay\", \"e-terrace-west\", \"e-quay\", \"lock-chamber\"] }",
+			"detail": "from m-terrace@2.9,-1.6 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 134, \"visited\": 960, \"edges\": { \"edges\": 78, \"inside\": 55, \"wet\": 15, \"column\": 4, \"step\": 0, \"ways\": 4, \"blocked\": 30, \"off\": 25 }, \"reached\": [\"m-terrace\", \"water\", \"m-quay\", \"e-terrace-west\", \"e-quay\", \"lock-chamber\"] }",
 			"gate": "punt-ferry",
 			"reason": "no surface joins them"
 		},
 		{
 			"control": "punt-post-pad",
-			"detail": "from water@-2.7,1.6 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 136, \"visited\": 20, \"edges\": {  }, \"reached\": [\"water\"] }",
+			"detail": "from water@-2.7,1.6 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 134, \"visited\": 20, \"edges\": {  }, \"reached\": [\"water\"] }",
 			"gate": "punt-ferry",
 			"reason": "no surface joins them"
 		}
