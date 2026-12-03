@@ -93,7 +93,6 @@ const PROMPT_ICON := 44.0
 const PROMPT_FONT := 40
 const PROMPT_RING := 68.0
 ## A pip that moves without its walk animation (a hopping walk) turns to where it goes above this speed (m/s).
-const TRAVEL_FACES := 0.025
 const AUTO_ACT := 1.6
 ## Rope props by id: their mesh nodes, and the tube they are drawn as.
 var _ropes: Dictionary = {}
@@ -325,8 +324,6 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		if immediate: actor.reset_motion()
 		elif delta > 0.0:
 			var travel := target - before
-			# A move without the walk animation (a hopping walk, lifted by the hop) still turns to where it goes, as a walk does.
-			if shown.carried and Vector2(travel.x, travel.z).length() / delta > TRAVEL_FACES: actor.facing_target = atan2(travel.x, travel.z)
 			actor.advance_motion(Vector3.ZERO if shown.carried else travel, delta, reduced_motion)
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
 	# The world's own frame is paused, so the bridges being pulled taut move on here.
