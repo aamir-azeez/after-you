@@ -306,6 +306,17 @@ func _prompt(setup: Dictionary) -> void:
 		player.advance(1.0 / 30.0)
 		guard += 1
 	_check(player.holding(), "the Falls ending stops at its Jump")
+	# Whatever the hint says, it wraps inside the card and the card stays on the screen.
+	var plain: String = player._jump.tooltip_text
+	for hint: String in [plain, "Hop across to the raft, then wait for your friend to catch up before you carry on along the shore, slowly.", "Supercalifragilisticexpialidocious"]:
+		player._jump.tooltip_text = hint
+		player._draw_prompt()
+		var card := Rect2(Vector2.ZERO, player._jump.size)
+		var words := Rect2(player._hint.position, player._hint.size)
+		_check(card.grow(-2.0).encloses(words), "the hint \"%s\" sits inside the card (%s in %s)" % [hint.left(14), words, card])
+		_check(player._jump.size.x <= float(root.size.x) * player.PROMPT_MAX_WIDTH + 0.5, "the card stays inside the screen, wrapping the hint to fit")
+	player._jump.tooltip_text = plain
+	player._draw_prompt()
 	var window := float(player.compiled.holds[0].window)
 	var frames := 0
 	var hidden_at := -1.0

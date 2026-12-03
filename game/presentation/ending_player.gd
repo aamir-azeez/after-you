@@ -27,6 +27,7 @@ const Fade = preload("res://presentation/kit/fade.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -81,16 +82,32 @@ var _waited := 0.0
 var _released: Dictionary = {}
 var _jump: Button
 var _ring: Control
+var _hint: Label
 ## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
 const PROMPT_IN := 0.25
-## The prompt is one big button in the middle of the safe area (a tap moment must be unmissable): its height, its icon (drawn at
-## this size from a texture imported at twice it), its label size, the padding either side of the icon and label (the card is
-## exactly that wide, never wider) and the ring round the icon (it stays clear of the label).
-const PROMPT_HEIGHT := 120.0
-const PROMPT_ICON := 30.0
-const PROMPT_FONT := 40
-const PROMPT_PAD := 40.0
-const PROMPT_RING := 52.0
+## The prompt is one card in the middle of the safe area (a tap moment must be unmissable), drawn after the Shadow hop board in
+## game units: the hopping pip over its ground shadow (the shadow's rim is the timer), "Jump" and its hint under it, both inside
+## the card. The card is as wide as its text asks and never wider than PROMPT_MAX_WIDTH of the safe area; the hint wraps inside it.
+const PROMPT_ICON := 84.0
+const PROMPT_FONT := 34
+const PROMPT_HINT_FONT := 16
+const PROMPT_PAD := Vector4(17.0, 14.0, 29.0, 14.0)
+const PROMPT_GAP := 14.0
+const PROMPT_RADIUS := 12
+const PROMPT_MAX_WIDTH := 0.9
+const PROMPT_FILL := Color("1b4941")
+const PROMPT_FILL_HOVER := Color("24574e")
+const PROMPT_FILL_PRESSED := Color("2c665b")
+const PROMPT_TITLE := preload("res://assets/fonts/fredoka.ttf")
+const PROMPT_BODY := preload("res://assets/fonts/nunito.ttf")
+const PROMPT_TITLE_WEIGHT := 600.0
+const PROMPT_BODY_WEIGHT := 700.0
+## The icon's art is 96 wide; the shadow is an ellipse at this centre and these radii in it (the rim 5 wide), and its fill is this dark.
+const PROMPT_ART := 96.0
+const SHADOW_AT := Vector2(48.0, 80.0)
+const SHADOW_RADII := Vector2(37.0, 9.0)
+const SHADOW_RIM := 5.0
+const SHADOW_FILL := Color(0.0, 0.0, 0.0, 0.22)
 ## A pip that moves without its walk animation (a hopping walk) turns to where it goes above this speed (m/s).
 const AUTO_ACT := 1.6
 ## Rope props by id: their mesh nodes, and the tube they are drawn as.
@@ -694,66 +711,121 @@ func _build_layer(overlay: Control) -> void:
 	_layer.add_child(_caption)
 	_build_prompt(_layer)
 
-## The Jump button: the shared "jump" action (action_buttons.gd, chapter_controls.gd's look) grown into one big button in the
-## middle of the safe area, breathing as the fast-forward badge does, its ring draining over the hold's window.
+## The Jump card: the shared "jump" action (action_buttons.gd) grown into one big card in the middle of the safe area, breathing as
+## the fast-forward badge does. The button is the tap target; the icon, the shadow rim and the two lines of text sit inside it.
 func _build_prompt(overlay_layer: Control) -> void:
 	_jump = Actions.create("jump", answer)
 	_jump.name = "Jump"
 	_jump.visible = false
 	_jump.mouse_filter = Control.MOUSE_FILTER_STOP
-	# The jump arrow faces the other way on this card: a mirrored copy of the shared icon, so the chapter controls keep theirs.
-	var arrow := _jump.icon.get_image() if _jump.icon != null else null
-	if arrow != null and not arrow.is_empty():
-		arrow.flip_x()
-		_jump.icon = ImageTexture.create_from_image(arrow)
-	_jump.add_theme_font_size_override("font_size", PROMPT_FONT)
-	_jump.add_theme_constant_override("icon_max_width", int(PROMPT_ICON))
-	_jump.custom_minimum_size = Vector2(0.0, PROMPT_HEIGHT)
-	# Not in a Container, so nothing centres the label for it: the icon and label sit left, PROMPT_PAD in from each side.
-	_jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_jump.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		if not _jump.has_theme_stylebox_override(state): continue
-		var style := _jump.get_theme_stylebox(state)
-		style.content_margin_left = PROMPT_PAD
-		style.content_margin_right = PROMPT_PAD
-	overlay_layer.add_child(_jump)
+	_jump.text = ""
+	_jump.icon = null
+	var states := {"normal": PROMPT_FILL, "hover": PROMPT_FILL_HOVER, "pressed": PROMPT_FILL_PRESSED, "hover_pressed": PROMPT_FILL_PRESSED, "disabled": PROMPT_FILL}
+	for state: String in states:
+		var style := ControlTheme.rounded(states[state], PROMPT_RADIUS, UiTokens.SECONDARY_BORDER)
+		style.set_border_width_all(2)
+		style.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+		style.shadow_size = 6
+		style.shadow_offset = Vector2(0.0, 3.0)
+		_jump.add_theme_stylebox_override(state, style)
+	_jump.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_ring = Control.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ring.size = Vector2.ONE * PROMPT_RING
+	_ring.size = Vector2.ONE * PROMPT_ICON
 	_ring.draw.connect(_paint_ring)
 	_jump.add_child(_ring)
+	var title := Label.new()
+	title.name = "Title"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.text = Actions.DEFINITIONS.jump.label
+	title.add_theme_font_override("font", _weighted(PROMPT_TITLE, PROMPT_TITLE_WEIGHT))
+	title.add_theme_font_size_override("font_size", PROMPT_FONT)
+	title.add_theme_color_override("font_color", ControlTheme.CREAM)
+	_jump.add_child(title)
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.clip_text = true  # its size is set by hand from the measured lines, so the wrap never asks for more
+	_hint.add_theme_font_override("font", _weighted(PROMPT_BODY, PROMPT_BODY_WEIGHT))
+	_hint.add_theme_font_size_override("font_size", PROMPT_HINT_FONT)
+	_hint.add_theme_color_override("font_color", UiTokens.HINT)
+	_jump.add_child(_hint)
+	overlay_layer.add_child(_jump)
+
+## The game's variable fonts at the board's weights (the file's default weight is the light one).
+func _weighted(base: Font, weight: float) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = base
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	return font
 
 func _show_prompt(shown: bool) -> void:
 	if is_instance_valid(_jump): _jump.visible = shown
 	if shown: _draw_prompt()
 
-## Centres the button on the safe area (by position from the top left, never by anchors, which a later layout would undo),
-## pops it in, breathes it, and drains its ring.
+## Centres the card on the safe area (by position from the top left, never by anchors, which a later layout would undo), sizes it
+## to its text (the hint wraps to the room left, so it never spills), pops it in, breathes it, and drains the shadow's rim.
 func _draw_prompt() -> void:
 	if not is_instance_valid(_jump) or _hold.is_empty(): return
 	var view := _world.get_viewport()
 	var safe := SafeArea.rect(view)
-	var font := _jump.get_theme_font("font")
-	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_FONT).x
-	var width := minf(PROMPT_PAD * 2.0 + PROMPT_ICON + float(Actions.ICON_GAP) + label, safe.size.x)
-	_jump.size = Vector2(width, PROMPT_HEIGHT)
+	var title: Label = _jump.get_node("Title")
+	var title_size := title.get_minimum_size()
+	var hint_font := _hint.get_theme_font("font")
+	_hint.text = _jump.tooltip_text
+	var hint_line := hint_font.get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_HINT_FONT).x
+	var chrome := PROMPT_PAD.x + PROMPT_PAD.z + PROMPT_ICON + PROMPT_GAP
+	var room := maxf(safe.size.x * PROMPT_MAX_WIDTH - chrome, title_size.x)
+	var text_width := ceilf(clampf(maxf(hint_line, title_size.x), title_size.x, room))
+	var hint_height := hint_font.get_multiline_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, PROMPT_HINT_FONT).y
+	_hint.size = Vector2(text_width, hint_height)
+	var column := title_size.y + hint_height
+	var height := maxf(PROMPT_ICON, column) + PROMPT_PAD.y + PROMPT_PAD.w
+	_jump.size = Vector2(chrome + text_width, height)
 	_jump.pivot_offset = _jump.size * 0.5
 	_jump.position = safe.get_center() - view.get_visible_rect().position - _jump.size * 0.5
+	# The icon sits centred on the left, the two lines centred beside it.
+	_ring.position = Vector2(PROMPT_PAD.x, (height - PROMPT_ICON) * 0.5)
+	var text_left := PROMPT_PAD.x + PROMPT_ICON + PROMPT_GAP
+	title.position = Vector2(text_left, (height - column) * 0.5)
+	_hint.position = Vector2(text_left, (height - column) * 0.5 + title_size.y)
 	var pop := Motion.ease("back", clampf(_waited / PROMPT_IN, 0.0, 1.0))
 	var breath := 1.0 if reduced_motion else 1.0 + (FastForwardBadge.PULSE_SCALE - 1.0) * 0.5 * (1.0 - cos(TAU * _waited / FastForwardBadge.PULSE))
 	_jump.scale = Vector2.ONE * lerpf(0.4, 1.0, pop) * breath
-	# The ring is centred on the icon: PROMPT_PAD in from the left, at mid height.
-	_ring.position = Vector2(PROMPT_PAD + PROMPT_ICON * 0.5, PROMPT_HEIGHT * 0.5) - _ring.size * 0.5
 	_ring.queue_redraw()
 
+## The icon and its timer: the hopping pip, over a flat ground shadow whose rim drains from the left, clockwise, as the window
+## runs out. Everything is drawn in the icon's own 96 wide art space, so the shadow lines up with the pip however big the icon is.
 func _paint_ring() -> void:
 	var window := float(_hold.get("window", 1.0)) if not _hold.is_empty() else 1.0
 	var left := clampf(1.0 - _waited / window, 0.0, 1.0)
-	var middle := _ring.size * 0.5
-	var radius := PROMPT_RING * 0.5 - 6.0
-	_ring.draw_arc(middle, radius, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 5.0, true)
-	if left > 0.0: _ring.draw_arc(middle, radius, -PI * 0.5, -PI * 0.5 + TAU * left, 48, ControlTheme.CREAM, 6.0, true)
+	var art := _ring.size.x / PROMPT_ART
+	var rim: PackedVector2Array = []
+	for step in 97:
+		var angle := PI + TAU * float(step) / 96.0
+		rim.append((SHADOW_AT + Vector2(cos(angle), sin(angle)) * SHADOW_RADII) * art)
+	_ring.draw_colored_polygon(rim.slice(0, 96), SHADOW_FILL)
+	_ring.draw_polyline(rim, Color(ControlTheme.CREAM, 0.24), SHADOW_RIM * art, true)
+	_ring.draw_texture_rect(Actions.ICONS.jump, Rect2(Vector2.ZERO, _ring.size), false)
+	if left <= 0.0: return
+	var shown := _along(rim, left)
+	if shown.size() > 1: _ring.draw_polyline(shown, ControlTheme.CREAM, SHADOW_RIM * art, true)
+
+## The first `fraction` of a path by its length (so the rim drains evenly, not faster at the ends of the squashed ellipse).
+func _along(path: PackedVector2Array, fraction: float) -> PackedVector2Array:
+	var want := 0.0
+	for i in range(1, path.size()): want += path[i].distance_to(path[i - 1])
+	want *= fraction
+	var out: PackedVector2Array = [path[0]]
+	for i in range(1, path.size()):
+		var seg := path[i].distance_to(path[i - 1])
+		if seg >= want:
+			out.append(path[i - 1].lerp(path[i], want / maxf(seg, 0.0001)))
+			break
+		out.append(path[i])
+		want -= seg
+	return out
 
 func _tapped(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: skip()
