@@ -136,7 +136,7 @@ func _apply(sheet: Dictionary, shown: float) -> void:
 	(sheet.foam as Node3D).visible = shown > GONE
 	water.scale = Vector3(1.0, maxf(shown, 0.001), 1.0)
 	(sheet.plank as Node3D).position.y = float(sheet.get("base", Parts.SLUICE_SHUT)) + float(sheet.get("lift", GATE_LIFT)) * shown
-	if sheet.has("pond"): (sheet.pond as Node3D).position.y = -0.12 * shown
+	if sheet.has("pond"): (sheet.pond as Node3D).position.y = -POND_DROP * shown
 
 
 # ---- prototype styles (train/water-gate-options), picked by res://cascade_style.txt ----
@@ -150,6 +150,8 @@ const MOSS := Color("7fa35a")
 const STONE_WALL := Color("b9ad98")
 const STONE_CAP := Color("8d8168")
 const ROPE := Color("e6d5a8")
+const POND_DROP := 0.18
+const CLIFF := Color("7b7f66")
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, upright: bool) -> void:
 	var pts := [a, b, c, d]
@@ -236,6 +238,105 @@ static func _flat(pivot: Node3D, x0: float, x1: float, y: float, hw: float, mate
 	_quad(st, Vector3(x0, y, -hw), Vector3(x1, y, -hw), Vector3(x1, y, hw), Vector3(x0, y, hw), false)
 	_mesh(pivot, st, material)
 
+## The dam: a stone wall across the stair's head holds a pond on the yard, the gate stands in the wall.
+## The pond is fed from the cliff side: "dam-fall" pours a fall off a rock buttress into its back,
+## "dam-stream" runs a stone channel in from a rock outcrop, stepping down in two little falls.
+## The pond stands at the wall's rim while the gate is shut and sinks POND_DROP while it runs.
+func _dam(sheet: Dictionary, pivot: Node3D, length: float, h: float, w: float, material: Material, style: String) -> void:
+	var hw := w * 0.5 + 0.5
+	var wall_h := 0.62
+	var dx := length + 0.1
+	var depth := 2.1
+	var seg := hw - w * 0.5
+	var full := h + 0.5
+	var chan := style == "dam-stream"
+	var cw := 0.7
+	for sz: float in [-1.0, 1.0]:
+		Parts.box(Vector3(0.28, wall_h, seg), STONE_WALL, Vector3(dx, h + wall_h * 0.5, sz * (w * 0.5 + seg * 0.5)), pivot)
+		Parts.box(Vector3(0.32, 0.06, seg + 0.04), STONE_CAP, Vector3(dx, h + wall_h + 0.03, sz * (w * 0.5 + seg * 0.5)), pivot)
+		Parts.box(Vector3(depth, wall_h, 0.2), STONE_WALL, Vector3(dx + depth * 0.5, h + wall_h * 0.5, sz * hw), pivot)
+		Parts.box(Vector3(depth + 0.04, 0.06, 0.26), STONE_CAP, Vector3(dx + depth * 0.5, h + wall_h + 0.03, sz * hw), pivot)
+		if chan:
+			var zl := hw - cw * 0.5
+			Parts.box(Vector3(0.2, wall_h, zl), STONE_WALL, Vector3(dx + depth, h + wall_h * 0.5, sz * (cw * 0.5 + zl * 0.5)), pivot)
+			Parts.box(Vector3(0.26, 0.06, zl + 0.04), STONE_CAP, Vector3(dx + depth, h + wall_h + 0.03, sz * (cw * 0.5 + zl * 0.5)), pivot)
+	if not chan:
+		Parts.box(Vector3(0.2, wall_h, hw * 2.0), STONE_WALL, Vector3(dx + depth, h + wall_h * 0.5, 0), pivot)
+		Parts.box(Vector3(0.26, 0.06, hw * 2.0 + 0.04), STONE_CAP, Vector3(dx + depth, h + wall_h + 0.03, 0), pivot)
+	var pond := Node3D.new()
+	pivot.add_child(pond)
+	_flat(pond, dx + 0.12, dx + depth - 0.08, full, hw - 0.1, material)
+	sheet.pond = pond
+	var gate := Node3D.new()
+	gate.position = Vector3(dx - 0.02, h, 0)
+	gate.rotation.y = PI * 0.5
+	pivot.add_child(gate)
+	sheet.plank = Parts.sluice_gate(w, Vector3.ZERO, gate)
+	var ex := dx + depth + 0.1
+	if chan: _stream(pivot, ex, h, full, cw, material)
+	else: _buttress(pivot, pond, ex + 0.2, h, full, material)
+	var made := _stepped(pivot, length, h, w, material, dx - 0.12, h)
+	sheet.water = made[0]
+	sheet.foam = made[1]
+
+## A cliff buttress behind the pond: a dark rock face with the stream coming over its top, in the waterfall's own water, falling into the pond.
+func _buttress(pivot: Node3D, pond: Node3D, x0: float, h: float, full: float, material: Material) -> void:
+	var top := h + 3.0
+	var low := full - POND_DROP - 0.03
+	Parts.box(Vector3(1.0, top - h, 2.3), CLIFF, Vector3(x0 + 0.5, h + (top - h) * 0.5, 0), pivot)
+	for r: Array in [[Vector3(1.0, 1.5, 0.8), Vector3(x0 + 0.75, top - 0.7, -1.2), 0.4, ROCK_LIGHT], [Vector3(1.0, 1.4, 0.8), Vector3(x0 + 0.75, top - 0.8, 1.2), -0.3, ROCK], [Vector3(0.9, 0.7, 0.7), Vector3(x0 + 0.1, h + 0.35, 1.2), 0.5, ROCK], [Vector3(0.8, 0.6, 0.7), Vector3(x0 + 0.1, h + 0.3, -1.2), -0.6, ROCK_LIGHT], [Vector3(1.2, 1.0, 1.3), Vector3(x0 + 1.1, top - 0.3, 0.0), 0.2, ROCK_LIGHT]]:
+		_rock(pivot, r[0], r[3], r[1], float(r[2]))
+	_rock(pivot, Vector3(0.9, 0.2, 1.0), MOSS, Vector3(x0 + 1.1, top + 0.25, 0.0), 0.2)
+	# the stream's lip on the top, a ribbon of stream back into the rock, the fall to the pond
+	var lip := x0 - 0.02
+	var fall := Node3D.new()
+	fall.position = Vector3(lip, 0, 0)
+	fall.rotation.y = -PI * 0.5
+	pivot.add_child(fall)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var crest := Props._falls_crest(Vector3(0, top + 0.02, -1.3), top + 0.025, 0.0, low, 0.34, 0.1, 0.12)
+	Props._falls_strip(surface, 1.1, crest[0], crest[1])
+	var foam := SurfaceTool.new()
+	foam.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Props._falls_foam(foam, Vector3(lip - 0.36, full + 0.02, 0), Vector2(0.36, 0.5))
+	_mesh(pond, foam, Props._falls_material())
+	var node := MeshInstance3D.new()
+	node.mesh = surface.commit()
+	node.material_override = Props._falls_material()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fall.add_child(node)
+	Parts.box(Vector3(0.14, 0.16, 0.12), ROCK, Vector3(lip - 0.0, top + 0.08, -0.38), pivot)
+	Parts.box(Vector3(0.14, 0.16, 0.12), ROCK, Vector3(lip - 0.0, top + 0.08, 0.38), pivot)
+
+## A stone channel running in from a rock outcrop, in three levels with a little fall between each, ending in the pond's east wall.
+func _stream(pivot: Node3D, x0: float, h: float, full: float, cw: float, material: Material) -> void:
+	var run := 0.95
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fo := SurfaceTool.new()
+	fo.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k: int in range(3):
+		var xa := x0 + float(k) * run
+		var y := full + float(k) * 0.24
+		Parts.box(Vector3(run, y - h - 0.02, cw + 0.3), ROCK_LIGHT, Vector3(xa + run * 0.5, h + (y - h - 0.02) * 0.5, 0), pivot)
+		for sz: float in [-1.0, 1.0]:
+			Parts.box(Vector3(run, 0.2, 0.12), ROCK, Vector3(xa + run * 0.5, y + 0.08, sz * (cw * 0.5 + 0.09)), pivot)
+		_quad(st, Vector3(xa, y, -cw * 0.5), Vector3(xa + run, y, -cw * 0.5), Vector3(xa + run, y, cw * 0.5), Vector3(xa, y, cw * 0.5), false)
+		if k > 0:
+			_quad(st, Vector3(xa, y - 0.24, -cw * 0.5 + 0.05), Vector3(xa, y, -cw * 0.5 + 0.05), Vector3(xa, y, cw * 0.5 - 0.05), Vector3(xa, y - 0.24, cw * 0.5 - 0.05), true)
+			Props._falls_foam(fo, Vector3(xa - 0.18, y - 0.24 + 0.012, 0), Vector2(0.18, cw * 0.5 - 0.06))
+	_mesh(pivot, st, material)
+	_mesh(pivot, fo, Props._falls_material())
+	# the outcrop the stream comes out of: a rock face with a dark mouth at the top level
+	var xe := x0 + 3.0 * run
+	var ye := full + 0.48
+	Parts.box(Vector3(0.9, 1.5, 1.8), ROCK, Vector3(xe + 0.45, h + 0.75, 0), pivot)
+	Parts.box(Vector3(0.12, 0.5, cw - 0.1), Color("3f4b3a"), Vector3(xe - 0.02, ye + 0.26, 0), pivot)
+	for r: Array in [[Vector3(1.3, 1.9, 1.5), Vector3(xe + 0.6, h + 0.9, -0.95), 0.4, ROCK_LIGHT], [Vector3(1.2, 1.7, 1.4), Vector3(xe + 0.6, h + 0.8, 0.95), -0.4, ROCK], [Vector3(1.0, 0.9, 1.3), Vector3(xe + 0.5, h + 1.55, 0.0), 0.3, ROCK_LIGHT]]:
+		_rock(pivot, r[0], r[3], r[1], float(r[2]))
+	_rock(pivot, Vector3(0.9, 0.2, 1.0), MOSS, Vector3(xe + 0.5, h + 2.0, 0.0), 0.2)
+
 func _styled(style: String, pivot: Node3D, length: float, h: float, w: float, material: Material) -> Dictionary:
 	var sheet := {"pivot": pivot, "shown": 0.0, "target": 0.0}
 	var gate_x := length - 0.2
@@ -261,32 +362,8 @@ func _styled(style: String, pivot: Node3D, length: float, h: float, w: float, ma
 			var made := _stepped(pivot, length, h, w, material, gate_x, bed)
 			sheet.water = made[0]
 			sheet.foam = made[1]
-		"dam":
-			var hw := w * 0.5 + 0.5
-			var wall_h := 0.55
-			var dx := length + 0.1
-			var depth := 2.1
-			var seg := hw - w * 0.5
-			for sz: float in [-1.0, 1.0]:
-				Parts.box(Vector3(0.28, wall_h, seg), STONE_WALL, Vector3(dx, h + wall_h * 0.5, sz * (w * 0.5 + seg * 0.5)), pivot)
-				Parts.box(Vector3(0.32, 0.06, seg + 0.04), STONE_CAP, Vector3(dx, h + wall_h + 0.03, sz * (w * 0.5 + seg * 0.5)), pivot)
-				Parts.box(Vector3(depth, wall_h, 0.2), STONE_WALL, Vector3(dx + depth * 0.5, h + wall_h * 0.5, sz * hw), pivot)
-				Parts.box(Vector3(depth + 0.04, 0.06, 0.26), STONE_CAP, Vector3(dx + depth * 0.5, h + wall_h + 0.03, sz * hw), pivot)
-			Parts.box(Vector3(0.2, wall_h, hw * 2.0), STONE_WALL, Vector3(dx + depth, h + wall_h * 0.5, 0), pivot)
-			Parts.box(Vector3(0.26, 0.06, hw * 2.0 + 0.04), STONE_CAP, Vector3(dx + depth, h + wall_h + 0.03, 0), pivot)
-			var pond := Node3D.new()
-			pivot.add_child(pond)
-			_flat(pond, dx + 0.12, dx + depth - 0.08, h + 0.34, hw - 0.1, material)
-			sheet.pond = pond
-			var gate := Node3D.new()
-			gate.position = Vector3(dx - 0.02, h, 0)
-			gate.rotation.y = PI * 0.5
-			pivot.add_child(gate)
-			sheet.plank = Parts.sluice_gate(w, Vector3.ZERO, gate)
-			_spring(pivot, dx + depth + 0.3, h, material, h + 0.34)
-			var made := _stepped(pivot, length, h, w, material, dx - 0.12, h)
-			sheet.water = made[0]
-			sheet.foam = made[1]
+		"dam", "dam-fall", "dam-stream":
+			_dam(sheet, pivot, length, h, w, material, style)
 		"ledge":
 			var zlen := 0.9
 			var lx := gate_x + 0.6
