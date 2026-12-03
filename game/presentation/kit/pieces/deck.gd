@@ -15,13 +15,15 @@ extends RefCounted
 ##       with a mossy lip, laid while the water gate holds the falls back;
 ##       while the falls run, their water pours over it off a rock lip
 ##       (kit/pieces/falls_curtain.gd), so the closed path shows why.
-##   "stones": sinking stones (sinking_stones). Round flat stones, wet at the
-##       rim, laid across the gap a hop apart with water between them. Under
+##   "stones": sinking stones (sinking_stones). Flat stones, each its own
+##       shape (kit/hop_row.gd), laid across the gap a small hop apart with water between them. Under
 ##       water (shut) they are gone.
 ## Every part stays inside the crossing's rectangle and at or under its walk,
 ## except the handrails, which stand on its long edges.
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const HopRow = preload("res://presentation/kit/hop_row.gd")
+const Models = preload("res://presentation/kit/models.gd")
 const STYLES := ["rope", "stones", "falls_path"]
 const ROPE := Color("c9b48a")
 const SLAT := Color("a98a64")
@@ -33,19 +35,16 @@ const FOOT_ROPE_OUT := 0.016
 const SLAT_SHARE := 0.86
 const FLAG := Color("8a8f8a")
 const MOSS := Color("6f8f5a")
-const STONE := Color("9a9890")
-const STONE_WET := Color("6f746f")
-## A stone every this far (m): a hop from stone to stone, with water showing
-## between them, so a row of stones reads as stones, not a strip.
-const STONE_STEP := 1.6
+## Where the model's stone foot ends (m below its top, the deepest variant).
+const MODEL_FOOT := 0.64
 ## How far a stone reaches down from its top (m) when its world gives no
 ## other (a water world builds each to its bed, water_world.gd stone_drop).
 const STONE_DROP := 0.53
 
 ## Lays `style` into `deck` (a crossing `width` by `depth` m, along x when
 ## `across_x`), over its open span `low`..`high` (deck-local m along it); a
-## "stones" stone reaches `drop` down from its top.
-static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0) -> void:
+## "stones" stone reaches `drop` down from its top, `seed` the crossing's own number (HopPath.seed_of).
+static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, seed: int = 0) -> void:
 	var length := high - low
 	var middle := (low + high) * 0.5
 	var span := depth if across_x else width
@@ -78,14 +77,26 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				Parts.box(size, FLAG.darkened(0.08 * float(index % 2)), _on(across_x, along, -0.04, 0.0), deck)
 			Parts.box(_along(across_x, length, 0.05, 0.04), MOSS, _on(across_x, middle, -0.015, span * 0.5 - 0.025), deck)
 		"stones":
-			var count := maxi(1, roundi(length / STONE_STEP))
-			var radius := minf(span * 0.45, length / float(count) * 0.3)
-			for index in range(count):
-				var along := low + (float(index) + 0.5) * length / float(count)
-				Parts.disc(radius, drop - 0.03, STONE_WET, _on(across_x, along, -0.03 - (drop - 0.03) * 0.5, 0.0), deck, radius * 0.9)
-				var top := Parts.disc(radius * 0.92, 0.06, STONE, _on(across_x, along, -0.03, 0.0), deck, radius * 0.8)
+			# A row of hop landings (kit/hop_row.gd): the core's own places, each stone filling the
+			# crossing's width, each its own Blender variant and tone.
+			for stone: Dictionary in HopRow.plan(length, span, seed):
+				var along := low + float(stone.along)
+				var holder := Node3D.new()
+				holder.name = "HopStone"
+				holder.position = _on(across_x, along, 0.0, 0.0)
+				# The model is a metre square, its x along the row.
+				holder.rotation.y = 0.0 if across_x else PI * 0.5
+				holder.scale = Vector3(float(stone.width), 1.0, float(stone.depth))
+				deck.add_child(holder)
+				var colors := {}
+				for slot: String in HopRow.LOOK: colors[slot] = HopRow.tint(HopRow.LOOK[slot], stone) if slot.begins_with("stone") else HopRow.LOOK[slot]
+				Models.still(HopRow.MODEL, HopRow.part(stone), colors, holder)
+				# Under the model's own foot, down to the water's bed.
+				if drop > MODEL_FOOT + 0.02:
+					var foot := minf(float(stone.width), float(stone.depth)) * 0.4
+					Parts.disc(foot, drop - MODEL_FOOT, colors.stone_dark, _on(across_x, along, -(MODEL_FOOT + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
 				# A pip hops from this stone to the next (kit/stone_hops.gd).
-				StoneHops.mark(top, "stone", radius)
+				StoneHops.mark(holder, "stone", float(stone.width) * 0.5)
 
 ## A "rope" crossing's end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack

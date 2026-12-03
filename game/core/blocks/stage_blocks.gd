@@ -397,6 +397,8 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 				if not block.get("when", {}).is_empty(): gate["when"] = block.when.duplicate(true)
 				_add(level, stage, "gates", gate)
 				_add(level, stage, "sinking", str(stone))
+				# Sinking stones are a hop row: the pips hop them stone to stone (core/physical/hop_path.gd).
+				_hop_row(level, str(stone))
 		"rope_ladder", "wheel_ride":
 			for id: Variant in block.stairs:
 				for stair: Dictionary in level.get("stairs", []):
@@ -486,6 +488,11 @@ static func _value(control: String, value: Variant) -> Dictionary:
 
 static func _any_of(terms: Array) -> Dictionary:
 	return terms[0] if terms.size() == 1 else {"any": terms}
+
+## A crossing of hop landings (core/physical/hop_path.gd): "hop": "stone".
+static func _hop_row(level: Dictionary, route: String) -> void:
+	for bridge: Dictionary in level.get("bridges", []):
+		if bridge.id == route and not bridge.has("hop"): bridge["hop"] = "stone"
 
 ## A rope bridge needs both hands (carried items: a pip holding something
 ## that steps onto a "hands" crossing drops it and the turn ends).

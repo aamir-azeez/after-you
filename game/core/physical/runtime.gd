@@ -13,6 +13,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
+const HopPath = preload("res://core/physical/hop_path.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
 const MOVE_PER_TICK := 8
@@ -179,6 +180,9 @@ var _move_floor: Dictionary = {}
 ## hash, the recording and the navigation index read it instead of digesting
 ## the whole definition again. "" until first used.
 var _definition_hash := ""
+## The level's hop rows (_hop_rows), looked up on first use.
+var _hop_cache: Array = []
+var _hop_ready := false
 ## The level's item spots and the stage's hand controls that are solid
 ## (core/solid_footprint.gd), set at reset: a pip walks round them. [] on a
 ## definition without one.
@@ -191,6 +195,7 @@ var _solids: Array = []
 func reset(definition: Dictionary, stage_id: String, checkpoint: Dictionary, prior_a: Dictionary = {}, current_role: String = "a", _rules_version: int = 0, chain: Array = []) -> bool:
 	level = {}
 	_definition_hash = ""
+	_hop_ready = false
 	stage = {}
 	error = ""
 	var checked: Dictionary = _proof_engine().verify_checkpoint(definition, checkpoint)
@@ -227,6 +232,7 @@ func reset(definition: Dictionary, stage_id: String, checkpoint: Dictionary, pri
 func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictionary, prior_a: Dictionary, current_role: String, chain: Array = [], start: Dictionary = {}) -> void:
 	level = definition.duplicate(true)
 	_definition_hash = ""
+	_hop_ready = false
 	stage = stage_by_id(level, stage_id)
 	_solids = Solid.solids(level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []))
 	role = current_role
@@ -466,6 +472,57 @@ func _changed_since(before: Dictionary) -> Dictionary:
 ## `slot`: the live pip unless named (open turns walk the friend's replay too).
 func _move(frame: Dictionary, slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
+	var rows := _hop_rows()
+	if rows.is_empty():
+		_walk(frame, slot)
+		return
+	var before := Vector2i(int(_players[slot].x), int(_players[slot].z))
+	_walk(_hop_frame(frame, slot), slot)
+	_hop_settle(rows, slot, before)
+
+## This definition's hop rows (core/physical/hop_path.gd), looked up once: [] for a level with none, which then pays nothing.
+func _hop_rows() -> Array:
+	if not _hop_ready:
+		_hop_cache = HopPath.rows_for(level, _level_digest())
+		_hop_ready = true
+	return _hop_cache
+
+## The input a pip walks by this tick: a pip in the air over the water finishes its hop whatever the input does.
+func _hop_frame(frame: Dictionary, slot: String) -> Dictionary:
+	var heading: Variant = _players[slot].get("hop")
+	if heading == null: return frame
+	return {"x": int(heading[0]) * 100, "z": int(heading[1]) * 100, "action": frame.get("action", false)}
+
+## After a pip's move: on a stone or off the crossing it rests ("hop" cleared); between stones it is in the
+## air, heading the way it went (or the nearer stone). A hop with no stone ahead (shut or sunk) springs back to
+## the stone it left, and falls if there is none either way.
+func _hop_settle(rows: Array, slot: String, before: Vector2i) -> void:
+	var player: Dictionary = _players[slot]
+	var row := HopPath.row_at(rows, int(player.x), int(player.z))
+	if row.is_empty() or str(player.surface_id) != str(row.id) or HopPath.on_stone(row, int(player.x if int(row.axis) == 0 else player.z)):
+		player.erase("hop")
+		return
+	var axis := int(row.axis)
+	var now := Vector2i(int(player.x), int(player.z))
+	var along := now[axis]
+	var heading := 0
+	if player.has("hop"):
+		# Blocked in the air (the stone ahead is shut or sunk): the pip springs back to the stone it left; with
+		# nowhere to land either way it falls like any pip that loses its floor. (A friend's replay that
+		# had floor there falls at once, _floor_went.)
+		if now == before and _drowned.is_empty():
+			var heading_now: Array = player.hop
+			if heading_now.size() > 2:
+				_lose_footing(slot, str(row.id))
+			else:
+				player["hop"] = [-int(heading_now[0]), -int(heading_now[1]), 1]
+		return
+	heading = signi(now[axis] - before[axis])
+	if heading == 0: heading = HopPath.toward(row, along)
+	if heading == 0: return
+	player["hop"] = [heading, 0] if axis == 0 else [0, heading]
+
+func _walk(frame: Dictionary, slot: String) -> void:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
 	var delta := Vector2i(roundi(direction.x * MOVE_PER_TICK / 100.0), roundi(direction.y * MOVE_PER_TICK / 100.0))
 	if delta == Vector2i.ZERO: return

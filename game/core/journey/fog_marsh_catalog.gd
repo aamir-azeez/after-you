@@ -65,13 +65,13 @@ static func source() -> Dictionary:
 			_island("bank", [7550, 210, 8000, 630], 0), _island("reeds", [8650, 210, 9100, 630], 0),
 			_island("landing-3", [8500, -630, 9175, -70], 0), _island("stilts", [9375, -630, 10050, -70], 192), _island("jetty-3", [11050, -630, 11500, -70], 192), _island("office", [11050, 210, 11500, 630], 192)],
 		"bridges": [
-			_bridge("west-boards", [450, -205, 1950, -109], 0, "path", "middle"), _bridge("reed-stones", [450, -9, 1950, 87], 0, "path", "middle"),
+			_bridge("west-boards", [450, -205, 1950, -109], 0, "path", "middle"), _bridge("reed-stones", [450, -9, 1950, 87], 0, "path", "middle", false, "stone"),
 			_bridge("high-boards", [450, -569, 3900, -473], 0, "path", "jetty"), _bridge("low-boards", [2124, 140, 2220, 350], 0, "middle", "boat-steps"),
 			_bridge("middle-jetty", [2400, -121, 3900, -25], 0, "middle", "jetty"),
 			_bridge("raft-boat", [2400, 420, 2520, 532], 0, "boat-steps", "jetty"), _bridge("raft-jetty", [4050, 210, 4170, 322], 0, "boat-steps", "jetty"),
 			_bridge("over-to-dock", [4350, -51, 5350, 45], 0, "jetty", "dock"), _bridge("plank", [5950, 439, 7550, 535], 0, "dock", "bank"),
 			_bridge("north-boards", [5950, -560, 6450, -426], 0, "dock", "north"), _bridge("stair", [7050, -560, 7550, -426], 0, "north", "landing"),
-			_bridge("bank-landing", [7724, -210, 7820, 210], 0, "landing", "bank"), _bridge("swirl-stones", [8000, 369, 8650, 465], 0, "bank", "reeds"),
+			_bridge("bank-landing", [7724, -210, 7820, 210], 0, "landing", "bank"), _bridge("swirl-stones", [8000, 369, 8650, 465], 0, "bank", "reeds", false, "stone"),
 			_bridge("bend-boards", [6699, -280, 6795, -70], 0, "north", "bend"), _bridge("over-to-landing", [8000, -560, 8500, -426], 0, "landing", "landing-3"),
 			_bridge("lift-low", [9175, -540, 9375, -440], 0, "landing-3", "stilts"), _bridge("lift-high", [9175, -540, 9375, -440], 192, "landing-3", "stilts"),
 			_bridge("stilts-jetty", [10050, -541, 11050, -445], 192, "stilts", "jetty-3"), _bridge("door", [11224, -70, 11320, 210], 192, "jetty-3", "office")],
@@ -157,9 +157,11 @@ static func _spot(id: String, surface: String, at: Array, height: int) -> Dictio
 static func _island(id: String, rect: Array, height: int) -> Dictionary:
 	return {"id": id, "rect_cm": rect, "height_cm": height}
 
-static func _bridge(id: String, rect: Array, height: int, from: String, to: String, hands: bool = false) -> Dictionary:
+static func _bridge(id: String, rect: Array, height: int, from: String, to: String, hands: bool = false, hop: String = "") -> Dictionary:
 	var bridge := {"id": id, "rect_cm": rect, "from_surface": from, "to_surface": to, "height_cm": height}
 	if hands: bridge["hands"] = true
+	# A row of hop landings (core/physical/hop_path.gd): the pips hop it stone to stone.
+	if not hop.is_empty(): bridge["hop"] = hop
 	return bridge
 
 static func _stair(id: String, rect: Array, axis: String, from: String, to: String, low: int, high: int, hands: bool = false) -> Dictionary:
