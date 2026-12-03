@@ -87,7 +87,7 @@ const PROMPT_IN := 0.25
 ## this size from a texture imported at twice it), its label size, the padding either side of the icon and label (the card is
 ## exactly that wide, never wider) and the ring round the icon (it stays clear of the label).
 const PROMPT_HEIGHT := 120.0
-const PROMPT_ICON := 40.0
+const PROMPT_ICON := 30.0
 const PROMPT_FONT := 40
 const PROMPT_PAD := 40.0
 const PROMPT_RING := 52.0
@@ -701,6 +701,11 @@ func _build_prompt(overlay_layer: Control) -> void:
 	_jump.name = "Jump"
 	_jump.visible = false
 	_jump.mouse_filter = Control.MOUSE_FILTER_STOP
+	# The jump arrow faces the other way on this card: a mirrored copy of the shared icon, so the chapter controls keep theirs.
+	var arrow := _jump.icon.get_image() if _jump.icon != null else null
+	if arrow != null and not arrow.is_empty():
+		arrow.flip_x()
+		_jump.icon = ImageTexture.create_from_image(arrow)
 	_jump.add_theme_font_size_override("font_size", PROMPT_FONT)
 	_jump.add_theme_constant_override("icon_max_width", int(PROMPT_ICON))
 	_jump.custom_minimum_size = Vector2(0.0, PROMPT_HEIGHT)
