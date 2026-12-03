@@ -70,8 +70,8 @@ const DATA := {
 	# Each block's own looks (content/blocks/defaults.gd), and the pieces no
 	# block styles: the stepping stones, water wheels as valves, and the stage 1
 	# current (from the bucket spot) as the hoist the winch crank board winds up,
-	# the stage 3 basket line a hoist across the rope bridge's gap too.
+	# the stage 3 basket line a hoist across the rope bridge's gap too, and the stage 4 stream basket one the lookout crank winds.
 	"block_source": ["res://core/journey/the_falls_catalog.gd", "source"],
-	"piece_styles": {"stones": "stones", "pool": "valve", "stream": "valve", "bucket": "bucket", "basket": "bucket", "hook": "sack", "hatch": "bolt"},
+	"piece_styles": {"stones": "stones", "pool": "valve", "stream": "valve", "bucket": "bucket", "basket": "bucket", "stream-basket": "bucket", "hook": "sack", "hatch": "bolt"},
 	"server": {"flag": "THE_FALLS_CHAPTER_ENABLED", "max_branches": 7},
 }

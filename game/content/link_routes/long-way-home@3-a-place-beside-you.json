@@ -77,7 +77,7 @@
 	"skipped": [
 		{
 			"control": "near-window",
-			"detail": "from home-room@13.6,0.3 to [\"garden@7.5,2.2\", \"near-porch@9.8,2.2\"]; { \"portals\": 161, \"visited\": 265, \"edges\": { \"edges\": 86, \"inside\": 72, \"wet\": 1, \"column\": 13, \"step\": 0, \"ways\": 0, \"blocked\": 72 }, \"reached\": [\"home-room\"] }",
+			"detail": "from home-room@13.6,0.3 to [\"garden@7.5,2.2\", \"near-porch@9.8,2.2\"]; { \"portals\": 161, \"visited\": 214, \"edges\": { \"edges\": 86, \"inside\": 85, \"wet\": 1, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 85 }, \"reached\": [\"home-room\"] }",
 			"gate": "near-crossing",
 			"reason": "no surface joins them"
 		},
