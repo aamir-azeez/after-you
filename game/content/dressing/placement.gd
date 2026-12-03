@@ -363,13 +363,25 @@ static func _prop(spec: Dictionary, floors: Dictionary, banks: Array, stage: Dic
 			for slot in range(count):
 				var item := made.duplicate()
 				item["at"] = _cm(_point(edge, float(free[0]) + step * (float(slot) + 0.5), out))
-				if bool(spec.get("vary", false)): Props.vary(item, index, float(item.at[0]), (edge.dir as Vector2) * step)
+				var plain := item.duplicate()
+				var gentle := not bool(spec.get("vary", false))
+				if bool(spec.get("vary", true)) and (count > 1 or not gentle):
+					Props.vary(item, index, float(item.at[0]), (edge.dir as Vector2) * step, gentle)
 				index += 1
-				if not PropRules.faults(item, stage).is_empty(): continue
-				var solid := PropRules.solid(item, stage.heights)
-				if taken.any(func(other: Dictionary) -> bool: return PropRules.clash(solid, other)): continue
+				# Trim is laid at the largest size that stays low, so it only shrinks.
+				if gentle and str(spec.get("slot", "")) == "trim": item["size"] = minf(float(item.get("size", 1.0)), float(plain.get("size", 1.0)))
+				# The default gentle variation never costs a prop its place:
+				# one it would push into a fault or a clash stands as laid.
+				if gentle and not _fits(item, stage, taken): item = plain
+				if not _fits(item, stage, taken): continue
 				result.append(item)
 	return result
+
+## Whether a prop passes the lint's rules on `stage` and clears every prop already `taken`.
+static func _fits(item: Dictionary, stage: Dictionary, taken: Array) -> bool:
+	if not PropRules.faults(item, stage).is_empty(): return false
+	var solid := PropRules.solid(item, stage.heights)
+	return not taken.any(func(other: Dictionary) -> bool: return PropRules.clash(solid, other))
 
 ## How far out (cm) a prop must stand for its camera shadow to keep MARGIN
 ## off its floor: half its footprint, the margin, and on a front or right edge

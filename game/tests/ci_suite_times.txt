@@ -248,6 +248,7 @@ pollen_surfaces 4
 pollen_wallet 2
 premium_open_cost 18
 proof_warmup 8
+prop_variation 5
 public_duels 11
 purchase_recovery 9
 purchase_session 13
