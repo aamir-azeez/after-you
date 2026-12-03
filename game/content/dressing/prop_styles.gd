@@ -125,7 +125,7 @@ const SLOTS := {
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a
 	# lit lantern and a spillway made a waterfall.
-	"deck": {"plank": {}, "rope": {}, "stones": {}, "falls_path": {}},
+	"deck": {"plank": {}, "rope": {}, "stones": {}, "falls_path": {}, "ladder": {}},
 	# Not a look: which sound set a crossing's taut and slack cues come from
 	# (services/sound_cues.gd BRIDGE_CUES). A level with water under it
 	# sounds "water" unless a pin says otherwise.

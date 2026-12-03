@@ -907,9 +907,9 @@ func _build_items(stage: Dictionary) -> void:
 	await _build_step()
 	var hands := CarriedItems.hands_routes(view)
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []):
-		# A rope bridge's slats and hand ropes are its own cause; rungs that
-		# stay would draw over its gap while it is shut. Stepping stones have no rungs.
-		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) == "rope"
+		# A rope bridge's slats and hand ropes, and a plank leap's laid ladder, are the deck's own
+		# look; rungs that stay would draw over its gap while it is shut. Stepping stones have no rungs.
+		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) in ["rope", "ladder"]
 		# A two way stair that needs both hands is the ladder piece (kit/pieces/ladder.gd), rungs and all.
 		if hands.has(str(route.id)) and not rope and not route.has("hop") and not _is_ladder_piece(str(route.id)):
 			_ladder_rungs(route)

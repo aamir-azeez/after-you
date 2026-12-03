@@ -544,7 +544,7 @@ func drop_unseen_coils(blockers: Array[AABB]) -> void:
 ## other way (Tide's gauges) says no as well.
 func _hangs_pulley(definition: Dictionary) -> bool:
 	# A new piece's deck (a rope, stones, the path behind the falls, a platform) is its own cause.
-	if new_pieces != null and new_pieces.lays(definition): return false
+	if new_pieces != null and new_pieces.lays(definition) and new_pieces.deck_style(str(definition.get("id", ""))) != "ladder": return false
 	# A cable or rope runs to it from the pad or lever that opens it.
 	if _cabled.has(str(definition.get("id", ""))): return false
 	# A crossing only one pip may use has a little gate in its colour at its ends.
