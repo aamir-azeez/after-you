@@ -84,7 +84,9 @@ const PROMPT_IN := 0.25
 const AUTO_ACT := 1.6
 ## Rope props by id: their mesh nodes, and the tube they are drawn as.
 var _ropes: Dictionary = {}
-const ROPE_RADIUS := 0.018
+## The game's round rope (the mooring post's wound rope, 1.3 times its model radius).
+const ROPE_RADIUS := 0.014
+const ROPE_SIDES := 8
 const ROPE_COLOR := Color("d1b98c")
 const ROPE_STEPS := 14
 var _faces: Dictionary = {}
@@ -565,13 +567,13 @@ func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void
 		side = side.normalized()
 		var up := side.cross(along).normalized()
 		var ring: Array = []
-		for corner in range(4):
-			var angle := TAU * corner / 4.0
+		for corner in range(ROPE_SIDES):
+			var angle := TAU * corner / ROPE_SIDES
 			ring.append(points[index] + (side * cos(angle) + up * sin(angle)) * ROPE_RADIUS)
 		rings.append(ring)
 	for index in range(rings.size() - 1):
-		for corner in range(4):
-			var next := (corner + 1) % 4
+		for corner in range(ROPE_SIDES):
+			var next := (corner + 1) % ROPE_SIDES
 			var a: Vector3 = rings[index][corner]
 			var b: Vector3 = rings[index][next]
 			var c: Vector3 = rings[index + 1][corner]
