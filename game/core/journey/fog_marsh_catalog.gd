@@ -57,7 +57,7 @@ static func source() -> Dictionary:
 		# Stage 1 has no pipsport: it bobs out in the channel until stage 2.
 		"items": [{"id": "pipsport", "at": "channel"}],
 		"item_spots": [
-			_spot("channel", "", [6300, 56], 0), _spot("bend", "bend", [6750, 70], 0), _spot("landing", "landing", [7910, -440], 0), _spot("adrift", "", [7330, 300], 0),
+			_spot("channel", "", [7022, 300], 0), _moor("bend", "bend", [7022, 35]), _moor("landing", "landing", [7506, -300]), _spot("adrift", "", [7330, 300], 0),
 			_spot("pan", "landing-3", [8560, -126], 0), _spot("top-pan", "stilts", [9990, -126], 192), _desk()],
 		"islands": [
 			_island("path", [0, -630, 450, 210], 0), _island("middle", [1950, -280, 2400, 140], 0), _island("boat-steps", [1950, 350, 2400, 630], 0), _island("jetty", [3900, -630, 4350, 210], 0),
@@ -143,6 +143,13 @@ static func _thing(id: String, at: Array, surface: String, height: int) -> Dicti
 ## stamp desk prop at this spot, the ring round it the "desk" item spot style).
 static func _desk() -> Dictionary:
 	return {"id": "desk", "surface_id": "office", "position_cm": [11160, 540], "height_cm": 192, "radius_cm": 68, "solid": {"radius_cm": 36, "reach_cm": 20}}
+
+## A spot where the raft moors in the water 44 cm off the edge of `surface`
+## (it is drawn there, kit/pieces/current.gd), so a pip standing at that edge
+## reaches over the gap and takes or puts from beside it, as it does a solid
+## desk (core/solid_footprint.gd). tests/float_paths.gd keeps it on open water.
+static func _moor(id: String, surface: String, at: Array) -> Dictionary:
+	return {"id": id, "surface_id": surface, "position_cm": at, "height_cm": 0, "radius_cm": 48, "solid": {"radius_cm": 40, "reach_cm": 20}}
 
 static func _spot(id: String, surface: String, at: Array, height: int) -> Dictionary:
 	return {"id": id, "surface_id": surface, "position_cm": at, "height_cm": height}

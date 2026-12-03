@@ -2,11 +2,16 @@ extends RefCounted
 ## Where a floating piece may sweep: a current's raft drifts straight from one
 ## item spot to the next, and a moving platform (a raft on a rope) glides
 ## straight between its stops. Neither may pass over a floor, a crossing or a
-## stair on the way. `problems(level, pins)` names each sweep that does, for
-## every stage of a level; empty when every path stays on open water.
+## stair on the way. A current's raft also rests on open water at every end
+## spot, never over a floor: a spot beside a floor is a mooring just off its
+## edge, and a pip standing at that edge must reach an item resting there
+## (core/physical/carried_items.gd can_pick). `problems(level, pins)` names each
+## sweep or mooring that fails, for every stage of a level; empty when every
+## path stays on open water and every mooring can be reached.
 ## A bucket or sack hoist (a "current" pin of those styles) carries its item
 ## through the air, so only the raft's legs are swept.
 const CarriedItems = preload("res://core/physical/carried_items.gd")
+const Solid = preload("res://core/solid_footprint.gd")
 const Hoists = preload("res://presentation/kit/pieces/current.gd")
 ## The clear water kept round a drifting raft (cm): half its longest side
 ## (the carried raft is 0.8 x 0.72 m, presentation/kit/pieces/carried_item.gd).
@@ -27,10 +32,12 @@ static func problems(level: Dictionary, pins: Dictionary) -> Array[String]:
 			var from := CarriedItems.spot(level, str(leg.from))
 			var to := CarriedItems.spot(level, str(leg.to))
 			if from.is_empty() or to.is_empty(): continue
-			# The raft starts and ends on its spots' own islands, where it comes to rest.
-			var own := [str(from.get("surface_id", "")), str(to.get("surface_id", ""))]
-			var hit := _first_hit(_point(from), _point(to), Vector2.ONE * RAFT_CLEARANCE_CM, -1.0, solids, own)
+			# The raft rests on open water at both ends (a mooring is off its island's edge) and drifts clear of every floor.
+			var hit := _first_hit(_point(from), _point(to), Vector2.ONE * RAFT_CLEARANCE_CM, -1.0, solids, [])
 			if not hit.is_empty(): found.append("%s: the raft from %s to %s drifts over %s" % [stage.id, leg.from, leg.to, hit])
+			for spot: Dictionary in [from, to]:
+				var unreached := _unreached(level, spot, solids)
+				if not unreached.is_empty() and not found.has(unreached): found.append(unreached)
 		for platform: Variant in stage.get("platforms", []):
 			if not platform is Dictionary: continue
 			var stops: Array = platform.get("stops", []).filter(func(stop: Variant) -> bool: return _rect_of(solids, str(stop)).size() == 4)
@@ -43,6 +50,24 @@ static func problems(level: Dictionary, pins: Dictionary) -> Array[String]:
 					var hit := _first_hit(_middle(a), _middle(b), half, TOUCH_CM, solids, own)
 					if not hit.is_empty(): found.append("%s: platform %s between %s and %s glides over %s" % [stage.id, platform.get("id", ""), stops[first], stops[second], hit])
 	return found
+
+## "" when a raft resting at `spot` can be picked up (a spot on open water, with
+## no floor of its own, is out of reach by design), else what fails: no pip
+## standing on the spot's floor, clear of the spot's kept-out circle, reaches it.
+static func _unreached(level: Dictionary, spot: Dictionary, solids: Array) -> String:
+	var surface := str(spot.get("surface_id", ""))
+	if surface.is_empty(): return ""
+	var rect := _rect_of(solids, surface)
+	if rect.size() != 4: return ""
+	var body := CarriedItems.BODY_CM
+	var state := CarriedItems.at_spot(spot)
+	var middle := _point(spot)
+	for x in range(int(rect[0]) + body, int(rect[2]) - body + 1, 2):
+		for z in range(int(rect[1]) + body, int(rect[3]) - body + 1, 2):
+			if Vector2(x, z).distance_to(middle) > 120.0: continue
+			var player := {"x": x, "z": z, "height": int(spot.get("height_cm", 0)), "surface_id": surface}
+			if not Solid.blocked([spot], Vector2i(x, z), body) and CarriedItems.can_pick(player, state, level): return ""
+	return "the raft moored at %s cannot be reached from %s" % [spot.id, surface]
 
 static func _point(spot: Dictionary) -> Vector2:
 	return Vector2(float(spot.position_cm[0]), float(spot.position_cm[1]))

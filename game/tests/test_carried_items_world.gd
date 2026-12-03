@@ -152,7 +152,33 @@ func _drift_raft(holder: Node3D) -> void:
 		if not piece.moving(): break
 		piece.advance(1.0 / 60.0)
 		if not raft_root.visible: break
-	_check(not raft_root.visible and (piece._rafts.pipsport.at as Vector3).is_equal_approx(end), "The empty raft finishes its glide, then fades out")
+	_check(raft_root.visible and (piece._rafts.pipsport.at as Vector3).is_equal_approx(end), "The empty raft finishes its glide and rests moored there, still drawn")
+	_there_and_back(piece, raft_root, start, end)
+
+## A raft sent there and back stays drawn on every frame, whole (never faded),
+## on the water at its bob, and moves in steps of at most its speed: it never
+## pops in or out, nor jumps, at a mooring or on the way.
+func _there_and_back(piece: RefCounted, raft_root: Node3D, start: Vector3, end: Vector3) -> void:
+	var seen := 0
+	var jumps := 0
+	var last := Vector3.INF
+	var fader: RefCounted = piece._rafts.pipsport.fader
+	for leg: Array in [["b", "a"], ["a", "b"], ["b", "a"]]:
+		piece.carry("pipsport", str(leg[0]), true)
+		piece.carry("pipsport", str(leg[1]))
+		for _frame in range(600):
+			if (piece._rafts.pipsport.at as Vector3).is_equal_approx(piece._rafts.pipsport.target): break
+			piece.advance(1.0 / 60.0)
+			seen += 1
+			var at: Vector3 = piece._rafts.pipsport.at
+			if not raft_root.visible or not is_equal_approx(fader.strength, 1.0): jumps += 1
+			if last != Vector3.INF and last.distance_to(at) > CurrentKit.RAFT_SPEED / 60.0 + 0.001: jumps += 1
+			last = at
+		piece.advance(1.0 / 60.0)
+		if not raft_root.visible: jumps += 1
+	_check(seen > 100 and jumps == 0, "Sent there and back and there again, the raft is drawn whole on all %d frames and never jumps (%d breaks)" % [seen, jumps])
+	piece.carry("pipsport", "")
+	_check(raft_root.visible, "Picked up at a mooring, the empty raft stays moored in view")
 
 ## The hoist: a bucket at the leg's start goes up off it, across and down onto
 ## the end while its wheel shows the leg's value (snapped on an immediate
