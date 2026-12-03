@@ -5,6 +5,7 @@ extends SceneTree
 ## chapter's letter opens; a chapter with no letter has no button at all.
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const RelayPreview = preload("res://relay_preview.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const HardMode = preload("res://services/hard_mode.gd")
@@ -44,8 +45,21 @@ func _run() -> void:
 	_entries(open_key, locked_key, fresh)
 	_buttons(open_key, locked_key)
 	await _hard_picker(open_key, fresh)
+	_handed_state_outlives_main()
 	print("LETTER LOCK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A chapter opens by changing scene, which frees Main: the unlock state Main hands over
+## is read at once, so the page's envelope still reads after Main is gone.
+func _handed_state_outlives_main() -> void:
+	var main := Node.new()
+	main.set_meta("state", Unlocks.unsettled(true))
+	RelayPreview.request_letter_unlocks(Callable(main, "get_meta").bind("state"))
+	main.free()
+	var handed: Callable = RelayPreview._letter_unlocks
+	_check(handed.is_valid() and Unlocks.letter_open("fog-marsh@1", handed.call()) and Unlocks.letter_open("the-falls@1", handed.call()), "The handed unlock state still answers once Main is freed")
+	RelayPreview.request_letter_unlocks(Callable())
+	_check(not RelayPreview._letter_unlocks.is_valid(), "No source hands over no unlock state")
 
 ## The picker's entries carry the same answer as the check.
 func _entries(open_key: String, locked_key: String, fresh: Dictionary) -> void:
