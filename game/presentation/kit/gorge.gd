@@ -89,6 +89,7 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 	holder.add_child(ground)
 	var number := 0
 	var meets := 0
+	var found: Array = []
 	for run: Array in runs:
 		var stacks: Array = []
 		var x: float = run[0]
@@ -116,7 +117,7 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 					_place(ground, "ledge_wet", Vector3(s.tx, y, z), Vector3(1.0, s.lift, 1.0))
 				for span: Array in spans:
 					_course(ground, s, i, k, span, y, z)
-			if int(s.wet) >= 0: _trickle(ground, s, front)
+			if int(s.wet) >= 0: found.append(_trickle(ground, s, front))
 			if i + 1 < stacks.size() and int(stacks[i + 1].level) != int(s.level):
 				meets += 1
 				if meets % 2 == 1:
@@ -124,6 +125,7 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 					var dir := -1.0 if low == s else 1.0
 					_place(ground, "fern", Vector3(s.x1 + dir * 1.1, low.foot + float(low.level) * COURSE * low.lift + 0.1, front - STEP * float(int(low.level) - 1) - 0.55), Vector3.ONE * 1.2)
 			await world._build_step()
+	holder.set_meta("trickles", found)
 
 ## The lowest bed under a stack's width (x0 to x1, m): a stack across two pools
 ## stands on the lower one's bed, so no gap is left under its foot where the bed
@@ -191,7 +193,7 @@ static func _plan_trickle(world: Node3D, s: Dictionary, front: float) -> void:
 ## of foam lying on it. The lowest ledge's water drops on down to the pool (or
 ## the floor) and its foam lies on that surface, joined to it. The wet course's
 ## model is flat at its origin, so the path is exact. It widens a little as it falls.
-static func _trickle(parent: Node3D, s: Dictionary, front: float) -> void:
+static func _trickle(parent: Node3D, s: Dictionary, front: float) -> Vector3:
 	var top := int(s.level) - 1
 	var last := int(s.wet)
 	var land: float = s.land
@@ -233,6 +235,8 @@ static func _trickle(parent: Node3D, s: Dictionary, front: float) -> void:
 	flow.material_override = Props._stream_material()
 	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(flow)
+	var foot: Vector3 = points.back()
+	return Vector3(foot.x, foot.y, foot.z + 0.1)
 
 ## Height of the water lying in the notch of wet course `k` of stack `s`, `dz` m
 ## out from its face: the ledge top slopes down WET_NOTCH over the last WET_RUN

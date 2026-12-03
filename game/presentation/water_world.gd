@@ -104,6 +104,8 @@ func show_stage(stage: Dictionary) -> void:
 	_find_stones(stage)
 	# The dressing's gorge: rock behind the floors and rainbows in the spray.
 	await Gorge.build(self, dressing.get("gorge", {}))
+	# The dams' rock and the troughs that feed them, from the higher water and the gorge's trickles.
+	_cascades.feed(self)
 
 ## A stair a water control keeps shut (the dressing's "flooded_stairs") shows
 ## a sluice gate at its head and the river running down it, never a chain. A
