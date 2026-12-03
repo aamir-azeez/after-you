@@ -281,11 +281,11 @@ func _walk_height(data: Dictionary, x: float) -> float:
 				return lerpf(float(a[1]), float(b[1]), (x - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001))
 	return NAN
 
-## A player with the screen layer an ending plays in: a full-rect overlay on the screen (as the chapter's own), `asked` its prompt_for_me.
+## A player with the screen layer an ending plays in: a full-rect overlay on the screen (as the chapter's own), `asked` its asked_of.
 func _screen_player(setup: Dictionary, data: Dictionary, asked: bool, overlay: Control) -> Node:
 	_at_goal(setup.world)
 	var player: Node = EndingPlayer.new()
-	player.prompt_for_me = asked
+	player.asked_of = {"carrier": asked, "other": asked}
 	root.add_child(player)
 	player.set_process(false)
 	_check(player.start(setup.world, data, setup.snapshot, overlay), "a scene with a prompt starts")

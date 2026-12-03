@@ -44,16 +44,16 @@ func level() -> String:
 func offered() -> bool:
 	return not host._hard_on() and not scene().is_empty()
 
-## Whether this phone asks for the scene's one-button prompt: the pip it asks
-## of is the carrier, so only the player who steers the carrier sees it. Solo
-## and local play, one person steering both, always ask. Online, the other
+## Whether this phone asks for the scene's one-button prompt: the pip a hold
+## asks of (`slot`) is steered here, so only the player who steers it sees it.
+## Solo and local play, one person steering both, always ask. Online, the other
 ## player's phone just plays it.
-func asked(carrier_slot: String) -> bool:
+func asked(slot: String) -> bool:
 	if host.get("online_session") == null: return true
 	var journey: Variant = host.get("journey")
 	if journey == null or not journey.has_method("open_turns"): return true
 	var mine := str(journey.open_turns().get("player_slot", ""))
-	return mine.is_empty() or mine == carrier_slot
+	return mine.is_empty() or mine == slot
 
 func playing() -> bool:
 	return is_instance_valid(_player) and _player.playing
@@ -86,7 +86,7 @@ func play(then: Callable) -> bool:
 	if not player.start(host.world, data, _snapshot, host.overlay):
 		player.queue_free()
 		return false
-	player.prompt_for_me = asked(player.slots.carrier)
+	player.asked_of = {"carrier": asked(player.slots.carrier), "other": asked(player.slots.other)}
 	_player = player
 	_then = then
 	_mode_before = host.mode

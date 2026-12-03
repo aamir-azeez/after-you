@@ -14,6 +14,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
+const EndingSet = preload("res://presentation/kit/ending_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -57,7 +58,7 @@ const HUNG := ["ivy", "shelf", "frame", "basket"]
 const GLOWS := ["light_pool"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
 ## wall, the wheel turning in the mill's race): they stand where they are put.
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity"]
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
@@ -138,6 +139,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"waterfall": return _falls_extent(spec, s)
 		"hose_run": return HoseRun.extent(spec)
 		"pipe_oddity": half = PipeOddity.half(spec); height = PipeOddity.height(spec)
+		"ending_set": return EndingSet.extent(spec)
 		"mill_wheel": half = Vector2(MILL_WHEEL_RADIUS + 0.12, 0.25) * s; height = (MILL_WHEEL_RADIUS * 2.0 + 0.2) * s
 		"windmill": radius = 2.0 * s; height = 5.45 * s
 		"stilt_hut": half = Vector2(1.21, 1.46) * s; height = 3.65 * s
@@ -291,6 +293,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"mill_wheel": _mill_wheel(root, s)
 		"hose_run": HoseRun.build(root, spec)
 		"pipe_oddity": PipeOddity.build(root, spec)
+		"ending_set": EndingSet.build(root, spec)
 		"windmill": _windmill(root, s)
 		"stilt_hut": Models.still(LANDMARKS + "stilt_hut.glb", "stilt_hut", LANDMARK_COLORS, root).scale = Vector3.ONE * s
 		"sunken_boat": Models.still(LANDMARKS + "sunken_boat.glb", "sunken_boat", LANDMARK_COLORS, root).scale = Vector3.ONE * s

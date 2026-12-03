@@ -382,8 +382,10 @@ func _find_spots(cap: int) -> void:
 ## or a spot already near it rings for it.
 func _add_spot(source: Array, key: int, cap: int) -> void:
 	if _spot_count >= cap: return
-	var node: Node3D = source[0]
-	if not is_instance_valid(node) or not node.visible or not node.is_inside_tree(): return
+	var held: Variant = source[0]
+	if not is_instance_valid(held): return
+	var node: Node3D = held
+	if not node.visible or not node.is_inside_tree(): return
 	var at: Vector3 = host.terrain.to_local(node.global_position)
 	var plan := Vector2(snappedf(at.x, 0.05), snappedf(at.z, 0.05))
 	if not (_pip_in_water(at) if source[3] else _at_water(plan, at.y, float(source[2]))): return
