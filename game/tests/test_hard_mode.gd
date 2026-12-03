@@ -347,6 +347,7 @@ class FakeRedoClient extends RefCounted:
 	func can_accept() -> bool: return true
 	func can_cancel() -> bool: return false
 	func can_request() -> bool: return false
+	func refresh() -> void: pass
 
 func _redo_screen_hard() -> void:
 	const RedoScreen = preload("res://presentation/redo_screen.gd")
