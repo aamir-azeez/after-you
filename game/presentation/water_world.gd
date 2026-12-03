@@ -262,6 +262,11 @@ static func stone_length(rest: float, bed: float) -> float:
 func stone_drop(route: Dictionary) -> float:
 	return stone_length(float(WaterBodies.low_cm(route)) / 100.0, waters.bed(waters.body_of(route.rect_cm)))
 
+## Where the water under crossing `route` (a definition) stands at rest, from its
+## open height (m, negative below it): where a fall off the crossing lands.
+func pool_drop(route: Dictionary) -> float:
+	return waters.rest_level(waters.body_of(route.rect_cm)) - float(WaterBodies.low_cm(route)) / 100.0
+
 ## Where a stone heads: its open height, STONE_TALL over it while left high,
 ## or just under its water while down.
 func _stone_target(stone: Dictionary) -> float:

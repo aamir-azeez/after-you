@@ -27,6 +27,8 @@ const WaterLook = preload("res://presentation/kit/water_look.gd")
 const Looks = preload("res://content/water/looks.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
+const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const SHADER := preload("res://presentation/kit/water_surface.gdshader")
 var checks := 0
 var failures := 0
@@ -50,6 +52,7 @@ func _run() -> void:
 	var level := TideCatalog.definition("turn-of-the-tide@3")
 	await _tide(level)
 	await _bare()
+	_falls_shelf()
 	_styles()
 	_policy()
 	_visual_only()
@@ -296,3 +299,37 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		failures += 1
 		push_error("FAIL: " + message)
+
+## The rock shelf behind the falls, short and as long as a path: no moss drape is
+## stretched across (a flat blade over air or water), the plain core stays inside
+## the courses of the gorge's rock, and what stands at the path's level is marked
+## for the contact shadow.
+func _falls_shelf() -> void:
+	for span: float in [8.0, 26.0]:
+		var host := Node3D.new()
+		root.add_child(host)
+		FallsCurtain.build(Rect2(0, 0, span, 3.0), 0.0, host, -1.0)
+		var blades := 0
+		var drapes := 0
+		var walk: Array[Node] = [host]
+		while not walk.is_empty():
+			var node: Node = walk.pop_back()
+			walk.append_array(node.get_children())
+			if not node is MeshInstance3D or not str(node.name).begins_with("moss"): continue
+			drapes += 1
+			var stretch := Vector3.ONE
+			var up: Node = node
+			while up != host.get_parent() and up is Node3D:
+				stretch *= (up as Node3D).scale
+				up = up.get_parent()
+			if stretch.x / stretch.y > 1.5 or stretch.x / stretch.y < 1.0 / 1.5 or stretch.z / stretch.y > 1.5 or stretch.z / stretch.y < 1.0 / 1.5: blades += 1
+		_check(drapes > 0 and blades == 0, "A %.0f m shelf's moss is never stretched into a flat blade: %d of %d drapes" % [span, blades, drapes])
+		var shelf: Node = host.find_child("ShelfFace", true, false)
+		_check(shelf != null and shelf.is_in_group(ContactShadows.GROUP), "A %.0f m shelf's face is marked for the contact shadow" % span)
+		var rock: Node = host.find_child("ShelfRock", true, false)
+		var boxes := 0
+		if rock != null:
+			for part: Node in rock.get_children():
+				if part is MeshInstance3D and (part as MeshInstance3D).mesh is BoxMesh: boxes += 1
+		_check(rock != null and boxes == 1 and rock.find_children("*", "MeshInstance3D", true, false).size() > 10, "A %.0f m shelf's rock is the gorge's courses round one plain core, not a bare box: %d boxes, %d parts" % [span, boxes, rock.find_children("*", "MeshInstance3D", true, false).size() if rock != null else 0])
+		host.queue_free()

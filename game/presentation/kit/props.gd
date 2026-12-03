@@ -716,6 +716,38 @@ static func falls_tiers(spec: Dictionary) -> Array:
 		z -= FALLS_LIP * k
 	return tiers
 
+## The cliff's back part stretched `wide` times across while its height and depth
+## scale by `k` (a shelf as long as a path: the model is 2 m across). Stretched
+## whole, its moss drapes would turn into long flat blades, so the moss is left
+## off the stretched rock and laid again at the model's own shape (scale k, never
+## stretched), a drape about every MOSS_EVERY m along the lip, each hugging its
+## edge and hanging a short way down. A part stretched less than STRETCH_MOST
+## keeps its own moss. Returns the stretched rock.
+const FALLS_LIP_WIDE := 2.32
+const MOSS_EVERY := 3.2
+const STRETCH_MOST := 1.5
+static func falls_back_across(parent: Node3D, at: Vector3, wide: float, k: float) -> Node3D:
+	var rock := Models.still(FALLS_MODEL, "falls_back", FALLS_COLORS, parent)
+	rock.position = at
+	rock.scale = Vector3(wide, k, k)
+	var stretch := wide / k
+	if stretch < 1.0 / STRETCH_MOST or stretch > STRETCH_MOST:
+		_drop_slots(rock, true)
+		var span := FALLS_LIP_WIDE * wide
+		var count := maxi(1, roundi(span / MOSS_EVERY))
+		for index in range(count):
+			var moss := Models.still(FALLS_MODEL, "falls_back", FALLS_COLORS, parent)
+			moss.name = "falls_back_moss"
+			_drop_slots(moss, false)
+			moss.position = at + Vector3(((float(index) + 0.5) / float(count) - 0.5) * span, 0, 0)
+			moss.scale = Vector3.ONE * k
+	return rock
+
+## Frees a still part's moss leaves (`moss` true) or all its others.
+static func _drop_slots(part: Node3D, moss: bool) -> void:
+	for leaf: Node in part.get_children():
+		if str(leaf.name).begins_with("moss") == moss: leaf.free()
+
 ## A waterfall's footprint before it turns (m at size 1, x across, y toward
 ## the camera, from its "at"), and its height.
 static func _falls_box(spec: Dictionary) -> Array:
@@ -774,11 +806,13 @@ static func _waterfall(root: Node3D, s: float, spec: Dictionary) -> void:
 		var flat_from := at.z - FALLS_LIP * k * 0.85
 		if index == tiers.size() - 1: flat_from = at.z - (FALLS_LIP + FALLS_BANKS * 0.85) * k
 		var plane := at.z + FALLS_SHEET * k
-		_falls_strip(water, w + 0.12 * k, [Vector3(0, lip + 0.02 * k, flat_from), Vector3(0, lip + 0.025 * k, at.z + 0.02 * k), Vector3(0, lip - 0.12 * k, at.z + 0.1 * k), Vector3(0, lip - 0.42 * k, plane), Vector3(0, at.y, plane + 0.03 * k)], [0.0, 0.0, 0.6, 1.0, 1.0])
+		var crest := _falls_crest(Vector3(0, lip + 0.02 * k, flat_from), lip + 0.025 * k, at.z + 0.02 * k, at.y, plane + 0.03 * k, 0.3 * k, 0.12 * k)
+		_falls_strip(water, w + 0.12 * k, crest[0], crest[1])
 		# Foam and a puff of spray where it lands on the lip below; the pool's
 		# own foam and spray come after.
 		if index > 0:
 			_falls_foam(water, Vector3(0, at.y + 0.03 * k, plane + 0.12 * k), Vector2(w * 0.5 + 0.3 * k, 0.32 * k))
+			_falls_spray(water, Vector3(0, at.y + 0.04 * k, plane + 0.12 * k), w, float(tier.h) * 0.5)
 			for side: float in [-1.0, 1.0]:
 				blots.append([Vector3(side * w * 0.22, at.y + 0.3 * k, plane + 0.25 * k), Vector2(w * 0.55 + 0.4 * k, 0.75 * k), "front"])
 	# The stream's bed and banks above the top lip.
@@ -803,6 +837,13 @@ static func _waterfall(root: Node3D, s: float, spec: Dictionary) -> void:
 	var plane0 := FALLS_SHEET * k0
 	for level: float in ([0.0, foot] if foot > 0.0 else [0.0]):
 		_falls_foam(water, Vector3(0, level + 0.025 * s, plane0), Vector2(w * 0.5 + 0.55 * s, front - plane0 - 0.02 * s))
+		_falls_spray(water, Vector3(0, level + 0.04 * s, plane0 + 0.1 * s), w, height_total(tiers))
+	# Where the stream above the top lip begins: a spring bubbling up in the bed,
+	# a ring of foam spreading from it and a few drops, so the water is seen to
+	# start running rather than appear.
+	var head := Vector3(0, crown.y + 0.05 * kt, crown.z - FALLS_BANKS * kt * 0.85 + 0.6 * kt)
+	_falls_foam(water, head, Vector2(0.55, 0.55) * minf(kt, 1.0))
+	_falls_spray(water, head + Vector3(0, 0.02, 0), 0.8 * minf(kt, 1.0), 0.0)
 	var flow := MeshInstance3D.new()
 	flow.name = "Flow"
 	flow.mesh = water.commit()
@@ -826,8 +867,9 @@ static func _waterfall(root: Node3D, s: float, spec: Dictionary) -> void:
 ## 1 falling) per row: UV.x across, UV.y metres along, UV2 width and length.
 ## `across` turns each row (a unit vector per row; along x without it), so a
 ## tongue of water can twist as it falls. `sheet` 1 marks a sheet hanging free
-## of rock: clean ends and thicker water (falls_water.gdshader).
-static func _falls_strip(surface: SurfaceTool, w: float, points: Array, falling: Array, across: Array = [], sheet: float = 0.0) -> void:
+## of rock: thicker water with soft ragged sides (falls_water.gdshader). `widths`
+## gives each row's own width (a stream that fans out); `w` is every row's without.
+static func _falls_strip(surface: SurfaceTool, w: float, points: Array, falling: Array, across: Array = [], sheet: float = 0.0, widths: Array = []) -> void:
 	var along: Array = [0.0]
 	for index in range(1, points.size()): along.append(float(along.back()) + (points[index] as Vector3).distance_to(points[index - 1]))
 	var length := float(along.back())
@@ -835,12 +877,13 @@ static func _falls_strip(surface: SurfaceTool, w: float, points: Array, falling:
 		var corners := []
 		for row: int in [index, index + 1]:
 			var side: Vector3 = across[row] if row < across.size() else Vector3.RIGHT
+			var row_w := float(widths[row]) if row < widths.size() else w
 			for edge: float in [0.0, 1.0]:
-				corners.append([(points[row] as Vector3) + side * ((edge - 0.5) * w), Vector2(edge, float(along[row])), float(falling[row])])
+				corners.append([(points[row] as Vector3) + side * ((edge - 0.5) * row_w), Vector2(edge, float(along[row])), float(falling[row]), row_w])
 		for corner: int in [0, 1, 3, 0, 3, 2]:
 			surface.set_color(Color(1.0, corners[corner][2], sheet, 1))
 			surface.set_uv(corners[corner][1])
-			surface.set_uv2(Vector2(w, length))
+			surface.set_uv2(Vector2(corners[corner][3], length))
 			surface.set_normal(Vector3.BACK)
 			surface.add_vertex(corners[corner][0])
 
@@ -854,6 +897,60 @@ static func _falls_foam(surface: SurfaceTool, centre: Vector3, half: Vector2) ->
 		surface.set_uv2(half)
 		surface.set_normal(Vector3.UP)
 		surface.add_vertex(centre + Vector3(spot.x * half.x, 0, spot.y * half.y))
+
+## The water's way over a lip: flat from `start`, rounding over the crest (its
+## top at `top_y`, the lip's front at `lip_z`, `bulge` m out past it) and falling
+## to the foot (`foot_y`, `foot_z`). Returns [points, falling]. The bend is a
+## quarter round of `radius` m, not a corner, so the water is thick at the crest
+## (falls_water.gdshader brightens it by `falling`) and then drops.
+static func _falls_crest(start: Vector3, top_y: float, lip_z: float, foot_y: float, foot_z: float, bulge: float, radius: float) -> Array:
+	var points: Array = [start, Vector3(0, top_y, lip_z - radius)]
+	var falling: Array = [0.0, 0.0]
+	for step in range(1, 5):
+		var turn := float(step) / 4.0 * PI * 0.5
+		points.append(Vector3(0, top_y - radius * (1.0 - cos(turn)), lip_z - radius + radius * sin(turn) + bulge * 0.4 * sin(turn)))
+		falling.append(0.12 + 0.2 * float(step))
+	# Then down, easing out to the foot: the sheet leans away from the rock as it
+	# gathers speed.
+	var drop := top_y - radius - foot_y
+	for step in range(1, 4):
+		var t := float(step) / 3.0
+		points.append(Vector3(0, top_y - radius - drop * t * t * 0.6 - drop * t * 0.4, lerpf(lip_z + bulge * 0.4, foot_z, t)))
+		falling.append(1.0)
+	return [points, falling]
+
+## The whole drop of a waterfall (m at size 1).
+static func height_total(tiers: Array) -> float:
+	var top: Dictionary = tiers.back()
+	return float(top.y) + float(top.h)
+
+## Splash and a little mist off a landing: droplets thrown up and falling back
+## along `across` (m) at `centre`, and puffs of mist rising, all made in the
+## shader's vertex stage from the world's clock (falls_water.gdshader). `power`
+## is the drop (m) the water has fallen: a taller fall throws higher. A few
+## quads per metre, in the fall's own mesh: no particle node and no extra draw.
+static func _falls_spray(surface: SurfaceTool, centre: Vector3, across: float, power: float) -> void:
+	var drops := clampi(roundi(across * 3.5), 5, 36)
+	var puffs := clampi(roundi(across * 0.9), 2, 9)
+	var strong := minf(power, 3.0)
+	for index in range(drops):
+		var phase := fposmod(float(index) * 0.618034 + centre.x * 0.37, 1.0)
+		var x := (fposmod(float(index) * 0.754877 + 0.13, 1.0) - 0.5) * across
+		_falls_quad(surface, centre + Vector3(x, 0, 0), phase, 0.6, 0.05 + 0.025 * fposmod(phase * 9.0, 1.0), Vector2(0.28 + 0.2 * strong, 0.25 + 0.2 * strong))
+	for index in range(puffs):
+		var phase := fposmod(float(index) * 0.381966 + 0.2 + centre.x * 0.21, 1.0)
+		var x := ((float(index) + 0.5) / float(puffs) - 0.5) * across
+		_falls_quad(surface, centre + Vector3(x, 0.05, 0), phase, 0.3, 0.4 + 0.1 * strong, Vector2(0.45 + 0.3 * strong, 0.3 + 0.2 * strong))
+
+## One camera-facing quad of spray (a splash at kind alpha 0.6, mist at 0.3).
+static func _falls_quad(surface: SurfaceTool, centre: Vector3, phase: float, kind: float, size: float, rise_reach: Vector2) -> void:
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for corner: int in [0, 1, 2, 0, 2, 3]:
+		surface.set_color(Color(0, phase, size, kind))
+		surface.set_uv(corners[corner])
+		surface.set_uv2(rise_reach)
+		surface.set_normal(Vector3.UP)
+		surface.add_vertex(centre)
 
 ## Every waterfall's water shares one look; its clock is set by the world.
 static func _falls_material() -> ShaderMaterial:
