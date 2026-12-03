@@ -47,6 +47,11 @@ extends SceneTree
 ##    keeps its scale and its mesh's size, so whatever must reach the water or
 ##    stand over it is built once at a size that holds for every level and only
 ##    moves or shows (water: fixed-size pieces, never stretched);
+##  - a hole under a submerged piece: every stepping stone, hop stone, pile or
+##    post standing in a body of water (its mesh straddling the level, inside no
+##    floor) has the body's water sheet over its middle, so the water's tint
+##    (kit/water_surface.gdshader) lies over every submerged part of it; a
+##    sheet cut out beneath it would show the stone's own colour there;
 ##  - a stone whose foot shows: every stepping stone is built once from its
 ##    top down to STONE_FOOT under its water's bed, even at the highest it
 ##    stands (STONE_TALL over its open height), so the bed always hides its
@@ -216,6 +221,8 @@ var _pulls_seen := 0
 ## Meshes on the water worlds held to one size across the water's levels.
 var _sized_seen := 0
 var _stones_feet_seen := 0
+## Submerged pieces whose middle lay under a water sheet, and ones that lay under a hole.
+var _holes_seen := 0
 ## Water edge spots read against what holds them.
 var _water_edges := 0
 ## The rowboat model's floorboards (its "inside" slot), read once.
@@ -243,6 +250,7 @@ func _run() -> void:
 	_check(_boats_seen >= least.boats and _stones_seen >= least.stones, "Every water world's boats float by the float rule (%d boats on stages) and its stepping stones go under, never away (%d)" % [_boats_seen, _stones_seen])
 	_check(_sized_seen >= int(least.get("sized", 0)), "Every water world's pieces keep one size at every water level (%d meshes)" % _sized_seen)
 	print("LEVEL VIEW: %d meshes held to one size across the water's levels" % _sized_seen)
+	_check(_holes_seen >= int(least.get("holes", 0)), "Every water world's submerged pieces are checked for a hole in the water over them (%d pieces)" % _holes_seen)
 	_check(_stones_feet_seen >= int(least.get("feet", 0)), "Every stepping stone stands built once, its foot under the bed (%d stones)" % _stones_feet_seen)
 	_check(_cover_spots > least.cover, "The ground check stands pips at the edges of every world's floors (%d spots, %d over an edge)" % [_cover_spots, _cover_short])
 	_check(_wall_spots >= least.wall_spots and _walls_by_floors >= least.walls, "The wall checks stand pips by the water worlds' walls (%d spots) and read the walls beside floors (%d)" % [_wall_spots, _walls_by_floors])
@@ -323,6 +331,7 @@ func _chapter(viewport: SubViewport, key: String) -> void:
 		_floats(world, where)
 		_current_marks(world, where, view)
 		_stones(world, where, base)
+		_water_holes(world, where, base)
 		_pulls(world, where, view, base)
 		_fixed_sizes(world, where, base)
 		for spot: Dictionary in shots.spots():
@@ -822,6 +831,44 @@ func _stones(world: Node3D, where: String, base: Dictionary) -> void:
 		world.present(up, true)
 		_check(world.drowning.slot.is_empty() and is_equal_approx(deck.position.y, rest_y), "%s: without the drowning the stone %s stands again" % [where, id])
 		world.present(base, true)
+
+## Every submerged piece is under its body's water sheet: each mesh of a stepping or hop stone's deck, the stage's
+## stones open and down, whose box straddles its water's shown level has the sheet's top over its middle (the
+## water mesh is cut round floors and walled crossings only), so the shader's tint reaches every submerged part.
+func _water_holes(world: Node3D, where: String, base: Dictionary) -> void:
+	var waters: Variant = world.get("waters")
+	if waters == null or not "bodies" in waters: return
+	var decks: Variant = world.get("_decks")
+	if not decks is Dictionary: return
+	for open: bool in [true, false]:
+		var state := base.duplicate(true)
+		for id: String in decks:
+			if world._stones.has(id): state.bridges[id] = open
+		world.present(state, true)
+		for id: String in decks:
+			var deck: Node3D = decks[id]
+			if not deck.visible or deck.find_child("HopStone", true, false) == null and not world._stones.has(id): continue
+			var body := str(waters.body_of(world._route_rect(id)))
+			var root: Node3D = waters.bodies.get(body)
+			if root == null or not root.has_meta("shown"): continue
+			var level := float(root.get_meta("shown"))
+			var sheet := root.get_node_or_null("Water") as MeshInstance3D
+			var top := WaterLook._top_triangles(sheet.mesh) if sheet != null and sheet.mesh != null else PackedVector3Array()
+			for node: Node in deck.find_children("*", "MeshInstance3D", true, false):
+				var mesh := node as MeshInstance3D
+				var box: AABB = world.terrain.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+				if box.position.y > level or box.end.y < level: continue
+				var middle := Vector2(box.get_center().x, box.get_center().z)
+				_holes_seen += 1
+				_check(_under_sheet(top, middle), "%s: the %s's piece %s (crossing %s, open %s) lies under a hole in %s's water at (%.2f, %.2f): no tint on its submerged part" % [where, "stone", mesh.get_parent().name, id, open, body, middle.x, middle.y])
+	world.present(base, true)
+
+## Whether the xz point `at` (terrain metres) lies under a triangle of `top` (the water sheet's upward faces).
+static func _under_sheet(top: PackedVector3Array, at: Vector2) -> bool:
+	for index in range(0, top.size() - 2, 3):
+		if Geometry2D.point_is_inside_triangle(at, Vector2(top[index].x, top[index].z), Vector2(top[index + 1].x, top[index + 1].z), Vector2(top[index + 2].x, top[index + 2].z)): return true
+		if at.is_equal_approx(Vector2(top[index].x, top[index].z)): return true
+	return false
 
 ## A stone its water has fallen away from, shut: it stands STONE_TALL over its
 ## open height, the same column (never resized); a pip on it rides up with it;

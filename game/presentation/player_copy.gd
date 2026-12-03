@@ -1735,7 +1735,7 @@ const JOURNEY_FLOATED := "The %s floated away in the current."
 # as itself, dashes as spaces).
 const CARRIED_ITEM_NAMES := {"pipsport": "pipsport", "seed": "seed", "handle": "handle"}
 # Crossings that need both hands, by kind, as the dropped line names them.
-const HANDS_CROSSING_NAMES := {"ladder": "ladder", "rope_ladder": "rope ladder", "wheel": "wheel", "rope_bridge": "rope bridge"}
+const HANDS_CROSSING_NAMES := {"ladder": "ladder", "rope_ladder": "rope ladder", "wheel": "wheel", "rope_bridge": "rope bridge", "stones": "stepping stones"}
 const JOURNEY_LEFT_HIGH := "A pip is stuck up on the stones."
 # Finish is held while a spirit stands on a crossing that is closing.
 const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."

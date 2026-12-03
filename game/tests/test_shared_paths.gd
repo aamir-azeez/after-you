@@ -495,6 +495,8 @@ const RAW_PAIR_ALLOWED := {
 	"res://services/sound_cues.gd": "its pairs are a look's pulled and let-go cues, no stage's turns",
 }
 const HopPathScript = preload("res://core/physical/hop_path.gd")
+const CarriedItemsScript = preload("res://core/physical/carried_items.gd")
+const HandsSignsScript = preload("res://presentation/kit/hands_signs.gd")
 const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row"]
 ## (w) The one reader of the ready line, and the one builder of the goal beacon.
 const READY_LINE := "MAIN_1AAC5BE95E22"
@@ -569,6 +571,7 @@ func _initialize() -> void:
 	_space_backdrop()
 	_water_worlds()
 	_hops()
+	_hands()
 	_contact_shadows()
 	_fades()
 	_thrown()
@@ -1403,6 +1406,25 @@ func _stage_turns() -> void:
 		_check(seen.has(path) and (_found(PAIR_TURN_READ, _sources[path]) > 0 or RAW_PAIR_TURNS.values().any(func(pattern: String) -> bool: return _found(pattern, _sources[path]) > 0)), "RAW_PAIR_ALLOWED names %s, which reads no pair raw now: delete it" % path)
 
 # Helpers --------------------------------------------------------------------
+
+## One set decides which crossings take both hands (carried_items.gd hands_routes: a "hands" stair or bridge, a
+## ladder, a rope bridge, the leap, every hop row). The drop (simulation.gd _drop_on_hands) and the two hands sign
+## (kit/hands_signs.gd) both read it, and only journey_world builds the signs.
+func _hands() -> void:
+	var carried: String = _sources.get("res://core/physical/carried_items.gd", "")
+	_check(_found("(?m)^static func hands_routes\\(", carried) == 1 and _found("\\bget\\(\\s*\"hands\"", carried) == 1, "carried_items.gd hands_routes reads a crossing's \"hands\" flag alone")
+	_check(_found("CarriedItems\\.hands_routes\\(", _sources.get("res://presentation/kit/hands_signs.gd", "")) == 1 and _found("CarriedItems\\.hands_routes\\(", _sources.get("res://core/journey/simulation.gd", "")) == 1, "The hands sign and the drop both read CarriedItems.hands_routes")
+	for path: String in _sources:
+		if path.begins_with("res://tests/") or path == "res://core/physical/carried_items.gd": continue
+		var source: String = _sources[path]
+		_check(_found("\\bget\\(\\s*\"hands\"|\\.has\\(\\s*\"hands\"", source) == 0, "%s reads a crossing's \"hands\" flag itself: ask CarriedItems.hands_routes" % path)
+		_check(path == "res://core/journey/simulation.gd" or _found("\\b_drop_on_hands\\(", source) == 0, "%s drops a carried item on a crossing itself: simulation.gd _drop_on_hands is the one drop" % path)
+		_check(path == "res://presentation/journey_world.gd" or _found("\\bHandsSigns\\.new\\(", source) == 0, "%s places the two hands sign itself: journey_world builds one for every crossing that takes both hands" % path)
+	for entry: Array in [["res://core/journey/the_falls_catalog.gd", "the-falls"], ["res://core/journey/fog_marsh_catalog.gd", "fog-marsh"]]:
+		var level: Dictionary = load(entry[0]).definition()
+		var hands: Dictionary = CarriedItemsScript.hands_routes(level)
+		for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+			if hands.has(str(route.id)): _check(HandsSignsScript.feet(route).size() >= 1, "%s: both-hands crossing %s has no hands sign at its foot" % [entry[1], route.id])
 
 ## A check that may be on KNOWN_FAILURES.
 func _rule(id: String, ok: bool, message: String) -> void:

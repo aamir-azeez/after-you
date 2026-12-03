@@ -16,6 +16,9 @@ extends RefCounted
 ## every other state, hash and recording stays as it was. All integer ticks and
 ## centimetres.
 ##
+## A hop row is a both-hands crossing (owner, 2026-12-01): a pip carrying an item that steps onto a stone drops it
+## and the turn ends, as on a ladder (CarriedItems.hands_routes, core/journey/simulation.gd _drop_on_hands).
+##
 ## A crossing's run is its long side. Each stone fills the crossing's width, so
 ## the lane a pip walks is all stone; the water between stones is MIN_GAP to
 ## MAX_GAP of a stone wide, the end gaps half of that so the first and last
