@@ -448,6 +448,15 @@ func _kit(setup: Dictionary) -> void:
 		var placed: Vector3 = EndingScene.prop_position(player.compiled, "wheel", player.t)
 		_check((wheel as MeshInstance3D).position.distance_to(placed) < 0.01 and placed.distance_to(start) > 0.9, "the model prop moves like any prop")
 	_done(setup, player)
+	# A solid prop stays opaque even when a restore branch holds its alpha, so the water tints what stands under it as in the level.
+	var solid := {"cast": {"fallback": "p0"},
+		"props": {"rock": {"shape": "model", "model": "res://tests/fixtures/models/kit_sample.glb", "part": "sample_rim", "colors": {"wood": "8a6b4e", "metal": "4f5458"}, "at": [0, -0.2, 0]},
+			"foam": {"shape": "cylinder", "size": [0.3, 0.01], "color": "ffffff", "at": [0, 0.01, 0], "alpha": 0.3}},
+		"steps": [{"do": "mark", "id": "again"}, {"do": "wait", "time": 1.0}, {"do": "stop"}, {"do": "restore", "id": "again"}, {"do": "wait", "time": 0.5}]}
+	var solid_player := _player(setup, solid, true)
+	_check((solid_player._props.rock as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "a solid prop stays opaque beside a restore branch, so the water tints it")
+	_check((solid_player._props.foam as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "a see-through prop still draws see-through")
+	_done(setup, solid_player)
 
 ## A tracking camera, a framed one and a shake.
 ## A walk takes the pip from wherever it stands to the point at its own pace,

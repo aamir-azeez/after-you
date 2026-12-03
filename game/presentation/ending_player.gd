@@ -640,9 +640,14 @@ func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void
 static func _spec_point(value: Variant) -> Vector3:
 	return Vector3(float(value[0]), float(value[1]), float(value[2]))
 
+## Whether prop `id` ever draws see-through. Only then does it take a
+## see-through look (the alpha pass, drawn over the water); a solid prop stays
+## opaque, so the water tints what stands under it as it does in the level. A
+## restore branch gives every prop a segment that holds its alpha, so a segment
+## counts only when it leaves whole.
 func _fades(id: String, spec: Dictionary) -> bool:
 	if float(spec.get("alpha", 1.0)) < 1.0 or str(spec.shape) == "cloud": return true
-	return not compiled.props[id].alphas.is_empty()
+	return (compiled.props[id].alphas as Array).any(func(segment: Dictionary) -> bool: return not is_equal_approx(float(segment.to), 1.0))
 
 func _build_layer(overlay: Control) -> void:
 	_layer = Control.new()
