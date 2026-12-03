@@ -1765,6 +1765,7 @@ func _open_redo() -> void:
 	_redo_screen = RedoScreen.new()
 	_redo_screen.client = client
 	_redo_screen.allow_mutations = online_session.mutations_enabled()
+	_redo_screen.offer_play = hard_flow.offers("redo_play")
 	_redo_screen.closed.connect(func():
 		var accepted: bool = _redo_screen.accepted or client.accepted
 		_redo_screen = null
