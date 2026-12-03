@@ -624,6 +624,10 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
 			if Vector2(there.x - here.x, there.z - here.z).length() > 0.01: facing = atan2(there.x - here.x, there.z - here.z)
 		var walking: bool = move != null and t < float(move.at) + float(move.time)
+		# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
+		if walking and bool(move.carried):
+			var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
+			if Vector2(run.x, run.z).length() > 0.01: facing = atan2(run.x, run.z)
 		var hide: Variant = _latest(actor.hides, t)
 		result.actors[role] = {"position": position_of(compiled, role, t) + Vector3.UP * _wave(actor.bobs, t),
 			"carried": walking and bool(move.carried), "hidden": hide != null and bool(hide.hidden), "face": face.face if face != null and t < float(face.until) else &"",

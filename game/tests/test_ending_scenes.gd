@@ -476,6 +476,17 @@ func _walk() -> void:
 	bad.steps[1].speed = 2.0
 	bad.steps[1].via = [[1, 0]]
 	_check(not EndingScene.check(bad).is_empty(), "a walk's bad via point is refused")
+	# A hopping walk and a carried move face the way they travel, whatever frame rate plays them.
+	var hopping := {"cast": {"fallback": "p0"}, "steps": [
+		{"do": "walk", "who": "carrier", "to": [-3, 0, 0], "hop": 0.1},
+		{"do": "move", "who": "carrier", "to": [-3, 0, 4], "time": 1.0, "arc": 0.3, "carried": true}]}
+	var hopped := EndingScene.compile(hopping, begin)
+	var aim: Vector3 = begin.origin + Vector3(-3, 0, 0) - (begin.carrier as Vector3)
+	var west: Variant = EndingScene.state(hopped, 0.2).actors.carrier.facing
+	_check(west != null and absf(angle_difference(float(west), atan2(aim.x, aim.z))) < 0.01, "a hop faces the way it goes")
+	var run_end := float(hopped.duration)
+	var south: Variant = EndingScene.state(hopped, run_end - 0.5).actors.carrier.facing
+	_check(south != null and absf(angle_difference(float(south), 0.0)) < 0.01, "a carried move faces the way it goes")
 
 ## The Falls' ending, played from the lookout's far side: no pip is ever inside
 ## one of its rocks, the raft keeps clear of every rock and of the falls' own
