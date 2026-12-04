@@ -67,6 +67,7 @@ func _run() -> void:
 	_check_taut(holder)
 	_check_taut_gate(holder)
 	_check_taut_sway(holder)
+	_check_taut_waterline(holder)
 	await _check_bridge_clear()
 	_check_closing_fade(holder)
 	holder.free()
@@ -451,6 +452,78 @@ func _check_taut_sway(holder: Node3D) -> void:
 		piece.set_sunk(false)
 		_check(not piece.is_sunk() and runs.call().size() == 1, "A deck lifted out of the water is one mesh per look again %s" % where)
 		deck.free()
+
+## Where a sunk deck's foam stands against where its drawn planks cross the water: for every deck direction,
+## bank-to-bank length, water height and moment of the sway, each end's cut lies on the point where the planks'
+## tops (as they are drawn, tilted on the curve) meet the surface, within WATERLINE_SLACK.
+const WATERLINE_SLACK := 0.02
+
+func _check_taut_waterline(holder: Node3D) -> void:
+	for across_x: bool in [true, false]:
+		for gap: float in [3.0, 6.0]:
+			var deck := Node3D.new()
+			holder.add_child(deck)
+			var count := int(gap / 0.25)
+			for index in range(count):
+				var along := -gap * 0.5 + 0.125 + 0.25 * float(index)
+				Parts.box(Vector3(0.24, 0.1, 1.0) if across_x else Vector3(1.0, 0.1, 0.24), Parts.TIMBER, Vector3(along, -0.05, 0.0) if across_x else Vector3(0.0, -0.05, along), deck)
+			for side: float in [-0.5, 0.5]:
+				Parts.box(Vector3(gap, 0.05, 0.05) if across_x else Vector3(0.05, 0.05, gap), Parts.CREAM, Vector3(0.0, 0.5, side) if across_x else Vector3(side, 0.5, 0.0), deck)
+			var piece: RefCounted = TautBridge.build(deck, across_x, -gap * 0.5, gap * 0.5)
+			piece.set_open(false, true)
+			piece.set_sunk(true)
+			var worst := 0.0
+			var cuts_seen := 0
+			for drop: float in [0.15, 0.35, 0.6]:
+				piece.set_waterline(drop)
+				for seconds: float in [0.0, 1.3, 2.9, 5.1]:
+					piece.sway_to(seconds)
+					var truth := _plank_crossings(piece, across_x)
+					var cuts: Array[Vector3] = piece.waterline_cuts()
+					for side in range(2):
+						if is_nan(truth[side][0]) or cuts.size() < 2: continue
+						cuts_seen += 1
+						var drawn := cuts[side].x if across_x else cuts[side].z
+						worst = maxf(worst, maxf(maxf(truth[side][0] - drawn, drawn - truth[side][1]), 0.0))
+			_check(cuts_seen == 24 and worst <= WATERLINE_SLACK, "The foam sits where the planks cross the water at both ends %s over %.0f m (worst %.1f cm off, of %d)" % ["along x" if across_x else "along z", gap, worst * 100.0, cuts_seen])
+			deck.free()
+
+## Where a taut piece's planks, as drawn now, cross the water (deck-local m along the crossing, [low bank, high
+## bank], each as [from, to]): from each bank inward, the first plank whose top is under the surface; where its
+## tilted top meets it, or, when that falls in the gap between it and the plank before, the whole gap (a deck
+## steep enough to leave gaps shows no plank there, so the surface may be cut anywhere across it).
+func _plank_crossings(piece: RefCounted, across_x: bool) -> Array:
+	var found: Array = [[NAN, NAN], [NAN, NAN]]
+	var level := -float(piece._water_drop)
+	var tops: Array = []
+	for part: Dictionary in piece._parts:
+		var node := part.node as MeshInstance3D
+		var local := node.mesh.get_aabb()
+		if local.size.y < 0.05: continue
+		var placed: Transform3D = (part.to_deck as Transform3D) * node.transform
+		var low_end: Vector3 = placed * Vector3(local.position.x if across_x else local.get_center().x, local.end.y, local.get_center().z if across_x else local.position.z)
+		var high_end: Vector3 = placed * Vector3(local.end.x if across_x else local.get_center().x, local.end.y, local.get_center().z if across_x else local.end.z)
+		tops.append([low_end.x if across_x else low_end.z, low_end.y, high_end.x if across_x else high_end.z, high_end.y])
+	tops.sort_custom(func(left: Array, right: Array) -> bool: return left[0] < right[0])
+	var middle: float = (float(piece._low) + float(piece._high)) * 0.5
+	for side in range(2):
+		var from_bank := tops.filter(func(plank: Array) -> bool: return (plank[0] < middle) == (side == 0))
+		if side == 1: from_bank.reverse()
+		var last := NAN
+		for plank: Array in from_bank:
+			var outer: float = plank[0] if side == 0 else plank[2]
+			var outer_top: float = plank[1] if side == 0 else plank[3]
+			var inner: float = plank[2] if side == 0 else plank[0]
+			var inner_top: float = plank[3] if side == 0 else plank[1]
+			if outer_top <= level:
+				found[side] = [outer, outer] if is_nan(last) else [minf(last, outer), maxf(last, outer)]
+				break
+			if inner_top <= level:
+				var at := outer + (inner - outer) * (outer_top - level) / (outer_top - inner_top)
+				found[side] = [at, at]
+				break
+			last = inner
+	return found
 
 ## A closing crossing (kit/closing_warning.gd) fades whole, every mesh the
 ## world's closing_parts() names: solid as its warning starts and as it shuts,

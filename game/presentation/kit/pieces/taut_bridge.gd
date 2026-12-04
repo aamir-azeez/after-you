@@ -110,7 +110,7 @@ var _hidden: Array = []
 var _swaying := false
 var _slides: Array = []
 ## Where the water stands under the deck's origin (m below it; NAN: not told), the cuts the deck's parts can make
-## in it [{lo, hi (across the crossing, deck-local m), h (m over the planks' tops)}], and what draws them: one
+## in it [{lo, hi (across the crossing, deck-local m), h (m over the planks' tops), r (m the part's top stands over the middle it tilts about)}], and what draws them: one
 ## multimesh, the placed cuts [{at, basis, run, slid}] and the clock it last drew.
 var _water_drop := NAN
 var _contacts: Array = []
@@ -368,21 +368,25 @@ func _place_foam() -> void:
 		var length := _high - _low
 		for contact: Dictionary in _contacts:
 			var target: float = float(contact.h) + _water_drop
-			if target <= 0.0 or depth <= target + FOAM_FROM: continue
+			var thick: float = float(contact.r)
+			if target <= 0.0 or _seen_drop(depth, thick, 0.5) <= target + FOAM_FROM: continue
 			var near := 0.0
 			var far := 0.5
 			for step in range(14):
 				var middle := (near + far) * 0.5
-				if (drop_at(_low + length * middle, depth) as Vector2).x >= target: far = middle
+				if _seen_drop(depth, thick, middle) >= target: far = middle
 				else: near = middle
 			var width: float = float(contact.hi) - float(contact.lo)
 			var centre := (float(contact.lo) + float(contact.hi)) * 0.5
-			var shown := clampf((depth - target - FOAM_FROM) / FOAM_FADE, 0.0, 1.0)
+			var shown := clampf((_seen_drop(depth, thick, 0.5) - target - FOAM_FROM) / FOAM_FADE, 0.0, 1.0)
+			# A tilted plank's top stands this far (m) in from where the curve cuts the water, over its bank's side of it.
+			var tilt := absf(atan((drop_at(_low + length * far, depth) as Vector2).y))
+			var inward := thick * sin(tilt)
 			var line := Vector3.BACK if _across_x else Vector3.RIGHT
 			var over := Vector3.RIGHT if _across_x else Vector3.BACK
 			var basis := Basis(line * (width + FOAM_PAD * 2.0), Vector3.UP, over * FOAM_REACH * 2.0)
 			for share: float in [far, 1.0 - far]:
-				var along := _low + length * share
+				var along := _low + length * share + (inward if share < 0.5 else -inward)
 				var at := Vector3(along, FOAM_LIFT - _water_drop, centre) if _across_x else Vector3(centre, FOAM_LIFT - _water_drop, along)
 				_foam_cuts.append({"at": at, "basis": basis, "run": _run_of(along), "width": width, "shown": shown, "slid": NAN})
 	if _foam_cuts.is_empty() and _foam == null: return
@@ -395,10 +399,12 @@ func _place_foam() -> void:
 		instances.set_instance_color(index, Color(float(cut.shown), float(cut.width), SWAY_LAG * float(cut.run), 1.0))
 		_set_cut(index, cut, _slid_now)
 
-## Where the deck's cuts of the water stand now (deck space, as laid: a multimesh may not give its transforms back).
+## Where the deck's cuts of the water are drawn now (deck space, slid with their run: a multimesh may not give its transforms back).
 func waterline_cuts() -> Array[Vector3]:
 	var placed: Array[Vector3] = []
-	for cut: Dictionary in _foam_cuts: placed.append(cut.at)
+	for cut: Dictionary in _foam_cuts:
+		var slid: float = 0.0 if is_nan(float(cut.slid)) else float(cut.slid)
+		placed.append((cut.at as Vector3) + (Vector3(0.0, 0.0, slid) if _across_x else Vector3(slid, 0.0, 0.0)))
 	return placed
 
 ## Puts the `index`th cut where it is drawn, slid as far as `seconds` into the sway puts its run (NAN: still).
@@ -468,8 +474,18 @@ func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, li
 		var narrow := maxf(1.0 - squeeze * absf(sin(tilt)), 0.5)
 		turn = turn * Basis.from_scale(Vector3(narrow, 1.0, 1.0) if _across_x else Vector3(1.0, 1.0, narrow))
 	# A part on a bank (no drop) stays exactly as laid; one at the bank's edge eases into SLACK_DROP.
-	var settle := clampf(hang.x / (SLACK_DROP * 4.0), 0.0, 1.0)
+	var settle := _settle(hang.x)
 	return Transform3D(Basis.IDENTITY, Vector3(0.0, (lift - SLACK_DROP) * settle - hang.x, 0.0)) * Transform3D(turn, pivot - turn * pivot)
+
+## How much of SLACK_DROP a part that hangs `hang` (m) has eased into.
+static func _settle(hang: float) -> float:
+	return clampf(hang / (SLACK_DROP * 4.0), 0.0, 1.0)
+
+## How far (m) under its laid height the top of a part `thick` (m) over the middle it turns about is drawn at `share`
+## of the gap with the deck `depth` sunk: the curve's hang, the eased SLACK_DROP and what the tilt lowers the top by.
+func _seen_drop(depth: float, thick: float, share: float) -> float:
+	var hang := drop_at(_low + (_high - _low) * share, depth) as Vector2
+	return hang.x + SLACK_DROP * _settle(hang.x) + thick * (1.0 - cos(atan(hang.y)))
 
 ## The move (deck space) that turns the half a part lies in up by `angle` (radians) about its bank's
 ## edge, the whole half as one stiff leaf: parts and bent lengths alike, so none leaves its neighbour.
@@ -502,6 +518,7 @@ func _find_parts() -> void:
 	_shown = NAN
 	# The planks' band across the crossing (its lowest and highest edge, and its top), and the ropes over it.
 	var band := Vector3(INF, -INF, -INF)
+	var band_thick := 0.0
 	for found: Node in deck.find_children("*", "GeometryInstance3D", true, false):
 		var mesh := found as GeometryInstance3D
 		if _bends.is_ancestor_of(mesh): continue
@@ -513,13 +530,14 @@ func _find_parts() -> void:
 		if size >= LONG * (_high - _low) and mesh is MeshInstance3D:
 			var bent := _lengths(mesh as MeshInstance3D, to_deck * rest, from, size, _long.size())
 			_long.append({"node": mesh, "multi": bent.multi, "lengths": bent.lengths})
-			if box.get_center().y > BAND_TOP: _contacts.append({"lo": box.position.z if _across_x else box.position.x, "hi": box.end.z if _across_x else box.end.x, "h": box.get_center().y})
+			if box.get_center().y > BAND_TOP: _contacts.append({"lo": box.position.z if _across_x else box.position.x, "hi": box.end.z if _across_x else box.end.x, "h": box.get_center().y, "r": 0.0})
 		else:
 			var middle := from + size * 0.5
 			if middle > _low and middle < _high and box.end.y <= BAND_TOP:
+				band_thick = maxf(band_thick, box.end.y - box.get_center().y)
 				band = Vector3(minf(band.x, box.position.z if _across_x else box.position.x), maxf(band.y, box.end.z if _across_x else box.end.x), maxf(band.z, box.end.y))
 			_parts.append({"node": mesh, "rest": rest, "to_deck": to_deck, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size, 0.01), 0.6), "lift": THIN_LIFT if box.size.y <= THIN else 0.0})
-	if band.x < band.y: _contacts.push_front({"lo": band.x, "hi": band.y, "h": band.z})
+	if band.x < band.y: _contacts.push_front({"lo": band.x, "hi": band.y, "h": band.z, "r": band_thick})
 	_place_foam()
 
 ## The `which`th long part's bent lengths under the deck, hidden: copies of
