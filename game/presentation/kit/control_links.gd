@@ -37,12 +37,12 @@ const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 
-## The look of each style of the "link" slot: the rope, the iron of rods and
-## caps, the timber of sheave posts, the brass of eyes, the clearance
-## radius (m) a way keeps and the glow's colour.
+## The look of each style of the "link" slot: the rope, the iron of rods and caps, the timber of sheave posts, the brass of eyes,
+## the clearance radius (m) a way keeps, the glow's colour and, where set, "wet_min": the share of a way over water a pipe needs.
 const LOOKS := {
 	"workshop": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 	"harbour": {"rope": Color("d9c89a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
+	"marsh": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666"), "wet_min": 0.55},
 }
 const DEFAULT_STYLE := "workshop"
 ## Why a pair has no pipe of its own: its row of stones has one.
@@ -685,7 +685,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	_record(pair, route, line, LinkChooser.GLOW, why, found.get("walls", []), router, radius)
 	# Where the way mostly leaves open floor (under water, down a wall, under a deck) a pipe fits.
 	var laid: Dictionary = _links[_links.size() - 1]
-	if LinkChooser.pipe_fits(way_stats(laid)):
+	if LinkChooser.pipe_fits(way_stats(laid), wet_min()):
 		laid["style"] = LinkChooser.PIPE
 		laid["reason"] = ""
 
@@ -1619,3 +1619,7 @@ func forget() -> void:
 	for link: Dictionary in _links:
 		var strip: Node3D = link.get("strip")
 		if strip != null: strip.visible = false
+
+## The share of a way that must lie over water or a gap for a pipe, in this link style (a marsh pipe needs over half).
+func wet_min() -> float:
+	return float(LOOKS[_style].get("wet_min", LinkChooser.PIPE_WET_MIN))

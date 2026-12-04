@@ -436,8 +436,8 @@
 			"height_cm": 192,
 			"id": "top-pan",
 			"position_cm": [
-				9470,
-				-360
+				9480,
+				-330
 			],
 			"surface_id": "stilts"
 		},
@@ -588,8 +588,8 @@
 					"height_cm": 0,
 					"id": "east",
 					"position_cm": [
-						90,
-						126
+						400,
+						190
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -630,8 +630,8 @@
 					"height_cm": 0,
 					"id": "lantern",
 					"position_cm": [
-						2070,
-						95
+						2290,
+						60
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -798,8 +798,8 @@
 					"height_cm": 0,
 					"id": "stair-lever",
 					"position_cm": [
-						5440,
-						-560
+						5880,
+						-610
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -826,7 +826,7 @@
 					"height_cm": 0,
 					"id": "north-lantern",
 					"position_cm": [
-						6860,
+						6920,
 						-330
 					],
 					"radius_cm": 28,
@@ -842,8 +842,8 @@
 					"height_cm": 0,
 					"id": "plank-board",
 					"position_cm": [
-						5850,
-						590
+						5895,
+						580
 					],
 					"radius_cm": 32,
 					"surface_id": "dock"
@@ -1051,8 +1051,8 @@
 					"height_cm": 192,
 					"id": "top-pan",
 					"position_cm": [
-						9470,
-						-360
+						9480,
+						-330
 					],
 					"radius_cm": 32,
 					"surface_id": "stilts"

@@ -77,6 +77,10 @@ const DATA := {
 	"tag": "wooden_plaque",
 	# The cover is the whole fog; no low banks (kit/fog.gd) over it.
 	"fog": "none",
+	# A pipe only where most of its way runs under the water (kit/control_links.gd LOOKS "marsh"); every other link is a glow.
+	"link": "marsh",
+	# The pan at the top of the lift gets its own winch and rope (kit/new_pieces.gd _drive).
+	"pan_winches": true,
 	"carried_item": "pipsport",
 	"lift": "rope_tower",
 	"current": "chevrons",
@@ -197,7 +201,7 @@ const DATA := {
 		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S3_AT, "pts": RUN_S3, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S4_AT, "pts": RUN_S4, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S5_AT, "pts": RUN_S5, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
-		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S6_AT, "pts": RUN_S6, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S6_AT, "pts": RUN_S6, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S7_AT, "pts": RUN_S7, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S8_AT, "pts": RUN_S8, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S9_AT, "pts": RUN_S9, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},

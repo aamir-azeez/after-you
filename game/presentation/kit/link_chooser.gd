@@ -161,5 +161,7 @@ static func winch_height(slot: String, style: String) -> float:
 
 ## Whether a way with `stats` (control_links.gd way_stats) is laid as a pipe: it
 ## runs a fair share of its length over water or a gap, or under a deck.
-static func pipe_fits(stats: Dictionary) -> bool:
-	return float(stats.wet) >= PIPE_WET_MIN
+## `wet_min`: the link style's own share (control_links.gd LOOKS "wet_min"), PIPE_WET_MIN
+## when it names none: a marsh style lays a pipe only where most of the way is water.
+static func pipe_fits(stats: Dictionary, wet_min: float = PIPE_WET_MIN) -> bool:
+	return float(stats.wet) >= wet_min

@@ -1,5 +1,5 @@
 {
-	"digest": "841cb8ce276e1870852bd8f78fc744e9368474b3616cb9989324d8398a3827b9",
+	"digest": "a15d4f2a7bff66aa9eabefb0483c6e94227532e6ca18481bca8ed6b54f7c5c91",
 	"links": [
 		{
 			"control": "home-lantern",
@@ -7,11 +7,11 @@
 			"group": "levers",
 			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ATuLbQqRwPb6Fo35ACNPbQqRwPb4gZX5AG8TbQqRwPb4j/X1AhbXbQqRwPb6Oa31AR6fbQqRwPb5isHxAYZnbQqRwPb6cy3tAi0nKQqRwPb4+3Xu/jj7KQqRwPb52w36/UTPKQqRwPb46pYC/0yfKQqRwPb4buYG/FRzKQqRwPb5enYK/FhDKQqRwPb4EUoO/1wPKQqRwPb4M14O/OQLKQqRwPb5S5YO/YPfJQupyO74VRYS/f+7JQr55Nb5uk4S/mOfJQh+FK75e0IS/quLJQg2VHb7m+4S/tN/JQoipC74DFoW/uN7JQh+F6724HoW/uN7JQmZm9j+4HoW/ud3JQkUj+T+4HoW/vdrJQrZg+z+4HoW/wtXJQrge/T+4HoW/ys7JQkxd/j+4HoW/1MXJQnIc/z+4HoW/4brJQilc/z+4HoW/F3zJQilc/z+4HoW/TnjJQilc/z+eFYW/l3TJQilc/z9Q+oS/8nDJQilc/z/NzIS/XG3JQilc/z8WjYS/2GnJQilc/z8sO4S/ZmbJQilc/z8M14O/ZmbJQilc/z8M14O//mLJQilc/z/nfIO/ml/JQilc/z/sSIO/OlzJQilc/z8aO4O/3VjJQilc/z9wU4O/hFXJQilc/z/xkYO/L1LJQilc/z+a9oO/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
-			"reason": "",
+			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ATuLbQqRwPb6Fo35ACNPbQqRwPb4gZX5AG8TbQqRwPb4j/X1AhbXbQqRwPb6Oa31AR6fbQqRwPb5isHxAYZnbQqRwPb6cy3tAi0nKQqRwPb4+3Xu/jj7KQqRwPb52w36/UTPKQqRwPb46pYC/0yfKQqRwPb4buYG/FRzKQqRwPb5enYK/FhDKQqRwPb4EUoO/1wPKQqRwPb4M14O/OQLKQqRwPb5S5YO/YPfJQupyO74VRYS/f+7JQr55Nb5uk4S/mOfJQh+FK75e0IS/quLJQg2VHb7m+4S/tN/JQoipC74DFoW/uN7JQh+F6724HoW/uN7JQmZm9j+4HoW/ud3JQkUj+T+4HoW/vdrJQrZg+z+4HoW/wtXJQrge/T+4HoW/ys7JQkxd/j+4HoW/1MXJQnIc/z+4HoW/4brJQilc/z+4HoW/F3zJQilc/z+4HoW/TnjJQilc/z+eFYW/l3TJQilc/z9Q+oS/8nDJQilc/z/NzIS/XG3JQilc/z8WjYS/2GnJQilc/z8sO4S/ZmbJQilc/z8M14O/ZmbJQilc/z8M14O//2LJQilc/z9lfYO/nl/JQilc/z/lSoO/RFzJQilc/z+KP4O/8FjJQilc/z9VW4O/oVXJQilc/z9FnoO/WFLJQilc/z9cCIS/+LO9Qilc/z8ZjJDATJa9Qilc/z+qjZHAz3e9Qilc/z9nYJLAg1i9Qilc/z9PBJPAaDi9Qilc/z9jeZPAfRe9Qilc/z+iv5PAw/W8Qilc/z8M15PAXI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "landing-3>stilts",
-			"style": "pipe",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000",
+			"style": "glow",
+			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
 					"down": true,
@@ -31,11 +31,11 @@
 			"group": "levers",
 			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ATuLbQqRwPb6Fo35ACNPbQqRwPb4gZX5AG8TbQqRwPb4j/X1AhbXbQqRwPb6Oa31AR6fbQqRwPb5isHxAYZnbQqRwPb6cy3tAi0nKQqRwPb4+3Xu/jj7KQqRwPb52w36/UTPKQqRwPb46pYC/0yfKQqRwPb4buYG/FRzKQqRwPb5enYK/FhDKQqRwPb4EUoO/1wPKQqRwPb4M14O/OQLKQqRwPb5S5YO/YPfJQupyO74VRYS/f+7JQr55Nb5uk4S/mOfJQh+FK75e0IS/quLJQg2VHb7m+4S/tN/JQoipC74DFoW/uN7JQh+F6724HoW/uN7JQmZm9j+4HoW/ud3JQkUj+T+4HoW/vdrJQrZg+z+4HoW/wtXJQrge/T+4HoW/ys7JQkxd/j+4HoW/1MXJQnIc/z+4HoW/4brJQilc/z+4HoW/F3zJQilc/z+4HoW/TnjJQilc/z+eFYW/l3TJQilc/z9Q+oS/8nDJQilc/z/NzIS/XG3JQilc/z8WjYS/2GnJQilc/z8sO4S/ZmbJQilc/z8M14O/ZmbJQilc/z8M14O//mLJQilc/z/nfIO/ml/JQilc/z/sSIO/OlzJQilc/z8aO4O/3VjJQilc/z9wU4O/hFXJQilc/z/xkYO/L1LJQilc/z+a9oO/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
-			"reason": "",
+			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ATuLbQqRwPb6Fo35ACNPbQqRwPb4gZX5AG8TbQqRwPb4j/X1AhbXbQqRwPb6Oa31AR6fbQqRwPb5isHxAYZnbQqRwPb6cy3tAi0nKQqRwPb4+3Xu/jj7KQqRwPb52w36/UTPKQqRwPb46pYC/0yfKQqRwPb4buYG/FRzKQqRwPb5enYK/FhDKQqRwPb4EUoO/1wPKQqRwPb4M14O/OQLKQqRwPb5S5YO/YPfJQupyO74VRYS/f+7JQr55Nb5uk4S/mOfJQh+FK75e0IS/quLJQg2VHb7m+4S/tN/JQoipC74DFoW/uN7JQh+F6724HoW/uN7JQmZm9j+4HoW/ud3JQkUj+T+4HoW/vdrJQrZg+z+4HoW/wtXJQrge/T+4HoW/ys7JQkxd/j+4HoW/1MXJQnIc/z+4HoW/4brJQilc/z+4HoW/F3zJQilc/z+4HoW/TnjJQilc/z+eFYW/l3TJQilc/z9Q+oS/8nDJQilc/z/NzIS/XG3JQilc/z8WjYS/2GnJQilc/z8sO4S/ZmbJQilc/z8M14O/ZmbJQilc/z8M14O//2LJQilc/z9lfYO/nl/JQilc/z/lSoO/RFzJQilc/z+KP4O/8FjJQilc/z9VW4O/oVXJQilc/z9FnoO/WFLJQilc/z9cCIS/+LO9Qilc/z8ZjJDATJa9Qilc/z+qjZHAz3e9Qilc/z9nYJLAg1i9Qilc/z9PBJPAaDi9Qilc/z9jeZPAfRe9Qilc/z+iv5PAw/W8Qilc/z8M15PAXI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "landing-3>stilts",
-			"style": "pipe",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000",
+			"style": "glow",
+			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
 					"down": true,
@@ -48,32 +48,6 @@
 					"v": "AAAAgBQuWUAAAAAA16PwvwAAAAAAAPA/AAAAAAAAAAAAAAAA1ztZQAAAAADXo/C/61G4HoXr/z/hehSuR+G6P65H4XoUrse/"
 				}
 			]
-		},
-		{
-			"control": "top-pan",
-			"gate": "lift-low",
-			"group": "pressure_pads",
-			"hawse": 0.0,
-			"kind": "pad",
-			"pts": "Byq9Qilc/z9S8m3Aj8K7Qilc/z+kcI3A7Gi7Qilc/z/jIY7A",
-			"reason": "a prop or wall lies across the straight line",
-			"row": "landing-3>stilts",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "top-pan",
-			"gate": "lift-high",
-			"group": "pressure_pads",
-			"hawse": 0.0,
-			"kind": "pad",
-			"pts": "Byq9Qilc/z9S8m3Aj8K7Qilc/z+kcI3A7Gi7Qilc/z/jIY7A",
-			"reason": "a prop or wall lies across the straight line",
-			"row": "landing-3>stilts",
-			"style": "glow",
-			"under": "000",
-			"walls": []
 		},
 		{
 			"control": "step",

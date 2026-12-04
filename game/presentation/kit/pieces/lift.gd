@@ -80,7 +80,7 @@ var _bottom := 0.0
 var _top := 1.0
 var _rope: Node3D
 var _wheels: Array[Node3D] = []
-var _drum: Node3D
+var _drums: Array[Node3D] = []
 ## The "crank" pads whose drums turn with the ride.
 var _cranks: Array[RefCounted] = []
 var _parts: Array[Node3D] = []
@@ -102,7 +102,8 @@ var _clock := 0.0
 
 ## A lift in `style` over `rect` (metres, x and z in parent space), riding
 ## from `bottom` to `top`. `options`: "drive" (Vector3, the power spot a
-## rope_tower's winch stands beside), "cranks" (the "crank" pads, kit/pieces/
+## rope_tower's winch stands beside), "also" (more such spots, each with its own
+## winch: the pan at the top that sends the cage down), "cranks" (the "crank" pads, kit/pieces/
 ## pad.gd, that power it with their own stand and rope).
 static func build(lift_style: String, rect: Rect2, bottom: float, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/lift.gd").new()
@@ -166,7 +167,7 @@ func _place(height: float) -> void:
 	_rope.scale = Vector3(1, length, 1)
 	var turn := (height - _bottom) / WHEEL
 	for wheel: Node3D in _wheels: wheel.rotation.z = -turn
-	if _drum != null: _drum.rotation.x = (height - _bottom) / DRUM
+	for drum: Node3D in _drums: drum.rotation.x = (height - _bottom) / DRUM
 	for crank: RefCounted in _cranks: crank.spin((height - _bottom) / DRUM)
 
 func moving_parts() -> Array[Node3D]:
@@ -303,8 +304,10 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	# that powers the lift, down that post and along the floor to the winch.
 	var cranks: Array = options.get("cranks", [])
 	var corners: Dictionary = {}
-	if options.has("drive") or cranks.is_empty():
-		var drive: Vector3 = options.get("drive", center + Vector3(-width, 0, -depth))
+	var drives: Array = []
+	if options.has("drive") or cranks.is_empty(): drives.append(options.get("drive", center + Vector3(-width, 0, -depth)))
+	drives.append_array(options.get("also", []))
+	for drive: Vector3 in drives:
 		var corner := _corner(-post_x if drive.x < center.x else post_x, center, top_y, wheel_y, post_z, corners, parent)
 		_winch(drive, corner + Vector3(signf(corner.x - center.x) * WHEEL, 0, 0), parent)
 	for crank: RefCounted in cranks:
@@ -329,8 +332,8 @@ func _winch(spot: Vector3, to: Vector3, parent: Node3D) -> void:
 	var at := spot + toward * Parts.WINCH_OFFSET
 	# The drum lies across the rope, which leaves it towards the tower.
 	var winch := Parts.hand_winch(at, toward, parent)
-	_drum = winch.drum
-	_parts.append(_drum)
+	_drums.append(winch.drum)
+	_parts.append(winch.drum)
 	# Off the top of the drum, one taut line up over the tower's corner wheel,
 	# high over the floor: the pull reads from the winch to the wheels.
 	_bar(at + Vector3(0, Parts.WINCH_TOP, 0), to, DRIVE_ROPE, ROPE, parent)

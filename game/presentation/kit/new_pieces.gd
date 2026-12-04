@@ -369,7 +369,8 @@ func _fill_pans(platform: Dictionary, lantern_spots: Dictionary) -> void:
 ## A lift's options: its winch rope runs to the first pad its rising gate
 ## wants held (the power spot) that is not a "crank" pad, when it has one; a
 ## "crank" pad it wants has its own winch and rope to the tower ("cranks").
-## "ids" names every pad the lift's ropes reach.
+## A pad under a "not" in that gate (the pan at the top, which sends the cage
+## down) has its own winch too ("also"), where the dressing sets "pan_winches". "ids" names every pad the lift's ropes reach.
 func _drive(platform: Dictionary) -> Dictionary:
 	var high := str(platform.stops[platform.stops.size() - 1])
 	var options := {"ids": []}
@@ -378,6 +379,14 @@ func _drive(platform: Dictionary) -> Dictionary:
 		if str(gate.route_id) != high: continue
 		var found := {"pads": [], "levers": []}
 		_terms(gate.get("when", {}), found, false)
+		var against := {"pads": [], "levers": []}
+		if bool(_world.dressing.get("pan_winches", false)): _terms({"not": gate.get("when", {})}, against, false)
+		for pad: Dictionary in _view.get("pressure_pads", []):
+			if str(pad.id) in against.pads and str(pad.id) not in options.ids:
+				var piece: Variant = _world.pad_pieces.get(pad.id)
+				if piece != null and piece.style != "crank":
+					options["also"] = options.get("also", []) + [_world._at(pad)]
+					options.ids.append(str(pad.id))
 		for pad: Dictionary in _view.get("pressure_pads", []):
 			if str(pad.id) not in found.pads or str(pad.id) in options.ids: continue
 			var piece: Variant = _world.pad_pieces.get(pad.id)

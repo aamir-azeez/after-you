@@ -58,7 +58,7 @@ static func source() -> Dictionary:
 		"items": [{"id": "pipsport", "at": "channel"}],
 		"item_spots": [
 			_spot("channel", "", [7022, 300], 0), _moor("bend", "bend", [7022, 35]), _moor("landing", "landing", [7506, -300]), _spot("adrift", "", [7330, 300], 0),
-			_spot("pan", "landing-3", [8560, -126], 0), _spot("top-pan", "stilts", [9470, -360], 192), _desk()],
+			_spot("pan", "landing-3", [8560, -126], 0), _spot("top-pan", "stilts", [9480, -330], 192), _desk()],
 		"islands": [
 			_island("path", [0, -630, 450, 210], 0), _island("middle", [1950, -280, 2400, 140], 0), _island("boat-steps", [1950, 350, 2400, 630], 0), _island("jetty", [3900, -630, 4350, 210], 0),
 			_island("dock", [5350, -630, 5950, 630], 0), _island("north", [6450, -630, 7050, -280], 0), _island("bend", [6525, -70, 6975, 140], 0), _island("landing", [7550, -630, 8000, -210], 0),
@@ -83,10 +83,10 @@ static func _stream() -> Dictionary:
 	var stage := _stage("where-the-stream-went", "p0", [4125, -420])
 	stage.blocks = [
 		{"block": "open_route", "routes": ["middle-jetty"]},
-		{"block": "lever", "id": "east", "at": [90, 126], "surface": "path", "owner": "p0", "height": 0},
+		{"block": "lever", "id": "east", "at": [400, 190], "surface": "path", "owner": "p0", "height": 0},
 		{"block": "relay_lever", "lever": _thing("west", [2010, 588], "boat-steps", 0), "routes": ["west-boards"]},
 		{"block": "relay_lever", "lever": _thing("high", [2040, -224], "middle", 0), "routes": ["high-boards"]},
-		{"block": "fog_lantern", "lever": _thing("lantern", [2070, 95], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
+		{"block": "fog_lantern", "lever": _thing("lantern", [2290, 60], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
 		{"block": "rope_raft", "id": "raft", "selector": {"id": "rope", "at": [4260, 126], "surface": "jetty", "owner": "p0", "height": 0, "values": ["BOAT", "JETTY"], "initial": "BOAT"},
 			"stops": {"BOAT": "raft-boat", "JETTY": "raft-jetty"}},
 		_goal("stream-goal", [4125, -420], "jetty", 0, {"lever_id": "lantern"})]
@@ -105,11 +105,11 @@ static func _catch() -> Dictionary:
 	stage.blocks = [
 		{"block": "open_route", "routes": ["over-to-dock", "bank-landing"]},
 		{"block": "selector", "id": "current", "at": [5440, 560], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},
-		{"block": "hold_door", "pad": _thing("plank-board", [5850, 590], "dock", 0), "routes": ["plank"]},
-		{"block": "relay_lever", "lever": _thing("stair-lever", [5440, -560], "dock", 0), "routes": ["stair"]},
+		{"block": "hold_door", "pad": _thing("plank-board", [5895, 580], "dock", 0), "routes": ["plank"]},
+		{"block": "relay_lever", "lever": _thing("stair-lever", [5880, -610], "dock", 0), "routes": ["stair"]},
 		{"block": "relay_lever", "lever": _thing("boards-lever", [7910, -280], "landing", 0), "routes": ["north-boards"]},
 		{"block": "pad", "id": "water-gate", "at": [9010, 560], "surface": "reeds", "owner": "p0", "height": 0},
-		{"block": "fog_lantern", "lever": _thing("north-lantern", [6860, -330], "north", 0), "floods": {"swirl-stones": {}}, "drains": {"bend-boards": {}}},
+		{"block": "fog_lantern", "lever": _thing("north-lantern", [6920, -330], "north", 0), "floods": {"swirl-stones": {}}, "drains": {"bend-boards": {}}},
 		_goal("catch-goal", [6750, -490], "north", 0, {"all": [{"lever_id": "north-lantern"}, {"item_id": "pipsport", "carried": true}]})]
 	return stage
 
@@ -121,7 +121,7 @@ static func _home() -> Dictionary:
 		{"block": "open_route", "routes": ["stair", "over-to-landing", "stilts-jetty"]},
 		{"block": "lever", "id": "home-lantern", "at": [11440, 574], "surface": "office", "owner": "p0", "height": 192},
 		{"block": "weight_lift", "id": "lift", "low": "lift-low", "high": "lift-high",
-			"pads": [_thing("pan", [8560, -126], "landing-3", 0)], "top_pads": [_thing("top-pan", [9470, -360], "stilts", 192)],
+			"pads": [_thing("pan", [8560, -126], "landing-3", 0)], "top_pads": [_thing("top-pan", [9480, -330], "stilts", 192)],
 			"items": ["pipsport"], "also": {"lever_id": "home-lantern"}},
 		{"block": "rope_ladder", "stairs": ["rope-ladder"]},
 		{"block": "hold_door", "pad": _thing("step", [11390, -110], "jetty-3", 192), "routes": ["door"]},

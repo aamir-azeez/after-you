@@ -459,10 +459,10 @@ func _pipes(kit: RefCounted, where: String) -> void:
 	var piped: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "pipe")
 	for laid: Dictionary in piped:
 		var way: Dictionary = ControlLinks.way_stats(laid)
-		_check(LinkChooser.pipe_fits(way), "%s: the pipe of %s to %s runs only %.0f%% over water, a gap or under a deck" % [where, laid.control, laid.gate, float(way.wet) * 100.0])
+		_check(LinkChooser.pipe_fits(way, kit.wet_min()), "%s: the pipe of %s to %s runs only %.0f%% over water, a gap or under a deck" % [where, laid.control, laid.gate, float(way.wet) * 100.0])
 	for laid: Dictionary in kit.links():
 		if laid.style != "glow": continue
-		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid)), "%s: %s to %s runs over water or under a deck and is a pipe, not a glow" % [where, laid.control, laid.gate])
+		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid), kit.wet_min()), "%s: %s to %s runs over water or under a deck and is a pipe, not a glow" % [where, laid.control, laid.gate])
 	if piped.is_empty(): return
 	var link: Dictionary = piped[0]
 	var bead: Node3D = link.strip
