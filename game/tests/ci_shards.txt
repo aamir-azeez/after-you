@@ -191,6 +191,7 @@ leaderboard_celebration 1
 leaderboard_replay_check 3
 leaderboard_screen 3
 leaderboard_watch 1
+leap_look 2
 letter_lock 1
 letter_view 1
 level_checker 3

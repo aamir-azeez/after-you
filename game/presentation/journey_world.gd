@@ -964,11 +964,12 @@ func _build_items(stage: Dictionary) -> void:
 		SocketKit.landing(landing, float(target.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0)
 
 ## Whether stair `id` is drawn as the shared ladder piece (kit/pieces/ladder.gd): a
-## two way stair that needs both hands, which draws its own rungs.
+## stair that needs both hands, which draws its own rungs, standing or (one way) pulled up.
+## A one way stair the dressing's "leap" slot makes a rope-walk is a rope ladder instead.
 func _is_ladder_piece(id: String) -> bool:
 	if new_pieces == null: return false
 	for stair: Dictionary in chapter_definition.get("stairs", []):
-		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and not stair.has("one_way")
+		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and (not stair.has("one_way") or new_pieces.leap_look(id) == "ladder")
 	return false
 ## A throw mark's cream ring and icon at `at`, pointing at `toward`, for a mark
 ## inside a pad this world draws as something else. A world whose pad stands off
@@ -977,13 +978,13 @@ func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -
 	ThrowMark.mark(radius, at, toward, terrain, id)
 
 ## What crossing `id` needing both hands looks like, as the dropped card
-## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's ladder is a
-## "rope_ladder", a stop of a platform drawn as a wheel ride (kit/pieces/lift.gd)
+## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's rope ladder (a "rope_walk"
+## leap look) is a "rope_ladder", a stop of a platform drawn as a wheel ride (kit/pieces/lift.gd)
 ## the "wheel", a rope deck a "rope_bridge", a hop row "stones", and anything
 ## else with rungs a "ladder".
 func hands_crossing(id: String) -> String:
 	for stair: Dictionary in chapter_definition.get("stairs", []):
-		if str(stair.id) == id and stair.has("one_way"): return "rope_ladder"
+		if str(stair.id) == id and stair.has("one_way") and (new_pieces == null or new_pieces.leap_look(id) != "ladder"): return "rope_ladder"
 	for route: Dictionary in chapter_definition.get("bridges", []):
 		if str(route.id) == id and route.has("hop"): return "stones"
 	if new_pieces != null and new_pieces.is_wheel_stop(id): return "wheel"

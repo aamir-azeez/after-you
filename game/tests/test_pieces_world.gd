@@ -47,6 +47,7 @@ func _run() -> void:
 	MemoryTrace.enabled = false
 	level = Witness.definition()
 	await _marsh()
+	await _rope_walk_ladder()
 	await _falls()
 	await _riders()
 	await _item_riders()
@@ -54,9 +55,11 @@ func _run() -> void:
 	print("PIECES WORLD: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _world(stage_id: String, shown: Dictionary = level, source: Dictionary = Witness.source()) -> Node3D:
+func _world(stage_id: String, shown: Dictionary = level, source: Dictionary = Witness.source(), pins: Dictionary = {}) -> Node3D:
 	var world: Node3D = JourneyWorld.new()
-	world.descriptor_override = {"piece_styles": BlockDefaults.styles(source)}
+	var styles: Dictionary = BlockDefaults.styles(source)
+	styles.merge(pins, true)
+	world.descriptor_override = {"piece_styles": styles}
 	root.add_child(world)
 	world.reduced_motion = true
 	world.load_level(shown)
@@ -73,7 +76,7 @@ func _marsh() -> void:
 	_check(pieces.deck_style("boards") == "plank" and world._hangs_pulley({"id": "boards"}), "The lantern's low boards are plain planks")
 	_check(world._lever_pieces.lantern.style == "lantern" and world.pad_pieces.pan.style == "pan" and world.pad_pieces["top-pan"].style == "pan" and world._lever_pieces.rope.style == "rope_wheel", "The lantern, the pans and the rope wheel come in their own looks")
 	_check(pieces._fills.size() == 1 and not pieces._fills[0].node.visible, "The lift's pan can fill with the lantern's water, dry while it is out")
-	_check(pieces._ladders.has("ladder") and world.terrain.find_child("RopeLadder_rope", true, false) != null, "The one way stair is a rope ladder")
+	_check(pieces._ladders.has("ladder") and pieces._ladders.ladder.piece.style == "timber" and not pieces._ladders.ladder.fixed and world.terrain.find_child("RopeLadder_rope", true, false) == null and world.hands_crossing("ladder") == "ladder", "The one way stair is the shared ladder, with a bundle to roll up in")
 	# Fog: on floors only, clear of crossings, stairs, controls and the goal.
 	var fog: RefCounted = pieces.fog
 	_check(fog != null and fog.puffs().size() > 20, "Fog lies over the marsh: %d puffs" % [fog.puffs().size() if fog != null else 0])
@@ -107,10 +110,11 @@ func _marsh() -> void:
 	_check(pieces._fills[0].node.visible, "Lit, its pump fills the lift's pan")
 	# The ladder: hung while a pip is at its foot, rolled up otherwise.
 	var ladder: RefCounted = pieces._ladders.ladder.piece
-	_check(not ladder._hung.visible and ladder._rolled.visible, "With nobody at its foot the ladder is pulled up")
+	var rails: Node3D = ladder.moving_parts()[0]
+	_check(not rails.visible and ladder._rolled.visible, "With nobody at its foot the ladder is pulled up")
 	var foot := _sim("marsh", {"p0": {"x": 360, "z": 350, "surface_id": "landing", "height": 0}})
 	world.present(foot.snapshot(), true)
-	_check(ladder._hung.visible and not ladder._rolled.visible, "A pip at its foot lets it down")
+	_check(rails.visible and not ladder._rolled.visible, "A pip at its foot lets it down")
 	# The raft eases to the stop its rope opens; the lift rises to its height.
 	var raft: RefCounted = pieces._platforms[1].piece
 	var pulled := _sim("marsh", {"p0": {"x": 300, "z": 890, "surface_id": "isle", "height": 0}})
@@ -124,6 +128,14 @@ func _marsh() -> void:
 	var weighed := _sim("marsh", {"p0": {"x": 100, "z": 100, "surface_id": "landing", "height": 0}})
 	world.present(weighed.snapshot(), true)
 	_check(is_equal_approx(pieces._platforms[0].piece.root.position.y, 0.96), "Weighed, the lift stands at the stilts")
+	world.queue_free()
+	await process_frame
+
+## A "rope_walk" leap look (a pin here, a dressing's pick in a level) keeps the one way stair a rope ladder.
+func _rope_walk_ladder() -> void:
+	var world := await _world("marsh", level, Witness.source(), {"ladder": "rope_walk"})
+	var rope: RefCounted = world.new_pieces._ladders.ladder.piece
+	_check(rope.style == "rope" and world.terrain.find_child("RopeLadder_rope", true, false) != null and not world.new_pieces._ladders.ladder.fixed and world.hands_crossing("ladder") == "rope_ladder", "Pinned to a rope walk, the one way stair is a rope ladder")
 	world.queue_free()
 	await process_frame
 
