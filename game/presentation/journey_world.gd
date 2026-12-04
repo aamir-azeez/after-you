@@ -1140,4 +1140,6 @@ func _advance_carriers(delta: float) -> void:
 func _ride_items() -> void:
 	for id: String in _item_decks:
 		var deck: Array = new_pieces.ride(str(_item_decks[id][1]))
-		if not deck.is_empty(): _item_pieces[id].place((_item_decks[id][0] as Vector3) + (deck[1] as Vector3))
+		if deck.is_empty(): continue
+		var at := (_item_decks[id][0] as Vector3) + (deck[1] as Vector3)
+		_item_pieces[id].place(at + (new_pieces.tilt(str(_item_decks[id][1]), at)[0] as Vector3))

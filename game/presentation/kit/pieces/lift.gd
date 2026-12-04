@@ -56,7 +56,10 @@ const SWAY := 0.035
 const SWAY_RATE := 2.3
 ## How fast the car shows its tip move (of the whole tip a second), about the
 ## pace the simulation's ticks give it.
-const TIP_RATE := 0.5
+const TIP_RATE := 1.0
+## The car stands this far (m) inside its rectangle all round, so its side rails
+## and posts never share a plane with the floors' notch edges (they z-fight).
+const CAR_INSET := 0.025
 ## The hook block over the deck, and the tower top over the upper floor (m).
 const HOOK_OVER := 1.15
 const TOWER_OVER := 1.55
@@ -172,6 +175,11 @@ func _place(height: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	return _parts
 
+## The wheel ride's car hangs from its plate and sways and tips about that pin.
+func deck_tilt() -> Array:
+	if style != "wheel" or _hang == null or is_zero_approx(_hang.rotation.z): return []
+	return [_hang.position, _hang.rotation.z]
+
 func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: Node3D, options: Dictionary) -> void:
 	style = lift_style
 	_bottom = bottom
@@ -190,7 +198,7 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var toward: float = -1.0 if float(options.get("toward", -1.0)) < 0.0 else 1.0
 	var colors := {"wood": Parts.TIMBER_LIGHT, "wood_dark": Parts.TIMBER_DARK, "metal": Parts.IRON}
-	var scale := Vector3(rect.size.x / WHEEL_CABIN.x, 1.0, rect.size.y / WHEEL_CABIN.y)
+	var scale := Vector3((rect.size.x - CAR_INSET * 2.0) / WHEEL_CABIN.x, 1.0, (rect.size.y - CAR_INSET * 2.0) / WHEEL_CABIN.y)
 	# The bucket hangs on its strap plate: the pivot stands there, the bucket
 	# back where it was inside it, so it sways and tips about the pin.
 	var pin := Vector3(-WHEEL_PLATE * scale.x, WHEEL_PIN, 0.0)
