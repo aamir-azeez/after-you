@@ -1,12 +1,12 @@
 {
-	"digest": "e77c9d8b8bef35f171b7010c349bd171fe9934a1ddf31349c49365f819c70457",
+	"digest": "52fb67d8528dbc4a5d7cf427036e2b39f498b51ccf29f46a9d33776644f59bd1",
 	"links": [
 		{
 			"control": "tower-eye",
 			"gate": "rest-tower",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"pts": "eutRQZqZmT1yTVW/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
 			"row": "rest-rock>tower",
 			"under": "000",
 			"walls": []

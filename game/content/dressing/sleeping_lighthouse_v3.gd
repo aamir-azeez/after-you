@@ -28,8 +28,8 @@ const TOWER := [
 ]
 
 const COURT_BACK := [
-	{"kind": "bank", "rect": [-260, -200, -112, -130], "surface": "court", "height": 10, "top": "8fa56c"},
-	{"kind": "bank", "rect": [12, -200, 160, -130], "surface": "court", "height": 10, "top": "8fa56c"},
+	{"kind": "bank", "rect": [-260, -200, -118, -130], "surface": "court", "height": 10, "top": "8fa56c"},
+	{"kind": "bank", "rect": [12, -200, 155, -130], "surface": "court", "height": 10, "top": "8fa56c"},
 	{"kind": "bush", "at": [-205, -172], "surface": "court", "size": 0.8},
 	{"kind": "lantern", "at": [-142, -168], "surface": "court"},
 	{"kind": "pot", "at": [50, -166], "surface": "court"},
@@ -83,6 +83,77 @@ const BASE := {
 
 const Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
 
+## The roomy floors have three times the area they had, so they are dressed
+## fuller. Every prop below is in the roomy floors' own cm, on a bank behind or
+## beside a floor (never on the walking floor) or placed by a floor's edge.
+const ROOMY := [
+	# The harbour quay: barrels, coils and creels along the back bank.
+	{"kind": "barrel", "at": [-968, -352], "surface": "harbour", "size": 0.9},
+	{"kind": "barrel", "at": [-940, -452], "surface": "harbour"},
+	{"kind": "rope_coil", "at": [-860, -352], "surface": "harbour", "size": 1.2},
+	{"kind": "crate", "at": [-840, -462], "surface": "harbour", "size": 0.7, "rot": 20},
+	{"kind": "lobster_pot", "at": [-735, -455], "surface": "harbour", "size": 0.6, "rot": 40},
+	{"kind": "flowers", "at": [-645, -352], "surface": "harbour", "size": 0.5},
+	{"kind": "flowers", "at": [-420, -352], "surface": "harbour", "size": 0.5},
+	{"kind": "bush", "at": [-395, -468], "surface": "harbour", "size": 0.7},
+	{"kind": "bollard", "floor": "harbour", "edge": "front", "along": 0.5, "size": 0.8},
+	{"kind": "rope_coil", "floor": "harbour", "edge": "front", "along": 0.22, "size": 1.0},
+	{"kind": "barrel", "floor": "harbour", "edge": "front", "along": 0.72, "size": 0.8},
+	# Banks with flowers along the sides that face a neighbour, cut around every bridge.
+	{"slot": "bank", "floor": "court", "edge": "left", "span": [0.08, 0.92], "gap": 24, "depth": 28, "height": 6},
+	{"slot": "trim", "style": "flowers", "floor": "court", "edge": "left", "span": [0.08, 0.92], "spacing": 80, "size": 0.45},
+	{"slot": "bank", "floor": "court", "edge": "right", "span": [0.08, 0.92], "gap": 24, "depth": 28, "height": 6},
+	{"slot": "trim", "style": "flowers", "floor": "court", "edge": "right", "span": [0.08, 0.92], "spacing": 80, "size": 0.45},
+	{"slot": "bank", "floor": "tower", "edge": "left", "span": [0.08, 0.92], "gap": 24, "depth": 28, "height": 12},
+	{"slot": "trim", "style": "flowers", "floor": "tower", "edge": "left", "span": [0.08, 0.92], "spacing": 100, "size": 0.45},
+	{"slot": "bank", "floor": "harbour", "edge": "right", "span": [0.08, 0.92], "gap": 24, "depth": 28, "height": 12},
+	{"slot": "trim", "style": "flowers", "floor": "harbour", "edge": "right", "span": [0.08, 0.92], "spacing": 100, "size": 0.45},
+	{"kind": "lantern", "floor": "harbour", "edge": "left", "along": 0.1},
+	{"kind": "barrel", "floor": "harbour", "edge": "left", "along": 0.9, "size": 0.85},
+	{"kind": "lantern", "floor": "north", "edge": "left", "along": 0.3},
+	{"kind": "pot", "floor": "north", "edge": "left", "along": 0.75},
+	{"kind": "lamp_post", "floor": "tower", "edge": "left", "along": 0.15, "size": 0.8},
+	{"kind": "pot", "floor": "tower", "edge": "front", "along": 0.2},
+	{"kind": "bench", "floor": "south", "edge": "front", "along": 0.35},
+	{"kind": "fern", "floor": "south", "edge": "front", "along": 0.8},
+	# The court: a fern at each side.
+	{"kind": "fern", "floor": "court", "edge": "left", "along": 0.2, "out": 20},
+	{"kind": "fern", "floor": "court", "edge": "right", "along": 0.85, "out": 20},
+	# The north isle: a garden along its back bank and a hedge down each side.
+	{"kind": "bush", "at": [-110, -948], "surface": "north", "size": 0.8},
+	{"kind": "flowers", "at": [60, -950], "surface": "north", "size": 0.5},
+	{"kind": "bush", "at": [290, -952], "surface": "north", "size": 0.75},
+	{"kind": "rock", "at": [345, -944], "surface": "north", "size": 0.7},
+	{"kind": "flowers", "at": [520, -944], "surface": "north", "size": 0.5},
+	{"slot": "bank", "floor": "north", "edge": "left", "span": [0.1, 0.9], "gap": 24, "depth": 28, "height": 12},
+	{"slot": "trim", "style": "flowers", "floor": "north", "edge": "left", "span": [0.1, 0.9], "spacing": 90, "size": 0.45},
+	{"slot": "bank", "floor": "north", "edge": "right", "span": [0.1, 0.9], "gap": 24, "depth": 28, "height": 12},
+	{"kind": "bench", "floor": "north", "edge": "right", "along": 0.5, "rot": 270},
+	# The south isle: its left bank kept as a little garden, flowers along the far side.
+	{"kind": "bush", "at": [-198, 520], "surface": "south", "size": 0.7},
+	{"kind": "lantern", "at": [-196, 800], "surface": "south"},
+	{"kind": "flowers", "at": [-197, 860], "surface": "south", "size": 0.45},
+	{"kind": "bush", "at": [-60, 918], "surface": "south", "size": 0.7},
+	{"slot": "bank", "floor": "south", "edge": "right", "span": [0.1, 0.9], "gap": 24, "depth": 28, "height": 12},
+	{"kind": "pot", "floor": "south", "edge": "right", "along": 0.3},
+	{"kind": "lantern", "floor": "south", "edge": "right", "along": 0.75},
+	# Rest Rock: a few stones and shells, nothing to climb over.
+	{"kind": "rock", "floor": "rest-rock", "edge": "back", "along": 0.3, "size": 0.8, "moss": true},
+	{"kind": "tuft", "floor": "rest-rock", "edge": "front", "along": 0.25},
+	# The tower isle: pines and a garden on the big bank behind it, creels by the right bank.
+	{"kind": "pine", "at": [1340, -560], "surface": "tower", "size": 0.9},
+	{"kind": "pine", "at": [1960, -575], "surface": "tower", "size": 0.75},
+	{"kind": "bush", "at": [1620, -560], "surface": "tower", "size": 0.8},
+	{"kind": "flowers", "at": [1470, -480], "surface": "tower", "size": 0.5},
+	{"kind": "flowers", "at": [1700, -470], "surface": "tower", "size": 0.5},
+	{"kind": "signpost", "at": [1300, -370], "surface": "tower", "size": 0.8, "rot": 20},
+	{"kind": "barrel", "at": [2020, -140], "surface": "tower", "size": 0.9},
+	{"kind": "rope_coil", "at": [2030, -250], "surface": "tower", "size": 1.1},
+	{"kind": "lobster_pot", "at": [2028, 210], "surface": "tower", "size": 0.6, "rot": 100},
+	{"slot": "bank", "floor": "tower", "edge": "front", "span": [0.1, 0.9], "gap": 24, "depth": 28, "height": 12},
+	{"slot": "trim", "style": "flowers", "floor": "tower", "edge": "front", "span": [0.1, 0.9], "spacing": 110, "size": 0.45},
+]
+
 static var DATA: Dictionary = {
 	"look": BASE.look,
 	"ground": BASE.ground,
@@ -94,5 +165,5 @@ static var DATA: Dictionary = {
 	"edging": BASE.edging,
 	"edged": BASE.edged,
 	"camera": {"follow": {"size": 7.6, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
-	"props": {"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER)},
+	"props": {"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER + COURT_BACK) + ROOMY},
 }

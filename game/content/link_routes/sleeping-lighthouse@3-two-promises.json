@@ -1,14 +1,14 @@
 {
-	"digest": "45f9bf4698e46eae7b3134d40776aa0ea1ef9f3afd2a22a10f80b4e7c3bc4808",
+	"digest": "647c45057a0f90f47a75c7f549dacd9348e356c55d2e56437c3545055ef7815d",
 	"links": [
 		{
 			"control": "north-promise",
 			"gate": "court-north",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
+			"pts": "8RFYv5qZmT0Uru7AFFTBvZqZmT2INuHAxCoZvZqZmT2iH+DAkiqOPJqZmT2i8d7A/wuPPZqZmT2KrN3Ase71PZqZmT1YUNzAWhksPpqZmT0O3drACOxaPpqZmT2qUtnA0KPwP5qZmT16FJ7ABWfxP5qZmT2ZSonA",
 			"row": "court>north",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -16,7 +16,7 @@
 			"gate": "court-south",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
+			"pts": "QqrnvpqZmT3sF5xAMArXP5qZmT0ghZtAif3YP5qZmT0rW4lA",
 			"row": "court>south",
 			"under": "000",
 			"walls": []
@@ -26,7 +26,7 @@
 			"gate": "court-south",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
+			"pts": "ZmYzQJqZmT2k8MJAgOsRQJqZmT0ghZtAnw4RQJqZmT3aVolA",
 			"row": "court>south",
 			"under": "000",
 			"walls": []

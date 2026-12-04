@@ -5,10 +5,10 @@
 			"height_cm": 0,
 			"id": "harbour-court",
 			"rect_cm": [
-				-450,
-				-50,
-				-250,
-				50
+				-360,
+				-90,
+				-160,
+				90
 			],
 			"to_surface": "court"
 		},
@@ -17,10 +17,10 @@
 			"height_cm": 0,
 			"id": "court-north",
 			"rect_cm": [
-				-100,
-				-320,
-				0,
-				-130
+				110,
+				-434,
+				290,
+				-234
 			],
 			"to_surface": "north"
 		},
@@ -29,10 +29,10 @@
 			"height_cm": 0,
 			"id": "court-south",
 			"rect_cm": [
-				-100,
-				130,
-				0,
-				320
+				110,
+				234,
+				290,
+				434
 			],
 			"to_surface": "south"
 		},
@@ -41,10 +41,10 @@
 			"height_cm": 0,
 			"id": "court-rest",
 			"rect_cm": [
-				150,
-				-50,
-				340,
-				50
+				560,
+				-90,
+				760,
+				90
 			],
 			"to_surface": "rest-rock"
 		},
@@ -53,10 +53,10 @@
 			"height_cm": 0,
 			"id": "rest-tower",
 			"rect_cm": [
-				440,
-				-50,
-				630,
-				50
+				1060,
+				-90,
+				1260,
+				90
 			],
 			"to_surface": "tower"
 		}
@@ -69,60 +69,60 @@
 			"height_cm": 0,
 			"id": "harbour",
 			"rect_cm": [
-				-850,
-				-180,
-				-450,
-				180
+				-1000,
+				-324,
+				-360,
+				324
 			]
 		},
 		{
 			"height_cm": 0,
 			"id": "court",
 			"rect_cm": [
-				-250,
-				-130,
-				150,
-				130
+				-160,
+				-234,
+				560,
+				234
 			]
 		},
 		{
 			"height_cm": 0,
 			"id": "north",
 			"rect_cm": [
-				-250,
-				-580,
-				150,
-				-320
+				-160,
+				-902,
+				560,
+				-434
 			]
 		},
 		{
 			"height_cm": 0,
 			"id": "south",
 			"rect_cm": [
-				-250,
-				320,
-				150,
-				580
+				-160,
+				434,
+				560,
+				902
 			]
 		},
 		{
 			"height_cm": 0,
 			"id": "rest-rock",
 			"rect_cm": [
-				340,
-				-100,
-				440,
-				100
+				760,
+				-180,
+				1060,
+				180
 			]
 		},
 		{
 			"height_cm": 0,
 			"id": "tower",
 			"rect_cm": [
-				630,
-				-180,
-				1030,
-				180
+				1260,
+				-324,
+				1980,
+				324
 			]
 		}
 	],
@@ -131,8 +131,8 @@
 			"height_cm": 0,
 			"id": "court-cradle",
 			"position_cm": [
-				-150,
-				60
+				20,
+				108
 			],
 			"radius_cm": 32,
 			"surface_id": "court"
@@ -141,8 +141,8 @@
 			"height_cm": 0,
 			"id": "north-shelf",
 			"position_cm": [
-				40,
-				-480
+				362,
+				-722
 			],
 			"radius_cm": 32,
 			"surface_id": "north"
@@ -151,8 +151,8 @@
 			"height_cm": 0,
 			"id": "rest-perch",
 			"position_cm": [
-				390,
-				50
+				910,
+				90
 			],
 			"radius_cm": 28,
 			"surface_id": "rest-rock"
@@ -161,7 +161,7 @@
 			"height_cm": 0,
 			"id": "tower-projector",
 			"position_cm": [
-				830,
+				1620,
 				0
 			],
 			"radius_cm": 32,
@@ -188,8 +188,8 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						-560,
-						-100
+						-536,
+						-180
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -208,8 +208,8 @@
 					"initial": "slash",
 					"kind": "mirror",
 					"position_cm": [
-						-60,
-						60
+						182,
+						108
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -250,8 +250,8 @@
 					30
 				],
 				"position_cm": [
-					90,
-					-60
+					452,
+					-108
 				],
 				"radius_cm": 60,
 				"surface_id": "court"
@@ -270,10 +270,10 @@
 			"optical_field": {
 				"blockers": [],
 				"bounds_cm": [
-					-900,
-					-660,
-					1100,
-					660
+					-1050,
+					-1062,
+					2230,
+					1062
 				],
 				"emitters": [
 					{
@@ -281,8 +281,8 @@
 						"enabled": true,
 						"id": "harbour-lamp",
 						"position_cm": [
-							-690,
-							-100
+							-744,
+							-180
 						]
 					},
 					{
@@ -290,8 +290,8 @@
 						"enabled": true,
 						"id": "court-lamp",
 						"position_cm": [
-							100,
-							60
+							470,
+							108
 						]
 					}
 				],
@@ -301,8 +301,8 @@
 						"id": "harbour-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							-560,
-							-100
+							-536,
+							-180
 						]
 					},
 					{
@@ -310,8 +310,8 @@
 						"id": "court-mirror",
 						"orientation": "slash",
 						"position_cm": [
-							-60,
-							60
+							182,
+							108
 						]
 					}
 				],
@@ -320,16 +320,16 @@
 						"enabled": true,
 						"id": "harbour-eye",
 						"position_cm": [
-							-560,
-							-160
+							-536,
+							-288
 						]
 					},
 					{
 						"enabled": true,
 						"id": "court-eye",
 						"position_cm": [
-							-60,
-							-100
+							182,
+							-180
 						]
 					}
 				],
@@ -340,8 +340,8 @@
 					"height_cm": 0,
 					"id": "harbour-pad",
 					"position_cm": [
-						-800,
-						120
+						-920,
+						216
 					],
 					"radius_cm": 32,
 					"surface_id": "harbour"
@@ -350,8 +350,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					90,
-					-60
+					452,
+					-108
 				]
 			],
 			"source_policy": {
@@ -370,7 +370,7 @@
 					"initial": "slash",
 					"kind": "mirror",
 					"position_cm": [
-						-50,
+						200,
 						0
 					],
 					"radius_cm": 28,
@@ -408,8 +408,8 @@
 					30
 				],
 				"position_cm": [
-					-190,
-					-50
+					-52,
+					-90
 				],
 				"radius_cm": 60,
 				"surface_id": "court"
@@ -438,10 +438,10 @@
 			"optical_field": {
 				"blockers": [],
 				"bounds_cm": [
-					-900,
-					-660,
-					1100,
-					660
+					-1050,
+					-1062,
+					2230,
+					1062
 				],
 				"emitters": [
 					{
@@ -449,7 +449,7 @@
 						"enabled": true,
 						"id": "court-lamp",
 						"position_cm": [
-							100,
+							470,
 							0
 						]
 					},
@@ -458,8 +458,8 @@
 						"enabled": true,
 						"id": "cradle-lamp",
 						"position_cm": [
-							-150,
-							116
+							20,
+							209
 						]
 					}
 				],
@@ -469,7 +469,7 @@
 						"id": "north-mirror",
 						"orientation": "slash",
 						"position_cm": [
-							-50,
+							200,
 							0
 						]
 					}
@@ -479,16 +479,16 @@
 						"enabled": true,
 						"id": "north-eye",
 						"position_cm": [
-							-50,
-							-90
+							200,
+							-162
 						]
 					},
 					{
 						"enabled": true,
 						"id": "court-glow",
 						"position_cm": [
-							-240,
-							116
+							-142,
+							209
 						]
 					}
 				],
@@ -499,8 +499,8 @@
 					"height_cm": 0,
 					"id": "court-pad",
 					"position_cm": [
-						110,
-						90
+						488,
+						162
 					],
 					"radius_cm": 32,
 					"surface_id": "court"
@@ -509,8 +509,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					-190,
-					-50
+					-52,
+					-90
 				]
 			],
 			"source_policy": {
@@ -529,8 +529,8 @@
 					"initial": "slash",
 					"kind": "mirror",
 					"position_cm": [
-						-220,
-						116
+						-106,
+						209
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -549,8 +549,8 @@
 					"initial": "slash",
 					"kind": "mirror",
 					"position_cm": [
-						-94,
-						430
+						121,
+						632
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -600,8 +600,8 @@
 					30
 				],
 				"position_cm": [
-					60,
-					-60
+					398,
+					-108
 				],
 				"radius_cm": 60,
 				"surface_id": "court"
@@ -638,10 +638,10 @@
 			"optical_field": {
 				"blockers": [],
 				"bounds_cm": [
-					-900,
-					-660,
-					1100,
-					660
+					-1050,
+					-1062,
+					2230,
+					1062
 				],
 				"emitters": [
 					{
@@ -649,8 +649,8 @@
 						"enabled": true,
 						"id": "lens-west",
 						"position_cm": [
-							-150,
-							116
+							20,
+							209
 						]
 					},
 					{
@@ -658,8 +658,8 @@
 						"enabled": true,
 						"id": "lens-south",
 						"position_cm": [
-							-94,
-							60
+							121,
+							108
 						]
 					},
 					{
@@ -667,8 +667,8 @@
 						"enabled": true,
 						"id": "north-lamp",
 						"position_cm": [
-							-200,
-							-380
+							-70,
+							-542
 						]
 					}
 				],
@@ -678,8 +678,8 @@
 						"id": "upper-mirror",
 						"orientation": "slash",
 						"position_cm": [
-							-220,
-							116
+							-106,
+							209
 						]
 					},
 					{
@@ -687,8 +687,8 @@
 						"id": "south-mirror",
 						"orientation": "slash",
 						"position_cm": [
-							-94,
-							430
+							121,
+							632
 						]
 					}
 				],
@@ -697,24 +697,24 @@
 						"enabled": true,
 						"id": "north-promise",
 						"position_cm": [
-							-220,
-							-500
+							-106,
+							-758
 						]
 					},
 					{
 						"enabled": true,
 						"id": "south-promise",
 						"position_cm": [
-							0,
-							430
+							290,
+							632
 						]
 					},
 					{
 						"enabled": true,
 						"id": "south-way",
 						"position_cm": [
-							-200,
-							350
+							-70,
+							488
 						]
 					}
 				],
@@ -725,8 +725,8 @@
 					"height_cm": 0,
 					"id": "north-pad",
 					"position_cm": [
-						100,
-						-530
+						470,
+						-812
 					],
 					"radius_cm": 32,
 					"surface_id": "north"
@@ -735,8 +735,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					60,
-					-60
+					398,
+					-108
 				]
 			],
 			"source_policy": {
@@ -755,8 +755,8 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						360,
-						-80
+						820,
+						-144
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -775,8 +775,8 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						700,
-						-120
+						1386,
+						-216
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -812,8 +812,8 @@
 						}
 					},
 					"position_cm": [
-						-120,
-						500
+						74,
+						758
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -877,8 +877,8 @@
 					30
 				],
 				"position_cm": [
-					880,
-					100
+					1710,
+					180
 				],
 				"radius_cm": 60,
 				"surface_id": "tower"
@@ -897,10 +897,10 @@
 			"optical_field": {
 				"blockers": [],
 				"bounds_cm": [
-					-900,
-					-660,
-					1100,
-					660
+					-1050,
+					-1062,
+					2230,
+					1062
 				],
 				"emitters": [
 					{
@@ -908,8 +908,8 @@
 						"enabled": true,
 						"id": "path-lamp",
 						"position_cm": [
-							-200,
-							430
+							-70,
+							632
 						]
 					},
 					{
@@ -917,8 +917,8 @@
 						"enabled": true,
 						"id": "rest-lamp",
 						"position_cm": [
-							420,
-							-80
+							1000,
+							-144
 						]
 					},
 					{
@@ -926,8 +926,8 @@
 						"enabled": true,
 						"id": "beacon-lamp",
 						"position_cm": [
-							980,
-							-120
+							1890,
+							-216
 						]
 					}
 				],
@@ -937,8 +937,8 @@
 						"id": "rest-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							360,
-							-80
+							820,
+							-144
 						]
 					},
 					{
@@ -946,8 +946,8 @@
 						"id": "tower-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							700,
-							-120
+							1386,
+							-216
 						]
 					},
 					{
@@ -955,8 +955,8 @@
 						"id": "path-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							56,
-							430
+							391,
+							632
 						]
 					}
 				],
@@ -965,32 +965,32 @@
 						"enabled": true,
 						"id": "first-path",
 						"position_cm": [
-							56,
-							350
+							391,
+							488
 						]
 					},
 					{
 						"enabled": true,
 						"id": "second-path",
 						"position_cm": [
-							56,
-							540
+							391,
+							830
 						]
 					},
 					{
 						"enabled": true,
 						"id": "rest-eye",
 						"position_cm": [
-							360,
-							70
+							820,
+							126
 						]
 					},
 					{
 						"enabled": true,
 						"id": "tower-path",
 						"position_cm": [
-							700,
-							-70
+							1386,
+							-126
 						]
 					}
 				],
@@ -1001,8 +1001,8 @@
 					"height_cm": 0,
 					"id": "path-pad",
 					"position_cm": [
-						-200,
-						530
+						-70,
+						812
 					],
 					"radius_cm": 32,
 					"surface_id": "south"
@@ -1011,8 +1011,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					880,
-					100
+					1710,
+					180
 				]
 			],
 			"source_policy": {
@@ -1074,8 +1074,8 @@
 					30
 				],
 				"position_cm": [
-					900,
-					-90
+					1746,
+					-162
 				],
 				"radius_cm": 60,
 				"surface_id": "tower"
@@ -1110,10 +1110,10 @@
 			"optical_field": {
 				"blockers": [],
 				"bounds_cm": [
-					-900,
-					-660,
-					1100,
-					660
+					-1050,
+					-1062,
+					2230,
+					1062
 				],
 				"emitters": [
 					{
@@ -1121,8 +1121,8 @@
 						"enabled": true,
 						"id": "cradle-lamp",
 						"position_cm": [
-							-94,
-							60
+							121,
+							108
 						]
 					},
 					{
@@ -1130,8 +1130,8 @@
 						"enabled": true,
 						"id": "perch-lamp",
 						"position_cm": [
-							420,
-							-60
+							1000,
+							-108
 						]
 					},
 					{
@@ -1139,8 +1139,8 @@
 						"enabled": true,
 						"id": "tower-lamp",
 						"position_cm": [
-							970,
-							-60
+							1872,
+							-108
 						]
 					},
 					{
@@ -1148,8 +1148,8 @@
 						"enabled": true,
 						"id": "projector-lamp",
 						"position_cm": [
-							790,
-							30
+							1548,
+							54
 						]
 					}
 				],
@@ -1159,32 +1159,32 @@
 						"enabled": true,
 						"id": "cradle-eye",
 						"position_cm": [
-							130,
-							60
+							524,
+							108
 						]
 					},
 					{
 						"enabled": true,
 						"id": "perch-eye",
 						"position_cm": [
-							130,
-							-60
+							524,
+							-108
 						]
 					},
 					{
 						"enabled": true,
 						"id": "tower-eye",
 						"position_cm": [
-							660,
-							-60
+							1314,
+							-108
 						]
 					},
 					{
 						"enabled": true,
 						"id": "projector-eye",
 						"position_cm": [
-							660,
-							30
+							1314,
+							54
 						]
 					}
 				],
@@ -1195,8 +1195,8 @@
 					"height_cm": 0,
 					"id": "tower-pad",
 					"position_cm": [
-						980,
-						150
+						1890,
+						270
 					],
 					"radius_cm": 32,
 					"surface_id": "tower"
@@ -1205,8 +1205,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					900,
-					-90
+					1746,
+					-162
 				]
 			],
 			"source_policy": {
@@ -1221,8 +1221,8 @@
 					"mark": {
 						"height_cm": 0,
 						"position_cm": [
-							110,
-							-90
+							488,
+							-162
 						],
 						"radius_cm": 30,
 						"surface_id": "court"
@@ -1242,10 +1242,14 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						390,
-						-20
+						910,
+						-36
 					],
 					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
 					"surface_id": "rest-rock",
 					"values": [
 						"slash",
@@ -1258,8 +1262,8 @@
 					"initial": "backslash",
 					"kind": "mirror",
 					"position_cm": [
-						830,
-						-130
+						1620,
+						-234
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1293,8 +1297,8 @@
 					30
 				],
 				"position_cm": [
-					880,
-					100
+					1710,
+					180
 				],
 				"radius_cm": 60,
 				"surface_id": "tower"
@@ -1331,10 +1335,10 @@
 			"optical_field": {
 				"blockers": [],
 				"bounds_cm": [
-					-900,
-					-660,
-					1100,
-					660
+					-1050,
+					-1062,
+					2230,
+					1062
 				],
 				"emitters": [
 					{
@@ -1342,8 +1346,8 @@
 						"enabled": true,
 						"id": "tower-lamp",
 						"position_cm": [
-							970,
-							-60
+							1872,
+							-108
 						]
 					},
 					{
@@ -1351,8 +1355,8 @@
 						"enabled": true,
 						"id": "projector-west",
 						"position_cm": [
-							790,
-							-20
+							1548,
+							-36
 						]
 					},
 					{
@@ -1360,8 +1364,8 @@
 						"enabled": true,
 						"id": "projector-north",
 						"position_cm": [
-							830,
-							-40
+							1620,
+							-72
 						]
 					}
 				],
@@ -1371,8 +1375,8 @@
 						"id": "welcome-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							390,
-							-20
+							910,
+							-36
 						]
 					},
 					{
@@ -1380,8 +1384,8 @@
 						"id": "beacon-mirror",
 						"orientation": "backslash",
 						"position_cm": [
-							830,
-							-130
+							1620,
+							-234
 						]
 					}
 				],
@@ -1390,24 +1394,24 @@
 						"enabled": true,
 						"id": "tower-eye",
 						"position_cm": [
-							660,
-							-60
+							1314,
+							-108
 						]
 					},
 					{
 						"enabled": true,
 						"id": "welcome-below",
 						"position_cm": [
-							390,
-							90
+							910,
+							162
 						]
 					},
 					{
 						"enabled": true,
 						"id": "beacon",
 						"position_cm": [
-							980,
-							-130
+							1890,
+							-234
 						]
 					}
 				],
@@ -1418,8 +1422,8 @@
 					"height_cm": 0,
 					"id": "tower-pad",
 					"position_cm": [
-						980,
-						150
+						1890,
+						270
 					],
 					"radius_cm": 32,
 					"surface_id": "tower"
@@ -1428,8 +1432,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					880,
-					100
+					1710,
+					180
 				]
 			],
 			"source_policy": {
@@ -1445,7 +1449,7 @@
 		"p0": {
 			"height_cm": 0,
 			"position_cm": [
-				-760,
+				-856,
 				0
 			],
 			"surface_id": "harbour"
@@ -1453,8 +1457,8 @@
 		"p1": {
 			"height_cm": 0,
 			"position_cm": [
-				-520,
-				80
+				-472,
+				144
 			],
 			"surface_id": "harbour"
 		}
