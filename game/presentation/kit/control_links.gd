@@ -1438,10 +1438,18 @@ static func ring_spots(link: Dictionary) -> Array[Dictionary]:
 	found.append({"at": end + down, "size": size})
 	return found
 
-## The glow of `link`: a group of the strip (when some of the way lies on floor)
-## and the two rings.
+## Whether `link`'s glow lays a floor strip: only a short, nearly straight way
+## (LinkChooser.strip_fits). Every longer way shows just its two rings, the target
+## cue: the control and what it moves light up where they stand.
+static func shows_strip(link: Dictionary) -> bool:
+	var pts: PackedVector3Array = link.pts
+	if pts.size() < 2: return false
+	return LinkChooser.strip_fits(float(link.length), pts[0].distance_to(pts[pts.size() - 1]))
+
+## The glow of `link`: a group of the strip (when the way is short and straight and
+## some of it lies on floor) and the two rings.
 func _strip(look: Dictionary, link: Dictionary) -> Node3D:
-	var quads := _strip_quads(link)
+	var quads := _strip_quads(link) if shows_strip(link) else {"verts": PackedVector3Array(), "uvs": PackedVector2Array(), "idx": PackedInt32Array()}
 	var group := Node3D.new()
 	group.name = "Glow"
 	group.visible = false

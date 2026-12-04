@@ -36,6 +36,7 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	_check("pipe" in LinkChooser.STYLES and "crank" in LinkChooser.STYLES and not ("glow" in LinkChooser.STYLES), "the chooser lays ropes and pipes; a glow is no line")
 	_glow_shape()
+	_check(LinkChooser.strip_fits(3.0, 3.0) and LinkChooser.strip_fits(3.5, 2.8) and not LinkChooser.strip_fits(4.5, 4.5) and not LinkChooser.strip_fits(3.9, 2.5) and not LinkChooser.strip_fits(40.0, 13.0), "a glow strip is only for a way under STRIP_MAX_ROUTE and under STRIP_MAX_RATIO of its straight line")
 	var per_level: Dictionary = {}
 	var latest: Array = Sweep.latest_keys()
 	for key: String in latest:
