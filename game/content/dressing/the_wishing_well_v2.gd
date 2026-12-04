@@ -10,6 +10,8 @@ const DATA := {
 	"fireflies": 10,
 	# The well's lip is edged with a low rail.
 	"barrier": "rail",
+	# The two rope-walks keep their hung look: posts and hand ropes (wishing_well_scenery.gd).
+	"leap": "rope_walk",
 	"props": {"*": [
 		# Windows and flower boxes on the cliff face, clear of both stairs and
 		# the crane. The cliff face is drawn about 25 cm south of the level's

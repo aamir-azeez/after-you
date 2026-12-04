@@ -12,9 +12,10 @@ extends RefCounted
 ##     big wheel carrying its bucket up the rim), else a raft (kit/pieces/raft.gd,
 ##     "raft" style); it eases to the stop the snapshot opens, and whatever
 ##     stands or rests on its stop rides its deck (ride);
-##   - each one way stair as a pull-up rope ladder (kit/pieces/rope_ladder.gd,
-##     "ladder" style), hung while a pip is at its foot or on it, rolled up at
-##     its head otherwise;
+##   - each one way stair as a pull-up ladder: the shared ladder rolled into a
+##     bundle at its head (kit/pieces/ladder.gd), or, where the dressing's "leap"
+##     pick is "rope_walk", a rope ladder (kit/pieces/rope_ladder.gd, "ladder"
+##     style); hung while a pip is at its foot or on it, rolled up otherwise;
 ##   - each two way stair that needs both hands ("hands") as the shared ladder
 ##     (kit/pieces/ladder.gd), always standing;
 ##   - water in a weight lift's pan while a lantern its lift reads burns (the
@@ -46,6 +47,7 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const Linkage = preload("res://presentation/kit/pieces/linkage.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The water in a filled pan.
 const PAN_WATER := Color("7fa7b0")
 ## A lift's ride, metres a second, the simulation's own pace for it.
@@ -61,6 +63,11 @@ var _view: Dictionary
 ## Stop crossing id -> true; stones id -> true.
 var _stops: Dictionary = {}
 var _stones: Dictionary = {}
+## Both-hands (carried_items.gd hands_routes) crossing id -> true, minus the hop rows:
+## the bridges, the two way stairs (always the standing ladder) and the one way ones.
+var _hands: Dictionary = {}
+var _climbs: Dictionary = {}
+var _pulls: Dictionary = {}
 ## [{"piece", "stops": [ids], "heights": [m], "anchors": [the piece's root
 ## at each stop], "half": the deck's half size (m), "lift": bool, "shown": m, "target": m, "at": the stop it
 ## goes to, "hurry": bool (ride_off)}]
@@ -84,6 +91,11 @@ func _init(world: Node3D, view: Dictionary) -> void:
 	for platform: Dictionary in view.get("platforms", []):
 		for id: Variant in platform.get("stops", []): _stops[str(id)] = true
 	for id: Variant in view.get("sinking", []): _stones[str(id)] = true
+	var hands := CarriedItems.hands_routes(view)
+	for route: Dictionary in view.get("bridges", []):
+		if hands.has(str(route.id)) and not route.has("hop"): _hands[str(route.id)] = true
+	for stair: Dictionary in view.get("stairs", []):
+		if hands.has(str(stair.id)): (_pulls if stair.has("one_way") else _climbs)[str(stair.id)] = true
 
 ## Whether crossing `id` is a stop of a platform drawn as a wheel ride.
 func is_wheel_stop(id: String) -> bool:
@@ -96,7 +108,21 @@ func is_wheel_stop(id: String) -> bool:
 func deck_style(id: String) -> String:
 	if _stops.has(id): return ""
 	var style: String = _world._piece_style("deck", id)
-	return "stones" if style == "plank" and _stones.has(id) else style
+	if style != "plank": return style
+	if _stones.has(id): return "stones"
+	# A plank crossing that needs both hands is laid as the ladder (leap_look).
+	return "ladder" if _hands.has(id) and leap_look(id) == "ladder" else style
+
+## How crossing `id` that needs both hands looks (the "leap" slot): "ladder", the
+## shared ladder (a laid one over a gap, the standing or pull-up one up a climb),
+## or "rope_walk", the hung walk with posts and hand ropes (a dressing's pick, or a
+## rope deck, which is one; a two way stair is always the ladder); "" for a crossing that
+## does not need both hands, or has a look of its own (stepping stones, a wheel ride's or raft's stop).
+func leap_look(id: String) -> String:
+	if _climbs.has(id): return "ladder"
+	if _stops.has(id) or not (_hands.has(id) or _pulls.has(id)): return ""
+	if _world._piece_style("deck", id) == "rope": return "rope_walk"
+	return _world._piece_style("leap", id)
 
 ## Whether this kit lays crossing `definition`'s deck (the world lays plank).
 func lays(definition: Dictionary) -> bool:
@@ -131,14 +157,15 @@ func build_ladder(stair: Dictionary) -> void:
 	var head := float(stair.to_height_cm) / 100.0
 	var rising := head >= foot
 	var piece: RefCounted
-	if stair.has("one_way"):
+	var pulls: bool = stair.has("one_way")
+	if pulls and leap_look(str(stair.id)) == "rope_walk":
 		piece = RopeLadder.build(_world._piece_style("ladder", str(stair.id)), rect, minf(foot, head), maxf(foot, head), str(stair.axis) == "x", rising, _world.terrain)
-	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain)
+	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain, Ladder.OVERRUN, false, pulls)
 	var foot_at := rect.get_center()
 	var half := (rect.size.x if str(stair.axis) == "x" else rect.size.y) * 0.5 * (-1.0 if rising else 1.0)
 	if str(stair.axis) == "x": foot_at.x += half
 	else: foot_at.y += half
-	_ladders[str(stair.id)] = {"piece": piece, "rect": rect, "foot": foot_at, "low": minf(foot, head), "high": maxf(foot, head), "fixed": piece.style == Ladder.STYLE}
+	_ladders[str(stair.id)] = {"piece": piece, "rect": rect, "foot": foot_at, "low": minf(foot, head), "high": maxf(foot, head), "fixed": piece.style == Ladder.STYLE and not pulls}
 
 ## The platforms and the fog, once the stage's crossings and levers stand.
 func build(lantern_spots: Dictionary) -> void:
