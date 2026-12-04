@@ -389,6 +389,7 @@ scrolling_camera 3
 seed_spin 1
 seed_timer_bar 1
 seed_visual 2
+selector_side 3
 self_redo 2
 session_release 1
 settings 1

@@ -230,7 +230,8 @@ func _check_selector_props(holder: Node3D) -> void:
 		lamp.set_value(0)
 		mat = lamp.lamp().material_override as StandardMaterial3D
 		_check(mat.albedo_color == Selector.LAMP_COLORS.off and not mat.emission_enabled, "A %s goes dark at a value with no colour" % style)
-		_check(is_equal_approx(lamp.anchor.rotation.z, -Lever.TILT), "A %s's lever shows the first value like a plain one" % style)
+		var lean: float = lamp.anchor.rotation.z
+		_check(is_equal_approx(absf(lean), Lever.TILT) and Selector.handle_side(Vector3(-sin(lean), cos(lean), 0), Basis.IDENTITY, Vector3(3, 13, 10)) < 0.0, "A %s's lever shows the first value leaning left on screen, over its first pill" % style)
 	var shutter: RefCounted = Selector.build("shutter", AT, holder, {"values": ["up", "down"]})
 	var board: Node3D = shutter.root.find_child("PorchShutterBoard", false, false)
 	shutter.set_value(1)
