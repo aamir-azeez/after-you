@@ -100,12 +100,14 @@ func _tide() -> void:
 	_check(hops.active(), "Tide's stepping stones are collected from the laid decks")
 	var row: Dictionary = {}
 	for each: Dictionary in hops.rows:
-		if each.spots.size() >= 5: row = each
+		if each.spots.size() >= 3: row = each
 	_check(not row.is_empty() and row.kind == "stone", "Each crossing's stones are one row of the stone piece type")
 	if not row.is_empty():
 		var a: Dictionary = row.spots[1]
 		var b: Dictionary = row.spots[2]
-		_check(hops.lift(a.at) == 0.0 and hops.lift((a.at + b.at) * 0.5) > 0.0, "Between two of Tide's stones the pip hops, on a stone it stands")
+		var peak := 0.0
+		for step in range(1, 20): peak = maxf(peak, hops.lift(a.at.lerp(b.at, float(step) / 20.0)))
+		_check(hops.lift(a.at) == 0.0 and peak > 0.0, "Between two of Tide's stones the pip hops, on a stone it stands")
 	world.queue_free()
 
 func _check(value: bool, label: String) -> void:

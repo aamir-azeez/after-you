@@ -23,6 +23,8 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const Falls = preload("res://core/journey/the_falls_catalog.gd")
 const Marsh = preload("res://core/journey/fog_marsh_catalog.gd")
+const Tide = preload("res://core/journey/turn_of_the_tide_v3_catalog.gd")
+const TideDressing = preload("res://content/dressing/turn_of_the_tide_v3.gd")
 var checks := 0
 var failures := 0
 
@@ -31,6 +33,7 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	_layout()
 	_levels()
+	_edges()
 	_rule()
 	_flicker()
 	_fall()
@@ -98,13 +101,34 @@ func _layout() -> void:
 ## Every hop crossing the real levels have: stones inside the rect, rows found for the sinking stones too.
 func _levels() -> void:
 	var counts := {}
-	for entry: Array in [[Falls.definition(), "the-falls"], [Marsh.definition(), "fog-marsh"]]:
+	for entry: Array in [[Falls.definition(), "the-falls"], [Marsh.definition(), "fog-marsh"], [Tide.definition(), "turn-of-the-tide"]]:
 		var rows := HopPath.rows_for(entry[0], str(entry[1]))
 		counts[entry[1]] = rows.size()
 		for row: Dictionary in rows:
 			var rect: Array = row.rect
 			for stone: Array in row.stones: _check(int(stone[0]) >= int(rect[int(row.axis)]) and int(stone[1]) <= int(rect[int(row.axis) + 2]), "%s: a stone of %s is inside its crossing" % [entry[1], row.id])
-	_check(counts["the-falls"] == 5 and counts["fog-marsh"] == 2, "The falls' stones (the pool's and the last four) and the marsh's two rows are hop rows: %s" % counts)
+	_check(counts["the-falls"] == 5 and counts["fog-marsh"] == 2 and counts["turn-of-the-tide"] == 3, "The falls' stones (the pool's and the last four), the marsh's two rows and the tide's three are hop rows: %s" % counts)
+	# Whatever a world draws as stepping stones is a hop row, so a pip can never walk across drawn stones.
+	var tide_hops := HopPath.rows_for(Tide.definition(), "turn-of-the-tide").map(func(row: Dictionary) -> String: return str(row.id))
+	for id: String in TideDressing.DATA.decks:
+		if str(TideDressing.DATA.decks[id]) == "stones": _check(id in tide_hops, "Tide's stepping stones %s are a hop row, not a plain walkway" % id)
+
+## Walking along a crossing's edge, or on a slant, never gets a pip across without hopping: every tick it is in the
+## air or on a stone, a landing or the shore, from the lane's two edges and the middle, however it steers.
+func _edges() -> void:
+	var level := _level()
+	for lane: int in [-40, 0, 40]:
+		for slant: float in [0.0, 0.5, -0.5]:
+			var sim := _sim(level)
+			sim._players.p0 = {"x": -100, "z": lane, "height": 0, "surface_id": "west"}
+			sim._players.p1 = {"x": -250, "z": -40, "height": 0, "surface_id": "west"}
+			var ok := true
+			var air := 0
+			for tick in range(260):
+				ok = _step(sim, level, {"move_x": 1.0, "move_z": slant}) and ok
+				if sim._players.p0.has("hop"): air += 1
+				if str(sim._players.p0.surface_id) == "middle": break
+			_check(ok and air > 0 and not sim.finished, "Along the lane edge %d on a slant of %.1f a pip only hops across (%d ticks in the air)" % [lane, slant, air])
 
 ## Whether the pip is resting where a pip may: not in the air, and on a stone, a landing or the shore.
 func _rests(sim: RefCounted, level: Dictionary, slot: String) -> bool:
@@ -158,7 +182,9 @@ func _rule() -> void:
 	var before := int(sim._players.p0.x)
 	sim.step({"move_x": -1.0})
 	_check(int(sim._players.p0.x) > before, "Turning around mid-hop does not turn the hop")
-	for tick in range(30): sim.step({"move_x": -1.0})
+	for tick in range(400):
+		sim.step({"move_x": -1.0})
+		if int(sim._players.p0.x) < before and not sim._players.p0.has("hop"): break
 	_check(not sim._players.p0.has("hop") and int(sim._players.p0.x) < before, "Once landed, the pip turns and hops back")
 	# Both pips on adjacent stones: p1 on stone 2 does not stop p0 hopping onto stone 1, nor the reverse.
 	sim = _sim(level)
