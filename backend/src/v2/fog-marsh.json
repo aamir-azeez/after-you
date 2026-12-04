@@ -436,8 +436,8 @@
 			"height_cm": 192,
 			"id": "top-pan",
 			"position_cm": [
-				9990,
-				-126
+				9470,
+				-360
 			],
 			"surface_id": "stilts"
 		},
@@ -630,8 +630,8 @@
 					"height_cm": 0,
 					"id": "lantern",
 					"position_cm": [
-						2310,
-						-224
+						2070,
+						95
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -826,8 +826,8 @@
 					"height_cm": 0,
 					"id": "north-lantern",
 					"position_cm": [
-						6990,
-						-336
+						6860,
+						-330
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -842,8 +842,8 @@
 					"height_cm": 0,
 					"id": "plank-board",
 					"position_cm": [
-						5725,
-						-210
+						5850,
+						590
 					],
 					"radius_cm": 32,
 					"surface_id": "dock"
@@ -1051,8 +1051,8 @@
 					"height_cm": 192,
 					"id": "top-pan",
 					"position_cm": [
-						9990,
-						-126
+						9470,
+						-360
 					],
 					"radius_cm": 32,
 					"surface_id": "stilts"
@@ -1061,8 +1061,8 @@
 					"height_cm": 192,
 					"id": "step",
 					"position_cm": [
-						11440,
-						-574
+						11390,
+						-110
 					],
 					"radius_cm": 32,
 					"surface_id": "jetty-3"
