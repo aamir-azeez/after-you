@@ -107,6 +107,8 @@ const GLOW_LIFT := 0.03
 const GLOW_PRIORITY := -2
 const RING_SCALE := 2.6
 const RING_AT := 1.3
+## A control and what it moves nearer than this (m) show one ring.
+const RING_MERGE := 1.5
 ## The steepest a lit slope is (rise over run): a stair, never a drop down a wall.
 const GLOW_SLOPE := 1.2
 const SIDES := 8
@@ -1438,6 +1440,14 @@ static func ring_spots(link: Dictionary) -> Array[Dictionary]:
 	if target.has("centre"):
 		end = Vector3(target.centre.x, last.y, target.centre.y)
 		size = maxf(RING_AT, float(target.radius) * 2.2)
+	# Control and target close together (a lever at the foot of what it moves) show one ring
+	# over both; farther apart, the target's ring is kept off the control's.
+	var near := Vector2(end.x - found[0].at.x, end.z - found[0].at.z).length()
+	if near < RING_MERGE:
+		var mid: Vector3 = (found[0].at as Vector3).lerp(end + down, 0.5)
+		found[0] = {"at": mid, "size": maxf(maxf(float(found[0].size), size), near + RING_AT * 0.5)}
+		return found
+	size = clampf(minf(size, 2.0 * near - float(found[0].size)), RING_AT * 0.7, size)
 	found.append({"at": end + down, "size": size})
 	return found
 
