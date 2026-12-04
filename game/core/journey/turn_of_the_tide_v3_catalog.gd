@@ -70,7 +70,25 @@ static func definition() -> Dictionary:
 	for control: Dictionary in level.stages[1].controls:
 		if control.id == "basin": control.merge(BASIN, true)
 	_spread(level)
+	_place(level)
 	return level
+
+## Controls stand at what they move (2026-12-04): the winch beside the slipway's
+## own drum at its hinge, on the beach, and the line lever on the mill quay
+## beside the bollard step it lets down. Final spots, after the spread.
+const PLACED := {
+	"set-the-tide": {
+		"winch": {"position_cm": [1352, 268], "surface_id": "e-beach", "height_cm": 0},
+		"line": {"position_cm": [322, -418], "surface_id": "m-quay", "height_cm": 96},
+	},
+}
+
+static func _place(level: Dictionary) -> void:
+	for stage: Dictionary in level.stages:
+		var moved: Dictionary = PLACED.get(stage.id, {})
+		for field: String in ["controls", "levers"]:
+			for spot: Dictionary in stage.get(field, []):
+				if moved.has(spot.id): spot.merge(moved[spot.id], true)
 
 ## The floors spread out (2026-11-28): a plank or rope crossing that a gate
 ## holds shut hangs slack, and the old 64 and 128 cm gaps (the lock and sea

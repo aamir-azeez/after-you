@@ -25,7 +25,7 @@ import wellV2Definition from "./the-wishing-well-v2.json";
 import wellV2Initial from "./the-wishing-well-v2-initial.json";
 
 export const LONG_WAY_HOME_V3_HASH = "8c2aea1c4f33a42633ea967b7898b084fcea98681585cb9f28885a3253103b78";
-export const TURN_OF_THE_TIDE_V3_HASH = "f2edd10f69c0a40176655d601f40f991f7aaf6fb6e5a22a2d9c4d4d3e2c45cd0";
+export const TURN_OF_THE_TIDE_V3_HASH = "2515954812f2b045e8d1647c476765994ba518ba3f1cb646cc412a6724013368";
 export const CONSERVATORY_V2_HASH = "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
 export const THE_FALLS_HASH = "0ef28b53b628df51d6d6f94ae6cf9ca438f53f7bf7ce034687ba8a03b601fdbf";

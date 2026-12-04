@@ -575,20 +575,16 @@
 					]
 				},
 				{
-					"height_cm": 96,
+					"height_cm": 0,
 					"id": "winch",
 					"initial": "stowed",
 					"kind": "selector",
 					"position_cm": [
-						688,
-						-448
+						1352,
+						268
 					],
 					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "e-quay",
+					"surface_id": "e-beach",
 					"values": [
 						"stowed",
 						"slip"
@@ -826,15 +822,15 @@
 					"height_cm": 96,
 					"id": "line",
 					"position_cm": [
-						1280,
-						-448
+						322,
+						-418
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "e-quay"
+					"surface_id": "m-quay"
 				},
 				{
 					"height_cm": 96,
