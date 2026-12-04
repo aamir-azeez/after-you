@@ -266,6 +266,7 @@ func _label_bubble(values: Array, at: Vector3, parent: Node3D, shift: float = 0.
 ## (pause, review, a card), and settle under Reduce motion.
 func _process(delta: float) -> void:
 	super._process(delta)
+	_press_swings(delta)
 	_advance_bubbles(delta)
 	_advance_items(delta)
 
@@ -768,6 +769,25 @@ func _present_seats(state: Dictionary, immediate: bool) -> void:
 			if still and Seven.near(player, seat.pad):
 				if pose != SpiritVisual.SpiritIdle.DOZE: actor.set_pose(SpiritVisual.SpiritIdle.SIT, seat.params, immediate)
 			elif pose == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST, {}, true)
+
+## After the spirits have moved: a swinging bucket is drawn stopped by the pips
+## in its lane, and a pip it touches leans away from it and strains
+## (kit/new_pieces.gd press). Not the pip it has knocked off: its fall plays.
+func _press_swings(delta: float) -> void:
+	if new_pieces == null or not new_pieces.has_swings(): return
+	var pips: Array = []
+	for slot: String in actors:
+		var actor: Node3D = actors[slot]
+		if actor.visible: pips.append({"slot": slot, "at": terrain.to_local(actor.global_position)})
+	var pressed: Dictionary = new_pieces.press(pips, delta)
+	for slot: String in actors:
+		var actor: SpiritVisual = actors[slot]
+		if not pressed.has(slot) or slot == drowning.slot:
+			actor.set_pressed(0.0)
+			continue
+		var push: Vector2 = pressed[slot].away
+		var local := (actor.get_parent() as Node3D).global_basis.inverse() * (terrain.global_basis * Vector3(push.x, 0.0, push.y))
+		actor.set_pressed(float(pressed[slot].amount), Vector2(local.x, local.z))
 
 ## A pip a swing knocked off is shoved past the lane's edge the bucket heads
 ## for (kit/new_pieces.gd shove), from where the snapshot has it; one a wheel
