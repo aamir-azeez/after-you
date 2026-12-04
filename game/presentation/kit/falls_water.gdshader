@@ -27,6 +27,10 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 uniform vec4 water_color : source_color = vec4(0.72, 0.87, 0.91, 0.78);
 uniform vec4 foam_color : source_color = vec4(0.97, 0.99, 1.0, 1.0);
 uniform float clock = 0.0;
+// How far a strip's soft sides may reach in (share of its width) and how much
+// they wave: a narrow stream (kit/gorge.gd) keeps its width with small values.
+uniform float edge_reach = 0.4;
+uniform float edge_wave = 1.0;
 
 float hash12(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -102,8 +106,8 @@ void fragment() {
 		float edge = min(across, width - across);
 		float side = step(0.5, UV.x) * 7.0;
 		float wobble = noise(vec2(UV.y * 2.3 - clock * 1.2, side));
-		float ragged = min(mix(0.12 + 0.12 * wobble, 0.1 + 0.34 * wobble, sheet), width * 0.4);
-		float soft = smoothstep(0.0, ragged, edge + (wobble - 0.5) * 0.08);
+		float ragged = min(mix(0.12 + 0.12 * wobble, 0.1 + 0.34 * wobble, sheet), width * edge_reach);
+		float soft = smoothstep(0.0, ragged, edge + (wobble - 0.5) * 0.08 * edge_wave);
 		// A free sheet's edge catches the light in a thin fringe, not a hard line.
 		float fringe = sheet * (1.0 - smoothstep(0.0, ragged * 0.6, edge)) * 0.35;
 		// Fine glints running down with the water.

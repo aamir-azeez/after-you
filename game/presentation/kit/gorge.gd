@@ -8,10 +8,10 @@ extends RefCounted
 ##       standing on the lowest bed of the pools behind it (WaterBodies.bed_at) and
 ##       rising `rise` above the highest floor near it, so every tier has rock
 ##       behind it; left open where a waterfall pours through (`open`). A few
-##       wide stacks have a trickle: one thin stream out of a notch in the top
-##       ledge's lip, spilling over each ledge below with a small splash and
-##       ending in foam where the cliff meets the water or the floor, in the
-##       falls' own running-water look (kit/props.gd _falls_material).
+##       wide stacks have a trickle: one narrow stream out of the notch in the top
+##       ledge, spilling over each ledge below into its notch with a heap of foam
+##       and ending in foam where the cliff meets the water or the floor, in the
+##       falls' own running-water look (kit/props.gd _stream_material).
 ##   "base": true
 ##       solid rock under every pool that has its own bed above the block's
 ##       seabed (the water kit's "bed"), from the seabed up to that bed, so a
@@ -39,10 +39,10 @@ const WALL_WIDE := 4.0
 ## A trickle: the second of every TRICKLE_EVERY stacks, on stacks at least
 ## TRICKLE_STACK wide (m), a stream TRICKLE_WIDE across (m). The wet course
 ## ("ledge_wet") is WET_WIDE long, with a notch in its lip WET_NOTCH deep that
-## its ledge top slopes down to over the last WET_RUN: the stream lies on these.
+## its ledge top slopes down to over the last WET_RUN: the stream lies in it.
 const TRICKLE_EVERY := 3
 const TRICKLE_STACK := 5.2
-const TRICKLE_WIDE := 0.2
+const TRICKLE_WIDE := 0.28
 const WET_WIDE := 2.4
 const WET_NOTCH := 0.06
 const WET_RUN := 0.5
@@ -100,7 +100,7 @@ static func _wall(world: Node3D, wall: Dictionary, holder: Node3D) -> void:
 			var height := maxf(_floor_top(world, cx) + rise - foot, 2.2)
 			var count := clampi(roundi(height / 1.0), 2, 11)
 			var stack := {"x0": x, "x1": x + wide, "cx": cx, "foot": foot, "lift": height / (float(count) * COURSE),
-				"level": maxi(2, count - int(DIPS[number % DIPS.size()])), "wet": -1, "tx": cx}
+				"level": maxi(2, count - int(DIPS[number % DIPS.size()])), "wet": -1, "tx": cx, "land": 0.0}
 			if wide >= TRICKLE_STACK and stacks.size() % TRICKLE_EVERY == 1: _plan_trickle(world, stack, front)
 			stacks.append(stack)
 			x += wide
@@ -182,58 +182,64 @@ static func _plan_trickle(world: Node3D, s: Dictionary, front: float) -> void:
 	if int(s.level) - 1 - end < 2: return
 	s.tx = tx
 	s.wet = end
+	s.land = low
 
-## The trickle of stack `s`: one strip of the falls' running water from the top
-## course's notch down to the lowest wet course's ledge. On each ledge it runs
-## flat along the notch, rolls over the lip, drops down the face (a little proud
-## of the rock) and splashes where it lands; the last ledge ends it in a small
-## pool of foam. The wet course's model is flat at its origin, so the path is exact.
+## The trickle of stack `s`: one strip of the falls' running water that comes out
+## of the notch in the top course's ledge and runs down the wet courses. On each
+## ledge it lies in the notch, rolls over the lip, drops down the face (a little
+## proud of the rock) and lands in the notch of the ledge below, in a small heap
+## of foam lying on it. The lowest ledge's water drops on down to the pool (or
+## the floor) and its foam lies on that surface, joined to it. The wet course's
+## model is flat at its origin, so the path is exact. It widens a little as it falls.
 static func _trickle(parent: Node3D, s: Dictionary, front: float) -> void:
 	var top := int(s.level) - 1
-	var end := int(s.wet)
+	var last := int(s.wet)
+	var land: float = s.land
+	# A lowest ledge that the pool covers has nothing to drop from: end on the one above.
+	if _notch(s, last, 0.0) < land + 0.1 and last < top: last += 1
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var points: Array = []
 	var falling: Array = []
-	for k in range(top, end - 1, -1):
-		var base: float = s.foot + float(k) * COURSE * s.lift
+	var widths: Array = []
+	for k in range(top, last - 1, -1):
 		var z := front - STEP * float(k)
-		var sway: float = s.tx + 0.025 * sin(float(k) * 2.1 + float(s.x0))
+		var sway: float = s.tx + 0.02 * sin(float(k) * 2.1 + float(s.x0))
 		if k == top:
-			points.append(Vector3(sway, _ledge(s, base, -WET_RUN), z - WET_RUN))
+			points.append(Vector3(sway, _notch(s, k, -WET_RUN), z - WET_RUN * 2.2))
 			falling.append(0.0)
-		if k > end:
-			points.append(Vector3(sway, _ledge(s, base, -0.25), z - 0.25))
-			falling.append(0.0)
-			points.append(Vector3(sway, _ledge(s, base, -0.04), z - 0.04))
-			falling.append(0.3)
-			var below: float = base + 0.03
-			points.append(Vector3(sway, _ledge(s, base, 0.0) - 0.04, z + 0.04))
-			falling.append(0.9)
-			points.append(Vector3(sway, lerpf(_ledge(s, base, 0.0), below, 0.5), z + 0.05))
-			falling.append(1.0)
-			points.append(Vector3(sway, below, z + 0.05))
-			falling.append(0.8)
-			Props._falls_foam(tool, Vector3(sway, below + 0.005, z + 0.14), Vector2(0.17, 0.1))
-		else:
-			points.append(Vector3(sway, _ledge(s, base, -WET_RUN * 0.5), z - WET_RUN * 0.5))
-			falling.append(0.0)
-			points.append(Vector3(sway, _ledge(s, base, -0.12), z - 0.12))
-			falling.append(0.0)
-			Props._falls_foam(tool, Vector3(sway, _ledge(s, base, -WET_RUN), z - 0.28), Vector2(0.3, 0.17))
-	Props._falls_strip(tool, TRICKLE_WIDE, points, falling)
+			widths.append(TRICKLE_WIDE)
+		for row: Array in [[-0.25, 0.0, 1.0], [-0.04, 0.3, 1.05]]:
+			points.append(Vector3(sway, _notch(s, k, row[0]), z + float(row[0])))
+			falling.append(row[1])
+			widths.append(TRICKLE_WIDE * row[2])
+		# Over the lip and down the face to the notch of the ledge below (its
+		# front stands STEP further out), or to the pool for the last one.
+		var below: float = land if k == last else _notch(s, k - 1, 0.05 - STEP)
+		points.append(Vector3(sway, _notch(s, k, 0.0) - 0.04, z + 0.04))
+		falling.append(0.9)
+		widths.append(TRICKLE_WIDE * 1.1)
+		points.append(Vector3(sway, lerpf(_notch(s, k, 0.0), below, 0.5), z + 0.05))
+		falling.append(1.0)
+		widths.append(TRICKLE_WIDE * 1.2)
+		points.append(Vector3(sway, below, z + 0.05))
+		falling.append(0.8)
+		widths.append(TRICKLE_WIDE * 1.3)
+		Props._falls_foam(tool, Vector3(sway, below + 0.005, z + 0.1), Vector2(0.22, 0.14))
+	Props._falls_strip(tool, TRICKLE_WIDE, points, falling, [], 0.0, widths)
 	var flow := MeshInstance3D.new()
 	flow.name = "Trickle"
 	flow.mesh = tool.commit()
-	flow.material_override = Props._falls_material()
+	flow.material_override = Props._stream_material()
 	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(flow)
 
-## Height of the water on a wet course (its base at `base`) `dz` m out from its
-## face: its ledge top slopes down WET_NOTCH over the last WET_RUN to the lip, and
-## the water lies 2 cm over it (the foam on the flat part too, never a few mm).
-static func _ledge(s: Dictionary, base: float, dz: float) -> float:
-	return base + float(s.lift) * (COURSE - WET_NOTCH * (1.0 + dz / WET_RUN)) + 0.02
+## Height of the water lying in the notch of wet course `k` of stack `s`, `dz` m
+## out from its face: the ledge top slopes down WET_NOTCH over the last WET_RUN
+## to the lip, and the water lies 2 cm over it.
+static func _notch(s: Dictionary, k: int, dz: float) -> float:
+	var depth := WET_NOTCH * (1.0 + clampf(dz / WET_RUN, -1.0, 0.0))
+	return s.foot + float(k) * COURSE * float(s.lift) + float(s.lift) * (COURSE - depth) + 0.02
 
 ## Rock from the seabed up to each raised pool's own bed, under its rects.
 static func _base(world: Node3D, holder: Node3D) -> void:
