@@ -10,6 +10,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## its top), a rung every RUNG_GAP, the rungs as wide as the stair allows.
 ## So a level writes nothing: the stair's rect and heights are all it needs.
 ##
+## A plank crossing that needs both hands (a leap, a "hands" bridge that is not
+## a rope bridge or a hop row) gets the same ladder laid flat across its gap as
+## its deck (kit/pieces/deck.gd "ladder", pinned in the chapter's piece_styles),
+## so every both-hands crossing reads the same way.
+##
 ## A ladder that is let down by something (the well's winch, which hangs it
 ## from its drum) shows itself from its head down with set_amount; every other
 ## ladder always stands.
@@ -21,6 +26,9 @@ const STYLE := "timber"
 const RUNG_GAP := 0.32
 ## The rails run this far past the head (m), so the top stands over the upper floor's edge.
 const OVERRUN := 0.4
+## A ladder laid flat as a walkway (kit/pieces/deck.gd "ladder") sits this far under the
+## walk (m), so the rails' tops are level with it.
+const LAID_DROP := 0.1
 ## The rails stand this far in from the stair's long edges (m) at the most, and no closer
 ## than MIN_HALF to the middle: half the ladder's width is clamped to these.
 const MAX_HALF := 0.4
@@ -39,9 +47,9 @@ var _parts: Array[Dictionary] = []
 ## heights in metres, along x when `along_x`, rising toward + when `rising`)
 ## under `parent`; the rails run `overrun` m past the head (a ladder hung from a
 ## drum stands no higher than it).
-static func build(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D, overrun: float = OVERRUN) -> RefCounted:
+static func build(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D, overrun: float = OVERRUN, edge_to_edge: bool = false) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/ladder.gd").new()
-	piece._make(rect, foot, head, along_x, rising, parent, overrun)
+	piece._make(rect, foot, head, along_x, rising, parent, overrun, edge_to_edge)
 	return piece
 
 ## Lets the ladder down to `amount` (0 to 1) from its head: 0 nothing shows,
@@ -57,7 +65,7 @@ func moving_parts() -> Array[Node3D]:
 	for part: Dictionary in _parts: parts.append(part.node as Node3D)
 	return parts
 
-func _make(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D, overrun: float) -> void:
+func _make(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D, overrun: float, edge_to_edge: bool) -> void:
 	style = STYLE
 	var low := minf(foot, head)
 	var high := maxf(foot, head)
@@ -70,7 +78,8 @@ func _make(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, p
 	var top := Vector3(sign * run * 0.5, high - low + 0.07, 0) if along_x else Vector3(0, high - low + 0.07, sign * run * 0.5)
 	var slope := (top - bottom).normalized()
 	var length := (top - bottom).length()
-	var half := clampf(across * 0.5 - EDGE_IN, MIN_HALF, MAX_HALF)
+	# A laid walkway (edge_to_edge) is as wide as the crossing, its rails' outer faces on its edges.
+	var half := across * 0.5 - RAIL_WIDTH * 0.5 if edge_to_edge else clampf(across * 0.5 - EDGE_IN, MIN_HALF, MAX_HALF)
 	# The frame whose z runs along the slope and x across it.
 	var frame := Basis.looking_at(slope, Vector3.UP)
 	var side := frame.x * half
