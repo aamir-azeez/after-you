@@ -1,13 +1,16 @@
 {
-	"digest": "45f9bf4698e46eae7b3134d40776aa0ea1ef9f3afd2a22a10f80b4e7c3bc4808",
+	"digest": "a2a85046272cdd32d9d69dfb575b62aa6745134dd322ca19b5213c69188f9bb7",
 	"links": [
 		{
 			"control": "north-promise",
 			"gate": "court-north",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "court>north",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -15,9 +18,12 @@
 			"control": "south-way",
 			"gate": "court-south",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "court>south",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -25,9 +31,12 @@
 			"control": "south-promise",
 			"gate": "court-south",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "court>south",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

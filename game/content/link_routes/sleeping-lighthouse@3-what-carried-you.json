@@ -1,13 +1,16 @@
 {
-	"digest": "21477b4941d4057dcf9243c1183ca3109efc63f83154baa6d146468e3495a896",
+	"digest": "cd40210e44b800f2e91a328ae72ee6c6c3ce37ce8245d1cc0fe98f69dca20f0c",
 	"links": [
 		{
 			"control": "perch-eye",
 			"gate": "court-rest",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "2xqvP5qZmT2OVLm+0KOwP5qZmT0g16O+rhDGP5qZmT0Xq5u+",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "court>rest-rock",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -15,9 +18,12 @@
 			"control": "tower-eye",
 			"gate": "rest-tower",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "rest-rock>tower",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

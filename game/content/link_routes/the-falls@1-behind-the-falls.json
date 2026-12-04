@@ -1,13 +1,16 @@
 {
-	"digest": "fee41856465f6b85ea840e216c4c85c93221ba3755c2e44fe9af9928f89d6b04",
+	"digest": "0619c5553fa18de5999f895e6eff4f3dc1f5725964ad5a3560c97060d2d60ff0",
 	"links": [
 		{
 			"control": "crank",
 			"gate": "rope-bridge",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "Ex2MQs3MAkFm0jbAXI+SQs3MAkHYo4DAMrOTQs3MAkFyrIDA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "wtop>etop",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -15,9 +18,12 @@
 			"control": "east-crank",
 			"gate": "rope-bridge",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "LBXDQs3MAkF6BLbAXI+8Qs3MAkEM15PABYC7Qs3MAkEWx5PA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "wtop>etop",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -25,9 +31,12 @@
 			"control": "water-gate",
 			"gate": "behind",
 			"group": "levers",
+			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "oGTDQs3MAkEfjyrAKV3DQs3MAkELJwbAbVzDQs3MAkEMigTA5lrDQs3MAkGj8gLAkljDQs3MAkHOYAHAclXDQs3MAkEdqf+/hVHDQs3MAkHGm/y/zUzDQs3MAkGbmfm/zUzDQs3MAkGbmfm/HEjDQs3MAkFql/a/RETDQs3MAkECivO/SEHDQs3MAkFlcfC/Jj/DQs3MAkGTTe2/3j3DQs3MAkGLHuq/cT3DQs3MAkFO5Oa/cT3DQs3MAkF6FN6/cT3DQtbEAkGbV9u/cT3DQvGsAkEqGtm/cT3DQh+FAkEoXNe/cT3DQl9NAkGUHda/cT3DQrAFAkFuXtW/cT3DQhWuAUG3HtW/cT3DQhKumUC3HtW/3j3DQjVQmUA8CtW/Jj/DQmgDmUDMzNS/SEHDQq7HmEBmZtS/RETDQgOdmEAL19O/HEjDQmqDmEC6HtO/zUzDQuF6mEB0PdK/zUzDQuF6mEB0PdK/ZVHDQuF6mEChOtG/8VTDQuF6mECsHdC/cFfDQuF6mECU5s6/4VjDQuF6mEBYlc2/R1nDQuF6mED7Kcy/n1jDQuF6mEB6pMq/+SzCQuF6mECm5MQ/vyvCQuF6mECTrcY/vyrCQuF6mEDTd8g/9ynCQuF6mEBmQ8o/aCnCQuF6mEBNEMw/EinCQuF6mECH3s0/9ijCQuF6mEAUrs8/9ijCQuF6mEAUrs8/9ijCQo2EmECbV9E/9ijCQpChmEDFs9I/9ijCQuzRmECPwtM/9ijCQp4VmUD7g9Q/9ijCQqhsmUAJ+NQ/9ijCQgrXmUC4HtU/9ijCQlyPtkC4HtU/9ijCQpQ+t0BvXtU/9ijCQvDNt0CVHdY/9ijCQnA9uEApXNc/9ijCQhaNuEArGtk/9ijCQt+8uECcV9s/9ijCQs3MuEB7FN4/9ijCQs3MuEDXo/A/9ijCQs3MuEA8Cvc/bijCQs3MuEAXHfk/1ibCQs3MuEBlEfs/LiTCQs3MuEAm5/w/dSDCQs3MuEBanv4/rBvCQs3MuECBGwBA1BXCQs3MuECO2ABA5du+Qs3MuEC8nVxAucG+Qs3MuEDHSF9AOKa+Qs3MuECTnmFAZIm+Qs3MuEAhn2NAPGu+Qs3MuEBySmVAwku+Qs3MuECEoGZA8yq+Qs3MuEBZoWdAXI+8Qs3MuECA63FAAoC7Qs3MuEASA3JA",
+			"reason": "",
 			"row": "wledge>eledge",
+			"style": "pipe",
 			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{

@@ -111,7 +111,7 @@ static func _mill() -> Dictionary:
 	stage.current_legs = [{"from": "hook", "to": "sack-top", "when": {"any": [gate, {"pad_id": "winding-board"}]}}]
 	stage.blocks = [
 		{"block": "open_route", "routes": ["down-to-bank", "walkway"]},
-		{"block": "pad", "id": "gate-board", "at": [5600, 560], "surface": "deck", "owner": "p0", "height": 320},
+		{"block": "pad", "id": "gate-board", "at": [5450, -130], "surface": "deck", "owner": "p0", "height": 320},
 		{"block": "pad", "id": "winding-board", "at": [5560, -574], "surface": "loft", "owner": "p0", "height": 440, "style": "crank_board"},
 		{"block": "raw", "gates": [{"route_id": "mill-steps", "when": {"not": gate}}, {"route_id": "riverbed", "when": gate}]},
 		{"block": "wheel_ride", "id": "wheel", "low": "wheel-low", "high": "wheel-high", "when": gate},

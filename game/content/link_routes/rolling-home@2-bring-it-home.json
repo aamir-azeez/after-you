@@ -1,13 +1,16 @@
 {
-	"digest": "74c0e8674b0e96f4fe77d834c220be6351301cf7d80b932426d883b10482370b",
+	"digest": "8a6cc48013876f031aa83191f32f0d5ef5d325fd8d3b15a67bf8e2d5b26de22f",
 	"links": [
 		{
 			"control": "far-step",
 			"gate": "far-home",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "XInHQJqZmT3NJMU/ruQHQZqZmT3H+is/Zt4IQZqZmT2gWyU/0s0JQZqZmT35vh0/8bIKQZqZmT3TJBU/xo0LQZqZmT0ujQs/Tl4MQZqZmT0J+AA/iiQNQZqZmT3Kyuo+r0cRQZqZmT3AzEw+SWAaQZqZmT3KYUA+",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "far-bank>home",
+			"style": "glow",
 			"under": "0000000000",
 			"walls": []
 		},
@@ -15,9 +18,12 @@
 			"control": "home-pad",
 			"gate": "far-home",
 			"group": "ball_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "far-bank>home",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

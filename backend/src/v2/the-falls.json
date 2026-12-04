@@ -785,8 +785,8 @@
 					"height_cm": 320,
 					"id": "gate-board",
 					"position_cm": [
-						5600,
-						560
+						5450,
+						-130
 					],
 					"radius_cm": 32,
 					"surface_id": "deck"
