@@ -76,6 +76,7 @@ const BENDS := 24
 const BEND_LINE := 0.06
 const BEND_TRIM := 0.03
 const BEND_THIN := 0.7
+## A round rope (meta "round_line", kit/pieces/deck.gd) is never thinned: no flat face of it lies on a frame.
 
 ## The deck this pulls (its node never moves; its parts do).
 var deck: Node3D
@@ -535,7 +536,7 @@ func _lengths(mesh: MeshInstance3D, placed: Transform3D, from: float, size: floa
 		var rest := Transform3D(squeeze, Vector3(shift, 0.0, 0.0) if _across_x else Vector3(0.0, 0.0, shift)) * placed
 		var line: AABB = rest * mesh.get_aabb()
 		var across := line.size.z if _across_x else line.size.x
-		if across >= BEND_TRIM and across <= BEND_LINE:
+		if across >= BEND_TRIM and across <= BEND_LINE and not mesh.has_meta("round_line"):
 			var middle := line.get_center().z if _across_x else line.get_center().x
 			var thin := Basis.from_scale(Vector3(1.0, 1.0, BEND_THIN) if _across_x else Vector3(BEND_THIN, 1.0, 1.0))
 			rest = Transform3D(thin, Vector3(0.0, 0.0, middle * (1.0 - BEND_THIN)) if _across_x else Vector3(middle * (1.0 - BEND_THIN), 0.0, 0.0)) * rest
