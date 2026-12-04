@@ -4362,7 +4362,7 @@ const FOG_MARSH_STAGE_2_TITLE := "Catch the Pipsport"
 const FOG_MARSH_STAGE_2_HINT_A := "One of you holds the plank board while the other crosses. Turn the current wheel and see where the pipsport drifts."
 const FOG_MARSH_STAGE_2_HINT_B := "Hold the board on the reed island to bring it ashore. Set it on the pedestal once the lantern is lit."
 const FOG_MARSH_STAGE_3_TITLE := "Carry It Home"
-const FOG_MARSH_STAGE_3_HINT_A := "The lift rises when its bottom pan is heavier than its top one. The rope ladder needs both hands."
+const FOG_MARSH_STAGE_3_HINT_A := "The lift rises when its bottom pan is heavier than its top one. The ladder needs both hands."
 const FOG_MARSH_STAGE_3_HINT_B := "Hold the post office door from the step outside. Put the pipsport on the stamp desk."
 # The rope wheel's stop across from the boat steps, as its bubble names it.
 const FOG_MARSH_ROPE_DOCK := "Dock"
