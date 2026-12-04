@@ -39,6 +39,8 @@ func _run() -> void:
 	_hand_over()
 	_outline()
 	_desk_dressing()
+	_desk_set_down()
+	_snap_drawing()
 	print("ITEM SPOT POLISH: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -156,6 +158,51 @@ func _desk_dressing() -> void:
 		for spec: Dictionary in stage:
 			if str(spec.get("kind", "")) == "stamp_desk" and spec.get("at", []) == [11160, 540]: found = true
 	_check(found, "Fog Marsh's stamp desk stands in the settled dressing, on the desk spot")
+
+## Fog Marsh stage 3: from every side and distance in the desk's ring a put down settles the goal's item term.
+func _desk_set_down() -> void:
+	var definition: Dictionary = load(CATALOGS["fog-marsh"]).definition()
+	var checkpoint: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHECKPOINT))
+	var desk := CarriedItems.spot(definition, "desk")
+	var term := {"item_id": "pipsport", "spot_id": "desk"}
+	var missed := 0
+	var inner: int = int(desk.solid.radius_cm) + Solid.BODY_CM
+	for angle in range(0, 360, 30):
+		for radius in [inner + 1, inner + int(desk.solid.reach_cm) / 2, inner + int(desk.solid.reach_cm) - 1]:
+			var at := Vector2i(int(desk.position_cm[0]) + roundi(cos(deg_to_rad(angle)) * radius), int(desk.position_cm[1]) + roundi(sin(deg_to_rad(angle)) * radius))
+			if at.y > 625: continue
+			var sim := _start(definition, checkpoint, at, Vector2i(11300, 400))
+			sim.step({})
+			sim.step({"interact": true})
+			if not CarriedItems.holds(term, sim._mechanisms) or sim._mechanisms.items.pipsport != CarriedItems.at_spot(desk): missed += 1
+	_check(missed == 0, "Every put down in Fog Marsh's desk ring settles in the desk (%d missed)" % missed)
+
+## The drawn side: a set-down item sits at the spot's place and upright however it was carried; its outline lies on the surface.
+func _snap_drawing() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var piece: RefCounted = CarriedItemKit.build("pipsport", Vector3.ZERO, holder)
+	piece.root.rotation = Vector3(0, 1.1, 0)
+	var rest := Vector3(1.0, SocketKit.rest_height("desk"), 2.0)
+	piece.rest(rest, holder, false)
+	_check(piece.root.rotation == Vector3.ZERO and piece.root.position.is_equal_approx(rest), "A set-down item takes the spot's place and facing (the outline's, upright)")
+	var spot_root := Node3D.new()
+	holder.add_child(spot_root)
+	var outline := SocketKit.item_spot("desk", spot_root, {"id": "d", "radius_cm": 68, "solid": {"radius_cm": 36, "reach_cm": 20}}, "pipsport")
+	var lift := outline.position.y
+	_check(lift > SocketKit.DESK_TOP and lift + SocketKit.DASH_TOP < SocketKit.DESK_TOP + 0.03, "The outline lies on the desk top, a hair above it (%f)" % lift)
+	var desk_node := Node3D.new()
+	holder.add_child(desk_node)
+	load("res://presentation/kit/props.gd")._stamp_desk(desk_node, 1.0)
+	var half: float = maxf(CarriedItemKit.FOOTPRINTS.pipsport.x, CarriedItemKit.FOOTPRINTS.pipsport.y) * 0.5 + SocketKit.OUTLINE_GROW
+	var clutter := 0
+	for mesh: Node in desk_node.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = (mesh as MeshInstance3D).transform * (mesh as MeshInstance3D).get_aabb()
+		if box.position.y < SocketKit.DESK_TOP - 0.01 or box.end.y > SocketKit.DESK_TOP + 0.05: continue
+		if box.position.y + box.size.y < SocketKit.DESK_TOP: continue
+		if absf(box.get_center().x) - box.size.x * 0.5 < half and absf(box.get_center().z) - box.size.z * 0.5 < half: clutter += 1
+	_check(clutter == 0, "The desk's ink pad and forms stay off the item's footprint (%d on it)" % clutter)
+	holder.free()
 
 func _luminance(color: Color) -> float:
 	return 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
