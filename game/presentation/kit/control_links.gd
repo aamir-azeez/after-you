@@ -258,6 +258,9 @@ static func shown_by(world: Node3D) -> Array:
 	var found: Array = pieces.shown_links() if pieces != null else []
 	var current: Variant = world.get("_current_piece") if world != null else null
 	if current != null: found.append_array(current.shown())
+	# A world that draws a control's answer on the crossing itself (a lamp's colour
+	# on the doorway's own lantern) names those pairs in shown_links().
+	if world != null and world.has_method(&"shown_links"): found.append_array(world.call(&"shown_links"))
 	# What moves because the water level changes needs no link: the water is the
 	# visible cause. A control that sets a body's level (its selector) has none
 	# drawn to what that level floats, sinks or covers.

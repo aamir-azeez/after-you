@@ -12,12 +12,12 @@ const POST := Parts.POST
 const HOME_WEST_CM := 1120
 var _greeting_window: Dictionary = {}
 var _greeting_light: OmniLight3D
-var _arch_lantern: MeshInstance3D
+var _doorway_lanterns: Array[MeshInstance3D] = []
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id","")) == displayed_stage_id: return
 	_greeting_window.clear()
-	_arch_lantern = null
+	_doorway_lanterns.clear()
 	await super.show_stage(stage)
 	terrain.name = "LongWayHome"
 	if stage.id == "a-place-beside-you" and is_instance_valid(keepsake_landmark):
@@ -26,7 +26,7 @@ func show_stage(stage: Dictionary) -> void:
 		keepsake_landmark.position = Vector3(14.40+_home_along(),0,-0.35)
 	if stage.id == "a-place-beside-you":
 		_front_planter()
-		_garden_arch()
+		_doorways()
 
 func _has_completion_garden(stage_id: String) -> bool:
 	return stage_id == "a-place-beside-you"
@@ -109,20 +109,29 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 func _selector_bubble_shift(control: Dictionary) -> float:
 	return -1.3 if str(control.id) == "hall-lamp" else 0.0
 
-## The arch B walks through carries the hall lamp's colour, so the lamp can be
-## read from the garden side as well as from the landing.
-func _garden_arch() -> void:
-	# Doorway posts stand on the walk's edge, either side of the arch's opening:
-	# the arch bridge's middle across, its far end along.
-	var middle := Vector3(7.36,0,3.88)
-	for route: Dictionary in chapter_definition.bridges:
-		if route.id == "garden-arch": middle = Vector3(float(route.rect_cm[0] + route.rect_cm[2]) / 200.0, 0, float(route.rect_cm[3]) / 100.0 + 0.04)
-	for x: float in [7.08,7.64]:
-		box(Vector3(0.08,1.34,0.08),POST,Vector3(x,0.67,middle.z),terrain)
-	box(Vector3(0.70,0.08,0.12),POST,Vector3(middle.x,1.36,middle.z),terrain)
-	box(Vector3(0.02,0.16,0.02),POST,Vector3(middle.x,1.24,middle.z),terrain)
-	_arch_lantern = sphere(0.15,SelectorPiece.LAMP_DARK,Vector3(middle.x,1.06,middle.z),terrain)
-	_arch_lantern.name = "ArchLantern"
+## The garden arch and the garden door each carry the hall lamp's colour on a lantern
+## of their own, so the lamp can be read from the garden side and at the door beside the
+## walk gate; the pair needs no drawn link (shown_links).
+const DOORWAYS := ["garden-arch", "garden-door"]
+
+func _doorways() -> void:
+	# Doorway posts stand on the walk's edge, either side of the crossing's opening:
+	# its middle across, its far end along.
+	for id: String in DOORWAYS:
+		for route: Dictionary in chapter_definition.bridges:
+			if route.id != id: continue
+			var middle := Vector3(float(route.rect_cm[0] + route.rect_cm[2]) / 200.0, 0, float(route.rect_cm[3]) / 100.0 + 0.04)
+			for side: float in [-0.28, 0.28]:
+				box(Vector3(0.08,1.34,0.08),POST,Vector3(middle.x+side,0.67,middle.z),terrain)
+			box(Vector3(0.70,0.08,0.12),POST,Vector3(middle.x,1.36,middle.z),terrain)
+			box(Vector3(0.02,0.16,0.02),POST,Vector3(middle.x,1.24,middle.z),terrain)
+			var lantern := sphere(0.15,SelectorPiece.LAMP_DARK,Vector3(middle.x,1.06,middle.z),terrain)
+			lantern.name = "DoorLantern_"+id
+			_doorway_lanterns.append(lantern)
+
+## The pairs the doorway lanterns show: the lamp to the arch and the door it lights.
+func shown_links() -> Array:
+	return DOORWAYS.map(func(id: String) -> Array: return ["hall-lamp", id])
 
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state,immediate)
@@ -138,4 +147,5 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		if _lever_pieces[id].lamp() != null and value in ["rose","moss"]:
 			var label: Label3D = _journey_switches[id].labels[_journey_switches[id].values.find(value)]
 			(label.get_meta("backing").material_override as StandardMaterial3D).albedo_color = SelectorPiece.LAMP_COLORS[value]
-	if is_instance_valid(_arch_lantern): SelectorPiece.light_lamp(_arch_lantern,str(controls.get("hall-lamp","off")))
+	for lantern: MeshInstance3D in _doorway_lanterns:
+		if is_instance_valid(lantern): SelectorPiece.light_lamp(lantern,str(controls.get("hall-lamp","off")))

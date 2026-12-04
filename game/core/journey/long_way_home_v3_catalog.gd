@@ -49,6 +49,10 @@ const CROSSINGS := {
 	"home-shortcut": [128, 32, 384, 128], "drop-garden": [528, -224, 624, -32],
 }
 const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
+## Controls moved onto what they work (2026-12-04, controls integrated with the level):
+## the two selectors stand on the landing's edge beside the crossings they turn (a rope
+## wheel each, descriptor piece_styles), the walk gate stands before the garden door it opens.
+const MOVED := {"path-selector": [112, 144], "return-selector": [-48, 336], "walk-gate": [1120, 600]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
 	"the-path-you-leave": [[-416, 432], [-16, 432], [32, 304], [104, 200], [104, 80], [512, 80], [640, 224]],
@@ -83,7 +87,9 @@ static func _spread(level: Dictionary) -> void:
 	for start: Dictionary in level.starts.values(): _shift(start)
 	for stage: Dictionary in level.stages:
 		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]:
-			for spot: Dictionary in stage.get(field, []): _shift(spot)
+			for spot: Dictionary in stage.get(field, []):
+				_shift(spot)
+				if MOVED.has(spot.id): spot.position_cm = MOVED[spot.id].duplicate()
 		_shift(stage.goal)
 		_shift(stage.source_policy.get("endpoint", {}))
 		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)
