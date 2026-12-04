@@ -4,7 +4,8 @@ extends RefCounted
 ## the completion card; a room's other phone, open in the room as the friend's
 ## closing turn lands, plays that turn back first, then the same scene. The first time on this phone it plays through with no
 ## skip (services/ending_seen.gd); after that a tap skips it, and the finished
-## chapter's card offers it again (room action "ending"). Hard runs, replays
+## chapter's card offers it again (room action "ending"). A missed Jump prompt shows the fell-in-the-water card, whose Try again
+## plays the scene over from its start; nothing of the prompts is recorded, saved or sent. Hard runs, replays
 ## and a finished chapter reopened later never start it by themselves.
 ##
 ## Host (relay_preview.gd) members it uses: chapter (the descriptor),
@@ -92,6 +93,7 @@ func play(then: Callable) -> bool:
 	_mode_before = host.mode
 	host.mode = MODE
 	player.finished.connect(_finished, CONNECT_ONE_SHOT)
+	player.failed.connect(_failed, CONNECT_ONE_SHOT)
 	return true
 
 ## Back during the scene: ends it where it is (a first viewing is not marked
@@ -103,12 +105,24 @@ func back() -> bool:
 
 func _finished(watched: bool) -> void:
 	if watched: seen.mark(level())
+	_hand_back()
+	var then := _then
+	_then = Callable()
+	if then.is_valid(): then.call()
+
+## A missed jump: the player has already handed the world back; the fell-in-the-water card follows, and its Try again plays
+## the scene over from its start (a fresh play, the same as the first). Not watched, so nothing is marked seen, and nothing
+## of the miss is kept: no recording, save or request.
+func _failed(slot: String) -> void:
+	_hand_back()
+	var then := _then
+	_then = Callable()
+	host.show_ending_fall(slot, func() -> void: play(then))
+
+func _hand_back() -> void:
 	var player := _player
 	_player = null
 	if is_instance_valid(player): player.queue_free()
 	host.mode = _mode_before
 	host.overlay.visible = false
 	if is_instance_valid(host.world) and not _snapshot.is_empty(): host.world.present(_snapshot, true)
-	var then := _then
-	_then = Callable()
-	if then.is_valid(): then.call()

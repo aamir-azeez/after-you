@@ -53,6 +53,17 @@ static func of(snapshot: Dictionary, solo: bool, world: Object = null) -> Dictio
 		ending.line = PlayerCopy.dropped_line(ending.slot == str(snapshot.get("active_slot", "")), solo, str(drowned.dropped), crossing)
 	return ending
 
+## The card a missed jump in an ending scene shows (presentation/ending_player.gd's `failed`): the fall's own card, with
+## its badge and line, and only its Try again (which plays the ending over). `slot` is the pip that fell in.
+static func ending_fell(slot: String) -> Dictionary:
+	var ending: Dictionary = KINDS.fell.duplicate(true)
+	ending.kind = "fell"
+	ending.slot = slot
+	ending.color = SLOT_COLORS.get(slot, "peach")
+	ending.line = PlayerCopy.from_canonical("Your pip fell! Try again?")
+	ending.rows = [["try_again"]]
+	return ending
+
 ## The stage's last turn over with the stage not finished: no pass may follow
 ## it (the snapshot's must_finish, core/physical/runtime.gd), so the turn is
 ## played again or an earlier one is taken back. {} for any other turn.

@@ -17,8 +17,7 @@ extends RefCounted
 ##      for the leap (window HOP_WINDOW s). A tap and it springs across in the
 ##      game's own stone hop (kit/stone_hops.gd, lifted and squashed on
 ##      landing); a window that runs out plays that hop's miss: the other falls
-##      short into the pool, wades back to its stone, climbs up and shakes off,
-##      and the prompt is back, its ring full again (no fail state).
+##      short into the pool and sinks, and the scene fails (see 5).
 ##   3. The other sends the raft out from the far bank, a rope trailing from
 ##      the post. The raft shows the pipsport's dotted outline (the item
 ##      pedestal's convention) so the carrier knows to step on with it.
@@ -27,7 +26,9 @@ extends RefCounted
 ##   5. A "hold": the carrier crouches ready and the Jump pill sits in Finish's
 ##      place, its ring draining over 4 s (presentation/ending_player.gd).
 ##      Nothing is recorded or sent. A tap plays on; a window that runs out
-##      plays the miss below, and the scene is back here, the ring full again.
+##      plays the miss below (the pip falls in and sinks) and the scene fails:
+##      the fell-in-the-water card, whose Try again plays the whole ending again
+##      from its start, so both players have to get every jump right together.
 ##   6. The hop: the carrier springs onto the raft, it dips, the pipsport slips
 ##      off, dips under and bobs back up in a splash of drops, foam and rings,
 ##      and floats away, turning and tilting as it goes, while the
@@ -64,20 +65,14 @@ const RAFT_YAW := -15
 ## Where the mooring rope meets the raft: the outer tip of the rope eye on its bow (model x 0.726, the eye's
 ## centre height 0.105), clear of the bow beam (which ends at x 0.6).
 const RAFT_CLEAT := [0.726, 0.105, 0.0]
-## Where the carrier's missed hop drops into the pool, and where it wades to.
+## Where the carrier's missed hop drops into the pool.
 const SHORT := [-4.0, -0.28, 4.20]
-const WADE := [-4.1, -0.28, 5.0]
-## Where the other's missed hops drop (SHORT_k) and wade to (WADE_k), hop k from the stone before to the next.
+## Where the other's missed hops drop (SHORT_k), hop k from the stone before to the next.
 const SHORT_0 := [-5.17, -0.28, 5.23]
-const WADE_0 := [-5.47, -0.28, 5.16]
 const SHORT_1 := [-4.28, -0.28, 5.7]
-const WADE_1 := [-4.62, -0.28, 5.75]
 const SHORT_2 := [-3.25, -0.28, 5.85]
-const WADE_2 := [-3.55, -0.28, 6]
 const SHORT_3 := [-2.2, -0.28, 6.1]
-const WADE_3 := [-2.54, -0.28, 6.01]
 const SHORT_4 := [-0.98, -0.28, 5.72]
-const WADE_4 := [-1.2, -0.28, 6.4]
 ## How long each hop's prompt waits (s), and how fast the other crosses a gap when it springs (m/s).
 const HOP_WINDOW := 3.0
 const HOP_SPEED := 2.0
@@ -301,9 +296,7 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "stop"},
 		{"do": "wait", "time": 0.05},
-		# A missed jump (the window ran out): the carrier springs, hops short,
-		# drops into the pool with a splash, wades back to the rock, climbs up and
-		# shakes off; then the scene goes back to the hold, the ring full.
+		# A missed jump: carrier springs, falls short into the pool with a splash and sinks, dizzy; the scene fails and the fell-in-the-water card follows (nothing of it is kept).
 		{"do": "mark", "id": "miss"},
 		{"do": "restore", "id": "ready"},
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
@@ -314,28 +307,14 @@ const DATA := {
 		{"do": "tint", "color": "ffffff", "alpha": 0.12, "time": 0.06},
 		{"do": "splash", "at": [-4.0, 0.0, 4.2], "size": 0.4},
 		{"do": "shake", "amount": 0.5, "for": 0.4},
-		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.2},
-		{"do": "pose", "who": "other", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "carrier", "face": "knocked_out", "for": 5.0},
+		{"do": "pose", "who": "other", "face": "gasp", "for": 5.0},
 		{"do": "wait", "time": 0.12},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "wait", "time": 0.9},
-		# Wading back to the near rock through the water, then climbing up.
-		{"do": "walk", "who": "carrier", "to": WADE, "speed": 1.1},
-		{"do": "sound", "cue": "slosh"},
-		{"do": "pose", "who": "carrier", "hop": 0.6},
-		{"do": "move", "who": "carrier", "to": N, "time": 0.6, "arc": 0.6, "carried": true, "ease": "out"},
-		{"do": "wait", "time": 0.6},
-		{"do": "pose", "who": "carrier", "face": "giggle", "for": 1.4, "wobble": {"amp": 0.18, "rate": 2.4, "for": 1.2}},
-		{"do": "sound", "cue": "drip"},
-		{"do": "pose", "who": "other", "face": "please", "for": 60.0},
+		{"do": "move", "who": "carrier", "to": [-4.0, -0.83, 4.2], "time": 1.1, "ease": "out"},
 		{"do": "wait", "time": 1.3},
-		# A second try: crouch ready again.
-		{"do": "face", "who": "carrier", "toward": DECK},
-		{"do": "wait", "time": 0.3},
-		{"do": "restore", "id": "ready"},
-		{"do": "prop", "id": "pipsport", "follow": "carrier"},
-		{"do": "loop", "to": "ready"},
-		# A missed hop 1: the other springs, falls short between the stones into the pool with a splash, wades back to its stone, climbs up and shakes off; then back to the prompt, the ring full.
+		{"do": "fail"},
+		# A missed jump: other springs, falls short into the pool with a splash and sinks, dizzy; the scene fails and the fell-in-the-water card follows (nothing of it is kept).
 		{"do": "mark", "id": "miss_0"},
 		{"do": "restore", "id": "ready_0"},
 		{"do": "pose", "who": "other", "face": "nervous", "for": 1.0, "rest": "rest", "hop": 0.6},
@@ -345,23 +324,14 @@ const DATA := {
 		{"do": "tint", "color": "ffffff", "alpha": 0.1, "time": 0.06},
 		{"do": "splash", "at": [-5.17, 0, 5.23], "size": 0.4},
 		{"do": "shake", "amount": 0.4, "for": 0.35},
-		{"do": "pose", "who": "other", "face": "surprised", "for": 1.2},
-		{"do": "pose", "who": "carrier", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "other", "face": "knocked_out", "for": 5.0},
+		{"do": "pose", "who": "carrier", "face": "gasp", "for": 5.0},
 		{"do": "wait", "time": 0.12},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "wait", "time": 0.9},
-		{"do": "walk", "who": "other", "to": WADE_0, "speed": 1.1},
-		{"do": "sound", "cue": "slosh"},
-		{"do": "pose", "who": "other", "hop": 0.6},
-		{"do": "move", "who": "other", "to": DK_O, "time": 0.6, "arc": 0.6, "carried": true, "ease": "out"},
-		{"do": "wait", "time": 0.6},
-		{"do": "pose", "who": "other", "face": "giggle", "for": 1.4, "wobble": {"amp": 0.18, "rate": 2.4, "for": 1.2}},
-		{"do": "sound", "cue": "drip"},
+		{"do": "move", "who": "other", "to": [-5.17, -0.83, 5.23], "time": 1.1, "ease": "out"},
 		{"do": "wait", "time": 1.3},
-		{"do": "face", "who": "other", "toward": S1},
-		{"do": "restore", "id": "ready_0"},
-		{"do": "loop", "to": "ready_0"},
-		# A missed hop 2: the other springs, falls short between the stones into the pool with a splash, wades back to its stone, climbs up and shakes off; then back to the prompt, the ring full.
+		{"do": "fail"},
+		# A missed jump: other springs, falls short into the pool with a splash and sinks, dizzy; the scene fails and the fell-in-the-water card follows (nothing of it is kept).
 		{"do": "mark", "id": "miss_1"},
 		{"do": "restore", "id": "ready_1"},
 		{"do": "pose", "who": "other", "face": "nervous", "for": 1.0, "rest": "rest", "hop": 0.6},
@@ -371,23 +341,14 @@ const DATA := {
 		{"do": "tint", "color": "ffffff", "alpha": 0.1, "time": 0.06},
 		{"do": "splash", "at": [-4.28, 0, 5.7], "size": 0.4},
 		{"do": "shake", "amount": 0.4, "for": 0.35},
-		{"do": "pose", "who": "other", "face": "surprised", "for": 1.2},
-		{"do": "pose", "who": "carrier", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "other", "face": "knocked_out", "for": 5.0},
+		{"do": "pose", "who": "carrier", "face": "gasp", "for": 5.0},
 		{"do": "wait", "time": 0.12},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "wait", "time": 0.9},
-		{"do": "walk", "who": "other", "to": WADE_1, "speed": 1.1},
-		{"do": "sound", "cue": "slosh"},
-		{"do": "pose", "who": "other", "hop": 0.6},
-		{"do": "move", "who": "other", "to": S1, "time": 0.6, "arc": 0.6, "carried": true, "ease": "out"},
-		{"do": "wait", "time": 0.6},
-		{"do": "pose", "who": "other", "face": "giggle", "for": 1.4, "wobble": {"amp": 0.18, "rate": 2.4, "for": 1.2}},
-		{"do": "sound", "cue": "drip"},
+		{"do": "move", "who": "other", "to": [-4.28, -0.83, 5.7], "time": 1.1, "ease": "out"},
 		{"do": "wait", "time": 1.3},
-		{"do": "face", "who": "other", "toward": S2},
-		{"do": "restore", "id": "ready_1"},
-		{"do": "loop", "to": "ready_1"},
-		# A missed hop 3: the other springs, falls short between the stones into the pool with a splash, wades back to its stone, climbs up and shakes off; then back to the prompt, the ring full.
+		{"do": "fail"},
+		# A missed jump: other springs, falls short into the pool with a splash and sinks, dizzy; the scene fails and the fell-in-the-water card follows (nothing of it is kept).
 		{"do": "mark", "id": "miss_2"},
 		{"do": "restore", "id": "ready_2"},
 		{"do": "pose", "who": "other", "face": "nervous", "for": 1.0, "rest": "rest", "hop": 0.6},
@@ -397,23 +358,14 @@ const DATA := {
 		{"do": "tint", "color": "ffffff", "alpha": 0.1, "time": 0.06},
 		{"do": "splash", "at": [-3.25, 0, 5.85], "size": 0.4},
 		{"do": "shake", "amount": 0.4, "for": 0.35},
-		{"do": "pose", "who": "other", "face": "surprised", "for": 1.2},
-		{"do": "pose", "who": "carrier", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "other", "face": "knocked_out", "for": 5.0},
+		{"do": "pose", "who": "carrier", "face": "gasp", "for": 5.0},
 		{"do": "wait", "time": 0.12},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "wait", "time": 0.9},
-		{"do": "walk", "who": "other", "to": WADE_2, "speed": 1.1},
-		{"do": "sound", "cue": "slosh"},
-		{"do": "pose", "who": "other", "hop": 0.6},
-		{"do": "move", "who": "other", "to": S2, "time": 0.6, "arc": 0.6, "carried": true, "ease": "out"},
-		{"do": "wait", "time": 0.6},
-		{"do": "pose", "who": "other", "face": "giggle", "for": 1.4, "wobble": {"amp": 0.18, "rate": 2.4, "for": 1.2}},
-		{"do": "sound", "cue": "drip"},
+		{"do": "move", "who": "other", "to": [-3.25, -0.83, 5.85], "time": 1.1, "ease": "out"},
 		{"do": "wait", "time": 1.3},
-		{"do": "face", "who": "other", "toward": S3},
-		{"do": "restore", "id": "ready_2"},
-		{"do": "loop", "to": "ready_2"},
-		# A missed hop 4: the other springs, falls short between the stones into the pool with a splash, wades back to its stone, climbs up and shakes off; then back to the prompt, the ring full.
+		{"do": "fail"},
+		# A missed jump: other springs, falls short into the pool with a splash and sinks, dizzy; the scene fails and the fell-in-the-water card follows (nothing of it is kept).
 		{"do": "mark", "id": "miss_3"},
 		{"do": "restore", "id": "ready_3"},
 		{"do": "pose", "who": "other", "face": "nervous", "for": 1.0, "rest": "rest", "hop": 0.6},
@@ -423,23 +375,14 @@ const DATA := {
 		{"do": "tint", "color": "ffffff", "alpha": 0.1, "time": 0.06},
 		{"do": "splash", "at": [-2.2, 0, 6.1], "size": 0.4},
 		{"do": "shake", "amount": 0.4, "for": 0.35},
-		{"do": "pose", "who": "other", "face": "surprised", "for": 1.2},
-		{"do": "pose", "who": "carrier", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "other", "face": "knocked_out", "for": 5.0},
+		{"do": "pose", "who": "carrier", "face": "gasp", "for": 5.0},
 		{"do": "wait", "time": 0.12},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "wait", "time": 0.9},
-		{"do": "walk", "who": "other", "to": WADE_3, "speed": 1.1},
-		{"do": "sound", "cue": "slosh"},
-		{"do": "pose", "who": "other", "hop": 0.6},
-		{"do": "move", "who": "other", "to": S3, "time": 0.6, "arc": 0.6, "carried": true, "ease": "out"},
-		{"do": "wait", "time": 0.6},
-		{"do": "pose", "who": "other", "face": "giggle", "for": 1.4, "wobble": {"amp": 0.18, "rate": 2.4, "for": 1.2}},
-		{"do": "sound", "cue": "drip"},
+		{"do": "move", "who": "other", "to": [-2.2, -0.83, 6.1], "time": 1.1, "ease": "out"},
 		{"do": "wait", "time": 1.3},
-		{"do": "face", "who": "other", "toward": RF},
-		{"do": "restore", "id": "ready_3"},
-		{"do": "loop", "to": "ready_3"},
-		# A missed hop 5: the other springs, falls short between the stones into the pool with a splash, wades back to its stone, climbs up and shakes off; then back to the prompt, the ring full.
+		{"do": "fail"},
+		# A missed jump: other springs, falls short into the pool with a splash and sinks, dizzy; the scene fails and the fell-in-the-water card follows (nothing of it is kept).
 		{"do": "mark", "id": "miss_4"},
 		{"do": "restore", "id": "ready_4"},
 		{"do": "pose", "who": "other", "face": "nervous", "for": 1.0, "rest": "rest", "hop": 0.6},
@@ -449,21 +392,12 @@ const DATA := {
 		{"do": "tint", "color": "ffffff", "alpha": 0.1, "time": 0.06},
 		{"do": "splash", "at": [-0.98, 0, 5.72], "size": 0.4},
 		{"do": "shake", "amount": 0.4, "for": 0.35},
-		{"do": "pose", "who": "other", "face": "surprised", "for": 1.2},
-		{"do": "pose", "who": "carrier", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "other", "face": "knocked_out", "for": 5.0},
+		{"do": "pose", "who": "carrier", "face": "gasp", "for": 5.0},
 		{"do": "wait", "time": 0.12},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "wait", "time": 0.9},
-		{"do": "walk", "who": "other", "to": WADE_4, "speed": 1.1},
-		{"do": "sound", "cue": "slosh"},
-		{"do": "pose", "who": "other", "hop": 0.6},
-		{"do": "move", "who": "other", "to": RF, "time": 0.6, "arc": 0.6, "carried": true, "ease": "out"},
-		{"do": "wait", "time": 0.6},
-		{"do": "pose", "who": "other", "face": "giggle", "for": 1.4, "wobble": {"amp": 0.18, "rate": 2.4, "for": 1.2}},
-		{"do": "sound", "cue": "drip"},
+		{"do": "move", "who": "other", "to": [-0.98, -0.83, 5.72], "time": 1.1, "ease": "out"},
 		{"do": "wait", "time": 1.3},
-		{"do": "face", "who": "other", "toward": F},
-		{"do": "restore", "id": "ready_4"},
-		{"do": "loop", "to": "ready_4"},
+		{"do": "fail"},
 	],
 }
