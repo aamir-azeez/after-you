@@ -292,5 +292,24 @@ func _replays_pills() -> void:
 	_check(Replays._turn_owners("p0", true, "Sam", HASH_A, HASH_B) == [["You", HASH_A, "peach", true], ["Sam", HASH_B, "mint", false]] and Replays._turn_owners("p0", false, "Sam", HASH_A, HASH_B) == [["Sam", HASH_A, "peach", false], ["You", HASH_B, "mint", true]], "A stage the host starts: the host's first turn, the guest's second, each in its spirit's colour")
 	_check(Replays._turn_owners("p1", false, "Sam", HASH_A, HASH_B) == [["You", HASH_A, "mint", true], ["Sam", HASH_B, "peach", false]] and Replays._turn_owners("p1", true, "Sam", HASH_A, HASH_B) == [["Sam", HASH_A, "mint", false], ["You", HASH_B, "peach", true]], "A stage the guest starts: the guest's first turn, the host's second, each in its spirit's colour")
 	_check(Replays._turn_owners("", true, "Sam", HASH_A, HASH_B).is_empty(), "A stage without a first slot names nobody")
+	# Many turns: the chips that fit, then All turns; every turn listed in the menu text.
+	var many: Array = []
+	for index in range(9): many.append(["Turn %d" % (index + 1), HASH_A if index == 0 else ("%02d" % index).repeat(32), "peach", true])
+	# Only turns with a kept count get a chip; turn 2 stays count-less for the menu text check.
+	for index in range(2, 9): flow._turn_tries.remember({many[index][1]: 2})
+	var chips: Array[Control] = flow._turn_chips(many)
+	var more := Button.new()
+	more.name = "AllTurns"
+	more.text = PlayerCopy.TURNS_ALL
+	var line: HBoxContainer = load("res://presentation/turn_chips_row.gd").new()
+	line.setup(Label.new(), chips, more)
+	line.size = Vector2(500, 40)
+	line.fit()
+	_check(line.shown_count() >= 1 and line.shown_count() < chips.size() and (line.get_node("AllTurns") as Button).visible, "A narrow line shows the chips that fit and the All turns button")
+	line.size = Vector2(5000, 40)
+	line.fit()
+	_check(line.shown_count() == chips.size() and not (line.get_node("AllTurns") as Button).visible, "A line with room shows every chip and no button")
+	_check(flow._turn_line_text(many[0]) == "Turn 1 · 3 tries" and flow._turn_line_text(many[1]) == "Turn 2", "The menu names each turn's count, or just the turn when none was kept")
+	line.free()
 	for pill: Node in [pills, both]: pill.free()
 	flow.free()

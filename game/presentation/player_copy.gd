@@ -207,6 +207,8 @@ const TRY_FIRST_TURN := "First turn"
 const TRY_SECOND_TURN := "Second turn"
 ## An open turns part's turns, numbered.
 const TRY_TURN := "Turn %d"
+## Replays preview: the button that lists every turn of a part when its chips do not all fit.
+const TURNS_ALL := "All turns"
 
 # Pollen after a turn (presentation/pollen_result_line.gd). Plain words; the
 # numbers come from the server's receipt.
