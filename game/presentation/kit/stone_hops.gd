@@ -27,8 +27,8 @@ const CROUCH_ZONE := 0.10
 ## the line between two landings (`reach`, m) a pip still hops. A new hopping
 ## piece (a floating log, a lily pad) adds one row and marks its landings.
 const TYPES := {
-	"stone": {"height": 0.16, "reach": 0.4},
-	"log": {"height": 0.12, "reach": 0.4},
+	"stone": {"height": 0.30, "reach": 0.4},
+	"log": {"height": 0.24, "reach": 0.4},
 }
 
 ## [{"kind", "spots": [{"at": Vector2, "radius": float}]}], one per crossing,
