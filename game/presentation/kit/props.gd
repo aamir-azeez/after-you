@@ -60,7 +60,7 @@ const GLOWS := ["light_pool"]
 const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
-const BELOW := {"rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
+const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
 ## Kinds that float on water rather than stand on its bed.
 const FLOATS := ["boat"]
 ## Kinds on a pole that may stand in water with no ground under them: given
@@ -135,6 +135,15 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"shelf": half = Vector2(0.45, 0.1) * s; height = 0.5 * s
 		"frame": half = Vector2(0.22, 0.03) * s; height = 0.3 * s
 		"shells": radius = 0.15 * s; height = 0.02
+		"dock": half = Vector2(1.13, 0.42) * s; height = 0.14 * s
+		"buoy": radius = 0.15 * s; height = 0.27 * s
+		"net_rack": half = Vector2(0.5, 0.06) * s; height = 0.7 * s
+		"driftwood": half = Vector2(0.27, 0.12) * s; height = 0.2 * s
+		"starfish": radius = 0.07 * s; height = 0.02
+		"crab": radius = 0.1 * s; height = 0.1 * s
+		"gull": half = Vector2(0.09, 0.19) * s; height = 0.3 * s
+		"tide_pool": radius = 0.36 * s; height = 0.12 * s
+		"beach_grass": radius = 0.15 * s; height = 0.45 * s
 		"waterfall": return _falls_extent(spec, s)
 		"hose_run": return HoseRun.extent(spec)
 		"pipe_oddity": half = PipeOddity.half(spec); height = PipeOddity.height(spec)
@@ -276,7 +285,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"planter": _planter(root, float(spec.get("width", 120)) / 100.0, float(spec.get("depth", 40)) / 100.0, s)
 		"basket": _basket(root, s)
 		"ivy": _ivy(root, float(spec.get("length", 60)) / 100.0)
-		"boat": _boat(root, s)
+		"boat": _boat(root, s, bool(spec.get("bob", false)))
 		"bollard": _bollard(root, s)
 		"barrel": _barrel(root, s)
 		"lobster_pot": _lobster_pot(root, s)
@@ -287,6 +296,15 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"bank": _bank(root, spec)
 		"stone_wall": _stone_wall(root, _point(spec.from), _point(spec.to))
 		"shells": _shells(root, s, int(absf(float(spec.at[0]) * 7.0 + float(spec.at[1]) * 3.0)))
+		"dock": _seaside(root, "dock", SEASIDE_COLORS, s)
+		"buoy": _seaside(root, "buoy", SEASIDE_COLORS, s)
+		"net_rack": _seaside(root, "net_rack", SEASIDE_COLORS, s)
+		"driftwood": _seaside(root, "driftwood", SEASIDE_COLORS, s)
+		"starfish": _seaside(root, "starfish", SEASIDE_COLORS, s)
+		"crab": _seaside(root, "crab", SEASIDE_COLORS, s)
+		"gull": _seaside(root, "gull", SEASIDE_COLORS, s)
+		"tide_pool": _seaside(root, "tide_pool", SEASIDE_COLORS, s)
+		"beach_grass": _seaside(root, "beach_grass", SEASIDE_COLORS, s)
 		"waterfall": _waterfall(root, s, spec)
 		"mill_wheel": _mill_wheel(root, s)
 		"hose_run": HoseRun.build(root, spec)
@@ -512,8 +530,29 @@ const ROWBOAT := "res://assets/models/rowboat.glb"
 static func rowboat_colors() -> Dictionary:
 	return {"hull": TIMBER, "strake": TIMBER.lightened(0.08), "inside": TIMBER_DARK, "rim": TIMBER_LIGHT, "seat": TIMBER_LIGHT, "oar": ROPE.lightened(0.1)}
 
-static func _boat(root: Node3D, s: float) -> void:
+## A boat given "bob" rides the water's swell (island_world heaves it by
+## kit/floats.gd's rowboat), so it is one moving mesh, not folded scenery.
+static func _boat(root: Node3D, s: float, bob: bool) -> void:
+	if bob:
+		root.set_meta("bob", true)
+		Models.moving(ROWBOAT, "rowboat", rowboat_colors(), root).scale = Vector3.ONE * s
+		return
 	Models.still(ROWBOAT, "rowboat", rowboat_colors(), root).scale = Vector3.ONE * s
+
+## The seaside bits every shore level shares (tools/blender/models/seaside_bits.py).
+const SEASIDE := "seaside_bits"
+const SEASIDE_COLORS := {
+	"plank": TIMBER_LIGHT, "beam": TIMBER, "post": TIMBER_DARK, "rope": ROPE,
+	"shell": Color("f1ebdc"), "band": STRIPE, "ring": Color("3f4448"),
+	"pole": TIMBER, "net": Color("c9c1ad"), "cork": Color("d9a45b"),
+	"wood_pale": Color("d6c8a8"), "starfish": Color("e58a6d"),
+	"claw": Color("d9604a"), "eye": Color("2a2a2a"),
+	"feather": Color("f4f1e8"), "wing": Color("a9b2b6"), "beak": Color("e8b03c"), "leg": Color("d98a3a"),
+	"stone": STONE_DARK, "stone_light": STONE, "water": Color("8ccdcb"),
+	"grass": Color("8fae5f"), "grass_dry": Color("cdbd7c"),
+}
+static func _seaside(root: Node3D, part: String, colors: Dictionary, s: float) -> void:
+	_model(root, SEASIDE, part, colors, Vector3.ONE * s)
 
 ## A squat harbour bollard with a coil of rope at its foot (assets/models/harbour_bits.glb).
 static func _bollard(root: Node3D, s: float) -> void:
@@ -646,9 +685,10 @@ static func _stone_wall(root: Node3D, from: Vector2, to: Vector2) -> void:
 			stone.scale = Vector3.ONE * r
 			stone.rotation.y = TAU * _jitter(key + 5, salt)
 
-## A loose cluster of small shells lying on the sand, all about 2 cm high: two
-## scallops, a spiral whelk and two little clams.
-const SHELL_KINDS := ["scallop", "whelk", "clam", "scallop", "clam"]
+## A loose cluster of small shells lying on the sand, all about 2 cm high: a
+## scallop, a spiral whelk and three little clams (one fan only, so two never
+## lie over each other at the same depth).
+const SHELL_KINDS := ["scallop", "whelk", "clam", "clam", "clam"]
 
 static func _shells(root: Node3D, s: float, salt: int) -> void:
 	for index in range(SHELL_KINDS.size()):
@@ -673,9 +713,9 @@ static func _scallop(holder: Node3D, s: float, color: Color) -> void:
 	for rib in range(5):
 		var a := (float(rib) - 2.0) * 0.36
 		var shade := color if rib % 2 == 0 else color.darkened(0.14)
-		var piece := _box(Vector3(0.016 * s, 0.01, 0.046 * s), shade, Vector3(sin(a) * 0.02 * s, 0.008 + 0.002 * float(rib % 2), cos(a) * 0.02 * s), holder)
+		var piece := _box(Vector3(0.016 * s, 0.01, 0.046 * s), shade, Vector3(sin(a) * 0.02 * s, 0.008 + 0.004 * float(rib % 2), cos(a) * 0.02 * s), holder)
 		piece.rotation.y = a
-	_box(Vector3(0.024 * s, 0.008, 0.01 * s), color.darkened(0.2), Vector3(0, 0.007, -0.004 * s), holder)
+	_box(Vector3(0.024 * s, 0.008, 0.01 * s), color.darkened(0.2), Vector3(0, 0.0045, -0.004 * s), holder)
 
 static func _whelk(holder: Node3D, s: float, color: Color) -> void:
 	var spire := _low_drum(0.015, 0.06 * s, 0.0, color, Vector3(0, 0.005, 0), holder)

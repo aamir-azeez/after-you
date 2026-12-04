@@ -45,12 +45,14 @@ const SLOTS := {
 	"scatter": {
 		"tufts": {"kind": "tuft", "detail": true},
 		"shells": {"kind": "shells", "size": 2.6, "row_every": 2},
+		"starfish": {"kind": "starfish"},
 	},
 	# The low planted bank edge props stand on.
 	"bank": {
 		"meadow": {"kind": "bank"},
 		"terracotta": {"kind": "bank", "side": "b97b5a", "top": "6b5240"},
 		"moss": {"kind": "bank", "top": "8fa56c"},
+		"sand": {"kind": "bank", "side": "c7a877", "top": "e7d5a6"},
 	},
 	# A line along the ground at an island's side or back.
 	"fence": {

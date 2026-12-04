@@ -38,9 +38,12 @@ static func kind(name: String) -> Dictionary:
 ## draft under it, heaved by its bob at `clock` seconds from `phase` (radians)
 ## unless `still` (Reduce motion, a held frame).
 static func keel(name: String, level: float, clock: float = 0.0, phase: float = 0.0, still: bool = true) -> float:
+	return level - float(kind(name).draft) + (0.0 if still else heave(name, clock, phase))
+
+## How far a float of this kind is heaved at `clock` seconds from `phase`.
+static func heave(name: String, clock: float, phase: float) -> float:
 	var spec := kind(name)
-	var heave := 0.0 if still else sin(clock * float(spec.rate) + phase) * float(spec.bob)
-	return level - float(spec.draft) + heave
+	return sin(clock * float(spec.rate) + phase) * float(spec.bob)
 
 ## The freeboard at the bottom of the bob: rim over the water.
 static func least_freeboard(name: String) -> float:

@@ -176,6 +176,7 @@ func load_level(definition: Dictionary) -> void:
 
 ## The lighthouse lamp sleeps until the beacon is lit.
 func _dressed_prop(prop: Node3D) -> void:
+	super._dressed_prop(prop)
 	var lamp := prop.find_child("TowerLamp", true, false) as MeshInstance3D
 	if lamp == null: return
 	_tower_lamp = lamp

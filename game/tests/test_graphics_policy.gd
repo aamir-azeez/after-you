@@ -53,7 +53,7 @@ func _run() -> void:
 			_check(not world.sun.shadow_enabled, name + ": no quality runs the sun's shadow pass")
 			_check(Backdrop.detailed(env) == (quality != "low"), name + ": only Low thins the space backdrop, and toggles bring it back")
 			var flies: Array = world.get("_fireflies") if world.get("_fireflies") != null else []
-			_check(flies.all(func(fly: MeshInstance3D) -> bool: return fly.visible == (quality != "low")), name + ": fireflies show on every quality but Low")
+			_check(flies.all(func(fly: GeometryInstance3D) -> bool: return fly.visible == (quality != "low")), name + ": fireflies show on every quality but Low")
 			_check(world.sun.light_energy == energy and world.sun.light_color == color, name + ": quality does not darken authored lighting")
 			_check(_fill_matches(world, quality), name + ": only Low trades the bounce light for a little more ambient")
 			_check(lanterns.all(func(light: OmniLight3D) -> bool: return light.visible == (quality != "low")), name + ": lantern light pools show on every quality but Low")
