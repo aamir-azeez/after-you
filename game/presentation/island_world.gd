@@ -589,13 +589,21 @@ func island_dressing(cx: float, cz: float, width: float, depth: float, variant: 
 				blade.rotation.z=(j-1)*0.24
 	# Small suspended roots make the islands legible as floating worlds.
 	var root_color: Color = island_soil.get("root", Color("456b59"))
+	# Each hangs from the shell's slanted side (ROOT_RING of the way out, where
+	# the side is ROOT_TOP deep), never from the rim, so none floats free.
 	for i in range(5):
-		var root := cylinder(0.025,0.7+i*0.07,root_color,Vector3(cx+sin(i*2.8)*(width/2-0.2),-1.35,cz+cos(i)*depth/2),parent)
+		var around := Vector2(sin(i*2.8),cos(i))
+		around *= ROOT_RING / maxf(absf(around.x),absf(around.y))
+		var length := 0.7+i*0.07
+		var root := cylinder(0.025,length,root_color,Vector3(cx+around.x*width/2,ROOT_TOP-length/2.0,cz+around.y*depth/2),parent)
 		root.rotation.z=sin(i)*0.3
 
 ## How far (m) an island's drawn top reaches past its walkable floor (the shell's bevel, _island_shell).
 ## A deck that starts at the walkable edge lies over this much of the top (keepsakes/home_bridges.gd).
 const SHELL_BEVEL := 0.18
+## Where a hanging root grips the shell (_island_shell): how far out along its half-size, and how deep (m) the side is there, a little inside the soil.
+const ROOT_RING := 0.8
+const ROOT_TOP := -1.0
 
 ## An island's floating landform under `parent`, for islands a screen adds
 ## to the level's own (Home's keepsake isles, presentation/keepsakes/home_isles.gd).
