@@ -250,8 +250,8 @@
 					"initial": "home",
 					"kind": "selector",
 					"position_cm": [
-						112,
-						144
+						120,
+						345
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -508,8 +508,8 @@
 					"initial": "shut",
 					"kind": "selector",
 					"position_cm": [
-						1120,
-						600
+						980,
+						624
 					],
 					"radius_cm": 28,
 					"solid": {

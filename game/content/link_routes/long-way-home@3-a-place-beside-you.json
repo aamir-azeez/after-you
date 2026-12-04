@@ -1,5 +1,5 @@
 {
-	"digest": "05783db1c8bc36ed7cf909559a45bca0360bad449ab88032139efdae9d0b5e7e",
+	"digest": "865949f39d7ef2d577061cf033753a025d3708990cf3ba067571d1ff1fe8ae35",
 	"links": [
 		{
 			"control": "near-window",
@@ -20,7 +20,7 @@
 			"group": "controls",
 			"hawse": 0.0,
 			"kind": "other",
-			"pts": "M/01QZqZmT0Air5AexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
+			"pts": "hZ0fQZqZmT3Xb8ZAexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "garden-walk>home-room",
 			"style": "glow",

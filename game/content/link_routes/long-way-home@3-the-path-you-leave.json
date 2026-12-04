@@ -1,5 +1,5 @@
 {
-	"digest": "9e3138f08b5e9ebd1c76a53ba3a50b3bdc5cf30035a808cf6e485efc7beac3e6",
+	"digest": "33482115eb10440690182ca0216d1d5ba99b54971d762474914b55647873d741",
 	"links": [
 		{
 			"control": "path-selector",
@@ -7,7 +7,7 @@
 			"group": "controls",
 			"hawse": 0.0,
 			"kind": "other",
-			"pts": "pHiEP5qZmT1Iscw/gML1vZqZmT3Yo3BAAUIwv5qZmT2HanFA",
+			"pts": "9iiDP5qZmT1cb19AgML1vZqZmT3Yo3BAAUIwv5qZmT2HanFA",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "partner-bank>selector-landing",
 			"style": "glow",
@@ -18,12 +18,12 @@
 			"control": "path-selector",
 			"gate": "home-shortcut",
 			"group": "controls",
-			"hawse": 0.0,
+			"hawse": 0.45,
 			"kind": "other",
-			"pts": "6xmMP5qZmT09gqE/cD2KP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
-			"reason": "the run is too short for a winch's rope",
+			"pts": "kG6qP5qZmT0z5FRA16OAQJqZmT3NzEw/XI9yQJqZmT3NzEw/",
+			"reason": "",
 			"row": "selector-landing>garden",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		},
@@ -46,8 +46,8 @@
 			"group": "controls",
 			"hawse": 0.0,
 			"kind": "other",
-			"pts": "UZjNvpqZmT0Kp0xAgBQuP5qZmT2QwnU/yjCqP5qZmT0gLHQ/",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "1iPFvpqZmT1wNU1AsEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
+			"reason": "the straight line lies over floor people walk, not over water or a drop",
 			"row": "selector-landing>garden",
 			"style": "glow",
 			"under": "000",
