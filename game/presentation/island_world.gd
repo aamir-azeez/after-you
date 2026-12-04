@@ -2075,13 +2075,22 @@ func _build_dressing() -> void:
 		_dressed_prop(prop)
 	_build_fireflies(int(dressing.get("fireflies", 0)), anchors)
 
+## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).
+static func _firefly_mesh() -> SphereMesh:
+	var bead := SphereMesh.new()
+	bead.radius = 0.028
+	bead.height = 0.056
+	bead.radial_segments = 4
+	bead.rings = 2
+	return bead
+
 ## Small warm lights drifting near the planting. GraphicsPolicy.fireflies hides
 ## them on Low.
 func _build_fireflies(count: int, anchors: Array[Vector3]) -> void:
 	if count <= 0 or anchors.is_empty(): return
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = Primitives.shared_mesh("sphere", 0.028)
+	multi.mesh = _firefly_mesh()
 	multi.instance_count = count
 	var flies := MultiMeshInstance3D.new()
 	flies.name = "Fireflies"

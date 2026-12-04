@@ -319,7 +319,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"stamp_desk": _stamp_desk(root, s)
 		"washing_line": _washing_line(root, s)
 		"fishing_rod": _fishing_rod(root, s)
-		"rope_coil": _rope_coil(root, s)
+		"rope_coil": _rope_coil(root, s, bool(spec.get("lean", false)))
 		"light_pool": _light_pool(root, s, float(spec.get("radius", 80)) / 100.0, int(spec.get("glow_order", SoftMist.GLOW_ORDER)))
 		"wall": _wall(root, _point(spec.from), _point(spec.to), float(spec.get("height", 120)) / 100.0, float(spec.get("thickness", 12)) / 100.0, spec.get("color", "efe2c4"))
 		_:
@@ -1154,10 +1154,21 @@ static func _fishing_rod(root: Node3D, s: float) -> void:
 	Primitives.mesh_node(Primitives.shared_mesh("cylinder", 0.07 * s, 0.12 * s, 0.06 * s), _m(Color("7f8a8a")), Vector3(0.09 * s, 0.06 * s, 0.32 * s), root)
 
 ## Three loops of rope lying in a low heap.
-static func _rope_coil(root: Node3D, s: float) -> void:
+## One loop of a lean rope coil: a thin four-sided torus (96 triangles, a quarter of ring_mesh's).
+static func _lean_loop(radius: float) -> TorusMesh:
+	var loop := TorusMesh.new()
+	loop.inner_radius = radius - 0.025
+	loop.outer_radius = radius + 0.025
+	loop.rings = 12
+	loop.ring_segments = 4
+	return loop
+
+## A coil of three loops; "lean" draws each loop with a quarter of the triangles (a level with many coils in view).
+static func _rope_coil(root: Node3D, s: float, lean: bool) -> void:
 	for loop in range(3):
 		var coil := MeshInstance3D.new()
-		coil.mesh = Primitives.ring_mesh((0.13 - 0.025 * float(loop)) * s)
+		var radius := (0.13 - 0.025 * float(loop)) * s
+		coil.mesh = Primitives.cached_shape(_lean_loop(radius)) if lean else Primitives.ring_mesh(radius)
 		coil.material_override = _m(ROPE if loop % 2 == 0 else ROPE.darkened(0.12))
 		coil.position = Vector3(0.01 * float(loop) * s, (0.015 + 0.022 * float(loop)) * s, 0)
 		root.add_child(coil)
