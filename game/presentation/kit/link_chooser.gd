@@ -40,6 +40,12 @@ const PIPE_WET_MIN := 0.25
 const LINK_MAX := 4.0
 ## At least this share of a real link's run lies over water or an empty drop.
 const WET_SHARE := 0.5
+## A glow lays a floor strip only along a short, nearly straight way: its route is at
+## most STRIP_MAX_ROUTE metres and at most STRIP_MAX_RATIO times the straight line
+## between its ends. A longer or winding way gets no strip, only the lit rings at
+## the control and at what it moves (the target cue). The one place for these limits.
+const STRIP_MAX_ROUTE := 4.0
+const STRIP_MAX_RATIO := 1.3
 ## The piece styles that are a winch, by control slot (content/dressing/prop_styles.gd),
 ## with how high over the floor a rope leaves the drum or wheel rim (m): the lever
 ## winch's drum (kit/pieces/lever.gd DRUM_Y less its coil), the rope wheel's rim
@@ -165,3 +171,8 @@ static func winch_height(slot: String, style: String) -> float:
 ## when it names none: a marsh style lays a pipe only where most of the way is water.
 static func pipe_fits(stats: Dictionary, wet_min: float = PIPE_WET_MIN) -> bool:
 	return float(stats.wet) >= wet_min
+
+## Whether a glow along a way of `route` metres between two ends `straight` metres
+## apart lays a strip (see STRIP_MAX_ROUTE); otherwise only its rings show.
+static func strip_fits(route: float, straight: float) -> bool:
+	return route <= STRIP_MAX_ROUTE and route <= maxf(straight, 0.001) * STRIP_MAX_RATIO
