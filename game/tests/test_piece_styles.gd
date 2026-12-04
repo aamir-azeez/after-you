@@ -436,6 +436,16 @@ func _check_taut_sway(holder: Node3D) -> void:
 		var most := 0.0
 		for value: float in first: most = maxf(most, absf(value))
 		_check(most > 0.005 and most <= TautBridge.SWAY + 0.0001 and first[0] == 0.0 and first[first.size() - 1] == 0.0 and range(first.size()).all(func(index: int) -> bool: return absf(first[index] - again[index]) < 0.0001), "A sunk deck %s sways slowly within %.0f cm and a clock a turn later shows the same (%.1f cm)" % [where, TautBridge.SWAY * 100.0, most * 100.0])
+		var foam := (piece.root as Node3D).get_node_or_null("Waterline") as MultiMeshInstance3D
+		_check(foam == null or foam.multimesh.visible_instance_count == 0, "A deck told no water draws no foam %s" % where)
+		piece.set_waterline(0.1)
+		foam = (piece.root as Node3D).get_node_or_null("Waterline") as MultiMeshInstance3D
+		_check(foam != null and foam.multimesh.visible_instance_count == 2 and foam.multimesh.mesh.material is ShaderMaterial, "A sunk deck %s cuts its water twice (down and up its curve), one shared material" % where)
+		var cut_at: Vector3 = piece.waterline_cuts()[0]
+		_check(absf(cut_at.y + 0.1 - 0.004) < 0.0001, "The foam lies just over the surface %s (%s)" % [where, cut_at])
+		piece.set_waterline(NAN)
+		_check(foam.multimesh.visible_instance_count == 0, "A deck told no water again draws no foam %s" % where)
+		piece.set_waterline(0.1)
 		piece.sway_to(NAN)
 		_check((slid.call() as Array).all(func(value: float) -> bool: return value == 0.0), "A deck's runs go back where they were laid at NAN %s" % where)
 		piece.set_sunk(false)
