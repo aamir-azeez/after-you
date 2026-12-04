@@ -55,6 +55,7 @@ func _run() -> void:
 	_beat()
 	_hit()
 	_drawn()
+	_press()
 	_fall()
 	_brake()
 	_world()
@@ -178,6 +179,70 @@ func _drawn() -> void:
 	var back: Vector3 = piece.shove(Vector3(2.0, 0.0, 2.2))
 	_check(out.z > float(lane[3]) / 100.0 + 0.2 and back.z < float(lane[1]) / 100.0 - 0.2 and is_equal_approx(out.x, 2.0), "A knocked pip is shoved past the lane's edge the bucket heads for: %s, %s" % [out, back])
 	holder.free()
+
+## A pip in the lane is never drawn through: from the first touch until the
+## simulation knocks it off the bucket stops at the pip's surface (a solid
+## cylinder against the pip's body), the pip strains the whole time, and the
+## bucket swings on smoothly once the pip is gone. Without the pip the same
+## beat does go through its body (the old drawing), so this guards the fix.
+func _press() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var lane: Array = swing.lane.rect_cm
+	var checked := 0
+	for spot: Vector3 in [Vector3(2.0, 0.0, 1.95), Vector3(2.0, 0.0, 2.2), Vector3(2.0, 0.0, 2.48), Vector3(1.85, 0.0, 2.2), Vector3(2.15, 0.0, 2.0)]:
+		var player := {"x": int(spot.x * 100.0), "z": int(spot.z * 100.0), "surface_id": "garden-plank"}
+		for from in [30, 120]:
+			var free: RefCounted = SwingPiece.build("crane_bucket", swing, 0.0, 0.0, holder)
+			var pressed: RefCounted = SwingPiece.build("crane_bucket", swing, 0.0, 0.0, holder)
+			var pip := [{"slot": "p0", "at": spot, "live": true}]
+			var closest_free := INF
+			var closest := INF
+			var strained := 0
+			var knocked := -1
+			for count in range(from, from + 2 * int(swing.period_ticks)):
+				if Swings.struck(swing, count, player):
+					knocked = count
+					break
+				var view := Swings.view(swing, count, false)
+				free.set_beat(view, true)
+				free.press([], 0.0)
+				pressed.set_beat(view, true)
+				var reaction: Dictionary = pressed.press(pip, 1.0 / 30.0)
+				if reaction.has("p0"):
+					strained += 1
+					_check(float(reaction.p0.amount) > 0.0 and float(reaction.p0.amount) <= 1.0 and float(reaction.p0.away.y) != 0.0, "A touched pip strains, pushed along the jib: %s" % [reaction])
+				closest_free = minf(closest_free, _gap(free, spot))
+				closest = minf(closest, _gap(pressed, spot))
+				checked += 1
+			_check(knocked > from, "The pip at %s is knocked off in the window from %d (%d)" % [spot, from, knocked])
+			_check(closest_free < -0.02 or spot.x != 2.0, "Without the stop the bucket passes through the pip at %s: %.3f" % [spot, closest_free])
+			_check(closest >= -0.001, "Before it is knocked off the drawn bucket never overlaps the pip at %s (from %d): %.3f" % [spot, from, closest])
+			_check(strained > 0 or spot.x != 2.0, "The pip at %s strains before it is knocked off" % [spot])
+			# Let go, it swings on to its beat at a steady pace, never popping.
+			var before: Vector3 = pressed.bucket_point()
+			var worst := 0.0
+			pressed.press([], 0.0)
+			for frame in range(120):
+				pressed.advance(1.0 / 60.0)
+				var now: Vector3 = pressed.bucket_point()
+				worst = maxf(worst, now.distance_to(before))
+				before = now
+			_check(worst < 0.1, "Let go, the bucket swings on without a pop: %.3f m a frame" % worst)
+			free.set_beat(Swings.view(swing, knocked, false), true)
+			pressed.set_beat(Swings.view(swing, knocked, false), true)
+			pressed.press([], 0.0)
+			for frame in range(240): pressed.advance(1.0 / 60.0)
+			_check(not pressed.moving() or pressed._lag < 0.001, "Let go, the bucket is back on its beat")
+	_check(checked > 100, "The press windows were checked: %d" % checked)
+	holder.free()
+
+## Metres between the drawn bucket and a pip's body standing at `spot` (negative: inside it).
+func _gap(piece: RefCounted, spot: Vector3) -> float:
+	var at: Vector3 = piece.bucket_point()
+	var vertical: bool = spot.y + SwingPiece.PIP_HEIGHT > at.y - piece._bucket_half and spot.y < at.y + piece._bucket_half
+	if not vertical: return INF
+	return Vector2(at.x - spot.x, at.z - spot.z).length() - SwingPiece.PIP_RADIUS - piece._bucket_radius
 
 ## The shared fall with a shove (kit/drowning.gd): the pip goes over the edge
 ## to where it is shoved first, tipping that way, and only then drops, so it

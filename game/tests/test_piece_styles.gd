@@ -65,6 +65,8 @@ func _run() -> void:
 	_check_arrivals(holder)
 	_check_swings(holder)
 	_check_taut(holder)
+	_check_taut_gate(holder)
+	_check_taut_sway(holder)
 	await _check_bridge_clear()
 	_check_closing_fade(holder)
 	holder.free()
@@ -228,7 +230,8 @@ func _check_selector_props(holder: Node3D) -> void:
 		lamp.set_value(0)
 		mat = lamp.lamp().material_override as StandardMaterial3D
 		_check(mat.albedo_color == Selector.LAMP_COLORS.off and not mat.emission_enabled, "A %s goes dark at a value with no colour" % style)
-		_check(is_equal_approx(lamp.anchor.rotation.z, -Lever.TILT), "A %s's lever shows the first value like a plain one" % style)
+		var lean: float = lamp.anchor.rotation.z
+		_check(is_equal_approx(absf(lean), Lever.TILT) and Selector.handle_side(Vector3(-sin(lean), cos(lean), 0), Basis.IDENTITY, Vector3(3, 13, 10)) < 0.0, "A %s's lever shows the first value leaning left on screen, over its first pill" % style)
 	var shutter: RefCounted = Selector.build("shutter", AT, holder, {"values": ["up", "down"]})
 	var board: Node3D = shutter.root.find_child("PorchShutterBoard", false, false)
 	shutter.set_value(1)
@@ -372,6 +375,81 @@ func _check_taut(holder: Node3D) -> void:
 		piece.set_open(true)
 		piece.unbake()
 		_check(not piece.moving() and range(8).all(func(index: int) -> bool: return planks[index].transform == rests[index]), "With reduce motion %s, the deck is pulled taut at once" % where)
+		deck.free()
+
+## A crossing over a spillway is a gate (TautBridge.raise_leaves), along either axis: shut, its two halves
+## stand raised from their banks (every part as high as laid or higher, the planks nearest the middle the
+## highest, the two sides mirrored), nothing hangs (slack() is 0); open, every part stands exactly as laid
+## and the halves meet as one deck.
+func _check_taut_gate(holder: Node3D) -> void:
+	for across_x: bool in [true, false]:
+		var deck := Node3D.new()
+		holder.add_child(deck)
+		var planks: Array[MeshInstance3D] = []
+		for index in range(8):
+			var along := -0.875 + 0.25 * float(index)
+			planks.append(Parts.box(Vector3(0.24, 0.1, 1.0) if across_x else Vector3(1.0, 0.1, 0.24), Parts.TIMBER, Vector3(along, -0.05, 0.0) if across_x else Vector3(0.0, -0.05, along), deck))
+		var rail := Parts.box(Vector3(2.0, 0.03, 0.03) if across_x else Vector3(0.03, 0.03, 2.0), Parts.CREAM, Vector3(0.0, 0.5, 0.45) if across_x else Vector3(0.45, 0.5, 0.0), deck)
+		var rests: Array = planks.map(func(plank: MeshInstance3D) -> Transform3D: return plank.transform)
+		var piece: RefCounted = TautBridge.build(deck, across_x, -1.0, 1.0)
+		piece.raise_leaves()
+		var where := "along x" if across_x else "along z"
+		piece.set_open(false, true)
+		piece.unbake()
+		var height := func(index: int) -> float: return planks[index].position.y
+		var never_lower := range(8).all(func(index: int) -> bool: return planks[index].position.y >= (rests[index] as Transform3D).origin.y - 0.001)
+		var mirrored := absf(height.call(3) - height.call(4)) < 0.001 and absf(height.call(0) - height.call(7)) < 0.001
+		_check(piece.raised() and is_zero_approx(piece.slack()) and is_zero_approx(piece.sag()) and never_lower and mirrored and height.call(3) > height.call(0) + 0.3 and height.call(3) > 0.4, "Shut gate %s: both halves stand raised from their banks, the middle planks highest (%.2f m)" % [where, height.call(3)])
+		var tilted: float = absf(planks[3].basis.get_euler().z if across_x else planks[3].basis.get_euler().x)
+		_check(absf(tilted - TautBridge.RAISED) < 0.01 and not rail.visible and piece.bent_lengths(0).all(func(placed: Transform3D) -> bool: return placed.origin.y >= 0.5 - 0.1), "Shut gate %s: each half is one stiff leaf turned up by RAISED, its rail with it" % where)
+		piece.set_open(true)
+		var frames := 0
+		while piece.moving() and frames < 600:
+			piece.advance(1.0 / 60.0)
+			frames += 1
+		piece.unbake()
+		_check(range(8).all(func(index: int) -> bool: return planks[index].transform == rests[index]) and rail.visible, "Open gate %s: every part stands exactly as laid, one deck" % where)
+		deck.free()
+
+## A deck sunk into water sways (TautBridge.set_sunk, sway_to): its middle runs slide across the crossing from
+## the clock they are given, the runs on the banks never move, the slide never exceeds SWAY and is the same at
+## the same clock however it is reached; NAN, or lifting the deck out, puts them back as laid.
+func _check_taut_sway(holder: Node3D) -> void:
+	for across_x: bool in [true, false]:
+		var deck := Node3D.new()
+		holder.add_child(deck)
+		for index in range(8):
+			var along := -0.875 + 0.25 * float(index)
+			Parts.box(Vector3(0.24, 0.1, 1.0) if across_x else Vector3(1.0, 0.1, 0.24), Parts.TIMBER, Vector3(along, -0.05, 0.0) if across_x else Vector3(0.0, -0.05, along), deck)
+		var piece: RefCounted = TautBridge.build(deck, across_x, -1.0, 1.0)
+		piece.set_open(false, true)
+		var where := "along x" if across_x else "along z"
+		var runs := func() -> Array: return (piece.root as Node3D).get_children().filter(func(node: Node) -> bool: return node is MeshInstance3D)
+		_check(runs.call().size() == 1, "A shut deck not in water stays one baked mesh per look %s" % where)
+		piece.set_sunk(true)
+		_check(piece.is_sunk() and runs.call().size() == TautBridge.SWAY_EDGES.size() + 1, "A sunk deck %s is baked in runs of its gap (%d)" % [where, runs.call().size()])
+		var slid := func() -> Array: return runs.call().map(func(node: Node3D) -> float: return node.position.z if across_x else node.position.x)
+		piece.sway_to(1.7)
+		var first: Array = slid.call()
+		piece.sway_to(1.7 + TautBridge.SWAY_SECONDS)
+		var again: Array = slid.call()
+		var most := 0.0
+		for value: float in first: most = maxf(most, absf(value))
+		_check(most > 0.005 and most <= TautBridge.SWAY + 0.0001 and first[0] == 0.0 and first[first.size() - 1] == 0.0 and range(first.size()).all(func(index: int) -> bool: return absf(first[index] - again[index]) < 0.0001), "A sunk deck %s sways slowly within %.0f cm and a clock a turn later shows the same (%.1f cm)" % [where, TautBridge.SWAY * 100.0, most * 100.0])
+		var foam := (piece.root as Node3D).get_node_or_null("Waterline") as MultiMeshInstance3D
+		_check(foam == null or foam.multimesh.visible_instance_count == 0, "A deck told no water draws no foam %s" % where)
+		piece.set_waterline(0.1)
+		foam = (piece.root as Node3D).get_node_or_null("Waterline") as MultiMeshInstance3D
+		_check(foam != null and foam.multimesh.visible_instance_count == 2 and foam.multimesh.mesh.material is ShaderMaterial, "A sunk deck %s cuts its water twice (down and up its curve), one shared material" % where)
+		var cut_at: Vector3 = piece.waterline_cuts()[0]
+		_check(absf(cut_at.y + 0.1 - 0.004) < 0.0001, "The foam lies just over the surface %s (%s)" % [where, cut_at])
+		piece.set_waterline(NAN)
+		_check(foam.multimesh.visible_instance_count == 0, "A deck told no water again draws no foam %s" % where)
+		piece.set_waterline(0.1)
+		piece.sway_to(NAN)
+		_check((slid.call() as Array).all(func(value: float) -> bool: return value == 0.0), "A deck's runs go back where they were laid at NAN %s" % where)
+		piece.set_sunk(false)
+		_check(not piece.is_sunk() and runs.call().size() == 1, "A deck lifted out of the water is one mesh per look again %s" % where)
 		deck.free()
 
 ## A closing crossing (kit/closing_warning.gd) fades whole, every mesh the

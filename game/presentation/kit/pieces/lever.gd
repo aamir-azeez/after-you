@@ -73,6 +73,10 @@ const PUMP_DOWN := -0.25
 
 var _shown := 0.0
 var _target := 0.0
+## 1 leans a handle as built (pulled over to the right of its own frame), -1
+## mirrors it: a selector sets this so its first value's handle leans to the
+## same screen side as the first pill of its bubble (kit/pieces/selector.gd).
+var mirror := 1.0
 ## The overshoot past the stop now, in the shown value's units (a handle's
 ## in radians).
 var _over := 0.0
@@ -110,6 +114,12 @@ func set_pulled(pulled: bool, immediate: bool = false) -> void:
 func set_value(index: int, immediate: bool = false) -> void:
 	if style in HANDLES: set_pulled(index == 0, immediate)
 
+## Mirrors a handle's lean (see `mirror`), at once.
+func set_mirror(side: float) -> void:
+	if side == mirror: return
+	mirror = side
+	if style in HANDLES: _pose()
+
 func moving() -> bool:
 	return _shown != _target or _arriving()
 
@@ -124,7 +134,7 @@ func advance(delta: float) -> void:
 
 func anchor_rest() -> Transform3D:
 	if style not in HANDLES: return anchor.transform
-	return Transform3D(Basis(Vector3.BACK, -TILT if _shown >= 0.5 else TILT), anchor.position)
+	return Transform3D(Basis(Vector3.BACK, mirror * (-TILT if _shown >= 0.5 else TILT)), anchor.position)
 
 ## How high a machine's anchor stands over its spot (a handle's pivot: 0.2).
 func anchor_lift() -> float:
@@ -240,7 +250,7 @@ func _make_lantern(knob: Color) -> void:
 ## Places every moving part for the shown pose.
 func _pose() -> void:
 	if style in HANDLES:
-		anchor.rotation.z = (-TILT if _shown >= 0.5 else TILT) + _over
+		anchor.rotation.z = mirror * ((-TILT if _shown >= 0.5 else TILT) + _over)
 		return
 	var t := smoothstep(0.0, 1.0, _shown) + _over
 	if style == "winch":

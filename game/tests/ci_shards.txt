@@ -191,6 +191,7 @@ leaderboard_celebration 1
 leaderboard_replay_check 3
 leaderboard_screen 3
 leaderboard_watch 1
+leap_look 2
 letter_lock 1
 letter_view 1
 level_checker 3
@@ -389,6 +390,7 @@ scrolling_camera 3
 seed_spin 1
 seed_timer_bar 1
 seed_visual 2
+selector_side 3
 self_redo 2
 session_release 1
 settings 1
@@ -474,6 +476,7 @@ water_locks_bake 2
 water_look 1
 wear_fit 2
 whats_new 2
+wheel_tip 1
 when_label 2
 worker_quit 2
 world_cover 3

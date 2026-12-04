@@ -266,6 +266,7 @@ func _label_bubble(values: Array, at: Vector3, parent: Node3D, shift: float = 0.
 ## (pause, review, a card), and settle under Reduce motion.
 func _process(delta: float) -> void:
 	super._process(delta)
+	_press_swings(delta)
 	_advance_bubbles(delta)
 	_advance_items(delta)
 
@@ -769,11 +770,33 @@ func _present_seats(state: Dictionary, immediate: bool) -> void:
 				if pose != SpiritVisual.SpiritIdle.DOZE: actor.set_pose(SpiritVisual.SpiritIdle.SIT, seat.params, immediate)
 			elif pose == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST, {}, true)
 
+## After the spirits have moved: a swinging bucket is drawn stopped by the pips
+## in its lane, and a pip it touches leans away from it and strains
+## (kit/new_pieces.gd press). Not the pip it has knocked off: its fall plays.
+func _press_swings(delta: float) -> void:
+	if new_pieces == null or not new_pieces.has_swings(): return
+	var pips: Array = []
+	for slot: String in actors:
+		var actor: Node3D = actors[slot]
+		if actor.visible: pips.append({"slot": slot, "at": terrain.to_local(actor.global_position)})
+	var pressed: Dictionary = new_pieces.press(pips, delta)
+	for slot: String in actors:
+		var actor: SpiritVisual = actors[slot]
+		if not pressed.has(slot) or slot == drowning.slot:
+			actor.set_pressed(0.0)
+			continue
+		var push: Vector2 = pressed[slot].away
+		var local := (actor.get_parent() as Node3D).global_basis.inverse() * (terrain.global_basis * Vector3(push.x, 0.0, push.y))
+		actor.set_pressed(float(pressed[slot].amount), Vector2(local.x, local.z))
+
 ## A pip a swing knocked off is shoved past the lane's edge the bucket heads
-## for (kit/new_pieces.gd shove), from where the snapshot has it.
+## for (kit/new_pieces.gd shove), from where the snapshot has it; one a wheel
+## ride's car tipped off, past the car's end (tip_shove).
 func _knock_shove(knocked: Dictionary) -> Variant:
 	var slot := str(knocked.get("slot", ""))
-	if new_pieces == null or not knocked.has("swing") or not actor_targets.has(slot): return null
+	if new_pieces == null or not actor_targets.has(slot): return null
+	if knocked.has("tipped"): return new_pieces.tip_shove(str(knocked.tipped), actor_targets[slot])
+	if not knocked.has("swing"): return null
 	return new_pieces.shove(str(knocked.swing), actor_targets[slot])
 
 # --- Light pieces (core/physical/light_pieces.gd) ---
@@ -907,11 +930,13 @@ func _build_items(stage: Dictionary) -> void:
 	await _build_step()
 	var hands := CarriedItems.hands_routes(view)
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []):
-		# A rope bridge's slats and hand ropes are its own cause; rungs that
-		# stay would draw over its gap while it is shut. Stepping stones have no rungs.
-		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) == "rope"
+		# A rope bridge's slats and hand ropes, and a plank leap's laid ladder, are the deck's own
+		# look; rungs that stay would draw over its gap while it is shut. Stepping stones have no rungs.
+		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) in ["rope", "ladder"]
+		# A wheel ride's bucket is its own look: no rungs over it.
+		var wheel: bool = new_pieces != null and new_pieces.is_wheel_stop(str(route.id))
 		# A two way stair that needs both hands is the ladder piece (kit/pieces/ladder.gd), rungs and all.
-		if hands.has(str(route.id)) and not rope and not route.has("hop") and not _is_ladder_piece(str(route.id)):
+		if hands.has(str(route.id)) and not rope and not route.has("hop") and not wheel and not _is_ladder_piece(str(route.id)):
 			_ladder_rungs(route)
 			await _build_step()
 	# Each foot's two hands sign, shown while a carrier stands near it.
@@ -939,11 +964,12 @@ func _build_items(stage: Dictionary) -> void:
 		SocketKit.landing(landing, float(target.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0)
 
 ## Whether stair `id` is drawn as the shared ladder piece (kit/pieces/ladder.gd): a
-## two way stair that needs both hands, which draws its own rungs.
+## stair that needs both hands, which draws its own rungs, standing or (one way) pulled up.
+## A one way stair the dressing's "leap" slot makes a rope-walk is a rope ladder instead.
 func _is_ladder_piece(id: String) -> bool:
 	if new_pieces == null: return false
 	for stair: Dictionary in chapter_definition.get("stairs", []):
-		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and not stair.has("one_way")
+		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and (not stair.has("one_way") or new_pieces.leap_look(id) == "ladder")
 	return false
 ## A throw mark's cream ring and icon at `at`, pointing at `toward`, for a mark
 ## inside a pad this world draws as something else. A world whose pad stands off
@@ -952,14 +978,16 @@ func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -
 	ThrowMark.mark(radius, at, toward, terrain, id)
 
 ## What crossing `id` needing both hands looks like, as the dropped card
-## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's ladder is a
-## "rope_ladder" or the "wheel" (kit/pieces/rope_ladder.gd), a rope deck a
-## "rope_bridge", a hop row "stones", and anything else with rungs a "ladder".
+## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's rope ladder (a "rope_walk"
+## leap look) is a "rope_ladder", a stop of a platform drawn as a wheel ride (kit/pieces/lift.gd)
+## the "wheel", a rope deck a "rope_bridge", a hop row "stones", and anything
+## else with rungs a "ladder".
 func hands_crossing(id: String) -> String:
 	for stair: Dictionary in chapter_definition.get("stairs", []):
-		if str(stair.id) == id and stair.has("one_way"): return "wheel" if _piece_style("ladder", id) == "wheel" else "rope_ladder"
+		if str(stair.id) == id and stair.has("one_way") and (new_pieces == null or new_pieces.leap_look(id) != "ladder"): return "rope_ladder"
 	for route: Dictionary in chapter_definition.get("bridges", []):
 		if str(route.id) == id and route.has("hop"): return "stones"
+	if new_pieces != null and new_pieces.is_wheel_stop(id): return "wheel"
 	if new_pieces != null and chapter_definition.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == id) and new_pieces.deck_style(id) == "rope": return "rope_bridge"
 	return "ladder"
 
@@ -1133,4 +1161,6 @@ func _advance_carriers(delta: float) -> void:
 func _ride_items() -> void:
 	for id: String in _item_decks:
 		var deck: Array = new_pieces.ride(str(_item_decks[id][1]))
-		if not deck.is_empty(): _item_pieces[id].place((_item_decks[id][0] as Vector3) + (deck[1] as Vector3))
+		if deck.is_empty(): continue
+		var at := (_item_decks[id][0] as Vector3) + (deck[1] as Vector3)
+		_item_pieces[id].place(at + (new_pieces.tilt(str(_item_decks[id][1]), at)[0] as Vector3))

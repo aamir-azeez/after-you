@@ -155,8 +155,9 @@ const KNOWN := {
 	"the-falls down-to-lookout": "the lock wall stands where the pools meet, placed by the water block",
 	"the-falls isle": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls ladder": "an open deck by design: rungs between two rails, nothing solid under them, drawn wider (kit/walk_reach.gd) but never a solid floor",
+	"the-falls leap": "an open deck by design: rungs between two rails (the ladder laid across the gap, kit/pieces/deck.gd), nothing solid under them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"the-falls ledge": "its edge by the island ladder's top: the rungs are an open deck",
-	"the-falls loft": "its edge by the mill wheel ride, an open deck",
+	"the-falls loft": "its edge by the attic ladder's top: the rungs are an open deck",
 	"the-falls look": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls rock": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls rope-bridge": "a rope bridge sags between its ends: an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
@@ -222,6 +223,7 @@ var _boats_seen := 0
 var _stones_seen := 0
 ## Pulled decks checked (kit/pieces/taut_bridge.gd), shut and open.
 var _pulls_seen := 0
+var _gates_seen := 0
 ## Meshes on the water worlds held to one size across the water's levels.
 var _sized_seen := 0
 var _stones_feet_seen := 0
@@ -251,6 +253,7 @@ func _run() -> void:
 		_check(_meets(Rect2(0, 0, 60, 30), Rect2(50, 10, 60, 30)) and not _meets(Rect2(0, 0, 60, 30), Rect2(61, 0, 60, 30)), "Bubbles that share a corner overlap; bubbles side by side do not")
 		_check(_refusals_seen > 20 and _unshown > 20, "Every refusal is checked for a shown cause (%d), and a world with no barriers leaves many unexplained, so the check can fail (%d)" % [_refusals_seen, _unshown])
 	_check(_pulls_seen >= int(least.get("pulls", 0)), "Every held crossing's pulled deck is checked shut and open (%d)" % _pulls_seen)
+	_check(_gates_seen >= int(least.get("gates", 0)), "Every crossing over a spillway is checked as a raised gate (%d)" % _gates_seen)
 	_check(_boats_seen >= least.boats and _stones_seen >= least.stones, "Every water world's boats float by the float rule (%d boats on stages) and its stepping stones go under, never away (%d)" % [_boats_seen, _stones_seen])
 	_check(_sized_seen >= int(least.get("sized", 0)), "Every water world's pieces keep one size at every water level (%d meshes)" % _sized_seen)
 	print("LEVEL VIEW: %d meshes held to one size across the water's levels" % _sized_seen)
@@ -767,7 +770,10 @@ func _current_marks(world: Node3D, where: String, view: Dictionary) -> void:
 ## Every crossing the world pulls taut (kit/pieces/taut_bridge.gd: each held
 ## or toggled plank or rope crossing): shut, its deck still shows, hanging
 ## slack under the banks, every plank over the crossing as laid (dropped, not
-## moved aside) and none higher; open, every part stands exactly as laid.
+## moved aside) and none higher; open, every part stands exactly as laid. A crossing over a spillway
+## is a gate instead (TautBridge.raise_leaves): shut, its halves stand raised, no part lower than
+## laid; and no shut deck, hanging or raised, dips below the lip of a spillway under it (the rock and
+## the falling water).
 func _pulls(world: Node3D, where: String, _view: Dictionary, base: Dictionary) -> void:
 	for id: String in world.crossing_pieces:
 		var piece: RefCounted = world.crossing_pieces[id]
@@ -787,16 +793,47 @@ func _pulls(world: Node3D, where: String, _view: Dictionary, base: Dictionary) -
 		shut.bridges[id] = false
 		world.present(shut, true)
 		var kept := true
+		var gate: bool = piece.raised()
+		var rose := 0.0
 		for index in range(parts.size()):
 			var now: Transform3D = (parts[index] as MeshInstance3D).global_transform
 			var was: Transform3D = laid[index]
-			kept = kept and now.origin.y <= was.origin.y + 0.001 and Vector2(now.origin.x - was.origin.x, now.origin.z - was.origin.z).length() < 0.12
+			rose = maxf(rose, now.origin.y - was.origin.y)
+			if gate: kept = kept and now.origin.y >= was.origin.y - 0.1 and Vector2(now.origin.x - was.origin.x, now.origin.z - was.origin.z).length() < 0.6
+			else: kept = kept and now.origin.y <= was.origin.y + 0.001 and Vector2(now.origin.x - was.origin.x, now.origin.z - was.origin.z).length() < 0.12
 		var deepest := level - _lowest_shown(deck)
-		_check(deck.is_visible_in_tree() and not parts.is_empty() and deepest >= piece.slack() * 0.6 and kept, "%s: the shut crossing %s hangs slack under its banks (%.2f m deep of %.2f), every part dropped where it was laid" % [where, id, deepest, piece.slack()])
+		if gate:
+			_gates_seen += 1
+			_check(deck.is_visible_in_tree() and not parts.is_empty() and rose >= 0.4 and kept, "%s: the shut crossing %s over a spillway stands raised like a gate (%.2f m up at most), every part as high as laid or higher (a rail near its bank may sit a little lower)" % [where, id, rose])
+		else:
+			_check(deck.is_visible_in_tree() and not parts.is_empty() and deepest >= piece.slack() * 0.6 and kept, "%s: the shut crossing %s hangs slack under its banks (%.2f m deep of %.2f), every part dropped where it was laid" % [where, id, deepest, piece.slack()])
+		var clash := _spill_clash(world, piece, parts)
+		_check(clash.is_empty(), "%s: the shut crossing %s stays clear of the spillway under it %s" % [where, id, clash])
 		world.present(open, true)
 		var back := range(parts.size()).all(func(index: int) -> bool: return (parts[index] as MeshInstance3D).global_transform.is_equal_approx(laid[index]))
 		_check(deck.is_visible_in_tree() and back, "%s: the open crossing %s is pulled taut, every part as laid" % [where, id])
 	world.present(base, true)
+
+## Which spillway (a lock run's lip, the rock and the falling water under it) a shut deck's `parts` dip
+## into, or "" for none: any part over a spillway's line (within its rock's reach and its length) whose
+## underside is below the lip.
+func _spill_clash(world: Node3D, piece: RefCounted, parts: Array) -> String:
+	var locks: Variant = world.waters.locks if world.get("waters") != null else null
+	if locks == null: return ""
+	var across_x: bool = piece.runs_along_x()
+	for run: Dictionary in locks.runs:
+		if str(run.kind) != "spill" or bool(run.along_x) == across_x: continue
+		var line := (float(run.line) + float(run.get("shift", 0.0))) / 100.0
+		for part: MeshInstance3D in parts:
+			var box: AABB = part.global_transform * part.get_aabb()
+			var at_from := box.position.x if across_x else box.position.z
+			var at_to := box.end.x if across_x else box.end.z
+			var width_from := box.position.z if across_x else box.position.x
+			var width_to := box.end.z if across_x else box.end.x
+			if at_to < line - WaterWorld.SPILL_REACH or at_from > line + WaterWorld.SPILL_REACH: continue
+			if width_to < float(run.from) / 100.0 or width_from > float(run.to) / 100.0: continue
+			if box.position.y < float(run.lip) - 0.001: return "(a part's underside %.2f m is under the lip %.2f m)" % [box.position.y, float(run.lip)]
+	return ""
 
 ## The lowest underside (global m) of the meshes shown under `deck` (a standing deck is merged meshes).
 static func _lowest_shown(deck: Node3D) -> float:

@@ -78,6 +78,9 @@ var _floating: Array = []
 ## Stepping stones (crossings standing in the water): id -> {"deck", "rest"
 ## (its open height), "water" (body id), "down", "tall", "y" (shown height)}.
 var _stones: Dictionary = {}
+## Slack decks that can sink into their water (a crossing hanging slack through it): id -> {"piece", "deck",
+## "level" (the water's shown level, m), "shown" (the state last worked out)}.
+var _sunk: Dictionary = {}
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -86,6 +89,7 @@ func show_stage(stage: Dictionary) -> void:
 	_boats.clear()
 	_floating.clear()
 	_stones.clear()
+	_sunk.clear()
 	_forget_stage()
 	waters.start(stage, _water_block(), _standing_routes(stage))
 	await super.show_stage(stage)
@@ -97,11 +101,13 @@ func show_stage(stage: Dictionary) -> void:
 	await _build_step()
 	await _build_water_walls()
 	await waters.build_locks(WaterLocks.bake_path(_chapter_key(), displayed_stage_id))
+	_raise_gates()
 	# Every wall now stands: a coil behind one goes.
 	drop_unseen_coils(waters.standing_walls())
 	await _build_water_scenery()
 	_build_boats()
 	_find_stones(stage)
+	_track_sunk_decks()
 	# The dressing's gorge: rock behind the floors and rainbows in the spray.
 	await Gorge.build(self, dressing.get("gorge", {}))
 	# The dams' rock and the troughs that feed them, from the higher water and the gorge's trickles.
@@ -147,6 +153,88 @@ func _standing_routes(stage: Dictionary) -> Array:
 	for id: Variant in stage.get("sinking", []):
 		if str(id) not in standing: standing.append(str(id))
 	return standing
+
+## How far (m) either side of a spillway's line its rock and falling water reach under a deck, and how far
+## (m) a deck stays clear above the lip.
+const SPILL_REACH := 0.6
+const SPILL_CLEAR := 0.12
+
+## A crossing whose slack deck would hang into a spillway's rock lip and falling water becomes a gate
+## (kit/pieces/taut_bridge.gd raise_leaves): shut, its halves stand raised from their banks, never
+## under them. Measured from the real spillways (the lock runs) once they stand; a deck that dips into
+## plain water, or has no spillway under it, keeps its sag.
+func _raise_gates() -> void:
+	if waters.locks == null: return
+	for definition: Dictionary in current_level.get("bridges", []):
+		var piece: RefCounted = crossing_pieces.get(str(definition.id))
+		if piece == null or piece.style != "taut" or piece.raised(): continue
+		if _hangs_into_spill(piece, definition): piece.raise_leaves()
+
+func _hangs_into_spill(piece: RefCounted, definition: Dictionary) -> bool:
+	var deck: Node3D = piece.deck
+	var across_x: bool = piece.runs_along_x()
+	var centre := deck.position.x if across_x else deck.position.z
+	var rect := drawn_rect(definition)
+	var width_from := float(rect[1] if across_x else rect[0])
+	var width_to := float(rect[3] if across_x else rect[2])
+	var room_above := float(definition.get("height_cm", 0)) / 100.0
+	for run: Dictionary in waters.locks.runs:
+		if str(run.kind) != WaterLocks.SPILL or bool(run.along_x) == across_x: continue
+		if float(run.to) < width_from or float(run.from) > width_to: continue
+		var line := (float(run.line) + float(run.get("shift", 0.0))) / 100.0 - centre
+		var span: Vector2 = piece.span()
+		if line < span.x - SPILL_REACH or line > span.y + SPILL_REACH: continue
+		var room: float = room_above - float(run.lip) - SPILL_CLEAR
+		var reach := -SPILL_REACH
+		while reach <= SPILL_REACH + 0.001:
+			if piece.hang_at(line + reach) > room: return true
+			reach += 0.2
+	return false
+
+## How far (m) under its water's surface a slack deck's middle must hang to count as sunk.
+const SUNK_BY := 0.03
+
+## Every slack deck that can hang into the water under it sways while it does (kit/pieces/taut_bridge.gd
+## set_sunk, sway_to: the world's clock, never the simulation's), and the deck itself draws the foam and
+## small ripples where its planks and ropes cut the surface (set_waterline). Each deck's water tells it its level (waters.ride).
+func _track_sunk_decks() -> void:
+	for definition: Dictionary in current_level.get("bridges", []):
+		var id := str(definition.id)
+		var piece: RefCounted = crossing_pieces.get(id)
+		if piece == null or piece.style != "taut": continue
+		var deck: Node3D = piece.deck
+		var body := waters.body_under(Vector2(deck.position.x, deck.position.z) * 100.0)
+		if body.is_empty() or waters.levels_of(body).is_empty(): continue
+		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "shown": Vector2(NAN, NAN)}
+		waters.ride(body, _deck_level.bind(id))
+
+func _deck_level(level: float, id: String) -> void:
+	if not _sunk.has(id): return
+	_sunk[id].level = level
+	_refresh_sunk(_sunk[id])
+
+## Each frame: a sunk deck sways with the world's clock (held still under Reduce motion), its foam and
+## ripples with it.
+func _sway_sunk_decks() -> void:
+	for id: String in _sunk:
+		var entry: Dictionary = _sunk[id]
+		var piece: RefCounted = entry.piece
+		if is_nan(float(entry.level)) or piece.raised(): continue
+		_refresh_sunk(entry)
+		piece.sway_to(NAN if reduced_motion or not piece.is_sunk() else time)
+
+## Works out whether the deck is sunk (its middle hanging under the surface) and tells it where the water
+## stands, when its sag or its water has moved since last time.
+func _refresh_sunk(entry: Dictionary) -> void:
+	var piece: RefCounted = entry.piece
+	var level: float = entry.level
+	if is_nan(level) or piece.raised(): return
+	var now := Vector2(piece.sag(), level)
+	if now.is_equal_approx(entry.shown): return
+	entry.shown = now
+	var drop: float = (entry.deck as Node3D).position.y - level
+	piece.set_sunk(piece.sag() > drop + SUNK_BY)
+	piece.set_waterline(drop)
 
 ## A crossing standing in the water is a row of stones that sink and rise:
 ## never pulled taut.
@@ -444,6 +532,7 @@ func _advance_water(delta: float) -> void:
 	waters.advance(delta)
 	if _cascades.moving(): _cascades.advance(delta)
 	if not _stones.is_empty(): _sink_stones(delta)
+	if not _sunk.is_empty(): _sway_sunk_decks()
 	waters.advance_fade(delta)
 	if not reduced_motion:
 		waters.bob()

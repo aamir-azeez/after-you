@@ -56,6 +56,9 @@ const RIM := 0.04
 ## A mesh carrying this meta is no footprint of its own (a decoration whose feet are
 ## marked by round discs instead, kit/hose_run.gd foot_discs).
 const NO_FOOT := &"water_no_foot"
+## The meta of a stepping stone slab (a box filling its crossing's lane, wider than WIDEST): a rect standing in the
+## water, edges drawn round it and a pip on its top wades (tide_world.gd).
+const STONE := &"water_stone"
 ## A mesh carrying this meta holds round feet instead ([x, z, radius] in its own space, each
 ## standing in the water as a post does; kit/hose_run.gd foot_discs), reaching this far (m) either way of its height.
 const FEET := &"water_feet"
@@ -92,7 +95,7 @@ var host: Node3D
 var clock := 0.0
 ## Per body id: {"materials" (the sheet's and its floods'), "levels" (value ->
 ## level), "maps" (value -> {"texture", "image", "rect"}), "shown" (the value
-## whose map is set), "footings" (value -> [[foot, top]]: the round things
+## whose map is set), "footings" (value -> [[foot, top]]: the round things (and slabs, [foot, top, true])
 ## standing in the water at that level, which a pip may stand on), "floor",
 ## "rings", "sparkles", "bed" (node or null)}.
 var bodies: Dictionary = {}
@@ -265,6 +268,7 @@ func build_edges(roots: Dictionary, skip: Array = []) -> void:
 				if not foot.intersects(rect): continue
 				(rounds if item[1] else solids).append(_at_least(foot, THINNEST))
 				if item[1]: footings.append([foot, box.end.y])
+				elif item.size() > 2: footings.append([foot, box.end.y, true])
 			entry.footings[value] = footings
 			var key := [&"water_edges", wet, rect, solids, rounds]
 			if not done.has(key):
@@ -382,8 +386,10 @@ func _find_spots(cap: int) -> void:
 ## or a spot already near it rings for it.
 func _add_spot(source: Array, key: int, cap: int) -> void:
 	if _spot_count >= cap: return
-	var node: Node3D = source[0]
-	if not is_instance_valid(node) or not node.visible or not node.is_inside_tree(): return
+	var held: Variant = source[0]
+	if not is_instance_valid(held): return
+	var node: Node3D = held
+	if not node.visible or not node.is_inside_tree(): return
 	var at: Vector3 = host.terrain.to_local(node.global_position)
 	var plan := Vector2(snappedf(at.x, 0.05), snappedf(at.z, 0.05))
 	if not (_pip_in_water(at) if source[3] else _at_water(plan, at.y, float(source[2]))): return
@@ -421,8 +427,11 @@ func _pip_in_water(at: Vector3) -> bool:
 		for footing: Array in entry.footings.get(entry.shown, []):
 			var top := float(footing[1])
 			if absf(at.y - top) > Looks.PIP_FOOTING or top - level > Looks.PIP_RISE: continue
-			# Inside its disc (an ellipse if stretched).
+			# Inside its disc (an ellipse if stretched), or its slab's rect.
 			var foot: Rect2 = footing[0]
+			if footing.size() > 2:
+				if foot.has_point(plan): return true
+				continue
 			if ((plan - foot.get_center()) / (foot.size * 0.5)).length_squared() <= 1.0: return true
 	return false
 
@@ -580,6 +589,9 @@ func _standing_boxes(water_nodes: Array) -> Array:
 			continue
 		if mesh.material_override is ShaderMaterial or mesh.has_meta(NO_FOOT): continue
 		var box: AABB = into * (mesh.global_transform * mesh.get_aabb())
+		if mesh.has_meta(STONE):
+			found.append([box, false, true])
+			continue
 		if box.size.x > WIDEST and box.size.z > WIDEST:
 			# A wide dressing prop standing in the water (a wreck, a hut on
 			# stilts) meets it round its foot (Props.FOOT_SHARE), a disc.

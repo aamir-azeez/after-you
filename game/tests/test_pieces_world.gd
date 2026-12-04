@@ -29,6 +29,7 @@ const Fog = preload("res://presentation/kit/fog.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const ItemWitness = preload("res://tests/item_ride_witness.gd")
 ## A frame a tick at 30 Hz, in two steps, as a 60 Hz phone draws them.
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const FRAME := 1.0 / 60.0
 ## How far (m) a drawn rider may sit from where its deck has it.
 const ON_DECK := 0.002
@@ -46,15 +47,19 @@ func _run() -> void:
 	MemoryTrace.enabled = false
 	level = Witness.definition()
 	await _marsh()
+	await _rope_walk_ladder()
 	await _falls()
 	await _riders()
 	await _item_riders()
+	await _tilt()
 	print("PIECES WORLD: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _world(stage_id: String, shown: Dictionary = level, source: Dictionary = Witness.source()) -> Node3D:
+func _world(stage_id: String, shown: Dictionary = level, source: Dictionary = Witness.source(), pins: Dictionary = {}) -> Node3D:
 	var world: Node3D = JourneyWorld.new()
-	world.descriptor_override = {"piece_styles": BlockDefaults.styles(source)}
+	var styles: Dictionary = BlockDefaults.styles(source)
+	styles.merge(pins, true)
+	world.descriptor_override = {"piece_styles": styles}
 	root.add_child(world)
 	world.reduced_motion = true
 	world.load_level(shown)
@@ -71,7 +76,7 @@ func _marsh() -> void:
 	_check(pieces.deck_style("boards") == "plank" and world._hangs_pulley({"id": "boards"}), "The lantern's low boards are plain planks")
 	_check(world._lever_pieces.lantern.style == "lantern" and world.pad_pieces.pan.style == "pan" and world.pad_pieces["top-pan"].style == "pan" and world._lever_pieces.rope.style == "rope_wheel", "The lantern, the pans and the rope wheel come in their own looks")
 	_check(pieces._fills.size() == 1 and not pieces._fills[0].node.visible, "The lift's pan can fill with the lantern's water, dry while it is out")
-	_check(pieces._ladders.has("ladder") and world.terrain.find_child("RopeLadder_rope", true, false) != null, "The one way stair is a rope ladder")
+	_check(pieces._ladders.has("ladder") and pieces._ladders.ladder.piece.style == "timber" and not pieces._ladders.ladder.fixed and world.terrain.find_child("RopeLadder_rope", true, false) == null and world.hands_crossing("ladder") == "ladder", "The one way stair is the shared ladder, with a bundle to roll up in")
 	# Fog: on floors only, clear of crossings, stairs, controls and the goal.
 	var fog: RefCounted = pieces.fog
 	_check(fog != null and fog.puffs().size() > 20, "Fog lies over the marsh: %d puffs" % [fog.puffs().size() if fog != null else 0])
@@ -105,10 +110,11 @@ func _marsh() -> void:
 	_check(pieces._fills[0].node.visible, "Lit, its pump fills the lift's pan")
 	# The ladder: hung while a pip is at its foot, rolled up otherwise.
 	var ladder: RefCounted = pieces._ladders.ladder.piece
-	_check(not ladder._hung.visible and ladder._rolled.visible, "With nobody at its foot the ladder is pulled up")
+	var rails: Node3D = ladder.moving_parts()[0]
+	_check(not rails.visible and ladder._rolled.visible, "With nobody at its foot the ladder is pulled up")
 	var foot := _sim("marsh", {"p0": {"x": 360, "z": 350, "surface_id": "landing", "height": 0}})
 	world.present(foot.snapshot(), true)
-	_check(ladder._hung.visible and not ladder._rolled.visible, "A pip at its foot lets it down")
+	_check(rails.visible and not ladder._rolled.visible, "A pip at its foot lets it down")
 	# The raft eases to the stop its rope opens; the lift rises to its height.
 	var raft: RefCounted = pieces._platforms[1].piece
 	var pulled := _sim("marsh", {"p0": {"x": 300, "z": 890, "surface_id": "isle", "height": 0}})
@@ -125,22 +131,63 @@ func _marsh() -> void:
 	world.queue_free()
 	await process_frame
 
+## A "rope_walk" leap look (a pin here, a dressing's pick in a level) keeps the one way stair a rope ladder.
+func _rope_walk_ladder() -> void:
+	var world := await _world("marsh", level, Witness.source(), {"ladder": "rope_walk"})
+	var rope: RefCounted = world.new_pieces._ladders.ladder.piece
+	_check(rope.style == "rope" and world.terrain.find_child("RopeLadder_rope", true, false) != null and not world.new_pieces._ladders.ladder.fixed and world.hands_crossing("ladder") == "rope_ladder", "Pinned to a rope walk, the one way stair is a rope ladder")
+	world.queue_free()
+	await process_frame
+
 func _falls() -> void:
 	var world := await _world("falls")
 	var pieces: RefCounted = world.new_pieces
 	_check(pieces.deck_style("span") == "rope" and pieces.deck_style("behind") == "falls_path" and pieces.deck_style("s1") == "stones", "The rope bridge, the path behind the falls and the stones lay their own decks")
-	_check(not world._hangs_pulley({"id": "span"}) and pieces._platforms.size() == 1 and not pieces._platforms[0].lift, "No pulley on them; the punt is a raft")
+	_check(not world._hangs_pulley({"id": "span"}) and pieces._platforms.size() == 2 and pieces._platforms[0].lift and not pieces._platforms[1].lift, "No pulley on them; the wheel ride is a lift and the punt a raft")
 	_check(pieces._curtains.has("behind") and pieces._curtains.behind.visible, "The falls' water hangs over the path while the water gate is shut")
-	_check(pieces._ladders.wheel.wheel and world.pad_pieces["gate-board"].style == "board" and world.pad_pieces.crank.style == "crank_board", "The wheel ride, the gate board and the crank boards come in their own looks")
+	_check(pieces._platforms[0].piece.style == "wheel" and pieces.is_wheel_stop("wheel-high") and world.hands_crossing("wheel-low") == "wheel" and world.pad_pieces["gate-board"].style == "board" and world.pad_pieces.crank.style == "crank_board", "The wheel ride, the gate board and the crank boards come in their own looks")
 	var held := _sim("falls", {"p0": {"x": 250, "z": 1520, "surface_id": "bank", "height": 0}})
-	world.reduced_motion = false
-	world.present(held.snapshot(), false)
-	_check(pieces._ladders.wheel.piece.moving(), "The board held, the wheel turns")
+	world.present(held.snapshot(), true)
+	var wheel: RefCounted = pieces._platforms[0].piece
+	_check(is_equal_approx(wheel.root.position.y, 0.96) and absf(wheel._rim.rotation.z - asin(0.36 / 1.6)) < 0.001, "The board held, the bucket stands at the loft and the wheel has turned with it")
 	var opened := _sim("falls", {"p0": {"x": 700, "z": 1250, "surface_id": "far", "height": 0}})
 	opened.step({"interact": true})
 	world.present(opened.snapshot(), true)
 	_check(not pieces._curtains.behind.visible, "With the water gate pulled the path is dry and clear")
 	_check(pieces.fog == null, "No lantern, no fog")
+	world.queue_free()
+	await process_frame
+
+## A pip on the wheel ride's car at the top turns with the car as it tips (the
+## rider rule's tilt, kit/new_pieces.gd tilt and cooperative_world.gd _carry):
+## rolled the car's way and drawn where the turned car has it, not flat.
+func _tilt() -> void:
+	var world := await _world("falls")
+	world.reduced_motion = false
+	var pieces: RefCounted = world.new_pieces
+	var sim := _sim("falls", {"p0": {"x": 150, "z": 1560, "surface_id": "bank", "height": 0}})
+	_walk(sim, [150, 1650])
+	sim._players.p1 = {"x": 250, "z": 1520, "surface_id": "bank", "height": 0}
+	for step in range(200):
+		if int(sim._tips.get("wheel", {}).get("stay", 0)) >= 1: break
+		sim.step({})
+	_check(sim._players.p0.surface_id == "wheel-high", "The pip stands on the car at the top: %s" % [sim._players.p0])
+	var piece: RefCounted = pieces._platforms[0].piece
+	world.present(sim.snapshot(), true)
+	piece.set_sway(false)
+	for frame in range(30): world._process(FRAME)
+	var actor: Node3D = world.actors.p0
+	_check(piece.deck_tilt().is_empty() and is_zero_approx(actor.rotation.z) and pieces.tilt("wheel-high", world.actor_targets.p0)[0] == Vector3.ZERO, "A level car leaves its rider level")
+	var half := PiecesRules.wheel_tip_ticks() / 2
+	sim._tips.wheel = {"stay": PiecesRules.WHEEL_STAY_TICKS, "over": half}
+	world.present(sim.snapshot(), true)
+	piece.set_sway(false)
+	var roll := -deg_to_rad(float(PiecesRules.WHEEL_TIP_DEGREES)) * float(half) / float(PiecesRules.wheel_tip_ticks())
+	_check(piece.deck_tilt().size() == 2 and is_equal_approx(float(piece.deck_tilt()[1]), roll), "Half over the top the car has rolled half the turn: %s" % [piece.deck_tilt()])
+	for frame in range(60): world._process(FRAME)
+	var shift: Vector3 = pieces.tilt("wheel-high", world.actor_targets.p0)[0]
+	_check(is_equal_approx(actor.rotation.z, roll), "The rider rolls with the car: %f against %f" % [actor.rotation.z, roll])
+	_check(shift.y < -0.05 and actor.position.distance_to(world.actor_targets.p0 + shift) < 0.01, "And is drawn where the turned car has it (its east side down): shift %s, drawn %s, flat %s" % [shift, actor.position, world.actor_targets.p0])
 	world.queue_free()
 	await process_frame
 

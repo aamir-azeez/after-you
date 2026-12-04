@@ -21,12 +21,16 @@ extends RefCounted
 ##   stay on until it gets there and nobody boards a deck still a storey up.
 ## - Sinking stones, the stage's "sinking": [bridge ids]: a stone holds one
 ##   pip; the second to step on pushes it under and the turn ends drowned.
-## - One way stairs, a stair with "one_way": "up" (the pull-up rope ladder
-##   and the wheel ride; core/cooperative/navigation.gd): a pip may climb one
+## - One way stairs, a stair with "one_way": "up" (the pull-up rope
+##   ladder; core/cooperative/navigation.gd): a pip may climb one
 ##   but never go down it.
-## - Carrying crossings: a bridge or stair with "carry_cm": [x, z] carries each
-##   pip standing on it that many cm a tick while it is open, an escalator
-##   (core/journey/simulation.gd _carry_riders). The wheel ride is one.
+## - A wheel ride's car, a lift platform with "tips": its top stop's id (the
+##   wheel_ride block): a pip has WHEEL_STAY_TICKS standing on the car at rest at
+##   the top to step off. After that the wheel carries the car on over the top,
+##   WHEEL_TIP_DEGREES of its turn (wheel_tip_ticks), nobody can step off, and
+##   the pip tips into the water below, the turn ending as a drowning does
+##   (core/journey/simulation.gd _advance_tips). Ticks only, so the live pip
+##   and the friend's replay tip at the same tick.
 ## The carried pipsport (train/new-pieces-carry) adds to these same rules, and
 ## so does the swinging bucket (core/physical/swings.gd), the one piece with a
 ## state of its own: a beat counter kept in the world, never in a checkpoint.
@@ -43,12 +47,14 @@ const LIGHT_PIECES := "res://core/physical/light_pieces.gd"
 const RULES := [OpenControls.PIECES_RULES_VERSION]
 ## How fast a deck travels, cm a second: a lift (its stops share a rectangle)
 ## and a raft. The world draws its decks at the same pace (kit/new_pieces.gd).
-## How far a wheel ride (an escalator stair) carries a pip standing on it, cm
-## a tick toward its top; the paddle boards turn at the same pace
-## (kit/pieces/rope_ladder.gd). Walking is MOVE_PER_TICK (8), so walking up
-## it is five times as fast as standing.
-const WHEEL_CARRY_CM := 2
 const LIFT_CM_A_SECOND := 80
+## A wheel ride's car at rest at its top lets a pip stand 1.5 s (ticks) before the
+## wheel carries it on, then turns it this many degrees over the top before the
+## pip tips off. The rim the car hangs from is this far from the axle, cm
+## (kit/pieces/lift.gd WHEEL_FIN), so the car goes over at the lift's pace.
+const WHEEL_STAY_TICKS := 45
+const WHEEL_TIP_DEGREES := 30
+const WHEEL_RIM_CM := 160
 const RAFT_CM_A_SECOND := 160
 ## The simulation's ticks a second (runtime.gd TICK_RATE).
 const TICKS_A_SECOND := 30
@@ -76,8 +82,6 @@ static func uses(level: Dictionary) -> Array:
 	var found: Array = []
 	for stair: Dictionary in level.get("stairs", []):
 		if stair.has("one_way"): found.append("one way stair %s" % stair.id)
-	for crossing: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if crossing.has("carry_cm"): found.append("carrying crossing %s" % crossing.id)
 	found.append_array(Swings.uses(level))
 	for stage: Dictionary in level.get("stages", []):
 		for key: String in ["platforms", "sinking"]:
@@ -101,9 +105,6 @@ static func problems(level: Dictionary) -> Array:
 	for bridge: Dictionary in level.get("bridges", []): bridges[bridge.id] = bridge
 	for stair: Dictionary in level.get("stairs", []):
 		if stair.has("one_way") and str(stair.one_way) != "up": found.append("stair %s: one_way must be \"up\"" % stair.id)
-	for crossing: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if crossing.has("carry_cm") and not (crossing.carry_cm is Array and crossing.carry_cm.size() == 2 and crossing.carry_cm.all(func(each: Variant) -> bool: return each is int or each is float)):
-			found.append("crossing %s: carry_cm must be [x, z] cm a tick" % crossing.id)
 	for stage: Dictionary in level.get("stages", []):
 		var gated: Dictionary = {}
 		for gate: Dictionary in stage.get("gates", []): gated[str(gate.get("route_id", ""))] = true
@@ -124,6 +125,8 @@ static func problems(level: Dictionary) -> Array:
 					if size == null: size = span
 					elif span != size: found.append("%s: platform %s stops differ in size" % [stage.id, platform.get("id", "")])
 				seen[id] = true
+			if platform.has("tips") and (not str(platform.tips) in platform.stops.map(func(stop: Variant) -> String: return str(stop)) or size == null):
+				found.append("%s: platform %s tips at a stop it does not have" % [stage.id, platform.get("id", "")])
 		for stone: Variant in stage.get("sinking", []):
 			if not bridges.has(str(stone)): found.append("%s: sinking stone %s is not a bridge" % [stage.id, stone])
 	found.append_array(Swings.problems(level))
@@ -138,19 +141,17 @@ static func deck_ticks(from: Array, to: Array, lift: bool) -> int:
 	var length := sqrt(float(x * x + z * z + y * y))
 	return ceili(length * TICKS_A_SECOND / (LIFT_CM_A_SECOND if lift else RAFT_CM_A_SECOND))
 
+## Ticks the wheel takes to carry a car over the top, WHEEL_TIP_DEGREES of its
+## turn along the rim at the lift's pace; the pip tips off on the last.
+static func wheel_tip_ticks() -> int:
+	return ceili(deg_to_rad(float(WHEEL_TIP_DEGREES)) * float(WHEEL_RIM_CM) * TICKS_A_SECOND / LIFT_CM_A_SECOND)
+
 ## Where a deck travelling `done` of `ticks` from `from` to `to` stands now.
 static func deck_at(from: Array, to: Array, done: int, ticks: int) -> Array:
 	if done >= ticks: return to.duplicate()
 	var at: Array = []
 	for axis in range(3): at.append(int(from[axis]) + (int(to[axis]) - int(from[axis])) * done / ticks)
 	return at
-
-## The "carry_cm" [x, z] of a crossing that carries whoever stands on it `cm`
-## a tick toward its higher end (a stair: from_height_cm to to_height_cm along
-## its axis, from the rect's low edge to its high edge).
-static func carry_up(stair: Dictionary, cm: int) -> Array:
-	var sign := 1 if int(stair.to_height_cm) > int(stair.from_height_cm) else -1
-	return [cm * sign, 0] if stair.axis == "x" else [0, cm * sign]
 
 ## The platform `route` is a stop of on `stage`, or {}.
 static func platform_of(stage: Dictionary, route: String) -> Dictionary:

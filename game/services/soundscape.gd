@@ -521,6 +521,26 @@ func play_footstep(spirit: String = "") -> void:
 	step_slots[next_step % step_slots.size()] = voice
 	next_step+=1
 
+## A pip's feet coming down on a stone or log (`kind`, SoundCues.HOPS): placed, pitched and gained like a
+## footstep, from the hop's own identity (chapter, stage, spirit, kind, ordinal), never a free-running random.
+func play_hop(spirit: String, kind: String) -> void:
+	if not SoundCues.HOPS.has(kind): return
+	var look: Dictionary = SoundCues.HOPS[kind]
+	var ordinal := _next_ordinal(spirit + "|hop:" + kind)
+	var id := [turn_chapter, turn_stage, spirit, "hop:" + kind, ordinal]
+	var detune := spread_pitch(look.detune, float(_step_detunes.get(spirit + "|hop", NO_PITCH)), float(look.min_move), identity_unit(id + ["pitch"]))
+	_step_detunes[spirit + "|hop"] = detune
+	if not sound_enabled or _hushed() or step_voices.is_empty(): return
+	var placed: Variant = _place("spirit:" + spirit) if not spirit.is_empty() else null
+	var voice: Node = step_voices[next_step % step_voices.size()] if placed == null else _at(world_step_voices[next_step % world_step_voices.size()], placed)
+	voice.stream = look.clip
+	voice.pitch_scale = semitones_to_pitch(detune)
+	var span: Vector2 = look.gain
+	voice.volume_db = float(look.db) + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)
+	voice.play()
+	step_slots[next_step % step_slots.size()] = voice
+	next_step+=1
+
 ## `keep_cues`: one-shot cues already sounding finish (covering, not backgrounding).
 func _stop_effects(keep_cues: bool = false) -> void:
 	stop_reunion()

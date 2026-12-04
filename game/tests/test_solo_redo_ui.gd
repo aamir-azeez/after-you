@@ -109,6 +109,10 @@ func _pause_and_review() -> void:
 	for input: Dictionary in app._simulation.expand_recording_inputs(_fixture("relay-b")).slice(0, 20): app.advance_input(input)
 	app._pause()
 	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN] and _home_corner(app), "Pause offers Play last turn again, and Home at its top left in place of Back: " + str(_texts(app)))
+	# Watching a turn back paused after a saved one offers it too, the same row.
+	app._show_paused("watch")
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN], "Pause over a watched turn offers Play last turn again: " + str(_texts(app)))
+	app._show_paused("play")
 	var paused := _save_bytes(path)
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "a" and app.journey.replacing() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE and Canonical.same(paused, _save_bytes(path)), "Play last turn again from Pause reopens the saved turn, writing nothing")

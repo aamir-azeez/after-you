@@ -1,6 +1,8 @@
 extends Node3D
 
 signal footstep(spirit: String)
+## A pip's feet came down on a stone or log after a hop (kit/stone_hops.gd): its slot and the piece kind.
+signal hopped(spirit: String, kind: String)
 signal reunion
 ## A mechanism started moving (direction 1 up or out, -1 down or in) or
 ## stopped (0); sent on changes only. The soundscape plays its loop
@@ -32,7 +34,6 @@ const Props = preload("res://presentation/kit/props.gd")
 ## Scenery as data (content/dressing) and the ground styles it names.
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
-const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 ## A piece's style (content/dressing/piece_styles.gd) and the pad kit.
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
@@ -587,13 +588,21 @@ func island_dressing(cx: float, cz: float, width: float, depth: float, variant: 
 				blade.rotation.z=(j-1)*0.24
 	# Small suspended roots make the islands legible as floating worlds.
 	var root_color: Color = island_soil.get("root", Color("456b59"))
+	# Each hangs from the shell's slanted side (ROOT_RING of the way out, where
+	# the side is ROOT_TOP deep), never from the rim, so none floats free.
 	for i in range(5):
-		var root := cylinder(0.025,0.7+i*0.07,root_color,Vector3(cx+sin(i*2.8)*(width/2-0.2),-1.35,cz+cos(i)*depth/2),parent)
+		var around := Vector2(sin(i*2.8),cos(i))
+		around *= ROOT_RING / maxf(absf(around.x),absf(around.y))
+		var length := 0.7+i*0.07
+		var root := cylinder(0.025,length,root_color,Vector3(cx+around.x*width/2,ROOT_TOP-length/2.0,cz+around.y*depth/2),parent)
 		root.rotation.z=sin(i)*0.3
 
 ## How far (m) an island's drawn top reaches past its walkable floor (the shell's bevel, _island_shell).
 ## A deck that starts at the walkable edge lies over this much of the top (keepsakes/home_bridges.gd).
 const SHELL_BEVEL := 0.18
+## Where a hanging root grips the shell (_island_shell): how far out along its half-size, and how deep (m) the side is there, a little inside the soil.
+const ROOT_RING := 0.8
+const ROOT_TOP := -1.0
 
 ## An island's floating landform under `parent`, for islands a screen adds
 ## to the level's own (Home's keepsake isles, presentation/keepsakes/home_isles.gd).
@@ -684,6 +693,9 @@ func _create_spirit(color: Color, slot_id: String = "") -> Node3D:
 		var slot: Variant = actors.find_key(spirit)
 		if spirit.visible: footstep.emit("" if slot == null else str(slot))
 		if is_instance_valid(footprints): footprints.step(spirit))
+	spirit.hop_landed.connect(func(kind: String):
+		var slot: Variant = actors.find_key(spirit)
+		if spirit.visible: hopped.emit("" if slot == null else str(slot), kind))
 	spirit.reunion_started.connect(func():
 		if spirit.visible: _reunion_pending=true)
 	return spirit
@@ -1214,7 +1226,7 @@ func _process(delta: float) -> void:
 		actor.travel_target=target
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
-		actor.hop_lift=stone_hops.lift(Vector2(actor.position.x,actor.position.z)) if stone_hops.active() else 0.0
+		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z))
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
@@ -1853,10 +1865,7 @@ func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 			if landing.island != str(island.id): continue
 			notches.append(landing.rect)
 			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
-	# The rock under a floor stands round the pits cut into it (wheel_pits).
-	var rocks: Array = [island.rect_cm]
-	for pit: Array in wheel_pits(current_level): rocks = rocks.reduce(func(found: Array, rock: Array) -> Array: return found + WalkReach.minus(rock, pit), [])
-	Surfaces.build(island.merged({"rocks_cm": rocks}, true) if rocks != [island.rect_cm] else island, style, parent, true, drawn_pieces(island), notches)
+	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
 	return true
 
 ## The ends of crossings whose deck lands in a notch cut into the floor it
@@ -1880,16 +1889,6 @@ func drawn_rect(surface: Dictionary) -> Array:
 		for piece: Array in shape: found = [mini(found[0], piece[0]), mini(found[1], piece[1]), maxi(found[2], piece[2]), maxi(found[3], piece[3])]
 		return found
 	return WalkReach.rect(current_level, surface, _plan_stones())
-
-## The pits (cm) the wheels of `definition`'s carrying stairs turn in, under the
-## floor at their heads (kit/pieces/rope_ladder.gd pit_cm): the rock and the
-## water walls are cut away there, so a wheel never runs into a wall.
-func wheel_pits(definition: Dictionary) -> Array:
-	var found: Array = []
-	for stair: Dictionary in definition.get("stairs", []):
-		var pit: Array = RopeLadder.pit_cm(stair, drawn_rect(stair))
-		if not pit.is_empty(): found.append(pit)
-	return found
 
 ## Where a wall that holds water stands round a crossing of the shown plan
 ## (WalkReach wall_rect).

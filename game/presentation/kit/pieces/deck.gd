@@ -11,6 +11,11 @@ extends RefCounted
 ##       posts at both ends. Let out (shut), it hangs slack between the posts
 ##       (rope_ends()), as every held crossing's deck does
 ##       (kit/pieces/taut_bridge.gd), and is pulled taut as it opens.
+##   "ladder": a plank crossing that needs both hands (a leap). The shared
+##       ladder piece (kit/pieces/ladder.gd) laid flat across the gap, its top
+##       at the walk, so it reads like every other both-hands crossing. It is
+##       picked for a "hands" plank bridge by a chapter pin (piece_styles
+##       {crossing id: "ladder"}), so a level writes one line.
 ##   "falls_path": the path behind a waterfall (falls_path). Wet flagstones
 ##       with a mossy lip, laid while the water gate holds the falls back;
 ##       while the falls run, their water pours over it off a rock lip
@@ -24,7 +29,8 @@ const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const Models = preload("res://presentation/kit/models.gd")
-const STYLES := ["rope", "stones", "falls_path"]
+const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
+const STYLES := ["rope", "stones", "falls_path", "ladder"]
 const ROPE := Color("c9b48a")
 const SLAT := Color("a98a64")
 const SAG := 0.05
@@ -67,6 +73,11 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				# The foot rope runs just outside the slats' ends, so no face of
 				# it lies on a slat's.
 				Parts.box(_along(across_x, length, 0.02), ROPE, _on(across_x, middle, -0.04 - SAG * 0.5, float(side) * (span * 0.43 + FOOT_ROPE_OUT)), deck)
+		"ladder":
+			# The ladder lies in the deck's own frame (its centre at the deck's middle, along x
+			# when `across_x`), its rails just under the walk, as long as the open gap and as wide as the crossing.
+			var rect := Rect2(Vector2(low, -span * 0.5), Vector2(length, span)) if across_x else Rect2(Vector2(-span * 0.5, low), Vector2(span, length))
+			Ladder.build(rect, -Ladder.LAID_DROP, -Ladder.LAID_DROP, across_x, true, deck, 0.0, true)
 		"falls_path":
 			var count := maxi(2, roundi(length / 0.4))
 			for index in range(count):

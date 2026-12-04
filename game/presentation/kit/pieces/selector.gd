@@ -20,6 +20,12 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       rope wound on its drum and a handle knob in the owner's colour on its
 ##       rim; it turns a half turn to each next value.
 ##
+## The bubble over a selector lists its values left to right on screen, so a
+## lever's handle (and a rope wheel's knob) leans to the side of the first pill
+## at the first value, whatever its frame's turn or the world's camera:
+## `handle_side` projects the real handle through the journey view and the
+## piece mirrors itself when that is not the left (set_value, every call).
+##
 ## Every style stands on its control's own spot. A valve's arrow and a rope
 ## wheel turn at VALVE_RATE and snap on their first value, overshooting a
 ## little (VALVE_OVER) as they stop; the rest snap, a lever's handle settling
@@ -28,6 +34,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## "values" (the selector's values in order) and, for a valve, "marks": per
 ## value, how many bands mark it on the dial (0: a bar).
 const Lever = preload("res://presentation/kit/pieces/lever.gd")
+const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const LEVER_STYLES := ["plain", "brass"]
 ## Styles that stand a prop beside a plain lever.
 const PROPS := ["lamp_post", "gate_arch", "shutter"]
@@ -81,6 +88,8 @@ var _wheel: Node3D
 var _lamp: MeshInstance3D
 var _shutter: Node3D
 var _rope_wheel: Node3D
+## A rope wheel's turn added so its knob starts on the left at the first value.
+var _knob_turn := 0.0
 
 ## A selector in `style` on the spot `at` (parent space) under `parent`.
 ## `options`: "owner" ("p0"/"p1"), "values" (its values in order), "marks"
@@ -93,12 +102,13 @@ static func build(selector_style: String, at: Vector3, parent: Node3D, options: 
 ## Shows value `index` (of its values): a valve's arrow or a rope wheel eased
 ## there from where it points, or at once; every other style at once.
 func set_value(index: int, immediate: bool = false) -> void:
+	_face_first_pill()
 	if _lever != null: _lever.set_value(index, immediate)
 	if index < 0: return
 	var value := str(_values[index]) if index < _values.size() else ""
 	match style:
 		"valve", "rope_wheel":
-			var target := value_angle(index, _count) if style == "valve" else PI * float(index)
+			var target := value_angle(index, _count) if style == "valve" else PI * float(index) + _knob_turn
 			if target != _target or immediate:
 				_stop_arrival()
 				_over = 0.0
@@ -111,6 +121,28 @@ func set_value(index: int, immediate: bool = false) -> void:
 		"shutter":
 			_shutter.position.y = SHUTTER_DOWN if value == "down" else SHUTTER_UP
 			_shutter.set_meta("down", value == "down")
+
+## Which way (screen x, negative left) a handle pointing along `direction` (in
+## the frame `basis` stands in) leans on the journey view `view`.
+static func handle_side(direction: Vector3, basis: Basis, view: Vector3) -> float:
+	return LabelBubble.plane_point(basis * direction, view).x
+
+## Mirrors a lever handle, or turns a rope wheel's knob, so the first value
+## leans left on screen, as the first pill of its bubble stands.
+func _face_first_pill() -> void:
+	if _lever != null:
+		var frame := _frame(anchor.get_parent())
+		# A handle at the first value leans over by -TILT about z.
+		var pulled := Vector3(sin(Lever.TILT), cos(Lever.TILT), 0.0)
+		_lever.set_mirror(-1.0 if handle_side(pulled, frame, LabelBubble.world_view(anchor)) > 0.0 else 1.0)
+	elif is_instance_valid(_rope_wheel):
+		var knob := Vector3.RIGHT
+		var turn := PI if handle_side(knob, _frame(_rope_wheel.get_parent()), LabelBubble.world_view(_rope_wheel)) > 0.0 else 0.0
+		_knob_turn = turn
+
+## A node's turn in the world (identity before it stands in a tree).
+static func _frame(node: Node) -> Basis:
+	return (node as Node3D).global_basis if node is Node3D and node.is_inside_tree() else Basis.IDENTITY
 
 ## The arrow's turn (radians about up) for value `index` of `count`: from
 ## VALVE_SWEEP (the first, west) to -VALVE_SWEEP (the last, east).

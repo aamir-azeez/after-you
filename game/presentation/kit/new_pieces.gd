@@ -8,12 +8,14 @@ extends RefCounted
 ##     it while it is shut; "plank" leaves the world's own deck;
 ##   - each moving platform as one piece riding between its stops, whose own
 ##     decks stay empty: a lift (kit/pieces/lift.gd, "lift" style) where its
-##     stops share a rectangle at two heights, else a raft (kit/pieces/raft.gd,
+##     stops share a rectangle at two heights (a lift in its "wheel" style is a
+##     big wheel carrying its bucket up the rim), else a raft (kit/pieces/raft.gd,
 ##     "raft" style); it eases to the stop the snapshot opens, and whatever
 ##     stands or rests on its stop rides its deck (ride);
-##   - each one way stair as a pull-up rope ladder (kit/pieces/rope_ladder.gd,
-##     "ladder" style), hung while a pip is at its foot or on it, rolled up at
-##     its head otherwise, or as a wheel ride ("wheel"), turning while open;
+##   - each one way stair as a pull-up ladder: the shared ladder rolled into a
+##     bundle at its head (kit/pieces/ladder.gd), or, where the dressing's "leap"
+##     pick is "rope_walk", a rope ladder (kit/pieces/rope_ladder.gd, "ladder"
+##     style); hung while a pip is at its foot or on it, rolled up otherwise;
 ##   - each two way stair that needs both hands ("hands") as the shared ladder
 ##     (kit/pieces/ladder.gd), always standing;
 ##   - water in a weight lift's pan while a lantern its lift reads burns (the
@@ -35,6 +37,7 @@ const HopPath = preload("res://core/physical/hop_path.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
+const Swings = preload("res://core/physical/swings.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
@@ -45,6 +48,7 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const Linkage = preload("res://presentation/kit/pieces/linkage.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The water in a filled pan.
 const PAN_WATER := Color("7fa7b0")
 ## A lift's ride, metres a second, the simulation's own pace for it.
@@ -60,6 +64,11 @@ var _view: Dictionary
 ## Stop crossing id -> true; stones id -> true.
 var _stops: Dictionary = {}
 var _stones: Dictionary = {}
+## Both-hands (carried_items.gd hands_routes) crossing id -> true, minus the hop rows:
+## the bridges, the two way stairs (always the standing ladder) and the one way ones.
+var _hands: Dictionary = {}
+var _climbs: Dictionary = {}
+var _pulls: Dictionary = {}
 ## [{"piece", "stops": [ids], "heights": [m], "anchors": [the piece's root
 ## at each stop], "half": the deck's half size (m), "lift": bool, "shown": m, "target": m, "at": the stop it
 ## goes to, "hurry": bool (ride_off)}]
@@ -76,6 +85,9 @@ var fog: RefCounted
 var cover: RefCounted
 ## Swing id -> its piece (kit/pieces/swing.gd).
 var _swings: Dictionary = {}
+## Swing id -> its definition, and the slots the last snapshot has in its lane.
+var _swing_defs: Dictionary = {}
+var _in_lane: Dictionary = {}
 
 func _init(world: Node3D, view: Dictionary) -> void:
 	_world = world
@@ -83,13 +95,38 @@ func _init(world: Node3D, view: Dictionary) -> void:
 	for platform: Dictionary in view.get("platforms", []):
 		for id: Variant in platform.get("stops", []): _stops[str(id)] = true
 	for id: Variant in view.get("sinking", []): _stones[str(id)] = true
+	var hands := CarriedItems.hands_routes(view)
+	for route: Dictionary in view.get("bridges", []):
+		if hands.has(str(route.id)) and not route.has("hop"): _hands[str(route.id)] = true
+	for stair: Dictionary in view.get("stairs", []):
+		if hands.has(str(stair.id)): (_pulls if stair.has("one_way") else _climbs)[str(stair.id)] = true
+
+## Whether crossing `id` is a stop of a platform drawn as a wheel ride.
+func is_wheel_stop(id: String) -> bool:
+	for entry: Dictionary in _platforms:
+		if entry.stops.has(id): return entry.lift and entry.piece.style == "wheel"
+	return false
 
 ## The deck style of crossing `id`: "" for a platform's stop (the platform
 ## piece draws it), else its "deck" pick, sinking stones by default.
 func deck_style(id: String) -> String:
 	if _stops.has(id): return ""
 	var style: String = _world._piece_style("deck", id)
-	return "stones" if style == "plank" and _stones.has(id) else style
+	if style != "plank": return style
+	if _stones.has(id): return "stones"
+	# A plank crossing that needs both hands is laid as the ladder (leap_look).
+	return "ladder" if _hands.has(id) and leap_look(id) == "ladder" else style
+
+## How crossing `id` that needs both hands looks (the "leap" slot): "ladder", the
+## shared ladder (a laid one over a gap, the standing or pull-up one up a climb),
+## or "rope_walk", the hung walk with posts and hand ropes (a dressing's pick, or a
+## rope deck, which is one; a two way stair is always the ladder); "" for a crossing that
+## does not need both hands, or has a look of its own (stepping stones, a wheel ride's or raft's stop).
+func leap_look(id: String) -> String:
+	if _climbs.has(id): return "ladder"
+	if _stops.has(id) or not (_hands.has(id) or _pulls.has(id)): return ""
+	if _world._piece_style("deck", id) == "rope": return "rope_walk"
+	return _world._piece_style("leap", id)
 
 ## Whether this kit lays crossing `definition`'s deck (the world lays plank).
 func lays(definition: Dictionary) -> bool:
@@ -124,15 +161,15 @@ func build_ladder(stair: Dictionary) -> void:
 	var head := float(stair.to_height_cm) / 100.0
 	var rising := head >= foot
 	var piece: RefCounted
-	if stair.has("one_way"):
+	var pulls: bool = stair.has("one_way")
+	if pulls and leap_look(str(stair.id)) == "rope_walk":
 		piece = RopeLadder.build(_world._piece_style("ladder", str(stair.id)), rect, minf(foot, head), maxf(foot, head), str(stair.axis) == "x", rising, _world.terrain)
-		if stair.has("carry_cm"): piece.carry(Vector2(float(stair.carry_cm[0]), float(stair.carry_cm[1])).length())
-	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain)
+	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain, Ladder.OVERRUN, false, pulls)
 	var foot_at := rect.get_center()
 	var half := (rect.size.x if str(stair.axis) == "x" else rect.size.y) * 0.5 * (-1.0 if rising else 1.0)
 	if str(stair.axis) == "x": foot_at.x += half
 	else: foot_at.y += half
-	_ladders[str(stair.id)] = {"piece": piece, "rect": rect, "foot": foot_at, "low": minf(foot, head), "high": maxf(foot, head), "wheel": piece.style == "wheel", "fixed": piece.style == Ladder.STYLE}
+	_ladders[str(stair.id)] = {"piece": piece, "rect": rect, "foot": foot_at, "low": minf(foot, head), "high": maxf(foot, head), "fixed": piece.style == Ladder.STYLE and not pulls}
 
 ## The platforms and the fog, once the stage's crossings and levers stand.
 func build(lantern_spots: Dictionary) -> void:
@@ -146,10 +183,11 @@ func build(lantern_spots: Dictionary) -> void:
 		var lift: bool = stops.all(func(stop: Dictionary) -> bool: return stop.rect_cm == stops[0].rect_cm)
 		var anchors: Array = []
 		for index in range(stops.size()): anchors.append(Vector3(_rect(stops[index].rect_cm).get_center().x, heights[index], _rect(stops[index].rect_cm).get_center().y))
-		var entry := {"stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
+		var entry := {"id": str(platform.id), "stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
 		if lift:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
+			drive["toward"] = _higher_side(stops[0])
 			entry.piece = Lift.build(lift_style, rect, heights.min(), heights.max(), _world.terrain, drive)
 			# Its own rope to those spots shows their link (shown_links).
 			if Lift.shows_link(lift_style):
@@ -164,6 +202,7 @@ func build(lantern_spots: Dictionary) -> void:
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
+		_swing_defs[id] = swing
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
 	var spots: Array = []
@@ -187,6 +226,10 @@ func present(state: Dictionary, immediate: bool) -> void:
 		entry.at = index
 		if entry.lift:
 			entry.target = float(entry.heights[index])
+			if entry.piece.style == "wheel":
+				var over := int(state.get("tips", {}).get(entry.id, {}).get("over", 0))
+				entry.piece.set_tip(float(over) / float(PiecesRules.wheel_tip_ticks()), immediate)
+				entry.piece.set_sway(not _world.reduced_motion)
 			if immediate:
 				entry.shown = entry.target
 				entry.piece.set_height(entry.shown)
@@ -197,9 +240,6 @@ func present(state: Dictionary, immediate: bool) -> void:
 	for id: String in _ladders:
 		var ladder: Dictionary = _ladders[id]
 		if ladder.fixed: continue
-		if ladder.wheel:
-			ladder.piece.set_turning(bool(routes.get(id, false)) and not immediate)
-			continue
 		var hung := false
 		for player: Variant in state.get("players", {}).values():
 			if not player is Dictionary: continue
@@ -212,11 +252,59 @@ func present(state: Dictionary, immediate: bool) -> void:
 	var beats: Dictionary = state.get("swings", {})
 	for id: String in _swings:
 		if beats.has(id): _swings[id].set_beat(beats[id], immediate)
+		_in_lane[id] = {}
+		for slot: String in state.get("players", {}):
+			var player: Variant = state.players[slot]
+			if player is Dictionary and Swings.in_lane(_swing_defs[id], player): _in_lane[id][slot] = true
+
+## Whether the stage has a swing.
+func has_swings() -> bool:
+	return not _swings.is_empty()
+
+## Each frame, after the spirits have moved: `pips` as {"slot", "at": where it
+## stands, terrain space}. The swings' buckets are drawn stopped by the pips
+## the snapshot has in their lanes (kit/pieces/swing.gd press); returns the
+## slots they press on as {slot: {"amount", "away"}} (terrain space x, z).
+func press(pips: Array, delta: float) -> Dictionary:
+	var out := {}
+	for id: String in _swings:
+		var entries: Array = []
+		for pip: Dictionary in pips: entries.append({"slot": pip.slot, "at": pip.at, "live": _in_lane.get(id, {}).has(pip.slot)})
+		var pressed: Dictionary = _swings[id].press(entries, delta)
+		for slot: String in pressed:
+			if not out.has(slot) or float(pressed[slot].amount) > float(out[slot].amount): out[slot] = pressed[slot]
+	return out
 
 ## Where a pip at `at` (terrain space) that swing `id` knocked off is shoved
 ## to (kit/pieces/swing.gd shove), null for no such swing.
 func shove(id: String, at: Vector3) -> Variant:
 	return _swings[id].shove(at) if _swings.has(id) else null
+
+## Where a pip at `at` (terrain space) that wheel ride car `id` tipped off is
+## shoved to: past the car's east end, where it tips, null for no such car.
+func tip_shove(id: String, at: Vector3) -> Variant:
+	for entry: Dictionary in _platforms:
+		if str(entry.id) != id: continue
+		return Vector3(entry.anchors[0].x + entry.half.x + 0.5, at.y, at.z)
+	return null
+
+## A deck that rocks or tips (a piece's deck_tilt) turns what rides it with it:
+## where the point `at` (terrain space, as flat on the deck at its stop, the
+## deck's own offset already added) is drawn once the deck has turned about
+## its pivot, as [how far that is from `at`, the roll about z in radians];
+## [Vector3.ZERO, 0.0] for a deck that stays level or no such deck. The world
+## draws a spirit there, tilted by the roll (cooperative_world.gd _carry), and an
+## item resting on the deck (journey_world.gd _ride_items) just at the point.
+func tilt(surface: String, at: Vector3) -> Array:
+	if not _stops.has(surface): return [Vector3.ZERO, 0.0]
+	for entry: Dictionary in _platforms:
+		if not entry.stops.has(surface): continue
+		var turn: Array = entry.piece.deck_tilt()
+		if turn.is_empty(): break
+		var rel: Vector3 = at - ((entry.piece.root as Node3D).position + (turn[0] as Vector3))
+		var roll := float(turn[1])
+		return [Basis(Vector3.BACK, roll) * rel - rel, roll]
+	return [Vector3.ZERO, 0.0]
 
 func moving() -> bool:
 	if _swings.values().any(func(piece: RefCounted) -> bool: return piece.moving()): return true
@@ -403,6 +491,15 @@ func _lay_linkages() -> void:
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
 func shown_links() -> Array:
 	return _shown.duplicate(true)
+
+## Which way along z (-1 or 1) the higher of the two floors crossing `stop` joins
+## lies from it (a wheel ride's axle runs to that floor's wall).
+func _higher_side(stop: Dictionary) -> float:
+	var higher: Dictionary = {}
+	for island: Dictionary in _view.get("islands", []):
+		if str(island.id) in [str(stop.from_surface), str(stop.to_surface)] and (higher.is_empty() or float(island.get("height_cm", 0)) > float(higher.get("height_cm", 0))): higher = island
+	if higher.is_empty(): return -1.0
+	return -1.0 if _rect(higher.rect_cm).get_center().y < _rect(stop.rect_cm).get_center().y else 1.0
 
 ## The pads a gate wants held and the levers it wants on (not under a "not").
 static func _terms(when: Dictionary, found: Dictionary, negated: bool) -> void:

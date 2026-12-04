@@ -47,6 +47,9 @@ const DATA := {
 		{"slot": "landmark", "style": "waterfall", "at": [8380, -1000], "width": 900, "height": 2200, "tiers": 3, "cheek": 1.4, "y": 485},
 		{"slot": "landmark", "style": "waterfall", "at": [10560, -1000], "width": 420, "height": 1500, "tiers": 2, "cheek": 1.1, "y": 865},
 		{"slot": "landmark", "style": "waterfall", "at": [14010, -500], "width": 340, "height": 1100, "tiers": 3, "cheek": 0.75, "y": 900, "anchor": "falls_pool"},
+		# The ending's pool set (stepping rocks, the dock off the lookout, the rope post on its rock): the level stands it
+		# all the time, from the ending's own data (content/endings/the_falls.gd, the props marked "standing"), at the same anchor.
+		{"kind": "ending_set", "ending": "the_falls", "at": [14010, -500], "y": 900},
 		# The mill's big wheel turning behind the mill, in the pool it sets.
 		{"slot": "landmark", "style": "mill", "at": [558, -605], "y": -36, "size": 1.35},
 		# The red post box the pipsport starts in, on the little island's west
@@ -91,7 +94,7 @@ const DATA := {
 		{"slot": "bank", "floor": "wledge", "edge": "left", "depth": 40, "height": 8, "gap": 8, "span": [0.45, 1.0]},
 		{"slot": "shrub", "style": "pot", "floor": "wledge", "edge": "left", "span": [0.45, 1.0], "spacing": 50},
 		{"slot": "bank", "floor": "deck", "edge": "back", "depth": 30, "height": 8, "gap": 8, "span": [0.0, 0.45]},
-		{"kind": "washing_line", "floor": "deck", "edge": "back", "along": 0.235, "size": 0.85},
+		{"kind": "washing_line", "floor": "deck", "edge": "front", "along": 0.235, "size": 0.85},
 		{"slot": "bank", "floor": "big", "edge": "back", "depth": 50, "height": 8, "gap": 10},
 		{"slot": "bench", "floor": "big", "edge": "back", "along": 0.7},
 		{"slot": "shrub", "style": "pot", "floor": "far", "edge": "back", "span": [0.6, 1.0], "spacing": 45},

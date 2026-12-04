@@ -34,6 +34,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const Isles = preload("res://presentation/keepsakes/home_isles.gd")
 const Bridges = preload("res://presentation/keepsakes/home_bridges.gd")
 const Scatter = preload("res://presentation/keepsakes/home_scatter.gd")
+const Remodel = preload("res://presentation/keepsakes/home_remodel.gd")
 const Builder = preload("res://presentation/keepsakes/keepsake_builder.gd")
 const Explore = preload("res://presentation/keepsakes/keepsake_explore.gd")
 const Approach = preload("res://presentation/keepsakes/ride_approach.gd")
@@ -124,6 +125,7 @@ func configure(world: Node3D, earned: Array, hard: Dictionary, together: bool, f
 	_build_ground()
 	for entry: Dictionary in _entries: _frames[entry.id] = _frame_of(str(entry.id))
 	Scatter.build(_world.terrain, _island_rects, _ground_taken)
+	Remodel.build(_world, _world.terrain, _island_rects, _ground_taken)
 	_highlight = Primitives.mesh_node(Primitives.ring_mesh(0.62), Primitives.shared_material(HIGHLIGHT, 0.6, HIGHLIGHT, 0.6), Vector3(0, 0.06, 0), self)
 	_highlight.name = "SelectedSlot"
 	_highlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

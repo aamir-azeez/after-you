@@ -49,6 +49,8 @@ const Typed = preload("res://services/typed_values.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
 const TryPill = preload("res://presentation/try_pill.gd")
+const TurnChipsRow = preload("res://presentation/turn_chips_row.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const EndReactionStore = preload("res://services/end_reaction_store.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const RunExport = preload("res://services/run_export.gd")
@@ -462,7 +464,18 @@ func _begin_replay_split(selected: String, back_text: String="Back", back_callba
 	preview_panel.add_theme_stylebox_override("panel",host._style(Color("12332f"),20,Color("3f6b61")))
 	preview_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	preview_panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	body.add_child(preview_panel)
+	# Side by side, a short window scrolls the card instead of cutting it off.
+	var preview_slot: Control=preview_panel
+	if wide:
+		var preview_scroll := ScrollContainer.new()
+		preview_scroll.name="PreviewScroll"
+		preview_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		preview_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		preview_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		ControlTheme.touch_scroll(preview_scroll)
+		preview_scroll.add_child(preview_panel)
+		preview_slot=preview_scroll
+	body.add_child(preview_slot)
 	var preview_margin := MarginContainer.new()
 	for side in ["left","top","right","bottom"]:
 		preview_margin.add_theme_constant_override("margin_"+side,16)
@@ -477,7 +490,7 @@ func _begin_replay_split(selected: String, back_text: String="Back", back_callba
 	ControlTheme.touch_scroll(scroll)
 	host._bounded_card_scroll=scroll
 	host._bounded_card_stack=null
-	return {"outer":outer,"scroll":scroll,"body":body,"left":list_column,"right":preview,"preview_panel":preview_panel,"wide":wide}
+	return {"outer":outer,"scroll":scroll,"body":body,"left":list_column,"right":preview,"preview_panel":preview_slot,"wide":wide}
 
 func _fit_replay_preview(preview: VBoxContainer) -> void:
 	if not is_instance_valid(preview) or not preview.has_meta("thumbnail"): return
@@ -630,16 +643,62 @@ func _reaction_chips(turns: Array) -> Array[Control]:
 		if chip != null: chips.append(chip)
 	return chips
 
-## A preview's "Part N / M" (or part chips) line with the part's try pills
-## beside it, so the pills take no height from the art above.
-func _part_line(first: Control, turns: Array) -> Control:
-	var pills := _tries_pills(turns)
-	if pills.is_empty(): return first
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation",12)
-	line.add_child(first)
-	for pill: Control in pills: line.add_child(pill)
+## A preview's "Part N / M" label with the part's turn chips beside it: the
+## ones that fit, then the All turns button (TurnChipsRow), so the line never
+## outgrows the card. `watch` makes a button that plays the part from a label.
+func _part_line(first: Control, turns: Array, subtitle: String, watch: Callable) -> Control:
+	var chips := _turn_chips(turns)
+	if chips.is_empty(): return first
+	return _chips_line(first, chips, turns, subtitle, watch)
+
+func _chips_line(lead: Control, chips: Array[Control], turns: Array, subtitle: String, watch: Callable) -> Control:
+	var more: Button = host._button(PlayerCopy.TURNS_ALL,_open_turns_menu.bind(turns,subtitle,watch),false)
+	more.name="AllTurns"
+	more.custom_minimum_size=Vector2(0,40)
+	var line := TurnChipsRow.new()
+	line.setup(lead,chips,more)
 	return line
+
+## Each turn's chips, in turn order: its try count, then its end-of-run face.
+func _turn_chips(turns: Array) -> Array[Control]:
+	var chips: Array[Control] = []
+	for turn: Array in turns: chips.append_array(_tries_pills([turn]))
+	return chips
+
+## A turn's line in the All turns menu: who or which turn, and how it went.
+func _turn_line_text(turn: Array) -> String:
+	if _turn_tries == null: _turn_tries = TurnTries.new()
+	var who := str(turn[0])
+	var tries: int = _turn_tries.tries(str(turn[1]))
+	var short := DisplayNames.short(who, TryPill.MAX_NAME)
+	if tries == 1: return PlayerCopy.TRY_FIRST % short
+	if tries > 1: return PlayerCopy.TRY_COUNT % [short, tries]
+	return who
+
+## Every turn of the part in the in-game pop-up, each row a Watch button for the
+## part. Opens once; a second tap while it is up does nothing.
+func _open_turns_menu(turns: Array, subtitle: String, watch: Callable) -> void:
+	if is_instance_valid(host.ui.get_node_or_null("ReplayTurnsMenu")): return
+	var modal := InGameModal.open(host.ui,"ReplayTurnsMenu",PlayerCopy.TURNS_ALL,subtitle)
+	modal.widen(460.0)
+	var scroll := ScrollContainer.new()
+	scroll.name="TurnRows"
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	ControlTheme.touch_scroll(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation",8)
+	scroll.add_child(list)
+	for turn: Array in turns:
+		var row: Button = watch.call(_turn_line_text(turn))
+		row.custom_minimum_size.y=52
+		row.clip_text=true
+		list.add_child(row)
+	# As tall as its rows, never taller than the safe screen leaves below the heading.
+	var screen := SafeArea.rect(host.get_viewport()).size.y if SafeArea.applies() else host.get_viewport().get_visible_rect().size.y
+	scroll.custom_minimum_size.y=clampf(float(turns.size())*60.0,60.0,maxf(60.0,screen-190.0))
+	modal.content.add_child(scroll)
+	modal.refresh_focus_order()
 
 ## A solo part's turns, all this player's: first and second, or under open
 ## turns every turn of the stage (OpenTurns.pair_turns), each in the colour of
@@ -745,26 +804,30 @@ func _fill_solo_preview(preview: VBoxContainer) -> void:
 	var thumbnail: Control = host._replay_preview_thumb(str(entry.get("chapter_key","")),Vector2(0,220),16)
 	preview.add_child(thumbnail)
 	preview.set_meta("thumbnail",thumbnail)
-	preview.add_child(host._label(str(entry.get("title","Replay")),28,CREAM,true))
+	preview.add_child(_preview_title(str(entry.get("title","Replay"))))
 	if entry.get("family")=="chapter" and parts>1:
 		preview.add_child(host._label("Choose a part",17,MUTED))
-		var chips := HBoxContainer.new()
-		chips.add_theme_constant_override("separation",8)
+		var chips := HFlowContainer.new()
+		chips.add_theme_constant_override("h_separation",8)
+		chips.add_theme_constant_override("v_separation",6)
 		for index in range(parts):
 			chips.add_child(_part_chip("Part %d" % (index+1),index==part,func(selected_index=index): _selected_solo_attempt["part"]=selected_index; show_collection()))
+		preview.add_child(chips)
 		var part_rows: Array=entry.get("rows",[])
 		if part<part_rows.size():
-			for pill: Control in _tries_pills(_solo_turns(part_rows[part])): chips.add_child(pill)
-		preview.add_child(chips)
+			var part_turns := _solo_turns(part_rows[part])
+			var turn_chips := _turn_chips(part_turns)
+			if not turn_chips.is_empty(): preview.add_child(_chips_line(host._label("Turns",17,MUTED),turn_chips,part_turns,_part_title(part_rows[part]),_solo_turn_watch.bind(entry,part)))
 	else:
 		var part_rows: Array=entry.get("rows",[])
-		preview.add_child(_part_line(host._label("Part %d / %d" % [part+1,parts],17,MUTED),_solo_turns(part_rows[part]) if part<part_rows.size() else []))
+		var line_turns: Array=_solo_turns(part_rows[part]) if part<part_rows.size() else []
+		preview.add_child(_part_line(host._label("Part %d / %d" % [part+1,parts],17,MUTED),line_turns,_part_title(part_rows[part]) if part<part_rows.size() else "",_solo_turn_watch.bind(entry,part)))
 	preview.add_child(_solo_watch_button("Watch replay",entry,part,true))
 	var secondary := HBoxContainer.new()
 	secondary.add_theme_constant_override("separation",10)
 	if parts>1:
 		var watch_all := _solo_watch_button("Watch all parts",entry,parts-1,false,false,true)
-		watch_all.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_squeezable(watch_all)
 		secondary.add_child(watch_all)
 	var export := _solo_export_button(entry)
 	if export != null: secondary.add_child(export)
@@ -786,6 +849,24 @@ func _play_solo_entry(entry: Dictionary, part: int, from_first: bool = false) ->
 	_selected_solo_attempt=entry.duplicate(true)
 	_selected_solo_attempt["part"]=chosen
 	await _launch_modern_solo_replay(rows[chosen],int(rows[0].get("stage_index",0)) if from_first else -1)
+
+## A button in the All turns menu that plays the part, whatever the turn tapped.
+func _solo_turn_watch(text: String, entry: Dictionary, part: int) -> Button:
+	return _solo_watch_button(text,entry,part,false,true)
+
+## The preview's title: wraps to two lines and then trims, so a long one never widens the card.
+func _preview_title(text: String) -> Label:
+	var title: Label = host._label(text,28,CREAM,true)
+	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	title.max_lines_visible=2
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	return title
+
+## An action that shares its row: it takes what is left and trims its words, never pushes the row wider.
+func _squeezable(button: Button) -> void:
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.clip_text=true
+	button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func _solo_watch_button(text: String, entry: Dictionary, part: int, primary: bool, row: bool=false, from_first: bool=false) -> Button:
 	## Chapter replays open another scene, so their wait shows before it loads.
@@ -1371,15 +1452,15 @@ func _fill_shared_preview(preview: VBoxContainer, rows: Array) -> void:
 	var thumbnail: Control = host._replay_preview_thumb(_shared_room_thumb_key(),Vector2(0,220),16)
 	preview.add_child(thumbnail)
 	preview.set_meta("thumbnail",thumbnail)
-	preview.add_child(host._label(str(current.get("title","Replay")),28,CREAM,true))
-	preview.add_child(_part_line(host._label("Part %d / %d" % [_shared_part(current,part),_shared_part_count(rows)],17,MUTED),_shared_turns(current)))
+	preview.add_child(_preview_title(str(current.get("title","Replay"))))
+	preview.add_child(_part_line(host._label("Part %d / %d" % [_shared_part(current,part),_shared_part_count(rows)],17,MUTED),_shared_turns(current),str(current.get("title","")),_shared_turn_watch.bind(key,current)))
 	preview.add_child(_shared_watch_button("Watch replay",key,current,true))
 	var secondary := HBoxContainer.new()
 	secondary.add_theme_constant_override("separation",10)
 	var sequence: Array=host.shared_replays.local_sequence(key)
 	if not sequence.is_empty():
 		var watch_all: Button = host._button("Watch all parts",func(): _play_shared_entries(sequence),false)
-		watch_all.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_squeezable(watch_all)
 		secondary.add_child(watch_all)
 	var export := _shared_export_button(_current_shared_room(),current)
 	if export != null: secondary.add_child(export)
@@ -1390,6 +1471,10 @@ func _fill_shared_preview(preview: VBoxContainer, rows: Array) -> void:
 		secondary.add_child(remove)
 	preview.add_child(secondary)
 	_fit_replay_preview.call_deferred(preview)
+
+## A button in the All turns menu that plays the part, whatever the turn tapped.
+func _shared_turn_watch(text: String, key: String, row: Dictionary) -> Button:
+	return _shared_watch_button(text,key,row,false,true)
 
 func _shared_watch_button(text: String, key: String, row: Dictionary, primary: bool, list_row: bool=false) -> Button:
 	## A saved replay opens its viewer, with its own loading bar, at once; one

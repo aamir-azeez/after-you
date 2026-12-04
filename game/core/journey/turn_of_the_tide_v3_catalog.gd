@@ -246,14 +246,14 @@ static func _root_definition() -> Dictionary:
 			_root_stair("mole-steps",[-912,-224,-816,-128],"mole-quay","mole-terrace",96,48),
 			_root_stair("mole-slip",[-912,128,-816,224],"mole-terrace","mole-beach",48,0)],
 		"bridges":[_root_bridge("sand-1",[-128,288,0,416],"w-beach","m-beach",0),
-			_root_bridge("stones-1",[-128,-64,0,64],"w-terrace","m-terrace",48),
+			_root_bridge("stones-1",[-128,-64,0,64],"w-terrace","m-terrace",48,"","stone"),
 			_root_bridge("jetty-1",[-128,-416,0,-288],"w-quay","m-quay",96),
-			_root_bridge("stones-2",[384,-64,576,64],"m-terrace","e-terrace-west",48),
+			_root_bridge("stones-2",[384,-64,576,64],"m-terrace","e-terrace-west",48,"","stone"),
 			_root_bridge("jetty-2",[384,-416,576,-288],"m-quay","e-quay",96),
 			_root_bridge("lock-west",[768,-64,832,64],"e-terrace-west","lock-chamber",48),
 			_root_bridge("lock-east",[928,-64,992,64],"lock-chamber","e-terrace-east",48),
 			_root_bridge("slipway",[1152,288,1344,416],"e-beach","r-beach",0),
-			_root_bridge("stones-3",[1152,-64,1344,64],"e-terrace-east","r-terrace",48),
+			_root_bridge("stones-3",[1152,-64,1344,64],"e-terrace-east","r-terrace",48,"","stone"),
 			_root_bridge("jetty-3",[1152,-416,1344,-288],"e-quay","r-quay",96),
 			_root_bridge("quay-step",[32,-544,96,-480],"m-quay","quay-step",96,"p0"),
 			_root_bridge("wheel-step",[160,-544,224,-480],"m-quay","wheel-step",96,"p0"),
@@ -369,8 +369,10 @@ static func _root_level_with_tide(control: String) -> Dictionary:
 static func _root_island(id: String, rect: Array, height: int) -> Dictionary:
 	return {"id":id,"rect_cm":rect,"height_cm":height}
 
-static func _root_bridge(id: String, rect: Array, from: String, to: String, height: int, owner: String = "") -> Dictionary:
-	return {"id":id,"rect_cm":rect,"from_surface":from,"to_surface":to,"height_cm":height,"owner_slot":owner}
+static func _root_bridge(id: String, rect: Array, from: String, to: String, height: int, owner: String = "", hop: String = "") -> Dictionary:
+	var bridge := {"id":id,"rect_cm":rect,"from_surface":from,"to_surface":to,"height_cm":height,"owner_slot":owner}
+	if not hop.is_empty(): bridge["hop"] = hop
+	return bridge
 
 ## `low` is the height at the stair's smaller z and `high` at its larger z.
 static func _root_stair(id: String, rect: Array, from: String, to: String, low: int, high: int, owner: String = "") -> Dictionary:

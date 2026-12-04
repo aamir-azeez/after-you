@@ -28,6 +28,7 @@
 		{
 			"from_surface": "w-terrace",
 			"height_cm": 48,
+			"hop": "stone",
 			"id": "stones-1",
 			"rect_cm": [
 				-128,
@@ -52,6 +53,7 @@
 		{
 			"from_surface": "m-terrace",
 			"height_cm": 48,
+			"hop": "stone",
 			"id": "stones-2",
 			"rect_cm": [
 				448,
@@ -112,6 +114,7 @@
 		{
 			"from_surface": "e-terrace-east",
 			"height_cm": 48,
+			"hop": "stone",
 			"id": "stones-3",
 			"rect_cm": [
 				1408,

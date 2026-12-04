@@ -71,10 +71,11 @@ extends RefCounted
 ##   rope_ladder           J  "stairs" climbed up only, always hung
 ## Ladders, the wheel ride and rope bridges also say "hands": true (both
 ## hands needed: a pip that steps on carrying an item drops it and the turn ends).
-##   wheel_ride            J  "stairs" ridden up only, on a big wheel that
-##                            turns while "when" holds and carries whoever
-##                            stands on it up (optional "carry" cm a tick,
-##                            PiecesRules.WHEEL_CARRY_CM; walking adds to it)
+##   wheel_ride            J  a big wheel carrying its bucket (platform "id") up
+##                            from the stop "low" to the stop "high" while
+##                            "when" holds and down while it does not; both
+##                            stops need both hands. A pip left on the car at
+##                            the top tips off (PiecesRules WHEEL_STAY_TICKS)
 ##   falls_path            J  "routes" behind a waterfall, dry while "lever"
 ##                            (its water gate) is on
 ##   swinging_bucket       J  swing "id" hung from a crane at "pivot" [x, z]
@@ -99,7 +100,6 @@ extends RefCounted
 ## {"item_id", "spot_id"} with the pan's own id as its spot.
 
 const Solid = preload("res://core/solid_footprint.gd")
-const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const COOPERATIVE := "cooperative"
 const JOURNEY := "journey"
@@ -139,7 +139,7 @@ const NEEDS := {
 	"fog_lantern": ["lever"], "crank_bridge": ["routes"], "weight_pan": ["pad", "routes"],
 	"platform": ["id", "stops"], "weight_lift": ["id", "low", "high", "pads"],
 	"rope_raft": ["id", "selector", "stops"], "sinking_stones": ["stones"], "rope_ladder": ["stairs"],
-	"wheel_ride": ["stairs", "when"], "falls_path": ["lever", "routes"], "light": ["bounds"],
+	"wheel_ride": ["id", "low", "high", "when"], "falls_path": ["lever", "routes"], "light": ["bounds"],
 	"swinging_bucket": ["id", "pivot", "lane"],
 }
 ## A swinging bucket's beat when the block gives none (ticks): a 3 s beat,
@@ -256,9 +256,10 @@ static func _piece_missing(found: Array[String], kind: String, block: Dictionary
 			if block.has("pads"): _pads_missing(found, kind, block, "pads")
 		"weight_pan":
 			if block.has("items") and not block.items is Array: found.append("block weight_pan's items must be a list")
-		"wheel_ride", "rope_ladder":
-			if not block.stairs is Array: found.append("block %s's stairs must be a list" % kind)
-			if kind == "wheel_ride" and not block.when is Dictionary: found.append("block wheel_ride's when must be a when")
+		"wheel_ride":
+			if not block.when is Dictionary: found.append("block wheel_ride's when must be a when")
+		"rope_ladder":
+			if not block.stairs is Array: found.append("block rope_ladder's stairs must be a list")
 		"platform":
 			if not block.stops is Dictionary or block.stops.size() < 2 or block.stops.values().any(func(when: Variant) -> bool: return not when is Dictionary): found.append("block platform's stops must map two routes or more to their whens")
 		"weight_lift":
@@ -402,13 +403,16 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 				_add(level, stage, "sinking", str(stone))
 				# Sinking stones are a hop row: the pips hop them stone to stone (core/physical/hop_path.gd).
 				_hop_row(level, str(stone))
-		"rope_ladder", "wheel_ride":
+		"wheel_ride":
+			_platform(level, stage, str(block.id), {str(block.low): {"not": block.when.duplicate(true)}, str(block.high): block.when.duplicate(true)}, str(block.high))
+			_needs_hands(level, str(block.low))
+			_needs_hands(level, str(block.high))
+		"rope_ladder":
 			for id: Variant in block.stairs:
 				for stair: Dictionary in level.get("stairs", []):
 					if stair.id == str(id):
 						stair["one_way"] = "up"
 						stair["hands"] = true
-						if str(block.block) == "wheel_ride": stair["carry_cm"] = PiecesRules.carry_up(stair, int(block.get("carry", PiecesRules.WHEEL_CARRY_CM)))
 				_add(level, stage, "gates", {"route_id": str(id), "when": block.when.duplicate(true)} if block.has("when") and not block.when.is_empty() else {"route_id": str(id)})
 		"swinging_bucket":
 			var swing := {"id": str(block.id), "pivot_cm": block.pivot.duplicate(),
@@ -514,11 +518,13 @@ static func _pan(level: Dictionary, stage: Dictionary, pad: Variant, items: Arra
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the
 ## stage's "platforms" entry naming them.
-static func _platform(level: Dictionary, stage: Dictionary, id: String, stops: Dictionary) -> void:
+static func _platform(level: Dictionary, stage: Dictionary, id: String, stops: Dictionary, tips: String = "") -> void:
 	for route: String in stops:
 		var when: Dictionary = stops[route]
 		_add(level, stage, "gates", {"route_id": route, "when": when.duplicate(true)} if not when.is_empty() else {"route_id": route})
-	_add(level, stage, "platforms", {"id": id, "stops": stops.keys()})
+	var platform := {"id": id, "stops": stops.keys()}
+	if not tips.is_empty(): platform["tips"] = tips
+	_add(level, stage, "platforms", platform)
 
 ## One gate in the family's own form. Cooperative gates list every condition,
 ## "" for none, and all must hold; journey gates hold a "when" tree.

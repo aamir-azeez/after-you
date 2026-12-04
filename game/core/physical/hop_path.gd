@@ -24,10 +24,14 @@ extends RefCounted
 ## MAX_GAP of a stone wide, the end gaps half of that so the first and last
 ## stones sit by the banks and a row of crossings laid end to end hops evenly.
 const KIND := "hop"
+## A pip in the air covers this percent of a walking step each tick (3 of 8 cm), so a hop
+## over a gap takes two and a half times as long as a walk across it and reads as a leap
+## (owner, 2026-12-04). Whole centimetres a tick: MOVE_PER_TICK * this / 100.
+const AIR_SPEED_PCT := 40
 ## A stone's usual width (cm), and the gaps' limits as a percent of it.
 const BASE_CM := 100
-const MIN_GAP_PCT := 25
-const MAX_GAP_PCT := 50
+const MIN_GAP_PCT := 40
+const MAX_GAP_PCT := 70
 ## How far (percent) a stone's width varies either way.
 const SPREAD_PCT := 18
 ## The looks a stone can take (a model variant, a tone): kit/hop_row.gd names them.

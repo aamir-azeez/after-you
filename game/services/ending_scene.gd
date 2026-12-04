@@ -25,6 +25,16 @@ extends RefCounted
 ##             "style" (kit/pieces/carried_item.gd) and no size is the real
 ##             carried item's look; while the scene plays, the world's own item
 ##             of the cast's "holds" is hidden, so the scene's stands in for it.
+##   A prop may be "standing": true: part of the set the level itself shows all the time
+##             (content/dressing "ending_set", kit/ending_set.gd), so the scene never builds
+##             it or fades it in; it is a "model" or a "dock" ({"shape": "dock", "size":
+##             [length, width] m, "at": the deck's middle with its top at "at" y, "rot"}: a
+##             short plank jetty on piles) and no step moves it.
+##             A prop with "floats" (a kit/floats.gd kind name) sits on the water as that kind
+##             does: the water's own rings spread from it (the shared look,
+##             waters.ripple_from) and while it is "afloat" (true from the start with
+##             {"afloat": true}, else set by a prop step's "afloat") it bobs by that kind's
+##             bob and tilts by its "tilt" degrees, never a flat slide.
 ##   "hops":   [{"kind": "stone" or "log" (kit/stone_hops.gd TYPES), "spots": [{"prop":
 ##             a prop id (its place) or "at": a point, "radius": metres}, ...]}]: the
 ##             crossings a pip walks over in the scene, spots in order along each.
@@ -94,6 +104,9 @@ extends RefCounted
 ##              shakes it on the spot, building to a peak and easing away
 ##              (a rocket rumbling on its pad; its riders shake with it)}
 ##     caption: {"text": a PlayerCopy line, "for"}
+##     splash:  {"at": a point, "size": metres across the thing that fell in}: the burst
+##              of drops, foam and rings where something drops into the water
+##              (kit/splash_burst.gd); put the "sound" cue beside it
 ## Times are seconds. "ease" is "inout" (default), "in", "out", "linear",
 ## "back" (runs a little past and settles: a landing, a pop into place) or
 ## "bounce" (drops and bounces to rest: something let fall).
@@ -108,13 +121,16 @@ extends RefCounted
 ##   mark:    {"id"} names the moment the cursor is at.
 ##   restore: {"id"} puts every pip, prop, the camera and the wash back as they
 ##            were at that mark, at once (a branch that begins where another did).
-##   hold:    {"id", "window", "miss"}: the player stops here, the scene's clock
-##            held, a one-button prompt up for `window` seconds. A tap plays on
+##   hold:    {"id", "window", "miss", "who": the role it asks of (carrier)}: the player stops
+##            here, the scene's clock held, a one-button prompt up for `window` seconds. A tap plays on
 ##            from here; a window that runs out jumps to the mark named by
-##            "miss", whose steps end in a `loop`.
+##            "miss", whose steps end in a `fail`.
 ##   stop:    the play ends here (the steps after it are branches played only
 ##            when jumped to), so a scene's end is its stop, not its last step.
-##   loop:    {"to": a mark} when the clock reaches it, it goes back to that mark.
+##   fail:    when the clock reaches it the scene is over as a failure: the player
+##            stops there and tells its flow (EndingPlayer.failed), which shows the
+##            fell-in-the-water card; its Try again plays the scene from the start.
+##            Nothing of a miss is recorded or sent.
 ## Shape "cloud" (size [radius], "count" puffs, "spread": [x, y, z] half-sizes of
 ## the box they scatter in): soft round puffs that always face the camera, in
 ## "color" (additive when it has a "glow", for a flame). One prop: alpha, scale
@@ -131,11 +147,12 @@ const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const Floats = preload("res://presentation/kit/floats.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock"]
 const EASES := Motion.EASES
-const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "loop"]
+const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail"]
 ## A pip's walking pace in a scene (presentation/spirit_visual.gd WALK_SPEED), m/s.
 const WALK_SPEED := 2.4
 ## A walk that hops (its "hop" height): the pace, and the stride of each hop (m/s, m).
@@ -166,6 +183,9 @@ static func check(data: Dictionary) -> String:
 		if not prop is Dictionary or str(prop.get("shape", "")) not in SHAPES: return "prop %s needs a shape" % id
 		if not _point(prop.get("at", [0, 0, 0])) is Vector3: return "prop %s needs a point" % id
 		if prop.shape == "item" and prop.has("scale"): return "an item keeps the size it is carried at (prop %s)" % id
+		if prop.shape == "dock" and not bool(prop.get("standing", false)): return "a dock is a standing prop (prop %s)" % id
+		if bool(prop.get("standing", false)) and prop.shape not in ["model", "dock"]: return "a standing prop is a model or a dock (prop %s)" % id
+		if prop.has("floats") and not Floats.KINDS.has(str(prop.floats)): return "prop %s floats as an unknown kind" % id
 		if prop.shape == "model":
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
@@ -204,7 +224,7 @@ static func check(data: Dictionary) -> String:
 	for step: Variant in steps:
 		if not step is Dictionary: continue
 		var kind := str(step.get("do", ""))
-		if kind in ["restore", "loop"] and not marks.has(str(step.get("id", step.get("to", "")))): return "%s names a mark that is not there" % kind
+		if kind == "restore" and not marks.has(str(step.get("id", ""))): return "restore names a mark that is not there"
 		if kind == "hold" and not marks.has(str(step.get("miss", ""))): return "a hold needs a miss mark"
 	var compiled := compile(data, {"carrier": Vector3.ZERO, "other": Vector3.RIGHT, "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 10.0})
 	if float(compiled.duration) <= 0.0: return "a scene lasts a moment at least"
@@ -250,13 +270,15 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if step.has("to") and not _point(step.to) is Vector3: return "a prop's to is a point"
 			if step.has("follow") and str(step.follow) not in ROLES + [""]: return "unknown follow %s" % step.follow
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
+			if bool(props[str(step.id)].get("standing", false)): return "a standing prop is the level's, no step moves it"
+			if step.has("afloat") and not props[str(step.id)].has("floats"): return "only a floating prop is afloat"
 			if step.has("scale") and str(props[str(step.id)].shape) == "item": return "an item keeps the size it is carried at"
 		"mark", "restore":
 			if str(step.get("id", "")).is_empty(): return "%s needs an id" % step.do
 		"hold":
 			if str(step.get("id", "")).is_empty() or float(step.get("window", 0.0)) <= 0.0: return "a hold needs an id and a window"
-		"loop":
-			if str(step.get("to", "")).is_empty(): return "a loop needs a mark to go to"
+		"splash":
+			if not _point(step.get("at")) is Vector3 or float(step.get("size", 0.0)) <= 0.0: return "a splash needs a point and a size"
 		"caption":
 			if str(step.get("text", "")).is_empty() or float(step.get("for", 0.0)) <= 0.0: return "a caption needs text and for"
 		"bars":
@@ -316,9 +338,9 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		var flicker: Dictionary = spec.get("flicker", {})
 		props[id] = {"start": origin + _point(spec.get("at", [0, 0, 0])), "moves": [], "start_alpha": float(spec.get("alpha", 1.0)), "alphas": [],
 			"shows": [[-1.0, bool(spec.get("shown", true))]], "spins": [], "turns": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
-			"ride": str(spec.get("ride", "")), "shivers": [], "flicker": Vector2(float(flicker.get("amp", 0.0)), float(flicker.get("rate", 1.0)))}
+			"ride": str(spec.get("ride", "")), "shivers": [], "afloats": [[-1.0, bool(spec.get("afloat", false))]], "flicker": Vector2(float(flicker.get("amp", 0.0)), float(flicker.get("rate", 1.0)))}
 	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
-		"marks": {}, "holds": [], "loops": [], "stop": -1.0}
+		"marks": {}, "holds": [], "fails": [], "stop": -1.0}
 	# A rider keeps its offset from the prop it rides on.
 	for id: String in props:
 		if not str(props[id].ride).is_empty(): props[id].ride_offset = props[id].start - props[str(props[id].ride)].start
@@ -407,9 +429,12 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				_append(screen.tints, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(screen.tints, 0.0, cursor))
 			"sound":
 				compiled.events.append({"at": cursor, "kind": "sound", "cue": str(step.cue), "variant": int(step.get("variant", 0))})
+			"splash":
+				compiled.events.append({"at": cursor, "kind": "splash", "point": origin + _point(step.at), "size": float(step.size)})
 			"prop":
 				var prop: Dictionary = props[step.id]
 				if step.has("show"): prop.shows.append([cursor, bool(step.show)])
+				if step.has("afloat"): prop.afloats.append([cursor, bool(step.afloat)])
 				if step.has("alpha"): _append(prop.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(prop.alphas, prop.start_alpha, cursor))
 				if step.has("spin"): prop.spins.append([cursor, float(step.spin)])
 				if step.has("turn"): _append(prop.turns, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.turn)}, _track(prop.turns, 0.0, cursor))
@@ -428,18 +453,17 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 			"restore":
 				_restore(compiled, float(compiled.marks[str(step.id)]), cursor)
 			"hold":
-				compiled.holds.append({"at": cursor, "id": str(step.id), "window": float(step.window), "miss": str(step.miss)})
+				compiled.holds.append({"at": cursor, "id": str(step.id), "window": float(step.window), "miss": str(step.miss), "who": str(step.get("who", "carrier"))})
 			"stop":
 				compiled.stop = cursor
-			"loop":
-				compiled.loops.append({"at": cursor, "to": str(step.to)})
+			"fail":
+				compiled.fails.append(cursor)
 			"caption":
 				compiled.captions.append({"at": cursor, "until": cursor + float(step.get("for", 1.0)), "text": str(step.text)})
 				ends = maxf(ends, cursor + float(step.get("for", 1.0)))
 		ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
 	for hold: Dictionary in compiled.holds: hold.miss_at = float(compiled.marks.get(hold.miss, 0.0))
-	for loop: Dictionary in compiled.loops: loop.to_at = float(compiled.marks.get(loop.to, 0.0))
 	compiled.events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	return compiled
 
@@ -467,6 +491,10 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 		for change: Array in prop.shows:
 			if float(change[0]) <= at: shown = bool(change[1])
 		prop.shows.append([now, shown])
+		var afloat := bool(prop.afloats[0][1])
+		for change: Array in prop.afloats:
+			if float(change[0]) <= at: afloat = bool(change[1])
+		prop.afloats.append([now, afloat])
 		_append(prop.alphas, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.alphas, prop.start_alpha, at))}, _track(prop.alphas, prop.start_alpha, now))
 		_append(prop.scales, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.scales, prop.start_scale, at))}, _track(prop.scales, prop.start_scale, now))
 		_append(prop.turns, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.turns, 0.0, at))}, _track(prop.turns, 0.0, now))
@@ -608,7 +636,7 @@ static func _wave(items: Array, t: float) -> float:
 ## "carried" (moved without walking), "face" (&"" for none), "rest", "lean"
 ## (Vector3 for set_ride_pose), "facing" (radians, or null to follow its walk);
 ## the camera's "center", "size", "orbit" and "shake" (shake_at); per prop "position", "shown", "alpha",
-## "spin" (radians about y); and the "caption" ("" for none).
+## "spin" (radians about y), "afloat_age" (seconds afloat, -1 while not); and the "caption" ("" for none).
 static func state(compiled: Dictionary, t: float) -> Dictionary:
 	t = clampf(t, 0.0, float(compiled.duration))
 	var result := {"actors": {}, "props": {}, "camera": {}, "screen": {}, "caption": ""}
@@ -652,7 +680,16 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		spin += deg_to_rad(float(_track(prop.turns, 0.0, t)))
 		var breathe := 1.0 + float(prop.flicker.x) * sin(TAU * float(prop.flicker.y) * t)
 		var carried := carried_by(compiled, id, t)
-		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin,
+		# Seconds it has been afloat (-1 while it is not): a floating prop's bob and tilt start from rest.
+		var afloat_age := -1.0
+		var floated := false
+		var since := 0.0
+		for change: Array in prop.afloats:
+			if float(change[0]) > t: break
+			if bool(change[1]) and not floated: since = maxf(float(change[0]), 0.0)
+			floated = bool(change[1])
+		if floated: afloat_age = t - since
+		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin, "afloat_age": afloat_age,
 			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe, "carried_by": carried.role, "carried_since": carried.since}
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text

@@ -46,7 +46,9 @@ class Host extends Node:
 	var controls: Node = null
 	var mode := "complete"
 	var hard := false
+	var falls: Array = []
 	func _hard_on() -> bool: return hard
+	func show_ending_fall(slot: String, again: Callable) -> void: falls.append({"slot": slot, "again": again})
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -65,6 +67,7 @@ func _run() -> void:
 		_skips(setup, name)
 	_handover(setup)
 	_hold(setup)
+	_skip_button(setup)
 	_walk_ride(setup)
 	_marsh_paths()
 	_kit(setup)
@@ -207,10 +210,7 @@ func _skips(setup: Dictionary, name: String) -> void:
 	player.finished.connect(func(watched: bool) -> void: results.append(watched))
 	player.advance(0.5)
 	_check(not player.skip() and player.playing, "%s cannot be skipped the first time" % name)
-	var tap := InputEventMouseButton.new()
-	tap.pressed = true
-	player._tapped(tap)
-	_check(player.playing and results.is_empty(), "A tap does not end a must-watch %s" % name)
+	_check(player._skip_button == null, "%s has no Skip button the first time" % name)
 	_done(setup, player)
 	player = _player(setup, data, true)
 	player.finished.connect(func(watched: bool) -> void: results.append(watched))
@@ -229,10 +229,14 @@ func _hold(setup: Dictionary) -> void:
 	var data := {"cast": {"fallback": "p0"}, "props": {"ring": {"shape": "ring", "size": [0.3], "alpha": 0.0}, "seat": {"shape": "outline", "style": "pipsport"}},
 		"steps": [{"do": "move", "who": "carrier", "to": [1, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}, {"do": "mark", "id": "ready"}, {"do": "hold", "id": "jump", "window": 2.0, "miss": "miss"},
 			{"do": "move", "who": "carrier", "to": [2, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}, {"do": "stop"},
-			{"do": "mark", "id": "miss"}, {"do": "restore", "id": "ready"}, {"do": "move", "who": "carrier", "to": [1, 0, 1], "time": 0.5}, {"do": "wait", "time": 0.5}, {"do": "restore", "id": "ready"}, {"do": "loop", "to": "ready"}]}
+			{"do": "mark", "id": "miss"}, {"do": "restore", "id": "ready"}, {"do": "move", "who": "carrier", "to": [1, 0, 1], "time": 0.5}, {"do": "wait", "time": 0.5}, {"do": "fail"}]}
 	_check(EndingScene.check(data).is_empty(), "a scene with a hold checks: %s" % EndingScene.check(data))
 	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "hold", "id": "a", "window": 1.0, "miss": "gone"}]}).is_empty(), "a hold names a miss mark that exists")
 	var player := _prompted(setup, data, true)
+	var fell: Array = []
+	var ended: Array = []
+	player.failed.connect(func(slot: String) -> void: fell.append(slot))
+	player.finished.connect(func(watched: bool) -> void: ended.append(watched))
 	player.advance(1.05)
 	_check(player.holding() and is_equal_approx(player.t, 1.0), "the clock stops at the hold")
 	player.advance(1.0)
@@ -240,12 +244,15 @@ func _hold(setup: Dictionary) -> void:
 	player.advance(1.1)
 	_check(not player.holding() and player.playing and not player._jump.visible and is_equal_approx(player.t, 2.0), "a window that runs out plays the miss, the pill gone")
 	var back := 0
-	while player.playing and not player.holding() and back < 40:
+	while player.playing and back < 40:
 		player.advance(0.1)
 		back += 1
-	_check(player.holding() and is_equal_approx(player.t, 1.0), "the miss goes back to the hold")
-	player.advance(0.3)
-	_check(player._waited < 0.4 and player._jump.visible, "the window is full again")
+	_check(not player.playing and not player.holding() and fell == [player.slots.carrier] and ended.is_empty(), "the miss plays out and fails, once, naming the pip that fell, and the scene is not finished")
+	_check(setup.world.is_processing(), "a failed scene hands the world back")
+	player.free()
+	setup.world.present(setup.sim.snapshot(), true)
+	player = _prompted(setup, data, true)
+	player.advance(1.05)
 	_check(player.answer() and not player.holding(), "a tap answers the hold")
 	player.advance(0.5)
 	_check(player.t > 1.0 and player.t < 2.0 and player.playing, "play goes on from the hold")
@@ -333,12 +340,12 @@ func _marsh_paths() -> void:
 	_check(off_floor == 0, "the pips only ever stand on floor: %s" % worst)
 	_check(inside == 0, "and never inside the desk or the rocket's hull but at its hatch: %s" % worst)
 
-## A player with its screen layer (and so its Jump pill); `asked` is prompt_for_me.
+## A player with its screen layer (and so its Jump pill); `asked` is asked_of.
 func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:
 	var overlay := Control.new()
 	root.add_child(overlay)
 	var player: Node = EndingPlayer.new()
-	player.prompt_for_me = asked
+	player.asked_of = {"carrier": asked, "other": asked}
 	root.add_child(player)
 	player.set_process(false)
 	_check(player.start(setup.world, data, setup.sim.snapshot(), overlay), "the prompted scene starts")
@@ -353,7 +360,7 @@ func _handover(setup: Dictionary) -> void:
 	var player := _player(setup, _data("the_falls"), true)
 	_check(not world.is_processing() and world.camera_exploration.manual, "The scene holds the world's frame and its pan and zoom")
 	_check(player._badges.is_empty() or player._badges.all(func(badge: Node3D) -> bool: return not badge.visible), "The pips' role badges are hidden while the scene plays")
-	_check(world.get_node_or_null("EndingScene") != null and world.get_node("EndingScene").get_child_count() == _data("the_falls").props.size(), "The scene builds its placeholder props when it starts")
+	_check(player._root.get_parent() == world and player._root.get_child_count() == _data("the_falls").props.values().filter(func(p: Dictionary) -> bool: return not bool(p.get("standing", false))).size(), "The scene builds its placeholder props when it starts, and none of the level's standing ones")
 	player.advance(3.0)
 	_check(not camera.transform.is_equal_approx(transform), "The scene moves the world's camera")
 	player.stop()
@@ -362,6 +369,85 @@ func _handover(setup: Dictionary) -> void:
 	_check(camera.transform.is_equal_approx(transform) and is_equal_approx(camera.size, size), "The world gets its camera back")
 	player.free()
 	_check(world.get_node_or_null("EndingScene") == null or world.get_node("EndingScene").is_queued_for_deletion(), "Nothing of the scene stays in the world")
+
+## A missed prompt: the fell-in-the-water card, nothing marked seen or recorded, and its Try again plays the ending over from
+## its start (the pips where they started, the first prompt again).
+func _flow_miss(setup: Dictionary, host: Host, flow: RefCounted) -> void:
+	var seen_before: bool = flow.seen.seen("the-falls")
+	var files_before: Array = _files_under(directory)
+	var calls: Array = []
+	_check(flow.play(func() -> void: calls.append("card")), "the ending plays to be missed")
+	var player: Node = flow._player
+	var starts: Dictionary = {}
+	for role: String in EndingScene.ROLES: starts[role] = setup.world.actors[player.slots[role]].global_position
+	var guard := 0
+	while flow.playing() and guard < 4000:
+		player.advance(0.25)
+		if player.holding(): player.advance(float(player._hold.window) + 0.1)
+		guard += 1
+	_check(not flow.playing() and host.falls.size() == 1 and calls.is_empty(), "a missed prompt shows the fall card, not the finished card")
+	_check(host.falls[0].slot == player.slots.carrier or host.falls[0].slot == player.slots.other, "it names the pip that fell")
+	_check(flow.seen.seen("the-falls") == seen_before and _files_under(directory) == files_before, "a miss marks and saves nothing")
+	host.falls[0].again.call()
+	_check(flow.playing() and flow._player.t == 0.0 and calls.is_empty(), "Try again plays the ending from its start")
+	var again: Node = flow._player
+	var same := true
+	for role: String in EndingScene.ROLES:
+		if not setup.world.actors[again.slots[role]].global_position.is_equal_approx(starts[role]): same = false
+	_check(same, "both pips are back at their start positions")
+	again.advance(0.1)
+	while flow.playing():
+		if flow._player.holding(): flow._player.answer()
+		flow._player.advance(0.25)
+	_check(calls == ["card"] and host.falls.size() == 1, "a full run of hits after a miss reaches the end and its card")
+	host.falls.clear()
+	await process_frame
+
+## The files under `path` with their sizes (a miss must not write any).
+func _files_under(path: String) -> Array:
+	var found: Array = []
+	for name: String in DirAccess.get_files_at(path):
+		var file := FileAccess.open(path.path_join(name), FileAccess.READ)
+		found.append([name, file.get_length() if file != null else -1])
+	return found
+
+## Only the Skip button skips, never a tap elsewhere: it sits in the safe area's bottom right, clear of the Jump card, and a
+## must-watch scene has none.
+func _skip_button(setup: Dictionary) -> void:
+	var falls: Dictionary = _data("the_falls")
+	var overlay := Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(overlay)
+	var player: Node = EndingPlayer.new()
+	player.skippable = true
+	root.add_child(player)
+	player.set_process(false)
+	_check(player.start(setup.world, falls, setup.sim.snapshot(), overlay), "a seen scene starts with its layer")
+	var results: Array = []
+	player.finished.connect(func(watched: bool) -> void: results.append(watched))
+	var button: Button = player._skip_button
+	_check(button != null and button.is_visible_in_tree(), "a seen scene has a Skip button")
+	var safe := Rect2(Vector2.ZERO, Vector2(root.size))
+	var box := button.get_global_rect()
+	_check(safe.encloses(box) and box.end.x > safe.size.x - 40.0 and box.end.y > safe.size.y - 40.0, "it sits at the bottom right of the screen (%s)" % box)
+	var taps: Array = []
+	for event: InputEvent in [InputEventMouseButton.new(), InputEventScreenTouch.new()]:
+		event.pressed = true
+		player._layer.gui_input.emit(event)
+	player.advance(0.5)
+	_check(player.playing and results.is_empty(), "a tap or click anywhere does not skip")
+	var guard := 0
+	while player.playing and not player.holding() and guard < 4000:
+		player.advance(1.0 / 30.0)
+		guard += 1
+	player.advance(0.5)
+	_check(player.holding() and player._jump.visible and not player._jump.get_global_rect().intersects(button.get_global_rect()), "the Jump card never covers the Skip button")
+	_check(player._layer.mouse_filter == Control.MOUSE_FILTER_STOP, "taps are still held, so nothing under the scene is pressed")
+	button.pressed.emit()
+	_check(not player.playing and results == [true], "the Skip button skips, and counts as watched")
+	player.free()
+	overlay.free()
+	setup.world.present(setup.sim.snapshot(), true)
 
 ## The flow: a first viewing is a must-watch and is marked seen only when it
 ## ends; then it skips. Hard runs and chapters without an ending play none.
@@ -389,6 +475,7 @@ func _flow(setup: Dictionary) -> void:
 		flow._player.advance(0.25)
 	_check(calls == ["card", "card"] and flow.seen.seen("the-falls"), "Watched to the end, it is seen")
 	await process_frame
+	await _flow_miss(setup, host, flow)
 	_check(flow.play(func() -> void: pass) and flow._player.skippable, "A seen ending can be skipped")
 	flow._player.skip()
 	await process_frame

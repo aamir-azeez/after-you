@@ -8,17 +8,19 @@ extends Node
 ## when it starts and freed when it ends, so nothing of it exists while a world
 ## is built, folded or fingerprinted.
 ##
-## A tap skips to the end when `skippable`; otherwise taps are held so nothing
-## under the scene is pressed. finished(watched) comes once: true when the
-## scene reached its end (played or skipped), false when stop() cut it short.
-## The caller presents its snapshot again afterwards.
+## A tap anywhere does nothing (taps are held so nothing under the scene is
+## pressed); when `skippable`, only the Skip button at the bottom right skips to the
+## end. finished(watched) comes once: true when the scene reached its end (played or
+## skipped), false when stop() cut it short. The caller presents its snapshot again
+## afterwards.
 ##
 ## A scene may stop for the player (EndingScene "hold": the Falls' Jump): the
 ## scene's clock stands still, a one-button pill sits in Finish's spot with a
 ## ring draining over its window, a tap plays on and a window that runs out
-## plays the scene's own miss and goes back to the hold. Nothing of it is
-## recorded or sent: it is only this screen's play. When the local player does
-## not steer the pip it asks of (`prompt_for_me` false) there is no pill and
+## plays the scene's own miss, which ends in a `fail` step: the scene stops there and
+## failed comes (the flow shows the fell-in-the-water card; its Try again starts the
+## scene over). Nothing of it is recorded or sent: it is only this screen's play. When the local player does
+## not steer the pip a hold asks of (`asked_of` false for that role) there is no pill and
 ## the pip simply does it, a moment after the hold begins.
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
@@ -27,6 +29,7 @@ const Fade = preload("res://presentation/kit/fade.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -36,6 +39,8 @@ const Motion = preload("res://presentation/kit/motion.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const Floats = preload("res://presentation/kit/floats.gd")
+const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const EndingCrossings = preload("res://presentation/ending_crossings.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
@@ -45,10 +50,13 @@ const Spirit = preload("res://presentation/spirit_visual.gd")
 const FOG_FADE := 1.2
 
 signal finished(watched: bool)
+## A missed prompt's scene has played to its fail step; the scene is already handed back (like stop()).
+## `slot` is the world slot of the pip that fell in.
+signal failed(slot: String)
 
 var skippable := false
-## False when another player steers the pip a hold asks of: no prompt, and it acts by itself.
-var prompt_for_me := true
+## Per role: false when another player steers the pip a hold asks of, so there is no prompt and it acts by itself.
+var asked_of := {"carrier": true, "other": true}
 var reduced_motion := false
 ## A soundscape (services/soundscape.gd) for the scene's fixed cues, or null.
 var soundscape: Node
@@ -78,19 +86,42 @@ var compiled_specs: Dictionary = {}
 ## and the holds already answered (forgotten again when a loop goes back past them).
 var _hold: Dictionary = {}
 var _waited := 0.0
+## The role whose prompt was missed (the pip that falls in), "" until one is.
+var _missed := ""
 var _released: Dictionary = {}
 var _jump: Button
+## The dedicated Skip button, bottom right of the safe area (only when `skippable`); the one way to skip.
+var _skip_button: Button
 var _ring: Control
+var _hint: Label
+## The Skip button's size and its gap from the safe area's bottom right corner.
+const SKIP_SIZE := Vector2(210.0, 54.0)
+const SKIP_MARGIN := 16.0
 ## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
 const PROMPT_IN := 0.25
-## The prompt is one big button in the middle of the safe area (a tap moment must be unmissable): its height, its icon (drawn at
-## this size from a texture imported at twice it), its label size, the padding either side of the icon and label (the card is
-## exactly that wide, never wider) and the ring round the icon (it stays clear of the label).
-const PROMPT_HEIGHT := 120.0
-const PROMPT_ICON := 30.0
-const PROMPT_FONT := 40
-const PROMPT_PAD := 40.0
-const PROMPT_RING := 52.0
+## The prompt is one card in the middle of the safe area (a tap moment must be unmissable), drawn after the Shadow hop board in
+## game units: the hopping pip over its ground shadow (the shadow's rim is the timer), "Jump" and its hint under it, both inside
+## the card. The card is as wide as its text asks and never wider than PROMPT_MAX_WIDTH of the safe area; the hint wraps inside it.
+const PROMPT_ICON := 84.0
+const PROMPT_FONT := 34
+const PROMPT_HINT_FONT := 16
+const PROMPT_PAD := Vector4(17.0, 14.0, 29.0, 14.0)
+const PROMPT_GAP := 14.0
+const PROMPT_RADIUS := 12
+const PROMPT_MAX_WIDTH := 0.9
+const PROMPT_FILL := Color("1b4941")
+const PROMPT_FILL_HOVER := Color("24574e")
+const PROMPT_FILL_PRESSED := Color("2c665b")
+const PROMPT_TITLE := preload("res://assets/fonts/fredoka.ttf")
+const PROMPT_BODY := preload("res://assets/fonts/nunito.ttf")
+const PROMPT_TITLE_WEIGHT := 600.0
+const PROMPT_BODY_WEIGHT := 700.0
+## The icon's art is 96 wide; the shadow is an ellipse at this centre and these radii in it (the rim 5 wide), and its fill is this dark.
+const PROMPT_ART := 96.0
+const SHADOW_AT := Vector2(48.0, 80.0)
+const SHADOW_RADII := Vector2(37.0, 9.0)
+const SHADOW_RIM := 5.0
+const SHADOW_FILL := Color(0.0, 0.0, 0.0, 0.22)
 ## A pip that moves without its walk animation (a hopping walk) turns to where it goes above this speed (m/s).
 const AUTO_ACT := 1.6
 ## Rope props by id: their mesh nodes, and the tube they are drawn as.
@@ -111,6 +142,10 @@ var _hidden_items: Array[Node3D] = []
 var _item_fades: Dictionary = {}
 ## An item prop's kit piece by prop id (its radius and middle place it on a pip's carry point).
 var _pieces: Dictionary = {}
+## The bursts of drops, foam and rings where something fell into the water (kit/splash_burst.gd), until each is spent.
+var _bursts: Array = []
+## A floating prop's bob and tilt grow in over this long (seconds), so it starts from rest.
+const FLOAT_EASE := 0.6
 ## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
 const CARRY_SETTLE := 0.2
 ## An item prop's carry scale by prop id: what a pip's overhead carry draws it at (1, or less for anything wider than
@@ -181,6 +216,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	compiled["origin_point"] = at.origin
 	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
+	_ring_floats()
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
 	playing = true
@@ -196,6 +232,10 @@ func duration() -> float:
 func holding() -> bool:
 	return not _hold.is_empty()
 
+## Whether this phone asks for the hold the scene is stopped at: the pip it asks of is steered here.
+func _asked() -> bool:
+	return bool(asked_of.get(str(_hold.get("who", "carrier")), true))
+
 ## Answers the hold that is waiting, as a tap on its pill does (and the pip that
 ## is not asked does by itself). True when one was waiting.
 func answer() -> bool:
@@ -210,7 +250,9 @@ func answer() -> bool:
 const LONGEST_FRAME := 0.1
 
 func _process(delta: float) -> void:
-	if playing: advance(minf(delta, LONGEST_FRAME))
+	if not playing: return
+	_place_skip()
+	advance(minf(delta, LONGEST_FRAME))
 
 ## Moves the scene on by `delta` seconds (the frame's, or a test's).
 func advance(delta: float) -> void:
@@ -223,8 +265,8 @@ func advance(delta: float) -> void:
 	var stop := float(compiled.get("stop", -1.0))
 	var next := {"at": INF}
 	if stop >= 0.0 and before < stop and stop <= reach: next = {"kind": "stop", "at": stop}
-	for loop: Dictionary in compiled.get("loops", []):
-		if loop.at > before and loop.at <= reach and loop.at < float(next.at): next = {"kind": "loop", "at": loop.at, "to": loop.to_at}
+	for at: float in compiled.get("fails", []):
+		if at > before and at <= reach and at < float(next.at): next = {"kind": "fail", "at": at}
 	for hold: Dictionary in compiled.get("holds", []):
 		if not _released.has(hold.id) and hold.at >= before - 0.0001 and hold.at <= reach and hold.at < float(next.at): next = {"kind": "hold", "at": hold.at, "hold": hold}
 	if next.at == INF:
@@ -240,26 +282,27 @@ func advance(delta: float) -> void:
 		"stop":
 			_apply(EndingScene.state(compiled, t), delta, false)
 			_end(true)
-		"loop":
-			t = float(next.to)
-			for hold: Dictionary in compiled.holds:
-				if hold.at >= t - 0.0001: _released.erase(hold.id)
+		"fail":
 			_apply(EndingScene.state(compiled, t), delta, false)
+			_end(false, false)
+			failed.emit(str(slots.get(_missed, slots.carrier)))
 		"hold":
 			_hold = next.hold
 			_waited = 0.0
-			_show_prompt(prompt_for_me)
+			_show_prompt(_asked())
 			_apply(EndingScene.state(compiled, t), delta, false)
 
 ## The clock stands still; the pips keep their own idle. A tap answers, the
-## window running out is a miss: the scene goes to its miss steps.
+## window running out is a miss: the scene goes to its miss steps (which fail).
 func _wait(delta: float) -> void:
 	_waited += delta
-	if not prompt_for_me and _waited >= AUTO_ACT:
+	var mine := _asked()
+	if not mine and _waited >= AUTO_ACT:
 		answer()
 		return
-	if prompt_for_me and _waited >= float(_hold.window):
+	if mine and _waited >= float(_hold.window):
 		var hold := _hold
+		_missed = str(hold.get("who", "carrier"))
 		answer()
 		t = float(hold.miss_at)
 		_fire(t - 0.001, t)
@@ -298,6 +341,9 @@ func _fire(from: float, to: float) -> void:
 		if event.kind == "sound":
 			if is_instance_valid(soundscape) and soundscape.has_method("play_fixed_cue"): soundscape.play_fixed_cue(event.cue, event.variant)
 			continue
+		if event.kind == "splash":
+			_bursts.append(SplashBurst.start(_root, event.point, float(event.size), reduced_motion))
+			continue
 		var actor: Node3D = _world.actors[slots[event.who]]
 		match str(event.kind):
 			"hop": actor.play_hop(float(event.time))
@@ -314,7 +360,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		actor.global_position = _world.to_global(target)
 		actor.visible = not bool(shown.hidden)
 		_fade_actor(role, actor, float(shown.alpha))
-		actor.hop_lift = _stone_hops.lift(Vector2(target.x, target.z)) if _stone_hops.active() else 0.0
+		_stone_hops.apply(actor, Vector2(target.x, target.z))
 		if shown.facing != null: actor.facing_target = float(shown.facing)
 		var face: StringName = shown.face
 		if _faces.get(role, &"") != face:
@@ -332,6 +378,8 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		for piece: RefCounted in _pulled.values():
 			if piece.call("moving"): piece.call("advance", delta)
 	if _world.has_method("update_spirit_attention"): _world.update_spirit_attention()
+	if not _bursts.is_empty():
+		_bursts = _bursts.filter(func(burst: RefCounted) -> bool: return burst.advance(delta))
 	var camera: Camera3D = _world.get("camera")
 	if is_instance_valid(camera):
 		var center: Vector3 = now.camera.center
@@ -371,6 +419,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.visible = prop.shown and (float(prop.alpha) > 0.0 or kind in ["ring", "rope"])
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		if spec.has("floats"): _float(node, spec, float(prop.afloat_age))
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
 		if carried.has(id):
 			var hold: Dictionary = carried[id]
@@ -430,6 +479,8 @@ func _build_props(specs: Dictionary) -> void:
 	_world.add_child(_root)
 	for id: String in specs:
 		var spec: Dictionary = specs[id]
+		# The level's own set (kit/ending_set.gd): it stands there before the scene and after it, so none is built here.
+		if bool(spec.get("standing", false)): continue
 		if str(spec.shape) == "item":
 			_build_item(id, spec)
 			continue
@@ -486,6 +537,25 @@ func _build_props(specs: Dictionary) -> void:
 		node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 		node.set_meta("yaw", node.rotation.y)
 		_props[id] = node
+
+## What floats rings the water as a boat does, from where it first is (`waters.ripple_from`, the shared look).
+func _ring_floats() -> void:
+	var waters: Variant = _world.get("waters")
+	if waters == null: return
+	for id: String in _props:
+		if compiled_specs.get(id, {}).has("floats"): waters.ripple_from(_props[id])
+
+## A floating prop (EndingScene "floats") sits on the water as its kind does: while afloat it bobs by its kind's heave (or the prop's
+## own "bob") and tilts by its "tilt" degrees, from rest over FLOAT_EASE. Reduce motion holds it level.
+func _float(node: Node3D, spec: Dictionary, age: float) -> void:
+	var spec_kind := Floats.kind(str(spec.floats))
+	var grown := smoothstep(0.0, 1.0, clampf(age / FLOAT_EASE, 0.0, 1.0)) if age >= 0.0 and not reduced_motion else 0.0
+	var rate := float(spec_kind.rate) if float(spec_kind.rate) > 0.0 else 2.0
+	var heave := sin(age * rate) * float(spec.get("bob", spec_kind.bob)) * grown
+	var tilt := deg_to_rad(float(spec.get("tilt", 0.0))) * grown
+	node.position.y += heave
+	node.rotation.x = sin(age * rate * 0.8 + 1.3) * tilt
+	node.rotation.z = sin(age * rate * 0.6) * tilt
 
 ## The real carried item's look (kit/pieces/carried_item.gd) as prop `id`.
 func _build_item(id: String, spec: Dictionary) -> void:
@@ -655,7 +725,6 @@ func _build_layer(overlay: Control) -> void:
 	_layer.name = "EndingScene"
 	_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_layer.gui_input.connect(_tapped)
 	overlay.add_child(_layer)
 	overlay.visible = true
 	# Under the caption: the colour wash, then the bars over it.
@@ -693,70 +762,138 @@ func _build_layer(overlay: Control) -> void:
 	_caption.visible = false
 	_layer.add_child(_caption)
 	_build_prompt(_layer)
+	if skippable:
+		_skip_button = Actions.create("skip_wait", skip)
+		_skip_button.name = "Skip"
+		_skip_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		_skip_button.mouse_filter = Control.MOUSE_FILTER_STOP
+		_skip_button.tooltip_text = "Skip the ending."
+		_layer.add_child(_skip_button)
+		_place_skip()
 
-## The Jump button: the shared "jump" action (action_buttons.gd, chapter_controls.gd's look) grown into one big button in the
-## middle of the safe area, breathing as the fast-forward badge does, its ring draining over the hold's window.
+## The Jump card: the shared "jump" action (action_buttons.gd) grown into one big card in the middle of the safe area, breathing as
+## the fast-forward badge does. The button is the tap target; the icon, the shadow rim and the two lines of text sit inside it.
 func _build_prompt(overlay_layer: Control) -> void:
 	_jump = Actions.create("jump", answer)
 	_jump.name = "Jump"
 	_jump.visible = false
 	_jump.mouse_filter = Control.MOUSE_FILTER_STOP
-	# The jump arrow faces the other way on this card: a mirrored copy of the shared icon, so the chapter controls keep theirs.
-	var arrow := _jump.icon.get_image() if _jump.icon != null else null
-	if arrow != null and not arrow.is_empty():
-		arrow.flip_x()
-		_jump.icon = ImageTexture.create_from_image(arrow)
-	_jump.add_theme_font_size_override("font_size", PROMPT_FONT)
-	_jump.add_theme_constant_override("icon_max_width", int(PROMPT_ICON))
-	_jump.custom_minimum_size = Vector2(0.0, PROMPT_HEIGHT)
-	# Not in a Container, so nothing centres the label for it: the icon and label sit left, PROMPT_PAD in from each side.
-	_jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_jump.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		if not _jump.has_theme_stylebox_override(state): continue
-		var style := _jump.get_theme_stylebox(state)
-		style.content_margin_left = PROMPT_PAD
-		style.content_margin_right = PROMPT_PAD
-	overlay_layer.add_child(_jump)
+	_jump.text = ""
+	_jump.icon = null
+	var states := {"normal": PROMPT_FILL, "hover": PROMPT_FILL_HOVER, "pressed": PROMPT_FILL_PRESSED, "hover_pressed": PROMPT_FILL_PRESSED, "disabled": PROMPT_FILL}
+	for state: String in states:
+		var style := ControlTheme.rounded(states[state], PROMPT_RADIUS, UiTokens.SECONDARY_BORDER)
+		style.set_border_width_all(2)
+		style.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+		style.shadow_size = 6
+		style.shadow_offset = Vector2(0.0, 3.0)
+		_jump.add_theme_stylebox_override(state, style)
+	_jump.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_ring = Control.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ring.size = Vector2.ONE * PROMPT_RING
+	_ring.size = Vector2.ONE * PROMPT_ICON
 	_ring.draw.connect(_paint_ring)
 	_jump.add_child(_ring)
+	var title := Label.new()
+	title.name = "Title"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.text = Actions.DEFINITIONS.jump.label
+	title.add_theme_font_override("font", _weighted(PROMPT_TITLE, PROMPT_TITLE_WEIGHT))
+	title.add_theme_font_size_override("font_size", PROMPT_FONT)
+	title.add_theme_color_override("font_color", ControlTheme.CREAM)
+	_jump.add_child(title)
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.clip_text = true  # its size is set by hand from the measured lines, so the wrap never asks for more
+	_hint.add_theme_font_override("font", _weighted(PROMPT_BODY, PROMPT_BODY_WEIGHT))
+	_hint.add_theme_font_size_override("font_size", PROMPT_HINT_FONT)
+	_hint.add_theme_color_override("font_color", UiTokens.HINT)
+	_jump.add_child(_hint)
+	overlay_layer.add_child(_jump)
+
+## The game's variable fonts at the board's weights (the file's default weight is the light one).
+func _weighted(base: Font, weight: float) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = base
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	return font
 
 func _show_prompt(shown: bool) -> void:
 	if is_instance_valid(_jump): _jump.visible = shown
 	if shown: _draw_prompt()
 
-## Centres the button on the safe area (by position from the top left, never by anchors, which a later layout would undo),
-## pops it in, breathes it, and drains its ring.
+## Centres the card on the safe area (by position from the top left, never by anchors, which a later layout would undo), sizes it
+## to its text (the hint wraps to the room left, so it never spills), pops it in, breathes it, and drains the shadow's rim.
 func _draw_prompt() -> void:
 	if not is_instance_valid(_jump) or _hold.is_empty(): return
 	var view := _world.get_viewport()
 	var safe := SafeArea.rect(view)
-	var font := _jump.get_theme_font("font")
-	var label := font.get_string_size(_jump.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_FONT).x
-	var width := minf(PROMPT_PAD * 2.0 + PROMPT_ICON + float(Actions.ICON_GAP) + label, safe.size.x)
-	_jump.size = Vector2(width, PROMPT_HEIGHT)
+	var title: Label = _jump.get_node("Title")
+	var title_size := title.get_minimum_size()
+	var hint_font := _hint.get_theme_font("font")
+	_hint.text = _jump.tooltip_text
+	var hint_line := hint_font.get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, PROMPT_HINT_FONT).x
+	var chrome := PROMPT_PAD.x + PROMPT_PAD.z + PROMPT_ICON + PROMPT_GAP
+	var room := maxf(safe.size.x * PROMPT_MAX_WIDTH - chrome, title_size.x)
+	var text_width := ceilf(clampf(maxf(hint_line, title_size.x), title_size.x, room))
+	var hint_height := hint_font.get_multiline_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, PROMPT_HINT_FONT).y
+	_hint.size = Vector2(text_width, hint_height)
+	var column := title_size.y + hint_height
+	var height := maxf(PROMPT_ICON, column) + PROMPT_PAD.y + PROMPT_PAD.w
+	_jump.size = Vector2(chrome + text_width, height)
 	_jump.pivot_offset = _jump.size * 0.5
 	_jump.position = safe.get_center() - view.get_visible_rect().position - _jump.size * 0.5
+	# The icon sits centred on the left, the two lines centred beside it.
+	_ring.position = Vector2(PROMPT_PAD.x, (height - PROMPT_ICON) * 0.5)
+	var text_left := PROMPT_PAD.x + PROMPT_ICON + PROMPT_GAP
+	title.position = Vector2(text_left, (height - column) * 0.5)
+	_hint.position = Vector2(text_left, (height - column) * 0.5 + title_size.y)
 	var pop := Motion.ease("back", clampf(_waited / PROMPT_IN, 0.0, 1.0))
 	var breath := 1.0 if reduced_motion else 1.0 + (FastForwardBadge.PULSE_SCALE - 1.0) * 0.5 * (1.0 - cos(TAU * _waited / FastForwardBadge.PULSE))
 	_jump.scale = Vector2.ONE * lerpf(0.4, 1.0, pop) * breath
-	# The ring is centred on the icon: PROMPT_PAD in from the left, at mid height.
-	_ring.position = Vector2(PROMPT_PAD + PROMPT_ICON * 0.5, PROMPT_HEIGHT * 0.5) - _ring.size * 0.5
 	_ring.queue_redraw()
 
+## The icon and its timer: the hopping pip, over a flat ground shadow whose rim drains from the left, clockwise, as the window
+## runs out. Everything is drawn in the icon's own 96 wide art space, so the shadow lines up with the pip however big the icon is.
 func _paint_ring() -> void:
 	var window := float(_hold.get("window", 1.0)) if not _hold.is_empty() else 1.0
 	var left := clampf(1.0 - _waited / window, 0.0, 1.0)
-	var middle := _ring.size * 0.5
-	var radius := PROMPT_RING * 0.5 - 6.0
-	_ring.draw_arc(middle, radius, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 5.0, true)
-	if left > 0.0: _ring.draw_arc(middle, radius, -PI * 0.5, -PI * 0.5 + TAU * left, 48, ControlTheme.CREAM, 6.0, true)
+	var art := _ring.size.x / PROMPT_ART
+	var rim: PackedVector2Array = []
+	for step in 97:
+		var angle := PI + TAU * float(step) / 96.0
+		rim.append((SHADOW_AT + Vector2(cos(angle), sin(angle)) * SHADOW_RADII) * art)
+	_ring.draw_colored_polygon(rim.slice(0, 96), SHADOW_FILL)
+	_ring.draw_polyline(rim, Color(ControlTheme.CREAM, 0.24), SHADOW_RIM * art, true)
+	_ring.draw_texture_rect(Actions.ICONS.jump, Rect2(Vector2.ZERO, _ring.size), false)
+	if left <= 0.0: return
+	var shown := _along(rim, left)
+	if shown.size() > 1: _ring.draw_polyline(shown, ControlTheme.CREAM, SHADOW_RIM * art, true)
 
-func _tapped(event: InputEvent) -> void:
-	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: skip()
+## The first `fraction` of a path by its length (so the rim drains evenly, not faster at the ends of the squashed ellipse).
+func _along(path: PackedVector2Array, fraction: float) -> PackedVector2Array:
+	var want := 0.0
+	for i in range(1, path.size()): want += path[i].distance_to(path[i - 1])
+	want *= fraction
+	var out: PackedVector2Array = [path[0]]
+	for i in range(1, path.size()):
+		var seg := path[i].distance_to(path[i - 1])
+		if seg >= want:
+			out.append(path[i - 1].lerp(path[i], want / maxf(seg, 0.0001)))
+			break
+		out.append(path[i])
+		want -= seg
+	return out
+
+## Puts the Skip button in the safe area's bottom right (by position from the top left, so a later layout never undoes it).
+func _place_skip() -> void:
+	if not is_instance_valid(_skip_button) or not is_instance_valid(_world): return
+	var view := _world.get_viewport()
+	var safe := SafeArea.rect(view)
+	_skip_button.size = SKIP_SIZE
+	_skip_button.position = safe.end - view.get_visible_rect().position - SKIP_SIZE - Vector2.ONE * SKIP_MARGIN
 
 func _end(watched: bool, tell: bool = true) -> void:
 	playing = false
@@ -766,6 +903,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 		actor.visible = true
 		actor.end_ride()
 		actor.hop_lift = 0.0
+		actor.hop_crouch = 0.0
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
 	for fade: RefCounted in _actor_fades.values(): fade.restore()
@@ -800,6 +938,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()
+	_bursts.clear()
 	_pieces.clear()
 	_carry_factors.clear()
 	_ropes.clear()

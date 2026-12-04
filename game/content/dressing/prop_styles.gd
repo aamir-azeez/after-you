@@ -121,17 +121,23 @@ const SLOTS := {
 	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}},
 	"pad": {"board": {}, "crank_board": {}, "crank": {}, "pan": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
-	"lift": {"plain": {}, "rope_tower": {}},
+	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a
 	# lit lantern and a spillway made a waterfall.
-	"deck": {"plank": {}, "rope": {}, "stones": {}, "falls_path": {}},
+	"deck": {"plank": {}, "rope": {}, "stones": {}, "falls_path": {}, "ladder": {}},
 	# Not a look: which sound set a crossing's taut and slack cues come from
 	# (services/sound_cues.gd BRIDGE_CUES). A level with water under it
 	# sounds "water" unless a pin says otherwise.
 	"bridge_sound": {"rope": {}, "water": {}},
 	"raft": {"logs": {}},
-	"ladder": {"rope": {}, "wheel": {}},
+	"ladder": {"rope": {}},
+	# What a crossing that needs both hands looks like (carried_items.gd
+	# hands_routes, minus the stepping stones): the shared ladder everywhere
+	# ("ladder": a laid ladder over a gap, the standing one up a climb, a pull-up
+	# ladder that rolls away), or a rope-walk, the world's own hung walk with
+	# posts and hand ropes (the Wishing Well's).
+	"leap": {"ladder": {}, "rope_walk": {}},
 	"fog": {"mist": {}, "none": {}},
 	"spillway": {"trickle": {}, "falls": {}},
 	# Rules 20's carried items and floats (kit/pieces/carried_item.gd) and the
@@ -157,14 +163,14 @@ const SLOTS := {
 
 ## Slots that pick a kit piece's look rather than a prop to stand: the resolved
 ## dressing carries the pick as a field of the same name ("tag": "stone_tile").
-const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "link"]
+const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "leap", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "link"]
 
 ## The pick for a slot that neither the theme nor the level names.
 const DEFAULT_PICKS := {
 	"lamp": "lantern", "tree": "orchard", "shrub": "flowering", "trim": "flowers", "scatter": "tufts",
 	"bank": "meadow", "fence": "hedge", "railing": "picket", "bench": "bench", "path": "stones",
 	"clutter": "crates", "landmark": "cottage", "wall_hanging": "shelf", "tag": "painted_tile", "barrier": "rope",
-	"lever": "plain", "selector": "plain", "pad": "board", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "link": "pipe",
+	"lever": "plain", "selector": "plain", "pad": "board", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "link": "pipe",
 }
 
 ## Kinds drawn along "from" to "to" by themselves; any other kind given a line

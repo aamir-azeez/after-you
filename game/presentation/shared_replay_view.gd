@@ -201,6 +201,7 @@ func _prepare_replay() -> void:
 	soundscape.quiet_while = func() -> bool: return mode == "paused"
 	add_child(soundscape)
 	world.footstep.connect(func(spirit: String): if running: soundscape.play_footstep(spirit))
+	world.hopped.connect(func(spirit: String, kind: String): if running: soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func(): if running: soundscape.play_reunion())
 	soundscape.listen_to(world)
 	memory_wait.world = world

@@ -314,8 +314,14 @@ static func request_staged_build(scene: String) -> void:
 	_staged_request = scene
 
 ## Main hands the next solo lobby its unlock state (letter_unlocks), as it hands the staged build.
+## The state is read now and kept as a value: Main frees itself when the chapter
+## opens, and a Callable on it would turn invalid before the page is drawn.
 static func request_letter_unlocks(source: Callable) -> void:
-	_letter_unlocks = source
+	if not source.is_valid():
+		_letter_unlocks = Callable()
+		return
+	var state: Dictionary = source.call()
+	_letter_unlocks = func() -> Dictionary: return state
 
 ## True while the world is still being built (the chapter card waits for it).
 func building() -> bool:
@@ -384,6 +390,8 @@ func _ready() -> void:
 	GraphicsPolicy.apply(world, settings)
 	world.footstep.connect(func(spirit: String):
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_footstep(spirit))
+	world.hopped.connect(func(spirit: String, kind: String):
+		if running and mode in ["play", "replay", "watch"]: soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func():
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_reunion())
 	# A big change buzzes only in the player's own turn (theirs or their memory's).
@@ -2887,8 +2895,10 @@ func _show_review() -> void:
 ## A turn ending's card (turn_endings.gd) in place of the usual review: its
 ## line is the title in a teal band beside its badge, then its rows of buttons.
 ## Nothing on it saves the turn. It slides up into place, at once under
-## Reduce motion.
-func _show_ending_card(ending: Dictionary) -> void:
+## Reduce motion. `actions` (button id: callback) replace the turn's own Try again and
+## Preview, for a card with no turn behind it (an ending scene's fall, show_ending_fall).
+func _show_ending_card(ending: Dictionary, actions: Dictionary = {}) -> void:
+	var of_turn := actions.is_empty()
 	var card := _card("", "")
 	for line: Node in card.get_children():
 		if line is Label and (line as Label).text.is_empty(): (line as Label).visible = false
@@ -2915,9 +2925,9 @@ func _show_ending_card(ending: Dictionary) -> void:
 	row.add_child(title)
 	card.add_child(band)
 	card.move_child(band, 0)
-	EndReactionScreen.attach_ending(_end_reaction_context(), card, review, not sim.has_method("keeps_draft") or sim.keeps_draft())
+	if of_turn: EndReactionScreen.attach_ending(_end_reaction_context(), card, review, not sim.has_method("keeps_draft") or sim.keeps_draft())
 	_card_home()
-	var actions := {"try_again": _retry_review, "preview": _preview_turn}
+	if of_turn: actions = {"try_again": _retry_review, "preview": _preview_turn}
 	for ids: Array in ending.rows:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
@@ -2937,6 +2947,11 @@ func _show_ending_card(ending: Dictionary) -> void:
 		var tween := create_tween().set_parallel(true)
 		tween.tween_property(holder, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tween.tween_property(holder, "modulate:a", 1.0, 0.2)
+
+## A missed jump in an ending scene (presentation/ending_flow.gd): the fell-in-the-water card (turn_endings.gd) over the world;
+## Try again calls `again`, which plays the ending over from its start. Nothing of it is saved or sent.
+func show_ending_fall(slot: String, again: Callable) -> void:
+	_show_ending_card(TurnEndings.ending_fell(slot), {"try_again": func(_from: String = "") -> void: again.call()})
 
 ## From the review card, or (`paused_over`) from the pause card over its Preview.
 func _retry_review(paused_over: String = "") -> void:
@@ -3679,7 +3694,8 @@ func _show_paused(previous: String) -> void:
 	else:
 		card.add_child(_action_button("continue", _show_ready))
 	_add_safety_flag()
-	if previous == "play": _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
+	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
+	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	_card_home()
 
 ## Watching this turn back from its review card (Preview), as against a saved
