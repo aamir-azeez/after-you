@@ -30,6 +30,8 @@ const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
+const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 const STYLES := ["rope", "stones", "falls_path", "ladder"]
 const ROPE := Color("c9b48a")
 const SLAT := Color("a98a64")
@@ -38,16 +40,13 @@ const RAIL_HEIGHT := 0.5
 const MODEL := "res://assets/models/rope_bridge_deck.glb"
 ## Their slot colours, the "rope" deck look: a theme restyles the bridge through these.
 const ROPE_LOOK := {"wood": SLAT, "wood_dark": Color("5f4a38"), "rope": ROPE, "rope_dark": Color("8a7350")}
-## The gap between two planks (m), every Nth plank a strand ties the hand rope to the foot rope,
-## and the heights (m) of the middle rope and the foot rope.
+## The gap between two planks (m), about how far apart (m) an upright ties the hand rope to the foot rope,
+## and the foot rope's height (m) over the walk.
 const PLANK_GAP := 0.03
-const STRAND_EVERY := 3
-const STRAND_Y := 0.24
+const STRAND_SPACE := 0.7
 const FOOT_Y := -0.022
-## The middle and foot ropes' thickness against the hand rope's.
-const THIN_ROPE := 0.53
-## Where a rope runs, as a share of the planks' width out from the middle: the plank model's lashings sit there.
-const ROPE_SHARE := 0.53
+## Where a rope runs, as a share of the planks' width out from the middle: the foot rope runs along the planks' ends and the posts stand there.
+const ROPE_SHARE := 0.52
 ## The slats span this share of the crossing's width.
 const SLAT_SHARE := 0.86
 const FLAG := Color("8a8f8a")
@@ -86,15 +85,20 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				var scale := Vector3((pitch - PLANK_GAP) * (1.0 - 0.1 * luck.x) / 0.1, thick, span * SLAT_SHARE)
 				var turn := Basis(Vector3.UP, (luck.x - 0.5) * 0.02 + (0.0 if across_x else PI * 0.5))
 				plank.transform = Transform3D(turn * Basis.from_scale(scale), _on(across_x, along, -0.014 - 0.006 * luck.y - 0.0175 * thick, 0.0))
-				if index % STRAND_EVERY == 1:
-					for side: int in [-1, 1]:
-						var strand := Models.moving(MODEL, "bridge_strand", ROPE_LOOK, deck, false)
-						strand.position = _on(across_x, along, STRAND_Y, float(side) * reach)
-			# The posts stand for good (rope_ends()).
-			for side: int in [-1, 1]:
-				_rope(length, 1.0, _on(across_x, middle, RAIL_HEIGHT, float(side) * reach), across_x, deck)
-				_rope(length, THIN_ROPE, _on(across_x, middle, STRAND_Y, float(side) * reach), across_x, deck)
-				_rope(length, THIN_ROPE, _on(across_x, middle, FOOT_Y, float(side) * reach), across_x, deck)
+			# The ropes: one smooth hand rope and foot rope a side and an upright now and then, one mesh
+			# (rope_rig.gd) the deck bends and unrolls with the planks (taut_bridge.gd).
+			var strands := PackedFloat32Array()
+			var uprights := maxi(roundi(run / STRAND_SPACE), 1)
+			for index in range(uprights): strands.append(middle + (-0.5 + (float(index) + 0.5) / float(uprights)) * run)
+			var rig := {"across_x": across_x, "low": low, "high": high, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
+					"colors": {"hand": ROPE_LOOK.rope, "foot": ROPE_LOOK.rope.darkened(0.08), "strand": ROPE_LOOK.rope.darkened(0.12)}}
+			var lines := MeshInstance3D.new()
+			lines.name = "RopeRig"
+			lines.mesh = RopeRig.build(rig, RopeRig.laid(across_x), ArrayMesh.new())
+			lines.material_override = Primitives.palette_material(Primitives.shared_material(Color.WHITE))
+			lines.set_meta("rope_rig", rig)
+			lines.set_meta("rope_rest", lines.mesh)
+			deck.add_child(lines)
 		"ladder":
 			# The ladder lies in the deck's own frame (its centre at the deck's middle, along x
 			# when `across_x`), its rails just under the walk, as long as the open gap and as wide as the crossing.
@@ -154,14 +158,6 @@ static func rail_side(span: float) -> float:
 static func _luck(seed: int, index: int) -> Vector3:
 	var mixed := (seed * 73856093) ^ (index * 19349663)
 	return Vector3(float(posmod(mixed * 2654435761, 1000)) / 1000.0, float(posmod((mixed + 17) * 40503, 1000)) / 1000.0, float(posmod((mixed + 91) * 69069, 1000)) / 1000.0)
-
-## A rope `length` m along the crossing at `at`, `thin` as thick as the hand rope: a Blender line scaled to fit.
-## The deck bends it whole (taut_bridge.gd), so it stays a plain line.
-static func _rope(length: float, thin: float, at: Vector3, across_x: bool, deck: Node3D) -> void:
-	var rope := Models.moving(MODEL, "bridge_rope", ROPE_LOOK, deck, false)
-	var turn := Basis.IDENTITY if across_x else Basis(Vector3.UP, PI * 0.5)
-	rope.transform = Transform3D(turn * Basis.from_scale(Vector3(length, thin, thin)), at)
-	rope.set_meta("round_line", true)
 
 static func _on(across_x: bool, along: float, y: float, side: float) -> Vector3:
 	return Vector3(along, y, side) if across_x else Vector3(side, y, along)

@@ -26,7 +26,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## when the crossing is walkable; an immediate call (a seek, a retry) or
 ## reduce motion snaps, so live play, the memory and a replay show the same.
 ## How long the ropes take to pull the deck taut, or to let it sag (s).
-const SECONDS := 0.9
+const SECONDS := 1.0
 ## How deep the slack deck's middle hangs under its ends: this share of the
 ## gap, at most SAG_MOST (m). The curve is level at both ends (a parabola eased level over the end FLAT of the gap, smooth to its bend), so
 ## the deck leaves each bank flush with its walking surface and only sags between the banks.
@@ -78,6 +78,14 @@ const BEND_TRIM := 0.03
 const BEND_THIN := 0.7
 ## A round rope (meta "round_line", kit/pieces/deck.gd) is never thinned: no flat face of it lies on a frame.
 
+## A rope bridge unrolls: the pull runs along the gap from its low end, the planks behind it level and taut, the
+## ones ahead still hanging slack; the pull's edge is UNROLL_BAND of the gap wide. The hand rope hangs
+## from its posts and droops to within (1 - ROPE_DROOP) of its height over the deck while it is slack, and stands
+## up to its height as the pull reaches it (kit/pieces/rope_rig.gd draws the ropes).
+const UNROLL_BAND := 0.4
+const ROPE_DROOP := 0.78
+const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
+
 ## The deck this pulls (its node never moves; its parts do).
 var deck: Node3D
 var _across_x := true
@@ -97,6 +105,8 @@ var _parts: Array = []
 ## {node, multi (one MultiMeshInstance3D drawing every length), lengths: [{rest (deck space), pivot, squeeze, now (where it
 ## stands, kept here because a multimesh may not give its transforms back)}]}.
 var _long: Array = []
+## The deck's rope rigs (kit/pieces/rope_rig.gd), each {node, rig (its lines), rest (its mesh laid taut), mesh (the one drawn while it moves)}.
+var _rigs: Array = []
 ## Holds the bent lengths, under the deck (the piece's root).
 var _bends: Node3D
 ## The deck's child count when its parts were found: a part laid on it later
@@ -208,18 +218,30 @@ func sag() -> float:
 	var bounce := Motion.arrival(_arrival_age, _arrival_size) if _arriving() else 0.0
 	return slack() * (1.0 - Motion.ease("inout", _taut)) - bounce
 
-## How far (m) the deck hangs at `along` (deck-local m along the crossing)
-## under a middle sag of `depth`, and its slope there (rise per metre). Zero,
-## and level, at both ends and past them (the deck's parts laid on a bank).
-func drop_at(along: float, depth: float) -> Vector2:
+## How far (m) the deck hangs at `along` (deck-local m along the crossing) now, and its slope there (rise per
+## metre). Zero, and level, at both ends and past them (the deck's parts laid on a bank): the whole slack
+## curve while shut, none of it behind the pull as it unrolls, bowed up past level in the bounce.
+func drop_at(along: float) -> Vector2:
 	var length := _high - _low
 	var share := clampf((along - _low) / length, 0.0, 1.0)
 	if share <= 0.0 or share >= 1.0: return Vector2.ZERO
+	var bounce := Motion.arrival(_arrival_age, _arrival_size) if _arriving() else 0.0
 	# The slope from the curve itself (a centred difference), so the tilt always matches the drop.
 	var step := 0.002
-	var ahead := _bowl(minf(share + step, 1.0))
-	var behind := _bowl(maxf(share - step, 0.0))
-	return Vector2(depth * _bowl(share), -depth * (ahead - behind) / (2.0 * step * length))
+	var ahead := _hanging(minf(share + step, 1.0), bounce)
+	var behind := _hanging(maxf(share - step, 0.0), bounce)
+	return Vector2(_hanging(share, bounce), -(ahead - behind) / (2.0 * step * length))
+
+## How far (m) the deck hangs at `share` (0..1 along the gap) with `bounce` m of overshoot.
+func _hanging(share: float, bounce: float) -> float:
+	return _bowl(share) * (slack() * _slackness(share) - bounce)
+
+## How slack the deck is at `share` of the gap (1 shut, 0 behind the pull, in between at its edge): the pull's
+## front runs at an even pace from the low end to past the high end as the ropes wind in.
+func _slackness(share: float) -> float:
+	var front := _taut * (1.0 + UNROLL_BAND)
+	var behind := clampf((front - share) / UNROLL_BAND, 0.0, 1.0)
+	return 1.0 - behind * behind * (3.0 - 2.0 * behind)
 
 ## The sag's shape at `share` (0..1 along the gap): a parabola, 1 at the middle, eased level at both
 ## ends by a window that is smooth to its second derivative (a quintic over the FLAT share of the
@@ -248,6 +270,10 @@ func _apply() -> void:
 	for part: Dictionary in _parts:
 		var node: Node3D = part.node
 		node.transform = part.rest if laid else (part.to_deck as Transform3D).affine_inverse() * (_swung(part.pivot, depth) if _raised else _hung(part.pivot, depth, false, float(part.squeeze), float(part.lift))) * (part.to_deck as Transform3D) * (part.rest as Transform3D)
+	for rig: Dictionary in _rigs:
+		var lines: MeshInstance3D = rig.node
+		lines.visible = true
+		lines.mesh = rig.rest if laid else RopeRig.build(rig.rig, _rig_place.bind(depth), rig.mesh)
 	if not laid:
 		for long: Dictionary in _long:
 			var multi := (long.multi as MultiMeshInstance3D).multimesh
@@ -256,6 +282,21 @@ func _apply() -> void:
 				length.now = (_swung(length.pivot, depth) if _raised else _hung(length.pivot, depth, true, float(length.squeeze))) * (length.rest as Transform3D)
 				multi.set_instance_transform(index, length.now)
 	if not moving(): _bake()
+
+## Where a rope's point lies (deck space) with the deck `depth` hung or turned up: `up` m over the walk at `along`
+## and `side` across; a hand rope (`droop` 1) hangs low over the deck while slack, the others stay as laid.
+func _rig_place(along: float, up: float, side: float, droop: float, depth: float) -> Vector3:
+	var laid_at := Vector3(along, up, side) if _across_x else Vector3(side, up, along)
+	if _raised: return _swung(laid_at, depth) * laid_at
+	var share := clampf((along - _low) / (_high - _low), 0.0, 1.0)
+	var bounce := Motion.arrival(_arrival_age, _arrival_size) if _arriving() else 0.0
+	var hang := _hanging(share, bounce)
+	var window := clampf(minf(share, 1.0 - share) / FLAT, 0.0, 1.0)
+	window = window * window * (3.0 - 2.0 * window)
+	var height := up * (1.0 - ROPE_DROOP * droop * window * _slackness(share)) if up > 0.0 else up
+	var settle := clampf(hang / (SLACK_DROP * 4.0), 0.0, 1.0)
+	laid_at.y = height - SLACK_DROP * settle - hang
+	return laid_at
 
 func _is_baked() -> bool:
 	return not _hidden.is_empty()
@@ -268,6 +309,7 @@ func _bake() -> void:
 	for part: Dictionary in _parts: sources.append([part.node, _run_of(float(part.pivot.x if _across_x else part.pivot.z))])
 	for long: Dictionary in _long:
 		sources.append([long.node, -1])
+	for rig: Dictionary in _rigs: sources.append([rig.node, -1])
 	for found: Array in sources:
 		var mesh := found[0] as MeshInstance3D
 		if mesh == null or not is_instance_valid(mesh) or not mesh.visible or mesh.mesh == null: continue
@@ -374,7 +416,7 @@ func _place_foam() -> void:
 			var far := 0.5
 			for step in range(14):
 				var middle := (near + far) * 0.5
-				if (drop_at(_low + length * middle, depth) as Vector2).x >= target: far = middle
+				if (drop_at(_low + length * middle) as Vector2).x >= target: far = middle
 				else: near = middle
 			var width: float = float(contact.hi) - float(contact.lo)
 			var centre := (float(contact.lo) + float(contact.hi)) * 0.5
@@ -451,7 +493,7 @@ func unbake() -> void:
 ## (`stretch`), drawn out so the lengths still meet along the slope.
 func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, lift: float = 0.0) -> Transform3D:
 	var along := pivot.x if _across_x else pivot.z
-	var hang := drop_at(along, depth)
+	var hang := drop_at(along)
 	# A bent length (a rail, an edge strip) that would hang under HUNG_MIN, in the first few centimetres at a bank, stays
 	# exactly as laid: hung a few millimetres or tilted a hair, it would share a plane with the spirit shadow laid on
 	# the deck and with a board's end.
@@ -492,6 +534,8 @@ func _find_parts() -> void:
 		if is_instance_valid(part.node): (part.node as Node3D).transform = part.rest
 	for long: Dictionary in _long:
 		if is_instance_valid(long.node): (long.node as Node3D).visible = true
+	for rig: Dictionary in _rigs:
+		if is_instance_valid(rig.node): (rig.node as MeshInstance3D).mesh = rig.rest
 	unbake()
 	for length: Node in _bends.get_children():
 		if length != _foam: length.free()
@@ -499,6 +543,7 @@ func _find_parts() -> void:
 	for part: Dictionary in _parts: known[part.node] = part.rest
 	_parts.clear()
 	_long.clear()
+	_rigs.clear()
 	_contacts.clear()
 	_shown = NAN
 	# The planks' band across the crossing (its lowest and highest edge, and its top), and the ropes over it.
@@ -506,6 +551,14 @@ func _find_parts() -> void:
 	for found: Node in deck.find_children("*", "GeometryInstance3D", true, false):
 		var mesh := found as GeometryInstance3D
 		if _bends.is_ancestor_of(mesh): continue
+		if mesh.has_meta("rope_rig") and mesh is MeshInstance3D:
+			var rig: Dictionary = mesh.get_meta("rope_rig")
+			_rigs.append({"node": mesh, "rig": rig, "rest": mesh.get_meta("rope_rest"), "mesh": ArrayMesh.new()})
+			# Each hand rope can cut the water where it hangs into it, as low as it droops.
+			for side: int in [-1, 1]:
+				var at := float(side) * float(rig.reach)
+				_contacts.append({"lo": at - RopeRig.HAND, "hi": at + RopeRig.HAND, "h": float(rig.rail) * (1.0 - ROPE_DROOP * 0.7)})
+			continue
 		var rest: Transform3D = known.get(mesh, mesh.transform)
 		var to_deck := _to_deck(mesh.get_parent())
 		var box: AABB = (to_deck * rest) * mesh.get_aabb()
