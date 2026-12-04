@@ -254,7 +254,6 @@ func _build_bridge(definition: Dictionary) -> void:
 	# A deck that lands in a notch of its bank's top (WalkReach landings) has its end board let into it.
 	for end in range(2):
 		if _landed.has("%s:%d" % [definition.id, end]): _land_end(_deck, across_x, low if end == 0 else high, end == 0)
-	stone_hops.add_row(_deck, across_x, low, high)
 	var memories := Node3D.new()
 	memories.name = "KeptMarks"
 	_deck.add_child(memories)
@@ -384,6 +383,8 @@ func _open_span(definition: Dictionary, across_x: bool) -> Array:
 	var axis := 0 if across_x else 1
 	var centre := (float(rect[axis]) + float(rect[axis + 2])) * 0.5
 	var span := open_span(definition)
+	# Stepping stones stand in open water from end to end: a floor never reaches over them (kit/walk_reach.gd).
+	if str(definition.id) in _plan_stones() or definition.has(HopRow.KIND): return [(float(authored[axis]) - centre) / 100.0, (float(authored[axis + 2]) - centre) / 100.0]
 	var low := float(span[0])
 	var high := float(span[1])
 	for island: Dictionary in current_level.get("islands", []):
@@ -707,6 +708,12 @@ func _present_props(state: Dictionary, immediate: bool=false) -> void:
 				fitted = true
 		_glow(_socket_nodes[id], LIGHT_COLOR, 1.0 if fitted else 0.0)
 
+## The piece type of the hop row `surface_id` is (its "hop"), or stone.
+func _hop_kind(surface_id: String) -> String:
+	for bridge: Dictionary in current_level.get("bridges", []):
+		if str(bridge.id) == surface_id: return str(bridge.get(HopRow.KIND, "stone"))
+	return "stone"
+
 func present(state: Dictionary, immediate: bool = false) -> void:
 	if immediate: reset_camera_exploration()
 	if not is_instance_valid(terrain) or not state.has("players"):
@@ -715,6 +722,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var player: Dictionary = state.players[slot]
 		actors[slot].visible = true
 		actor_targets[slot] = Vector3(float(player.x) / 100.0, float(player.get("height", 0)) / 100.0, float(player.z) / 100.0)
+		# The simulation's hop, drawn over the ticks it takes (kit/stone_hops.gd).
+		stone_hops.fly(slot, player, _hop_kind(str(player.get("surface_id", ""))) if player.has("hop") else "", immediate)
 		if immediate:
 			actors[slot].position = actor_targets[slot]
 			actors[slot].reset_motion()

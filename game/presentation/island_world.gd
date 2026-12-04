@@ -12,6 +12,7 @@ signal mechanism_moving(kind: String, id: String, direction: int)
 
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const HopRow = preload("res://presentation/kit/hop_row.gd")
 const CameraExploration = preload("res://presentation/camera_exploration.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
@@ -1226,7 +1227,7 @@ func _process(delta: float) -> void:
 		actor.travel_target=target
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
-		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z))
+		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()

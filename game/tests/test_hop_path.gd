@@ -135,8 +135,8 @@ func _rests(sim: RefCounted, level: Dictionary, slot: String) -> bool:
 	var player: Dictionary = sim._players[slot]
 	var rows := HopPath.rows_for(level, "hop-witness")
 	var row := HopPath.row_at(rows, int(player.x), int(player.z))
-	if row.is_empty() or str(player.surface_id) != str(row.id): return not player.has("hop")
-	return player.has("hop") or HopPath.on_stone(row, int(player.x))
+	if player.has("hop") or row.is_empty() or str(player.surface_id) != str(row.id): return true
+	return HopPath.on_stone(row, int(player.x))
 
 func _step(sim: RefCounted, level: Dictionary, input: Dictionary) -> bool:
 	sim.step(input)
@@ -253,7 +253,7 @@ func _fall() -> void:
 	var sim := _sim(level)
 	var row: Dictionary = HopPath.rows_for(level, "hop-witness")[1]
 	var gap_at: int = (int(row.stones[0][1]) + int(row.stones[1][0])) / 2
-	sim._players.p0 = {"x": gap_at, "z": 0, "height": 0, "surface_id": "hop-b", "hop": [1, 0]}
+	sim._players.p0 = {"x": gap_at, "z": 0, "height": 0, "surface_id": "hop-b", "hop": [1, 0, HopPath.SQUAT_TICKS, gap_at, int(row.stones[1][0]) + HopPath.LAND_IN_CM]}
 	sim.step({})
 	sim.step({})
 	_check(sim.finished, "A hop with no stone to land on (its crossing shut) falls like any pip that loses its floor")

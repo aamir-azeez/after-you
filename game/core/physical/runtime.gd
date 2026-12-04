@@ -476,9 +476,13 @@ func _move(frame: Dictionary, slot: String = "") -> void:
 	if rows.is_empty():
 		_walk_frame(frame, slot)
 		return
+	# A pip in a hop finishes it, whatever the input does (core/physical/hop_path.gd).
+	if _players[slot].has("hop"):
+		_hop_fly(rows, slot)
+		return
 	var before := Vector2i(int(_players[slot].x), int(_players[slot].z))
-	_walk_frame(_hop_frame(frame, slot), slot)
-	_hop_settle(rows, slot, before)
+	_walk_frame(frame, slot)
+	_hop_start(rows, slot, before)
 
 ## This definition's hop rows (core/physical/hop_path.gd), looked up once: [] for a level with none, which then pays nothing.
 func _hop_rows() -> Array:
@@ -487,40 +491,68 @@ func _hop_rows() -> Array:
 		_hop_ready = true
 	return _hop_cache
 
-## The input a pip walks by this tick: a pip in the air over the water finishes its hop whatever the input does.
-func _hop_frame(frame: Dictionary, slot: String) -> Dictionary:
-	var heading: Variant = _players[slot].get("hop")
-	if heading == null: return frame
-	return {"x": int(heading[0]) * HopPath.AIR_SPEED_PCT, "z": int(heading[1]) * HopPath.AIR_SPEED_PCT, "action": frame.get("action", false)}
-
-## After a pip's move: on a stone or off the crossing it rests ("hop" cleared); between stones it is in the
-## air, heading the way it went (or the nearer stone). A hop with no stone ahead (shut or sunk) springs back to
-## the stone it left, and falls if there is none either way.
-func _hop_settle(rows: Array, slot: String, before: Vector2i) -> void:
+## After a walking move: a pip that walked off a stone (or its bank) over the water between stones takes off. It
+## steps back to the rim it left and the hop is laid out whole there: "hop" [dx, dz, tick, from, to(, 1 springing
+## back)], from and to cm along the row (HopPath.flight). A pip found over the water any other way (a checkpoint)
+## heads for the nearer stone from where it is.
+func _hop_start(rows: Array, slot: String, before: Vector2i) -> void:
 	var player: Dictionary = _players[slot]
 	var row := HopPath.row_at(rows, int(player.x), int(player.z))
-	if row.is_empty() or str(player.surface_id) != str(row.id) or HopPath.on_stone(row, int(player.x if int(row.axis) == 0 else player.z)):
-		player.erase("hop")
-		return
+	if row.is_empty() or str(player.surface_id) != str(row.id): return
 	var axis := int(row.axis)
 	var now := Vector2i(int(player.x), int(player.z))
 	var along := now[axis]
-	var heading := 0
-	if player.has("hop"):
-		# Blocked in the air (the stone ahead is shut or sunk): the pip springs back to the stone it left; with
-		# nowhere to land either way it falls like any pip that loses its floor. (A friend's replay that
-		# had floor there falls at once, _floor_went.)
-		if now == before and _drowned.is_empty():
-			var heading_now: Array = player.hop
-			if heading_now.size() > 2:
-				_lose_footing(slot, str(row.id))
-			else:
-				player["hop"] = [-int(heading_now[0]), -int(heading_now[1]), 1]
+	if HopPath.on_stone(row, along): return
+	var heading := signi(along - before[axis])
+	var gap := HopPath.gap_at(row, along)
+	var from := along
+	if heading != 0:
+		var rim: int = gap[0] if heading > 0 else gap[1]
+		# It walked in from the rim behind it: it takes off from that rim.
+		if (before[axis] - rim) * heading <= 0: from = rim
+	else:
+		heading = HopPath.toward(row, along)
+		if heading == 0: return
+	var to := HopPath.landing(rows, row, along, heading)
+	# A move lays a fresh state (Navigation.at), so the hop goes on after it.
+	if not _hop_to(slot, axis, from) or not _drowned.is_empty(): return
+	_players[slot]["hop"] = [heading, 0, 0, from, to] if axis == 0 else [0, heading, 0, from, to]
+
+## One tick of a hop: the pip crouches on the rim, then flies from `from` to `to` in HopPath.air_ticks, the
+## same ticks on every device and in every replay. Blocked in the air (the stone ahead is shut or sunk) it
+## springs back to where it took off; with nowhere to land either way it falls like any pip that loses its
+## floor. (A friend's replay that had floor there falls at once, _floor_went.)
+func _hop_fly(rows: Array, slot: String) -> void:
+	var hop: Array = _players[slot].hop.duplicate()
+	var axis := 0 if int(hop[0]) != 0 else 1
+	var tick := int(hop[2]) + 1
+	var from := int(hop[3])
+	var to := int(hop[4])
+	var back := hop.size() > 5
+	hop[2] = tick
+	var target := HopPath.flight(from, to, tick, back)
+	if not _hop_to(slot, axis, target):
+		if not _drowned.is_empty(): return
+		var at := int(_players[slot].x if axis == 0 else _players[slot].z)
+		var row := HopPath.row_at(rows, int(_players[slot].x), int(_players[slot].z))
+		if back or row.is_empty(): _lose_footing(slot, str(row.get("id", "")))
+		else: _players[slot]["hop"] = [-int(hop[0]), -int(hop[1]), 0, at, from, 1]
 		return
-	heading = signi(now[axis] - before[axis])
-	if heading == 0: heading = HopPath.toward(row, along)
-	if heading == 0: return
-	player["hop"] = [heading, 0] if axis == 0 else [0, heading]
+	if tick < HopPath.total_ticks(from, to, back): _players[slot]["hop"] = hop
+	else: _players[slot].erase("hop")
+
+## Moves the pip of `slot` along `axis` to `along` one cm at a time through the floor (a hop never steers
+## across): whether it got there.
+func _hop_to(slot: String, axis: int, along: int) -> bool:
+	var cells := _navigation_cells()
+	var guard := 0
+	while _drowned.is_empty() and guard < 64:
+		var at := int(_players[slot].x if axis == 0 else _players[slot].z)
+		if at == along: return true
+		var unit := Vector2i(signi(along - at), 0) if axis == 0 else Vector2i(0, signi(along - at))
+		if not _try_move(unit, cells, _routes, slot): return false
+		guard += 1
+	return false
 
 func _walk_frame(frame: Dictionary, slot: String) -> void:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)

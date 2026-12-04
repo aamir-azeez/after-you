@@ -26,7 +26,6 @@ extends RefCounted
 ## Every part stays inside the crossing's rectangle and at or under its walk,
 ## except the handrails, which stand on its long edges.
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
-const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
@@ -49,8 +48,9 @@ const STONE_DROP := 0.53
 
 ## Lays `style` into `deck` (a crossing `width` by `depth` m, along x when
 ## `across_x`), over its open span `low`..`high` (deck-local m along it); a
-## "stones" stone reaches `drop` down from its top, `seed` the crossing's own number (HopPath.seed_of).
-static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, seed: int = 0) -> void:
+## "stones" stone reaches `drop` down from its top, `rect_cm` the crossing's rect as the simulation has it
+## (its stones stand where core/physical/hop_path.gd puts them, `deck` at the crossing's place).
+static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = []) -> void:
 	var length := high - low
 	var middle := (low + high) * 0.5
 	var span := depth if across_x else width
@@ -90,10 +90,12 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 		"stones":
 			# A row of hop landings (kit/hop_row.gd): the core's own places, each stone filling the
 			# crossing's width, each its own Blender variant and tone.
-			for stone: Dictionary in HopRow.plan(length, span, seed):
-				var along := low + float(stone.along)
+			var row := HopRow.plan(rect_cm, across_x, deck.position.x if across_x else deck.position.z, span)
+			for index in range(row.size()):
+				var stone: Dictionary = row[index]
+				var along := float(stone.along)
 				var holder := Node3D.new()
-				holder.name = "HopStone"
+				holder.name = "HopStone%d" % index
 				holder.position = _on(across_x, along, 0.0, 0.0)
 				# The model is a metre square, its x along the row.
 				holder.rotation.y = 0.0 if across_x else PI * 0.5
@@ -106,8 +108,6 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				if drop > MODEL_FOOT + 0.02:
 					var foot := minf(float(stone.width), float(stone.depth)) * 0.4
 					Parts.disc(foot, drop - MODEL_FOOT, colors.stone_dark, _on(across_x, along, -(MODEL_FOOT + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
-				# A pip hops from this stone to the next (kit/stone_hops.gd).
-				StoneHops.mark(holder, "stone", float(stone.width) * 0.5)
 
 ## A "rope" crossing's end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack

@@ -888,7 +888,7 @@ func _water_holes(world: Node3D, where: String, base: Dictionary) -> void:
 		world.present(state, true)
 		for id: String in decks:
 			var deck: Node3D = decks[id]
-			if not deck.visible or deck.find_child("HopStone", true, false) == null and not world._stones.has(id): continue
+			if not deck.visible or deck.find_child("HopStone*", true, false) == null and not world._stones.has(id): continue
 			var body := str(waters.body_of(world._route_rect(id)))
 			var root: Node3D = waters.bodies.get(body)
 			if root == null or not root.has_meta("shown"): continue

@@ -13,6 +13,8 @@ extends RefCounted
 ##   device, in every replay and every rebuild.
 ## - Walk: every stone's top is at the deck's height.
 const HopPath = preload("res://core/physical/hop_path.gd")
+## The field a crossing marks itself a hop row with (core/physical/hop_path.gd).
+const KIND := HopPath.KIND
 const MODEL := "res://assets/models/hop_stones.glb"
 const VARIANTS := ["hop_stone_a", "hop_stone_b", "hop_stone_c", "hop_stone_d"]
 ## Looks: the model's slots (a style or theme may pass its own).
@@ -20,14 +22,17 @@ const LOOK := {"stone": Color("9a9890"), "stone_dark": Color("6f746f"), "moss": 
 ## Three tones a stone's top and sides take (lighter, plain, darker).
 const TONES := [0.06, 0.0, -0.06]
 
-## The stones of a row `length` m long (deck-local metres from its low end) in a
-## crossing `span` m wide, each {"along" (m from the low end, its middle), "width",
-## "depth", "variant", "tone"}. `seed` is the crossing's number (HopPath.seed_of its
-## rect_cm), `base_cm` a stone's usual width. `round_stones` draws every stone as wide
-## as it is deep (a column).
-static func plan(length: float, span: float, seed: int, base_cm: int = HopPath.BASE_CM, round_stones := false) -> Array[Dictionary]:
+## The stones of the hop crossing `rect_cm` (its rect, as the simulation has it) laid along x when
+## `across_x`, in a deck whose middle stands at `origin` m along that axis: each {"along" (m from the
+## deck's middle, its middle), "width", "depth", "variant", "tone"}, `span` m deep. The places are the
+## core's own (HopPath.layout over the whole crossing, its seed), so a drawn stone top is exactly where
+## the simulation lets a pip rest, wherever the world puts its deck. `base_cm` a stone's usual width;
+## `round_stones` draws every stone as wide as it is deep (a column).
+static func plan(rect_cm: Array, across_x: bool, origin: float, span: float, base_cm: int = HopPath.BASE_CM, round_stones := false) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
-	var stones := HopPath.layout(0, roundi(length * 100.0), seed, base_cm)
+	var axis := 0 if across_x else 1
+	var seed := HopPath.seed_of(rect_cm)
+	var stones := HopPath.layout(int(rect_cm[axis]), int(rect_cm[axis + 2]), seed, base_cm)
 	var last := -1
 	for index in range(stones.size()):
 		var low: int = stones[index][0]
@@ -36,7 +41,7 @@ static func plan(length: float, span: float, seed: int, base_cm: int = HopPath.B
 		if variant == last: variant = (variant + 1) % VARIANTS.size()
 		last = variant
 		var width := float(high - low) * 0.01
-		found.append({"along": float(low + high) * 0.005, "width": width, "depth": width if round_stones else span, "variant": variant, "tone": HopPath.look(seed, index + 2000) % TONES.size()})
+		found.append({"along": float(low + high) * 0.005 - origin, "width": width, "depth": width if round_stones else span, "variant": variant, "tone": HopPath.look(seed, index + 2000) % TONES.size()})
 	return found
 
 ## The model variant of a stone (a part name).

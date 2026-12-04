@@ -33,7 +33,6 @@ extends RefCounted
 ## The lantern lever, the weight pans, the boards and the rope wheel are ordinary lever, pad
 ## and selector styles the world builds itself.
 ## Presentation only: nothing here feeds the simulation.
-const HopPath = preload("res://core/physical/hop_path.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
@@ -136,7 +135,7 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 	var style := deck_style(str(definition.id))
 	# A stone is built once, down to its water's bed (water_world.gd stone_drop).
 	var drop: float = _world.stone_drop(definition) if style == "stones" and _world.has_method("stone_drop") else Deck.STONE_DROP
-	if not style.is_empty(): Deck.lay(style, deck, width, depth, across_x, low, high, drop, 0.0, HopPath.seed_of(definition.rect_cm))
+	if not style.is_empty(): Deck.lay(style, deck, width, depth, across_x, low, high, drop, 0.0, definition.rect_cm)
 	if style == "rope":
 		# The posts stand for good; shut, the deck hangs slack between them
 		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).
