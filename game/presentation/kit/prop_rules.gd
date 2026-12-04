@@ -22,6 +22,14 @@ const SPIRIT := 1.0
 const MARGIN := 0.12
 ## How far a prop keeps clear of a control's, start's or drop's circle.
 const CLEAR := 0.1
+## A nook prop (a spec with "nook": true) may stand on the walking floor it rests
+## on, in a dead corner: its centre within NOOK_ALONG of a side edge and
+## NOOK_DEPTH of the front or back one, its whole footprint on that floor.
+## It keeps NOOK_CLEAR from every crossing, control, goal and start, so no
+## route, piece or pip ever needs the corner.
+const NOOK_ALONG := 1.6
+const NOOK_DEPTH := 1.1
+const NOOK_CLEAR := 0.7
 ## The ground the camera looks across per metre of height: a chapter camera
 ## sits at offset (3, 13, 10) unless its level stands it elsewhere (a stage
 ## view's "camera_from", content/dressing/placement.gd stage_view; sweep()).
@@ -118,7 +126,7 @@ static func footing(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	var ground := float(floor_heights.get(str(spec.get("surface", "")), 0.0))
 	var base := ground + float(extent.base)
 	var footprint: Rect2 = extent.rect
-	return {"rect": footprint, "inner": footprint.grow(-0.01), "base": base, "top": base + float(extent.height), "ground": ground, "flat": bool(extent.flat), "wall": bool(extent.get("wall", false))}
+	return {"rect": footprint, "inner": footprint.grow(-0.01), "base": base, "top": base + float(extent.height), "ground": ground, "flat": bool(extent.flat), "wall": bool(extent.get("wall", false)), "nook": bool(spec.get("nook", false)), "surface": str(spec.get("surface", ""))}
 
 ## The prop stands in a walking space it shares (flat props never do; a
 ## wall-hung prop over its own room's back wall does not).
@@ -127,12 +135,27 @@ static func on_walkable(foot: Dictionary, space: Dictionary) -> bool:
 	if bool(foot.wall) and on_back_wall(foot.rect, float(foot.base), space): return false
 	if in_kept(foot.rect, space): return false
 	var shares := float(foot.top) > float(space.y) + 0.02 and float(foot.base) < float(space.y) + float(space.rise) + SPIRIT
+	if bool(foot.get("nook", false)): return shares and not nook_fits(foot, space)
 	return shares and (foot.inner as Rect2).intersects(space.rect)
+
+## A nook prop's rule for one walking space: on its own floor it stands wholly
+## on it, in a corner (NOOK_ALONG, NOOK_DEPTH); every other walking space is
+## NOOK_CLEAR away.
+static func nook_fits(foot: Dictionary, space: Dictionary) -> bool:
+	var area: Rect2 = space.rect
+	var rect: Rect2 = foot.rect
+	if str(space.get("id", "")) != str(foot.get("surface", "")): return not rect.grow(NOOK_CLEAR).intersects(area)
+	if not area.encloses(rect): return false
+	var centre := rect.get_center()
+	var along := minf(centre.x - area.position.x, area.end.x - centre.x)
+	var deep := minf(centre.y - area.position.y, area.end.y - centre.y)
+	return along <= NOOK_ALONG and deep <= NOOK_DEPTH
 
 ## The prop stands over a control, start or drop.
 static func covers(foot: Dictionary, place: Dictionary) -> bool:
 	if in_kept(foot.rect, place): return false
-	return float(foot.top) > float(place.y) and float(foot.base) < float(place.y) + SPIRIT and (foot.inner as Rect2).intersects((place.rect as Rect2).grow(CLEAR))
+	var clear := NOOK_CLEAR if bool(foot.get("nook", false)) else CLEAR
+	return float(foot.top) > float(place.y) and float(foot.base) < float(place.y) + SPIRIT and (foot.inner as Rect2).intersects((place.rect as Rect2).grow(clear))
 
 ## Low enough (or flat) never to hide anything from the camera.
 static func low(foot: Dictionary) -> bool:
@@ -143,6 +166,8 @@ static func hides_target(foot: Dictionary, target: Dictionary) -> bool:
 	# A wall-hung prop sits above head height against its own room's back wall.
 	if bool(foot.wall) and on_back_wall(foot.rect, float(foot.base), target): return false
 	if in_kept(foot.rect, target): return false
+	# A nook prop stands on its own floor, in its corner: it hides nothing of it.
+	if bool(foot.get("nook", false)) and str(target.get("id", "")) == str(foot.get("surface", "")): return false
 	return hides(foot.rect, float(foot.base), float(foot.top), target)
 
 static func on_back_wall(footprint: Rect2, base: float, target: Dictionary) -> bool:

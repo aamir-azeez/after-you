@@ -31,14 +31,12 @@ const TOWER := [
 const COURT_BACK := [
 	{"kind": "bank", "rect": [-260, -200, -118, -130], "surface": "court", "height": 10, "top": "8fa56c"},
 	{"kind": "bank", "rect": [12, -200, 155, -130], "surface": "court", "height": 10, "top": "8fa56c"},
-	{"kind": "bush", "at": [-205, -172], "surface": "court", "size": 0.8},
 	{"kind": "lantern", "at": [-142, -168], "surface": "court"},
 	{"kind": "pot", "at": [50, -166], "surface": "court"},
-	{"kind": "bush", "at": [115, -172], "surface": "court", "size": 0.75},
 	# A yard on the court's back banks: a crate stack and a barrel, a bench.
 	{"kind": "crate", "at": [-160, -172], "surface": "court", "stack": true, "size": 1.0, "rot": 12},
 	{"kind": "barrel", "at": [-130, -150], "surface": "court", "size": 1.0},
-	{"kind": "bench", "at": [60, -165], "surface": "court", "size": 1.1},
+	{"kind": "bench", "at": [140, -165], "surface": "court", "size": 1.1, "rot": 90},
 ]
 
 const BASE := {
@@ -60,14 +58,9 @@ const BASE := {
 			{"kind": "crate", "at": [-720, -232], "surface": "harbour", "stack": true},
 			{"kind": "pot", "at": [-655, -226], "surface": "harbour"},
 			{"kind": "lamp_post", "at": [-478, -228], "surface": "harbour", "size": 0.8},
-			# A working quay: bollards along the harbour's front lip, lobster
-			# pots and a crate on a quay edge by the boats, on its top.
+			# The harbour's front and left quay banks, kept low and plain.
 			{"slot": "bank", "floor": "harbour", "edge": "front", "span": [0.0, 0.975], "depth": 46, "height": 6},
-			{"slot": "trim", "style": "bollards", "floor": "harbour", "edge": "front", "span": [0.0, 0.975], "spacing": 78, "size": 0.55},
 			{"slot": "bank", "floor": "harbour", "edge": "left", "span": [0.083, 0.917], "gap": 28, "depth": 28, "height": 12},
-			{"kind": "lobster_pot", "floor": "harbour", "edge": "left", "along": 0.306, "size": 0.55, "rot": 70},
-			{"kind": "lobster_pot", "floor": "harbour", "edge": "left", "along": 0.528, "size": 0.5, "rot": 105},
-			{"kind": "crate", "floor": "harbour", "edge": "left", "along": 0.764, "size": 0.6, "rot": 12},
 			# The court: a flower lip in front, cut around the south crossing on
 			# the stages that have it.
 		],
@@ -96,9 +89,6 @@ const ROOMY := [
 	{"kind": "flowers", "at": [-645, -352], "surface": "harbour", "size": 0.5},
 	{"kind": "flowers", "at": [-420, -352], "surface": "harbour", "size": 0.5},
 	{"kind": "bush", "at": [-395, -468], "surface": "harbour", "size": 0.7},
-	{"kind": "bollard", "floor": "harbour", "edge": "front", "along": 0.5, "size": 0.8},
-	{"kind": "rope_coil", "lean": true, "floor": "harbour", "edge": "front", "along": 0.22, "size": 1.0},
-	{"kind": "barrel", "floor": "harbour", "edge": "front", "along": 0.72, "size": 0.8},
 	# Banks with flowers along the sides that face a neighbour, cut around every bridge.
 	{"slot": "bank", "floor": "court", "edge": "left", "span": [0.08, 0.92], "gap": 24, "depth": 28, "height": 6},
 	{"slot": "trim", "style": "flowers", "floor": "court", "edge": "left", "span": [0.08, 0.92], "spacing": 80, "size": 0.45},
@@ -109,7 +99,6 @@ const ROOMY := [
 	{"slot": "bank", "floor": "harbour", "edge": "right", "span": [0.08, 0.92], "gap": 24, "depth": 28, "height": 12},
 	{"slot": "trim", "style": "flowers", "floor": "harbour", "edge": "right", "span": [0.08, 0.92], "spacing": 100, "size": 0.45},
 	{"kind": "lantern", "floor": "harbour", "edge": "left", "along": 0.1},
-	{"kind": "barrel", "floor": "harbour", "edge": "left", "along": 0.9, "size": 0.85},
 	{"kind": "lantern", "floor": "north", "edge": "left", "along": 0.3},
 	{"kind": "pot", "floor": "north", "edge": "left", "along": 0.75},
 	{"kind": "lamp_post", "floor": "tower", "edge": "left", "along": 0.15, "size": 0.8},
@@ -147,9 +136,6 @@ const ROOMY := [
 	{"kind": "flowers", "at": [1470, -480], "surface": "tower", "size": 0.5},
 	{"kind": "flowers", "at": [1700, -470], "surface": "tower", "size": 0.5},
 	{"kind": "signpost", "at": [1300, -370], "surface": "tower", "size": 0.8, "rot": 20},
-	{"kind": "barrel", "at": [2020, -140], "surface": "tower", "size": 0.9},
-	{"kind": "rope_coil", "lean": true, "at": [2030, -250], "surface": "tower", "size": 1.1},
-	{"kind": "lobster_pot", "at": [2028, 210], "surface": "tower", "size": 0.6, "rot": 100},
 	{"slot": "bank", "floor": "tower", "edge": "front", "span": [0.1, 0.9], "gap": 24, "depth": 28, "height": 12},
 	{"slot": "trim", "style": "flowers", "floor": "tower", "edge": "front", "span": [0.1, 0.9], "spacing": 110, "size": 0.45},
 ]
@@ -174,62 +160,103 @@ const LIVED_IN := [
 const SEASIDE := [
 	# The cove: a sand bank, the water on it, the dock and the boats.
 	{"slot": "bank", "style": "sand", "rect": [-1400, -330, -1002, 330], "surface": "harbour", "height": 5},
-	{"kind": "rug", "at": [-1230, 0], "surface": "harbour", "width": 220, "depth": 360, "color": "5f9fb0"},
-	{"kind": "dock", "at": [-1175, -70], "surface": "harbour", "rot": 0},
-	{"kind": "boat", "at": [-1195, 80], "surface": "harbour", "rot": 6, "bob": true},
+	{"kind": "rug", "at": [-1185, -30], "surface": "harbour", "width": 230, "depth": 330, "color": "5f9fb0"},
+	{"kind": "dock", "at": [-1135, -110], "surface": "harbour", "rot": 0},
+	{"kind": "boat", "at": [-1150, -30], "surface": "harbour", "rot": 6, "bob": true},
 	{"kind": "buoy", "at": [-1372, -248], "surface": "harbour", "size": 0.9},
 	{"kind": "barrel", "at": [-1330, -272], "surface": "harbour", "size": 0.8},
 	{"kind": "crate", "at": [-1295, -292], "surface": "harbour", "size": 0.6, "rot": 14},
 	{"kind": "driftwood", "at": [-1340, 245], "surface": "harbour", "rot": 30},
 	{"kind": "shells", "size": 2.6, "at": [-1295, 232], "surface": "harbour"},
-	{"kind": "gull", "at": [-1262, 262], "surface": "harbour", "rot": -50, "size": 0.9},
+	{"kind": "gull", "at": [-1262, 262], "surface": "harbour", "rot": -50, "size": 1.8},
 	{"kind": "beach_grass", "at": [-1380, -300], "surface": "harbour"},
 	{"kind": "beach_grass", "at": [-1390, 290], "surface": "harbour", "size": 1.1},
 	# The harbour's back bank and its front quay.
 	{"kind": "washing_line", "at": [-790, -405], "surface": "harbour", "size": 0.9},
 	{"kind": "net_rack", "at": [-560, -400], "surface": "harbour", "size": 0.9},
-	{"kind": "gull", "at": [-700, -350], "surface": "harbour", "rot": 200},
 	{"kind": "beach_grass", "at": [-1000, -480], "surface": "harbour"},
 	{"kind": "buoy", "at": [-905, 346], "surface": "harbour", "size": 0.85},
 	{"kind": "driftwood", "at": [-480, 346], "surface": "harbour", "rot": 8},
 	# North isle's back bank.
 	{"kind": "tide_pool", "at": [215, -955], "surface": "north"},
-	{"kind": "gull", "at": [430, -960], "surface": "north", "rot": 210},
 	{"kind": "beach_grass", "at": [300, -985], "surface": "north", "size": 0.85},
 	{"kind": "driftwood", "at": [400, -935], "surface": "north", "rot": 15},
 	# The tower isle: the keeper's cottage, nets and washing behind.
 	{"kind": "cottage", "at": [1480, -500], "surface": "tower", "width": 150, "depth": 100},
 	{"kind": "net_rack", "at": [1600, -420], "surface": "tower", "size": 0.9},
 	{"kind": "washing_line", "at": [1500, -580], "surface": "tower", "size": 0.9},
-	{"kind": "gull", "at": [1880, -430], "surface": "tower", "rot": 190},
 	{"kind": "beach_grass", "at": [1960, -590], "surface": "tower", "size": 0.9},
 	{"kind": "buoy", "at": [1700, -400], "surface": "tower", "size": 0.8},
 	# The south isle's far side.
 	{"kind": "beach_grass", "at": [-200, 600], "surface": "south"},
-	{"kind": "gull", "at": [-195, 700], "surface": "south", "rot": 90},
 ]
 
-## Light touches on the walking floors themselves: a few low shells and a
-## starfish laid just inside a floor's edge, off the walking lines and the
-## pieces by the dressing lint's own rules (content/dressing/placement.gd, prop
-## slot "scatter"). To change the look, swap the style.
-static func _inside() -> Array:
-	return [
-		{"slot": "scatter", "style": "shells", "floor": "court", "edge": "front", "out": -20, "span": [0.2, 0.8], "spacing": 400, "vary": true},
-		{"slot": "scatter", "style": "shells", "floor": "tower", "edge": "front", "out": -20, "span": [0.2, 0.8], "spacing": 400, "vary": true},
-		{"slot": "scatter", "style": "starfish", "floor": "rest-rock", "edge": "right", "out": -30, "span": [0.2, 0.8], "spacing": 600, "vary": true},
-	]
+## Big things set on the walking floors themselves, each in a dead corner no
+## route, piece or pip needs (prop spec "nook": true, presentation/kit/prop_rules.gd
+## nook_fits(): on its own floor, in a corner, NOOK_CLEAR from every crossing,
+## control, goal and start on every stage it is dressed for). They are in the
+## floors' own cm, and read at the play camera: a beached boat, a rope coil
+## and lobster pots, a crate stack and barrel, a pot and a fern in the court.
+const NOOKS := [
+	# The harbour's front corner by the bridge: a beached boat and a pot.
+	{"kind": "boat", "at": [-440, 282], "surface": "harbour", "rot": -8, "size": 1.2, "nook": true},
+	{"kind": "lobster_pot", "at": [-392, 236], "surface": "harbour", "rot": 35, "size": 1.3, "nook": true},
+	# The north isle's front corner: fishing gear.
+	{"kind": "crate", "at": [505, -475], "surface": "north", "size": 1.8, "rot": 20, "nook": true},
+	{"kind": "lobster_pot", "at": [440, -480], "surface": "north", "rot": 80, "size": 1.3, "nook": true},
+	{"kind": "lobster_pot", "at": [520, -530], "surface": "north", "rot": 12, "size": 1.3, "nook": true},
+	# The south isle's back corner: a stack of crates and a barrel.
+	{"kind": "crate", "at": [510, 480], "surface": "south", "stack": true, "size": 1.5, "rot": 10, "nook": true},
+	{"kind": "barrel", "at": [455, 500], "surface": "south", "size": 1.7, "nook": true},
+	# The tower isle's front corner: a beached boat, a pot and a heap of shells.
+	{"kind": "boat", "at": [1385, 262], "surface": "tower", "rot": 8, "size": 1.25, "nook": true},
+	{"kind": "lobster_pot", "at": [1300, 214], "surface": "tower", "rot": 70, "size": 1.2, "nook": true},
+	{"kind": "shells", "at": [1425, 195], "surface": "tower", "size": 4.0},
+]
+
+## The court's back corner: a big pot and a flowering bush. On the stage with
+## the goal by the back wall it takes the other corner.
+const COURT_LEFT := [
+	{"kind": "pot", "at": [-115, -195], "surface": "court", "size": 2.4, "nook": true},
+	{"kind": "fern", "at": [-45, -185], "surface": "court", "size": 2.0, "nook": true},
+]
+const COURT_RIGHT := [
+	{"kind": "pot", "at": [545, -195], "surface": "court", "size": 2.4, "nook": true},
+	{"kind": "fern", "at": [475, -185], "surface": "court", "size": 2.0, "nook": true},
+]
+
+## The tower isle's back corner, on the stages whose pieces leave it free.
+const TOWER_BACK := [
+	{"kind": "crate", "at": [1320, -280], "surface": "tower", "size": 1.8, "rot": 14, "nook": true},
+]
 
 static var DATA: Dictionary = {
 	"look": BASE.look,
 	"ground": BASE.ground,
 	"bridges": BASE.bridges,
 	"fireflies": BASE.fireflies,
+	# Lamp-high lights hung over the floors people play on (island_world.gd _build_fireflies), three each.
+	"firefly_air": [
+		{"surface": "harbour", "at": [-700, 60], "y": 125},
+		{"surface": "court", "at": [260, -40], "y": 125},
+		{"surface": "north", "at": [220, -650], "y": 125},
+		{"surface": "south", "at": [200, 690], "y": 125},
+		{"surface": "rest-rock", "at": [910, 0], "y": 125},
+		{"surface": "tower", "at": [1600, 90], "y": 125},
+	],
 	"picks": {"bank": "moss", "mirror": "stone_pillar"},
 	# Chest high: the lamps, mirrors and receivers stand a little over a pip, so the holders stay low.
 	"beam_height": 1.2,
 	"edging": BASE.edging,
 	"edged": BASE.edged,
 	"camera": {"follow": {"size": 7.6, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
-	"props": {"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER + COURT_BACK) + ROOMY + LIVED_IN + SEASIDE + _inside()},
+	"props": {
+		"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER + COURT_BACK) + ROOMY + LIVED_IN + SEASIDE + NOOKS,
+		"borrowed-light": COURT_LEFT,
+		"missing-piece": COURT_RIGHT,
+		"two-promises": COURT_LEFT,
+		"after-the-first-bell": COURT_LEFT,
+		"what-carried-you": COURT_LEFT + TOWER_BACK,
+		"a-welcome-left-on": COURT_LEFT + TOWER_BACK,
+	},
 }

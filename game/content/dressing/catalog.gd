@@ -19,6 +19,7 @@ extends RefCounted
 ##   "moored_boats": [{"at": [x, z], "heading": radians, "water": body id}]:
 ##             rowboats riding a body of water (kit/water_bodies.gd)
 ##   "fireflies": count of drifting lights near the props (dusk looks)
+##   "firefly_air": [{surface, at [x, z] cm, y cm}]: spots over a floor where the first of those lights hang, lamp high, three each
 ##   "theme":  a content/dressing/themes.gd preset filling every field above
 ##             the file leaves out ("ground" island by island)
 ##   "picks":  {slot: style}, over the theme's (content/dressing/prop_styles.gd)
