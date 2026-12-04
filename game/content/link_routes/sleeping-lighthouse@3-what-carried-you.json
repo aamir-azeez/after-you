@@ -1,13 +1,27 @@
 {
-	"digest": "21477b4941d4057dcf9243c1183ca3109efc63f83154baa6d146468e3495a896",
+	"digest": "ad25040b42a54d9a7e8a2a6ab62f0d76dc976dee86a1d45a9c4d91b81c924504",
 	"links": [
+		{
+			"control": "cradle-eye",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "o3SnP5qZmT1nhrQ+wvWoP5qZmT0AAAAAZmbGP5qZmT0AAAAA",
+			"reason": "",
+			"row": "court>rest-rock",
+			"style": "rod",
+			"under": "000",
+			"walls": []
+		},
 		{
 			"control": "perch-eye",
 			"gate": "court-rest",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "2xqvP5qZmT2OVLm+0KOwP5qZmT0g16O+rhDGP5qZmT0Xq5u+",
+			"pts": "o3SnP5qZmT1nhrS+wvWoP5qZmT0AAAAAZmbGP5qZmT0AAAAA",
+			"reason": "",
 			"row": "court>rest-rock",
+			"style": "rod",
 			"under": "000",
 			"walls": []
 		},
@@ -16,22 +30,25 @@
 			"gate": "rest-tower",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"pts": "haXRQJqZmT3O7La+KVzPQJqZmT0AAAAAAADIQJqZmT0AAAAA",
+			"reason": "",
 			"row": "rest-rock>tower",
+			"style": "rod",
 			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
-		{
-			"control": "cradle-eye",
-			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "projector-eye",
 			"gate": "rest-tower",
-			"reason": "the control and its crossing touch"
+			"group": "receivers",
+			"kind": "other",
+			"pts": "FELQQJqZmT00s489KVzPQJqZmT0AAAAAAADIQJqZmT0AAAAA",
+			"reason": "",
+			"row": "rest-rock>tower",
+			"style": "rod",
+			"under": "000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

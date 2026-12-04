@@ -1,13 +1,15 @@
 {
-	"digest": "3bd6a729d32b299b92df89595cb5b06cad1248837c58587ca3fc54a83eb38c40",
+	"digest": "66aaa071bf8f50190ac403be73a143bf567630c5c802c733c057207bd04e2420",
 	"links": [
 		{
 			"control": "west-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "KbqawJqZmT1IURO/FK5HwJqZmT0A16O+PV0jwJqZmT2Svpu+",
+			"pts": "UtmawJqZmT1ndg6/hesxwJqZmT0AAAAAMzMjwJqZmT0AAAAA",
+			"reason": "",
 			"row": "west>relay",
+			"style": "rod",
 			"under": "000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "hAP7P5qZmT2kgCa/cK8rP5qZmT1fn4e/jWQbP5qZmT110Im/WQ0LP5qZmT0zO4u/q1P1PpqZmT2X34u/AXTUPpqZmT2ivYu/uHuzPpqZmT1U1Yq/zGqSPpqZmT2tJom/l/4AvpqZmT0X8He/MLQ9vpqZmT2muHK/C2BvvpqZmT2kWWu/EwGLvpqZmT0R02G/Qc2YvpqZmT3sJFa/kBShvpqZmT02T0i/ANejvpqZmT3tUTi/ANejvpqZmT0A16O+Hzk6v5qZmT2Svpu+",
+			"reason": "",
 			"row": "west>relay",
+			"style": "chain",
 			"under": "00000000000000000",
 			"walls": []
 		}

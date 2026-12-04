@@ -1,0 +1,10 @@
+{
+	"fog-marsh@1 carry-it-home|home-lantern|lift-high": "no clear straight line, and the way round is longer than a chain follows",
+	"fog-marsh@1 carry-it-home|home-lantern|lift-low": "no clear straight line, and the way round is longer than a chain follows",
+	"fog-marsh@1 where-the-stream-went|east|low-boards": "the run is longer than a rope or chain is laid",
+	"fog-marsh@1 where-the-stream-went|rope|raft-boat": "no clear straight line, and the way round is longer than a chain follows",
+	"the-wishing-well@2 go-on-ahead|ladder-step|rope-walk-east": "no clear straight line, and the way round is longer than a chain follows",
+	"the-wishing-well@2 go-on-ahead|ladder-step|well-ladder": "no clear straight line, and the way round is longer than a chain follows",
+	"turn-of-the-tide@3 set-the-tide|wheel-step-pad|slipway": "no clear straight line, and the way round is longer than a chain follows",
+	"turn-of-the-tide@3 set-the-tide|winch|slipway": "no clear straight line, and the way round is longer than a chain follows"
+}

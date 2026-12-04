@@ -1,5 +1,5 @@
 {
-	"digest": "74c0e8674b0e96f4fe77d834c220be6351301cf7d80b932426d883b10482370b",
+	"digest": "f8ef7a193d25068348b8c5fea1e80d2ff6421cded9bf915f3e79717ea00d09ef",
 	"links": [
 		{
 			"control": "far-step",
@@ -7,7 +7,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "XInHQJqZmT3NJMU/ruQHQZqZmT3H+is/Zt4IQZqZmT2gWyU/0s0JQZqZmT35vh0/8bIKQZqZmT3TJBU/xo0LQZqZmT0ujQs/Tl4MQZqZmT0J+AA/iiQNQZqZmT3Kyuo+r0cRQZqZmT3AzEw+SWAaQZqZmT3KYUA+",
+			"reason": "",
 			"row": "far-bank>home",
+			"style": "chain",
 			"under": "0000000000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
+			"reason": "",
 			"row": "far-bank>home",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		}

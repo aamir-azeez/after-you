@@ -1,5 +1,5 @@
 {
-	"digest": "73367eb87c7102be035a8bba957b0ced1b9b0e26410be698c6eb780a7d7fd8bc",
+	"digest": "4e4366d9dcc84b9a69af53befe268f669753c4d348abb8acfcc4b3fd09f4b00e",
 	"links": [
 		{
 			"control": "gate-step",
@@ -7,7 +7,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "9SCAwJqZmT0VDvI/1qOQwJqZmT1oZuY/AROVwJqZmT21YLI/",
+			"reason": "",
 			"row": "cliff>garden",
+			"style": "chain",
 			"under": "001",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "PtIpQWZm1j+uR0u/RtAqQWZm1j+rF0y97NAqQWZm1j9KUQq9hMcqQWZm1j/cG5q8ErQqQWZm1j/EbKK7k5YqQWZm1j/Aff87CG8qQWZm1j8EVJ88cT0qQWZm1j+QwvU8cT0qQWZm1j+QwvU8YQsqQWZm1j+VHSY9a+IpQWZm1j/45lU9kMIpQWZm1j+4HoU9zqspQWZm1j9+kKE9J54pQWZm1j/OSMA9mpkpQWZm1j+qR+E9mpkpQWZm1j+G61E+mpkpQa8m1j9+0mc+mpkpQYln1T8Dvnk+mpkpQfUo1D8K14M+mpkpQfNq0j9a0Yg+mpkpQYIt0D/wzYs+mpkpQaNwzT/NzIw+mpkpQaRwHb/NzIw+5Z0pQWLqIr93o40+xqopQUNlJ790J5A+PsApQUjhKr/EWJQ+S94pQXBeLb9pN5o+7wQqQbvcLr9hw6E+KTQqQSlcL7+s/Ko+cT0qQSlcL7/GzKw+gW8qQSlcL78Lorc+d5gqQSlcL7+MzMI+UrgqQSlcL79FTM4+FM8qQSlcL784Ido+u9wqQSlcL79nS+Y+SOEqQSlcL7/OyvI+SOEqQSlcL7/NzEw/CfgqQSlcL7/IcVw/TjwrQSlcL7+UPmk/Fa4rQSlcL78zM3M/X00sQSlcL7+lT3o/KxotQSlcL7/pk34/exQuQSlcL78AAIA/pHC9QSlcL78AAIA/zO29QSlcL7/pk34/M1S+QSlcL7+lT3o/2KO+QSlcL78zM3M/u9y+QSlcL7+UPmk/3f6+QSlcL7/IcVw/Pgq/QSlcL7/NzEw/Pgq/QSlcL7+ARyG+0we/QSlcL7/Gky6+kgC/QSlcL78WdTm+fPS+QSlcL79y60G+j+O+QSlcL7/Z9ke+zc2+QSlcL79Ll0u+NLO+QSlcL7/IzEy+NLO+QSlcL7/IzEy+m5i+QcoOL7/KzEy+2IK+Qa4mLr/NzEy+7HG+QdWjLL/OzEy+1WW+QT6GKr/PzEy+lF6+QerNJ7/QzEy+KVy+Qdl6JL/QzEy+KVy+QaNwzT/QzEy+Lli+QYIt0D/QzEy+O0y+QfNq0j/QzEy+Uji+QfUo1D/QzEy+chy+QYln1T/QzEy+m/i9Qa8m1j/QzEy+zcy9QWZm1j/QzEy+16O8QWZm1j/QzEy+Cte7QWZm1j/AzEy+cT2KQWZm1j8AAAAAkLiEQWZm1j9ic2E7",
+			"reason": "no clear straight line, and the way round is longer than a chain follows",
 			"row": "well-floor>tower",
+			"style": "pipe",
 			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
@@ -38,7 +42,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "CzMrQWZm1j+k8Iu/KVwvQWZm1j/tUbi/7wcwQWZm1j99zb6/lMMwQWZm1j/pmMS/F48xQWZm1j8ytMm/eGoyQWZm1j9ZH86/uFUzQWZm1j9d2tG/11A0QWZm1j895dS/s1w5QWZm1j8wWuK/z945QWZm1j/PluO/F2I6QWZm1j/dmeS/iuY6QWZm1j9aY+W/Jmw7QWZm1j9F8+W/7/I7QWZm1j+fSea/4no8QWZm1j9oZua/fBQ+QWZm1j9oZua/AuFFQWZm1j+SQd+/",
+			"reason": "",
 			"row": "cliff>rope-rock",
+			"style": "chain",
 			"under": "00000000000000000",
 			"walls": []
 		},
@@ -48,7 +54,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "PtIpQWZm1j+uR0u/RtAqQWZm1j+rF0y97NAqQWZm1j9KUQq9hMcqQWZm1j/cG5q8ErQqQWZm1j/EbKK7k5YqQWZm1j/Aff87CG8qQWZm1j8EVJ88cT0qQWZm1j+QwvU8cT0qQWZm1j+QwvU8YQsqQWZm1j+VHSY9a+IpQWZm1j/45lU9kMIpQWZm1j+4HoU9zqspQWZm1j9+kKE9J54pQWZm1j/OSMA9mpkpQWZm1j+qR+E9mpkpQWZm1j+G61E+mpkpQa8m1j9+0mc+mpkpQYln1T8Dvnk+mpkpQfUo1D8K14M+mpkpQfNq0j9a0Yg+mpkpQYIt0D/wzYs+mpkpQaNwzT/NzIw+mpkpQaRwHb/NzIw+5Z0pQWLqIr93o40+xqopQUNlJ790J5A+PsApQUjhKr/EWJQ+S94pQXBeLb9pN5o+7wQqQbvcLr9hw6E+KTQqQSlcL7+s/Ko+cT0qQSlcL7/GzKw+gW8qQSlcL78Lorc+d5gqQSlcL7+MzMI+UrgqQSlcL79FTM4+FM8qQSlcL784Ido+u9wqQSlcL79nS+Y+SOEqQSlcL7/OyvI+SOEqQSlcL7/NzEw/CfgqQSlcL7/IcVw/TjwrQSlcL7+UPmk/Fa4rQSlcL78zM3M/X00sQSlcL7+lT3o/KxotQSlcL7/pk34/exQuQSlcL78AAIA/pHC9QSlcL78AAIA/zO29QSlcL7/pk34/M1S+QSlcL7+lT3o/2KO+QSlcL78zM3M/u9y+QSlcL7+UPmk/3f6+QSlcL7/IcVw/Pgq/QSlcL7/NzEw/Pgq/QSlcL7+ARyG+0we/QSlcL7/Gky6+kgC/QSlcL78WdTm+fPS+QSlcL79y60G+j+O+QSlcL7/Z9ke+zc2+QSlcL79Ll0u+NLO+QSlcL7/IzEy+NLO+QSlcL7/IzEy+m5i+QcoOL7/KzEy+2IK+Qa4mLr/NzEy+7HG+QdWjLL/OzEy+1WW+QT6GKr/PzEy+lF6+QerNJ7/QzEy+KVy+Qdl6JL/QzEy+KVy+QaNwzT/QzEy+Lli+QYIt0D/QzEy+O0y+QfNq0j/QzEy+Uji+QfUo1D/QzEy+chy+QYln1T/QzEy+m/i9Qa8m1j/QzEy+zcy9QWZm1j/QzEy+16O8QWZm1j/QzEy+cD28QWZm1j/IzEy+UBu8QWZm1j/P6Uy+Nfm7QWZm1j/nQE2+Hte7QWZm1j8S0k2+DbW7QWZm1j9OnU6+AJO7QWZm1j+dok++93C7QWZm1j/+4VC+Vm+VQWZm1j9jhBW/HOmUQWZm1j+6jRe/o2aUQWZm1j/r8Bq/6eeTQWZm1j/2rR+/72yTQWZm1j/bxCW/tfWSQWZm1j+aNS2/O4KSQWZm1j8zADa/cT2KQWZm1j84M7O/aLiEQWZm1j9td7O/",
+			"reason": "no clear straight line, and the way round is longer than a chain follows",
 			"row": "rope-rock>tower",
+			"style": "pipe",
 			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{

@@ -1,5 +1,5 @@
 {
-	"digest": "45f9bf4698e46eae7b3134d40776aa0ea1ef9f3afd2a22a10f80b4e7c3bc4808",
+	"digest": "b70ccd59054a0bfffd104223231a0552383520b115b58f9cbeab546a9881d981",
 	"links": [
 		{
 			"control": "north-promise",
@@ -7,7 +7,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
+			"reason": "",
 			"row": "court>north",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
+			"reason": "",
 			"row": "court>south",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		},
@@ -26,8 +30,10 @@
 			"gate": "court-south",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
+			"pts": "AEDyvZqZmT2kooJAAAAAv5qZmT3sUVhAAAAAv5qZmT2ZmUlA",
+			"reason": "",
 			"row": "court>south",
+			"style": "rod",
 			"under": "000",
 			"walls": []
 		}

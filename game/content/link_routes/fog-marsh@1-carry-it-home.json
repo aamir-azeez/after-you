@@ -1,5 +1,5 @@
 {
-	"digest": "6e3b13b76f3ad4d7ee8c37654330914b230d54d023be9714b9fb4dc581693a62",
+	"digest": "b3c2d6beb50f9a959493c51bffaf3d6115f91d7db2e18eeef8250bad505d4b7e",
 	"links": [
 		{
 			"control": "home-lantern",
@@ -7,7 +7,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/9GLJQilc/z94fyC/cF/JQilc/z+j2x+/3FvJQilc/z82XB+/NljJQilc/z8xAR+/flTJQilc/z+Uyh6/tlDJQilc/z9guB6/wvXGQilc/z9guB6/QNTGQilc/z/Smx+//LPGQilc/z8nRiK/+JTGQilc/z9gtya/M3fGQilc/z997yy/rVrGQilc/z997jS/Zj/GQilc/z9htD6/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"reason": "no clear straight line, and the way round is longer than a chain follows",
 			"row": "landing-3>stilts",
+			"style": "pipe",
 			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
@@ -28,7 +30,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/9GLJQilc/z94fyC/cF/JQilc/z+j2x+/3FvJQilc/z82XB+/NljJQilc/z8xAR+/flTJQilc/z+Uyh6/tlDJQilc/z9guB6/wvXGQilc/z9guB6/QNTGQilc/z/Smx+//LPGQilc/z8nRiK/+JTGQilc/z9gtya/M3fGQilc/z997yy/rVrGQilc/z997jS/Zj/GQilc/z9htD6/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"reason": "no clear straight line, and the way round is longer than a chain follows",
 			"row": "landing-3>stilts",
+			"style": "pipe",
 			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
@@ -49,7 +53,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "CoPHQilc/z8VTqy/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"reason": "",
 			"row": "landing-3>stilts",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		},
@@ -59,7 +65,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "CoPHQilc/z8VTqy/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"reason": "",
 			"row": "landing-3>stilts",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		},
@@ -69,7 +77,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "4LTkQilc/z9Hj7LA9ijiQilc/z/4KJy/liLiQilc/z+kzSa/",
+			"reason": "",
 			"row": "jetty-3>office",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		}

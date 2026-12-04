@@ -1,13 +1,15 @@
 {
-	"digest": "1af274d60d79c38f74bf2b826a5df5354eed87bb7037fd65335cdf0f442ef257",
+	"digest": "30784a98fd0b0c6c47c590e91fd8dca242348d0799219c322808da069dc0bcdc",
 	"links": [
 		{
 			"control": "hatch",
 			"gate": "attic-ladder",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "KdFCQjMzj0DCnbTAuB49QjMzj0A+CofAERY9QjMzj0CU2FzA",
+			"pts": "dttCQjMzj0AUVrTA16M8QjMzj0ApXG/A16M8QjMzj0DNzFzA",
+			"reason": "",
 			"row": "loft>yard",
+			"style": "chain",
 			"under": "000",
 			"walls": []
 		}

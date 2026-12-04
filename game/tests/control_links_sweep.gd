@@ -395,14 +395,17 @@ static func _distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
 	var denom := 1.0 / (va + vb + vc)
 	return p.distance_to(a + ab * (vb * denom) + ac * (vc * denom))
 
-## One mesh of pipes, one bead per pipe; a bead runs when its control changes.
+## One mesh of links, one bead per pipe; a bead runs when its control changes.
 func _beads(kit: RefCounted, where: String) -> void:
 	if kit.links().is_empty(): return
-	var pipes := 0
+	var meshes := 0
 	for node: Node in kit.made():
-		pipes += node.find_children("Pipes", "MeshInstance3D", true, false).size()
-	_check(pipes == 1, "%s: one baked mesh of pipes (%d)" % [where, pipes])
-	var link: Dictionary = kit.links()[0]
+		meshes += node.find_children("Links", "MeshInstance3D", true, false).size()
+	_check(meshes == 1, "%s: one baked mesh of links (%d)" % [where, meshes])
+	var pipes: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "pipe")
+	for laid: Dictionary in kit.links(): _check((laid.style == "pipe") == (laid.get("bead") is Node), "%s: only a pipe carries a bead (%s to %s)" % [where, laid.control, laid.gate])
+	if pipes.is_empty(): return
+	var link: Dictionary = pipes[0]
 	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
 	kit.present(state)
 	_check(not kit.moving(), "%s: the first snapshot starts no bead" % where)
