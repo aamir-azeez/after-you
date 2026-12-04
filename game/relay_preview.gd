@@ -314,8 +314,14 @@ static func request_staged_build(scene: String) -> void:
 	_staged_request = scene
 
 ## Main hands the next solo lobby its unlock state (letter_unlocks), as it hands the staged build.
+## The state is read now and kept as a value: Main frees itself when the chapter
+## opens, and a Callable on it would turn invalid before the page is drawn.
 static func request_letter_unlocks(source: Callable) -> void:
-	_letter_unlocks = source
+	if not source.is_valid():
+		_letter_unlocks = Callable()
+		return
+	var state: Dictionary = source.call()
+	_letter_unlocks = func() -> Dictionary: return state
 
 ## True while the world is still being built (the chapter card waits for it).
 func building() -> bool:
@@ -3681,7 +3687,8 @@ func _show_paused(previous: String) -> void:
 	else:
 		card.add_child(_action_button("continue", _show_ready))
 	_add_safety_flag()
-	if previous == "play": _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
+	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
+	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	_card_home()
 
 ## Watching this turn back from its review card (Preview), as against a saved
