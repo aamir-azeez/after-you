@@ -893,13 +893,21 @@ func _tilt_rider(role: String, actor: Node3D, at: Vector3, riding: bool = true) 
 func set_fog_clear(share: float) -> void:
 	if new_pieces != null: new_pieces.set_fog_clear(share)
 
-func _advance_camera(delta: float) -> void:
-	drowning.advance(delta)
+## The fog's drift and the levers' swing: what keeps moving under an ending scene too.
+func _advance_drifting_pieces(delta: float) -> void:
 	if new_pieces != null and not reduced_motion: new_pieces.drift(time)
-	if new_pieces != null and actors.has(_active_player): new_pieces.follow((actors[_active_player] as Node3D).global_position + Vector3(0, 0.25, 0))
-	if new_pieces != null: new_pieces.advance_cover(delta, time)
 	for id: String in _lever_pieces:
 		if _lever_pieces[id].moving(): _lever_pieces[id].advance(delta)
+
+func advance_ambient(delta: float) -> void:
+	super.advance_ambient(delta)
+	_advance_drifting_pieces(delta)
+
+func _advance_camera(delta: float) -> void:
+	drowning.advance(delta)
+	_advance_drifting_pieces(delta)
+	if new_pieces != null and actors.has(_active_player): new_pieces.follow((actors[_active_player] as Node3D).global_position + Vector3(0, 0.25, 0))
+	if new_pieces != null: new_pieces.advance_cover(delta, time)
 	if _uses_scrolling_camera():
 		# Authored framing advances once per rendered frame. Snapshot delivery
 		# and pinch zoom must never feed back into the follow state.

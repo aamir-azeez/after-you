@@ -60,6 +60,7 @@ func _run() -> void:
 	_files()
 	_descriptors()
 	_timeline()
+	_poses()
 	_cast()
 	var setup := _world()
 	for name: String in SCENES:
@@ -126,6 +127,30 @@ func _timeline() -> void:
 				before = t
 			_check(fired == compiled.events, "%s fires every event once, in order, at %s" % [name, pattern])
 		_check(EndingScene.state(compiled, duration * 0.37) == EndingScene.state(EndingScene.compile(_data(name), _start_at()), duration * 0.37), "%s's state is the same each time it is worked out" % name)
+
+## A prop that tilts, sways, squashes and bends its path: its lean and stretch are closed-form, a rider takes them round the parent's origin,
+## and a pose may ask for sparkles.
+func _poses() -> void:
+	var data := {"cast": {"holds": "pipsport", "fallback": "p0"}, "origin": "pips", "props": {
+		"a": {"shape": "box", "size": [1, 1, 1], "at": [0, 0, 0]},
+		"b": {"shape": "box", "size": [1, 1, 1], "at": [0, 2, 0], "ride": "a"},
+		"c": {"shape": "box", "size": [1, 1, 1], "at": [3, 0, 0]}},
+		"steps": [{"do": "prop", "id": "a", "tilt": [0, 30], "squash": 0.5, "turn": 90.0, "time": 1.0, "ease": "linear"},
+			{"do": "prop", "id": "c", "to": [3, 0, 4], "bend": [2, 0, 0], "time": 1.0, "ease": "linear"},
+			{"do": "pose", "who": "carrier", "sparkle": true}, {"do": "wait", "time": 1.0}]}
+	_check(EndingScene.check(data).is_empty(), "tilt, squash, bend and sparkle are valid")
+	var compiled := EndingScene.compile(data, _start_at())
+	var now := EndingScene.state(compiled, 1.0)
+	_check(now.props.a.posed and now.props.b.posed and not now.props.c.posed, "a tilted prop and its rider are posed")
+	_check(is_equal_approx((now.props.a.stretch as Vector3).y, 0.5) and is_equal_approx((now.props.b.stretch as Vector3).y, 0.5), "a squash presses the rider too")
+	_check((now.props.b.position as Vector3).distance_to((now.props.a.position as Vector3)) < 2.0, "the squashed, leaning rider sits nearer its parent")
+	var mid := EndingScene.state(compiled, 0.5)
+	_check(absf((mid.props.c.position as Vector3).x - 3.0 - 2.0) < 0.01, "a bend bulges the path sideways at its middle")
+	_check(EndingScene.state(compiled, 0.5) == mid, "a pose is the same each time it is worked out")
+	_check(not EndingScene.events_between(compiled, -1.0, 2.0).filter(func(e: Dictionary) -> bool: return e.kind == "sparkle").is_empty(), "a sparkle pose makes an event")
+	var bad := data.duplicate(true)
+	bad.steps[0].squash = 0.0
+	_check(not EndingScene.check(bad).is_empty(), "a squash of zero is refused")
 
 func _start_at() -> Dictionary:
 	return {"carrier": Vector3(1, 0, 0), "other": Vector3(-1, 0, 0.5), "origin": Vector3(0, 0, 0.25), "camera": Vector3.ZERO, "camera_size": 12.0}

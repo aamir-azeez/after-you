@@ -270,6 +270,11 @@ func _process(delta: float) -> void:
 	_advance_bubbles(delta)
 	_advance_items(delta)
 
+## An ending scene keeps the items' pulse and hoists moving.
+func advance_ambient(delta: float) -> void:
+	super.advance_ambient(delta)
+	_advance_items(delta)
+
 ## A card holds the bob, but Reduce motion turned on still settles it.
 func _idle_card_frame() -> void:
 	super._idle_card_frame()
