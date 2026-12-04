@@ -102,6 +102,10 @@ func configure(title: String, letter: Dictionary, title_font: Font, reduced_moti
 	scroll = ScrollContainer.new()
 	scroll.name = "LetterScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar's width is kept whether it shows or not: a bar that took width
+	# from the paper rewrapped the words, and a letter one line from fitting
+	# showed and hid it forever in one frame (High and Low at 1280 x 720 hung).
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.visible = false
 	_stage.add_child(scroll)
 	_paper_holder = MarginContainer.new()
@@ -199,7 +203,10 @@ func _place() -> void:
 	scroll.position = Vector2.ZERO
 	scroll.size = stage
 	var side := maxf(16.0, (stage.x - width * 1.04) * 0.5)
-	for edge: String in ["left", "right"]: _paper_holder.add_theme_constant_override("margin_" + edge, int(side))
+	# The paper stays centred on the card: the right side gives up the bar's kept width.
+	var bar := scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	_paper_holder.add_theme_constant_override("margin_left", int(side))
+	_paper_holder.add_theme_constant_override("margin_right", int(maxf(0.0, side - bar)))
 	_paper_holder.add_theme_constant_override("margin_top", 8)
 	# The letter's last words clear the pocket; only the paper's blank foot
 	# tucks into it, so a letter that fits never shows a scroll bar.
@@ -343,7 +350,8 @@ class Envelope extends Button:
 			var r := size.y * 0.075 * seal
 			draw_circle(at, r, SEAL)
 			draw_arc(at, r, 0, TAU, 32, SEAL_RING, maxf(1.0, r * 0.12), true)
-			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 0.55), at + Vector2(r * 0.4, 0), at + Vector2(0, r * 0.55), at + Vector2(-r * 0.4, 0)]), SEAL_LEAF)
+			# A seal popped to nearly nothing leaves no leaf (a point has no shape to fill).
+			if r >= 1.0: draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 0.55), at + Vector2(r * 0.4, 0), at + Vector2(0, r * 0.55), at + Vector2(-r * 0.4, 0)]), SEAL_LEAF)
 		draw_rect(box, ENVELOPE_FOLD, false, 2.0)
 
 	func _draw_front(box: Rect2) -> void:
