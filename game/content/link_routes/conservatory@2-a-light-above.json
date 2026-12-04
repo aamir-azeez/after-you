@@ -1,5 +1,5 @@
 {
-	"digest": "e1df8811c3b50900ad147a4367cc46584641857507f7fe9c0c73157e78fbfde2",
+	"digest": "d11f241a5d95ca73439842aea3a0b7f87fd6a38caa06fcbc1f8bf11a555ad7a4",
 	"links": [
 		{
 			"control": "high-light",
@@ -8,9 +8,9 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "hU8NwJqZmT2EQ8O/FK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "",
 			"row": "court>gallery",
-			"style": "glow",
+			"style": "pipe",
 			"under": "001",
 			"walls": []
 		},

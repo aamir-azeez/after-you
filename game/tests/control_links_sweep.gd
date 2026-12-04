@@ -24,6 +24,7 @@ const Layout = preload("res://services/level_layout.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
+const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
 ## Set to the absolute path of game/content/link_routes (or 1 for res://) to
 ## rewrite the bakes after an intended change: a write run compares nothing and
 ## prints each file it wrote. LINKS_ONLY then names chapter ids or full keys.
@@ -403,20 +404,75 @@ func _beads(kit: RefCounted, where: String) -> void:
 		meshes += node.find_children("Links", "MeshInstance3D", true, false).size()
 	var glows: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "glow")
 	_check(meshes == (1 if glows.size() < kit.links().size() else 0), "%s: one baked mesh of the real links, none without them (%d)" % [where, meshes])
-	for laid: Dictionary in kit.links(): _check((laid.style == "glow") == (laid.get("strip") is Node), "%s: only a glow link carries a glow strip (%s to %s)" % [where, laid.control, laid.gate])
+	for laid: Dictionary in kit.links(): _check((laid.style in ["glow", "pipe"]) == (laid.get("strip") is Node3D), "%s: only a glow or a pipe carries a glow or a bead (%s to %s)" % [where, laid.control, laid.gate])
+	_pipes(kit, where)
 	if glows.is_empty(): return
 	var link: Dictionary = glows[0]
 	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
 	kit.present(state)
 	_check(not kit.moving(), "%s: the first snapshot starts no glow" % where)
-	match str(link.kind):
-		"lever": state.levers[link.control] = true
-		"pad": state.hold_pads[link.control] = true
-		_:
-			state.controls[link.control] = "x"
-			state.optics.signals[link.control] = true
+	var glow: Node3D = link.strip
+	var rings := glow.get_children().filter(func(part: Node) -> bool: return part.has_meta("ring"))
+	_check(rings.size() == 2, "%s: a glow has a ring at the control and one at what it moves (%d)" % [where, rings.size()])
+	var seconds := ControlLinks.trip_seconds(float(link.length), false)
+	_flip(link, state, 1)
 	kit.present(state)
 	_check(kit.moving(), "%s: a control changing starts a glow on its pipe" % where)
-	kit.advance(100.0)
-	_check(not kit.moving(), "%s: the glow ends its trip" % where)
+	_check(glow.visible, "%s: the glow shows at once" % where)
+	# The whole glow is lit together, held through the middle of its trip.
+	kit.advance(seconds * 0.5)
+	for part: Node in glow.get_children():
+		_check(is_equal_approx(float((part as MeshInstance3D).get_instance_shader_parameter("level")), 1.0), "%s: the whole glow is lit through the middle of its trip (%s)" % [where, part.name])
+	kit.advance(ControlLinks.GLOW_MAX * 2.0)
+	_check(not kit.moving() and not glow.visible, "%s: the glow ends its trip" % where)
+	# Reduced motion: the same fade, with nothing swelling or moving along.
+	kit.forget()
+	kit.reduced_motion = true
+	_flip(link, state, 0)
+	kit.present(state)
+	_flip(link, state, 1)
+	kit.present(state)
+	_check(kit.moving(), "%s: a control changing starts a still glow with reduced motion" % where)
+	kit.advance(ControlLinks.GLOW_STILL * 0.5)
+	_check(glow.visible, "%s: a still glow shows with reduced motion" % where)
+	for part: Node in glow.get_children():
+		_check(is_equal_approx(float((part as MeshInstance3D).get_instance_shader_parameter("level")), 1.0), "%s: a still glow holds fully lit mid-trip (%s)" % [where, part.name])
+		if part.has_meta("ring"): _check(is_equal_approx(float((part as MeshInstance3D).get_instance_shader_parameter("swell")), 1.0), "%s: a still glow's rings do not swell" % where)
+	kit.advance(ControlLinks.GLOW_STILL * 2.0)
+	_check(not kit.moving() and not glow.visible, "%s: a still glow ends its trip" % where)
+	kit.reduced_motion = false
+	kit.forget()
+
+## Sets the control of `link` in `state` the way `index` 1 (on, used) or 0 (off) says; a pad is used going down.
+func _flip(link: Dictionary, state: Dictionary, index: int) -> void:
+	var on := index == 1
+	match str(link.kind):
+		"lever": state.levers[link.control] = on
+		"pad": state.hold_pads[link.control] = on
+		_:
+			state.controls[link.control] = "x" if on else "y"
+			state.optics.signals[link.control] = on
+
+## Pipes lie only where their way mostly leaves open floor (the chooser's rule), and a
+## pipe's bead runs the whole way when its control is used, resting at the end with reduced motion.
+func _pipes(kit: RefCounted, where: String) -> void:
+	var piped: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "pipe")
+	for laid: Dictionary in piped:
+		var way: Dictionary = ControlLinks.way_stats(laid)
+		_check(LinkChooser.pipe_fits(way), "%s: the pipe of %s to %s runs only %.0f%% over water, a gap or under a deck" % [where, laid.control, laid.gate, float(way.wet) * 100.0])
+	for laid: Dictionary in kit.links():
+		if laid.style != "glow": continue
+		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid)), "%s: %s to %s runs over water or under a deck and is a pipe, not a glow" % [where, laid.control, laid.gate])
+	if piped.is_empty(): return
+	var link: Dictionary = piped[0]
+	var bead: Node3D = link.strip
+	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
+	kit.forget()
+	kit.present(state)
+	_flip(link, state, 1)
+	kit.present(state)
+	_check(kit.moving(), "%s: a control changing starts a bead on its pipe" % where)
+	kit.advance(0.2)
+	kit.advance(ControlLinks.GLOW_MAX * 2.0)
+	_check(not kit.moving() and not bead.visible, "%s: the bead ends its trip" % where)
 	kit.forget()

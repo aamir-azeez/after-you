@@ -1,5 +1,5 @@
 {
-	"digest": "5335f5c36257e9ae9e45a71b549514ec705ea792bc19e47d544b92b40a2e9770",
+	"digest": "a99736649fd8400f9507cb58d56f3031c8393411e7e92aade044e4e0c25b55c5",
 	"links": [
 		{
 			"control": "lower-switch",
@@ -8,9 +8,9 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "H02LwJqZmT0U/pW/FK5HwJqZmT2AwvW9d28WwJqZmT3Zkea9",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "",
 			"row": "shore>loft",
-			"style": "glow",
+			"style": "pipe",
 			"under": "001",
 			"walls": []
 		},
@@ -34,9 +34,9 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "KvyWvmZm1j+tv6S/3Lxev2Zm1j+jn6i/vv9iv2Zm1j/zuai/30Jnv2Zm1j96z6i/QoZrv2Zm1j854Ki/5clvv2Zm1j8v7Ki/yA10v2Zm1j9c86i/7FF4v2Zm1j/B9ai/XI+Cv2Zm1j/C9ai/uB6Vv2Zm1j/C9ai/l9uXv68m1j/C9ai/CBmav4ln1T/C9ai/Ctebv/Uo1D/C9ai/nhWdv/Nq0j/C9ai/xNSdv4It0D/C9ai/exSev6NwzT/C9ai/exSev+R6JL/C9ai/Kjuev/LNJ7/C9ai/OK+ev0OGKr/C9ai/pHCfv9ijLL/C9ai/bn+gv7AmLr/B9ai/l9uhv8sOL7/B9ai/HoWjvylcL7/B9ai/HoWjvylcL7/B9ai/WFOlvylcL7+F6ai/mR2nvylcL7/SxKi/4uOovylcL7+nh6i/M6aqvylcL78FMqi/i2SsvylcL7/sw6e/6x6uvylcL79cPae/HwfzvylcL79ORZC/UvHzvylcL78Q/o+/n930vylcL7/Hw4+/Bsz1vylcL79ylo+/hrz2vylcL78Qdo+/Ia/3vylcL7+iYo+/1qP4vylcL78oXI+/1qP4vylcL78oXI+/HYX5vzMzL78oXI+/bz36v1K4Lr8oXI+/zMz6v4brLb8oXI+/MjP7v87MLL8oXI+/onD7vypcK78oXI+/HYX7v5yZKb8oXI+/HYX7vxDXozsoXI+/1MT7v4Qt2DwoXI+/+oP8v9fEMz0oXI+/jsL9vyCFaz0oXI+/kID/v86riT0oXI+/AN8AwCeelT0oXI+/cD0CwJqZmT0oXI+/HoULwJqZmT0oXI+///8PwJqZmT0oXI+/9XQRwJqZmT0aL4+/QtcSwJqZmT3xp46/5iYUwJqZmT2sxo2/4GMVwJqZmT1Ni4y/MY4WwJqZmT3R9Yq/2KUXwJqZmT06Bom/bwclwJqZmT0ehly/bMsnwJqZmT0WClC/rw4qwJqZmT3GuEK/OdErwJqZmT0ukjS/CRMtwJqZmT1QliW/H9QtwJqZmT0rxRW/fBQuwJqZmT29HgW/fBQuwJqZmT0A16O+/qAWwJqZmT0OVZq+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "",
 			"row": "shore>loft",
-			"style": "glow",
+			"style": "pipe",
 			"under": "00000000000000000000000000000000000000000000000000000000000000000001",
 			"walls": [
 				{

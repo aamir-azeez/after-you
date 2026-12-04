@@ -7,6 +7,11 @@ extends RefCounted
 ##            "rope_wheel", pad "crank" or "crank_board" look): its own drum or
 ##            wheel winds a thick rope that runs, over a sheave post where long,
 ##            to an iron eye fixed on the crossing it hauls;
+##   "pipe":  a pipe along the way the router finds over the stage's surfaces, only
+##            where a fair share of that way runs over water or a gap, or under a
+##            deck, never across open floor: it ends in a collar on its control and on
+##            what it moves, or goes into the water or the wall, and a bead runs along
+##            it while the control is used;
 ##   "glow":  every other pair. No line is laid at all: a soft strip on the floor
 ##            lights up along the control's way to what it moves, while the control
 ##            is used (the route over the floors is kept for it). The reason is
@@ -22,8 +27,14 @@ extends RefCounted
 
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 
-const STYLES := ["crank"]
+const PIPE := "pipe"
+const STYLES := ["crank", PIPE]
 const GLOW := "glow"
+## A pipe is laid only along a way of which at least this share of its length is not
+## on a floor's top or a wall: over water or a gap, or under a deck (kit/control_links.gd
+## way_stats "wet"). Never across open floor, and a way that only drops down a wall
+## and runs along floors is no pipe.
+const PIPE_WET_MIN := 0.25
 ## The longest straight run a real link is laid for (m): a few metres, so a link
 ## stays a small thing beside its control.
 const LINK_MAX := 4.0
@@ -147,3 +158,8 @@ static func choose(f: Dictionary, spot: bool, winch: bool) -> Dictionary:
 ## (0 when it is no winch).
 static func winch_height(slot: String, style: String) -> float:
 	return float(WINCH_STYLES.get(slot, {}).get(style, 0.0))
+
+## Whether a way with `stats` (control_links.gd way_stats) is laid as a pipe: it
+## runs a fair share of its length over water or a gap, or under a deck.
+static func pipe_fits(stats: Dictionary) -> bool:
+	return float(stats.wet) >= PIPE_WET_MIN

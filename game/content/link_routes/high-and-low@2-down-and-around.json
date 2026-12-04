@@ -1,5 +1,5 @@
 {
-	"digest": "14c81185b4ccb3285a58b8e6eca0c54b866381e8547b32a82c5dded4be8c51e5",
+	"digest": "3567843759d5084df95b012f74e57f27ce349cfe809c67a8593241d79f55664e",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
@@ -58,9 +58,9 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "rhcRQGZm1j+4Hqe/kfNev2Zm1j9wjPS/vCVjv2Zm1j8z6/S/MFtnv2Zm1j+7OPW/75Nrv2Zm1j8IdfW/+c9vv2Zm1j8aoPW/TQ90v2Zm1j/yufW/7FF4v2Zm1j+PwvW/XI+Cv2Zm1j+OwvW/uB6Vv2Zm1j+OwvW/l9uXv68m1j+OwvW/CBmav4ln1T+OwvW/Ctebv/Uo1D+OwvW/nhWdv/Nq0j+OwvW/xNSdv4It0D+OwvW/exSev6NwzT+OwvW/exSev+R6JL+OwvW/Kjuev/LNJ7+OwvW/OK+ev0OGKr+OwvW/pHCfv9ijLL+OwvW/bn+gv7AmLr+PwvW/l9uhv8sOL7+PwvW/HoWjvylcL7+PwvW/HoWjvylcL7+PwvW/pS6lvylcL78+6fW/zYqmvylcL79MXfa/mJmnvylcL7+4Hve/A1uovylcL7+DLfi/Ec+ovylcL7+rifm/wPWovylcL78yM/u/wPWovylcL797FC7AtT+ovylcL7+6/THAkh2mvylcL7/tMDXAWo+ivylcL78VrjfACpWdvylcL78xdTnAoy6XvylcL79ChjrAJlyPvylcL79I4TrAT7heQClcL79I4TrAMvRiQClcL78juzrAVR9nQClcL7+1SDrAtjlrQClcL7/9iTnAVUNvQClcL7/8fjjAMzxzQClcL7+yJzfAUCR3QClcL78dhDXAKCbDQClcL79P4+a/4gzFQClcL79tG+O/VOHGQClcL7+q6t6/faPIQClcL78IUdq/XlPKQClcL7+FTtW/+PDLQClcL78i48+/SHzNQClcL7/gDsq/lXrbQClcL7+tFZK//LTbQClcL79XLpG/8O/bQClcL79ZSZC/civcQClcL7+yZo+/gWfcQClcL79jho6/HqTcQClcL79sqI2/SOHcQClcL7/MzIy/SOHcQClcL7/MzIy/mhndQFwlL7+MBIy/rkfdQPOALr+2YIu/hGvdQPBuLb9I4Yq/HoXdQFPvK79Choq/epTdQBoCKr+lT4q/mZndQEenJ79xPYq/mZndQBDXoztxPYq/h6ndQIQt2DxxPYq/UNndQNfEMz1xPYq/9ijeQCCFaz1xPYq/dpjeQM6riT1xPYq/0iffQCeelT1xPYq/CtffQJqZmT1xPYq/fibiQJqZmT1xPYq/p+ziQJqZmT2lT4q/ibHjQJqZmT1Choq/JXXkQJqZmT1I4Yq/ejflQJqZmT22YIu/ifjlQJqZmT2MBIy/UrjmQJqZmT3MzIy/UrjmQJqZmT3MzIy/x2znQJqZmT0uVo2/2gvoQJqZmT1tPY2/jJXoQJqZmT2Jgoy/3QnpQJqZmT2BJYu/zGjpQJqZmT1WJom/WrLpQJqZmT0IhYa/HFnuQJqZmT34Zx2/RKjuQJqZmT0zRhW/B+nuQJqZmT2/EQ2/ZhvvQJqZmT2cygS/YT/vQJqZmT2T4fi++FTvQJqZmT2RCOi+KlzvQJqZmT0wCte+KlzvQJqZmT0A16O+0QjqQJqZmT0OVZq+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "",
 			"row": "lower-ledge>garden",
-			"style": "glow",
+			"style": "pipe",
 			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
