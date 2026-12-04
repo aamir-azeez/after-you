@@ -4,28 +4,27 @@ extends RefCounted
 ## start) and the camera following the live pip across the isles and in depth.
 
 
-## The isles moved out (core/journey/sleeping_lighthouse_v3_catalog.gd ISLES):
-## north 80 cm north, south 80 cm south and the tower 180 cm east, so the
-## props that stand on them moved with them.
+## Laid at the first isle sizes; DATA spreads them to the roomy floors
+## (core/journey/sleeping_lighthouse_v3_catalog.gd room()).
 const NORTH := [
-	{"kind": "bank", "rect": [-260, -670, 160, -580], "surface": "north", "height": 12, "top": "8fa56c"},
-	{"kind": "pine", "at": [-190, -635], "surface": "north", "size": 0.85},
-	{"kind": "lantern", "at": [-60, -620], "surface": "north"},
-	{"kind": "pine", "at": [90, -628], "surface": "north", "size": 0.75},
+	{"kind": "bank", "rect": [-260, -590, 155, -500], "surface": "north", "height": 12, "top": "8fa56c"},
+	{"kind": "pine", "at": [-190, -555], "surface": "north", "size": 0.85},
+	{"kind": "lantern", "at": [-60, -540], "surface": "north"},
+	{"kind": "pine", "at": [90, -548], "surface": "north", "size": 0.75},
 ]
 const SOUTH := [
-	{"kind": "bank", "rect": [-320, 320, -250, 580], "surface": "south", "height": 12, "top": "8fa56c"},
-	{"kind": "bank", "rect": [-250, 580, -40, 610], "surface": "south", "height": 6, "top": "8fa56c"},
-	{"kind": "bench", "at": [-288, 460], "surface": "south", "rot": 90},
-	{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-215, 600], "to": [-75, 600], "count": 2, "surface": "south", "y": 6},
+	{"kind": "bank", "rect": [-320, 240, -250, 500], "surface": "south", "height": 12, "top": "8fa56c"},
+	{"kind": "bank", "rect": [-250, 500, -40, 530], "surface": "south", "height": 6, "top": "8fa56c"},
+	{"kind": "bench", "at": [-288, 380], "surface": "south", "rot": 90},
+	{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-215, 520], "to": [-75, 520], "count": 2, "surface": "south", "y": 6},
 ]
 const TOWER := [
-	{"kind": "bank", "rect": [620, -340, 1040, -180], "surface": "tower", "height": 12, "top": "8fa56c"},
-	{"kind": "bank", "rect": [1030, -180, 1110, 180], "surface": "tower", "height": 12, "top": "8fa56c"},
-	{"kind": "tower", "at": [940, -275], "surface": "tower", "size": 0.85},
-	{"kind": "lantern", "at": [700, -222], "surface": "tower"},
-	{"kind": "rock", "at": [800, -225], "surface": "tower"},
-	{"kind": "crate", "at": [1085, 40], "surface": "tower", "stack": true},
+	{"kind": "bank", "rect": [440, -340, 860, -180], "surface": "tower", "height": 12, "top": "8fa56c"},
+	{"kind": "bank", "rect": [850, -180, 930, 180], "surface": "tower", "height": 12, "top": "8fa56c"},
+	{"kind": "tower", "at": [760, -275], "surface": "tower", "size": 0.85},
+	{"kind": "lantern", "at": [520, -222], "surface": "tower"},
+	{"kind": "rock", "at": [620, -225], "surface": "tower"},
+	{"kind": "crate", "at": [905, 40], "surface": "tower", "stack": true},
 ]
 
 const COURT_BACK := [
@@ -82,14 +81,18 @@ const BASE := {
 	},
 }
 
-const DATA := {
+const Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
+
+static var DATA: Dictionary = {
 	"look": BASE.look,
 	"ground": BASE.ground,
 	"bridges": BASE.bridges,
 	"fireflies": BASE.fireflies,
-	"picks": BASE.picks,
+	"picks": {"bank": "moss", "mirror": "stone_pillar"},
+	# Chest high: the lamps, mirrors and receivers stand a little over a pip, so the holders stay low.
+	"beam_height": 1.2,
 	"edging": BASE.edging,
 	"edged": BASE.edged,
-	"camera": {"follow": {"size": 5.8, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
-	"props": {"*": BASE.props["*"] + NORTH + SOUTH + TOWER},
+	"camera": {"follow": {"size": 7.6, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
+	"props": {"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER)},
 }

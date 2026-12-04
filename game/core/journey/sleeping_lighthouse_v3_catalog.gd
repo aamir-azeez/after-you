@@ -49,53 +49,67 @@ const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 ## Turns a stage may take: ten on the first four, twenty on the last two.
 const CAPS := {"borrowed-light": 10, "missing-piece": 10, "two-promises": 10, "after-the-first-bell": 10, "what-carried-you": 20, "a-welcome-left-on": 20}
-## The light's plane, over every isle.
+## Roomy floors (2026-11-29): every isle is bigger and every point laid on it
+## spreads with it, so each piece has open floor around it and the pips have
+## room to walk between them. The rooms below are drawn at their first size in
+## cm and `_room` moves every point, isle and bridge: x and z each stretch
+## piece by piece (an isle's own scale, bridge gaps all 200 cm, so each spans
+## at least 160 even where its deck hangs slack while shut), so a beam that ran
+## along a row or a column still does. Every bridge spans 200, the court's
+## four too.
+##   x: harbour 1.6, court, north and south isles 1.8, Rest Rock 3.0, tower 1.8.
+##   z: 1.8 everywhere, the north and south bridges 200.
+const X_FROM := [-850, -450, -250, 150, 240, 340, 450, 850]
+const X_TO := [-1000, -360, -160, 560, 760, 1060, 1260, 1980]
+const Z_FROM := [-500, -240, -180, 180, 240, 500]
+const Z_TO := [-902, -434, -324, 324, 434, 902]
+## The light's plane, over every isle (first size, like the rooms).
 const BOUNDS := [-900, -660, 1100, 660]
 const LENS := "lens"
 
 static func definition() -> Dictionary:
 	return PiecesRules.pin(StageBlocks.expand(source()), CAPS)
 
-## The isles spread out (2026-11-28): a bridge that light holds up hangs slack
-## while it is shut, and 90 to 110 cm gaps left it too short to read, so every
-## bridge spans at least 160 cm (192 on the court's four, 190 to Rest Rock).
-## The north and south isles moved 80 cm out, Rest Rock 100 cm and the tower
-## 180 cm east; everything laid on a moved isle (spots, lamps, mirrors,
-## receivers, pads, goals and walks, found by where each stands) moved with it,
-## so every beam still runs along its row or column.
-const ISLES := {"north": [-250, -580, 150, -320], "south": [-250, 320, 150, 580], "rest-rock": [340, -100, 440, 100], "tower": [630, -180, 1030, 180]}
-const SPANS := {"court-north": [-100, -320, 0, -130], "court-south": [-100, 130, 0, 320], "court-rest": [150, -50, 340, 50], "rest-tower": [440, -50, 630, 50]}
+## `value` (cm along one axis) moved from the first size to the roomy one:
+## stretched between the breakpoints, shifted unscaled past the ends.
+static func _along(value: float, from: Array, to: Array) -> int:
+	var last := from.size() - 1
+	if value <= from[0]: return roundi(to[0] + value - from[0])
+	if value >= from[last]: return roundi(to[last] + value - from[last])
+	var index := 1
+	while value > from[index]: index += 1
+	return roundi(lerpf(to[index - 1], to[index], (value - from[index - 1]) / float(from[index] - from[index - 1])))
 
-## Where a point laid for the first spread's isles moves to.
-static func _moved(at: Array) -> Array:
-	var x := int(at[0])
-	var z := int(at[1])
-	if z < -240: return [x, z - 80]
-	if z > 240: return [x, z + 80]
-	if x >= 450: return [x + 180, z]
-	if x >= 240: return [x + 100, z]
-	return [x, z]
+static func _room(at: Array) -> Array:
+	return [_along(at[0], X_FROM, X_TO), _along(at[1], Z_FROM, Z_TO)]
 
-## Every `at`, `position_cm` and walk point under `node`.
+## The corners of a rect [x0, z0, x1, z1].
+static func _room_rect(rect: Array) -> Array:
+	return _room([rect[0], rect[1]]) + _room([rect[2], rect[3]])
+
+## A copy of `node` (a level, or the dressing's props, laid at the first size)
+## moved to the roomy floors.
+static func room(node: Variant) -> Variant:
+	var moved: Variant = node.duplicate(true)
+	_spread(moved)
+	return moved
+
+## Every `at`, `position_cm`, `from`, `to`, route point and rect under `node`.
 static func _spread(node: Variant) -> void:
 	if node is Array:
 		for item: Variant in node: _spread(item)
 	elif node is Dictionary:
 		for key: String in node:
 			var value: Variant = node[key]
-			if key in ["at", "position_cm"] and value is Array and value.size() == 2 and value[0] is int: node[key] = _moved(value)
+			if key in ["at", "position_cm", "from", "to"] and value is Array and value.size() == 2 and value[0] is int: node[key] = _room(value)
 			elif key == "receiver_route_cm":
-				for index in range(value.size()): value[index] = _moved(value[index])
+				for index in range(value.size()): value[index] = _room(value[index])
+			elif key in ["rect_cm", "rect", "bounds"] and value is Array and value.size() == 4: node[key] = _room_rect(value)
 			else: _spread(value)
 
 static func source() -> Dictionary:
 	var level := _source()
-	for island: Dictionary in level.islands:
-		if ISLES.has(island.id): island.rect_cm = ISLES[island.id].duplicate()
-	for bridge: Dictionary in level.bridges:
-		if SPANS.has(bridge.id): bridge.rect_cm = SPANS[bridge.id].duplicate()
-	for spot: Dictionary in level.item_spots: _spread(spot)
-	_spread(level.stages)
+	_spread(level)
 	return level
 
 static func _source() -> Dictionary:

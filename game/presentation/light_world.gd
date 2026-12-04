@@ -5,6 +5,8 @@ extends "res://presentation/island_world.gd"
 const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
 const SLEEP_COLOR := Color("536979")
+## What holds a mirror up, by style (kit/pieces/mirror.gd).
+const MirrorKit = preload("res://presentation/kit/pieces/mirror.gd")
 var _tower_lamp: MeshInstance3D
 var _deck: Node3D
 var _mirror_pivot: Node3D
@@ -412,9 +414,11 @@ func _build_source(control: Dictionary, emitter: Dictionary) -> void:
 func _build_mirror(control: Dictionary) -> void:
 	var at := point(control.position_cm)
 	var base_height := _control_base_height(control)
-	cylinder(0.18, 0.07, Color("98a8ad"), at + Vector3(0, base_height + 0.035, 0), terrain)
+	var held := MirrorKit.modelled(_piece_style("mirror", str(control.get("optical_id", control.id)))) and is_equal_approx(_beam_height(), MirrorKit.AXIS)
+	# A modelled holder has its own foot.
+	if not held: cylinder(0.18, 0.07, Color("98a8ad"), at + Vector3(0, base_height + 0.035, 0), terrain)
 	ring(float(control.radius_cm) / 100.0, Color("8caab9"), at + Vector3(0, base_height + 0.04, 0), terrain)
-	_mirror_pivot = _mirror_body(at, base_height, terrain, false)
+	_mirror_pivot = _mirror_body(at, base_height, terrain, false, str(control.get("optical_id", control.id)))
 	_mirror_nodes[control.get("optical_id", control.id)] = _mirror_pivot
 	_hand_controls[control.get("optical_id", control.id)] = control
 	mark_sound("mirror:%s" % control.get("optical_id", control.id), _mirror_pivot)
@@ -455,8 +459,10 @@ func _source_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) 
 	return lens
 
 ## A mirror: its post and the framed two-sided glass on its turning pivot (returned).
-func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) -> Node3D:
+func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, id: String = "") -> Node3D:
 	var axis := _beam_height()
+	var look := _piece_style("mirror", id)
+	if not faded and MirrorKit.modelled(look) and is_equal_approx(axis, MirrorKit.AXIS): return MirrorKit.build(look, at, base_height, parent)
 	cylinder(0.055, axis - base_height, _faded(Color("819199"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
 	var pivot := Node3D.new()
 	pivot.name = "MirrorOrientation"
