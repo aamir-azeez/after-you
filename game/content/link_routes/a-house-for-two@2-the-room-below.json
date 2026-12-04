@@ -1,15 +1,16 @@
 {
-	"digest": "699ecc3c8922f3d74ab9b2086962f9c11cff88759e9de64db5efd9cf4a0ae3ef",
+	"digest": "089221f6782e1faa79ba6ea043a7c16a67ec60e8165f6af15c977ede704f6180",
 	"links": [
 		{
 			"control": "hall-step",
 			"gate": "lower-hall-passage",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "j6LxQJqZmT3hOui/jsK1QJqZmT0gXI++002iQJqZmT0eMYi+",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "workshop>lower-hall",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -17,11 +18,12 @@
 			"control": "sunroom-weight",
 			"gate": "sunroom-entry",
 			"group": "ball_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "RznsQJqZmT3Sevi8jsL1QJqZmT0A16O90OoFQZqZmT0EVpu9",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "lower-hall>sunroom",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

@@ -1,15 +1,16 @@
 {
-	"digest": "30784a98fd0b0c6c47c590e91fd8dca242348d0799219c322808da069dc0bcdc",
+	"digest": "ccf0952a438dd85f8d99a8d45b46893ceb38c911db4e29c08e0996460e01d4ec",
 	"links": [
 		{
 			"control": "hatch",
 			"gate": "attic-ladder",
 			"group": "levers",
+			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "dttCQjMzj0AUVrTA16M8QjMzj0ApXG/A16M8QjMzj0DNzFzA",
-			"reason": "",
+			"pts": "KdFCQjMzj0DCnbTAuB49QjMzj0A+CofAERY9QjMzj0CU2FzA",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "loft>yard",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

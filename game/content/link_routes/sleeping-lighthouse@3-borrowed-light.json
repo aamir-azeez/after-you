@@ -1,15 +1,16 @@
 {
-	"digest": "2ff468c5eb1dbaf862d9e18cf781a3e87c67e2eec0ff1542423d5bb7a6e18369",
+	"digest": "5d4ce566031a80054b723aca18d5b6eb85f1134073448487baa2d6abca24fefd",
 	"links": [
 		{
 			"control": "harbour-eye",
 			"gate": "harbour-court",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "mg6uwJqZmT1nrrS/FcukwJqZmT3FPIm/NIajwJqZmT0pk4K/ZnyiwJqZmT30JHe/qa2hwJqZmT1udWi//RmhwJqZmT3AF1m/Y8GgwJqZmT3rC0m/2qOgwJqZmT3tUTi/2qOgwJqZmT0g16O+43mOwJqZmT2+CZy+",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "harbour>court",
-			"style": "chain",
+			"style": "glow",
 			"under": "0000000000",
 			"walls": []
 		},
@@ -17,11 +18,12 @@
 			"control": "court-eye",
 			"gate": "harbour-court",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
-			"pts": "zWxQv5qZmT0AIGC/4XoUwJqZmT0AAAAAMzMjwJqZmT0AAAAA",
-			"reason": "",
+			"pts": "TMFSv5qZmT1JoWS/tEcBwJqZmT0g16O+OgwjwJqZmT2+CZy+",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "harbour>court",
-			"style": "rod",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

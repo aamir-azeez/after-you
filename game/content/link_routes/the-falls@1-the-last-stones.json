@@ -1,27 +1,40 @@
 {
-	"digest": "a5c40e7c0d10867507bf0d52f7f3638fc386634bf6ed79a087392a8497dcbb61",
+	"digest": "b15492554bf504ca86f19aefc01085f4242ab8bc00c628fcc2b98851277929db",
 	"links": [
 		{
 			"control": "look-crank",
 			"gate": "rope-span",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "wG3WQpmZF0HN5J2/cT3XQpmZF0F7FF5ANLPXQpmZF0F7FF5A",
-			"reason": "",
+			"pts": "GW/WQpqZF0Fo/p2/3orWQpqZF0GQoDS/iIvWQpqZF0GEby2/hIrWQpqZF0Etdya/1ofWQpqZF0GJtx+/fIPWQpqZF0GZMBm/dH3WQpqZF0Fc4hK/wnXWQpqZF0HUzAy/wnXWQpqZF0HUzAy/8G3WQpqZF0F6tga/imfWQpqZF0HKZQC/kGLWQpqZF0GItfO+AV/WQpqZF0HPKua+31zWQpqZF0FoK9i+KVzWQpqZF0FWt8m+KVzWQpqZF0Efhau+KVzWQqORF0GjkaC+KVzWQr55F0Hgm5e+KVzWQuxRF0HYo5C+KVzWQiwaF0GIqYu+KVzWQn7SFkHyrIi+KVzWQuJ6FkEVroe+KVzWQtYI90AVroe+31zWQph/9kAqXIe+AV/WQk4P9kBnZoa+kGLWQvi39UDOzIS+imfWQpZ59UBej4K+8G3WQihU9UAwXH++wnXWQq5H9UD1UXi+wnXWQq5H9UD1UXi+lH3WQq5H9UB6uG+++4PWQq5H9UAtSGW+9ojWQq5H9UAPAVm+hIzWQq5H9UAe40q+po7WQq5H9UBc7jq+XI/WQq5H9UDHIim+XI/WQq5H9UAn18E/po7WQq5H9UDejsQ/hIzWQq5H9UB+HMc/9ojWQq5H9UAHgMk/+4PWQq5H9UB4ucs/lH3WQq5H9UDSyM0/wnXWQq5H9UAUrs8/wnXWQq5H9UAUrs8/8G3WQp1W9UCbV9E/imfWQmmD9UDFs9I/kGLWQhLO9UCPwtM/AV/WQpk29kD7g9Q/31zWQv689kAJ+NQ/KVzWQkBh90C4HtU/KVzWQuJ6FkG4HtU/KVzWQn7SFkFvXtU/KVzWQiwaF0GVHdY/KVzWQuxRF0EpXNc/KVzWQr55F0ErGtk/KVzWQqORF0GcV9s/KVzWQpqZF0F7FN4/KVzWQpqZF0HRluc/31zWQpqZF0FPiOo/AV/WQpqZF0EYVO0/kGLWQpqZF0Ev+u8/imfWQpqZF0GRevI/8G3WQpqZF0FA1fQ/wnXWQpqZF0E8Cvc/wnXWQpqZF0E8Cvc/9H3WQpqZF0GdOvk/eoXWQpqZF0F8h/s/UozWQpqZF0Hb8P0/fpLWQpqZF0FcOwBA/JfWQpqZF0GJjAFAzpzWQpqZF0H36wJAKVzXQpqZF0FQuD5AFrPXQpqZF0GtqT9A",
+			"reason": "the run is longer than a link is laid",
 			"row": "ledge-4>big",
-			"style": "rope",
-			"under": "000",
-			"walls": []
+			"style": "glow",
+			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000",
+			"walls": [
+				{
+					"down": true,
+					"k": 12,
+					"v": "AAAAIIXLWkAAAAAAUrjevwAAAAAAAAAAAAAAAAAA8D8AAAAghctaQAAAAKDC9dC/MzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
+				},
+				{
+					"down": false,
+					"k": 13,
+					"v": "AAAAIIXLWkAAAADgehT+PwAAAAAAAAAAAAAAAAAA8L8AAAAghctaQAAAAADXo/o/MzMzMzPzIkDhehSuR+G6Pylcj8L1qB5A"
+				}
+			]
 		},
 		{
 			"control": "big-crank",
 			"gate": "rope-span",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "Zq/tQpqZF0HNfENAwvXsQpqZF0EghUtAPrPrQpqZF0EXtEtA",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "ledge-4>big",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -29,11 +42,12 @@
 			"control": "gate-step",
 			"gate": "far-gate",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "lc30QpqZF0FI061AwvX0QpqZF0F8FE7AaBn2QpqZF0FLeU7A",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "big>far",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -41,11 +55,12 @@
 			"control": "bar",
 			"gate": "far-gate",
 			"group": "levers",
+			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "KHwDQ5qZF0E9arXA4XoAQ5qZF0HkenTAkub/QpqZF0F/HHTA",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "big>far",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

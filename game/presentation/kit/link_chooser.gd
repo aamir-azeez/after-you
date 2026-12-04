@@ -1,39 +1,39 @@
 extends RefCounted
-## World kit: which real link joins a control to what it moves. For every
-## control-to-crossing pair kit/control_links.gd asks choose(): from the
-## stage's real geometry (distance, height change, a clear straight line,
-## water or a walk path under it, what the target is) it picks
-##   "rod":   a short level run, an iron rod in two timber guides;
-##   "chain": a longer level run over dry floor, a chain lying along it;
-##   "rope":  a taut rope between two stakes, over water or an empty drop, or
-##            to an item spot
-##            (a bucket, a raft, a lift's hook);
-##   "crank": a run that climbs or drops, a hand winch at the crossing with a
-##            rope running to an iron cleat at the control;
-##   "chain" along the way: no straight line, but the way over the floors is
-##            short enough to lie a chain along it (and down a wall, and
-##            across the water's bed);
-##   "pipe":  only when none of these fits; the reason is recorded.
+## World kit: which real link joins a control to what it moves, and when none
+## does. For every control-to-crossing pair kit/control_links.gd asks choose():
+## from the stage's real geometry (distance, a clear straight line, water or an
+## empty drop under it, no walkway across it, what the control is drawn as) it picks
+##   "crank": the control is already a winch (its lever "winch", selector
+##            "rope_wheel", pad "crank" or "crank_board" look): its own drum or
+##            wheel winds a thick rope that runs, over a sheave post where long,
+##            to an iron eye fixed on the crossing it hauls;
+##   "glow":  every other pair. No line is laid at all: a soft strip on the floor
+##            lights up along the control's way to what it moves, while the control
+##            is used (the route over the floors is kept for it). The reason is
+##            recorded.
+## A real link is chosen only when the straight run is short (LINK_MAX), long enough
+## to be worth a rope (WINCH_MIN), over water or an empty drop (never across floor
+## people walk), and kit/control_links.gd keeps it only when it crosses no other
+## link and no other control already reaches the same crossing. Rods and loose
+## ropes between stakes are gone: a rope always leaves a drum and ends on an eye.
 ## The looks (colours) are the "link" slot's styles (kit/control_links.gd
 ## LOOKS), so a theme restyles them; a new level needs no code of its own.
-##
-## The crank's look (a squat winch with a big bare drum on two posts, a rope
-## running to an iron cleat) is the one the owner approved on
-## train/tide-lever-looks (02-tide-lever-looks.png).
 ## Presentation only: nothing here feeds the simulation.
 
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 
-const STYLES := ["rod", "chain", "rope", "crank"]
-## The longest straight run each style is laid for (m): a rod, a chain along
-## dry floor, and a rope or crank (strung or hauled).
-const ROD_MAX := 2.4
-const CHAIN_MAX := 8.0
-const STRING_MAX := 8.0
-## A chain follows the way over the floors up to this long (m).
-const WAY_MAX := 20.0
-## A height change this big (m) between the two ends takes a crank.
-const RISE := 0.25
+const STYLES := ["crank"]
+const GLOW := "glow"
+## The longest straight run a real link is laid for (m): a few metres, so a link
+## stays a small thing beside its control.
+const LINK_MAX := 4.0
+## At least this share of a real link's run lies over water or an empty drop.
+const WET_SHARE := 0.5
+## The piece styles that are a winch, by control slot (content/dressing/prop_styles.gd),
+## with how high over the floor a rope leaves the drum or wheel rim (m): the lever
+## winch's drum (kit/pieces/lever.gd DRUM_Y less its coil), the rope wheel's rim
+## (selector.gd ROPE_WHEEL_AT less most of its radius) and a pad's crank.
+const WINCH_STYLES := {"lever": {"winch": 0.42}, "selector": {"rope_wheel": 0.45}, "pad": {"crank": 0.35, "crank_board": 0.35}}
 ## The line is sampled this often (m), keeping this far (m) clear of each end.
 const STEP := 0.1
 const ENDS := 0.35
@@ -47,12 +47,19 @@ const MARKS := 0.9
 ## A drawn mesh whose top is this low (m) over the floor is flat ground, no obstacle.
 const STANDS := 0.035
 
-## Why a pipe is left (the vocabulary the guard reads).
+## Why no real link is laid (the vocabulary the guard reads).
 const R_BLOCKED := "a prop or wall lies across the straight line"
 const R_WALK := "the straight line crosses a bridge or stair people walk"
-const R_FAR := "the run is longer than a rope or chain is laid"
-const R_WAY := "no clear straight line, and the way round is longer than a chain follows"
-const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_WAY]
+const R_FAR := "the run is longer than a link is laid"
+const R_PLAIN := "the control has no drum or wheel for a rope"
+const R_DRY := "the straight line lies over floor people walk, not over water or a drop"
+const R_CROSS := "a link here would cross another link"
+const R_SHARED := "another control's link already reaches this crossing"
+const R_SHORT := "the run is too short for a winch's rope"
+const R_SPOT := "an item spot has no eye for a rope"
+const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_PLAIN, R_DRY, R_CROSS, R_SHARED, R_SHORT, R_SPOT]
+## A winch's rope needs this much run (m) to read as a rope.
+const WINCH_MIN := 1.2
 
 ## What lies along the straight line from `a` to `b` (floor-run points):
 ## {"clear", "wet" (water or an empty drop under part of it), "walk" (a crossing's deck under
@@ -60,13 +67,15 @@ const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_WAY]
 ## the control, whose own parts are no obstacle; `skip` the target crossing's
 ## rect (Rect2 or null), which the line may end in.
 static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip: Variant) -> Dictionary:
-	var found := {"detail": "", "clear": true, "wet": false, "walk": false, "blocked": false, "length": a.distance_to(b), "rise": absf(b.y - a.y)}
+	var found := {"detail": "", "clear": true, "wet": false, "walk": false, "blocked": false, "length": a.distance_to(b), "rise": absf(b.y - a.y), "wet_share": 0.0}
 	var flat := Vector2(b.x - a.x, b.z - a.z)
 	var span := flat.length()
 	var steps := maxi(1, int(ceil(span / STEP)))
 	var low := minf(a.y, b.y)
 	var high := maxf(a.y, b.y)
 	var gap := 0.0
+	var seen := 0
+	var over := 0
 	# A thing standing at either end (the control's own mark, the crossing's end
 	# mark) is what the link ends at, not an obstacle.
 	var ends: Dictionary = {}
@@ -86,11 +95,13 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 			if y < low - SAME_FLOOR or y > high + SAME_FLOOR: continue
 			for piece: Rect2 in floor.pieces:
 				if piece.grow(0.05).has_point(at): floor_here = true
+		seen += 1
 		if wet and not floor_here: found.wet = true
 		if floor_here: gap = 0.0
 		elif not wet:
 			gap += STEP
 			if gap > EDGE_GAP: found.wet = true
+		if not floor_here and (wet or gap > EDGE_GAP): over += 1
 		for crossing: Dictionary in router.crossings:
 			var rect: Rect2 = crossing.rect
 			if rect.has_point(at) and not (skip is Rect2 and (skip as Rect2).grow(0.05).has_point(at)):
@@ -107,6 +118,7 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 			if _holds(block, at, 0.0):
 				found.blocked = true
 				if found.detail.is_empty(): found.detail = "block %s at %s y %s %s r %s" % [block.get("owner", ""), at, block.get("y", "-"), block.get("rect", block.get("centre", "")), block.get("radius", "-")]
+	found.wet_share = float(over) / float(maxi(1, seen))
 	found.clear = not (found.blocked or found.walk)
 	return found
 
@@ -116,23 +128,22 @@ static func _holds(block: Dictionary, at: Vector2, grow: float) -> bool:
 	if block.has("centre"): return (block.centre as Vector2).distance_to(at) <= float(block.radius) + grow
 	return false
 
-## The link for a straight run with `facts`: {"style", "reason"}, the style ""
-## (and a reason) when none fits straight. `spot`: the target is an item spot
-## (a bucket, a raft or a lift's hook), not a crossing.
-static func choose(f: Dictionary, spot: bool) -> Dictionary:
-	if bool(f.blocked): return {"style": "", "reason": R_BLOCKED}
-	if bool(f.walk): return {"style": "", "reason": R_WALK}
+## The link for a straight run with `facts`: {"style", "reason"}, the style
+## GLOW (and a reason) when none fits. `spot`: the target is an item spot (a
+## bucket, a raft or a lift's hook), not a crossing. `winch`: the control is
+## drawn as a winch.
+static func choose(f: Dictionary, spot: bool, winch: bool) -> Dictionary:
+	if bool(f.blocked): return {"style": GLOW, "reason": R_BLOCKED}
+	if bool(f.walk): return {"style": GLOW, "reason": R_WALK}
 	var length: float = f.length
-	if length > STRING_MAX: return {"style": "", "reason": R_FAR}
-	if spot: return {"style": "rope", "reason": ""}
-	if float(f.rise) >= RISE: return {"style": "crank", "reason": ""}
-	if bool(f.wet): return {"style": "rope", "reason": ""}  # strung across, stake to stake
-	if length <= ROD_MAX: return {"style": "rod", "reason": ""}
-	return {"style": "chain", "reason": ""}
+	if length > LINK_MAX: return {"style": GLOW, "reason": R_FAR}
+	if spot: return {"style": GLOW, "reason": R_SPOT}
+	if not winch: return {"style": GLOW, "reason": R_PLAIN}
+	if length < WINCH_MIN: return {"style": GLOW, "reason": R_SHORT}
+	if float(f.wet_share) < WET_SHARE: return {"style": GLOW, "reason": R_DRY}
+	return {"style": "crank", "reason": ""}
 
-## What a run that is not straight becomes: a chain along its way when short
-## enough (a crank, its rope along the way, where the way climbs or drops
-## `rise` metres), else a pipe.
-static func choose_way(way_length: float, rise: float, why: String) -> Dictionary:
-	if way_length > WAY_MAX: return {"style": "pipe", "reason": R_FAR if why == R_FAR else R_WAY}
-	return {"style": "crank" if rise >= RISE else "chain", "reason": ""}
+## How high a rope leaves control slot `slot` drawn in piece style `style`
+## (0 when it is no winch).
+static func winch_height(slot: String, style: String) -> float:
+	return float(WINCH_STYLES.get(slot, {}).get(style, 0.0))

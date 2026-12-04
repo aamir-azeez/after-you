@@ -11,9 +11,9 @@ extends SceneTree
 ## - every pipe joins its control at one end and its crossing at the other: its
 ##   first point lies inside the control's footprint and its last inside the
 ##   crossing's rectangle (or the item spot's ring), never beside them;
-## - a pipe is one baked mesh, drawn once; only its bead moves, and only while
+## - a pipe is one baked mesh, drawn once; only its glow strip runs, and only while
 ##   a trip runs;
-## - a bead starts when a control changes and never for the first snapshot.
+## - a glow starts when a control changes and never for the first snapshot.
 ## - every stage with pipes has a committed bake (content/link_routes/), the
 ##   router's result as written by this suite, which a world opens the stage
 ##   from instead of routing (kit/control_links.gd); a stale or missing bake
@@ -395,20 +395,20 @@ static func _distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
 	var denom := 1.0 / (va + vb + vc)
 	return p.distance_to(a + ab * (vb * denom) + ac * (vc * denom))
 
-## One mesh of links, one bead per pipe; a bead runs when its control changes.
+## One mesh of the real links (none when every link is a glow), one glow strip per glow link; a glow runs when its control changes.
 func _beads(kit: RefCounted, where: String) -> void:
 	if kit.links().is_empty(): return
 	var meshes := 0
 	for node: Node in kit.made():
 		meshes += node.find_children("Links", "MeshInstance3D", true, false).size()
-	_check(meshes == 1, "%s: one baked mesh of links (%d)" % [where, meshes])
-	var pipes: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "pipe")
-	for laid: Dictionary in kit.links(): _check((laid.style == "pipe") == (laid.get("bead") is Node), "%s: only a pipe carries a bead (%s to %s)" % [where, laid.control, laid.gate])
-	if pipes.is_empty(): return
-	var link: Dictionary = pipes[0]
+	var glows: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "glow")
+	_check(meshes == (1 if glows.size() < kit.links().size() else 0), "%s: one baked mesh of the real links, none without them (%d)" % [where, meshes])
+	for laid: Dictionary in kit.links(): _check((laid.style == "glow") == (laid.get("strip") is Node), "%s: only a glow link carries a glow strip (%s to %s)" % [where, laid.control, laid.gate])
+	if glows.is_empty(): return
+	var link: Dictionary = glows[0]
 	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
 	kit.present(state)
-	_check(not kit.moving(), "%s: the first snapshot starts no bead" % where)
+	_check(not kit.moving(), "%s: the first snapshot starts no glow" % where)
 	match str(link.kind):
 		"lever": state.levers[link.control] = true
 		"pad": state.hold_pads[link.control] = true
@@ -416,7 +416,7 @@ func _beads(kit: RefCounted, where: String) -> void:
 			state.controls[link.control] = "x"
 			state.optics.signals[link.control] = true
 	kit.present(state)
-	_check(kit.moving(), "%s: a control changing starts a bead on its pipe" % where)
+	_check(kit.moving(), "%s: a control changing starts a glow on its pipe" % where)
 	kit.advance(100.0)
-	_check(not kit.moving(), "%s: the bead ends its trip" % where)
+	_check(not kit.moving(), "%s: the glow ends its trip" % where)
 	kit.forget()

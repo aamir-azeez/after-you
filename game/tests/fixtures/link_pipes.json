@@ -1,10 +1,50 @@
 {
-	"fog-marsh@1 carry-it-home|home-lantern|lift-high": "no clear straight line, and the way round is longer than a chain follows",
-	"fog-marsh@1 carry-it-home|home-lantern|lift-low": "no clear straight line, and the way round is longer than a chain follows",
-	"fog-marsh@1 where-the-stream-went|east|low-boards": "the run is longer than a rope or chain is laid",
-	"fog-marsh@1 where-the-stream-went|rope|raft-boat": "no clear straight line, and the way round is longer than a chain follows",
-	"the-wishing-well@2 go-on-ahead|ladder-step|rope-walk-east": "no clear straight line, and the way round is longer than a chain follows",
-	"the-wishing-well@2 go-on-ahead|ladder-step|well-ladder": "no clear straight line, and the way round is longer than a chain follows",
-	"turn-of-the-tide@3 set-the-tide|wheel-step-pad|slipway": "no clear straight line, and the way round is longer than a chain follows",
-	"turn-of-the-tide@3 set-the-tide|winch|slipway": "no clear straight line, and the way round is longer than a chain follows"
+	"a-house-for-two@2": [
+		0,
+		8
+	],
+	"conservatory@2": [
+		0,
+		5
+	],
+	"first-steps@2": [
+		0,
+		0
+	],
+	"fog-marsh@1": [
+		0,
+		19
+	],
+	"high-and-low@2": [
+		0,
+		8
+	],
+	"long-way-home@3": [
+		0,
+		11
+	],
+	"relay-isles@3": [
+		0,
+		4
+	],
+	"rolling-home@2": [
+		0,
+		6
+	],
+	"sleeping-lighthouse@3": [
+		0,
+		11
+	],
+	"the-falls@1": [
+		0,
+		9
+	],
+	"the-wishing-well@2": [
+		0,
+		4
+	],
+	"turn-of-the-tide@3": [
+		0,
+		18
+	]
 }

@@ -1,15 +1,16 @@
 {
-	"digest": "ae176f9469cf05fa59ae6e8bd384a2196b624fc66bc0dc7ceabb2aa678edc6d3",
+	"digest": "c7b1b49f1991b9df77546512d93dad8d25743042432df6e3a7795c315cb87afb",
 	"links": [
 		{
 			"control": "crossing-light",
 			"gate": "lower-crossing",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
 			"pts": "ACAOQZqZmT3rUTa/dgXsQJqZmT2F35W/Pv/qQJqZmT0LA5e/DPfpQJqZmT2P8Ze/4uzoQJqZmT0Tq5i/wODnQJqZmT2WL5m/pNLmQJqZmT0Yf5m/kMLlQJqZmT2YmZm/Xo/iQJqZmT2YmZm/9ijgQJqZmT2ZmZm/vnnfQA2VnT2ZmZm/YureQGaHqT2ZmZm/4nreQKRwvT2ZmZm/PCveQMpQ2T2ZmZm/c/vdQNMn/T2ZmZm/hevdQOJ6FD6ZmZm/hevdQOJ65D+ZmZm/l9vdQME35z+ZmZm/zqvdQDJ16T+ZmZm/KFzdQDQz6z+ZmZm/qOzcQMhx7D+ZmZm/TF3cQO4w7T+ZmZm/FK7bQKVw7T+ZmZm/hevVQKVw7T+ZmZm/TTzVQO4w7T+ZmZm/8azUQMhx7D+ZmZm/cD3UQDQz6z+ZmZm/y+3TQDJ16T+ZmZm/Ar7TQME35z+ZmZm/FK7TQOJ65D+ZmZm/FK7TQDoK3z+ZmZm/uJ7TQGRm3D+ZmZm/o3DTQG892j+ZmZm/1yPTQFuP2D+YmZm/UrjSQChc1z+YmZm/FS7SQNaj1j+YmZm/H4XRQGZm1j+YmZm/KlzPQGZm1j+YmZm/pGWrQGZm1j+YmZm/L6CqQGZm1j/hWZm/vO+pQGZm1j+7mpi/SlSpQGZm1j8oXJe/2s2oQGZm1j8lnpW/bFyoQGZm1j+1YJO/AACoQGZm1j/Wo5C/AACoQGZm1j/Wo5C/6LSnQGZm1j+loY2/d3enQGZm1j8/lIq/rkenQGZm1j+ie4e/jCWnQGZm1j/QV4S/ERGnQGZm1j/IKIG/PQqnQGZm1j8W3Xu/PQqnQGZm1j9vPWq/PQqnQK8m1j+xw2S/PQqnQIln1T/QSGC/PQqnQPUo1D/LzFy/PQqnQPNq0j+jT1q/PQqnQIIt0D9Y0Vi/PQqnQKNwzT/qUVi/PQqnQFhm5j3qUVi/ERGnQOXuzj30KFi/jCWnQLW7uz0Trle/rkenQMrMrD1H4Va/d3enQCEioj2PwlW/6LSnQLy7mz3sUVS/AACoQJqZmT1dj1K/AACoQJqZmT1dj1K/D0WoQJqZmT2JnFC/ZXCoQJqZmT0Vm06/BIKoQJqZmT0Bi0y/6HmoQJqZmT1ObEq/FVioQJqZmT36Pki/iRyoQJqZmT0IA0a/sOKTQJqZmT3I0BC+qHWSQJqZmT06GL696TKRQJqZmT01JSm9dBqQQJqZmT2Aelc8SCyPQJqZmT2HbZA9ZWiOQJqZmT0D9AU+y86NQJqZmT1pr0Y+Xo+CQJqZmT3QzMw/1JtyQJqZmT2L6c0/",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "court>lower-room",
-			"style": "chain",
+			"style": "glow",
 			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
@@ -30,11 +31,12 @@
 			"control": "court-shutter",
 			"gate": "court-return",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "zVw9wJqZmT0fGSZAkML1v5qZmT0AAIA/XxPHv5qZmT0iCXA/",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "court>mirror-room",
-			"style": "chain",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -42,11 +44,12 @@
 			"control": "return-shutter",
 			"gate": "room-return",
 			"group": "pressure_pads",
+			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "R9WSQJqZmT1cbwZA16OAQJqZmT0pXA8/XI9yQJqZmT0pXA8/",
-			"reason": "",
+			"pts": "H4WSQJqZmT0UrgZAXo+CQJqZmT0AAIA/YM5yQJqZmT1B1nA/",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "mirror-room>lower-room",
-			"style": "rod",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

@@ -1,15 +1,16 @@
 {
-	"digest": "3e73d82f78fa51ca1810611c008d80369f2e9169c896e32b9358f60eb0ec1169",
+	"digest": "c28100e9c8d8e660e67b41b2047bb0df69c7bb5265b470b8c7855fd36b0c65f2",
 	"links": [
 		{
 			"control": "tower-eye",
 			"gate": "rest-tower",
 			"group": "receivers",
+			"hawse": 0.0,
 			"kind": "other",
-			"pts": "haXRQJqZmT3O7La+KVzPQJqZmT0AAAAAAADIQJqZmT0AAAAA",
-			"reason": "",
+			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "rest-rock>tower",
-			"style": "rod",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
