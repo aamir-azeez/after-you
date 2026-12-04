@@ -187,6 +187,12 @@ const BRIDGE_CUES := {
 ## identity picks a detune in `detune` (semitones) at least `min_move` from the
 ## spirit's last one, and a gain in `gain` around `db`.
 const FOOTSTEPS := {"clips": [FOOTSTEP_1, FOOTSTEP_2], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
+## A pip landing on a stone or log after a hop (soundscape play_hop): a soft tick for stone, a duller
+## footstep for a log, the pitch and gain from the hop's identity like a footstep's.
+const HOPS := {
+	"stone": {"clip": TICK, "db": -15.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 3.0), "min_move": 0.6},
+	"log": {"clip": FOOTSTEP_2, "db": -21.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-5.0, -2.0), "min_move": 0.6},
+}
 ## Two spirits meeting: one greeting, each meetup at least `min_move`
 ## semitones from the last inside `range` (random on Home, fixed in a turn).
 const REUNION := {"clip": GREETING, "db": -8.0, "gain": Vector2(-0.75, 0.75), "range": Vector2(-2.0, 7.0), "min_move": 1.5}

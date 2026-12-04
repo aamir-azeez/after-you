@@ -384,6 +384,8 @@ func _ready() -> void:
 	GraphicsPolicy.apply(world, settings)
 	world.footstep.connect(func(spirit: String):
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_footstep(spirit))
+	world.hopped.connect(func(spirit: String, kind: String):
+		if running and mode in ["play", "replay", "watch"]: soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func():
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_reunion())
 	# A big change buzzes only in the player's own turn (theirs or their memory's).
