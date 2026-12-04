@@ -575,5 +575,6 @@ func _static_keep() -> Array:
 	var keep := super._static_keep()
 	keep.append_array(waters.moving_nodes())
 	keep.append_array(_boats)
+	keep.append_array(_cascades.moving_parts())
 	for stone: Dictionary in _stones.values(): keep.append(stone.deck)
 	return keep

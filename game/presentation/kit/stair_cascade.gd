@@ -94,6 +94,13 @@ static func _wedge(top: Vector3, width: float, along_x: bool) -> ArrayMesh:
 func clear() -> void:
 	_sheets.clear()
 
+## The gate's plank, the water and the foam move or show with the stair: the
+## static fold (water_world _static_keep) keeps them whole.
+func moving_parts() -> Array:
+	var parts: Array = []
+	for sheet: Dictionary in _sheets.values(): parts.append_array([sheet.plank, sheet.water, sheet.foam])
+	return parts
+
 func is_empty() -> bool:
 	return _sheets.is_empty()
 
