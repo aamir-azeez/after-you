@@ -36,6 +36,7 @@ const HopPath = preload("res://core/physical/hop_path.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
+const Swings = preload("res://core/physical/swings.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
@@ -77,6 +78,9 @@ var fog: RefCounted
 var cover: RefCounted
 ## Swing id -> its piece (kit/pieces/swing.gd).
 var _swings: Dictionary = {}
+## Swing id -> its definition, and the slots the last snapshot has in its lane.
+var _swing_defs: Dictionary = {}
+var _in_lane: Dictionary = {}
 
 func _init(world: Node3D, view: Dictionary) -> void:
 	_world = world
@@ -171,6 +175,7 @@ func build(lantern_spots: Dictionary) -> void:
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
+		_swing_defs[id] = swing
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
 	var spots: Array = []
@@ -220,6 +225,28 @@ func present(state: Dictionary, immediate: bool) -> void:
 	var beats: Dictionary = state.get("swings", {})
 	for id: String in _swings:
 		if beats.has(id): _swings[id].set_beat(beats[id], immediate)
+		_in_lane[id] = {}
+		for slot: String in state.get("players", {}):
+			var player: Variant = state.players[slot]
+			if player is Dictionary and Swings.in_lane(_swing_defs[id], player): _in_lane[id][slot] = true
+
+## Whether the stage has a swing.
+func has_swings() -> bool:
+	return not _swings.is_empty()
+
+## Each frame, after the spirits have moved: `pips` as {"slot", "at": where it
+## stands, terrain space}. The swings' buckets are drawn stopped by the pips
+## the snapshot has in their lanes (kit/pieces/swing.gd press); returns the
+## slots they press on as {slot: {"amount", "away"}} (terrain space x, z).
+func press(pips: Array, delta: float) -> Dictionary:
+	var out := {}
+	for id: String in _swings:
+		var entries: Array = []
+		for pip: Dictionary in pips: entries.append({"slot": pip.slot, "at": pip.at, "live": _in_lane.get(id, {}).has(pip.slot)})
+		var pressed: Dictionary = _swings[id].press(entries, delta)
+		for slot: String in pressed:
+			if not out.has(slot) or float(pressed[slot].amount) > float(out[slot].amount): out[slot] = pressed[slot]
+	return out
 
 ## Where a pip at `at` (terrain space) that swing `id` knocked off is shoved
 ## to (kit/pieces/swing.gd shove), null for no such swing.
