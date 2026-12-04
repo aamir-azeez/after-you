@@ -406,11 +406,22 @@ func _beads(kit: RefCounted, where: String) -> void:
 	_check(meshes == (1 if glows.size() < kit.links().size() else 0), "%s: one baked mesh of the real links, none without them (%d)" % [where, meshes])
 	for laid: Dictionary in kit.links(): _check((laid.style in ["glow", "pipe"]) == (laid.get("strip") is Node3D), "%s: only a glow or a pipe carries a glow or a bead (%s to %s)" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
+	# No shown strip is long or winding: a glow's strip exists only within LinkChooser's limits.
+	for laid: Dictionary in glows:
+		var shown: bool = (laid.strip as Node3D).get_node_or_null("Strip") != null
+		var pts: PackedVector3Array = laid.pts
+		if shown: _check(pts.size() >= 2 and float(laid.length) <= LinkChooser.STRIP_MAX_ROUTE and float(laid.length) <= pts[0].distance_to(pts[pts.size() - 1]) * LinkChooser.STRIP_MAX_RATIO + 0.001, "%s: a shown glow strip is short and nearly straight (%s to %s, %.1f m)" % [where, laid.control, laid.gate, float(laid.length)])
+		else: _check((laid.strip as Node3D).get_children().filter(func(part: Node) -> bool: return part.has_meta("ring")).size() == 2, "%s: a glow without a strip still lights its two rings (%s to %s)" % [where, laid.control, laid.gate])
 	if glows.is_empty(): return
 	var link: Dictionary = glows[0]
 	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
 	kit.present(state)
 	_check(not kit.moving(), "%s: the first snapshot starts no glow" % where)
+	# The first glow with a strip is the one the trip checks run on when there is one.
+	for candidate: Dictionary in glows:
+		if (candidate.strip as Node3D).get_node_or_null("Strip") != null:
+			link = candidate
+			break
 	var glow: Node3D = link.strip
 	var rings := glow.get_children().filter(func(part: Node) -> bool: return part.has_meta("ring"))
 	_check(rings.size() == 2, "%s: a glow has a ring at the control and one at what it moves (%d)" % [where, rings.size()])
