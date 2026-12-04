@@ -121,7 +121,7 @@ const SLOTS := {
 	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}},
 	"pad": {"board": {}, "crank_board": {}, "crank": {}, "pan": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
-	"lift": {"plain": {}, "rope_tower": {}},
+	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a
 	# lit lantern and a spillway made a waterfall.
@@ -131,7 +131,7 @@ const SLOTS := {
 	# sounds "water" unless a pin says otherwise.
 	"bridge_sound": {"rope": {}, "water": {}},
 	"raft": {"logs": {}},
-	"ladder": {"rope": {}, "wheel": {}},
+	"ladder": {"rope": {}},
 	"fog": {"mist": {}, "none": {}},
 	"spillway": {"trickle": {}, "falls": {}},
 	# Rules 20's carried items and floats (kit/pieces/carried_item.gd) and the

@@ -23,7 +23,6 @@ extends RefCounted
 ## draw call of its own; a trickle and a rainbow are one mesh each.
 const Models = preload("res://presentation/kit/models.gd")
 const Props = preload("res://presentation/kit/props.gd")
-const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 const STRATA := "res://assets/models/gorge_strata.glb"
 ## The courses of broken, leaning chunks (name, length in m as modelled); a
 ## course is 0.9 m tall and sets back STEP from the one below it.
@@ -248,11 +247,7 @@ static func _base(world: Node3D, holder: Node3D) -> void:
 	for body: Dictionary in world.waters.water.get("bodies", []):
 		var bed := float(body.get("bed", seabed))
 		if bed <= seabed + 0.05: continue
-		# Under a floor with a wheel's pit, the rock stands round the pit.
-		var blocks: Array = body.get("rects", [])
-		if world.has_method("wheel_pits"):
-			for pit: Array in world.wheel_pits(world.current_level): blocks = blocks.reduce(func(found: Array, block: Array) -> Array: return found + WalkReach.minus(block, pit), [])
-		for r: Array in blocks:
+		for r: Array in body.get("rects", []):
 			var size := Vector3(float(r[2] - r[0]) / 100.0, bed - 0.02 - seabed, float(r[3] - r[1]) / 100.0)
 			var at := Vector3(float(r[0] + r[2]) / 200.0, seabed + size.y * 0.5, float(r[1] + r[3]) / 200.0)
 			Primitives.mesh_node(Primitives.box_mesh(size), Primitives.shared_material(Props.FALLS_COLORS.stone_dark), at, holder).name = "PoolBase"

@@ -554,9 +554,13 @@ func _spans(key: String) -> void:
 		var shut: Dictionary = {}
 		for gate: Dictionary in item.stage.get("gates", []):
 			if gate.has("when") or not (str(gate.get("pad_id", "")) + str(gate.get("lever_id", "")) + str(gate.get("ball_pad_id", ""))).is_empty(): shut[str(gate.route_id)] = true
+		# A platform's stops are a car's, whatever its length: the car is the deck, not planks.
+		var carried: Dictionary = {}
+		for platform: Dictionary in item.stage.get("platforms", []):
+			for stop: Variant in platform.get("stops", []): carried[str(stop)] = true
 		for bridge: Dictionary in item.view.get("bridges", []):
 			var id := str(bridge.id)
-			if seen.has(id) or not shut.has(id): continue
+			if seen.has(id) or not shut.has(id) or carried.has(id): continue
 			if PieceStyles.style("deck", id, descriptor, dressing) not in ["plank", "rope"]: continue
 			seen[id] = true
 			var span := span_cm(bridge, islands)

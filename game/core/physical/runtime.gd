@@ -525,12 +525,6 @@ func _hop_settle(rows: Array, slot: String, before: Vector2i) -> void:
 func _walk_frame(frame: Dictionary, slot: String) -> void:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
 	var delta := Vector2i(roundi(direction.x * MOVE_PER_TICK / 100.0), roundi(direction.y * MOVE_PER_TICK / 100.0))
-	_walk(delta, slot)
-
-## One tick's whole-cm step `delta` for `slot`, taken a cm at a time (sliding
-## along a wall when the diagonal is blocked). Walking and a moving surface's
-## carry (core/journey/simulation.gd _carry_riders) both go through it.
-func _walk(delta: Vector2i, slot: String) -> void:
 	if delta == Vector2i.ZERO: return
 	var steps := maxi(absi(delta.x), absi(delta.y))
 	var walked := Vector2i.ZERO

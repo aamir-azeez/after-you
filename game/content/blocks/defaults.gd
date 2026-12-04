@@ -65,7 +65,7 @@ const BLOCK_STYLES := {
 	"sinking_stones": {"stones": "stones"},
 	"weight_lift": {"pads": "pan", "top_pads": "pan"},
 	"rope_raft": {"selector": "rope_wheel"},
-	"wheel_ride": {"stairs": "wheel"},
+	"wheel_ride": {"id": "wheel"},
 	"falls_path": {"routes": "falls_path"},
 	"swinging_bucket": {"brake": "board"},
 }

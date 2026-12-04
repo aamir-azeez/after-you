@@ -83,8 +83,8 @@
 					"169 valve_turned selector:tide|selector:tide",
 					"169 water_rise water:tide|water",
 					"312 bridge_opened_water bridge_opened:bollard-step|bridge_opened:bollard-step",
-					"312 lever_pulled lever:line|lever:line",
-					"326 lever_pulled lever:gangway|lever:gangway",
+					"312 winch_wound lever:line|lever:line",
+					"326 winch_wound lever:gangway|lever:gangway",
 					"464 bridge_opened_water bridge_opened:jetty-3|bridge_opened:jetty-3"
 				],
 				"b": [
@@ -100,8 +100,8 @@
 					"169 valve_turned selector:tide|selector:tide",
 					"169 water_rise water:tide|water",
 					"312 bridge_opened_water bridge_opened:bollard-step|bridge_opened:bollard-step",
-					"312 lever_pulled lever:line|lever:line",
-					"326 lever_pulled lever:gangway|lever:gangway",
+					"312 winch_wound lever:line|lever:line",
+					"326 winch_wound lever:gangway|lever:gangway",
 					"464 bridge_opened_water bridge_opened:jetty-3|bridge_opened:jetty-3",
 					"585 bolt_shot lever:stone-bar|lever:stone-bar"
 				],

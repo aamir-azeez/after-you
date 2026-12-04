@@ -80,10 +80,11 @@ var _stops: Dictionary = {}
 ## "done": ticks travelled, "ticks": the whole way} (PiecesRules.deck_ticks).
 ## A deck at its stop has none.
 var _decks: Dictionary = {}
-
-## The pieces rules: the crossings that carry whoever stands on them, by id,
-## each with its "carry_cm" [x, z] a tick (_carry_riders).
-var _carriers: Dictionary = {}
+## The pieces rules' wheel ride cars (PiecesRules, a platform's "tips"), by
+## platform id, each {"stay": ticks a pip has stood on the car at rest at its
+## top, "over": ticks the wheel has carried it on over the top}. A car with
+## nobody on it at the top has none (world state).
+var _tips: Dictionary = {}
 var _sinking: Array = []
 var _surfaces_before: Dictionary = {}
 ## The pieces rules' swings (core/physical/swings.gd), set at reset: the
@@ -163,7 +164,7 @@ func _reset_mechanics() -> void:
 	_platforms = []
 	_stops = {}
 	_decks = {}
-	_carriers = {}
+	_tips = {}
 	_sinking = []
 	_surfaces_before = {}
 	_swing_plan = []
@@ -181,8 +182,6 @@ func _reset_mechanics() -> void:
 				_stops[str(id)] = _platforms.size()
 			_platforms.append([platform, stops, stops.all(func(stop: Dictionary) -> bool: return stop.rect_cm == stops[0].rect_cm)])
 		for id: Variant in stage.get("sinking", []): _sinking.append(str(id))
-		for route: Dictionary in _route_defs:
-			if route.has("carry_cm"): _carriers[str(route.id)] = Vector2i(int(route.carry_cm[0]), int(route.carry_cm[1]))
 
 ## The pieces rules: each pip's surface as the tick began (who stepped onto a
 ## stone last), and each travelling deck a tick further along.
@@ -192,19 +191,6 @@ func _before_moves() -> void:
 	for id: String in _decks.keys():
 		_decks[id].done = int(_decks[id].done) + 1
 		if int(_decks[id].done) >= int(_decks[id].ticks): _decks.erase(id)
-	if not _carriers.is_empty(): _carry_riders()
-
-## The pieces rules: a moving surface carries who stands on it, an escalator
-## whole. Each pip on an open crossing with a "carry_cm" is taken that many cm
-## along it this tick, before it walks its own step (so walking with the
-## carry adds to it and walking against it takes from it). It is the same walk
-## as the pip's own (_walk), so the crossing's end sets it down on the floor
-## beyond, and a closed crossing carries no one. Whole cm a tick, no clock:
-## the live pip and the friend's replay, both walking this one world, agree.
-func _carry_riders() -> void:
-	for slot: String in SLOTS:
-		var carry: Vector2i = _carriers.get(str(_players[slot].surface_id), Vector2i.ZERO)
-		if carry != Vector2i.ZERO and bool(_routes.get(str(_players[slot].surface_id), false)): _walk(carry, slot)
 
 func _advance_source() -> void:
 	super._advance_source()
@@ -287,6 +273,8 @@ func _may_step(previous: Dictionary, position: Dictionary) -> bool:
 func _deck_meets(surface: String, height: int) -> bool:
 	if not _stops.has(surface): return true
 	var entry: Array = _platforms[int(_stops[surface])]
+	# A car the wheel is carrying over the top is out of reach.
+	if int(_tips.get(str(entry[0].id), {}).get("over", 0)) > 0: return false
 	var stop: Dictionary = entry[1].filter(func(each: Dictionary) -> bool: return str(each.id) == surface)[0]
 	var deck := _deck_now(entry, stop)
 	var corner := _corner(stop)
@@ -347,6 +335,7 @@ func _close_slowly(was: Dictionary) -> void:
 ## both-hands crossing drops its item (_drop_on_hands).
 func _check_hazards() -> void:
 	if not _swing_plan.is_empty(): _advance_swings()
+	if _tips_plan() and _drowned.is_empty(): _advance_tips()
 	if _carrying and not _hands.is_empty() and _drowned.is_empty(): _drop_on_hands()
 	if not _tide_rules() or not _drowned.is_empty(): return
 	for slot: String in ["p0", "p1"]:
@@ -391,6 +380,40 @@ func _check_hazards() -> void:
 			_events.append("knocked:" + str(swing.id))
 			_events.append(("fell:" if _drowned.has("fell") else "drowned:") + slot)
 			return
+
+## The pieces rules: whether the stage has a wheel ride car that tips.
+func _tips_plan() -> bool:
+	return _pieces_rules() and _platforms.any(func(entry: Array) -> bool: return entry[0].has("tips"))
+
+## The pieces rules: a wheel ride car at rest at its top (the stop its platform
+## "tips" at, no deck on its way, the stop open) with a pip on it counts that
+## pip's stay; PiecesRules.WHEEL_STAY_TICKS on, the wheel carries it over the
+## top, which counts "over" (no pip steps off the car meanwhile, _deck_meets)
+## until PiecesRules.wheel_tip_ticks, when the first pip on it (p0 first) tips
+## off into the water and the turn ends as a drowning does (knocked_off). A car
+## with nobody on it, on its way, or turned back (the stop no longer open) starts
+## again. Ticks alone, so the live pip and a replay tip at the same tick.
+func _advance_tips() -> void:
+	for entry: Array in _platforms:
+		var platform: Dictionary = entry[0]
+		if not platform.has("tips"): continue
+		var id := str(platform.id)
+		var top := str(platform.tips)
+		var riders: Array = ["p0", "p1"].filter(func(slot: String) -> bool: return str(_players[slot].surface_id) == top)
+		if riders.is_empty() or _decks.has(id) or not bool(_routes.get(top, false)):
+			_tips.erase(id)
+			continue
+		var tip: Dictionary = _tips.get(id, {"stay": 0, "over": 0})
+		if int(tip.stay) < PiecesRules.WHEEL_STAY_TICKS: tip.stay = int(tip.stay) + 1
+		else: tip.over = int(tip.over) + 1
+		_tips[id] = tip
+		if int(tip.over) == 1: _events.append("tipping:" + id)
+		if int(tip.over) < PiecesRules.wheel_tip_ticks(): continue
+		_drowned = knocked_off({"slot": str(riders[0]), "route": top, "tick": tick, "tipped": id})
+		finished = true
+		_events.append("tipped:" + id)
+		_events.append(("fell:" if _drowned.has("fell") else "drowned:") + str(riders[0]))
+		return
 
 ## The pieces rules: each swing's beat moves on a tick, unless its brake holds
 ## while it hangs back (core/physical/swings.gd). Says when one starts to creak
@@ -606,6 +629,8 @@ func snapshot() -> Dictionary:
 			var swings: Dictionary = {}
 			for swing: Dictionary in _swing_plan: swings[str(swing.id)] = Swings.view(swing, int(_swing_counts[str(swing.id)]), bool(_swing_braked.get(str(swing.id), false)))
 			value["swings"]=swings
+		# The pieces rules: how far each wheel ride car has gone over its top.
+		if _tips_plan(): value["tips"]=_tips.duplicate(true)
 		# The pieces rules: where each wound carrier is along its path.
 		if not _hoists.is_empty(): value["hoists"]=_hoists.duplicate()
 		# The pieces rules: what each pip carries on its back.
@@ -628,6 +653,7 @@ func _state_body() -> Dictionary:
 	# The pieces rules: a stage with swings hashes each beat counter.
 	if not _swing_plan.is_empty(): value["swings"]=_swing_counts.duplicate()
 	if not _decks.is_empty(): value["decks"]=_decks.duplicate(true)
+	if not _tips.is_empty(): value["tips"]=_tips.duplicate(true)
 	# Only a stage with a wound carrier, so other hashes stay.
 	if not _hoists.is_empty(): value["hoists"]=_hoists.duplicate()
 	return value
@@ -651,6 +677,7 @@ func _save_extra(world: Dictionary) -> void:
 	# Only a stage with swings, so every other world hashes as before.
 	if not _swing_plan.is_empty(): world["swings"] = _swing_counts.duplicate()
 	if not _decks.is_empty(): world["decks"] = _decks.duplicate(true)
+	if not _tips.is_empty(): world["tips"] = _tips.duplicate(true)
 	if not _hoists.is_empty(): world["hoists"] = _hoists.duplicate()
 
 func _load_extra(world: Dictionary) -> void:
@@ -664,6 +691,7 @@ func _load_extra(world: Dictionary) -> void:
 	_flights = world.flights.duplicate(true)
 	for id: Variant in world.get("swings", {}): _swing_counts[str(id)] = int(world.swings[id])
 	_decks = world.get("decks", {}).duplicate(true)
+	_tips = world.get("tips", {}).duplicate(true)
 	for id: Variant in world.get("hoists", {}): _hoists[str(id)] = int(world.hoists[id])
 
 func _sorted_latches() -> Array:

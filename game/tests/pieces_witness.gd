@@ -14,8 +14,8 @@ extends RefCounted
 ##     pool LOW) and the path behind the falls (dry while the water gate lever
 ##     on the far bank is on); the rope bridge from the far bank to the cliff
 ##     is tight while someone stands on a crank board at either end. The wheel
-##     ride carries a pip up from the bank to the loft while someone stands on
-##     the water gate board. A footbridge from the cliff to the islet is down
+##     ride (a bucket on a wheel) carries a pip up from the bank to the loft
+##     while someone stands on the water gate board. A footbridge from the cliff to the islet is down
 ##     while its pan is weighed, and a punt (a plain platform) crosses beside
 ##     it while someone stands on its call board.
 ## It is no chapter: tests play it through _reset_trusted with the memory trace
@@ -41,9 +41,9 @@ static func source() -> Dictionary:
 			_bridge("s1", [300, 1300, 380, 1380], 0, "bank", "far"), _bridge("s2", [380, 1300, 460, 1380], 0, "bank", "far"),
 			_bridge("behind", [300, 1460, 460, 1540], 0, "bank", "far"), _bridge("span", [800, 1350, 900, 1450], 0, "far", "cliff"),
 			_bridge("foot", [1200, 1460, 1400, 1500], 0, "cliff", "islet"),
-			_bridge("punt-a", [1200, 1350, 1260, 1420], 0, "cliff", "islet"), _bridge("punt-b", [1340, 1350, 1400, 1420], 0, "cliff", "islet")],
-		"stairs": [{"id": "ladder", "rect_cm": [400, 300, 500, 400], "axis": "x", "from_surface": "landing", "to_surface": "stilts", "from_height_cm": 0, "to_height_cm": 96},
-			{"id": "wheel", "rect_cm": [100, 1600, 200, 1700], "axis": "z", "from_surface": "bank", "to_surface": "loft", "from_height_cm": 0, "to_height_cm": 96}],
+			_bridge("punt-a", [1200, 1350, 1260, 1420], 0, "cliff", "islet"), _bridge("punt-b", [1340, 1350, 1400, 1420], 0, "cliff", "islet"),
+			_bridge("wheel-low", [100, 1600, 200, 1700], 0, "bank", "loft"), _bridge("wheel-high", [100, 1600, 200, 1700], 96, "bank", "loft")],
+		"stairs": [{"id": "ladder", "rect_cm": [400, 300, 500, 400], "axis": "x", "from_surface": "landing", "to_surface": "stilts", "from_height_cm": 0, "to_height_cm": 96}],
 		"stages": [_marsh(), _falls()]}
 
 static func _marsh() -> Dictionary:
@@ -66,7 +66,7 @@ static func _falls() -> Dictionary:
 			{"block": "sinking_stones", "stones": ["s1", "s2"], "when": {"control_id": "pool", "value": "LOW"}},
 			{"block": "falls_path", "lever": _spot("water-gate", [700, 1250], "far", 0), "routes": ["behind"]},
 			{"block": "crank_bridge", "pads": [_spot("crank", [750, 1520], "far", 0), _spot("east-crank", [950, 1250], "cliff", 0)], "routes": ["span"]},
-			{"block": "wheel_ride", "stairs": ["wheel"], "when": {"pad_id": "gate-board"}},
+			{"block": "wheel_ride", "id": "wheel", "low": "wheel-low", "high": "wheel-high", "when": {"pad_id": "gate-board"}},
 			{"block": "pad", "id": "gate-board", "at": [250, 1520], "surface": "bank", "owner": "p0", "style": "board"},
 			{"block": "weight_pan", "pad": _spot("foot-pan", [1150, 1550], "cliff", 0), "items": ["pipsport"], "routes": ["foot"]},
 			{"block": "pad", "id": "call", "at": [1150, 1250], "surface": "cliff", "owner": "p0"},
