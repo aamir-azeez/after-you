@@ -5,9 +5,8 @@ extends RefCounted
 ## the mossy stepping rocks, a short wooden dock off the lookout, and the rope
 ## post on its rock (the props marked "standing", built by the dressing's
 ## "ending_set", kit/ending_set.gd). The scene adds only what moves: the raft
-## and its rope, the real pipsport in place of the world's, and the fog banks it
-## floats into. The carrier (the pip holding the pipsport) is the one who
-## jumps. Everything sits well clear of the falls' rock (its foot is 1.1 m from
+## and its rope and the real pipsport in place of the world's. The carrier (the
+## pip holding the pipsport) is the one who jumps. Everything sits well clear of the falls' rock (its foot is 1.1 m from
 ## the anchor, toward the falls).
 ##   1. Both pips walk from wherever they ended the level (to the lookout's
 ##      east edge). The carrier, both hands on the pipsport, walks the dock out
@@ -31,7 +30,7 @@ extends RefCounted
 ##      plays the miss below, and the scene is back here, the ring full again.
 ##   6. The hop: the carrier springs onto the raft, it dips, the pipsport slips
 ##      off, dips under and bobs back up in a splash of drops, foam and rings,
-##      and floats away into the fog, turning and tilting as it goes, while the
+##      and floats away, turning and tilting as it goes, while the
 ##      camera follows it; both pips droop and watch it go; the bars and the
 ##      wash leave as the camera glides home.
 ## The raft and the pipsport float as the water's own look has everything
@@ -62,6 +61,9 @@ const F := [-0.92, 0.165, 5.14]
 const SNAG := [-3.0, 0.02, 3.80]
 const DECK := [-3.0, 0.15, 3.80]
 const RAFT_YAW := -15
+## Where the mooring rope meets the raft: the outer tip of the rope eye on its bow (model x 0.726, the eye's
+## centre height 0.105), clear of the bow beam (which ends at x 0.6).
+const RAFT_CLEAT := [0.726, 0.105, 0.0]
 ## Where the carrier's missed hop drops into the pool, and where it wades to.
 const SHORT := [-4.0, -0.28, 4.20]
 const WADE := [-4.1, -0.28, 5.0]
@@ -107,12 +109,8 @@ const DATA := {
 		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.75, 0.195, 4.95], "alpha": 0.0},
 		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_dark": "7e5f44", "log_end": "d8bd8e", "log_ring": "b08e63", "plank": "b8925f", "beam": "6f533c", "rope": "d1b98c", "moss": "6f8f5a", "moss_dark": "56734a"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0], "floats": "raft", "afloat": true, "tilt": 1.0},
 		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.165, 4.35], "rot": [0, RAFT_YAW, 0]},
-		"rope": {"shape": "rope", "from": [-1.01, 0.573, 4.95], "to": "raft", "tie": [0.6, 0.106, 0], "length": 2.0, "twang": "snag", "at": [0, 0, 0]},
+		"rope": {"shape": "rope", "from": [-1.01, 0.573, 4.95], "to": "raft", "tie": RAFT_CLEAT, "length": 2.0, "twang": "snag", "at": [0, 0, 0]},
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "flat", "bob": 0.04, "tilt": 6.0},
-		# Soft banks of fog downstream, out on the pool.
-		"fog": {"shape": "sphere", "size": [1.0, 0.5], "color": "eef2f2", "at": [-2.3, 0.35, 9.20], "alpha": 0.0},
-		"fog2": {"shape": "sphere", "size": [0.8, 0.4], "color": "eef2f2", "at": [-0.8, 0.32, 8.80], "alpha": 0.0},
-		"fog3": {"shape": "sphere", "size": [1.2, 0.6], "color": "eef2f2", "at": [-1.5, 0.4, 9.90], "alpha": 0.0},
 	},
 	"steps": [
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
@@ -259,12 +257,9 @@ const DATA := {
 		{"do": "prop", "id": "pipsport", "to": [-2.6, AFLOAT, 5.0], "time": 0.5, "ease": "back"},
 		{"do": "prop", "id": "pipsport", "afloat": true, "spin": 12.0},
 		{"do": "wait", "time": 0.8},
-		# The pipsport floats off downstream into the fog, bobbing, turning and tilting; the camera goes with it.
+		# The pipsport floats off downstream, bobbing, turning and tilting; the camera goes with it.
 		# Both pips gasp, then droop and watch it go.
 		{"do": "prop", "id": "pipsport", "to": [-2.3, AFLOAT, 6.2], "time": 1.2, "ease": "linear"},
-		{"do": "prop", "id": "fog", "alpha": 0.6, "time": 2.2},
-		{"do": "prop", "id": "fog2", "alpha": 0.5, "time": 2.2},
-		{"do": "prop", "id": "fog3", "alpha": 0.6, "time": 2.2},
 		{"do": "face", "who": "carrier", "toward": [-1.7, 0.16, 8.50]},
 		{"do": "face", "who": "other", "toward": [-1.7, 0.16, 8.50]},
 		{"do": "pose", "who": "carrier", "face": "gasp", "for": 0.9},
@@ -283,7 +278,7 @@ const DATA := {
 		# Sorry to leave it, they go back the way they came (the carrier's one
 		# jump off the raft, then the dock; the other hops the rocks, then the dock),
 		# to where the play left them; the bars and the wash leave as the camera glides home.
-		{"do": "camera", "frame": [[-7.2, 0.3, 4.30], [-1.2, 0.3, 6.30]], "margin": 1.0, "time": 1.0, "orbit": -8},
+		{"do": "camera", "frame": [[-7.2, 0.3, 4.30], [-1.2, 0.3, 6.30]], "margin": 1.0, "time": 2.6, "orbit": -8},
 		{"do": "tint", "color": "dfe9ea", "alpha": 0.0, "time": 1.0},
 		{"do": "pose", "who": "carrier", "rest": "rest"},
 		{"do": "pose", "who": "other", "rest": "rest"},

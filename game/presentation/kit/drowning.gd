@@ -35,6 +35,7 @@ extends RefCounted
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
+const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 ## How far under the water a drowned spirit sinks (metres).
 const DEPTH := 0.55
 ## Bubbles rising where a spirit went under: [x offset, z offset, start phase
@@ -78,6 +79,14 @@ const SHOVE_TIP := 0.9
 const PUFF := [[0.0, 0.0, 0.0, 0.11], [0.12, 0.04, 0.03, 0.08], [-0.11, 0.05, -0.02, 0.085], [0.04, 0.11, -0.06, 0.07], [-0.05, -0.06, 0.07, 0.075]]
 const PUFF_GROW := 1.8
 const PUFF_LIFE := 0.6
+## A knocked pip that drowns: after the shove it drops to the water under this pull (m/s squared),
+## drifting on this far past the edge and tumbling this much, then sinks under the surface over SINK
+## seconds; its splash is sized to a pip (m).
+const FALL_PULL := 9.8
+const FALL_DRIFT := 0.25
+const FALL_ROLL := 2.2
+const SINK := 0.3
+const SPLASH_SIZE := 0.5
 
 var _world: Node3D
 ## Built once on the first drowning of a stage and reused.
@@ -104,6 +113,12 @@ var _shoved := Vector3.ZERO
 ## A dropped item: whether the spirit shown is startled by its drop.
 var _dropped := false
 var puff: Array[MeshInstance3D] = []
+## A knocked pip that drowns: whether the spirit shown is on its way (shoved, dropping, splashing,
+## sinking), how long its drop takes, where it ends under the water, and its splash.
+var _knocked := false
+var _fall_time := 0.0
+var _sunk := Vector3.ZERO
+var _burst: RefCounted
 ## The falling spirit's fade (kit/fade.gd), and each puff ball's.
 var _faded: RefCounted
 var _puff_fades: Dictionary = {}
@@ -140,6 +155,9 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 	if drowned.has("fell"):
 		_show_fall(drowning, surface)
 		return
+	if shoved is Vector3 and not _world.reduced_motion:
+		_show_knocked(drowning, surface, shoved)
+		return
 	var target: Vector3 = _world.actor_targets[drowning]
 	if shoved is Vector3: target = Vector3(shoved.x, target.y, shoved.z)
 	target.y = minf(target.y, surface) - DEPTH
@@ -157,6 +175,68 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 	for index in range(bubbles.size()):
 		var spec: Array = BUBBLES[index]
 		bubbles[index].position = Vector3(target.x + float(spec[0]), 0.0, target.z + float(spec[1]))
+		bubbles[index].visible = true
+	_rise()
+
+## A knocked pip that drowns: shoved over the edge toppling, it drops to the water
+## below (the height it falls from sets how long), splashes in and sinks, the ring
+## and bubbles then as for any drowning. advance plays it from its age, so a
+## replay and the live turn show the same.
+func _show_knocked(falling: String, surface: float, shoved: Vector3) -> void:
+	if slot == falling and _knocked:
+		_place_knocked()
+		return
+	if not slot.is_empty(): clear()
+	slot = falling
+	_knocked = true
+	_surface = surface
+	_age = 0.0
+	_top = _world.actor_targets[falling]
+	_shoved = Vector3(shoved.x, _top.y, shoved.z)
+	_fall_time = sqrt(2.0 * maxf(_shoved.y - surface, 0.1) / FALL_PULL)
+	_sunk = Vector3(_shoved.x, minf(_shoved.y, surface) - DEPTH, _shoved.z)
+	var spirit: Node3D = _world.actors[falling]
+	if spirit.pose() == &"doze": spirit.set_pose(&"rest", {}, true)
+	spirit.set_expression(SpiritLook.SURPRISED, false)
+	_build()
+	ring.visible = false
+	for bubble: MeshInstance3D in bubbles: bubble.visible = false
+	_place_knocked()
+
+## The knocked pip at `_age`: the shove, the drop, the splash the moment it
+## reaches the water, the sink. The pip is drawn where its target is.
+func _place_knocked() -> void:
+	var spirit: Node3D = _world.actors[slot]
+	var push := _shoved - _top
+	var way := push.normalized() if push.length() > 0.01 else Vector3.ZERO
+	var at := _top
+	if _age < SHOVE:
+		var share := _age / SHOVE
+		var eased := 1.0 - (1.0 - share) * (1.0 - share)
+		at = _top + push * eased + Vector3(0.0, SHOVE_HOP * sin(PI * share), 0.0)
+		spirit.rotation = _tip(push, SHOVE_TIP * eased) if way != Vector3.ZERO else Vector3.ZERO
+	else:
+		var drop := _age - SHOVE
+		var share := clampf(drop / _fall_time, 0.0, 1.0)
+		at = _shoved + way * FALL_DRIFT * share
+		at.y = _shoved.y - (_shoved.y - _surface) * share * share
+		spirit.rotation = (_tip(push, SHOVE_TIP + FALL_ROLL * share * share) if way != Vector3.ZERO else Vector3.ZERO) + Vector3(0.0, AWAY_TURN * share, 0.0)
+		if drop >= _fall_time:
+			at.y = lerpf(_surface, _sunk.y, clampf((drop - _fall_time) / SINK, 0.0, 1.0))
+			if not ring.visible: _land_knocked(at)
+	spirit.position = at
+	_world.actor_targets[slot] = at
+
+## It reaches the water: the burst, the knocked-out face, the ring and bubbles.
+func _land_knocked(at: Vector3) -> void:
+	var spirit: Node3D = _world.actors[slot]
+	_burst = SplashBurst.start(_world.terrain, Vector3(at.x, _surface + 0.02, at.z), SPLASH_SIZE, false)
+	spirit.set_expression(SpiritLook.KNOCKED_OUT, false)
+	spirit.rotation = Vector3.ZERO
+	_splash(at)
+	for index in range(bubbles.size()):
+		var spec: Array = BUBBLES[index]
+		bubbles[index].position = Vector3(at.x + float(spec[0]), 0.0, at.z + float(spec[1]))
 		bubbles[index].visible = true
 	_rise()
 
@@ -321,8 +401,10 @@ func advance(delta: float) -> void:
 		_age += maxf(delta, 0.0)
 		_place_away()
 		return
+	if _burst != null and not _burst.advance(delta): _burst = null
 	if _world.reduced_motion or not is_instance_valid(ring): return
 	_age += maxf(delta, 0.0)
+	if _knocked: _place_knocked()
 	if _fell and not _landed:
 		var spirit: Node3D = _world.actors[slot]
 		if _age < WOBBLE: spirit.rotation.z = sin(_age * WOBBLE_RATE) * WOBBLE_TILT * (1.0 - _age / WOBBLE)
@@ -349,6 +431,9 @@ func clear() -> void:
 	_away = false
 	_dropped = false
 	_fell = false
+	_knocked = false
+	if _burst != null and is_instance_valid(_burst.root): _burst.root.queue_free()
+	_burst = null
 	_landed = false
 	if is_instance_valid(ring): ring.visible = false
 	for bubble: MeshInstance3D in bubbles: bubble.visible = false
