@@ -34,7 +34,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _numbers() -> void:
-	_check(PiecesRules.WHEEL_STAY_TICKS == 90 and PiecesRules.WHEEL_TIP_DEGREES == 60 and PiecesRules.wheel_tip_ticks() == 63, "The window is 3 s of ticks and the turn 60 degrees at the lift's pace: %d, %d, %d" % [PiecesRules.WHEEL_STAY_TICKS, PiecesRules.WHEEL_TIP_DEGREES, PiecesRules.wheel_tip_ticks()])
+	_check(PiecesRules.WHEEL_STAY_TICKS == 45 and PiecesRules.WHEEL_TIP_DEGREES == 30 and PiecesRules.wheel_tip_ticks() == 32, "The window is 1.5 s of ticks and the turn 30 degrees at the lift's pace: %d, %d, %d" % [PiecesRules.WHEEL_STAY_TICKS, PiecesRules.WHEEL_TIP_DEGREES, PiecesRules.wheel_tip_ticks()])
 	var falls: Dictionary = level.stages[1]
 	_check(falls.platforms[0].get("tips") == "wheel-high" and not falls.platforms[1].has("tips"), "The wheel ride's platform tips at its high stop, the punt's does not: %s" % [falls.platforms])
 	_check(PiecesRules.problems(level).is_empty(), "A tipping platform is sound: %s" % [PiecesRules.problems(level)])

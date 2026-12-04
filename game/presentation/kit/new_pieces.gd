@@ -234,6 +234,24 @@ func tip_shove(id: String, at: Vector3) -> Variant:
 		return Vector3(entry.anchors[0].x + entry.half.x + 0.5, at.y, at.z)
 	return null
 
+## A deck that rocks or tips (a piece's deck_tilt) turns what rides it with it:
+## where the point `at` (terrain space, as flat on the deck at its stop, the
+## deck's own offset already added) is drawn once the deck has turned about
+## its pivot, as [how far that is from `at`, the roll about z in radians];
+## [Vector3.ZERO, 0.0] for a deck that stays level or no such deck. The world
+## draws a spirit there, tilted by the roll (cooperative_world.gd _carry), and an
+## item resting on the deck (journey_world.gd _ride_items) just at the point.
+func tilt(surface: String, at: Vector3) -> Array:
+	if not _stops.has(surface): return [Vector3.ZERO, 0.0]
+	for entry: Dictionary in _platforms:
+		if not entry.stops.has(surface): continue
+		var turn: Array = entry.piece.deck_tilt()
+		if turn.is_empty(): break
+		var rel: Vector3 = at - ((entry.piece.root as Node3D).position + (turn[0] as Vector3))
+		var roll := float(turn[1])
+		return [Basis(Vector3.BACK, roll) * rel - rel, roll]
+	return [Vector3.ZERO, 0.0]
+
 func moving() -> bool:
 	if _swings.values().any(func(piece: RefCounted) -> bool: return piece.moving()): return true
 	if _ladders.values().any(func(ladder: Dictionary) -> bool: return ladder.piece.moving()): return true

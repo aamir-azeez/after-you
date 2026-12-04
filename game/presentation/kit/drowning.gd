@@ -110,6 +110,8 @@ var _landed := false
 var _away := false
 ## Where a knocked pip is shoved to before it falls (its place when not shoved).
 var _shoved := Vector3.ZERO
+## How far the pip was already rolled (radians) when it fell, a car's tip: the shove's topple starts from there.
+var _rolled := 0.0
 ## A dropped item: whether the spirit shown is startled by its drop.
 var _dropped := false
 var puff: Array[MeshInstance3D] = []
@@ -286,6 +288,7 @@ func _show_fall_away(falling: String, shoved: Variant = null) -> void:
 	_top = _world.actor_targets[falling]
 	_shoved = Vector3(shoved.x, _top.y, shoved.z) if shoved is Vector3 else _top
 	var spirit: Node3D = _world.actors[falling]
+	_rolled = absf(spirit.rotation.z)
 	if spirit.pose() == &"doze": spirit.set_pose(&"rest", {}, true)
 	spirit.set_expression(SpiritLook.SURPRISED, _world.reduced_motion)
 	if _faded != null: _faded.restore()
@@ -320,7 +323,7 @@ func _place_away() -> void:
 		var share := _age / SHOVE
 		var eased := 1.0 - (1.0 - share) * (1.0 - share)
 		at = _top + push * eased + Vector3(0.0, SHOVE_HOP * sin(PI * share), 0.0)
-		spirit.rotation = _tip(push, SHOVE_TIP * eased)
+		spirit.rotation = _tip(push, lerpf(_rolled, SHOVE_TIP, eased))
 	elif shoved:
 		at = _shoved
 		var share := clampf((_age - SHOVE) / AWAY_TUMBLE, 0.0, 1.0)

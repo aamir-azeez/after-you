@@ -69,6 +69,13 @@ func advance(_delta: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	return []
 
+## A deck that rocks or tips about a pivot says so: [the pivot in the root's
+## own space, the roll about z (radians, as a node's rotation.z)], or [] for a
+## deck that stays level. Whatever rides it (kit/new_pieces.gd tilt) is turned
+## the same way about that pivot.
+func deck_tilt() -> Array:
+	return []
+
 ## Starts the overshoot of a moving part that has just arrived: `size` past
 ## its stop, signed the way it was going (its own units: radians, metres or
 ## a share of its travel). Nothing under reduced motion.

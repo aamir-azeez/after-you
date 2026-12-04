@@ -29,6 +29,7 @@ const Fog = preload("res://presentation/kit/fog.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const ItemWitness = preload("res://tests/item_ride_witness.gd")
 ## A frame a tick at 30 Hz, in two steps, as a 60 Hz phone draws them.
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const FRAME := 1.0 / 60.0
 ## How far (m) a drawn rider may sit from where its deck has it.
 const ON_DECK := 0.002
@@ -49,6 +50,7 @@ func _run() -> void:
 	await _falls()
 	await _riders()
 	await _item_riders()
+	await _tilt()
 	print("PIECES WORLD: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -141,6 +143,39 @@ func _falls() -> void:
 	world.present(opened.snapshot(), true)
 	_check(not pieces._curtains.behind.visible, "With the water gate pulled the path is dry and clear")
 	_check(pieces.fog == null, "No lantern, no fog")
+	world.queue_free()
+	await process_frame
+
+## A pip on the wheel ride's car at the top turns with the car as it tips (the
+## rider rule's tilt, kit/new_pieces.gd tilt and cooperative_world.gd _carry):
+## rolled the car's way and drawn where the turned car has it, not flat.
+func _tilt() -> void:
+	var world := await _world("falls")
+	world.reduced_motion = false
+	var pieces: RefCounted = world.new_pieces
+	var sim := _sim("falls", {"p0": {"x": 150, "z": 1560, "surface_id": "bank", "height": 0}})
+	_walk(sim, [150, 1650])
+	sim._players.p1 = {"x": 250, "z": 1520, "surface_id": "bank", "height": 0}
+	for step in range(200):
+		if int(sim._tips.get("wheel", {}).get("stay", 0)) >= 1: break
+		sim.step({})
+	_check(sim._players.p0.surface_id == "wheel-high", "The pip stands on the car at the top: %s" % [sim._players.p0])
+	var piece: RefCounted = pieces._platforms[0].piece
+	world.present(sim.snapshot(), true)
+	piece.set_sway(false)
+	for frame in range(30): world._process(FRAME)
+	var actor: Node3D = world.actors.p0
+	_check(piece.deck_tilt().is_empty() and is_zero_approx(actor.rotation.z) and pieces.tilt("wheel-high", world.actor_targets.p0)[0] == Vector3.ZERO, "A level car leaves its rider level")
+	var half := PiecesRules.wheel_tip_ticks() / 2
+	sim._tips.wheel = {"stay": PiecesRules.WHEEL_STAY_TICKS, "over": half}
+	world.present(sim.snapshot(), true)
+	piece.set_sway(false)
+	var roll := -deg_to_rad(float(PiecesRules.WHEEL_TIP_DEGREES)) * float(half) / float(PiecesRules.wheel_tip_ticks())
+	_check(piece.deck_tilt().size() == 2 and is_equal_approx(float(piece.deck_tilt()[1]), roll), "Half over the top the car has rolled half the turn: %s" % [piece.deck_tilt()])
+	for frame in range(60): world._process(FRAME)
+	var shift: Vector3 = pieces.tilt("wheel-high", world.actor_targets.p0)[0]
+	_check(is_equal_approx(actor.rotation.z, roll), "The rider rolls with the car: %f against %f" % [actor.rotation.z, roll])
+	_check(shift.y < -0.05 and actor.position.distance_to(world.actor_targets.p0 + shift) < 0.01, "And is drawn where the turned car has it (its east side down): shift %s, drawn %s, flat %s" % [shift, actor.position, world.actor_targets.p0])
 	world.queue_free()
 	await process_frame
 
