@@ -133,3 +133,9 @@ func _glow_shape() -> void:
 	link["target"] = {"centre": Vector2(5, 3), "radius": 0.7}
 	var rings := ControlLinks.ring_spots(link)
 	_check(rings.size() == 2 and absf((rings[0].at as Vector3).x + 0.5) < 0.001 and absf((rings[1].at as Vector3).z - 3.0) < 0.001, "a ring lies at the control and one at what it moves")
+	link["target"] = {"centre": Vector2(0.4, 0.6), "radius": 0.7}
+	_check(ControlLinks.ring_spots(link).size() == 1, "a control and what it moves within 1.5 m show one ring")
+	link["target"] = {"centre": Vector2(1.6, 0.0), "radius": 1.5}
+	var apart := ControlLinks.ring_spots(link)
+	var gap := Vector2((apart[1].at as Vector3).x - (apart[0].at as Vector3).x, (apart[1].at as Vector3).z - (apart[0].at as Vector3).z).length()
+	_check(apart.size() == 2 and gap >= (float(apart[0].size) + float(apart[1].size)) * 0.5 - 0.001, "two rings farther apart never overlap")
