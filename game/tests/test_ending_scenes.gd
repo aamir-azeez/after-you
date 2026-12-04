@@ -333,12 +333,12 @@ func _marsh_paths() -> void:
 	_check(off_floor == 0, "the pips only ever stand on floor: %s" % worst)
 	_check(inside == 0, "and never inside the desk or the rocket's hull but at its hatch: %s" % worst)
 
-## A player with its screen layer (and so its Jump pill); `asked` is prompt_for_me.
+## A player with its screen layer (and so its Jump pill); `asked` is asked_of.
 func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:
 	var overlay := Control.new()
 	root.add_child(overlay)
 	var player: Node = EndingPlayer.new()
-	player.prompt_for_me = asked
+	player.asked_of = {"carrier": asked, "other": asked}
 	root.add_child(player)
 	player.set_process(false)
 	_check(player.start(setup.world, data, setup.sim.snapshot(), overlay), "the prompted scene starts")
@@ -353,7 +353,7 @@ func _handover(setup: Dictionary) -> void:
 	var player := _player(setup, _data("the_falls"), true)
 	_check(not world.is_processing() and world.camera_exploration.manual, "The scene holds the world's frame and its pan and zoom")
 	_check(player._badges.is_empty() or player._badges.all(func(badge: Node3D) -> bool: return not badge.visible), "The pips' role badges are hidden while the scene plays")
-	_check(world.get_node_or_null("EndingScene") != null and world.get_node("EndingScene").get_child_count() == _data("the_falls").props.size(), "The scene builds its placeholder props when it starts")
+	_check(player._root.get_parent() == world and player._root.get_child_count() == _data("the_falls").props.values().filter(func(p: Dictionary) -> bool: return not bool(p.get("standing", false))).size(), "The scene builds its placeholder props when it starts, and none of the level's standing ones")
 	player.advance(3.0)
 	_check(not camera.transform.is_equal_approx(transform), "The scene moves the world's camera")
 	player.stop()

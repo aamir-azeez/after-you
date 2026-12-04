@@ -57,6 +57,7 @@ const QUAD_USES := {
 	"res://presentation/seed_visual.gd": "the seed's soft glow halo",
 	"res://presentation/kit/pip_wear_kit.gd": "a pip cosmetic's soft glow sprite",
 	"res://presentation/ending_player.gd": "an ending's soft fog, smoke and flame puffs",
+	"res://presentation/kit/splash_burst.gd": "a splash's soft foam patches and expanding rings on the water",
 }## Chapters still being built in another session: reported, never failed.
 const ADVISORY_KEYS := []
 ## Published bodies that stand where a pip must stand, by chapter and the body's

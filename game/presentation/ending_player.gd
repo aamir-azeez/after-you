@@ -18,7 +18,7 @@ extends Node
 ## ring draining over its window, a tap plays on and a window that runs out
 ## plays the scene's own miss and goes back to the hold. Nothing of it is
 ## recorded or sent: it is only this screen's play. When the local player does
-## not steer the pip it asks of (`prompt_for_me` false) there is no pill and
+## not steer the pip a hold asks of (`asked_of` false for that role) there is no pill and
 ## the pip simply does it, a moment after the hold begins.
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
@@ -36,6 +36,8 @@ const Motion = preload("res://presentation/kit/motion.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const Floats = preload("res://presentation/kit/floats.gd")
+const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const EndingCrossings = preload("res://presentation/ending_crossings.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
@@ -47,8 +49,8 @@ const FOG_FADE := 1.2
 signal finished(watched: bool)
 
 var skippable := false
-## False when another player steers the pip a hold asks of: no prompt, and it acts by itself.
-var prompt_for_me := true
+## Per role: false when another player steers the pip a hold asks of, so there is no prompt and it acts by itself.
+var asked_of := {"carrier": true, "other": true}
 var reduced_motion := false
 ## A soundscape (services/soundscape.gd) for the scene's fixed cues, or null.
 var soundscape: Node
@@ -111,6 +113,10 @@ var _hidden_items: Array[Node3D] = []
 var _item_fades: Dictionary = {}
 ## An item prop's kit piece by prop id (its radius and middle place it on a pip's carry point).
 var _pieces: Dictionary = {}
+## The bursts of drops, foam and rings where something fell into the water (kit/splash_burst.gd), until each is spent.
+var _bursts: Array = []
+## A floating prop's bob and tilt grow in over this long (seconds), so it starts from rest.
+const FLOAT_EASE := 0.6
 ## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
 const CARRY_SETTLE := 0.2
 ## An item prop's carry scale by prop id: what a pip's overhead carry draws it at (1, or less for anything wider than
@@ -181,6 +187,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	compiled["origin_point"] = at.origin
 	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
+	_ring_floats()
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
 	playing = true
@@ -195,6 +202,10 @@ func duration() -> float:
 
 func holding() -> bool:
 	return not _hold.is_empty()
+
+## Whether this phone asks for the hold the scene is stopped at: the pip it asks of is steered here.
+func _asked() -> bool:
+	return bool(asked_of.get(str(_hold.get("who", "carrier")), true))
 
 ## Answers the hold that is waiting, as a tap on its pill does (and the pip that
 ## is not asked does by itself). True when one was waiting.
@@ -248,17 +259,18 @@ func advance(delta: float) -> void:
 		"hold":
 			_hold = next.hold
 			_waited = 0.0
-			_show_prompt(prompt_for_me)
+			_show_prompt(_asked())
 			_apply(EndingScene.state(compiled, t), delta, false)
 
 ## The clock stands still; the pips keep their own idle. A tap answers, the
 ## window running out is a miss: the scene goes to its miss steps.
 func _wait(delta: float) -> void:
 	_waited += delta
-	if not prompt_for_me and _waited >= AUTO_ACT:
+	var mine := _asked()
+	if not mine and _waited >= AUTO_ACT:
 		answer()
 		return
-	if prompt_for_me and _waited >= float(_hold.window):
+	if mine and _waited >= float(_hold.window):
 		var hold := _hold
 		answer()
 		t = float(hold.miss_at)
@@ -298,6 +310,9 @@ func _fire(from: float, to: float) -> void:
 		if event.kind == "sound":
 			if is_instance_valid(soundscape) and soundscape.has_method("play_fixed_cue"): soundscape.play_fixed_cue(event.cue, event.variant)
 			continue
+		if event.kind == "splash":
+			_bursts.append(SplashBurst.start(_root, event.point, float(event.size), reduced_motion))
+			continue
 		var actor: Node3D = _world.actors[slots[event.who]]
 		match str(event.kind):
 			"hop": actor.play_hop(float(event.time))
@@ -332,6 +347,8 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		for piece: RefCounted in _pulled.values():
 			if piece.call("moving"): piece.call("advance", delta)
 	if _world.has_method("update_spirit_attention"): _world.update_spirit_attention()
+	if not _bursts.is_empty():
+		_bursts = _bursts.filter(func(burst: RefCounted) -> bool: return burst.advance(delta))
 	var camera: Camera3D = _world.get("camera")
 	if is_instance_valid(camera):
 		var center: Vector3 = now.camera.center
@@ -371,6 +388,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.visible = prop.shown and (float(prop.alpha) > 0.0 or kind in ["ring", "rope"])
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		if spec.has("floats"): _float(node, spec, float(prop.afloat_age))
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
 		if carried.has(id):
 			var hold: Dictionary = carried[id]
@@ -430,6 +448,8 @@ func _build_props(specs: Dictionary) -> void:
 	_world.add_child(_root)
 	for id: String in specs:
 		var spec: Dictionary = specs[id]
+		# The level's own set (kit/ending_set.gd): it stands there before the scene and after it, so none is built here.
+		if bool(spec.get("standing", false)): continue
 		if str(spec.shape) == "item":
 			_build_item(id, spec)
 			continue
@@ -486,6 +506,25 @@ func _build_props(specs: Dictionary) -> void:
 		node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 		node.set_meta("yaw", node.rotation.y)
 		_props[id] = node
+
+## What floats rings the water as a boat does, from where it first is (`waters.ripple_from`, the shared look).
+func _ring_floats() -> void:
+	var waters: Variant = _world.get("waters")
+	if waters == null: return
+	for id: String in _props:
+		if compiled_specs.get(id, {}).has("floats"): waters.ripple_from(_props[id])
+
+## A floating prop (EndingScene "floats") sits on the water as its kind does: while afloat it bobs by its kind's heave (or the prop's
+## own "bob") and tilts by its "tilt" degrees, from rest over FLOAT_EASE. Reduce motion holds it level.
+func _float(node: Node3D, spec: Dictionary, age: float) -> void:
+	var spec_kind := Floats.kind(str(spec.floats))
+	var grown := smoothstep(0.0, 1.0, clampf(age / FLOAT_EASE, 0.0, 1.0)) if age >= 0.0 and not reduced_motion else 0.0
+	var rate := float(spec_kind.rate) if float(spec_kind.rate) > 0.0 else 2.0
+	var heave := sin(age * rate) * float(spec.get("bob", spec_kind.bob)) * grown
+	var tilt := deg_to_rad(float(spec.get("tilt", 0.0))) * grown
+	node.position.y += heave
+	node.rotation.x = sin(age * rate * 0.8 + 1.3) * tilt
+	node.rotation.z = sin(age * rate * 0.6) * tilt
 
 ## The real carried item's look (kit/pieces/carried_item.gd) as prop `id`.
 func _build_item(id: String, spec: Dictionary) -> void:
@@ -801,6 +840,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()
+	_bursts.clear()
 	_pieces.clear()
 	_carry_factors.clear()
 	_ropes.clear()
