@@ -73,13 +73,13 @@ static func definition() -> Dictionary:
 	_place(level)
 	return level
 
-## Controls stand at what they move (2026-12-04): the winch beside the slipway's
-## own drum at its hinge, on the beach, and the line lever on the mill quay
-## beside the bollard step it lets down. Final spots, after the spread.
+## Controls stand at what they move (2026-12-04): the winch wheel on the slipway
+## drum's own frame at its hinge, on the beach, and the line lever on the mill quay
+## at the foot of the bollard step it lets down, well apart from the tide wheel. Final spots, after the spread.
 const PLACED := {
 	"set-the-tide": {
-		"winch": {"position_cm": [1352, 268], "surface_id": "e-beach", "height_cm": 0},
-		"line": {"position_cm": [322, -418], "surface_id": "m-quay", "height_cm": 96},
+		"winch": {"position_cm": [1402, 284], "surface_id": "e-beach", "height_cm": 0},
+		"line": {"position_cm": [432, -400], "surface_id": "m-quay", "height_cm": 96},
 	},
 }
 

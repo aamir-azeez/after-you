@@ -580,10 +580,14 @@
 					"initial": "stowed",
 					"kind": "selector",
 					"position_cm": [
-						1352,
-						268
+						1402,
+						284
 					],
 					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
 					"surface_id": "e-beach",
 					"values": [
 						"stowed",
@@ -822,8 +826,8 @@
 					"height_cm": 96,
 					"id": "line",
 					"position_cm": [
-						322,
-						-418
+						432,
+						-400
 					],
 					"radius_cm": 28,
 					"solid": {

@@ -17,6 +17,8 @@ const PUNT := "res://assets/models/punt.glb"
 ## How far a raised ramp stands up (radians), and how fast it swings (radians a second).
 const RAMP_RAISED := 0.95
 const RAMP_RATE := 1.6
+## How high the ramp's drum and its winch wheel's axle stand over the hinge (m).
+const RAMP_AXLE := 0.66
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
 ## The sea gates' leaves stand across both ends of the harbour mouth: from the
@@ -296,7 +298,7 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 				box(Vector3(0.014, 0.006, lane - 0.04) if across_x else Vector3(lane - 0.04, 0.006, 0.014), COPING.darkened(0.25), Vector3(along, 0.003, 0) if across_x else Vector3(0, 0.003, along), deck)
 		"punt":
 			# The punt model, its deck top at 0, stretched to the crossing.
-			var punt := Models.moving(PUNT, "punt", {"hull": TIMBER.darkened(0.2), "deck": TIMBER.lightened(0.15), "side": TIMBER.darkened(0.1), "pole": ROPE}, deck)
+			var punt := Models.moving(PUNT, "punt", {"hull": TIMBER.darkened(0.2), "deck": TIMBER.lightened(0.15), "side": TIMBER.darkened(0.1), "pole": null}, deck)
 			punt.scale = Vector3(length / 1.92, 1.0, lane / 1.28)
 			if not across_x: punt.rotation.y = PI / 2.0
 		_:
@@ -315,7 +317,9 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 						posts.append(at + Vector3(0, 0.46, 0))
 					_bar_between(posts[0], posts[2], 0.022, ROPE, deck)
 	var tide := not _tide_marks(_gate_for(id).get("when", {})).is_empty()
-	for side in [-1, 1]:
+	# Stepping stones stand in the channel with no edge to light: a strip across the water
+	# would hang in the air over the sunk stones.
+	for side in ([] if kind == "stones" else [-1, 1]):
 		var trim := box(Vector3(width, 0.025, 0.035) if across_x else Vector3(0.035, 0.025, depth), GOLD if tide else LIGHT_COLOR, Vector3(0, 0.015, side * (depth / 2.0 - 0.025)) if across_x else Vector3(side * (width / 2.0 - 0.025), 0.015, 0), deck)
 		trim.name = "OpenEdge"
 		_glow(trim, GOLD if tide else LIGHT_COLOR, 0.9 if tide else 0.65)
@@ -547,7 +551,7 @@ func _pair_keep_clear() -> Array:
 func _deck_edge_strips() -> Array:
 	var found: Array = []
 	for route: Dictionary in current_level.get("bridges", []):
-		if not _decks.has(str(route.id)): continue
+		if not _decks.has(str(route.id)) or str(_decks_data().get(str(route.id), "timber")) == "stones": continue
 		# As _lay_deck lays them: the drawn width, over the open span.
 		var r := drawn_rect(route)
 		var across_x := WalkReach.run_axis(route, WalkReach.walkable(current_level)) == 0
@@ -685,8 +689,13 @@ func _build_sea_gates() -> void:
 			hinge.position = Vector3(west if side < 0 else east, 0, z)
 			terrain.add_child(hinge)
 			# The leaf stops 2 cm under high water, inside its cap.
-			box(Vector3(span - 0.02, 1.28, 0.08), TIMBER, Vector3(-side * (span * 0.5), waters.seabed() + 0.74, 0), hinge)
-			box(Vector3(span - 0.034, 0.05, 0.10), TIMBER.darkened(0.2), Vector3(-side * (span * 0.5), 0.70, 0), hinge)
+			box(Vector3(span - 0.02, 1.28, 0.12), TIMBER, Vector3(-side * (span * 0.5), waters.seabed() + 0.74, 0), hinge)
+			# A chunky pale coping beam with a short post every half metre or so reads as a gate, never a thin line.
+			box(Vector3(span - 0.034, 0.07, 0.20), COPING.darkened(0.05), Vector3(-side * (span * 0.5), 0.715, 0), hinge)
+			var posts := maxi(2, roundi(span / 0.55))
+			for post in range(posts):
+				var along := (float(post) + 0.5) / float(posts) * (span - 0.1) + 0.05
+				box(Vector3(0.10, 0.16, 0.18), TIMBER.darkened(0.2), Vector3(-side * along, 0.82, 0), hinge)
 			hinge.set_meta("side", side)
 			hinge.set_meta("outward", 1.0 if z > 0 else -1.0)
 			_sea_gates.append(hinge)
@@ -825,13 +834,25 @@ func _build_ramps() -> void:
 			box(Vector3(length / 6.0 - 0.012, 0.05, lane - 0.06), TIMBER.lightened(0.08 * float(index % 2)), Vector3(along, 0, 0), hinge)
 		for side in [-1, 1]:
 			box(Vector3(length, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
-			cylinder(0.04, 0.42, PILE, Vector3(-0.06, 0.21, side * (lane * 0.5 - 0.06)) + hinge.position, terrain).name = "RampPost"
-		var drum := cylinder(0.07, lane - 0.16, ROPE.darkened(0.15), hinge.position + Vector3(-0.06, 0.36, 0), terrain)
+			cylinder(0.04, RAMP_AXLE + 0.06, PILE, Vector3(-0.06, (RAMP_AXLE + 0.06) * 0.5, side * (lane * 0.5 - 0.06)) + hinge.position, terrain).name = "RampPost"
+		# The drum turns on the posts at the winch wheel's own height: the wheel stands on the
+		# frame's north post, its axle runs into the drum, and the drum winds the rope to the lip.
+		var drum := cylinder(0.07, lane - 0.16, ROPE.darkened(0.15), hinge.position + Vector3(-0.06, RAMP_AXLE, 0), terrain)
 		drum.name = "RampDrum"
 		drum.rotation.x = PI / 2.0
+		var axle := cylinder(0.025, 0.14, PILE, hinge.position + Vector3(-0.06, RAMP_AXLE, -(lane * 0.5 - 0.02)), terrain)
+		axle.name = "RampAxle"
+		axle.rotation.x = PI / 2.0
+		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
+		rope.name = "RampRope"
+		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hinge.set_meta("rope", rope)
+		hinge.set_meta("drum", hinge.position + Vector3(-0.06, RAMP_AXLE + 0.06, 0))
+		hinge.set_meta("lip", Vector3(length - 0.05, 0.05, 0))
 		hinge.rotation.z = RAMP_RAISED
 		hinge.set_meta("target", RAMP_RAISED)
 		_ramps[id] = hinge
+		_place_ramp_rope(hinge)
 		mark_sound("bridge:%s" % id, hinge)
 
 ## Where each ramp heads from the snapshot's controls and held pads, by the
@@ -846,13 +867,26 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, immediate: bool) -> void
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
 		if not immediate and not is_equal_approx(was, target): note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE)
-		if immediate or reduced_motion: hinge.rotation.z = target
+		if immediate or reduced_motion:
+			hinge.rotation.z = target
+			_place_ramp_rope(hinge)
 
 func _swing_ramps(delta: float) -> void:
 	for hinge: Node3D in _ramps.values():
 		if not is_instance_valid(hinge): continue
 		var target := float(hinge.get_meta("target"))
-		if not is_equal_approx(hinge.rotation.z, target): hinge.rotation.z = move_toward(hinge.rotation.z, target, RAMP_RATE * maxf(delta, 0.0))
+		if not is_equal_approx(hinge.rotation.z, target):
+			hinge.rotation.z = move_toward(hinge.rotation.z, target, RAMP_RATE * maxf(delta, 0.0))
+			_place_ramp_rope(hinge)
+
+## The rope runs straight from the drum to the ramp's lip, wherever the ramp heads.
+func _place_ramp_rope(hinge: Node3D) -> void:
+	var rope: Variant = hinge.get_meta("rope", null)
+	if not is_instance_valid(rope): return
+	var from: Vector3 = hinge.get_meta("drum")
+	var to: Vector3 = hinge.position + hinge.basis * (hinge.get_meta("lip") as Vector3)
+	(rope as Node3D).position = (from + to) * 0.5
+	(rope as Node3D).basis = Basis.looking_at(to - from, Vector3.UP) * Basis.from_scale(Vector3(1, 1, from.distance_to(to)))
 
 ## Warm pools of light under the bank lamps that name "bunting" in the
 ## dressing, and bunting strung from each to that point along its bank.
@@ -909,6 +943,7 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 		wheel.wheel.set_meta("value", str(controls.get(id, "")))
 	_follow_knobs()
 	_aim_ramps(controls, state.get("hold_pads", {}), immediate)
+	_present_drain_pools(levers, immediate)
 	waters.present_controls(controls, immediate)
 	for id: String in _gauges:
 		var gauge: Dictionary = _gauges[id]
@@ -991,6 +1026,8 @@ func _static_keep() -> Array:
 	keep.append_array(_chamber_lamps)
 	keep.append_array(_sea_gates)
 	keep.append_array(_ramps.values())
+	for hinge: Node3D in _ramps.values():
+		if is_instance_valid(hinge) and hinge.has_meta("rope"): keep.append(hinge.get_meta("rope"))
 	keep.append_array(_spout_streaks)
 	keep.append_array(_slack_marks)
 	for marks: Array in _dry_marks.values(): keep.append_array(marks)

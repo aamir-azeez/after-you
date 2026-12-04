@@ -39,6 +39,10 @@ const DATA := {
 	"item_spot": "none",
 	"swing": "crane_bucket",
 	"link": "harbour",
+	# The sluice moves water: it drains the pools over the crossings it holds shut, and
+	# the water is the visible cause, so it has no link.
+	"drained_by": ["sluice"],
+	"water_driven": ["sluice"],
 	# How each crossing is built (tide_world._lay_deck); "stones" stand in
 	# the channel as they are, under the water when it rises over them.
 	"decks": {"sand-1": "sand", "slipway": "sand", "stones-1": "stones", "stones-2": "stones", "stones-3": "stones",

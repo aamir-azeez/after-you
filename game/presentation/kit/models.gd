@@ -78,8 +78,11 @@ static func moving(path: String, part: String, colors: Dictionary, parent: Node3
 	return node
 
 ## A part as one mesh with each slot's colour on its vertices (cached per colours).
+## A slot whose colour is null is left out (a pole or rod a level does not want drawn).
 static func painted(path: String, part: String, colors: Dictionary) -> ArrayMesh:
-	var slot_meshes: Dictionary = _part(path, part).get("slots", {})
+	var slot_meshes: Dictionary = _part(path, part).get("slots", {}).duplicate()
+	for slot: String in slot_meshes.keys():
+		if colors.has(slot) and colors[slot] == null: slot_meshes.erase(slot)
 	var tints: Array = []
 	for slot: String in slot_meshes: tints.append(_color(colors, slot, path, part, true))
 	var key := [path, part, tints]
