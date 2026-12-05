@@ -15,10 +15,12 @@ extends RefCounted
 ##   "glow":  every other pair (the name the bakes keep). Nothing is drawn: the pair's
 ##            letter marks (kit/pair_tags.gd: a tile at what it moves, the letter in the
 ##            pop-up at the control) already tie the two. The reason is recorded.
-## A real link is chosen only when the straight run is short (LINK_MAX), long enough
-## to be worth a rope (WINCH_MIN), over water or an empty drop (never across floor
-## people walk), and kit/control_links.gd keeps it only when it crosses no other
-## link and no other control already reaches the same crossing. Rods and loose
+## A real link is chosen for a winch whenever the straight run to what it moves is
+## short (LINK_MAX) and clear of props and walkways, however short it is and whatever
+## lies under it (a winch beside the bridge it hauls still ropes to it), and
+## kit/control_links.gd keeps it only when it crosses no other link and no other
+## control already reaches the same crossing. A control's own drawn model and the
+## crossing's own end pieces are no obstacle to the run that plugs into them. Rods and loose
 ## ropes between stakes are gone: a rope always leaves a drum and ends on an eye.
 ## The looks (colours) are the "link" slot's styles (kit/control_links.gd
 ## LOOKS), so a theme restyles them; a new level needs no code of its own.
@@ -37,8 +39,6 @@ const PIPE_WET_MIN := 0.25
 ## The longest straight run a real link is laid for (m): a few metres, so a link
 ## stays a small thing beside its control.
 const LINK_MAX := 4.0
-## At least this share of a real link's run lies over water or an empty drop.
-const WET_SHARE := 0.5
 ## The piece styles that are a winch, by control slot (content/dressing/prop_styles.gd),
 ## with how high over the floor a rope leaves the drum or wheel rim (m): the lever
 ## winch's drum (kit/pieces/lever.gd DRUM_Y less its coil), the rope wheel's rim
@@ -62,14 +62,10 @@ const R_BLOCKED := "a prop or wall lies across the straight line"
 const R_WALK := "the straight line crosses a bridge or stair people walk"
 const R_FAR := "the run is longer than a link is laid"
 const R_PLAIN := "the control has no drum or wheel for a rope"
-const R_DRY := "the straight line lies over floor people walk, not over water or a drop"
 const R_CROSS := "a link here would cross another link"
 const R_SHARED := "another control's link already reaches this crossing"
-const R_SHORT := "the run is too short for a winch's rope"
 const R_SPOT := "an item spot has no eye for a rope"
-const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_PLAIN, R_DRY, R_CROSS, R_SHARED, R_SHORT, R_SPOT]
-## A winch's rope needs this much run (m) to read as a rope.
-const WINCH_MIN := 1.2
+const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_PLAIN, R_CROSS, R_SHARED, R_SPOT]
 
 ## What lies along the straight line from `a` to `b` (floor-run points):
 ## {"clear", "wet" (water or an empty drop under part of it), "walk" (a crossing's deck under
@@ -77,15 +73,13 @@ const WINCH_MIN := 1.2
 ## the control, whose own parts are no obstacle; `skip` the target crossing's
 ## rect (Rect2 or null), which the line may end in.
 static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip: Variant) -> Dictionary:
-	var found := {"detail": "", "clear": true, "wet": false, "walk": false, "blocked": false, "length": a.distance_to(b), "rise": absf(b.y - a.y), "wet_share": 0.0}
+	var found := {"detail": "", "clear": true, "wet": false, "walk": false, "blocked": false, "length": a.distance_to(b), "rise": absf(b.y - a.y)}
 	var flat := Vector2(b.x - a.x, b.z - a.z)
 	var span := flat.length()
 	var steps := maxi(1, int(ceil(span / STEP)))
 	var low := minf(a.y, b.y)
 	var high := maxf(a.y, b.y)
 	var gap := 0.0
-	var seen := 0
-	var over := 0
 	# A thing standing at either end (the control's own mark, the crossing's end
 	# mark) is what the link ends at, not an obstacle.
 	var ends: Dictionary = {}
@@ -105,13 +99,11 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 			if y < low - SAME_FLOOR or y > high + SAME_FLOOR: continue
 			for piece: Rect2 in floor.pieces:
 				if piece.grow(0.05).has_point(at): floor_here = true
-		seen += 1
 		if wet and not floor_here: found.wet = true
 		if floor_here: gap = 0.0
 		elif not wet:
 			gap += STEP
 			if gap > EDGE_GAP: found.wet = true
-		if not floor_here and (wet or gap > EDGE_GAP): over += 1
 		for crossing: Dictionary in router.crossings:
 			var rect: Rect2 = crossing.rect
 			if rect.has_point(at) and not (skip is Rect2 and (skip as Rect2).grow(0.05).has_point(at)):
@@ -119,8 +111,11 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 				if found.detail.is_empty(): found.detail = "crossing at %s" % at
 		for at_block in range(router.blocks.size()):
 			var block: Dictionary = router.blocks[at_block]
-			# Marks and plaques crowd the ends; a drawn mesh (low and high) is always solid.
+			# Marks and plaques crowd the ends. A drawn mesh (low and high) is solid, except the
+			# one that holds an end of the run (the control's own model) or stands in the
+			# crossing it ends at (its own end pieces), which the run plugs into within MARKS of that end.
 			if (ends.has(at_block) or crowded) and not block.has("low"): continue
+			if block.has("low") and crowded and (ends.has(at_block) or (skip is Rect2 and block.has("rect") and (block.rect as Rect2).intersects((skip as Rect2).grow(0.1)))): continue
 			if str(block.get("owner", "")) == owner and not owner.is_empty(): continue
 			if block.has("y") and (float(block.y) < low - SAME_FLOOR or float(block.y) > high + SAME_FLOOR): continue
 			if block.has("low") and (float(block.high) < low + STANDS or float(block.low) > high + 0.5): continue
@@ -128,7 +123,6 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 			if _holds(block, at, 0.0):
 				found.blocked = true
 				if found.detail.is_empty(): found.detail = "block %s at %s y %s %s r %s" % [block.get("owner", ""), at, block.get("y", "-"), block.get("rect", block.get("centre", "")), block.get("radius", "-")]
-	found.wet_share = float(over) / float(maxi(1, seen))
 	found.clear = not (found.blocked or found.walk)
 	return found
 
@@ -149,8 +143,6 @@ static func choose(f: Dictionary, spot: bool, winch: bool) -> Dictionary:
 	if length > LINK_MAX: return {"style": GLOW, "reason": R_FAR}
 	if spot: return {"style": GLOW, "reason": R_SPOT}
 	if not winch: return {"style": GLOW, "reason": R_PLAIN}
-	if length < WINCH_MIN: return {"style": GLOW, "reason": R_SHORT}
-	if float(f.wet_share) < WET_SHARE: return {"style": GLOW, "reason": R_DRY}
 	return {"style": "crank", "reason": ""}
 
 ## How high a rope leaves control slot `slot` drawn in piece style `style`

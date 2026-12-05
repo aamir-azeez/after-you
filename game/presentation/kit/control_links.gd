@@ -616,7 +616,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		return
 	var target := target_of(view, route)
 	var why := forced
-	var hawse := _winch_height(pair)
+	var hawse := winch_height_of(pair)
 	# A control on no floor of its own still stands somewhere a straight link can start.
 	var base_y := float(router.floors[start_layer].y) if start_layer >= 0 and start_layer < router.floors.size() else anchor.y
 	var from := Vector3(anchor.x, base_y, anchor.z)
@@ -679,7 +679,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 ## How high the rope leaves the control of `pair` when it is drawn as a winch (its
 ## piece style, so a theme or a pin decides; 0 when it is none): its own drum or
 ## wheel winds the rope of its link.
-func _winch_height(pair: Dictionary) -> float:
+func winch_height_of(pair: Dictionary) -> float:
 	if _world == null or not _world.has_method(&"piece_style"): return 0.0
 	var slot := "pad" if str(pair.group) in ["pressure_pads", "ball_pads"] else ("selector" if str(pair.entity.get("kind", "")) == "selector" else ("lever" if str(pair.group) == "levers" else ""))
 	return 0.0 if slot.is_empty() else LinkChooser.winch_height(slot, str(_world.call(&"piece_style", slot, str(pair.control))))

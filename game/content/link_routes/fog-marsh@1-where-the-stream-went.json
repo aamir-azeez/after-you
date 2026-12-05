@@ -127,12 +127,12 @@
 			"control": "rope",
 			"gate": "raft-jetty",
 			"group": "controls",
-			"hawse": 0.0,
+			"hawse": 0.45,
 			"kind": "other",
-			"pts": "qSUqQpqZmT0p3LY/hespQpqZmT1wPco/X6cmQpqZmT1alQhA",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "FMkpQpqZmT3hWq0/rkchQpqZmT1xPSpAMzMiQpqZmT1xPSpA",
+			"reason": "",
 			"row": "boat-steps>jetty",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		}

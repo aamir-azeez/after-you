@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "far-bank>home",
 			"style": "glow",
 			"under": "000",

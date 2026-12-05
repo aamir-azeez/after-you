@@ -34,7 +34,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "zVw9wJqZmT0fGSZAkML1v5qZmT0AAIA/XxPHv5qZmT0iCXA/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "court>mirror-room",
 			"style": "glow",
 			"under": "000",

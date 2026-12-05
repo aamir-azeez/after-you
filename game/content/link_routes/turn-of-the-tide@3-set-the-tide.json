@@ -192,7 +192,7 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "e3GCQXsUDj++NVU/YamCQXsUDj8XpUE/MreCQXsUDj80Qjs/YLuCQXsUDj+lJDU/7LWCQXsUDj9qTC8/1qaCQXsUDj+CuSk/HI6CQXsUDj/uayQ/wWuCQXsUDj+uYx8/r0eBQXsUDj+AwvU+0kh/QXsUDj+lT+o+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "e-terrace-east>r-terrace",
 			"style": "glow",
 			"under": "0000000000",
@@ -221,6 +221,19 @@
 					"v": "AAAA4FG4GEAAAABguB4BwAAAAAAAAPC/AAAAAAAAAAAAAADgKNwXQAAAAGC4HgHAj8L1KFyP8D/hehSuR+G6P4XrUbgehdO/"
 				}
 			]
+		},
+		{
+			"control": "gangway",
+			"gate": "jetty-3",
+			"group": "levers",
+			"hawse": 0.42,
+			"kind": "lever",
+			"pts": "zcJbQeF6hD+uR2HAZmZeQeF6hD+uR2HAexRiQeF6hD+uR2HA",
+			"reason": "",
+			"row": "e-quay>r-quay",
+			"style": "crank",
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "lock",
@@ -273,11 +286,5 @@
 			]
 		}
 	],
-	"skipped": [
-		{
-			"control": "gangway",
-			"gate": "jetty-3",
-			"reason": "the control and its crossing touch"
-		}
-	]
+	"skipped": []
 }

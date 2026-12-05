@@ -11,6 +11,9 @@ extends SceneTree
 ## - every pipe joins its control at one end and its crossing at the other: its
 ##   first point lies inside the control's footprint and its last inside the
 ##   crossing's rectangle (or the item spot's ring), never beside them;
+## - every winch, crank or lever drawn as a winch whose crossing a clear straight
+##   run reaches has its rope: only a prop or a bridge across the run, a run too
+##   long, another link crossing it or a shared crossing may leave it with none;
 ## - a pipe is one baked mesh, drawn once; only its bead runs, and only while a trip runs;
 ## - a bead starts when a control changes and never for the first snapshot;
 ## - a pair with no pipe or rope draws nothing (no strip, no ring): its letter marks tie the
@@ -43,6 +46,8 @@ const CLEAR_SHARE := 0.85
 const STEP := 0.04
 ## Triangles are looked up in cells this wide (m).
 const CELL := 0.5
+## Why a winch may have no rope to its crossing (the chooser's reasons for no clear straight run).
+const WINCH_NO_ROPE := [LinkChooser.R_BLOCKED, LinkChooser.R_WALK, LinkChooser.R_FAR, LinkChooser.R_CROSS, LinkChooser.R_SHARED]
 ## Pairs the router cannot lay yet, each with why (stage|control|crossing): a
 ## pair is never skipped quietly, so a new gap fails the suite until it is
 ## fixed or listed here, and one that gets fixed must come off this list.
@@ -50,7 +55,6 @@ const KNOWN_GAPS := {
 	"turn-of-the-tide@3 slack-water|punt-chain|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|punt-chain|punt-post": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|boom-chain|boom-jetty": "the boom stands on no floor and in no water",
-	"turn-of-the-tide@3 slack-water|boom-chain|boom-post": "the boom stands on no floor and in no water",
 	"turn-of-the-tide@3 slack-water|gate-bar|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|gate-bar|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
@@ -75,6 +79,7 @@ const KNOWN_GAPS := {
 ## be added quietly and one that gets fixed comes off.
 const KNOWN_CLOSE := {
 	"conservatory@2 the-way-light-returns|crossing-light|lower-crossing": "it clips a rail beside the gallery's edge where the pipe goes over it",
+	"turn-of-the-tide@3 slack-water|boom-chain|boom-post": "its straight rope grazes a parapet of the quay (the router keeps off walls, the straight run does not read them)",
 }
 var _seen_gaps: Array[String] = []
 var checks := 0
@@ -236,6 +241,11 @@ func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) 
 				_check(not laid, "%s no longer a known gap, take it off KNOWN_GAPS" % known)
 				continue
 			_check(laid or (left.size() == 1 and left[0].reason in ALLOWED), "%s: %s has a pipe to %s or an allowed reason (%s)" % [where, pair.control, route.id, left])
+			# A winch with no real link at all (a glow) has a reason only a blocked or too long run gives.
+			if kit.winch_height_of(pair) > 0.0 and not route.has("spot"):
+				var mine: Array = kit.links().filter(func(link: Dictionary) -> bool: return link.control == pair.control and link.gate == route.id)
+				if not mine.is_empty() and mine[0].style == "glow" and not (mine[0].reason in WINCH_NO_ROPE):
+					_check(false, "%s: the winch %s has no rope to %s though a run fits (%s)" % [where, pair.control, route.id, mine[0].reason])
 	_check(kit.links().size() + kit.skipped().size() == want, "%s: every pair is laid or skipped once (%d + %d of %d)" % [where, kit.links().size(), kit.skipped().size(), want])
 
 # --- The real meshes --------------------------------------------------------

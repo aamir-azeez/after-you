@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "SNtCQZqZmT0e+7RAexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "garden-walk>home-room",
 			"style": "glow",
 			"under": "000",

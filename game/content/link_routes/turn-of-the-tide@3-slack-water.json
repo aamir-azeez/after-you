@@ -2,13 +2,26 @@
 	"digest": "5dd758a03415bf75534405173dd99288b2cda2d6edb3558a1ddb5c6194d9ff77",
 	"links": [
 		{
+			"control": "boom-chain",
+			"gate": "boom-post",
+			"group": "levers",
+			"hawse": 0.42,
+			"kind": "lever",
+			"pts": "M9fhvypcvT0Uvp9A9ig8wHsUDj/NzMw/SOFKwHsUDj/NzMw/",
+			"reason": "",
+			"row": "w-terrace>boom-post",
+			"style": "crank",
+			"under": "000",
+			"walls": []
+		},
+		{
 			"control": "gate-bar",
 			"gate": "sea-gate-in",
 			"group": "levers",
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "KaBfwHsUDj8qXMC/4HqUwHsUDj8g16O+WFOlwHsUDj8tVZq+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the straight line crosses a bridge or stair people walk",
 			"row": "w-terrace>sea-chamber",
 			"style": "glow",
 			"under": "000",
@@ -73,7 +86,7 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "rjeZwHsUDj8M17y/R9mWwHsUDj+eGaa/BQGWwHsUDj/6qp6/hAyVwHsUDj8AiJe/xPuTwHsUDj+ysJC/w86SwHsUDj8OJYq/hIWRwHsUDj8W5YO/BiCQwHsUDj+P4Xu/kMI1wHsUDj9wFC4/NFQ0wHsUDj94kKk/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the straight line crosses a bridge or stair people walk",
 			"row": "w-terrace>punt-post",
 			"style": "glow",
 			"under": "0000000000",
@@ -97,11 +110,6 @@
 		{
 			"control": "boom-chain",
 			"gate": "boom-jetty",
-			"reason": "the control stands on no floor"
-		},
-		{
-			"control": "boom-chain",
-			"gate": "boom-post",
 			"reason": "the control stands on no floor"
 		},
 		{
