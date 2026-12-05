@@ -1639,8 +1639,8 @@ var pair_tags := PairTags.new(self)
 ## The shown stage's control links (kit/control_links.gd): a pipe from every
 ## control to what it moves, laid over the stage's surfaces.
 var control_links := ControlLinks.new(self)
-## The anchor posts at the ends of the crossings its controls move
-## (kit/crossing_anchors.gd): the sockets a link plugs into there.
+## The socket posts the links ask for at the ends of the crossings they move
+## (kit/crossing_anchors.gd): one per link that needs one, built by the link.
 var crossing_anchors := CrossingAnchors.new(self)
 
 ## Takes down the shown stage's barriers, marks and tags (another is coming).
@@ -1661,7 +1661,7 @@ func _build_stage_marks(view: Dictionary, tag_view: Dictionary = {}) -> void:
 	route_barriers.build(view)
 	_build_barrier_extras()
 	var tagged := view if tag_view.is_empty() else tag_view
-	crossing_anchors.build(view, ControlLinks.look_of(self))
+	crossing_anchors.prepare(view)
 	control_links.prepare(tagged, ControlLinks.bake_path(_chapter_key(), displayed_stage_id))
 	owner_marks.build(tagged)
 	pair_tags.prepare(tagged)

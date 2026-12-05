@@ -1,17 +1,21 @@
 extends RefCounted
-## World kit: the anchor posts at the ends of every crossing a control moves. A link
+## World kit: the socket posts a control link plugs into at a crossing's end. A link
 ## (kit/control_links.gd) plugs into a socket on the crossing's own drawn model, and a
 ## bridge's, stair's or door's own faces are low and tucked under the floor's drawn top
-## (which reaches past each edge), so a short clean pipe has no face to plug into. So each
-## end of each such crossing gets a stout post on the floor top beside the way through
-## (never in it), drawn from the crossing's model: its flat side shows the link a face at
-## the height a pipe arrives, and its foot goes into the floor so that face reaches below
-## the pipe's collar (kit/link_sockets.gd covers). A new level needs nothing of its own:
-## the posts come from the stage's plan (the crossings its gates name), stand where the
-## floor helper finds clear room (kit/floor_spots.gd: clear of controls, props, stairs,
-## other posts, the way through), and take their colours from the level's "link" look
-## (kit/control_links.gd LOOKS: timber and iron in a workshop, a darker timber on a
-## harbour, stone and iron where those fit), so a theme restyles them.
+## (which reaches past each edge), so a short clean pipe often has no face to plug into
+## there. Then, and only then, the link asks for a post: a stout stub post on the floor
+## top butted against the edge of the way through at one end of the crossing, its four
+## faces each carrying an iron socket ring at the height a pipe arrives (the model,
+## assets/models/crossing_anchor.glb). The post is built as part of that link, so there is
+## exactly the post a drawn link plugs into and none besides: control_links.gd asks for
+## spots(), places the post to try it, drops it when the leg does not run clean, and keeps
+## only the posts a drawn link ends on (keep()).
+## Where it may stand: flush against the way's side (never in the way, never past the
+## floor's edge) at the crossing's end, on the floor, clear of every control (as drawn,
+## foot and all), prop, tile, ring, start, barrier, other link's run and other post. A
+## spot nearer the link's approach is tried first; a crowded one is passed over for the
+## other side or the other end. Its colours come from the level's "link" look
+## (kit/control_links.gd LOOKS), so a theme restyles it; a new level needs nothing.
 ## The posts are part of the crossing's model (models()), static, and marks and tags keep
 ## clear of them (discs()).
 ## Presentation only: nothing here feeds the simulation.
@@ -19,120 +23,161 @@ extends RefCounted
 const Models = preload("res://presentation/kit/models.gd")
 const FloorSpots = preload("res://presentation/kit/floor_spots.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
-const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 
 const MODEL := "res://assets/models/crossing_anchor.glb"
 const PART := "crossing_anchor"
 ## The post's footprint (m, square) and the room kept round it.
-const SIZE := 0.26
-const GAP := 0.04
-## A post stands this far (m) from the way through's edge, at least; the floor helper
-## may nudge it up to RINGS steps of STEP from where it is first tried.
-const BESIDE := 0.05
-const STEP := 0.06
-const RINGS := 4
-## The way through reaches this far (m) past a crossing's end onto its floor.
-const WAY_OUT := 0.5
+const SIZE := 0.22
+const GAP := 0.06
+## The post stands this far (m) off the way's side (a hair, so the two never overlap).
+const CONTACT := 0.003
+## It stands this much (m) further out along the way, beside the crossing's end, at each
+## of the spots tried at an end.
+const SHIFTS := [0.02, 0.14]
+## A pip's start disc (m): a post keeps this far from where one begins.
+const START_RADIUS := 0.4
 
 var _world: Object
-## The posts by crossing, as instance ids (a node a variable names stays whole in the
-## static fold, and these only need finding).
-var _nodes: Dictionary = {}
-var _rects: Array[Dictionary] = []
+var _view: Dictionary = {}
+## The posts by instance id (a node a variable names stays whole in the static fold,
+## and these only need finding): {at: {"id" (the crossing), "rect", "y"}}.
+var _posts: Dictionary = {}
+var _count := 0
+var _floors: Array = []
 
 func _init(world: Object) -> void:
 	_world = world
 
+## A new stage: its plan, with the posts of the last one taken down.
+func prepare(view: Dictionary) -> void:
+	clear()
+	_view = view
+	_floors = FloorSpots.floors_of(view)
+
 ## Takes the posts down.
 func clear() -> void:
-	for id: String in _nodes:
-		for at: int in _nodes[id]:
-			var node := instance_from_id(at) as Node
-			if node != null and is_instance_valid(node):
-				if node.get_parent() != null: node.get_parent().remove_child(node)
-				node.queue_free()
-	_nodes.clear()
-	_rects.clear()
+	for at: int in _posts: _free(at)
+	_posts.clear()
+	_count = 0
+
+static func _free(at: int) -> void:
+	var node := instance_from_id(at) as Node
+	if node != null and is_instance_valid(node):
+		if node.get_parent() != null: node.get_parent().remove_child(node)
+		node.queue_free()
 
 ## The posts, by the crossing they belong to: {id: [roots]}, for the world's link_models.
 func models() -> Dictionary:
 	var found := {}
-	for id: String in _nodes: found[id] = (_nodes[id] as Array).map(func(at: int) -> Variant: return instance_from_id(at))
+	for at: int in _posts:
+		var node := instance_from_id(at)
+		if node != null and is_instance_valid(node): found[_posts[at].id] = (found.get(_posts[at].id, []) as Array) + [node]
 	return found
 
 ## The posts' footprints as things the marks and tags keep off ({rect, y, what}).
 func discs() -> Array:
-	return _rects
+	return _posts.values().map(func(post: Dictionary) -> Dictionary: return {"rect": post.rect, "y": post.y, "what": "socket post of %s" % post.id})
 
-## Puts a post each side of each end of every crossing the stage's gates name, where
-## there is room, on the floor top; `look` is the link look (control_links.gd LOOKS).
-func build(view: Dictionary, look: Dictionary) -> void:
-	clear()
+## The post (a node placed here) a node of its drawn meshes belongs to, or null.
+func post_of(node: Variant) -> Node:
+	var at := node as Node
+	while at != null:
+		if _posts.has(at.get_instance_id()): return at
+		at = at.get_parent()
+	return null
+
+## Where a post for a link into crossing `route` may stand, best first: [{"at" (the
+## floor point of its middle), "rect"}], each flush against the way's side at one end of
+## the crossing, clear of everything. `near` is where the link arrives (nearer spots come
+## first); `avoid` is more things to keep off ({rect or centre and radius, y?, what});
+## `own` is the control whose link this is (its own run, laid but not drawn that far, is
+## no obstacle).
+func spots(route: Dictionary, near: Vector3, avoid: Array, own: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if _world == null: return found
+	var things: Array = _things().filter(func(thing: Dictionary) -> bool: return str(thing.get("what", "")) != "the link of %s" % own) + avoid
+	var taken: Array = _posts.values().map(func(post: Dictionary) -> Dictionary: return {"rect": post.rect, "y": post.y, "what": "socket post of %s" % post.id})
+	var lane := FloorSpots.rect_of(route.rect_cm)
+	var ends: Array = _world.call(&"_pair_gate_anchors", route)
+	for end: Vector3 in ends:
+		var out := _out_of(lane, end)
+		var along_x := absf(out.x) > 0.5
+		var edge := (lane.end.x if out.x > 0.0 else lane.position.x) if along_x else (lane.end.y if out.y > 0.0 else lane.position.y)
+		var half := (lane.size.y if along_x else lane.size.x) * 0.5
+		var middle := lane.get_center().y if along_x else lane.get_center().x
+		for sign: float in [-1.0, 1.0]:
+			for shift: float in SHIFTS:
+				var run := edge + (out.x + out.y) * (SIZE * 0.5 + shift)
+				var cross := middle + sign * (half + SIZE * 0.5 + CONTACT)
+				var centre := Vector2(run, cross) if along_x else Vector2(cross, run)
+				var rect := Rect2(centre - Vector2.ONE * SIZE * 0.5, Vector2.ONE * SIZE)
+				var standing := _floors.filter(func(floor: Dictionary) -> bool: return not floor.crossing and absf(float(floor.y) - end.y) < 0.06)
+				if not FloorSpots.clash(rect, end.y, standing, things, taken, GAP).is_empty(): continue
+				found.append({"at": Vector3(centre.x, end.y, centre.y), "rect": rect, "reach": centre.distance_to(Vector2(near.x, near.z)) + shift})
+	found.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.reach) < float(y.reach))
+	return found
+
+## Puts a post of crossing `id` at `spot` (spots()), coloured by link look `look`
+## (control_links.gd LOOKS); the node.
+func place(id: String, spot: Dictionary, look: Dictionary) -> Node3D:
 	var terrain: Node3D = _world.get("terrain")
-	if terrain == null: return
-	var wanted: Dictionary = {}
-	for pair: Dictionary in PairTags.pairs_of(view):
-		for route: Dictionary in pair.gates: wanted[str(route.id)] = route
-	if wanted.is_empty(): return
-	var floors := FloorSpots.floors_of(view)
-	var things := FloorSpots.scenery(view, _world, OwnerMark.reach_of("p1"), false)
-	things.append_array(_props(view))
-	var colors := {
-		"post": look.timber,
-		"cap": (look.timber as Color).darkened(0.18),
-		"band": look.iron,
-	}
-	for id: String in wanted:
-		var route: Dictionary = wanted[id]
-		var lane := FloorSpots.rect_of(route.rect_cm)
-		var anchors: Array = _world.call(&"_pair_gate_anchors", route)
-		for end in range(anchors.size()):
-			var at: Vector3 = anchors[end]
-			var out := _out_of(lane, at)
-			var side := Vector2(-out.y, out.x)
-			var way := _way(lane, out, at)
-			var mine: Array = things + [{"rect": way, "y": at.y, "what": "the way through %s" % id}]
-			for sign: float in [-1.0, 1.0]:
-				var room := (lane.size.x if absf(side.x) > 0.5 else lane.size.y) * 0.5 + SIZE * 0.5 + BESIDE
-				var base := FloorSpots.flat(at) + side * sign * room
-				var spot := FloorSpots.find({"size": Vector2.ONE * SIZE, "ends": [_on(base, at.y), _on(base + out * 0.12, at.y), _on(base - out * 0.12, at.y)], "gap": GAP, "step": STEP, "rings": RINGS, "fine": true}, floors, mine, _rects)
-				if not (spot.clash as Array).is_empty():
-					continue
-				var centre := Vector2((spot.at as Vector3).x, (spot.at as Vector3).z)
-				if (way as Rect2).intersects(Rect2(centre - Vector2.ONE * SIZE * 0.5, Vector2.ONE * SIZE)): continue
-				var post := Models.still(MODEL, PART, colors, terrain)
-				post.name = "Anchor_%s_%d%s" % [id, end, "a" if sign < 0.0 else "b"]
-				post.position = Vector3(centre.x, (spot.at as Vector3).y, centre.y)
-				_nodes[id] = (_nodes.get(id, []) as Array) + [post.get_instance_id()]
-				_rects.append({"rect": Rect2(centre - Vector2.ONE * SIZE * 0.5, Vector2.ONE * SIZE), "y": (spot.at as Vector3).y, "what": "anchor post of %s" % id})
+	var colors := {"post": look.timber, "cap": (look.timber as Color).darkened(0.18), "band": look.iron}
+	var post := Models.still(MODEL, PART, colors, terrain)
+	_count += 1
+	post.name = "Anchor_%s_%d" % [id, _count]
+	post.position = spot.at
+	_posts[post.get_instance_id()] = {"id": id, "rect": spot.rect, "y": (spot.at as Vector3).y}
+	return post
 
-## The floor point of `at` (x, z) at height `y`.
-static func _on(at: Vector2, y: float) -> Vector3:
-	return Vector3(at.x, y, at.y)
+## Takes one post down (a spot that did not do).
+func drop(post: Node) -> void:
+	if post == null: return
+	_posts.erase(post.get_instance_id())
+	_free(post.get_instance_id())
+
+## The posts not in `used` (instance ids).
+func unused(used: Dictionary) -> Array[Node]:
+	var found: Array[Node] = []
+	for at: int in _posts:
+		var node := instance_from_id(at) as Node
+		if not used.has(at) and node != null and is_instance_valid(node): found.append(node)
+	return found
+
+## Keeps only the posts in `used` (instance ids), taking the rest down: the posts of
+## links that ended up drawn as nothing.
+func keep(used: Dictionary) -> void:
+	for at: int in _posts.keys():
+		if not used.has(at):
+			_posts.erase(at)
+			_free(at)
 
 ## The direction (a unit axis step, x and z) from `lane`'s middle to the end point `at`.
 static func _out_of(lane: Rect2, at: Vector3) -> Vector2:
 	var away := FloorSpots.flat(at) - lane.get_center()
 	return Vector2(signf(away.x), 0.0) if absf(away.x) / maxf(lane.size.x, 0.01) >= absf(away.y) / maxf(lane.size.y, 0.01) else Vector2(0.0, signf(away.y))
 
-## The way through at an end: the crossing's width, from the crossing's end out onto its
-## floor WAY_OUT past the end's place `at`.
-static func _way(lane: Rect2, out: Vector2, at: Vector3) -> Rect2:
-	var edge := lane.end.x if out.x > 0.5 else (lane.position.x if out.x < -0.5 else (lane.end.y if out.y > 0.5 else lane.position.y))
-	var far := (at.x if absf(out.x) > 0.5 else at.z) + (out.x + out.y) * WAY_OUT
-	var low := minf(edge, far)
-	var length := absf(far - edge)
-	if absf(out.x) > 0.5: return Rect2(low, lane.position.y, length, lane.size.y)
-	return Rect2(lane.position.x, low, lane.size.x, length)
+## What a post keeps off besides the links' own: the stage's scenery, the dressing's solid
+## props, the marks placed and where each pip begins.
+func _things() -> Array:
+	var found: Array = FloorSpots.scenery(_view, _world, maxf(OwnerMark.reach_of("p0"), OwnerMark.reach_of("p1")), false)
+	found.append_array(_props())
+	var marks: Variant = _world.get("owner_marks")
+	if marks != null: found.append_array(marks.discs())
+	var starts: Variant = _view.get("starts", {})
+	if starts is Dictionary:
+		for slot: String in starts:
+			var start: Variant = (starts[slot] as Dictionary).get("position_cm") if starts[slot] is Dictionary else starts[slot]
+			if start is Array and (start as Array).size() >= 2: found.append({"centre": Vector2(float(start[0]), float(start[1])) / 100.0, "radius": START_RADIUS, "what": "start of %s" % slot})
+	return found
 
 ## The dressing's solid props on the shown stage, as things to keep off ({rect, y?, what}).
-func _props(view: Dictionary) -> Array:
+func _props() -> Array:
 	var found: Array = []
 	if _world.get("dressing") == null or (_world.dressing as Dictionary).is_empty(): return found
 	var heights: Dictionary = {}
-	for island: Dictionary in view.get("islands", []): heights[str(island.id)] = float(island.get("height_cm", 0)) / 100.0
+	for island: Dictionary in _view.get("islands", []): heights[str(island.id)] = float(island.get("height_cm", 0)) / 100.0
 	for spec: Dictionary in Props.expand(DressingCatalog.stage_props(_world.dressing, str(_world.call(&"_dressing_stage_id")))):
 		var extent := Props.extent(spec)
 		if bool(extent.get("flat", false)): continue

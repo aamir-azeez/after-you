@@ -11,8 +11,6 @@ const DATA := {
 	"tag": "painted_tile",
 	"barrier": "rope",
 	"stairs": "timber",
-	# Stone and iron posts where the links meet a doorway (kit/control_links.gd LOOKS).
-	"link": "stone",
 	"bridges": "timber",
 	"cables": "floor",
 	# Plain pieces (content/dressing/piece_styles.gd).

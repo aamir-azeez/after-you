@@ -48,13 +48,19 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
+		},
 		{
 			"control": "garden-lever",
 			"gate": "red-passage",
-			"reason": "the control and its crossing touch"
+			"group": "levers",
+			"kind": "lever",
+			"pts": "zaT9QJqZmT0p3IC/KlzvQJqZmT0A16O+0QjqQJqZmT0OVZq+",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "lower-ledge>garden",
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

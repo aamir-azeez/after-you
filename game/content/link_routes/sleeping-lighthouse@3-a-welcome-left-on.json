@@ -7,7 +7,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "the line would bend more than once",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",

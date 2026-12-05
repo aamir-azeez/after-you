@@ -6,7 +6,7 @@
 			"gate": "cliff-steps",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "ADCAwJqZmT2ksPc/PAqXwJqZmT0AAABA73+XwJqZmT2fMLI/",
+			"pts": "9SCAwJqZmT0VDvI/1qOQwJqZmT1oZuY/AROVwJqZmT21YLI/",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "cliff>garden",
 			"style": "glow",
@@ -47,7 +47,7 @@
 		},
 		{
 			"control": "ladder-step",
-			"detail": "from cliff@10.6,-1.0 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 415, \"edges\": { \"edges\": 207, \"inside\": 113, \"wet\": 94, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 113 }, \"reached\": [\"cliff\"] }",
+			"detail": "from cliff@10.6,-1.0 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 437, \"edges\": { \"edges\": 207, \"inside\": 107, \"wet\": 100, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 107 }, \"reached\": [\"cliff\"] }",
 			"gate": "well-ladder",
 			"reason": "no surface joins them"
 		}

@@ -113,7 +113,7 @@ const SLOTS := {
 	},
 	# Not a prop: the look of the pipes that link every control to what it
 	# moves (presentation/kit/control_links.gd LOOKS).
-	"link": {"workshop": {}, "harbour": {}, "stone": {}},
+	"link": {"workshop": {}, "harbour": {}},
 	# Not props: the puzzle pieces' looks (content/dressing/piece_styles.gd),
 	# each built by its kit under presentation/kit/pieces/. A piece behaves the
 	# same in every style; only its look changes.
