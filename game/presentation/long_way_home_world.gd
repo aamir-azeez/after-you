@@ -13,11 +13,14 @@ const HOME_WEST_CM := 1120
 var _greeting_window: Dictionary = {}
 var _greeting_light: OmniLight3D
 var _doorway_lanterns: Array[MeshInstance3D] = []
+## The stage being built (the doorways stand in the second stage only).
+var _building := ""
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id","")) == displayed_stage_id: return
 	_greeting_window.clear()
 	_doorway_lanterns.clear()
+	_building = str(stage.id)
 	await super.show_stage(stage)
 	terrain.name = "LongWayHome"
 	if stage.id == "a-place-beside-you" and is_instance_valid(keepsake_landmark):
@@ -97,37 +100,67 @@ func _front_planter() -> void:
 
 ## The tail of a pad's name bubble lands on the pad's centre.
 const PAD_TOP := Vector3(0,0.06,0)
+const PORCH_PILL_SHIFT := 0.9
 
 func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	super._build_physical_pad(pad,heavy)
 	if pad.id not in ["near-window","garden-window"]: return
 	var at := _at(pad)
-	_world_label("PORCH" if pad.id == "near-window" else "GARDEN",at+PAD_TOP,terrain)
+	# The porch plate stands in the garden where the pips arrive: its pill floats off to the east
+	# so the spirits' "You" and "Waiting" tags never touch it (the tail stays on the plate).
+	_label_bubble(["PORCH" if pad.id == "near-window" else "GARDEN"],at+PAD_TOP,terrain,PORCH_PILL_SHIFT if pad.id == "near-window" else 0.0)
 
-## The hall lamp's globe stands just right of its switch; the bubble floats
-## left of it so the globe stays in view.
+## Each switch's prop (the lamp's globe, the gate's lantern, the shutter's board)
+## stands just right of it; the bubble floats left of it so the prop stays in view.
+const BUBBLE_SHIFTS := {"hall-lamp": -1.3, "walk-gate": -1.1, "porch-shutter": -1.0, "bank-swing": -1.4}
+
 func _selector_bubble_shift(control: Dictionary) -> float:
-	return -1.3 if str(control.id) == "hall-lamp" else 0.0
+	return float(BUBBLE_SHIFTS.get(str(control.id), 0.0))
 
 ## The garden arch and the garden door each carry the hall lamp's colour on a lantern
 ## of their own, so the lamp can be read from the garden side and at the door beside the
-## walk gate; the pair needs no drawn link (shown_links).
+## walk gate; the pair needs no drawn link (shown_links). The door's arch is the walk
+## gate's own (_lever_options): the gate's lever stands at its foot and its lantern hangs
+## from the arch's post.
 const DOORWAYS := ["garden-arch", "garden-door"]
+const GATE_ARCH := {"garden-door": "walk-gate"}
+## Half the opening between a doorway's posts (m).
+const DOORWAY_HALF := 0.28
+
+## Where a doorway's arch stands on the walk's edge, either side of the crossing's opening:
+## its middle across, its far end along (m); Vector3.INF when `id` is no crossing here.
+func _doorway_middle(id: String) -> Vector3:
+	for route: Dictionary in chapter_definition.bridges:
+		if route.id == id: return Vector3(float(route.rect_cm[0] + route.rect_cm[2]) / 200.0, 0, float(route.rect_cm[3]) / 100.0 + 0.04)
+	return Vector3.INF
+
+## The doorways hang no pulley: the lamp at the garden arch's foot and the gate's own arch at the
+## door's show what opens each.
+func _hangs_pulley(definition: Dictionary) -> bool:
+	return super._hangs_pulley(definition) and not (_building == "a-place-beside-you" and str(definition.get("id","")) in DOORWAYS)
+
+## The walk gate's arch is the garden door's own.
+func _lever_options(lever: Dictionary) -> Dictionary:
+	for id: String in GATE_ARCH:
+		if GATE_ARCH[id] != str(lever.id): continue
+		var middle := _doorway_middle(id)
+		var at := _at(lever)
+		if middle != Vector3.INF: return {"arch": {"at": Vector2(middle.x - at.x, middle.z - at.z), "axis": "x", "half": DOORWAY_HALF}}
+	return {}
 
 func _doorways() -> void:
-	# Doorway posts stand on the walk's edge, either side of the crossing's opening:
-	# its middle across, its far end along.
 	for id: String in DOORWAYS:
-		for route: Dictionary in chapter_definition.bridges:
-			if route.id != id: continue
-			var middle := Vector3(float(route.rect_cm[0] + route.rect_cm[2]) / 200.0, 0, float(route.rect_cm[3]) / 100.0 + 0.04)
-			for side: float in [-0.28, 0.28]:
+		var middle := _doorway_middle(id)
+		if middle == Vector3.INF: continue
+		# A doorway with a gate of its own is framed by the gate's arch.
+		if not GATE_ARCH.has(id):
+			for side: float in [-DOORWAY_HALF, DOORWAY_HALF]:
 				box(Vector3(0.08,1.34,0.08),POST,Vector3(middle.x+side,0.67,middle.z),terrain)
 			box(Vector3(0.70,0.08,0.12),POST,Vector3(middle.x,1.36,middle.z),terrain)
-			box(Vector3(0.02,0.16,0.02),POST,Vector3(middle.x,1.24,middle.z),terrain)
-			var lantern := sphere(0.15,SelectorPiece.LAMP_DARK,Vector3(middle.x,1.06,middle.z),terrain)
-			lantern.name = "DoorLantern_"+id
-			_doorway_lanterns.append(lantern)
+		box(Vector3(0.02,0.16,0.02),POST,Vector3(middle.x,1.24,middle.z),terrain)
+		var lantern := sphere(0.15,SelectorPiece.LAMP_DARK,Vector3(middle.x,1.06,middle.z),terrain)
+		lantern.name = "DoorLantern_"+id
+		_doorway_lanterns.append(lantern)
 
 ## The pairs the doorway lanterns show: the lamp to the arch and the door it lights.
 func shown_links() -> Array:

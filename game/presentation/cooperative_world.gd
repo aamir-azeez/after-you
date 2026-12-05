@@ -76,7 +76,7 @@ var new_pieces: RefCounted
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 var turn_paths := TurnPaths.new()
 ## Spirit slot -> the floor the snapshot has it on, and [the deck that carried
-## it, where that deck stood] as of the last frame it rode (kit/new_pieces.gd ride).
+## it, that deck's pose (new_pieces.gd pose_of)] as of the last frame it rode (kit/new_pieces.gd ride).
 var _floors: Dictionary = {}
 var _rode: Dictionary = {}
 ## How far inside a deck's edge (m) a pip that stepped off it waits (_carry).
@@ -694,12 +694,22 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 func _look_marks(control: Dictionary) -> Array:
 	return Array(control.get("values", [])).map(func(_value: Variant) -> int: return 1)
 
+## What a world adds to a lever's or selector's build options for itself (kit/pieces/selector.gd).
+func _lever_options(_lever: Dictionary) -> Dictionary:
+	return {}
+
 ## A lever or a selector in its style (kit/pieces/lever.gd, selector.gd).
 func _build_lever(lever: Dictionary) -> void:
 	var slot := PieceStyles.control_slot(lever)
 	var options := {"owner": str(lever.get("owner_slot", "")), "id": str(lever.id), "values": Array(lever.get("values", [])), "marks": _look_marks(lever)}
+	options.merge(_lever_options(lever))
+	var tiller: bool = new_pieces != null and new_pieces.is_tiller(str(lever.id))
+	if tiller:
+		# A swing span's tiller is fixed on the span, which draws it: no model of its own,
+		# and nothing links it and no letter marks it (the skip drops its pipe and its tags).
+		pair_tags.skip(str(lever.id))
 	var kit: Script = SelectorPiece if slot == "selector" else LeverPiece
-	var piece: RefCounted = kit.build(_piece_style(slot, str(lever.id)), _at(lever), terrain, options)
+	var piece: RefCounted = kit.build(SelectorPiece.TILLER if tiller else _piece_style(slot, str(lever.id)), _at(lever), terrain, options)
 	_lever_pieces[lever.id] = piece
 	_hand_controls[lever.id] = lever
 	_physical_levers[lever.id] = piece.anchor
@@ -881,7 +891,7 @@ func _advance_carriers(delta: float) -> void:
 ## it is (ride_off).
 func _carry(role: String, actor: Node3D) -> Vector3:
 	if drowning.falling_away(role): return Vector3.ZERO
-	var deck: Array = new_pieces.ride(str(_floors.get(role, ""))) if new_pieces != null else []
+	var deck: Array = new_pieces.ride(str(_floors.get(role, "")), actor_targets.get(role, Vector3.ZERO)) if new_pieces != null else []
 	var was: Array = _rode.get(role, [])
 	var riding := not was.is_empty() and is_instance_valid(was[0])
 	# Stepped off a deck still on its way: it waits on the deck until the deck
@@ -892,8 +902,8 @@ func _carry(role: String, actor: Node3D) -> Vector3:
 		_rode.erase(role)
 		return Vector3.ZERO
 	var root: Node3D = deck[0]
-	if riding and was[0] == root: actor.position += root.position - (was[1] as Vector3)
-	_rode[role] = [root, root.position]
+	if riding and was[0] == root: actor.position = NewPieces.carried(root, was[1] as Transform3D, actor.position)
+	_rode[role] = [root, NewPieces.pose_of(root)]
 	if not off: return deck[1]
 	# Off: its walk goes on only as far as the deck's edge (DECK_EDGE in), at
 	# the deck's height, until the deck is there.

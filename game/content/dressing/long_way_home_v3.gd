@@ -25,12 +25,15 @@ const DATA := {
 		{"kind": "bush", "at": [-390, -398], "surface": "source-court", "y": 12, "size": 0.8},
 		{"kind": "tree", "at": [-310, -404], "surface": "source-court", "y": 12, "size": 0.75, "variant": 1},
 		{"kind": "hedge", "from": [-688, -320], "to": [-688, 130], "surface": "source-court", "y": 12},
-		# Partner bank: a bench and a lamp on its west bank, flowers in front.
-		{"kind": "bank", "rect": [-740, 352, -640, 688], "surface": "partner-bank", "height": 12},
-		{"kind": "bank", "rect": [-640, 672, -256, 702], "surface": "partner-bank", "height": 6},
-		{"kind": "bench", "at": [-694, 548], "surface": "partner-bank", "y": 12, "rot": 90},
-		{"kind": "lamp_post", "at": [-700, 418], "surface": "partner-bank", "y": 12},
-		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-610, 687], "to": [-290, 687], "count": 4, "surface": "partner-bank", "y": 6, "vary": true},
+		# Partner bank: a grass strip, a lamp and a bench on its west edge below the bank span's rest
+		# pose (which lies over the water west of its post), flowers along its front and its north edge.
+		{"kind": "bank", "rect": [-452, 800, -352, 960], "surface": "partner-bank", "height": 12},
+		{"kind": "lamp_post", "at": [-410, 828], "surface": "partner-bank", "y": 12},
+		{"kind": "bench", "at": [-404, 904], "surface": "partner-bank", "y": 12, "rot": 90},
+		{"kind": "bank", "rect": [-352, 960, -96, 990], "surface": "partner-bank", "height": 6},
+		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-310, 975], "to": [-130, 975], "count": 4, "surface": "partner-bank", "y": 6, "vary": true},
+		# East of the bank span's steps.
+		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-230, 664], "to": [-110, 664], "count": 3, "surface": "partner-bank", "vary": true},
 		# The raised lane: a rail along its back and posts under it.
 		{"kind": "fence", "from": [-58, -366], "to": [634, -366], "surface": "upper-lane"},
 		{"kind": "post", "at": [-40, -335], "y": -40, "height": 180},

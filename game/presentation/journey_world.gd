@@ -26,6 +26,11 @@ const KNOB_RADIUS := LeverPiece.KNOB_RADIUS
 ## A spirit's height on screen with its badge, and half its width, in metres.
 const SPIRIT_TOP := 1.75
 const SPIRIT_HALF_WIDTH := 0.42
+## A badge's letters (kit/badges.gd) stand from this height up to SPIRIT_TOP, and
+## "Waiting" runs wider than the spirit: its width is read from the badge's text
+## on a view this tall (metres), so it never depends on the window or the zoom.
+const BADGE_BASE := 1.42
+const BADGE_VIEW := 9.2
 ## A spirit's head and torso, without the badge (spirit_look.gd): the
 ## height of each part's centre over its feet and a radius that covers it
 ## (metres, kept from the older, rounder spirit, so a little generous). On
@@ -51,6 +56,8 @@ const LIFT_COST := 2.0
 ## How much further out than just beside a spirit a bubble may try (metres).
 const LEAN_STEPS: Array[float] = [0.0,0.3,0.6]
 var _journey_switches: Dictionary = {}
+## The controls of the last snapshot, for the frames between snapshots.
+var _shown_controls: Dictionary = {}
 var _bubbles: Array = []
 ## The view bubbles are laid out on: the world's camera_from() (kit/view_fit.gd).
 var _view_from: Vector3:
@@ -63,6 +70,7 @@ var _placed_count := 0
 ## bodies, and where they stand (world). The first _spirit_count entries; the
 ## arrays only grow.
 var _spirit_boxes: Array[Rect2] = []
+var _spirit_badges: Array[Rect2] = []
 var _spirit_heads: Array[Rect2] = []
 var _spirit_torsos: Array[Rect2] = []
 var _spirit_feet: Array[Vector3] = []
@@ -213,9 +221,12 @@ func _build_mirror(control: Dictionary) -> void:
 func _build_selector(control: Dictionary) -> void:
 	_build_lever(control)
 	var named: Dictionary = _descriptor().get("selector_names",{}).get(str(control.id),{})
-	var names: Array = control.values.map(func(value: Variant) -> String: return str(named.get(str(value),value)))
-	var bubble := _label_bubble(control.values,_selector_anchor(control),terrain,_selector_bubble_shift(control),names)
-	_journey_switches[control.id] = {"values":control.values.duplicate(),"labels":bubble.labels,"bubble":bubble}
+	# A swing span's tiller lists its values in the order its stops lie on screen.
+	var values: Array = control.values
+	if new_pieces != null and new_pieces.is_tiller(str(control.id)): values = new_pieces.tiller_values(str(control.id),LabelBubble.world_view(self))
+	var names: Array = values.map(func(value: Variant) -> String: return str(named.get(str(value),value)))
+	var bubble := _label_bubble(values,_selector_anchor(control),terrain,_selector_bubble_shift(control),names)
+	_journey_switches[control.id] = {"values":values.duplicate(),"labels":bubble.labels,"bubble":bubble}
 	_physical_levers[control.id].name = "RouteSwitch_"+str(control.id)
 	bubble.set_anchor(_knob_top(str(control.id)))
 
@@ -293,6 +304,19 @@ func _advance_items(delta: float) -> void:
 		piece.reduced_motion = reduced_motion
 		if piece.moving(): piece.advance(delta)
 
+## The index of the value a selector's bubble lights: its control's, except a swing span's tiller
+## lights the stop its deck has arrived at (kit/new_pieces.gd landed_value).
+func _lit(id: String, switch: Dictionary, controls: Dictionary) -> int:
+	var value: Variant = controls.get(id,"")
+	if new_pieces != null: value = new_pieces.landed_value(id,value)
+	return switch.values.find(value)
+
+## A tiller's lit word follows its deck, each frame after the platforms have moved.
+func _light_tillers() -> void:
+	if new_pieces == null or _shown_controls.is_empty(): return
+	for id: String in _journey_switches:
+		if new_pieces.is_tiller(id): (_journey_switches[id].bubble as LabelBubble).highlight(_lit(id,_journey_switches[id],_shown_controls))
+
 func _advance_bubbles(delta: float) -> void:
 	for bubble: LabelBubble in _bubbles:
 		if not is_instance_valid(bubble) or not bubble.visible: continue
@@ -364,7 +388,7 @@ func _lift_bubbles() -> void:
 			var cost := INF if _tail_meets_spirit(straight,tip,anchor,true) else best_need*LIFT_COST
 			var first := 1.0 if rect.get_center().x > tip.x+0.01 else -1.0
 			for index in range(_spirit_count):
-				var box := _spirit_boxes[index]
+				var box := _spirit_boxes[index].merge(_spirit_badges[index])
 				for turn in range(2):
 					var side := first if turn == 0 else -first
 					var beside := box.position.x-BUBBLE_CLEARANCE-rect.end.x if side < 0.0 else box.end.x+BUBBLE_CLEARANCE-rect.position.x
@@ -393,6 +417,8 @@ func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
 		var spirit := _spirit_boxes[index]
 		if rect.intersection(spirit).get_area() > spirit.get_area()*SPIRIT_COVER:
 			need = maxf(need,(rect.end.y-spirit.position.y)/rise+BUBBLE_CLEARANCE)
+		var badge := _spirit_badges[index]
+		if rect.intersects(badge): need = maxf(need,(rect.end.y-badge.position.y)/rise+BUBBLE_CLEARANCE)
 	for _pass in range(4):
 		var climb := _scenery_need(Rect2(rect.position-Vector2(0,need*rise),rect.size),bubble)
 		need += climb
@@ -490,6 +516,13 @@ func _moves_with_play(node: Node) -> bool:
 		node = node.get_parent()
 	return false
 
+## Half the width (metres on the view plane) of the letters of a spirit's badge,
+## never less than the spirit itself.
+func _badge_half_width(badge: Label3D) -> float:
+	if badge == null or badge.text.is_empty() or badge.font == null: return SPIRIT_HALF_WIDTH
+	var letters := badge.font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size).x
+	return maxf(SPIRIT_HALF_WIDTH, letters * badge.pixel_size * 0.5 * BADGE_VIEW * 0.5)
+
 ## Every visible spirit on the view plane this frame, where the snapshot puts
 ## it, not where its walk animation has got to: the same on every platform
 ## and frame rate.
@@ -505,10 +538,15 @@ func _find_spirits() -> void:
 		var torso := LabelBubble.plane_point(at+Vector3(0,SPIRIT_TORSO.x,0), _view_from)
 		if _spirit_boxes.size() <= _spirit_count:
 			_spirit_boxes.resize(_spirit_count+2)
+			_spirit_badges.resize(_spirit_count+2)
 			_spirit_heads.resize(_spirit_count+2)
 			_spirit_torsos.resize(_spirit_count+2)
 			_spirit_feet.resize(_spirit_count+2)
 		_spirit_boxes[_spirit_count] = Rect2(feet.x-SPIRIT_HALF_WIDTH,top.y,SPIRIT_HALF_WIDTH*2.0,feet.y-top.y)
+		var words: Label3D = _badges.get(slot)
+		var half := _badge_half_width(words)
+		var base := LabelBubble.plane_point(at+Vector3(0,BADGE_BASE,0), _view_from)
+		_spirit_badges[_spirit_count] = Rect2(feet.x-half,top.y,half*2.0,base.y-top.y)
 		_spirit_heads[_spirit_count] = Rect2(head-Vector2.ONE*SPIRIT_HEAD.y,Vector2.ONE*SPIRIT_HEAD.y*2.0)
 		_spirit_torsos[_spirit_count] = Rect2(torso-Vector2.ONE*SPIRIT_TORSO.y,Vector2.ONE*SPIRIT_TORSO.y*2.0)
 		_spirit_feet[_spirit_count] = at
@@ -571,12 +609,13 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(visual,immediate)
 	for id: String in _journey_handles:
 		_journey_handles[id].rotation.z = PI/4.0 if state.get("controls",{}).get(id,"backslash") == "slash" else -PI/4.0
+	_shown_controls = state.get("controls",{})
 	for id: String in _journey_switches:
 		var switch: Dictionary = _journey_switches[id]
 		var chosen: int = switch.values.find(state.get("controls",{}).get(id,""))
 		# Each style shows the value itself (kit/pieces/selector.gd).
 		_lever_pieces[id].set_value(chosen, immediate or reduced_motion)
-		(switch.bubble as LabelBubble).highlight(chosen)
+		(switch.bubble as LabelBubble).highlight(_lit(id,switch,state.get("controls",{})))
 	_follow_knobs()
 	# Open turns never light the spot when a turn is ready (owner, 2026-11-16).
 	if is_instance_valid(_waiting_ring): _glow(_waiting_ring,CREAM,0.6 if state.get("can_commit",false) and not OpenTurns.pinned(chapter_definition) else 0.0)
@@ -1134,10 +1173,11 @@ func _drift_point(id: String) -> Variant:
 func _advance_carriers(delta: float) -> void:
 	super._advance_carriers(delta)
 	_ride_items()
+	_light_tillers()
 
 ## Each item resting on a platform's stop, as far from its place as the deck
 ## stands from that stop (the one rider rule, kit/new_pieces.gd ride).
 func _ride_items() -> void:
 	for id: String in _item_decks:
-		var deck: Array = new_pieces.ride(str(_item_decks[id][1]))
+		var deck: Array = new_pieces.ride(str(_item_decks[id][1]), _item_decks[id][0] as Vector3)
 		if not deck.is_empty(): _item_pieces[id].place((_item_decks[id][0] as Vector3) + (deck[1] as Vector3))

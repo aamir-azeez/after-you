@@ -220,7 +220,8 @@ func _refresh_routes() -> void:
 ## or where it stood when none or several do (its first stop at the start).
 ## When it moves, every pip on the old stop rides along to the same spot on
 ## the new one, both pips alike, and so does every item put down on it, while
-## the deck sets off from wherever it is (_decks).
+## the deck sets off from wherever it is (_decks). A swing span ("pivot_cm")
+## turns them about its post instead, and its deck takes the turn's time.
 func _move_platforms(was: Dictionary) -> void:
 	for entry: Array in _platforms:
 		var stops: Array = entry[1]
@@ -232,18 +233,20 @@ func _move_platforms(was: Dictionary) -> void:
 		for stop: Dictionary in stops: _routes[stop.id] = stop.id == at.id
 		if before.is_empty() or before.id == at.id: continue
 		var from := _deck_now(entry, before)
-		var ticks := PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]))
+		var pivot: Array = entry[0].get("pivot_cm", [])
+		var turn := PiecesRules.quarters(pivot, before.rect_cm, at.rect_cm) if not pivot.is_empty() else 0
+		var ticks := PiecesRules.swing_ticks(turn) if not pivot.is_empty() else PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]))
 		if ticks > 0: _decks[str(entry[0].id)] = {"from": from, "done": 0, "ticks": ticks}
 		else: _decks.erase(str(entry[0].id))
 		var rode := false
 		for slot: String in ["p0", "p1"]:
 			if str(_players[slot].surface_id) != str(before.id): continue
-			_players[slot] = _shifted(_players[slot], before, at)
+			_players[slot] = _shifted(_players[slot], before, at, pivot, turn)
 			rode = true
 		for id: String in _item_order:
 			var item: Dictionary = _mechanisms.items[id]
 			if not str(item.holder).is_empty() or str(item.surface_id) != str(before.id): continue
-			_mechanisms.items[id] = _shifted(item, before, at)
+			_mechanisms.items[id] = _shifted(item, before, at, pivot, turn)
 			rode = true
 		if rode: _events.append("rode:" + str(entry[0].id))
 
@@ -276,16 +279,24 @@ func _deck_meets(surface: String, height: int) -> bool:
 	# A car the wheel is carrying over the top is out of reach.
 	if int(_tips.get(str(entry[0].id), {}).get("over", 0)) > 0: return false
 	var stop: Dictionary = entry[1].filter(func(each: Dictionary) -> bool: return str(each.id) == surface)[0]
+	# A swing span meets its floors only once it has turned all the way.
+	if entry[0].has("pivot_cm"): return not _decks.has(str(entry[0].id)) and absi(int(stop.height_cm) - height) <= Navigation.STEP_CM
 	var deck := _deck_now(entry, stop)
 	var corner := _corner(stop)
 	return absi(int(deck[0]) - int(corner[0])) <= Navigation.STEP_CM and absi(int(deck[1]) - int(corner[1])) <= Navigation.STEP_CM and absi(int(deck[2]) - height) <= Navigation.STEP_CM
 
 ## `player` (a pip, or an item resting loose) moved from platform stop `from`
-## to the same spot on stop `to`.
-static func _shifted(player: Dictionary, from: Dictionary, to: Dictionary) -> Dictionary:
+## to the same spot on stop `to`: turned `turn` quarters about `pivot` on a
+## swing span, else carried straight across.
+static func _shifted(player: Dictionary, from: Dictionary, to: Dictionary, pivot: Array = [], turn: int = 0) -> Dictionary:
 	var moved := player.duplicate()
-	moved.x = int(player.x) - int(from.rect_cm[0]) + int(to.rect_cm[0])
-	moved.z = int(player.z) - int(from.rect_cm[1]) + int(to.rect_cm[1])
+	if pivot.is_empty():
+		moved.x = int(player.x) - int(from.rect_cm[0]) + int(to.rect_cm[0])
+		moved.z = int(player.z) - int(from.rect_cm[1]) + int(to.rect_cm[1])
+	else:
+		var spot := PiecesRules.turned_point(Vector2i(int(player.x), int(player.z)), pivot, turn)
+		moved.x = spot.x
+		moved.z = spot.y
 	moved.height = int(to.height_cm)
 	moved.surface_id = str(to.id)
 	return moved

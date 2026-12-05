@@ -1,12 +1,13 @@
 extends RefCounted
-## long-way-home@3: the Long Way Home, pinned to open controls and open turns
-## (core/physical/open_turns.gd: 14). Its controls carry no owner, and a
+## long-way-home@3: the Long Way Home, pinned to the new pieces on open turns
+## (core/physical/pieces_rules.gd: 20). Its controls carry no owner, and a
 ## stage passes back and forth until both pips end a turn at its window, up to its cap.
 ## Its words are the descriptor's copy and stage_copy, never the
 ## definition's. Its turns are the fallback until the owner plays it: twice the longest carry-over witness turn, at least 60 s
-## (60 s every turn; scripts/chapter_turn_limits.py --suggested).
+## (90 s every turn; scripts/chapter_turn_limits.py --suggested).
 const OpenControls = preload("res://core/physical/open_controls.gd")
-const OpenTurns = preload("res://core/physical/open_turns.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const WORDS := ["title", "subtitle", "hint_a", "hint_b"]
 ## No crossing is kept owned: a stage ends with both pips at its goal, so no
 ## pip finishes alone whatever it can reach (tests/test_level_checker.gd).
@@ -14,21 +15,38 @@ const OWNED := []
 ## Turns a stage may take: the first stage teaches the path, ten; the ending's
 ## two windows and the porch take more arguing, twenty.
 const CAPS := {"the-path-you-leave": 10, "a-place-beside-you": 20}
-## Both pips work a control on every stage (the owner, 2026-11-16; the
-## checker's "presses alone" probe, tests/test_level_checker.gd). The Path
-## You Leave: the friend's crossing has a gate at the bank end too, worked by
-## a lever on the bank, so the first pip turns the path selector on the
-## landing and the second opens its own gate. A second way off the bank, the
-## bank steps across the water to the court, opens with the same bank gate and
-## a gate lever on the court: more ways to meet, still one key from each side.
-## A Place Beside You: the window
-## lights only with the porch shutter down as well as the lamp and the gate
-## matching, and the porch is reached only while someone stands at the near
-## window inside, so one pip holds the window while the other lowers the
-## shutter.
-const BANK_GATE := {"id": "bank-gate", "position_cm": [-320, 336], "radius_cm": 28, "surface_id": "partner-bank", "height_cm": 0}
-const BANK_STEPS := {"id": "bank-steps", "rect_cm": [-544, 160, -448, 224], "from_surface": "source-court", "to_surface": "partner-bank", "height_cm": 0}
-const COURT_GATE := {"id": "court-gate", "position_cm": [-400, 112], "radius_cm": 28, "surface_id": "source-court", "height_cm": 0}
+## The Path You Leave (2026-12-05): every crossing on the first stage is a
+## swing span (core/physical/pieces_rules.gd), a plank bridge turning on its
+## post, and its tiller on the post is the only control that moves it, so a
+## way is open exactly while its span lies across it. The court span lies to
+## the landing or turns down to a rock in the water; the bank span lies out
+## over the water toward nothing or turns up to the same rock; the home span
+## on the landing lies across to the garden side or turns right round to the
+## rock. The friend reaches the rock only by turning the bank span, and leaves
+## it only once the first pip has turned the court span or the home span
+## toward it, so both pips work a span and the two halves meet in the middle.
+## Turning your own span to the rock takes away your own way on, so you turn
+## it back or go the long way round by the upper lane.
+## A Place Beside You: the window lights only with the porch shutter down as
+## well as the lamp and the gate matching, and the porch is reached only while
+## someone stands at the near window inside, so one pip holds the window while
+## the other lowers the shutter. Its spans rest where the first stage leaves
+## them free: each lies at its rest stop, open, with no tiller to work.
+## Swing span blocks (core/blocks/stage_blocks.gd), each starting at its first stop.
+const SPANS := [
+	{"block": "swing_span", "id": "court-span", "pivot": [-304, 112], "tiller": {"id": "court-swing", "surface": "source-court"},
+		"stops": {"landing": "court-landing", "middle": "court-steps"}},
+	{"block": "swing_span", "id": "bank-span", "pivot": [-304, 688], "tiller": {"id": "bank-swing", "surface": "partner-bank"},
+		"stops": {"away": "bank-rest", "middle": "bank-steps"}},
+	{"block": "swing_span", "id": "home-span", "pivot": [-16, 400], "tiller": {"id": "home-swing", "surface": "selector-landing"},
+		"stops": {"home": "home-shortcut", "middle": "friend-crossing"}},
+]
+## The rock the two halves meet on, and the stops the spans add.
+const MIDDLE_ROCK := [-352, 352, -256, 448]
+const NEW_STOPS := {"court-steps": [[-352, 160, -256, 352], "source-court", "middle-rock"], "bank-rest": [[-544, 640, -352, 736], "partner-bank", "partner-bank"],
+	"bank-steps": [[-352, 448, -256, 640], "middle-rock", "partner-bank"]}
+## The friend starts on the bank, clear of its span's sweep.
+const BANK_START := [-176, 848]
 const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"}, {"control_id": "walk-gate", "value": "rose"}]}, {"all": [{"control_id": "hall-lamp", "value": "moss"}, {"control_id": "walk-gate", "value": "moss"}]}]}
 
 ## The floors and crossings spread out (2026-11-28): a plank bridge that a gate
@@ -36,49 +54,72 @@ const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"},
 ## read, so every gated crossing spans at least 192 cm (tests/test_level_checker.gd
 ## MIN_SPAN_CM asks 160). New rects of what moved, then the shift of everything
 ## placed on a moved floor (points: the surface they stand on). The garden walk
-## is also wider: 224 cm deep, 96 before.
+## is also wider: 224 cm deep, 96 before. The first stage's floors moved again
+## for the swing spans (2026-12-05): each span's two stops meet at one corner.
 const ISLANDS := {
-	"partner-bank": [-640, 352, -256, 672], "selector-landing": [-64, -64, 128, 448], "near-porch": [960, 160, 1088, 288],
+	"partner-bank": [-352, 640, -96, 960], "selector-landing": [-64, -64, 32, 400], "recovery-landing": [224, 32, 384, 448], "near-porch": [960, 160, 1088, 288],
 	"service-landing": [928, -128, 1088, 64],
 	"garden": [384, -32, 768, 320], "drop-landing": [480, -352, 640, -224], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
 }
 const CROSSINGS := {
-	"friend-crossing": [-256, 352, -64, 448], "near-crossing": [768, 176, 960, 272], "porch-door": [1088, 176, 1280, 272],
-	"garden-arch": [704, 320, 768, 512], "garden-door": [1280, 320, 1344, 512], "bank-steps": [-544, 160, -448, 352],
+	"court-landing": [-256, 64, -64, 160], "friend-crossing": [-256, 352, -64, 448], "near-crossing": [768, 176, 960, 272], "porch-door": [1088, 176, 1280, 272],
+	"garden-arch": [704, 320, 768, 512], "garden-door": [1280, 320, 1344, 512],
 	"service-up": [768, -32, 928, 64], "service-down": [1088, -32, 1280, 64],
-	"home-shortcut": [128, 32, 384, 128], "drop-garden": [528, -224, 624, -32],
+	"home-shortcut": [32, 352, 224, 448], "drop-garden": [528, -224, 624, -32],
 }
-const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
+const SHIFT := {"near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
 ## Controls moved onto what they work (2026-12-04, controls integrated with the level):
-## the path wheel stands at the shortcut's mouth and the return wheel at the friend crossing's
-## foot (each lights one ring over the wheel and the crossing it turns); the walk gate stands
-## at the garden door's foot.
-const MOVED := {"path-selector": [40, 150], "return-selector": [-40, 336], "walk-gate": [1200, 568]}
+## the walk gate stands at the garden door's foot. The porch plate stands in the
+## garden at the foot of the near crossing it holds open (2026-12-05, short links):
+## [x, y] or [x, y, the floor it moves to]. The walk gate stands at the garden door's arch, which is
+## its own gate, and the hall lamp stands in the garden at the foot of the garden arch it lights
+## (2026-12-05), so each control is joined to the crossing it works.
+const MOVED := {"walk-gate": [1236, 548], "near-window": [704, 136, "garden"], "hall-lamp": [520, 262, "garden"]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
-	"the-path-you-leave": [[-416, 432], [-16, 432], [32, 304], [112, 200], [112, 80], [512, 80], [640, 224]],
+	"the-path-you-leave": [[-176, 848], [-232, 760], [-304, 600], [-304, 400], [-112, 400], [-56, 344], [48, 344], [80, 400], [300, 400], [300, 240], [640, 224]],
 	"a-place-beside-you": [[736, 32], [736, 288], [736, 624], [800, 624], [1312, 624], [1312, 272], [1568, 272], [1568, 96]],
 }
 
 static func definition() -> Dictionary:
 	var level: Dictionary = _base_definition_v2().duplicate(true)
 	level.version = 3
-	OpenTurns.pin(level, CAPS)
-	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
+	level.islands.append(_base_island("middle-rock", MIDDLE_ROCK.duplicate(), 0))
+	for id: String in NEW_STOPS:
+		var stop: Array = NEW_STOPS[id]
+		level.bridges.append(_base_bridge(id, stop[0].duplicate(), stop[1], stop[2]))
+	level.starts.p1.position_cm = BANK_START.duplicate()
+	# The porch plate holds the near crossing only; the porch door opens on the shutter
+	# beside it, so each control works what it stands at.
+	for gate: Dictionary in level.stages[1].gates:
+		if gate.route_id == "porch-door": gate.when = {"control_id": "porch-shutter", "value": "down"}
+	_swing_spans(level)
+	level = StageBlocks.expand(level)
+	PiecesRules.pin(level, CAPS)
+	level.turn_limits = {"a_ticks":2700,"b_ticks":2700}
 	OpenControls.open_crossings(level, OWNED)
 	for field: String in WORDS:
 		level.erase(field)
 		for stage: Dictionary in level.stages: stage.erase(field)
-	level.bridges.append(BANK_STEPS.duplicate(true))
-	var path: Dictionary = level.stages[0]
-	path.levers.append(BANK_GATE.duplicate(true))
-	path.levers.append(COURT_GATE.duplicate(true))
-	path.gates.append({"route_id": BANK_STEPS.id, "when": {"all": [{"lever_id": COURT_GATE.id}, {"lever_id": BANK_GATE.id}]}})
-	for gate: Dictionary in path.gates:
-		if gate.route_id == "friend-crossing": gate.when.all.append({"lever_id": BANK_GATE.id})
 	level.stages[1].goal_policy.when = {"all": [{"control_id": "porch-shutter", "value": "down"}, MATCHED.duplicate(true)]}
 	_spread(level)
 	return level
+
+## The first stage: one tiller a span on its post, each stop open while the
+## tiller points the span at it; the upper lane's stairs and the drop stay open,
+## and the window is lit from the start. The second: every span at rest, open.
+static func _swing_spans(level: Dictionary) -> void:
+	var path: Dictionary = level.stages[0]
+	path.controls = []
+	path.gates = [{"route_id": "upper-stair"}, {"route_id": "recovery-stair"}, {"route_id": "drop-garden"}]
+	path.entry_latch_routes = []
+	path.source_policy = {"kind": "route_endpoint", "when": {}}
+	path.goal_policy = {"kind": "ring", "when": {}}
+	path.blocks = SPANS.duplicate(true)
+	level.stages[1].blocks = SPANS.map(func(span: Dictionary) -> Dictionary:
+		var resting := span.duplicate(true)
+		resting.erase("tiller")
+		return resting)
 
 static func _spread(level: Dictionary) -> void:
 	for island: Dictionary in level.islands:
@@ -90,10 +131,20 @@ static func _spread(level: Dictionary) -> void:
 		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]:
 			for spot: Dictionary in stage.get(field, []):
 				_shift(spot)
-				if MOVED.has(spot.id): spot.position_cm = MOVED[spot.id].duplicate()
+				if not MOVED.has(spot.id): continue
+				var moved: Array = MOVED[spot.id]
+				spot.position_cm = [moved[0], moved[1]]
+				if moved.size() > 2:
+					spot.surface_id = moved[2]
+					spot.height_cm = _floor_height(level, str(moved[2]))
 		_shift(stage.goal)
 		_shift(stage.source_policy.get("endpoint", {}))
 		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)
+
+static func _floor_height(level: Dictionary, id: String) -> int:
+	for island: Dictionary in level.islands:
+		if island.id == id: return int(island.height_cm)
+	return 0
 
 static func _shift(spot: Dictionary) -> void:
 	if not SHIFT.has(spot.get("surface_id", "")): return

@@ -92,7 +92,7 @@ type Chain = { name: string; adapter: ChapterAdapter; hash: string; rules: numbe
   /** Each stage's first turn, its second turn (a pass), its closing third turn and its checkpoint (open turns). */
   stages: [unknown, unknown, unknown, unknown][] };
 const CHAINS: Chain[] = [
-  { name: "long-way-home@3", adapter: longWayHomeV3, hash: LONG_WAY_HOME_V3_HASH, rules: 18, flag: "LONG_WAY_HOME_V3_CHAPTER_ENABLED", definition: homeDefinition, initial: homeInitial,
+  { name: "long-way-home@3", adapter: longWayHomeV3, hash: LONG_WAY_HOME_V3_HASH, rules: 20, flag: "LONG_WAY_HOME_V3_CHAPTER_ENABLED", definition: homeDefinition, initial: homeInitial,
     bundled: bundledHome, bundledInitial: bundledHomeInitial, stages: [[homePathA, homePathB, homePathC, flat(homePathEnd)], [homePlaceA, homePlaceB, homePlaceC, flat(homePlaceEnd)]] },
   { name: "turn-of-the-tide@3", adapter: turnOfTheTideV3, hash: TURN_OF_THE_TIDE_V3_HASH, rules: 19, flag: "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", definition: tideDefinition, initial: tideInitial,
     bundled: bundledTide, bundledInitial: bundledTideInitial, stages: [[tideSetA, tideSetB, tideSetC, flat(tideSetEnd)], [tideSlackA, tideSlackB, tideSlackC, flat(tideSlackEnd)]] },
@@ -180,8 +180,8 @@ describe("open controls and open turns (rules 18 to 21)", () => {
     // Long Way Home@3's homecoming ends with both players at the second window; one of them away is refused.
     const chain = CHAINS[0], first = await stageOne(chain), [a, b, c] = await records(chain, 1);
     const end = structuredClone(flat(homePlaceEnd)) as Record<string, any>;
-    expect(end.players.p0).toMatchObject({ x: 1568, z: 120, surface_id: "home-room" });
-    expect(end.players.p1).toMatchObject({ x: 1568, z: 84, surface_id: "home-room" });
+    expect(end.players.p0).toMatchObject({ x: 1568, z: 108, surface_id: "home-room" });
+    expect(end.players.p1).toMatchObject({ x: 1568, z: 72, surface_id: "home-room" });
     const away = structuredClone(end); away.players.p1 = { ...away.players.p1, x: 1360, z: 32 };
     await expect(checkpointV2(await rehash(away), first, a, c, [b])).rejects.toMatchObject({ code: "checkpoint_goal_mismatch" });
   });
