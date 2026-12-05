@@ -51,7 +51,7 @@ const FOAM_REACH := 0.26
 const FOAM_PAD := 0.2
 const FOAM_FROM := 0.01
 const FOAM_FADE := 0.05
-const FOAM_SAMPLES := 64
+const FOAM_SAMPLES := 24
 const BAND_TOP := 0.06
 ## How far (radians) a raised half stands turned up about its bank's edge while the gate is shut.
 const RAISED := 0.6
@@ -130,6 +130,10 @@ var _water_drop := NAN
 var _contacts: Array = []
 var _foam: MultiMeshInstance3D
 var _foam_cuts: Array = []
+## The heights one part's curve is sampled at, and the curve's drop and slope at each sample (both kept, so
+## re-placing the foam each frame allocates no array).
+var _cut_heights := PackedFloat32Array()
+var _cut_hangs := PackedVector2Array()
 var _foam_material: ShaderMaterial
 ## The sway clock last given to sway_to (NAN: still), so a re-placed cut stands where the deck's runs do.
 var _slid_now := NAN
@@ -416,12 +420,15 @@ func _place_foam() -> void:
 	if not is_nan(_water_drop) and not _raised and not _contacts.is_empty():
 		var length := _high - _low
 		var level := -_water_drop
+		_cut_hangs.resize(FOAM_SAMPLES + 1)
+		for step in range(FOAM_SAMPLES + 1): _cut_hangs[step] = drop_at(_low + length * float(step) / float(FOAM_SAMPLES))
 		for contact: Dictionary in _contacts:
-			var heights := PackedFloat32Array()
+			var heights := _cut_heights
+			heights.resize(FOAM_SAMPLES + 1)
 			var lowest := INF
 			for step in range(FOAM_SAMPLES + 1):
-				var height := _cut_height(contact, float(step) / float(FOAM_SAMPLES))
-				heights.append(height)
+				var height := _cut_height(contact, float(step) / float(FOAM_SAMPLES), _cut_hangs[step])
+				heights[step] = height
 				lowest = minf(lowest, height)
 			# How far under the surface the part's lowest point hangs: the foam fades in with it.
 			var under := level - lowest
@@ -441,9 +448,9 @@ func _place_foam() -> void:
 			for cut: Array in [[from_low - 1, from_low], [from_high + 1, from_high]]:
 				var above := float(cut[0])
 				var below := float(cut[1])
-				for step in range(14):
+				for step in range(8):
 					var middle := (above + below) * 0.5
-					if _cut_height(contact, middle / float(FOAM_SAMPLES)) <= level: below = middle
+					if _cut_height(contact, middle / float(FOAM_SAMPLES), drop_at(_low + length * middle / float(FOAM_SAMPLES))) <= level: below = middle
 					else: above = middle
 				var share := below / float(FOAM_SAMPLES)
 				# A tilted plank's top stands this far (m) along from where its middle meets the water.
@@ -461,12 +468,13 @@ func _place_foam() -> void:
 		instances.set_instance_color(index, Color(float(cut.shown), float(cut.width), SWAY_LAG * float(cut.run), 1.0))
 		_set_cut(index, cut, _slid_now)
 
-## How high (m over the deck's origin) the top of `contact` is drawn at `share` of the gap now: a rope where its
+## How high (m over the deck's origin) the top of `contact` is drawn at `share` of the gap now (`hang` is the curve's
+## drop_at there): a rope where its
 ## rig puts it, a plank band or rail where the curve drops it and its tilt lowers its top (_seen_drop).
-func _cut_height(contact: Dictionary, share: float) -> float:
+func _cut_height(contact: Dictionary, share: float, hang: Vector2) -> float:
 	if contact.has("rail"):
 		return _rig_place(_low + (_high - _low) * share, float(contact.rail), float(contact.side), 1.0, 0.0).y
-	return float(contact.h) - _seen_drop(float(contact.r), share)
+	return float(contact.h) - _seen_drop(float(contact.r), hang)
 
 ## Where the deck's cuts of the water are drawn now (deck space, slid with their run: a multimesh may not give its transforms back).
 func waterline_cuts() -> Array[Vector3]:
@@ -550,10 +558,9 @@ func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, li
 static func _settle(hang: float) -> float:
 	return clampf(hang / (SLACK_DROP * 4.0), 0.0, 1.0)
 
-## How far (m) under its laid height the top of a part `thick` (m) over the middle it turns about is drawn at `share`
-## of the gap now: the curve's hang, the eased SLACK_DROP and what the tilt lowers the top by.
-func _seen_drop(thick: float, share: float) -> float:
-	var hang := drop_at(_low + (_high - _low) * share) as Vector2
+## How far (m) under its laid height the top of a part `thick` (m) over the middle it turns about is drawn where the
+## curve's drop and slope are `hang` now: the curve's hang, the eased SLACK_DROP and what the tilt lowers the top by.
+func _seen_drop(thick: float, hang: Vector2) -> float:
 	return hang.x + SLACK_DROP * _settle(hang.x) + thick * (1.0 - cos(atan(hang.y)))
 
 ## The move (deck space) that turns the half a part lies in up by `angle` (radians) about its bank's

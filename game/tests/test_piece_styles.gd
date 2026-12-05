@@ -488,6 +488,8 @@ func _check_taut_waterline(holder: Node3D) -> void:
 			_check(cuts_seen == 24 and worst <= WATERLINE_SLACK, "The foam sits where the planks cross the water at both ends %s over %.0f m (worst %.1f cm off, of %d)" % ["along x" if across_x else "along z", gap, worst * 100.0, cuts_seen])
 			var unrolled := 0
 			var unroll_worst := 0.0
+			var placing := 0
+			var placing_usec := 0
 			for drop: float in [0.15, 0.35, 0.6]:
 				for opening: bool in [true, false]:
 					piece.set_open(not opening, true)
@@ -496,6 +498,10 @@ func _check_taut_waterline(holder: Node3D) -> void:
 					var frames := 0
 					while piece.moving() and frames < 400:
 						piece.advance(0.025)
+						var began := Time.get_ticks_usec()
+						piece._place_foam()
+						placing_usec += Time.get_ticks_usec() - began
+						placing += 1
 						piece.sway_to(0.025 * float(frames))
 						frames += 1
 						var truth := _plank_crossings(piece, across_x)
@@ -509,7 +515,7 @@ func _check_taut_waterline(holder: Node3D) -> void:
 							unrolled += 1
 							var drawn := cuts[side].x if across_x else cuts[side].z
 							unroll_worst = maxf(unroll_worst, maxf(maxf(truth[side][0] - drawn, drawn - truth[side][1]), 0.0))
-			_check(unrolled > 100 and unroll_worst <= WATERLINE_SLACK, "The foam keeps to the planks' crossing all through the unroll and the sag %s over %.0f m (worst %.1f cm off, of %d)" % ["along x" if across_x else "along z", gap, unroll_worst * 100.0, unrolled])
+			_check(unrolled > 100 and unroll_worst <= WATERLINE_SLACK, "The foam keeps to the planks' crossing all through the unroll and the sag %s over %.0f m (worst %.1f cm off, of %d; %.2f ms a frame to place its foam, one multimesh draw)" % ["along x" if across_x else "along z", gap, unroll_worst * 100.0, unrolled, float(placing_usec) / 1000.0 / float(maxi(placing, 1))])
 			deck.free()
 
 ## How far (m) the lowest of a taut piece's drawn planks' tops stands under the water now (0 when none does).
