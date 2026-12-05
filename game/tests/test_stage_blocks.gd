@@ -10,6 +10,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const LightWitness = preload("res://tests/light_witness.gd")
 const WellV2 = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
+const SwingSpan = preload("res://tests/test_swing_span.gd")
 const GoalKit = preload("res://presentation/kit/pieces/goal.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const Solid = preload("res://core/solid_footprint.gd")
@@ -59,10 +60,11 @@ func _prove(name: String, base: Dictionary, source: Dictionary) -> void:
 ## pieces' blocks (rules 20) have no base stage to rewrite: their witness
 ## levels (tests/pieces_witness.gd, tests/light_witness.gd) use each, and
 ## test_pieces and test_light_pieces play them; the swinging bucket is
-## the-wishing-well@2's (tests/test_swing_piece.gd).
+## the-wishing-well@2's (tests/test_swing_piece.gd), the swing span
+## tests/test_swing_span.gd's witness.
 func _check_coverage() -> void:
 	var used := {"cooperative": {}, "journey": {}}
-	for source: Dictionary in [_high_and_low(), _house(), _tide(), _long_way_home(), _long_way_home_v2(), _conservatory(), PiecesWitness.source(), LightWitness.source(), WellV2.source()]:
+	for source: Dictionary in [_high_and_low(), _house(), _tide(), _long_way_home(), _long_way_home_v2(), _conservatory(), PiecesWitness.source(), LightWitness.source(), WellV2.source(), SwingSpan.source()]:
 		for stage: Dictionary in source.stages:
 			for block: Dictionary in stage.get("blocks", []): used[Blocks.family_of(source)][str(block.block)] = true
 	for family: String in Blocks.FAMILY_BLOCKS:

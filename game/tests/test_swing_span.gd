@@ -50,8 +50,8 @@ func _numbers() -> void:
 	_check(PiecesRules.swing_way(PIVOT, EAST, west, []) == 2 and PiecesRules.swing_way(PIVOT, EAST, west, [[300, 420, 360, 480]]) == -2 and PiecesRules.swing_way(PIVOT, EAST, west, [[300, 220, 360, 280]]) == 2, "A half turn swings round the side clear of floors")
 
 func _blocks() -> void:
-	var source := _source(true)
-	_check(StageBlocks.problems(source).is_empty(), "The span's block has no problems: %s" % [StageBlocks.problems(source)])
+	var written := source(true)
+	_check(StageBlocks.problems(written).is_empty(), "The span's block has no problems: %s" % [StageBlocks.problems(written)])
 	var level := _level()
 	var stage: Dictionary = level.stages[0]
 	var tiller: Dictionary = stage.controls[0]
@@ -66,7 +66,7 @@ func _blocks() -> void:
 	var skewed := level.duplicate(true)
 	skewed.bridges[1].rect_cm = [304, 400, 400, 560]
 	_check(PiecesRules.problems(skewed).any(func(found: String) -> bool: return "not its first stop turned" in found), "A stop that is no turn of the first is a problem")
-	var resting := StageBlocks.expand(_source(false))
+	var resting := StageBlocks.expand(source(false))
 	var gates: Dictionary = {}
 	for gate: Dictionary in resting.stages[0].gates: gates[gate.route_id] = gate.get("when", {})
 	_check(resting.stages[0].get("controls", []).is_empty() and gates == {"east": {}, "south": {"any": []}}, "With no tiller it rests at its first stop, open: %s" % [gates])
@@ -93,8 +93,9 @@ func _played() -> void:
 	for tick in range(16): sim.step({"move_x": 0.0, "move_z": 1.0})
 	_check(sim._players.p0.surface_id == "south", "Once it has turned all the way the pip walks on: %s" % [sim._players.p0])
 
-## The witness: the yard, the span, its two isles; `tiller` gives it one.
-static func _source(tiller: bool) -> Dictionary:
+## The witness: the yard, the span, its two isles; `tiller` gives it one
+## (tests/test_stage_blocks.gd proves the block with it).
+static func source(tiller: bool = true) -> Dictionary:
 	var span := {"block": "swing_span", "id": "span", "pivot": PIVOT, "stops": {"east": "east", "south": "south"}}
 	if tiller: span["tiller"] = {"id": "swing", "surface": "yard", "owner": "p0"}
 	return {"schema_version": 7, "simulation_version": 20, "id": "swing-span-witness", "version": 1, "premium": false,
@@ -112,7 +113,7 @@ static func _source(tiller: bool) -> Dictionary:
 			"receiver_route_cm": [[700, 300]], "receiver_action_ticks": 2, "blocks": [span]}]}
 
 static func _level() -> Dictionary:
-	return PiecesRules.pin(StageBlocks.expand(_source(true)), {"turn": 4})
+	return PiecesRules.pin(StageBlocks.expand(source(true)), {"turn": 4})
 
 static func _sim(level: Dictionary, players: Dictionary) -> Simulation:
 	var checkpoint := Catalog.initial_checkpoint(level)

@@ -541,13 +541,13 @@
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
 		"long-way-home@3": {
-			"definition_digest": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
-			"definition_typed_digest": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+			"definition_digest": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
+			"definition_typed_digest": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both at home.",
-				"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+				"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 				"ending": "",
 				"key": "long-way-home@3",
 				"level_id": "long-way-home",
@@ -555,13 +555,13 @@
 				"local_path": "user://long-way-home-journey-v3.json",
 				"premium": true,
 				"recording_version": 7,
-				"simulation_version": 18,
+				"simulation_version": 20,
 				"stage_count": 2,
 				"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 				"title": "Long Way Home"
 			},
-			"initial_checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
-			"initial_checkpoint_typed_digest": "3056f5cf6c33c47df7e67394587962da192d874079ff8727fc526288355e6c97",
+			"initial_checkpoint_hash": "e4ca7ad3c6a9be272c2bbc5cf1131b871943400a3d26ac743fae3d4ab19708bf",
+			"initial_checkpoint_typed_digest": "828a12da37f3e4d3f186f18a7afb749193ce6935c8df4bcaf2bb9e56e53b1f36",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://long-way-home-journey-v3.json",
@@ -577,25 +577,25 @@
 				"together": true
 			},
 			"preferred_rules": [
-				18,
+				20,
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "3056f5cf6c33c47df7e67394587962da192d874079ff8727fc526288355e6c97",
+				"both_fields": "828a12da37f3e4d3f186f18a7afb749193ce6935c8df4bcaf2bb9e56e53b1f36",
 				"final": {
 					"fixture": "journey/long-way-home-v3-final-checkpoint.json",
-					"fixture_hash": "da3643a774474801e924c9803bb21e8f8a4e15cdc38f116645442122e2865c56",
-					"previous_hash": "94dc303207339bd9c3f7f02c1331a74307beb192563382c620049d0024950b89",
+					"fixture_hash": "2f523a46be3ed7fd7503c6f43d25dda617299c4ec396121647accf9aa87a2160",
+					"previous_hash": "07487900e346c69ba29aa7c59c20d93c78b6f5a5a9926ce31ddc13b3118a98a0",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "81644bc3e7f9341a831b3f5dae1ef212c1247156239893b60878e99fde1aae19"
+					"previous_typed_digest": "4a3e0a4a640c4d32e339d40ec2fd157945f026d356aaa7fe4eb943dfff864bbd"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/long-way-home-v3-the-path-you-leave-checkpoint.json",
-					"fixture_hash": "94dc303207339bd9c3f7f02c1331a74307beb192563382c620049d0024950b89",
-					"previous_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
+					"fixture_hash": "07487900e346c69ba29aa7c59c20d93c78b6f5a5a9926ce31ddc13b3118a98a0",
+					"previous_hash": "e4ca7ad3c6a9be272c2bbc5cf1131b871943400a3d26ac743fae3d4ab19708bf",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "64e1051ef1d367ae35a59512bcaba6b853df156c80e9f72315bb8e82ed96a1d3"
+					"previous_typed_digest": "d040d2256df4aa8728415e6c42fecf75d9dc29f6dd2a6a658530636db618f680"
 				},
 				"no_proof": {}
 			},
@@ -603,8 +603,8 @@
 				"default": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 18,
-					"state_hash": "7fc7d0f889fff470efe95fac4ec1613c8a30c0181371748739423339e443af64"
+					"simulation_version": 20,
+					"state_hash": "1c3ba3c1bc07e7b042aa89fa8eb7bfcf2bb8a49c01db06520706473549834ab7"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -612,11 +612,11 @@
 					"simulation_version": 7,
 					"state_hash": ""
 				},
-				"recording_18": {
+				"recording_20": {
 					"error": "",
 					"ok": true,
-					"simulation_version": 18,
-					"state_hash": "7fc7d0f889fff470efe95fac4ec1613c8a30c0181371748739423339e443af64"
+					"simulation_version": 20,
+					"state_hash": "1c3ba3c1bc07e7b042aa89fa8eb7bfcf2bb8a49c01db06520706473549834ab7"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -643,7 +643,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[18]",
+			"solo_replay_stamp": "[20]",
 			"solo_scene": "res://long_way_home_v3.tscn",
 			"stage_ids": [
 				"the-path-you-leave",
@@ -667,11 +667,11 @@
 			},
 			"supported_rules": [
 				[
-					18,
+					20,
 					"int"
 				]
 			],
-			"supported_rules_text": "[18]",
+			"supported_rules_text": "[20]",
 			"thumbnail": {
 				"key": "long-way-home@3",
 				"texture": "res://assets/paid_levels/long-way-home.png"
@@ -1519,7 +1519,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+						"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -1527,7 +1527,7 @@
 						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
@@ -1821,7 +1821,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+						"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -1829,7 +1829,7 @@
 						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
@@ -2002,7 +2002,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+						"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2010,7 +2010,7 @@
 						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
@@ -2208,7 +2208,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+						"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2216,7 +2216,7 @@
 						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
@@ -2404,7 +2404,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+						"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2412,7 +2412,7 @@
 						"local_path": "user://long-way-home-journey-v3.json",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 20,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"

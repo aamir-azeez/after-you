@@ -35,35 +35,34 @@
 		"long-way-home@3": [
 			{
 				"a": [
-					"998 bridge_closed closing:home-shortcut|closing:home-shortcut",
-					"998 switch_set selector:path-selector|selector:path-selector",
-					"1226 seed_landed a|drop"
+					"998 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
+					"998 switch_set selector:home-swing|selector:home-swing",
+					"998 bridge_closed bridge_opened:home-shortcut|bridge_closed"
 				],
 				"b": [
-					"17 lever_pulled lever:bank-gate|lever:bank-gate",
-					"998 bridge_closed closing:home-shortcut|closing:home-shortcut",
+					"30 bridge_opened bridge_opened:bank-steps|bridge_opened:bank-steps",
+					"30 switch_set selector:bank-swing|selector:bank-swing",
+					"30 bridge_closed bridge_opened:bank-rest|bridge_closed",
 					"998 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
-					"998 switch_set selector:path-selector|selector:path-selector",
-					"1032 bridge_opened bridge_opened:home-shortcut|bridge_opened:home-shortcut",
-					"1032 switch_set selector:return-selector|selector:return-selector",
-					"1226 seed_landed a|drop"
+					"998 switch_set selector:home-swing|selector:home-swing",
+					"998 bridge_closed bridge_opened:home-shortcut|bridge_closed"
 				],
 				"stage_id": "the-path-you-leave"
 			},
 			{
 				"a": [
-					"86 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
-					"86 switch_set selector:hall-lamp|selector:hall-lamp",
-					"138 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
+					"91 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
+					"91 switch_set selector:hall-lamp|selector:hall-lamp",
+					"143 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
 				],
 				"b": [
-					"86 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
-					"86 switch_set selector:hall-lamp|selector:hall-lamp",
-					"138 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
-					"190 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
-					"190 switch_set selector:walk-gate|selector:walk-gate",
-					"301 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",
-					"301 switch_set selector:porch-shutter|selector:porch-shutter"
+					"91 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
+					"91 switch_set selector:hall-lamp|selector:hall-lamp",
+					"143 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"218 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
+					"218 switch_set selector:walk-gate|selector:walk-gate",
+					"361 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",
+					"361 switch_set selector:porch-shutter|selector:porch-shutter"
 				],
 				"stage_id": "a-place-beside-you"
 			}

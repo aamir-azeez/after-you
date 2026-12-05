@@ -1,5 +1,5 @@
 {
-	"digest": "d33357054c40db8882749f8f91b1ee94351f87bb6aac4d5b73c2fd00815996a7",
+	"digest": "8c7c76ddcedc560ecc04241c2932d7541226ba3113ba1c1b4a72a5b7233753fb",
 	"links": [
 		{
 			"control": "near-window",
@@ -31,7 +31,7 @@
 	"skipped": [
 		{
 			"control": "near-window",
-			"detail": "from home-room@13.6,0.3 to [\"garden@7.5,2.2\", \"near-porch@9.8,2.2\"]; { \"portals\": 161, \"visited\": 214, \"edges\": { \"edges\": 86, \"inside\": 85, \"wet\": 1, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 85 }, \"reached\": [\"home-room\"] }",
+			"detail": "from home-room@13.6,0.3 to [\"garden@7.5,2.2\", \"near-porch@9.8,2.2\"]; { \"portals\": 157, \"visited\": 214, \"edges\": { \"edges\": 86, \"inside\": 85, \"wet\": 1, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 85 }, \"reached\": [\"home-room\"] }",
 			"gate": "near-crossing",
 			"reason": "no surface joins them"
 		},
