@@ -65,15 +65,24 @@ const LAMP_COLORS := {"off": LAMP_DARK, "shut": LAMP_DARK, "rose": Color("e8607e
 const LAMP_GLOW := 0.9
 ## The arch's climbing green.
 const LEAF := Color("8fb57a")
-## Lamp post: its foot east and north of the spot, and its height.
-const LAMP_BASE := Vector3(0.42, 0, -0.14)
+## Every prop stands on a timber footing the lever shares, joined to the lever's
+## housing by an iron rod or strap, so the two are one piece. The footing is
+## SILL_H thick (an odd millimetre, clear of the floor's own edges).
+const SILL_H := 0.031
+const IRON_BAR := Color("4f5458")
+## Lamp post: its foot east of the spot (clear of the handle's sweep), and its
+## height; an iron conduit runs from the housing into its foot.
+const LAMP_BASE := Vector3(0.42, 0, 0)
 const LAMP_HEIGHT := 1.05
-## Gate arch: east of the spot, its two posts north and south of it.
-const ARCH_X := 0.62
+## Gate arch: west of the spot (away from the garden door's doorway and its
+## pulley post), its two posts north and south of it. A plank
+## leads from the lever to the arch's sill rail, a latch rod lying along it.
+const ARCH_X := -0.62
 const ARCH_POSTS := [-0.60, 0.28]
-## Shutter: its frame east and north of the spot; the board's centre over the
-## spot's floor, down and up.
-const SHUTTER_AT := Vector3(0.40, 0, -0.42)
+## Shutter: its frame stands just behind the lever, the left post right behind
+## the housing (a strap clamps the two), the board's centre over the frame's
+## middle, down and up. A lift rod rises from the strap along the board's edge.
+const SHUTTER_AT := Vector3(0.23, 0, -0.14)
 const SHUTTER_DOWN := 0.30
 const SHUTTER_UP := 0.86
 ## Rope wheel: the wheel's centre over its spot (just in front of its post),
@@ -265,9 +274,12 @@ func _make_rope_wheel(knob: Color) -> void:
 	handle.rotation.x = PI / 2.0
 	Parts.ball(0.035, knob, Vector3(WHEEL_R, 0, 0.11), _rope_wheel)
 
-## A post with a glass globe.
+## A post with a glass globe, on a footing it shares with the lever, an iron
+## conduit running from the housing into its foot.
 func _make_lamp_post(id: String) -> void:
-	var base := LAMP_BASE
+	var base := LAMP_BASE + Vector3(0, SILL_H, 0)
+	Parts.box(Vector3(0.78, SILL_H, 0.26), Parts.TIMBER_DARK, Vector3(0.22, SILL_H * 0.5, 0), root)
+	Parts.rod(0.02, 0.30, IRON_BAR, Vector3(0.24, SILL_H + 0.044, 0), root)
 	Parts.cylinder(0.11, 0.06, Parts.POST, base + Vector3(0, 0.03, 0), root)
 	Parts.cylinder(0.035, LAMP_HEIGHT, Parts.POST, base + Vector3(0, LAMP_HEIGHT * 0.5, 0), root)
 	Parts.box(Vector3(0.26, 0.04, 0.26), Parts.POST, base + Vector3(0, LAMP_HEIGHT + 0.02, 0), root)
@@ -275,27 +287,42 @@ func _make_lamp_post(id: String) -> void:
 	_lamp.name = "Lamp_" + id
 	Parts.box(Vector3(0.22, 0.035, 0.22), Parts.POST, base + Vector3(0, LAMP_HEIGHT + 0.46, 0), root)
 
-## An open timber arch over the walk; its lantern hangs under the beam.
+## An open timber arch over the walk, on a sill rail a plank joins to the
+## lever's footing, a latch rod lying along the plank from the housing to the
+## rail; its lantern hangs from an arm on the near post, below where the bubble floats.
 func _make_gate_arch(id: String) -> void:
 	var middle := (float(ARCH_POSTS[0]) + float(ARCH_POSTS[1])) * 0.5
-	for z: float in ARCH_POSTS: Parts.box(Vector3(0.09, 1.30, 0.09), Parts.POST, Vector3(ARCH_X, 0.65, z), root)
+	Parts.box(Vector3(0.14, SILL_H, 0.99), Parts.TIMBER_DARK, Vector3(ARCH_X, SILL_H * 0.5, middle), root)
+	Parts.box(Vector3(0.74, SILL_H, 0.16), Parts.TIMBER_DARK, Vector3(-0.18, SILL_H * 0.5, 0), root)
+	Parts.rod(0.016, 0.50, IRON_BAR, Vector3(-0.32, SILL_H + 0.044, 0), root)
+	for z: float in ARCH_POSTS: Parts.box(Vector3(0.09, 1.30, 0.09), Parts.POST, Vector3(ARCH_X, SILL_H + 0.65, z), root)
 	Parts.box(Vector3(0.12, 0.08, 1.06), Parts.POST, Vector3(ARCH_X, 1.32, middle), root)
 	for side: int in [-1, 1]:
 		var arc := Parts.box(Vector3(0.08, 0.06, 0.30), LEAF, Vector3(ARCH_X, 1.40, middle + float(side) * 0.34), root)
 		arc.rotation.x = -0.35 * float(side)
-	_lamp = Parts.sphere(0.12, LAMP_COLORS.shut, Vector3(ARCH_X, 1.12, middle), root)
+	var front: float = ARCH_POSTS[1]
+	Parts.box(Vector3(0.22, 0.04, 0.04), Parts.POST, Vector3(ARCH_X + 0.15, 0.96, front), root)
+	Parts.cylinder(0.008, 0.10, IRON_BAR, Vector3(ARCH_X + 0.24, 0.89, front), root)
+	_lamp = Parts.sphere(0.12, LAMP_COLORS.shut, Vector3(ARCH_X + 0.24, 0.78, front), root)
 	_lamp.name = "Lamp_" + id
 
-## A shutter board between two posts under a head rail.
+## A shutter board between two posts under a head rail, the frame's left post
+## clamped to the lever's housing by a strap; a lift rod rises from the strap
+## along the board's edge and the board rides it in a clip.
 func _make_shutter() -> void:
-	for side: int in [-1, 1]: Parts.box(Vector3(0.06, 1.10, 0.06), Parts.POST, SHUTTER_AT + Vector3(float(side) * 0.22, 0.55, 0), root)
-	Parts.box(Vector3(0.50, 0.05, 0.08), Parts.POST, SHUTTER_AT + Vector3(0, 1.12, 0), root)
+	var at := SHUTTER_AT
+	Parts.box(Vector3(0.82, SILL_H, 0.34), Parts.TIMBER_DARK, Vector3(0.22, SILL_H * 0.5, -0.05), root)
+	for side: int in [-1, 1]: Parts.box(Vector3(0.06, 1.10, 0.06), Parts.POST, at + Vector3(float(side) * 0.23, SILL_H + 0.55, 0), root)
+	Parts.box(Vector3(0.56, 0.05, 0.08), Parts.POST, at + Vector3(0, 1.14, 0), root)
+	Parts.box(Vector3(0.09, 0.06, 0.05), IRON_BAR, Vector3(0, 0.12, -0.105), root)
+	Parts.cylinder(0.012, 0.98, IRON_BAR, Vector3(0.05, 0.60, at.z), root)
 	_shutter = Node3D.new()
 	_shutter.name = "PorchShutterBoard"
-	_shutter.position = SHUTTER_AT + Vector3(0, SHUTTER_UP, 0)
+	_shutter.position = at + Vector3(0, SHUTTER_UP, 0)
 	root.add_child(_shutter)
 	Parts.box(Vector3(0.38, 0.40, 0.04), Parts.BOARD, Vector3.ZERO, _shutter)
 	for y: float in [-0.10, 0.10]: Parts.box(Vector3(0.32, 0.035, 0.02), Parts.CREAM, Vector3(0, y, 0.025), _shutter)
+	Parts.box(Vector3(0.03, 0.06, 0.07), IRON_BAR, Vector3(-0.18, 0, 0), _shutter)
 
 ## A tall cast-iron pedestal on a round foot, brass at its foot and its neck,
 ## four brass bolt heads on the foot; a dial plate with marks for the values

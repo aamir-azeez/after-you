@@ -104,10 +104,12 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	var at := _at(pad)
 	_world_label("PORCH" if pad.id == "near-window" else "GARDEN",at+PAD_TOP,terrain)
 
-## The hall lamp's globe stands just right of its switch; the bubble floats
-## left of it so the globe stays in view.
+## Each switch's prop (the lamp's globe, the gate's lantern, the shutter's board)
+## stands just right of it; the bubble floats left of it so the prop stays in view.
+const BUBBLE_SHIFTS := {"hall-lamp": -1.3, "walk-gate": -0.6, "porch-shutter": -1.0}
+
 func _selector_bubble_shift(control: Dictionary) -> float:
-	return -1.3 if str(control.id) == "hall-lamp" else 0.0
+	return float(BUBBLE_SHIFTS.get(str(control.id), 0.0))
 
 ## The garden arch and the garden door each carry the hall lamp's colour on a lantern
 ## of their own, so the lamp can be read from the garden side and at the door beside the

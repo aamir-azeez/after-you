@@ -26,6 +26,11 @@ const KNOB_RADIUS := LeverPiece.KNOB_RADIUS
 ## A spirit's height on screen with its badge, and half its width, in metres.
 const SPIRIT_TOP := 1.75
 const SPIRIT_HALF_WIDTH := 0.42
+## A badge's letters (kit/badges.gd) stand from this height up to SPIRIT_TOP, and
+## "Waiting" runs wider than the spirit: its width is read from the badge's text
+## on a view this tall (metres), so it never depends on the window or the zoom.
+const BADGE_BASE := 1.42
+const BADGE_VIEW := 9.2
 ## A spirit's head and torso, without the badge (spirit_look.gd): the
 ## height of each part's centre over its feet and a radius that covers it
 ## (metres, kept from the older, rounder spirit, so a little generous). On
@@ -63,6 +68,7 @@ var _placed_count := 0
 ## bodies, and where they stand (world). The first _spirit_count entries; the
 ## arrays only grow.
 var _spirit_boxes: Array[Rect2] = []
+var _spirit_badges: Array[Rect2] = []
 var _spirit_heads: Array[Rect2] = []
 var _spirit_torsos: Array[Rect2] = []
 var _spirit_feet: Array[Vector3] = []
@@ -367,7 +373,7 @@ func _lift_bubbles() -> void:
 			var cost := INF if _tail_meets_spirit(straight,tip,anchor,true) else best_need*LIFT_COST
 			var first := 1.0 if rect.get_center().x > tip.x+0.01 else -1.0
 			for index in range(_spirit_count):
-				var box := _spirit_boxes[index]
+				var box := _spirit_boxes[index].merge(_spirit_badges[index])
 				for turn in range(2):
 					var side := first if turn == 0 else -first
 					var beside := box.position.x-BUBBLE_CLEARANCE-rect.end.x if side < 0.0 else box.end.x+BUBBLE_CLEARANCE-rect.position.x
@@ -396,6 +402,8 @@ func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
 		var spirit := _spirit_boxes[index]
 		if rect.intersection(spirit).get_area() > spirit.get_area()*SPIRIT_COVER:
 			need = maxf(need,(rect.end.y-spirit.position.y)/rise+BUBBLE_CLEARANCE)
+		var badge := _spirit_badges[index]
+		if rect.intersects(badge): need = maxf(need,(rect.end.y-badge.position.y)/rise+BUBBLE_CLEARANCE)
 	for _pass in range(4):
 		var climb := _scenery_need(Rect2(rect.position-Vector2(0,need*rise),rect.size),bubble)
 		need += climb
@@ -493,6 +501,13 @@ func _moves_with_play(node: Node) -> bool:
 		node = node.get_parent()
 	return false
 
+## Half the width (metres on the view plane) of the letters of a spirit's badge,
+## never less than the spirit itself.
+func _badge_half_width(badge: Label3D) -> float:
+	if badge == null or badge.text.is_empty() or badge.font == null: return SPIRIT_HALF_WIDTH
+	var letters := badge.font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size).x
+	return maxf(SPIRIT_HALF_WIDTH, letters * badge.pixel_size * 0.5 * BADGE_VIEW * 0.5)
+
 ## Every visible spirit on the view plane this frame, where the snapshot puts
 ## it, not where its walk animation has got to: the same on every platform
 ## and frame rate.
@@ -508,10 +523,15 @@ func _find_spirits() -> void:
 		var torso := LabelBubble.plane_point(at+Vector3(0,SPIRIT_TORSO.x,0), _view_from)
 		if _spirit_boxes.size() <= _spirit_count:
 			_spirit_boxes.resize(_spirit_count+2)
+			_spirit_badges.resize(_spirit_count+2)
 			_spirit_heads.resize(_spirit_count+2)
 			_spirit_torsos.resize(_spirit_count+2)
 			_spirit_feet.resize(_spirit_count+2)
 		_spirit_boxes[_spirit_count] = Rect2(feet.x-SPIRIT_HALF_WIDTH,top.y,SPIRIT_HALF_WIDTH*2.0,feet.y-top.y)
+		var words: Label3D = _badges.get(slot)
+		var half := _badge_half_width(words)
+		var base := LabelBubble.plane_point(at+Vector3(0,BADGE_BASE,0), _view_from)
+		_spirit_badges[_spirit_count] = Rect2(feet.x-half,top.y,half*2.0,base.y-top.y)
 		_spirit_heads[_spirit_count] = Rect2(head-Vector2.ONE*SPIRIT_HEAD.y,Vector2.ONE*SPIRIT_HEAD.y*2.0)
 		_spirit_torsos[_spirit_count] = Rect2(torso-Vector2.ONE*SPIRIT_TORSO.y,Vector2.ONE*SPIRIT_TORSO.y*2.0)
 		_spirit_feet[_spirit_count] = at
