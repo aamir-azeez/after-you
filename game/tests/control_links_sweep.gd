@@ -11,6 +11,10 @@ extends SceneTree
 ## - every pipe joins its control at one end and its crossing at the other: its
 ##   first point lies inside the control's footprint and its last inside the
 ##   crossing's rectangle (or the item spot's ring), never beside them;
+## - every end of every link plugs into a socket on its model (kit/link_sockets.gd): the
+##   drawn line ends within LinkSockets.ON of a socket, and that socket lies on
+##   the drawn surface of the control's or the crossing's own model (never on a
+##   floor, never in the air beside it);
 ## - every winch, crank or lever drawn as a winch whose crossing a clear straight
 ##   run reaches has its rope: only a prop or a bridge across the run, a run too
 ##   long, another link crossing it or a shared crossing may leave it with none;
@@ -30,6 +34,7 @@ const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
+const LinkSockets = preload("res://presentation/kit/link_sockets.gd")
 ## Set to the absolute path of game/content/link_routes (or 1 for res://) to
 ## rewrite the bakes after an intended change: a write run compares nothing and
 ## prints each file it wrote. LINKS_ONLY then names chapter ids or full keys.
@@ -148,6 +153,7 @@ func _run() -> void:
 			_bake(kit, key, str(stage.id), where)
 			_coverage(world, kit, view, where)
 			_clearance(world, kit, where)
+			_sockets(world, kit, where)
 			_raft(kit, where)
 			_beads(world, kit, where)
 			for gap: Dictionary in kit.skipped():
@@ -368,6 +374,54 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 			_check(worst < radius * CLEAR_SHARE, "%s is clear now, take it off KNOWN_CLOSE" % close_key)
 			continue
 		_check(worst >= radius * CLEAR_SHARE, "%s: pipe %s to %s stays clear of the stage's meshes: %.3f m from %s at %s, %.2f of %.2f m along (radius %.3f)" % [where, link.control, link.gate, worst, culprit, at, along, float(link.length), radius])
+
+## Every link end plugs into a socket on its model: the drawn line ends within
+## LinkSockets.ON of the socket, and the socket lies on the drawn surface (a
+## triangle that is no floor) of a model near it. A failure says how far the
+## end the world draws is from the nearest surface.
+func _sockets(world: Node3D, kit: RefCounted, where: String) -> void:
+	if kit.links().is_empty(): return
+	var cells := _triangles(world, kit, _box_of(kit))
+	for link: Dictionary in kit.links():
+		if link.style == "glow": continue
+		var line: PackedVector3Array = link.get("dpts", link.pts)
+		var sockets: Dictionary = link.get("sockets", {})
+		for end: String in ["a", "b"]:
+			var at: Vector3 = line[0] if end == "a" else line[line.size() - 1]
+			var what := "%s: link %s to %s, its %s end at %s" % [where, link.control, link.gate, "control" if end == "a" else "crossing", at]
+			var gap := _model_gap(cells, at, link.floors)
+			var socket: Dictionary = sockets.get(end, {})
+			if socket.is_empty():
+				_check(false, "%s has no socket on its model (%.3f m from the nearest drawn surface)" % [what, gap])
+				continue
+			_check(at.distance_to(socket.pos) <= LinkSockets.ON, "%s is %.3f m from its socket %s" % [what, at.distance_to(socket.pos), socket.pos])
+			var on := _model_gap(cells, socket.pos, link.floors)
+			_check(on <= LinkSockets.ON, "%s: its socket floats %.3f m from the nearest model surface" % [what, on])
+
+## The box round every link of the stage.
+static func _box_of(kit: RefCounted) -> AABB:
+	var box := AABB()
+	var first := true
+	for link: Dictionary in kit.links():
+		for p: Vector3 in link.pts:
+			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+			first = false
+	return box.grow(1.5)
+
+## The distance from `p` to the nearest drawn triangle that is no floor.
+func _model_gap(cells: Dictionary, p: Vector3, floors: Array) -> float:
+	var best := INF
+	var cx := int(floorf(p.x / CELL))
+	var cz := int(floorf(p.z / CELL))
+	for ix in range(cx - 1, cx + 2):
+		for iz in range(cz - 1, cz + 2):
+			for tri: Array in cells.get(Vector2i(ix, iz), []):
+				var low: Vector3 = (tri[0] as Vector3).min(tri[1]).min(tri[2])
+				var high: Vector3 = (tri[0] as Vector3).max(tri[1]).max(tri[2])
+				if LinkSockets.is_floor(floors, low, high): continue
+				var d := _distance(p, tri[0], tri[1], tri[2])
+				if d < best: best = d
+	return best
 
 func _nearest(cells: Dictionary, p: Vector3) -> Array:
 	var best := INF
