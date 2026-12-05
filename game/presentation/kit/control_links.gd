@@ -1156,7 +1156,8 @@ static func _enters(pts: PackedVector3Array, target: Dictionary) -> Array:
 
 ## How a laid way lies, as shares of its length: {"floor" (level on a floor's top),
 ## "under" (under a deck), "drop" (up or down a wall or stair), "wet" (the rest, over
-## water or a gap, and under a deck)}. The chooser lays a pipe only where "wet" is a fair share.
+## water or a gap, and under a deck), "run" (the most metres in one unbroken stretch level on
+## a floor)}. The chooser lays a pipe only where "wet" is a fair share and "run" is a short stub.
 static func way_stats(link: Dictionary) -> Dictionary:
 	var pts: PackedVector3Array = link.pts
 	var under: PackedByteArray = link.under
@@ -1164,14 +1165,21 @@ static func way_stats(link: Dictionary) -> Dictionary:
 	var on_floor := 0.0
 	var below := 0.0
 	var steep := 0.0
+	var run := 0.0
+	var longest := 0.0
 	for index in range(1, pts.size()):
 		var seg := pts[index - 1].distance_to(pts[index])
 		total += seg
+		var level_floor := false
 		if bool(under[index]) or bool(under[index - 1]): below += seg
 		elif absf(pts[index].y - pts[index - 1].y) > 0.05: steep += seg
-		elif _lies_on_floor(link, pts[index]) and _lies_on_floor(link, pts[index - 1]): on_floor += seg
+		elif _lies_on_floor(link, pts[index]) and _lies_on_floor(link, pts[index - 1]):
+			on_floor += seg
+			level_floor = true
+		run = run + seg if level_floor else 0.0
+		longest = maxf(longest, run)
 	total = maxf(total, 0.001)
-	return {"floor": on_floor / total, "under": below / total, "drop": steep / total, "wet": maxf(0.0, 1.0 - (on_floor + steep) / total)}
+	return {"floor": on_floor / total, "under": below / total, "drop": steep / total, "wet": maxf(0.0, 1.0 - (on_floor + steep) / total), "run": longest}
 
 ## Where a point of a laid line rests on its floor (the pipe's own height under it).
 static func _rest(p: Vector3, link_radius := 0.045) -> Vector3:

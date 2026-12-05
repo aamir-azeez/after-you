@@ -36,6 +36,7 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	_check("pipe" in LinkChooser.STYLES and "crank" in LinkChooser.STYLES and not ("glow" in LinkChooser.STYLES), "the chooser lays ropes and pipes; a glow is no line")
 	_glow_shape()
+	_stub_shape()
 	_check(LinkChooser.strip_fits(3.0, 3.0) and LinkChooser.strip_fits(3.5, 2.8) and not LinkChooser.strip_fits(4.5, 4.5) and not LinkChooser.strip_fits(3.9, 2.5) and not LinkChooser.strip_fits(40.0, 13.0), "a glow strip is only for a way under STRIP_MAX_ROUTE and under STRIP_MAX_RATIO of its straight line")
 	var per_level: Dictionary = {}
 	var latest: Array = Sweep.latest_keys()
@@ -139,3 +140,18 @@ func _glow_shape() -> void:
 	var apart := ControlLinks.ring_spots(link)
 	var gap := Vector2((apart[1].at as Vector3).x - (apart[0].at as Vector3).x, (apart[1].at as Vector3).z - (apart[0].at as Vector3).z).length()
 	_check(apart.size() == 2 and gap >= (float(apart[0].size) + float(apart[1].size)) * 0.5 - 0.001, "two rings farther apart never overlap")
+
+## A pipe lies on open floor only as a short stub (LinkChooser.PIPE_STUB_MAX): a way that runs
+## a metre onto a floor and down a wall fits, one that crosses the floor for metres does not
+## (the sweep, tests/control_links_sweep.gd, holds every chapter's pipes to it).
+func _stub_shape() -> void:
+	var radius := 0.045
+	var top := LinkRoute.ROOF + radius
+	var floors := [{"y": 0.0, "pieces": [Rect2(-1, -1, 8, 3)], "bounds": Rect2()}]
+	var short := PackedVector3Array([Vector3(0, top, 0), Vector3(0.8, top, 0), Vector3(0.8, top - 1.0, 0.1), Vector3(0.8, top - 1.0, 3.0)])
+	var across := PackedVector3Array([Vector3(0, top, 0), Vector3(2.5, top, 0), Vector3(2.5, top - 1.0, 0.1), Vector3(2.5, top - 1.0, 3.0)])
+	var fits := []
+	for pts: PackedVector3Array in [short, across]:
+		var link := {"pts": pts, "under": PackedByteArray([0, 0, 0, 0]), "radius": radius, "floors": floors}
+		fits.append(LinkChooser.pipe_fits(ControlLinks.way_stats(link)))
+	_check(fits[0] and not fits[1], "a pipe fits with a short stub on the floor and not across it: %s" % [fits])
