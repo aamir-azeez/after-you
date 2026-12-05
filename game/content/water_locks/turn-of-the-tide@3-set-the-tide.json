@@ -1,5 +1,5 @@
 {
-	"digest": "fad787e52ee9b748e71ac12cef5270eb4398131e6cf2e19d595e1e96a167ddfa",
+	"digest": "59671cd048ee1d065a1ed89de44343ac85bf229f4be038c8677e036cf4ac0dfd",
 	"runs": [
 		{
 			"a": "island:w-beach",
@@ -35,6 +35,78 @@
 			"shift": -6.5,
 			"shut": 0.749999988079071,
 			"to": 64.0,
+			"top": -1.2
+		},
+		{
+			"a": "harbour",
+			"along_x": false,
+			"b": "island:w-terrace",
+			"base": 0.45,
+			"ends": [
+				true,
+				true
+			],
+			"from": 138.0,
+			"kind": "door",
+			"line": -342.0,
+			"mouth": "gate-post",
+			"shift": 6.5,
+			"shut": 0.749999988079071,
+			"to": 150.0,
+			"top": -1.2
+		},
+		{
+			"a": "island:w-beach",
+			"along_x": false,
+			"b": "harbour",
+			"base": -0.03,
+			"ends": [
+				true,
+				true
+			],
+			"from": 202.0,
+			"kind": "door",
+			"line": -402.0,
+			"mouth": "line-step",
+			"shift": -6.5,
+			"shut": 0.749999988079071,
+			"to": 218.0,
+			"top": -1.2
+		},
+		{
+			"a": "harbour",
+			"along_x": false,
+			"b": "island:w-beach",
+			"base": -0.03,
+			"ends": [
+				true,
+				true
+			],
+			"from": 202.0,
+			"kind": "door",
+			"line": -422.0,
+			"mouth": "line-step",
+			"shift": 6.5,
+			"shut": 0.749999988079071,
+			"to": 218.0,
+			"top": -1.2
+		},
+		{
+			"a": "island:w-terrace",
+			"along_x": false,
+			"b": "harbour",
+			"base": 0.45,
+			"ends": [
+				true,
+				true
+			],
+			"from": 138.0,
+			"kind": "door",
+			"line": -482.0,
+			"mouth": "gate-catwalk",
+			"shift": -6.5,
+			"shut": 0.749999988079071,
+			"to": 150.0,
 			"top": -1.2
 		},
 		{
@@ -132,7 +204,7 @@
 			"along_x": false,
 			"b": "island:aq-feeder",
 			"base": -0.269999998807907,
-			"from": 150.0,
+			"from": 158.0,
 			"kind": "wall",
 			"line": 330.0,
 			"mouth": "",
@@ -163,7 +235,7 @@
 			"along_x": false,
 			"b": "harbour",
 			"base": -0.269999998807907,
-			"from": 150.0,
+			"from": 158.0,
 			"kind": "wall",
 			"line": 438.0,
 			"mouth": "",
@@ -246,19 +318,19 @@
 		{
 			"a": "harbour",
 			"along_x": true,
-			"b": "island:m-terrace",
+			"b": "island:w-terrace",
 			"base": 0.45,
 			"ends": [
 				true,
 				true
 			],
-			"from": 242.0,
+			"from": -436.0,
 			"kind": "door",
 			"line": -150.0,
-			"mouth": "race-stage",
+			"mouth": "bar-catwalk",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 340.0,
+			"to": -368.0,
 			"top": -1.2
 		},
 		{
@@ -273,28 +345,10 @@
 			"from": -512.0,
 			"kind": "door",
 			"line": -150.0,
-			"mouth": "bar-catwalk",
+			"mouth": "boom-post",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": -436.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:w-terrace",
-			"base": 0.45,
-			"ends": [
-				true,
-				true
-			],
-			"from": -384.0,
-			"kind": "door",
-			"line": -150.0,
-			"mouth": "gate-catwalk",
-			"shift": 6.5,
-			"shut": 0.749999988079071,
-			"to": -296.0,
+			"to": -456.0,
 			"top": -1.2
 		},
 		{
@@ -306,13 +360,13 @@
 				true,
 				true
 			],
-			"from": -368.0,
+			"from": -482.0,
 			"kind": "door",
-			"line": 150.0,
-			"mouth": "boom-post",
+			"line": 138.0,
+			"mouth": "gate-catwalk",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": -312.0,
+			"to": -456.0,
 			"top": -1.2
 		},
 		{
@@ -324,31 +378,103 @@
 				true,
 				true
 			],
-			"from": -460.0,
+			"from": -364.0,
+			"kind": "door",
+			"line": 138.0,
+			"mouth": "gate-post",
+			"shift": -6.5,
+			"shut": 0.749999988079071,
+			"to": -342.0,
+			"top": -1.2
+		},
+		{
+			"a": "island:w-terrace",
+			"along_x": true,
+			"b": "harbour",
+			"base": 0.45,
+			"ends": [
+				true,
+				true
+			],
+			"from": -512.0,
+			"kind": "door",
+			"line": 150.0,
+			"mouth": "gate-catwalk",
+			"shift": -6.5,
+			"shut": 0.749999988079071,
+			"to": -482.0,
+			"top": -1.2
+		},
+		{
+			"a": "island:w-terrace",
+			"along_x": true,
+			"b": "harbour",
+			"base": 0.45,
+			"ends": [
+				true,
+				true
+			],
+			"from": -342.0,
 			"kind": "door",
 			"line": 150.0,
 			"mouth": "gate-post",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": -388.0,
+			"to": -292.0,
 			"top": -1.2
 		},
 		{
-			"a": "island:w-terrace",
+			"a": "harbour",
 			"along_x": true,
-			"b": "harbour",
-			"base": 0.45,
+			"b": "island:w-beach",
+			"base": -0.03,
 			"ends": [
 				true,
 				true
 			],
-			"from": -292.0,
+			"from": -422.0,
 			"kind": "door",
-			"line": 150.0,
-			"mouth": "punt-post",
-			"shift": -6.5,
+			"line": 202.0,
+			"mouth": "line-step",
+			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": -240.0,
+			"to": -402.0,
+			"top": -1.2
+		},
+		{
+			"a": "harbour",
+			"along_x": true,
+			"b": "island:w-beach",
+			"base": -0.03,
+			"ends": [
+				true,
+				true
+			],
+			"from": -436.0,
+			"kind": "door",
+			"line": 218.0,
+			"mouth": "line-step",
+			"shift": 6.5,
+			"shut": 0.749999988079071,
+			"to": -422.0,
+			"top": -1.2
+		},
+		{
+			"a": "harbour",
+			"along_x": true,
+			"b": "island:w-beach",
+			"base": -0.03,
+			"ends": [
+				true,
+				true
+			],
+			"from": -402.0,
+			"kind": "door",
+			"line": 218.0,
+			"mouth": "line-step",
+			"shift": 6.5,
+			"shut": 0.749999988079071,
+			"to": -384.0,
 			"top": -1.2
 		},
 		{

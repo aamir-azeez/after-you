@@ -1,5 +1,5 @@
 {
-	"digest": "6305dcaebdd52205b4e6bba323a6d6b2b4cce1ef75dca856054e097289befb46",
+	"digest": "4a3e70cd390a27acf56d3e444b761f83c9c913c4e9cb7474d7d7688882adab51",
 	"links": [
 		{
 			"control": "slipway-pad",
@@ -31,6 +31,18 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "4V9XQeF6hD9d5ynA9ihcQeF6hD8YrkfAugRiQeF6hD8s6UjA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "e-quay>r-quay",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "gangway",
+			"gate": "jetty-3",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "w5FdQeF6hD/XU4zAZmZeQeF6hD+uR2HAexRiQeF6hD+uR2HA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "e-quay>r-quay",
 			"style": "glow",

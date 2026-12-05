@@ -8,11 +8,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "winch": a hand winch. A crank on a timber frame turns an iron drum; the
 ##       chain runs off the drum down through a hawse ring in the sill. Pulled,
 ##       the crank turns over, the drum fills with chain and the chain comes up
-##       taut; let go, it pays out into a slack loop. A winch tied to what it
-##       hauls (tie_to) runs its chain off the drum to the eye there instead,
-##       sagging let go and drawn straight pulled; the hawse goes. Given the lip of
-##       the floor it stands on, a chain whose eye lies below that lip runs taut
-##       over it and hangs straight down to the eye, never through the floor.
+##       taut; let go, it pays out into a slack loop. What joins it to what it
+##       hauls is drawn by kit/control_links.gd, off pull_part and pull_line.
 ##   "bolt": a sliding bolt. A round iron bolt with a knob lies in two staples
 ##       on a timber block. Pulled, it slides home into the iron catch; let go,
 ##       it draws back.
@@ -64,11 +61,6 @@ const COIL_SLACK := 0.052
 const COIL_WOUND := 0.078
 const CRANK_TURNS := 1.5
 const LINKS := 7
-## A tied chain: about one link every TIE_LINK m (TIE_LINKS_MOST at most), and how deep
-## its middle hangs let go, as a share of its length.
-const TIE_LINK := 0.04
-const TIE_LINKS_MOST := 48
-const TIE_SAG := 0.14
 ## Bolt: its centre drawn back and slid home (x, m).
 const BOLT_BACK := 0.02
 const BOLT_HOME := -0.10
@@ -94,11 +86,6 @@ var _drum: Node3D
 var _coil: Node3D
 var _links: Array[MeshInstance3D] = []
 var _hawse: MeshInstance3D
-## Where a tied winch's chain ends (the lever's own space), and how many links it shows.
-var _tie := Vector3.INF
-var _tie_links := 0
-## Where the floor's edge the chain runs over is (the lever's own space), or INF.
-var _lip := Vector3.INF
 var _bolt: Node3D
 var _glass: MeshInstance3D
 var _pump: Node3D
@@ -165,41 +152,6 @@ func moving_parts() -> Array[Node3D]:
 		"lantern": parts.append_array([_glass, _pump])
 		_: parts.append(anchor)
 	return parts
-
-## Ties a winch's chain to `point` (the lever's parent space): the eye on what it hauls. Called again
-## as that moves, it follows; the chain runs off the drum's side that faces it. `lip` (parent space)
-## is the edge of the winch's floor on the way to the eye: while the eye lies below the straight
-## run's height there, the chain bends over it.
-func tie_to(point: Vector3, lip: Vector3 = Vector3.INF) -> void:
-	if style != "winch": return
-	var local := root.transform.affine_inverse() * point
-	var edge := root.transform.affine_inverse() * lip if lip != Vector3.INF else Vector3.INF
-	if local.is_equal_approx(_tie) and edge.is_equal_approx(_lip): return
-	_tie = local
-	_lip = edge
-	_hawse.visible = false
-	var drum := Vector3(DRUM_X, DRUM_Y, 0)
-	var length := drum.distance_to(_lip) + _lip.distance_to(local) if _bends(drum) else drum.distance_to(local)
-	_tie_links = clampi(ceili(length / TIE_LINK), LINKS, TIE_LINKS_MOST)
-	while _links.size() < _tie_links: _links.append(_link(root))
-	for index in range(_links.size()): _links[index].visible = index < _tie_links
-	_pose()
-
-func tied() -> bool:
-	return _tie != Vector3.INF
-
-## Whether a tied chain leaving `from` bends over its floor's lip: the eye lies below the straight
-## run's height where it passes over the lip.
-func _bends(from: Vector3) -> bool:
-	if _lip == Vector3.INF: return false
-	var reach := Vector2(_tie.x - from.x, _tie.z - from.z).length()
-	if reach < 0.001: return false
-	var share := clampf(Vector2(_lip.x - from.x, _lip.z - from.z).length() / reach, 0.0, 1.0)
-	return lerpf(from.y, _tie.y, share) < _lip.y
-
-## Where the chain ends now (the lever's parent space): the hawse, or the eye it is tied to.
-func chain_end() -> Vector3:
-	return root.transform * (_tie if tied() else Vector3(DRUM_X, 0.07, 0.075))
 
 ## A winch's chain leaves the coil wound on its drum, which turns in place about its axle.
 func pull_part() -> Node3D:
@@ -320,29 +272,11 @@ func _pose() -> void:
 		var from := Vector3(DRUM_X, DRUM_Y - coil * 0.3, coil)
 		var to := Vector3(DRUM_X, 0.07, 0.075)
 		var bend := (from + to) * 0.5 + Vector3(0, -0.06, 0.13).lerp(Vector3.ZERO, t)
-		var count := LINKS
-		var over := false
-		if tied():
-			# Off the drum's side facing the eye, sagging under its own weight let go, straight pulled.
-			to = _tie
-			over = _bends(Vector3(DRUM_X, DRUM_Y, 0))
-			var aim := _lip if over else to
-			var off := Vector3(0, aim.y - DRUM_Y, aim.z)
-			from = Vector3(DRUM_X, DRUM_Y, 0) + (off.normalized() if off.length() > 0.001 else Vector3.BACK) * coil
-			bend = (from + to) * 0.5 + Vector3(0, -TIE_SAG * from.distance_to(to), 0).lerp(Vector3.ZERO, clampf(t, 0.0, 1.0))
-			count = _tie_links
-		# Over a lip: taut from the drum to the lip, then hanging straight down to the eye.
-		var first := from.distance_to(_lip) if over else 0.0
-		var whole := first + _lip.distance_to(to) if over else 0.0
-		for index in range(count):
-			var s := (float(index) + 0.5) / float(count)
+		for index in range(LINKS):
+			var s := (float(index) + 0.5) / float(LINKS)
 			var at := from.lerp(bend, s).lerp(bend.lerp(to, s), s)
 			var along := (bend - from).lerp(to - bend, s).normalized()
-			if over:
-				var run := s * whole
-				at = from.lerp(_lip, run / first) if run < first else _lip.lerp(to, (run - first) / maxf(whole - first, 0.001))
-				along = (_lip - from).normalized() if run < first else (to - _lip).normalized()
-			# Square to the run (a tied chain may run partly along the axle): every other link turned a quarter.
+			# Square to the run: every other link turned a quarter.
 			var axis := Vector3(1, 0, 0) if absf(along.x) < 0.9 else Vector3(0, 1, 0)
 			var flat := (axis - along * along.dot(axis)).normalized()
 			var across := flat if index % 2 == 0 else along.cross(flat).normalized()

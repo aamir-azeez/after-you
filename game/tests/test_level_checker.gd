@@ -80,14 +80,9 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
-## The spout's rope zone stays the second pip's: the route barriers show why.
-const SPOUT_WHY := "owned before the ownership rule; the 2026-11-13 block audit found it and the route barriers show its cause"
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
-const KNOWN := {
-	"turn-of-the-tide@3 set-the-tide zone spout-lip p0": SPOUT_WHY,
-	"turn-of-the-tide@3 slack-water zone spout-lip p0": SPOUT_WHY,
-}
+const KNOWN := {}
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}

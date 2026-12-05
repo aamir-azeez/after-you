@@ -182,43 +182,40 @@ func _jetty_pad() -> void:
 	_check(found.travel > 0.05 and found.seconds >= 0.8 and found.step < 0.02 and found.deck_step < STEP_MAX, "The jetty lets down over time, not at once (%.2f s, %.3f m, tick %.4f m)" % [found.seconds, found.travel, found.step])
 	found.world.queue_free()
 
-## Each winch worked from rest to pulled: its chain's last link stays on its eye every tick (the
-## eye on the deck it hauls, or on the sluice's plank), and the sluice's plank comes up.
+## The sluice's winch worked from rest to pulled: its chain's last link stays on the plank's eye every
+## tick, the plank comes up smoothly, its water falls into the flume, runs along it over time (never
+## all at once) and only then falls down the spout.
 func _chains() -> void:
 	var off := {"x": 330, "z": -300, "height": 96, "surface_id": "m-quay"}
-	for lever: String in ["sluice", "gangway"]:
-		var gap: Array = []
-		var plank: Array = []
-		var tide := "high" if lever == "gangway" else "half"
-		var before := {"sluice": false}
-		var after := before.duplicate()
-		after[lever] = true
-		# Sampled from the first drawn frame on (the snapshot presented before it has not been drawn).
-		var drawn := [false]
-		var world := await _drive(_snapshot({"tide": tide}, before, off), _snapshot({"tide": tide}, after, off), 2.0, func(w: Node3D) -> void:
-			if not drawn[0]:
-				drawn[0] = true
-				return
-			for tie: Dictionary in w._ties:
-				if tie.piece != w._lever_pieces[lever]: continue
-				var end: Vector3 = tie.piece.root.get_parent().to_global(tie.piece.chain_end())
-				gap.append(end.distance_to(tie.eye.global_position))
-			if w._sluices.has(lever): plank.append(w._sluices[lever].plank.position.y))
-		_check(not gap.is_empty() and gap.max() < 0.01, "The %s winch's chain ends on the eye of what it hauls in every pose (%s m)" % [lever, gap.max() if not gap.is_empty() else -1.0])
-		if lever == "sluice":
-			var lift := _stats(plank)
-			_check(lift.travel > 0.2 and lift.step < 0.03, "The sluice's plank comes up with its winch, smoothly (%.2f m, tick %.4f m)" % [lift.travel, lift.step])
-			# Up, the water held behind it falls from under it onto the harbour's surface and boils there.
-			var sluice: Dictionary = world._sluices.sluice
-			var fall: Node3D = sluice.fall
-			var boil: Node3D = sluice.boil
-			var water: float = world.waters.bodies.harbour.position.y
-			var foot: float = fall.global_position.y - fall.global_transform.basis.get_scale().y * 0.5
-			_check(fall.is_visible_in_tree() and absf(foot - water) < 0.02 and boil.is_visible_in_tree() and absf(boil.global_position.y - water) < 0.03, "The sluice's water falls from under its plank to the harbour's surface and boils there (foot %.2f m, boil %.2f m, water %.2f m)" % [foot, boil.global_position.y, water])
-		world.queue_free()
+	var gap: Array = []
+	var plank: Array = []
+	var filled: Array = []
+	var spout_at := [-1]
+	var drawn := [false]
+	var world := await _drive(_snapshot({"tide": "half"}, {"sluice": false}, off), _snapshot({"tide": "half"}, {"sluice": true}, off), 3.0, func(w: Node3D) -> void:
+		if not drawn[0]:
+			drawn[0] = true
+			return
+		var sluice: Dictionary = w._sluices.sluice
+		var links: Array = (sluice.chain as Array).slice(w.SLUICE_LINKS).filter(func(link: Node3D) -> bool: return link.visible)
+		gap.append((links[links.size() - 1] as Node3D).global_position.distance_to((sluice.eye as Node3D).global_position + Vector3(0, 0.055 * w.SLUICE_EYE, 0)))
+		plank.append(sluice.plank.position.y)
+		filled.append(float(w._flume.front))
+		if spout_at[0] < 0 and w._spout.visible: spout_at[0] = filled.size() - 1)
+	_check(not gap.is_empty() and gap.max() < world.SLUICE_LINK, "The sluice winch's chain ends on its plank's eye in every pose (%.3f m)" % (gap.max() if not gap.is_empty() else -1.0))
+	var lift := _stats(plank)
+	_check(lift.travel > 0.2 and lift.step < 0.03, "The sluice's plank comes up with its winch, smoothly (%.2f m, tick %.4f m)" % [lift.travel, lift.step])
+	var sluice: Dictionary = world._sluices.sluice
+	var flume: Dictionary = world._flume
+	_check((sluice.fall as Node3D).is_visible_in_tree() and (sluice.boil as Node3D).is_visible_in_tree(), "Up, the sluice's water falls from under its plank into the flume and boils there")
+	var fill := _stats(filled)
+	_check(fill.seconds >= 0.8 and fill.step < 0.05, "The flume fills from the gate over time, not at once (%.2f s, tick %.3f m)" % [fill.seconds, fill.step])
+	_check(spout_at[0] > 0 and float(filled[spout_at[0] - 1]) <= float(flume.length) + 0.0001, "The spout falls only once the flume's water reaches the opening")
+	_check(float(flume.front) >= float(flume.length) + float(flume.fall) - 0.0001, "In the end the water runs the whole way down to the beach")
+	world.queue_free()
 
 ## Shut at high tide, every part of the gangway jetty stands under the harbour's water (no end plank
-## or rail out of it), its chain's eye gone down with it.
+## or rail out of it).
 func _sunk_whole() -> void:
 	var off := {"x": 330, "z": -300, "height": 96, "surface_id": "m-quay"}
 	var shut := _snapshot({"tide": "high"}, {"gangway": false}, off)
@@ -230,10 +227,6 @@ func _sunk_whole() -> void:
 		if not part.is_visible_in_tree() or part.mesh == null: continue
 		highest = maxf(highest, (part.global_transform * part.get_aabb()).end.y)
 	_check(highest < water, "The shut gangway jetty lies wholly under the water, rails and all (top %.2f m, water %.2f m)" % [highest, water])
-	for tie: Dictionary in world._ties:
-		if tie.piece != world._lever_pieces["gangway"]: continue
-		var lip: Vector3 = tie.lip
-		_check(lip != Vector3.INF and tie.eye.global_position.y < lip.y - 0.15, "A let down deck's chain eye goes down with it, under the lip its chain runs over (eye %.2f m, lip %.2f m)" % [tie.eye.global_position.y, lip.y])
 	world.queue_free()
 
 func _check(value: bool, label: String) -> void:

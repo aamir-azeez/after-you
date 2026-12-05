@@ -198,8 +198,7 @@ func _tide() -> Dictionary:
 		{"block": "raw", "gates": gates.slice(13, 16)},
 		{"block": "selector_gate", "selector": "lock", "routes": {"lock-west": "west", "lock-east": "east"}},
 		{"block": "raw", "gates": gates.slice(18)},
-		{"block": "one_way_drop", "id": "spout", "rect": [600, 268, 648, 308], "from": "aq-span", "to": "e-beach", "lever": "sluice",
-			"lip": {"id": "spout-lip", "rect": [552, 256, 672, 320], "owner": "p1"}},
+		{"block": "one_way_drop", "id": "spout", "rect": [600, 268, 648, 308], "from": "aq-span", "to": "e-beach", "lever": "sluice"},
 		{"block": "ring_bell", "id": "harbour-bell", "at": [1440, 0], "surface": "r-terrace", "height": 48, "owner": "p1", "radius": 60, "plate": true}])
 	return level
 

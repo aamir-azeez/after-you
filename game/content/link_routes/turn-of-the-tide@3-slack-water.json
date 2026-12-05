@@ -1,85 +1,13 @@
 {
-	"digest": "956c92ecc308a5a2f5f0ba7a5f0c940bef7fef45bb46cdd9847ed4bbb0195673",
+	"digest": "a680a2e831491d9a327b9928300f1b5cfae73486e53f80b876104483efe42316",
 	"links": [
 		{
 			"control": "boom-chain",
 			"gate": "boom-jetty",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "kDLiv2dmtj09yp9AexSewOF6hD+uR2HApHClwOF6hD+uR2HA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-quay>mole-quay",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "boom-chain",
-			"gate": "boom-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "M9fhvypcvT0Uvp9A9ig8wHsUDj/NzMw/SOFKwHsUDj/NzMw/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>boom-post",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-bar",
-			"gate": "sea-gate-in",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "KaBfwHsUDj8qXMC/4HqUwHsUDj8g16O+WFOlwHsUDj8tVZq+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>sea-chamber",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-bar",
-			"gate": "sea-gate-out",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "zZJhwHsUDj/NDMa/j8LlwHsUDj8AAAAAuR7twHsUDj8AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "sea-chamber>mole-terrace",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-bar",
-			"gate": "boom-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "mplZwHsUDj/Ddbu/mplZwHsUDj8pXI8/mplZwHsUDj9wPao/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>boom-post",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-bar",
-			"gate": "gate-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "NBlcwHsUDj+aOby/PQqHwHsUDj8pXI8/EZCGwHsUDj/c8qk/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>gate-post",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "boom-post-pad",
-			"gate": "boom-jetty",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "SFtbwB9FED+5HsE/exSewOF6hD+uR2HApHClwOF6hD+uR2HA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "SOGawOF6hD+khJ/ASOGawOF6hD9I4XrACGilwOF6hD80OnrA",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "w-quay>mole-quay",
 			"style": "glow",
 			"under": "000",
@@ -90,71 +18,34 @@
 			"gate": "mole-steps",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "pDCTPxTOgz/XZ6LAw/UowXsUDj+4HoW/w/UowXsUDj9wPaq/",
+			"pts": "ccMbweF6hD8UBibA0NczweF6hD8G1iHAEdw0weF6hD8eWSHAM8c1weF6hD9MQSDAOJk2weF6hD+Ojh7AIVI3weF6hD/mQBzA6/E3weF6hD9SWBnAmHg4weF6hD/U1BXACeA5weF6hD9SmQrAQwI6weF6hD+NuQnArio6weF6hD9mDAnASVk6weF6hD/ckQjAFY46weF6hD/vSQjAEck6weF6hD+gNAjAPQo7weF6hD/uUQjAPQo7weF6hD/uUQjAnk47weF6hD/9gwjAOZM7weF6hD/yrAjADtg7weF6hD/OzAjAHB08weF6hD+P4wjAZGI8weF6hD828QjA5ac8weF6hD/D9QjA9ig+weF6hD/D9QjAkoA+wSo7hD/D9QjAQMg+wQR8gz/D9QjAAAA/wXA9gj/D9QjA0ic/wW5/gD/D9QjAtz8/wfuDfD/D9QjArkc/wT0Kdz/D9QjArkc/wUnOhb7D9QjAhEw/weGijL428QjABls/wY05kr6P4wjAM3M/wUuSlr7OzAjADJU/wRytmb7yrAjAksA/wf+Jm779gwjAwvU/wfYonL7uUQjAwvU/wfYonL7uUQjA9CpAwfYonL4ADAjAeFZAwfYonL5tpwfAUnhAwfYonL44JAfAf5BAwfYonL5fggbAAZ9AwfYonL7iwQXA16NAwfYonL7C4gTA16NAwfYonL43brC/AZ9AwfYonL5FSq6/f5BAwfYonL5j2ay/UnhAwfYonL6SG6y/eFZAwfYonL7QEKy/9CpAwfYonL4euay/wvU/wfYonL5+FK6/wvU/wfYonL5+FK6/ksA/wXhUm779pK+/DJU/wf3WmL6q7LC/M3M/wYewlL6G67G/Bls/wRThjr6RobK/hEw/waVoh77KDrO/rkc/wXKOfL4zM7O/rkc/wTMzUz8zM7O/tz8/wfGsWD8zM7O/0ic/wdInXT8zM7O/AAA/wdejYD8zM7O/QMg+wf8gYz8zM7O/koA+wUqfZD8zM7O/9ig+wbgeZT8zM7O/PQo7wbgeZT8zM7O/orI6wUqfZD8zM7O/82o6wf8gYz8zM7O/MzM6wdejYD8zM7O/YQs6wdInXT8zM7O/fPM5wfGsWD8zM7O/hes5wTMzUz8zM7O/hes5wZOiGD8zM7O/qOw5wfBoFT/KDrO/EvA5wWnFEj+RobK/wvU5wQG4ED+G67G/uf05wbdADz+q7LC/9gc6wYpfDj/9pK+/ehQ6wXsUDj9+FK6/cD06wXsUDj/I9ai/3wwwwXsUDj/jSK2/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "mole-quay>mole-terrace",
 			"style": "glow",
-			"under": "001",
-			"walls": []
+			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000001",
+			"walls": [
+				{
+					"down": true,
+					"k": 2,
+					"v": "AAAAQOF6J8AAAABguB4BwAAAAAAAAPC/AAAAAAAAAAAAAADA9egnwAAAAGC4HgHAj8L1KFyP8D/hehSuR+G6P4XrUbgehdO/"
+				},
+				{
+					"down": false,
+					"k": 1,
+					"v": "AAAAQOF6J8AAAABgZmb2vwAAAAAAAPC/AAAAAAAAAAAAAADA9egnwAAAAGBmZva/Z2ZmBtej7D+6HoXrUbi+P4XrUbgehdO/"
+				}
+			]
 		},
 		{
 			"control": "sea-bar",
 			"gate": "sea-gate-in",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "SOGawHsUDj/ieru/SOGawHsUDj8g16O+WFOlwHsUDj8tVZq+",
+			"pts": "M6eCwHsUDj8NL7y/cPeBwHsUDj9qkrK/4MqBwHsUDj+ZZa+/XrqBwHsUDj+TR6y/6MWBwHsUDj9WOKm/ge2BwHsUDj/kN6a/JTGCwHsUDj88RqO/15CCwHsUDj9fY6C/4HqUwHsUDj8g16O+WFOlwHsUDj8tVZq+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "w-terrace>sea-chamber",
 			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "sea-gate-out",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "kHaewHsUDj8AAMO/j8LlwHsUDj8AAAAAuR7twHsUDj8AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "sea-chamber>mole-terrace",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "punt-ferry",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "4vaawArXCj8fhbu/exSewJqZmT2uR2FApHClwJqZmT2uR2FA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-beach>mole-beach",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "gate-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "heqZwHsUDj+Q4ru/PQqHwHsUDj8pXI8/EZCGwHsUDj/c8qk/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>gate-post",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sea-bar",
-			"gate": "punt-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "FS6YwHsUDj8zM7+/H4UrwHsUDj8pXI8/H4UrwHsUDj9wPao/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>punt-post",
-			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -168,62 +59,35 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		},
-		{
-			"control": "punt-chain",
-			"gate": "punt-ferry",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "kDLivxSugj89yp/AexSewJqZmT2uR2FApHClwJqZmT2uR2FA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-beach>mole-beach",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "punt-chain",
-			"gate": "punt-post",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "zczev/Uogz/NjJ/AH4UrwHsUDj8pXI8/H4UrwHsUDj9wPao/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-terrace>punt-post",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "punt-line",
-			"gate": "punt-ferry",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "H/0wQK5HDD8zM8O/exSewJqZmT2uR2FApHClwJqZmT2uR2FA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-beach>mole-beach",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "punt-post-pad",
-			"gate": "punt-ferry",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "XCUwwGcmCj/2qNQ/exSewJqZmT2uR2FApHClwJqZmT2uR2FA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "w-beach>mole-beach",
-			"style": "glow",
-			"under": "000",
-			"walls": []
 		}
 	],
 	"skipped": [
 		{
-			"control": "gate-bar",
-			"detail": "from w-terrace@-3.4,-1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 22, \"visited\": 177, \"edges\": { \"edges\": 72, \"inside\": 65, \"wet\": 5, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 37, \"crossing\": 3, \"off\": 25 }, \"reached\": [\"w-terrace\"] }",
+			"control": "boom-post-pad",
+			"detail": "from w-terrace@-4.8,-1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 20, \"visited\": 171, \"edges\": { \"edges\": 75, \"inside\": 65, \"wet\": 8, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 35, \"crossing\": 3, \"off\": 27 }, \"reached\": [\"w-terrace\"] }",
 			"gate": "boom-jetty",
 			"reason": "no surface joins them"
+		},
+		{
+			"control": "gate-bar",
+			"gate": "sea-gate-in",
+			"reason": "the control stands on no floor"
+		},
+		{
+			"control": "punt-chain",
+			"gate": "punt-ferry",
+			"reason": "a prop or wall lies across the straight line"
+		},
+		{
+			"control": "punt-line",
+			"detail": "from w-beach@-4.1,2.0 to [\"mole-beach@-9.1,3.5\", \"w-beach@-4.9,3.5\"]; { \"portals\": 20, \"visited\": 1, \"edges\": { \"edges\": 74, \"inside\": 50, \"wet\": 22, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 47, \"off\": 3 }, \"reached\": [\"w-beach\"] }",
+			"gate": "punt-ferry",
+			"reason": "no surface joins them"
+		},
+		{
+			"control": "punt-post-pad",
+			"gate": "punt-ferry",
+			"reason": "the control stands on no floor"
 		}
 	]
 }

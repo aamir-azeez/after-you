@@ -23,11 +23,16 @@ const CAPS := {"set-the-tide": 10, "slack-water": 20}
 ## terrace beside them). Slack Water: the boom and the punt hold only while
 ## someone stands on their posts, and the sea key hangs on the mole, beside
 ## the gate it unlocks, so the first one over opens the sea gate for the other.
+## Every Slack Water control stands at the foot of the one crossing it works
+## (2026-12-05): the boom chain and its post by the boom's east end, the two bars
+## either side of the sea gate in, the punt chain, line and post by the punt's,
+## and the boom pin at the top of the mole steps it unlocks. Which sea or tide
+## lets a pip onto each catwalk, step or post is the puzzle, as before; the
+## posts open by the sea alone.
 ## The stone bar stands at the terrace's west lip, so neither its knob nor its
 ## lamp draws over the harbour bell's frame (tests/test_level_checker.gd).
 const STONE_BAR := {"id": "stone-bar", "position_cm": [1370, 96], "radius_cm": 28, "surface_id": "r-terrace", "height_cm": 48}
 const HELD := {"set-the-tide": {"slipway": "slipway-pad"}, "slack-water": {"boom-jetty": "boom-post-pad", "punt-ferry": "punt-post-pad"}}
-const SEA_KEY := {"position_cm": [-768, 80], "surface_id": "mole-terrace", "height_cm": 48}
 ## The basin valve stands 80 cm east of the old spot, so its dial no longer
 ## stands over the gate bar and its lamp on the catwalk behind it.
 const BASIN := {"position_cm": [-232, -64]}
@@ -58,8 +63,6 @@ static func definition() -> Dictionary:
 	first.levers.append(STONE_BAR.duplicate(true))
 	for gate: Dictionary in first.gates:
 		if gate.route_id == "stones-3": gate.when.all.append({"lever_id": STONE_BAR.id})
-	for lever: Dictionary in level.stages[1].levers:
-		if lever.id == "sea-key": lever.merge(SEA_KEY, true)
 	for stage: Dictionary in level.stages: stage.goal.position_cm = GOALS[stage.id].duplicate()
 	for control: Dictionary in level.stages[1].controls:
 		if control.id == "basin": control.merge(BASIN, true)
@@ -122,7 +125,7 @@ static func _dx(surface: String, x: int) -> int:
 	if surface == "e-terrace-east" or surface.begins_with("r-"): return 256
 	if surface in SPREAD_STRETCHED: return 64 if x < 960 else 256
 	if surface.begins_with("m-") or surface.begins_with("aq-") or surface == "e-terrace-west": return 64
-	if surface in ["race-stage", "quay-step", "wheel-step", "bollard-step"]: return 64
+	if surface in ["quay-step", "wheel-step", "bollard-step"]: return 64
 	return 0
 
 ## The same for a walk point (no surface): by the column it stands in.
@@ -169,9 +172,6 @@ static func _walk(route: Array) -> void:
 
 # The authored base this chapter is built from.
 const BASE_CLOSING_TICKS := 45
-## Slack Water's posts: route id -> its new rectangle, and its pad -> its new spot.
-const ROW_ROUTES := {"gate-post": [-440, 128, -384, 192], "boom-post": [-368, 128, -312, 192], "punt-post": [-296, 128, -240, 192]}
-const ROW_PADS := {"gate-post-pad": [-412, 160], "boom-post-pad": [-340, 160], "punt-post-pad": [-268, 160]}
 const SLACK_HINT_B := "Wait until your friend has crossed the harbour before you turn the tide. Then fetch the pin, key or line at the mill, each at its own tide, and light the lantern."
 
 static func _base_definition() -> Dictionary:
@@ -184,21 +184,6 @@ static func _base_definition() -> Dictionary:
 	var slack: Dictionary = level.stages[1]
 	slack.hint_b = SLACK_HINT_B
 	var gates: Array = slack.gates
-	_base_move_lever(slack, "boom-pin", [64, -512], "quay-step")
-	_base_move_lever(slack, "sea-key", [320, -512], "bollard-step")
-	for route: Dictionary in level.bridges:
-		if ROW_ROUTES.has(route.id): route.rect_cm = ROW_ROUTES[route.id].duplicate()
-	for pad: Dictionary in slack.pressure_pads:
-		if ROW_PADS.has(pad.id): pad.position_cm = ROW_PADS[pad.id].duplicate()
-	# The partner's budget starts where each way's first fetch now hangs.
-	for branch: Dictionary in slack.source_policy.branches:
-		match str(branch.id):
-			"boom": branch.receiver_route_cm[0] = [64, -512]
-			"sea-lock": branch.receiver_route_cm[0] = [320, -512]
-		if branch.id == "sea-lock": slack.receiver_route_cm = branch.receiver_route_cm.duplicate(true)
-	_base_replace(gates, "mole-steps", {"any": [{"all": [{"lever_id": "boom-pin"}, {"control_id": "basin", "value": "half"}]}]})
-	_base_replace(gates, "sea-gate-out", {"all": [{"lever_id": "gate-bar"}, {"lever_id": "sea-bar"}, {"lever_id": "sea-key"}, _base_level_with_sea("chamber")]})
-	_base_replace(gates, "gate-catwalk", {"any": [{"control_id": "basin", "value": "low"}, {"control_id": "basin", "value": "half"}, {"control_id": "basin", "value": "high"}]})
 	_base_replace(gates, "lock-west", {})
 	_base_replace(gates, "lock-east", {})
 	# The first stage's crossings and steps, read against what it left.
@@ -209,14 +194,6 @@ static func _base_definition() -> Dictionary:
 		{"route_id": "wheel-step", "when": {"all": [{"control_id": "tide", "value": "low"}, {"control_id": "winch", "value": "slip"}, {"lever_id": "sluice"}]}},
 		{"route_id": "quay-step", "when": {"all": [{"control_id": "tide", "value": "half"}, {"lever_id": "sluice"}]}}])
 	return level
-
-static func _base_move_lever(stage: Dictionary, id: String, at: Array, surface: String) -> void:
-	for lever: Dictionary in stage.levers:
-		if lever.id == id:
-			lever.position_cm = at
-			lever.surface_id = surface
-			return
-	assert(false, "No lever " + id)
 
 ## The gate for route_id now holds on `when`; {} leaves it always open.
 static func _base_replace(gates: Array, route_id: String, when: Dictionary) -> void:
@@ -279,16 +256,15 @@ static func _root_definition() -> Dictionary:
 			_root_bridge("sea-gate-in",[-576,-64,-512,64],"w-terrace","sea-chamber",48,"p0"),
 			_root_bridge("sea-gate-out",[-704,-64,-640,64],"sea-chamber","mole-terrace",48,"p0"),
 			_root_bridge("punt-ferry",[-704,288,-512,416],"w-beach","mole-beach",0,"p0"),
-			_root_bridge("race-stage",[192,-192,256,-128],"m-terrace","race-stage",48,"p0"),
-			_root_bridge("bar-catwalk",[-512,-192,-456,-128],"w-terrace","bar-catwalk",48,"p1"),
-			_root_bridge("punt-post",[-440,-192,-384,-128],"w-terrace","punt-post",48,"p1"),
-			_root_bridge("gate-catwalk",[-368,-192,-312,-128],"w-terrace","gate-catwalk",48,"p1"),
-			_root_bridge("gate-post",[-296,-192,-240,-128],"w-terrace","gate-post",48,"p1"),
-			_root_bridge("boom-post",[-296,128,-240,192],"w-terrace","boom-post",48,"p1"),
-			_root_bridge("beach-catwalk",[-200,480,-144,544],"w-beach","beach-catwalk",0,"p1"),
-			_root_bridge("quay-catwalk",[-200,-544,-144,-480],"w-quay","quay-catwalk",96,"p1")],
+			_root_bridge("quay-catwalk",[-512,-544,-456,-480],"w-quay","quay-catwalk",96,"p1"),
+			_root_bridge("boom-post",[-512,-192,-456,-128],"w-terrace","boom-post",48,"p1"),
+			_root_bridge("bar-catwalk",[-440,-192,-384,-128],"w-terrace","bar-catwalk",48,"p1"),
+			_root_bridge("gate-catwalk",[-512,128,-456,192],"w-terrace","gate-catwalk",48,"p1"),
+			_root_bridge("line-step",[-440,168,-384,224],"w-beach","line-step",0,"p0"),
+			_root_bridge("gate-post",[-368,128,-312,192],"w-terrace","gate-post",48,"p1"),
+			_root_bridge("beach-catwalk",[-512,480,-456,544],"w-beach","beach-catwalk",0,"p1"),
+			_root_bridge("punt-post",[-440,480,-384,544],"w-beach","punt-post",0,"p1")],
 		"drops":[{"id":"spout","rect_cm":[600,268,648,308],"surface_id":"aq-span","destination_surface":"e-beach","height_cm":0,"requires_lever":"sluice"}],
-		"access_zones":[{"id":"spout-lip","rect_cm":[552,256,672,320],"surface_id":"aq-span","owner_slot":"p1"}],
 		"stages":[_root_set_the_tide(),_root_slack_water()]}
 
 ## One identical entry, used by both stages (initial_checkpoint merges by id).
@@ -328,18 +304,18 @@ static func _root_set_the_tide() -> Dictionary:
 		"hint_b":"Cross when the tide is right and ring the harbour bell."}
 
 static func _root_slack_water() -> Dictionary:
-	var boom: Dictionary={"id":"boom","pad_id":"boom-post-pad","receiver_route_cm":[[320,-512],[192,-352],[-512,-352],[192,-352],[-864,-128],[-836,0]],"receiver_action_ticks":26}
-	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[64,-512],[192,-352],[-512,0],[192,-352],[-608,-48],[-836,0]],"receiver_action_ticks":14}
-	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[192,-352],[120,-128],[208,-144],[120,-128],[192,-352],[-704,352],[-864,128],[-836,0]],"receiver_action_ticks":10}
+	var boom: Dictionary={"id":"boom","pad_id":"boom-post-pad","receiver_route_cm":[[-484,-512],[192,-352],[-512,-352],[-768,-260],[-864,-128],[-836,0]],"receiver_action_ticks":26}
+	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[320,-512],[192,-352],[-512,0],[192,-352],[-608,-48],[-836,0]],"receiver_action_ticks":14}
+	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[-412,196],[192,-352],[-512,352],[-704,352],[-864,128],[-836,0]],"receiver_action_ticks":10}
 	return {"id":"slack-water","version":1,"title":"Slack Water","first_player_slot":"p1","kind":"choice_pad","ball_pads":[],
 		"controls":[_root_tide(),_root_lock(),_root_selector("chamber",[-608,-48],"sea-chamber",48,"p0",["low","half","high"],"half"),
 			_root_selector("basin",[-312,-64],"w-terrace",48,"p1",["shut","low","half","high"],"shut")],
-		"levers":[_root_point("boom-chain",[-172,512],"beach-catwalk",0,"p1",28),_root_point("punt-chain",[-172,-512],"quay-catwalk",96,"p1",28),
-			_root_point("gate-bar",[-340,-160],"gate-catwalk",48,"p1",28),_root_point("sea-bar",[-484,-160],"bar-catwalk",48,"p1",28),
-			_root_point("punt-line",[224,-160],"race-stage",48,"p0",28),_root_point("boom-pin",[320,-512],"bollard-step",96,"p0",28),
-			_root_point("sea-key",[64,-512],"quay-step",96,"p0",28)],
-		"pressure_pads":[_root_point("boom-post-pad",[-268,160],"boom-post",48,"p1",16),_root_point("gate-post-pad",[-268,-160],"gate-post",48,"p1",16),
-			_root_point("punt-post-pad",[-412,-160],"punt-post",48,"p1",16)],
+		"levers":[_root_point("boom-chain",[-484,-512],"quay-catwalk",96,"p1",28),_root_point("punt-chain",[-484,512],"beach-catwalk",0,"p1",28),
+			_root_point("gate-bar",[-484,160],"gate-catwalk",48,"p1",28),_root_point("sea-bar",[-412,-160],"bar-catwalk",48,"p1",28),
+			_root_point("punt-line",[-412,196],"line-step",0,"p0",28),_root_point("boom-pin",[-768,-260],"mole-quay",96,"p0",28),
+			_root_point("sea-key",[-768,80],"mole-terrace",48,"p0",28)],
+		"pressure_pads":[_root_point("boom-post-pad",[-484,-160],"boom-post",48,"p1",16),_root_point("gate-post-pad",[-340,160],"gate-post",48,"p1",16),
+			_root_point("punt-post-pad",[-412,512],"punt-post",0,"p1",16)],
 		"gates":[{"route_id":"w-steps-low"},{"route_id":"w-steps-high"},{"route_id":"mill-steps"},{"route_id":"mill-ladder"},
 			{"route_id":"east-steps"},{"route_id":"boathouse-steps"},{"route_id":"rock-steps-low"},{"route_id":"rock-steps-high"},
 			{"route_id":"mole-slip"},{"route_id":"towpath"},
@@ -350,22 +326,22 @@ static func _root_slack_water() -> Dictionary:
 			{"route_id":"jetty-2","when":{"control_id":"tide","value":"high"}},
 			{"route_id":"lock-west","when":{"control_id":"lock","value":"west"}},
 			{"route_id":"lock-east","when":{"control_id":"lock","value":"east"}},
-			{"route_id":"boom-jetty","when":{"all":[{"lever_id":"boom-chain"},{"lever_id":"gate-bar"},{"control_id":"basin","value":"half"},{"control_id":"tide","value":"high"}]}},
-			{"route_id":"mole-steps","when":{"all":[{"control_id":"tide","value":"low"},{"lever_id":"boom-pin"}]}},
+			{"route_id":"boom-jetty","when":{"all":[{"lever_id":"boom-chain"},{"control_id":"basin","value":"half"},{"control_id":"tide","value":"high"}]}},
+			{"route_id":"mole-steps","when":{"all":[{"lever_id":"boom-pin"},{"control_id":"basin","value":"half"}]}},
 			{"route_id":"sea-gate-in","when":{"all":[{"lever_id":"gate-bar"},{"lever_id":"sea-bar"},_root_level_with_tide("chamber")]}},
-			{"route_id":"sea-gate-out","when":{"all":[{"lever_id":"gate-bar"},{"lever_id":"sea-bar"},{"control_id":"basin","value":"low"},{"control_id":"chamber","value":"low"},{"control_id":"tide","value":"high"},{"lever_id":"sea-key"}]}},
-			{"route_id":"race-stage","when":{"control_id":"tide","value":"low"}},
-			{"route_id":"punt-ferry","when":{"all":[{"lever_id":"punt-chain"},{"lever_id":"sea-bar"},{"lever_id":"punt-line"},{"control_id":"basin","value":"high"},{"control_id":"tide","value":"half"}]}},
+			{"route_id":"sea-gate-out","when":{"all":[{"lever_id":"sea-key"},_base_level_with_sea("chamber")]}},
+			{"route_id":"line-step","when":{"control_id":"tide","value":"low"}},
+			{"route_id":"punt-ferry","when":{"all":[{"lever_id":"punt-chain"},{"lever_id":"punt-line"},{"control_id":"basin","value":"high"},{"control_id":"tide","value":"half"}]}},
 			{"route_id":"bollard-step","when":{"control_id":"tide","value":"half"}},
 			{"route_id":"quay-step","when":{"control_id":"tide","value":"low"}},
-			{"route_id":"gate-catwalk","when":_root_level_with_tide("basin")},
+			{"route_id":"gate-catwalk","when":{"any":[{"control_id":"basin","value":"low"},{"control_id":"basin","value":"half"},{"control_id":"basin","value":"high"}]}},
 			{"route_id":"bar-catwalk","when":{"control_id":"basin","value":"shut"}},
-			{"route_id":"beach-catwalk","when":{"control_id":"basin","value":"shut"}},
-			{"route_id":"quay-catwalk","when":{"any":[{"control_id":"basin","value":"shut"},{"control_id":"basin","value":"low"},{"control_id":"basin","value":"half"}]}},
-			{"route_id":"boom-post","when":{"all":[{"lever_id":"boom-chain"},{"lever_id":"gate-bar"},{"control_id":"basin","value":"half"}]}},
-			{"route_id":"gate-post","when":{"all":[{"lever_id":"gate-bar"},{"lever_id":"sea-bar"},{"control_id":"basin","value":"low"}]}},
-			{"route_id":"punt-post","when":{"all":[{"lever_id":"punt-chain"},{"lever_id":"sea-bar"},{"control_id":"basin","value":"high"}]}}],
-		"entry_latch_routes":["sand-1","stones-1","jetty-1","stones-2","jetty-2","lock-west","lock-east","towpath","boom-jetty","mole-steps","sea-gate-in","sea-gate-out","race-stage","punt-ferry"],
+			{"route_id":"quay-catwalk","when":{"control_id":"basin","value":"shut"}},
+			{"route_id":"beach-catwalk","when":{"any":[{"control_id":"basin","value":"shut"},{"control_id":"basin","value":"low"},{"control_id":"basin","value":"half"}]}},
+			{"route_id":"boom-post","when":{"control_id":"basin","value":"half"}},
+			{"route_id":"gate-post","when":{"control_id":"basin","value":"low"}},
+			{"route_id":"punt-post","when":{"control_id":"basin","value":"high"}}],
+		"entry_latch_routes":["sand-1","stones-1","jetty-1","stones-2","jetty-2","lock-west","lock-east","towpath","boom-jetty","mole-steps","sea-gate-in","sea-gate-out","line-step","punt-ferry"],
 		"source_policy":{"kind":"choice_pad","branches":[boom,sea_lock,punt]},
 		"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_root_point("harbour-lantern",[-832,0],"mole-terrace",48,"p0",28)),
 		"receiver_route_cm":sea_lock.receiver_route_cm,"receiver_action_ticks":14,
