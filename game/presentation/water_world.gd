@@ -193,8 +193,8 @@ func _hangs_into_spill(piece: RefCounted, definition: Dictionary) -> bool:
 const SUNK_BY := 0.03
 
 ## Every slack deck that can hang into the water under it sways while it does (kit/pieces/taut_bridge.gd
-## set_sunk, sway_to: the world's clock, never the simulation's), and the deck itself draws the foam and
-## small ripples where its planks and ropes cut the surface (set_waterline). Each deck's water tells it its level (waters.ride).
+## set_sunk, sway_to: the world's clock, never the simulation's), and the deck itself draws the foam
+## where its planks and ropes cut the surface (set_waterline). Each deck's water tells it its level (waters.ride).
 func _track_sunk_decks() -> void:
 	for definition: Dictionary in current_level.get("bridges", []):
 		var id := str(definition.id)
@@ -211,8 +211,7 @@ func _deck_level(level: float, id: String) -> void:
 	_sunk[id].level = level
 	_refresh_sunk(_sunk[id])
 
-## Each frame: a sunk deck sways with the world's clock (held still under Reduce motion), its foam and
-## ripples with it.
+## Each frame: a sunk deck sways with the world's clock (held still under Reduce motion), its foam with it.
 func _sway_sunk_decks() -> void:
 	for id: String in _sunk:
 		var entry: Dictionary = _sunk[id]
