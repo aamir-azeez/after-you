@@ -27,7 +27,7 @@ const OWNED := []
 ## Turns a stage may take: ten each, as both stages teach one idea.
 const CAPS := {"upper-path": 10, "down-and-around": 10}
 const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [-72, -54], "surface_id": "loft", "radius_cm": 28}
-const GARDEN_LEVER := {"id": "garden-lever", "position_cm": [746, -54], "surface_id": "garden", "radius_cm": 28}
+const GARDEN_LEVER := {"id": "garden-lever", "position_cm": [742, 56], "surface_id": "garden", "radius_cm": 28}
 
 static func definition() -> Dictionary:
 	var level: Dictionary = _base()
@@ -47,9 +47,9 @@ static func definition() -> Dictionary:
 static func _base() -> Dictionary:
 	return {"schema_version":6,"simulation_version":6,"id":"high-and-low","version":1,"title":"High and Low","premium":false,
 		"starts":{"p0":[-528,-128],"p1":[-288,0]},"props":[],
-		"islands":[Shapes.island("shore",[-640,-240,-240,240],0),Shapes.island("loft",[-80,-240,320,240],160),Shapes.island("lower-ledge",[128,-96,576,192],0),Shapes.island("garden",[736,-176,1088,176],0)],
+		"islands":[Shapes.island("shore",[-640,-240,-240,240],0),Shapes.island("loft",[-80,-240,320,240],160),Shapes.island("lower-ledge",[128,-96,336,192],0),Shapes.island("garden",[736,-176,1088,176],0)],
 		"stairs":[{"id":"blue-stair","rect_cm":[-240,-48,-80,48],"axis":"x","from_surface":"shore","to_surface":"loft","from_height_cm":0,"to_height_cm":160,"owner_slot":"p1"}],
-		"bridges":[Shapes.bridge("lower-causeway",[-240,96,128,192],"shore","lower-ledge","p0"),Shapes.bridge("red-passage",[576,-48,736,48],"lower-ledge","garden","p0")],
+		"bridges":[Shapes.bridge("lower-causeway",[-240,64,128,160],"shore","lower-ledge","p0"),Shapes.bridge("red-passage",[336,64,736,160],"lower-ledge","garden","p0")],
 		"drops":[{"id":"loft-hole","rect_cm":[216,24,264,72],"surface_id":"loft","destination_surface":"lower-ledge","height_cm":0,"requires_lever":"loft-lever"}],
 		"stages":[{
 			"id":"upper-path","version":1,"first_player_slot":"p0","kind":"hold_switch","levers":[Shapes.goal("shore-lever",[-246,56],"shore","p0")],"ball_pads":[],
@@ -63,11 +63,11 @@ static func _base() -> Dictionary:
 		},{
 			"id":"down-and-around","version":1,"first_player_slot":"p1","kind":"hold_switch","ball_pads":[],
 			"levers":[Shapes.goal("loft-lever",[184,48],"loft","p1")],
-			"pressure_pads":[Shapes.pad("lower-ledge-switch",[520,-52],"lower-ledge","p1")],
+			"pressure_pads":[Shapes.pad("lower-ledge-switch",[232,-10],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"","minimum_hold_ticks":15},
 			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("garden-bell",[912,0],"garden","p0")),
-			"receiver_route_cm":[[-448,144],[448,144],[448,0],[912,0]],"receiver_action_ticks":1,
+			"receiver_route_cm":[[-448,112],[912,112],[912,0]],"receiver_action_ticks":1,
 			"hint_a":"Open a way through the lower islands.",
 			"hint_b":"Reach the garden bell."
 		}]}
