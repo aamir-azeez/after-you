@@ -59,7 +59,7 @@ const RUN_S11_AT := [10530, 771]
 const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3],[1370,-96,0],[1480,-116,-36]]
 
 ## The oddities' spots (cm): clear of every floor, crossing and control, and of the pipes.
-const ODDITY_1 := [600, 350]
+const ODDITY_1 := [1100, 470]
 const ODDITY_2 := [4850, -225]
 const ODDITY_3 := [10500, -275]
 
@@ -75,8 +75,12 @@ const DATA := {
 	"ground": {"*": "boardwalk", "path": "reed_bank", "reeds": "reed_bank", "bank": "reed_bank", "office": "timber"},
 	"picks": {"lamp": "lantern", "shrub": "green", "bank": "moss", "fence": "picket", "trim": "flowers", "clutter": "barrel"},
 	"tag": "wooden_plaque",
+	# Every control also keeps its letter tile at its foot, as its crossing does at its end.
+	"foot_tiles": true,
 	# The cover is the whole fog; no low banks (kit/fog.gd) over it.
 	"fog": "none",
+	# The pan at the top of the lift gets its own winch and rope (kit/new_pieces.gd _drive).
+	"pan_winches": true,
 	"carried_item": "pipsport",
 	"lift": "rope_tower",
 	"current": "chevrons",
@@ -197,7 +201,7 @@ const DATA := {
 		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S3_AT, "pts": RUN_S3, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S4_AT, "pts": RUN_S4, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S5_AT, "pts": RUN_S5, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
-		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S6_AT, "pts": RUN_S6, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
+		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S6_AT, "pts": RUN_S6, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S7_AT, "pts": RUN_S7, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S8_AT, "pts": RUN_S8, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S9_AT, "pts": RUN_S9, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},

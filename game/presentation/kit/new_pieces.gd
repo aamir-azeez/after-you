@@ -162,20 +162,26 @@ func build(lantern_spots: Dictionary) -> void:
 		else:
 			var centres: Array[Vector3] = []
 			centres.assign(anchors)
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain)
+			var wheels: Array[Vector3] = []
+			var wheel_ids: Array[String] = []
+			for control: Dictionary in _view.get("controls", []):
+				if _world._piece_style("selector", str(control.get("id", ""))) == "rope_wheel":
+					wheels.append(_world._at(control))
+					wheel_ids.append(str(control.id))
+			var shores: Array[Vector2] = []
+			for stop: Dictionary in stops: shores.append(_shore(stop))
+			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
+			for index: int in entry.piece.wound:
+				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
-	var spots: Array = []
-	for field: String in ["levers", "controls", "pressure_pads", "ball_pads"]:
-		for spot: Dictionary in _view.get(field, []):
-			if not lantern_spots.has(str(spot.get("id", ""))): spots.append([_world.terrain.to_global(_world._at(spot)), float(spot.get("radius_cm", 28)) / 100.0])
-	if _view.has("goal") and _view.goal.has("position_cm"): spots.append([_world.terrain.to_global(_world._at(_view.goal)), float(_view.goal.get("radius_cm", 40)) / 100.0])
 	var lanterns: Dictionary = {}
 	for id: String in lantern_spots: lanterns[id] = _world.terrain.to_global(lantern_spots[id])
-	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), spots, lanterns, _world.terrain)
+	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), lanterns, _world.terrain)
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
@@ -377,7 +383,8 @@ func _fill_pans(platform: Dictionary, lantern_spots: Dictionary) -> void:
 ## A lift's options: its winch rope runs to the first pad its rising gate
 ## wants held (the power spot) that is not a "crank" pad, when it has one; a
 ## "crank" pad it wants has its own winch and rope to the tower ("cranks").
-## "ids" names every pad the lift's ropes reach.
+## A pad under a "not" in that gate (the pan at the top, which sends the cage
+## down) has its own winch too ("also"), where the dressing sets "pan_winches". "ids" names every pad the lift's ropes reach.
 func _drive(platform: Dictionary) -> Dictionary:
 	var high := str(platform.stops[platform.stops.size() - 1])
 	var options := {"ids": []}
@@ -386,6 +393,14 @@ func _drive(platform: Dictionary) -> Dictionary:
 		if str(gate.route_id) != high: continue
 		var found := {"pads": [], "levers": []}
 		_terms(gate.get("when", {}), found, false)
+		var against := {"pads": [], "levers": []}
+		if bool(_world.dressing.get("pan_winches", false)): _terms({"not": gate.get("when", {})}, against, false)
+		for pad: Dictionary in _view.get("pressure_pads", []):
+			if str(pad.id) in against.pads and str(pad.id) not in options.ids:
+				var piece: Variant = _world.pad_pieces.get(pad.id)
+				if piece != null and piece.style != "crank":
+					options["also"] = options.get("also", []) + [_world._at(pad)]
+					options.ids.append(str(pad.id))
 		for pad: Dictionary in _view.get("pressure_pads", []):
 			if str(pad.id) not in found.pads or str(pad.id) in options.ids: continue
 			var piece: Variant = _world.pad_pieces.get(pad.id)
@@ -402,6 +417,20 @@ func _drive(platform: Dictionary) -> Dictionary:
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
 func shown_links() -> Array:
 	return _shown.duplicate(true)
+
+## The way (x, z) from `stop` to the floors whose edges it lies against.
+func _shore(stop: Dictionary) -> Vector2:
+	var at := _rect(stop.rect_cm)
+	var way := Vector2.ZERO
+	for island: Dictionary in _view.get("islands", []):
+		if not str(island.id) in [str(stop.from_surface), str(stop.to_surface)]: continue
+		var floor_rect := _rect(island.rect_cm)
+		if not at.grow(0.02).intersects(floor_rect): continue
+		if absf(at.end.x - floor_rect.position.x) <= 0.02: way.x += 1.0
+		elif absf(at.position.x - floor_rect.end.x) <= 0.02: way.x -= 1.0
+		elif absf(at.end.y - floor_rect.position.y) <= 0.02: way.y += 1.0
+		elif absf(at.position.y - floor_rect.end.y) <= 0.02: way.y -= 1.0
+	return way
 
 ## Which way along z (-1 or 1) the higher of the two floors crossing `stop` joins
 ## lies from it (a wheel ride's axle runs to that floor's wall).

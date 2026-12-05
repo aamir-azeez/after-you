@@ -44,7 +44,10 @@ extends RefCounted
 ## and walk a crossing that pad opens at the same time, so for its own walking
 ## a gate counts only the pads within a step of that crossing (where standing
 ## on the pad could already put it on the crossing); for the walker every pad
-## the presser reaches counts. Beams are lit exactly, as for a frozen pip.
+## the presser reaches counts. Likewise it cannot work a selector on the shore
+## and ride the platform it moves: for its own walking a platform's stop counts
+## only at its selector's present value, unless the selector stands on one of
+## the platform's stops; and an item it carries goes only where it walks. Beams are lit exactly, as for a frozen pip.
 ## The shared ball (rules 21, core/physical/runtime.gd _shared_ball): a ball
 ## pad holds only where the ball could be pushed (_reach_balls), not always.
 ## Pushing is work, like a press: the frozen pip and the walker push nothing,
@@ -252,7 +255,7 @@ func reach(stage: Dictionary, checkpoint: Dictionary, journey: bool, frozen: Str
 			floors[slot] = _carried(start, routes) if slot == frozen else _walkable_from(slot, start, routes, settable)
 		var before := JSON.stringify(settable)
 		settable = _settable(stage, mechanisms, floors)
-		_reach_items(stage, checkpoint, floors, open, settable)
+		_reach_items(stage, checkpoint, floors, open, settable, own if not walker.is_empty() else open)
 		_reach_balls(stage, checkpoint, floors, own if not walker.is_empty() else open, settable)
 		for gate: Dictionary in stage.get("gates", []):
 			var route := str(gate.get("route_id", ""))
@@ -376,8 +379,14 @@ func gate_can_hold(gate: Dictionary, stage: Dictionary, settable: Dictionary, me
 	var signals: Dictionary = {}
 	for id: String in references.signals: signals[id] = true
 	var choices: Array = []
+	var aboard := _platform_stops(stage, _beside)
 	for id: String in references.controls:
 		var values: Variant = settable.get(id, [""])
+		# The presser's own walking (_beside) onto a platform's stop: a selector
+		# it cannot work from on board stays as it is (header).
+		var control := _control(stage, id)
+		if not aboard.is_empty() and not control.is_empty() and str(control.get("surface_id", "")) not in aboard:
+			values = [mechanisms.get("controls", {}).get(id, control.get("initial", ""))]
 		choices.append([id, values if values is Array else [""]])
 	if negated:
 		for id: String in references.levers:
@@ -441,6 +450,20 @@ func _pad_placings(stage: Dictionary, pads: Array, floors: Dictionary = {}) -> A
 	for p0: Dictionary in by_slot.p0:
 		for p1: Dictionary in by_slot.p1: result.append({"p0": p0, "p1": p1})
 	return result
+
+## The stops of the platform `route` is a stop of, or [] when it is none.
+static func _platform_stops(stage: Dictionary, route: String) -> Array:
+	if route.is_empty(): return []
+	for platform: Dictionary in stage.get("platforms", []):
+		var stops: Array = platform.get("stops", []).map(func(stop: Variant) -> String: return str(stop))
+		if route in stops: return stops
+	return []
+
+## The stage's control `id`, or {}.
+static func _control(stage: Dictionary, id: String) -> Dictionary:
+	for control: Dictionary in stage.get("controls", []):
+		if str(control.get("id", "")) == id: return control
+	return {}
 
 ## Whether a gate tree holds anywhere only while something is off (rules 20).
 static func _negates(when: Dictionary) -> bool:
@@ -575,7 +598,7 @@ func ball_reaches_goal(stage: Dictionary, settable: Dictionary) -> bool:
 ## The frozen pip (the solo probe) handles nothing, but an item it starts
 ## holding stays carried on its floor; it is never handed anything (it could
 ## take one only where it stands, which the probe leaves out).
-func _reach_items(stage: Dictionary, checkpoint: Dictionary, floors: Dictionary, open: Dictionary, settable: Dictionary) -> void:
+func _reach_items(stage: Dictionary, checkpoint: Dictionary, floors: Dictionary, open: Dictionary, settable: Dictionary, own: Dictionary) -> void:
 	if stage.get("items", []).is_empty(): return
 	var mechanisms: Dictionary = checkpoint.get("mechanisms", {})
 	var players: Dictionary = checkpoint.get("players", {})
@@ -584,7 +607,11 @@ func _reach_items(stage: Dictionary, checkpoint: Dictionary, floors: Dictionary,
 	if not _walker.is_empty(): actors[_walker] = {}
 	var hands := CarriedItems.hands_routes(stage)
 	var walk: Dictionary = open.duplicate()
-	for id: String in hands: walk.erase(id)
+	# Where a pip that works items carries one: the routes open for its own walking.
+	var carry_walk: Dictionary = own.duplicate()
+	for id: String in hands:
+		walk.erase(id)
+		carry_walk.erase(id)
 	var starts: Dictionary = stage.get("item_starts", {})
 	for item: Dictionary in stage.items:
 		var id := str(item.id)
@@ -614,7 +641,7 @@ func _reach_items(stage: Dictionary, checkpoint: Dictionary, floors: Dictionary,
 			for floor: String in carried.keys():
 				for slot: String in ["p0", "p1"]:
 					if actors[slot].has(floor):
-						for reached: String in _walkable_from(slot, floor, walk, settable): carried[reached] = true
+						for reached: String in _walkable_from(slot, floor, carry_walk, settable): carried[reached] = true
 				for route: String in hands:
 					if not open.has(route): continue
 					var ends := _route_floors(route)
