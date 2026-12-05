@@ -131,8 +131,8 @@
 				{
 					"id": "shore-lever",
 					"position_cm": [
-						-544,
-						112
+						-246,
+						56
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -144,8 +144,8 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						-40,
-						-88
+						-72,
+						-54
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -159,8 +159,8 @@
 				{
 					"id": "lower-switch",
 					"position_cm": [
-						-290,
-						-90
+						-252,
+						-58
 					],
 					"radius_cm": 32,
 					"surface_id": "shore"
@@ -252,8 +252,8 @@
 				{
 					"id": "garden-lever",
 					"position_cm": [
-						800,
-						-112
+						746,
+						-54
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -267,8 +267,8 @@
 				{
 					"id": "lower-ledge-switch",
 					"position_cm": [
-						448,
-						48
+						562,
+						-50
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-ledge"

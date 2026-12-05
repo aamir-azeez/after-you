@@ -34,8 +34,8 @@ const FORKS := ["court-fork", "high-return"]
 const START := [-416, -224]
 const BOLT := {"id": "hatch-bolt", "position_cm": [-584, -48], "radius_cm": 28, "surface_id": "court", "height_cm": 0}
 const HATCH := {"id": "balcony-hatch", "rect_cm": [-504, -24, -464, 24], "surface_id": BALCONY, "destination_surface": "court", "height_cm": 0, "requires_lever": "hatch-bolt"}
-const SHUTTER := {"id": "return-shutter", "position_cm": [400, 224], "radius_cm": 28, "surface_id": "lower-room", "height_cm": 0}
-const COURT_SHUTTER := {"id": "court-shutter", "position_cm": [-304, 272], "radius_cm": 28, "surface_id": "court", "height_cm": 0}
+const SHUTTER := {"id": "return-shutter", "position_cm": [332, 102], "radius_cm": 28, "surface_id": "lower-room", "height_cm": 0}
+const COURT_SHUTTER := {"id": "court-shutter", "position_cm": [-172, 100], "radius_cm": 28, "surface_id": "court", "height_cm": 0}
 ## No crossing is kept owned: a stage ends with both pips at its goal, so no
 ## pip finishes alone whatever it can reach (tests/test_level_checker.gd).
 const OWNED := []

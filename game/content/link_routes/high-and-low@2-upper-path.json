@@ -1,25 +1,13 @@
 {
-	"digest": "dd1fced980ee5caccdf34848a7721c93e037a792d10f1b9c23f08fcd87b23300",
+	"digest": "c52f0b955061b9d4dcef5ff9c7d62c193aaaf67bfeda1b295a3acf3239015a7a",
 	"links": [
 		{
 			"control": "lower-switch",
 			"gate": "blue-stair",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "H02LwJqZmT0U/pW/FK5HwJqZmT2AwvW9d28WwJqZmT3Zkea9",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "shore>loft",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
-			"control": "shore-lever",
-			"gate": "blue-stair",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "FQ6qwJqZmT2F64g/w/UowJqZmT0AAAAAZ2YWwJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "rUchwJqZmT0OrtO+rEchwJqZmT0A16O+/qAWwJqZmT0OVZq+",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "shore>loft",
 			"style": "glow",
 			"under": "001",
@@ -30,7 +18,7 @@
 			"gate": "blue-stair",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "Vk8CvmZm1j8yE5O/gML1vWZm1j8oXI+/o8ZXv2Zm1j/Clui+",
+			"pts": "7lE4v2Zm1j9MWM++8FE4v2Zm1j8A16O+Pa9Yv2Zm1j8OVZq+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "shore>loft",
 			"style": "glow",
@@ -38,5 +26,11 @@
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "shore-lever",
+			"gate": "blue-stair",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

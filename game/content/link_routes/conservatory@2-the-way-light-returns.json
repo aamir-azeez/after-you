@@ -1,5 +1,5 @@
 {
-	"digest": "38d228461ec53f45748c2ca33358487f1b6cc284b018f447fcc06ec6cd3a95d2",
+	"digest": "266ae669614ee48ace9fe515f659bcad5c4132c7b3eabd91c6c40a6630f55e98",
 	"links": [
 		{
 			"control": "crossing-light",
@@ -12,31 +12,18 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		},
+		}
+	],
+	"skipped": [
 		{
 			"control": "court-shutter",
 			"gate": "court-return",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "zVw9wJqZmT0fGSZAkML1v5qZmT0AAIA/XxPHv5qZmT0iCXA/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "court>mirror-room",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "return-shutter",
 			"gate": "room-return",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "H4WSQJqZmT0UrgZAXo+CQJqZmT0AAIA/YM5yQJqZmT1B1nA/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "mirror-room>lower-room",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

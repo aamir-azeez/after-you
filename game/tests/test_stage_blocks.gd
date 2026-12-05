@@ -149,11 +149,11 @@ func _high_and_low() -> Dictionary:
 	var level := Solid.with_hands(HighAndLowBase._base())
 	level.erase("drops")
 	level.stages[0] = _rewrite(level.stages[0], [
-		{"block": "hold_door", "pad": {"id": "lower-switch", "at": [-290, -90], "surface": "shore", "owner": "p0"},
-			"lever": {"id": "shore-lever", "at": [-544, 112], "surface": "shore", "owner": "p0"}, "routes": ["blue-stair"], "finish": 15},
+		{"block": "hold_door", "pad": {"id": "lower-switch", "at": [-252, -58], "surface": "shore", "owner": "p0"},
+			"lever": {"id": "shore-lever", "at": [-246, 56], "surface": "shore", "owner": "p0"}, "routes": ["blue-stair"], "finish": 15},
 		{"block": "ring_bell", "id": "loft-bell", "at": [160, -128], "surface": "loft", "owner": "p1", "radius": 60, "plate": true}], ["source_policy"])
 	level.stages[1] = _rewrite(level.stages[1], [
-		{"block": "hold_door", "pad": {"id": "lower-ledge-switch", "at": [448, 48], "surface": "lower-ledge", "owner": "p1"},
+		{"block": "hold_door", "pad": {"id": "lower-ledge-switch", "at": [562, -50], "surface": "lower-ledge", "owner": "p1"},
 			"routes": ["lower-causeway", "red-passage"], "finish": 15},
 		{"block": "lever", "id": "loft-lever", "at": [184, 48], "surface": "loft", "owner": "p1"},
 		{"block": "one_way_drop", "id": "loft-hole", "rect": [216, 24, 264, 72], "from": "loft", "to": "lower-ledge", "lever": "loft-lever"},
@@ -167,14 +167,14 @@ func _house() -> Dictionary:
 	level.erase("drops")
 	level.stages[0] = _rewrite(level.stages[0], [
 		{"block": "raw", "pressure_pads": []},
-		{"block": "weight_pad", "id": "entry-weight", "at": [-288, 112], "surface": "foyer", "ball": "house-ball", "routes": ["workshop-entry"]},
-		{"block": "relay_lever", "lever": {"id": "workshop-lever", "at": [32, 144], "surface": "workshop", "owner": "p0"}, "routes": ["workshop-entry", "workshop-return"]},
-		{"block": "weight_pad", "id": "stair-weight", "at": [124, -20], "surface": "workshop", "ball": "house-ball", "routes": ["loft-stairs"], "lever": "workshop-lever"},
+		{"block": "weight_pad", "id": "entry-weight", "at": [-246, 112], "surface": "foyer", "ball": "house-ball", "routes": ["workshop-entry"]},
+		{"block": "relay_lever", "lever": {"id": "workshop-lever", "at": [-112, 56], "surface": "workshop", "owner": "p0"}, "routes": ["workshop-entry", "workshop-return"]},
+		{"block": "weight_pad", "id": "stair-weight", "at": [168, -170], "surface": "workshop", "ball": "house-ball", "routes": ["loft-stairs"], "lever": "workshop-lever"},
 		{"block": "ring_bell", "id": "loft-bell", "at": [576, -128], "surface": "loft", "owner": "p1", "radius": 60, "plate": true}])
 	level.stages[1] = _rewrite(level.stages[1], [
 		{"block": "raw", "pressure_pads": []},
 		{"block": "relay_lever", "lever": {"id": "loft-lever", "at": [560, 80], "surface": "loft", "owner": "p1"}, "routes": ["lower-hall-passage"]},
-		{"block": "weight_pad", "id": "sunroom-weight", "at": [592, 0], "surface": "lower-hall", "ball": "house-ball", "routes": ["sunroom-entry"]},
+		{"block": "weight_pad", "id": "sunroom-weight", "at": [690, -70], "surface": "lower-hall", "ball": "house-ball", "routes": ["sunroom-entry"]},
 		{"block": "one_way_drop", "id": "loft-hatch", "rect": [464, 64, 528, 128], "from": "loft", "to": "lower-hall", "lever": "loft-lever"},
 		{"block": "ring_bell", "id": "sunroom-bell", "at": [960, 112], "surface": "sunroom", "owner": "p0", "radius": 60, "plate": true}])
 	return level

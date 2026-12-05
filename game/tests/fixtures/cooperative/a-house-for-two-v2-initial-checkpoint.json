@@ -1,9 +1,9 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "7c40fd9b4c72af3924d2eb7dbc7b16f3b9d1942801e081706a7e36032a577fce",
+	"checkpoint_hash": "e80dc8b0c4bb1157ab68b95bf55f4fbc7d1844337425395711fdabd7fc7f1f17",
 	"completed_stage_id": "",
-	"definition_hash": "3df1d797e51d463588eaef07c03b29b87a433492625e1abaa1a34cce6228c916",
+	"definition_hash": "b4521874925301f4661d1e147ec6086ba69dbb0b65125dce82e704b4b0a94bd2",
 	"level_id": "a-house-for-two",
 	"level_version": 2,
 	"mechanisms": {

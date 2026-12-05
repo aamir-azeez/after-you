@@ -150,7 +150,7 @@
 				{
 					"id": "entry-weight",
 					"position_cm": [
-						-288,
+						-246,
 						112
 					],
 					"prop_id": "house-ball",
@@ -160,8 +160,8 @@
 				{
 					"id": "stair-weight",
 					"position_cm": [
-						252,
-						-20
+						296,
+						-170
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
@@ -227,8 +227,8 @@
 				{
 					"id": "workshop-lever",
 					"position_cm": [
-						160,
-						144
+						16,
+						56
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -240,8 +240,8 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						548,
-						-190
+						522,
+						-168
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -255,8 +255,8 @@
 				{
 					"id": "workshop-step",
 					"position_cm": [
-						64,
-						208
+						296,
+						-62
 					],
 					"radius_cm": 32,
 					"surface_id": "workshop"
@@ -308,8 +308,8 @@
 				{
 					"id": "sunroom-weight",
 					"position_cm": [
-						720,
-						0
+						818,
+						-70
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
@@ -372,8 +372,8 @@
 				{
 					"id": "hall-step",
 					"position_cm": [
-						768,
-						-192
+						524,
+						56
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-hall"
