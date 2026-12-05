@@ -201,6 +201,13 @@ func _bends(from: Vector3) -> bool:
 func chain_end() -> Vector3:
 	return root.transform * (_tie if tied() else Vector3(DRUM_X, 0.07, 0.075))
 
+## A winch's chain leaves the coil wound on its drum, which turns in place about its axle.
+func pull_part() -> Node3D:
+	return _coil if style == "winch" else null
+
+func pull_line() -> String:
+	return "chain" if style == "winch" else "rope"
+
 ## How far the shown pose is from let go (0) to pulled (1), for tests.
 func shown() -> float:
 	return _shown

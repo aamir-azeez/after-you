@@ -32,7 +32,7 @@ const DATA := {
 	# The window inside the house stands in a short plaster wall; the finale's
 	# selectors are the hall lamp's post, the walk's gate arch and the porch
 	# shutter beside their levers.
-	"piece_styles": {"second-window": "walled_window", "hall-lamp": "lamp_post", "walk-gate": "gate_arch", "porch-shutter": "shutter"},
+	"piece_styles": {"second-window": "walled_window", "hall-lamp": "lamp_post", "walk-gate": "gate_arch", "porch-shutter": "shutter", "path-selector": "bridge_post", "return-selector": "bridge_post"},
 	"keepsakes": [
 		{"stage_id": "the-path-you-leave", "title": "The Path You Leave"},
 		{"stage_id": "a-place-beside-you", "title": "A Place Beside You"},

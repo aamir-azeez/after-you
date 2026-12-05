@@ -1,14 +1,13 @@
 {
-	"digest": "bda97fb8d3ddf4ff23584bec455e78d6964b35e185e2865731b309e50f3428e5",
+	"digest": "17c79f002e80579536ebb1e99e90ab16cd006ce555d8a571e9caf611f1bf52da",
 	"links": [
 		{
 			"control": "perch-eye",
 			"gate": "court-rest",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "2xqvP5qZmT2OVLm+0KOwP5qZmT0g16O+rhDGP5qZmT0Xq5u+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "court>rest-rock",
 			"style": "glow",
 			"under": "000",
@@ -18,10 +17,9 @@
 			"control": "tower-eye",
 			"gate": "rest-tower",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",

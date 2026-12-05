@@ -1,14 +1,13 @@
 {
-	"digest": "cd1c3bd444c6cba668cc6cec61d7bd8c9dfbbe549f272364cdb5b5053b4f7b98",
+	"digest": "ffb5fb191b23af5ec9fba950336a286e07789f3e8e0c0a1370241c2d41022c5c",
 	"links": [
 		{
 			"control": "harbour-eye",
 			"gate": "harbour-court",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "mg6uwJqZmT1nrrS/FcukwJqZmT3FPIm/NIajwJqZmT0pk4K/ZnyiwJqZmT30JHe/qa2hwJqZmT1udWi//RmhwJqZmT3AF1m/Y8GgwJqZmT3rC0m/2qOgwJqZmT3tUTi/2qOgwJqZmT0g16O+43mOwJqZmT2+CZy+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "harbour>court",
 			"style": "glow",
 			"under": "0000000000",
@@ -18,10 +17,9 @@
 			"control": "court-eye",
 			"gate": "harbour-court",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "TMFSv5qZmT1JoWS/tEcBwJqZmT0g16O+OgwjwJqZmT2+CZy+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "harbour>court",
 			"style": "glow",
 			"under": "000",
