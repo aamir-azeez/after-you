@@ -170,7 +170,7 @@ func build(lantern_spots: Dictionary) -> void:
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
 		elif span:
-			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform)}, _world.terrain)
+			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform), "tiller": platform.has("tiller")}, _world.terrain)
 		else:
 			var centres: Array[Vector3] = []
 			centres.assign(anchors)

@@ -735,10 +735,11 @@ func _bridge_clear(world: Node3D, id: String, where: String) -> void:
 	_check(float(worst.gap) >= BridgeTops.CLEAR, "%s: the deck stays %.1f mm off every floor top it overlaps (%s over %s at %s)" % [where, minf(float(worst.gap), 1.0) * 1000.0, worst.deck, worst.floor, worst.at])
 
 ## The swing span (kit/pieces/swing_span.gd, built by new_pieces.gd for a platform with a pivot): its
-## deck lies exactly over each stop's rect at rest, root at the post; it turns at the engine's pace the
+## deck lies exactly over each stop's rect at rest and nowhere else, in planks at the model's
+## own pitch, the turntable filling the ground from the post to the deck's heel; it turns at the engine's pace the
 ## way swing_way says, a snapped and an eased turn end alike, a rider is turned about the post with it,
 ## the capstan's knobs stay inside the drum (clear of the ring a pip works it from), and the tiller
-## draws nothing of its own.
+## draws nothing of its own; a span with no tiller has no capstan.
 func _check_swing_span(holder: Node3D) -> void:
 	var pivot := [-304, 112]
 	var rects := [[-256, 64, -64, 160], [-352, 160, -256, 352], [-544, 64, -352, 160]]
@@ -746,15 +747,19 @@ func _check_swing_span(holder: Node3D) -> void:
 	var spec := {"pivot_cm": pivot, "height": 0.0, "stops": rects, "floors": floors}
 	var span: RefCounted = SwingSpan.build("plank", spec, holder)
 	_check(span.style == "plank" and span.root.position.is_equal_approx(Vector3(-3.04, 0.0, 1.12)), "A span's root stands at its post")
-	var planks: MeshInstance3D = span.root.find_child("span_planks", true, false)
+	var lengths: Array[Node] = span.root.find_children("span_planks_*", "MeshInstance3D", true, false)
+	_check(lengths.size() == 2 and lengths.all(func(length: Node) -> bool: return absf(length.scale.x - 0.96) < 0.01), "The walkway is laid in model lengths at the model's own plank pitch: %s" % [lengths.map(func(length: Node) -> float: return length.scale.x)])
+	var plate: MeshInstance3D = span.root.find_child("span_plate", true, false)
 	for index in range(rects.size()):
 		span.set_value(index, true)
-		var box := _deck_box(planks)
+		var box := Rect2()
+		for length: MeshInstance3D in lengths: box = _deck_box(length) if box.size == Vector2.ZERO else box.merge(_deck_box(length))
 		var rect: Array = rects[index]
-		# The walkway runs from the post's axis to the stop's far end, as wide as the stop.
+		# The walkway covers the stop's rect exactly, never the ground at its heel.
 		var stop := Rect2(float(rect[0]) / 100.0, float(rect[1]) / 100.0, float(rect[2] - rect[0]) / 100.0, float(rect[3] - rect[1]) / 100.0)
-		var reach := stop.merge(Rect2(Vector2(-3.04, 1.12), Vector2.ZERO))
-		_check(absf(box.position.x - reach.position.x) < 0.02 and absf(box.end.x - reach.end.x) < 0.02 and absf(box.position.y - reach.position.y) < 0.02 and absf(box.end.y - reach.end.y) < 0.02, "The span lies over stop %d: deck %s, stop plus its root %s" % [index, box, reach])
+		_check(absf(box.position.x - stop.position.x) < 0.02 and absf(box.end.x - stop.end.x) < 0.02 and absf(box.position.y - stop.position.y) < 0.02 and absf(box.end.y - stop.end.y) < 0.02, "The span lies over stop %d and nowhere else: deck %s, stop %s" % [index, box, stop])
+	var turntable := _deck_box(plate)
+	_check(turntable.size.x > 0.9 and turntable.size.x < 1.0 and absf(turntable.get_center().x + 3.04) < 0.02, "The turntable fills the ground from the post to the deck's heel (%s)" % [turntable])
 	span.set_value(0, true)
 	span.set_value(1)
 	_check(span.moving(), "A later stop turns the span")
@@ -792,6 +797,8 @@ func _check_swing_span(holder: Node3D) -> void:
 	var bounds := head.get_aabb()
 	var out := maxf(maxf(absf(bounds.position.x), absf(bounds.end.x)), maxf(absf(bounds.position.z), absf(bounds.end.z)))
 	_check(out <= 0.2001 and out > 0.12, "The capstan's knobs stay inside the drum's radius (%.3f m) and within a pip's reach" % out)
+	var resting: RefCounted = SwingSpan.build("plank", spec.merged({"tiller": false}), holder)
+	_check(resting.root.find_child("span_head", true, false) == null and resting.root.find_child("span_plate", true, false) != null, "A span with no tiller has no capstan, only its turntable")
 	var tiller: RefCounted = Selector.build(Selector.TILLER, Vector3(-3.04, 0.0, 1.12), holder, {"values": ["landing", "middle"]})
 	_check(tiller.root.get_child_count() == 0 and tiller._lever == null and tiller.anchor.position.y > 0.1, "A tiller draws no model of its own: the span's capstan is it")
 ## The walkway's footprint on the ground (terrain x, z) from its part's mesh and its world transform.

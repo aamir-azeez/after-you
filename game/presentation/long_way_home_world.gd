@@ -106,7 +106,7 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 
 ## Each switch's prop (the lamp's globe, the gate's lantern, the shutter's board)
 ## stands just right of it; the bubble floats left of it so the prop stays in view.
-const BUBBLE_SHIFTS := {"hall-lamp": -1.3, "walk-gate": -0.6, "porch-shutter": -1.0}
+const BUBBLE_SHIFTS := {"hall-lamp": -1.3, "walk-gate": -0.6, "porch-shutter": -1.0, "bank-swing": -1.4}
 
 func _selector_bubble_shift(control: Dictionary) -> float:
 	return float(BUBBLE_SHIFTS.get(str(control.id), 0.0))

@@ -6,7 +6,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "plank": a plank walkway on a round turntable, turning on a stout timber drum with a
 ##       capstan head on top. The drum stands on the ground at the pivot, as wide as the
 ##       solid the pivot's tiller is (core/solid_footprint.gd HAND); the walkway lies exactly
-##       over each stop's rect at rest, its root round the drum. The capstan's bars and
+##       over each stop's rect at rest and nowhere else, laid in model lengths at the model's
+##       own plank pitch, and the turntable fills the ground from the drum to its heel. A
+##       span with no tiller (it rests where it lies) has no capstan head. The capstan's bars and
 ##       knobs stay inside the drum's radius, so they never sweep the ring where a pip stands
 ##       to work it, and turn with the span: the tiller is fixed on the span, the one thing
 ##       a pip works, with no lever, rope or pipe of its own.
@@ -39,23 +41,24 @@ var _at := 0
 
 ## A span in `span_style` for `spec`: {"pivot_cm": [x, z], "height": walking height m,
 ## "stops": [rect_cm per stop, the first its rest], "floors": [rect_cm of every floor], "knob":
-## the capstan's colour}, in `parent` (the terrain).
+## the capstan's colour, "tiller": whether a tiller works it (default true)}, in `parent` (the terrain).
 static func build(span_style: String, spec: Dictionary, parent: Node3D) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/swing_span.gd").new()
 	piece._make(span_style if span_style in STYLES else "plank", spec, parent)
 	return piece
 
-## The walkway's way out from the post, its length from the post's axis to the far end and
-## its width (m), for the first stop `rect_cm` and the pivot: {"dir": Vector2 (x, z), "length", "width"}.
+## The walkway's way out from the post, its length from the post's axis to the far end, how
+## far from the axis the stop's rect starts and its width (m), for the first stop `rect_cm`
+## and the pivot: {"dir": Vector2 (x, z), "length", "start", "width"}.
 static func run_of(pivot_cm: Array, rect_cm: Array) -> Dictionary:
 	var rect := Rect2(float(rect_cm[0]) / 100.0, float(rect_cm[1]) / 100.0, float(int(rect_cm[2]) - int(rect_cm[0])) / 100.0, float(int(rect_cm[3]) - int(rect_cm[1])) / 100.0)
 	var pivot := Vector2(float(pivot_cm[0]), float(pivot_cm[1])) / 100.0
 	var away := rect.get_center() - pivot
 	if absf(away.x) >= absf(away.y):
 		var east := away.x >= 0.0
-		return {"dir": Vector2(1.0 if east else -1.0, 0.0), "length": absf((rect.end.x if east else rect.position.x) - pivot.x), "width": rect.size.y}
+		return {"dir": Vector2(1.0 if east else -1.0, 0.0), "length": absf((rect.end.x if east else rect.position.x) - pivot.x), "start": absf((rect.position.x if east else rect.end.x) - pivot.x), "width": rect.size.y}
 	var south := away.y >= 0.0
-	return {"dir": Vector2(0.0, 1.0 if south else -1.0), "length": absf((rect.end.y if south else rect.position.y) - pivot.y), "width": rect.size.x}
+	return {"dir": Vector2(0.0, 1.0 if south else -1.0), "length": absf((rect.end.y if south else rect.position.y) - pivot.y), "start": absf((rect.position.y if south else rect.end.y) - pivot.y), "width": rect.size.x}
 
 ## Where point `at` (parent space) that sits at its stop's pose is drawn now: turned about
 ## the pivot by what the span still has to turn. The offset from `at` (a rider's draw offset).
@@ -109,8 +112,16 @@ func _make(span_style: String, spec: Dictionary, parent: Node3D) -> void:
 	aim.rotation.y = atan2(-float((run.dir as Vector2).y), float((run.dir as Vector2).x))
 	root.add_child(aim)
 	var width := float(run.width)
-	var planks := Models.moving(MODEL, "span_planks", colors, aim)
-	planks.scale = Vector3(float(run.length) / MODEL_LENGTH, 1.0, width / MODEL_WIDTH)
+	# The walkway over the stop's rect only, in whole model lengths (the board's own pitch).
+	var start := float(run.start)
+	var reach := float(run.length) - start
+	var count := maxi(1, roundi(reach / MODEL_LENGTH))
+	for index in range(count):
+		var planks := Models.moving(MODEL, "span_planks", colors, aim)
+		planks.name = "span_planks_%d" % index
+		planks.position.x = start + reach * float(index) / float(count)
+		planks.scale = Vector3(reach / float(count) / MODEL_LENGTH, 1.0, width / MODEL_WIDTH)
 	var plate := Models.moving(MODEL, "span_plate", colors, aim)
-	plate.scale = Vector3(width / MODEL_WIDTH, 1.0, width / MODEL_WIDTH)
-	Models.moving(MODEL, "span_head", colors, aim)
+	var across := maxf(width, 2.0 * start) / MODEL_WIDTH
+	plate.scale = Vector3(across, 1.0, across)
+	if bool(spec.get("tiller", true)): Models.moving(MODEL, "span_head", colors, aim)
