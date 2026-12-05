@@ -20,6 +20,8 @@ const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const Sweep = preload("res://tests/control_links_sweep.gd")
 const LIST := "res://tests/fixtures/link_pipes.json"
 const WRITE_ENV := "AFTER_YOU_WRITE_PIPES"
+## The line runs on past the straight run it was chosen for (m): from the gate's anchor into the crossing.
+const RUN_ON := 0.15
 var checks := 0
 var failures := 0
 
@@ -62,7 +64,7 @@ func _run() -> void:
 					continue
 				real += 1
 				_check(reason.is_empty(), "%s: a real link has no reason (%s)" % [where, reason])
-				_check(_way_length(link) <= LinkChooser.LINK_MAX + 0.01, "%s: a real link is short (%.1f m, most %.1f m)" % [where, _way_length(link), LinkChooser.LINK_MAX])
+				_check(_way_length(link) <= LinkChooser.LINK_MAX + RUN_ON, "%s: a real link is short (%.1f m, most %.1f m)" % [where, _way_length(link), LinkChooser.LINK_MAX])
 				for other: Dictionary in kept:
 					_check(str(other.gate) != str(link.gate), "%s: another control's link already reaches %s" % [where, link.gate])
 					_check(not ControlLinks.bake_cross(link, other), "%s: crosses the link of %s" % [where, other.control])
