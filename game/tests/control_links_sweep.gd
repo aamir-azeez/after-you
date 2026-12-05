@@ -11,9 +11,11 @@ extends SceneTree
 ## - every pipe joins its control at one end and its crossing at the other: its
 ##   first point lies inside the control's footprint and its last inside the
 ##   crossing's rectangle (or the item spot's ring), never beside them;
-## - a pipe is one baked mesh, drawn once; only its glow strip runs, and only while
-##   a trip runs;
-## - a glow starts when a control changes and never for the first snapshot.
+## - a pipe is one baked mesh, drawn once; only its bead runs, and only while a trip runs;
+## - a bead starts when a control changes and never for the first snapshot;
+## - a pair with no pipe or rope draws nothing (no strip, no ring): its letter marks tie the
+##   control to what it moves (kit/pair_tags.gd placed(): a tile at the crossing it opens),
+##   and the pair's letter shows in the pop-up or on the floor at the control.
 ## - every stage with pipes has a committed bake (content/link_routes/), the
 ##   router's result as written by this suite, which a world opens the stage
 ##   from instead of routing (kit/control_links.gd); a stale or missing bake
@@ -143,7 +145,7 @@ func _run() -> void:
 			_clearance(world, kit, where)
 			_stubs(kit, where)
 			_raft(kit, where)
-			_beads(kit, where)
+			_beads(world, kit, where)
 			for gap: Dictionary in kit.skipped():
 				print("LINKS skipped %s: %s to %s (%s) %s" % [where, gap.control, gap.gate, gap.reason, gap.get("detail", "")])
 		world.free()
@@ -406,63 +408,23 @@ static func _distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
 	var denom := 1.0 / (va + vb + vc)
 	return p.distance_to(a + ab * (vb * denom) + ac * (vc * denom))
 
-## One mesh of the real links (none when every link is a glow), one glow strip per glow link; a glow runs when its control changes.
-func _beads(kit: RefCounted, where: String) -> void:
+## One mesh of the real links (none when every link is unlined), a bead on every pipe and nothing
+## on any other link; a bead runs when its control changes. A pair with no line has its letter
+## mark at the crossing it opens, so nothing else is drawn for it.
+func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 	if kit.links().is_empty(): return
 	var meshes := 0
 	for node: Node in kit.made():
 		meshes += node.find_children("Links", "MeshInstance3D", true, false).size()
-	var glows: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "glow")
-	_check(meshes == (1 if glows.size() < kit.links().size() else 0), "%s: one baked mesh of the real links, none without them (%d)" % [where, meshes])
-	for laid: Dictionary in kit.links(): _check((laid.style in ["glow", "pipe"]) == (laid.get("strip") is Node3D), "%s: only a glow or a pipe carries a glow or a bead (%s to %s)" % [where, laid.control, laid.gate])
+		_check(node.find_children("Glow", "Node3D", true, false).is_empty() and node.find_children("Ring", "MeshInstance3D", true, false).is_empty() and node.find_children("Strip", "MeshInstance3D", true, false).is_empty(), "%s: no glow strip or ring is drawn" % where)
+	var unlined: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "glow")
+	_check(meshes == (1 if unlined.size() < kit.links().size() else 0), "%s: one baked mesh of the real links, none without them (%d)" % [where, meshes])
+	for laid: Dictionary in kit.links(): _check((laid.style == "pipe") == (laid.get("strip") is Node3D), "%s: only a pipe carries a bead (%s to %s)" % [where, laid.control, laid.gate])
+	var tiles: Array[Dictionary] = world.pair_tags.placed()
+	for laid: Dictionary in unlined:
+		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and str(laid.gate) in tile.gates)
+		_check(marked, "%s: %s to %s draws no line, so its letter mark at the crossing is its only tie" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
-	# No shown strip is long or winding: a glow's strip exists only within LinkChooser's limits.
-	for laid: Dictionary in glows:
-		var shown: bool = (laid.strip as Node3D).get_node_or_null("Strip") != null
-		var pts: PackedVector3Array = laid.pts
-		if shown: _check(pts.size() >= 2 and float(laid.length) <= LinkChooser.STRIP_MAX_ROUTE and float(laid.length) <= pts[0].distance_to(pts[pts.size() - 1]) * LinkChooser.STRIP_MAX_RATIO + 0.001, "%s: a shown glow strip is short and nearly straight (%s to %s, %.1f m)" % [where, laid.control, laid.gate, float(laid.length)])
-		else: _check((laid.strip as Node3D).get_children().filter(func(part: Node) -> bool: return part.has_meta("ring")).size() == ControlLinks.ring_spots(laid).size(), "%s: a glow without a strip still lights its ring or rings (%s to %s)" % [where, laid.control, laid.gate])
-	if glows.is_empty(): return
-	var link: Dictionary = glows[0]
-	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
-	kit.present(state)
-	_check(not kit.moving(), "%s: the first snapshot starts no glow" % where)
-	# The first glow with a strip is the one the trip checks run on when there is one.
-	for candidate: Dictionary in glows:
-		if (candidate.strip as Node3D).get_node_or_null("Strip") != null:
-			link = candidate
-			break
-	var glow: Node3D = link.strip
-	var rings := glow.get_children().filter(func(part: Node) -> bool: return part.has_meta("ring"))
-	_check(rings.size() == ControlLinks.ring_spots(link).size(), "%s: a glow has a ring at the control and one at what it moves, or one for both when near (%d)" % [where, rings.size()])
-	var seconds := ControlLinks.trip_seconds(float(link.length), false)
-	_flip(link, state, 1)
-	kit.present(state)
-	_check(kit.moving(), "%s: a control changing starts a glow on its pipe" % where)
-	_check(glow.visible, "%s: the glow shows at once" % where)
-	# The whole glow is lit together, held through the middle of its trip.
-	kit.advance(seconds * 0.5)
-	for part: Node in glow.get_children():
-		_check(is_equal_approx(float((part as MeshInstance3D).get_instance_shader_parameter("level")), 1.0), "%s: the whole glow is lit through the middle of its trip (%s)" % [where, part.name])
-	kit.advance(ControlLinks.GLOW_MAX * 2.0)
-	_check(not kit.moving() and not glow.visible, "%s: the glow ends its trip" % where)
-	# Reduced motion: the same fade, with nothing swelling or moving along.
-	kit.forget()
-	kit.reduced_motion = true
-	_flip(link, state, 0)
-	kit.present(state)
-	_flip(link, state, 1)
-	kit.present(state)
-	_check(kit.moving(), "%s: a control changing starts a still glow with reduced motion" % where)
-	kit.advance(ControlLinks.GLOW_STILL * 0.5)
-	_check(glow.visible, "%s: a still glow shows with reduced motion" % where)
-	for part: Node in glow.get_children():
-		_check(is_equal_approx(float((part as MeshInstance3D).get_instance_shader_parameter("level")), 1.0), "%s: a still glow holds fully lit mid-trip (%s)" % [where, part.name])
-		if part.has_meta("ring"): _check(is_equal_approx(float((part as MeshInstance3D).get_instance_shader_parameter("swell")), 1.0), "%s: a still glow's rings do not swell" % where)
-	kit.advance(ControlLinks.GLOW_STILL * 2.0)
-	_check(not kit.moving() and not glow.visible, "%s: a still glow ends its trip" % where)
-	kit.reduced_motion = false
-	kit.forget()
 
 ## Sets the control of `link` in `state` the way `index` 1 (on, used) or 0 (off) says; a pad is used going down.
 func _flip(link: Dictionary, state: Dictionary, index: int) -> void:
@@ -483,17 +445,23 @@ func _pipes(kit: RefCounted, where: String) -> void:
 		_check(LinkChooser.pipe_fits(way, kit.wet_min()), "%s: the pipe of %s to %s runs only %.0f%% over water, a gap or under a deck" % [where, laid.control, laid.gate, float(way.wet) * 100.0])
 	for laid: Dictionary in kit.links():
 		if laid.style != "glow": continue
-		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid), kit.wet_min()), "%s: %s to %s runs over water or under a deck and is a pipe, not a glow" % [where, laid.control, laid.gate])
+		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid), kit.wet_min()), "%s: %s to %s runs over water or under a deck and is a pipe, not an unlined pair" % [where, laid.control, laid.gate])
 	if piped.is_empty(): return
 	var link: Dictionary = piped[0]
 	var bead: Node3D = link.strip
 	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
 	kit.forget()
 	kit.present(state)
+	_check(not kit.moving(), "%s: the first snapshot starts no bead" % where)
 	_flip(link, state, 1)
 	kit.present(state)
 	_check(kit.moving(), "%s: a control changing starts a bead on its pipe" % where)
-	kit.advance(0.2)
-	kit.advance(ControlLinks.GLOW_MAX * 2.0)
+	# The orb runs along the physical link: mid trip it sits on the pipe's own line.
+	kit.advance(ControlLinks.trip_seconds(float(link.length), false) * 0.5)
+	var pts: PackedVector3Array = link.pts
+	var nearest := INF
+	for index in range(1, pts.size()): nearest = minf(nearest, Geometry3D.get_closest_point_to_segment(bead.position, pts[index - 1], pts[index]).distance_to(bead.position))
+	_check(nearest < 0.01, "%s: the bead runs along the pipe of %s to %s (%.3f m off)" % [where, link.control, link.gate, nearest])
+	kit.advance(ControlLinks.BEAD_MAX * 2.0)
 	_check(not kit.moving() and not bead.visible, "%s: the bead ends its trip" % where)
 	kit.forget()

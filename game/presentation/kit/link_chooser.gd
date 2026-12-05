@@ -12,10 +12,9 @@ extends RefCounted
 ##            deck, never across open floor: it ends in a collar on its control and on
 ##            what it moves, or goes into the water or the wall, and a bead runs along
 ##            it while the control is used;
-##   "glow":  every other pair. No line is laid at all: a soft strip on the floor
-##            lights up along the control's way to what it moves, while the control
-##            is used (the route over the floors is kept for it). The reason is
-##            recorded.
+##   "glow":  every other pair (the name the bakes keep). Nothing is drawn: the pair's
+##            letter marks (kit/pair_tags.gd: a tile at what it moves, the letter in the
+##            pop-up at the control) already tie the two. The reason is recorded.
 ## A real link is chosen only when the straight run is short (LINK_MAX), long enough
 ## to be worth a rope (WINCH_MIN), over water or an empty drop (never across floor
 ## people walk), and kit/control_links.gd keeps it only when it crosses no other
@@ -44,12 +43,6 @@ const PIPE_STUB_MAX := 1.0
 const LINK_MAX := 4.0
 ## At least this share of a real link's run lies over water or an empty drop.
 const WET_SHARE := 0.5
-## A glow lays a floor strip only along a short, nearly straight way: its route is at
-## most STRIP_MAX_ROUTE metres and at most STRIP_MAX_RATIO times the straight line
-## between its ends. A longer or winding way gets no strip, only the lit rings at
-## the control and at what it moves (the target cue). The one place for these limits.
-const STRIP_MAX_ROUTE := 4.0
-const STRIP_MAX_RATIO := 1.3
 ## The piece styles that are a winch, by control slot (content/dressing/prop_styles.gd),
 ## with how high over the floor a rope leaves the drum or wheel rim (m): the lever
 ## winch's drum (kit/pieces/lever.gd DRUM_Y less its coil), the rope wheel's rim
@@ -177,7 +170,3 @@ static func winch_height(slot: String, style: String) -> float:
 static func pipe_fits(stats: Dictionary, wet_min: float = PIPE_WET_MIN) -> bool:
 	return float(stats.wet) >= wet_min and float(stats.get("run", 0.0)) <= PIPE_STUB_MAX
 
-## Whether a glow along a way of `route` metres between two ends `straight` metres
-## apart lays a strip (see STRIP_MAX_ROUTE); otherwise only its rings show.
-static func strip_fits(route: float, straight: float) -> bool:
-	return route <= STRIP_MAX_ROUTE and route <= maxf(straight, 0.001) * STRIP_MAX_RATIO
