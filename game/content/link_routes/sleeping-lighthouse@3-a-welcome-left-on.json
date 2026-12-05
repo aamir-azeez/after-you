@@ -1,5 +1,5 @@
 {
-	"digest": "73ab336f9773f8d21200828ee751e7e5afa1d0dc314b0cc3bfac711c544ea860",
+	"digest": "4d49b61455ac8507c8dd22262937aeb74e3f18d4f2a6645ba87f589c10ed03cb",
 	"links": [
 		{
 			"control": "tower-eye",
@@ -7,7 +7,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",

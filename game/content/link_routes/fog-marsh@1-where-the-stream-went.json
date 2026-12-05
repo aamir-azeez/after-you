@@ -1,5 +1,5 @@
 {
-	"digest": "133a9e54ceb09c6064c9d0125435fae1a0c9147451882885c3ba66e65a19244d",
+	"digest": "34e1105ec9a7e2f76b9b9ba726dc05fb6a81f106313015a7150f79bcfacd119d",
 	"links": [
 		{
 			"control": "west",
@@ -78,7 +78,7 @@
 			"gate": "raft-jetty",
 			"group": "controls",
 			"kind": "other",
-			"pts": "FMkpQpqZmT3hWq0/rkchQpqZmT1xPSpAMzMiQpqZmT1xPSpA",
+			"pts": "qSUqQpqZmT0p3LY/hespQpqZmT1wPco/X6cmQpqZmT1alQhA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "boat-steps>jetty",
 			"style": "glow",

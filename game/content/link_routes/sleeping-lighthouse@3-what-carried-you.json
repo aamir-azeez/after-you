@@ -1,5 +1,5 @@
 {
-	"digest": "39435f80f2b38d4a01f592f9f7d5c513687a6cca1ed7aa7aaa09bf9507128fbe",
+	"digest": "5fe1e1016f2b646f4e9dbc24b3482d0c36f67e3ad465f9ce8ccf5f1cb54b4e41",
 	"links": [
 		{
 			"control": "perch-eye",
@@ -19,7 +19,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",
