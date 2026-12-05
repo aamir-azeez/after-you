@@ -13,17 +13,18 @@ extends RefCounted
 ##   under a deck, never across open floor. It ends in a collar on its control and on what it
 ##   moves, or goes into the water or the wall, and a bead runs along it when the
 ##   control is used (style PIPE);
-## - nothing at rest for every other pair: a soft glow lights the way and rings the
-##   control and what it moves while the control is used, then fades (style GLOW, see _strip).
+## - nothing for every other pair (style GLOW, the name the bakes keep): its letter marks
+##   (kit/pair_tags.gd), a tile at what it moves and the letter in the pop-up at the control,
+##   already tie the two, so no strip or ring is drawn.
 ## A pair it cannot lay (no surface joins the control to its gate: a gap with no
 ## water under it) is left out and named by skipped(), the pair tags still tying its
 ## ends. Look: the level's "link" slot (content/dressing/prop_styles.gd; LOOKS
-## below), which colours the rope, iron, timber, brass, pipe, fittings and the glow.
+## below), which colours the rope, iron, timber, brass, pipe, fittings and the bead.
 ##
 ## Presentation only: built from the hashed stage and fed the snapshot;
 ## nothing here feeds the simulation, a recording or a checkpoint. Cost: the
 ## real links and pipes of a stage are baked once into one mesh (a surface per
-## material) and never change; only a glow or a bead changes, and only while a trip runs.
+## material) and never change; only a bead changes, and only while a trip runs.
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
@@ -39,7 +40,7 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 
 ## The look of each style of the "link" slot: the rope, the iron of rods and
 ## caps, the timber of sheave posts, the brass of eyes, the clearance
-## radius (m) a way keeps and the glow's colour.
+## radius (m) a way keeps and the bead's colour.
 const LOOKS := {
 	"workshop": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 	"harbour": {"rope": Color("d9c89a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
@@ -88,29 +89,10 @@ const MOVING_ROOTS := ["Current"]
 ## A bend's radius (m): along a surface, and the small elbow over an edge.
 const BEND := 0.2
 const ELBOW := 0.07
-## The glow's trip: the whole strip along the way lights at once, fades in,
-## holds and fades out (shares of the trip), over GLOW_BASE plus GLOW_PER_M per
-## metre of way, kept between GLOW_MIN and GLOW_MAX (s); with reduced motion a
-## still fade of GLOW_STILL. How wide the strip is, how far over the floor it
-## lies (m), and the pulse rings at the control (its footprint grown by
-## RING_SCALE) and at what it moves (at least RING_AT m across). Drawn before the
+## A pipe bead's still fade with reduced motion (s), and its draw order: before the
 ## fog sheet (kit/fog_cover.gd, priority -1), so fog covers it like everything else.
-const GLOW_BASE := 1.0
-const GLOW_PER_M := 0.1
-const GLOW_MIN := 1.4
-const GLOW_MAX := 2.6
-const GLOW_STILL := 1.2
-const GLOW_IN := 0.2
-const GLOW_OUT := 0.35
-const GLOW_WIDTH := 0.34
-const GLOW_LIFT := 0.03
-const GLOW_PRIORITY := -2
-const RING_SCALE := 2.6
-const RING_AT := 1.3
-## A control and what it moves nearer than this (m) show one ring.
-const RING_MERGE := 1.5
-## The steepest a lit slope is (rise over run): a stair, never a drop down a wall.
-const GLOW_SLOPE := 1.2
+const BEAD_STILL := 1.2
+const BEAD_PRIORITY := -2
 const SIDES := 8
 ## A pipe's fittings: a collar ring where it enters its control and where it meets what
 ## it moves, a strap every STRAP_EVERY along a run, a wall bracket every BRACKET_EVERY down a wall.
@@ -185,7 +167,7 @@ var reduced_motion := false
 func _init(world: Node3D = null) -> void:
 	_world = world
 
-## A new stage: the links and glows of the old one come down.
+## A new stage: the links and beads of the old one come down.
 func clear() -> void:
 	for node: Node in _made:
 		if not is_instance_valid(node): continue
@@ -260,6 +242,9 @@ static func shown_by(world: Node3D) -> Array:
 	var found: Array = pieces.shown_links() if pieces != null else []
 	var current: Variant = world.get("_current_piece") if world != null else null
 	if current != null: found.append_array(current.shown())
+	# A world that draws a control's answer on the crossing itself (a lamp's colour
+	# on the doorway's own lantern) names those pairs in shown_links().
+	if world != null and world.has_method(&"shown_links"): found.append_array(world.call(&"shown_links"))
 	# What moves because the water level changes needs no link: the water is the
 	# visible cause. A control that sets a body's level (its selector) has none
 	# drawn to what that level floats, sinks or covers.
@@ -367,7 +352,7 @@ func build(view: Dictionary, bake_file := "") -> void:
 	_world.terrain.add_child(_holder)
 	_made.append(_holder)
 	_bake(look)
-	for index in range(_links.size()): _links[index]["strip"] = _strip(look, _links[index]) if str(_links[index].style) == LinkChooser.GLOW else (_bead(look) if str(_links[index].style) == LinkChooser.PIPE else null)
+	for index in range(_links.size()): _links[index]["strip"] = _bead(look) if str(_links[index].style) == LinkChooser.PIPE else null
 
 ## Each laid pipe's two ends: the control it runs into (the middle of its
 ## footprint, `foot` m across) and the crossing or spot it opens (`target`),
@@ -605,7 +590,7 @@ static func _cell_box(run: Dictionary) -> AABB:
 
 ## Lays the link for control `pair` and crossing `route`, or names why not:
 ## a straight real link when the chooser finds one fit, else the way over the
-## floors, along which only a glow runs (style GLOW). `forced`: the reason a
+## floors, which a pair with no real link keeps as its record (style GLOW, nothing drawn). `forced`: the reason a
 ## real link is not wanted here (_settle), so the way is laid at once.
 func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictionary, radius: float, forced := "") -> void:
 	var control := str(pair.control)
@@ -701,7 +686,7 @@ func _winch_height(pair: Dictionary) -> float:
 
 ## Fewer lines: of the real links laid, one control only reaches a crossing, and
 ## none crosses another (the later one gives way). A link given up is laid again
-## as a glow's way.
+## as a record without a line.
 func _settle(view: Dictionary, router: LinkRoute, radius: float) -> void:
 	for _round in range(64):
 		var giving := -1
@@ -1317,185 +1302,12 @@ static func _obox(into: _Mesh, at: Vector3, a: Vector3, b: Vector3, c: Vector3, 
 				into.norms.append(out.normalized())
 			into.idx.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 
-# --- The glow -----------------------------------------------------------------
+# --- The bead ---------------------------------------------------------------
 
-## The glow of a pair with no real link: a flat, wide, soft strip lying on the
-## floor (and up a stair) along its way, with a soft ring at the control and one
-## at what it moves, all lit by one shared shader whose per-instance "level"
-## (0 to 1) fades the whole of it in and out and "swell" grows the rings. Only
-## floor lights up (never a drop, a wall or the way under a deck).
-## The shader and one material per colour and kind are shared by every glow of
-## every stage, made on first use and let go at exit (SessionRelease).
-const GLOW_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
-uniform vec4 tint : source_color = vec4(1.0, 0.85, 0.4, 0.7);
-uniform float ring = 0.0;
-instance uniform float level = 0.0;
-instance uniform float swell = 1.0;
-void fragment() {
-	float a;
-	if (ring > 0.5) {
-		float r = length(UV * 2.0 - 1.0);
-		float rad = mix(0.55, 0.9, swell);
-		float band = 1.0 - smoothstep(0.0, 0.2, abs(r - rad));
-		float fill = (1.0 - smoothstep(0.0, rad, r)) * 0.25;
-		a = max(band, fill) * (1.0 - smoothstep(0.88, 1.0, r));
-	} else {
-		float across = 1.0 - smoothstep(0.2, 1.0, abs(UV.y * 2.0 - 1.0));
-		a = across * smoothstep(0.0, 0.03, UV.x) * (1.0 - smoothstep(0.97, 1.0, UV.x));
-	}
-	ALBEDO = tint.rgb;
-	ALPHA = a * level * tint.a;
-}
-"""
-static var _glow_shader: Shader
-static var _glow_looks: Dictionary = {}
-
-static func release_glow() -> void:
-	_glow_shader = null
-	_glow_looks.clear()
-
-## The glow's shader (the GL warm-up draws it: services/gl_warmup.gd shaders()).
-static func glow_shader() -> Shader:
-	_glow_material(Color.WHITE, false)
-	return _glow_shader
-
-static func _glow_material(colour: Color, ring: bool) -> ShaderMaterial:
-	if _glow_shader == null:
-		_glow_shader = Shader.new()
-		_glow_shader.code = GLOW_SHADER
-		Primitives.SessionRelease.on_exit(Callable(load("res://presentation/kit/control_links.gd"), "release_glow"))
-	var key := "%s%s" % [colour.to_html(), "r" if ring else "s"]
-	if not _glow_looks.has(key):
-		var material := ShaderMaterial.new()
-		material.shader = _glow_shader
-		material.set_shader_parameter("tint", Color(colour.r, colour.g, colour.b, 0.7))
-		material.set_shader_parameter("ring", 1.0 if ring else 0.0)
-		material.render_priority = GLOW_PRIORITY
-		_glow_looks[key] = material
-	return _glow_looks[key]
-
-## How long a glow over `length` metres of way takes (s).
-static func trip_seconds(length: float, still: bool, bead := false) -> float:
-	if still: return GLOW_STILL
-	if bead: return clampf(length / BEAD_SPEED, BEAD_MIN, BEAD_MAX)
-	return clampf(GLOW_BASE + GLOW_PER_M * length, GLOW_MIN, GLOW_MAX)
-
-## How lit the whole glow is `t` (0 to 1) through its trip: fades in, holds, fades out.
-static func envelope(t: float) -> float:
-	return minf(smoothstep(0.0, GLOW_IN, t), 1.0 - smoothstep(1.0 - GLOW_OUT, 1.0, t))
-
-## The strip's quads along `link`'s way: {verts, uvs, idx}, empty when no part of
-## it lies on floor. A level piece must lie on a floor; a slope (a stair, rise
-## over run at most GLOW_SLOPE) is lit when either end does, so it stays lit
-## where the way climbs; a drop down a wall, or a way under a deck, never is.
-static func _strip_quads(link: Dictionary) -> Dictionary:
-	var pts: PackedVector3Array = link.pts
-	var under: PackedByteArray = link.under
-	var total := maxf(0.001, float(link.length))
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var run := 0.0
-	for index in range(1, pts.size()):
-		var a := pts[index - 1]
-		var b := pts[index]
-		var seg := a.distance_to(b)
-		var from := run / total
-		run += seg
-		if seg < 0.001 or bool(under[index]) or bool(under[index - 1]): continue
-		var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
-		var rise := absf(a.y - b.y)
-		if rise <= 0.05:
-			if not (_lies_on_floor(link, a) and _lies_on_floor(link, b)): continue
-		else:
-			if flat.length() < 0.05 or rise > flat.length() * GLOW_SLOPE: continue
-			if not (_lies_on_floor(link, a) or _lies_on_floor(link, b)): continue
-		if flat.length() < 0.001: continue
-		var side := flat.normalized().cross(Vector3.UP) * GLOW_WIDTH * 0.5
-		var lift := Vector3(0, GLOW_LIFT - LinkRoute.ROOF - float(link.radius), 0)
-		var first := verts.size()
-		verts.append_array(PackedVector3Array([a + lift - side, a + lift + side, b + lift + side, b + lift - side]))
-		uvs.append_array(PackedVector2Array([Vector2(from, 0), Vector2(from, 1), Vector2(run / total, 1), Vector2(run / total, 0)]))
-		idx.append_array(PackedInt32Array([first, first + 1, first + 2, first, first + 2, first + 3]))
-	return {"verts": verts, "uvs": uvs, "idx": idx}
-
-## Where the glow's rings lie on link `link`: {at, size (m across)}, the
-## control's first and what it moves second, at the floor height of the way's ends.
-static func ring_spots(link: Dictionary) -> Array[Dictionary]:
-	var pts: PackedVector3Array = link.pts
-	var found: Array[Dictionary] = []
-	if pts.is_empty(): return found
-	var down := Vector3(0, GLOW_LIFT - LinkRoute.ROOF - float(link.radius), 0)
-	var anchor: Vector3 = link.get("anchor", pts[0])
-	found.append({"at": Vector3(anchor.x, pts[0].y, anchor.z) + down, "size": float(link.get("foot", 0.4)) * RING_SCALE})
-	var last := pts[pts.size() - 1]
-	var target: Dictionary = link.get("target", {})
-	var end := last
-	var size := RING_AT
-	if target.has("centre"):
-		end = Vector3(target.centre.x, last.y, target.centre.y)
-		size = maxf(RING_AT, float(target.radius) * 2.2)
-	# Control and target close together (a lever at the foot of what it moves) show one ring
-	# over both; farther apart, the target's ring is kept off the control's.
-	var near := Vector2(end.x - found[0].at.x, end.z - found[0].at.z).length()
-	if near < RING_MERGE:
-		var mid: Vector3 = (found[0].at as Vector3).lerp(end + down, 0.5)
-		found[0] = {"at": mid, "size": maxf(maxf(float(found[0].size), size), near + RING_AT * 0.5)}
-		return found
-	size = clampf(minf(size, 2.0 * near - float(found[0].size)), RING_AT * 0.7, size)
-	found.append({"at": end + down, "size": size})
-	return found
-
-## Whether `link`'s glow lays a floor strip: only a short, nearly straight way
-## (LinkChooser.strip_fits). Every longer way shows just its two rings, the target
-## cue: the control and what it moves light up where they stand.
-static func shows_strip(link: Dictionary) -> bool:
-	var pts: PackedVector3Array = link.pts
-	if pts.size() < 2: return false
-	return LinkChooser.strip_fits(float(link.length), pts[0].distance_to(pts[pts.size() - 1]))
-
-## The glow of `link`: a group of the strip (when the way is short and straight and
-## some of it lies on floor) and the two rings.
-func _strip(look: Dictionary, link: Dictionary) -> Node3D:
-	var quads := _strip_quads(link) if shows_strip(link) else {"verts": PackedVector3Array(), "uvs": PackedVector2Array(), "idx": PackedInt32Array()}
-	var group := Node3D.new()
-	group.name = "Glow"
-	group.visible = false
-	if not (quads.verts as PackedVector3Array).is_empty():
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = quads.verts
-		arrays[Mesh.ARRAY_TEX_UV] = quads.uvs
-		arrays[Mesh.ARRAY_INDEX] = quads.idx
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		group.add_child(_glow_node(mesh, _glow_material(look.light, false), "Strip"))
-	for spot: Dictionary in ring_spots(link):
-		var half := float(spot.size) * 0.5
-		var at: Vector3 = spot.at
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([at + Vector3(-half, 0, -half), at + Vector3(half, 0, -half), at + Vector3(half, 0, half), at + Vector3(-half, 0, half)])
-		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
-		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
-		var disc := ArrayMesh.new()
-		disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var node := _glow_node(disc, _glow_material(look.light, true), "Ring")
-		node.set_meta("ring", true)
-		group.add_child(node)
-	_holder.add_child(group)
-	return group
-
-static func _glow_node(mesh: Mesh, material: Material, label: String) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.name = label
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.set_instance_shader_parameter("level", 0.0)
-	return node
+## How long a pipe's bead takes over `length` metres of pipe (s).
+static func trip_seconds(length: float, still: bool) -> float:
+	if still: return BEAD_STILL
+	return clampf(length / BEAD_SPEED, BEAD_MIN, BEAD_MAX)
 
 ## A pipe's bead: a small glowing ball with a soft halo, which runs along the
 ## pipe from its control to what it moves while the control is used.
@@ -1529,7 +1341,7 @@ static func _bead_material(colour: Color, alpha: float) -> StandardMaterial3D:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color(colour.r, colour.g, colour.b, alpha)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.render_priority = GLOW_PRIORITY
+	material.render_priority = BEAD_PRIORITY
 	return material
 
 ## Puts pipe `index`'s bead `t` (0 to 1) of the way along, eased, hidden while it is
@@ -1553,7 +1365,7 @@ func _place_bead(index: int, t: float) -> void:
 	bead.position = at
 	bead.visible = not hide
 
-## The glow strips, which the static fold must leave whole.
+## The pipe beads, which the static fold must leave whole.
 func moving_nodes() -> Array:
 	var found: Array = []
 	for link: Dictionary in _links:
@@ -1573,13 +1385,15 @@ static func _state_of(link: Dictionary, state: Dictionary) -> String:
 		"pad": return str(bool(state.get("hold_pads", {}).get(id, false)))
 	return str(state.get("controls", {}).get(id, ""))
 
-## Starts the glow along the way of a control that has no real link, whose control changed since the last snapshot.
-## The first snapshot only notes where every control stands.
+## Starts the bead along the pipe of a control whose state changed since the last snapshot.
+## The first snapshot only notes where every control stands. A pair with no pipe or rope
+## shows nothing: its letter marks (kit/pair_tags.gd) tie the control to what it moves.
 func present(state: Dictionary) -> void:
 	_ensure_built()
 	if _links.is_empty(): return
 	for index in range(_links.size()):
 		var link: Dictionary = _links[index]
+		if str(link.style) != LinkChooser.PIPE: continue
 		var key := "%s>%s" % [link.control, link.gate]
 		var now := _state_of(link, state)
 		var had: Variant = _last.get(key)
@@ -1590,47 +1404,29 @@ func present(state: Dictionary) -> void:
 		_start(index)
 
 func _start(index: int) -> void:
-	var time := trip_seconds(float(_links[index].length), reduced_motion, str(_links[index].style) == LinkChooser.PIPE)
+	var time := trip_seconds(float(_links[index].length), reduced_motion)
 	for trip: Dictionary in _trips:
 		if trip.link == index:
 			trip.t = 0.0
 			trip.time = time
-			_place(index, 0.0)
+			_place_bead(index, 0.0)
 			return
-	var strip: Node3D = _links[index].get("strip")
-	if strip == null: return
 	_trips.append({"link": index, "t": 0.0, "time": time})
-	_place(index, 0.0)
+	_place_bead(index, 0.0)
 
 func advance(delta: float) -> void:
 	var keep: Array[Dictionary] = []
 	for trip: Dictionary in _trips:
 		trip.t = float(trip.t) + delta / float(trip.time)
 		if float(trip.t) >= 1.0:
-			var strip: Node3D = _links[trip.link].get("strip")
-			if strip != null: strip.visible = false
+			var bead: Node3D = _links[trip.link].get("strip")
+			if bead != null: bead.visible = false
 			continue
-		_place(int(trip.link), float(trip.t))
+		_place_bead(int(trip.link), float(trip.t))
 		keep.append(trip)
 	_trips = keep
 
-## Lights link `index`'s glow `t` (0 to 1) of its trip: the whole strip and both
-## rings fade in, hold and fade out; the rings also swell, except with reduced
-## motion, where everything stays still.
-func _place(index: int, t: float) -> void:
-	if str(_links[index].style) == LinkChooser.PIPE:
-		_place_bead(index, t)
-		return
-	var strip: Node3D = _links[index].get("strip")
-	if strip == null: return
-	var level := envelope(t)
-	var swell := 1.0 if reduced_motion else 1.0 - (1.0 - t) * (1.0 - t)
-	for part: Node in strip.get_children():
-		(part as MeshInstance3D).set_instance_shader_parameter("level", level)
-		if part.has_meta("ring"): (part as MeshInstance3D).set_instance_shader_parameter("swell", swell)
-	strip.visible = true
-
-## Every glow and the memory of every control's state let go.
+## Every bead and the memory of every control's state let go.
 func forget() -> void:
 	_trips.clear()
 	_last.clear()
