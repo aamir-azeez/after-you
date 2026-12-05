@@ -121,9 +121,9 @@
 		{
 			"id": "workshop-bench",
 			"rect_cm": [
-				112,
+				64,
 				-16,
-				208,
+				160,
 				80
 			],
 			"surface_id": "workshop"
@@ -150,7 +150,7 @@
 				{
 					"id": "entry-weight",
 					"position_cm": [
-						-288,
+						-246,
 						112
 					],
 					"prop_id": "house-ball",
@@ -160,12 +160,12 @@
 				{
 					"id": "stair-weight",
 					"position_cm": [
-						-352,
-						-112
+						270,
+						-165
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
-					"surface_id": "foyer"
+					"surface_id": "workshop"
 				}
 			],
 			"first_player_slot": "p0",
@@ -227,8 +227,8 @@
 				{
 					"id": "workshop-lever",
 					"position_cm": [
-						160,
-						144
+						16,
+						56
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -240,10 +240,14 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						560,
-						-208
+						522,
+						-168
 					],
 					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
 					"surface_id": "loft"
 				}
 			],
@@ -251,8 +255,8 @@
 				{
 					"id": "workshop-step",
 					"position_cm": [
-						64,
-						208
+						268,
+						-50
 					],
 					"radius_cm": 32,
 					"surface_id": "workshop"
@@ -304,8 +308,8 @@
 				{
 					"id": "sunroom-weight",
 					"position_cm": [
-						720,
-						0
+						792,
+						-70
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
@@ -368,8 +372,8 @@
 				{
 					"id": "hall-step",
 					"position_cm": [
-						768,
-						-192
+						570,
+						50
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-hall"

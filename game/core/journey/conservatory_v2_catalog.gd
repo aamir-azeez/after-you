@@ -34,8 +34,8 @@ const FORKS := ["court-fork", "high-return"]
 const START := [-416, -224]
 const BOLT := {"id": "hatch-bolt", "position_cm": [-584, -48], "radius_cm": 28, "surface_id": "court", "height_cm": 0}
 const HATCH := {"id": "balcony-hatch", "rect_cm": [-504, -24, -464, 24], "surface_id": BALCONY, "destination_surface": "court", "height_cm": 0, "requires_lever": "hatch-bolt"}
-const SHUTTER := {"id": "return-shutter", "position_cm": [400, 224], "radius_cm": 28, "surface_id": "lower-room", "height_cm": 0}
-const COURT_SHUTTER := {"id": "court-shutter", "position_cm": [-304, 272], "radius_cm": 28, "surface_id": "court", "height_cm": 0}
+const SHUTTER := {"id": "return-shutter", "position_cm": [376, 56], "radius_cm": 28, "surface_id": "lower-room", "height_cm": 0}
+const COURT_SHUTTER := {"id": "court-shutter", "position_cm": [-215, 56], "radius_cm": 28, "surface_id": "court", "height_cm": 0}
 ## No crossing is kept owned: a stage ends with both pips at its goal, so no
 ## pip finishes alone whatever it can reach (tests/test_level_checker.gd).
 const OWNED := []
@@ -147,7 +147,7 @@ static func _base_first() -> Dictionary:
 	var controls: Array=[_base_mirror("court-fork",[-416,128],"court","p0",0,"backslash"),_base_mirror("high-return",[-416,-352],"court","p0",0,"backslash"),
 		_base_mirror("preserved-turn",[-224,-352],"court","p0",0,"backslash"),_base_mirror("gallery-fork",[384,-352],"gallery","p1",160,"backslash"),_base_mirror("garden-return",[384,-192],"gallery","p1",160,"backslash")]
 	var field:=_base_field(controls,[_base_emitter("court-lamp",[-592,128],"east"),_base_emitter("gallery-lamp",[192,-352],"east")],
-		[_base_receiver("high-light",[-224,-128]),_base_receiver("low-warm",[-416,288]),_base_receiver("garden-light",[192,-192]),_base_receiver("east-warm",[576,-192])])
+		[_base_receiver("high-light",[-224,-196]),_base_receiver("low-warm",[-416,288]),_base_receiver("garden-light",[192,-192]),_base_receiver("east-warm",[576,-192])])
 	return {"id":"a-light-above","version":1,"title":"A Light Above","first_player_slot":"p0","kind":"signal_route","controls":controls,"optical_field":field,"levers":[],"pressure_pads":[],"ball_pads":[],
 		"gates":[{"route_id":"high-stair","when":{"signal_id":"high-light"}},{"route_id":"recovery-stair"},{"route_id":"garden-door","when":{"signal_id":"garden-light"}}],
 		"entry_latch_routes":["high-stair","garden-door"],"source_policy":{"kind":"signal_route","when":{"signal_id":"high-light"}},
