@@ -1,5 +1,5 @@
 {
-	"digest": "1ceedd3b34fd7c924639f980a6e4ba979bbdab7dbec54f8adaa28ad538b4443c",
+	"digest": "5e3d06a58b36478cd954bc23cc45130f1f3b5b6c5dce7f817f29514a199937b5",
 	"links": [
 		{
 			"control": "first-path",
@@ -31,7 +31,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "CQjcQJqZmT0Cufi+wPXYQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",

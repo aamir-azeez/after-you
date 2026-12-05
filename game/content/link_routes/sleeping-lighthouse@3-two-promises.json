@@ -1,5 +1,5 @@
 {
-	"digest": "9f6fd69261b27c8f3a28c54fe0b610301f3633baeb267c6119f722605ac7bad6",
+	"digest": "2fd83538b72cc61f26793f02494120dd63644c7d8e5ef98653ef14cb8bf5823e",
 	"links": [
 		{
 			"control": "north-promise",
@@ -19,7 +19,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>south",
 			"style": "glow",
 			"under": "000",
@@ -31,7 +31,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "court>south",
 			"style": "glow",
 			"under": "000",
