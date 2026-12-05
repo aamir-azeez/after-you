@@ -188,7 +188,7 @@ func _tide() -> Dictionary:
 		{"block": "selector", "id": "tide", "at": [192, -352], "surface": "m-quay", "height": 96, "owner": "p0", "values": ["low", "half", "high"], "initial": "low"},
 		{"block": "selector", "id": "winch", "at": [624, -448], "surface": "e-quay", "height": 96, "owner": "p0", "values": ["stowed", "slip"], "initial": "stowed"},
 		{"block": "selector", "id": "lock", "at": [880, 48], "surface": "lock-chamber", "height": 48, "owner": "p1", "values": ["west", "east"], "initial": "west"},
-		{"block": "lever", "id": "sluice", "at": [600, -100], "surface": "e-terrace-west", "height": 48, "owner": "p0"},
+		{"block": "lever", "id": "sluice", "at": [600, 108], "surface": "e-terrace-west", "height": 48, "owner": "p0"},
 		{"block": "lever", "id": "gangway", "at": [1104, -352], "surface": "e-quay", "height": 96, "owner": "p1"},
 		{"block": "pad", "id": "slipway-pad", "at": [1084, 448], "surface": "e-beach", "height": 0, "owner": "p0", "radius": 20},
 		{"block": "pad", "id": "quay-step-pad", "at": [64, -512], "surface": "quay-step", "height": 96, "owner": "p0", "radius": 20},
