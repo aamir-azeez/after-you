@@ -108,7 +108,7 @@ const SPREAD_ISLANDS := {
 	"lock-chamber": [992, -96, 1088, 96], "e-terrace-east": [1248, -128, 1408, 128],
 }
 const SPREAD_CROSSINGS := {
-	"sand-1": [-128, 288, 64, 416], "stones-1": [-128, -64, 64, 64], "jetty-1": [-128, -416, 64, -288],
+	"sand-1": [-128, 320, 64, 448], "stones-1": [-128, -64, 64, 64], "jetty-1": [-128, -416, 64, -288],
 	"stones-2": [448, -64, 640, 64], "jetty-2": [448, -416, 640, -288],
 	"lock-west": [832, -64, 992, 64], "lock-east": [1088, -64, 1248, 64],
 	"slipway": [1408, 288, 1600, 416], "stones-3": [1408, -64, 1600, 64], "jetty-3": [1408, -416, 1600, -288],
@@ -222,13 +222,13 @@ static func _root_definition() -> Dictionary:
 		"starts":{"p0":{"position_cm":[-320,288],"height_cm":0,"surface_id":"w-beach"},"p1":{"position_cm":[-320,416],"height_cm":0,"surface_id":"w-beach"}},"props":[],
 		"islands":[_root_island("mole-beach",[-960,224,-704,480],0),_root_island("mole-terrace",[-960,-128,-704,128],48),_root_island("mole-quay",[-960,-480,-704,-224],96),
 			_root_island("sea-chamber",[-640,-96,-576,96],48),
-			_root_island("w-beach",[-512,224,-128,480],0),_root_island("w-terrace",[-512,-128,-128,128],48),_root_island("w-quay",[-512,-480,-128,-224],96),
+			_root_island("w-beach",[-512,256,-128,480],0),_root_island("w-terrace",[-512,-128,-128,128],48),_root_island("w-quay",[-512,-480,-128,-224],96),
 			_root_island("m-beach",[0,224,192,480],0),_root_island("m-terrace",[0,-128,384,128],48),_root_island("m-quay",[0,-480,384,-224],96),
 			_root_island("aq-feeder",[288,128,352,320],48),_root_island("aq-span",[288,256,672,320],48),
 			_root_island("e-beach",[576,224,1152,480],0),_root_island("e-terrace-west",[576,-128,768,128],48),_root_island("lock-chamber",[832,-96,928,96],48),
 			_root_island("e-terrace-east",[992,-128,1152,128],48),_root_island("e-quay",[576,-480,1152,-224],96),
 			_root_island("r-beach",[1344,224,1728,480],0),_root_island("r-terrace",[1344,-128,1728,128],48),_root_island("r-quay",[1344,-480,1728,-224],96)],
-		"stairs":[_root_stair("w-steps-low",[-224,128,-128,224],"w-terrace","w-beach",48,0),
+		"stairs":[_root_stair("w-steps-low",[-224,128,-128,256],"w-terrace","w-beach",48,0),
 			_root_stair("w-steps-high",[-224,-224,-128,-128],"w-quay","w-terrace",96,48),
 			_root_stair("mill-steps",[48,128,144,224],"m-terrace","m-beach",48,0),
 			_root_stair("mill-ladder",[48,-224,144,-128],"m-quay","m-terrace",96,48,"p0"),
@@ -238,7 +238,7 @@ static func _root_definition() -> Dictionary:
 			_root_stair("rock-steps-high",[1392,-224,1488,-128],"r-quay","r-terrace",96,48),
 			_root_stair("mole-steps",[-912,-224,-816,-128],"mole-quay","mole-terrace",96,48),
 			_root_stair("mole-slip",[-912,128,-816,224],"mole-terrace","mole-beach",48,0)],
-		"bridges":[_root_bridge("sand-1",[-128,288,0,416],"w-beach","m-beach",0),
+		"bridges":[_root_bridge("sand-1",[-128,320,0,448],"w-beach","m-beach",0),
 			_root_bridge("stones-1",[-128,-64,0,64],"w-terrace","m-terrace",48),
 			_root_bridge("jetty-1",[-128,-416,0,-288],"w-quay","m-quay",96),
 			_root_bridge("stones-2",[384,-64,576,64],"m-terrace","e-terrace-west",48),
@@ -260,10 +260,10 @@ static func _root_definition() -> Dictionary:
 			_root_bridge("boom-post",[-512,-192,-456,-128],"w-terrace","boom-post",48,"p1"),
 			_root_bridge("bar-catwalk",[-440,-192,-384,-128],"w-terrace","bar-catwalk",48,"p1"),
 			_root_bridge("gate-catwalk",[-512,128,-456,192],"w-terrace","gate-catwalk",48,"p1"),
-			_root_bridge("line-step",[-440,168,-384,224],"w-beach","line-step",0,"p0"),
-			_root_bridge("gate-post",[-368,128,-312,192],"w-terrace","gate-post",48,"p1"),
-			_root_bridge("beach-catwalk",[-512,480,-456,544],"w-beach","beach-catwalk",0,"p1"),
-			_root_bridge("punt-post",[-440,480,-384,544],"w-beach","punt-post",0,"p1")],
+			_root_bridge("line-step",[-368,200,-312,256],"w-beach","line-step",0,"p0"),
+			_root_bridge("gate-post",[-344,-192,-288,-128],"w-terrace","gate-post",48,"p1"),
+			_root_bridge("beach-catwalk",[-476,480,-420,544],"w-beach","beach-catwalk",0,"p1"),
+			_root_bridge("punt-post",[-356,480,-300,544],"w-beach","punt-post",0,"p1")],
 		"drops":[{"id":"spout","rect_cm":[600,268,648,308],"surface_id":"aq-span","destination_surface":"e-beach","height_cm":0,"requires_lever":"sluice"}],
 		"stages":[_root_set_the_tide(),_root_slack_water()]}
 
@@ -306,16 +306,16 @@ static func _root_set_the_tide() -> Dictionary:
 static func _root_slack_water() -> Dictionary:
 	var boom: Dictionary={"id":"boom","pad_id":"boom-post-pad","receiver_route_cm":[[-484,-512],[192,-352],[-512,-352],[-768,-260],[-864,-128],[-836,0]],"receiver_action_ticks":26}
 	var sea_lock: Dictionary={"id":"sea-lock","pad_id":"gate-post-pad","receiver_route_cm":[[320,-512],[192,-352],[-512,0],[192,-352],[-608,-48],[-836,0]],"receiver_action_ticks":14}
-	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[-412,196],[192,-352],[-512,352],[-704,352],[-864,128],[-836,0]],"receiver_action_ticks":10}
+	var punt: Dictionary={"id":"punt","pad_id":"punt-post-pad","receiver_route_cm":[[-340,228],[192,-352],[-512,352],[-704,352],[-864,128],[-836,0]],"receiver_action_ticks":10}
 	return {"id":"slack-water","version":1,"title":"Slack Water","first_player_slot":"p1","kind":"choice_pad","ball_pads":[],
 		"controls":[_root_tide(),_root_lock(),_root_selector("chamber",[-608,-48],"sea-chamber",48,"p0",["low","half","high"],"half"),
 			_root_selector("basin",[-312,-64],"w-terrace",48,"p1",["shut","low","half","high"],"shut")],
-		"levers":[_root_point("boom-chain",[-484,-512],"quay-catwalk",96,"p1",28),_root_point("punt-chain",[-484,512],"beach-catwalk",0,"p1",28),
+		"levers":[_root_point("boom-chain",[-484,-512],"quay-catwalk",96,"p1",28),_root_point("punt-chain",[-448,512],"beach-catwalk",0,"p1",28),
 			_root_point("gate-bar",[-484,160],"gate-catwalk",48,"p1",28),_root_point("sea-bar",[-412,-160],"bar-catwalk",48,"p1",28),
-			_root_point("punt-line",[-412,196],"line-step",0,"p0",28),_root_point("boom-pin",[-768,-260],"mole-quay",96,"p0",28),
+			_root_point("punt-line",[-340,228],"line-step",0,"p0",28),_root_point("boom-pin",[-768,-260],"mole-quay",96,"p0",28),
 			_root_point("sea-key",[-768,80],"mole-terrace",48,"p0",28)],
-		"pressure_pads":[_root_point("boom-post-pad",[-484,-160],"boom-post",48,"p1",16),_root_point("gate-post-pad",[-340,160],"gate-post",48,"p1",16),
-			_root_point("punt-post-pad",[-412,512],"punt-post",0,"p1",16)],
+		"pressure_pads":[_root_point("boom-post-pad",[-484,-160],"boom-post",48,"p1",16),_root_point("gate-post-pad",[-316,-160],"gate-post",48,"p1",16),
+			_root_point("punt-post-pad",[-328,512],"punt-post",0,"p1",16)],
 		"gates":[{"route_id":"w-steps-low"},{"route_id":"w-steps-high"},{"route_id":"mill-steps"},{"route_id":"mill-ladder"},
 			{"route_id":"east-steps"},{"route_id":"boathouse-steps"},{"route_id":"rock-steps-low"},{"route_id":"rock-steps-high"},
 			{"route_id":"mole-slip"},{"route_id":"towpath"},

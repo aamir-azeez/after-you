@@ -58,7 +58,7 @@ static func is_floor(floors: Array, low: Vector3, high: Vector3) -> bool:
 ## Whether `node` is the overlay a floor draws over its whole top (kit/contact_shadows.gd
 ## ground(): "Shade" under "Ground"), which reaches past the floor's walkable edge: floor, no model.
 static func is_ground(node: Variant) -> bool:
-	return node is Node and is_instance_valid(node) and (node as Node).name == &"Shade" and (node as Node).get_parent() != null and (node as Node).get_parent().name == &"Ground"
+	return is_instance_valid(node) and node is Node and (node as Node).name == &"Shade" and (node as Node).get_parent() != null and (node as Node).get_parent().name == &"Ground"
 
 ## Where the ray from `o` along unit `d` meets triangle a b c (distance), or -1.
 static func ray(o: Vector3, d: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:

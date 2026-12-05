@@ -324,8 +324,7 @@ func _gate_for(route_id: String) -> Dictionary:
 
 ## Each crossing in its own build, by the dressing's "decks": a rippled sand
 ## hump, round stepping stones, piled timber, a rope-railed gangway, flagged
-## towpath stones or a punt, over the whole crossing. The long edges glow while
-## the crossing is open, in gold where the tide opens it.
+## towpath stones or a punt, over the whole crossing.
 func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: float, across_x: bool, low: float, high: float) -> void:
 	var id := str(route.id)
 	# A ramp lays its own planks on its hinge (_build_ramps).
@@ -392,13 +391,6 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 						cylinder(0.025, 0.50, TIMBER.darkened(0.2), at + Vector3(0, 0.25, 0), deck)
 						posts.append(at + Vector3(0, 0.46, 0))
 					_bar_between(posts[0], posts[2], 0.022, ROPE, deck)
-	var tide := not _tide_marks(_gate_for(id).get("when", {})).is_empty()
-	# Stepping stones stand in the channel with no edge to light: a strip across the water
-	# would hang in the air over the sunk stones.
-	for side in ([] if kind == "stones" else [-1, 1]):
-		var trim := box(Vector3(width, 0.025, 0.035) if across_x else Vector3(0.035, 0.025, depth), GOLD if tide else LIGHT_COLOR, Vector3(0, 0.015, side * (depth / 2.0 - 0.025)) if across_x else Vector3(side * (width / 2.0 - 0.025), 0.015, 0), deck)
-		trim.name = "OpenEdge"
-		_glow(trim, GOLD if tide else LIGHT_COLOR, 0.9 if tide else 0.65)
 	var shift := Vector3((low + high) * 0.5, 0, 0) if across_x else Vector3(0, 0, (low + high) * 0.5)
 	for index in range(before, deck.get_child_count()): (deck.get_child(index) as Node3D).position += shift
 
@@ -612,34 +604,13 @@ func _pair_gate_anchors(route: Dictionary) -> Array:
 	return [_route_anchor(route) - Vector3(0, 0.025, 0), ends[1]]
 
 ## Pair tags keep clear of the mouth marks built at the routes,
-## the route barriers and the crossings' glowing deck edges.
+## and the route barriers.
 func _pair_keep_clear() -> Array:
 	var found: Array = super._pair_keep_clear()
 	var marks: Array = _slack_marks.duplicate()
 	for entry: Dictionary in _post_marks.values(): marks.append_array(entry.bands)
 	for planks: Array in _dry_marks.values(): marks.append_array(planks)
 	for mark: Node3D in marks: found.append({"centre": Vector2(mark.position.x, mark.position.z), "radius": 0.16, "y": mark.position.y, "what": str(mark.name)})
-	found.append_array(_deck_edge_strips())
-	return found
-
-## The two glowing edges each crossing's deck lays (_lay_deck "OpenEdge"), as
-## things to keep clear of: where they meet a floor, a tile beside them would
-## lie under them.
-func _deck_edge_strips() -> Array:
-	var found: Array = []
-	for route: Dictionary in current_level.get("bridges", []):
-		if not _decks.has(str(route.id)) or str(_decks_data().get(str(route.id), "timber")) == "stones": continue
-		# As _lay_deck lays them: the drawn width, over the open span.
-		var r := drawn_rect(route)
-		var across_x := WalkReach.run_axis(route, WalkReach.walkable(current_level)) == 0
-		var span := open_span(route)
-		var width := (float(span[1]) - float(span[0])) / 100.0 if across_x else float(r[2] - r[0]) / 100.0
-		var depth := float(r[3] - r[1]) / 100.0 if across_x else (float(span[1]) - float(span[0])) / 100.0
-		var centre := Vector2((float(span[0]) + float(span[1])) * 0.005, float(r[1] + r[3]) * 0.005) if across_x else Vector2(float(r[0] + r[2]) * 0.005, (float(span[0]) + float(span[1])) * 0.005)
-		var half := Vector2(width * 0.5, 0.0175) if across_x else Vector2(0.0175, depth * 0.5)
-		for side in [-1, 1]:
-			var at := centre + (Vector2(0, side * (depth / 2.0 - 0.025)) if across_x else Vector2(side * (width / 2.0 - 0.025), 0))
-			found.append({"rect": Rect2(at - half, half * 2.0), "y": float(route.get("height_cm", 0)) / 100.0, "what": "the edge of " + str(route.id)})
 	return found
 
 func _carries_pad(view: Dictionary, surface_id: String) -> bool:

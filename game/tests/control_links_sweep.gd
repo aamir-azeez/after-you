@@ -72,7 +72,6 @@ const PLACEMENT_FILE := "needs-placement.json"
 ## pair is never skipped quietly, so a new gap fails the suite until it is
 ## fixed or listed here, and one that gets fixed must come off this list.
 const KNOWN_GAPS := {
-	"turn-of-the-tide@3 slack-water|gate-bar|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|mole-steps": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
@@ -81,7 +80,6 @@ const KNOWN_GAPS := {
 	"turn-of-the-tide@3 slack-water|basin|quay-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|boom-post-pad|boom-jetty": "the plate stands on its post out in the water and no surface joins the post to the jetty's end; it waits for the anchor post at the jetty's end",
 	"turn-of-the-tide@3 slack-water|gate-bar|sea-gate-in": "the bar stands on its catwalk post, which the router does not count as a floor; it waits for the anchor post at the gate's end",
-	"turn-of-the-tide@3 slack-water|punt-line|punt-ferry": "the line step stands on the beach and the punt's pit cuts it off from the ferry's end; it waits for the anchor post at the ferry's end",
 	"turn-of-the-tide@3 slack-water|punt-post-pad|punt-ferry": "the plate stands on its post, which the router does not count as a floor; it waits for the anchor post at the ferry's end",
 	"the-wishing-well@2 go-on-ahead|ladder-step|well-ladder": "the ladder stands down in the well's pit, and no surface joins the cliff to it",
 	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",

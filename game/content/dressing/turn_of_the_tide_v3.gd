@@ -62,11 +62,11 @@ const DATA := {
 		{"kind": "bank", "rect": [-1152, -690, -896, -490], "surface": "mole-quay", "height": 12},
 		{"kind": "tower", "at": [-1052, -605], "surface": "mole-quay", "y": 12, "size": 0.7},
 		{"kind": "bush", "at": [-942, -540], "surface": "mole-quay", "y": 12, "size": 0.7},
-		# Behind the west quay, west of the quay catwalk: a tree, a lamp and a bench.
-		{"kind": "bank", "rect": [-512, -650, -224, -490], "surface": "w-quay", "height": 12},
-		{"kind": "tree", "at": [-450, -575], "surface": "w-quay", "y": 12, "size": 0.85},
-		{"kind": "lamp_post", "at": [-370, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
-		{"kind": "bench", "at": [-290, -540], "surface": "w-quay", "y": 12},
+		# Behind the west quay, east of the quay catwalk: a tree, a lamp and a bench.
+		{"kind": "bank", "rect": [-424, -650, -224, -490], "surface": "w-quay", "height": 12},
+		{"kind": "tree", "at": [-384, -585], "surface": "w-quay", "y": 12, "size": 0.8},
+		{"kind": "lamp_post", "at": [-322, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
+		{"kind": "bench", "at": [-264, -545], "surface": "w-quay", "y": 12},
 		# Behind the mill quay's steps, kept clear of them.
 		{"kind": "bank", "rect": [64, -690, 448, -560], "surface": "m-quay", "height": 12},
 		{"kind": "tree", "at": [124, -620], "surface": "m-quay", "y": 12, "size": 0.7},
@@ -86,8 +86,8 @@ const DATA := {
 		# The beach fronts: low banks of flowers that never hide a spirit.
 		{"kind": "bank", "rect": [-1152, 484, -896, 514], "surface": "mole-beach", "height": 6},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-1117, 499], "to": [-932, 499], "count": 3, "surface": "mole-beach", "y": 6, "vary": true},
-		{"kind": "bank", "rect": [-512, 484, -224, 514], "surface": "w-beach", "height": 6},
-		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-480, 499], "to": [-260, 499], "count": 3, "surface": "w-beach", "y": 6, "vary": true},
+		{"kind": "bank", "rect": [-270, 484, -150, 514], "surface": "w-beach", "height": 6},
+		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-240, 499], "to": [-180, 499], "count": 2, "surface": "w-beach", "y": 6, "vary": true},
 		{"kind": "bank", "rect": [64, 484, 256, 514], "surface": "m-beach", "height": 6},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [104, 499], "to": [214, 499], "count": 2, "surface": "m-beach", "y": 6, "vary": true},
 		{"kind": "bank", "rect": [640, 484, 1408, 514], "surface": "e-beach", "height": 6},

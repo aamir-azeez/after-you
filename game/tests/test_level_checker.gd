@@ -86,8 +86,9 @@ const KNOWN := {}
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}
-## Ownership spots the other pip reaches, known or not: proof the rule can fail.
-var _owned_seen := 0
+## Floors both pips reach on a stage: a one-pip spot on any of them would fail
+## the ownership rule, proof the rule can fail.
+var _shared_seen := 0
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -116,7 +117,7 @@ func _run() -> void:
 	_check(covered == Registry.keys().size(), "The checker walks every chapter (%d)" % covered)
 	for id: String in KNOWN:
 		_check(_found.has(id), "Known failure still fails, or comes off the list: %s (%s)" % [id, KNOWN[id]])
-	_check(_owned_seen > 0, "The ownership rule meets the chapters' one-pip spots, so it can fail (%d)" % _owned_seen)
+	_check(_shared_seen > 0, "The ownership rule meets floors both pips reach, so it can fail (%d)" % _shared_seen)
 	_needs_both_rule()
 	_ball_rule()
 	_pieces_rule()
@@ -153,6 +154,7 @@ func _ownership(key: String) -> void:
 		var stage: Dictionary = item.view
 		var where := "%s %s" % [key, stage.stage_id]
 		var found: Dictionary = _graph(stage).reach(stage, item.checkpoint, journey)
+		_shared_seen += (found.floors.p0 as Dictionary).keys().filter(func(surface: String) -> bool: return found.floors.p1.has(surface)).size()
 		var ends := _route_ends(stage)
 		for kind: String in ["bridges", "stairs"]:
 			for route: Dictionary in stage.get(kind, []):
@@ -232,7 +234,6 @@ static func _control_floor(stage: Dictionary, entity: Dictionary) -> String:
 	return ""
 
 func _owned(ok: bool, id: String, message: String) -> void:
-	if not ok: _owned_seen += 1
 	_expect(ok, id, message)
 
 # --- Reach ----------------------------------------------------------------------

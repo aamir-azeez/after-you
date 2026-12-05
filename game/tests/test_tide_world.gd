@@ -297,8 +297,9 @@ func _second_stage(level: Dictionary) -> void:
 	_check(world._lever_pieces["boom-chain"].shown() == 1.0 and world._lever_pieces["gate-bar"].shown() == 1.0 and world._lever_pieces["punt-chain"].shown() == 0.0 and world._lever_pieces["sea-bar"].shown() == 0.0, "Each look shows its own lever's state")
 	world.present(state, true)
 	_check(world._lever_pieces["boom-chain"].shown() == 0.0, "Let go in the snapshot, a look is let go")
-	for id: String in ["boom-post-pad", "gate-post-pad", "punt-post-pad"]:
-		_check(absf(world._physical_pads[id].global_position.y - 0.48 - PadKit.BOARD_RIM) < 0.01, "A post pad sits on its raised post: " + id)
+	var posts := {"boom-post-pad": 0.48, "gate-post-pad": 0.48, "punt-post-pad": 0.0}
+	for id: String in posts:
+		_check(absf(world._physical_pads[id].global_position.y - float(posts[id]) - PadKit.BOARD_RIM) < 0.01, "A post pad sits on its post's deck: " + id)
 	for problem: String in SpotChecks.shapes(world, level.stages[1]) + SpotChecks.beacon_rings(world, level.stages[1]) + SpotChecks.held(world, level.stages[1], state): _check(false, problem)
 	var wheel_ids: Array = world._wheels.keys()
 	wheel_ids.sort()
@@ -323,14 +324,14 @@ func _second_stage(level: Dictionary) -> void:
 	_check(checkpoint.mechanisms.latched_bridges.filter(func(id: String) -> bool: return not id in STAIRS).is_empty() and world._remembered.get_child_count() == 0 and world._memory_markers.values().all(func(marker: Node3D) -> bool: return not marker.visible), "The first stage keeps no crossing for the second")
 	world.present(state, true)
 	_walls(world, level, 1)
-	# Stepping stones, and the stubs open only over dry water or standing above
-	# every water, stand in the open water, never walled.
-	for id: String in ["stones-1", "stones-2", "stones-3", "beach-catwalk", "quay-catwalk"]:
+	# Stepping stones, and the stubs open only over dry water, on the dry
+	# foreshore or above every water, are never walled.
+	for id: String in ["stones-1", "stones-2", "stones-3", "beach-catwalk", "punt-post", "line-step", "quay-catwalk"]:
 		_check(id not in world.waters.walled, "Stage two leaves %s in the open water, unwalled" % id)
 	# The posts and the gate and bar catwalks have gates that tie them to no
 	# tide value: open at high tide over terrace-high decks, so walled dry like
 	# any crossing.
-	for id: String in ["boom-post", "gate-post", "punt-post", "gate-catwalk", "bar-catwalk"]:
+	for id: String in ["boom-post", "gate-post", "gate-catwalk", "bar-catwalk"]:
 		_check(id in world.waters.walled, "Stage two walls %s, open whatever the tide" % id)
 	world.present(state, true)
 	_check(world._decks["punt-ferry"].visible and not world._crossing_shown("punt-ferry"), "The shut punt over its dry pit hangs slack, never missing")
@@ -405,7 +406,7 @@ func _second_stage(level: Dictionary) -> void:
 	var lantern: MeshInstance3D = world.terrain.find_child("HarbourLantern", true, false)
 	_check(lantern != null and absf(lantern.get_parent().position.y - 0.48) < 0.01, "The goal is the harbour lantern on the mole terrace")
 	# Framing the stubs, and the lantern from the mole.
-	for at: Array in [[-484, -160, 48], [-268, 160, 48], [-832, 0, 48], [-172, 512, 0], [-172, -512, 96]]:
+	for at: Array in [[-484, -160, 48], [-316, -160, 48], [-832, 0, 48], [-172, 512, 0], [-172, -512, 96]]:
 		sim._players.p1 = {"x": at[0], "z": at[1], "height": at[2], "surface_id": "w-terrace"}
 		world.present(sim.snapshot(), true)
 		_check(_on_screen(world, Vector3(float(at[0]) / 100.0, float(at[2]) / 100.0, float(at[1]) / 100.0)), "The camera frames the second spirit at %s" % str(at))
@@ -458,15 +459,15 @@ func _open_crossings_dry() -> void:
 			var stage: Dictionary = level.stages[index]
 			var under := _open_under_water(level, index, checkpoint.mechanisms.controls)
 			if str(stage.id) == "slack-water":
-				for id: String in ["boom-post", "gate-post", "punt-post", "gate-catwalk", "bar-catwalk"]:
+				for id: String in ["boom-post", "gate-post", "gate-catwalk", "bar-catwalk"]:
 					_check(id in under, "%s: the rules can hold %s open under the high tide" % [key, id])
 			var world := _world(level, index, checkpoint)
 			if str(stage.id) == "set-the-tide": _check(world.waters.fade._spots.is_empty(), "%s: no walls fade in the first stage, which walls no post or catwalk" % key)
 			if str(stage.id) == "slack-water":
-				# The live row: the punt post, east end, fades its own south and east walls.
-				world.waters.fade.occupy(PackedVector2Array([Vector2(-268, 160)]), true)
+				# The live row: the gate post, its mouth on the camera's side, fades only its own east wall.
+				world.waters.fade.occupy(PackedVector2Array([Vector2(-316, -160)]), true)
 				var faded := _faded_walls(world)
-				_check(faded.size() == 2 and faded.all(func(wall: Node3D) -> bool: return str(wall.name).begins_with("CrossingWall_punt-post") and (wall.position.z > 1.92 or wall.position.x > -2.40)), "%s: a spirit on the punt post fades exactly its south and east walls: %s" % [key, faded])
+				_check(faded.size() == 1 and faded.all(func(wall: Node3D) -> bool: return str(wall.name).begins_with("CrossingWall_gate-post") and wall.position.x > -3.14), "%s: a spirit on the gate post fades exactly its east wall: %s" % [key, faded])
 			var rects: Array[Rect2] = []
 			for body: Node3D in world.waters.bodies.values(): rects.append_array(_water_rects(body))
 			for id: String in under:

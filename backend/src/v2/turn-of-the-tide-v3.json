@@ -6,9 +6,9 @@
 			"id": "sand-1",
 			"rect_cm": [
 				-128,
-				288,
+				320,
 				64,
-				416
+				448
 			],
 			"to_surface": "m-beach"
 		},
@@ -269,10 +269,10 @@
 			"height_cm": 0,
 			"id": "line-step",
 			"rect_cm": [
-				-440,
-				168,
-				-384,
-				224
+				-368,
+				200,
+				-312,
+				256
 			],
 			"to_surface": "line-step"
 		},
@@ -281,10 +281,10 @@
 			"height_cm": 48,
 			"id": "gate-post",
 			"rect_cm": [
-				-368,
-				128,
-				-312,
-				192
+				-344,
+				-192,
+				-288,
+				-128
 			],
 			"to_surface": "gate-post"
 		},
@@ -293,9 +293,9 @@
 			"height_cm": 0,
 			"id": "beach-catwalk",
 			"rect_cm": [
-				-512,
+				-476,
 				480,
-				-456,
+				-420,
 				544
 			],
 			"to_surface": "beach-catwalk"
@@ -305,9 +305,9 @@
 			"height_cm": 0,
 			"id": "punt-post",
 			"rect_cm": [
-				-440,
+				-356,
 				480,
-				-384,
+				-300,
 				544
 			],
 			"to_surface": "punt-post"
@@ -376,7 +376,7 @@
 			"id": "w-beach",
 			"rect_cm": [
 				-512,
-				224,
+				256,
 				-128,
 				480
 			]
@@ -1420,7 +1420,7 @@
 					"height_cm": 0,
 					"id": "punt-chain",
 					"position_cm": [
-						-484,
+						-448,
 						512
 					],
 					"radius_cm": 28,
@@ -1450,8 +1450,8 @@
 					"height_cm": 0,
 					"id": "punt-line",
 					"position_cm": [
-						-412,
-						196
+						-340,
+						228
 					],
 					"radius_cm": 28,
 					"surface_id": "line-step"
@@ -1500,8 +1500,8 @@
 					"height_cm": 48,
 					"id": "gate-post-pad",
 					"position_cm": [
-						-340,
-						160
+						-316,
+						-160
 					],
 					"radius_cm": 16,
 					"surface_id": "gate-post"
@@ -1510,7 +1510,7 @@
 					"height_cm": 0,
 					"id": "punt-post-pad",
 					"position_cm": [
-						-412,
+						-328,
 						512
 					],
 					"radius_cm": 16,
@@ -1614,8 +1614,8 @@
 						"receiver_action_ticks": 10,
 						"receiver_route_cm": [
 							[
-								-412,
-								196
+								-340,
+								228
 							],
 							[
 								256,
@@ -1656,7 +1656,7 @@
 				-224,
 				128,
 				-128,
-				224
+				256
 			],
 			"to_height_cm": 0,
 			"to_surface": "w-beach"

@@ -25,7 +25,7 @@ const Simulation = preload("res://core/journey/simulation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const KEY := "turn-of-the-tide@3"
 ## Pieces per Turn of the Tide stage: {kind: count}.
-const TIDE_PIECES := {"set-the-tide": {"door": 18, "wall": 4}, "slack-water": {"door": 16, "wall": 10}}
+const TIDE_PIECES := {"set-the-tide": {"door": 17, "wall": 4}, "slack-water": {"door": 16, "wall": 10}}
 var checks := 0
 var failures := 0
 
@@ -366,10 +366,13 @@ func _wheels(stage: Dictionary) -> Dictionary:
 	if str(stage.id) == "slack-water": wheels["basin"] = ["shut", "low", "half", "high"]
 	return wheels
 
-## Back to low tide (and a shut sea), shown at once.
+## Back to low tide (and a shut sea), shown at once: a crossing the reset
+## shuts has finished closing (simulation.gd _close_slowly).
 func _reset(world: Node3D, sim: Simulation, stage: Dictionary) -> void:
 	sim._mechanisms.controls["tide"] = "low"
 	if _wheels(stage).has("basin"): sim._mechanisms.controls["basin"] = "shut"
+	sim._refresh_routes()
+	sim.tick += sim._grace_ticks()
 	sim._refresh_routes()
 	world.present(sim.snapshot(), true)
 
@@ -478,7 +481,7 @@ func _sealed_pits(world: Node3D, locks: WaterLocks, sim: Simulation, stage: Dict
 func _in_open_water(world: Node3D, stage: Dictionary) -> void:
 	var walled_stubs: Array = world.waters.walled.filter(func(id: String) -> bool: return world._is_stub(world._route(id)))
 	walled_stubs.sort()
-	var expected: Array = ["bar-catwalk", "boom-post", "gate-catwalk", "gate-post", "punt-post"] if str(stage.id) == "slack-water" else []
+	var expected: Array = ["bar-catwalk", "boom-post", "gate-catwalk", "gate-post"] if str(stage.id) == "slack-water" else []
 	_check(walled_stubs == expected, "Only the stubs open under their water are walled: %s %s" % [stage.id, walled_stubs])
 	for route: Dictionary in world.chapter_definition.bridges:
 		var id := str(route.id)
@@ -595,7 +598,7 @@ func _covered_stubs(world: Node3D, locks: WaterLocks, sim: Simulation, stage: Di
 		world.present(state, true)
 		var level: float = HARBOUR_LEVELS[tide]
 		_check(bool(state.bridges["gate-post"]) and not world.waters.floods["gate-post"].node.visible and _states_at(locks, "gate-post") == ["open"], "The open post stands dry, its door down: " + tide)
-		for id: String in ["boom-post", "punt-post"]:
+		for id: String in ["boom-post"]:
 			var flood: Node3D = world.waters.floods[id].node
 			_check(not bool(state.bridges[id]) and flood.visible and is_equal_approx(flood.position.y, level), "A shut post is flooded to the water's level: %s %s" % [id, tide])
 			_check(_states_at(locks, id) == (["shut"] if tide == "high" else ["open"]), "A shut post's door holds its flood off the terrace only above it: %s %s %s" % [id, tide, _states_at(locks, id)])
