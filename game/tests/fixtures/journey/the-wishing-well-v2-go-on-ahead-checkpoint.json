@@ -1,7 +1,7 @@
 {
-	"checkpoint_hash": "e580a14119e4aa9ec1e91bca1f68a0f5e12a0a6ac6031c885596989b48b00da9",
+	"checkpoint_hash": "9a3894726e8cd22a71b0fdab2e9feb241ecdedba46ca3492e2fc8757d1ba3912",
 	"completed_stage_id": "go-on-ahead",
-	"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
+	"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
 	"level_id": "the-wishing-well",
 	"level_version": 2,
 	"mechanisms": {
@@ -26,24 +26,24 @@
 		"p0": {
 			"height": 160,
 			"surface_id": "cliff",
-			"x": 1166,
-			"z": -96
+			"x": 1040,
+			"z": -110
 		},
 		"p1": {
 			"height": 160,
 			"surface_id": "cliff",
-			"x": 1178,
-			"z": -120
+			"x": 1040,
+			"z": -136
 		}
 	},
-	"previous_checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+	"previous_checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
 	"proof": {
 		"checkpoint": {
 			"a_recording_hash": "",
 			"b_recording_hash": "",
-			"checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+			"checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
 			"completed_stage_id": "",
-			"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
+			"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
 			"level_id": "the-wishing-well",
 			"level_version": 2.0,
 			"mechanisms": {
@@ -67,14 +67,14 @@
 				"p0": {
 					"height": 0.0,
 					"surface_id": "garden",
-					"x": -496.0,
+					"x": -400.0,
 					"z": 200.0
 				},
 				"p1": {
 					"height": 0.0,
 					"surface_id": "garden",
-					"x": -448.0,
-					"z": 232.0
+					"x": -352.0,
+					"z": 236.0
 				}
 			},
 			"previous_checkpoint_hash": "",
@@ -85,12 +85,12 @@
 		"turns": [
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+				"checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
 				"completed": false,
-				"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
-				"duration_ticks": 35.0,
-				"final_state_hash": "3684c675bd7c520d31c0b2858fa0a3caa4d116373563b8bd3ec7c51b52266810",
-				"handoff_hash": "81a16ab1c06d3c4320dd264511cc2fa77990857ecbaad653e04fa4aa47b0c981",
+				"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+				"duration_ticks": 33.0,
+				"final_state_hash": "82aa7f61c0526ec1aee835f4cb2d81c7afa3dcce0554858ea5edc4c5a3a6f8dd",
+				"handoff_hash": "3c3ef48dad8fe4dbc5a075326bb81ea40b1ed4bc056ddbfaea650553bc1db9d4",
 				"handoff_tick": 0.0,
 				"level_id": "the-wishing-well",
 				"level_version": 2.0,
@@ -98,26 +98,26 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQMcZAACAJwoAAC7PsAbE1gdQA==",
+				"packed": "AQMYnAACAD8oAAA3V1A8IS7nVg==",
 				"player_slot": "p0",
-				"recording_hash": "b2fe7bf69c23eb455757f85c9d11fc7b8297b4b9a3b9670ea0ed09b1caa6ed70",
+				"recording_hash": "7f94f77b804020c797bb3df01c72cb5279e6e9475e08871a8898fb001bae808a",
 				"role": "a",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
 				"source_recording_hash": "",
 				"stage_id": "go-on-ahead",
 				"stage_version": 1.0,
-				"start_hash": "81a16ab1c06d3c4320dd264511cc2fa77990857ecbaad653e04fa4aa47b0c981",
+				"start_hash": "3c3ef48dad8fe4dbc5a075326bb81ea40b1ed4bc056ddbfaea650553bc1db9d4",
 				"tick_rate": 30.0
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+				"checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
 				"completed": false,
-				"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
-				"duration_ticks": 494.0,
-				"final_state_hash": "3eb34d083a259ea3ae4bc1ec09d11cc2582320cee924f5682817c9bd70627fbb",
-				"handoff_hash": "1d9794ec9a957a37fb3e6616262545713f4bd1da7b580a8c2cf244471e123cd0",
+				"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+				"duration_ticks": 507.0,
+				"final_state_hash": "dbd09a1c1acde3e2b5bc8fef837035589db6a8edfff71eaf46e86b459491e9ba",
+				"handoff_hash": "0355766e00351e12e3143b25cd937230ac0e79781e6a2b9b70b2f54e51075233",
 				"handoff_tick": 0.0,
 				"level_id": "the-wishing-well",
 				"level_version": 2.0,
@@ -125,67 +125,67 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQsMnAAUAABEAJyuAWQABACcAgDOuAMAAPABZAAGAGQCADIUAAAMzhqc6HOlw20479g71nMdNhUomQ7oIFp8mPhGf/zHlnlp3NjiLjN69bYbtIolV58ez3UnfrtKR3/OZfiJbmis8zy+12wfM+LNa+kkqU3fvevn3dsaW2POI6GUNPh9E8THsHf84Mo7mGVV7GXAdZOAYSZsEIfYocSM+th2fsh4GhZU9IkgC+c5HI+pxdMUSz0oXh17fU4pzeS+ApZTRDE0O4/yTmG0Nmq501aoTZTivri1I+5Dt2RN1iWm0712ZGdmjP297MXL/A==",
+				"packed": "AQwknAACAM4UAABEAJyuAWQABACcAgDOuAMAAPABZAAGAGQCADIUAADEYfC5fpaNN4cqcwDE5eZNjECQr5nIyKPL3z1k9gYbsn6eTgXfl1it0Zx53Db3Jy3OUAYwLClV1CY6AwhfKDL0EjT5LuhQ2IU6Xzg6vteKiJzriNhZSuqcFinOTsVq8xFcZV/qrUvMaV6adpJB74vHJ1AHNO4M9TjOP3KNeH7Vr05FHKy2q69v2xGtN5Wm0jVYMf4ugLw18ZOwwinZXm+MOnZhKuiEwnJKEF5f+lb2QkMAxnDGy0SzMdkZf2ZyCc9XF5Xbi9hDew==",
 				"player_slot": "p1",
-				"recording_hash": "cd0d2ad89d5f5b8d377eb4b76733cb58aee27278116329d9635cc001eb195107",
+				"recording_hash": "c2fc2e84eaaa0a280ba2d37554b7e1dc6572f5f6141b9ff953230c02b8f8eacf",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
-				"source_recording_hash": "b2fe7bf69c23eb455757f85c9d11fc7b8297b4b9a3b9670ea0ed09b1caa6ed70",
+				"source_recording_hash": "7f94f77b804020c797bb3df01c72cb5279e6e9475e08871a8898fb001bae808a",
 				"stage_id": "go-on-ahead",
 				"stage_version": 1.0,
-				"start_hash": "81a16ab1c06d3c4320dd264511cc2fa77990857ecbaad653e04fa4aa47b0c981",
+				"start_hash": "3c3ef48dad8fe4dbc5a075326bb81ea40b1ed4bc056ddbfaea650553bc1db9d4",
 				"tick_rate": 30.0
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+				"checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
 				"completed": false,
-				"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
-				"duration_ticks": 635.0,
-				"final_state_hash": "86e22ad419ef6b11250021d4a62775a2c399f4733adcb9aeca63cdc43bf1a052",
+				"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+				"duration_ticks": 678.0,
+				"final_state_hash": "e84641ddc25fa7038a3a72dc2385db133cfcae279282c4581b826f12e9a40dd3",
 				"handoff_hash": "990fd558f08d9dae1816e0f121dc0c45bd7bbb6237db4a159c5daf370703a57b",
-				"handoff_tick": 35.0,
+				"handoff_tick": 33.0,
 				"level_id": "the-wishing-well",
 				"level_version": 2.0,
 				"outcome": {
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "ARJ4ZAACMgAGAGQCADLcAQAAZGQADACcAgDndmQAAjIA7gIAnBRkAAIyAAgAnAIAzoQCAAAaZAACGQA9n0IJ0nTSm7mYwutz2dZe+qVR8rIUWrDKWkDZ/Ybn6hRC/4OAV3f3igCQ2/Mt6wBWYsXwQWcZkSAO5danPgSTqZlmrWGpCtP0Tqi5xdzBhORDEkoG8YP3bHVBSKjrR8IHbhIu5T+MfCrNlYxdNbflpxYlY/yU5R+kO0IpJ1Gjvnxm4a0XuJbE7qS2oK2V9dylz3V2QDawxP51SYvBxu20FkE69xCcrMu5FV034mW9dxs+vx1qnf0VshgiOks9yhHJojF/SY443pTHRFa9rXovbc0TRyu+rrgnGb2co/GoCouuamOxNXTsa2cHaHn/+kTU2d1vZDO1z2jZQsCfQ7s9Fwbm9byukBY=",
+				"packed": "ARSUAWQAAjIAAgBkAgBY3AEAAGRkAAwAnAIA53ZkAAIyAPQCAJwwZAACMgAUAJwCAM6EAgAAIJwAAs4ACABkAgAZHSMQggIjmDAaN6HfaBKAyLoD+/v+qK+0rGXPYvv4dK5AKFomL9ZvFR1KlMrCL+BWtGv1PpVd/r+J+IqMNPX+24Qkj7KGrn95VWxHZkQEz7lO5k3h/40x/XafD2/M4UuOHbUxDDCP/pcg108/xwqV1jezlGVKzrtgxMgGiZuYN884ANEN7KaeO4gZGzEGiJyCnGSs4EUHSlQjtnglaxtcvTkq2EAY9nJYWE1Od2HXGuC7vxe4SkUe+zLz49Qbi/DnmCvaH+l+RBhvbk2G2MFrxWfLJ3hcPvC00UPNflurnb63oYbhayrYVo2KdLR+J0zmax2kZGAzSkWEXVT5K/8pWr7aC1ykS5coSv2I2lTSifE=",
 				"player_slot": "p0",
-				"recording_hash": "1c85a0ce6a8484734412ab8fa9583492f645d72ce142f4ee5dfc7a6a426b26c6",
+				"recording_hash": "259a8748a39a0fa0068c6f004c09f4a3f69444aa9439b5a818545de56f612e79",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
-				"source_recording_hash": "cd0d2ad89d5f5b8d377eb4b76733cb58aee27278116329d9635cc001eb195107",
+				"source_recording_hash": "c2fc2e84eaaa0a280ba2d37554b7e1dc6572f5f6141b9ff953230c02b8f8eacf",
 				"stage_id": "go-on-ahead",
 				"stage_version": 1.0,
-				"start_hash": "1d9794ec9a957a37fb3e6616262545713f4bd1da7b580a8c2cf244471e123cd0",
+				"start_hash": "0355766e00351e12e3143b25cd937230ac0e79781e6a2b9b70b2f54e51075233",
 				"tick_rate": 30.0
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+				"checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
 				"completed": true,
-				"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
-				"duration_ticks": 189.0,
-				"final_state_hash": "7986f0d30caac526ded53c049329d7d2ba00612598f58bd2cd21c9abddaa3e20",
-				"handoff_hash": "097ef207c859c693590955e30f46bb445526f0a2b2a8e48ffafc5133dd374ee6",
-				"handoff_tick": 459.0,
+				"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+				"duration_ticks": 215.0,
+				"final_state_hash": "1efd00c71317decef9fe213f8fcdae580a96f21ea482acc3648e22419d0ba2a8",
+				"handoff_hash": "9a17aee706aa821f44a601d1c5bd7d121030953b3283117dffc77a399ca7984a",
+				"handoff_tick": 474.0,
 				"level_id": "the-wishing-well",
 				"level_version": 2.0,
 				"outcome": {
 					"objective_complete": true,
 					"source_ready": true
 				},
-				"packed": "AQoEZAACMgAMAGSkAWQAAjIAKACcigGcAAhkAAIZAAYAZM20LBN0p0yNb7JfqVUGnEdy/S+rjNMy8lPm4mHIh+8UKB4ev6FlYt4KNJB/8kh3VSpEXna9rxXQyiCw5u2N7CW4N17IwNNhvQ==",
+				"packed": "AQgEZAACMgAMAGTMAWQAAjIAKACcpAGcAAIAZNhG0bsvY48QHHZMlMO3AsB/detmYB4lt+80HJh5NsgzE7VJf6gAnlUpA8Pwc4+BZSLBTiP91ZZj04szCnjNydleql7Aenar2QsKcux2DSJQ",
 				"player_slot": "p1",
-				"recording_hash": "c35779274b620523ee4f6ef49efd080dfdad071416ef1eab0668a63b94fad1be",
+				"recording_hash": "7de895fd6cb98070f02dcc52209fe6c3e1c176eef2a6ec1f1a3279e417af041c",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
-				"source_recording_hash": "1c85a0ce6a8484734412ab8fa9583492f645d72ce142f4ee5dfc7a6a426b26c6",
+				"source_recording_hash": "259a8748a39a0fa0068c6f004c09f4a3f69444aa9439b5a818545de56f612e79",
 				"stage_id": "go-on-ahead",
 				"stage_version": 1.0,
 				"start_hash": "990fd558f08d9dae1816e0f121dc0c45bd7bbb6237db4a159c5daf370703a57b",
@@ -196,9 +196,9 @@
 	"schema_version": 9,
 	"stage_index": 1,
 	"turn_hashes": [
-		"b2fe7bf69c23eb455757f85c9d11fc7b8297b4b9a3b9670ea0ed09b1caa6ed70",
-		"cd0d2ad89d5f5b8d377eb4b76733cb58aee27278116329d9635cc001eb195107",
-		"1c85a0ce6a8484734412ab8fa9583492f645d72ce142f4ee5dfc7a6a426b26c6",
-		"c35779274b620523ee4f6ef49efd080dfdad071416ef1eab0668a63b94fad1be"
+		"7f94f77b804020c797bb3df01c72cb5279e6e9475e08871a8898fb001bae808a",
+		"c2fc2e84eaaa0a280ba2d37554b7e1dc6572f5f6141b9ff953230c02b8f8eacf",
+		"259a8748a39a0fa0068c6f004c09f4a3f69444aa9439b5a818545de56f612e79",
+		"7de895fd6cb98070f02dcc52209fe6c3e1c176eef2a6ec1f1a3279e417af041c"
 	]
 }

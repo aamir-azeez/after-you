@@ -759,8 +759,8 @@
 					"height_cm": 440,
 					"id": "hatch",
 					"position_cm": [
-						4880,
-						-574
+						4890,
+						-445
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -890,18 +890,18 @@
 			"kind": "route_endpoint",
 			"levers": [
 				{
-					"height_cm": 810,
+					"height_cm": 570,
 					"id": "water-gate",
 					"position_cm": [
-						9770,
-						-280
+						9490,
+						545
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "etop"
+					"surface_id": "eledge"
 				}
 			],
 			"pressure_pads": [
@@ -909,8 +909,8 @@
 					"height_cm": 810,
 					"id": "crank",
 					"position_cm": [
-						6990,
-						-280
+						7330,
+						-320
 					],
 					"radius_cm": 32,
 					"surface_id": "wtop"
@@ -919,8 +919,8 @@
 					"height_cm": 810,
 					"id": "east-crank",
 					"position_cm": [
-						9770,
-						-574
+						9430,
+						-320
 					],
 					"radius_cm": 32,
 					"surface_id": "etop"
@@ -1085,8 +1085,8 @@
 					"height_cm": 940,
 					"id": "bar",
 					"position_cm": [
-						13160,
-						-574
+						12840,
+						-235
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1111,8 +1111,8 @@
 					"height_cm": 940,
 					"id": "big-crank",
 					"position_cm": [
-						11900,
-						300
+						11830,
+						440
 					],
 					"radius_cm": 32,
 					"surface_id": "big"
@@ -1121,8 +1121,8 @@
 					"height_cm": 940,
 					"id": "gate-step",
 					"position_cm": [
-						12240,
-						560
+						12230,
+						-250
 					],
 					"radius_cm": 32,
 					"surface_id": "big"

@@ -246,8 +246,8 @@
 					30
 				],
 				"position_cm": [
-					1172,
-					-96
+					1040,
+					-110
 				],
 				"radius_cm": 60,
 				"surface_id": "cliff"
@@ -263,8 +263,8 @@
 					"height_cm": 0,
 					"id": "gate-step",
 					"position_cm": [
-						-384,
-						192
+						-496,
+						205
 					],
 					"radius_cm": 32,
 					"surface_id": "garden"
@@ -283,8 +283,8 @@
 					"height_cm": 160,
 					"id": "ladder-step",
 					"position_cm": [
-						1060,
-						-96
+						1172,
+						-144
 					],
 					"radius_cm": 32,
 					"surface_id": "cliff"
@@ -303,8 +303,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					1172,
-					-96
+					1040,
+					-110
 				]
 			],
 			"source_policy": {
@@ -500,7 +500,7 @@
 		"p0": {
 			"height_cm": 0,
 			"position_cm": [
-				-496,
+				-400,
 				200
 			],
 			"surface_id": "garden"
@@ -508,8 +508,8 @@
 		"p1": {
 			"height_cm": 0,
 			"position_cm": [
-				-448,
-				232
+				-352,
+				236
 			],
 			"surface_id": "garden"
 		}
