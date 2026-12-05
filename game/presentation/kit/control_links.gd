@@ -38,11 +38,12 @@ const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 
 ## The look of each style of the "link" slot: the rope, the iron of rods and caps, the timber of sheave posts, the brass of eyes,
-## the clearance radius (m) a way keeps, the glow's colour and, where set, "wet_min": the share of a way over water a pipe needs.
+## the clearance radius (m) a way keeps, the glow's colour and, where set, "wet_min": the share of a way over water a pipe needs and "order":
+## the glow's draw order (GLOW_PRIORITY when unset; a look under a fog cover draws it over the cover, 0, so the rings keep their colour).
 const LOOKS := {
 	"workshop": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 	"harbour": {"rope": Color("d9c89a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
-	"marsh": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666"), "wet_min": 0.55},
+	"marsh": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666"), "wet_min": 0.55, "order": 0},
 }
 const DEFAULT_STYLE := "workshop"
 ## Why a pair has no pipe of its own: its row of stones has one.
@@ -1328,25 +1329,31 @@ static func _obox(into: _Mesh, at: Vector3, a: Vector3, b: Vector3, c: Vector3, 
 ## every stage, made on first use and let go at exit (SessionRelease).
 const GLOW_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 uniform vec4 tint : source_color = vec4(1.0, 0.85, 0.4, 0.7);
 uniform float ring = 0.0;
 instance uniform float level = 0.0;
 instance uniform float swell = 1.0;
 void fragment() {
 	float a;
+	float core;
 	if (ring > 0.5) {
 		float r = length(UV * 2.0 - 1.0);
 		float rad = mix(0.55, 0.9, swell);
-		float band = 1.0 - smoothstep(0.0, 0.2, abs(r - rad));
-		float fill = (1.0 - smoothstep(0.0, rad, r)) * 0.25;
+		float off = abs(r - rad);
+		float band = 1.0 - smoothstep(0.0, 0.2, off);
+		float fill = (1.0 - smoothstep(0.0, rad, r)) * 0.18;
 		a = max(band, fill) * (1.0 - smoothstep(0.88, 1.0, r));
+		core = 1.0 - smoothstep(0.0, 0.09, off);
 	} else {
-		float across = 1.0 - smoothstep(0.2, 1.0, abs(UV.y * 2.0 - 1.0));
+		float d = abs(UV.y * 2.0 - 1.0);
+		float across = 1.0 - smoothstep(0.2, 1.0, d);
 		a = across * smoothstep(0.0, 0.03, UV.x) * (1.0 - smoothstep(0.97, 1.0, UV.x));
+		core = 1.0 - smoothstep(0.0, 0.4, d);
 	}
-	ALBEDO = tint.rgb;
-	ALPHA = a * level * tint.a;
+	// A bright core inside the tint: the glow reads as light, not as a stain, over pale decks and fog.
+	ALBEDO = mix(tint.rgb, vec3(1.0, 0.97, 0.85), core * 0.7);
+	ALPHA = clamp(a * level * tint.a * 1.3, 0.0, 1.0);
 }
 """
 static var _glow_shader: Shader
@@ -1361,18 +1368,18 @@ static func glow_shader() -> Shader:
 	_glow_material(Color.WHITE, false)
 	return _glow_shader
 
-static func _glow_material(colour: Color, ring: bool) -> ShaderMaterial:
+static func _glow_material(colour: Color, ring: bool, order := GLOW_PRIORITY) -> ShaderMaterial:
 	if _glow_shader == null:
 		_glow_shader = Shader.new()
 		_glow_shader.code = GLOW_SHADER
 		Primitives.SessionRelease.on_exit(Callable(load("res://presentation/kit/control_links.gd"), "release_glow"))
-	var key := "%s%s" % [colour.to_html(), "r" if ring else "s"]
+	var key := "%s%s%d" % [colour.to_html(), "r" if ring else "s", order]
 	if not _glow_looks.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = _glow_shader
 		material.set_shader_parameter("tint", Color(colour.r, colour.g, colour.b, 0.7))
 		material.set_shader_parameter("ring", 1.0 if ring else 0.0)
-		material.render_priority = GLOW_PRIORITY
+		material.render_priority = order
 		_glow_looks[key] = material
 	return _glow_looks[key]
 
@@ -1471,7 +1478,7 @@ func _strip(look: Dictionary, link: Dictionary) -> Node3D:
 		arrays[Mesh.ARRAY_INDEX] = quads.idx
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		group.add_child(_glow_node(mesh, _glow_material(look.light, false), "Strip"))
+		group.add_child(_glow_node(mesh, _glow_material(look.light, false, int(look.get("order", GLOW_PRIORITY))), "Strip"))
 	for spot: Dictionary in ring_spots(link):
 		var half := float(spot.size) * 0.5
 		var at: Vector3 = spot.at
@@ -1482,7 +1489,7 @@ func _strip(look: Dictionary, link: Dictionary) -> Node3D:
 		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		var disc := ArrayMesh.new()
 		disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var node := _glow_node(disc, _glow_material(look.light, true), "Ring")
+		var node := _glow_node(disc, _glow_material(look.light, true, int(look.get("order", GLOW_PRIORITY))), "Ring")
 		node.set_meta("ring", true)
 		group.add_child(node)
 	_holder.add_child(group)
@@ -1508,7 +1515,7 @@ func _bead(look: Dictionary) -> MeshInstance3D:
 	sphere.radial_segments = 12
 	sphere.rings = 6
 	bead.mesh = sphere
-	bead.material_override = _bead_material(look.light, 1.0)
+	bead.material_override = _bead_material(look.light, 1.0, int(look.get("order", GLOW_PRIORITY)))
 	bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var halo := MeshInstance3D.new()
 	var shell := SphereMesh.new()
@@ -1517,19 +1524,19 @@ func _bead(look: Dictionary) -> MeshInstance3D:
 	shell.radial_segments = 12
 	shell.rings = 6
 	halo.mesh = shell
-	halo.material_override = _bead_material(look.light, 0.28)
+	halo.material_override = _bead_material(look.light, 0.28, int(look.get("order", GLOW_PRIORITY)))
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bead.add_child(halo)
 	bead.visible = false
 	_holder.add_child(bead)
 	return bead
 
-static func _bead_material(colour: Color, alpha: float) -> StandardMaterial3D:
+static func _bead_material(colour: Color, alpha: float, order := GLOW_PRIORITY) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color(colour.r, colour.g, colour.b, alpha)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.render_priority = GLOW_PRIORITY
+	material.render_priority = order
 	return material
 
 ## Puts pipe `index`'s bead `t` (0 to 1) of the way along, eased, hidden while it is

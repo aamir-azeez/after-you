@@ -674,8 +674,8 @@
 					"initial": "SOUTH",
 					"kind": "selector",
 					"position_cm": [
-						5440,
-						560
+						5885,
+						330
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1016,8 +1016,8 @@
 					"height_cm": 192,
 					"id": "home-lantern",
 					"position_cm": [
-						11440,
-						574
+						11330,
+						575
 					],
 					"radius_cm": 28,
 					"solid": {

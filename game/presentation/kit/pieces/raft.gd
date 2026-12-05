@@ -20,7 +20,9 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const MODEL := "res://assets/models/raft.glb"
 const LOG := Color("8a6a4c")
 const LASHING := Color("c9b48a")
-const ROPE := Color("c9b48a")
+const ROPE := Color("b08a52")
+## The line rope's thickness (m): 6 cm, so it reads across ten metres of water and fog.
+const ROPE_THICK := 0.06
 ## Metres a second the raft travels, the simulation's own pace for it.
 const RATE := PiecesRules.RAFT_CM_A_SECOND / 100.0
 ## How far past its stop the raft drifts as it arrives (m).
@@ -95,5 +97,5 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 		var foot: Vector3 = (first - reach if index == 0 else last + reach) - Vector3(0, MooringPost.TIE.y, 0)
 		MooringPost.build(parent, foot, toward, Parts.TIMBER, Parts.TIMBER_DARK, ROPE)
 		ends.append(MooringPost.tie_point(foot, toward))
-	var rope := Parts.box(Vector3(0.02, 0.02, ends[0].distance_to(ends[1])), ROPE, (ends[0] + ends[1]) * 0.5, parent)
+	var rope := Parts.box(Vector3(ROPE_THICK, ROPE_THICK, ends[0].distance_to(ends[1])), ROPE, (ends[0] + ends[1]) * 0.5, parent)
 	if line.length() > 0.01: rope.basis = Basis.looking_at(dir, Vector3.UP if absf(line.normalized().y) < 0.99 else Vector3.RIGHT)

@@ -104,7 +104,7 @@ static func _catch() -> Dictionary:
 		{"from": "bend", "to": "adrift", "control_id": "current", "value": "SOUTH", "stop": held, "loses": true}]
 	stage.blocks = [
 		{"block": "open_route", "routes": ["over-to-dock", "bank-landing"]},
-		{"block": "selector", "id": "current", "at": [5440, 560], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},
+		{"block": "selector", "id": "current", "at": [5885, 330], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},
 		{"block": "hold_door", "pad": _thing("plank-board", [5895, 580], "dock", 0), "routes": ["plank"]},
 		{"block": "relay_lever", "lever": _thing("stair-lever", [5880, -610], "dock", 0), "routes": ["stair"]},
 		{"block": "relay_lever", "lever": _thing("boards-lever", [7910, -280], "landing", 0), "routes": ["north-boards"]},
@@ -119,7 +119,7 @@ static func _home() -> Dictionary:
 	stage.item_starts = {"pipsport": "p1"}
 	stage.blocks = [
 		{"block": "open_route", "routes": ["stair", "over-to-landing", "stilts-jetty"]},
-		{"block": "lever", "id": "home-lantern", "at": [11440, 574], "surface": "office", "owner": "p0", "height": 192},
+		{"block": "lever", "id": "home-lantern", "at": [11330, 575], "surface": "office", "owner": "p0", "height": 192},
 		{"block": "weight_lift", "id": "lift", "low": "lift-low", "high": "lift-high",
 			"pads": [_thing("pan", [8560, -126], "landing-3", 0)], "top_pads": [_thing("top-pan", [9480, -330], "stilts", 192)],
 			"items": ["pipsport"], "also": {"lever_id": "home-lantern"}},
