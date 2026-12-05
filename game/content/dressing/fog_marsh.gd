@@ -92,8 +92,6 @@ const DATA := {
 	"foot_tiles": true,
 	# The cover is the whole fog; no low banks (kit/fog.gd) over it.
 	"fog": "none",
-	# A pipe only where most of its way runs under the water (kit/control_links.gd LOOKS "marsh"); every other link is a glow.
-	"link": "marsh",
 	# The pan at the top of the lift gets its own winch and rope (kit/new_pieces.gd _drive).
 	"pan_winches": true,
 	"carried_item": "pipsport",
