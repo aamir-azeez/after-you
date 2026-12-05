@@ -118,7 +118,7 @@ const SLOTS := {
 	# each built by its kit under presentation/kit/pieces/. A piece behaves the
 	# same in every style; only its look changes.
 	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}},
-	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}},
+	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "bridge_post": {}, "rope_wheel": {}},
 	"pad": {"board": {}, "crank_board": {}, "crank": {}, "pan": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
 	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}},

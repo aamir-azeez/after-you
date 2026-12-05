@@ -15,6 +15,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       of it, a lantern under its beam showing the value's colour.
 ##   "shutter": the plain lever with a shutter board in a frame beside it,
 ##       slid down for the value "down" and up for any other.
+##   "bridge_post": the plain lever set in the end of a bridge: a few deck planks under
+##       it and a rail between two newel posts behind it, so it stands at a bridge's foot.
 ##   "rope_wheel": a raft's rope wheel (rules 20's rope_raft block), the
 ##       control itself: a spoked wheel on a timber post, facing the camera,
 ##       rope wound on its drum and a handle knob in the owner's colour on its
@@ -37,7 +39,7 @@ const Lever = preload("res://presentation/kit/pieces/lever.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const LEVER_STYLES := ["plain", "brass"]
 ## Styles that stand a prop beside a plain lever.
-const PROPS := ["lamp_post", "gate_arch", "shutter"]
+const PROPS := ["lamp_post", "gate_arch", "shutter", "bridge_post"]
 ## Styles that are a turning wheel, the control itself, with no lever.
 const WHEELS := ["valve", "rope_wheel"]
 const REACH := Lever.REACH
@@ -69,6 +71,12 @@ const ARCH_POSTS := [-0.60, 0.28]
 const SHUTTER_AT := Vector3(0.40, 0, -0.42)
 const SHUTTER_DOWN := 0.30
 const SHUTTER_UP := 0.86
+## Bridge post: the deck planks under the lever (across, along the walk), the newel posts
+## and the rail behind it.
+const DECK_SIZE := Vector3(0.48, 0.03, 0.62)
+const NEWELS := [-0.20, 0.20]
+const NEWEL_Z := -0.36
+const NEWEL_HEIGHT := 0.62
 ## Rope wheel: the wheel's centre over its spot (just in front of its post),
 ## its radius, where a bubble's tail lands (its rim's top, m over its spot),
 ## and the rope on its drum.
@@ -227,6 +235,7 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		"lamp_post": _make_lamp_post(str(options.get("id", "")))
 		"gate_arch": _make_gate_arch(str(options.get("id", "")))
 		"shutter": _make_shutter()
+		"bridge_post": _make_bridge_post()
 
 ## A timber post on a plank foot holding a spoked wheel (turning about the
 ## north-south axis, so it faces the camera) with rope wound on its drum and
@@ -270,6 +279,14 @@ func _make_gate_arch(id: String) -> void:
 		arc.rotation.x = -0.35 * float(side)
 	_lamp = Parts.sphere(0.12, LAMP_COLORS.shut, Vector3(ARCH_X, 1.12, middle), root)
 	_lamp.name = "Lamp_" + id
+
+## A bridge's end: planks laid under the lever and a rail between two newel posts behind it.
+func _make_bridge_post() -> void:
+	for plank in range(4):
+		Parts.box(Vector3(DECK_SIZE.x, DECK_SIZE.y, DECK_SIZE.z * 0.22), Parts.POST if plank % 2 == 0 else Parts.TIMBER, Vector3(0, DECK_SIZE.y * 0.5, (float(plank) - 1.5) * DECK_SIZE.z * 0.25), root)
+	for x: float in NEWELS: Parts.box(Vector3(0.07, NEWEL_HEIGHT, 0.07), Parts.POST, Vector3(x, NEWEL_HEIGHT * 0.5, NEWEL_Z), root)
+	Parts.box(Vector3(0.44, 0.045, 0.05), Parts.POST, Vector3(0, NEWEL_HEIGHT - 0.12, NEWEL_Z), root)
+	Parts.box(Vector3(0.44, 0.04, 0.045), Parts.POST, Vector3(0, NEWEL_HEIGHT - 0.32, NEWEL_Z), root)
 
 ## A shutter board between two posts under a head rail.
 func _make_shutter() -> void:

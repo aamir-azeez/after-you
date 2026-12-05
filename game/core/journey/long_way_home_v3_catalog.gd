@@ -53,7 +53,7 @@ const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landin
 ## the path wheel stands at the shortcut's mouth and the return wheel at the friend crossing's
 ## foot (each lights one ring over the wheel and the crossing it turns); the walk gate stands
 ## at the garden door's foot.
-const MOVED := {"path-selector": [40, 150], "return-selector": [-48, 336], "walk-gate": [1200, 568]}
+const MOVED := {"path-selector": [40, 150], "return-selector": [-40, 336], "walk-gate": [1200, 568]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
 	"the-path-you-leave": [[-416, 432], [-16, 432], [32, 304], [112, 200], [112, 80], [512, 80], [640, 224]],

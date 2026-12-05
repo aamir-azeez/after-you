@@ -1,5 +1,5 @@
 {
-	"digest": "736584cddc67478b6d7ecb2864b1d0455d5cd5e659090e93b3749ea0b6dcb4bb",
+	"digest": "1e9bb9b96cb6810a1fc7a9baed2f81776584b2d2df2735762918e31bf4703f64",
 	"links": [
 		{
 			"control": "path-selector",
@@ -7,11 +7,11 @@
 			"group": "controls",
 			"hawse": 0.0,
 			"kind": "other",
-			"pts": "SCG4PpqZmT1xddY/gML1vZqZmT3Yo3BAAUIwv5qZmT2HanFA",
+			"pts": "Cte/PpqZmT3s4dY/Oo3APZqZmT2gTWpA+BayPZqZmT1OPWxAWtiZPZqZmT3b0m1AvaJvPZqZmT1KDm9ADAQYPZqZmT2Z729AkFIzPJqZmT3IdnBAANejvJqZmT3Yo3BAgML1vZqZmT3Yo3BAAUIwv5qZmT2HanFA",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "partner-bank>selector-landing",
 			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "IAUMP5qZmT0erbI/sEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
-			"reason": "the run is too short for a winch's rope",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "selector-landing>garden",
 			"style": "glow",
 			"under": "000",
@@ -33,8 +33,8 @@
 			"group": "controls",
 			"hawse": 0.0,
 			"kind": "other",
-			"pts": "2uoDv5qZmT0/VmJAsB4Fv5qZmT0M12NA3Xkvv5qZmT1fLGVA",
-			"reason": "the run is too short for a winch's rope",
+			"pts": "45GqvpqZmT2lvGFAANejvpqZmT0M12NA3Xkvv5qZmT1fLGVA",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "partner-bank>selector-landing",
 			"style": "glow",
 			"under": "000",
@@ -46,7 +46,7 @@
 			"group": "controls",
 			"hawse": 0.0,
 			"kind": "other",
-			"pts": "hCu+vpqZmT3X101AO2pCP5qZmT3/Gtw/kdhLP5qZmT07J9U/7o9TP5qZmT3f6c0/U5BZP5qZmT3sYsY/v9ldP5qZmT1fkr4/NGxgP5qZmT06eLY/sEdhP5qZmT1+FK4/sEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
+			"pts": "MzOTvpqZmT09Ck5Ar0tBP5qZmT0wRfU/kxFLP5qZmT12c+4/kxBTP5qZmT30Uec/sEhZP5qZmT2q4N8/6bldP5qZmT2WH9g/PmRgP5qZmT26DtA/sEdhP5qZmT0Wrsc/sEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "selector-landing>garden",
 			"style": "glow",

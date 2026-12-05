@@ -238,6 +238,11 @@ func _check_selector_props(holder: Node3D) -> void:
 	var down := board.position.y
 	shutter.set_value(0)
 	_check(board.get_meta("down") == false and is_equal_approx(down, Selector.SHUTTER_DOWN) and is_equal_approx(board.position.y, Selector.SHUTTER_UP), "The shutter slides down and back up with its value")
+	var bridge: RefCounted = Selector.build("bridge_post", AT, holder, {"values": ["home", "friend"]})
+	bridge.set_value(0, true)
+	var swung: float = bridge.anchor.rotation.z
+	bridge.set_value(1, true)
+	_check(bridge.style == "bridge_post" and bridge.root.get_child_count() >= 7 and is_equal_approx(absf(swung), Lever.TILT) and not is_equal_approx(bridge.anchor.rotation.z, swung), "A bridge post is the plain lever standing on deck planks beside a rail, its handle swinging with the value")
 
 ## A goal lights once its stage is done: ring and ornament glow, its light
 ## comes up, a window opens, a bell rings once (never on an immediate
