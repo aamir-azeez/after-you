@@ -204,6 +204,11 @@ func lamp() -> MeshInstance3D:
 func shown() -> float:
 	return _shown
 
+## A rope wheel's rope leaves its rim; a lever selector's, its lever's drum.
+func pull_part() -> Node3D:
+	if is_instance_valid(_rope_wheel): return _rope_wheel
+	return _lever.pull_part() if _lever != null else null
+
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = []
 	if _lever != null: parts.append_array(_lever.moving_parts())

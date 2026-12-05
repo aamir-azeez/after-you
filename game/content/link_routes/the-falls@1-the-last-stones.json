@@ -1,5 +1,5 @@
 {
-	"digest": "4a4159232db395673eb0e62039f89a75929fd85cb0cac92ff51f70ab841db46d",
+	"digest": "a289ba27a3e2bbe7c234a3eafccbf750e073b93f7486240ef9d2c49cff2f23be",
 	"links": [
 		{
 			"control": "look-crank",
@@ -29,12 +29,12 @@
 			"control": "big-crank",
 			"gate": "rope-span",
 			"group": "pressure_pads",
-			"hawse": 0.35,
+			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "/LPtQpmZF0Gu2kRA9ijsQpmZF0F7FF5AM7PrQpmZF0F7FF5A",
-			"reason": "",
+			"pts": "Zq/tQpqZF0HNfENAwvXsQpqZF0EghUtAPrPrQpqZF0EXtEtA",
+			"reason": "the rope would hang low over floor people walk",
 			"row": "ledge-4>big",
-			"style": "crank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -58,7 +58,7 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "KHwDQ5qZF0E9arXA4XoAQ5qZF0HkenTAkub/QpqZF0F/HHTA",
-			"reason": "the run is longer than a link is laid",
+			"reason": "the rope would hang low over floor people walk",
 			"row": "big>far",
 			"style": "glow",
 			"under": "000",

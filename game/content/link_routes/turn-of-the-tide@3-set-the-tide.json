@@ -1,5 +1,5 @@
 {
-	"digest": "b90c82dd9f9032a6bccc82af5249c0c2f74acb26d86dd4be2e4c218067e27ff4",
+	"digest": "3654fd2347968bef5c1fdfba321fe7324f04abd2a1ba605694a9b6aa44041683",
 	"links": [
 		{
 			"control": "winch",
@@ -192,7 +192,7 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "e3GCQXsUDj++NVU/YamCQXsUDj8XpUE/MreCQXsUDj80Qjs/YLuCQXsUDj+lJDU/7LWCQXsUDj9qTC8/1qaCQXsUDj+CuSk/HI6CQXsUDj/uayQ/wWuCQXsUDj+uYx8/r0eBQXsUDj+AwvU+0kh/QXsUDj+lT+o+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "e-terrace-east>r-terrace",
 			"style": "glow",
 			"under": "0000000000",

@@ -1,5 +1,5 @@
 {
-	"digest": "c8aca2d70cfffd05050fcdfba828ad999a269c62281f271711eaac8a50f6d626",
+	"digest": "1c42b697c78788c59df451d8e0f96f6fb4c0a5493d94afbd4878dc6fba764ace",
 	"links": [
 		{
 			"control": "near-window",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "SNtCQZqZmT0e+7RAexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "garden-walk>home-room",
 			"style": "glow",
 			"under": "000",

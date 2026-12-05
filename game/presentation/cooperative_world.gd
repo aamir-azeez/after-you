@@ -138,16 +138,24 @@ func show_stage(stage: Dictionary) -> void:
 		_court_light.position.y += _surface_height(str(goal.surface_id))
 	await _build_step()
 	for stair: Dictionary in view.get("stairs", []):
+		var from := _model_from()
 		_build_stair(stair)
+		_model_note(str(stair.id), from)
 		await _build_step()
 	for pad: Dictionary in view.get("pressure_pads", []):
+		var from := _model_from()
 		_build_physical_pad(pad, false)
+		_model_note(str(pad.id), from)
 		await _build_step()
 	for pad: Dictionary in view.get("ball_pads", []):
+		var from := _model_from()
 		_build_physical_pad(pad, true)
+		_model_note(str(pad.id), from)
 		await _build_step()
 	for lever: Dictionary in view.get("levers", []):
+		var from := _model_from()
 		_build_lever(lever)
+		_model_note(str(lever.id), from)
 		await _build_step()
 	var lanterns: Dictionary = {}
 	for lever: Dictionary in view.get("levers", []):
@@ -347,6 +355,13 @@ func _advance_drift(delta: float) -> void:
 	if _drift_age >= DRIFT_FOLLOW or (_drift_age >= DRIFT_START_GRACE and _drift_still >= DRIFT_REST_HOLD): end_drift()
 
 ## The beacon shows and hides with play and changes nothing, so it never folds.
+func _piece_models() -> Dictionary:
+	return new_pieces.models() if new_pieces != null else {}
+
+## A lever's or selector's rope leaves its piece's pull part.
+func _pull_part(id: String) -> Node3D:
+	return _lever_pieces[id].pull_part() if _lever_pieces.has(id) else super._pull_part(id)
+
 func _static_keep() -> Array:
 	var keep := super._static_keep()
 	if is_instance_valid(_goal_beacon): keep.append(_goal_beacon)

@@ -1,5 +1,5 @@
 {
-	"digest": "922974fb04c8c34463c994029c3862ad7decd060f73cc56c808552a4abb93793",
+	"digest": "942d1524684b6b36c6dc835e4ec861bfd404aa21db1a5de9220d2fe833ec1417",
 	"links": [
 		{
 			"control": "west",
@@ -56,9 +56,9 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "epCEP5qZmT3M1KE/2vWUQJqZmT3SibA/9DiVQJqZmT1qn7A/yHmVQJqZmT3gzrA/V7iVQJqZmT0yGLE/ofSVQJqZmT1je7E/pi6WQJqZmT1v+LE/ZmaWQJqZmT1Zj7I/ZmaWQJqZmT1Zj7I/J56WQJqZmT2KJbM/LtiWQJqZmT1soLM/fBSXQJqZmT0AALQ/EFOXQJqZmT1FRLQ/65OXQJqZmT07bbQ/DNeXQJqZmT3ierQ/Fa6bQJqZmT3ierQ/TV2cQCeelT3ierQ/qeycQM6riT3ierQ/KlydQCCFaz3ierQ/z6udQNbEMz3ierQ/mNudQIQt2DzierQ/huudQBDXozvierQ/huudQB+F673ierQ/H/udQIepC775bbQ/6ymeQA2VHb4/R7Q/6XeeQB+FK76yBrQ/GeWeQL55Nb5VrLM/fXGfQOpyO74lOLM/Eh2gQKRwPb4kqrI/cT2gQKRwPb5Zj7I/xAOhQKRwPb4o+bE/ycqhQKRwPb5GfrE/gZKiQKRwPb6yHrE/7FqjQKRwPb5t2rA/CiSkQKRwPb53sbA/2+2kQKRwPb7Qo7A/VEqWQaRwPb7Qo7A/O4qWQaRwPb53sbA//8mWQaRwPb5t2rA/oAmXQaRwPb6yHrE/HUmXQaRwPb5GfrE/d4iXQaRwPb4o+bE/rseXQaRwPb5Zj7I/nPeXQaRwPb61C7M/2iKYQepyO77me7M/OkaYQb55Nb6x17M/vmGYQR+FK74XH7Q/ZnWYQQ2VHb4WUrQ/MYGYQYipC76vcLQ/H4WYQR+F673ierQ/H4WYQRDXozvierQ/GomYQYQt2DzierQ/DZWYQdfEMz3ierQ/9qiYQSCFaz3ierQ/1sSYQc6riT3ierQ/reiYQSeelT3ierQ/exSZQZqZmT3ierQ/Wm6ZQZqZmT3ierQ/UrOZQZqZmT07bbQ/KPiZQZqZmT1FRLQ/3zyaQZqZmT0AALQ/dIGaQZqZmT1soLM/6sWaQZqZmT2KJbM/PgqbQZqZmT1Zj7I/CtebQZqZmT3Qo7A/cD2qQZqZmT04Cpc/BGWqQZqZmT1KGrk/",
-			"reason": "",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "middle>boat-steps",
-			"style": "pipe",
+			"style": "glow",
 			"under": "0000000000000000000000000000000000000000000000000000000000000000000",
 			"walls": [
 				{
@@ -127,12 +127,12 @@
 			"control": "rope",
 			"gate": "raft-jetty",
 			"group": "controls",
-			"hawse": 0.45,
+			"hawse": 0.0,
 			"kind": "other",
-			"pts": "FMkpQpqZmT3hWq0/rkchQpqZmT1xPSpAMzMiQpqZmT1xPSpA",
-			"reason": "",
+			"pts": "qSUqQpqZmT0p3LY/hespQpqZmT1wPco/X6cmQpqZmT1alQhA",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "boat-steps>jetty",
-			"style": "crank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

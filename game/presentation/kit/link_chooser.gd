@@ -16,12 +16,14 @@ extends RefCounted
 ##            letter marks (kit/pair_tags.gd: a tile at what it moves, the letter in the
 ##            pop-up at the control) already tie the two. The reason is recorded.
 ## A real link is chosen for a winch whenever the straight run to what it moves is
-## short (LINK_MAX) and clear of props and walkways, however short it is and whatever
-## lies under it (a winch beside the bridge it hauls still ropes to it), and
-## kit/control_links.gd keeps it only when it crosses no other link and no other
-## control already reaches the same crossing. A control's own drawn model and the
-## crossing's own end pieces are no obstacle to the run that plugs into them. Rods and loose
-## ropes between stakes are gone: a rope always leaves a drum and ends on an eye.
+## short (LINK_MAX), clear of props and walkways, and never low across floor people
+## walk: over water or a drop, along a wall, or over a pip's head (HEAD), so no rope
+## hangs where a pip walks into it. kit/control_links.gd keeps it only when it
+## crosses no other link, no other control already reaches the same crossing and
+## the control has no other link. A control's own drawn model and the crossing's
+## own drawn model are no obstacle to the run that plugs into them, near their own
+## end; every other model is. Rods and loose ropes between stakes are gone: a rope
+## always leaves a drum and ends on an eye.
 ## The looks (colours) are the "link" slot's styles (kit/control_links.gd
 ## LOOKS), so a theme restyles them; a new level needs no code of its own.
 ## Presentation only: nothing here feeds the simulation.
@@ -56,6 +58,12 @@ const EDGE_GAP := 0.4
 const MARKS := 0.9
 ## A drawn mesh whose top is this low (m) over the floor is flat ground, no obstacle.
 const STANDS := 0.035
+## A pip's head stands this high (m) over its floor (presentation/spirit_look.gd
+## HEAD_CENTER.y 0.57 plus HEAD_HALF.y 0.28, and a little to spare): a rope over
+## floor people walk runs higher than this, or not at all.
+const HEAD := 0.9
+## Where a rope ties on its eye, over the crossing's floor (kit/control_links.gd EYE_Y).
+const EYE := 0.12
 
 ## Why no real link is laid (the vocabulary the guard reads).
 const R_BLOCKED := "a prop or wall lies across the straight line"
@@ -65,15 +73,20 @@ const R_PLAIN := "the control has no drum or wheel for a rope"
 const R_CROSS := "a link here would cross another link"
 const R_SHARED := "another control's link already reaches this crossing"
 const R_SPOT := "an item spot has no eye for a rope"
-const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_PLAIN, R_CROSS, R_SHARED, R_SPOT]
+const R_DRY := "the rope would hang low over floor people walk"
+const R_ONE := "the control already has its link"
+const R_DOCK := "no clean end on the control's or the crossing's own model"
+const REASONS := [R_BLOCKED, R_WALK, R_FAR, R_PLAIN, R_CROSS, R_SHARED, R_SPOT, R_DRY, R_ONE, R_DOCK]
 
 ## What lies along the straight line from `a` to `b` (floor-run points):
 ## {"clear", "wet" (water or an empty drop under part of it), "walk" (a crossing's deck under
-## it), "blocked" (a prop or wall), "length", "rise"}. `owner` is
-## the control, whose own parts are no obstacle; `skip` the target crossing's
-## rect (Rect2 or null), which the line may end in.
-static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip: Variant) -> Dictionary:
-	var found := {"detail": "", "clear": true, "wet": false, "walk": false, "blocked": false, "length": a.distance_to(b), "rise": absf(b.y - a.y)}
+## it), "low" (a rope leaving `hawse` m over `a` would hang under HEAD over a floor),
+## "blocked" (a prop or wall), "length", "rise"}. `owner` is the control, whose own
+## parts are no obstacle; `skip` the target crossing's rect (Rect2 or null), which
+## the line may end in; `gate` the crossing, whose own drawn model the line may
+## end in.
+static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip: Variant, gate := "", hawse := 0.0) -> Dictionary:
+	var found := {"detail": "", "clear": true, "wet": false, "walk": false, "low": false, "blocked": false, "length": a.distance_to(b), "rise": absf(b.y - a.y)}
 	var flat := Vector2(b.x - a.x, b.z - a.z)
 	var span := flat.length()
 	var steps := maxi(1, int(ceil(span / STEP)))
@@ -100,6 +113,18 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 			for piece: Rect2 in floor.pieces:
 				if piece.grow(0.05).has_point(at): floor_here = true
 		if wet and not floor_here: found.wet = true
+		# The rope's height here over every floor under it: under a pip's head is a rope
+		# across their walk.
+		var rope_y := lerpf(a.y + hawse, b.y + EYE, t)
+		var own_deck := skip is Rect2 and (skip as Rect2).grow(0.05).has_point(at)
+		for floor: Dictionary in router.floors:
+			if own_deck: break
+			var over := rope_y - float(floor.y)
+			if over < -0.05 or over >= HEAD: continue
+			for piece: Rect2 in floor.pieces:
+				if not piece.has_point(at): continue
+				found.low = true
+				if found.detail.is_empty(): found.detail = "low over %s at %s" % [floor.get("id", "floor"), at]
 		if floor_here: gap = 0.0
 		elif not wet:
 			gap += STEP
@@ -111,11 +136,13 @@ static func facts(router: LinkRoute, a: Vector3, b: Vector3, owner: String, skip
 				if found.detail.is_empty(): found.detail = "crossing at %s" % at
 		for at_block in range(router.blocks.size()):
 			var block: Dictionary = router.blocks[at_block]
-			# Marks and plaques crowd the ends. A drawn mesh (low and high) is solid, except the
-			# one that holds an end of the run (the control's own model) or stands in the
-			# crossing it ends at (its own end pieces), which the run plugs into within MARKS of that end.
+			# Marks and plaques crowd the ends. A drawn mesh (low and high) is solid, except
+			# the control's own model near its end and the crossing's own model near its
+			# end (the world's link_models), which the run plugs into within MARKS of them.
 			if (ends.has(at_block) or crowded) and not block.has("low"): continue
-			if block.has("low") and crowded and (ends.has(at_block) or (skip is Rect2 and block.has("rect") and (block.rect as Rect2).intersects((skip as Rect2).grow(0.1)))): continue
+			var model := str(block.get("model", ""))
+			var models := model.split("|")
+			if block.has("low") and crowded and not model.is_empty() and ((gate in models and span * (1.0 - t) < MARKS) or (owner in models and span * t < MARKS)): continue
 			if str(block.get("owner", "")) == owner and not owner.is_empty(): continue
 			if block.has("y") and (float(block.y) < low - SAME_FLOOR or float(block.y) > high + SAME_FLOOR): continue
 			if block.has("low") and (float(block.high) < low + STANDS or float(block.low) > high + 0.5): continue
@@ -139,6 +166,7 @@ static func _holds(block: Dictionary, at: Vector2, grow: float) -> bool:
 static func choose(f: Dictionary, spot: bool, winch: bool) -> Dictionary:
 	if bool(f.blocked): return {"style": GLOW, "reason": R_BLOCKED}
 	if bool(f.walk): return {"style": GLOW, "reason": R_WALK}
+	if bool(f.get("low", false)) and winch and not spot: return {"style": GLOW, "reason": R_DRY}
 	var length: float = f.length
 	if length > LINK_MAX: return {"style": GLOW, "reason": R_FAR}
 	if spot: return {"style": GLOW, "reason": R_SPOT}

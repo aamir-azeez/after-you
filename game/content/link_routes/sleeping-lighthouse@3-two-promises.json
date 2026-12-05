@@ -1,5 +1,5 @@
 {
-	"digest": "4a7b357599d4a29658787ba674eff1d1130bbeb6510d603cfb597a5a6a516a10",
+	"digest": "8894073330f08cb9913b341a5211e74c849dfaf24dc826d6f4f725f3d7cfb55b",
 	"links": [
 		{
 			"control": "north-promise",
@@ -8,7 +8,7 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "court>north",
 			"style": "glow",
 			"under": "000",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "court>south",
 			"style": "glow",
 			"under": "000",

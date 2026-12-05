@@ -12,9 +12,14 @@ extends SceneTree
 ##   first point lies inside the control's footprint and its last inside the
 ##   crossing's rectangle (or the item spot's ring), never beside them;
 ## - every end of every link plugs into a socket on its model (kit/link_sockets.gd): the
-##   drawn line ends within LinkSockets.ON of a socket, and that socket lies on
-##   the drawn surface of the control's or the crossing's own model (never on a
-##   floor, never in the air beside it);
+##   drawn line ends within LinkSockets.ON of a socket, and that socket lies on a
+##   visible triangle of the control's own model at the control's end and of the
+##   crossing's own model at the other (the world's link_models: never a floor, a
+##   trim, a letter tile, another crossing's rail or a neighbouring prop), on the
+##   side that faces the link; each end's last segment is at least
+##   LinkSockets.MIN_END long (no pinch), and the drawn line keeps clear of every
+##   mesh but where it meets its sockets; an end on a part that moves follows it
+##   (moved, the drawn end stays on its socket);
 ## - every winch, crank or lever drawn as a winch whose crossing a clear straight
 ##   run reaches has its rope: only a prop or a bridge across the run, a run too
 ##   long, another link crossing it or a shared crossing may leave it with none;
@@ -52,7 +57,10 @@ const STEP := 0.04
 ## Triangles are looked up in cells this wide (m).
 const CELL := 0.5
 ## Why a winch may have no rope to its crossing (the chooser's reasons for no clear straight run).
-const WINCH_NO_ROPE := [LinkChooser.R_BLOCKED, LinkChooser.R_WALK, LinkChooser.R_FAR, LinkChooser.R_CROSS, LinkChooser.R_SHARED]
+const WINCH_NO_ROPE := [LinkChooser.R_BLOCKED, LinkChooser.R_WALK, LinkChooser.R_FAR, LinkChooser.R_CROSS, LinkChooser.R_SHARED, LinkChooser.R_DRY, LinkChooser.R_ONE, LinkChooser.R_DOCK]
+## Why a pair whose way would carry a pipe may still have no line: another link keeps
+## the crossing or the control, or no clean end plugs into its models.
+const GIVES_WAY := [LinkChooser.R_SHARED, LinkChooser.R_ONE, LinkChooser.R_DOCK]
 ## Pairs the router cannot lay yet, each with why (stage|control|crossing): a
 ## pair is never skipped quietly, so a new gap fails the suite until it is
 ## fixed or listed here, and one that gets fixed must come off this list.
@@ -84,8 +92,10 @@ const KNOWN_GAPS := {
 ## be added quietly and one that gets fixed comes off.
 const KNOWN_CLOSE := {
 	"conservatory@2 the-way-light-returns|crossing-light|lower-crossing": "it clips a rail beside the gallery's edge where the pipe goes over it",
-	"turn-of-the-tide@3 slack-water|boom-chain|boom-post": "its straight rope grazes a parapet of the quay (the router keeps off walls, the straight run does not read them)",
 }
+## Where the drawn line meets its socket it may touch the model it plugs into:
+## within this far (m, past the link's radius) of a socket the clearance check stops.
+const SOCKET_SLACK := 0.06
 var _seen_gaps: Array[String] = []
 var checks := 0
 var failures := 0
@@ -156,6 +166,9 @@ func _run() -> void:
 			_sockets(world, kit, where)
 			_raft(kit, where)
 			_beads(world, kit, where)
+			for laid: Dictionary in kit.links():
+				if laid.style == "glow" and laid.has("dock"): print("LINKS undocked %s: %s to %s (%s)" % [where, laid.control, laid.gate, laid.dock])
+				elif writing and laid.style != "glow": print("LINKS ends %s: %s to %s %s a %s b %s%s" % [where, laid.control, laid.gate, laid.style, laid.sockets.a.pos, laid.sockets.b.pos, " follows " + ",".join((laid.get("follows", []) as Array).map(func(f: Dictionary) -> String: return str(f.end))) if not (laid.get("follows", []) as Array).is_empty() else ""])
 			for gap: Dictionary in kit.skipped():
 				print("LINKS skipped %s: %s to %s (%s) %s" % [where, gap.control, gap.gate, gap.reason, gap.get("detail", "")])
 		world.free()
@@ -246,7 +259,8 @@ func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) 
 				_seen_gaps.append(known)
 				_check(not laid, "%s no longer a known gap, take it off KNOWN_GAPS" % known)
 				continue
-			_check(laid or (left.size() == 1 and left[0].reason in ALLOWED), "%s: %s has a pipe to %s or an allowed reason (%s)" % [where, pair.control, route.id, left])
+			var winch: bool = float(kit.winch_height_of(pair)) > 0.0
+			_check(laid or (left.size() == 1 and (left[0].reason in ALLOWED or (winch and left[0].reason in WINCH_NO_ROPE))), "%s: %s has a pipe to %s or an allowed reason (%s)" % [where, pair.control, route.id, left])
 			# A winch with no real link at all (a glow) has a reason only a blocked or too long run gives.
 			if kit.winch_height_of(pair) > 0.0 and not route.has("spot"):
 				var mine: Array = kit.links().filter(func(link: Dictionary) -> bool: return link.control == pair.control and link.gate == route.id)
@@ -355,13 +369,18 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 		var at := Vector3.ZERO
 		var along := 0.0
 		var walked := 0.0
-		var pts: PackedVector3Array = link.pts
+		# A drawn link is checked along the line drawn, right up to its sockets; an
+		# unlined one along its routed way, its joined ends left out.
+		var drawn: bool = link.style != "glow"
+		var pts: PackedVector3Array = link.get("dpts", link.pts) if drawn else link.pts
+		var sockets: Dictionary = link.get("sockets", {})
 		for index in range(1, pts.size()):
 			var seg := pts[index - 1].distance_to(pts[index])
 			var count := maxi(1, int(ceilf(seg / STEP)))
 			for s in range(count + 1):
 				var p := pts[index - 1].lerp(pts[index], float(s) / float(count))
-				if _in_join(link, p): continue
+				if drawn and _at_socket(link, sockets, p): continue
+				if not drawn and _in_join(link, p): continue
 				var near := _nearest(cells, p)
 				if float(near[0]) < worst:
 					worst = near[0]
@@ -375,28 +394,100 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 			continue
 		_check(worst >= radius * CLEAR_SHARE, "%s: pipe %s to %s stays clear of the stage's meshes: %.3f m from %s at %s, %.2f of %.2f m along (radius %.3f)" % [where, link.control, link.gate, worst, culprit, at, along, float(link.length), radius])
 
-## Every link end plugs into a socket on its model: the drawn line ends within
-## LinkSockets.ON of the socket, and the socket lies on the drawn surface (a
-## triangle that is no floor) of a model near it. A failure says how far the
-## end the world draws is from the nearest surface.
+## Whether `p` of a drawn link lies where it meets one of its sockets.
+static func _at_socket(link: Dictionary, sockets: Dictionary, p: Vector3) -> bool:
+	for end: String in ["a", "b"]:
+		var socket: Dictionary = sockets.get(end, {})
+		if not socket.is_empty() and p.distance_to(socket.pos) <= float(link.radius) + SOCKET_SLACK: return true
+	return false
+
+## Every link end plugs into a socket on its own model: the drawn line ends within
+## LinkSockets.ON of the socket; the socket lies on a visible triangle of the
+## control's model (its end "a") or the crossing's (its end "b"), as the world
+## names them (link_models), facing the link; the end's last segment is no pinch
+## (LinkSockets.MIN_END); and an end on a part that moves follows it.
 func _sockets(world: Node3D, kit: RefCounted, where: String) -> void:
 	if kit.links().is_empty(): return
-	var cells := _triangles(world, kit, _box_of(kit))
+	var models: Dictionary = world.call(&"link_models")
 	for link: Dictionary in kit.links():
 		if link.style == "glow": continue
 		var line: PackedVector3Array = link.get("dpts", link.pts)
 		var sockets: Dictionary = link.get("sockets", {})
 		for end: String in ["a", "b"]:
-			var at: Vector3 = line[0] if end == "a" else line[line.size() - 1]
+			var last := line.size() - 1
+			var at: Vector3 = line[0] if end == "a" else line[last]
+			var before: Vector3 = line[1] if end == "a" else line[last - 1]
+			var id := str(link.control) if end == "a" else str(link.gate)
 			var what := "%s: link %s to %s, its %s end at %s" % [where, link.control, link.gate, "control" if end == "a" else "crossing", at]
-			var gap := _model_gap(cells, at, link.floors)
+			_check(at.distance_to(before) >= LinkSockets.MIN_END - 0.001, "%s: its last segment is %.3f m, a pinch (at least %.2f m)" % [what, at.distance_to(before), LinkSockets.MIN_END])
 			var socket: Dictionary = sockets.get(end, {})
 			if socket.is_empty():
-				_check(false, "%s has no socket on its model (%.3f m from the nearest drawn surface)" % [what, gap])
+				_check(false, "%s has no socket on its model" % what)
 				continue
 			_check(at.distance_to(socket.pos) <= LinkSockets.ON, "%s is %.3f m from its socket %s" % [what, at.distance_to(socket.pos), socket.pos])
-			var on := _model_gap(cells, socket.pos, link.floors)
-			_check(on <= LinkSockets.ON, "%s: its socket floats %.3f m from the nearest model surface" % [what, on])
+			# An end that follows a moving part is read where its part holds it now.
+			var now: Vector3 = socket.pos
+			for follow: Dictionary in link.get("follows", []):
+				if follow.end == end and is_instance_valid(follow.get("node")): now = (follow.node as Node3D).global_transform * (follow.get("at", follow.local) as Vector3)
+			var own := _own_triangles(kit, models.get(id, {}), now)
+			var gap := INF
+			var facing := false
+			var moving := false
+			var nearest := INF
+			for tri: Array in own:
+				var d := _distance(now, tri[0], tri[1], tri[2])
+				nearest = minf(nearest, d)
+				if d > LinkSockets.ON: continue
+				if bool(tri[4]) or LinkSockets.front(tri[0], tri[1], tri[2]).dot(before - now) > 0.0: facing = true
+				# Its part is that of its nearest triangle; the part a rope leaves (the
+				# model's pull part, a drum) only turns in place.
+				if d < gap: moving = bool(tri[3]) and not bool(tri[5])
+				gap = minf(gap, d)
+			_check(gap <= LinkSockets.ON, "%s: its socket %s is on no triangle of %s's own model (%d of them near, the nearest %.3f m off)" % [what, now, id, own.size(), nearest])
+			_check(gap > LinkSockets.ON or facing, "%s: its socket %s is on the far side of %s's model, facing away from the link" % [what, now, id])
+			if moving: _follows(kit, link, end, what)
+
+## The visible triangles of `model` (a link_models entry) near `p`, each
+## [a, b, c, whether it is on a part that moves, whether both its sides show,
+## whether it is on the model's pull part], the kit's own meshes left out.
+static func _own_triangles(kit: RefCounted, model: Dictionary, p: Vector3) -> Array:
+	var found: Array = []
+	var near := AABB(p, Vector3.ZERO).grow(0.3)
+	var made: Array = kit.made()
+	for root: Node in model.get("nodes", []):
+		var meshes: Array = root.find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D: meshes.append(root)
+		for node: Node in meshes:
+			var mesh_node := node as MeshInstance3D
+			if mesh_node.mesh == null or not mesh_node.is_visible_in_tree(): continue
+			if made.any(func(holder: Node) -> bool: return is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node))): continue
+			var xf := mesh_node.global_transform
+			if not (xf * mesh_node.get_aabb()).intersects(near): continue
+			var moving: bool = (model.get("moving", []) as Array).any(func(part: Node) -> bool: return part == node or part.is_ancestor_of(node))
+			var both := LinkSockets.two_sided(mesh_node)
+			var pull: Variant = model.get("pull")
+			var pulls: bool = pull is Node and is_instance_valid(pull) and (pull == node or (pull as Node).is_ancestor_of(node))
+			var faces := mesh_node.mesh.get_faces()
+			for index in range(0, faces.size(), 3):
+				found.append([xf * faces[index], xf * faces[index + 1], xf * faces[index + 2], moving, both, pulls])
+	return found
+
+## An end plugged into a part that moves follows it: the part moved, the drawn end
+## is still on its socket (kit/control_links.gd follow), then put back.
+func _follows(kit: RefCounted, link: Dictionary, end: String, what: String) -> void:
+	var follow: Dictionary = {}
+	for each: Dictionary in link.get("follows", []): if each.end == end: follow = each
+	_check(not follow.is_empty() and is_instance_valid(follow.get("node")), "%s: its socket is on a part that moves, and the end does not follow it" % what)
+	if follow.is_empty() or not is_instance_valid(follow.get("node")): return
+	var node: Node3D = follow.node
+	var kept := node.global_transform
+	node.global_transform = Transform3D(kept.basis.rotated(Vector3.RIGHT, 0.2), kept.origin + Vector3(0.05, -0.3, 0.1))
+	kit.follow_now()
+	var socket: Vector3 = node.global_transform * (follow.local as Vector3)
+	var drawn: Vector3 = kit.follow_end(link, end)
+	_check(drawn.distance_to(socket) <= LinkSockets.ON, "%s: moved, the drawn end stays on its socket (%.3f m off)" % [what, drawn.distance_to(socket)])
+	node.global_transform = kept
+	kit.follow_now()
 
 ## The box round every link of the stage.
 static func _box_of(kit: RefCounted) -> AABB:
@@ -407,21 +498,6 @@ static func _box_of(kit: RefCounted) -> AABB:
 			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
 			first = false
 	return box.grow(1.5)
-
-## The distance from `p` to the nearest drawn triangle that is no floor.
-func _model_gap(cells: Dictionary, p: Vector3, floors: Array) -> float:
-	var best := INF
-	var cx := int(floorf(p.x / CELL))
-	var cz := int(floorf(p.z / CELL))
-	for ix in range(cx - 1, cx + 2):
-		for iz in range(cz - 1, cz + 2):
-			for tri: Array in cells.get(Vector2i(ix, iz), []):
-				var low: Vector3 = (tri[0] as Vector3).min(tri[1]).min(tri[2])
-				var high: Vector3 = (tri[0] as Vector3).max(tri[1]).max(tri[2])
-				if LinkSockets.is_floor(floors, low, high): continue
-				var d := _distance(p, tri[0], tri[1], tri[2])
-				if d < best: best = d
-	return best
 
 func _nearest(cells: Dictionary, p: Vector3) -> Array:
 	var best := INF
@@ -439,28 +515,7 @@ func _nearest(cells: Dictionary, p: Vector3) -> Array:
 
 ## The distance from `p` to triangle `a`, `b`, `c` (closest point, Ericson).
 static func _distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
-	var ab := b - a
-	var ac := c - a
-	var ap := p - a
-	var d1 := ab.dot(ap)
-	var d2 := ac.dot(ap)
-	if d1 <= 0.0 and d2 <= 0.0: return p.distance_to(a)
-	var bp := p - b
-	var d3 := ab.dot(bp)
-	var d4 := ac.dot(bp)
-	if d3 >= 0.0 and d4 <= d3: return p.distance_to(b)
-	var vc := d1 * d4 - d3 * d2
-	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0: return p.distance_to(a + ab * (d1 / (d1 - d3)))
-	var cp := p - c
-	var d5 := ab.dot(cp)
-	var d6 := ac.dot(cp)
-	if d6 >= 0.0 and d5 <= d6: return p.distance_to(c)
-	var vb := d5 * d2 - d1 * d6
-	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0: return p.distance_to(a + ac * (d2 / (d2 - d6)))
-	var va := d3 * d6 - d5 * d4
-	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0: return p.distance_to(b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))))
-	var denom := 1.0 / (va + vb + vc)
-	return p.distance_to(a + ab * (vb * denom) + ac * (vc * denom))
+	return p.distance_to(LinkSockets.closest_on_triangle(p, a, b, c))
 
 ## One mesh of the real links (none when every link is unlined), a bead on every pipe and nothing
 ## on any other link; a bead runs when its control changes. A pair with no line has its letter
@@ -498,8 +553,9 @@ func _pipes(kit: RefCounted, where: String) -> void:
 		var way: Dictionary = ControlLinks.way_stats(laid)
 		_check(LinkChooser.pipe_fits(way), "%s: the pipe of %s to %s runs only %.0f%% over water, a gap or under a deck" % [where, laid.control, laid.gate, float(way.wet) * 100.0])
 	for laid: Dictionary in kit.links():
-		if laid.style != "glow": continue
-		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid)), "%s: %s to %s runs over water or under a deck and is a pipe, not an unlined pair" % [where, laid.control, laid.gate])
+		# Unlined though its way would carry a pipe only when fewer lines or no clean end leave it so.
+		if laid.style != "glow" or laid.reason in GIVES_WAY: continue
+		_check(not LinkChooser.pipe_fits(ControlLinks.way_stats(laid)), "%s: %s to %s runs over water or under a deck and is a pipe, not an unlined pair (%s)" % [where, laid.control, laid.gate, laid.reason])
 	if piped.is_empty(): return
 	var link: Dictionary = piped[0]
 	var bead: Node3D = link.strip
@@ -512,7 +568,7 @@ func _pipes(kit: RefCounted, where: String) -> void:
 	_check(kit.moving(), "%s: a control changing starts a bead on its pipe" % where)
 	# The orb runs along the physical link: mid trip it sits on the pipe's own line.
 	kit.advance(ControlLinks.trip_seconds(float(link.length), false) * 0.5)
-	var pts: PackedVector3Array = link.pts
+	var pts: PackedVector3Array = link.get("dpts", link.pts)
 	var nearest := INF
 	for index in range(1, pts.size()): nearest = minf(nearest, Geometry3D.get_closest_point_to_segment(bead.position, pts[index - 1], pts[index]).distance_to(bead.position))
 	_check(nearest < 0.01, "%s: the bead runs along the pipe of %s to %s (%.3f m off)" % [where, link.control, link.gate, nearest])

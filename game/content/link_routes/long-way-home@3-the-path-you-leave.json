@@ -1,5 +1,5 @@
 {
-	"digest": "1e9bb9b96cb6810a1fc7a9baed2f81776584b2d2df2735762918e31bf4703f64",
+	"digest": "4a62fe9bab6b4cc59bc0b8a9b7db225744e9abd4faa4e88a4d6fbe3bab545bdb",
 	"links": [
 		{
 			"control": "path-selector",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "other",
 			"pts": "IAUMP5qZmT0erbI/sEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "selector-landing>garden",
 			"style": "glow",
 			"under": "000",
