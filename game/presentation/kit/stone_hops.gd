@@ -21,7 +21,7 @@ const HopPath = preload("res://core/physical/hop_path.gd")
 ## AIR_TICKS_PER_M): `height` (m) the top of the arc by piece type; `hang` 0 for a plain
 ## ballistic arc, up to 1 for a pip that lingers at the top; `crouch` (a share of the body)
 ## how deep it squats on the rim before it springs; `squash` how hard it lands.
-const FEEL := {"height": {"stone": 0.30, "log": 0.24}, "hang": 0.3, "crouch": 0.14, "squash": 0.08}
+const FEEL := {"height": {"stone": 0.20, "log": 0.16}, "hang": 0.0, "crouch": 0.10, "squash": 0.06}
 ## An ending's walk crouches over this last stretch (m) of a landing before each gap
 ## and takes the same stretch on landing.
 const CROUCH_ZONE := 0.10

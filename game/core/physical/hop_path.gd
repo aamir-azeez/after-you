@@ -32,8 +32,8 @@ const KIND := "hop"
 ## so a longer gap is a longer leap, and lands LAND_IN_CM onto the next stone. The look's part
 ## (how high the arc, how long it hangs at the top, how deep the squat and the landing squash)
 ## is presentation/kit/stone_hops.gd FEEL, drawn from these same ticks.
-const SQUAT_TICKS := 5
-const AIR_BASE_TICKS := 15
+const SQUAT_TICKS := 3
+const AIR_BASE_TICKS := 9
 const AIR_TICKS_PER_M := 12
 const LAND_IN_CM := 8
 ## A stone's usual width (cm), and the gaps' limits as a percent of it.

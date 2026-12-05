@@ -1292,15 +1292,15 @@
 				"both_fields": "b9e58d29bcbe79155d0f36b8339ccb43acb4e5b29a510077cb42ec04952e9cf9",
 				"final": {
 					"fixture": "journey/turn-of-the-tide-v3-final-checkpoint.json",
-					"fixture_hash": "ddb1774022e434f206cc1a33d639f45d48661590a9a8237551d8bcb43d1a9891",
-					"previous_hash": "9c47876f498099b2839bb4dcbfa57e0850fe905ecdbd34c303bc94460187c6a5",
+					"fixture_hash": "9fc8f8acba7707ae43673d42c0443106182774a96aa43ccd774b6629804a5f43",
+					"previous_hash": "09f87fa0eba407500180336bfe2414d30147d2e6263f9933998f46b886841de0",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "643cfd1ff3ed99561d3ddbfa9bcd823a9c7fb9d625d2dda83b91601648baa13b"
+					"previous_typed_digest": "af0a5f51ed01290f097bbdb1589f2d25e2784831319c87a395d5b26ae4f4b34b"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/turn-of-the-tide-v3-set-the-tide-checkpoint.json",
-					"fixture_hash": "9c47876f498099b2839bb4dcbfa57e0850fe905ecdbd34c303bc94460187c6a5",
+					"fixture_hash": "09f87fa0eba407500180336bfe2414d30147d2e6263f9933998f46b886841de0",
 					"previous_hash": "254871132c62d629029749c1256637c364d3ca18a824ab986422bbaa1c421f31",
 					"previous_stage_index": "f:0.000000",
 					"previous_typed_digest": "3e8bdf63a3235f01ad29420735a848f27a7718d580e6633c195c786fb159279a"
