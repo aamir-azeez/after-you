@@ -1,5 +1,5 @@
 {
-	"digest": "debfe2690746cc8f52c4383ada81a23dcb47c75391fd304cc5f8244eebf15ca2",
+	"digest": "d673861146520e72ad8a2bf849883ca58ba3d5945e9effb3f53aec81ff5ecaa0",
 	"links": [
 		{
 			"control": "west",
@@ -19,7 +19,7 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "0CUeQpqZmT3NgIfAhesdQpqZmT1yPZrA0MwbQpqZmT20RprA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "path>jetty",
 			"style": "glow",
 			"under": "000",
@@ -54,11 +54,11 @@
 			"gate": "low-boards",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "7OChQZqZmT1R+I0/cD2qQZqZmT04Cpc/BGWqQZqZmT1KGrk/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "7tOhQZqZmT0Uboc/eB6nQZqZmT2Sklc/0qCnQZqZmT1qt1I/TCSoQZqZmT1Kvk4/5aioQZqZmT0wp0s/ni6pQZqZmT0eckk/eLWpQZqZmT0UH0g/cD2qQZqZmT0Qrkc/PQqrQZqZmT0Qrkc/0UirQZqZmT0bZEg/BHyrQZqZmT09hko/16OrQZqZmT12FE4/ScCrQZqZmT3FDlM/WtGrQZqZmT0rdVk/CterQZqZmT2oR2E/CterQZqZmT1A4Xo/2+2rQZqZmT1ocLk/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "middle>boat-steps",
 			"style": "glow",
-			"under": "000",
+			"under": "00000000000000000",
 			"walls": []
 		},
 		{

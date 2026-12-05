@@ -1,5 +1,5 @@
 {
-	"digest": "196f4f44b1f38fb25abd24b89d245dfe5022eb4bd36e2a20bff0823c67c4d29b",
+	"digest": "706b20a02f656a34e5edea5ca21cbdacdcf5b6de196b8a37d861a4ca38212817",
 	"links": [
 		{
 			"control": "home-lantern",
@@ -7,7 +7,7 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "3CK2QpqZmT09qrLAXI+2QpqZmT0+CqfAYpi3QpqZmT1ojabA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "landing-3>stilts",
 			"style": "glow",
 			"under": "001",

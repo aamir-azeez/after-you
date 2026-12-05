@@ -1,5 +1,5 @@
 {
-	"digest": "2dc6e014c105fcaed75170612309fece3a88066817d18fbbef24a8e7327a4d90",
+	"digest": "60621ba3a96b8635bf221389d59d09668387ad5d18d03758fe344d7590ee9657",
 	"links": [
 		{
 			"control": "plank-board",
@@ -18,11 +18,11 @@
 			"gate": "stair",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "o/iXQpqZmT2ul2jAj8KXQpqZmT0M15PAmOaWQpqZmT1zCZTA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "/QWYQpqZmT1SnGjAsCKYQpqZmT117ojALyOYQpqZmT3hZYrAfCCYQpqZmT2xyovAmBqYQpqZmT3lHI3AghGYQpqZmT19XI7AOwWYQpqZmT14iY/AwvWXQpqZmT3Yo5DAj8KXQpqZmT0M15PAmOaWQpqZmT1zCZTA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "north>landing",
 			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -30,11 +30,11 @@
 			"gate": "north-boards",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "qA+CQpqZmT0LW2XAj8KBQpqZmT0M15PAmOaAQpqZmT1zCZTA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "vRuCQpqZmT1ncGXAuSaCQpqZmT2o6ojA/CWCQpqZmT09Y4rARyKCQpqZmT0ByYvAmhuCQpqZmT3yG43A9BGCQpqZmT0RXI7AWAWCQpqZmT1diY/AwvWBQpqZmT3Yo5DAj8KBQpqZmT0M15PAmOaAQpqZmT1zCZTA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "dock>north",
 			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -42,7 +42,7 @@
 			"gate": "bend-boards",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "CCKJQpqZmT2PC1XAj8KHQpqZmT18FE7AP7mHQpqZmT0cODDA",
+			"pts": "bCGJQpqZmT3h/VbAKVyHQpqZmT1I4VrAJFeHQpqZmT3oDzDA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "north>bend",
 			"style": "glow",
