@@ -125,10 +125,11 @@ const COLLAR := 2.1
 const COLLAR_LONG := 0.07
 ## A crossing's socket post is tried at this many more spots when the line to the first is refused.
 const POST_TRIES := 3
-## A control whose model lies within this (m) of its crossing's model (the boxes of both)
-## is mounted on or butted against it: part of it, so no link is needed (TOUCH). Only a
-## link that finds no clean way in counts; one that docks keeps its link.
-const TOUCH_MODEL := 0.06
+## A control whose model lies within this (m) of its crossing's model (the boxes of both:
+## a step away) is mounted on or butted against it: part of it, so no link is needed
+## (TOUCH; its letter marks tie the two). Only a link that finds no clean way in counts;
+## one that docks keeps its link.
+const TOUCH_MODEL := 0.5
 ## A way no longer than this (m) may plug in at one point of itself at both ends (one bend,
 ## or none), the control's socket and the crossing's meeting there.
 const SHORT_WAY := 1.6

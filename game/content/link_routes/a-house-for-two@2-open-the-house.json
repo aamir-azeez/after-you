@@ -60,19 +60,13 @@
 			"style": "glow",
 			"under": "001",
 			"walls": []
-		},
+		}
+	],
+	"skipped": [
 		{
 			"control": "stair-top-lever",
 			"gate": "loft-stairs",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "cMWzQGZm1j88Gvm/jsK1QGZm1j+gcL2/hVeiQGZm1j9YMbu/",
-			"reason": "the line would bend more than once",
-			"row": "workshop>loft",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

@@ -127,7 +127,7 @@
 			"group": "controls",
 			"kind": "other",
 			"pts": "zdUlQXsUDj+IYps+kMIlQXsUDj8gXI8+yNUuQXsUDj8l54Y+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "lock-chamber>e-terrace-east",
 			"style": "glow",
 			"under": "000",

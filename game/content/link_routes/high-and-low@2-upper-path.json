@@ -24,19 +24,13 @@
 			"style": "glow",
 			"under": "001",
 			"walls": []
-		},
+		}
+	],
+	"skipped": [
 		{
 			"control": "stair-top-lever",
 			"gate": "blue-stair",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "Vk8CvmZm1j8yE5O/gML1vWZm1j8oXI+/o8ZXv2Zm1j/Clui+",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "shore>loft",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

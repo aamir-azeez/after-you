@@ -24,24 +24,17 @@
 			"style": "glow",
 			"under": "0000000000",
 			"walls": []
-		},
-		{
-			"control": "walk-gate",
-			"gate": "garden-door",
-			"group": "controls",
-			"kind": "other",
-			"pts": "SNtCQZqZmT0e+7RAexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
-			"reason": "the line would bend more than once",
-			"row": "garden-walk>home-room",
-			"style": "glow",
-			"under": "000",
-			"walls": []
 		}
 	],
 	"skipped": [
 		{
 			"control": "porch-shutter",
 			"gate": "porch-door",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "walk-gate",
+			"gate": "garden-door",
 			"reason": "the control and its crossing touch"
 		}
 	]

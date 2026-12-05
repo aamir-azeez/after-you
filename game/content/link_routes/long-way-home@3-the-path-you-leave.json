@@ -27,18 +27,6 @@
 		},
 		{
 			"control": "return-selector",
-			"gate": "friend-crossing",
-			"group": "controls",
-			"kind": "other",
-			"pts": "45GqvpqZmT2lvGFAANejvpqZmT0M12NA3Xkvv5qZmT1fLGVA",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "partner-bank>selector-landing",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "return-selector",
 			"gate": "home-shortcut",
 			"group": "controls",
 			"kind": "other",
@@ -86,5 +74,11 @@
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "return-selector",
+			"gate": "friend-crossing",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }
