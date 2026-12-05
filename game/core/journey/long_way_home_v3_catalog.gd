@@ -69,8 +69,10 @@ const CROSSINGS := {
 }
 const SHIFT := {"near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
 ## Controls moved onto what they work (2026-12-04, controls integrated with the level):
-## the walk gate stands at the garden door's foot.
-const MOVED := {"walk-gate": [1200, 568]}
+## the walk gate stands at the garden door's foot. The porch plate stands in the
+## garden at the foot of the near crossing it holds open (2026-12-05, short links):
+## [x, y] or [x, y, the floor it moves to].
+const MOVED := {"walk-gate": [1200, 568], "near-window": [704, 136, "garden"]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
 	"the-path-you-leave": [[-176, 848], [-232, 760], [-304, 600], [-304, 400], [-112, 400], [-56, 344], [48, 344], [80, 400], [300, 400], [300, 240], [640, 224]],
@@ -85,6 +87,10 @@ static func definition() -> Dictionary:
 		var stop: Array = NEW_STOPS[id]
 		level.bridges.append(_base_bridge(id, stop[0].duplicate(), stop[1], stop[2]))
 	level.starts.p1.position_cm = BANK_START.duplicate()
+	# The porch plate holds the near crossing only; the porch door opens on the shutter
+	# beside it, so each control works what it stands at.
+	for gate: Dictionary in level.stages[1].gates:
+		if gate.route_id == "porch-door": gate.when = {"control_id": "porch-shutter", "value": "down"}
 	_swing_spans(level)
 	level = StageBlocks.expand(level)
 	PiecesRules.pin(level, CAPS)
@@ -123,7 +129,10 @@ static func _spread(level: Dictionary) -> void:
 		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]:
 			for spot: Dictionary in stage.get(field, []):
 				_shift(spot)
-				if MOVED.has(spot.id): spot.position_cm = MOVED[spot.id].duplicate()
+				if not MOVED.has(spot.id): continue
+				var moved: Array = MOVED[spot.id]
+				spot.position_cm = [moved[0], moved[1]]
+				if moved.size() > 2: spot.surface_id = moved[2]
 		_shift(stage.goal)
 		_shift(stage.source_policy.get("endpoint", {}))
 		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)

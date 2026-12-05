@@ -1,28 +1,16 @@
 {
-	"digest": "d34aaade561598a997a7ff01c71574956522716ad72c3948090749aebcec4b16",
+	"digest": "49bb5c67407039c7591a51767641d13e53f340ec4e5e2456887beed322f6ab95",
 	"links": [
 		{
 			"control": "near-window",
 			"gate": "near-crossing",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "dvVWQZqZmT3sUc4+4XocQZqZmT0pXA9AzMwYQZqZmT0pXA9A",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "KablQJqZmT2v970/KlzvQJqZmT2wR+E/6jD3QJqZmT1nJOQ/",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "garden>near-porch",
 			"style": "glow",
 			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "near-window",
-			"gate": "porch-door",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "zQtYQZqZmT08KvQ+3/ZSQZqZmT0mbX0/H3NSQZqZmT1EE4Y/UgdSQZqZmT16po0/e7NRQZqZmT00cJU/mHdRQZqZmT1xcJ0/qVNRQZqZmT00p6U/r0dRQZqZmT16FK4/r0dRQZqZmT2wR+E/nxVMQZqZmT1nJOQ/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "near-porch>home-room",
-			"style": "glow",
-			"under": "0000000000",
 			"walls": []
 		},
 		{

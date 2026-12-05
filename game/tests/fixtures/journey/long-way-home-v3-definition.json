@@ -599,15 +599,8 @@
 				{
 					"route_id": "porch-door",
 					"when": {
-						"all": [
-							{
-								"pad_id": "near-window"
-							},
-							{
-								"control_id": "porch-shutter",
-								"value": "down"
-							}
-						]
+						"control_id": "porch-shutter",
+						"value": "down"
 					}
 				},
 				{
@@ -782,11 +775,11 @@
 					"height_cm": 0,
 					"id": "near-window",
 					"position_cm": [
-						1360,
-						32
+						704,
+						136
 					],
 					"radius_cm": 36,
-					"surface_id": "home-room"
+					"surface_id": "garden"
 				},
 				{
 					"height_cm": 0,

@@ -51,14 +51,18 @@
 			},
 			{
 				"a": [
+					"21 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"31 bridge_closed closing:near-crossing|closing:near-crossing",
 					"91 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
 					"91 switch_set selector:hall-lamp|selector:hall-lamp",
-					"143 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
+					"150 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
 				],
 				"b": [
+					"21 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"31 bridge_closed closing:near-crossing|closing:near-crossing",
 					"91 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
 					"91 switch_set selector:hall-lamp|selector:hall-lamp",
-					"143 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"150 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
 					"218 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
 					"218 switch_set selector:walk-gate|selector:walk-gate",
 					"361 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",

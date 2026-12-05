@@ -541,13 +541,13 @@
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
 		"long-way-home@3": {
-			"definition_digest": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
-			"definition_typed_digest": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+			"definition_digest": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
+			"definition_typed_digest": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both at home.",
-				"definition_hash": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+				"definition_hash": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 				"ending": "",
 				"key": "long-way-home@3",
 				"level_id": "long-way-home",
@@ -560,8 +560,8 @@
 				"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 				"title": "Long Way Home"
 			},
-			"initial_checkpoint_hash": "30829adf4e1f713d44c0ff7576d04a4541d2064fbfab351983bebe5b7ef2d99b",
-			"initial_checkpoint_typed_digest": "acf4449807523cf9351a77659e61c6a7b8efd5fdc112e523ccb1191a3d9bbd9b",
+			"initial_checkpoint_hash": "1a6c78020a8a8a975b8698e1376b64638123f8cd687a4ff948aa98b290f1d1b3",
+			"initial_checkpoint_typed_digest": "2ea881327a7fa322f01c15a375d14a9056a3e24791ff0ee8e7aa7efa85abe247",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://long-way-home-journey-v3.json",
@@ -581,21 +581,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "acf4449807523cf9351a77659e61c6a7b8efd5fdc112e523ccb1191a3d9bbd9b",
+				"both_fields": "2ea881327a7fa322f01c15a375d14a9056a3e24791ff0ee8e7aa7efa85abe247",
 				"final": {
 					"fixture": "journey/long-way-home-v3-final-checkpoint.json",
-					"fixture_hash": "3b5c291fc1119743d780855ddfd0ab7beb37f0d42eaac0363e5877ad54d1af69",
-					"previous_hash": "b5a81510ae31caf06df99042b2a114dbe29abf1e93799855eb48e458b268cda5",
+					"fixture_hash": "e6bbc6a201d2032c747aa4afc11785253860d9fc5c780e0027afc2bc6a0ab6f3",
+					"previous_hash": "f8103085f0c0ae916e3fac30804748a012f2ef8867aad7828ea0ea69eb1257bf",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "13aa88fbbfb021b77c658ce5ef4be5024427e6f25ee7264a4025f82dddf9ffe6"
+					"previous_typed_digest": "1d25920d239103ac5f94c28fb90c0bc4d0ffeb8cb231c1b54b088fb982518012"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/long-way-home-v3-the-path-you-leave-checkpoint.json",
-					"fixture_hash": "b5a81510ae31caf06df99042b2a114dbe29abf1e93799855eb48e458b268cda5",
-					"previous_hash": "30829adf4e1f713d44c0ff7576d04a4541d2064fbfab351983bebe5b7ef2d99b",
+					"fixture_hash": "f8103085f0c0ae916e3fac30804748a012f2ef8867aad7828ea0ea69eb1257bf",
+					"previous_hash": "1a6c78020a8a8a975b8698e1376b64638123f8cd687a4ff948aa98b290f1d1b3",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "5cccfb4c3bf578c2efdb2cc560dca7b95ece59d9148501fe655343dd04f151f5"
+					"previous_typed_digest": "88b8649f5462fcf13a339a150f05674e1738b05e904015cf861b3ba693feb612"
 				},
 				"no_proof": {}
 			},
@@ -604,7 +604,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "2f399fc51b8b7233c8937623284c573b9c2ffa2e62508d46724d9799c6a46930"
+					"state_hash": "c24459d3c0e03812f779cee74359dc7cb83ffe4176b879762bd5214dc0cb22cd"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -616,7 +616,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "2f399fc51b8b7233c8937623284c573b9c2ffa2e62508d46724d9799c6a46930"
+					"state_hash": "c24459d3c0e03812f779cee74359dc7cb83ffe4176b879762bd5214dc0cb22cd"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1519,7 +1519,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+						"definition_hash": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -1821,7 +1821,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+						"definition_hash": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2002,7 +2002,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+						"definition_hash": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2208,7 +2208,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+						"definition_hash": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2404,7 +2404,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7df0f984fe14430baf0047e118bc7438211343db4b8929a4d0771bd4e7478266",
+						"definition_hash": "037e8334535a15482374a145516fbc0e0ceb77e4f4444cc4cadec7b5e6f961fd",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
