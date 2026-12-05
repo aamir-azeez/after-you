@@ -98,15 +98,15 @@ const MATERIALS: Array[Dictionary] = [
 ## shaders(), "l" into LABELS. Kept by tests/test_gl_warmup_coverage.gd.
 const CHAPTERS := {
 	"first-steps@2": {"l": [2], "m": [0,1,3,5,6,8,9,12,13], "s": [0,4,7,12,20,21,22]},
-	"relay-isles@3": {"l": [0,2], "m": [0,1,5,6,8,12], "s": [0,1,4,7,12,20,21,22,27]},
-	"high-and-low@2": {"l": [2], "m": [0,1,4,6,8,12,13], "s": [0,7,12,16,20,21,22,27]},
-	"rolling-home@2": {"l": [2], "m": [0,1,6,8,12], "s": [0,7,12,20,21,22,27]},
-	"a-house-for-two@2": {"l": [2], "m": [0,1,2,3,4,6,12,13], "s": [0,7,12,16,20,21,22,27]},
-	"conservatory@2": {"l": [2], "m": [0,1,2,3,4,6,8,9,12], "s": [0,7,12,16,20,21,22,27]},
-	"the-wishing-well@2": {"l": [0,2], "m": [0,1,4,5,6,8,12,13], "s": [0,1,4,7,12,20,21,22,27]},
-	"long-way-home@3": {"l": [0,2], "m": [0,1,2,5,6,8,12,13], "s": [0,1,7,12,16,20,21,22,27]},
-	"turn-of-the-tide@3": {"l": [0,1,2], "m": [0,1,2,3,4,5,6,7,12,13], "s": [0,1,7,12,16,17,20,21,22,27]},
-	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,3,4,5,6,8,12], "s": [0,1,4,7,12,20,21,22,27]},
+	"relay-isles@3": {"l": [0,2], "m": [0,1,5,6,8,12], "s": [0,1,4,7,12,20,21,22]},
+	"high-and-low@2": {"l": [2], "m": [0,1,4,6,8,12,13], "s": [0,7,12,16,20,21,22]},
+	"rolling-home@2": {"l": [2], "m": [0,1,6,8,12], "s": [0,7,12,20,21,22]},
+	"a-house-for-two@2": {"l": [2], "m": [0,1,2,3,4,6,12,13], "s": [0,7,12,16,20,21,22]},
+	"conservatory@2": {"l": [2], "m": [0,1,2,3,4,6,8,9,12], "s": [0,7,12,16,20,21,22]},
+	"the-wishing-well@2": {"l": [0,2], "m": [0,1,4,5,6,8,12,13], "s": [0,1,4,7,12,20,21,22]},
+	"long-way-home@3": {"l": [0,2], "m": [0,1,2,5,6,8,12,13], "s": [0,1,7,12,16,20,21,22]},
+	"turn-of-the-tide@3": {"l": [0,1,2], "m": [0,1,2,3,4,5,6,7,12,13], "s": [0,1,7,12,16,17,20,21,22]},
+	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,3,4,5,6,8,12], "s": [0,1,4,7,12,20,21,22]},
 	"the-falls@1": {"l": [0,2], "m": [0,1,5,6,12,14,15,17], "s": [0,1,7,16,17,18,20,21,22,23]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,16,17], "s": [0,1,7,16,17,19,20,21,22,23,24,25,26]},
 }
@@ -237,7 +237,7 @@ static func order(first: String) -> Array:
 
 ## Every ShaderMaterial shader the worlds draw (then worn cosmetics and the race ghost's face).
 static func shaders() -> Array[Shader]:
-	return [SpiritFace.SHADER, LabelBubble.body_material(false, false).shader, LabelBubble.body_material(false, true).shader, ObjectMotionTrail.SOFT_SHADER, SeedMotionTrail.PATH_SHADER, BallRotationBlur.SPIN_SHADER, BallRotationBlur.BAND_SHADER, GoalBeacon.SHADER, SPIRIT_FACE_TIDE, SPIRIT_BODY_TIDE, SPIRIT_FACE_GHOST, FallEffect.SHADER, PairTags.SHADER, SPIRIT_FACE_PATTERN, SPIRIT_BODY_PATTERN, TRAIL, RouteBarriers.SHADER, WATER_SURFACE, FALLS_WATER, FogCover._cover_shader(), ContactShadows.SHADER, ContactShadows.SHADE_SHADER, FootprintTrail.SHADER, SEABED, HoseRun.FX_SHADER, HoseRun.SHADER, HoseRun.STEAM_SHADER, ControlLinks.glow_shader()]
+	return [SpiritFace.SHADER, LabelBubble.body_material(false, false).shader, LabelBubble.body_material(false, true).shader, ObjectMotionTrail.SOFT_SHADER, SeedMotionTrail.PATH_SHADER, BallRotationBlur.SPIN_SHADER, BallRotationBlur.BAND_SHADER, GoalBeacon.SHADER, SPIRIT_FACE_TIDE, SPIRIT_BODY_TIDE, SPIRIT_FACE_GHOST, FallEffect.SHADER, PairTags.SHADER, SPIRIT_FACE_PATTERN, SPIRIT_BODY_PATTERN, TRAIL, RouteBarriers.SHADER, WATER_SURFACE, FALLS_WATER, FogCover._cover_shader(), ContactShadows.SHADER, ContactShadows.SHADE_SHADER, FootprintTrail.SHADER, SEABED, HoseRun.FX_SHADER, HoseRun.SHADER, HoseRun.STEAM_SHADER]
 
 ## A material with exactly that key (a small white texture for each texture).
 static func material_for(key: Dictionary) -> StandardMaterial3D:
