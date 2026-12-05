@@ -68,7 +68,7 @@ func _check_links(links: Array, definition: Dictionary) -> void:
 	for stage: Dictionary in definition.stages:
 		for control: Dictionary in stage.get("controls", []) + stage.get("levers", []): levers[Vector2(control.position_cm[0], control.position_cm[1])] = stage.id
 	for bridge: Dictionary in definition.bridges: posts[Vector2(bridge.rect_cm[0] + 5, bridge.rect_cm[3] + 15)] = bridge.id
-	_check(links.size() == 5, "Five remote levers have a link each: %d" % links.size())
+	_check(links.size() == 3, "Three levers the chooser cannot link have a hand-laid link each: %d" % links.size())
 	for spec: Dictionary in links:
 		var holder := Node3D.new()
 		var root := Props.build(_as_built(spec.merged({"kind": "hose_run"})), holder, 0.0, true)
@@ -76,7 +76,7 @@ func _check_links(links: Array, definition: Dictionary) -> void:
 		holder.free()
 		var first := Vector2(spec.at[0], spec.at[1])
 		var last := first + Vector2(spec.pts.back()[0], spec.pts.back()[1])
-		_check(levers.keys().any(func(at: Vector2) -> bool: return at.distance_to(first) < 1.0), "link at %s starts at a control's foot" % [spec.at])
+		_check(levers.keys().any(func(at: Vector2) -> bool: return at.distance_to(first + Vector2(spec.pts[0][0], spec.pts[0][1])) < 1.0), "link at %s starts at a control's foot" % [spec.at])
 		_check(posts.keys().any(func(at: Vector2) -> bool: return at.distance_to(last) < 15.0), "link at %s ends at a crossing's post" % [spec.at])
 		_check(World._shows(spec, "hose_run", int(spec.stage)) and not World._shows(spec, "hose_run", int(spec.stage) + 1), "link at %s shows on its own stage only" % [spec.at])
 

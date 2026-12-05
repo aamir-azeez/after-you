@@ -75,6 +75,10 @@ const SLIME := Color("2b3a2b")
 const IRON := Color("25292b")
 const RUST := Color("6b3a24")
 const GLASS := Color("3d7a6e")
+const LINK_PIPE := Color("e0883f")
+const LINK_FITTING := Color("8a4f28")
+## Set while a laid run is built: its colours are the links'.
+static var _laid_colours := false
 ## The clock a held world (Reduce motion) shows.
 const REST_CLOCK := 2.3
 ## Steam drift (m) and thickness are packed into 8-bit vertex colour: drift from -DRIFT_MIN over DRIFT_SPAN, thickness up to STEAM_MAX.
@@ -139,7 +143,9 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	var stations := _stations(path, cumulative, radius, seed, bool(spec.get("windows", true)))
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_laid_colours = bool(spec.get("laid", false))
 	_tube(body, stations, glow, seed)
+	_laid_colours = false
 	var feet := _stakes(body, path, cumulative, radius, seed)
 	var vents: Array = spec.get("vents", [])
 	var length: float = stations.back().u
@@ -385,6 +391,11 @@ static func _ring_points(station: Dictionary, seed: int) -> Array:
 ## creeping over the top, slime under the waterline.
 static func _color(kind: String, stave: int, u: float, top: float, y: float, seed: int) -> Color:
 	var shade: Color
+	# A control's link wears the links' own orange (kit/control_links.gd LOOKS "pipe" and "fitting"), plain: no moss, no slime.
+	if _laid_colours:
+		shade = LINK_FITTING if kind == "iron" else LINK_PIPE.lerp(LINK_PIPE.darkened(0.12), _seeded(seed, int(u * 40.0) + stave))
+		shade.a = 1.0
+		return shade.srgb_to_linear()
 	match kind:
 		"iron": shade = IRON.lerp(RUST, 0.4 * _seeded(seed, int(u * 40.0) + stave))
 		"glass": shade = GLASS

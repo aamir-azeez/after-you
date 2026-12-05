@@ -1,5 +1,5 @@
 {
-	"digest": "75774659becea3dfcd43f6c705c064f7e4ff2e1eb8e22bf45020414946f7bdda",
+	"digest": "d519c3c9612ab06184065504180bee389dc77f0126e6ed652fc6f4dafd11a0b6",
 	"links": [
 		{
 			"control": "home-lantern",
@@ -7,7 +7,7 @@
 			"group": "levers",
 			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/9GLJQilc/z94fyC/cF/JQilc/z+j2x+/3FvJQilc/z82XB+/NljJQilc/z8xAR+/flTJQilc/z+Uyh6/tlDJQilc/z9guB6/wvXGQilc/z9guB6/QNTGQilc/z/Smx+//LPGQilc/z8nRiK/+JTGQilc/z9gtya/M3fGQilc/z997yy/rVrGQilc/z997jS/Zj/GQilc/z9htD6/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"pts": "FWziQilc/z+fvLRAptLgQilc/z9XYpdAZLvgQilc/z+X2pVAeaLgQilc/z+sepRA5ofgQilc/z+UQpNAqWvgQilc/z9QMpJAxE3gQilc/z/eSZFANy7gQilc/z9BiZBAVCbdQilc/z81X4BAERbdQilc/z8NEIBAqAXdQilc/z+Unn9AGvXcQilc/z/WOX9AZuTcQilc/z/i8X5AjtPcQilc/z+1xn5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/AmPJQilc/z9UliC/qF/JQilc/z8QNyC/WlzJQilc/z/sKSC/FlnJQilc/z/nbiC/3lXJQilc/z8ABiG/sFLJQilc/z857yG/sn2+Qilc/z+t2InADGG+Qilc/z/Q/IrAlUO+Qilc/z/sA4zATyW+Qilc/z/+7YzAOQa+Qilc/z8Iu43AVOa9Qilc/z8Ja47AnsW9Qilc/z8D/o7AXI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "landing-3>stilts",
 			"style": "glow",
@@ -31,7 +31,7 @@
 			"group": "levers",
 			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "e4/kQilc/z/robVAFFDfQilc/z+axohAsTHfQilc/z/H0YdAvxLfQilc/z/99YZAPPPeQilc/z8+M4ZAKtPeQilc/z+KiYVAirLeQilc/z/f+IRAWZHeQilc/z8/gYRA9ifdQilc/z+g+X9AMxfdQilc/z9yl39AYgbdQilc/z8eR39AgvXcQilc/z+kCH9AleTcQilc/z8E3H5AmdPcQilc/z8+wX5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/9GLJQilc/z94fyC/cF/JQilc/z+j2x+/3FvJQilc/z82XB+/NljJQilc/z8xAR+/flTJQilc/z+Uyh6/tlDJQilc/z9guB6/wvXGQilc/z9guB6/QNTGQilc/z/Smx+//LPGQilc/z8nRiK/+JTGQilc/z9gtya/M3fGQilc/z997yy/rVrGQilc/z997jS/Zj/GQilc/z9htD6/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
+			"pts": "FWziQilc/z+fvLRAptLgQilc/z9XYpdAZLvgQilc/z+X2pVAeaLgQilc/z+sepRA5ofgQilc/z+UQpNAqWvgQilc/z9QMpJAxE3gQilc/z/eSZFANy7gQilc/z9BiZBAVCbdQilc/z81X4BAERbdQilc/z8NEIBAqAXdQilc/z+Unn9AGvXcQilc/z/WOX9AZuTcQilc/z/i8X5AjtPcQilc/z+1xn5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/AmPJQilc/z9UliC/qF/JQilc/z8QNyC/WlzJQilc/z/sKSC/FlnJQilc/z/nbiC/3lXJQilc/z8ABiG/sFLJQilc/z857yG/sn2+Qilc/z+t2InADGG+Qilc/z/Q/IrAlUO+Qilc/z/sA4zATyW+Qilc/z/+7YzAOQa+Qilc/z8Iu43AVOa9Qilc/z8Ja47AnsW9Qilc/z8D/o7AXI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "landing-3>stilts",
 			"style": "glow",
@@ -50,39 +50,13 @@
 			]
 		},
 		{
-			"control": "top-pan",
-			"gate": "lift-low",
-			"group": "pressure_pads",
-			"hawse": 0.0,
-			"kind": "pad",
-			"pts": "CoPHQilc/z8VTqy/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
-			"reason": "the run is longer than a link is laid",
-			"row": "landing-3>stilts",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "top-pan",
-			"gate": "lift-high",
-			"group": "pressure_pads",
-			"hawse": 0.0,
-			"kind": "pad",
-			"pts": "CoPHQilc/z8VTqy/XI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
-			"reason": "the run is longer than a link is laid",
-			"row": "landing-3>stilts",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
 			"control": "step",
 			"gate": "door",
 			"group": "pressure_pads",
 			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "4LTkQilc/z9Hj7LA9ijiQilc/z/4KJy/liLiQilc/z+kzSa/",
-			"reason": "the run is longer than a link is laid",
+			"pts": "7nfjQilc/z/iuoq/9ijiQilc/z9gj4K/liLiQilc/z+kzSa/",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "jetty-3>office",
 			"style": "glow",
 			"under": "000",
