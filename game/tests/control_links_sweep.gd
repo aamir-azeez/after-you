@@ -411,7 +411,7 @@ func _beads(kit: RefCounted, where: String) -> void:
 		var shown: bool = (laid.strip as Node3D).get_node_or_null("Strip") != null
 		var pts: PackedVector3Array = laid.pts
 		if shown: _check(pts.size() >= 2 and float(laid.length) <= LinkChooser.STRIP_MAX_ROUTE and float(laid.length) <= pts[0].distance_to(pts[pts.size() - 1]) * LinkChooser.STRIP_MAX_RATIO + 0.001, "%s: a shown glow strip is short and nearly straight (%s to %s, %.1f m)" % [where, laid.control, laid.gate, float(laid.length)])
-		else: _check((laid.strip as Node3D).get_children().filter(func(part: Node) -> bool: return part.has_meta("ring")).size() == 2, "%s: a glow without a strip still lights its two rings (%s to %s)" % [where, laid.control, laid.gate])
+		else: _check((laid.strip as Node3D).get_children().filter(func(part: Node) -> bool: return part.has_meta("ring")).size() == ControlLinks.ring_spots(laid).size(), "%s: a glow without a strip still lights its ring or rings (%s to %s)" % [where, laid.control, laid.gate])
 	if glows.is_empty(): return
 	var link: Dictionary = glows[0]
 	var state := {"levers": {}, "hold_pads": {}, "controls": {}, "optics": {"signals": {}}}
@@ -424,7 +424,7 @@ func _beads(kit: RefCounted, where: String) -> void:
 			break
 	var glow: Node3D = link.strip
 	var rings := glow.get_children().filter(func(part: Node) -> bool: return part.has_meta("ring"))
-	_check(rings.size() == 2, "%s: a glow has a ring at the control and one at what it moves (%d)" % [where, rings.size()])
+	_check(rings.size() == ControlLinks.ring_spots(link).size(), "%s: a glow has a ring at the control and one at what it moves, or one for both when near (%d)" % [where, rings.size()])
 	var seconds := ControlLinks.trip_seconds(float(link.length), false)
 	_flip(link, state, 1)
 	kit.present(state)
