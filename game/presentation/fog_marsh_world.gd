@@ -36,10 +36,10 @@ const STAGES := ["where-the-stream-went", "catch-the-pipsport", "carry-it-home"]
 const GAIN := [0.55, 0.78, 1.0]
 
 ## Whether a hint pipe or oddity shows on stage `number`: a run from its stage on, an
-## oddity on its own stage only.
+## oddity or a control's link run on its own stage only.
 static func _shows(spec: Dictionary, kind: String, number: int) -> bool:
 	var first := int(spec.get("stage", 1))
-	return first == number if kind == "pipe_oddity" else first <= number
+	return first == number if kind == "pipe_oddity" or bool(spec.get("link", false)) else first <= number
 
 ## A pipe or oddity of a later stage is hidden as it is built, so the water's foam
 ## (which marks the feet of what shows) never rings the feet of what is not there yet.

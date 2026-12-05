@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## Spec fields: "at" [x, z] cm, "pts" [[dx, dz, y]...] cm from "at" (y above the
 ## floor level, negative under the water; smoothed through a curve),
-## "radius" cm (22), "glow" 0 to 1.2 (how strongly it seeps and pulses; the
+## "radius" cm (22), "laid" (a control's link: the points are the pipe's centre, plain and low, y at most about the
+## radius so it rests on the deck and floats at the water, and an end may stop where it plugs in), "link" (shown on its own stage only), "glow" 0 to 1.2 (how strongly it seeps and pulses; the
 ## world scales every run by a stage gain), "windows" (sight glasses with bubbles every
 ## so far, each with a halo), "vents" [{"at": 0..1 along it, "height": cm, optional "steam": 0..1.2}].
 ##
@@ -102,7 +103,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		floor_y = minf(floor_y, float(point[2]) / 100.0)
 		top_y = maxf(top_y, float(point[2]) / 100.0)
 	var reach := float(spec.get("radius", RADIUS)) / 100.0
-	return {"rect": Rect2(low, high - low).grow(reach), "height": top_y - floor_y + reach * 2.0, "base": floor_y - reach, "flat": false}
+	return {"rect": Rect2(low, high - low).grow(reach), "height": top_y - floor_y + reach * 2.0, "base": floor_y - reach, "flat": bool(spec.get("laid", false))}
 
 ## The run's centre line in metres, in the prop's own space (from "at"): the
 ## smoothed curve the pipe lies along, lifted clear of the water and sagging between its stakes. The clearance test reads it.
@@ -110,6 +111,8 @@ static func line(spec: Dictionary) -> PackedVector3Array:
 	var points: Array = spec.get("pts", [])
 	var control: Array[Vector3] = []
 	for point: Array in points: control.append(Vector3(float(point[0]), float(point[2]), float(point[1])) / 100.0)
+	# A laid run (a control's link) keeps its points as given: no lift, no sag, no stakes, ends where they are put.
+	if bool(spec.get("laid", false)): return _curve(control)
 	if control.size() >= 2: _dive(control)
 	return _riding(_curve(control))
 
