@@ -2075,11 +2075,13 @@ func _build_dressing() -> void:
 		_dressed_prop(prop)
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []
+	var spreads: Array[float] = []
 	for spot: Dictionary in dressing.get("firefly_air", []):
 		var surface := str(spot.get("surface", ""))
 		var parent: Node3D = _surface_nodes.get(surface, terrain)
 		air.append(parent.position + Vector3(float(spot.at[0]), float(spot.get("y", 120)), float(spot.at[1])) / 100.0)
-	_build_fireflies(int(dressing.get("fireflies", 0)), anchors, air)
+		spreads.append(float(spot.get("spread", 1.0)))
+	_build_fireflies(int(dressing.get("fireflies", 0)), anchors, air, spreads)
 
 ## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).
 static func _firefly_mesh() -> SphereMesh:
@@ -2092,7 +2094,7 @@ static func _firefly_mesh() -> SphereMesh:
 
 ## Small warm lights drifting near the planting. GraphicsPolicy.fireflies hides
 ## them on Low.
-func _build_fireflies(count: int, anchors: Array[Vector3], air: Array[Vector3] = []) -> void:
+func _build_fireflies(count: int, anchors: Array[Vector3], air: Array[Vector3] = [], spreads: Array[float] = []) -> void:
 	if count <= 0 or (anchors.is_empty() and air.is_empty()): return
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -2121,7 +2123,8 @@ func _build_fireflies(count: int, anchors: Array[Vector3], air: Array[Vector3] =
 	for index in range(count):
 		var at: Vector3
 		if index < hung or anchors.is_empty():
-			at = air[index % air.size()] + Vector3(sin(index * 2.3) * 0.9, 0.18 * float(index % 3), cos(index * 1.7) * 0.7)
+			var spread := spreads[index % air.size()] if index % air.size() < spreads.size() else 1.0
+			at = air[index % air.size()] + Vector3(sin(index * 2.3) * 0.9 * spread, 0.18 * float(index % 3), cos(index * 1.7) * 0.7 * spread)
 		else:
 			var anchor: Vector3 = anchors[(index * 7) % anchors.size()]
 			at = anchor + Vector3(sin(index * 2.3) * 0.5, 0.45 + 0.25 * float(index % 3), cos(index * 1.7) * 0.35)

@@ -93,6 +93,22 @@ static func _hand(control: Dictionary, floor: Dictionary) -> void:
 	control.erase("solid")
 	if not floor.is_empty() and fits(control, floor.rect_cm, HAND, BODY_CM): control["solid"] = HAND.duplicate()
 
+## Solid scenery (a dressing prop a pip walks round): `props` are dressing specs
+## ({kind, surface, at}) whose "solid" lists circles [dx, dz, radius_cm] about
+## `at`, integer cm. Each circle is an entity of the stage's "scenery" list,
+## solid like a hand control and never worked or reached.
+static func scenery(props: Array) -> Array:
+	var found: Array = []
+	for spec: Variant in props:
+		if not spec is Dictionary or not spec.get("solid") is Array: continue
+		var at: Array = spec.at
+		var index := 0
+		for circle: Array in spec.solid:
+			found.append({"id": "scenery-%s-%d-%d-%d" % [spec.kind, int(at[0]), int(at[1]), index], "surface_id": str(spec.surface), "height_cm": 0,
+				"position_cm": [int(at[0]) + int(circle[0]), int(at[1]) + int(circle[1])], "radius_cm": int(circle[2]), "solid": {"radius_cm": int(circle[2]), "reach_cm": 0}})
+			index += 1
+	return found
+
 ## Floor id -> floor, of `level`'s islands, bridges and stairs.
 static func _floors(level: Dictionary) -> Dictionary:
 	var floors: Dictionary = {}

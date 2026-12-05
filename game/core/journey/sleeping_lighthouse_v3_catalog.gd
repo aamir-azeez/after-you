@@ -47,6 +47,7 @@ extends RefCounted
 
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const Nooks = preload("res://core/journey/sleeping_lighthouse_v3_nooks.gd")
 ## Turns a stage may take: ten on the first four, twenty on the last two.
 const CAPS := {"borrowed-light": 10, "missing-piece": 10, "two-promises": 10, "after-the-first-bell": 10, "what-carried-you": 20, "a-welcome-left-on": 20}
 ## Roomy floors (2026-11-29): every isle is bigger and every point laid on it
@@ -68,7 +69,10 @@ const BOUNDS := [-900, -660, 1100, 660]
 const LENS := "lens"
 
 static func definition() -> Dictionary:
-	return PiecesRules.pin(StageBlocks.expand(source()), CAPS)
+	var level := StageBlocks.expand(source())
+	# The big props in the floors' corners are solid (core/solid_footprint.gd scenery()).
+	for stage: Dictionary in level.stages: stage["scenery"] = Nooks.scenery(str(stage.id))
+	return PiecesRules.pin(level, CAPS)
 
 ## `value` (cm along one axis) moved from the first size to the roomy one:
 ## stretched between the breakpoints, shifted unscaled past the ends.

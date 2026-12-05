@@ -142,12 +142,13 @@ const ROOMY := [
 
 ## More bigger things at the floors' edges, large enough to read from the play
 ## camera (the court's and the south isle's yards are with their banks above):
-## lamp posts and a bench. Each is placed by a floor's edge (content/dressing/placement.gd), on the back or side
-## banks (the front edge stays low), so the lint's own rules keep it off the
-## walking floors, the pieces and the crossings.
+## a lamp post by the court's left bank (a post with no bank to stand on, as on
+## Rest Rock, shrinks to a speck) and a bench. Each is placed by a floor's edge
+## (content/dressing/placement.gd), on the back or side banks (the front edge
+## stays low), so the lint's own rules keep it off the walking floors, the
+## pieces and the crossings. The fireflies hang by the lamp posts.
 const LIVED_IN := [
-	{"kind": "lamp_post", "floor": "court", "edge": "left", "along": 0.75, "size": 0.8},
-	{"kind": "lamp_post", "floor": "rest-rock", "edge": "back", "along": 0.5, "size": 0.8},
+	{"kind": "lamp_post", "floor": "court", "edge": "left", "along": 0.15, "size": 0.8},
 	{"kind": "bench", "floor": "tower", "edge": "back", "along": 0.22, "size": 1.2},
 ]
 
@@ -192,57 +193,23 @@ const SEASIDE := [
 ]
 
 ## Big things set on the walking floors themselves, each in a dead corner no
-## route, piece or pip needs (prop spec "nook": true, presentation/kit/prop_rules.gd
-## nook_fits(): on its own floor, in a corner, NOOK_CLEAR from every crossing,
-## control, goal and start on every stage it is dressed for). They are in the
-## floors' own cm, and read at the play camera: a beached boat, a rope coil
-## and lobster pots, a crate stack and barrel, a pot and a fern in the court.
-const NOOKS := [
-	# The harbour's front corner by the bridge: a beached boat and a pot.
-	{"kind": "boat", "at": [-440, 282], "surface": "harbour", "rot": -8, "size": 1.2, "nook": true},
-	{"kind": "lobster_pot", "at": [-392, 236], "surface": "harbour", "rot": 35, "size": 1.3, "nook": true},
-	# The north isle's front corner: fishing gear.
-	{"kind": "crate", "at": [505, -475], "surface": "north", "size": 1.8, "rot": 20, "nook": true},
-	{"kind": "lobster_pot", "at": [440, -480], "surface": "north", "rot": 80, "size": 1.3, "nook": true},
-	{"kind": "lobster_pot", "at": [520, -530], "surface": "north", "rot": 12, "size": 1.3, "nook": true},
-	# The south isle's back corner: a stack of crates and a barrel.
-	{"kind": "crate", "at": [510, 480], "surface": "south", "stack": true, "size": 1.5, "rot": 10, "nook": true},
-	{"kind": "barrel", "at": [455, 500], "surface": "south", "size": 1.7, "nook": true},
-	# The tower isle's front corner: a beached boat, a pot and a heap of shells.
-	{"kind": "boat", "at": [1385, 262], "surface": "tower", "rot": 8, "size": 1.25, "nook": true},
-	{"kind": "lobster_pot", "at": [1300, 214], "surface": "tower", "rot": 70, "size": 1.2, "nook": true},
-	{"kind": "shells", "at": [1425, 195], "surface": "tower", "size": 4.0},
-]
-
-## The court's back corner: a big pot and a flowering bush. On the stage with
-## the goal by the back wall it takes the other corner.
-const COURT_LEFT := [
-	{"kind": "pot", "at": [-115, -195], "surface": "court", "size": 2.4, "nook": true},
-	{"kind": "fern", "at": [-45, -185], "surface": "court", "size": 2.0, "nook": true},
-]
-const COURT_RIGHT := [
-	{"kind": "pot", "at": [545, -195], "surface": "court", "size": 2.4, "nook": true},
-	{"kind": "fern", "at": [475, -185], "surface": "court", "size": 2.0, "nook": true},
-]
-
-## The tower isle's back corner, on the stages whose pieces leave it free.
-const TOWER_BACK := [
-	{"kind": "crate", "at": [1320, -280], "surface": "tower", "size": 1.8, "rot": 14, "nook": true},
-]
+## route, piece or pip needs: a beached boat and a pot, a crate stack and
+## barrel, a pot and a fern in the corners. They are a core list
+## (core/journey/sleeping_lighthouse_v3_nooks.gd), because a pip walks round
+## them too.
+const Nooks = preload("res://core/journey/sleeping_lighthouse_v3_nooks.gd")
 
 static var DATA: Dictionary = {
 	"look": BASE.look,
 	"ground": BASE.ground,
 	"bridges": BASE.bridges,
 	"fireflies": BASE.fireflies,
-	# Lamp-high lights hung over the floors people play on (island_world.gd _build_fireflies), three each.
+	# Lamp-high lights hung by the lamp posts, a little behind each (island_world.gd _build_fireflies), three each,
+	# gathered tight ("spread") so none strays over a mirror, a beam or a floor marker.
 	"firefly_air": [
-		{"surface": "harbour", "at": [-700, 60], "y": 125},
-		{"surface": "court", "at": [260, -40], "y": 125},
-		{"surface": "north", "at": [220, -650], "y": 125},
-		{"surface": "south", "at": [200, 690], "y": 125},
-		{"surface": "rest-rock", "at": [910, 0], "y": 125},
-		{"surface": "tower", "at": [1600, 90], "y": 125},
+		{"surface": "harbour", "at": [-405, -430], "y": 105, "spread": 0.4},
+		{"surface": "court", "at": [-212, -192], "y": 105, "spread": 0.4},
+		{"surface": "tower", "at": [1214, -243], "y": 105, "spread": 0.4},
 	],
 	"picks": {"bank": "moss", "mirror": "stone_pillar"},
 	# Chest high: the lamps, mirrors and receivers stand a little over a pip, so the holders stay low.
@@ -251,12 +218,12 @@ static var DATA: Dictionary = {
 	"edged": BASE.edged,
 	"camera": {"follow": {"size": 7.6, "axes": "xz", "lift": 1.0, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7]}},
 	"props": {
-		"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER + COURT_BACK) + ROOMY + LIVED_IN + SEASIDE + NOOKS,
-		"borrowed-light": COURT_LEFT,
-		"missing-piece": COURT_RIGHT,
-		"two-promises": COURT_LEFT,
-		"after-the-first-bell": COURT_LEFT,
-		"what-carried-you": COURT_LEFT + TOWER_BACK,
-		"a-welcome-left-on": COURT_LEFT + TOWER_BACK,
+		"*": Catalog.room(BASE.props["*"] + NORTH + SOUTH + TOWER + COURT_BACK) + ROOMY + LIVED_IN + SEASIDE + Nooks.EVERY,
+		"borrowed-light": Nooks.extra("borrowed-light"),
+		"missing-piece": Nooks.extra("missing-piece"),
+		"two-promises": Nooks.extra("two-promises"),
+		"after-the-first-bell": Nooks.extra("after-the-first-bell"),
+		"what-carried-you": Nooks.extra("what-carried-you"),
+		"a-welcome-left-on": Nooks.extra("a-welcome-left-on"),
 	},
 }

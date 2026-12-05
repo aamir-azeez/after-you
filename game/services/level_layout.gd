@@ -118,7 +118,8 @@ static func _collect(value: Variant, heights: Dictionary, found: Array, kind: St
 			var surface := str(value.get("surface_id", ""))
 			found.append({"id": str(value.get("id", "")), "kind": kind, "position_cm": value.position_cm, "radius_cm": int(value.get("radius_cm", SPOT_RADIUS_CM)), "surface_id": surface, "height_cm": int(value.get("height_cm", heights.get(surface, 0))), "solid": value.has("solid"), "plate_cm": value.get("plate_cm", [])})
 		for child: Variant in value:
-			if str(child) != "starts": _collect(value[child], heights, found, str(child))
+			# The starts are added last, and a stage's solid scenery (core/solid_footprint.gd scenery()) is no spot anything works.
+			if str(child) != "starts" and str(child) != "scenery": _collect(value[child], heights, found, str(child))
 	elif value is Array:
 		for item: Variant in value: _collect(item, heights, found, kind)
 

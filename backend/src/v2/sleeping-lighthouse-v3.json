@@ -354,6 +354,218 @@
 					-108
 				]
 			],
+			"scenery": [
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--955--258-0",
+					"position_cm": [
+						-955,
+						-258
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--880--285-0",
+					"position_cm": [
+						-880,
+						-285
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-0",
+					"position_cm": [
+						-485,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-1",
+					"position_cm": [
+						-440,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-2",
+					"position_cm": [
+						-395,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-505--475-0",
+					"position_cm": [
+						505,
+						-475
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-440--480-0",
+					"position_cm": [
+						440,
+						-480
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-520--530-0",
+					"position_cm": [
+						520,
+						-530
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-522-870-0",
+					"position_cm": [
+						522,
+						870
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-1292-294-0",
+					"position_cm": [
+						1292,
+						294
+					],
+					"radius_cm": 20,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-0",
+					"position_cm": [
+						1347,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-1",
+					"position_cm": [
+						1395,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-2",
+					"position_cm": [
+						1443,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--44--188-0",
+					"position_cm": [
+						-44,
+						-188
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--132--200-0",
+					"position_cm": [
+						-132,
+						-200
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				}
+			],
 			"source_policy": {
 				"kind": "route_endpoint",
 				"when": {}
@@ -512,6 +724,218 @@
 					-52,
 					-90
 				]
+			],
+			"scenery": [
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--955--258-0",
+					"position_cm": [
+						-955,
+						-258
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--880--285-0",
+					"position_cm": [
+						-880,
+						-285
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-0",
+					"position_cm": [
+						-485,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-1",
+					"position_cm": [
+						-440,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-2",
+					"position_cm": [
+						-395,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-505--475-0",
+					"position_cm": [
+						505,
+						-475
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-440--480-0",
+					"position_cm": [
+						440,
+						-480
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-520--530-0",
+					"position_cm": [
+						520,
+						-530
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-522-870-0",
+					"position_cm": [
+						522,
+						870
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-1292-294-0",
+					"position_cm": [
+						1292,
+						294
+					],
+					"radius_cm": 20,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-0",
+					"position_cm": [
+						1347,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-1",
+					"position_cm": [
+						1395,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-2",
+					"position_cm": [
+						1443,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-fern-444--188-0",
+					"position_cm": [
+						444,
+						-188
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot-532--200-0",
+					"position_cm": [
+						532,
+						-200
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				}
 			],
 			"source_policy": {
 				"kind": "route_endpoint",
@@ -738,6 +1162,218 @@
 					398,
 					-108
 				]
+			],
+			"scenery": [
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--955--258-0",
+					"position_cm": [
+						-955,
+						-258
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--880--285-0",
+					"position_cm": [
+						-880,
+						-285
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-0",
+					"position_cm": [
+						-485,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-1",
+					"position_cm": [
+						-440,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-2",
+					"position_cm": [
+						-395,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-505--475-0",
+					"position_cm": [
+						505,
+						-475
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-440--480-0",
+					"position_cm": [
+						440,
+						-480
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-520--530-0",
+					"position_cm": [
+						520,
+						-530
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-522-870-0",
+					"position_cm": [
+						522,
+						870
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-1292-294-0",
+					"position_cm": [
+						1292,
+						294
+					],
+					"radius_cm": 20,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-0",
+					"position_cm": [
+						1347,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-1",
+					"position_cm": [
+						1395,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-2",
+					"position_cm": [
+						1443,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--44--188-0",
+					"position_cm": [
+						-44,
+						-188
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--132--200-0",
+					"position_cm": [
+						-132,
+						-200
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				}
 			],
 			"source_policy": {
 				"kind": "route_endpoint",
@@ -1015,6 +1651,246 @@
 					180
 				]
 			],
+			"scenery": [
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--955--258-0",
+					"position_cm": [
+						-955,
+						-258
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--880--285-0",
+					"position_cm": [
+						-880,
+						-285
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-0",
+					"position_cm": [
+						-485,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-1",
+					"position_cm": [
+						-440,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-2",
+					"position_cm": [
+						-395,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-505--475-0",
+					"position_cm": [
+						505,
+						-475
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-440--480-0",
+					"position_cm": [
+						440,
+						-480
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-520--530-0",
+					"position_cm": [
+						520,
+						-530
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-522-870-0",
+					"position_cm": [
+						522,
+						870
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-1292-294-0",
+					"position_cm": [
+						1292,
+						294
+					],
+					"radius_cm": 20,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-0",
+					"position_cm": [
+						1347,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-1",
+					"position_cm": [
+						1395,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-2",
+					"position_cm": [
+						1443,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--44--188-0",
+					"position_cm": [
+						-44,
+						-188
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--132--200-0",
+					"position_cm": [
+						-132,
+						-200
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-barrel--95-492-0",
+					"position_cm": [
+						-95,
+						492
+					],
+					"radius_cm": 26,
+					"solid": {
+						"radius_cm": 26,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot--28-468-0",
+					"position_cm": [
+						-28,
+						468
+					],
+					"radius_cm": 18,
+					"solid": {
+						"radius_cm": 18,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				}
+			],
 			"source_policy": {
 				"kind": "route_endpoint",
 				"when": {}
@@ -1208,6 +2084,232 @@
 					1746,
 					-162
 				]
+			],
+			"scenery": [
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--955--258-0",
+					"position_cm": [
+						-955,
+						-258
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--880--285-0",
+					"position_cm": [
+						-880,
+						-285
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-0",
+					"position_cm": [
+						-485,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-1",
+					"position_cm": [
+						-440,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-2",
+					"position_cm": [
+						-395,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-505--475-0",
+					"position_cm": [
+						505,
+						-475
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-440--480-0",
+					"position_cm": [
+						440,
+						-480
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-520--530-0",
+					"position_cm": [
+						520,
+						-530
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-522-870-0",
+					"position_cm": [
+						522,
+						870
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-1292-294-0",
+					"position_cm": [
+						1292,
+						294
+					],
+					"radius_cm": 20,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-0",
+					"position_cm": [
+						1347,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-1",
+					"position_cm": [
+						1395,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-2",
+					"position_cm": [
+						1443,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--44--188-0",
+					"position_cm": [
+						-44,
+						-188
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--132--200-0",
+					"position_cm": [
+						-132,
+						-200
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-1320--280-0",
+					"position_cm": [
+						1320,
+						-280
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				}
 			],
 			"source_policy": {
 				"kind": "route_endpoint",
@@ -1435,6 +2537,232 @@
 					1710,
 					180
 				]
+			],
+			"scenery": [
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--955--258-0",
+					"position_cm": [
+						-955,
+						-258
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--880--285-0",
+					"position_cm": [
+						-880,
+						-285
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-0",
+					"position_cm": [
+						-485,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-1",
+					"position_cm": [
+						-440,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat--440-282-2",
+					"position_cm": [
+						-395,
+						282
+					],
+					"radius_cm": 30,
+					"solid": {
+						"radius_cm": 30,
+						"reach_cm": 0
+					},
+					"surface_id": "harbour"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-505--475-0",
+					"position_cm": [
+						505,
+						-475
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-440--480-0",
+					"position_cm": [
+						440,
+						-480
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-520--530-0",
+					"position_cm": [
+						520,
+						-530
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-522-870-0",
+					"position_cm": [
+						522,
+						870
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "south"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-lobster_pot-1292-294-0",
+					"position_cm": [
+						1292,
+						294
+					],
+					"radius_cm": 20,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-0",
+					"position_cm": [
+						1347,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-1",
+					"position_cm": [
+						1395,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-boat-1395-285-2",
+					"position_cm": [
+						1443,
+						285
+					],
+					"radius_cm": 32,
+					"solid": {
+						"radius_cm": 32,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-fern--44--188-0",
+					"position_cm": [
+						-44,
+						-188
+					],
+					"radius_cm": 14,
+					"solid": {
+						"radius_cm": 14,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-pot--132--200-0",
+					"position_cm": [
+						-132,
+						-200
+					],
+					"radius_cm": 22,
+					"solid": {
+						"radius_cm": 22,
+						"reach_cm": 0
+					},
+					"surface_id": "court"
+				},
+				{
+					"height_cm": 0,
+					"id": "scenery-crate-1320--280-0",
+					"position_cm": [
+						1320,
+						-280
+					],
+					"radius_cm": 36,
+					"solid": {
+						"radius_cm": 36,
+						"reach_cm": 0
+					},
+					"surface_id": "tower"
+				}
 			],
 			"source_policy": {
 				"kind": "route_endpoint",
