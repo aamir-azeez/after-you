@@ -114,6 +114,10 @@ const SIDES := 8
 ## it moves, a strap every STRAP_EVERY along a run, a wall bracket every BRACKET_EVERY down a wall.
 const COLLAR := 2.1
 const COLLAR_LONG := 0.07
+## A collar shrinks to fit the face it plugs into (_fit_rim), the pipe's radius with
+## it, down to the last of these shares of its full size; a face too small for that
+## is no socket.
+const COLLAR_STEPS := [1.0, 0.85, 0.7, 0.6, 0.5]
 const STRAP_EVERY := 1.6
 const BRACKET_EVERY := 0.7
 ## A pipe's bead: its speed (m/s) kept between these durations (s), and its radius (m).
@@ -163,7 +167,7 @@ const FOLLOW_ON := 0.5
 const BAKE_DIR := "res://content/link_routes/"
 ## Bump whenever the router would lay a pipe differently for the same level,
 ## so every bake falls back (logged) until it is rewritten.
-const BAKE_VERSION := 7
+const BAKE_VERSION := 8
 ## The numbers of a bake are compared to this far (m): the same router may land a
 ## last digit apart on another platform.
 const BAKE_TOLERANCE := 0.0005
@@ -447,6 +451,7 @@ func _dock(link: Dictionary) -> void:
 	link["dlength"] = float(link.length)
 	link["follows"] = []
 	link.erase("dock")
+	if link.has("full_radius"): link["radius"] = link.full_radius
 	if str(link.style) == LinkChooser.GLOW: return
 	var ready: bool = pts.size() >= 2 and not (link.get("target", {}) as Dictionary).is_empty() and link.get("anchor", Vector3.INF) != Vector3.INF
 	var rope := str(link.style) == "crank"
@@ -500,8 +505,8 @@ func _dock_pipe(link: Dictionary) -> bool:
 	var tris_b := _tris(region_b, link.floors)
 	var aims_b := func(from: Vector3) -> Array: return [Vector3(centre.x, from.y, centre.y), Vector3(centre.x, from.y - 0.25, centre.y), Vector3(centre.x, from.y + 0.25, centre.y)]
 	var notes := {}
-	var b := _socket(tris_b, b_froms, aims_b, str(link.gate), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
-	if b.is_empty(): b = _socket(tris_b, b_froms, aims_b, str(link.gate), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
+	var b := _socket(tris_b, b_froms, aims_b, str(link.gate), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
+	if b.is_empty(): b = _socket(tris_b, b_froms, aims_b, str(link.gate), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
 	if b.is_empty(): return _undocked(link, "no clean leg into %s's model (%d of its triangles near) %s" % [link.gate, tris_b.filter(func(tri: Array) -> bool: return _owns(tri[3], str(link.gate))).size(), notes])
 	var from_b: Array = b_froms[int(b.from)]
 	a_froms = a_froms.filter(func(entry: Array) -> bool: return float(entry[2]) < float(from_b[2]) - LinkSockets.MIN_END)
@@ -511,8 +516,8 @@ func _dock_pipe(link: Dictionary) -> bool:
 	var aims_a := func(from: Vector3) -> Array: return [Vector3(anchor.x, from.y, anchor.z), Vector3(anchor.x, from.y + 0.1, anchor.z), Vector3(anchor.x, from.y + 0.25, anchor.z)]
 	notes = {}
 	var tris_a := _tris(region_a, link.floors)
-	var a := _socket(tris_a, a_froms, aims_a, str(link.control), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
-	if a.is_empty(): a = _socket(tris_a, a_froms, aims_a, str(link.control), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
+	var a := _socket(tris_a, a_froms, aims_a, str(link.control), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
+	if a.is_empty(): a = _socket(tris_a, a_froms, aims_a, str(link.control), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
 	if a.is_empty(): return _undocked(link, "no clean leg into %s's model (%d of its triangles near) %s" % [link.control, tris_a.filter(func(tri: Array) -> bool: return _owns(tri[3], str(link.control))).size(), notes])
 	var from_a: Array = a_froms[int(a.from)]
 	var line := PackedVector3Array([a.pos, from_a[0]])
@@ -524,6 +529,11 @@ func _dock_pipe(link: Dictionary) -> bool:
 	line.append_array([from_b[0], b.pos])
 	flags.append_array([under[int(from_b[1]) - 1], under[int(from_b[1]) - 1]])
 	link["sockets"] = {"a": a, "b": b}
+	# The pipe, collars and all, is as wide as the thinner face lets it.
+	var scale := minf(float(a.rim), float(b.rim)) / (radius * COLLAR)
+	if scale < 1.0:
+		link["full_radius"] = radius
+		link["radius"] = radius * scale
 	link["dpts"] = line
 	link["dunder"] = flags
 	var follows: Array = []
@@ -619,7 +629,7 @@ static func _box_round(froms: Array, box: AABB, tall: float) -> AABB:
 ## eye's plate when `plate`, flat on the face), lies on the model all round
 ## (LinkSockets.covers): a post thinner than a collar is no socket.
 ## {"pos", "normal", "moving", "node", "from" (its index in froms)}, or {}.
-static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, kinds: Array, radius: float, spare := "", notes := {}, way := PackedVector3Array(), way_to := 0.0, rim := 0.0, plate := false) -> Dictionary:
+static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, kinds: Array, radius: float, spare := "", notes := {}, way := PackedVector3Array(), way_to := 0.0, rim := 0.0, plate := false, shrink := false) -> Dictionary:
 	var wanted: Array = tris.filter(func(tri: Array) -> bool: return _owns(tri[3], id) and _kind(tri) in kinds)
 	if wanted.is_empty(): return {}
 	var others: Array = tris if spare.is_empty() else tris.filter(func(tri: Array) -> bool: return _owns(tri[3], id) or not _owns(tri[3], spare))
@@ -665,11 +675,21 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 			if not blocker.is_empty():
 				notes["leg " + blocker] = int(notes.get("leg " + blocker, 0)) + 1
 				continue
-			if rim > 0.0 and not LinkSockets.covers(wanted, pos, -normal if plate else dir, rim):
-				notes["rim"] = int(notes.get("rim", 0)) + 1
-				continue
-			return {"pos": pos, "normal": normal, "moving": bool(hit[4]), "node": hit[7], "from": index}
+			var fit := rim
+			if rim > 0.0:
+				fit = _fit_rim(wanted, pos, -normal if plate else dir, rim, shrink)
+				if fit <= 0.0:
+					notes["rim"] = int(notes.get("rim", 0)) + 1
+					continue
+			return {"pos": pos, "normal": normal, "moving": bool(hit[4]), "node": hit[7], "from": index, "rim": fit}
 	return {}
+
+## The widest rim of `rim` m (when `shrink`, a COLLAR_STEPS share of it) that lies on
+## the model all round (LinkSockets.covers); 0 when none does.
+static func _fit_rim(wanted: Array, pos: Vector3, into: Vector3, rim: float, shrink: bool) -> float:
+	for step: float in (COLLAR_STEPS if shrink else [1.0]):
+		if LinkSockets.covers(wanted, pos, into, rim * step): return rim * step
+	return 0.0
 
 ## What the drawn way `way` runs into between `from_at` and `to_at` m along it:
 ## as _leg_blocker, "" when clear.

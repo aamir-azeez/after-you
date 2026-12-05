@@ -1,5 +1,5 @@
 {
-	"digest": "e4fbce98609b880fb1a083c571eb99a75be86c57681365fa92127c6b9414df73",
+	"digest": "3cfec51b792192d53eaa02115c56a36921881ee8c73f99af2aeab9b855e22ab4",
 	"links": [
 		{
 			"control": "entry-weight",
@@ -19,7 +19,7 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "cZ27P5qZmT2QerY/oML1PpqZmT3I9ag/w35IvZqZmT2fp6c/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "foyer>workshop",
 			"style": "glow",
 			"under": "000",
