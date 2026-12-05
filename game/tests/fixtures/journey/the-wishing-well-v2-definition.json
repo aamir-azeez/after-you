@@ -264,7 +264,7 @@
 					"id": "gate-step",
 					"position_cm": [
 						-496,
-						190
+						205
 					],
 					"radius_cm": 32,
 					"surface_id": "garden"

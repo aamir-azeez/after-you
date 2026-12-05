@@ -86,7 +86,7 @@ static func source() -> Dictionary:
 static func _go_on_ahead() -> Dictionary:
 	var stage := _stage("go-on-ahead", "p0", LOOKOUT)
 	stage.blocks = [
-		{"block": "hold_door", "pad": _step("gate-step", [-496, 190], "garden", 0, 32), "routes": ["cliff-steps"]},
+		{"block": "hold_door", "pad": _step("gate-step", [-496, 205], "garden", 0, 32), "routes": ["cliff-steps"]},
 		# The whole well floor lies inside the rope's reach, wherever the pip stands.
 		{"block": "hold_door", "pad": _step("bucket-rope", [1160, 0], "well-floor", 0, 48), "routes": ["long-stair"]},
 		{"block": "hold_door", "pad": _step("ladder-step", LADDER_STEP, "cliff", CLIFF, 32), "routes": ["well-ladder", "rope-walk-west", "rope-walk-east"]},
