@@ -949,13 +949,13 @@
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
 		"sleeping-lighthouse@3": {
-			"definition_digest": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
-			"definition_typed_digest": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+			"definition_digest": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
+			"definition_typed_digest": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The lighthouse is on.",
-				"definition_hash": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+				"definition_hash": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 				"ending": "",
 				"key": "sleeping-lighthouse@3",
 				"level_id": "sleeping-lighthouse",
@@ -968,8 +968,8 @@
 				"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 				"title": "Sleeping Lighthouse"
 			},
-			"initial_checkpoint_hash": "33989ee634a093a604fd0e9726b7c1cccae5350503e5d34a0ddd06c07a4b196b",
-			"initial_checkpoint_typed_digest": "da3960733277ed9a735e22160773f5654aa19d5c13058fe63808ed01ae65ae9a",
+			"initial_checkpoint_hash": "272056530d85693b9005c2d67b324762d0c2f98c71258d69dd3a9515eb490708",
+			"initial_checkpoint_typed_digest": "3b9d69a2c1e03e049367a5afd1b6f7540678f0451c9867cc7affc5191202557e",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://sleeping-lighthouse-journey-v3.json",
@@ -993,21 +993,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "da3960733277ed9a735e22160773f5654aa19d5c13058fe63808ed01ae65ae9a",
+				"both_fields": "3b9d69a2c1e03e049367a5afd1b6f7540678f0451c9867cc7affc5191202557e",
 				"final": {
 					"fixture": "journey/sleeping-lighthouse-v3-final-checkpoint.json",
-					"fixture_hash": "61b27b4e5231e520b370a152e998f84ebf23cb0e489c76b90a0997bc18d76a5d",
-					"previous_hash": "c15808d74333932069b26090da45335f154aa4aea1d8513639861418cbc04df2",
+					"fixture_hash": "582e4b7d8de4067cb431413fa03723ee698e316d29b6732bc952f4c334ab3f0a",
+					"previous_hash": "8594c5324fc70cb222dcee139062b4fe8720133cb56e4d1a70d1a27d4b5d089a",
 					"previous_stage_index": "f:5.000000",
-					"previous_typed_digest": "a32093d4868573160890648a077eb4e7add7f11c7afb25ab1c5c2ede7fcd1ca7"
+					"previous_typed_digest": "2d66b0aceb663d0c1e925c02c5db8c9fa2bd62af55c6458ad0a92b22a88fc277"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/sleeping-lighthouse-v3-borrowed-light-checkpoint.json",
-					"fixture_hash": "d529c12882fc6cdcdd07c94871042f606c92613eea4d6093d3e5fbff7eb45f10",
-					"previous_hash": "33989ee634a093a604fd0e9726b7c1cccae5350503e5d34a0ddd06c07a4b196b",
+					"fixture_hash": "037523db1a9fe62287ad0dc829c828d5c6826e10b34db643b5ea8cf33ea30d82",
+					"previous_hash": "272056530d85693b9005c2d67b324762d0c2f98c71258d69dd3a9515eb490708",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "ebbf81d41ecd34a765d5f6740b1bec1b1e36dc4d99b14e208688902e4932541a"
+					"previous_typed_digest": "7af0eb17e2d0d8bd4ed93bb96686a284bd33f9b397d15cd68d1adc892d51650e"
 				},
 				"no_proof": {}
 			},
@@ -1016,7 +1016,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "ebbb03f128b96ca54fcb1b3e3d6880ab3e717dbb0ec91d9185574b6a5fa57bd5"
+					"state_hash": "f2d994d53edcd2c24548fd24582e097ee345ebca9b6db002d4e461b36df4ffcf"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1028,7 +1028,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "ebbb03f128b96ca54fcb1b3e3d6880ab3e717dbb0ec91d9185574b6a5fa57bd5"
+					"state_hash": "f2d994d53edcd2c24548fd24582e097ee345ebca9b6db002d4e461b36df4ffcf"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1536,7 +1536,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+						"definition_hash": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -1838,7 +1838,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+						"definition_hash": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2019,7 +2019,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+						"definition_hash": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2225,7 +2225,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+						"definition_hash": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2421,7 +2421,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "75c0c278aeb3ec4b51ff46bf2e7df4f146f47bd866f529516dd2ed3d473808a7",
+						"definition_hash": "dd5e069a5eb652e5596b9db33e0474003e8783443018a1ca8e17c72c8f7e2904",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",

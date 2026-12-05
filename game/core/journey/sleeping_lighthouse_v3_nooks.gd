@@ -21,8 +21,9 @@ const EVERY := [
 	# The harbour's back corner, left of the lamp's beam: a fern and a big pot.
 	{"kind": "fern", "at": [-955, -258], "surface": "harbour", "size": 1.5, "nook": true, "solid": [[0, 0, 14]]},
 	{"kind": "pot", "at": [-880, -285], "surface": "harbour", "size": 2.0, "nook": true, "solid": [[0, 0, 22]]},
-	# The harbour's front corner by the bridge: a beached boat.
-	{"kind": "boat", "at": [-440, 282], "surface": "harbour", "rot": -8, "size": 1.2, "nook": true, "solid": [[-45, 0, 30], [0, 0, 30], [45, 0, 30]]},
+	# The harbour's front corner by the bridge: a net rack and a creel.
+	{"kind": "net_rack", "at": [-475, 290], "surface": "harbour", "size": 1.0, "nook": true, "solid": [[-40, 0, 10], [0, 0, 10], [40, 0, 10]]},
+	{"kind": "lobster_pot", "at": [-385, 290], "surface": "harbour", "rot": 30, "size": 1.3, "nook": true, "solid": [[0, 0, 22]]},
 	# The north isle's front corner: fishing gear.
 	{"kind": "crate", "at": [505, -475], "surface": "north", "size": 1.8, "rot": 20, "nook": true, "solid": [[0, 0, 36]]},
 	{"kind": "lobster_pot", "at": [440, -480], "surface": "north", "rot": 80, "size": 1.3, "nook": true, "solid": [[0, 0, 22]]},
@@ -30,10 +31,10 @@ const EVERY := [
 	# The south isle's front corner, right of the path pipe's end: a stack of crates.
 	{"kind": "crate", "at": [522, 870], "surface": "south", "stack": true, "size": 1.5, "rot": 10, "nook": true, "solid": [[0, 0, 32]]},
 	# The tower isle's front corner, along the front edge clear of the bridge's landing: a pot,
-	# a beached boat and a heap of shells against it.
-	{"kind": "lobster_pot", "at": [1292, 294], "surface": "tower", "rot": 70, "size": 1.2, "nook": true, "solid": [[0, 0, 20]]},
-	{"kind": "boat", "at": [1395, 285], "surface": "tower", "rot": 8, "size": 1.25, "nook": true, "solid": [[-48, 0, 32], [0, 0, 32], [48, 0, 32]]},
-	{"kind": "shells", "at": [1510, 284], "surface": "tower", "size": 2.5},
+	# a net rack and a barrel beside it.
+	{"kind": "lobster_pot", "at": [1285, 294], "surface": "tower", "rot": 70, "size": 1.2, "nook": true, "solid": [[0, 0, 20]]},
+	{"kind": "net_rack", "at": [1405, 290], "surface": "tower", "size": 1.0, "nook": true, "solid": [[-40, 0, 10], [0, 0, 10], [40, 0, 10]]},
+	{"kind": "barrel", "at": [1332, 288], "surface": "tower", "size": 1.5, "nook": true, "solid": [[0, 0, 22]]},
 ]
 
 ## The court's back corner: a big pot in the corner and a fern beside it. On the

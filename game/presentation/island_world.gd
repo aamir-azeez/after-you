@@ -495,10 +495,11 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	if rect[2]-rect[0] < 180 or rect[3]-rect[1] < 180: return
 	var occupied: Array[Vector2] = []
 	_keepsake_points(current_level, occupied)
+	var margin := float(dressing.get("keepsake_margin", 70))
 	var best := Vector2.ZERO
 	var best_distance := -1.0
-	for x: float in [float(rect[0])+70, float(rect[2])-70]:
-		for z: float in [float(rect[1])+70, float(rect[3])-70]:
+	for x: float in [float(rect[0])+margin, float(rect[2])-margin]:
+		for z: float in [float(rect[1])+margin, float(rect[3])-margin]:
 			var candidate := Vector2(x,z)
 			var distance := INF
 			for point_cm: Vector2 in occupied: distance = minf(distance,candidate.distance_to(point_cm))
