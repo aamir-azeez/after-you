@@ -104,7 +104,7 @@ static func _swing_spans(level: Dictionary) -> void:
 	var path: Dictionary = level.stages[0]
 	path.controls = []
 	path.gates = [{"route_id": "upper-stair"}, {"route_id": "recovery-stair"}, {"route_id": "drop-garden"}]
-	path.erase("entry_latch_routes")
+	path.entry_latch_routes = []
 	path.source_policy = {"kind": "route_endpoint", "when": {}}
 	path.goal_policy = {"kind": "ring", "when": {}}
 	path.blocks = SPANS.duplicate(true)

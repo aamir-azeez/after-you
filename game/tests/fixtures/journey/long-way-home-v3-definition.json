@@ -339,6 +339,7 @@
 					]
 				}
 			],
+			"entry_latch_routes": [],
 			"first_player_slot": "p0",
 			"gates": [
 				{
