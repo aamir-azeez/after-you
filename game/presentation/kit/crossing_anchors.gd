@@ -1,5 +1,5 @@
 extends RefCounted
-## World kit: the socket posts a control link plugs into at a crossing's end. A link
+## World kit: the socket posts a control link plugs into, at a crossing's end or at its control. A link
 ## (kit/control_links.gd) plugs into a socket on the crossing's own drawn model, and a
 ## bridge's, stair's or door's own faces are low and tucked under the floor's drawn top
 ## (which reaches past each edge), so a short clean pipe often has no face to plug into
@@ -10,6 +10,8 @@ extends RefCounted
 ## exactly the post a drawn link plugs into and none besides: control_links.gd asks for
 ## spots(), places the post to try it, drops it when the leg does not run clean, and keeps
 ## only the posts a drawn link ends on (keep()).
+## At a control (a pad or lantern whose own faces are too low for a collar) the post stands
+## flush against the control's model instead (around()).
 ## Where it may stand: flush against the way's side (never in the way, never past the
 ## floor's edge) at the crossing's end, on the floor, clear of every control (as drawn,
 ## foot and all), prop, tile, ring, start, barrier, other link's run and other post. A
@@ -98,7 +100,7 @@ func spots(route: Dictionary, near: Vector3, avoid: Array, own: String) -> Array
 	var found: Array[Dictionary] = []
 	if _world == null: return found
 	var things: Array = _things().filter(func(thing: Dictionary) -> bool: return str(thing.get("what", "")) != "the link of %s" % own) + avoid
-	var taken: Array = _posts.values().map(func(post: Dictionary) -> Dictionary: return {"rect": post.rect, "y": post.y, "what": "socket post of %s" % post.id})
+	var taken := _taken()
 	var lane := FloorSpots.rect_of(route.rect_cm)
 	var ends: Array = _world.call(&"_pair_gate_anchors", route)
 	for end: Vector3 in ends:
@@ -112,12 +114,47 @@ func spots(route: Dictionary, near: Vector3, avoid: Array, own: String) -> Array
 				var run := edge + (out.x + out.y) * (SIZE * 0.5 + shift)
 				var cross := middle + sign * (half + SIZE * 0.5 + CONTACT)
 				var centre := Vector2(run, cross) if along_x else Vector2(cross, run)
-				var rect := Rect2(centre - Vector2.ONE * SIZE * 0.5, Vector2.ONE * SIZE)
-				var standing := _floors.filter(func(floor: Dictionary) -> bool: return not floor.crossing and absf(float(floor.y) - end.y) < 0.06)
-				if not FloorSpots.clash(rect, end.y, standing, things, taken, GAP).is_empty(): continue
-				found.append({"at": Vector3(centre.x, end.y, centre.y), "rect": rect, "reach": centre.distance_to(Vector2(near.x, near.z)) + shift})
+				var spot := _spot(centre, end.y, things, taken)
+				if spot.is_empty(): continue
+				spot["reach"] = centre.distance_to(Vector2(near.x, near.z)) + shift
+				found.append(spot)
 	found.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.reach) < float(y.reach))
 	return found
+
+## Where a post for a link out of control `own` may stand, best first: flush against the
+## sides of `box` (the control model's footprint on the plan, at floor height `y`), nearest
+## `near` (where the link heads) first, clear of everything but the control itself.
+func around(box: Rect2, y: float, near: Vector3, avoid: Array, own: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if _world == null: return found
+	var things: Array = _things().filter(func(thing: Dictionary) -> bool: return str(thing.get("owner", "")) != own and str(thing.get("what", "")) != "the link of %s" % own) + avoid
+	var taken := _taken()
+	var reach := SIZE * 0.5 + CONTACT
+	for side: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		for slide: float in [0.5, 0.2, 0.8]:
+			var centre := Vector2.ZERO
+			if absf(side.x) > 0.5:
+				centre = Vector2((box.end.x + reach) if side.x > 0.0 else (box.position.x - reach), box.position.y + box.size.y * slide)
+			else:
+				centre = Vector2(box.position.x + box.size.x * slide, (box.end.y + reach) if side.y > 0.0 else (box.position.y - reach))
+			var spot := _spot(centre, y, things, taken)
+			if spot.is_empty(): continue
+			spot["reach"] = centre.distance_to(Vector2(near.x, near.z)) + absf(slide - 0.5) * 0.2
+			found.append(spot)
+	found.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.reach) < float(y.reach))
+	return found
+
+## The spot of a post centred at `centre` on the floor at height `y`: {"at", "rect"}, or {}
+## when it runs into the floor's edge or anything of `things` and `taken`.
+func _spot(centre: Vector2, y: float, things: Array, taken: Array) -> Dictionary:
+	var rect := Rect2(centre - Vector2.ONE * SIZE * 0.5, Vector2.ONE * SIZE)
+	var standing := _floors.filter(func(floor: Dictionary) -> bool: return not floor.crossing and absf(float(floor.y) - y) < 0.06)
+	if not FloorSpots.clash(rect, y, standing, things, taken, GAP).is_empty(): return {}
+	return {"at": Vector3(centre.x, y, centre.y), "rect": rect}
+
+## The posts so far, as things to keep off.
+func _taken() -> Array:
+	return _posts.values().map(func(post: Dictionary) -> Dictionary: return {"rect": post.rect, "y": post.y, "what": "socket post of %s" % post.id})
 
 ## Puts a post of crossing `id` at `spot` (spots()), coloured by link look `look`
 ## (control_links.gd LOOKS); the node.
