@@ -1,14 +1,13 @@
 {
-	"digest": "4214c9cceab9cc4c61613387321c2a183d8969066ec7e1ba0b4704eb16c30db7",
+	"digest": "ca69fa884653793fe7d72d04b15c3da0fa226961afa5e5e1b0d31b4430d9d22b",
 	"links": [
 		{
 			"control": "west-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "KbqawJqZmT1IURO/FK5HwJqZmT0A16O+PV0jwJqZmT2Svpu+",
-			"reason": "the control has no drum or wheel for a rope",
+			"pts": "UtmawJqZmT1ndg6/hesxwJqZmT0AAAAAMzMjwJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "west>relay",
 			"style": "glow",
 			"under": "000",
@@ -18,13 +17,12 @@
 			"control": "relay-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "hAP7P5qZmT2kgCa/cK8rP5qZmT1fn4e/jWQbP5qZmT110Im/WQ0LP5qZmT0zO4u/q1P1PpqZmT2X34u/AXTUPpqZmT2ivYu/uHuzPpqZmT1U1Yq/zGqSPpqZmT2tJom/l/4AvpqZmT0X8He/MLQ9vpqZmT2muHK/C2BvvpqZmT2kWWu/EwGLvpqZmT0R02G/Qc2YvpqZmT3sJFa/kBShvpqZmT02T0i/ANejvpqZmT3tUTi/ANejvpqZmT0A16O+Hzk6v5qZmT2Svpu+",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "UZD6P5qZmT00ExC/AAAAv5qZmT0AAAAAR+E6v5qZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "west>relay",
 			"style": "glow",
-			"under": "00000000000000000",
+			"under": "000",
 			"walls": []
 		}
 	],

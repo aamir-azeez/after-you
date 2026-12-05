@@ -1,51 +1,25 @@
 {
-	"digest": "4c52161a366f67baba6b90fdaaf66b1cd6a0254b495b3c3e4f1614b93f6c3dcb",
+	"digest": "986bb1d53fa43167400be99ca8505894a71ef23c7661a67cce244c6b174cff73",
 	"links": [
 		{
 			"control": "gate-step",
 			"gate": "cliff-steps",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "9SCAwJqZmT0VDvI/1qOQwJqZmT1oZuY/AROVwJqZmT21YLI/",
-			"reason": "",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "cliff>garden",
-			"style": "pipe",
+			"style": "glow",
 			"under": "001",
 			"walls": []
 		},
 		{
 			"control": "ladder-step",
-			"gate": "well-ladder",
-			"group": "pressure_pads",
-			"hawse": 0.0,
-			"kind": "pad",
-			"pts": "PtIpQWZm1j+uR0u/RtAqQWZm1j+rF0y97NAqQWZm1j9KUQq9hMcqQWZm1j/cG5q8ErQqQWZm1j/EbKK7k5YqQWZm1j/Aff87CG8qQWZm1j8EVJ88cT0qQWZm1j+QwvU8cT0qQWZm1j+QwvU8YQsqQWZm1j+VHSY9a+IpQWZm1j/45lU9kMIpQWZm1j+4HoU9zqspQWZm1j9+kKE9J54pQWZm1j/OSMA9mpkpQWZm1j+qR+E9mpkpQWZm1j+G61E+mpkpQa8m1j9+0mc+mpkpQYln1T8Dvnk+mpkpQfUo1D8K14M+mpkpQfNq0j9a0Yg+mpkpQYIt0D/wzYs+mpkpQaNwzT/NzIw+mpkpQaRwHb/NzIw+5Z0pQWLqIr93o40+xqopQUNlJ790J5A+PsApQUjhKr/EWJQ+S94pQXBeLb9pN5o+7wQqQbvcLr9hw6E+KTQqQSlcL7+s/Ko+cT0qQSlcL7/GzKw+gW8qQSlcL78Lorc+d5gqQSlcL7+MzMI+UrgqQSlcL79FTM4+FM8qQSlcL784Ido+u9wqQSlcL79nS+Y+SOEqQSlcL7/OyvI+SOEqQSlcL7/NzEw/CfgqQSlcL7/IcVw/TjwrQSlcL7+UPmk/Fa4rQSlcL78zM3M/X00sQSlcL7+lT3o/KxotQSlcL7/pk34/exQuQSlcL78AAIA/pHC9QSlcL78AAIA/zO29QSlcL7/pk34/M1S+QSlcL7+lT3o/2KO+QSlcL78zM3M/u9y+QSlcL7+UPmk/3f6+QSlcL7/IcVw/Pgq/QSlcL7/NzEw/Pgq/QSlcL7+ARyG+0we/QSlcL7/Gky6+kgC/QSlcL78WdTm+fPS+QSlcL79y60G+j+O+QSlcL7/Z9ke+zc2+QSlcL79Ll0u+NLO+QSlcL7/IzEy+NLO+QSlcL7/IzEy+m5i+QcoOL7/KzEy+2IK+Qa4mLr/NzEy+7HG+QdWjLL/OzEy+1WW+QT6GKr/PzEy+lF6+QerNJ7/QzEy+KVy+Qdl6JL/QzEy+KVy+QaNwzT/QzEy+Lli+QYIt0D/QzEy+O0y+QfNq0j/QzEy+Uji+QfUo1D/QzEy+chy+QYln1T/QzEy+m/i9Qa8m1j/QzEy+zcy9QWZm1j/QzEy+16O8QWZm1j/QzEy+Cte7QWZm1j/AzEy+cT2KQWZm1j8AAAAAkLiEQWZm1j9ic2E7",
-			"reason": "",
-			"row": "well-floor>tower",
-			"style": "pipe",
-			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 2,
-					"v": "AAAAQDMzJUAAAAAAUriuPwAAAAAAAAAAAAAAAAAA8D8AAABAMzMlQAAAAKCZmdE/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAA4HqUN0AAAAAAmpnJvwAAAAAAAPA/AAAAAAAAAAAAAAAghcs3QAAAAACamcm/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
-		},
-		{
-			"control": "ladder-step",
 			"gate": "rope-walk-west",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "CzMrQWZm1j+k8Iu/KVwvQWZm1j/tUbi/7wcwQWZm1j99zb6/lMMwQWZm1j/pmMS/F48xQWZm1j8ytMm/eGoyQWZm1j9ZH86/uFUzQWZm1j9d2tG/11A0QWZm1j895dS/s1w5QWZm1j8wWuK/z945QWZm1j/PluO/F2I6QWZm1j/dmeS/iuY6QWZm1j9aY+W/Jmw7QWZm1j9F8+W/7/I7QWZm1j+fSea/4no8QWZm1j9oZua/fBQ+QWZm1j9oZua/AuFFQWZm1j+SQd+/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "cliff>rope-rock",
 			"style": "glow",
 			"under": "00000000000000000",
@@ -55,32 +29,26 @@
 			"control": "ladder-step",
 			"gate": "rope-walk-east",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "PtIpQWZm1j+uR0u/RtAqQWZm1j+rF0y97NAqQWZm1j9KUQq9hMcqQWZm1j/cG5q8ErQqQWZm1j/EbKK7k5YqQWZm1j/Aff87CG8qQWZm1j8EVJ88cT0qQWZm1j+QwvU8cT0qQWZm1j+QwvU8YQsqQWZm1j+VHSY9a+IpQWZm1j/45lU9kMIpQWZm1j+4HoU9zqspQWZm1j9+kKE9J54pQWZm1j/OSMA9mpkpQWZm1j+qR+E9mpkpQWZm1j+G61E+mpkpQa8m1j9+0mc+mpkpQYln1T8Dvnk+mpkpQfUo1D8K14M+mpkpQfNq0j9a0Yg+mpkpQYIt0D/wzYs+mpkpQaNwzT/NzIw+mpkpQaRwHb/NzIw+5Z0pQWLqIr93o40+xqopQUNlJ790J5A+PsApQUjhKr/EWJQ+S94pQXBeLb9pN5o+7wQqQbvcLr9hw6E+KTQqQSlcL7+s/Ko+cT0qQSlcL7/GzKw+gW8qQSlcL78Lorc+d5gqQSlcL7+MzMI+UrgqQSlcL79FTM4+FM8qQSlcL784Ido+u9wqQSlcL79nS+Y+SOEqQSlcL7/OyvI+SOEqQSlcL7/NzEw/CfgqQSlcL7/IcVw/TjwrQSlcL7+UPmk/Fa4rQSlcL78zM3M/X00sQSlcL7+lT3o/KxotQSlcL7/pk34/exQuQSlcL78AAIA/pHC9QSlcL78AAIA/zO29QSlcL7/pk34/M1S+QSlcL7+lT3o/2KO+QSlcL78zM3M/u9y+QSlcL7+UPmk/3f6+QSlcL7/IcVw/Pgq/QSlcL7/NzEw/Pgq/QSlcL7+ARyG+0we/QSlcL7/Gky6+kgC/QSlcL78WdTm+fPS+QSlcL79y60G+j+O+QSlcL7/Z9ke+zc2+QSlcL79Ll0u+NLO+QSlcL7/IzEy+NLO+QSlcL7/IzEy+m5i+QcoOL7/KzEy+2IK+Qa4mLr/NzEy+7HG+QdWjLL/OzEy+1WW+QT6GKr/PzEy+lF6+QerNJ7/QzEy+KVy+Qdl6JL/QzEy+KVy+QaNwzT/QzEy+Lli+QYIt0D/QzEy+O0y+QfNq0j/QzEy+Uji+QfUo1D/QzEy+chy+QYln1T/QzEy+m/i9Qa8m1j/QzEy+zcy9QWZm1j/QzEy+16O8QWZm1j/QzEy+cD28QWZm1j/IzEy+UBu8QWZm1j/P6Uy+Nfm7QWZm1j/nQE2+Hte7QWZm1j8S0k2+DbW7QWZm1j9OnU6+AJO7QWZm1j+dok++93C7QWZm1j/+4VC+Vm+VQWZm1j9jhBW/HOmUQWZm1j+6jRe/o2aUQWZm1j/r8Bq/6eeTQWZm1j/2rR+/72yTQWZm1j/bxCW/tfWSQWZm1j+aNS2/O4KSQWZm1j8zADa/cT2KQWZm1j84M7O/aLiEQWZm1j9td7O/",
-			"reason": "the control already has its link",
+			"pts": "SD8sQWdm1j+F63q/16NoQWdm1j/sUbi/7FFsQWdm1j/sUbi/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "rope-rock>tower",
 			"style": "glow",
-			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 2,
-					"v": "AAAAQDMzJUAAAAAAUriuPwAAAAAAAAAAAAAAAAAA8D8AAABAMzMlQAAAAKCZmdE/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAA4HqUN0AAAAAAmpnJvwAAAAAAAPA/AAAAAAAAAAAAAAAghcs3QAAAAACamcm/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": [
 		{
 			"control": "bucket-rope",
-			"detail": "from well-floor@11.6,0.0 to [\"cliff@9.8,-0.4\", \"garden-east@9.8,1.7\"]; { \"portals\": 138, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
+			"detail": "from well-floor@11.6,0.0 to [\"cliff@9.8,-0.4\", \"garden-east@9.8,1.7\"]; { \"portals\": 0, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
 			"gate": "long-stair",
+			"reason": "no surface joins them"
+		},
+		{
+			"control": "ladder-step",
+			"detail": "from cliff@10.6,-1.0 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 437, \"edges\": { \"edges\": 207, \"inside\": 107, \"wet\": 100, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 107 }, \"reached\": [\"cliff\"] }",
+			"gate": "well-ladder",
 			"reason": "no surface joins them"
 		}
 	]
