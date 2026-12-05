@@ -1,0 +1,189 @@
+extends SceneTree
+## Deleting the account clears the app's Saved Games (services/platform_games/platform_games.gd,
+## erase_backups): every slot (progress, room history, shared replays, duel runs, photos) is
+## deleted, the slots still to clear are written down first so a failure or a signed-out phone
+## finishes at the next sign-in, a repeat or crossed call changes nothing, the phone writes no
+## Saved Games until a new identity exists, and the native provider asks for the delete with the
+## plugin's own words. Fake provider and account; every file is the test's own.
+const Service = preload("res://services/platform_games/platform_games.gd")
+const GamesProvider = preload("res://services/platform_games/games_provider.gd")
+const NativeProvider = preload("res://services/platform_games/native_games_provider.gd")
+const ReplayBundle = preload("res://services/platform_games/cloud_replay_bundle.gd")
+const CloudSync = preload("res://services/platform_games/cloud_save_sync.gd")
+
+const OWNER := "PPPPPPPPPPPPPPPPPPPPPP"
+const NEWER := "NNNNNNNNNNNNNNNNNNNNNN"
+
+class FakeProvider extends "res://services/platform_games/games_provider.gd":
+	var deleted: Array = []
+	var answers: Dictionary = {}
+	var opens := 0
+	func kind() -> String: return PLAY_GAMES
+	func available() -> bool: return true
+	func snapshot_open(_name: String) -> Dictionary:
+		opens += 1
+		return {"ok": false, "code": "failed"}
+	func snapshot_delete(name: String) -> Dictionary:
+		await Engine.get_main_loop().process_frame
+		var answer: Dictionary = answers.get(name, {"ok": true})
+		if answer.ok: deleted.append(name)
+		return answer.duplicate()
+
+class FakeAccount extends RefCounted:
+	var identity := "ready"
+	var player := OWNER
+	func api() -> Node: return null
+	func identity_state() -> String: return identity
+	func player_id() -> String: return player
+	func cloud_sources() -> RefCounted: return null
+
+class FakeNative extends Object:
+	signal games_result(request_id: String, operation: String, payload_json: String)
+	signal games_error(request_id: String, operation: String, code: String)
+	signal games_account_changed(payload_json: String)
+	var calls: Array = []
+	var reply := "ok"
+	func games_available() -> bool: return true
+	func games_snapshot_delete(name: String, request_id: String) -> void:
+		calls.append(name)
+		if reply == "ok": games_result.emit.call_deferred(request_id, "snapshot_delete", JSON.stringify({"deleted": true}))
+		elif reply == "wrong": games_result.emit.call_deferred(request_id, "snapshot_delete", JSON.stringify({"deleted": false}))
+		else: games_error.emit.call_deferred(request_id, "snapshot_delete", "Some platform text")
+
+var checks := 0
+var failures := 0
+var _dir := ""
+
+func _initialize() -> void: _run.call_deferred()
+
+func _check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)
+
+func _all_slots() -> Array:
+	var names: Array = [CloudSync.SLOT]
+	for index: int in ReplayBundle.SLOTS: names.append(ReplayBundle.slot_name(index))
+	return names
+
+func _service(provider: RefCounted, account: RefCounted, name: String, signed_in: bool = true) -> Node:
+	var service: Node = Service.new()
+	service.configure(provider, _dir.path_join(name + ".json"))
+	root.add_child(service)
+	service.attach(account)
+	if signed_in: service.sign_in = Service.SignIn.SIGNED_IN
+	return service
+
+func _left(service: Node) -> Array:
+	return service.state.cloud(Service.ERASE_KEY, {}).get("left", [])
+
+func _run() -> void:
+	_dir = "user://erase-test-%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(_dir)
+	await _every_slot()
+	await _failures_and_retry()
+	await _signed_out_then_back()
+	await _crossed_calls()
+	await _hold_and_lift_cases()
+	await _native()
+	for name: String in DirAccess.get_files_at(_dir): DirAccess.remove_absolute(_dir.path_join(name))
+	DirAccess.remove_absolute(_dir)
+	print("PLATFORM GAMES ERASE: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _every_slot() -> void:
+	var provider := FakeProvider.new()
+	var service := _service(provider, FakeAccount.new(), "all")
+	await service.erase_backups(OWNER)
+	var expected := _all_slots()
+	_check(expected.size() == 11 and provider.deleted == expected, "All eleven slots are deleted: progress, six history, four photo")
+	_check(provider.opens == 0, "Nothing is read or rewritten on the way")
+	_check(service.erase_pending() and _left(service).is_empty(), "The marker stays, with nothing left to clear")
+	_check(not service._cloud_allowed(), "No Saved Games are written after the deletion")
+	var again := Service.new()
+	again.configure(FakeProvider.new(), _dir.path_join("all.json"))
+	_check(again.erase_pending(), "The marker survives a restart")
+	again.free()
+	service.queue_free()
+
+## One slot fails and the rest still go; a network or sign-in code stops the round. A repeat
+## clears only what is left.
+func _failures_and_retry() -> void:
+	var provider := FakeProvider.new()
+	var service := _service(provider, FakeAccount.new(), "fail")
+	provider.answers[ReplayBundle.slot_name(2)] = {"ok": false, "code": "failed"}
+	await service.erase_backups(OWNER)
+	_check(provider.deleted.size() == 10 and _left(service) == [ReplayBundle.slot_name(2)], "A slot that fails stays on the list and the others go")
+	provider.answers[ReplayBundle.slot_name(2)] = {"ok": true}
+	provider.deleted.clear()
+	await service.erase_backups(OWNER)
+	_check(provider.deleted == [ReplayBundle.slot_name(2)] and _left(service).is_empty(), "The repeat deletes only the slot that was left")
+	var offline := FakeProvider.new()
+	var phone := _service(offline, FakeAccount.new(), "offline")
+	offline.answers[CloudSync.SLOT] = {"ok": false, "code": "offline"}
+	await phone.erase_backups(OWNER)
+	_check(offline.deleted.is_empty() and _left(phone).size() == 11, "Offline stops the round at once and keeps all eleven")
+	service.queue_free()
+	phone.queue_free()
+
+## Signed out at deletion: the list is written, nothing is asked, and the next sign-in finishes it
+## (_after_sign_in starts with _resume_erase).
+func _signed_out_then_back() -> void:
+	var provider := FakeProvider.new()
+	var service := _service(provider, FakeAccount.new(), "out", false)
+	await service.erase_backups(OWNER)
+	_check(provider.deleted.is_empty() and _left(service).size() == 11 and not service._cloud_allowed(), "Signed out: nothing is asked and nothing is written")
+	service.sign_in = Service.SignIn.SIGNED_IN
+	await service._resume_erase()
+	_check(provider.deleted == _all_slots() and _left(service).is_empty(), "The next sign-in deletes every slot")
+	service.queue_free()
+
+## A second tap or a retry while the first still runs deletes each slot once.
+func _crossed_calls() -> void:
+	var provider := FakeProvider.new()
+	var service := _service(provider, FakeAccount.new(), "crossed")
+	service.erase_backups(OWNER)
+	service.erase_backups(OWNER)
+	service._resume_erase()
+	for _frame in range(40): await process_frame
+	_check(provider.deleted == _all_slots(), "Crossed calls delete every slot exactly once")
+	service.queue_free()
+	var desktop := Service.new()
+	root.add_child(desktop)
+	await desktop.erase_backups(OWNER)
+	_check(not desktop.erase_pending(), "A phone with no platform games does nothing")
+	var bad := _service(FakeProvider.new(), FakeAccount.new(), "bad-owner")
+	await bad.erase_backups("short")
+	_check(not bad.erase_pending(), "An id that is not a player id starts nothing")
+	desktop.queue_free()
+	bad.queue_free()
+
+## Saved Games stay off until an identity other than the deleted one is ready.
+func _hold_and_lift_cases() -> void:
+	var account := FakeAccount.new()
+	var service := _service(FakeProvider.new(), account, "hold")
+	service.state.set_cloud({Service.ERASE_KEY: {"owner": OWNER, "left": []}})
+	await service._resume_erase()
+	_check(service.erase_pending(), "The same player id keeps the hold")
+	account.identity = "missing"
+	await service._resume_erase()
+	_check(service.erase_pending(), "No identity keeps the hold")
+	account.identity = "ready"
+	account.player = NEWER
+	await service._resume_erase()
+	_check(not service.erase_pending(), "A new identity lifts it")
+	service.queue_free()
+
+func _native() -> void:
+	var native := FakeNative.new()
+	var provider := NativeProvider.new(native, GamesProvider.PLAY_GAMES, self)
+	var answer: Dictionary = await provider.snapshot_delete(CloudSync.SLOT)
+	_check(answer.get("ok", false) and native.calls == [CloudSync.SLOT], "The plugin is asked once with the slot name")
+	native.reply = "wrong"
+	answer = await provider.snapshot_delete(CloudSync.SLOT)
+	_check(not answer.get("ok", true) and answer.get("code") == "failed", "An answer that is not deleted: true is a failure")
+	native.reply = "error"
+	answer = await provider.snapshot_delete(CloudSync.SLOT)
+	_check(not answer.get("ok", true) and answer.get("code") == "failed", "Platform text never reaches the game")
+	native.free()

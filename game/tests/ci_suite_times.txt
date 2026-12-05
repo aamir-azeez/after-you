@@ -229,6 +229,7 @@ platform_achievements 9
 platform_boards 9
 platform_games_bundle 0
 platform_games_cloud 5
+platform_games_erase 3
 platform_games_replays 7
 platform_games_service 10
 platform_name_choice 9
