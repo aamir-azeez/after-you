@@ -141,6 +141,7 @@ func _run() -> void:
 			_bake(kit, key, str(stage.id), where)
 			_coverage(world, kit, view, where)
 			_clearance(world, kit, where)
+			_stubs(kit, where)
 			_raft(kit, where)
 			_beads(kit, where)
 			for gap: Dictionary in kit.skipped():
@@ -178,6 +179,15 @@ func _check(ok: bool, what: String) -> void:
 	if ok: return
 	failures += 1
 	print("FAIL: ", what)
+
+## A shown pipe never runs across open floor: on the stage's real floors, no pipe lies level
+## on a floor for more than a short stub (LinkChooser.PIPE_STUB_MAX) in one stretch. It
+## runs under water, down or along a wall, or it is no pipe (the rings show instead).
+func _stubs(kit: RefCounted, where: String) -> void:
+	for link: Dictionary in kit.links():
+		if str(link.style) != LinkChooser.PIPE: continue
+		var run: float = ControlLinks.way_stats(link).run
+		_check(run <= LinkChooser.PIPE_STUB_MAX + 0.01, "%s: the pipe of %s to %s runs %.1f m across open floor (most %.1f m)" % [where, link.control, link.gate, run, LinkChooser.PIPE_STUB_MAX])
 
 ## Every latest chapter is in exactly one group.
 func _grouped() -> void:

@@ -35,6 +35,10 @@ const GLOW := "glow"
 ## way_stats "wet"). Never across open floor, and a way that only drops down a wall
 ## and runs along floors is no pipe.
 const PIPE_WET_MIN := 0.25
+## Where a pipe meets its control or what it moves it may lie on the floor this many
+## metres (m) in one stretch (a stub into the wall or the water); a longer way across
+## walkable floor is no pipe, only the rings.
+const PIPE_STUB_MAX := 1.0
 ## The longest straight run a real link is laid for (m): a few metres, so a link
 ## stays a small thing beside its control.
 const LINK_MAX := 4.0
@@ -166,9 +170,10 @@ static func winch_height(slot: String, style: String) -> float:
 	return float(WINCH_STYLES.get(slot, {}).get(style, 0.0))
 
 ## Whether a way with `stats` (control_links.gd way_stats) is laid as a pipe: it
-## runs a fair share of its length over water or a gap, or under a deck.
+## runs a fair share of its length over water or a gap, or under a deck, and no
+## stretch of it lies on open floor longer than a short stub (PIPE_STUB_MAX).
 static func pipe_fits(stats: Dictionary) -> bool:
-	return float(stats.wet) >= PIPE_WET_MIN
+	return float(stats.wet) >= PIPE_WET_MIN and float(stats.get("run", 0.0)) <= PIPE_STUB_MAX
 
 ## Whether a glow along a way of `route` metres between two ends `straight` metres
 ## apart lays a strip (see STRIP_MAX_ROUTE); otherwise only its rings show.

@@ -56,9 +56,9 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "colaQpqZUUDDBbO/hetdQpqZUUCwRwHA1TxeQpqZUUAeMBzA",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "deck>loft",
-			"style": "pipe",
+			"style": "glow",
 			"under": "001",
 			"walls": []
 		},
@@ -69,9 +69,9 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "colaQpqZUUDDBbO/hetdQpqZUUCwRwHA1TxeQpqZUUAeMBzA",
-			"reason": "",
+			"reason": "a prop or wall lies across the straight line",
 			"row": "deck>loft",
-			"style": "pipe",
+			"style": "glow",
 			"under": "001",
 			"walls": []
 		},
