@@ -57,7 +57,7 @@ const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"},
 ## is also wider: 224 cm deep, 96 before. The first stage's floors moved again
 ## for the swing spans (2026-12-05): each span's two stops meet at one corner.
 const ISLANDS := {
-	"partner-bank": [-352, 640, -96, 960], "selector-landing": [-64, -64, 32, 448], "recovery-landing": [224, 32, 384, 448], "near-porch": [960, 160, 1088, 288],
+	"partner-bank": [-352, 640, -96, 960], "selector-landing": [-64, -64, 32, 400], "recovery-landing": [224, 32, 384, 448], "near-porch": [960, 160, 1088, 288],
 	"service-landing": [928, -128, 1088, 64],
 	"garden": [384, -32, 768, 320], "drop-landing": [480, -352, 640, -224], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
 }
@@ -71,8 +71,10 @@ const SHIFT := {"near-porch": [64, 0], "service-landing": [64, 0], "home-room": 
 ## Controls moved onto what they work (2026-12-04, controls integrated with the level):
 ## the walk gate stands at the garden door's foot. The porch plate stands in the
 ## garden at the foot of the near crossing it holds open (2026-12-05, short links):
-## [x, y] or [x, y, the floor it moves to].
-const MOVED := {"walk-gate": [1200, 568], "near-window": [704, 136, "garden"]}
+## [x, y] or [x, y, the floor it moves to]. The walk gate stands at the garden door's arch, which is
+## its own gate, and the hall lamp stands in the garden at the foot of the garden arch it lights
+## (2026-12-05), so each control is joined to the crossing it works.
+const MOVED := {"walk-gate": [1236, 548], "near-window": [704, 136, "garden"], "hall-lamp": [520, 262, "garden"]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
 	"the-path-you-leave": [[-176, 848], [-232, 760], [-304, 600], [-304, 400], [-112, 400], [-56, 344], [48, 344], [80, 400], [300, 400], [300, 240], [640, 224]],
@@ -132,10 +134,17 @@ static func _spread(level: Dictionary) -> void:
 				if not MOVED.has(spot.id): continue
 				var moved: Array = MOVED[spot.id]
 				spot.position_cm = [moved[0], moved[1]]
-				if moved.size() > 2: spot.surface_id = moved[2]
+				if moved.size() > 2:
+					spot.surface_id = moved[2]
+					spot.height_cm = _floor_height(level, str(moved[2]))
 		_shift(stage.goal)
 		_shift(stage.source_policy.get("endpoint", {}))
 		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)
+
+static func _floor_height(level: Dictionary, id: String) -> int:
+	for island: Dictionary in level.islands:
+		if island.id == id: return int(island.height_cm)
+	return 0
 
 static func _shift(spot: Dictionary) -> void:
 	if not SHIFT.has(spot.get("surface_id", "")): return

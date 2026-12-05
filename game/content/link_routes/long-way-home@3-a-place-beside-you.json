@@ -1,5 +1,5 @@
 {
-	"digest": "49bb5c67407039c7591a51767641d13e53f340ec4e5e2456887beed322f6ab95",
+	"digest": "46f7ebdd9ac39535dfde5871b895ba0750f11227ee62ce5b44d5883c3cfaf1f4",
 	"links": [
 		{
 			"control": "near-window",
@@ -18,7 +18,7 @@
 			"gate": "garden-door",
 			"group": "controls",
 			"kind": "other",
-			"pts": "SNtCQZqZmT0e+7RAexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
+			"pts": "HnVIQZqZmT0+Vq1AR+FKQZqZmT0ghatAkA1NQZqZmT11UqJA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "garden-walk>home-room",
 			"style": "glow",

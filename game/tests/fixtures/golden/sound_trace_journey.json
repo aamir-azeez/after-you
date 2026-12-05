@@ -51,22 +51,18 @@
 			},
 			{
 				"a": [
-					"21 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
-					"31 bridge_closed closing:near-crossing|closing:near-crossing",
-					"91 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
-					"91 switch_set selector:hall-lamp|selector:hall-lamp",
-					"150 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
+					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
+					"21 switch_set selector:hall-lamp|selector:hall-lamp",
+					"51 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
 				],
 				"b": [
-					"21 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
-					"31 bridge_closed closing:near-crossing|closing:near-crossing",
-					"91 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
-					"91 switch_set selector:hall-lamp|selector:hall-lamp",
-					"150 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
-					"218 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
-					"218 switch_set selector:walk-gate|selector:walk-gate",
-					"361 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",
-					"361 switch_set selector:porch-shutter|selector:porch-shutter"
+					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
+					"21 switch_set selector:hall-lamp|selector:hall-lamp",
+					"51 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"225 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
+					"225 switch_set selector:walk-gate|selector:walk-gate",
+					"375 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",
+					"375 switch_set selector:porch-shutter|selector:porch-shutter"
 				],
 				"stage_id": "a-place-beside-you"
 			}

@@ -56,6 +56,8 @@ const LIFT_COST := 2.0
 ## How much further out than just beside a spirit a bubble may try (metres).
 const LEAN_STEPS: Array[float] = [0.0,0.3,0.6]
 var _journey_switches: Dictionary = {}
+## The controls of the last snapshot, for the frames between snapshots.
+var _shown_controls: Dictionary = {}
 var _bubbles: Array = []
 ## The view bubbles are laid out on: the world's camera_from() (kit/view_fit.gd).
 var _view_from: Vector3:
@@ -301,6 +303,19 @@ func _advance_items(delta: float) -> void:
 	for piece: RefCounted in _item_pieces.values():
 		piece.reduced_motion = reduced_motion
 		if piece.moving(): piece.advance(delta)
+
+## The index of the value a selector's bubble lights: its control's, except a swing span's tiller
+## lights the stop its deck has arrived at (kit/new_pieces.gd landed_value).
+func _lit(id: String, switch: Dictionary, controls: Dictionary) -> int:
+	var value: Variant = controls.get(id,"")
+	if new_pieces != null: value = new_pieces.landed_value(id,value)
+	return switch.values.find(value)
+
+## A tiller's lit word follows its deck, each frame after the platforms have moved.
+func _light_tillers() -> void:
+	if new_pieces == null or _shown_controls.is_empty(): return
+	for id: String in _journey_switches:
+		if new_pieces.is_tiller(id): (_journey_switches[id].bubble as LabelBubble).highlight(_lit(id,_journey_switches[id],_shown_controls))
 
 func _advance_bubbles(delta: float) -> void:
 	for bubble: LabelBubble in _bubbles:
@@ -594,12 +609,13 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(visual,immediate)
 	for id: String in _journey_handles:
 		_journey_handles[id].rotation.z = PI/4.0 if state.get("controls",{}).get(id,"backslash") == "slash" else -PI/4.0
+	_shown_controls = state.get("controls",{})
 	for id: String in _journey_switches:
 		var switch: Dictionary = _journey_switches[id]
 		var chosen: int = switch.values.find(state.get("controls",{}).get(id,""))
 		# Each style shows the value itself (kit/pieces/selector.gd).
 		_lever_pieces[id].set_value(chosen, immediate or reduced_motion)
-		(switch.bubble as LabelBubble).highlight(chosen)
+		(switch.bubble as LabelBubble).highlight(_lit(id,switch,state.get("controls",{})))
 	_follow_knobs()
 	# Open turns never light the spot when a turn is ready (owner, 2026-11-16).
 	if is_instance_valid(_waiting_ring): _glow(_waiting_ring,CREAM,0.6 if state.get("can_commit",false) and not OpenTurns.pinned(chapter_definition) else 0.0)
@@ -1157,6 +1173,7 @@ func _drift_point(id: String) -> Variant:
 func _advance_carriers(delta: float) -> void:
 	super._advance_carriers(delta)
 	_ride_items()
+	_light_tillers()
 
 ## Each item resting on a platform's stop, as far from its place as the deck
 ## stands from that stop (the one rider rule, kit/new_pieces.gd ride).

@@ -176,7 +176,7 @@
 				-64,
 				-64,
 				32,
-				448
+				400
 			]
 		},
 		{
@@ -514,20 +514,20 @@
 			"ball_pads": [],
 			"controls": [
 				{
-					"height_cm": 96,
+					"height_cm": 0,
 					"id": "hall-lamp",
 					"initial": "off",
 					"kind": "selector",
 					"position_cm": [
-						1008,
-						-96
+						520,
+						284
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "service-landing",
+					"surface_id": "garden",
 					"values": [
 						"off",
 						"rose",
@@ -560,8 +560,8 @@
 					"initial": "shut",
 					"kind": "selector",
 					"position_cm": [
-						1200,
-						568
+						1236,
+						548
 					],
 					"radius_cm": 28,
 					"solid": {

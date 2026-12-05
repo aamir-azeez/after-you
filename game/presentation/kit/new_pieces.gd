@@ -157,7 +157,7 @@ func build(lantern_spots: Dictionary) -> void:
 		for index in range(stops.size()): anchors.append(Vector3(_rect(stops[index].rect_cm).get_center().x, heights[index], _rect(stops[index].rect_cm).get_center().y))
 		# A span turns on its post: its root stays there, so that is every stop's anchor.
 		if span: anchors = anchors.map(func(_anchor: Vector3) -> Vector3: return Vector3(float(platform.pivot_cm[0]) / 100.0, heights[0], float(platform.pivot_cm[1]) / 100.0))
-		var entry := {"id": str(platform.id), "stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "span": span, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
+		var entry := {"id": str(platform.id), "stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "span": span, "shown": heights[0], "target": heights[0], "at": 0, "landed": 0, "tiller": str(platform.get("tiller", "")), "hurry": false}
 		if lift:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
@@ -390,6 +390,20 @@ func tiller_values(id: String, view: Vector3) -> Array:
 		ordered.sort_custom(func(a: Variant, b: Variant) -> bool: return float(along.get(str(a), 0.0)) < float(along.get(str(b), 0.0)))
 		return ordered
 	return []
+
+## The value tiller `id` shows: that of the stop its span has turned to and stands still at, so
+## the lit word in its bubble changes as the deck arrives, not at the tap; `chosen` (the control's
+## value) for a control that is no tiller.
+func landed_value(id: String, chosen: Variant) -> Variant:
+	for entry: Dictionary in _platforms:
+		if str(entry.tiller) != id or not entry.span: continue
+		if not entry.piece.moving(): entry.landed = entry.at
+		var values: Array = []
+		for control: Dictionary in _view.get("controls", []):
+			if str(control.id) == id: values = Array(control.get("values", []))
+		var index: int = int(entry.landed)
+		return _value_of_stop(str(entry.stops[index]), id, values[index] if index < values.size() else chosen)
+	return chosen
 
 ## The value of control `id` the gate on crossing `route` names, else `fallback`.
 func _value_of_stop(route: String, id: String, fallback: Variant) -> Variant:

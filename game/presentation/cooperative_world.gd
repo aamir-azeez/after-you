@@ -694,10 +694,15 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 func _look_marks(control: Dictionary) -> Array:
 	return Array(control.get("values", [])).map(func(_value: Variant) -> int: return 1)
 
+## What a world adds to a lever's or selector's build options for itself (kit/pieces/selector.gd).
+func _lever_options(_lever: Dictionary) -> Dictionary:
+	return {}
+
 ## A lever or a selector in its style (kit/pieces/lever.gd, selector.gd).
 func _build_lever(lever: Dictionary) -> void:
 	var slot := PieceStyles.control_slot(lever)
 	var options := {"owner": str(lever.get("owner_slot", "")), "id": str(lever.id), "values": Array(lever.get("values", [])), "marks": _look_marks(lever)}
+	options.merge(_lever_options(lever))
 	var tiller: bool = new_pieces != null and new_pieces.is_tiller(str(lever.id))
 	if tiller:
 		# A swing span's tiller is fixed on the span, which draws it: no model of its own,
