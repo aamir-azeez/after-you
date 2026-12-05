@@ -1,15 +1,26 @@
 {
-	"digest": "63e79cbfa0f20603d8f035aed444a922f6981f2e017b86fa8192826d212fcb90",
+	"digest": "1ceedd3b34fd7c924639f980a6e4ba979bbdab7dbec54f8adaa28ad538b4443c",
 	"links": [
 		{
 			"control": "first-path",
 			"gate": "court-rest",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
-			"pts": "UOR+QJqZmT0gHJA+ULh+QJqZmT0gXI8+0odWQJqZmT1XH4g+",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "mtkcP5qZmT0AeFBAwvWoP5qZmT0AAAAAZmbGP5qZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "second-path",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "hQszP5qZmT0AOKZAPgqHQJqZmT0AAAAAZ2aOQJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",
 			"walls": []
@@ -18,10 +29,9 @@
 			"control": "tower-path",
 			"gate": "rest-tower",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "CQjcQJqZmT0Cufi+wPXYQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",
@@ -32,11 +42,6 @@
 		{
 			"control": "rest-eye",
 			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
-		},
-		{
-			"control": "second-path",
-			"gate": "rest-tower",
 			"reason": "the control and its crossing touch"
 		}
 	]

@@ -80,10 +80,14 @@ func model() -> Array[Node3D]:
 	if is_instance_valid(anchor) and not found.any(func(node: Node3D) -> bool: return node == anchor or node.is_ancestor_of(anchor)): found.append(anchor)
 	return found
 
-## The part that pulls (a winch's drum, a rope wheel), where a rope leaves the
+## The part that pulls (a winch's coil, a rope wheel), where a line leaves the
 ## piece; null when the piece has none.
 func pull_part() -> Node3D:
 	return null
+
+## What the pull part winds: "rope" or "chain" (a link draws the same line off it).
+func pull_line() -> String:
+	return "rope"
 
 ## Starts the overshoot of a moving part that has just arrived: `size` past
 ## its stop, signed the way it was going (its own units: radians, metres or

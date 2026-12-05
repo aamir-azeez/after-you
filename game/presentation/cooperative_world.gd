@@ -358,9 +358,9 @@ func _advance_drift(delta: float) -> void:
 func _piece_models() -> Dictionary:
 	return new_pieces.models() if new_pieces != null else {}
 
-## A lever's or selector's rope leaves its piece's pull part.
-func _pull_part(id: String) -> Node3D:
-	return _lever_pieces[id].pull_part() if _lever_pieces.has(id) else super._pull_part(id)
+## A lever's or selector's line leaves its piece's pull part.
+func _pull_piece(id: String) -> Variant:
+	return _lever_pieces[id] if _lever_pieces.has(id) else super._pull_piece(id)
 
 func _static_keep() -> Array:
 	var keep := super._static_keep()

@@ -1,14 +1,13 @@
 {
-	"digest": "68c9a76849f0597189a372316eb8f0ee2c69d233e386e0e9a50341ab657bdb08",
+	"digest": "d891c375a945e9135679c36eda454c1440b0a626d5079768d0c725cf3be45221",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
 			"gate": "lower-causeway",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "9kKKQJqZmT0Ubgc/2KPwP5qZmT0I16M/zHadP5qZmT33ZKQ/",
-			"reason": "the control has no drum or wheel for a rope",
+			"pts": "hUOKQJqZmT0K1wc/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>lower-ledge",
 			"style": "glow",
 			"under": "000",
@@ -18,10 +17,9 @@
 			"control": "lower-ledge-switch",
 			"gate": "red-passage",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "9oiUQJqZmT1aD+E+wvWoQJqZmT0gXI8+h9S5QJqZmT0l54Y+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",
@@ -31,58 +29,33 @@
 			"control": "loft-lever",
 			"gate": "lower-causeway",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "1+8QQGZm1j9HAaO/ILxev2Zm1j8Gq4+/O/9iv2Zm1j/tko+/jEJnv2Zm1j81f4+/E4Zrv2Zm1j/gb4+/0Mlvv2Zm1j/rZI+/ww10v2Zm1j9ZXo+/7FF4v2Zm1j8oXI+/XI+Cv2Zm1j8oXI+/uB6Vv2Zm1j8oXI+/l9uXv68m1j8oXI+/CBmav4ln1T8oXI+/Ctebv/Uo1D8oXI+/nhWdv/Nq0j8oXI+/xNSdv4It0D8oXI+/exSev6NwzT8oXI+/exSev+R6JL8oXI+/Kjuev/LNJ78oXI+/OK+ev0OGKr8oXI+/pHCfv9ijLL8oXI+/bn+gv7AmLr8oXI+/l9uhv8sOL78oXI+/HoWjvylcL78oXI+/wPWovylcL78oXI+/kML1vylcL78oXI+/1qP4vylcL78oXI+/HYX5vzMzL78oXI+/bz36v1K4Lr8oXI+/zMz6v4brLb8oXI+/MjP7v87MLL8oXI+/onD7vypcK78oXI+/HYX7v5yZKb8oXI+/HYX7vxDXozsoXI+/1MT7v4Qt2DwoXI+/+oP8v9fEMz0oXI+/jsL9vyCFaz0oXI+/kID/v86riT0oXI+/AN8AwCeelT0oXI+/cD0CwJqZmT0oXI+/HoULwJqZmT0oXI+///8PwJqZmT0oXI+/9XQRwJqZmT0aL4+/QtcSwJqZmT3xp46/5iYUwJqZmT2sxo2/4GMVwJqZmT1Ni4y/MY4WwJqZmT3R9Yq/2KUXwJqZmT06Bom/bwclwJqZmT0ehly/bMsnwJqZmT0WClC/rw4qwJqZmT3GuEK/OdErwJqZmT0ukjS/CRMtwJqZmT1QliW/H9QtwJqZmT0rxRW/fBQuwJqZmT29HgW/fBQuwJqZmT1wPYo/pXUWwJqZmT0IeIs/",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "7MMWQAHAzD9cb5O/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>lower-ledge",
 			"style": "glow",
-			"under": "00000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 1,
-					"v": "AAAAgOtR8L8AAAAAhevxvwAAAAAAAPC/AAAAAAAAAAAAAABgj8LzvwAAAACF6/G/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 0,
-					"v": "AAAAwKNwAcAAAAAAhevxvwAAAAAAAPA/AAAAAAAAAAAAAACgo3D/vwAAAACF6/G/MzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "loft-lever",
 			"gate": "red-passage",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "rhcRQGZm1j+4Hqe/kfNev2Zm1j9wjPS/vCVjv2Zm1j8z6/S/MFtnv2Zm1j+7OPW/75Nrv2Zm1j8IdfW/+c9vv2Zm1j8aoPW/TQ90v2Zm1j/yufW/7FF4v2Zm1j+PwvW/XI+Cv2Zm1j+OwvW/uB6Vv2Zm1j+OwvW/l9uXv68m1j+OwvW/CBmav4ln1T+OwvW/Ctebv/Uo1D+OwvW/nhWdv/Nq0j+OwvW/xNSdv4It0D+OwvW/exSev6NwzT+OwvW/exSev+R6JL+OwvW/Kjuev/LNJ7+OwvW/OK+ev0OGKr+OwvW/pHCfv9ijLL+OwvW/bn+gv7AmLr+PwvW/l9uhv8sOL7+PwvW/HoWjvylcL7+PwvW/HoWjvylcL7+PwvW/pS6lvylcL78+6fW/zYqmvylcL79MXfa/mJmnvylcL7+4Hve/A1uovylcL7+DLfi/Ec+ovylcL7+rifm/wPWovylcL78yM/u/wPWovylcL797FC7AtT+ovylcL7+6/THAkh2mvylcL7/tMDXAWo+ivylcL78VrjfACpWdvylcL78xdTnAoy6XvylcL79ChjrAJlyPvylcL79I4TrAT7heQClcL79I4TrAMvRiQClcL78juzrAVR9nQClcL7+1SDrAtjlrQClcL7/9iTnAVUNvQClcL7/8fjjAMzxzQClcL7+yJzfAUCR3QClcL78dhDXAKCbDQClcL79P4+a/4gzFQClcL79tG+O/VOHGQClcL7+q6t6/faPIQClcL78IUdq/XlPKQClcL7+FTtW/+PDLQClcL78i48+/SHzNQClcL7/gDsq/lXrbQClcL7+tFZK//LTbQClcL79XLpG/8O/bQClcL79ZSZC/civcQClcL7+yZo+/gWfcQClcL79jho6/HqTcQClcL79sqI2/SOHcQClcL7/MzIy/SOHcQClcL7/MzIy/mhndQFwlL7+MBIy/rkfdQPOALr+2YIu/hGvdQPBuLb9I4Yq/HoXdQFPvK79Choq/epTdQBoCKr+lT4q/mZndQEenJ79xPYq/mZndQBDXoztxPYq/h6ndQIQt2DxxPYq/UNndQNfEMz1xPYq/9ijeQCCFaz1xPYq/dpjeQM6riT1xPYq/0iffQCeelT1xPYq/CtffQJqZmT1xPYq/fibiQJqZmT1xPYq/p+ziQJqZmT2lT4q/ibHjQJqZmT1Choq/JXXkQJqZmT1I4Yq/ejflQJqZmT22YIu/ifjlQJqZmT2MBIy/UrjmQJqZmT3MzIy/UrjmQJqZmT3MzIy/x2znQJqZmT0uVo2/2gvoQJqZmT1tPY2/jJXoQJqZmT2Jgoy/3QnpQJqZmT2BJYu/zGjpQJqZmT1WJom/WrLpQJqZmT0IhYa/HFnuQJqZmT34Zx2/RKjuQJqZmT0zRhW/B+nuQJqZmT2/EQ2/ZhvvQJqZmT2cygS/YT/vQJqZmT2T4fi++FTvQJqZmT2RCOi+KlzvQJqZmT0wCte+KlzvQJqZmT0A16O+0QjqQJqZmT0OVZq+",
-			"reason": "",
+			"pts": "PqYhQM1Mzj8pXJ2/XY+yQJqZmT0AAAAAhuu5QJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "lower-ledge>garden",
-			"style": "pipe",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 1,
-					"v": "AAAAgOtR8L8AAADAUbj+vwAAAAAAAPC/AAAAAAAAAAAAAABgj8LzvwAAAMBRuP6/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 3,
-					"v": "AAAAIFyPHEAAAAAgrkfxvwAAAAAAAPC/AAAAAAAAAAAAAAAgM7MbQAAAACCuR/G/MzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "garden-lever",
 			"gate": "red-passage",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "zaT9QJqZmT0p3IC/KlzvQJqZmT0A16O+0QjqQJqZmT0OVZq+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",

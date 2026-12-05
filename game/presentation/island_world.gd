@@ -1782,7 +1782,8 @@ func _model_note(id: String, from: Dictionary) -> void:
 ## Each control's and crossing's own drawn model, for the link sockets
 ## (kit/control_links.gd): {id: {"nodes": the roots it drew, "moving": those
 ## parts of it the static fold keeps whole (they move, show or hide), "pull": the
-## part a rope leaves (a winch's drum, a rope wheel) or null}}.
+## part a line leaves (a winch's coil, a rope wheel) or null, "line": what that part
+## winds, "rope" or "chain"}}.
 func link_models() -> Dictionary:
 	var found := {}
 	var keep: Array = _static_keep().filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D)
@@ -1793,16 +1794,18 @@ func link_models() -> Dictionary:
 		# A pop-up over a control is no part of its model.
 		var nodes: Array = (noted[id] as Array).filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D and not str(node.name).begins_with("LabelBubble"))
 		var moving: Array = keep.filter(func(part: Node3D) -> bool: return nodes.any(func(node: Node3D) -> bool: return node == part or node.is_ancestor_of(part) or part.is_ancestor_of(node)))
-		found[id] = {"nodes": nodes, "moving": moving, "pull": _pull_part(id)}
+		var piece: Variant = _pull_piece(id)
+		found[id] = {"nodes": nodes, "moving": moving, "pull": piece.pull_part() if piece != null else null, "line": piece.pull_line() if piece != null else "rope"}
 	return found
 
 ## The models a world's piece kits draw whole, by id (a lift's or raft's stops).
 func _piece_models() -> Dictionary:
 	return {}
 
-## The part of control `id` a rope leaves (its piece's pull_part), or null.
-func _pull_part(id: String) -> Node3D:
-	return pad_pieces[id].pull_part() if pad_pieces.has(id) else null
+## The piece of control `id` whose pull part a line leaves (kit/pieces/piece.gd
+## pull_part, pull_line), or null.
+func _pull_piece(id: String) -> Variant:
+	return pad_pieces.get(id)
 
 ## The pad pieces by id (_build_pad), for present() to light.
 var pad_pieces: Dictionary = {}

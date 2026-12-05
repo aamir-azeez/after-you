@@ -209,6 +209,10 @@ func pull_part() -> Node3D:
 	if is_instance_valid(_rope_wheel): return _rope_wheel
 	return _lever.pull_part() if _lever != null else null
 
+func pull_line() -> String:
+	if is_instance_valid(_rope_wheel): return "rope"
+	return _lever.pull_line() if _lever != null else "rope"
+
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = []
 	if _lever != null: parts.append_array(_lever.moving_parts())

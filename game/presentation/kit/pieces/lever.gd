@@ -151,9 +151,12 @@ func moving_parts() -> Array[Node3D]:
 		_: parts.append(anchor)
 	return parts
 
-## A winch's rope leaves its drum, which turns in place about its axle.
+## A winch's chain leaves the coil wound on its drum, which turns in place about its axle.
 func pull_part() -> Node3D:
-	return _drum if style == "winch" else null
+	return _coil if style == "winch" else null
+
+func pull_line() -> String:
+	return "chain" if style == "winch" else "rope"
 
 ## How far the shown pose is from let go (0) to pulled (1), for tests.
 func shown() -> float:
