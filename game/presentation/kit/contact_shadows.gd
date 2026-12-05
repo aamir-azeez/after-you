@@ -94,7 +94,7 @@ const GROUND_PRINTS_META := &"contact_ground_prints"
 ## for none.
 const FEET_META := &"contact_shadow_feet"
 ## On a marked root: what casts the sun's shadow, [[centre Vector2, half
-## Vector2, low, high]] in its own space.
+## Vector2, low, high, fill (fill())]] in its own space.
 const CASTERS_META := &"contact_shadow_casters"
 ## On a marked root: no shadow for now (a carried or floating item).
 const OFF_META := &"contact_shadow_off"
@@ -172,6 +172,16 @@ const CAST_HEIGHT := 0.22
 const CASTS_MOST := 6
 const SUN_REACH := 0.8
 const CAST_SOFT := Vector2(0.06, 0.16)
+## A caster whose silhouette fills this share of its box or more is solid (a
+## ball fills about 0.79 of it); a more open one casts a sun shadow as dark as
+## its fill over this, at least FILL_LEAST, and a mesh of more than FILL_FACES
+## triangles counts as solid.
+const FILL_SOLID := 0.6
+const FILL_LEAST := 0.2
+## Only a flat part (its thinner horizontal side under this share of its
+## longer) is judged open, seen face on; a thick one is solid.
+const FILL_FLAT := 0.3
+const FILL_FACES := 4000
 ## A baked floor's texel and the tiles its overlay is drawn in (metres).
 const TEXEL := 0.05
 const TILE := 0.5
@@ -397,7 +407,7 @@ static func _measure(parts: Array, ground_y: float, look: String) -> Array:
 	var soft := look == "soft"
 	for part: Array in parts:
 		var box: AABB = part[0]
-		if box.end.y - ground_y >= CAST_HEIGHT and not tiny: casters.append([Vector2(box.get_center().x, box.get_center().z), Vector2(box.size.x, box.size.z) * 0.5, maxf(box.position.y, ground_y), box.end.y])
+		if box.end.y - ground_y >= CAST_HEIGHT and not tiny: casters.append([Vector2(box.get_center().x, box.get_center().z), Vector2(box.size.x, box.size.z) * 0.5, maxf(box.position.y, ground_y), box.end.y, fill(part[1], part[2], box)])
 		if box.position.y > ground_y + BAND or box.end.y < ground_y: continue
 		var foot := _foot(part[1], part[2])
 		if (foot[1] as Vector2).x < 0.0025 or (foot[1] as Vector2).y < 0.0025: continue
@@ -428,6 +438,35 @@ static func _settled(root: Node3D) -> Array:
 	for foot: Array in settled[0]: foot[6] = false
 	root.set_meta(SETTLED_META, settled)
 	return settled
+
+## How much of its box a caster's silhouette fills, as the sun's shadow of it
+## is dark (0.2..1): a solid part, a post or a crate or a ball, fills it (1),
+## an open one (a net, a lattice) lets the sun through and casts a lighter
+## shade, never a solid block. Only a flat part is judged: its silhouette seen
+## face on along its thinner horizontal side: the area its triangles cover facing one way, over the
+## box's face, snapped to 1/16 so every machine agrees.
+static func fill(mesh: Mesh, xform: Transform3D, box: AABB) -> float:
+	if mesh is PrimitiveMesh: return 1.0
+	var along_x := box.size.x <= box.size.z
+	if minf(box.size.x, box.size.z) > maxf(box.size.x, box.size.z) * FILL_FLAT: return 1.0
+	var face := (box.size.z if along_x else box.size.x) * box.size.y
+	if face < 0.0001: return 1.0
+	var points := mesh.get_faces()
+	var found := 1.0
+	if points.size() <= FILL_FACES * 3:
+		var front := 0.0
+		var back := 0.0
+		for index in range(0, points.size(), 3):
+			var a := xform * points[index]
+			var b := xform * points[index + 1]
+			var c := xform * points[index + 2]
+			var area := ((b.z - a.z) * (c.y - a.y) - (c.z - a.z) * (b.y - a.y)) * 0.5 if along_x else ((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) * 0.5
+			if area > 0.0: front += area
+			else: back -= area
+		var share := minf(maxf(front, back) / face, 1.0)
+		found = 1.0 if share >= FILL_SOLID else maxf(share / FILL_SOLID, FILL_LEAST)
+		found = floorf(found * 16.0 + 0.5) / 16.0
+	return found
 
 ## How big a caster's sun shadow is: its longer side by its height.
 static func _cast_size(caster: Array) -> float:
@@ -707,7 +746,7 @@ static func _records(feet_list: Array, casts: Array, worn: bool) -> Array:
 	for cast: Array in casts:
 		var cast_half := _snapped2(cast[2])
 		var soft := _snapped(float(cast[3]))
-		records.append([_snapped2(cast[0]), _snapped2(cast[1]), cast_half, minf(cast_half.x, cast_half.y), soft, soft, -2, 1.0])
+		records.append([_snapped2(cast[0]), _snapped2(cast[1]), cast_half, minf(cast_half.x, cast_half.y), soft, soft, -2, _strength(cast, 4)])
 	return records
 
 ## A baked floor's image and the tiles its stamps' boxes touch: {image, tiles,
@@ -1175,7 +1214,7 @@ static func _cast(caster: Array, to_ground: Transform3D, sun: Vector3) -> Array:
 	var deep := minf(absf(side_x.dot(along)) + absf(side_z.dot(along)), longest) * 0.8
 	var wide := minf(absf(side_x.dot(across)) + absf(side_z.dot(across)), longest) * 0.8
 	var soft := lerpf(CAST_SOFT.x, CAST_SOFT.y, clampf(high.y - ground_y, 0.0, 2.0) * 0.5)
-	return [(near + far) * 0.5, along, Vector2(near.distance_to(far) * 0.5 + deep * 0.5, wide), soft]
+	return [(near + far) * 0.5, along, Vector2(near.distance_to(far) * 0.5 + deep * 0.5, wide), soft, _strength(caster, 4)]
 
 ## How far along the floor a point's shadow falls per metre of height, in
 ## world space (0 with no sun).
