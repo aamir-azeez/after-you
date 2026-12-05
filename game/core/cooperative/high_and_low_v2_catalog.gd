@@ -65,7 +65,7 @@ static func _base() -> Dictionary:
 			"levers":[Shapes.goal("loft-lever",[184,48],"loft","p1")],
 			"pressure_pads":[Shapes.pad("lower-ledge-switch",[448,48],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""}],
-			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"loft-lever","minimum_hold_ticks":15},
+			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"","minimum_hold_ticks":15},
 			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("garden-bell",[912,0],"garden","p0")),
 			"receiver_route_cm":[[-448,144],[448,144],[448,0],[912,0]],"receiver_action_ticks":1,
 			"hint_a":"Open a way through the lower islands.",

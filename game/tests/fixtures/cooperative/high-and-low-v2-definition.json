@@ -295,7 +295,7 @@
 			],
 			"source_policy": {
 				"kind": "hold_switch",
-				"lever_id": "loft-lever",
+				"lever_id": "",
 				"minimum_hold_ticks": 15,
 				"pad_id": "lower-ledge-switch"
 			},
