@@ -26,7 +26,7 @@ import wellV2Initial from "./the-wishing-well-v2-initial.json";
 
 export const LONG_WAY_HOME_V3_HASH = "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da";
 export const TURN_OF_THE_TIDE_V3_HASH = "f2edd10f69c0a40176655d601f40f991f7aaf6fb6e5a22a2d9c4d4d3e2c45cd0";
-export const CONSERVATORY_V2_HASH = "043278f2fc6b8e555481e2dd8ecda88f70532574e2b35e2ad2408a4a1aaa9d11";
+export const CONSERVATORY_V2_HASH = "146fd50f1a3a2a8c62c3ebb303f4c21a0be8c5d8aeef729ce40b085c8ef964fe";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
 export const THE_FALLS_HASH = "0ef28b53b628df51d6d6f94ae6cf9ca438f53f7bf7ce034687ba8a03b601fdbf";
 export const RELAY_ISLES_V3_HASH = "d43f1c807417322f6c0e4ca4eabf799d82ca2243c95404046012875c458a067b";

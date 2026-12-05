@@ -147,7 +147,7 @@ static func _base_first() -> Dictionary:
 	var controls: Array=[_base_mirror("court-fork",[-416,128],"court","p0",0,"backslash"),_base_mirror("high-return",[-416,-352],"court","p0",0,"backslash"),
 		_base_mirror("preserved-turn",[-224,-352],"court","p0",0,"backslash"),_base_mirror("gallery-fork",[384,-352],"gallery","p1",160,"backslash"),_base_mirror("garden-return",[384,-192],"gallery","p1",160,"backslash")]
 	var field:=_base_field(controls,[_base_emitter("court-lamp",[-592,128],"east"),_base_emitter("gallery-lamp",[192,-352],"east")],
-		[_base_receiver("high-light",[-224,-128]),_base_receiver("low-warm",[-416,288]),_base_receiver("garden-light",[192,-192]),_base_receiver("east-warm",[576,-192])])
+		[_base_receiver("high-light",[-224,-196]),_base_receiver("low-warm",[-416,288]),_base_receiver("garden-light",[192,-192]),_base_receiver("east-warm",[576,-192])])
 	return {"id":"a-light-above","version":1,"title":"A Light Above","first_player_slot":"p0","kind":"signal_route","controls":controls,"optical_field":field,"levers":[],"pressure_pads":[],"ball_pads":[],
 		"gates":[{"route_id":"high-stair","when":{"signal_id":"high-light"}},{"route_id":"recovery-stair"},{"route_id":"garden-door","when":{"signal_id":"garden-light"}}],
 		"entry_latch_routes":["high-stair","garden-door"],"source_policy":{"kind":"signal_route","when":{"signal_id":"high-light"}},
