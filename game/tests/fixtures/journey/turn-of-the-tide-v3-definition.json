@@ -776,7 +776,7 @@
 					"id": "sluice",
 					"position_cm": [
 						664,
-						-100
+						108
 					],
 					"radius_cm": 28,
 					"solid": {

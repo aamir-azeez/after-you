@@ -63,6 +63,10 @@ const PILE := Parts.TIMBER_DARK
 const SAND := Color("e3cf9f")
 const BRASS := Parts.BRASS
 const COPING := Color("dccaa4")
+## The aqueduct's water channel: its width, its curbs' height, its water.
+const CHANNEL_WIDTH := 0.16
+const CHANNEL_CURB := 0.03
+const CHANNEL_WATER := Color(0.42, 0.68, 0.76, 0.9)
 const ROPE := Color("d1b98c")
 ## Walls under each tier, by deck height in cm: pale sand, terracotta, honey.
 const WALLS := {0: Color("bca681"), 48: Color("a3705a"), 96: Color("8e6d48")}
@@ -795,8 +799,8 @@ func _tie_targets(view: Dictionary) -> Dictionary:
 	return found
 
 ## An iron eye on `deck` at its edge nearest `toward` (global): on the nearest stone's top for a row
-## of stones, else on the deck's top at its laid outline's nearest point. A child of the deck, so it
-## moves with it.
+## of stones, else on the top of the deck's board at its laid outline's nearest point. A child of
+## that stone or board's deck (of the board itself on a deck of boards), so it moves with it.
 func _deck_eye(deck: Node3D, toward: Vector3) -> Node3D:
 	var local := deck.to_local(toward)
 	var at := Vector3.ZERO
@@ -821,6 +825,22 @@ func _deck_eye(deck: Node3D, toward: Vector3) -> Node3D:
 		# DECK_EYE_IN onto the deck, clear of the lip roller, so it shows from above.
 		var inset := Vector3(minf(DECK_EYE_IN, outline.size.x * 0.5), 0.0, minf(DECK_EYE_IN, outline.size.z * 0.5))
 		at = Vector3(clampf(local.x, outline.position.x + inset.x, outline.end.x - inset.x), 0.0, clampf(local.z, outline.position.z + inset.z, outline.end.z - inset.z))
+		# On top of the board under it (the widest part there; rails and posts are thin), not in it,
+		# and a child of that board, so it rides with it when the boards move on the deck.
+		var widest := 0.0
+		var board: MeshInstance3D = null
+		for child: Node in deck.get_children():
+			var mesh := child as MeshInstance3D
+			if mesh == null or mesh.mesh == null: continue
+			var box_at: AABB = mesh.transform * mesh.get_aabb()
+			if at.x < box_at.position.x or at.x > box_at.end.x or at.z < box_at.position.z or at.z > box_at.end.z: continue
+			if box_at.size.x * box_at.size.z > widest:
+				widest = box_at.size.x * box_at.size.z
+				at.y = box_at.end.y
+				board = mesh
+		if board != null:
+			var facing := board.transform.basis.inverse() * Vector3(local.x - at.x, 0.0, local.z - at.z)
+			return _eye(board.transform.affine_inverse() * at, board, Vector2(facing.x, facing.z), DECK_EYE_SIZE)
 	return _eye(at, deck, Vector2(local.x - at.x, local.z - at.z), DECK_EYE_SIZE if stones.is_empty() else 1.0)
 
 ## An iron eye standing up on a plate at `at` (parent space), its ring turned to face `facing` (xz),
@@ -877,7 +897,7 @@ func _build_sluice(lever: Dictionary, piece: RefCounted) -> Dictionary:
 	sheave.name = "SluiceSheave"
 	sheave.rotation.z = PI / 2.0
 	for side: float in [-1.0, 1.0]:
-		Parts.box(Vector3(0.012, SLUICE_SHEAVE + 0.05, 0.05), Parts.IRON, Vector3(side * 0.03, SLUICE_TOP + 0.045 + SLUICE_SHEAVE * 0.5, hub.z), gate)
+		Parts.box(Vector3(0.012, SLUICE_SHEAVE + 0.05, 0.044), Parts.IRON, Vector3(side * 0.03, SLUICE_TOP + 0.045 + SLUICE_SHEAVE * 0.5, hub.z), gate)
 	# Set on the plank's lip, clear of its faces.
 	var eye := _eye(Vector3(0, 0.076, SLUICE_EYE_Z - 0.045), plank, Vector2(0, 1), 1.3)
 	# The water held behind the plank: a sheet falling from the sill to the surface below, and its boil.
@@ -1009,9 +1029,13 @@ func _build_mouth_lamps() -> void:
 			cylinder(0.05, 0.03, TEAL, at + Vector3(0, top - 0.24 - float(band) * 0.07, 0), terrain)
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
 
+## A box `run` long along x (or z when not `along_x`), `across` wide and `tall` high.
+static func _along(along_x: bool, run: float, across: float, tall: float) -> Vector3:
+	return Vector3(run, tall, across) if along_x else Vector3(across, tall, run)
+
 ## The spout: a pale ribbon of falling water from the aqueduct to the beach,
-## with streaks running down it, foam and a splash ring where it lands, and a
-## glowing teal lip round the opening while the sluice runs.
+## with streaks running down it and a wet pool and splash ring where it lands,
+## fed by the aqueduct's channel while the sluice runs.
 func _build_spout() -> void:
 	for drop: Dictionary in current_level.get("drops", []):
 		var r: Array = drop.rect_cm
@@ -1039,18 +1063,18 @@ func _build_spout() -> void:
 			streak.set_meta("phase", float(index) * 0.27)
 			streak.position.y = top - 0.08 - fmod(float(index) * 0.27, 1.0) * (top - bottom - 0.16)
 			_spout_streaks.append(streak)
-		var foam := cylinder(0.46, 0.012, Color("eef7f4"), Vector3(0, bottom + 0.012, 0.10), _spout)
-		foam.name = "SpoutFoam"
-		_glow(foam, Color("eef7f4"), 0.3)
+		# It lands in a wet pool on the beach, ringed where it splashes.
+		var foam := cylinder(0.46, 0.012, CHANNEL_WATER, Vector3(0, bottom + 0.012, 0.10), _spout)
+		foam.name = "SpoutPool"
 		var splash := ring(0.52, Color("d7ecec"), Vector3(0, bottom + 0.03, 0.10), _spout)
 		splash.scale.y = 0.5
 		for index in range(5):
 			var spray := sphere(0.05, Color("f4fbfb"), Vector3((float(index) - 2.0) * 0.12, bottom + 0.10 + 0.05 * float(index % 2), 0.40), _spout)
 			spray.name = "SpoutSpray"
 			_glow(spray, Color("f4fbfb"), 0.4)
-		# The sluice sends water along the aqueduct to the opening: a pale rill
-		# down the feeder and the span, seen from above while it runs.
-		var rill := Primitives.fresh_material(Color(SPOUT, 0.85), 0.2)
+		# The aqueduct carries its water in a stone channel down the middle of the feeder and
+		# the span to the opening: the channel always, its water only while the sluice runs.
+		var rill := Primitives.fresh_material(CHANNEL_WATER, 0.2)
 		rill.render_priority = 1
 		for island: Dictionary in chapter_definition.get("islands", []):
 			if str(island.id) not in waters.water.get("piers", []): continue
@@ -1058,12 +1082,18 @@ func _build_spout() -> void:
 			var along_x: bool = int(a[2] - a[0]) >= int(a[3] - a[1])
 			var from := Vector3(float(a[0]) / 100.0 + 0.04, top + 0.008, float(a[1] + a[3]) / 200.0) if along_x else Vector3(float(a[0] + a[2]) / 200.0, top + 0.008, float(a[1]) / 100.0 + 0.04)
 			var to := Vector3(float(r[0]) / 100.0, top + 0.008, from.z) if along_x else Vector3(from.x, top + 0.008, float(a[3]) / 100.0 - 0.04)
-			var flow := Primitives.mesh_node(Primitives.box_mesh(Vector3(absf(to.x - from.x), 0.008, 0.20) if along_x else Vector3(0.20, 0.008, absf(to.z - from.z))), rill, (from + to) * 0.5 - _spout.position, _spout)
+			var run := absf(to.x - from.x) if along_x else absf(to.z - from.z)
+			var middle := (from + to) * 0.5 - Vector3(0, 0.008, 0)
+			box(_along(along_x, run, CHANNEL_WIDTH, 0.009), STONE_DARK, middle + Vector3(0, 0.0045, 0), terrain).name = "AqueductChannel"
+			for side in [-1, 1]:
+				var across: float = side * (CHANNEL_WIDTH + 0.04) * 0.5
+				var curb_at := Vector3(0, CHANNEL_CURB * 0.5, across) if along_x else Vector3(across, CHANNEL_CURB * 0.5, 0)
+				box(_along(along_x, run, 0.04, CHANNEL_CURB), COPING, middle + curb_at, terrain).name = "AqueductCurb"
+			var flow := Primitives.mesh_node(Primitives.box_mesh(_along(along_x, run, CHANNEL_WIDTH - 0.01, 0.008)), rill, middle + Vector3(0, CHANNEL_CURB * 0.6, 0) - _spout.position, _spout)
 			flow.name = "AqueductRill"
 			flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for side in [-1, 1]:
-			var lip := box(Vector3(float(r[2] - r[0]) / 100.0 - 0.014, 0.03, 0.03), TEAL, Vector3(0, top + 0.02, side * float(r[3] - r[1]) / 200.0), _spout)
-			_glow(lip, TEAL, 0.8)
+			box(Vector3(float(r[2] - r[0]) / 100.0 - 0.014, 0.03, 0.03), COPING, Vector3(0, top + 0.02, side * float(r[3] - r[1]) / 200.0), _spout)
 		_spout.set_meta("lever", str(drop.get("requires_lever", "")))
 		_spout.visible = false
 		# The lip only the second spirit may cross, at the access zone's edge.

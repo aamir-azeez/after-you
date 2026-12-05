@@ -72,8 +72,9 @@ static func definition() -> Dictionary:
 ## at the jetty's foot, beside its mouth's north corner, chained to the jetty's deck
 ## (2026-12-05). Final spots, after the spread. Each crossing's hold plate stands
 ## at its foot, beside its mouth's other corner, so the pip holding it stands clear
-## of the way over, and the sluice winch at the east terrace's west edge, its sluice
-## gate right in front of it (_root_set_the_tide, 2026-12-05).
+## of the way over, and the sluice winch at the east terrace's south edge, west of the
+## boathouse steps, its sluice gate right in front of it facing the beach and the
+## aqueduct's spout (_root_set_the_tide, 2026-12-05).
 const PLACED := {
 	"set-the-tide": {
 		"winch": {"position_cm": [1402, 284], "surface_id": "e-beach", "height_cm": 0},
@@ -304,7 +305,7 @@ static func _root_set_the_tide() -> Dictionary:
 	var high: Dictionary={"id":"high","pad_id":"jetty-pad","receiver_route_cm":[[1344,-352],[1444,0]],"receiver_action_ticks":4}
 	return {"id":"set-the-tide","version":1,"title":"Set the Tide","first_player_slot":"p0","kind":"choice_pad","ball_pads":[],
 		"controls":[_root_tide(),_root_selector("winch",[624,-448],"e-quay",96,"p0",["stowed","slip"],"stowed"),_root_lock()],
-		"levers":[_root_point("sluice",[600,-100],"e-terrace-west",48,"p0",28),_root_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
+		"levers":[_root_point("sluice",[600,108],"e-terrace-west",48,"p0",28),_root_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
 		"pressure_pads":[_root_point("slipway-pad",[1084,448],"e-beach",0,"p0",20),_root_point("quay-step-pad",[64,-512],"quay-step",96,"p0",20),_root_point("jetty-pad",[1084,-256],"e-quay",96,"p0",20)],
 		"gates":[{"route_id":"w-steps-low"},{"route_id":"w-steps-high"},{"route_id":"mill-steps"},{"route_id":"mill-ladder"},
 			{"route_id":"east-steps"},{"route_id":"boathouse-steps"},{"route_id":"rock-steps-low"},{"route_id":"rock-steps-high"},

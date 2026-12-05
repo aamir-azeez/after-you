@@ -79,7 +79,7 @@ var _turn_one: Dictionary = {}
 ## second pip's last steps from the stone bar to the goal. Both are on Tide@3's
 ## spread-out floors (the goal at x 1746; the same as the
 ## checked-in route, game/tests/routes/turn-of-the-tide@3.json).
-const P0_TO_GOAL := [["walk", [1340, -340]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [664, 0]], ["walk", [664, -56]], ["tap"], ["walk", [664, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
+const P0_TO_GOAL := [["walk", [1340, -340]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [664, 0]], ["walk", [664, 80]], ["tap"], ["walk", [664, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
 const P1_TO_GOAL := [["walk", [1756, 64]], ["walk", [1756, 0]]]
 
 ## The chapter screen with its saves, review and turn check left out: it
