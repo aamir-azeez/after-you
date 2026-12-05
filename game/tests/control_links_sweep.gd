@@ -562,17 +562,23 @@ func _nearest(cells: Dictionary, p: Vector3) -> Array:
 static func _distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
 	return p.distance_to(LinkSockets.closest_on_triangle(p, a, b, c))
 
-## One mesh of the real links (none when every link is unlined), a bead on every pipe and nothing
+## The real links drawn (none when every link is unlined), a bead on every pipe and nothing
 ## on any other link; a bead runs when its control changes. A pair with no line has its letter
 ## mark at the crossing it opens, so nothing else is drawn for it.
 func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 	if kit.links().is_empty(): return
 	var meshes := 0
+	var drawn := 0
 	for node: Node in kit.made():
 		meshes += node.find_children("Links", "MeshInstance3D", true, false).size()
+		# Every drawn link piece, as the drawer names them: the baked body (Links), a rope's or pipe's
+		# end riding a moving part (LinkEnd, itself in made()) and a chain's or pipe's moving leg (LinkLeg).
+		for called: String in ["Links", "LinkEnd", "LinkLeg"]:
+			drawn += node.find_children(called, "MeshInstance3D", true, false).size() + (1 if node.name == called and node is MeshInstance3D else 0)
 		_check(node.find_children("Glow", "Node3D", true, false).is_empty() and node.find_children("Ring", "MeshInstance3D", true, false).is_empty() and node.find_children("Strip", "MeshInstance3D", true, false).is_empty(), "%s: no glow strip or ring is drawn" % where)
 	var unlined: Array = kit.links().filter(func(laid: Dictionary) -> bool: return laid.style == "glow")
-	_check(meshes == (1 if unlined.size() < kit.links().size() else 0), "%s: one baked mesh of the real links, none without them (%d)" % [where, meshes])
+	var real: bool = unlined.size() < kit.links().size()
+	_check(meshes <= 1 and (drawn > 0) == real, "%s: at most one baked mesh of the real links, and every drawn link piece counted, none without them (%d baked, %d drawn)" % [where, meshes, drawn])
 	for laid: Dictionary in kit.links(): _check((laid.style == "pipe") == (laid.get("strip") is Node3D), "%s: only a pipe carries a bead (%s to %s)" % [where, laid.control, laid.gate])
 	var tiles: Array[Dictionary] = world.pair_tags.placed()
 	for laid: Dictionary in unlined:

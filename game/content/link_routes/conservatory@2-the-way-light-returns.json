@@ -18,11 +18,11 @@
 			"gate": "court-return",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "zVw9wJqZmT0fGSZAkML1v5qZmT0AAIA/XxPHv5qZmT0iCXA/",
+			"pts": "4RJAwJqZmT1n5iRAR6AkwJqZmT03OH4/gz8jwJqZmT2CHm8/TFghwJqZmT2pw2I/oOoewJqZmT2qJ1k/f/YbwJqZmT2GSlI/6nsYwJqZmT0+LE4/4HoUwJqZmT3QzEw/FK4HwJqZmT3QzEw/gKvGv5qZmT07H0k/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "court>mirror-room",
 			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -30,11 +30,11 @@
 			"gate": "room-return",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "H4WSQJqZmT0UrgZAXo+CQJqZmT0AAIA/YM5yQJqZmT1B1nA/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "uJyUQJqZmT2u1wVAY6KVQJqZmT1m/XA/dpWVQJqZmT2COGU/PFmVQJqZmT07Clo/tu2UQJqZmT2Qck8/5VKUQJqZmT2BcUU/xoiTQJqZmT0OBzw/XI+SQJqZmT04MzM/KlyPQJqZmT2gmRk/EpByQJqZmT01ERk/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "mirror-room>lower-room",
 			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		}
 	],

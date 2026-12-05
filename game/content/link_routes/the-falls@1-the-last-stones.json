@@ -19,9 +19,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "/LPtQpmZF0Gu2kRA9ijsQpmZF0F7FF5AM7PrQpmZF0F7FF5A",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "",
 			"row": "ledge-4>big",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		},

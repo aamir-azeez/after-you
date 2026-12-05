@@ -31,7 +31,7 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "CQjcQJqZmT0Cufi+wPXYQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",

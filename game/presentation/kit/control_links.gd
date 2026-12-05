@@ -60,8 +60,18 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 const LOOKS := {
 	"workshop": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 	"harbour": {"rope": Color("d9c89a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
+	"stone": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8d8a82"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 }
 const DEFAULT_STYLE := "workshop"
+## The "link" look (a LOOKS key) the world's level draws, else the default.
+static func style_of(world: Object) -> String:
+	var named := str(world.dressing.get("link", DEFAULT_STYLE)) if world.get("dressing") != null else DEFAULT_STYLE
+	return named if LOOKS.has(named) else DEFAULT_STYLE
+
+## That look's colours.
+static func look_of(world: Object) -> Dictionary:
+	return LOOKS[style_of(world)]
+
 ## Why a pair has no pipe of its own: its row of stones has one.
 const ROW := "its row of stones shares the pipe"
 ## The other reasons a pair may have no pipe: the control stands at its
@@ -380,8 +390,7 @@ static func bake_path(chapter_key: String, stage_id: String) -> String:
 func build(view: Dictionary, bake_file := "") -> void:
 	clear()
 	if _world == null or _world.get("terrain") == null: return
-	_style = str(_world.dressing.get("link", DEFAULT_STYLE)) if _world.get("dressing") != null else DEFAULT_STYLE
-	if not LOOKS.has(_style): _style = DEFAULT_STYLE
+	_style = style_of(_world)
 	var look: Dictionary = LOOKS[_style]
 	var radius := float(look.radius)
 	var skips: Array = _world.pair_tags.skips()
@@ -776,6 +785,8 @@ func _tris(region: AABB, floors: Array) -> Array:
 		if not _faces.has(key): _faces[key] = mesh.get_faces()
 		var all: PackedVector3Array = _faces[key]
 		var model := str(entry.get("model", ""))
+		# A floor's drawn top (its shade overlay, which reaches past the walkable edge) is floor.
+		var ground := model.is_empty() and LinkSockets.is_ground(entry.get("node"))
 		for index in range(0, all.size(), 3):
 			var a := xf * all[index]
 			var b := xf * all[index + 1]
@@ -783,7 +794,7 @@ func _tris(region: AABB, floors: Array) -> Array:
 			var low := a.min(b).min(c)
 			var box := AABB(low, a.max(b).max(c) - low).grow(0.001)
 			if not region.intersects(box): continue
-			var floor := model.is_empty() and LinkSockets.is_floor(floors, low, box.end)
+			var floor := model.is_empty() and (ground or LinkSockets.is_floor(floors, low, box.end))
 			found.append([a, b, c, "-" if floor else model, bool(entry.get("moving", false)), bool(entry.get("pull", false)), bool(entry.get("both", false)), entry.get("node"), box])
 	return found
 
