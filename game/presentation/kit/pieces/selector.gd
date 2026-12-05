@@ -15,8 +15,6 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       of it, a lantern under its beam showing the value's colour.
 ##   "shutter": the plain lever with a shutter board in a frame beside it,
 ##       slid down for the value "down" and up for any other.
-##   "bridge_post": the plain lever set in the end of a bridge: a few deck planks under
-##       it and a rail between two newel posts behind it, so it stands at a bridge's foot.
 ##   "rope_wheel": a raft's rope wheel (rules 20's rope_raft block), the
 ##       control itself: a spoked wheel on a timber post, facing the camera,
 ##       rope wound on its drum and a handle knob in the owner's colour on its
@@ -36,12 +34,17 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## "values" (the selector's values in order) and, for a valve, "marks": per
 ## value, how many bands mark it on the dial (0: a bar).
 const Lever = preload("res://presentation/kit/pieces/lever.gd")
+const SwingBridge = preload("res://presentation/kit/pieces/swing_bridge.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const LEVER_STYLES := ["plain", "brass"]
 ## Styles that stand a prop beside a plain lever.
-const PROPS := ["lamp_post", "gate_arch", "shutter", "bridge_post"]
+const PROPS := ["lamp_post", "gate_arch", "shutter"]
 ## Styles that are a turning wheel, the control itself, with no lever.
 const WHEELS := ["valve", "rope_wheel"]
+## The style that is a swing bridge, the control itself (swing_bridge.gd), turned at SWING_RATE.
+const SWING := SwingBridge.STYLE
+const SWING_RATE := 2.4
+const SWING_OVER := 0.06
 const REACH := Lever.REACH
 ## Valve: where a bubble's tail lands (its top, m over its spot); its wheel's
 ## height; the sweep of its marks either side of straight back (radians, the
@@ -71,12 +74,6 @@ const ARCH_POSTS := [-0.60, 0.28]
 const SHUTTER_AT := Vector3(0.40, 0, -0.42)
 const SHUTTER_DOWN := 0.30
 const SHUTTER_UP := 0.86
-## Bridge post: the deck planks under the lever (across, along the walk), the newel posts
-## and the rail behind it.
-const DECK_SIZE := Vector3(0.48, 0.03, 0.62)
-const NEWELS := [-0.20, 0.20]
-const NEWEL_Z := -0.36
-const NEWEL_HEIGHT := 0.62
 ## Rope wheel: the wheel's centre over its spot (just in front of its post),
 ## its radius, where a bubble's tail lands (its rim's top, m over its spot),
 ## and the rope on its drum.
@@ -96,6 +93,7 @@ var _wheel: Node3D
 var _lamp: MeshInstance3D
 var _shutter: Node3D
 var _rope_wheel: Node3D
+var _swing: RefCounted
 ## A rope wheel's turn added so its knob starts on the left at the first value.
 var _knob_turn := 0.0
 
@@ -104,7 +102,7 @@ var _knob_turn := 0.0
 ## (a valve's bands per value), "id" (names a lamp "Lamp_<id>").
 static func build(selector_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/selector.gd").new()
-	piece._make(selector_style if selector_style in LEVER_STYLES + PROPS + WHEELS else "plain", at, parent, options)
+	piece._make(selector_style if selector_style in LEVER_STYLES + PROPS + WHEELS + [SWING] else "plain", at, parent, options)
 	return piece
 
 ## Shows value `index` (of its values): a valve's arrow or a rope wheel eased
@@ -115,8 +113,8 @@ func set_value(index: int, immediate: bool = false) -> void:
 	if index < 0: return
 	var value := str(_values[index]) if index < _values.size() else ""
 	match style:
-		"valve", "rope_wheel":
-			var target := value_angle(index, _count) if style == "valve" else PI * float(index) + _knob_turn
+		"valve", "rope_wheel", "swing_bridge":
+			var target := value_angle(index, _count) if style == "valve" else _swing_yaw(index) if style == SWING else PI * float(index) + _knob_turn
 			if target != _target or immediate:
 				_stop_arrival()
 				_over = 0.0
@@ -148,6 +146,11 @@ func _face_first_pill() -> void:
 		var turn := PI if handle_side(knob, _frame(_rope_wheel.get_parent()), LabelBubble.world_view(_rope_wheel)) > 0.0 else 0.0
 		_knob_turn = turn
 
+## The swing bridge's yaw at value `index` (the last aim for a value past them).
+func _swing_yaw(index: int) -> float:
+	var aims: Array = _swing.aims()
+	return float(aims[clampi(index, 0, aims.size() - 1)])
+
 ## A node's turn in the world (identity before it stands in a tree).
 static func _frame(node: Node) -> Basis:
 	return (node as Node3D).global_basis if node is Node3D and node.is_inside_tree() else Basis.IDENTITY
@@ -172,8 +175,8 @@ func advance(delta: float) -> void:
 	if _lever != null and _lever.moving(): _lever.advance(delta)
 	if _shown != _target:
 		var was := _shown
-		_shown = move_toward(_shown, _target, maxf(delta, 0.0) * VALVE_RATE)
-		if _shown == _target: _arrive(VALVE_OVER * signf(_shown - was))
+		_shown = move_toward(_shown, _target, maxf(delta, 0.0) * (SWING_RATE if style == SWING else VALVE_RATE))
+		if _shown == _target: _arrive((SWING_OVER if style == SWING else VALVE_OVER) * signf(_shown - was))
 	elif _arriving():
 		_over = _arrival_step(delta)
 	else: return
@@ -187,6 +190,7 @@ func anchor_lift() -> float:
 	match style:
 		"valve": return VALVE_TOP - Lever.KNOB_REACH
 		"rope_wheel": return ROPE_TOP - Lever.KNOB_REACH
+		"swing_bridge": return SwingBridge.KNOB_TOP - Lever.KNOB_REACH
 	return _lever.anchor_lift()
 
 ## Where a valve's sign plate goes (parent space), for the world to fill.
@@ -211,11 +215,23 @@ func moving_parts() -> Array[Node3D]:
 	if is_instance_valid(_lamp): parts.append(_lamp)
 	if is_instance_valid(_shutter): parts.append(_shutter)
 	if is_instance_valid(_rope_wheel): parts.append(_rope_wheel)
+	if _swing != null: parts.append_array(_swing.moving_parts())
 	return parts
 
 func _make(selector_style: String, at: Vector3, parent: Node3D, options: Dictionary) -> void:
 	style = selector_style
 	_values = Array(options.get("values", []))
+	if style == SWING:
+		_root("Selector_" + style, at, parent)
+		anchor = Node3D.new()
+		anchor.name = "LeverAnchor"
+		anchor.position = at + Vector3(0, anchor_lift(), 0)
+		parent.add_child(anchor)
+		var aims: Array = Array(options.get("aims", []))
+		if aims.size() != _values.size() or aims.is_empty(): aims = SwingBridge.fan(_values.size())
+		_swing = SwingBridge.build(root, Parts.owner_color(str(options.get("owner", "p0"))), aims)
+		_pose()
+		return
 	if style in WHEELS:
 		_root("Selector_" + style, at, parent)
 		anchor = Node3D.new()
@@ -235,7 +251,6 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		"lamp_post": _make_lamp_post(str(options.get("id", "")))
 		"gate_arch": _make_gate_arch(str(options.get("id", "")))
 		"shutter": _make_shutter()
-		"bridge_post": _make_bridge_post()
 
 ## A timber post on a plank foot holding a spoked wheel (turning about the
 ## north-south axis, so it faces the camera) with rope wound on its drum and
@@ -279,14 +294,6 @@ func _make_gate_arch(id: String) -> void:
 		arc.rotation.x = -0.35 * float(side)
 	_lamp = Parts.sphere(0.12, LAMP_COLORS.shut, Vector3(ARCH_X, 1.12, middle), root)
 	_lamp.name = "Lamp_" + id
-
-## A bridge's end: planks laid under the lever and a rail between two newel posts behind it.
-func _make_bridge_post() -> void:
-	for plank in range(4):
-		Parts.box(Vector3(DECK_SIZE.x, DECK_SIZE.y, DECK_SIZE.z * 0.22), Parts.POST if plank % 2 == 0 else Parts.TIMBER, Vector3(0, DECK_SIZE.y * 0.5, (float(plank) - 1.5) * DECK_SIZE.z * 0.25), root)
-	for x: float in NEWELS: Parts.box(Vector3(0.07, NEWEL_HEIGHT, 0.07), Parts.POST, Vector3(x, NEWEL_HEIGHT * 0.5, NEWEL_Z), root)
-	Parts.box(Vector3(0.44, 0.045, 0.05), Parts.POST, Vector3(0, NEWEL_HEIGHT - 0.12, NEWEL_Z), root)
-	Parts.box(Vector3(0.44, 0.04, 0.045), Parts.POST, Vector3(0, NEWEL_HEIGHT - 0.32, NEWEL_Z), root)
 
 ## A shutter board between two posts under a head rail.
 func _make_shutter() -> void:
@@ -349,5 +356,6 @@ func _make_valve(knob: Color, marks: Array) -> void:
 	Parts.box(Vector3(0.05, 0.03, 0.06), Parts.BRASS, Vector3(SIGN_AT.x, 1.133, SIGN_AT.z - 0.035), root)
 
 func _pose() -> void:
+	if _swing != null: _swing.pose(_shown + _over)
 	if is_instance_valid(_wheel): _wheel.rotation.y = _shown + _over
 	if is_instance_valid(_rope_wheel): _rope_wheel.rotation.z = _shown + _over

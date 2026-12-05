@@ -26,7 +26,7 @@ const CAPS := {"the-path-you-leave": 10, "a-place-beside-you": 20}
 ## matching, and the porch is reached only while someone stands at the near
 ## window inside, so one pip holds the window while the other lowers the
 ## shutter.
-const BANK_GATE := {"id": "bank-gate", "position_cm": [-320, 336], "radius_cm": 28, "surface_id": "partner-bank", "height_cm": 0}
+const BANK_GATE := {"id": "bank-gate", "position_cm": [-296, 328], "radius_cm": 28, "surface_id": "partner-bank", "height_cm": 0}
 const BANK_STEPS := {"id": "bank-steps", "rect_cm": [-544, 160, -448, 224], "from_surface": "source-court", "to_surface": "partner-bank", "height_cm": 0}
 const COURT_GATE := {"id": "court-gate", "position_cm": [-400, 112], "radius_cm": 28, "surface_id": "source-court", "height_cm": 0}
 const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"}, {"control_id": "walk-gate", "value": "rose"}]}, {"all": [{"control_id": "hall-lamp", "value": "moss"}, {"control_id": "walk-gate", "value": "moss"}]}]}
@@ -50,10 +50,10 @@ const CROSSINGS := {
 }
 const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
 ## Controls moved onto what they work (2026-12-04, controls integrated with the level):
-## the path wheel stands at the shortcut's mouth and the return wheel at the friend crossing's
-## foot (each lights one ring over the wheel and the crossing it turns); the walk gate stands
-## at the garden door's foot.
-const MOVED := {"path-selector": [40, 150], "return-selector": [-40, 336], "walk-gate": [1200, 568]}
+## the path and return switches are swing bridges (kit/pieces/swing_bridge.gd) on the selector
+## landing, each with room for its deck to swing toward either crossing it serves; the walk gate
+## stands at the garden door's foot.
+const MOVED := {"path-selector": [20, 150], "return-selector": [24, 360], "walk-gate": [1200, 568]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
 	"the-path-you-leave": [[-416, 432], [-16, 432], [32, 304], [112, 200], [112, 80], [512, 80], [640, 224]],

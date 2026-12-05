@@ -1,7 +1,7 @@
 {
-	"checkpoint_hash": "c67c8a698f986e3de0f1ef5965d745547ef2c42282f270433238679d0046614a",
+	"checkpoint_hash": "94dc303207339bd9c3f7f02c1331a74307beb192563382c620049d0024950b89",
 	"completed_stage_id": "the-path-you-leave",
-	"definition_hash": "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da",
+	"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
 	"level_id": "long-way-home",
 	"level_version": 3,
 	"mechanisms": {
@@ -41,14 +41,14 @@
 			"z": 236
 		}
 	},
-	"previous_checkpoint_hash": "31d40de4b30df0804f679289fcb6e636700ea4c988a7ce48fa8559eaa2fadcbc",
+	"previous_checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
 	"proof": {
 		"checkpoint": {
 			"a_recording_hash": "",
 			"b_recording_hash": "",
-			"checkpoint_hash": "31d40de4b30df0804f679289fcb6e636700ea4c988a7ce48fa8559eaa2fadcbc",
+			"checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
 			"completed_stage_id": "",
-			"definition_hash": "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da",
+			"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
 			"level_id": "long-way-home",
 			"level_version": 3.0,
 			"mechanisms": {
@@ -86,11 +86,11 @@
 		"turns": [
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "31d40de4b30df0804f679289fcb6e636700ea4c988a7ce48fa8559eaa2fadcbc",
+				"checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
 				"completed": false,
-				"definition_hash": "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da",
-				"duration_ticks": 1190.0,
-				"final_state_hash": "f9f0ff8c3922f6253fbfd55e347fd2771d290503384aaab0ef144007ba73d9f0",
+				"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+				"duration_ticks": 1192.0,
+				"final_state_hash": "5fc17385096029e8729e5d63674a78eac5921838ea7909dcca6ab5c851e9bd1b",
 				"handoff_hash": "ce380631db16534acd551d6605c3bd746e8affefbba18d324ceee082c3051d12",
 				"handoff_tick": 0.0,
 				"level_id": "long-way-home",
@@ -99,9 +99,9 @@
 					"objective_complete": false,
 					"source_ready": false
 				},
-				"packed": "ARyIDmQAEACcQmQAAjIAEmQAAjIAKgBkAgAAAwAABpwAAgBkBJwAAgBkCpwAAgCcApwAAgCcApwAAtoAKgCcSpwAAs4AGACcAgDOIgCcAgDO1gFkAAIyAMFZBIVEJqBnpXVCCar/qFqDcE+6uRFMcgpOsBwbZkE9cjwi2pW4N+dvkx4H5QhCZpg+B+vWoJD+DuWb6ZepM6sDjV0hfUwuVlp580WsbyOub3oL0OQvyode5yFfYTKomtTyWuyrsC5nA8bOIYj5qHutCSGvWWkU5kWMJk1SV7K4TBHclh7YM3E4Mx1ZdHQqnq9uqp7/3jME65hEx5yJDnj6bK4PMbqU4Oc0W+fd+Zk3x1H5nvSbOlGrxyRxQFnAwvLOIJX/v+9fShq5EZklc1VnwVYHBRl7dSgdZM0HQKEDI/qkhlwYjic+cP1OvGnK19FDsetSM6brkg5iFFTeKglIKWhwrFOnORClk6pQsPE04hbJqDWHsC9aCuc/zm/GpkC1zaX/sIml3wnDTc2iFJyiy09jo4MkJFz6X9N1w9dYlc6UL45xqRwiFN7uOl8+MFT/VdA1NDvi/AYlaKMDOu/x8+l1R90PCCqtaPEbCW2HirAx1DWsh4+CYT9w3wxWBnceqheITDyJN+u0UrHliK9YCuhaj8arA89jELYvU5H7QXiuitP2RR3+GRn5txyzTDq6IQrOCTfboXM0+StLwra6c1kkTtG8/UtnHV2rC5ZnTnx47jBOZG6pfOtZlJFUiw==",
+				"packed": "ASCIDmQAEACcQmQAAjIADmQAKgBkAgAAAwAABpwAAgBkBJwAAgBkCJwAAqgABgCcApwABgCcApwACACcAmQABACcAmQAHACcAgC1SpwAAs4AGACcAgDOIgCcAgDO1gFkAAIyAGycrtvfF+zWAUHyoGaLGduBybCDlgR+bdmgIco1dB3B+e9ZhFUHDrKpOyX66AVQJIj44EusD5yr4wh615a3DmsqTSKy1MzZcBWMaRWG2LbCyiKXSeTJbWk9kCH6Dr8Xvji3WXBikXtOQovLSdf2tE5um6t+/J+rX2sGwqLbiENsqp6w/tGrg05xhwV21bmZpSHQ+TfLJy2yBPBeDpt2RStZ5pgYKuzMMb3F8hAQZd+Qw5QhNXVSJI7Ilbm88ivBo8/1kD60THo9n6bj5MLBmqj8WuZZ6F8dC+kvoIuwE/vf/bRautjTEa9JooDlj5tj3IeTIyxxdz8MydjAweSuXW2qJ4IhMLdIurycNs9tQAOGb3PyynMa3AZ/YCatJsBu01FpfltIGrgH9ODuCOQd5/uOEZ+XLkL1QQsLIRjxfiiiJofBXhGOgQ2VBxSGfGnI9QPad29bFWg8WfG2gqYOXXFbHsFBd+6eNQmCOMgswdHPyPW7/gUsEhG9cVm7ht5XxdXo935I6S1Tx3LLR6efAx58D2uUjs9wWKrkJvkAuF1GA8wDJlhaMJ2Sve1uT5yG/NugnS4L4vLsPOw907xaRmV6Jhjm+USsN1LdBXj6kpPwcttsjIl4e+4CfLByo8mSQg==",
 				"player_slot": "p0",
-				"recording_hash": "323edf1a50f6cccd6eda574866b658d793a063f2bcbf0c0656843ca48693a830",
+				"recording_hash": "8e89aebb2ba7ccddaf9da3c674ed5c99abd16380d152fb29412d89ee12a08d24",
 				"role": "a",
 				"schema_version": 7.0,
 				"simulation_version": 18.0,
@@ -113,11 +113,11 @@
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "31d40de4b30df0804f679289fcb6e636700ea4c988a7ce48fa8559eaa2fadcbc",
+				"checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
 				"completed": false,
-				"definition_hash": "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da",
-				"duration_ticks": 1190.0,
-				"final_state_hash": "02d51f694258eac88e9fb9022744ff111d4bc94014d58d47c14d691e147ef680",
+				"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+				"duration_ticks": 1192.0,
+				"final_state_hash": "422f254e547ab9e7b615dceab34c5d3e16589ba425ad9955b2ad8077ca50af92",
 				"handoff_hash": "59b59004c24c3b2211fdc2ee7076acee3edf8ae8e898df54d22d514c16f2a505",
 				"handoff_tick": 0.0,
 				"level_id": "long-way-home",
@@ -126,13 +126,13 @@
 					"objective_complete": false,
 					"source_ready": false
 				},
-				"packed": "ASsQZAACMgAKAJwCAMECAAADAAB4AAAEZAACAGQEZAACAGQEZAACGQAEAJwGZAAGAJwCZAAMAJwCnAACAJwGnAAGAJwCALX4DWQAAjIABgCcAgDOAgAAAwAAEGQAAjIAEGQAAksAEgCcBGQAAksAGACcAgDOHgCchAFkACYAZAIAMkoAAJOXtOz5mTk1aCbq9X9dhQeU+YMhUMHmfmcVqaUpY7HcZgPyzIRM+VyVEcneqvyalgSkZ6z1B1mPGUYronUAi9fv7ggTCwqixsmTU8Dw1jQSwYKMPL9+yZf4yKX7uDAEqtjlxgz/229DM6TTT3h0ywoGB3TRCPYwI/xZ6+rN+Pr+Km2Q2NhT0TTaHGprvO2YtCHFB/2CCMHtDcUIx4aTHOtGSS35JKjLObCq8+6UDSyKEc4Qrpci4NtegZwrxZTnOEzDfWj2hw5yK4zZWAGJc8o5o2Z5HsNKWKjIGHjubm4i5zbCj1JL/n00y75D7rAE4pVlbikxWkLOf/S/CWpVp/dobRpIhFWNmwBSJR5xPHnE7Z+Upp1l0tTg+fYyNbyEfYNyqHTUqvLZR2zrlpelFPaTi7aOvXmYhD6AL2nu5zouNsd1lZcg+7AyZRk+PL/y/CYX3dciYJIbwp+ySgwPyKaPpqj/VcvMs4baGedrMUOP+AfPMHzdo4dq2GxL4y0EkKsHTh4UXD/soMRRRyS5UpolYaEpoOQJsM+h0wNM3J+4Fn8xQtlG1RB0oxXP9+OjIsL7bikZSEShIv3taEWof/fS4P27DtjCJXKgL4Bkqs6mmqYATY36rCxzjT/R2dwXVw==",
+				"packed": "ASIcZAACMgAIAJwCALUCAAADAAB4AAAMnAAC5wAEAJwCAM4QAJwCALWEDmQAAjIAEmQAAgDOAgAAAwAACGQAAjIABACcBmQAAksAFACcBGQAAksAGACcAgDOHgCchAFkACYAZAIAMlQAANXMmJivINvwqNFdvTRP7LHTAaF/g5KwU7bUMzrtmmlwkqClxlEqMF13hGzeAMRStPuJpDEnjj2mp9xMV8dfIlCkry9NGUbjTl5gHcFm7okvXLIGYtmO/CHpipDZFbu8hCvfxOKuxgNIP4hKqOlTBpczCEb0d3/fo2TkZLknd6cIY6Rxh/tB2WpYZ4/mKB2h/A2Lo6cAjdPGPq/24FpciG5baKp3Suxpr8TU+ByY/ai0MKSKVbibcci4ulGJiNvpRTDvFNPDqJdFYg9EMa61HLIerD6LTSinnyxWgtA1qUB33b5jjbRWIbtUEcLTdgnhgoAP3cB8SLGk8dq4hAeRmR1BqPq0HJK4UbtRw0Ckg80QUstcI+cX5zna1V3bt/ysFz8teMtnQS1hIBpkxOVG7ZV14gCuFAikmdI7eHw2TG3Z/3YN0FDh+MhorPV5c15U/JQvM3hFt0kof4sKF3pt+fPD6uytXvpevkX52tQ14KcqFrwYS/edkTA10GLDytjuBzJVPc0jFs3Irqr0gq4CxOC8atxzmTbUR9WpMmDDvlzaMDtxM+8j/VyKnnJZqAl28dPfAC1FO5x7nziB+9lGFmAsqkNEYGzeZqdd1gpUquqCAOG5J8vYYCB20J5F/aNwJw==",
 				"player_slot": "p1",
-				"recording_hash": "1651f38866cb4c32089cfabccd4b9504536e30fac567016f27dfd9cbab1bedf6",
+				"recording_hash": "ea39d0bca3b082b37f10873bdb286958146260a52709d070a574ae2bf78da39d",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 18.0,
-				"source_recording_hash": "323edf1a50f6cccd6eda574866b658d793a063f2bcbf0c0656843ca48693a830",
+				"source_recording_hash": "8e89aebb2ba7ccddaf9da3c674ed5c99abd16380d152fb29412d89ee12a08d24",
 				"stage_id": "the-path-you-leave",
 				"stage_version": 1.0,
 				"start_hash": "ce380631db16534acd551d6605c3bd746e8affefbba18d324ceee082c3051d12",
@@ -140,26 +140,26 @@
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "31d40de4b30df0804f679289fcb6e636700ea4c988a7ce48fa8559eaa2fadcbc",
+				"checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
 				"completed": true,
-				"definition_hash": "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da",
+				"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
 				"duration_ticks": 60.0,
-				"final_state_hash": "97d8e42d74d7761c996a8e0e513ada8c397c07b2bb0d0a3c4cc4114c1d505dfc",
+				"final_state_hash": "9037c38852bc75c9e4b8fefc8f9cccbbb87a79df7b91c753354422d4cdeb547b",
 				"handoff_hash": "59b59004c24c3b2211fdc2ee7076acee3edf8ae8e898df54d22d514c16f2a505",
-				"handoff_tick": 1190.0,
+				"handoff_tick": 1192.0,
 				"level_id": "long-way-home",
 				"level_version": 3.0,
 				"outcome": {
 					"objective_complete": true,
 					"source_ready": false
 				},
-				"packed": "AQQEZABwAGQCADICZADvbFYs22IxAA==",
+				"packed": "AQQEZABwAGQCADICZADtr+XMC/+LnA==",
 				"player_slot": "p0",
-				"recording_hash": "543ca0aac4d49eb8201b7caed319b7d0b84055804dbd24795436f05824ea4d61",
+				"recording_hash": "f23da4c9b4fba1f7e926140719a5e5c08bce68340d42db44514e972ccbf07916",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 18.0,
-				"source_recording_hash": "1651f38866cb4c32089cfabccd4b9504536e30fac567016f27dfd9cbab1bedf6",
+				"source_recording_hash": "ea39d0bca3b082b37f10873bdb286958146260a52709d070a574ae2bf78da39d",
 				"stage_id": "the-path-you-leave",
 				"stage_version": 1.0,
 				"start_hash": "59b59004c24c3b2211fdc2ee7076acee3edf8ae8e898df54d22d514c16f2a505",
@@ -170,8 +170,8 @@
 	"schema_version": 9,
 	"stage_index": 1,
 	"turn_hashes": [
-		"323edf1a50f6cccd6eda574866b658d793a063f2bcbf0c0656843ca48693a830",
-		"1651f38866cb4c32089cfabccd4b9504536e30fac567016f27dfd9cbab1bedf6",
-		"543ca0aac4d49eb8201b7caed319b7d0b84055804dbd24795436f05824ea4d61"
+		"8e89aebb2ba7ccddaf9da3c674ed5c99abd16380d152fb29412d89ee12a08d24",
+		"ea39d0bca3b082b37f10873bdb286958146260a52709d070a574ae2bf78da39d",
+		"f23da4c9b4fba1f7e926140719a5e5c08bce68340d42db44514e972ccbf07916"
 	]
 }

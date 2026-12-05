@@ -12,7 +12,7 @@ const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const JourneySimulation = preload("res://core/journey/simulation.gd")
 const AT := Vector3(1, 0.5, 2)
-const STYLES := ["plain", "brass", "lamp_post", "gate_arch", "shutter", "bridge_post", "rope_wheel"]
+const STYLES := ["plain", "brass", "lamp_post", "gate_arch", "shutter", "rope_wheel"]
 const VIEWS := [Vector3(3, 13, 10), Vector3(-3, 13, 10), Vector3(8, 12, 18), Vector3(10, 10, -4), Vector3(-9, 11, -7)]
 const TURNS := [0.0, 0.7, PI, -PI / 2.0]
 var checks := 0
@@ -86,6 +86,8 @@ func _chapter(key: String) -> void:
 				await process_frame
 				# A lever has two poses: with three values only the first and last
 				# pill sit clearly to one side of it (a middle pill is no side).
+				# A swing bridge's tiller has a grip each end, so it leans no one way.
+				if piece.style == "swing_bridge": continue
 				if switch.values.size() > 2 and piece.style not in ["valve", "rope_wheel"] and index not in [0, switch.values.size() - 1]: continue
 				var lean := _lean(piece, piece.style, view)
 				var here := _x(switch.bubble.labels[index].global_position, view)

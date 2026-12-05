@@ -11,6 +11,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const PadPiece = preload("res://presentation/kit/pieces/pad.gd")
 const LeverPiece = preload("res://presentation/kit/pieces/lever.gd")
 const SelectorPiece = preload("res://presentation/kit/pieces/selector.gd")
+const SwingBridge = preload("res://presentation/kit/pieces/swing_bridge.gd")
 ## The pulley post by a missing crossing, in its style (_hang_pulleys).
 const PulleyPiece = preload("res://presentation/kit/pieces/pulley.gd")
 ## The new pieces' looks (rules 20): decks, platforms, ladders and fog.
@@ -679,10 +680,23 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 func _look_marks(control: Dictionary) -> Array:
 	return Array(control.get("values", [])).map(func(_value: Variant) -> int: return 1)
 
+## A swing bridge's yaw per value (kit/pieces/swing_bridge.gd): toward the crossings that
+## value's gates name, from the stage's own gates and crossings.
+func _look_aims(control: Dictionary) -> Array:
+	var view := CooperativeCatalog.stage_definition(chapter_definition, displayed_stage_id)
+	var crossings := {}
+	for crossing: Dictionary in view.get("bridges", []) + view.get("stairs", []): crossings[str(crossing.id)] = crossing.rect_cm
+	if not control.has("values"): return SwingBridge.lever_aims(str(control.id), view.get("gates", []), crossings, control.position_cm)
+	return SwingBridge.aims_of(str(control.id), Array(control.get("values", [])), view.get("gates", []), crossings, control.position_cm)
+
 ## A lever or a selector in its style (kit/pieces/lever.gd, selector.gd).
 func _build_lever(lever: Dictionary) -> void:
 	var slot := PieceStyles.control_slot(lever)
 	var options := {"owner": str(lever.get("owner_slot", "")), "id": str(lever.id), "values": Array(lever.get("values", [])), "marks": _look_marks(lever)}
+	if _piece_style(slot, str(lever.id)) == SwingBridge.STYLE:
+		options["aims"] = _look_aims(lever)
+		# The control and the bridge are one object: nothing links it, no letter marks it.
+		pair_tags.skip(str(lever.id))
 	var kit: Script = SelectorPiece if slot == "selector" else LeverPiece
 	var piece: RefCounted = kit.build(_piece_style(slot, str(lever.id)), _at(lever), terrain, options)
 	_lever_pieces[lever.id] = piece

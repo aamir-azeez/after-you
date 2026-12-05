@@ -250,7 +250,7 @@
 					"initial": "home",
 					"kind": "selector",
 					"position_cm": [
-						40,
+						20,
 						150
 					],
 					"radius_cm": 28,
@@ -270,8 +270,8 @@
 					"initial": "bank",
 					"kind": "selector",
 					"position_cm": [
-						-40,
-						336
+						24,
+						360
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -380,8 +380,8 @@
 					"height_cm": 0,
 					"id": "bank-gate",
 					"position_cm": [
-						-320,
-						464
+						-296,
+						456
 					],
 					"radius_cm": 28,
 					"solid": {

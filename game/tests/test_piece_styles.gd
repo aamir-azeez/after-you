@@ -30,6 +30,7 @@ const Main = preload("res://main.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
+const SwingBridge = preload("res://presentation/kit/pieces/swing_bridge.gd")
 const CarriedItem = preload("res://presentation/kit/pieces/carried_item.gd")
 const Socket = preload("res://presentation/kit/pieces/socket.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
@@ -64,6 +65,7 @@ func _run() -> void:
 	_check_squircle(holder)
 	_check_arrivals(holder)
 	_check_swings(holder)
+	_check_swing_bridge(holder)
 	_check_taut(holder)
 	_check_taut_gate(holder)
 	_check_taut_sway(holder)
@@ -238,11 +240,6 @@ func _check_selector_props(holder: Node3D) -> void:
 	var down := board.position.y
 	shutter.set_value(0)
 	_check(board.get_meta("down") == false and is_equal_approx(down, Selector.SHUTTER_DOWN) and is_equal_approx(board.position.y, Selector.SHUTTER_UP), "The shutter slides down and back up with its value")
-	var bridge: RefCounted = Selector.build("bridge_post", AT, holder, {"values": ["home", "friend"]})
-	bridge.set_value(0, true)
-	var swung: float = bridge.anchor.rotation.z
-	bridge.set_value(1, true)
-	_check(bridge.style == "bridge_post" and bridge.root.get_child_count() >= 7 and is_equal_approx(absf(swung), Lever.TILT) and not is_equal_approx(bridge.anchor.rotation.z, swung), "A bridge post is the plain lever standing on deck planks beside a rail, its handle swinging with the value")
 
 ## A goal lights once its stage is done: ring and ornament glow, its light
 ## comes up, a window opens, a bell rings once (never on an immediate
@@ -734,3 +731,34 @@ func _bridge_clear(world: Node3D, id: String, where: String) -> void:
 		piece.advance(0.05)
 	_check(not piece.moving() and steps > 10, "%s pulls taut over %d steps" % [where, steps])
 	_check(float(worst.gap) >= BridgeTops.CLEAR, "%s: the deck stays %.1f mm off every floor top it overlaps (%s over %s at %s)" % [where, minf(float(worst.gap), 1.0) * 1000.0, worst.deck, worst.floor, worst.at])
+
+## The swing bridge (a selector and lever style: the control and the bridge in one): the deck
+## aims at the crossing each value's gates name, the tiller turns with the deck, a snapped and
+## an eased turn end alike, and nothing else (no lever, no link) stands by it.
+func _check_swing_bridge(holder: Node3D) -> void:
+	var crossings := {"east": [200, 0, 400, 100], "south": [0, 200, 100, 400]}
+	var gates := [{"route_id": "east", "when": {"control_id": "sw", "value": "a"}}, {"route_id": "south", "when": {"all": [{"control_id": "sw", "value": "b"}, {"lever_id": "other"}]}}]
+	var aims := SwingBridge.aims_of("sw", ["a", "b"], gates, crossings, [0, 0])
+	_check(absf(float(aims[0]) - atan2(-50.0, 300.0)) < 0.001 and absf(float(aims[1]) - atan2(-300.0, 50.0)) < 0.001, "The deck aims at the crossing each value's gate names (%s)" % [aims])
+	var fanned := SwingBridge.aims_of("sw", ["a", "b"], [], crossings, [0, 0])
+	_check(fanned.size() == 2 and absf(float(fanned[0]) - float(fanned[1])) >= SwingBridge.MIN_FAN, "A control no gate names fans its deck across both ways")
+	_check(SwingBridge.lever_aims("other", gates, crossings, [0, 0]).size() == 2 and float(SwingBridge.lever_aims("other", gates, crossings, [0, 0])[1]) < 0.0, "A lever's pulled deck aims at the crossing its gate names")
+	var swing: RefCounted = Selector.build("swing_bridge", AT, holder, {"owner": "p0", "values": ["a", "b"], "aims": aims})
+	var turn: Node3D = swing._swing.moving_parts()[0]
+	_check(swing.style == "swing_bridge" and swing._lever == null and swing.root.find_children("Lever*", "", true, false).is_empty(), "A swing bridge has no lever: the bridge is the control")
+	_check(turn.get_child_count() == 2 and turn.get_parent().find_children("swing_post", "", false, false).size() == 1, "Its deck and its tiller are fixed together and turn about the one post")
+	swing.set_value(0)
+	_check(not swing.moving() and is_equal_approx(turn.rotation.y, float(aims[0])), "The first value snaps the deck to its aim")
+	swing.set_value(1)
+	_check(swing.moving(), "A later value swings the bridge")
+	for frame in range(120 + SETTLE_FRAMES): swing.advance(1.0 / 60.0)
+	var snapped: RefCounted = Selector.build("swing_bridge", AT, holder, {"values": ["a", "b"], "aims": aims})
+	snapped.set_value(0)
+	snapped.set_value(1, true)
+	_check(not swing.moving() and is_equal_approx(turn.rotation.y, float(aims[1])) and _pose(snapped.root) == _pose(swing.root), "A swung and a snapped bridge end in the same pose")
+	var grip := SwingBridge.grip_at(float(aims[0]))
+	_check((SwingBridge.post_offset(aims) + grip + SwingBridge.post_offset(aims) + SwingBridge.grip_at(float(aims[1]))).length() < 0.001, "The tiller's grip swings through the control's spot")
+	var lever: RefCounted = Lever.build("swing_bridge", AT, holder, {"aims": [0.0, -1.0]})
+	lever.set_pulled(true)
+	for frame in range(60 + SETTLE_FRAMES): lever.advance(1.0 / 60.0)
+	_check(not lever.moving() and is_equal_approx((lever._swing.moving_parts()[0] as Node3D).rotation.y, -1.0), "A swing bridge lever pulled swings its deck out to the crossing")
