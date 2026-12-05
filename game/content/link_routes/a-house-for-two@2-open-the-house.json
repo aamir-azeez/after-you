@@ -1,25 +1,13 @@
 {
-	"digest": "eaa8df089ae22c2a02cd6da6019df2bb17ed3e47678ca082ab7b59f94cf28f8c",
+	"digest": "56826f2e993d163b868f5fc5be92119440cb2fb41f0b258ef4e8bf6f47d40fc3",
 	"links": [
-		{
-			"control": "entry-weight",
-			"gate": "workshop-entry",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "64EswJqZmT0oXI8/rEchwJqZmT0oXI8/KVzvv5qZmT0oXI8/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "foyer>workshop",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
 		{
 			"control": "workshop-lever",
 			"gate": "workshop-entry",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "cZ27P5qZmT2QerY/oML1PpqZmT3I9ag/w35IvZqZmT2fp6c/",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "+P/LPZqZmT2yRy4/ANejPZqZmT3wUTg/0ws9vZqZmT0/Pj0/",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "foyer>workshop",
 			"style": "glow",
 			"under": "000",
@@ -30,11 +18,11 @@
 			"gate": "workshop-return",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "w2nEP5qZmT00M6k/7FE4PpqZmT0pXI+/zcxMvZqZmT0pXI+/",
+			"pts": "YI9MPpqZmT3PjNw+VKXXPpqZmT1U45O+8tjgPpqZmT1Bo7S+RWDoPpqZmT2Vo9W+TTvuPpqZmT1P5Pa+CWryPpqZmT24Mgy/euz0PpqZmT17Ex2/oML1PpqZmT1zFC6/oML1PpqZmT2wR2G/aK9GvZqZmT1uYmS/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "foyer>workshop",
 			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -42,20 +30,8 @@
 			"gate": "loft-stairs",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "zew8P5qZmT2j8Pg/pHA9QJqZmT0pXI+/AABQQJqZmT0pXI+/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "workshop>loft",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
-			"control": "stair-weight",
-			"gate": "loft-stairs",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "Cm9VwJqZmT0pXI+/pHA9QJqZmT0pXI+/AABQQJqZmT0pXI+/",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "H3EzQJqZmT3GhBy/7FE4QJqZmT1wFC6/grVPQJqZmT28aTO/",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "workshop>loft",
 			"style": "glow",
 			"under": "001",
@@ -66,7 +42,7 @@
 			"gate": "loft-stairs",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "cMWzQGZm1j88Gvm/jsK1QGZm1j+gcL2/hVeiQGZm1j9YMbu/",
+			"pts": "HkioQGZm1j/Ue8a/wvWoQGZm1j+gcL2/hVeiQGZm1j9YMbu/",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "workshop>loft",
 			"style": "glow",
@@ -74,5 +50,16 @@
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "entry-weight",
+			"gate": "workshop-entry",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "stair-weight",
+			"gate": "loft-stairs",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

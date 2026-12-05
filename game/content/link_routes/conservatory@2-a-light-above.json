@@ -1,12 +1,12 @@
 {
-	"digest": "4809f87eb937d30d344ad3e8e0de5aa9c481d8cea5e1d0517e3308d01a56f5bd",
+	"digest": "f7e6d6844542ec2c2cd704598de3de9335f858a28f0788f98af9cf070a619c26",
 	"links": [
 		{
 			"control": "high-light",
 			"gate": "high-stair",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "hU8NwJqZmT2EQ8O/FK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
+			"pts": "PUYIwJqZmT16nAvAFK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
 			"reason": "the line would bend more than once",
 			"row": "court>gallery",
 			"style": "glow",

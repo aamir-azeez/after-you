@@ -1,13 +1,13 @@
 {
-	"digest": "ae187523617c671f3638a49d8560bac4bc1b524b28728ead01730a1c029696a7",
+	"digest": "fe6b157f95324aad0aa66582771c38d8b99300f8ce0c8ee92bccfdd839c61dc7",
 	"links": [
 		{
 			"control": "hall-step",
 			"gate": "lower-hall-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "UpjxQJqZmT3rUei/mpmpQJqZmT0AAAAAcD2iQJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "wc+1QJqZmT3rQ6s+jsK1QJqZmT0g16M+dVKiQJqZmT2xvps+",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "workshop>lower-hall",
 			"style": "glow",
 			"under": "000",
@@ -18,7 +18,7 @@
 			"gate": "sunroom-entry",
 			"group": "ball_pads",
 			"kind": "pad",
-			"pts": "RznsQJqZmT3Sevi8jsL1QJqZmT0A16O90OoFQZqZmT0EVpu9",
+			"pts": "9nQAQZqZmT0a/Qy/r0cBQZqZmT2AwvW+5tUFQZqZmT2lT+q+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-hall>sunroom",
 			"style": "glow",
