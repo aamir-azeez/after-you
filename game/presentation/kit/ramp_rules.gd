@@ -42,8 +42,10 @@ static func ramps(definition: Dictionary, water: Dictionary) -> Dictionary:
 	return found
 
 ## Whether ramp `id` (one of ramps()) lies down on `stage` at the snapshot's
-## controls and held pads.
-static func lowered(id: String, ramp: Array, definition: Dictionary, stage: Dictionary, water: Dictionary, controls: Dictionary, held: Dictionary) -> bool:
+## controls, held pads and open crossings: a crossing the snapshot holds open (a
+## closing one too, through its grace) always has its ramp down, as it is the deck.
+static func lowered(id: String, ramp: Array, definition: Dictionary, stage: Dictionary, water: Dictionary, controls: Dictionary, held: Dictionary, bridges: Dictionary = NONE) -> bool:
+	if bool(bridges.get(id, false)): return true
 	if str(controls.get(str(ramp[0]), "")) != str(ramp[1]): return false
 	return pads_held(stage, id, held) or under_water(route_of(definition, id), str(ramp[2]), water, controls)
 
@@ -88,6 +90,7 @@ static func poses(key: String, state: Dictionary) -> Dictionary:
 		if str(candidate.get("id", "")) == str(state.get("stage_id", "")): stage = candidate
 	var controls: Dictionary = state.get("controls", NONE)
 	var held: Dictionary = state.get("hold_pads", NONE)
+	var bridges: Dictionary = state.get("bridges", NONE)
 	var result := {}
-	for id: String in known.ramps: result[id] = lowered(id, known.ramps[id], known.definition, stage, known.water, controls, held)
+	for id: String in known.ramps: result[id] = lowered(id, known.ramps[id], known.definition, stage, known.water, controls, held, bridges)
 	return result

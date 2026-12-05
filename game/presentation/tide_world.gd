@@ -213,6 +213,11 @@ func _aqueduct_piers(island: Dictionary, raised: Node3D) -> void:
 		var size := Vector3(0.18 if island.id == "aq-span" else float(r[2] - r[0]) / 100.0 - 0.04, -0.20 - bottom, 0.50 if island.id == "aq-span" else 0.18)
 		box(size, STONE, Vector3(float(at[0]) / 100.0, (bottom - 0.20) * 0.5, float(at[1]) / 100.0), raised).name = "AqueductPier"
 
+## The crossings drawn as ramps (kit/ramp_rules.gd), worked out once per chapter.
+func _ramp_routes() -> Dictionary:
+	if _ramp_on.is_empty(): _ramp_on = RampRules.ramps(chapter_definition, waters.water)
+	return _ramp_on
+
 func _route(id: String) -> Dictionary:
 	for route: Dictionary in chapter_definition.get("bridges", []) + chapter_definition.get("stairs", []):
 		if route.id == id: return route
@@ -243,6 +248,16 @@ func _marks_route_owner(route: Dictionary) -> bool:
 func _hangs_pulley(route: Dictionary) -> bool:
 	return super._hangs_pulley(route) and not _quiet_route(route)
 
+## A ramp (_build_ramps) is its crossing's only deck: never a slack deck hung under it.
+func _pulls_deck(definition: Dictionary) -> bool:
+	return not _ramp_routes().has(str(definition.id)) and super._pulls_deck(definition)
+
+## While a ramp's crossing closes, the ramp blinks with it (kit/closing_warning.gd).
+func closing_parts(id: String) -> Array:
+	var parts := super.closing_parts(id)
+	if _ramps.has(id) and is_instance_valid(_ramps[id]): parts.append(_ramps[id])
+	return parts
+
 ## A route that never needs the pulley: a stub, a tide crossing, or one this
 ## stage leaves closed or always open.
 func _quiet_route(route: Dictionary) -> bool:
@@ -264,6 +279,8 @@ func _gate_for(route_id: String) -> Dictionary:
 ## the crossing is open, in gold where the tide opens it.
 func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: float, across_x: bool, low: float, high: float) -> void:
 	var id := str(route.id)
+	# A ramp lays its own planks on its hinge (_build_ramps).
+	if _ramp_routes().has(id): return
 	# Laid over the open span only (low..high along the crossing): where a
 	# floor at the deck's height reaches over its end (kit/walk_reach.gd),
 	# that floor is already drawn there.
@@ -466,10 +483,11 @@ func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D
 # --- Gate links: tide gauges, crests and the catwalks' slack marks ---
 
 func _build_gate_links(view: Dictionary) -> void:
+	_skip_water_links()
 	# The tide's own wheel shows on every crossing's gauge, never as a pair tag.
 	pair_tags.skip("tide")
 	# A ramp's winch is joined to its ramp by the drum's own rope (_build_ramps): no pipe, no tag.
-	var ramps := RampRules.ramps(chapter_definition, waters.water)
+	var ramps := _ramp_routes()
 	for ramp_id: String in ramps: pair_tags.skip(str(ramps[ramp_id][0]), ramp_id)
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
@@ -832,8 +850,7 @@ func _build_foreshore() -> void:
 ## west end, with a winch drum on two posts beside the hinge. It starts raised;
 ## present() sets where it heads. Its sounds come from its hinge.
 func _build_ramps() -> void:
-	_ramp_on = RampRules.ramps(chapter_definition, waters.water)
-	for id: String in _ramp_on:
+	for id: String in _ramp_routes():
 		var route := _route(id)
 		var r := drawn_rect(route)
 		var length := float(r[2] - r[0]) / 100.0
@@ -850,7 +867,7 @@ func _build_ramps() -> void:
 			box(Vector3(length - 2.0 * RAIL_INSET, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
 		# The winch drum stands on its own frame at the hinge, on the winch wheel's axle: the
 		# wheel's post holds its north end, a frame post its south end, and the rope winds
-		# from the drum's coil to a cleat on the ramp's lip.
+		# from the drum's coil to a cleat on the ramp's lip, where the rails end inside the far wall.
 		var wheel := _wheel_offset(str(_ramp_on[id][0]), hinge.position, lane)
 		var drum_z := wheel.y + DRUM_FROM + DRUM_LENGTH * 0.5
 		var axle_at := hinge.position + Vector3(wheel.x, RAMP_AXLE, 0)
@@ -881,34 +898,37 @@ func _build_ramps() -> void:
 		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
 		rope.name = "RampRope"
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var cleat := box(Vector3(0.10, 0.07, 0.12), PILE, Vector3(length - 0.05, 0.07, drum_z), hinge)
+		var lip := length - RAIL_INSET - 0.05
+		var cleat := box(Vector3(0.10, 0.07, 0.12), PILE, Vector3(lip, 0.07, drum_z), hinge)
 		cleat.name = "RampCleat"
 		hinge.set_meta("rope", rope)
 		hinge.set_meta("drum_node", turner)
 		hinge.set_meta("drum", turner.position + Vector3(0, DRUM_RADIUS + 0.02, 0))
-		hinge.set_meta("lip", Vector3(length - 0.05, 0.12, drum_z))
+		hinge.set_meta("lip", Vector3(lip, 0.12, drum_z))
 		hinge.rotation.z = RAMP_RAISED
 		hinge.set_meta("target", RAMP_RAISED)
 		_ramps[id] = hinge
 		_place_ramp_rope(hinge)
 		mark_sound("bridge:%s" % id, hinge)
 	# A ramp built after the first snapshot was shown heads where that snapshot says.
-	_aim_ramps(_ramp_controls, _ramp_held, true)
+	_aim_ramps(_ramp_controls, _ramp_held, _ramp_bridges, true)
 
-## The controls and held pads the last snapshot showed, for ramps built after it.
+## The controls, held pads and open crossings the last snapshot showed, for ramps built after it.
 var _ramp_controls: Dictionary = {}
 var _ramp_held: Dictionary = {}
+var _ramp_bridges: Dictionary = {}
 
 ## Where each ramp heads from the snapshot's controls and held pads, by the
 ## shared ramp rules (kit/ramp_rules.gd), which the sound map hears too. A ramp
 ## that starts to move is a big change (island_world note_big_change) for as
 ## long as it swings.
-func _aim_ramps(controls: Dictionary, held: Dictionary, immediate: bool) -> void:
+func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, immediate: bool) -> void:
 	_ramp_controls = controls
 	_ramp_held = held
+	_ramp_bridges = bridges
 	for id: String in _ramps:
 		var hinge: Node3D = _ramps[id]
-		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held)
+		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held, bridges)
 		var target := 0.0 if lowered else RAMP_RAISED
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
@@ -1007,7 +1027,7 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 		# The valve turned itself with the journey switches.
 		wheel.wheel.set_meta("value", str(controls.get(id, "")))
 	_follow_knobs()
-	_aim_ramps(controls, state.get("hold_pads", {}), immediate)
+	_aim_ramps(controls, state.get("hold_pads", {}), state.get("bridges", {}), immediate)
 	_present_drain_pools(levers, immediate)
 	waters.present_controls(controls, immediate)
 	for id: String in _gauges:

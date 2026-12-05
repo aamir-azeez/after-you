@@ -611,8 +611,6 @@ static func step_on_faults(world: Node3D, view: Dictionary) -> Array[Dictionary]
 	for carried: String in ["seed", "garden_activation"]:
 		if carried in world and is_instance_valid(world.get(carried)): skip.append(world.get(carried))
 	if "_prop_nodes" in world: skip.append_array(world._prop_nodes.values())
-	# Foam riding a flood's rim (water_world _build_drain_pools) is haze on water, not a body.
-	if world.is_inside_tree(): skip.append_array(world.get_tree().get_nodes_in_group("water_haze"))
 	var spots := PropRules.stand_spots(view)
 	for spot: Dictionary in spots:
 		if spot.kind == "props": skip.append_array(world.terrain.find_children(str(spot.id), "Node3D", true, false))

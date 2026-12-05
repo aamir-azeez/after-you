@@ -826,8 +826,8 @@
 					"height_cm": 96,
 					"id": "line",
 					"position_cm": [
-						432,
-						-400
+						444,
+						-432
 					],
 					"radius_cm": 28,
 					"solid": {

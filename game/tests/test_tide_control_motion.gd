@@ -135,11 +135,10 @@ func _sluice() -> void:
 	var world := await _drive(flooded, drained, 4.0, func(w: Node3D) -> void:
 		for pool: Dictionary in w._drain_pools:
 			var id := str(pool.node.name)
-			if not pools.has(id): pools[id] = {"level": [], "wet": [], "visible": [], "foam": []}
+			if not pools.has(id): pools[id] = {"level": [], "wet": [], "visible": []}
 			pools[id].level.append(pool.level)
 			pools[id].wet.append(pool.wet)
-			pools[id].visible.append(1.0 if pool.node.visible else 0.0)
-			pools[id].foam.append((pool.foam as Node3D).scale.x))
+			pools[id].visible.append(1.0 if pool.node.visible else 0.0))
 	_check(not pools.is_empty(), "The sluice has pools over the crossings it holds shut")
 	for id: String in pools:
 		var level := _stats(pools[id].level)

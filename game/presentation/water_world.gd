@@ -32,7 +32,6 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const StairCascade = preload("res://presentation/kit/stair_cascade.gd")
 const Models = preload("res://presentation/kit/models.gd")
-const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 ## Every boat that floats is the rowboat model at this size, so one set of
 ## float numbers (Floats "rowboat") holds for all of them.
 const ROWBOAT_SIZE := 0.83
@@ -86,16 +85,16 @@ var _sunk: Dictionary = {}
 var _ring_marks: Array[Node3D] = []
 ## Water that stands over the crossings a draining lever holds shut (_build_drain_pools).
 var _drain_pools: Array[Dictionary] = []
-## How far over its deck the water stands while the lever holds it (m), how far under
-## it drains, how fast the water moves (m a second), and how long the stones stay dark
-## after the water leaves them (s).
-const DRAIN_OVER := 0.24
+## How far over its deck the water stands while the lever holds it (m): a skin of water just
+## over it, never a block standing up out of the water round it. How far under the deck it
+## drains, how long it takes to drain or fill (s), and how long the stones stay dark after the
+## water leaves them (s).
+const DRAIN_OVER := 0.06
 const DRAIN_UNDER := 0.50
-const DRAIN_RATE := 0.37
+const DRAIN_SECONDS := 2.0
 const DRAIN_WET_SECONDS := 2.5
-## The dark wet sheen on a crossing's stones and steps, and the soft foam along the flood's rim.
+## The dark wet sheen on a crossing's stones and steps.
 const DRAIN_WET := Color(0.08, 0.20, 0.27, 0.46)
-const DRAIN_FOAM := Color(0.96, 0.99, 0.98, 0.5)
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -134,10 +133,15 @@ func show_stage(stage: Dictionary) -> void:
 ## control the dressing lists in "water_driven" (a sluice, a gate the water
 ## itself moves) has no drawn link: no pipe, no tag.
 func _build_gate_links(view: Dictionary) -> void:
+	_skip_water_links()
+	super(view)
+
+## What the water itself shows needs no drawn link (_build_gate_links); a world that draws its
+## own gate links (tide_world) calls this too.
+func _skip_water_links() -> void:
 	var flooded: Array = dressing.get("flooded_stairs", [])
 	for id: Variant in flooded: route_barriers.skip(str(id), "the water runs down it while it is shut (kit/stair_cascade.gd)")
 	for id: Variant in dressing.get("water_driven", []): pair_tags.skip(str(id))
-	super(view)
 
 ## A lever the dressing's "drained_by" lists works a sluice: water stands over
 ## every crossing a gate holds shut on it while it is off, and drains away to show
@@ -157,6 +161,7 @@ func _build_drain_pools() -> void:
 			if route.is_empty(): continue
 			var r := waters.crossing_rect(route)
 			var deck := float(WaterBodies.low_cm(route)) / 100.0
+			var full := deck + DRAIN_OVER
 			var node := Node3D.new()
 			node.name = "DrainPool_" + str(route.id)
 			node.position = Vector3(float(r[0] + r[2]) * 0.005, deck - DRAIN_UNDER, float(r[1] + r[3]) * 0.005)
@@ -167,22 +172,6 @@ func _build_drain_pools() -> void:
 			var fill := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide, 1.0, deep)), _river_material(r), Vector3(0, -0.5, 0), node)
 			fill.name = "DrainFill"
 			fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# Soft foam along the rim: haze blots that shrink away as the water drops under the deck.
-			var foam := Node3D.new()
-			foam.name = "DrainFoam"
-			foam.add_to_group("water_haze")
-			node.add_child(foam)
-			var blots: Array = []
-			var along := maxi(2, ceili(wide / 0.3))
-			var across := maxi(1, ceili(deep / 0.3))
-			for index in range(along):
-				var x := ((float(index) + 0.5) / float(along) - 0.5) * wide
-				for side in [-1, 1]: blots.append([Vector3(x, 0.01, side * (deep * 0.5 - 0.02)), Vector2(0.55, 0.55), "up"])
-			for side in [-1, 1]:
-				for index in range(across):
-					var z := ((float(index) + 0.5) / float(across) - 0.5) * deep
-					blots.append([Vector3(side * (wide * 0.5 - 0.02), 0.01, z), Vector2(0.55, 0.55), "up"])
-			SoftMist.build(blots, DRAIN_FOAM, foam)
 			terrain.add_child(node)
 			node.visible = false
 			var overlay := Primitives.fresh_material(DRAIN_WET)
@@ -206,7 +195,8 @@ func _build_drain_pools() -> void:
 				placed.basis = placed.basis * Basis.from_scale(Vector3(1.03, 1.08, 1.03))
 				copy.transform = placed
 				sheen.add_child(copy)
-			_drain_pools.append({"node": node, "fill": fill, "foam": foam, "sheen": sheen, "overlay": overlay, "lever": str(lever), "deck": deck, "target": deck - DRAIN_UNDER, "bottom": waters.seabed(), "wet": 0.0, "level": deck - DRAIN_UNDER})
+			var dry := deck - DRAIN_UNDER
+			_drain_pools.append({"node": node, "fill": fill, "sheen": sheen, "overlay": overlay, "lever": str(lever), "deck": deck, "full": full, "dry": dry, "rate": (full - dry) / DRAIN_SECONDS, "target": dry, "bottom": waters.seabed(), "wet": 0.0, "level": dry})
 	# A pool built after the first snapshot was shown stands at that snapshot.
 	_present_drain_pools(_drain_levers, true)
 
@@ -217,10 +207,10 @@ func _collect_meshes(from: Node, into: Array[MeshInstance3D]) -> void:
 func _present_drain_pools(levers: Dictionary, immediate: bool) -> void:
 	_drain_levers = levers
 	for pool: Dictionary in _drain_pools:
-		pool.target = float(pool.deck) + (-DRAIN_UNDER if bool(levers.get(pool.lever, false)) else DRAIN_OVER)
+		pool.target = pool.dry if bool(levers.get(pool.lever, false)) else pool.full
 		# The first look, a seek or a retry, and reduced motion show it settled.
 		if immediate or reduced_motion or not bool(pool.get("seen", false)):
-			pool.wet = 1.0 if float(pool.target) > float(pool.deck) else 0.0
+			pool.wet = 1.0 if float(pool.target) >= float(pool.full) else 0.0
 			_set_pool(pool, float(pool.target))
 		pool.seen = true
 
@@ -229,9 +219,9 @@ func _advance_drain_pools(delta: float) -> void:
 		var node: Node3D = pool.node
 		if not is_instance_valid(node): continue
 		if not is_equal_approx(float(pool.level), float(pool.target)):
-			_set_pool(pool, move_toward(float(pool.level), float(pool.target), DRAIN_RATE * maxf(delta, 0.0)))
+			_set_pool(pool, move_toward(float(pool.level), float(pool.target), float(pool.rate) * maxf(delta, 0.0)))
 		# The stones stay dark a while after the water leaves them, then dry.
-		if float(pool.level) > float(pool.deck): pool.wet = 1.0
+		if float(pool.level) >= float(pool.full) - 0.001: pool.wet = 1.0
 		elif float(pool.wet) > 0.0: pool.wet = move_toward(float(pool.wet), 0.0, maxf(delta, 0.0) / DRAIN_WET_SECONDS)
 		_show_wet(pool)
 
@@ -243,16 +233,12 @@ func _set_pool(pool: Dictionary, level: float) -> void:
 	node.position.y = level
 	(pool.fill as Node3D).scale.y = height
 	(pool.fill as Node3D).position.y = -height * 0.5
-	# The foam rides the rim while the water is over the deck and thins to nothing as it drops under.
-	var rim := clampf((level - (float(pool.deck) - 0.12)) / 0.30, 0.0, 1.0)
-	(pool.foam as Node3D).scale = Vector3(rim, rim, rim)
-	(pool.foam as Node3D).visible = rim > 0.001
-	node.visible = level > float(pool.deck) - DRAIN_UNDER + 0.001
+	node.visible = level > float(pool.dry) + 0.001
 	_show_wet(pool)
 
 func _show_wet(pool: Dictionary) -> void:
 	var overlay: StandardMaterial3D = pool.overlay
-	(pool.sheen as Node3D).visible = float(pool.wet) > 0.001 and float(pool.level) < float(pool.deck) + 0.02
+	(pool.sheen as Node3D).visible = float(pool.wet) > 0.001 and float(pool.level) < minf(float(pool.full) - 0.001, float(pool.deck) + 0.02)
 	overlay.albedo_color = Color(DRAIN_WET.r, DRAIN_WET.g, DRAIN_WET.b, DRAIN_WET.a * float(pool.wet))
 
 ## The river's own water material for a crossing's rect (cm), so what runs over it matches the water round it.

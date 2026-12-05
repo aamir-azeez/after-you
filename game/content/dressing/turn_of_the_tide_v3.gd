@@ -44,8 +44,9 @@ const DATA := {
 	"drained_by": ["sluice"],
 	"water_driven": ["sluice"],
 	# How each crossing is built (tide_world._lay_deck); "stones" stand in
-	# the channel as they are, under the water when it rises over them.
-	"decks": {"sand-1": "sand", "slipway": "sand", "stones-1": "stones", "stones-2": "stones", "stones-3": "stones",
+	# the channel as they are, under the water when it rises over them. The
+	# slipway is its winch's ramp (tide_world._build_ramps).
+	"decks": {"sand-1": "sand", "stones-1": "stones", "stones-2": "stones", "stones-3": "stones",
 		"jetty-1": "jetty", "jetty-2": "jetty", "boom-jetty": "jetty", "jetty-3": "gangway", "towpath": "towpath", "punt-ferry": "punt"},
 	# Rowboats moored in the harbour channels, clear of every crossing, riding
 	# the named water: heading in radians.
@@ -98,9 +99,6 @@ const DATA := {
 		{"kind": "bollard", "at": [76, -216], "surface": "m-quay"}, {"kind": "bollard", "at": [436, -216], "surface": "m-quay"},
 		{"kind": "bollard", "at": [652, -216], "surface": "e-quay"}, {"kind": "bollard", "at": [1396, -216], "surface": "e-quay"},
 		{"kind": "bollard", "at": [1612, -216], "surface": "r-quay"}, {"kind": "bollard", "at": [1972, -216], "surface": "r-quay"},
-		# The bollard step's own bollard, on the mill quay's back fender beside the
-		# step: whoever holds the step stands on its spot, clear of it.
-		{"kind": "bollard", "at": [330, -490], "surface": "m-quay"},
 		# Ivy down the quay faces.
 		{"kind": "ivy", "at": [-952, -213], "surface": "mole-quay", "length": 50}, {"kind": "ivy", "at": [-632, -213], "surface": "w-quay", "length": 45},
 		{"kind": "ivy", "at": [-300, -213], "surface": "w-quay", "length": 55}, {"kind": "ivy", "at": [230, -213], "surface": "m-quay", "length": 50},
