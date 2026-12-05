@@ -1,5 +1,5 @@
 {
-	"digest": "c89b43175a7ab9f0cd7027ac3701c1377208db9d0a37a425eb6e13ca6cdbd649",
+	"digest": "795c5f129d1cbd35d850a8eca9a0edde29c25d55c05e230434e781e1f21ad208",
 	"links": [
 		{
 			"control": "look-crank",
@@ -19,9 +19,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "/LPtQpmZF0Gu2kRA9ijsQpmZF0F7FF5AM7PrQpmZF0F7FF5A",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "",
 			"row": "ledge-4>big",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		},

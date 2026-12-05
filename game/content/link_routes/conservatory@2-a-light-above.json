@@ -1,13 +1,13 @@
 {
-	"digest": "9e74e2abc48f357386ad7bb7faeb0b280d064376eae8a18d676b7d31bd00d0f7",
+	"digest": "4809f87eb937d30d344ad3e8e0de5aa9c481d8cea5e1d0517e3308d01a56f5bd",
 	"links": [
 		{
 			"control": "high-light",
 			"gate": "high-stair",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "PUYIwJqZmT16nAvAFK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "hU8NwJqZmT2EQ8O/FK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
+			"reason": "the line would bend more than once",
 			"row": "court>gallery",
 			"style": "glow",
 			"under": "001",

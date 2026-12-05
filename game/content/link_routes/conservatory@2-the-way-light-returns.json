@@ -1,5 +1,5 @@
 {
-	"digest": "f2a65aa019d250af78dd6c986393d74a72fb27be7c1d7b5cff9d5f0aa4f386d9",
+	"digest": "6f8f4f5edcdf44f8ff22481ae8daf0549624eca391da2c2446d0d0037cb89b35",
 	"links": [
 		{
 			"control": "crossing-light",
@@ -12,18 +12,31 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
+		},
 		{
 			"control": "court-shutter",
 			"gate": "court-return",
-			"reason": "the control and its crossing touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "4RJAwJqZmT1n5iRAR6AkwJqZmT03OH4/gz8jwJqZmT2CHm8/TFghwJqZmT2pw2I/oOoewJqZmT2qJ1k/f/YbwJqZmT2GSlI/6nsYwJqZmT0+LE4/4HoUwJqZmT3QzEw/FK4HwJqZmT3QzEw/gKvGv5qZmT07H0k/",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>mirror-room",
+			"style": "glow",
+			"under": "0000000000",
+			"walls": []
 		},
 		{
 			"control": "return-shutter",
 			"gate": "room-return",
-			"reason": "the control and its crossing touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "uJyUQJqZmT2u1wVAY6KVQJqZmT1m/XA/dpWVQJqZmT2COGU/PFmVQJqZmT07Clo/tu2UQJqZmT2Qck8/5VKUQJqZmT2BcUU/xoiTQJqZmT0OBzw/XI+SQJqZmT04MzM/KlyPQJqZmT2gmRk/EpByQJqZmT01ERk/",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "mirror-room>lower-room",
+			"style": "glow",
+			"under": "0000000000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

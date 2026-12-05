@@ -1,12 +1,12 @@
 {
-	"digest": "ec44dcdcf38e48fb3124285323448c691d9019f8affb6910f4dbd37c52e244a2",
+	"digest": "cd90b0a38ea53f6a15b2d483a9a0e0274db83b48f1310bad6c3ba378b2517f8c",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
 			"gate": "lower-causeway",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "o6qhQJqZmT3MjOK+SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
+			"pts": "hUOKQJqZmT0K1wc/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>lower-ledge",
 			"style": "glow",
@@ -18,7 +18,7 @@
 			"gate": "red-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "HmGoQJqZmT2cELu+wvWoQJqZmT0A16O+Os65QJqZmT0OVZq+",
+			"pts": "9oiUQJqZmT1aD+E+wvWoQJqZmT0gXI8+h9S5QJqZmT0l54Y+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-ledge>garden",
 			"style": "glow",
@@ -26,17 +26,35 @@
 			"walls": []
 		},
 		{
-			"control": "garden-lever",
+			"control": "loft-lever",
+			"gate": "lower-causeway",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "7MMWQAHAzD9cb5O/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "shore>lower-ledge",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "loft-lever",
 			"gate": "red-passage",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "fBzvQJqZmT2yns++KlzvQJqZmT0A16O+0QjqQJqZmT0OVZq+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "PqYhQM1Mzj8pXJ2/XY+yQJqZmT0AAAAAhuu5QJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "garden-lever",
+			"gate": "red-passage",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }
