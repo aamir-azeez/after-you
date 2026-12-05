@@ -84,6 +84,10 @@ const KNOWN_GAPS := {
 	"the-wishing-well@2 go-on-ahead|ladder-step|well-ladder": "the ladder stands down in the well's pit, and no surface joins the cliff to it",
 	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",
 	"the-wishing-well@2 back-for-you|still-holding|rope-walk-west": "the control stands in the well's pit, walled in by the well",
+	"sleeping-lighthouse@3 missing-piece|north-eye|court-north": "the eye stands at its court, 0.5 m clear of the court's model: needs placing against it",
+	"sleeping-lighthouse@3 after-the-first-bell|rest-eye|court-rest": "the eye stands at its court, 0.3 m clear of the court's model: needs placing against it",
+	"sleeping-lighthouse@3 what-carried-you|cradle-eye|court-rest": "the eye stands at its court, 0.3 m clear of the court's model: needs placing against it",
+	"sleeping-lighthouse@3 what-carried-you|projector-eye|rest-tower": "the eye stands at its tower, 0.4 m clear of the tower's model: needs placing against it",
 }
 ## Pipes that run closer than CLEAR_SHARE of their radius to a mesh the router
 ## does not see yet (stage|control|crossing: why); like KNOWN_GAPS, none may
@@ -683,7 +687,6 @@ func _clean(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> 
 ## crossing stand and why no line is drawn.
 func _note_placement(world: Node3D, kit: RefCounted, key: String, stage: String) -> void:
 	if OS.get_environment(PLACEMENT_ENV).is_empty(): return
-	var models: Dictionary = world.call(&"link_models")
 	var linked: Dictionary = {}
 	for pair: Array in ControlLinks.shown_by(world): linked[str(pair[0])] = true
 	for laid: Dictionary in kit.links():
@@ -693,35 +696,7 @@ func _note_placement(world: Node3D, kit: RefCounted, key: String, stage: String)
 		var way := 0.0
 		var pts: PackedVector3Array = pair.get("pts", PackedVector3Array())
 		for index in range(1, pts.size()): way += pts[index - 1].distance_to(pts[index])
-		_placement.append({"chapter": key, "stage": stage, "control": str(pair.control), "crossing": str(pair.gate), "distance": snappedf(_model_gap(kit, models, str(pair.control), str(pair.gate)), 0.01), "way": snappedf(way, 0.01), "reason": str(pair.reason), "detail": str(pair.get("detail", pair.get("dock", ""))), "control_linked": linked.has(str(pair.control))})
-
-## The gap between the boxes of two models (m): 0 where they touch, -1 when either is not drawn.
-static func _model_gap(kit: RefCounted, models: Dictionary, a: String, b: String) -> float:
-	var boxes: Array = []
-	for id: String in [a, b]:
-		var box := _model_box(kit, models.get(id, {}))
-		if box.size == Vector3.ZERO: return -1.0
-		boxes.append(box)
-	var gap := Vector3.ZERO
-	for axis in range(3):
-		var x: AABB = boxes[0]
-		var y: AABB = boxes[1]
-		gap[axis] = maxf(0.0, maxf(x.position[axis] - y.end[axis], y.position[axis] - x.end[axis]))
-	return gap.length()
-
-static func _model_box(kit: RefCounted, model: Dictionary) -> AABB:
-	var box := AABB()
-	var made: Array = kit.made()
-	for root: Node in model.get("nodes", []):
-		var meshes: Array = root.find_children("*", "MeshInstance3D", true, false)
-		if root is MeshInstance3D: meshes.append(root)
-		for node: Node in meshes:
-			var mesh_node := node as MeshInstance3D
-			if mesh_node.mesh == null or not mesh_node.is_visible_in_tree(): continue
-			if made.any(func(holder: Node) -> bool: return is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node))): continue
-			var seen := mesh_node.global_transform * mesh_node.get_aabb()
-			box = seen if box.size == Vector3.ZERO else box.merge(seen)
-	return box
+		_placement.append({"chapter": key, "stage": stage, "control": str(pair.control), "crossing": str(pair.gate), "distance": snappedf(kit.model_gap(str(pair.control), str(pair.gate)), 0.01), "way": snappedf(way, 0.01), "reason": str(pair.reason), "detail": str(pair.get("detail", pair.get("dock", ""))), "control_linked": linked.has(str(pair.control))})
 
 ## Writes this run's pairs (PLACEMENT_ENV) and merges every group's into PLACEMENT_FILE.
 func _write_placement() -> void:

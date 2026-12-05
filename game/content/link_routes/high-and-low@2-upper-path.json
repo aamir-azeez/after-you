@@ -31,7 +31,7 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "Vk8CvmZm1j8yE5O/gML1vWZm1j8oXI+/o8ZXv2Zm1j/Clui+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "shore>loft",
 			"style": "glow",
 			"under": "000",

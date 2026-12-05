@@ -60,7 +60,6 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 const LOOKS := {
 	"workshop": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 	"harbour": {"rope": Color("d9c89a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
-	"stone": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8d8a82"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
 }
 const DEFAULT_STYLE := "workshop"
 ## The "link" look (a LOOKS key) the world's level draws, else the default.
@@ -78,6 +77,9 @@ const ROW := "its row of stones shares the pipe"
 ## crossing (nothing to run), or on no floor (a boat or a stone in the water).
 const TOUCH := "the control and its crossing touch"
 const AFLOAT := "the control stands on no floor"
+## A pair the router found standing together, whose drawn models still stand apart
+## (more than TOUCH_MODEL on the plan): it needs placing closer, or a link.
+const APART := "the control stands at its crossing, but their models do not touch"
 ## The control's own footprint (m), by what it is: a link runs into it. A pad's
 ## footprint is its radius plus PAD_FOOT.
 const FOOT := {"lever": 0.3, "other": 0.4, "receiver": 0.55}
@@ -124,6 +126,17 @@ const SIDES := 8
 ## it moves, a strap every STRAP_EVERY along a run, a wall bracket every BRACKET_EVERY down a wall.
 const COLLAR := 2.1
 const COLLAR_LONG := 0.07
+## A crossing's socket post is tried at this many more spots when the line to the first is refused.
+const POST_TRIES := 3
+## A control whose drawn model lies within this (m) of its crossing's on the plan (between
+## the real bounds of their drawn meshes, at heights that meet; socket posts and brackets
+## never count) is mounted on or butted against it: part of it, so no link is needed
+## (TOUCH; its letter marks tie the two). Only a link that finds no clean way in counts;
+## one that docks keeps its link.
+const TOUCH_MODEL := 0.15
+## A way no longer than this (m) may plug in at one point of itself at both ends (one bend,
+## or none), the control's socket and the crossing's meeting there.
+const SHORT_WAY := 1.6
 ## A collar shrinks to fit the face it plugs into (_fit_rim), the pipe's radius with
 ## it, down to the last of these shares of its full size; a face too small for that
 ## is no socket.
@@ -219,6 +232,8 @@ var reduced_motion := false
 ## and their triangles by mesh.
 var _seen: Array = []
 var _faces: Dictionary = {}
+## The welded pieces of each mesh read (_pieces_of), by its instance id.
+var _piece_boxes: Dictionary = {}
 ## The ends that follow a moving part (link.follow), and how much longer (s)
 ## their last legs are redrawn.
 var _followers: Array[Dictionary] = []
@@ -251,8 +266,11 @@ func clear() -> void:
 	_holder = null
 	_seen = []
 	_faces = {}
+	_piece_boxes = {}
 	_followers.clear()
 	_follow_left = 0.0
+	var anchors: Variant = _anchors()
+	if anchors != null: anchors.clear()
 
 ## The nodes this kit drew (the static fold leaves them whole).
 func made() -> Array[Node]:
@@ -419,6 +437,8 @@ func build(view: Dictionary, bake_file := "") -> void:
 		timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
 		timing["spent"] = router.spent
 	_attach(view, pairs)
+	_keep_posts()
+	_join_touching()
 	if _links.is_empty(): return
 	_holder = Node3D.new()
 	_holder.name = "ControlLinks"
@@ -442,6 +462,7 @@ func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
 				link["anchor"] = _world.call(&"_pair_control_anchor", pair.entity)
 				link["foot"] = foot_of(pair)
 				link["target"] = target_of(view, route)
+				link["route"] = route
 		_dock(link)
 
 ## Plugs the two ends of a drawn `link` into sockets on its own models (the
@@ -453,41 +474,62 @@ func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
 ## as it hangs) is not short and clean (LinkChooser.verdict's reason); a glow has none.
 func _dock(link: Dictionary) -> void:
 	var pts: PackedVector3Array = link.pts
-	var under: PackedByteArray = link.under
-	link["sockets"] = {}
-	link["dpts"] = pts
-	link["dunder"] = under
-	link["dlength"] = float(link.length)
-	link["follows"] = []
-	link.erase("dock")
+	_undock(link)
 	if link.has("full_radius"): link["radius"] = link.full_radius
 	if str(link.style) == LinkChooser.GLOW: return
 	var ready: bool = pts.size() >= 2 and not (link.get("target", {}) as Dictionary).is_empty() and link.get("anchor", Vector3.INF) != Vector3.INF
 	var rope := str(link.style) == "crank"
 	var reason := LinkChooser.R_DOCK
-	if ready and (_dock_rope(link) if rope else _dock_pipe(link)):
+	# A crossing with no clean face of its own gets a socket post built for this link
+	# (_socket_end); one whose line the chooser refuses is tried at the next spot.
+	var skip := 0
+	while ready:
+		link["post_skip"] = skip
+		if not (_dock_rope(link) if rope else _dock_pipe_any(link)): break
 		var drawn: PackedVector3Array = link.dpts
 		var length := 0.0
 		for index in range(1, drawn.size()): length += drawn[index - 1].distance_to(drawn[index])
 		link["dlength"] = length
 		var holds: Array[Vector3] = [drawn[0], drawn[1]]
 		var verdict := LinkChooser.verdict(_sagged(holds) if rope else drawn, rope, ROPE_RADIUS if rope else float(link.radius), _surfaces)
-		if str(verdict.reason).is_empty(): return
+		if str(verdict.reason).is_empty():
+			link.erase("post_skip")
+			return
 		reason = verdict.reason
 		link["detail"] = verdict.detail
+		if not (link.get("posts", {}) as Dictionary).has("b") or skip >= POST_TRIES: break
+		_undock(link)
+		if link.has("full_radius"): link["radius"] = link.full_radius
+		skip += 1
+	link.erase("post_skip")
+	var why: Variant = link.get("dock")
 	link["style"] = LinkChooser.GLOW
 	link["reason"] = reason
+	_undock(link)
+	if why != null: link["dock"] = why
+
+## `link` as routed, plugged into nothing yet (and no post of its own).
+func _undock(link: Dictionary) -> void:
+	_drop_post(link)
 	link["sockets"] = {}
-	link["dpts"] = pts
-	link["dunder"] = under
+	link["dpts"] = link.pts
+	link["dunder"] = link.under
+	link["dlength"] = float(link.length)
 	link["follows"] = []
+	link.erase("dock")
+
+## _dock_pipe, then (for a short way) again with one point serving both ends.
+func _dock_pipe_any(link: Dictionary) -> bool:
+	if _dock_pipe(link): return true
+	_drop_post(link)
+	return _dock_pipe(link, true)
 
 ## A pipe's ends: walking back from where its way enters the crossing, the first
 ## point from which a leg runs clean into the crossing's own model (a part that
 ## stays still before one that moves), then from the control's end of the way
 ## forward, the first into the control's own still model. Its line is the way
 ## between those points, each run on into its socket.
-func _dock_pipe(link: Dictionary) -> bool:
+func _dock_pipe(link: Dictionary, short := false) -> bool:
 	var pts: PackedVector3Array = link.pts
 	var under: PackedByteArray = link.under
 	var radius: float = link.radius
@@ -495,39 +537,37 @@ func _dock_pipe(link: Dictionary) -> bool:
 	var target: Dictionary = link.target
 	var total := 0.0
 	for index in range(1, pts.size()): total += pts[index - 1].distance_to(pts[index])
+	if short and total > SHORT_WAY: return false
 	var enter := total
 	while enter > 0.0 and in_target(target, _flat(_along(pts, enter)[0]), 0.0): enter -= DOCK_STEP * 0.2
+	var far: Vector3 = _along(pts, enter)[0]
 	var b_froms: Array = []
 	var at := enter
-	while at >= maxf(enter - DOCK_BACK, total * 0.5):
+	while at >= (0.0 if short else maxf(enter - DOCK_BACK, total * 0.5)):
 		b_froms.append(_along(pts, at) + [at])
 		at -= DOCK_STEP
 	var a_froms: Array = []
 	at = 0.0
-	while at <= minf(DOCK_BACK, total * 0.5):
+	while at <= (total if short else minf(DOCK_BACK, total * 0.5)):
 		a_froms.append(_along(pts, at) + [at])
 		at += DOCK_STEP
 	if b_froms.is_empty() or a_froms.is_empty(): return _undocked(link, "the way is too short to plug in")
 	var centre: Vector2 = (target.rect as Rect2).get_center() if target.has("rect") else target.centre
 	var half: Vector2 = (target.rect as Rect2).size * 0.5 if target.has("rect") else Vector2.ONE * float(target.radius)
 	var region_b := _box_round(b_froms, AABB(Vector3(centre.x - half.x, 0.0, centre.y - half.y), Vector3(half.x * 2.0, 0.0, half.y * 2.0)), 1.5)
-	var tris_b := _tris(region_b, link.floors)
 	var aims_b := func(from: Vector3) -> Array: return [Vector3(centre.x, from.y, centre.y), Vector3(centre.x, from.y - 0.25, centre.y), Vector3(centre.x, from.y + 0.25, centre.y)]
 	var notes := {}
-	var b := _socket(tris_b, b_froms, aims_b, str(link.gate), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
-	if b.is_empty(): b = _socket(tris_b, b_froms, aims_b, str(link.gate), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
-	if b.is_empty(): return _undocked(link, "no clean leg into %s's model (%d of its triangles near) %s" % [link.gate, tris_b.filter(func(tri: Array) -> bool: return _owns(tri[3], str(link.gate))).size(), notes])
+	var b := _socket_end(link, "b", region_b, b_froms, aims_b, radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true, far)
+	if b.is_empty(): return _undocked(link, "no clean leg into %s's model %s" % [link.gate, notes])
 	var from_b: Array = b_froms[int(b.from)]
-	a_froms = a_froms.filter(func(entry: Array) -> bool: return float(entry[2]) < float(from_b[2]) - LinkSockets.MIN_END)
+	a_froms = a_froms.filter(func(entry: Array) -> bool: return float(entry[2]) <= float(from_b[2]) if short else float(entry[2]) < float(from_b[2]) - LinkSockets.MIN_END)
 	if a_froms.is_empty(): return _undocked(link, "the crossing's end leaves no room for the control's")
 	var foot: float = link.foot
 	var region_a := _box_round(a_froms, AABB(anchor - Vector3(foot, 0.3, foot), Vector3(foot * 2.0, 1.3, foot * 2.0)), 0.6)
 	var aims_a := func(from: Vector3) -> Array: return [Vector3(anchor.x, from.y, anchor.z), Vector3(anchor.x, from.y + 0.1, anchor.z), Vector3(anchor.x, from.y + 0.25, anchor.z)]
 	notes = {}
-	var tris_a := _tris(region_a, link.floors)
-	var a := _socket(tris_a, a_froms, aims_a, str(link.control), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
-	if a.is_empty(): a = _socket(tris_a, a_froms, aims_a, str(link.control), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR, false, true)
-	if a.is_empty(): return _undocked(link, "no clean leg into %s's model (%d of its triangles near) %s" % [link.control, tris_a.filter(func(tri: Array) -> bool: return _owns(tri[3], str(link.control))).size(), notes])
+	var a := _socket_end(link, "a", region_a, a_froms, aims_a, radius, "", notes, pts, float(from_b[2]) if short else total * 0.5, radius * COLLAR, false, true, far)
+	if a.is_empty(): return _undocked(link, "no clean leg into %s's model %s" % [link.control, notes])
 	var from_a: Array = a_froms[int(a.from)]
 	var line := PackedVector3Array([a.pos, from_a[0]])
 	var flags := PackedByteArray([under[0], under[int(from_a[1]) - 1]])
@@ -535,8 +575,13 @@ func _dock_pipe(link: Dictionary) -> bool:
 		if pts[index].distance_to(from_a[0]) < 0.02 or pts[index].distance_to(from_b[0]) < 0.02: continue
 		line.append(pts[index])
 		flags.append(under[index])
-	line.append_array([from_b[0], b.pos])
-	flags.append_array([under[int(from_b[1]) - 1], under[int(from_b[1]) - 1]])
+	# One point may serve both ends of a short way (one bend there).
+	if (from_b[0] as Vector3).distance_to(from_a[0]) < 0.02:
+		line.append(b.pos)
+		flags.append(under[int(from_b[1]) - 1])
+	else:
+		line.append_array([from_b[0], b.pos])
+		flags.append_array([under[int(from_b[1]) - 1], under[int(from_b[1]) - 1]])
 	link["sockets"] = {"a": a, "b": b}
 	# The pipe, collars and all, is as wide as the thinner face lets it.
 	var scale := minf(float(a.rim), float(b.rim)) / (radius * COLLAR)
@@ -576,12 +621,11 @@ func _dock_rope(link: Dictionary) -> bool:
 	var centre: Vector2 = (target.rect as Rect2).get_center() if target.has("rect") else target.centre
 	var half: Vector2 = (target.rect as Rect2).size * 0.5 if target.has("rect") else Vector2.ONE * float(target.radius)
 	var region := _box_round([[drum]], AABB(Vector3(centre.x - half.x, rest_y, centre.y - half.y), Vector3(half.x * 2.0, 0.0, half.y * 2.0)), 1.5).merge(region_a)
-	var tris := _tris(region, link.floors)
 	var aims_b := func(from: Vector3) -> Array: return [Vector3(centre.x, from.y, centre.y), Vector3(centre.x, from.y - 0.2, centre.y), Vector3(centre.x, from.y - 0.4, centre.y), Vector3(centre.x, from.y + 0.2, centre.y)]
 	var notes := {}
-	var b := _socket(tris, [[drum]], aims_b, str(link.gate), ["still"], ROPE_RADIUS, str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true)
-	if b.is_empty(): b = _socket(tris, [[drum]], aims_b, str(link.gate), ["moving"], ROPE_RADIUS, str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true)
+	var b := _socket_end(link, "b", region, [[drum]], aims_b, ROPE_RADIUS, str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true, false, drum)
 	if b.is_empty(): return _undocked(link, "no clean rope from the drum to %s's model %s" % [link.gate, notes])
+	var tris := _tris(region.merge(link.posts.b.box) if link.get("posts", {}).has("b") else region, link.floors)
 	var tie: Vector3 = (b.pos as Vector3) + (b.normal as Vector3) * EYE_Y
 	var aims_a := func(_from: Vector3) -> Array: return [drum, drum + Vector3.UP * pull.size.y * 0.3, drum - Vector3.UP * pull.size.y * 0.3]
 	notes = {}
@@ -594,6 +638,232 @@ func _dock_rope(link: Dictionary) -> bool:
 	var held: Transform3D = (b.node as Node3D).global_transform.affine_inverse() if bool(b.moving) else Transform3D.IDENTITY
 	link["follows"] = [{"end": "b", "node": b.node, "local": held * tie, "at": held * (b.pos as Vector3), "from": a.pos}] if bool(b.moving) else []
 	return true
+
+## Socket at one end of `link` (end "a": its control, "b": the crossing it opens), found as
+## _socket does on that model's drawn triangles. When the model has no clean face (a
+## crossing's low, tucked faces; a pad's or lantern's flat ones), the posts kit builds a
+## socket for this link (kit/crossing_anchors.gd): a bracket on one of the crossing's own
+## end posts or a post flush against its model at an end (found from the real bounds of its
+## drawn meshes, _parts), or a post flush against the control, the spot nearest where the
+## link heads (`near`) first; each
+## is tried with the post standing there, and the first whose leg runs clean keeps it
+## (link.posts[end]: the post's instance id and box; at the crossing, spots the chooser's
+## verdict refused are passed over, link.post_skip, by the next try). Only a crossing
+## (never an item spot) takes a post. {} when nothing plugs in.
+func _socket_end(link: Dictionary, end: String, region: AABB, froms: Array, aims_of: Callable, radius: float, spare: String, notes: Dictionary, way: PackedVector3Array, way_to: float, rim: float, plate: bool, shrink: bool, near: Vector3) -> Dictionary:
+	var id := str(link.gate if end == "b" else link.control)
+	var tris := _tris(region, link.floors)
+	var found := _socket(tris, froms, aims_of, id, ["still"], radius, spare, notes, way, way_to, rim, plate, shrink)
+	if found.is_empty(): found = _socket(tris, froms, aims_of, id, ["moving"], radius, spare, notes, way, way_to, rim, plate, shrink)
+	var route: Dictionary = link.get("route", {})
+	var anchors: Variant = _anchors()
+	if not found.is_empty() or anchors == null: return found
+	var spots: Array = []
+	var skip := 0
+	if end == "b":
+		if route.is_empty() or route.has("spot"): return found
+		spots = anchors.spots(route, near, _parts(id, true), _unfit(""), str(link.control))
+		skip = int(link.get("post_skip", 0))
+	else:
+		var box := _model_box((_world.call(&"link_models") as Dictionary).get(id, {}))
+		if box.size == Vector3.ZERO: return found
+		spots = anchors.around(Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)), (link.anchor as Vector3).y, near, _unfit(id), id)
+	var passed := 0
+	for spot: Dictionary in spots:
+		var post: Node3D = anchors.place(id, spot, LOOKS[_style])
+		_note_post(post, id)
+		var rect: Rect2 = spot.rect
+		var box_of: AABB = spot.get("box", AABB(Vector3(rect.position.x, float((spot.at as Vector3).y) - 0.2, rect.position.y), Vector3(rect.size.x, 0.8, rect.size.y)).grow(0.1))
+		var held: Dictionary = link.get("posts", {})
+		held[end] = {"id": post.get_instance_id(), "box": box_of}
+		link["posts"] = held
+		# A bracket's leg aims at its ring first.
+		var aims := aims_of
+		if spot.has("aim"):
+			var ring: Vector3 = spot.aim
+			aims = func(from: Vector3) -> Array: return [ring, ring + Vector3.UP * 0.03, ring - Vector3.UP * 0.03] + aims_of.call(from)
+		var hit := _socket(_tris(region.merge(box_of), link.floors), froms, aims, id, ["still"], radius, spare, notes, way, way_to, rim, plate, shrink)
+		if not hit.is_empty():
+			if passed >= skip: return hit
+			passed += 1
+		_drop_post(link, end)
+	return {}
+
+## What a socket post keeps off beside the stage's scenery: every control's model as
+## drawn (its box on the plan), or its footprint (foot_of) when it
+## draws none, but `except`'s own.
+func _unfit(except: String) -> Array:
+	var found: Array = []
+	var models: Dictionary = _world.call(&"link_models")
+	for pair: Dictionary in _built_pairs:
+		if str(pair.control) == except: continue
+		var at: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
+		var box := _model_box(models.get(str(pair.control), {}))
+		if box.size != Vector3.ZERO and box.has_point(Vector3(at.x, box.position.y + box.size.y * 0.5, at.z)):
+			found.append({"rect": Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)), "y": at.y, "what": "model of %s" % pair.control})
+		else:
+			found.append({"centre": Vector2(at.x, at.z), "radius": foot_of(pair) + 0.04, "y": at.y, "what": "footprint of %s" % pair.control})
+	return found
+
+## The world's socket-post kit, or null.
+func _anchors() -> Variant:
+	return _world.get("crossing_anchors") if _world != null else null
+
+## Notes the post's meshes as drawn triangles of crossing `id`'s model.
+func _note_post(post: Node3D, id: String) -> void:
+	_meshes()
+	for node: Node in post.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		_seen.append({"id": mesh_node.get_instance_id(), "mesh": mesh_node.mesh, "xf": mesh_node.global_transform, "node": mesh_node, "model": id, "moving": false, "pull": false, "both": LinkSockets.two_sided(mesh_node)})
+
+## Takes down the posts `link` stands on (those of `end`, "a" or "b", else both) and their
+## meshes from the drawn list.
+func _drop_post(link: Dictionary, end := "") -> void:
+	var held: Dictionary = link.get("posts", {})
+	for each: String in (held.keys() if end.is_empty() else [end]):
+		if not held.has(each): continue
+		var post := instance_from_id(int(held[each].id)) as Node
+		held.erase(each)
+		if post == null or not is_instance_valid(post): continue
+		_forget(post)
+		var anchors: Variant = _anchors()
+		if anchors != null: anchors.drop(post)
+	if held.is_empty(): link.erase("posts")
+
+## Takes the meshes under `post` out of the drawn list.
+func _forget(post: Node) -> void:
+	_seen = _seen.filter(func(entry: Dictionary) -> bool: return not (is_instance_valid(entry.node) and (entry.node == post or post.is_ancestor_of(entry.node))))
+
+## A link that found no clean way in, whose control is mounted on or butted against its
+## crossing's model (model_gap within TOUCH_MODEL), is drawn as nothing and named as a
+## pair that touches (skipped(), TOUCH): the control is part of its crossing. A pair the
+## router named as touching whose drawn models stand further apart is named APART instead.
+## Run once the sockets of links drawn as nothing are down (_keep_posts).
+func _join_touching() -> void:
+	for index in range(_skipped.size()):
+		var gap: Dictionary = _skipped[index]
+		if str(gap.reason) != TOUCH: continue
+		var apart := model_gap(str(gap.control), str(gap.gate))
+		if _touches(apart): continue
+		_skipped[index] = {"control": str(gap.control), "gate": str(gap.gate), "reason": APART, "detail": "%.2f m apart on the plan" % apart if apart >= 0.0 else "not drawn"}
+	var kept: Array[Dictionary] = []
+	for link: Dictionary in _links:
+		var undocked := str(link.style) == LinkChooser.GLOW and str(link.reason) in [LinkChooser.R_DOCK, LinkChooser.R_BENDS, LinkChooser.R_WALK, LinkChooser.R_AIR]
+		var gap := model_gap(str(link.control), str(link.gate)) if undocked else -1.0
+		if _touches(gap):
+			_skipped.append({"control": str(link.control), "gate": str(link.gate), "reason": TOUCH})
+		else:
+			kept.append(link)
+	_links = kept
+
+## Whether model_gap `gap` is within TOUCH_MODEL (to the millimetre).
+static func _touches(gap: float) -> bool:
+	return gap >= 0.0 and snappedf(gap, 0.001) <= TOUCH_MODEL
+
+## The gap (m) on the plan between two models as the world drew them: between the nearest
+## two of their drawn meshes' real bounds (_parts) whose heights meet (within TOUCH_MODEL),
+## 0 where they touch; -1 when either is not drawn or no heights meet.
+func model_gap(a: String, b: String) -> float:
+	if _world == null or not _world.has_method(&"link_models"): return -1.0
+	var ours := _parts(a)
+	var theirs := _parts(b)
+	var best := INF
+	for x: Dictionary in ours:
+		var p: AABB = x.box
+		for y: Dictionary in theirs:
+			var q: AABB = y.box
+			if maxf(p.position.y - q.end.y, q.position.y - p.end.y) > TOUCH_MODEL: continue
+			var gap := Vector2(maxf(0.0, maxf(p.position.x - q.end.x, q.position.x - p.end.x)), maxf(0.0, maxf(p.position.z - q.end.z, q.position.z - p.end.z)))
+			best = minf(best, gap.length())
+	return best if best < INF else -1.0
+
+## Model `id`'s own drawn meshes as they stand, each {"box" (its real bounds), "moving"}:
+## what this kit drew and the socket posts and brackets left out. With `pieces`, a mesh
+## that joins several pieces into one (a crossing baked whole: deck, rails and posts) is
+## read as its pieces (_pieces_of), so an end post shows as itself.
+func _parts(id: String, pieces := false) -> Array:
+	var found: Array = []
+	var anchors: Variant = _anchors()
+	for entry: Dictionary in _meshes():
+		if not _owns(entry.get("model", ""), id): continue
+		var node: Variant = entry.get("node")
+		if node is Node and is_instance_valid(node):
+			if anchors != null and anchors.post_of(node) != null: continue
+			if _made.any(func(holder: Node) -> bool: return is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node))): continue
+		var xf: Transform3D = entry.xf
+		var moving := bool(entry.get("moving", false))
+		for box: AABB in (_pieces_of(entry.mesh) if pieces else [(entry.mesh as Mesh).get_aabb()]): found.append({"box": xf * box, "moving": moving})
+	return found
+
+## The pieces of `mesh` (its triangles joined where they share a corner), each as its box in
+## the mesh's own space; the whole mesh as one when it is too big to read apart.
+func _pieces_of(mesh: Mesh) -> Array:
+	var key := mesh.get_instance_id()
+	if _piece_boxes.has(key): return _piece_boxes[key]
+	if not _faces.has(key): _faces[key] = mesh.get_faces()
+	var all: PackedVector3Array = _faces[key]
+	var found: Array = []
+	if all.is_empty() or all.size() > MAX_SPLIT_INDICES:
+		found.append(mesh.get_aabb())
+		_piece_boxes[key] = found
+		return found
+	var parent: Array[int] = []
+	parent.resize(all.size())
+	var corner := {}
+	for index in range(all.size()):
+		parent[index] = index
+		if index % 3 != 0: _join(parent, index, index - index % 3)
+		var cell := Vector3i((all[index] * 10000.0).round())
+		if corner.has(cell): _join(parent, index, int(corner[cell]))
+		else: corner[cell] = index
+	var boxes := {}
+	for index in range(all.size()):
+		var top := _root(parent, index)
+		boxes[top] = AABB(all[index], Vector3.ZERO) if not boxes.has(top) else (boxes[top] as AABB).expand(all[index])
+	found.assign(boxes.values())
+	_piece_boxes[key] = found
+	return found
+
+static func _root(parent: Array[int], at: int) -> int:
+	var top := at
+	while parent[top] != top: top = parent[top]
+	while parent[at] != top:
+		var next := parent[at]
+		parent[at] = top
+		at = next
+	return top
+
+static func _join(parent: Array[int], a: int, b: int) -> void:
+	var x := _root(parent, a)
+	var y := _root(parent, b)
+	if x != y: parent[maxi(x, y)] = mini(x, y)
+
+func _model_box(model: Dictionary) -> AABB:
+	var box := AABB()
+	for root: Node in model.get("nodes", []):
+		var meshes: Array = root.find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D: meshes.append(root)
+		for node: Node in meshes:
+			var mesh_node := node as MeshInstance3D
+			if mesh_node.mesh == null or not mesh_node.is_visible_in_tree(): continue
+			if _made.any(func(holder: Node) -> bool: return is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node))): continue
+			var seen := mesh_node.global_transform * mesh_node.get_aabb()
+			box = seen if box.size == Vector3.ZERO else box.merge(seen)
+	return box
+
+## Keeps only the posts a drawn link ends on: the others (a link left drawn as nothing,
+## a spot passed over) come down, so every post has its link.
+func _keep_posts() -> void:
+	var anchors: Variant = _anchors()
+	if anchors == null: return
+	var used := {}
+	for link: Dictionary in _links:
+		if str(link.style) == LinkChooser.GLOW: continue
+		for end: String in (link.get("sockets", {}) as Dictionary):
+			var post: Node = anchors.post_of(link.sockets[end].get("node"))
+			if post != null: used[post.get_instance_id()] = true
+	for post: Node in anchors.unused(used): _forget(post)
+	anchors.keep(used)
 
 ## Notes why `link` has no clean end (link.dock, for the sweep's log); false.
 static func _undocked(link: Dictionary, why: String) -> bool:
@@ -1209,6 +1479,7 @@ func _settle(view: Dictionary, router: LinkRoute, radius: float, pairs: Array[Di
 		if giving < 0: return
 		var loser: Dictionary = _links[giving]
 		if str(loser.style) == "crank":
+			_drop_post(loser)
 			_links.remove_at(giving)
 			var gaps := _skipped.size()
 			_lay(view, router, loser.src.pair, loser.src.route, radius, why)

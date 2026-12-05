@@ -7,7 +7,7 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "cEfJvJqZmT0AAAAAANejvpqZmT0AAAAAm5lZv5qZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>middle",
 			"style": "glow",
 			"under": "000",

@@ -78,7 +78,7 @@
 			"gate": "raft-jetty",
 			"group": "controls",
 			"kind": "other",
-			"pts": "qSUqQpqZmT0p3LY/hespQpqZmT1wPco/X6cmQpqZmT1alQhA",
+			"pts": "FMkpQpqZmT3hWq0/rkchQpqZmT1xPSpAMzMiQpqZmT1xPSpA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "boat-steps>jetty",
 			"style": "glow",

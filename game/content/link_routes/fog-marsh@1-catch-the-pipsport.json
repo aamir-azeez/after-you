@@ -54,23 +54,12 @@
 			"gate": "bend-boards",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "78qLQpqZmT0fZ07ATsOLQpqZmT0RICvAysOLQpqZmT15CSrAvMWLQpqZmT2sESnAJcmLQpqZmT2qOCjABc6LQpqZmT10fifAW9SLQpqZmT0I4ybAKNyLQpqZmT1oZibAKNyLQpqZmT1oZibA+uOLQpqZmT3G6SXAYeqLQpqZmT1TTiXAXO+LQpqZmT0RlCTA6vKLQpqZmT3/uiPADPWLQpqZmT0ewyLAwvWLQpqZmT1srCHAwvWLQpqZmT0K1xvAwvWLQieelT2aeBrAwvWLQs6riT3iWRnAwvWLQiCFaz3iehjAwvWLQtbEMz2X2xfAwvWLQoQt2DwEfBfAwvWLQhDXozspXBfAwvWLQh+F670pXBfAMfWLQoepC77vQRfAf/OLQg2VHb5C8xbArPCLQh+FK74gcBbAt+yLQr55Nb6MuBXAoOeLQupyO76EzBTAaeGLQqRwPb4IrBPAKNyLQqRwPb5SuBLAc9OLQqRwPb4HMRHAZcqLQqRwPb4Lsw/A/cCLQqRwPb5ePg7APLeLQqRwPb4A0wzAIa2LQqRwPb7wcAvAraKLQqRwPb4vGArAadSJQqRwPb55n6C/T8+JQqRwPb6wG5+/6suJQqRwPb4Cip2/OcqJQqRwPb5v6pu/O8qJQqRwPb72PJq/8suJQqRwPb6XgZi/XM+JQqRwPb5TuJa/XM+JQqRwPb5TuJa/RdOJQpYJPL7MDpW/eNaJQmzUN76ispO/9tiJQifRML7Xo5K/vdqJQsX/Jr5r4pG/ztuJQkpgGr5dbpG/KdyJQrDyCr6uR5G/KdyJQhDXozuuR5G/KdyJQoQt2Dz3B5G/KdyJQtfEMz3RSJC/KdyJQiCFaz09Co+/KdyJQs6riT07TI2/KdyJQieelT3KDou/KdyJQpqZmT3rUYi/KdyJQpqZmT251Hm/ztuJQpqZmT1EGnW/vdqJQpqZmT1OdXC/9tiJQpqZmT3U5Wu/eNaJQpqZmT3Xa2e/RdOJQpqZmT1ZB2O/XM+JQpqZmT1YuF6/XM+JQpqZmT1YuF6/48qJQpqZmT0lh1q/AMaJQpqZmT0SfFa/s8CJQpqZmT0el1K//LqJQpqZmT1K2E6/3LSJQpqZmT2VP0u/Uq6JQpqZmT0AzUe/xNeIQpqZmT1JDLm+zL6IQpqZmT1i7KK+KaSIQpqZmT1H0pC+3IeIQpqZmT36vYK+5WmIQpqZmT30XnG+Q0qIQpqZmT2NTWW+9iiIQpqZmT3AR2G+KVyHQpqZmT3AR2G+JFeHQpqZmT1fwD+/",
+			"pts": "noeLQpqZmT3McFbAj8KHQpqZmT18FE7AP7mHQpqZmT0cODDA",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "north>bend",
 			"style": "glow",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 5,
-					"v": "AAAAQLh+UUAAAAAA16MEwAAAAAAAAAAAAAAAAAAA8D8AAABAuH5RQAAAACCF6wLAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 6,
-					"v": "AAAAIIU7UUAAAADgo3DtvwAAAAAAAAAAAAAAAAAA8L8AAAAghTtRQAAAAMD1KPK/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": []

@@ -18,23 +18,11 @@
 			"gate": "porch-door",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "uTdbQZqZmT2SAvM+k7piQZqZmT1Vp5g/XDxjQZqZmT0P4J8/2ZZjQZqZmT11Qac/CspjQZqZmT2Iy64/79VjQZqZmT1HfrY/iLpjQZqZmT2zWb4/1HdjQZqZmT3LXcY/vEpiQZqZmT39l+I/0+RhQZqZmT23A+o/y19hQZqZmT0KFvA/prtgQZqZmT31zvQ/YfhfQZqZmT15Lvg//RVfQZqZmT2UNPo/fBReQZqZmT1I4fo/4XpUQZqZmT1I4fo/MQhMQZqZmT0IrPw/",
+			"pts": "zQtYQZqZmT08KvQ+3/ZSQZqZmT0mbX0/H3NSQZqZmT1EE4Y/UgdSQZqZmT16po0/e7NRQZqZmT00cJU/mHdRQZqZmT1xcJ0/qVNRQZqZmT00p6U/r0dRQZqZmT16FK4/r0dRQZqZmT2wR+E/nxVMQZqZmT1nJOQ/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "near-porch>home-room",
 			"style": "glow",
-			"under": "00000000000000000",
-			"walls": []
-		},
-		{
-			"control": "walk-gate",
-			"gate": "garden-door",
-			"group": "controls",
-			"kind": "other",
-			"pts": "e99CQZqZmT2FL7ZAr0dRQZqZmT3sUbhANlBRQZqZmT3LPaJA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "garden-walk>home-room",
-			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		}
 	],
@@ -42,6 +30,11 @@
 		{
 			"control": "porch-shutter",
 			"gate": "porch-door",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "walk-gate",
+			"gate": "garden-door",
 			"reason": "the control and its crossing touch"
 		}
 	]

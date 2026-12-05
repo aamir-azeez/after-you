@@ -1,5 +1,5 @@
 {
-	"digest": "eaa8df089ae22c2a02cd6da6019df2bb17ed3e47678ca082ab7b59f94cf28f8c",
+	"digest": "3cfec51b792192d53eaa02115c56a36921881ee8c73f99af2aeab9b855e22ab4",
 	"links": [
 		{
 			"control": "entry-weight",
@@ -7,7 +7,7 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "64EswJqZmT0oXI8/rEchwJqZmT0oXI8/KVzvv5qZmT0oXI8/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "foyer>workshop",
 			"style": "glow",
 			"under": "000",
@@ -67,7 +67,7 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "cMWzQGZm1j88Gvm/jsK1QGZm1j+gcL2/hVeiQGZm1j9YMbu/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "workshop>loft",
 			"style": "glow",
 			"under": "000",
