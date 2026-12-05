@@ -1,17 +1,18 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "fe5538ba70dd7a140a466ffae002510de8b7e965f4443e55d51375e05ef42456",
+	"checkpoint_hash": "e4ca7ad3c6a9be272c2bbc5cf1131b871943400a3d26ac743fae3d4ab19708bf",
 	"completed_stage_id": "",
-	"definition_hash": "ec25baad1fe64e79766a92887b6d463c52d04ee073a1344a88fcaab4f7df79be",
+	"definition_hash": "b2824590b56f838fc2af2eef76409452b48995317c9264603bdec31f6c7785bd",
 	"level_id": "long-way-home",
 	"level_version": 3,
 	"mechanisms": {
 		"controls": {
+			"bank-swing": "away",
+			"court-swing": "landing",
 			"hall-lamp": "off",
-			"path-selector": "home",
+			"home-swing": "home",
 			"porch-shutter": "up",
-			"return-selector": "bank",
 			"walk-gate": "shut"
 		},
 		"latched_bridges": [],
@@ -29,8 +30,8 @@
 		"p1": {
 			"height": 0,
 			"surface_id": "partner-bank",
-			"x": -416,
-			"z": 528
+			"x": -176,
+			"z": 848
 		}
 	},
 	"previous_checkpoint_hash": "",

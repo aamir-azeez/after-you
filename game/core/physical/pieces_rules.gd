@@ -19,6 +19,12 @@ extends RefCounted
 ##   between a deck and anything else only while the deck stands within a
 ##   step (Navigation.STEP_CM) of where the pip steps from or to, so riders
 ##   stay on until it gets there and nobody boards a deck still a storey up.
+## - A swing span, a platform with "pivot_cm": [x, z]: its deck turns on a post
+##   at the pivot, so each stop is the first turned a quarter, a half or three
+##   quarters about it (quarters), the riders and the items on it turn with it,
+##   and it gets there at SWING_DEGREES_A_SECOND the shorter way round
+##   (swing_ticks; a half turn goes the way whose quarter pose stands clear of
+##   every floor, swing_way). Nobody steps on or off until it is there.
 ## - Sinking stones, the stage's "sinking": [bridge ids]: a stone holds one
 ##   pip; the second to step on pushes it under and the turn ends drowned.
 ## - One way stairs, a stair with "one_way": "up" (the pull-up rope
@@ -56,6 +62,9 @@ const WHEEL_STAY_TICKS := 90
 const WHEEL_TIP_DEGREES := 60
 const WHEEL_RIM_CM := 160
 const RAFT_CM_A_SECOND := 160
+## How fast a swing span turns on its post, degrees a second. The world turns
+## its deck at the same pace (kit/pieces/swing_span.gd).
+const SWING_DEGREES_A_SECOND := 90
 ## The simulation's ticks a second (runtime.gd TICK_RATE).
 const TICKS_A_SECOND := 30
 
@@ -114,6 +123,11 @@ static func problems(level: Dictionary) -> Array:
 				found.append("%s: a platform needs an id and two stops or more" % stage.id)
 				continue
 			var size: Variant = null
+			var swing: bool = platform.has("pivot_cm")
+			if swing and not (platform.pivot_cm is Array and platform.pivot_cm.size() == 2):
+				found.append("%s: platform %s pivot_cm must be [x, z]" % [stage.id, platform.get("id", "")])
+				continue
+			var first: Variant = null
 			for stop: Variant in platform.stops:
 				var id := str(stop)
 				if not bridges.has(id): found.append("%s: platform %s stop %s is not a bridge" % [stage.id, platform.get("id", ""), id])
@@ -122,7 +136,11 @@ static func problems(level: Dictionary) -> Array:
 				else:
 					var rect: Array = bridges[id].rect_cm
 					var span := Vector2i(int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1]))
-					if size == null: size = span
+					if size == null:
+						size = span
+						first = rect
+					elif swing:
+						if quarters(platform.pivot_cm, first, rect) <= 0: found.append("%s: swing %s stop %s is not its first stop turned about the pivot" % [stage.id, platform.get("id", ""), id])
 					elif span != size: found.append("%s: platform %s stops differ in size" % [stage.id, platform.get("id", "")])
 				seen[id] = true
 			if platform.has("tips") and (not str(platform.tips) in platform.stops.map(func(stop: Variant) -> String: return str(stop)) or size == null):
@@ -145,6 +163,51 @@ static func deck_ticks(from: Array, to: Array, lift: bool) -> int:
 ## turn along the rim at the lift's pace; the pip tips off on the last.
 static func wheel_tip_ticks() -> int:
 	return ceili(deg_to_rad(float(WHEEL_TIP_DEGREES)) * float(WHEEL_RIM_CM) * TICKS_A_SECOND / LIFT_CM_A_SECOND)
+
+## How many quarter turns (1 to 3, the way +x turns toward +z) about `pivot`
+## ([x, z] cm) carry rect `from` onto rect `to` ([x0, z0, x1, z1] cm): 0 for
+## the same rect, -1 when no turn does.
+static func quarters(pivot: Array, from: Array, to: Array) -> int:
+	var goal: Array = Array(to).map(func(value: Variant) -> int: return int(value))
+	for turn in range(4):
+		if turned_rect(from, pivot, turn) == goal: return turn
+	return -1
+
+## Rect `rect` turned `turn` quarters about `pivot`, [x0, z0, x1, z1] cm.
+static func turned_rect(rect: Array, pivot: Array, turn: int) -> Array:
+	var a := turned_point(Vector2i(int(rect[0]), int(rect[1])), pivot, turn)
+	var b := turned_point(Vector2i(int(rect[2]), int(rect[3])), pivot, turn)
+	return [mini(a.x, b.x), mini(a.y, b.y), maxi(a.x, b.x), maxi(a.y, b.y)]
+
+## Point `at` (x, z cm) turned `turn` quarters about `pivot`.
+static func turned_point(at: Vector2i, pivot: Array, turn: int) -> Vector2i:
+	var centre := Vector2i(int(pivot[0]), int(pivot[1]))
+	var offset := at - centre
+	for step in range(posmod(turn, 4)): offset = Vector2i(-offset.y, offset.x)
+	return centre + offset
+
+## Ticks a swing span takes to turn `turn` quarters, the shorter way round.
+static func swing_ticks(turn: int) -> int:
+	var steps := posmod(turn, 4)
+	return ceili(float(mini(steps, 4 - steps) * 90) * TICKS_A_SECOND / SWING_DEGREES_A_SECOND)
+
+## The way a swing span turns from stop rect `from` to `to`, signed quarters
+## the shorter way round. A half turn goes the way whose quarter pose overlaps
+## none of `floors` (rects): +2 unless only that way is blocked. The world's
+## choice only; the simulation needs just the ticks.
+static func swing_way(pivot: Array, from: Array, to: Array, floors: Array) -> int:
+	var turn := quarters(pivot, from, to)
+	if turn == 1: return 1
+	if turn == 3: return -1
+	if turn != 2: return 0
+	var ahead := _overlaps_any(turned_rect(from, pivot, 1), floors)
+	var behind := _overlaps_any(turned_rect(from, pivot, 3), floors)
+	return -2 if ahead and not behind else 2
+
+static func _overlaps_any(rect: Array, floors: Array) -> bool:
+	for floor: Array in floors:
+		if int(rect[0]) < int(floor[2]) and int(floor[0]) < int(rect[2]) and int(rect[1]) < int(floor[3]) and int(floor[1]) < int(rect[3]): return true
+	return false
 
 ## Where a deck travelling `done` of `ticks` from `from` to `to` stands now.
 static func deck_at(from: Array, to: Array, done: int, ticks: int) -> Array:

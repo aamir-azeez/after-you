@@ -6,9 +6,9 @@
 			"id": "court-landing",
 			"rect_cm": [
 				-256,
-				-48,
+				64,
 				-64,
-				48
+				160
 			],
 			"to_surface": "selector-landing"
 		},
@@ -29,10 +29,10 @@
 			"height_cm": 0,
 			"id": "home-shortcut",
 			"rect_cm": [
-				128,
 				32,
-				384,
-				128
+				352,
+				224,
+				448
 			],
 			"to_surface": "garden"
 		},
@@ -99,12 +99,36 @@
 		{
 			"from_surface": "source-court",
 			"height_cm": 0,
-			"id": "bank-steps",
+			"id": "court-steps",
+			"rect_cm": [
+				-352,
+				160,
+				-256,
+				352
+			],
+			"to_surface": "middle-rock"
+		},
+		{
+			"from_surface": "partner-bank",
+			"height_cm": 0,
+			"id": "bank-rest",
 			"rect_cm": [
 				-544,
-				160,
-				-448,
-				352
+				640,
+				-352,
+				736
+			],
+			"to_surface": "partner-bank"
+		},
+		{
+			"from_surface": "middle-rock",
+			"height_cm": 0,
+			"id": "bank-steps",
+			"rect_cm": [
+				-352,
+				448,
+				-256,
+				640
 			],
 			"to_surface": "partner-bank"
 		}
@@ -139,10 +163,10 @@
 			"height_cm": 0,
 			"id": "partner-bank",
 			"rect_cm": [
-				-640,
-				352,
-				-256,
-				672
+				-352,
+				640,
+				-96,
+				960
 			]
 		},
 		{
@@ -151,7 +175,7 @@
 			"rect_cm": [
 				-64,
 				-64,
-				128,
+				32,
 				448
 			]
 		},
@@ -179,10 +203,10 @@
 			"height_cm": 0,
 			"id": "recovery-landing",
 			"rect_cm": [
-				288,
+				224,
 				32,
 				384,
-				128
+				448
 			]
 		},
 		{
@@ -234,24 +258,74 @@
 				1664,
 				320
 			]
+		},
+		{
+			"height_cm": 0,
+			"id": "middle-rock",
+			"rect_cm": [
+				-352,
+				352,
+				-256,
+				448
+			]
 		}
 	],
 	"premium": true,
 	"props": [],
 	"schema_version": 7,
-	"simulation_version": 18,
+	"simulation_version": 20,
 	"stages": [
 		{
 			"ball_pads": [],
 			"controls": [
 				{
 					"height_cm": 0,
-					"id": "path-selector",
+					"id": "court-swing",
+					"initial": "landing",
+					"kind": "selector",
+					"position_cm": [
+						-304,
+						112
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "source-court",
+					"values": [
+						"landing",
+						"middle"
+					]
+				},
+				{
+					"height_cm": 0,
+					"id": "bank-swing",
+					"initial": "away",
+					"kind": "selector",
+					"position_cm": [
+						-304,
+						688
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "partner-bank",
+					"values": [
+						"away",
+						"middle"
+					]
+				},
+				{
+					"height_cm": 0,
+					"id": "home-swing",
 					"initial": "home",
 					"kind": "selector",
 					"position_cm": [
-						20,
-						150
+						-16,
+						400
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -261,39 +335,12 @@
 					"surface_id": "selector-landing",
 					"values": [
 						"home",
-						"friend"
-					]
-				},
-				{
-					"height_cm": 0,
-					"id": "return-selector",
-					"initial": "bank",
-					"kind": "selector",
-					"position_cm": [
-						24,
-						360
-					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "selector-landing",
-					"values": [
-						"bank",
-						"garden"
+						"middle"
 					]
 				}
 			],
-			"entry_latch_routes": [
-				"friend-crossing",
-				"home-shortcut"
-			],
 			"first_player_slot": "p0",
 			"gates": [
-				{
-					"route_id": "court-landing"
-				},
 				{
 					"route_id": "upper-stair"
 				},
@@ -304,49 +351,45 @@
 					"route_id": "drop-garden"
 				},
 				{
-					"route_id": "friend-crossing",
+					"route_id": "court-landing",
 					"when": {
-						"all": [
-							{
-								"control_id": "path-selector",
-								"value": "friend"
-							},
-							{
-								"control_id": "return-selector",
-								"value": "bank"
-							},
-							{
-								"lever_id": "bank-gate"
-							}
-						]
+						"control_id": "court-swing",
+						"value": "landing"
 					}
 				},
 				{
-					"route_id": "home-shortcut",
+					"route_id": "court-steps",
 					"when": {
-						"any": [
-							{
-								"control_id": "path-selector",
-								"value": "home"
-							},
-							{
-								"control_id": "return-selector",
-								"value": "garden"
-							}
-						]
+						"control_id": "court-swing",
+						"value": "middle"
+					}
+				},
+				{
+					"route_id": "bank-rest",
+					"when": {
+						"control_id": "bank-swing",
+						"value": "away"
 					}
 				},
 				{
 					"route_id": "bank-steps",
 					"when": {
-						"all": [
-							{
-								"lever_id": "court-gate"
-							},
-							{
-								"lever_id": "bank-gate"
-							}
-						]
+						"control_id": "bank-swing",
+						"value": "middle"
+					}
+				},
+				{
+					"route_id": "home-shortcut",
+					"when": {
+						"control_id": "home-swing",
+						"value": "home"
+					}
+				},
+				{
+					"route_id": "friend-crossing",
+					"when": {
+						"control_id": "home-swing",
+						"value": "middle"
 					}
 				}
 			],
@@ -368,69 +411,91 @@
 			},
 			"goal_policy": {
 				"kind": "ring",
-				"when": {
-					"control_id": "return-selector",
-					"value": "garden"
-				}
+				"when": {}
 			},
 			"id": "the-path-you-leave",
 			"kind": "route_endpoint",
-			"levers": [
+			"levers": [],
+			"platforms": [
 				{
-					"height_cm": 0,
-					"id": "bank-gate",
-					"position_cm": [
-						-296,
-						456
-					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "partner-bank"
-				},
-				{
-					"height_cm": 0,
-					"id": "court-gate",
-					"position_cm": [
-						-400,
+					"id": "court-span",
+					"pivot_cm": [
+						-304,
 						112
 					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "source-court"
+					"stops": [
+						"court-landing",
+						"court-steps"
+					],
+					"tiller": "court-swing"
+				},
+				{
+					"id": "bank-span",
+					"pivot_cm": [
+						-304,
+						688
+					],
+					"stops": [
+						"bank-rest",
+						"bank-steps"
+					],
+					"tiller": "bank-swing"
+				},
+				{
+					"id": "home-span",
+					"pivot_cm": [
+						-16,
+						400
+					],
+					"stops": [
+						"home-shortcut",
+						"friend-crossing"
+					],
+					"tiller": "home-swing"
 				}
 			],
 			"pressure_pads": [],
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					-416,
-					432
+					-176,
+					848
 				],
 				[
-					-16,
-					432
+					-232,
+					760
 				],
 				[
-					32,
-					304
+					-304,
+					600
 				],
 				[
-					112,
-					200
+					-304,
+					400
 				],
 				[
-					112,
-					80
+					-112,
+					400
 				],
 				[
-					512,
-					80
+					-56,
+					344
+				],
+				[
+					48,
+					344
+				],
+				[
+					80,
+					400
+				],
+				[
+					300,
+					400
+				],
+				[
+					300,
+					240
 				],
 				[
 					640,
@@ -438,22 +503,8 @@
 				]
 			],
 			"source_policy": {
-				"endpoint": {
-					"height_cm": 0,
-					"id": "garden-wait",
-					"owner_slot": "p0",
-					"position_cm": [
-						640,
-						32
-					],
-					"radius_cm": 64,
-					"surface_id": "garden"
-				},
 				"kind": "route_endpoint",
-				"when": {
-					"control_id": "path-selector",
-					"value": "friend"
-				}
+				"when": {}
 			},
 			"turn_cap": 10,
 			"version": 1
@@ -603,6 +654,33 @@
 							}
 						]
 					}
+				},
+				{
+					"route_id": "court-landing"
+				},
+				{
+					"route_id": "court-steps",
+					"when": {
+						"any": []
+					}
+				},
+				{
+					"route_id": "bank-rest"
+				},
+				{
+					"route_id": "bank-steps",
+					"when": {
+						"any": []
+					}
+				},
+				{
+					"route_id": "home-shortcut"
+				},
+				{
+					"route_id": "friend-crossing",
+					"when": {
+						"any": []
+					}
 				}
 			],
 			"goal": {
@@ -663,6 +741,41 @@
 			"id": "a-place-beside-you",
 			"kind": "route_endpoint",
 			"levers": [],
+			"platforms": [
+				{
+					"id": "court-span",
+					"pivot_cm": [
+						-304,
+						112
+					],
+					"stops": [
+						"court-landing",
+						"court-steps"
+					]
+				},
+				{
+					"id": "bank-span",
+					"pivot_cm": [
+						-304,
+						688
+					],
+					"stops": [
+						"bank-rest",
+						"bank-steps"
+					]
+				},
+				{
+					"id": "home-span",
+					"pivot_cm": [
+						-16,
+						400
+					],
+					"stops": [
+						"home-shortcut",
+						"friend-crossing"
+					]
+				}
+			],
 			"pressure_pads": [
 				{
 					"height_cm": 0,
@@ -823,15 +936,15 @@
 		"p1": {
 			"height_cm": 0,
 			"position_cm": [
-				-416,
-				528
+				-176,
+				848
 			],
 			"surface_id": "partner-bank"
 		}
 	},
 	"turn_limits": {
-		"a_ticks": 1800,
-		"b_ticks": 1800
+		"a_ticks": 2700,
+		"b_ticks": 2700
 	},
 	"version": 3
 }
