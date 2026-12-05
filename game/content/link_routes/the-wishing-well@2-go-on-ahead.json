@@ -19,7 +19,7 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "CzMrQWZm1j+k8Iu/KVwvQWZm1j/tUbi/7wcwQWZm1j99zb6/lMMwQWZm1j/pmMS/F48xQWZm1j8ytMm/eGoyQWZm1j9ZH86/uFUzQWZm1j9d2tG/11A0QWZm1j895dS/s1w5QWZm1j8wWuK/z945QWZm1j/PluO/F2I6QWZm1j/dmeS/iuY6QWZm1j9aY+W/Jmw7QWZm1j9F8+W/7/I7QWZm1j+fSea/4no8QWZm1j9oZua/fBQ+QWZm1j9oZua/AuFFQWZm1j+SQd+/",
-			"reason": "the line would bend more than once",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "cliff>rope-rock",
 			"style": "glow",
 			"under": "00000000000000000",

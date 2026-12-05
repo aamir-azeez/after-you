@@ -41,8 +41,9 @@
 	"skipped": [
 		{
 			"control": "rest-eye",
+			"detail": "0.30 m apart on the plan",
 			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

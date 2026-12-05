@@ -82,6 +82,10 @@ const KNOWN_GAPS := {
 	"the-wishing-well@2 go-on-ahead|ladder-step|well-ladder": "the ladder stands down in the well's pit, and no surface joins the cliff to it",
 	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",
 	"the-wishing-well@2 back-for-you|still-holding|rope-walk-west": "the control stands in the well's pit, walled in by the well",
+	"sleeping-lighthouse@3 missing-piece|north-eye|court-north": "the eye stands at its court, 0.5 m clear of the court's model: needs placing against it",
+	"sleeping-lighthouse@3 after-the-first-bell|rest-eye|court-rest": "the eye stands at its court, 0.3 m clear of the court's model: needs placing against it",
+	"sleeping-lighthouse@3 what-carried-you|cradle-eye|court-rest": "the eye stands at its court, 0.3 m clear of the court's model: needs placing against it",
+	"sleeping-lighthouse@3 what-carried-you|projector-eye|rest-tower": "the eye stands at its tower, 0.4 m clear of the tower's model: needs placing against it",
 }
 ## Pipes that run closer than CLEAR_SHARE of their radius to a mesh the router
 ## does not see yet (stage|control|crossing: why); like KNOWN_GAPS, none may

@@ -4,8 +4,9 @@
 	"skipped": [
 		{
 			"control": "north-eye",
+			"detail": "0.50 m apart on the plan",
 			"gate": "court-north",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

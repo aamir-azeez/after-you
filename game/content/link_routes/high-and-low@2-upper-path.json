@@ -24,13 +24,19 @@
 			"style": "glow",
 			"under": "001",
 			"walls": []
-		}
-	],
-	"skipped": [
+		},
 		{
 			"control": "stair-top-lever",
 			"gate": "blue-stair",
-			"reason": "the control and its crossing touch"
+			"group": "levers",
+			"kind": "lever",
+			"pts": "Vk8CvmZm1j8yE5O/gML1vWZm1j8oXI+/o8ZXv2Zm1j/Clui+",
+			"reason": "the line would bend more than once",
+			"row": "shore>loft",
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

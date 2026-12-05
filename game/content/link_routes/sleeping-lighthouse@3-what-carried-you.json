@@ -12,23 +12,32 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
+		},
+		{
+			"control": "tower-eye",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "rest-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": [
 		{
 			"control": "cradle-eye",
+			"detail": "0.30 m apart on the plan",
 			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "projector-eye",
+			"detail": "0.40 m apart on the plan",
 			"gate": "rest-tower",
-			"reason": "the control and its crossing touch"
-		},
-		{
-			"control": "tower-eye",
-			"gate": "rest-tower",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }
