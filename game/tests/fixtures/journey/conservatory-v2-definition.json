@@ -766,8 +766,8 @@
 					"height_cm": 0,
 					"id": "return-shutter",
 					"position_cm": [
-						396,
-						102
+						440,
+						56
 					],
 					"radius_cm": 28,
 					"surface_id": "lower-room"
@@ -776,8 +776,8 @@
 					"height_cm": 0,
 					"id": "court-shutter",
 					"position_cm": [
-						-172,
-						100
+						-215,
+						56
 					],
 					"radius_cm": 28,
 					"surface_id": "court"

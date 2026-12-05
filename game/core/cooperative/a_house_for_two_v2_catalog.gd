@@ -24,9 +24,9 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"open-the-house": 10, "the-room-below": 10}
-const WORKSHOP_STEP := {"id": "workshop-step", "position_cm": [168, -62], "surface_id": "workshop", "radius_cm": 32}
+const WORKSHOP_STEP := {"id": "workshop-step", "position_cm": [140, -50], "surface_id": "workshop", "radius_cm": 32}
 const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [394, -168], "surface_id": "loft", "radius_cm": 28}
-const HALL_STEP := {"id": "hall-step", "position_cm": [396, 56], "surface_id": "lower-hall", "radius_cm": 32}
+const HALL_STEP := {"id": "hall-step", "position_cm": [442, 50], "surface_id": "lower-hall", "radius_cm": 32}
 
 static func definition() -> Dictionary:
 	var level: Dictionary = _base_definition().duplicate(true)
@@ -85,7 +85,7 @@ static func _base_open_house() -> Dictionary:
 	return {
 		"id": "open-the-house", "version": 1, "title": "Open the House", "first_player_slot": "p0", "kind": "weight_switch",
 		"pressure_pads": [],
-		"ball_pads": [_base_ball_pad("entry-weight", [-246,112], "foyer"), _base_ball_pad("stair-weight", [168,-170], "workshop")],
+		"ball_pads": [_base_ball_pad("entry-weight", [-246,112], "foyer"), _base_ball_pad("stair-weight", [142,-165], "workshop")],
 		"levers": [_base_goal("workshop-lever", [-112,56], "workshop", "p0")],
 		"gates": [
 			_base_gate("workshop-entry", "entry-weight"),

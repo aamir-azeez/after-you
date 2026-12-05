@@ -1,5 +1,5 @@
 {
-	"digest": "0e5c42ae66700af9950b964673421f0212f6b7a1b84d3650ba087bcae842622c",
+	"digest": "748b6ed358ee74b3770362ea97057bc0f7bc85984cf65e8e3b947e8725a3fb13",
 	"links": [
 		{
 			"control": "workshop-lever",
@@ -26,11 +26,11 @@
 			"walls": []
 		},
 		{
-			"control": "stair-weight",
+			"control": "workshop-step",
 			"gate": "loft-stairs",
-			"group": "ball_pads",
+			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "XWc5QJqZmT2MZsO/7FE4QJqZmT2gcL2/18tPQJqZmT1YMbu/",
+			"pts": "H3EzQJqZmT3GhBy/7FE4QJqZmT1wFC6/grVPQJqZmT28aTO/",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "workshop>loft",
 			"style": "glow",
@@ -57,7 +57,7 @@
 			"reason": "the control and its crossing touch"
 		},
 		{
-			"control": "workshop-step",
+			"control": "stair-weight",
 			"gate": "loft-stairs",
 			"reason": "the control and its crossing touch"
 		}

@@ -1,9 +1,9 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "8a6fdac9e29e1bd0e8e49cb878801dd20b195d4b88fce8e591afbd36e2fb9a8c",
+	"checkpoint_hash": "ae756982a20c6bbd2d98e64873d4d18f0bf2c8de4da4c6abf4ca57658fbecd12",
 	"completed_stage_id": "",
-	"definition_hash": "dee80e05bd44fa6365ed4b93a3cdd6fef8127ba9d29cd9543ad26e0e9c47ac3e",
+	"definition_hash": "1d65f404b9f16c380151189117e3e1346b31570741ec97bf479d6d1e431463b3",
 	"level_id": "conservatory",
 	"level_version": 2,
 	"mechanisms": {

@@ -1,12 +1,12 @@
 {
-	"digest": "55a47b66c8ba419b46137c37b9c8e3507141c5833a274b4c5feda7067bd07d2a",
+	"digest": "8a0890842ef4bc54d466f045ab9b0726a0f5fdf51f4fd1d81b656a2e0a7c24f9",
 	"links": [
 		{
 			"control": "hall-step",
 			"gate": "lower-hall-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "UY6oQJqZmT1Woco+wvWoQJqZmT0g16M+dVKiQJqZmT2xvps+",
+			"pts": "wc+1QJqZmT3rQ6s+jsK1QJqZmT0g16M+dVKiQJqZmT2xvps+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "workshop>lower-hall",
 			"style": "glow",

@@ -1,12 +1,12 @@
 {
-	"digest": "c52f0b955061b9d4dcef5ff9c7d62c193aaaf67bfeda1b295a3acf3239015a7a",
+	"digest": "c941e4231469212a5834f43038fc7ba1aa758e4cb2f827f828d759f7537ccccb",
 	"links": [
 		{
 			"control": "lower-switch",
 			"gate": "blue-stair",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "rUchwJqZmT0OrtO+rEchwJqZmT0A16O+/qAWwJqZmT0OVZq+",
+			"pts": "SOE6wJqZmT1o/bS+SOE6wJqZmT0A16O+/qAWwJqZmT0OVZq+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "shore>loft",
 			"style": "glow",

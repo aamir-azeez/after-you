@@ -160,8 +160,8 @@
 				{
 					"id": "stair-weight",
 					"position_cm": [
-						296,
-						-170
+						270,
+						-165
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
@@ -255,8 +255,8 @@
 				{
 					"id": "workshop-step",
 					"position_cm": [
-						296,
-						-62
+						268,
+						-50
 					],
 					"radius_cm": 32,
 					"surface_id": "workshop"
@@ -372,8 +372,8 @@
 				{
 					"id": "hall-step",
 					"position_cm": [
-						524,
-						56
+						570,
+						50
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-hall"

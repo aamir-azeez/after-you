@@ -1,12 +1,12 @@
 {
-	"digest": "0bf3b9380d3f167f09a2ad7810b54c638eb4f41400f81285411bf41a89f8d319",
+	"digest": "9b19aeb36cb22697ab196916a4189e9eb52f8cc2fbade977498a55f6d0d4c031",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
 			"gate": "lower-causeway",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "XP+uQJqZmT0U3tu+SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
+			"pts": "FMGhQJqZmT0K7x2/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>lower-ledge",
 			"style": "glow",
@@ -18,7 +18,7 @@
 			"gate": "red-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "b4a1QJqZmT3EHK++jsK1QJqZmT0A16O+Os65QJqZmT0OVZq+",
+			"pts": "hX+nQJqZmT2ieAm/wvWoQJqZmT0A16O+Os65QJqZmT0OVZq+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-ledge>garden",
 			"style": "glow",
