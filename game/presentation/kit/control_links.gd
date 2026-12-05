@@ -1341,8 +1341,8 @@ void fragment() {
 	if (ring > 0.5) {
 		float r = length(UV * 2.0 - 1.0);
 		float rad = mix(0.55, 0.9, swell);
-		float band = 1.0 - smoothstep(0.0, 0.2, abs(r - rad));
-		float fill = (1.0 - smoothstep(0.0, rad, r)) * 0.25;
+		float band = 1.0 - smoothstep(0.0, 0.3, abs(r - rad));
+		float fill = (1.0 - smoothstep(0.0, rad, r)) * 0.45;
 		a = max(band, fill) * (1.0 - smoothstep(0.88, 1.0, r));
 	} else {
 		float across = 1.0 - smoothstep(0.2, 1.0, abs(UV.y * 2.0 - 1.0));
@@ -1373,7 +1373,7 @@ static func _glow_material(colour: Color, ring: bool) -> ShaderMaterial:
 	if not _glow_looks.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = _glow_shader
-		material.set_shader_parameter("tint", Color(colour.r, colour.g, colour.b, 0.7))
+		material.set_shader_parameter("tint", Color(colour.r, colour.g, colour.b, 0.9))
 		material.set_shader_parameter("ring", 1.0 if ring else 0.0)
 		material.render_priority = GLOW_PRIORITY
 		_glow_looks[key] = material

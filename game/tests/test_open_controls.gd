@@ -22,13 +22,15 @@ const HOME := "long-way-home@3"
 const TIDE := "turn-of-the-tide@3"
 const PATH := "the-path-you-leave"
 ## The memory's one press in Long Way Home's first stage: path-selector, home to friend.
-const MEMORY_TURN_TICK := 91
+## Worked out from the recording (memory_turn_tick), so a moved selector needs no edit here.
+var MEMORY_TURN_TICK := 0
 var checks := 0
 var failures := 0
 
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	MEMORY_TURN_TICK = _memory_turn_tick()
 	_numbers()
 	_pads()
 	_live_turns_a_memory_control()
@@ -71,10 +73,12 @@ func _live_turns_a_memory_control() -> void:
 	var b := _receiver()
 	if b == null: return
 	var frames: Array = Simulation.expand_recording_inputs(_fixture("long-way-home-v3-%s-b.json" % PATH))
-	# Its own press (return selector to garden) is frame 148.
-	for tick in range(149): b.step(_input(frames[tick]))
+	# Its own press (return selector to garden), whatever frame that is.
+	for tick in range(frames.size()):
+		b.step(_input(frames[tick]))
+		if str(b._mechanisms.controls["return-selector"]) == "garden": break
 	_check(str(b._mechanisms.controls["path-selector"]) == "friend", "The replay turned the path selector to friend")
-	_walk(b, [64, 64])
+	_walk(b, [76, 150])
 	var action: Dictionary = b.context_action()
 	_check(action.id == "selector" and action.target_id == "path-selector" and action.enabled, "The second pip may turn the replay's path selector (%s)" % str(action))
 	b.step({})
@@ -166,6 +170,15 @@ func _receiver() -> Simulation:
 	var ok := b.reset(level, PATH, Registry.initial_checkpoint(HOME), first, "b")
 	_check(ok, "%s: the second turn starts (%s)" % [HOME, b.error])
 	return b if ok else null
+
+## How many ticks pass before the first turn's recording turns the path selector (the replay's one press).
+func _memory_turn_tick() -> int:
+	var b := _receiver()
+	if b == null: return 0
+	for tick in range(2000):
+		b.step({})
+		if str(b._mechanisms.controls["path-selector"]) != "home": return tick
+	return 0
 
 ## Walks the live pip to `to` (cm), one axis after the other.
 static func _walk(sim: Simulation, to: Array) -> void:
