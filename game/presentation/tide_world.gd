@@ -19,6 +19,13 @@ const RAMP_RAISED := 0.95
 const RAMP_RATE := 1.6
 ## How high the ramp's drum and its winch wheel's axle stand over the hinge (m).
 const RAMP_AXLE := 0.66
+## The ramp's winch drum: where it starts south of the wheel's own spot, how long and how thick it is (m), and its pegs' colour.
+const DRUM_FROM := 0.08
+const DRUM_LENGTH := 0.50
+const DRUM_RADIUS := 0.11
+const BRASS_PEG := Color("c9a24a")
+## How far the drum turns for each radian the ramp swings.
+const DRUM_TURNS := 4.0
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
 ## The sea gates' leaves stand across both ends of the harbour mouth: from the
@@ -834,32 +841,62 @@ func _build_ramps() -> void:
 			box(Vector3(length / 6.0 - 0.012, 0.05, lane - 0.06), TIMBER.lightened(0.08 * float(index % 2)), Vector3(along, 0, 0), hinge)
 		for side in [-1, 1]:
 			box(Vector3(length, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
-			cylinder(0.04, RAMP_AXLE + 0.06, PILE, Vector3(-0.06, (RAMP_AXLE + 0.06) * 0.5, side * (lane * 0.5 - 0.06)) + hinge.position, terrain).name = "RampPost"
-		# The drum turns on the posts at the winch wheel's own height: the wheel stands on the
-		# frame's north post, its axle runs into the drum, and the drum winds the rope to the lip.
-		var drum := cylinder(0.07, lane - 0.16, ROPE.darkened(0.15), hinge.position + Vector3(-0.06, RAMP_AXLE, 0), terrain)
-		drum.name = "RampDrum"
-		drum.rotation.x = PI / 2.0
-		var axle := cylinder(0.025, 0.14, PILE, hinge.position + Vector3(-0.06, RAMP_AXLE, -(lane * 0.5 - 0.02)), terrain)
-		axle.name = "RampAxle"
+		# The winch drum stands on its own frame at the hinge, on the winch wheel's axle: the
+		# wheel's post holds its north end, a frame post its south end, and the rope winds
+		# from the drum's coil to a cleat on the ramp's lip.
+		var wheel := _wheel_offset(str(_ramp_on[id][0]), hinge.position, lane)
+		var drum_z := wheel.y + DRUM_FROM + DRUM_LENGTH * 0.5
+		var axle_at := hinge.position + Vector3(wheel.x, RAMP_AXLE, 0)
+		var turner := Node3D.new()
+		turner.name = "RampDrum"
+		turner.position = axle_at + Vector3(0, 0, drum_z)
+		terrain.add_child(turner)
+		var barrel := cylinder(DRUM_RADIUS, DRUM_LENGTH - 0.02, ROPE.darkened(0.25), Vector3.ZERO, turner)
+		barrel.rotation.x = PI / 2.0
+		for end in [-1, 1]:
+			var flange := cylinder(DRUM_RADIUS + 0.05, 0.03, TIMBER, Vector3(0, 0, end * (DRUM_LENGTH * 0.5 - 0.015)), turner)
+			flange.rotation.x = PI / 2.0
+			box(Vector3(0.05, 0.05, 0.06), BRASS_PEG, Vector3(0, DRUM_RADIUS + 0.04, end * (DRUM_LENGTH * 0.5 - 0.015)), turner)
+		for band in range(3):
+			var coil := cylinder(DRUM_RADIUS + 0.012, 0.025, ROPE, Vector3(0, 0, (float(band) - 1.0) * 0.12), turner)
+			coil.rotation.x = PI / 2.0
+		var axle := cylinder(0.03, DRUM_LENGTH + 0.12, PILE, Vector3.ZERO, turner)
 		axle.rotation.x = PI / 2.0
+		var frame_z := drum_z + DRUM_LENGTH * 0.5 + 0.05
+		box(Vector3(0.34, 0.04, 0.16), TIMBER.darkened(0.3), Vector3(wheel.x, 0.02, frame_z) + hinge.position, terrain).name = "RampFrameFoot"
+		box(Vector3(0.08, RAMP_AXLE + 0.08, 0.08), PILE, Vector3(wheel.x, (RAMP_AXLE + 0.08) * 0.5, frame_z) + hinge.position, terrain).name = "RampFrame"
+		for lean in [-1, 1]:
+			var brace := box(Vector3(0.05, 0.40, 0.05), PILE, Vector3(wheel.x + lean * 0.10, 0.20, frame_z) + hinge.position, terrain)
+			brace.rotation.z = -lean * 0.45
+			brace.name = "RampBrace"
 		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
 		rope.name = "RampRope"
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cleat := box(Vector3(0.10, 0.07, 0.12), PILE, Vector3(length - 0.05, 0.07, drum_z), hinge)
+		cleat.name = "RampCleat"
 		hinge.set_meta("rope", rope)
-		hinge.set_meta("drum", hinge.position + Vector3(-0.06, RAMP_AXLE + 0.06, 0))
-		hinge.set_meta("lip", Vector3(length - 0.05, 0.05, 0))
+		hinge.set_meta("drum_node", turner)
+		hinge.set_meta("drum", turner.position + Vector3(0, DRUM_RADIUS + 0.02, 0))
+		hinge.set_meta("lip", Vector3(length - 0.05, 0.12, drum_z))
 		hinge.rotation.z = RAMP_RAISED
 		hinge.set_meta("target", RAMP_RAISED)
 		_ramps[id] = hinge
 		_place_ramp_rope(hinge)
 		mark_sound("bridge:%s" % id, hinge)
+	# A ramp built after the first snapshot was shown heads where that snapshot says.
+	_aim_ramps(_ramp_controls, _ramp_held, true)
+
+## The controls and held pads the last snapshot showed, for ramps built after it.
+var _ramp_controls: Dictionary = {}
+var _ramp_held: Dictionary = {}
 
 ## Where each ramp heads from the snapshot's controls and held pads, by the
 ## shared ramp rules (kit/ramp_rules.gd), which the sound map hears too. A ramp
 ## that starts to move is a big change (island_world note_big_change) for as
 ## long as it swings.
 func _aim_ramps(controls: Dictionary, held: Dictionary, immediate: bool) -> void:
+	_ramp_controls = controls
+	_ramp_held = held
 	for id: String in _ramps:
 		var hinge: Node3D = _ramps[id]
 		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held)
@@ -879,8 +916,19 @@ func _swing_ramps(delta: float) -> void:
 			hinge.rotation.z = move_toward(hinge.rotation.z, target, RAMP_RATE * maxf(delta, 0.0))
 			_place_ramp_rope(hinge)
 
-## The rope runs straight from the drum to the ramp's lip, wherever the ramp heads.
+## Where the winch wheel `control` stands against a ramp's hinge at `hinge_at` (x, and z along the lane, m);
+## at the lane's north edge when the chapter has no such control.
+func _wheel_offset(control: String, hinge_at: Vector3, lane: float) -> Vector2:
+	for spot: Dictionary in current_level.get("controls", []):
+		if str(spot.id) == control:
+			var at := point(spot.position_cm)
+			return Vector2(at.x - hinge_at.x, at.z - hinge_at.z)
+	return Vector2(-0.06, -lane * 0.5 - 0.04)
+
+## The rope runs straight from the drum to the ramp's lip, wherever the ramp heads; the drum winds it.
 func _place_ramp_rope(hinge: Node3D) -> void:
+	var turner: Variant = hinge.get_meta("drum_node", null)
+	if is_instance_valid(turner): (turner as Node3D).rotation.z = (RAMP_RAISED - hinge.rotation.z) * DRUM_TURNS
 	var rope: Variant = hinge.get_meta("rope", null)
 	if not is_instance_valid(rope): return
 	var from: Vector3 = hinge.get_meta("drum")
@@ -1027,7 +1075,7 @@ func _static_keep() -> Array:
 	keep.append_array(_sea_gates)
 	keep.append_array(_ramps.values())
 	for hinge: Node3D in _ramps.values():
-		if is_instance_valid(hinge) and hinge.has_meta("rope"): keep.append(hinge.get_meta("rope"))
+		if is_instance_valid(hinge) and hinge.has_meta("rope"): keep.append_array([hinge.get_meta("rope"), hinge.get_meta("drum_node")])
 	keep.append_array(_spout_streaks)
 	keep.append_array(_slack_marks)
 	for marks: Array in _dry_marks.values(): keep.append_array(marks)

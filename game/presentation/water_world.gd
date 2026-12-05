@@ -87,8 +87,12 @@ var _ring_marks: Array[Node3D] = []
 var _drain_pools: Array[Dictionary] = []
 ## How far over its deck the water stands while the lever holds it (m), how far under
 ## it drains, and how fast the water moves (m a second).
-const DRAIN_OVER := 0.12
-const DRAIN_UNDER := 0.30
+const DRAIN_OVER := 0.24
+const DRAIN_UNDER := 0.50
+## The flood's body, the sheen on top and the foam round its rim.
+const DRAIN_BODY := Color(0.16, 0.46, 0.56, 0.72)
+const DRAIN_SHEEN := Color(0.72, 0.92, 0.94, 0.50)
+const DRAIN_FOAM := Color(0.95, 0.99, 0.98, 0.92)
 const DRAIN_RATE := 0.55
 
 func show_stage(stage: Dictionary) -> void:
@@ -138,6 +142,9 @@ func _build_gate_links(view: Dictionary) -> void:
 ## the deck while it is on (the water is the visible cause, so the lever has no link:
 ## list it in "water_driven" too). Zero per-level code; the water takes the look of
 ## the water round it.
+## The levers the last snapshot showed, for pools built after it (a stage still building when it was shown).
+var _drain_levers: Dictionary = {}
+
 func _build_drain_pools() -> void:
 	for lever: Variant in dressing.get("drained_by", []):
 		for gate: Dictionary in current_level.get("gates", []):
@@ -146,23 +153,33 @@ func _build_drain_pools() -> void:
 			for each: Dictionary in chapter_definition.get("bridges", []) + chapter_definition.get("stairs", []):
 				if str(each.id) == str(gate.route_id): route = each
 			if route.is_empty(): continue
-			var body := waters.body_of(route.rect_cm)
-			if body.is_empty(): body = waters.first_body()
 			var r := waters.crossing_rect(route)
 			var deck := float(WaterBodies.low_cm(route)) / 100.0
 			var node := Node3D.new()
 			node.name = "DrainPool_" + str(route.id)
 			node.position = Vector3(float(r[0] + r[2]) * 0.005, deck - DRAIN_UNDER, float(r[1] + r[3]) * 0.005)
-			var surface: Material = waters.look.flood_material(body, Vector2(node.position.x - 0.015, node.position.z - 0.015))
-			if surface == null: surface = Primitives.fresh_material(Color(0.28, 0.46, 0.50, 0.84))
-			var fill := Primitives.mesh_node(Primitives.box_mesh(Vector3(float(r[2] - r[0]) / 100.0 - 0.03, 1.0, float(r[3] - r[1]) / 100.0 - 0.03)), surface, Vector3(0, -0.5, 0), node)
+			var wide := float(r[2] - r[0]) / 100.0 - 0.03
+			var deep := float(r[3] - r[1]) / 100.0 - 0.03
+			# A flood you can read at a glance: a strong blue body, a pale sheen on top and a foam
+			# rim round it, standing well over the crossing's deck while the lever holds it.
+			var fill := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide, 1.0, deep)), Primitives.fresh_material(DRAIN_BODY), Vector3(0, -0.5, 0), node)
+			fill.name = "DrainFill"
 			fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var sheen := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide - 0.06, 0.012, deep - 0.06)), Primitives.fresh_material(DRAIN_SHEEN), Vector3(0, 0.004, 0), node)
+			sheen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for side in [-1, 1]:
+				var along := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide, 0.025, 0.07)), Primitives.fresh_material(DRAIN_FOAM), Vector3(0, 0.006, side * (deep * 0.5 - 0.035)), node)
+				along.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var across := Primitives.mesh_node(Primitives.box_mesh(Vector3(0.07, 0.025, deep)), Primitives.fresh_material(DRAIN_FOAM), Vector3(side * (wide * 0.5 - 0.035), 0.006, 0), node)
+				across.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			terrain.add_child(node)
-			node.scale.y = 1.0
 			node.visible = false
-			_drain_pools.append({"node": node, "lever": str(lever), "deck": deck, "target": deck - DRAIN_UNDER, "bottom": waters.seabed()})
+			_drain_pools.append({"node": node, "fill": fill, "lever": str(lever), "deck": deck, "target": deck - DRAIN_UNDER, "bottom": waters.seabed()})
+	# A pool built after the first snapshot was shown stands at that snapshot.
+	_present_drain_pools(_drain_levers, true)
 
 func _present_drain_pools(levers: Dictionary, immediate: bool) -> void:
+	_drain_levers = levers
 	for pool: Dictionary in _drain_pools:
 		pool.target = float(pool.deck) + (-DRAIN_UNDER if bool(levers.get(pool.lever, false)) else DRAIN_OVER)
 		# The first look, a seek or a retry, and reduced motion show it settled.
@@ -179,8 +196,10 @@ func _advance_drain_pools(delta: float) -> void:
 ## reaches the deck.
 func _set_pool(pool: Dictionary, level: float) -> void:
 	var node: Node3D = pool.node
+	var height := maxf(level - float(pool.bottom), 0.02)
 	node.position.y = level
-	node.scale.y = maxf(level - float(pool.bottom), 0.02)
+	(pool.fill as Node3D).scale.y = height
+	(pool.fill as Node3D).position.y = -height * 0.5
 	node.visible = level > float(pool.deck) - DRAIN_UNDER * 0.5
 
 ## The river's own water material for a crossing's rect (cm), so what runs over it matches the water round it.
