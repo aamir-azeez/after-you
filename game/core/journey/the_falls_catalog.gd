@@ -126,7 +126,7 @@ static func _behind() -> Dictionary:
 	stage.current_legs = [{"from": "basket", "to": "basket-end", "when": {"pad_id": "crank"}}]
 	stage.blocks = [
 		{"block": "open_route", "routes": ["down-to-ledge", "west-ladder", "spray-steps"]},
-		{"block": "crank_bridge", "pads": [_pad("crank", [6990, -280], "wtop", 810), _pad("east-crank", [9770, -574], "etop", 810)], "routes": ["rope-bridge"]},
+		{"block": "crank_bridge", "pads": [_pad("crank", [6990, -280], "wtop", 810), _pad("east-crank", [9460, -545], "etop", 810)], "routes": ["rope-bridge"]},
 		{"block": "falls_path", "lever": {"id": "water-gate", "at": [9770, -280], "surface": "etop", "owner": "p0", "height": 810}, "routes": ["behind"]},
 		_goal("behind-goal", [9590, -420], "etop", 810, CARRIED)]
 	return stage

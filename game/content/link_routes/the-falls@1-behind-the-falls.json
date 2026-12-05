@@ -1,5 +1,5 @@
 {
-	"digest": "0619c5553fa18de5999f895e6eff4f3dc1f5725964ad5a3560c97060d2d60ff0",
+	"digest": "80c7ebaf921dd37fca60e3c4abe97cb4a9e4716b837427f24373f32469b8dd95",
 	"links": [
 		{
 			"control": "crank",
@@ -20,7 +20,7 @@
 			"group": "pressure_pads",
 			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "LBXDQs3MAkF6BLbAXI+8Qs3MAkEM15PABYC7Qs3MAkEWx5PA",
+			"pts": "hRS9Qs3MAkEubanAXI+8Qs3MAkEM15PABYC7Qs3MAkEWx5PA",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "wtop>etop",
 			"style": "glow",

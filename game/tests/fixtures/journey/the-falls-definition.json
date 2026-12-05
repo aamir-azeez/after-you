@@ -919,8 +919,8 @@
 					"height_cm": 810,
 					"id": "east-crank",
 					"position_cm": [
-						9770,
-						-574
+						9460,
+						-545
 					],
 					"radius_cm": 32,
 					"surface_id": "etop"
