@@ -59,7 +59,7 @@ const RUN_S11_AT := [10530, 771]
 const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3],[1370,-96,0],[1480,-116,-36]]
 
 ## The oddities' spots (cm): clear of every floor, crossing and control, and of the pipes.
-const ODDITY_1 := [600, 350]
+const ODDITY_1 := [1100, 470]
 const ODDITY_2 := [4850, -225]
 const ODDITY_3 := [10500, -275]
 
@@ -75,6 +75,8 @@ const DATA := {
 	"ground": {"*": "boardwalk", "path": "reed_bank", "reeds": "reed_bank", "bank": "reed_bank", "office": "timber"},
 	"picks": {"lamp": "lantern", "shrub": "green", "bank": "moss", "fence": "picket", "trim": "flowers", "clutter": "barrel"},
 	"tag": "wooden_plaque",
+	# Every control also keeps its letter tile at its foot, as its crossing does at its end.
+	"foot_tiles": true,
 	# The cover is the whole fog; no low banks (kit/fog.gd) over it.
 	"fog": "none",
 	# A pipe only where most of its way runs under the water (kit/control_links.gd LOOKS "marsh"); every other link is a glow.

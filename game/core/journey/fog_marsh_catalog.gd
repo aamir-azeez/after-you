@@ -85,16 +85,16 @@ static func _stream() -> Dictionary:
 		{"block": "open_route", "routes": ["middle-jetty"]},
 		{"block": "lever", "id": "east", "at": [400, 190], "surface": "path", "owner": "p0", "height": 0},
 		{"block": "relay_lever", "lever": _thing("west", [2010, 588], "boat-steps", 0), "routes": ["west-boards"]},
-		{"block": "relay_lever", "lever": _thing("high", [2040, -224], "middle", 0), "routes": ["high-boards"]},
-		{"block": "fog_lantern", "lever": _thing("lantern", [2290, 60], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
-		{"block": "rope_raft", "id": "raft", "selector": {"id": "rope", "at": [4260, 126], "surface": "jetty", "owner": "p0", "height": 0, "values": ["BOAT", "JETTY"], "initial": "BOAT"},
+		{"block": "relay_lever", "lever": _thing("high", [2200, -245], "middle", 0), "routes": ["high-boards"]},
+		{"block": "fog_lantern", "lever": _thing("lantern", [2050, 50], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
+		{"block": "rope_raft", "id": "raft", "selector": {"id": "rope", "at": [4227, 185], "surface": "jetty", "owner": "p0", "height": 0, "values": ["BOAT", "JETTY"], "initial": "BOAT"},
 			"stops": {"BOAT": "raft-boat", "JETTY": "raft-jetty"}},
 		_goal("stream-goal", [4125, -420], "jetty", 0, {"lever_id": "lantern"})]
 	return stage
 
 ## Stage 2: both come over to the dock; the pipsport bobs in the channel.
 static func _catch() -> Dictionary:
-	var stage := _stage("catch-the-pipsport", "p1", [6750, -490])
+	var stage := _stage("catch-the-pipsport", "p1", [6600, -500])
 	stage.item_starts = {"pipsport": "channel"}
 	var held := {"pad_id": "water-gate"}
 	stage.current_legs = [
@@ -106,11 +106,11 @@ static func _catch() -> Dictionary:
 		{"block": "open_route", "routes": ["over-to-dock", "bank-landing"]},
 		{"block": "selector", "id": "current", "at": [5885, 330], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},
 		{"block": "hold_door", "pad": _thing("plank-board", [5895, 580], "dock", 0), "routes": ["plank"]},
-		{"block": "relay_lever", "lever": _thing("stair-lever", [5880, -610], "dock", 0), "routes": ["stair"]},
-		{"block": "relay_lever", "lever": _thing("boards-lever", [7910, -280], "landing", 0), "routes": ["north-boards"]},
+		{"block": "relay_lever", "lever": _thing("stair-lever", [5500, -300], "dock", 0), "routes": ["stair"]},
+		{"block": "relay_lever", "lever": _thing("boards-lever", [7775, -380], "landing", 0), "routes": ["north-boards"]},
 		{"block": "pad", "id": "water-gate", "at": [9010, 560], "surface": "reeds", "owner": "p0", "height": 0},
-		{"block": "fog_lantern", "lever": _thing("north-lantern", [6920, -330], "north", 0), "floods": {"swirl-stones": {}}, "drains": {"bend-boards": {}}},
-		_goal("catch-goal", [6750, -490], "north", 0, {"all": [{"lever_id": "north-lantern"}, {"item_id": "pipsport", "carried": true}]})]
+		{"block": "fog_lantern", "lever": _thing("north-lantern", [6870, -335], "north", 0), "floods": {"swirl-stones": {}}, "drains": {"bend-boards": {}}},
+		_goal("catch-goal", [6600, -500], "north", 0, {"all": [{"lever_id": "north-lantern"}, {"item_id": "pipsport", "carried": true}]})]
 	return stage
 
 ## Stage 3: both come down the stair and over to the lift's landing; Teal holds the pipsport.

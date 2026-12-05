@@ -17,6 +17,7 @@ extends SceneTree
 ## game/tests/fixtures/link_pipes.json>.
 const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
+const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const Sweep = preload("res://tests/control_links_sweep.gd")
 const LIST := "res://tests/fixtures/link_pipes.json"
 const WRITE_ENV := "AFTER_YOU_WRITE_PIPES"

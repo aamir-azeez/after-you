@@ -27,6 +27,13 @@ const ROPE_THICK := 0.06
 const RATE := PiecesRules.RAFT_CM_A_SECOND / 100.0
 ## How far past its stop the raft drifts as it arrives (m).
 const OVER := 0.02
+## A rope wheel this near a rope end (m, over the floor) is where that end is tied. The rope meets
+## its drum (selector.gd ROPE_WHEEL_AT, drum radius 0.08 and 0.03 in front) a little under its centre,
+## on the side the rope comes from.
+const WHEEL_NEAR := 0.9
+const DRUM_HEIGHT := 0.62
+const DRUM_FRONT := 0.05
+const DRUM_REACH := 0.07
 
 var _stops: Array[Vector3] = []
 var _target := Vector3.ZERO
@@ -35,9 +42,11 @@ var _heading := Vector3.ZERO
 
 ## A raft in `style` over `stops` (each the stop's centre at its walking
 ## height, parent space) of `size` (x, z metres) under `parent`, at stop 0.
-static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D) -> RefCounted:
+## `wheels`: the floor spots (parent space) of rope wheels (kit/pieces/selector.gd): a rope end that falls
+## within WHEEL_NEAR of one winds onto that wheel's drum, which takes the place of the mooring post.
+static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = []) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/raft.gd").new()
-	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent)
+	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels)
 	return piece
 
 ## Shows the raft at stop `index`: eased there, or at once.
@@ -65,7 +74,7 @@ func advance(delta: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	return [root]
 
-func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D) -> void:
+func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = []) -> void:
 	style = raft_style
 	_stops = stops
 	_target = stops[0]
@@ -95,7 +104,19 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	for index in 2:
 		var toward := dir if index == 0 else -dir
 		var foot: Vector3 = (first - reach if index == 0 else last + reach) - Vector3(0, MooringPost.TIE.y, 0)
+		var wheel := _wheel_near(wheels, foot)
+		if wheel.is_finite():
+			# The rope winds straight onto the wheel's drum: no post beside it.
+			ends.append(wheel + Vector3(0, DRUM_HEIGHT, DRUM_FRONT) + Vector3(toward.x, 0, toward.z).normalized() * DRUM_REACH)
+			continue
 		MooringPost.build(parent, foot, toward, Parts.TIMBER, Parts.TIMBER_DARK, ROPE)
 		ends.append(MooringPost.tie_point(foot, toward))
-	var rope := Parts.box(Vector3(ROPE_THICK, ROPE_THICK, ends[0].distance_to(ends[1])), ROPE, (ends[0] + ends[1]) * 0.5, parent)
-	if line.length() > 0.01: rope.basis = Basis.looking_at(dir, Vector3.UP if absf(line.normalized().y) < 0.99 else Vector3.RIGHT)
+	var span: Vector3 = ends[1] - ends[0]
+	var rope := Parts.box(Vector3(ROPE_THICK, ROPE_THICK, span.length()), ROPE, (ends[0] + ends[1]) * 0.5, parent)
+	if span.length() > 0.01: rope.basis = Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.99 else Vector3.RIGHT)
+
+## The spot of the first of `wheels` within WHEEL_NEAR (flat) of `foot`, else an infinite vector.
+static func _wheel_near(wheels: Array[Vector3], foot: Vector3) -> Vector3:
+	for wheel: Vector3 in wheels:
+		if Vector2(wheel.x - foot.x, wheel.z - foot.z).length() <= WHEEL_NEAR: return wheel
+	return Vector3(INF, INF, INF)

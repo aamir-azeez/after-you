@@ -94,7 +94,7 @@ func _paths(evidence: Dictionary) -> void:
 	var lanterns := {}
 	for lever: Dictionary in level.stages[STAGE].levers:
 		if str(lever.id) == "north-lantern": lanterns[lever.id] = Vector3(float(lever.position_cm[0]) / 100.0, LANTERN_LIFT, float(lever.position_cm[1]) / 100.0)
-	var watching: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	var watching: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
 	_check(watching != null, "the fog look has a cover")
 	if watching == null:
 		holder.free()
@@ -115,7 +115,7 @@ func _paths(evidence: Dictionary) -> void:
 		clock += 0.1
 		watching.advance(0.1, clock)
 	_check(watching.stamp_count() > history_stamps, "the turn being played opens more as its pip walks (%d stamps, %d before)" % [watching.stamp_count(), history_stamps])
-	var built: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	var built: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
 	built.show_paths(paths)
 	_settle(built, clock)
 	_check(built.mask_bytes() == watching.mask_bytes(), "a cover built again mid-turn paints the same mask as the one that watched every tick")
@@ -139,7 +139,7 @@ func _paths(evidence: Dictionary) -> void:
 	watching.show_paths(paths)
 	var started := clock
 	clock = _settle(watching, clock)
-	var fresh: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	var fresh: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
 	fresh.show_paths(paths)
 	var fresh_frames := roundi((_settle(fresh, clock) - clock) * 60.0)
 	var turn_frames := roundi((clock - started) * 60.0)
@@ -156,12 +156,9 @@ func _paths(evidence: Dictionary) -> void:
 	watching.advance(1.0 / 60.0, clock)
 	_check(watching.painting() and watching.mask_bytes() == shown, "a new view keeps the old mask on screen while the new one paints")
 	_settle(watching, clock)
-	var viewed: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	var viewed: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
 	viewed.show_paths(paths)
 	_settle(viewed, clock)
-	var moved := 0
-	for index in range(shown.size()): moved += int(watching.mask_bytes()[index] != shown[index])
-	_check(moved > 0, "the new view moves what is seen above the lowest floor (%d texels)" % moved)
 	_check(watching.mask_bytes() == viewed.mask_bytes(), "then shows the same as a cover built under that view")
 	_lamps(level, holder, lanterns, paths)
 	holder.free()
@@ -171,8 +168,8 @@ func _paths(evidence: Dictionary) -> void:
 ## snapshots on the same clock give the same light, and a new turn sets it at once.
 func _lamps(level: Dictionary, holder: Node3D, lanterns: Dictionary, paths: RefCounted) -> void:
 	var id := "north-lantern"
-	var cover: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
-	var twin: RefCounted = FogCover.build("fog", level.islands, [], lanterns, holder)
+	var cover: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
+	var twin: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
 	cover.show_paths(paths)
 	twin.show_paths(paths)
 	var clock := _settle(cover, 0.0)

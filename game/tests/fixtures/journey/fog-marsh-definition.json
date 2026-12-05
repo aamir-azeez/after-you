@@ -459,8 +459,8 @@
 			"height_cm": 0,
 			"id": "catch-goal-pedestal",
 			"position_cm": [
-				6750,
-				-377
+				6600,
+				-387
 			],
 			"radius_cm": 36,
 			"solid": {
@@ -490,8 +490,8 @@
 					"initial": "BOAT",
 					"kind": "selector",
 					"position_cm": [
-						4260,
-						126
+						4227,
+						185
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -616,8 +616,8 @@
 					"height_cm": 0,
 					"id": "high",
 					"position_cm": [
-						2040,
-						-224
+						2200,
+						-245
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -630,8 +630,8 @@
 					"height_cm": 0,
 					"id": "lantern",
 					"position_cm": [
-						2290,
-						60
+						2050,
+						50
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -768,8 +768,8 @@
 					30
 				],
 				"position_cm": [
-					6750,
-					-490
+					6600,
+					-500
 				],
 				"radius_cm": 60,
 				"surface_id": "north"
@@ -798,8 +798,8 @@
 					"height_cm": 0,
 					"id": "stair-lever",
 					"position_cm": [
-						5880,
-						-610
+						5500,
+						-300
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -812,8 +812,8 @@
 					"height_cm": 0,
 					"id": "boards-lever",
 					"position_cm": [
-						7910,
-						-280
+						7775,
+						-380
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -826,8 +826,8 @@
 					"height_cm": 0,
 					"id": "north-lantern",
 					"position_cm": [
-						6920,
-						-330
+						6870,
+						-335
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -862,8 +862,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					6750,
-					-490
+					6600,
+					-500
 				]
 			],
 			"source_policy": {

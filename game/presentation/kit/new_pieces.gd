@@ -162,20 +162,18 @@ func build(lantern_spots: Dictionary) -> void:
 		else:
 			var centres: Array[Vector3] = []
 			centres.assign(anchors)
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain)
+			var wheels: Array[Vector3] = []
+			for control: Dictionary in _view.get("controls", []):
+				if _world._piece_style("selector", str(control.get("id", ""))) == "rope_wheel": wheels.append(_world._at(control))
+			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels)
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
-	var spots: Array = []
-	for field: String in ["levers", "controls", "pressure_pads", "ball_pads"]:
-		for spot: Dictionary in _view.get(field, []):
-			if not lantern_spots.has(str(spot.get("id", ""))): spots.append([_world.terrain.to_global(_world._at(spot)), float(spot.get("radius_cm", 28)) / 100.0])
-	if _view.has("goal") and _view.goal.has("position_cm"): spots.append([_world.terrain.to_global(_world._at(_view.goal)), float(_view.goal.get("radius_cm", 40)) / 100.0])
 	var lanterns: Dictionary = {}
 	for id: String in lantern_spots: lanterns[id] = _world.terrain.to_global(lantern_spots[id])
-	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), spots, lanterns, _world.terrain)
+	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), lanterns, _world.terrain)
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).

@@ -11,9 +11,7 @@ extends RefCounted
 ## world's lever state each snapshot (present()) pushes the fog back over
 ## LANTERN_GROW seconds and lets it roll back in over as long when the lantern
 ## goes out, a few uniforms and never the mask, so nothing a lantern did is
-## kept. Every lever, control, pad and the goal is thinned
-## from the start so no control is ever lost. It thickens toward the screen's
-## edges.
+## kept. It thickens toward the screen's edges.
 ##
 ## Only drawing: nothing reaches the simulation. The cleared fog is one small
 ## mask (MASK_CELL metres a texel, the floors plus MASK_MARGIN), painted on the
@@ -46,9 +44,6 @@ const MARGIN := 40.0
 ## from POCKET_FULL.
 const POCKET_CLEAR := 0.8
 const POCKET_FULL := 2.2
-## A control's thinned patch (m, at least; its own radius plus SPOT_ROOM).
-const SPOT_RADIUS := 0.75
-const SPOT_ROOM := 0.45
 ## How much fog is left where it has been opened.
 const HAZE := 0.08
 ## How far round a pip's path the fog opens (m), and round a lit lantern,
@@ -160,11 +155,9 @@ static var _noise: ImageTexture
 
 var node: MeshInstance3D
 var _material: ShaderMaterial
-## Fixed thinned spots [Vector3 (global m), radius (m)] and the lanterns
-## {lever id: {"at": global m, "from": the radius (m) it set out from, "to": the
+## The lanterns {lever id: {"at": global m, "from": the radius (m) it set out from, "to": the
 ## radius it eases to (LANTERN_REACH lit, 0 out), "since": the world's clock it
 ## set out at}}.
-var _spots: Array = []
 var _lanterns: Dictionary = {}
 ## The next present() sets the lanterns at once (a new turn, a retry, the first look).
 var _snap := true
@@ -209,8 +202,6 @@ var _pending_slope := Vector2.INF
 var _view_still := 0.0
 var _last_delta := 0.0
 
-## The cover for a look preset's "cover" {"color", "deep", "density", "edge"}
-## over `floors` (rects in cm with height_cm) under `parent`, thinned round
 ## Whether the cover lies over a material: it is solid (drawn before every see-through
 ## thing) or draws before the cover.
 static func lies_over(look: Material) -> bool:
@@ -218,13 +209,14 @@ static func lies_over(look: Material) -> bool:
 	if look is ShaderMaterial and (look as ShaderMaterial).shader != null and not (look as ShaderMaterial).shader.code.contains("blend_"): return true
 	return look.render_priority < ORDER
 
-## `spots` [Vector3 (global m), radius (m)] and the `lanterns` {lever id: global
-## m}; null when the look has no cover.
-static func build(look_name: String, floors: Array, spots: Array, lanterns: Dictionary, parent: Node3D) -> RefCounted:
+## The cover for a look preset's "cover" {"color", "deep", "density", "edge"}
+## over `floors` (rects in cm with height_cm) under `parent`.
+## and the `lanterns` {lever id: global m}; null when the look has no cover.
+static func build(look_name: String, floors: Array, lanterns: Dictionary, parent: Node3D) -> RefCounted:
 	var cover: Dictionary = Look.preset(look_name).get("cover", {})
 	if cover.is_empty() or floors.is_empty(): return null
 	var made: RefCounted = load("res://presentation/kit/fog_cover.gd").new()
-	made._make(cover, floors, spots, lanterns, parent)
+	made._make(cover, floors, lanterns, parent)
 	return made
 
 
@@ -355,7 +347,6 @@ func _start(swap: bool) -> void:
 	_before_live = PackedByteArray()
 	_read = 0
 	_history = _paths.history_points if _paths != null else PackedInt32Array()
-	for spot: Array in _spots: _want(spot[0], float(spot[1]), "spot|%s" % [spot[0]], false)
 
 ## A retry or a reset dropped the live turn's later stamps: back to the paint
 ## as it stood with the history alone, and what the turn kept again.
@@ -517,7 +508,7 @@ func _watch_view() -> void:
 	_slope = slope
 	_start(true)
 
-func _make(cover: Dictionary, floors: Array, spots: Array, lanterns: Dictionary, parent: Node3D) -> void:
+func _make(cover: Dictionary, floors: Array, lanterns: Dictionary, parent: Node3D) -> void:
 	_ground = parent.global_transform
 	var bounds := Rect2()
 	var top := -INF
@@ -529,10 +520,8 @@ func _make(cover: Dictionary, floors: Array, spots: Array, lanterns: Dictionary,
 		var height := float(floors[index].get("height_cm", 0)) / 100.0
 		top = maxf(top, height)
 		low = minf(low, height)
-	for spot: Array in spots: _spots.append([spot[0], maxf(SPOT_RADIUS, float(spot[1]) + SPOT_ROOM)])
 	for id: String in lanterns:
 		_lanterns[id] = {"at": lanterns[id], "from": 0.0, "to": 0.0, "since": 0.0}
-		_spots.append([lanterns[id], SPOT_RADIUS])
 	var sheet := bounds.grow(MARGIN)
 	var y := top + LIFT
 	var surface := SurfaceTool.new()
