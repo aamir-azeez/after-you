@@ -1,13 +1,13 @@
 {
 	"a-house-for-two@2": [
 		0,
-		7,
-		1
+		8,
+		0
 	],
 	"conservatory@2": [
 		0,
-		4,
-		1
+		5,
+		0
 	],
 	"first-steps@2": [
 		0,
@@ -16,17 +16,17 @@
 	],
 	"fog-marsh@1": [
 		0,
-		12,
-		2
+		17,
+		0
 	],
 	"high-and-low@2": [
 		0,
-		6,
-		2
+		8,
+		0
 	],
 	"long-way-home@3": [
 		0,
-		9,
+		10,
 		0
 	],
 	"relay-isles@3": [
@@ -41,22 +41,22 @@
 	],
 	"sleeping-lighthouse@3": [
 		0,
-		10,
-		1
+		11,
+		0
 	],
 	"the-falls@1": [
 		0,
-		7,
-		2
+		9,
+		0
 	],
 	"the-wishing-well@2": [
 		0,
-		2,
-		2
+		4,
+		0
 	],
 	"turn-of-the-tide@3": [
-		1,
-		18,
+		0,
+		30,
 		0
 	]
 }

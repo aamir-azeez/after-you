@@ -1,17 +1,24 @@
 {
-	"digest": "3b6711a28b4f5aab2dd3c566193aaa5442aa5230b5ffe0869f301bf7f05a35a4",
-	"links": [],
+	"digest": "ddd3b41522af8dceb08e462b6c8cd644168c76240e44e7db7564d5d8992cfcec",
+	"links": [
+		{
+			"control": "still-holding",
+			"gate": "rope-walk-east",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "qQg9QWZmRD6vR9e916NoQWdm1j/sUbi/7FFsQWdm1j/sUbi/",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "rope-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
 	"skipped": [
 		{
 			"control": "still-holding",
-			"detail": "from well-floor@11.6,0.0 to [\"cliff@12.1,-1.4\", \"rope-rock@14.4,-1.4\"]; { \"portals\": 146, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
+			"detail": "from well-floor@11.6,0.0 to [\"cliff@12.1,-1.4\", \"rope-rock@14.4,-1.4\"]; { \"portals\": 0, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
 			"gate": "rope-walk-west",
-			"reason": "no surface joins them"
-		},
-		{
-			"control": "still-holding",
-			"detail": "its floor is closed in ({ \"portals\": 146, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] })",
-			"gate": "rope-walk-east",
 			"reason": "no surface joins them"
 		}
 	]

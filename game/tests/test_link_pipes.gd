@@ -1,16 +1,13 @@
 extends SceneTree
-## The line guard: a control leaves a permanent line in a level only where one
-## fits. A link is a real one (a winch's thick rope to an eye) where the straight
-## run is short, clean and over water, a pipe where a fair share of its way runs
-## over water or a gap, or under a deck (kit/link_chooser.gd), never across open floor, and every
-## other control draws nothing (style "glow", the name the bakes keep: its letter marks tie it). Reads the committed link bakes (content/link_routes/,
-## which tests/control_links_sweep.gd proves match the router) of every stage of the
-## latest version of each chapter:
+## The line guard: a control leaves a permanent line in a level only where a short,
+## clean one fits (kit/link_chooser.gd verdict, which tests/control_links_sweep.gd
+## holds every drawn line to): a winch's rope or chain to an eye, or a pipe; every
+## other control draws nothing (style "glow", the name the bakes keep: its letter
+## marks tie it). Reads the committed link bakes (content/link_routes/, which the
+## sweep proves match the router) of every stage of the latest version of each chapter:
 ## - every link has a style the chooser lays (crank, pipe, glow);
-## - a real link is at most LinkChooser.LINK_MAX long and has no reason; no two
-##   drawn links (ropes and pipes alike) reach the same crossing or leave the
-##   same control, and no rope crosses another;
-## - a pipe has no reason (the sweep proves its way mostly leaves open floor);
+## - a drawn link has no reason; no two drawn links (ropes and pipes alike) reach
+##   the same crossing or leave the same control, and no rope crosses another;
 ## - an unlined pair carries a reason the chooser names;
 ## - the real links, glows and pipes per level are exactly fixtures/link_pipes.json (a
 ##   level that gains a line fails until the list names it).
@@ -21,8 +18,6 @@ const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const Sweep = preload("res://tests/control_links_sweep.gd")
 const LIST := "res://tests/fixtures/link_pipes.json"
 const WRITE_ENV := "AFTER_YOU_WRITE_PIPES"
-## The line runs on past the straight run it was chosen for (m): from the gate's anchor into the crossing.
-const RUN_ON := 0.15
 var checks := 0
 var failures := 0
 
@@ -70,7 +65,6 @@ func _run() -> void:
 					continue
 				real += 1
 				_check(reason.is_empty(), "%s: a real link has no reason (%s)" % [where, reason])
-				_check(_way_length(link) <= LinkChooser.LINK_MAX + RUN_ON, "%s: a real link is short (%.1f m, most %.1f m)" % [where, _way_length(link), LinkChooser.LINK_MAX])
 		per_level[key] = [real, glow, piped]
 	for key: String in per_level: print("LINKS %s: %d real, %d glow, %d pipe" % [key, per_level[key][0], per_level[key][1], per_level[key][2]])
 	var target := OS.get_environment(WRITE_ENV)
@@ -90,16 +84,6 @@ func _run() -> void:
 	print("LINK LINES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## The metres a link runs.
-static func _way_length(link: Dictionary) -> float:
-	var flat := Marshalls.base64_to_raw(str(link.pts)).to_float32_array()
-	var length := 0.0
-	for index in range(3, flat.size(), 3):
-		length += Vector3(flat[index], flat[index + 1], flat[index + 2]).distance_to(Vector3(flat[index - 3], flat[index - 2], flat[index - 1]))
-	return length
-
-## The bead's own rules: its time follows its pipe's length between a least and a most, and a
-## still bead takes one fixed time; no glow strip or ring code is left.
 func _bead_shape() -> void:
 	var source := FileAccess.get_file_as_string("res://presentation/kit/control_links.gd")
 	_check(not source.contains("GLOW_SHADER") and not source.contains("ring_spots") and not source.contains("_strip_quads"), "no glow strip or ring is drawn")

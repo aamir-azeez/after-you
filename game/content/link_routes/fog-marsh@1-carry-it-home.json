@@ -1,62 +1,61 @@
 {
-	"digest": "d519c3c9612ab06184065504180bee389dc77f0126e6ed652fc6f4dafd11a0b6",
+	"digest": "d5adfdc35a051b40d6840ee1f6946409585113c461a87b16e0dd442f46e32992",
 	"links": [
 		{
 			"control": "home-lantern",
 			"gate": "lift-low",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "FWziQilc/z+fvLRAptLgQilc/z9XYpdAZLvgQilc/z+X2pVAeaLgQilc/z+sepRA5ofgQilc/z+UQpNAqWvgQilc/z9QMpJAxE3gQilc/z/eSZFANy7gQilc/z9BiZBAVCbdQilc/z81X4BAERbdQilc/z8NEIBAqAXdQilc/z+Unn9AGvXcQilc/z/WOX9AZuTcQilc/z/i8X5AjtPcQilc/z+1xn5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/AmPJQilc/z9UliC/qF/JQilc/z8QNyC/WlzJQilc/z/sKSC/FlnJQilc/z/nbiC/3lXJQilc/z8ABiG/sFLJQilc/z857yG/sn2+Qilc/z+t2InADGG+Qilc/z/Q/IrAlUO+Qilc/z/sA4zATyW+Qilc/z/+7YzAOQa+Qilc/z8Iu43AVOa9Qilc/z8Ja47AnsW9Qilc/z8D/o7AXI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "ZI/kQilc/z9cr7VAKdy7Qilc/z/NzJzAZma7Qilc/z/NzJzA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "landing-3>stilts",
 			"style": "glow",
-			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 13,
-					"v": "AAAAgOuRW0AAAABACtcPQAAAAAAAAPC/AAAAAAAAAAAAAAAAKYRbQAAAAEAK1w9A61G4HoXr/z/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 11,
-					"v": "AAAAgBQuWUAAAABg4XrkvwAAAAAAAPA/AAAAAAAAAAAAAAAA1ztZQAAAAGDheuS/61G4HoXr/z/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "home-lantern",
 			"gate": "lift-high",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "FWziQilc/z+fvLRAptLgQilc/z9XYpdAZLvgQilc/z+X2pVAeaLgQilc/z+sepRA5ofgQilc/z+UQpNAqWvgQilc/z9QMpJAxE3gQilc/z/eSZFANy7gQilc/z9BiZBAVCbdQilc/z81X4BAERbdQilc/z8NEIBAqAXdQilc/z+Unn9AGvXcQilc/z/WOX9AZuTcQilc/z/i8X5AjtPcQilc/z+1xn5Aj8LcQilc/z9RuH5AXI/cQilc/z9SuH5AH0XcQilc/z9SuH5ALDrcQnIc/z9SuH5ANjHcQkxd/j9SuH5APircQrge/T9SuH5AQyXcQrZg+z9SuH5ARyLcQkUj+T9SuH5ASCHcQmZm9j9SuH5ASCHcQh+F671SuH5ASSDcQoepC75SuH5ATR3cQg2VHb5SuH5AUhjcQh+FK75SuH5AWhHcQr55Nb5RuH5AZAjcQupyO75RuH5Acf3bQqRwPb5RuH5A7PHbQqRwPb5RuH5ASOLbQqRwPb7QpH5A8tLbQqRwPb5Oan5A6MPbQqRwPb7KCH5AK7XbQqRwPb5GgH1AuqbbQqRwPb7A0HxAlpjbQqRwPb45+ntALErKQqRwPb5iCha//j7KQqRwPb6Hwxi/mTPKQqRwPb6jJRu//CfKQqRwPb62MB2/JxzKQqRwPb6/5B6/GxDKQqRwPb6/QSC/1wPKQqRwPb62RyG/OQLKQqRwPb5CZCG/YPfJQupyO77HIyK/f+7JQr55Nb55wCK/mOfJQh+FK75YOiO/quLJQg2VHb5mkSO/tN/JQoipC76ixSO/uN7JQh+F670L1yO/uN7JQmZm9j8L1yO/ud3JQkUj+T8L1yO/vdrJQrZg+z8L1yO/wtXJQrge/T8L1yO/ys7JQkxd/j8L1yO/1MXJQnIc/z8L1yO/4brJQilc/z8L1yO/F3zJQilc/z8L1yO/TnjJQilc/z/XxCO/l3TJQilc/z86jiO/8nDJQilc/z82MyO/XG3JQilc/z/JsyK/2GnJQilc/z/0DyK/ZmbJQilc/z+2RyG/ZmbJQilc/z+2RyG/AmPJQilc/z9UliC/qF/JQilc/z8QNyC/WlzJQilc/z/sKSC/FlnJQilc/z/nbiC/3lXJQilc/z8ABiG/sFLJQilc/z857yG/sn2+Qilc/z+t2InADGG+Qilc/z/Q/IrAlUO+Qilc/z/sA4zATyW+Qilc/z/+7YzAOQa+Qilc/z8Iu43AVOa9Qilc/z8Ja47AnsW9Qilc/z8D/o7AXI+8Qilc/z8M15PAWWe7Qilc/z99RZTA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "ZI/kQilc/z9cr7VAKdy7Qilc/z/NzJzAZma7Qilc/z/NzJzA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "landing-3>stilts",
 			"style": "glow",
-			"under": "000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 13,
-					"v": "AAAAgOuRW0AAAABACtcPQAAAAAAAAPC/AAAAAAAAAAAAAAAAKYRbQAAAAEAK1w9A61G4HoXr/z/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 11,
-					"v": "AAAAgBQuWUAAAABg4XrkvwAAAAAAAPA/AAAAAAAAAAAAAAAA1ztZQAAAAGDheuS/61G4HoXr/z/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "top-pan",
+			"gate": "lift-low",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "q4PHQilc/z9xbay/Kdy7Qilc/z/NzJzAZma7Qilc/z/NzJzA",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "landing-3>stilts",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "top-pan",
+			"gate": "lift-high",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "q4PHQilc/z9xbay/Kdy7Qilc/z/NzJzAZma7Qilc/z/NzJzA",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "landing-3>stilts",
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "step",
 			"gate": "door",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "7nfjQilc/z/iuoq/9ijiQilc/z9gj4K/liLiQilc/z+kzSa/",
-			"reason": "the control has no drum or wheel for a rope",
+			"pts": "37DkQilc/z9RobLApHDhQilc/z+uR2G/pHDhQilc/z9mZia/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "jetty-3>office",
 			"style": "glow",
 			"under": "000",

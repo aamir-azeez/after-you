@@ -1,14 +1,13 @@
 {
-	"digest": "9fe785b23d1baca4a05a29b8fe3fbaf38c7567b7c67bd32d53530230b7d2d465",
+	"digest": "062f43c2e55e394a84360934596cf123557fb3dfe2e8723202ed70cbc7d95dec",
 	"links": [
 		{
 			"control": "tower-eye",
 			"gate": "rest-tower",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",
