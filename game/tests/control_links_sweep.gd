@@ -490,8 +490,4 @@ func _pipes(kit: RefCounted, where: String) -> void:
 
 ## A glow lights a ring at the control and one at what it moves; the two may share one ring when they sit within LinkChooser's merge distance.
 func _ring_counts(laid: Dictionary) -> Array:
-	var pts: PackedVector3Array = laid.pts
-	if pts.size() < 2: return [2]
-	var a := pts[0]
-	var b := pts[pts.size() - 1]
-	return [1, 2] if Vector2(a.x - b.x, a.z - b.z).length() < ControlLinks.RING_MERGE else [2]
+	return [ControlLinks.ring_spots(laid).size()]

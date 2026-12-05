@@ -11,12 +11,13 @@ extends "res://presentation/water_world.gd"
 ## gates, spout, foreshore, ramps, gauges and lamps through its hooks (its
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
+const Motion = preload("res://presentation/kit/motion.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const PUNT := "res://assets/models/punt.glb"
 ## How far a raised ramp stands up (radians), and how fast it swings (radians a second).
 const RAMP_RAISED := 0.95
-const RAMP_RATE := 1.6
+const RAMP_RATE := 0.73
 ## How high the ramp's drum and its winch wheel's axle stand over the hinge (m).
 const RAMP_AXLE := 0.66
 ## The ramp's winch drum: where it starts south of the wheel's own spot, how long and how thick it is (m), and its pegs' colour.
@@ -24,8 +25,10 @@ const DRUM_FROM := 0.08
 const DRUM_LENGTH := 0.50
 const DRUM_RADIUS := 0.11
 const BRASS_PEG := Color("c9a24a")
+## How far the ramp's side rails stop short of each end (m).
+const RAIL_INSET := 0.30
 ## How far the drum turns for each radian the ramp swings.
-const DRUM_TURNS := 4.0
+const DRUM_TURNS := 8.0
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
 ## The sea gates' leaves stand across both ends of the harbour mouth: from the
@@ -465,6 +468,9 @@ func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D
 func _build_gate_links(view: Dictionary) -> void:
 	# The tide's own wheel shows on every crossing's gauge, never as a pair tag.
 	pair_tags.skip("tide")
+	# A ramp's winch is joined to its ramp by the drum's own rope (_build_ramps): no pipe, no tag.
+	var ramps := RampRules.ramps(chapter_definition, waters.water)
+	for ramp_id: String in ramps: pair_tags.skip(str(ramps[ramp_id][0]), ramp_id)
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
 		for candidate: Dictionary in view.bridges + view.get("stairs", []):
@@ -839,8 +845,9 @@ func _build_ramps() -> void:
 		for index in range(6):
 			var along := (float(index) + 0.5) / 6.0 * length
 			box(Vector3(length / 6.0 - 0.012, 0.05, lane - 0.06), TIMBER.lightened(0.08 * float(index % 2)), Vector3(along, 0, 0), hinge)
+		# The side rails stop inside the walls that hold the water at each end, never poking out of them.
 		for side in [-1, 1]:
-			box(Vector3(length, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
+			box(Vector3(length - 2.0 * RAIL_INSET, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
 		# The winch drum stands on its own frame at the hinge, on the winch wheel's axle: the
 		# wheel's post holds its north end, a frame post its south end, and the rope winds
 		# from the drum's coil to a cleat on the ramp's lip.
@@ -857,6 +864,8 @@ func _build_ramps() -> void:
 			var flange := cylinder(DRUM_RADIUS + 0.05, 0.03, TIMBER, Vector3(0, 0, end * (DRUM_LENGTH * 0.5 - 0.015)), turner)
 			flange.rotation.x = PI / 2.0
 			box(Vector3(0.05, 0.05, 0.06), BRASS_PEG, Vector3(0, DRUM_RADIUS + 0.04, end * (DRUM_LENGTH * 0.5 - 0.015)), turner)
+		# A dark slat along the barrel, so its turning reads at a glance.
+		box(Vector3(0.05, 0.03, DRUM_LENGTH - 0.10), PILE, Vector3(0, DRUM_RADIUS + 0.01, 0), turner)
 		for band in range(3):
 			var coil := cylinder(DRUM_RADIUS + 0.012, 0.025, ROPE, Vector3(0, 0, (float(band) - 1.0) * 0.12), turner)
 			coil.rotation.x = PI / 2.0
@@ -903,7 +912,10 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, immediate: bool) -> void
 		var target := 0.0 if lowered else RAMP_RAISED
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
-		if not immediate and not is_equal_approx(was, target): note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE)
+		if not is_equal_approx(was, target):
+			hinge.set_meta("from", hinge.rotation.z)
+			hinge.set_meta("age", 0.0)
+			if not immediate: note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE)
 		if immediate or reduced_motion:
 			hinge.rotation.z = target
 			_place_ramp_rope(hinge)
@@ -913,7 +925,12 @@ func _swing_ramps(delta: float) -> void:
 		if not is_instance_valid(hinge): continue
 		var target := float(hinge.get_meta("target"))
 		if not is_equal_approx(hinge.rotation.z, target):
-			hinge.rotation.z = move_toward(hinge.rotation.z, target, RAMP_RATE * maxf(delta, 0.0))
+			# Eased over its swing's seconds (Motion "inout"), the drum turning in step.
+			var from := float(hinge.get_meta("from", hinge.rotation.z))
+			var seconds := maxf(absf(target - from) / RAMP_RATE, 0.001)
+			var age := minf(float(hinge.get_meta("age", 0.0)) + maxf(delta, 0.0), seconds)
+			hinge.set_meta("age", age)
+			hinge.rotation.z = lerpf(from, target, Motion.ease("inout", age / seconds)) if age < seconds else target
 			_place_ramp_rope(hinge)
 
 ## Where the winch wheel `control` stands against a ramp's hinge at `hinge_at` (x, and z along the lane, m);
