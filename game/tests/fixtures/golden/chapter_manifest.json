@@ -2,12 +2,12 @@
 	"chapters": {
 		"a-house-for-two@2": {
 			"definition_fixture": "cooperative/a-house-for-two-v2-definition.json",
-			"definition_hash": "d3673769bb7e646c0d84774ba14a0bcf0ce56d6d4379d291be36b666d2380f52",
+			"definition_hash": "3df1d797e51d463588eaef07c03b29b87a433492625e1abaa1a34cce6228c916",
 			"family": "cooperative",
 			"flag": "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED",
 			"full_journey": false,
 			"hard": true,
-			"initial_checkpoint_hash": "c03aff530cb12d09fca53d4b7b538be810e90a40223688e0bc2940c199e36ef7",
+			"initial_checkpoint_hash": "7c40fd9b4c72af3924d2eb7dbc7b16f3b9d1942801e081706a7e36032a577fce",
 			"initial_fixture": "cooperative/a-house-for-two-v2-initial-checkpoint.json",
 			"key": "a-house-for-two@2",
 			"level_id": "a-house-for-two",

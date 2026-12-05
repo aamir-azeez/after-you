@@ -1,5 +1,5 @@
 {
-	"digest": "b48b9065181afc1b643b9fbb75dfd207d12375b34ffe2176f1b3728d67cb8236",
+	"digest": "e86df920128a48163e55fe20fa054108fad571db030da14cef7f690fdca0477b",
 	"links": [
 		{
 			"control": "entry-weight",
@@ -33,7 +33,7 @@
 			"group": "levers",
 			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "XI/AP5qZmT18FKw/8L2CP5qZmT0hhlw/gtx5P5qZmT2IJ1A/MiFvP5qZmT2ILkM/8EllP5qZmT0imzU/vVZcP5qZmT1VbSc/mEdUP5qZmT0hpRg/gRxNP5qZmT2GQgk/IFyPPpqZmT1wFC6/Ky06vZqZmT28aTO/",
+			"pts": "ziy8P5qZmT3skbM/MxwsP5qZmT2SZJY/HOkcP5qZmT2DiZM/xSEQP5qZmT2eqI8/LMYFP5qZmT3iwYo/o6z7PpqZmT1O1YQ/bqTwPpqZmT3KxXs/t3PqPpqZmT1I1Ws/IFyPPpqZmT1wFC6/Ky06vZqZmT28aTO/",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "foyer>workshop",
 			"style": "glow",
@@ -46,11 +46,11 @@
 			"group": "pressure_pads",
 			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "e9QnP5qZmT3C9fQ/QIBcP5qZmT2Mzo++/EpfP5qZmT029a++kXtkP5qZmT0+ccy+/hFsP5qZmT2jQuW+RA52P5qZmT1kafq+MDiBP5qZmT3B8gW/LJyIP5qZmT1/2wy/VLgeQJqZmT1wPYq/Sv9PQJqZmT2lgYq/",
+			"pts": "4zpOP5qZmT1H8QNA9MvwP5qZmT1Jlvg/E4P4P5qZmT27A/c/GrL+P5qZmT2OLvQ/hKwBQJqZmT3AFvA/7TsDQJqZmT1UvOo/SwcEQJqZmT1GH+Q/nA4EQJqZmT2aP9w/GMTyP5qZmT2nto++hZ7yP5qZmT3W57C+opjzP5qZmT2Ac9C+brL1P5qZmT2iWe6+6uv4P5qZmT0fTQW/FUX9P5qZmT2qmhK/+F4BQJqZmT1xFR+/VLgeQJqZmT1wPYq/Sv9PQJqZmT2lgYq/",
 			"reason": "a prop or wall lies across the straight line",
 			"row": "workshop>loft",
 			"style": "glow",
-			"under": "0000000001",
+			"under": "00000000000000001",
 			"walls": []
 		},
 		{
@@ -59,7 +59,7 @@
 			"group": "ball_pads",
 			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "CRkyQJqZmT0M98K+HIUrQJqZmT2wR2G/i+dPQJqZmT1uYmS/",
+			"pts": "KPwjQJqZmT26XsK+HIUrQJqZmT2wR2G/i+dPQJqZmT1uYmS/",
 			"reason": "",
 			"row": "workshop>loft",
 			"style": "pipe",

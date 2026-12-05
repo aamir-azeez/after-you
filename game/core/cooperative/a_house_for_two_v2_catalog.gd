@@ -78,14 +78,14 @@ static func _base_definition() -> Dictionary:
 		"drops": [{"id": "loft-hatch", "rect_cm": [464,64,528,128], "surface_id": "loft",
 			"destination_surface": "lower-hall", "height_cm": 0, "requires_lever": "loft-lever"}],
 		"props": [{"id": "house-ball", "kind": "ball", "position_cm": [-448,112], "surface_id": "foyer", "radius_cm": 20}],
-		"obstacles": [{"id": "workshop-bench", "rect_cm": [-16,-16,80,80], "surface_id": "workshop"}],
+		"obstacles": [{"id": "workshop-bench", "rect_cm": [-64,-16,32,80], "surface_id": "workshop"}],
 		"stages": [_base_open_house(), _base_room_below()]}
 
 static func _base_open_house() -> Dictionary:
 	return {
 		"id": "open-the-house", "version": 1, "title": "Open the House", "first_player_slot": "p0", "kind": "weight_switch",
 		"pressure_pads": [],
-		"ball_pads": [_base_ball_pad("entry-weight", [-288,112], "foyer"), _base_ball_pad("stair-weight", [154,-20], "workshop")],
+		"ball_pads": [_base_ball_pad("entry-weight", [-288,112], "foyer"), _base_ball_pad("stair-weight", [124,-20], "workshop")],
 		"levers": [_base_goal("workshop-lever", [32,144], "workshop", "p0")],
 		"gates": [
 			_base_gate("workshop-entry", "entry-weight"),

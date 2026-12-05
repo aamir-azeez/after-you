@@ -121,9 +121,9 @@
 		{
 			"id": "workshop-bench",
 			"rect_cm": [
-				112,
+				64,
 				-16,
-				208,
+				160,
 				80
 			],
 			"surface_id": "workshop"
@@ -160,7 +160,7 @@
 				{
 					"id": "stair-weight",
 					"position_cm": [
-						282,
+						252,
 						-20
 					],
 					"prop_id": "house-ball",
