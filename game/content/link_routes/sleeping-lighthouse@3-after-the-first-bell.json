@@ -1,30 +1,6 @@
 {
-	"digest": "1ceedd3b34fd7c924639f980a6e4ba979bbdab7dbec54f8adaa28ad538b4443c",
+	"digest": "7ccdafadde51bc5b489b72c7c010055444253525d3405d8665dc5c24eaff2624",
 	"links": [
-		{
-			"control": "first-path",
-			"gate": "court-rest",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "mtkcP5qZmT0AeFBAwvWoP5qZmT0AAAAAZmbGP5qZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "court>rest-rock",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "second-path",
-			"gate": "rest-tower",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "hQszP5qZmT0AOKZAPgqHQJqZmT0AAAAAZ2aOQJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "rest-rock>tower",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
 		{
 			"control": "tower-path",
 			"gate": "rest-tower",
@@ -40,8 +16,18 @@
 	],
 	"skipped": [
 		{
+			"control": "first-path",
+			"gate": "court-rest",
+			"reason": "the control and its crossing touch"
+		},
+		{
 			"control": "rest-eye",
 			"gate": "court-rest",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "second-path",
+			"gate": "rest-tower",
 			"reason": "the control and its crossing touch"
 		}
 	]

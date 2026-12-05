@@ -1,36 +1,12 @@
 {
-	"digest": "986bb1d53fa43167400be99ca8505894a71ef23c7661a67cce244c6b174cff73",
+	"digest": "db096e522064471259c778a28f28f4ab6fcfa0dddb8777c10ff244512ffec3d9",
 	"links": [
-		{
-			"control": "gate-step",
-			"gate": "cliff-steps",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "9SCAwJqZmT0VDvI/1qOQwJqZmT1oZuY/AROVwJqZmT21YLI/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "cliff>garden",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
-			"control": "ladder-step",
-			"gate": "rope-walk-west",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "CzMrQWZm1j+k8Iu/KVwvQWZm1j/tUbi/7wcwQWZm1j99zb6/lMMwQWZm1j/pmMS/F48xQWZm1j8ytMm/eGoyQWZm1j9ZH86/uFUzQWZm1j9d2tG/11A0QWZm1j895dS/s1w5QWZm1j8wWuK/z945QWZm1j/PluO/F2I6QWZm1j/dmeS/iuY6QWZm1j9aY+W/Jmw7QWZm1j9F8+W/7/I7QWZm1j+fSea/4no8QWZm1j9oZua/fBQ+QWZm1j9oZua/AuFFQWZm1j+SQd+/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "cliff>rope-rock",
-			"style": "glow",
-			"under": "00000000000000000",
-			"walls": []
-		},
 		{
 			"control": "ladder-step",
 			"gate": "rope-walk-east",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "SD8sQWdm1j+F63q/16NoQWdm1j/sUbi/7FFsQWdm1j/sUbi/",
+			"pts": "kC8+QWdm1j/sUbi/16NoQWdm1j/sUbi/7FFsQWdm1j/sUbi/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "rope-rock>tower",
 			"style": "glow",
@@ -40,6 +16,11 @@
 	],
 	"skipped": [
 		{
+			"control": "gate-step",
+			"gate": "cliff-steps",
+			"reason": "the control and its crossing touch"
+		},
+		{
 			"control": "bucket-rope",
 			"detail": "from well-floor@11.6,0.0 to [\"cliff@9.8,-0.4\", \"garden-east@9.8,1.7\"]; { \"portals\": 0, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
 			"gate": "long-stair",
@@ -47,9 +28,14 @@
 		},
 		{
 			"control": "ladder-step",
-			"detail": "from cliff@10.6,-1.0 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 437, \"edges\": { \"edges\": 207, \"inside\": 107, \"wet\": 100, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 107 }, \"reached\": [\"cliff\"] }",
+			"detail": "from cliff@11.7,-1.4 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 57, \"edges\": { \"edges\": 207, \"inside\": 107, \"wet\": 100, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 107 }, \"reached\": [\"cliff\"] }",
 			"gate": "well-ladder",
 			"reason": "no surface joins them"
+		},
+		{
+			"control": "ladder-step",
+			"gate": "rope-walk-west",
+			"reason": "the control and its crossing touch"
 		}
 	]
 }

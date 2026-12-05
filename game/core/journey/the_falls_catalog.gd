@@ -115,7 +115,7 @@ static func _mill() -> Dictionary:
 		{"block": "pad", "id": "winding-board", "at": [5560, -574], "surface": "loft", "owner": "p0", "height": 440, "style": "crank_board"},
 		{"block": "raw", "gates": [{"route_id": "mill-steps", "when": {"not": gate}}, {"route_id": "riverbed", "when": gate}]},
 		{"block": "wheel_ride", "id": "wheel", "low": "wheel-low", "high": "wheel-high", "when": gate},
-		{"block": "relay_lever", "lever": {"id": "hatch", "at": [4880, -574], "surface": "loft", "owner": "p0", "height": 440}, "routes": ["attic-ladder"]},
+		{"block": "relay_lever", "lever": {"id": "hatch", "at": [4890, -445], "surface": "loft", "owner": "p0", "height": 440}, "routes": ["attic-ladder"]},
 		_goal("mill-goal", [5120, -490], "loft", 440, CARRIED)]
 	return stage
 
@@ -127,7 +127,7 @@ static func _behind() -> Dictionary:
 	stage.blocks = [
 		{"block": "open_route", "routes": ["down-to-ledge", "west-ladder", "spray-steps"]},
 		{"block": "crank_bridge", "pads": [_pad("crank", [7330, -320], "wtop", 810), _pad("east-crank", [9430, -320], "etop", 810)], "routes": ["rope-bridge"]},
-		{"block": "falls_path", "lever": {"id": "water-gate", "at": [9480, 300], "surface": "eledge", "owner": "p0", "height": 570}, "routes": ["behind"]},
+		{"block": "falls_path", "lever": {"id": "water-gate", "at": [9490, 545], "surface": "eledge", "owner": "p0", "height": 570}, "routes": ["behind"]},
 		_goal("behind-goal", [9590, -420], "etop", 810, CARRIED)]
 	return stage
 
@@ -141,9 +141,9 @@ static func _stones() -> Dictionary:
 		{"block": "selector", "id": "stream", "at": [10420, -140], "surface": "look", "owner": "p0", "height": 940, "values": ["HIGH", "MID", "LOW"], "initial": "HIGH"},
 		{"block": "selector_gate", "selector": "stream", "routes": {"log": "HIGH", "middle-steps": "MID"}},
 		{"block": "sinking_stones", "stones": ["s1", "s2", "s3", "s4"], "when": {"control_id": "stream", "value": "LOW"}},
-		{"block": "crank_bridge", "pads": [_pad("look-crank", [10730, 330], "ledge-4", 940), _pad("big-crank", [11840, 262], "big", 940)], "routes": ["rope-span"]},
+		{"block": "crank_bridge", "pads": [_pad("look-crank", [10720, -140], "look", 940), _pad("big-crank", [11830, 440], "big", 940)], "routes": ["rope-span"]},
 		{"block": "pad", "id": "gate-step", "at": [12230, -250], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
-		{"block": "lever", "id": "bar", "at": [12880, -480], "surface": "far", "owner": "p0", "height": 940},
+		{"block": "lever", "id": "bar", "at": [12840, -235], "surface": "far", "owner": "p0", "height": 940},
 		{"block": "raw", "gates": [{"route_id": "far-gate", "when": {"any": [{"pad_id": "gate-step"}, {"lever_id": "bar"}]}}]},
 		_goal("stones-goal", [13025, -210], "far", 940, CARRIED)]
 	return stage
