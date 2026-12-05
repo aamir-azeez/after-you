@@ -199,6 +199,8 @@ func build(lantern_spots: Dictionary) -> void:
 			var centres: Array[Vector3] = []
 			centres.assign(anchors)
 			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain)
+			# On water, its hull foams where it meets the surface (kit/waterline_foam.gd): the world with water says where it stands.
+			if _world.has_method("ride_water_under"): _world.ride_water_under(centres[0], entry.piece.set_level)
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)

@@ -17,6 +17,7 @@ const STYLES := ["logs"]
 const Models = preload("res://presentation/kit/models.gd")
 const MooringPost = preload("res://presentation/kit/mooring_post.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const MODEL := "res://assets/models/raft.glb"
 const LOG := Color("8a6a4c")
 const LASHING := Color("c9b48a")
@@ -30,6 +31,12 @@ var _stops: Array[Vector3] = []
 var _target := Vector3.ZERO
 ## The way the raft was going as it arrived.
 var _heading := Vector3.ZERO
+## The water the raft floats on (NAN: it is told none, so it has no foam) and its hull's waterline foam
+## (kit/waterline_foam.gd), made when it is first told; its footprint and its own clock, which runs while it travels.
+var _level := NAN
+var _waterline: RefCounted
+var _hull := Vector2.ZERO
+var _time := 0.0
 
 ## A raft in `style` over `stops` (each the stop's centre at its walking
 ## height, parent space) of `size` (x, z metres) under `parent`, at stop 0.
@@ -43,15 +50,32 @@ func set_value(index: int, immediate: bool = false) -> void:
 	if index < 0 or index >= _stops.size(): return
 	if _stops[index] != _target or immediate: _stop_arrival()
 	_target = _stops[index]
-	if immediate: root.position = _target
+	if immediate:
+		root.position = _target
+		_foam()
+
+## Tells the raft where its water stands (m, the parent's space), now and whenever it moves (the water kit's ride): the
+## raft's hull foams where it meets the surface, whatever stop it rests at.
+func set_level(level: float) -> void:
+	_level = level
+	_foam()
+
+## Keeps the hull's ring on the surface under the raft (it travels, and a stop may stand at another height).
+func _foam() -> void:
+	if is_nan(_level): return
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, _hull, 0.15)
+	_waterline.lift_to(0, _level - root.position.y + WaterlineFoam.FOAM_LIFT)
 
 func moving() -> bool:
 	return _arriving() or root.position != _target
 
 func advance(delta: float) -> void:
 	if not moving(): return
+	_time += maxf(delta, 0.0)
+	if _waterline != null: _waterline.set_clock(NAN if reduced_motion else _time)
 	if _arriving():
 		root.position = _target + _heading * _arrival_step(delta)
+		_foam()
 		return
 	var was := root.position
 	root.position = root.position.move_toward(_target, maxf(delta, 0.0) * RATE)
@@ -59,6 +83,7 @@ func advance(delta: float) -> void:
 		root.position = _target
 		_heading = (_target - was).normalized()
 		_arrive(OVER)
+	_foam()
 
 func moving_parts() -> Array[Node3D]:
 	return [root]
@@ -67,6 +92,7 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	style = raft_style
 	_stops = stops
 	_target = stops[0]
+	_hull = size
 	_root("Raft_" + raft_style, stops[0], parent, false)
 	anchor = root
 	# The log raft model (built 1.0 by 0.8 m, logs along x), stretched to the

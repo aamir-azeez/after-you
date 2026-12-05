@@ -30,6 +30,7 @@ const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const STYLES := ["rope", "stones", "falls_path", "ladder"]
@@ -119,6 +120,7 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 		"stones":
 			# A row of hop landings (kit/hop_row.gd): the core's own places, each stone filling the
 			# crossing's width, each its own Blender variant and tone.
+			var foam := WaterlineFoam.stones(deck)
 			for stone: Dictionary in HopRow.plan(length, span, seed):
 				var along := low + float(stone.along)
 				var holder := Node3D.new()
@@ -137,6 +139,7 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 					Parts.disc(foot, drop - MODEL_FOOT, colors.stone_dark, _on(across_x, along, -(MODEL_FOOT + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
 				# A pip hops from this stone to the next (kit/stone_hops.gd).
 				StoneHops.mark(holder, "stone", float(stone.width) * 0.5)
+				WaterlineFoam.stone(foam, _on(across_x, along, 0.0, 0.0), float(stone.width), float(stone.depth), across_x)
 
 ## A "rope" crossing's end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack

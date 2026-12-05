@@ -17,7 +17,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## A deck sunk into water sways (set_sunk, sway_to): its middle slides a little across the crossing,
 ## slowly, as if the current moved it, from the world's clock, never the simulation's. Where its planks and
 ## ropes cut the water's surface (set_waterline) a thin broken foam line hugs each cut, re-placed on the deck's
-## own curve every time the deck moves (kit/deck_foam.gdshader, one multimesh a deck): the same for every sunk deck.
+## own curve every time the deck moves (kit/waterline_foam.gd, the one shared foam, one multimesh a deck): the same for every sunk deck.
 ##   var piece := TautBridge.build(deck, across_x, low, high)
 ##   piece.set_open(state.bridges[id], immediate)   # each snapshot
 ##   if piece.moving(): piece.advance(delta)       # each frame
@@ -40,15 +40,11 @@ const SWAY := 0.03
 const SWAY_SECONDS := 7.0
 const SWAY_EDGES := [0.2, 0.5, 0.8]
 const SWAY_LAG := 0.9
-## Foam where the deck cuts the water: it lies FOAM_LIFT (m) over the surface, the quad of a cut
-## reaches FOAM_REACH (m) to each side of it and FOAM_PAD (m) past the cut's ends, a cut shows once the deck hangs
+## Foam where the deck cuts the water (kit/waterline_foam.gd draws it: lift, reach and pad are its), a cut shows once the deck hangs
 ## FOAM_FROM under where it would meet the surface and is whole FOAM_FADE (m) further. The curve is sampled
 ## FOAM_SAMPLES times along the gap to find where each part first and last goes under. A part this high (m) or
 ## lower over the planks' tops belongs to the plank band; a higher long part (a rope) cuts the water by itself.
-const FoamShader := preload("res://presentation/kit/deck_foam.gdshader")
-const FOAM_LIFT := 0.004
-const FOAM_REACH := 0.26
-const FOAM_PAD := 0.2
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const FOAM_FROM := 0.01
 const FOAM_FADE := 0.05
 const FOAM_SAMPLES := 24
@@ -128,20 +124,15 @@ var _slides: Array = []
 ## multimesh, the placed cuts (parallel typed arrays below, no Dictionary per cut) and the clock it last drew.
 var _water_drop := NAN
 var _contacts: Array = []
-var _foam: MultiMeshInstance3D
-## The placed cuts, index 0.._cut_count-1: where (`_cut_at`, deck space), its width across the crossing, how shown it is,
-## its run, and the slide it stands at (NAN: still). Grown once to two per contact and reused on every re-place.
-var _cut_count := 0
-var _cut_at := PackedVector3Array()
-var _cut_width := PackedFloat32Array()
-var _cut_shown := PackedFloat32Array()
+var _waterline: RefCounted
+## The placed cuts live in the shared foam (_waterline: where in deck space, its width across the crossing, how shown it is);
+## each one's run and the slide it stands at (NAN: still) are kept here. Grown once and reused on every re-place.
 var _cut_run := PackedInt32Array()
 var _cut_slid := PackedFloat32Array()
 ## The heights one part's curve is sampled at, and the curve's drop and slope at each sample (both kept, so
 ## re-placing the foam each frame allocates no array).
 var _cut_heights := PackedFloat32Array()
 var _cut_hangs := PackedVector2Array()
-var _foam_material: ShaderMaterial
 ## The sway clock last given to sway_to (NAN: still), so a re-placed cut stands where the deck's runs do.
 var _slid_now := NAN
 ## The sag the parts were last put at (NAN: as laid, unplaced), so a
@@ -398,10 +389,9 @@ func is_sunk() -> bool:
 ## are laid): a slow slide across the crossing, each run a little behind the one before it. Nothing else moves.
 func sway_to(seconds: float) -> void:
 	_slid_now = seconds
-	if _foam_material != null:
-		_foam_material.set_shader_parameter("moving", 0.0 if is_nan(seconds) else 1.0)
-		if not is_nan(seconds): _foam_material.set_shader_parameter("clock", seconds)
-		for index in range(_cut_count):
+	if _waterline != null:
+		_waterline.set_clock(seconds)
+		for index in range(_waterline.count):
 			if not is_equal_approx(_slide(_cut_run[index], seconds), _cut_slid[index]): _set_cut(index, seconds)
 	for slide: Dictionary in _slides:
 		var node: Node3D = slide.node
@@ -422,7 +412,8 @@ func set_waterline(drop: float) -> void:
 ## is under the surface and the last place before the high bank, placed in the multimesh. Called again whenever the
 ## deck is re-placed, so the foam never leads or trails the planks.
 func _place_foam() -> void:
-	_cut_count = 0
+	if _waterline == null: _waterline = WaterlineFoam.build(_bends, "Waterline", SWAY_SECONDS)
+	_waterline.clear()
 	if not is_nan(_water_drop) and not _raised and not _contacts.is_empty():
 		var length := _high - _low
 		var level := -_water_drop
@@ -460,27 +451,17 @@ func _place_foam() -> void:
 				# A tilted plank's top stands this far (m) along from where its middle meets the water.
 				var inward := -float(contact.r) * sin(atan((drop_at(_low + length * share) as Vector2).y))
 				var along := _low + length * share + inward
-				_cut_at[_cut_count] = Vector3(along, FOAM_LIFT - _water_drop, centre) if _across_x else Vector3(centre, FOAM_LIFT - _water_drop, along)
-				_cut_width[_cut_count] = width
-				_cut_shown[_cut_count] = shown
-				_cut_run[_cut_count] = _run_of(along)
-				_cut_slid[_cut_count] = NAN
-				_cut_count += 1
-	if _cut_count == 0 and _foam == null: return
-	_make_foam()
-	var instances := _foam.multimesh
-	if instances.instance_count < _cut_count: instances.instance_count = _cut_count
-	instances.visible_instance_count = _cut_count
-	for index in range(_cut_count):
-		instances.set_instance_color(index, Color(_cut_shown[index], _cut_width[index], SWAY_LAG * float(_cut_run[index]), 1.0))
-		_set_cut(index, _slid_now)
+				var place := Vector3(along, WaterlineFoam.FOAM_LIFT - _water_drop, centre) if _across_x else Vector3(centre, WaterlineFoam.FOAM_LIFT - _water_drop, along)
+				var index: int = _waterline.line(place, width, shown, SWAY_LAG * float(_run_of(along)), -PI * 0.5 if _across_x else 0.0)
+				_cut_run[index] = _run_of(along)
+				_cut_slid[index] = NAN
+	# Every cut is drawn where its run stands in the sway now (_set_cut), so the foam never leads or trails the planks.
+	_waterline.commit(false)
+	for index in range(_waterline.count): _set_cut(index, _slid_now)
 
 ## Grows the cut buffers to hold `count` cuts (only the first time a deck needs that many: a re-place allocates nothing).
 func _reserve_cuts(count: int) -> void:
-	if _cut_at.size() >= count: return
-	_cut_at.resize(count)
-	_cut_width.resize(count)
-	_cut_shown.resize(count)
+	if _cut_run.size() >= count: return
 	_cut_run.resize(count)
 	_cut_slid.resize(count)
 
@@ -495,9 +476,9 @@ func _cut_height(contact: Dictionary, share: float, hang: Vector2) -> float:
 ## Where the deck's cuts of the water are drawn now (deck space, slid with their run: a multimesh may not give its transforms back).
 func waterline_cuts() -> Array[Vector3]:
 	var placed: Array[Vector3] = []
-	for index in range(_cut_count):
+	for index in range(_waterline.count if _waterline != null else 0):
 		var slid: float = 0.0 if is_nan(_cut_slid[index]) else _cut_slid[index]
-		placed.append(_cut_at[index] + (Vector3(0.0, 0.0, slid) if _across_x else Vector3(slid, 0.0, 0.0)))
+		placed.append((_waterline.at[index] as Vector3) + (Vector3(0.0, 0.0, slid) if _across_x else Vector3(slid, 0.0, 0.0)))
 	return placed
 
 ## Puts the `index`th cut where it is drawn, slid as far as `seconds` into the sway puts its run (NAN: still).
@@ -505,38 +486,13 @@ func _set_cut(index: int, seconds: float) -> void:
 	var slid := _slide(_cut_run[index], seconds)
 	_cut_slid[index] = slid
 	var shift := Vector3(0.0, 0.0, slid) if _across_x else Vector3(slid, 0.0, 0.0)
-	var line := Vector3.BACK if _across_x else Vector3.RIGHT
-	var over := Vector3.RIGHT if _across_x else Vector3.BACK
-	var basis := Basis(line * (_cut_width[index] + FOAM_PAD * 2.0), Vector3.UP, over * FOAM_REACH * 2.0)
-	_foam.multimesh.set_instance_transform(index, Transform3D(basis, _cut_at[index] + shift))
+	_waterline.place(index, shift)
 
 ## How far (m) the run of the gap `run` has slid across the crossing at `seconds` (NAN: not at all); the runs
 ## on the banks never move.
 func _slide(run: int, seconds: float) -> float:
 	if is_nan(seconds) or run <= 0 or run >= SWAY_EDGES.size(): return 0.0
 	return SWAY * sin(TAU * seconds / SWAY_SECONDS - SWAY_LAG * float(run))
-
-## The multimesh that draws the cuts, made once and kept under the deck's bends.
-func _make_foam() -> void:
-	if _foam != null: return
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE
-	_foam_material = ShaderMaterial.new()
-	_foam_material.shader = FoamShader
-	_foam_material.render_priority = 2
-	_foam_material.set_shader_parameter("sway_seconds", SWAY_SECONDS)
-	plane.material = _foam_material
-	var instances := MultiMesh.new()
-	instances.transform_format = MultiMesh.TRANSFORM_3D
-	instances.use_colors = true
-	instances.mesh = plane
-	instances.instance_count = maxi(2 * _contacts.size(), 2)
-	instances.visible_instance_count = 0
-	_foam = MultiMeshInstance3D.new()
-	_foam.name = "Waterline"
-	_foam.multimesh = instances
-	_foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bends.add_child(_foam)
 
 ## Gives the deck its own parts back.
 func unbake() -> void:
@@ -606,7 +562,7 @@ func _find_parts() -> void:
 		if is_instance_valid(rig.node): (rig.node as MeshInstance3D).mesh = rig.rest
 	unbake()
 	for length: Node in _bends.get_children():
-		if length != _foam: length.free()
+		if _waterline == null or length != _waterline.node: length.free()
 	var known: Dictionary = {}
 	for part: Dictionary in _parts: known[part.node] = part.rest
 	_parts.clear()
