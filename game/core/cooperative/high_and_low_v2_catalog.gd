@@ -8,14 +8,15 @@ extends RefCounted
 ## cooperative family's own (its stage_hud is authored).
 ##
 ## Both pips finish at the bell, so each stage's one way across needs a way
-## back for the pip that held it open. Upper Path: the blue stair still opens
-## for a pip on the shore switch with the shore lever on, and a lever at the
-## top of the stair opens it from the loft too, so whoever climbs first lets
-## the other one up. Down and Around: the red passage still opens for a pip on
-## the ledge switch with the loft lever on, and a lever in the garden opens it
-## from the far side, so whoever crosses first lets the other one through.
-## Each pip works a lever only it can reach (the checker's "presses alone",
-## tests/test_level_checker.gd).
+## back for the pip that held it open. Controls stand on what they move: the
+## shore switch sits at the blue stair's foot, beside it, and the lever at the
+## top of the stair stands on its top landing, so whoever climbs first lets the
+## other one up. Down and Around: the loft lever only unbolts the loft hole and
+## stands beside it; the ledge switch opens the causeway and the red passage
+## (the hole is the one thing that needs the lever), and a lever in the garden
+## opens the passage from the far side, so whoever crosses first lets the other
+## one through. Each pip works a lever only it can reach (the checker's
+## "presses alone", tests/test_level_checker.gd).
 const Shapes = preload("res://core/cooperative/shapes.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
@@ -25,7 +26,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OWNED := []
 ## Turns a stage may take: ten each, as both stages teach one idea.
 const CAPS := {"upper-path": 10, "down-and-around": 10}
-const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [-16, -128], "surface_id": "loft", "radius_cm": 28}
+const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [-40, -88], "surface_id": "loft", "radius_cm": 28}
 const GARDEN_LEVER := {"id": "garden-lever", "position_cm": [800, -112], "surface_id": "garden", "radius_cm": 28}
 
 static func definition() -> Dictionary:
@@ -52,7 +53,7 @@ static func _base() -> Dictionary:
 		"drops":[{"id":"loft-hole","rect_cm":[216,24,264,72],"surface_id":"loft","destination_surface":"lower-ledge","height_cm":0,"requires_lever":"loft-lever"}],
 		"stages":[{
 			"id":"upper-path","version":1,"first_player_slot":"p0","kind":"hold_switch","levers":[Shapes.goal("shore-lever",[-544,112],"shore","p0")],"ball_pads":[],
-			"pressure_pads":[Shapes.pad("lower-switch",[-448,-128],"shore","p0")],
+			"pressure_pads":[Shapes.pad("lower-switch",[-290,-90],"shore","p0")],
 			"gates":[{"route_id":"blue-stair","pad_id":"lower-switch","lever_id":"shore-lever","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-switch","lever_id":"shore-lever","minimum_hold_ticks":15},
 			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("loft-bell",[160,-128],"loft","p1")),
@@ -61,9 +62,9 @@ static func _base() -> Dictionary:
 			"hint_b":"Reach the bell above."
 		},{
 			"id":"down-and-around","version":1,"first_player_slot":"p1","kind":"hold_switch","ball_pads":[],
-			"levers":[Shapes.goal("loft-lever",[240,-128],"loft","p1")],
+			"levers":[Shapes.goal("loft-lever",[184,48],"loft","p1")],
 			"pressure_pads":[Shapes.pad("lower-ledge-switch",[448,48],"lower-ledge","p1")],
-			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"loft-lever","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"loft-lever","ball_pad_id":""}],
+			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"loft-lever","minimum_hold_ticks":15},
 			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("garden-bell",[912,0],"garden","p0")),
 			"receiver_route_cm":[[-448,144],[448,144],[448,0],[912,0]],"receiver_action_ticks":1,

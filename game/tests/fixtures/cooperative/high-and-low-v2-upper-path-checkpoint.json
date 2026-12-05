@@ -1,7 +1,7 @@
 {
-	"checkpoint_hash": "e232464c6ae15302e3300d3e455b97f765a0ea194884cc8f648cb1016abf4da3",
+	"checkpoint_hash": "58a522553343367a2229e47651a8eaaadcaf6d113385150ec15dc0d31edcdaa2",
 	"completed_stage_id": "upper-path",
-	"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
+	"definition_hash": "b53e3dd4e9943d031db60f52fabb60858c8744a33eed0df6596fa2e4eaaeca59",
 	"level_id": "high-and-low",
 	"level_version": 2,
 	"mechanisms": {
@@ -30,14 +30,14 @@
 			"z": -128
 		}
 	},
-	"previous_checkpoint_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
+	"previous_checkpoint_hash": "e2a691ce3b6a93dfa8bf460bb4390db7e53194fc40552901ec7a52043a533255",
 	"proof": {
 		"checkpoint": {
 			"a_recording_hash": "",
 			"b_recording_hash": "",
-			"checkpoint_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
+			"checkpoint_hash": "e2a691ce3b6a93dfa8bf460bb4390db7e53194fc40552901ec7a52043a533255",
 			"completed_stage_id": "",
-			"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
+			"definition_hash": "b53e3dd4e9943d031db60f52fabb60858c8744a33eed0df6596fa2e4eaaeca59",
 			"level_id": "high-and-low",
 			"level_version": 2.0,
 			"mechanisms": {
@@ -68,11 +68,11 @@
 		"turns": [
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
+				"checkpoint_hash": "e2a691ce3b6a93dfa8bf460bb4390db7e53194fc40552901ec7a52043a533255",
 				"completed": false,
-				"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
-				"duration_ticks": 78.0,
-				"final_state_hash": "af44bee95dcecc1fba945ffc86fe20e973bea5760d4775c9291b1351147b4e74",
+				"definition_hash": "b53e3dd4e9943d031db60f52fabb60858c8744a33eed0df6596fa2e4eaaeca59",
+				"duration_ticks": 93.0,
+				"final_state_hash": "d6424fbb8057675c0b0735617306bdaf6d1e4417fbdda5dcfff64ef2532ec7ae",
 				"handoff_hash": "e43142455de4956b69eb06c3df0a2c6c858dd41f765b93765e46f9f23700f982",
 				"handoff_tick": 0.0,
 				"level_id": "high-and-low",
@@ -81,9 +81,9 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQsCnAACtQAyAGQCAEsCAAADAAAWZAACSwAyAJwCALUUAAAkeQ6AVqXlGpzsvc8ZW856",
+				"packed": "AQoCnAACtQAyAGQCAEsCAAADAAA+ZAACMgAqAJwUAAAQeAlBczKazMd80P1xLASkYMPWR9QX9n0=",
 				"player_slot": "p0",
-				"recording_hash": "d1dfe8e5decf8aa03c94ca88ace3253ea419f33e0de86b8515b38d5c225920a1",
+				"recording_hash": "5faa11ed437805ea6553b18d388cd12fb61c112788082fa3d77bba4c0ba47059",
 				"role": "a",
 				"schema_version": 6.0,
 				"simulation_version": 18.0,
@@ -95,12 +95,12 @@
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
+				"checkpoint_hash": "e2a691ce3b6a93dfa8bf460bb4390db7e53194fc40552901ec7a52043a533255",
 				"completed": false,
-				"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
-				"duration_ticks": 135.0,
-				"final_state_hash": "5d651e5914d3dbcca2033f0e14e1a7950d568bcbf87c878733694df4da0f1b8f",
-				"handoff_hash": "c65f050f6ed400c60e3055f132ae441d29664445378256a02ec338c1436d322a",
+				"definition_hash": "b53e3dd4e9943d031db60f52fabb60858c8744a33eed0df6596fa2e4eaaeca59",
+				"duration_ticks": 150.0,
+				"final_state_hash": "5b41eaf0332752379d863c7e35d9b416d5165e84c9c70837e0ef490d97d58ff9",
+				"handoff_hash": "4c336202c8a0952b4c586118a7b7b078c4035b792af852f7ff44fe899fd0157b",
 				"handoff_tick": 0.0,
 				"level_id": "high-and-low",
 				"level_version": 2.0,
@@ -108,13 +108,13 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQq6AWQAAjIAFgCcAgC1AgAAAwAALGQABACcAgDnBACcI937rAVjPwF0y2lLMai8okilBsDy0gWaL7EFV9tbGco=",
+				"packed": "AQrSAWQAAjIADACcAgC1AgAAAwAAMmQADgCcAgDnBACcPBHmyGStk6cQPtVNUpZtAYMsUXbuFZKlDVGCUYKCJ2Y=",
 				"player_slot": "p1",
-				"recording_hash": "f72c3a7d5c0e7e1795f2b2995f13c10e798b1f91fcf6c8c2150332be257ec17a",
+				"recording_hash": "3d8f7968e12ba6233ad6b1a5d65bf010d550e809d08300bd0b6009f30a232121",
 				"role": "b",
 				"schema_version": 6.0,
 				"simulation_version": 18.0,
-				"source_recording_hash": "d1dfe8e5decf8aa03c94ca88ace3253ea419f33e0de86b8515b38d5c225920a1",
+				"source_recording_hash": "5faa11ed437805ea6553b18d388cd12fb61c112788082fa3d77bba4c0ba47059",
 				"stage_id": "upper-path",
 				"stage_version": 1.0,
 				"start_hash": "e43142455de4956b69eb06c3df0a2c6c858dd41f765b93765e46f9f23700f982",
@@ -122,29 +122,29 @@
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "cfd4808edf472237b1cb70a322825f3204b842159a63bac50d038429dcaae7e1",
+				"checkpoint_hash": "e2a691ce3b6a93dfa8bf460bb4390db7e53194fc40552901ec7a52043a533255",
 				"completed": true,
-				"definition_hash": "5abbdf1d32260e301a63eb595eed9190d7b00b95b527ec9683d95cbacb179f22",
-				"duration_ticks": 104.0,
-				"final_state_hash": "f42912eda42c77da9821ed0555664580ec818ca6db006f47298ded23a877d7a4",
-				"handoff_hash": "f5aa94a7a97a8fdd15cb5e0f956fd1de27fc7516c9a06858aa81ebf5b3189126",
-				"handoff_tick": 78.0,
+				"definition_hash": "b53e3dd4e9943d031db60f52fabb60858c8744a33eed0df6596fa2e4eaaeca59",
+				"duration_ticks": 90.0,
+				"final_state_hash": "71ffc1d78bfbdc459947807582d06fc089a7aafa206f1430aa75cd0bbe036ae4",
+				"handoff_hash": "ba76ff33eef53adf38cd0786a169e3070051306d6685bab147fb29e046ac971f",
+				"handoff_tick": 93.0,
 				"level_id": "high-and-low",
 				"level_version": 2.0,
 				"outcome": {
 					"objective_complete": true,
 					"source_ready": true
 				},
-				"packed": "AQUoZAAgAGRsZAACMgAaAJy4LEBFo1S4CzyO6qh2XozX2SwKbV6GQ2Y=",
+				"packed": "AQcCGQAIAJwCALUgAGRsZAACMgAaAJwRpD+niGK6kPbLFb0CzDWl",
 				"player_slot": "p0",
-				"recording_hash": "69df3e4a1ed4091ca54c981bfcfb9f850f1b1caeeada036efd21d780d5579a45",
+				"recording_hash": "26bd6031a6da52f935b9b3e06d7ed5c9018e46eac20dca10a55cce1fc499e2dc",
 				"role": "b",
 				"schema_version": 6.0,
 				"simulation_version": 18.0,
-				"source_recording_hash": "f72c3a7d5c0e7e1795f2b2995f13c10e798b1f91fcf6c8c2150332be257ec17a",
+				"source_recording_hash": "3d8f7968e12ba6233ad6b1a5d65bf010d550e809d08300bd0b6009f30a232121",
 				"stage_id": "upper-path",
 				"stage_version": 1.0,
-				"start_hash": "c65f050f6ed400c60e3055f132ae441d29664445378256a02ec338c1436d322a",
+				"start_hash": "4c336202c8a0952b4c586118a7b7b078c4035b792af852f7ff44fe899fd0157b",
 				"tick_rate": 30.0
 			}
 		]
@@ -152,8 +152,8 @@
 	"schema_version": 9,
 	"stage_index": 1,
 	"turn_hashes": [
-		"d1dfe8e5decf8aa03c94ca88ace3253ea419f33e0de86b8515b38d5c225920a1",
-		"f72c3a7d5c0e7e1795f2b2995f13c10e798b1f91fcf6c8c2150332be257ec17a",
-		"69df3e4a1ed4091ca54c981bfcfb9f850f1b1caeeada036efd21d780d5579a45"
+		"5faa11ed437805ea6553b18d388cd12fb61c112788082fa3d77bba4c0ba47059",
+		"3d8f7968e12ba6233ad6b1a5d65bf010d550e809d08300bd0b6009f30a232121",
+		"26bd6031a6da52f935b9b3e06d7ed5c9018e46eac20dca10a55cce1fc499e2dc"
 	]
 }

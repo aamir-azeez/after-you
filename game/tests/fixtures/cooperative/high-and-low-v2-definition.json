@@ -144,8 +144,8 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						-16,
-						-128
+						-40,
+						-88
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -159,8 +159,8 @@
 				{
 					"id": "lower-switch",
 					"position_cm": [
-						-448,
-						-128
+						-290,
+						-90
 					],
 					"radius_cm": 32,
 					"surface_id": "shore"
@@ -196,13 +196,13 @@
 			"gates": [
 				{
 					"ball_pad_id": "",
-					"lever_id": "loft-lever",
+					"lever_id": "",
 					"pad_id": "lower-ledge-switch",
 					"route_id": "lower-causeway"
 				},
 				{
 					"ball_pad_id": "",
-					"lever_id": "loft-lever",
+					"lever_id": "",
 					"pad_id": "lower-ledge-switch",
 					"route_id": "red-passage"
 				},
@@ -239,8 +239,8 @@
 				{
 					"id": "loft-lever",
 					"position_cm": [
-						240,
-						-128
+						184,
+						48
 					],
 					"radius_cm": 28,
 					"solid": {
