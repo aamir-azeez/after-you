@@ -58,16 +58,6 @@ const RUN_S10 := [[0,0,-1],[260,-5,-2],[520,-3,-1],[670,0,-27],[780,4,-36],[930,
 const RUN_S11_AT := [10530, 771]
 const RUN_S11 := [[0,0,-26],[110,6,-3],[370,20,4],[630,34,3],[890,45,1],[1170,-26,3],[1370,-96,0],[1480,-116,-36]]
 
-## Links the generic chooser cannot lay (kit/link_chooser.gd: no clean end on the control's or the crossing's own model), by hand (kit/hose_run.gd "laid"):
-## a low pipe from the lever's foot, under the deck and across the water, to the post of the crossing it lowers; it passes under whatever lies
-## in the way and shows on its own stage only. Each run's origin lies 9 m off its lever, so the link router does not take it for the lever's own model.
-const LINK_EAST_AT := [1300, 1090]
-const LINK_EAST := [[-900,-900,3],[-870,-890,3],[-844,-865,-20],[-820,-838,-8],[-400,-840,-6],[200,-840,-6],[750,-828,-6],[785,-760,-6],[800,-738,3],[827,-726,3]]
-const LINK_STAIR_AT := [6400, 600]
-const LINK_STAIR := [[-900,-900,3],[-980,-900,3],[-1035,-900,3],[-1062,-900,-12],[-1100,-940,-6],[-1118,-1050,-6],[-1100,-1200,-6],[-1070,-1264,-6],[-900,-1268,-6],[-400,-1268,-6],[100,-1268,-6],[600,-1268,-6],[710,-1240,-6],[722,-1160,-35],[722,-1040,-35],[712,-1012,-6],[662,-1009,-6]]
-const LINK_BOARDS_AT := [8675, 520]
-const LINK_BOARDS := [[-900,-900,3],[-945,-840,3],[-985,-770,3],[-995,-735,3],[-1007,-710,-12],[-1035,-698,-45],[-1077,-690,-50],[-1115,-692,-45],[-1175,-698,-8],[-1325,-700,-6],[-1525,-705,-6],[-1815,-710,-6],[-1875,-710,-35],[-2015,-710,-35],[-2075,-710,-6],[-2375,-710,-6],[-2615,-735,-8],[-2655,-770,-30],[-2680,-822,-50],[-2690,-860,-30],[-2700,-900,-8],[-2713,-930,-6]]
-
 ## The oddities' spots (cm): clear of every floor, crossing and control, and of the pipes.
 const ODDITY_1 := [1100, 470]
 const ODDITY_2 := [4850, -225]
@@ -210,9 +200,6 @@ const DATA := {
 		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S2_AT, "pts": RUN_S2, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 3, "at": RUN_S3_AT, "pts": RUN_S3, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S4_AT, "pts": RUN_S4, "glow": 1.0},
-		{"slot": "landmark", "style": "hose", "stage": 1, "at": LINK_EAST_AT, "pts": LINK_EAST, "radius": 7, "laid": true, "link": true, "windows": false, "glow": 0.9},
-		{"slot": "landmark", "style": "hose", "stage": 2, "at": LINK_STAIR_AT, "pts": LINK_STAIR, "radius": 7, "laid": true, "link": true, "windows": false, "glow": 0.9},
-		{"slot": "landmark", "style": "hose", "stage": 2, "at": LINK_BOARDS_AT, "pts": LINK_BOARDS, "radius": 7, "laid": true, "link": true, "windows": false, "glow": 0.9},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S5_AT, "pts": RUN_S5, "glow": 1.0, "vents": [{"at": 0.5, "height": 85, "steam": 1.0}]},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S6_AT, "pts": RUN_S6, "glow": 1.0},
 		{"slot": "landmark", "style": "hose", "stage": 2, "at": RUN_S7_AT, "pts": RUN_S7, "glow": 1.0, "vents": [{"at": 0.4, "height": 85, "steam": 1.0}]},

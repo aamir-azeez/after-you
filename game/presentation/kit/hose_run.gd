@@ -10,8 +10,7 @@ extends RefCounted
 ##
 ## Spec fields: "at" [x, z] cm, "pts" [[dx, dz, y]...] cm from "at" (y above the
 ## floor level, negative under the water; smoothed through a curve),
-## "radius" cm (22), "laid" (a control's link: the points are the pipe's centre, plain and low, y at most about the
-## radius so it rests on the deck and floats at the water, and an end may stop where it plugs in), "link" (shown on its own stage only), "glow" 0 to 1.2 (how strongly it seeps and pulses; the
+## "radius" cm (22), "glow" 0 to 1.2 (how strongly it seeps and pulses; the
 ## world scales every run by a stage gain), "windows" (sight glasses with bubbles every
 ## so far, each with a halo), "vents" [{"at": 0..1 along it, "height": cm, optional "steam": 0..1.2}].
 ##
@@ -75,10 +74,6 @@ const SLIME := Color("2b3a2b")
 const IRON := Color("25292b")
 const RUST := Color("6b3a24")
 const GLASS := Color("3d7a6e")
-const LINK_PIPE := Color("e0883f")
-const LINK_FITTING := Color("8a4f28")
-## Set while a laid run is built: its colours are the links'.
-static var _laid_colours := false
 ## The clock a held world (Reduce motion) shows.
 const REST_CLOCK := 2.3
 ## Steam drift (m) and thickness are packed into 8-bit vertex colour: drift from -DRIFT_MIN over DRIFT_SPAN, thickness up to STEAM_MAX.
@@ -107,7 +102,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		floor_y = minf(floor_y, float(point[2]) / 100.0)
 		top_y = maxf(top_y, float(point[2]) / 100.0)
 	var reach := float(spec.get("radius", RADIUS)) / 100.0
-	return {"rect": Rect2(low, high - low).grow(reach), "height": top_y - floor_y + reach * 2.0, "base": floor_y - reach, "flat": bool(spec.get("laid", false))}
+	return {"rect": Rect2(low, high - low).grow(reach), "height": top_y - floor_y + reach * 2.0, "base": floor_y - reach, "flat": false}
 
 ## The run's centre line in metres, in the prop's own space (from "at"): the
 ## smoothed curve the pipe lies along, lifted clear of the water and sagging between its stakes. The clearance test reads it.
@@ -115,8 +110,6 @@ static func line(spec: Dictionary) -> PackedVector3Array:
 	var points: Array = spec.get("pts", [])
 	var control: Array[Vector3] = []
 	for point: Array in points: control.append(Vector3(float(point[0]), float(point[2]), float(point[1])) / 100.0)
-	# A laid run (a control's link) keeps its points as given: no lift, no sag, no stakes, ends where they are put.
-	if bool(spec.get("laid", false)): return _curve(control)
 	if control.size() >= 2: _dive(control)
 	return _riding(_curve(control))
 
@@ -143,9 +136,7 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	var stations := _stations(path, cumulative, radius, seed, bool(spec.get("windows", true)))
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_laid_colours = bool(spec.get("laid", false))
 	_tube(body, stations, glow, seed)
-	_laid_colours = false
 	var feet := _stakes(body, path, cumulative, radius, seed)
 	var vents: Array = spec.get("vents", [])
 	var length: float = stations.back().u
@@ -391,11 +382,6 @@ static func _ring_points(station: Dictionary, seed: int) -> Array:
 ## creeping over the top, slime under the waterline.
 static func _color(kind: String, stave: int, u: float, top: float, y: float, seed: int) -> Color:
 	var shade: Color
-	# A control's link wears the links' own orange (kit/control_links.gd LOOKS "pipe" and "fitting"), plain: no moss, no slime.
-	if _laid_colours:
-		shade = LINK_FITTING if kind == "iron" else LINK_PIPE.lerp(LINK_PIPE.darkened(0.12), _seeded(seed, int(u * 40.0) + stave))
-		shade.a = 1.0
-		return shade.srgb_to_linear()
 	match kind:
 		"iron": shade = IRON.lerp(RUST, 0.4 * _seeded(seed, int(u * 40.0) + stave))
 		"glass": shade = GLASS

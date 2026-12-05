@@ -6,7 +6,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "logs": a raft of lashed logs exactly the size of its stops, its top at
 ##       their walking height, with a short mast post at one corner. A rope
 ##       runs taut between a post beyond each end stop, through the mast's
-##       ring, so the raft is plainly pulled along it.
+##       ring, so the raft is plainly pulled along it. The mast stands on the
+##       corner away from the floors its stops lie beside, so the rope runs
+##       down the raft's far side, never across where pips step on and off.
 ##
 ## The raft (`root`) stands at the stop the snapshot opens and eases there
 ## from where it is at RATE, the live pip riding it (the simulation moves the
@@ -34,19 +36,25 @@ const WHEEL_NEAR := 0.9
 const DRUM_HEIGHT := 0.62
 const DRUM_FRONT := 0.05
 const DRUM_REACH := 0.07
+## How far past the raft's end (m, along the rope) the post or wheel at each end stands.
+const BEYOND := 0.3
 
 var _stops: Array[Vector3] = []
 var _target := Vector3.ZERO
 ## The way the raft was going as it arrived.
 var _heading := Vector3.ZERO
+## The indexes (into build's `wheels`) of the rope wheels its rope winds onto: their
+## rope is this rope, so those wheels need no other link to the raft.
+var wound: Array[int] = []
 
 ## A raft in `style` over `stops` (each the stop's centre at its walking
 ## height, parent space) of `size` (x, z metres) under `parent`, at stop 0.
 ## `wheels`: the floor spots (parent space) of rope wheels (kit/pieces/selector.gd): a rope end that falls
 ## within WHEEL_NEAR of one winds onto that wheel's drum, which takes the place of the mooring post.
-static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = []) -> RefCounted:
+## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
+static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/raft.gd").new()
-	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels)
+	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels, shores)
 	return piece
 
 ## Shows the raft at stop `index`: eased there, or at once.
@@ -74,7 +82,7 @@ func advance(delta: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	return [root]
 
-func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = []) -> void:
+func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> void:
 	style = raft_style
 	_stops = stops
 	_target = stops[0]
@@ -86,9 +94,10 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	var deck := Models.moving(MODEL, "raft", {"log_a": LOG, "log_b": LOG.darkened(0.07), "lashing": LASHING, "bearer": Parts.TIMBER_DARK}, root)
 	deck.scale = Vector3(maxf(size.x, size.y) / 1.0, 1.0, minf(size.x, size.y) / 0.8)
 	if across_x: deck.rotation.y = PI / 2.0
-	# The mast at the corner nearest the rope's line, and the rope between
-	# two posts just beyond the first and last stops, through its ring.
-	var corner := Vector3(size.x * 0.5 - 0.06, 0, -size.y * 0.5 + 0.06)
+	# The mast at the corner away from the shores, and the rope between two
+	# posts just beyond the raft at the first and last stops, through its ring.
+	var side := _far_side(shores)
+	var corner := Vector3(side.x * (size.x * 0.5 - 0.06), 0, side.y * (size.y * 0.5 - 0.06))
 	var first := stops[0] + corner + Vector3(0, 0.6, 0)
 	var last := stops[stops.size() - 1] + corner + Vector3(0, 0.6, 0)
 	var line := (last - first)
@@ -97,15 +106,24 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	# The ring faces along the rope's line.
 	if Vector2(line.x, line.z).length() > 0.01: mast.rotation.y = atan2(line.x, line.z)
 	var dir := line.normalized()
-	var reach := dir * 0.5
+	# How far the raft reaches behind its ring and ahead of it, along the rope.
+	var behind := 0.0
+	var ahead := 0.0
+	for sx: float in [-0.5, 0.5]:
+		for sz: float in [-0.5, 0.5]:
+			var along := Vector2(dir.x, dir.z).dot(Vector2(sx * size.x - corner.x, sz * size.y - corner.z))
+			behind = maxf(behind, -along)
+			ahead = maxf(ahead, along)
 	# A mooring post beyond each end, its rope wound on and leaving toward the other
 	# post, the line's rope running between the two tails at the ring's height.
 	var ends: Array[Vector3] = []
 	for index in 2:
 		var toward := dir if index == 0 else -dir
-		var foot: Vector3 = (first - reach if index == 0 else last + reach) - Vector3(0, MooringPost.TIE.y, 0)
-		var wheel := _wheel_near(wheels, foot)
-		if wheel.is_finite():
+		var foot: Vector3 = (first - dir * (behind + BEYOND) if index == 0 else last + dir * (ahead + BEYOND)) - Vector3(0, MooringPost.TIE.y, 0)
+		var near := _wheel_near(wheels, foot)
+		if near >= 0:
+			var wheel := wheels[near]
+			wound.append(near)
 			# The rope winds straight onto the wheel's drum: no post beside it.
 			ends.append(wheel + Vector3(0, DRUM_HEIGHT, DRUM_FRONT) + Vector3(toward.x, 0, toward.z).normalized() * DRUM_REACH)
 			continue
@@ -115,8 +133,21 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	var rope := Parts.box(Vector3(ROPE_THICK, ROPE_THICK, span.length()), ROPE, (ends[0] + ends[1]) * 0.5, parent)
 	if span.length() > 0.01: rope.basis = Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.99 else Vector3.RIGHT)
 
-## The spot of the first of `wheels` within WHEEL_NEAR (flat) of `foot`, else an infinite vector.
-static func _wheel_near(wheels: Array[Vector3], foot: Vector3) -> Vector3:
-	for wheel: Vector3 in wheels:
-		if Vector2(wheel.x - foot.x, wheel.z - foot.z).length() <= WHEEL_NEAR: return wheel
-	return Vector3(INF, INF, INF)
+## The index of the first of `wheels` within WHEEL_NEAR (flat) of `foot`, else -1.
+static func _wheel_near(wheels: Array[Vector3], foot: Vector3) -> int:
+	for index in range(wheels.size()):
+		if Vector2(wheels[index].x - foot.x, wheels[index].z - foot.z).length() <= WHEEL_NEAR: return index
+	return -1
+
+## The corner (x, z signs) of the raft away from `shores` (each stop's way to the
+## floors beside it): the side pips never step over. Ties keep (+x, -z).
+static func _far_side(shores: Array[Vector2]) -> Vector2:
+	var best := Vector2(1, -1)
+	var best_score := -INF
+	for side: Vector2 in [Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(-1, 1)]:
+		var score := 0.0
+		for shore: Vector2 in shores: score -= side.dot(shore)
+		if score > best_score + 0.001:
+			best = side
+			best_score = score
+	return best

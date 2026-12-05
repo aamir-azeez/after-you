@@ -129,10 +129,8 @@ static func on_walkable(foot: Dictionary, space: Dictionary) -> bool:
 	var shares := float(foot.top) > float(space.y) + 0.02 and float(foot.base) < float(space.y) + float(space.rise) + SPIRIT
 	return shares and (foot.inner as Rect2).intersects(space.rect)
 
-## The prop stands over a control, start or drop (a flat prop lies on the ground and never does:
-## a control's link pipe starts at the control's foot).
+## The prop stands over a control, start or drop.
 static func covers(foot: Dictionary, place: Dictionary) -> bool:
-	if bool(foot.flat): return false
 	if in_kept(foot.rect, place): return false
 	return float(foot.top) > float(place.y) and float(foot.base) < float(place.y) + SPIRIT and (foot.inner as Rect2).intersects((place.rect as Rect2).grow(CLEAR))
 

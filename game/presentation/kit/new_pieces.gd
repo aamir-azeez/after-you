@@ -163,9 +163,17 @@ func build(lantern_spots: Dictionary) -> void:
 			var centres: Array[Vector3] = []
 			centres.assign(anchors)
 			var wheels: Array[Vector3] = []
+			var wheel_ids: Array[String] = []
 			for control: Dictionary in _view.get("controls", []):
-				if _world._piece_style("selector", str(control.get("id", ""))) == "rope_wheel": wheels.append(_world._at(control))
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels)
+				if _world._piece_style("selector", str(control.get("id", ""))) == "rope_wheel":
+					wheels.append(_world._at(control))
+					wheel_ids.append(str(control.id))
+			var shores: Array[Vector2] = []
+			for stop: Dictionary in stops: shores.append(_shore(stop))
+			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
+			for index: int in entry.piece.wound:
+				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
@@ -409,6 +417,20 @@ func _drive(platform: Dictionary) -> Dictionary:
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
 func shown_links() -> Array:
 	return _shown.duplicate(true)
+
+## The way (x, z) from `stop` to the floors whose edges it lies against.
+func _shore(stop: Dictionary) -> Vector2:
+	var at := _rect(stop.rect_cm)
+	var way := Vector2.ZERO
+	for island: Dictionary in _view.get("islands", []):
+		if not str(island.id) in [str(stop.from_surface), str(stop.to_surface)]: continue
+		var floor_rect := _rect(island.rect_cm)
+		if not at.grow(0.02).intersects(floor_rect): continue
+		if absf(at.end.x - floor_rect.position.x) <= 0.02: way.x += 1.0
+		elif absf(at.position.x - floor_rect.end.x) <= 0.02: way.x -= 1.0
+		elif absf(at.end.y - floor_rect.position.y) <= 0.02: way.y += 1.0
+		elif absf(at.position.y - floor_rect.end.y) <= 0.02: way.y -= 1.0
+	return way
 
 ## Which way along z (-1 or 1) the higher of the two floors crossing `stop` joins
 ## lies from it (a wheel ride's axle runs to that floor's wall).

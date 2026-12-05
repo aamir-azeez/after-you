@@ -10,36 +10,38 @@ extends RefCounted
 ## The floors stand far apart over open water (the marsh runs about 115 m)
 ## so each stage runs well past the screen under the close follow camera and
 ## the fog has room to hide what is ahead.
-##   1 where-the-stream-went (all at 0 cm): each lever lowers a boardwalk for
-##     the other side (the east lever on the path the low boards, the west
-##     lever by the boat steps the west boards), the high lever on the middle
-##     boards lowers the high boards from the path to the jetty, and the fog
-##     lantern's pump floods the low boards and drains the reed stones while
-##     it burns. The rope wheel on the jetty pulls the raft over from the boat
-##     steps. The goal on the jetty wants the lantern lit.
+##   1 where-the-stream-went (all at 0 cm): each lever stands at the foot of
+##     the boardwalk it lowers, for whoever is on the other side (the east
+##     lever on the boat steps the low boards, the west lever on the path the
+##     west boards, the high lever on the jetty the high boards from the path);
+##     the middle boards to the jetty are down while someone stands on the
+##     board at their foot, and the fog lantern's pump floods the low boards
+##     and drains the reed stones while it burns. The rope wheel on the boat
+##     steps pulls the raft over to the jetty. The goal on the jetty wants the
+##     lantern lit.
 ##   2 catch-the-pipsport (all at 0 cm): both come over from the jetty to the
 ##     west dock; the plank to the east bank is down while someone stands on
 ##     the plank board on the dock, away from it, so one holds and the other
 ##     crosses (the design started the two apart). The current wheel sends
 ##     the pipsport north to the bend, then south: on to the landing while the
 ##     water gate board on the reed island is held, else onto the reed island.
-##     The stair from the landing is let down from the dock, the north boards
-##     from the landing; the lantern on the north bank floods the swirl stones
-##     and drains the bend boards. The goal wants it lit and the pipsport resting
-##     on the pedestal in front of it (a goal that needs an item carried gets one,
+##     The stair is let down from the landing at its foot, the north boards
+##     from the north bank at theirs; the lantern on the north bank drains the
+##     bend boards at its feet. The goal wants the pipsport resting on the
+##     pedestal in front of it (a goal that needs an item carried gets one,
 ##     core/blocks/stage_blocks.gd goal_pedestals).
 ##   3 carry-it-home: both come back down the stair from the north bank and
 ##     over to the lift's landing (0 cm).
 ##     The weight lift rises to the stilts (192 cm) while something heavy is in
-##     its bottom pan (a pip, the pipsport, or the lantern's water) and none in
-##     its top pan; the rope ladder only goes up and needs both hands; the post
-##     office door is held from the step outside. The goal on the jetty wants
+##     its bottom pan (a pip, the pipsport, or the water of the lantern at its
+##     foot) and none in its top pan; the rope ladder only goes up and needs
+##     both hands; the post office door is held from the step outside. The goal on the jetty wants
 ##     the pipsport on the stamp desk and the lantern lit.
 ## No player words here: the title and hints are the descriptor's copy and
 ## stage_copy, so changing them never changes the definition hash.
 ## The turn limits are the fallback until the owner plays it: twice the
 ## longest played carry-over turn of the witness routes, rounded up to whole
-## 5 s, so 135 s every turn (scripts/chapter_turn_limits.py --suggested).
+## 5 s, so 145 s every turn (scripts/chapter_turn_limits.py --suggested).
 
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -51,7 +53,7 @@ static func definition() -> Dictionary:
 
 static func source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "fog-marsh", "version": 1, "premium": false, "closing_ticks": 30,
-		"turn_limits": {"a_ticks":4050,"b_ticks":4050},
+		"turn_limits": {"a_ticks":4350,"b_ticks":4350},
 		"starts": {"p0": {"position_cm": [225, -70], "height_cm": 0, "surface_id": "path"}, "p1": {"position_cm": [2175, 504], "height_cm": 0, "surface_id": "boat-steps"}},
 		"props": [], "drops": [],
 		# Stage 1 has no pipsport: it bobs out in the channel until stage 2.
@@ -82,12 +84,12 @@ static func source() -> Dictionary:
 static func _stream() -> Dictionary:
 	var stage := _stage("where-the-stream-went", "p0", [4125, -420])
 	stage.blocks = [
-		{"block": "open_route", "routes": ["middle-jetty"]},
-		{"block": "lever", "id": "east", "at": [400, 190], "surface": "path", "owner": "p0", "height": 0},
-		{"block": "relay_lever", "lever": _thing("west", [2010, 588], "boat-steps", 0), "routes": ["west-boards"]},
-		{"block": "relay_lever", "lever": _thing("high", [2200, -245], "middle", 0), "routes": ["high-boards"]},
-		{"block": "fog_lantern", "lever": _thing("lantern", [2050, 50], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
-		{"block": "rope_raft", "id": "raft", "selector": {"id": "rope", "at": [4227, 185], "surface": "jetty", "owner": "p0", "height": 0, "values": ["BOAT", "JETTY"], "initial": "BOAT"},
+		{"block": "lever", "id": "east", "at": [2280, 395], "surface": "boat-steps", "owner": "p0", "height": 0},
+		{"block": "relay_lever", "lever": _thing("west", [400, -260], "path", 0), "routes": ["west-boards"]},
+		{"block": "relay_lever", "lever": _thing("high", [3955, -410], "jetty", 0), "routes": ["high-boards"]},
+		{"block": "hold_door", "pad": _thing("jetty-board", [2335, -180], "middle", 0), "routes": ["middle-jetty"]},
+		{"block": "fog_lantern", "lever": _thing("lantern", [2010, 110], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
+		{"block": "rope_raft", "id": "raft", "selector": {"id": "rope", "at": [2380, 548], "surface": "boat-steps", "owner": "p0", "height": 0, "values": ["BOAT", "JETTY"], "initial": "BOAT"},
 			"stops": {"BOAT": "raft-boat", "JETTY": "raft-jetty"}},
 		_goal("stream-goal", [4125, -420], "jetty", 0, {"lever_id": "lantern"})]
 	return stage
@@ -103,14 +105,14 @@ static func _catch() -> Dictionary:
 		# With no one on the water gate board the current takes it out of reach for good.
 		{"from": "bend", "to": "adrift", "control_id": "current", "value": "SOUTH", "stop": held, "loses": true}]
 	stage.blocks = [
-		{"block": "open_route", "routes": ["over-to-dock", "bank-landing"]},
+		{"block": "open_route", "routes": ["over-to-dock", "bank-landing", "swirl-stones"]},
 		{"block": "selector", "id": "current", "at": [5885, 330], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},
 		{"block": "hold_door", "pad": _thing("plank-board", [5895, 580], "dock", 0), "routes": ["plank"]},
-		{"block": "relay_lever", "lever": _thing("stair-lever", [5500, -300], "dock", 0), "routes": ["stair"]},
-		{"block": "relay_lever", "lever": _thing("boards-lever", [7775, -380], "landing", 0), "routes": ["north-boards"]},
+		{"block": "relay_lever", "lever": _thing("stair-lever", [7600, -350], "landing", 0), "routes": ["stair"]},
+		{"block": "relay_lever", "lever": _thing("boards-lever", [6505, -345], "north", 0), "routes": ["north-boards"]},
 		{"block": "pad", "id": "water-gate", "at": [9010, 560], "surface": "reeds", "owner": "p0", "height": 0},
-		{"block": "fog_lantern", "lever": _thing("north-lantern", [6870, -335], "north", 0), "floods": {"swirl-stones": {}}, "drains": {"bend-boards": {}}},
-		_goal("catch-goal", [6600, -500], "north", 0, {"all": [{"lever_id": "north-lantern"}, {"item_id": "pipsport", "carried": true}]})]
+		{"block": "fog_lantern", "lever": _thing("north-lantern", [6870, -335], "north", 0), "drains": {"bend-boards": {}}},
+		_goal("catch-goal", [6600, -500], "north", 0, {"item_id": "pipsport", "carried": true})]
 	return stage
 
 ## Stage 3: both come down the stair and over to the lift's landing; Teal holds the pipsport.
@@ -119,7 +121,7 @@ static func _home() -> Dictionary:
 	stage.item_starts = {"pipsport": "p1"}
 	stage.blocks = [
 		{"block": "open_route", "routes": ["stair", "over-to-landing", "stilts-jetty"]},
-		{"block": "lever", "id": "home-lantern", "at": [11330, 575], "surface": "office", "owner": "p0", "height": 192},
+		{"block": "lever", "id": "home-lantern", "at": [9100, -570], "surface": "landing-3", "owner": "p0", "height": 0},
 		{"block": "weight_lift", "id": "lift", "low": "lift-low", "high": "lift-high",
 			"pads": [_thing("pan", [8560, -126], "landing-3", 0)], "top_pads": [_thing("top-pan", [9480, -330], "stilts", 192)],
 			"items": ["pipsport"], "also": {"lever_id": "home-lantern"}},

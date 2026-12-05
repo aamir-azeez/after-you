@@ -38,9 +38,7 @@ func _run() -> void:
 	var floors: Array = []
 	for list: String in ["islands", "bridges"]:
 		for piece: Dictionary in definition.get(list, []): floors.append(Rect2(Vector2(piece.rect_cm[0], piece.rect_cm[1]), Vector2(piece.rect_cm[2] - piece.rect_cm[0], piece.rect_cm[3] - piece.rect_cm[1])))
-	var every: Array = (props.get("*", []) as Array).filter(func(spec: Dictionary) -> bool: return spec.get("style", "") == "hose")
-	var all: Array = every.filter(func(spec: Dictionary) -> bool: return not spec.get("link", false))
-	_check_links(every.filter(func(spec: Dictionary) -> bool: return spec.get("link", false)), definition)
+	var all: Array = (props.get("*", []) as Array).filter(func(spec: Dictionary) -> bool: return spec.get("style", "") == "hose")
 	_check(not all.is_empty(), "Fog Marsh has hint pipes")
 	for spec: Dictionary in all: _check_run(spec, floors)
 	var counts: Array[int] = []
@@ -59,26 +57,6 @@ func _run() -> void:
 	_check_world_kinds()
 	print("HOSE RUNS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
-
-## A control's link run (laid): it builds in few nodes, starts at a lever's foot and ends at the post of a
-## crossing that lever opens, and shows on its own stage only.
-func _check_links(links: Array, definition: Dictionary) -> void:
-	var levers := {}
-	var posts := {}
-	for stage: Dictionary in definition.stages:
-		for control: Dictionary in stage.get("controls", []) + stage.get("levers", []): levers[Vector2(control.position_cm[0], control.position_cm[1])] = stage.id
-	for bridge: Dictionary in definition.bridges: posts[Vector2(bridge.rect_cm[0] + 5, bridge.rect_cm[3] + 15)] = bridge.id
-	_check(links.size() == 3, "Three levers the chooser cannot link have a hand-laid link each: %d" % links.size())
-	for spec: Dictionary in links:
-		var holder := Node3D.new()
-		var root := Props.build(_as_built(spec.merged({"kind": "hose_run"})), holder, 0.0, true)
-		_check(root != null and root.find_children("*", "MeshInstance3D", true, false).size() <= MOST_NODES - 1, "link at %s builds in few nodes" % [spec.at])
-		holder.free()
-		var first := Vector2(spec.at[0], spec.at[1])
-		var last := first + Vector2(spec.pts.back()[0], spec.pts.back()[1])
-		_check(levers.keys().any(func(at: Vector2) -> bool: return at.distance_to(first + Vector2(spec.pts[0][0], spec.pts[0][1])) < 1.0), "link at %s starts at a control's foot" % [spec.at])
-		_check(posts.keys().any(func(at: Vector2) -> bool: return at.distance_to(last) < 15.0), "link at %s ends at a crossing's post" % [spec.at])
-		_check(World._shows(spec, "hose_run", int(spec.stage)) and not World._shows(spec, "hose_run", int(spec.stage) + 1), "link at %s shows on its own stage only" % [spec.at])
 
 ## One run: it builds under a bare node in few nodes, and wherever it rides above the water it keeps ROOM from every floor and crossing and the landing.
 func _check_run(spec: Dictionary, floors: Array) -> void:
