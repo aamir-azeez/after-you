@@ -1,5 +1,5 @@
 {
-	"digest": "72b032d2cb3cbb4cdcdc59cf5dea3fe5d0e8a7cfd7a1c640047f9f9781256c29",
+	"digest": "6c15fb78176652060f7e2d4bf20b77f5c28a33b984ce36766e1abf0b9c020251",
 	"links": [
 		{
 			"control": "hall-step",
@@ -8,7 +8,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "j6LxQJqZmT3hOui/jsK1QJqZmT0gXI++002iQJqZmT0eMYi+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "workshop>lower-hall",
 			"style": "glow",
 			"under": "000",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "RznsQJqZmT3Sevi8jsL1QJqZmT0A16O90OoFQZqZmT0EVpu9",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "lower-hall>sunroom",
 			"style": "glow",
 			"under": "000",

@@ -1754,6 +1754,56 @@ func _pair_gate_anchors(route: Dictionary) -> Array:
 	var ends := OwnerMark.route_ends_of(route, _route_islands())
 	return [ends[0] + height, ends[1] + height]
 
+## What each control and crossing drew, by id: every node its build added under
+## the terrain or a floor root (_model_from, _model_note), so a link plugs only into
+## its own model (link_models). Kept for the terrain it was noted in.
+var _models: Dictionary = {}
+var _models_terrain: Node3D
+
+## Where every parent a build adds to stands now; pass it to _model_note once the
+## control or crossing is built.
+func _model_from() -> Dictionary:
+	if _models_terrain != terrain:
+		_models.clear()
+		_models_terrain = terrain
+	var counts := {}
+	for parent: Node in [terrain] + _surface_nodes.values():
+		if is_instance_valid(parent): counts[parent] = parent.get_child_count()
+	return counts
+
+## Notes the nodes added since `from` (_model_from) as the model of `id`.
+func _model_note(id: String, from: Dictionary) -> void:
+	var nodes: Array = _models.get(id, [])
+	for parent: Node in from:
+		if not is_instance_valid(parent): continue
+		for index in range(int(from[parent]), parent.get_child_count()): nodes.append(parent.get_child(index))
+	_models[id] = nodes
+
+## Each control's and crossing's own drawn model, for the link sockets
+## (kit/control_links.gd): {id: {"nodes": the roots it drew, "moving": those
+## parts of it the static fold keeps whole (they move, show or hide), "pull": the
+## part a rope leaves (a winch's drum, a rope wheel) or null}}.
+func link_models() -> Dictionary:
+	var found := {}
+	var keep: Array = _static_keep().filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D)
+	var noted := _models.duplicate()
+	var built := _piece_models()
+	for id: String in built: noted[id] = (noted.get(id, []) as Array) + (built[id] as Array)
+	for id: String in noted:
+		# A pop-up over a control is no part of its model.
+		var nodes: Array = (noted[id] as Array).filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D and not str(node.name).begins_with("LabelBubble"))
+		var moving: Array = keep.filter(func(part: Node3D) -> bool: return nodes.any(func(node: Node3D) -> bool: return node == part or node.is_ancestor_of(part) or part.is_ancestor_of(node)))
+		found[id] = {"nodes": nodes, "moving": moving, "pull": _pull_part(id)}
+	return found
+
+## The models a world's piece kits draw whole, by id (a lift's or raft's stops).
+func _piece_models() -> Dictionary:
+	return {}
+
+## The part of control `id` a rope leaves (its piece's pull_part), or null.
+func _pull_part(id: String) -> Node3D:
+	return pad_pieces[id].pull_part() if pad_pieces.has(id) else null
+
 ## The pad pieces by id (_build_pad), for present() to light.
 var pad_pieces: Dictionary = {}
 ## The crossing pieces by id (_build_crossings), for present() to open.
@@ -1948,7 +1998,9 @@ func _layout_pads() -> Array:
 
 func _build_pads(pads: Array) -> void:
 	for pad: Dictionary in pads:
+		var from := _model_from()
 		pad_pieces[str(pad.id)] = _build_pad(pad, _floor_point(pad.position_cm, str(pad.get("surface_id", ""))))
+		_model_note(str(pad.id), from)
 	# A pad a pip throws from carries the throw icon (kit/throw_mark.gd).
 	for spot: Dictionary in _throw_pads():
 		if pad_pieces.has(spot.pad): ThrowMark.on_pad(pad_pieces[spot.pad], spot.to, str(spot.pad))

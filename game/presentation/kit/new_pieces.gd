@@ -311,6 +311,14 @@ func advance_cover(delta: float, seconds: float) -> void:
 func set_quality(quality: String) -> void:
 	if cover != null: cover.set_quality(quality)
 ## Every node that moves or changes after the build, kept whole by the static fold.
+## The drawn model of each lift's and raft's stops, by stop id (its piece's roots),
+## for the control links' sockets (island_world link_models).
+func models() -> Dictionary:
+	var found := {}
+	for entry: Dictionary in _platforms:
+		for stop: String in entry.stops: found[stop] = (entry.piece.roots as Array).duplicate()
+	return found
+
 func moving_nodes() -> Array:
 	var nodes: Array = []
 	for entry: Dictionary in _platforms: nodes.append_array(entry.piece.moving_parts())

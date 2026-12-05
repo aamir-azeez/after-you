@@ -1,21 +1,21 @@
 {
 	"catch_assistance": true,
-	"checkpoint_hash": "724821733819c152adcf59d94cf79d056b59a951e4bbc522ee6261f17cc9209d",
+	"checkpoint_hash": "31d40de4b30df0804f679289fcb6e636700ea4c988a7ce48fa8559eaa2fadcbc",
 	"completed": false,
-	"definition_hash": "8c2aea1c4f33a42633ea967b7898b084fcea98681585cb9f28885a3253103b78",
-	"duration_ticks": 332,
-	"final_state_hash": "159498ac92b2014a340d16734e129d4d0b9d16e54a14ed33d31ce88b757f1985",
+	"definition_hash": "2f36439cc39f455a5630f0f696f9f03e071add11f5ec2fd8f1c98b61858229da",
+	"duration_ticks": 1190,
+	"final_state_hash": "f9f0ff8c3922f6253fbfd55e347fd2771d290503384aaab0ef144007ba73d9f0",
 	"handoff_hash": "ce380631db16534acd551d6605c3bd746e8affefbba18d324ceee082c3051d12",
 	"handoff_tick": 0,
 	"level_id": "long-way-home",
 	"level_version": 3,
 	"outcome": {
 		"objective_complete": false,
-		"source_ready": true
+		"source_ready": false
 	},
-	"packed": "AQw0ZAAQAJxgZAAQAGQCAAADAAAQAJxgnAA8AJzcAWQARABkFGQAfVBlDnuSeenMnlU2jE4NMP/+VARPWnWHoiWIS8xWRFiV/zH2p5e8dk/s11f4ac+lYGzBnCplvbpqjfCA0OEbkeAd1VQp58bER7xpIK1V+Y1KMxXawYCMUWnKmEiLQgHb+qECBz22bMkpCzJGfhdcolMpli1f4pKh7PIQ+6ksE8yVJhlA5HCOkw==",
+	"packed": "ARyIDmQAEACcQmQAAjIAEmQAAjIAKgBkAgAAAwAABpwAAgBkBJwAAgBkCpwAAgCcApwAAgCcApwAAtoAKgCcSpwAAs4AGACcAgDOIgCcAgDO1gFkAAIyAMFZBIVEJqBnpXVCCar/qFqDcE+6uRFMcgpOsBwbZkE9cjwi2pW4N+dvkx4H5QhCZpg+B+vWoJD+DuWb6ZepM6sDjV0hfUwuVlp580WsbyOub3oL0OQvyode5yFfYTKomtTyWuyrsC5nA8bOIYj5qHutCSGvWWkU5kWMJk1SV7K4TBHclh7YM3E4Mx1ZdHQqnq9uqp7/3jME65hEx5yJDnj6bK4PMbqU4Oc0W+fd+Zk3x1H5nvSbOlGrxyRxQFnAwvLOIJX/v+9fShq5EZklc1VnwVYHBRl7dSgdZM0HQKEDI/qkhlwYjic+cP1OvGnK19FDsetSM6brkg5iFFTeKglIKWhwrFOnORClk6pQsPE04hbJqDWHsC9aCuc/zm/GpkC1zaX/sIml3wnDTc2iFJyiy09jo4MkJFz6X9N1w9dYlc6UL45xqRwiFN7uOl8+MFT/VdA1NDvi/AYlaKMDOu/x8+l1R90PCCqtaPEbCW2HirAx1DWsh4+CYT9w3wxWBnceqheITDyJN+u0UrHliK9YCuhaj8arA89jELYvU5H7QXiuitP2RR3+GRn5txyzTDq6IQrOCTfboXM0+StLwra6c1kkTtG8/UtnHV2rC5ZnTnx47jBOZG6pfOtZlJFUiw==",
 	"player_slot": "p0",
-	"recording_hash": "5565318419e8609cf15582579320871cee9f33fc8eb5dee8d2f5fa65f67a67f5",
+	"recording_hash": "323edf1a50f6cccd6eda574866b658d793a063f2bcbf0c0656843ca48693a830",
 	"role": "a",
 	"schema_version": 7,
 	"simulation_version": 18,

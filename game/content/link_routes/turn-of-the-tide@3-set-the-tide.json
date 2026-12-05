@@ -1,5 +1,5 @@
 {
-	"digest": "b90c82dd9f9032a6bccc82af5249c0c2f74acb26d86dd4be2e4c218067e27ff4",
+	"digest": "3654fd2347968bef5c1fdfba321fe7324f04abd2a1ba605694a9b6aa44041683",
 	"links": [
 		{
 			"control": "winch",
@@ -223,6 +223,19 @@
 			]
 		},
 		{
+			"control": "gangway",
+			"gate": "jetty-3",
+			"group": "levers",
+			"hawse": 0.42,
+			"kind": "lever",
+			"pts": "zcJbQeF6hD+uR2HAZmZeQeF6hD+uR2HAexRiQeF6hD+uR2HA",
+			"reason": "",
+			"row": "e-quay>r-quay",
+			"style": "crank",
+			"under": "000",
+			"walls": []
+		},
+		{
 			"control": "lock",
 			"gate": "lock-west",
 			"group": "controls",
@@ -273,11 +286,5 @@
 			]
 		}
 	],
-	"skipped": [
-		{
-			"control": "gangway",
-			"gate": "jetty-3",
-			"reason": "the control and its crossing touch"
-		}
-	]
+	"skipped": []
 }

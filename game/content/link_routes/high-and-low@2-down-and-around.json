@@ -1,5 +1,5 @@
 {
-	"digest": "3567843759d5084df95b012f74e57f27ce349cfe809c67a8593241d79f55664e",
+	"digest": "68c9a76849f0597189a372316eb8f0ee2c69d233e386e0e9a50341ab657bdb08",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
@@ -8,7 +8,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "9kKKQJqZmT0Ubgc/2KPwP5qZmT0I16M/zHadP5qZmT33ZKQ/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "shore>lower-ledge",
 			"style": "glow",
 			"under": "000",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "9oiUQJqZmT1aD+E+wvWoQJqZmT0gXI8+h9S5QJqZmT0l54Y+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",

@@ -1,5 +1,5 @@
 {
-	"digest": "d48e7f829f230675599181369cc1285c30a328bf83996c8f4ac3806109c0c662",
+	"digest": "72bc3ae60463b59e316d272e7e58efd3741fd0220b5c41cc4d0ed711a1edbf97",
 	"links": [
 		{
 			"control": "heavy-pad",
@@ -8,7 +8,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "cEfJvJqZmT0AAAAAANejvpqZmT0AAAAAm5lZv5qZmT0AAAAA",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "shore>middle",
 			"style": "glow",
 			"under": "000",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "PoqwPpqZmT0AAAAAVLheQJqZmT0AAAAAmpmBQJqZmT0AAAAA",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "middle>far-bank",
 			"style": "glow",
 			"under": "000",
@@ -47,7 +47,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "4TyuwJqZmT1c15u/SOE6wJqZmT3AzEy+3H4WwJqZmT3KYUC+",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "shore>middle",
 			"style": "glow",
 			"under": "000",

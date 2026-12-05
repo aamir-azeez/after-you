@@ -1,5 +1,5 @@
 {
-	"digest": "1a8648b2f68911cb1a7dfe1870d5127334a5ea8b91bbd43e79d1b3ac609fb923",
+	"digest": "49d6d0a6e927ff7f5a0c3cb97e1d50d22931a8073a21cbfea107629b73bf9053",
 	"links": [
 		{
 			"control": "entry-weight",
@@ -8,7 +8,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "64EswJqZmT0oXI8/rEchwJqZmT0oXI8/KVzvv5qZmT0oXI8/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "foyer>workshop",
 			"style": "glow",
 			"under": "000",
@@ -21,7 +21,7 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "cZ27P5qZmT2QerY/oML1PpqZmT3I9ag/w35IvZqZmT2fp6c/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the control has no drum or wheel for a rope",
 			"row": "foyer>workshop",
 			"style": "glow",
 			"under": "000",

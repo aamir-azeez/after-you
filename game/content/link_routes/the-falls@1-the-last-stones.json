@@ -1,5 +1,5 @@
 {
-	"digest": "4a4159232db395673eb0e62039f89a75929fd85cb0cac92ff51f70ab841db46d",
+	"digest": "a289ba27a3e2bbe7c234a3eafccbf750e073b93f7486240ef9d2c49cff2f23be",
 	"links": [
 		{
 			"control": "look-crank",
@@ -32,7 +32,7 @@
 			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "Zq/tQpqZF0HNfENAwvXsQpqZF0EghUtAPrPrQpqZF0EXtEtA",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the rope would hang low over floor people walk",
 			"row": "ledge-4>big",
 			"style": "glow",
 			"under": "000",
@@ -58,7 +58,7 @@
 			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "KHwDQ5qZF0E9arXA4XoAQ5qZF0HkenTAkub/QpqZF0F/HHTA",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "the rope would hang low over floor people walk",
 			"row": "big>far",
 			"style": "glow",
 			"under": "000",

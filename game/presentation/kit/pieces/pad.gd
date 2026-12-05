@@ -205,6 +205,10 @@ func advance(delta: float) -> void:
 func _dip(offset: float) -> void:
 	_dish.position.y = _dip_rest + offset
 
+## A crank's rope leaves its drum.
+func pull_part() -> Node3D:
+	return _drum if style in ["crank", "crank_board"] else null
+
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [rim, _dish]
 	if _drum != null: parts.append(_drum)

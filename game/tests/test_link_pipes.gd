@@ -7,8 +7,9 @@ extends SceneTree
 ## which tests/control_links_sweep.gd proves match the router) of every stage of the
 ## latest version of each chapter:
 ## - every link has a style the chooser lays (crank, pipe, glow);
-## - a real link is at most LinkChooser.LINK_MAX long, has no reason, shares its
-##   crossing with no other real link and crosses none;
+## - a real link is at most LinkChooser.LINK_MAX long and has no reason; no two
+##   drawn links (ropes and pipes alike) reach the same crossing or leave the
+##   same control, and no rope crosses another;
 ## - a pipe has no reason (the sweep proves its way mostly leaves open floor);
 ## - an unlined pair carries a reason the chooser names;
 ## - the real links, glows and pipes per level are exactly fixtures/link_pipes.json (a
@@ -17,10 +18,11 @@ extends SceneTree
 ## game/tests/fixtures/link_pipes.json>.
 const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
-const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const Sweep = preload("res://tests/control_links_sweep.gd")
 const LIST := "res://tests/fixtures/link_pipes.json"
 const WRITE_ENV := "AFTER_YOU_WRITE_PIPES"
+## The line runs on past the straight run it was chosen for (m): from the gate's anchor into the crossing.
+const RUN_ON := 0.15
 var checks := 0
 var failures := 0
 
@@ -35,7 +37,6 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	_check("pipe" in LinkChooser.STYLES and "crank" in LinkChooser.STYLES and not ("glow" in LinkChooser.STYLES), "the chooser lays ropes and pipes; a glow is no line")
 	_bead_shape()
-	_stub_shape()
 	var per_level: Dictionary = {}
 	var latest: Array = Sweep.latest_keys()
 	for key: String in latest:
@@ -58,17 +59,18 @@ func _run() -> void:
 					_check(reason in LinkChooser.REASONS, "%s: a glow's reason is one the chooser names (%s)" % [where, reason])
 					continue
 				_check(style in LinkChooser.STYLES, "%s: a link is a winch rope or a pipe (%s)" % [where, style])
+				for other: Dictionary in kept:
+					_check(str(other.gate) != str(link.gate), "%s: the %s of %s already reaches %s" % [where, other.style, other.control, link.gate])
+					_check(str(other.control) != str(link.control), "%s: %s already has its %s, to %s" % [where, link.control, other.style, other.gate])
+					if style == "crank" and str(other.style) == "crank": _check(not ControlLinks.bake_cross(link, other), "%s: crosses the rope of %s" % [where, other.control])
+				kept.append(link)
 				if style == LinkChooser.PIPE:
 					piped += 1
 					_check(reason.is_empty(), "%s: a pipe has no reason (%s)" % [where, reason])
 					continue
 				real += 1
 				_check(reason.is_empty(), "%s: a real link has no reason (%s)" % [where, reason])
-				_check(_way_length(link) <= LinkChooser.LINK_MAX + 0.01, "%s: a real link is short (%.1f m, most %.1f m)" % [where, _way_length(link), LinkChooser.LINK_MAX])
-				for other: Dictionary in kept:
-					_check(str(other.gate) != str(link.gate), "%s: another control's link already reaches %s" % [where, link.gate])
-					_check(not ControlLinks.bake_cross(link, other), "%s: crosses the link of %s" % [where, other.control])
-				kept.append(link)
+				_check(_way_length(link) <= LinkChooser.LINK_MAX + RUN_ON, "%s: a real link is short (%.1f m, most %.1f m)" % [where, _way_length(link), LinkChooser.LINK_MAX])
 		per_level[key] = [real, glow, piped]
 	for key: String in per_level: print("LINKS %s: %d real, %d glow, %d pipe" % [key, per_level[key][0], per_level[key][1], per_level[key][2]])
 	var target := OS.get_environment(WRITE_ENV)
@@ -104,18 +106,3 @@ func _bead_shape() -> void:
 	_check(is_equal_approx(ControlLinks.trip_seconds(0.1, false), ControlLinks.BEAD_MIN) and is_equal_approx(ControlLinks.trip_seconds(500.0, false), ControlLinks.BEAD_MAX), "a bead's time stays between its least and most")
 	_check(ControlLinks.trip_seconds(6.0, false) <= ControlLinks.trip_seconds(12.0, false), "a longer pipe takes no less time")
 	_check(is_equal_approx(ControlLinks.trip_seconds(6.0, true), ControlLinks.BEAD_STILL), "a still bead takes one fixed time")
-
-## A pipe lies on open floor only as a short stub (LinkChooser.PIPE_STUB_MAX): a way that runs
-## a metre onto a floor and down a wall fits, one that crosses the floor for metres does not
-## (the sweep, tests/control_links_sweep.gd, holds every chapter's pipes to it).
-func _stub_shape() -> void:
-	var radius := 0.045
-	var top := LinkRoute.ROOF + radius
-	var floors := [{"y": 0.0, "pieces": [Rect2(-1, -1, 8, 3)], "bounds": Rect2()}]
-	var short := PackedVector3Array([Vector3(0, top, 0), Vector3(0.8, top, 0), Vector3(0.8, top - 1.0, 0.1), Vector3(0.8, top - 1.0, 3.0)])
-	var across := PackedVector3Array([Vector3(0, top, 0), Vector3(2.5, top, 0), Vector3(2.5, top - 1.0, 0.1), Vector3(2.5, top - 1.0, 3.0)])
-	var fits := []
-	for pts: PackedVector3Array in [short, across]:
-		var link := {"pts": pts, "under": PackedByteArray([0, 0, 0, 0]), "radius": radius, "floors": floors}
-		fits.append(LinkChooser.pipe_fits(ControlLinks.way_stats(link)))
-	_check(fits[0] and not fits[1], "a pipe fits with a short stub on the floor and not across it: %s" % [fits])

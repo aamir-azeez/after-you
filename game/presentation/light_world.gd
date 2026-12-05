@@ -108,23 +108,31 @@ func load_level(definition: Dictionary) -> void:
 		_shore(island, Color("526f79") if island.id == "harbour" else Color("59687d"))
 		await _build_step()
 	for bridge_definition: Dictionary in definition.bridges:
+		var from := _model_from()
 		_build_bridge(bridge_definition)
 		await _build_step()
 		await _finish_bridge(bridge_definition)
+		_model_note(str(bridge_definition.id), from)
 	for emitter: Dictionary in definition.optics.emitters:
 		_build_source(definition.get("plate", {}), emitter)
 	await _build_step()
 	var controls: Array = definition.get("controls", [definition.mirror_control] if definition.has("mirror_control") else [])
 	for control: Dictionary in controls:
+		var from := _model_from()
 		if control.get("kind", "mirror") == "mirror":
 			_build_mirror(control)
 		elif control.get("kind", "") == "selector":
 			_build_selector(control)
+		_model_note(str(control.get("id", "")), from)
 		await _build_step()
 	for receiver: Dictionary in definition.optics.receivers:
+		var from := _model_from()
 		_build_receiver(receiver)
+		_model_note(str(receiver.id), from)
 	for pad: Dictionary in definition.get("hold_pads", []):
+		var from := _model_from()
 		_build_hold_pad(pad)
+		_model_note(str(pad.id), from)
 	if definition.get("goal_policy", {}).get("kind", "") == "activate_receivers":
 		_build_beacon(definition.goal, definition.optics.receivers)
 	elif definition.has("goal"):
