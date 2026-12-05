@@ -591,8 +591,8 @@
 					"height_cm": 0,
 					"id": "east",
 					"position_cm": [
-						2280,
-						395
+						2310,
+						380
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -605,8 +605,8 @@
 					"height_cm": 0,
 					"id": "west",
 					"position_cm": [
-						400,
-						-260
+						420,
+						-250
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -619,8 +619,8 @@
 					"height_cm": 0,
 					"id": "high",
 					"position_cm": [
-						3955,
-						-410
+						3945,
+						-521
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -633,7 +633,7 @@
 					"height_cm": 0,
 					"id": "lantern",
 					"position_cm": [
-						2010,
+						2060,
 						110
 					],
 					"radius_cm": 28,
@@ -658,8 +658,8 @@
 					"height_cm": 0,
 					"id": "jetty-board",
 					"position_cm": [
-						2335,
-						-180
+						2345,
+						-100
 					],
 					"radius_cm": 32,
 					"surface_id": "middle"
@@ -801,7 +801,7 @@
 					"id": "stair-lever",
 					"position_cm": [
 						7600,
-						-350
+						-493
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -814,8 +814,8 @@
 					"height_cm": 0,
 					"id": "boards-lever",
 					"position_cm": [
-						6505,
-						-345
+						6490,
+						-493
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -828,8 +828,8 @@
 					"height_cm": 0,
 					"id": "north-lantern",
 					"position_cm": [
-						6870,
-						-335
+						6747,
+						-320
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -844,8 +844,8 @@
 					"height_cm": 0,
 					"id": "plank-board",
 					"position_cm": [
-						5895,
-						580
+						5900,
+						560
 					],
 					"radius_cm": 32,
 					"surface_id": "dock"
@@ -1018,8 +1018,8 @@
 					"height_cm": 0,
 					"id": "home-lantern",
 					"position_cm": [
-						9100,
-						-570
+						9120,
+						-550
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1063,8 +1063,8 @@
 					"height_cm": 192,
 					"id": "step",
 					"position_cm": [
-						11390,
-						-110
+						11272,
+						-120
 					],
 					"radius_cm": 32,
 					"surface_id": "jetty-3"

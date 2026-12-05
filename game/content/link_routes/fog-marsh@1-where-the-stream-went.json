@@ -1,90 +1,44 @@
 {
-	"digest": "cb7d8bceff03ec6c5931fed5cf1f521ed0020b63c8bf58cbb8b0105b42bb1889",
+	"digest": "56309a1c3e9de9030eeed24cde718f6216e7e09e9c0f2e2e60d753cd4e8a229d",
 	"links": [
-		{
-			"control": "west",
-			"gate": "west-boards",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "Db2gQZqZmT12y7dApHCdQZqZmT3D9ci/mpmbQZqZmT3D9ci/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "path>middle",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "high",
-			"gate": "high-boards",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "1yGiQZqZmT0V8BDAcT2KQJqZmT1SuKbAmpmRQJqZmT1SuKbA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "path>jetty",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "east",
-			"gate": "low-boards",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "UsSEP5qZmT0KP6E/j8KtQZqZmT32KJw/j8KtQZqZmT2Zmbk/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "middle>boat-steps",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "lantern",
-			"gate": "low-boards",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "/mW4QZqZmT0ATgfAj8KtQZqZmT32KJw/j8KtQZqZmT2Zmbk/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "middle>boat-steps",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
 		{
 			"control": "lantern",
 			"gate": "reed-stones",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "NvC3QZqZmT0UDwrApHCdQZqZmT0Ursc+mpmbQZqZmT0Ursc+",
+			"pts": "SAmkQZqZmT17lIA/1qOgQZqZmT3gehQ/opmbQZqZmT3kJxQ/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "path>middle",
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		},
-		{
-			"control": "rope",
-			"gate": "raft-boat",
-			"group": "controls",
-			"kind": "other",
-			"pts": "S68pQpqZmT2ui6U/XI++QZqZmT3sUZhAZmbAQZqZmT3sUZhA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "boat-steps>jetty",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "rope",
-			"gate": "raft-jetty",
-			"group": "controls",
-			"kind": "other",
-			"pts": "FMkpQpqZmT3hWq0/rkchQpqZmT1xPSpAMzMiQpqZmT1xPSpA",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "boat-steps>jetty",
-			"style": "glow",
-			"under": "000",
-			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "high",
+			"gate": "high-boards",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "jetty-board",
+			"gate": "middle-jetty",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "west",
+			"gate": "west-boards",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "east",
+			"gate": "low-boards",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "lantern",
+			"gate": "low-boards",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

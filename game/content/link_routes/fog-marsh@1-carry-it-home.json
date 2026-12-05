@@ -1,42 +1,21 @@
 {
-	"digest": "706b20a02f656a34e5edea5ca21cbdacdcf5b6de196b8a37d861a4ca38212817",
-	"links": [
+	"digest": "67566027093bc92bfbb0110a5c0579c94814113170acd1280de7d7bbec9e709d",
+	"links": [],
+	"skipped": [
+		{
+			"control": "step",
+			"gate": "door",
+			"reason": "the control and its crossing touch"
+		},
 		{
 			"control": "home-lantern",
 			"gate": "lift-low",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "3CK2QpqZmT09qrLAXI+2QpqZmT0+CqfAYpi3QpqZmT1ojabA",
-			"reason": "the line would bend more than once",
-			"row": "landing-3>stilts",
-			"style": "glow",
-			"under": "001",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "home-lantern",
 			"gate": "lift-high",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "3CK2QpqZmT09qrLAXI+2QpqZmT0+CqfAYpi3QpqZmT1ojabA",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "landing-3>stilts",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
-			"control": "step",
-			"gate": "door",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "7nfjQilc/z/iuoq/9ijiQilc/z9gj4K/liLiQilc/z+kzSa/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "jetty-3>office",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }
