@@ -83,6 +83,8 @@ func _replay(key: String, data: Dictionary) -> void:
 	_check(best >= 0 and (best_rise >= 100 or best_walk >= 300), "%s: some stage's memory climbs a tier or walks across (%d cm up, %d cm across)" % [key, best_rise, best_walk])
 	if best < 0: return
 	var world := _world(key)
+	# This measures the follow framing alone; a big move's kick sways it by design.
+	world.big_change_shake = false
 	var lift := clampf(float(data.get("lift", 0.0)), 0.0, 1.0)
 	var from: Vector3 = world.camera_from()
 	_check(from == ViewFit.camera_from(world.dressing) and (from != ViewFit.CAMERA_FROM) == data.has("from"), "%s: the level's own angle only when its data sets one" % key)

@@ -813,17 +813,18 @@ func _ramp_big_change() -> void:
 	var tide_seen := SoundMap.remember(low.snapshot(), key)
 	var flooded := SoundMap.cues(key, states.slip, tide_seen)
 	_check(flooded.cues.has("water_rise") and flooded.cues.count("bridge_opened_water") == 1, "Tide@3: the tide rising over the wound ramp plays the water and the ramp lying down: %s" % [flooded])
-	_check(BigChange.is_big("ramp", key) and BigChange.is_big("drawbridge") and not BigChange.is_big("lift", key), "Ramps and drawbridges are big changes by default; the other pieces wait")
+	_check(BigChange.is_big("ramp", key) and BigChange.is_big("drawbridge") and BigChange.is_big("lift", key) and BigChange.is_big("gate", key) and not BigChange.is_big("lever", key), "Ramps, drawbridges, lifts and gates are big changes by default; small pieces never are")
 	var world := _world(level, 0, start)
 	world.reduced_motion = false
 	var buzzes: Array = []
 	world.big_change_haptic = func(ms: int, amplitude: float) -> void: buzzes.append([ms, amplitude])
 	var rig: Node = world.camera_exploration
+	rig.active = func() -> bool: return true
 	world.present(states.stowed, true)
 	_check(buzzes.is_empty() and not rig.shaking(), "An immediate present neither shakes nor buzzes")
 	world.present(states.slip)
 	var swing: float = world.RAMP_RAISED / world.RAMP_RATE
-	_check(buzzes == [[BigChange.HAPTIC.ms, BigChange.HAPTIC.amplitude]] and rig.shaking() and is_equal_approx(rig._shake_seconds, swing), "The ramp starting to swing shakes the view for the swing and buzzes once, softly: %s %s" % [buzzes, rig._shake_seconds])
+	_check(buzzes == [[BigChange.HAPTIC.ms, BigChange.HAPTIC.amplitude]] and rig.shaking(), "The ramp starting to swing kicks the view and buzzes once, softly: %s" % [buzzes])
 	world.present(states.slip)
 	_check(buzzes.size() == 1, "A ramp already on its way gives no second big change")
 	# Real frames of the camera kit: the view sways off its frame, then settles
@@ -831,8 +832,8 @@ func _ramp_big_change() -> void:
 	rig.active = func() -> bool: return true
 	rig._process(0.1)
 	var framed: Transform3D = rig._frame.transform
-	_check(rig.camera.position != framed.origin, "A frame during the swing sways the view")
-	rig._process(swing)
+	_check(rig.camera.position != framed.origin, "A frame at the swing's start kicks the view")
+	rig._process(swing + 1.0)
 	_check(not rig.shaking() and rig.camera.position == framed.origin, "The view settles back on its frame when the swing ends")
 	rig.restore_frame()
 	world.big_change_shake = false

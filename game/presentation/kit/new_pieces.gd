@@ -222,10 +222,14 @@ func present(state: Dictionary, immediate: bool) -> void:
 	for entry: Dictionary in _platforms:
 		var index: int = entry.stops.find_custom(func(id: String) -> bool: return bool(routes.get(id, false)))
 		if index < 0: continue
-		if index != int(entry.at) or immediate: entry.hurry = false
+		var moved: bool = index != int(entry.at)
+		if moved or immediate: entry.hurry = false
 		entry.at = index
 		if entry.lift:
 			entry.target = float(entry.heights[index])
+			# A lift or mill wheel set off for another stop is a big change.
+			if moved and not immediate and not is_equal_approx(float(entry.shown), float(entry.target)):
+				_world.note_big_change("lift", absf(float(entry.target) - float(entry.shown)) / LIFT_RATE, str(entry.id), 1 if float(entry.target) > float(entry.shown) else -1, "lift:%s" % entry.piece.style, maxf(entry.half.x, entry.half.y) * 2.0)
 			if entry.piece.style == "wheel":
 				var over := int(state.get("tips", {}).get(entry.id, {}).get("over", 0))
 				entry.piece.set_tip(float(over) / float(PiecesRules.wheel_tip_ticks()), immediate)
