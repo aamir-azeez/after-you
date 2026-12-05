@@ -126,8 +126,8 @@ static func _behind() -> Dictionary:
 	stage.current_legs = [{"from": "basket", "to": "basket-end", "when": {"pad_id": "crank"}}]
 	stage.blocks = [
 		{"block": "open_route", "routes": ["down-to-ledge", "west-ladder", "spray-steps"]},
-		{"block": "crank_bridge", "pads": [_pad("crank", [6990, -280], "wtop", 810), _pad("east-crank", [9770, -574], "etop", 810)], "routes": ["rope-bridge"]},
-		{"block": "falls_path", "lever": {"id": "water-gate", "at": [9770, -280], "surface": "etop", "owner": "p0", "height": 810}, "routes": ["behind"]},
+		{"block": "crank_bridge", "pads": [_pad("crank", [7330, -320], "wtop", 810), _pad("east-crank", [9430, -320], "etop", 810)], "routes": ["rope-bridge"]},
+		{"block": "falls_path", "lever": {"id": "water-gate", "at": [9480, 300], "surface": "eledge", "owner": "p0", "height": 570}, "routes": ["behind"]},
 		_goal("behind-goal", [9590, -420], "etop", 810, CARRIED)]
 	return stage
 
@@ -141,9 +141,9 @@ static func _stones() -> Dictionary:
 		{"block": "selector", "id": "stream", "at": [10420, -140], "surface": "look", "owner": "p0", "height": 940, "values": ["HIGH", "MID", "LOW"], "initial": "HIGH"},
 		{"block": "selector_gate", "selector": "stream", "routes": {"log": "HIGH", "middle-steps": "MID"}},
 		{"block": "sinking_stones", "stones": ["s1", "s2", "s3", "s4"], "when": {"control_id": "stream", "value": "LOW"}},
-		{"block": "crank_bridge", "pads": [_pad("look-crank", [10720, -140], "look", 940), _pad("big-crank", [11900, 300], "big", 940)], "routes": ["rope-span"]},
-		{"block": "pad", "id": "gate-step", "at": [12240, 560], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
-		{"block": "lever", "id": "bar", "at": [13160, -574], "surface": "far", "owner": "p0", "height": 940},
+		{"block": "crank_bridge", "pads": [_pad("look-crank", [10730, 330], "ledge-4", 940), _pad("big-crank", [11840, 262], "big", 940)], "routes": ["rope-span"]},
+		{"block": "pad", "id": "gate-step", "at": [12230, -250], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
+		{"block": "lever", "id": "bar", "at": [12880, -480], "surface": "far", "owner": "p0", "height": 940},
 		{"block": "raw", "gates": [{"route_id": "far-gate", "when": {"any": [{"pad_id": "gate-step"}, {"lever_id": "bar"}]}}]},
 		_goal("stones-goal", [13025, -210], "far", 940, CARRIED)]
 	return stage

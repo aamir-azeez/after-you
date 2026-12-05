@@ -25,9 +25,9 @@ extends RefCounted
 ##     light pad, or once the south mirror sends the lens's light to the south
 ##     promise. Both promises lit light the goal.
 ##   4 after-the-first-bell: the path lamp on the south isle shines while
-##     someone holds its pad; the path selector a few steps off it steers it
-##     to the first path (to Rest Rock) or the second (to the tower), or puts
-##     it out, so the one holding the lamp steps off to turn it. On Rest Rock
+##     someone holds its pad; its light climbs the court, and the path selector
+##     a few steps off it steers it east over the first path's bridge (to Rest
+##     Rock) or on over the second's (to the tower), or puts it out, so the one holding the lamp steps off to turn it. On Rest Rock
 ##     and the tower, mirrors turned keep each path lit for the one who held
 ##     the lamp.
 ##   5 what-carried-you: the lens in its cradle lights the way to Rest Rock;
@@ -167,11 +167,11 @@ static func _after_the_first_bell() -> Dictionary:
 		_pad("path-pad", [-200, 450], "south"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("path-lamp", [-200, 350], "east", {"pad_id": "path-pad"}), _lamp("rest-lamp", [320, -80], "west"), _lamp("beacon-lamp", [800, -120], "west")],
-			"fixed_mirrors": [{"id": "path-mirror", "at": [56, 350], "orientation": "backslash"}],
+			"fixed_mirrors": [{"id": "path-mirror", "at": [56, 350], "orientation": "slash"}, {"id": "first-turn", "at": [56, 40], "orientation": "slash"}, {"id": "second-turn", "at": [56, -10], "orientation": "slash"}],
 			"selectors": [{"id": "path-selector", "at": [-120, 420], "surface": "south", "owner": "p0", "values": ["off", "first", "second"], "initial": "off",
-				"optics": {"off": {"path-lamp": {"enabled": false}}, "first": {"path-mirror": {"orientation": "slash"}}, "second": {"path-mirror": {"orientation": "backslash"}}}}],
+				"optics": {"off": {"path-lamp": {"enabled": false}}, "first": {"first-turn": {"enabled": true}}, "second": {"first-turn": {"enabled": false}}}}],
 			"mirrors": [_mirror("rest-mirror", [260, -80], "rest-rock", "backslash"), _mirror("tower-mirror", [520, -120], "tower", "backslash")],
-			"receivers": [_receiver("first-path", [56, 270]), _receiver("second-path", [56, 460]), _receiver("rest-eye", [260, 70]), _receiver("tower-path", [520, -70])],
+			"receivers": [_receiver("first-path", [320, 40]), _receiver("second-path", [500, -10]), _receiver("rest-eye", [260, 70]), _receiver("tower-path", [520, -70])],
 			"routes": {"court-rest": ["first-path", "rest-eye"], "rest-tower": ["second-path", "tower-path"]}},
 		{"block": "open_route", "routes": ["harbour-court", "court-north", "court-south"]},
 		_goal("tower-bell", [700, 100], "tower")]

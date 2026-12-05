@@ -32,10 +32,11 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 ## Turns a stage may take.
 const CAPS := {"go-on-ahead": 10, "back-for-you": 10}
 const CLIFF := 160
-## The lookout bell, and the ladder step a metre west of it, so the step's
-## board and the bell's frame stand clear of each other.
-const LOOKOUT := [1172, -96]
-const LADDER_STEP := [1060, -96]
+## The lookout bell, and the ladder step at the foot of the rope-walks'
+## mouth, a metre and more east of it, so the step's board and the bell's
+## frame stand clear of each other.
+const LOOKOUT := [1040, -110]
+const LADDER_STEP := [1172, -144]
 const REUNION := [1786, 16]
 ## The garden plank over the stream, and the stretch of it the crane's bucket
 ## sweeps: the bucket's own width either side of the crane's line, and a
@@ -49,7 +50,7 @@ static func definition() -> Dictionary:
 static func source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "the-wishing-well", "version": 2, "premium": false, "closing_ticks": 30,
 		"turn_limits": {"a_ticks":1800,"b_ticks":1800},
-		"starts": {"p0": _at([-496, 200], "garden", 0), "p1": _at([-448, 232], "garden", 0)},
+		"starts": {"p0": _at([-400, 200], "garden", 0), "p1": _at([-352, 236], "garden", 0)},
 		"props": [],
 		"items": [{"id": "handle", "at": "well-bottom"}],
 		"item_spots": [
@@ -85,7 +86,7 @@ static func source() -> Dictionary:
 static func _go_on_ahead() -> Dictionary:
 	var stage := _stage("go-on-ahead", "p0", LOOKOUT)
 	stage.blocks = [
-		{"block": "hold_door", "pad": _step("gate-step", [-384, 192], "garden", 0, 32), "routes": ["cliff-steps"]},
+		{"block": "hold_door", "pad": _step("gate-step", [-496, 190], "garden", 0, 32), "routes": ["cliff-steps"]},
 		# The whole well floor lies inside the rope's reach, wherever the pip stands.
 		{"block": "hold_door", "pad": _step("bucket-rope", [1160, 0], "well-floor", 0, 48), "routes": ["long-stair"]},
 		{"block": "hold_door", "pad": _step("ladder-step", LADDER_STEP, "cliff", CLIFF, 32), "routes": ["well-ladder", "rope-walk-west", "rope-walk-east"]},

@@ -1,9 +1,9 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "4f2bb864f353cdd00719e20b9a2cab24e2839de0a0179bd88c3d0767ae5d22e7",
+	"checkpoint_hash": "e1da296daf5b15d15a6df06bae00a3bd6411675e55ed5a155ad4c1489ed3386c",
 	"completed_stage_id": "",
-	"definition_hash": "5b34ff358c2b81d7c64a20fb391acf456ec0cbb3da766ecc68d01f2142882383",
+	"definition_hash": "518c0badc2a0b148948bbb574e9e16560f3f8206ae789cb2b7d54e6f645fc8db",
 	"level_id": "the-wishing-well",
 	"level_version": 2,
 	"mechanisms": {
@@ -27,14 +27,14 @@
 		"p0": {
 			"height": 0,
 			"surface_id": "garden",
-			"x": -496,
+			"x": -400,
 			"z": 200
 		},
 		"p1": {
 			"height": 0,
 			"surface_id": "garden",
-			"x": -448,
-			"z": 232
+			"x": -352,
+			"z": 236
 		}
 	},
 	"previous_checkpoint_hash": "",
