@@ -31,9 +31,9 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "H4WSQJqZmT0UrgZAXo+CQJqZmT0AAIA/YM5yQJqZmT1B1nA/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "",
 			"row": "mirror-room>lower-room",
-			"style": "glow",
+			"style": "pipe",
 			"under": "000",
 			"walls": []
 		}

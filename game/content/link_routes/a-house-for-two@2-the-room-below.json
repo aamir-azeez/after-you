@@ -19,7 +19,7 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "RznsQJqZmT3Sevi8jsL1QJqZmT0A16O90OoFQZqZmT0EVpu9",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "lower-hall>sunroom",
 			"style": "glow",
 			"under": "000",

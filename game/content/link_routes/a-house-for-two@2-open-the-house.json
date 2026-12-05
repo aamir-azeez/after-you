@@ -7,7 +7,7 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "64EswJqZmT0oXI8/rEchwJqZmT0oXI8/KVzvv5qZmT0oXI8/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would bend more than once",
 			"row": "foyer>workshop",
 			"style": "glow",
 			"under": "000",

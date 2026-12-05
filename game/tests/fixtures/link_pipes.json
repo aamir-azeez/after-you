@@ -1,13 +1,13 @@
 {
 	"a-house-for-two@2": [
 		0,
-		8,
+		7,
 		0
 	],
 	"conservatory@2": [
 		0,
-		5,
-		0
+		4,
+		1
 	],
 	"first-steps@2": [
 		0,
@@ -26,7 +26,7 @@
 	],
 	"long-way-home@3": [
 		0,
-		10,
+		8,
 		0
 	],
 	"relay-isles@3": [
@@ -41,7 +41,7 @@
 	],
 	"sleeping-lighthouse@3": [
 		0,
-		11,
+		10,
 		0
 	],
 	"the-falls@1": [
@@ -55,8 +55,8 @@
 		0
 	],
 	"turn-of-the-tide@3": [
-		0,
-		30,
+		1,
+		29,
 		0
 	]
 }

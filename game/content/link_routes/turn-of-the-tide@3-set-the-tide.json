@@ -115,7 +115,7 @@
 			"group": "controls",
 			"kind": "other",
 			"pts": "HoUjQXsUDj+EwvU+XI8iQXsUDj+AwvU+tQgeQXsUDj+0lug+",
-			"reason": "the line would lie on or hang low over floor people walk",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "e-terrace-west>lock-chamber",
 			"style": "glow",
 			"under": "000",

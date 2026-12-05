@@ -19,7 +19,7 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "9oiUQJqZmT1aD+E+wvWoQJqZmT0gXI8+h9S5QJqZmT0l54Y+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",
