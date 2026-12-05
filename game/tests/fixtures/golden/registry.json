@@ -1,13 +1,13 @@
 {
 	"chapters": {
 		"a-house-for-two@2": {
-			"definition_digest": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
-			"definition_typed_digest": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+			"definition_digest": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
+			"definition_typed_digest": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The shutters are open.",
-				"definition_hash": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+				"definition_hash": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 				"ending": "",
 				"key": "a-house-for-two@2",
 				"level_id": "a-house-for-two",
@@ -20,8 +20,8 @@
 				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 				"title": "A House for Two"
 			},
-			"initial_checkpoint_hash": "758a2cff4337a78feeed1ad58fc511f03c3a1ca0083b9c4ff610c0ac92af3106",
-			"initial_checkpoint_typed_digest": "4bb2ddaccb9222b984ccb7c40ffd8beb108cdac525595cf8ee8a8220107108ef",
+			"initial_checkpoint_hash": "2afb71147287fa065da63e830d28c81318f6561b420d408c7faa600a415a1bb1",
+			"initial_checkpoint_typed_digest": "ae4ef23c553fa9a7fb5a36cf6b75de34850cf255887a4b62fc52bb42717e01df",
 			"is_cooperative": true,
 			"is_journey": false,
 			"keepsake_local_path": "user://a-house-for-two-journey-v2.json",
@@ -41,21 +41,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "4bb2ddaccb9222b984ccb7c40ffd8beb108cdac525595cf8ee8a8220107108ef",
+				"both_fields": "ae4ef23c553fa9a7fb5a36cf6b75de34850cf255887a4b62fc52bb42717e01df",
 				"final": {
 					"fixture": "cooperative/a-house-for-two-v2-final-checkpoint.json",
-					"fixture_hash": "30bfbdd5864c82271b64398048023eefc2d7fcd1e3896062b1adfe3fb85c8b78",
-					"previous_hash": "09de56a598bfa4b1d3a1e913211bc1bcbc159b1351ac9da7c6a5c6615bac8c6b",
+					"fixture_hash": "895529b8e2d6ecd612863396d6a6d65c2db90ef9e54358eb925ba79903553749",
+					"previous_hash": "7b83517a3760e060e8f6ab18b35495b9dea8820818ec2a3dfbc2a14badf662d9",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "1e06976980003d69cd3fd1971b9366e081494363e3c4713f8e583bae2a50cdab"
+					"previous_typed_digest": "974a689591c42636444e7eb8755dde5b74e381c654664fab69574c8a6109d1a0"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/a-house-for-two-v2-open-the-house-checkpoint.json",
-					"fixture_hash": "09de56a598bfa4b1d3a1e913211bc1bcbc159b1351ac9da7c6a5c6615bac8c6b",
-					"previous_hash": "758a2cff4337a78feeed1ad58fc511f03c3a1ca0083b9c4ff610c0ac92af3106",
+					"fixture_hash": "7b83517a3760e060e8f6ab18b35495b9dea8820818ec2a3dfbc2a14badf662d9",
+					"previous_hash": "2afb71147287fa065da63e830d28c81318f6561b420d408c7faa600a415a1bb1",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "1be041d088da7b7707d441fc76efa4c39a3fe04f7544cbaaa4342c6cc4821759"
+					"previous_typed_digest": "d93ff93d11c90b5fed3eb16c99560c1503aa454d55aaecc3448ceb16e518bb1b"
 				},
 				"no_proof": {}
 			},
@@ -64,7 +64,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "d55c7de27f541d56b5306513df15bf484bb2c454294aba3ffbcd6151d111a2af"
+					"state_hash": "f4e82cef9e0ec2a4e28bfbb996fd2a5ee62ef46b0fd5babd2b5d155964195cda"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -76,7 +76,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "d55c7de27f541d56b5306513df15bf484bb2c454294aba3ffbcd6151d111a2af"
+					"state_hash": "f4e82cef9e0ec2a4e28bfbb996fd2a5ee62ef46b0fd5babd2b5d155964195cda"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -122,7 +122,7 @@
 					"hint_b": "Open the sunroom.",
 					"is_authored_stage": true,
 					"title": "The Room Below",
-					"typed_digest": "3e809c2779ee1b58ffb0d1ba908748311586025ef218a86b8664ce5593a226d2"
+					"typed_digest": "15ac74639b99cad6fd914c3b4b158802b3c89d1c01d37ff400ed4db45073c44a"
 				}
 			},
 			"supported_rules": [
@@ -1468,7 +1468,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+						"definition_hash": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -1770,7 +1770,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+						"definition_hash": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -1951,7 +1951,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+						"definition_hash": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -2157,7 +2157,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+						"definition_hash": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -2353,7 +2353,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433",
+						"definition_hash": "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",

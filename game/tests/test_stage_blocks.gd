@@ -174,7 +174,7 @@ func _house() -> Dictionary:
 	level.stages[1] = _rewrite(level.stages[1], [
 		{"block": "raw", "pressure_pads": []},
 		{"block": "relay_lever", "lever": {"id": "loft-lever", "at": [560, 80], "surface": "loft", "owner": "p1"}, "routes": ["lower-hall-passage"]},
-		{"block": "weight_pad", "id": "sunroom-weight", "at": [690, -70], "surface": "lower-hall", "ball": "house-ball", "routes": ["sunroom-entry"]},
+		{"block": "weight_pad", "id": "sunroom-weight", "at": [664, -70], "surface": "lower-hall", "ball": "house-ball", "routes": ["sunroom-entry"]},
 		{"block": "one_way_drop", "id": "loft-hatch", "rect": [464, 64, 528, 128], "from": "loft", "to": "lower-hall", "lever": "loft-lever"},
 		{"block": "ring_bell", "id": "sunroom-bell", "at": [960, 112], "surface": "sunroom", "owner": "p0", "radius": 60, "plate": true}])
 	return level

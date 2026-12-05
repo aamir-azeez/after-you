@@ -1,5 +1,5 @@
 {
-	"digest": "8a0890842ef4bc54d466f045ab9b0726a0f5fdf51f4fd1d81b656a2e0a7c24f9",
+	"digest": "756ae0109bd6f78e285722d07f474ff4599977aa7074c5e61f25664ea32dfb21",
 	"links": [
 		{
 			"control": "hall-step",
@@ -18,7 +18,7 @@
 			"gate": "sunroom-entry",
 			"group": "ball_pads",
 			"kind": "pad",
-			"pts": "FBoEQZqZmT2eMAi/4XoEQZqZmT2AwvW+5tUFQZqZmT2lT+q+",
+			"pts": "9nQAQZqZmT0a/Qy/r0cBQZqZmT2AwvW+5tUFQZqZmT2lT+q+",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-hall>sunroom",
 			"style": "glow",

@@ -103,7 +103,7 @@ static func _base_open_house() -> Dictionary:
 static func _base_room_below() -> Dictionary:
 	return {
 		"id": "the-room-below", "version": 1, "title": "The Room Below", "first_player_slot": "p1", "kind": "offer_ball",
-		"pressure_pads": [], "ball_pads": [_base_ball_pad("sunroom-weight", [690,-70], "lower-hall")],
+		"pressure_pads": [], "ball_pads": [_base_ball_pad("sunroom-weight", [664,-70], "lower-hall")],
 		"levers": [_base_goal("loft-lever", [560,80], "loft", "p1")],
 		"gates": [_base_gate("lower-hall-passage", "", "loft-lever"), _base_gate("sunroom-entry", "sunroom-weight")],
 		"source_policy": {"kind": "offer_ball", "prop_id": "house-ball", "lever_id": "loft-lever", "release_socket_id": "lower-hall-handoff"},
