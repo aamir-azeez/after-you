@@ -10,16 +10,20 @@ extends RefCounted
 ## gives the hung, half-pulled or raised ones, so every rope follows the planks as they unroll.
 ## rig = {across_x, low, high (m along the crossing), reach (m, the ropes' distance from the middle),
 ## rail, foot (m over the walk), strands: [m along], colors: {hand, foot, strand}}.
-const HAND := 0.03
-const FOOT := 0.016
+const HAND := 0.024
+const FOOT := 0.012
 const UPRIGHT := 0.011
 ## A rope's cross-section: a corner up, so it has no flat top to flicker against a floor.
 const SIDES := 6
 const UPRIGHT_SIDES := 5
-## A new ring about this often along a rope (m), at least RINGS_LEAST and at most RINGS_MOST of them.
-const RING := 0.18
+## Each stretch between two uprights (or an upright and a post) is cut into at least STEPS rings, and the
+## whole rope into at least RINGS_LEAST of them.
+const STEPS := 3
 const RINGS_LEAST := 8
-const RINGS_MOST := 36
+## How far (m) the hand rope sags between two uprights even pulled taut, a share of the gap, at the most SAG_MOST:
+## it is a rope, not a rail. The uprights tie it where it does not sag.
+const SAG_SHARE := 0.06
+const SAG_MOST := 0.05
 ## A rounded end: two rings shrinking to a point.
 const CAPS := [[0.5, 0.87], [0.87, 0.5]]
 
@@ -35,15 +39,26 @@ static func build(rig: Dictionary, place: Callable, mesh: ArrayMesh) -> ArrayMes
 	var lateral := Vector3.BACK if across_x else Vector3.RIGHT
 	var low: float = rig.low
 	var high: float = rig.high
-	var rings := clampi(ceili((high - low) / RING), RINGS_LEAST, RINGS_MOST)
+	# The stops along the rope: the posts and every upright, each stretch between cut into rings.
+	var stops: Array[float] = [low]
+	for along: float in rig.strands:
+		if along > stops[-1] + 0.01 and along < high - 0.01: stops.append(along)
+	stops.append(high)
+	var steps := maxi(STEPS, ceili(float(RINGS_LEAST) / float(stops.size() - 1)))
+	var sampled: Array[Array] = []
+	for stop in range(stops.size() - 1):
+		var gap: float = stops[stop + 1] - stops[stop]
+		for step in range(steps):
+			var share := float(step) / float(steps)
+			sampled.append([stops[stop] + gap * share, minf(gap * SAG_SHARE, SAG_MOST) * 4.0 * share * (1.0 - share)])
+	sampled.append([high, 0.0])
 	for side: int in [-1, 1]:
 		var reach := float(side) * float(rig.reach)
 		var hand := PackedVector3Array()
 		var foot := PackedVector3Array()
-		for index in range(rings + 1):
-			var along := low + (high - low) * float(index) / float(rings)
-			hand.append(place.call(along, rig.rail, reach, 1.0))
-			foot.append(place.call(along, rig.foot, reach, 0.0))
+		for point: Array in sampled:
+			hand.append(place.call(point[0], float(rig.rail) - float(point[1]), reach, 1.0))
+			foot.append(place.call(point[0], rig.foot, reach, 0.0))
 		_tube(data, hand, lateral, HAND, SIDES, rig.colors.hand, true)
 		_tube(data, foot, lateral, FOOT, UPRIGHT_SIDES, rig.colors.foot, true)
 		for along: float in rig.strands:

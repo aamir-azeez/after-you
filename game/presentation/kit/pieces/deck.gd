@@ -45,6 +45,9 @@ const ROPE_LOOK := {"wood": SLAT, "wood_dark": Color("5f4a38"), "rope": ROPE, "r
 const PLANK_GAP := 0.03
 const STRAND_SPACE := 0.7
 const FOOT_Y := -0.022
+## How far (m) the end posts stand back from the open span, on the bank, so a pipe round the bank's edge or up its wall
+## never runs into one; the ropes reach them there.
+const POST_OUT := 0.1
 ## Where a rope runs, as a share of the planks' width out from the middle: the foot rope runs along the planks' ends and the posts stand there.
 const ROPE_SHARE := 0.52
 ## The slats span this share of the crossing's width.
@@ -90,8 +93,8 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 			var strands := PackedFloat32Array()
 			var uprights := maxi(roundi(run / STRAND_SPACE), 1)
 			for index in range(uprights): strands.append(middle + (-0.5 + (float(index) + 0.5) / float(uprights)) * run)
-			var rig := {"across_x": across_x, "low": low, "high": high, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
-					"colors": {"hand": ROPE_LOOK.rope, "foot": ROPE_LOOK.rope.darkened(0.08), "strand": ROPE_LOOK.rope.darkened(0.12)}}
+			var rig := {"across_x": across_x, "low": low - POST_OUT, "high": high + POST_OUT, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
+					"colors": {"hand": ROPE_LOOK.rope.darkened(0.2), "foot": ROPE_LOOK.rope.lightened(0.06), "strand": ROPE_LOOK.rope.darkened(0.26)}}
 			var lines := MeshInstance3D.new()
 			lines.name = "RopeRig"
 			lines.mesh = RopeRig.build(rig, RopeRig.laid(across_x), ArrayMesh.new())
@@ -145,7 +148,7 @@ static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float
 	ends.position = place
 	parent.add_child(ends)
 	for side: int in [-1, 1]:
-		for end: float in [low, high]: Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false).position = _on(across_x, end, 0.0, float(side) * rail_side(span))
+		for end: float in [low - POST_OUT, high + POST_OUT]: Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false).position = _on(across_x, end, 0.0, float(side) * rail_side(span))
 	return ends
 
 ## How far (m) to each side of the middle the hand, middle and foot ropes and the end posts stand, in a

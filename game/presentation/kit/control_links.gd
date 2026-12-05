@@ -363,7 +363,9 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 	router.floors = _floors(view)
 	for route: Dictionary in view.get("bridges", []):
 		var top := float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0
-		router.crossings.append({"rect": _rect(route.rect_cm), "y": top, "low": top})
+		var crossing := {"rect": _rect(route.rect_cm), "y": top, "low": top}
+		if _world.has_method(&"_piece_style") and str(_world.call(&"_piece_style", "deck", str(route.id))) == "rope": crossing["extra"] = LinkRoute.CROSS_EXTRA_MOST
+		router.crossings.append(crossing)
 	for stair: Dictionary in view.get("stairs", []):
 		var from := float(stair.get("from_height_cm", 0)) / 100.0
 		var to := float(stair.get("to_height_cm", from * 100.0)) / 100.0

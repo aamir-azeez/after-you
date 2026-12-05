@@ -77,4 +77,4 @@ static func build(world: Node3D, list: Array) -> void:
 		world.pulled_decks.append(deck)
 		var plate: RefCounted = Pad.build("board", Vector3(-PLATE_LONG * 0.5, -PLATE_SUNK, 0.0), PLATE_LONG * 0.5, bridge,
 			{"owner": "p0", "size": Vector2(PLATE_LONG, width * Deck.SLAT_SHARE)})
-		world.bridge_cranks[str(spec.id)] = {"plate": plate, "winch": RopeWinch.build(bridge, width)}
+		world.bridge_cranks[str(spec.id)] = {"plate": plate, "winch": RopeWinch.build(bridge, width, -Deck.POST_OUT)}

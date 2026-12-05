@@ -49,6 +49,9 @@ const WANDER := 8.0
 ## Water runs and ways down walls keep this far from a crossing's rectangle
 ## (a shut one hangs slack below its deck).
 const CROSS_AWAY := 0.3
+## A crossing's own "extra" (m, at most this) widens that keep-away: a rope bridge's end posts stand tall at its
+## sides, so water runs keep a little further off (kit/control_links.gd).
+const CROSS_EXTRA_MOST := 0.1
 ## A drawn mesh this near the control (m) is part of it, not an obstacle to
 ## its own pipe.
 const OWN_REACH := 0.3
@@ -136,7 +139,7 @@ func prepare() -> void:
 		for piece: Rect2 in floors[k].pieces:
 			_bucket(_floor_grid, piece.grow(FOOT + 0.05), [k, piece])
 			_bucket(_near_grid, piece.grow(NEAR_FLOOR), k)
-	for crossing: Dictionary in crossings: _bucket(_cross_grid, (crossing.rect as Rect2).grow(CROSS_AWAY + 0.1), crossing)
+	for crossing: Dictionary in crossings: _bucket(_cross_grid, (crossing.rect as Rect2).grow(CROSS_AWAY + CROSS_EXTRA_MOST + 0.1), crossing)
 	for block: Dictionary in blocks:
 		if block.has("rect"): _bucket(_block_grid, block.rect, block)
 		else: _bucket(_block_grid, Rect2(block.centre - Vector2.ONE * float(block.radius), Vector2.ONE * float(block.radius) * 2.0), block)
@@ -226,7 +229,7 @@ func _in_the_way(p: Vector2, y: float) -> bool:
 
 func _in_crossing(p: Vector2, grow: float, y: float, wet: bool) -> bool:
 	for crossing: Dictionary in _at(_cross_grid, p):
-		if not (crossing.rect as Rect2).grow(grow).has_point(p): continue
+		if not (crossing.rect as Rect2).grow(grow + (float(crossing.get("extra", 0.0)) if grow >= CROSS_AWAY else 0.0)).has_point(p): continue
 		if wet or absf(float(crossing.y) - y) < SAME_FLOOR or (float(crossing.y) > y and float(crossing.low) < y + 2.0): return true
 	return false
 
