@@ -1,35 +1,15 @@
 {
-	"digest": "92a54d2c2b73c28bab45f6dbed13a91b2f38fb0999dbf7b82b6a431a23b6bbef",
-	"links": [
-		{
-			"control": "near-window",
-			"gate": "near-crossing",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "dvVWQZqZmT3sUc4+4XocQZqZmT0pXA9AzMwYQZqZmT0pXA9A",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "garden>near-porch",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "near-window",
-			"gate": "porch-door",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "zQtYQZqZmT08KvQ+3/ZSQZqZmT0mbX0/H3NSQZqZmT1EE4Y/UgdSQZqZmT16po0/e7NRQZqZmT00cJU/mHdRQZqZmT1xcJ0/qVNRQZqZmT00p6U/r0dRQZqZmT16FK4/r0dRQZqZmT2wR+E/nxVMQZqZmT1nJOQ/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "near-porch>home-room",
-			"style": "glow",
-			"under": "0000000000",
-			"walls": []
-		}
-	],
+	"digest": "c1ee1094e126d19e3914d7abf4c89f990c260261724cd59977c8c66129f4b51e",
+	"links": [],
 	"skipped": [
 		{
 			"control": "porch-shutter",
 			"gate": "porch-door",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "near-window",
+			"gate": "near-crossing",
 			"reason": "the control and its crossing touch"
 		},
 		{

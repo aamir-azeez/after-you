@@ -1,32 +1,17 @@
 {
-	"digest": "3e0aa10b13f0f5af0766ea06d269b6bcd26b96e696fdb8fb2d2df6a7934ab8e2",
-	"links": [
-		{
-			"control": "lower-switch",
-			"gate": "blue-stair",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "H02LwJqZmT0U/pW/FK5HwJqZmT2AwvW9d28WwJqZmT3Zkea9",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "shore>loft",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
+	"digest": "bb59f2eee0f03ec782832097c0b0bed040147de6c9f1edce3ce465d5c89cc0ad",
+	"links": [],
+	"skipped": [
 		{
 			"control": "shore-lever",
 			"gate": "blue-stair",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "FQ6qwJqZmT2F64g/w/UowJqZmT0AAAAAZ2YWwJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "shore>loft",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		}
-	],
-	"skipped": [
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "lower-switch",
+			"gate": "blue-stair",
+			"reason": "the control and its crossing touch"
+		},
 		{
 			"control": "stair-top-lever",
 			"gate": "blue-stair",

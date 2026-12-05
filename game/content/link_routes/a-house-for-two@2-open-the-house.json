@@ -1,68 +1,40 @@
 {
-	"digest": "3cfec51b792192d53eaa02115c56a36921881ee8c73f99af2aeab9b855e22ab4",
+	"digest": "fbe4b4ca2fef4f5477b1b2a5f682bc2f1757dafc948cb00b30786e0ab80331d0",
 	"links": [
-		{
-			"control": "entry-weight",
-			"gate": "workshop-entry",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "64EswJqZmT0oXI8/rEchwJqZmT0oXI8/KVzvv5qZmT0oXI8/",
-			"reason": "the line would bend more than once",
-			"row": "foyer>workshop",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "workshop-lever",
-			"gate": "workshop-entry",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "cZ27P5qZmT2QerY/oML1PpqZmT3I9ag/w35IvZqZmT2fp6c/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "foyer>workshop",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "workshop-lever",
-			"gate": "workshop-return",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "w2nEP5qZmT00M6k/7FE4PpqZmT0pXI+/zcxMvZqZmT0pXI+/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "foyer>workshop",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
 		{
 			"control": "workshop-step",
 			"gate": "loft-stairs",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "zew8P5qZmT2j8Pg/pHA9QJqZmT0pXI+/AABQQJqZmT0pXI+/",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "H3EzQJqZmT3GhBy/7FE4QJqZmT1wFC6/grVPQJqZmT28aTO/",
+			"reason": "",
 			"row": "workshop>loft",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
-			"control": "stair-weight",
-			"gate": "loft-stairs",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "Cm9VwJqZmT0pXI+/pHA9QJqZmT0pXI+/AABQQJqZmT0pXI+/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "workshop>loft",
-			"style": "glow",
+			"style": "pipe",
 			"under": "001",
 			"walls": []
 		}
 	],
 	"skipped": [
+		{
+			"control": "entry-weight",
+			"gate": "workshop-entry",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "stair-weight",
+			"gate": "loft-stairs",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "workshop-lever",
+			"gate": "workshop-entry",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "workshop-lever",
+			"gate": "workshop-return",
+			"reason": "the control and its crossing touch"
+		},
 		{
 			"control": "stair-top-lever",
 			"gate": "loft-stairs",

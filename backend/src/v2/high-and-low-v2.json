@@ -6,9 +6,9 @@
 			"id": "lower-causeway",
 			"rect_cm": [
 				-240,
-				96,
+				64,
 				128,
-				192
+				160
 			],
 			"to_surface": "lower-ledge"
 		},
@@ -17,10 +17,10 @@
 			"height_cm": 0,
 			"id": "red-passage",
 			"rect_cm": [
-				576,
-				-48,
+				336,
+				64,
 				736,
-				48
+				160
 			],
 			"to_surface": "garden"
 		}
@@ -68,7 +68,7 @@
 			"rect_cm": [
 				128,
 				-96,
-				576,
+				336,
 				192
 			]
 		},
@@ -252,8 +252,8 @@
 				{
 					"id": "garden-lever",
 					"position_cm": [
-						746,
-						-54
+						742,
+						56
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -267,8 +267,8 @@
 				{
 					"id": "lower-ledge-switch",
 					"position_cm": [
-						520,
-						-52
+						232,
+						-10
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-ledge"
@@ -278,15 +278,11 @@
 			"receiver_route_cm": [
 				[
 					-448,
-					144
+					112
 				],
 				[
-					448,
-					144
-				],
-				[
-					448,
-					0
+					912,
+					112
 				],
 				[
 					912,

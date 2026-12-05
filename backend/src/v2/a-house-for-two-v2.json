@@ -228,7 +228,7 @@
 					"id": "workshop-lever",
 					"position_cm": [
 						16,
-						56
+						0
 					],
 					"radius_cm": 28,
 					"solid": {

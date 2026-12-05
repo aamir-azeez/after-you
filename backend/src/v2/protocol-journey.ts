@@ -24,7 +24,7 @@ import sleepingLighthouseV3Initial from "./sleeping-lighthouse-v3-initial.json";
 import wellV2Definition from "./the-wishing-well-v2.json";
 import wellV2Initial from "./the-wishing-well-v2-initial.json";
 
-export const LONG_WAY_HOME_V3_HASH = "ca5dcb79bc779f0f3870f911b38f7c7c3f441310c203d447413dfe531adabb68";
+export const LONG_WAY_HOME_V3_HASH = "1bae457a8fc01c422f337da045aea2b45c323a9684490d3f2f7d97a4dc7d23fb";
 export const TURN_OF_THE_TIDE_V3_HASH = "f2edd10f69c0a40176655d601f40f991f7aaf6fb6e5a22a2d9c4d4d3e2c45cd0";
 export const CONSERVATORY_V2_HASH = "1d65f404b9f16c380151189117e3e1346b31570741ec97bf479d6d1e431463b3";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
