@@ -595,14 +595,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -1163,7 +1155,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -1780,14 +1771,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -2348,7 +2331,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -2965,14 +2947,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -3533,7 +3507,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -4150,14 +4123,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -4718,7 +4683,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -5335,14 +5299,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -5903,7 +5859,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -6520,14 +6475,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -7088,7 +7035,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -7705,14 +7651,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -8273,7 +8211,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -8890,14 +8827,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -9458,7 +9387,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -10075,14 +10003,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -10643,7 +10563,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -11260,14 +11179,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:quay-step": {
 					"audible": [
 						true
@@ -11854,7 +11765,6 @@
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
-				"bridge_closed_water",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -11976,7 +11886,6 @@
 		"closing:jetty-3",
 		"closing:lock-west",
 		"closing:long-stair",
-		"closing:near-crossing",
 		"closing:quay-step",
 		"closing:race-stage",
 		"closing:relay-east",
