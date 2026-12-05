@@ -153,7 +153,7 @@ func _high_and_low() -> Dictionary:
 			"lever": {"id": "shore-lever", "at": [-246, 56], "surface": "shore", "owner": "p0"}, "routes": ["blue-stair"], "finish": 15},
 		{"block": "ring_bell", "id": "loft-bell", "at": [160, -128], "surface": "loft", "owner": "p1", "radius": 60, "plate": true}], ["source_policy"])
 	level.stages[1] = _rewrite(level.stages[1], [
-		{"block": "hold_door", "pad": {"id": "lower-ledge-switch", "at": [520, -70], "surface": "lower-ledge", "owner": "p1"},
+		{"block": "hold_door", "pad": {"id": "lower-ledge-switch", "at": [520, -52], "surface": "lower-ledge", "owner": "p1"},
 			"routes": ["lower-causeway", "red-passage"], "finish": 15},
 		{"block": "lever", "id": "loft-lever", "at": [184, 48], "surface": "loft", "owner": "p1"},
 		{"block": "one_way_drop", "id": "loft-hole", "rect": [216, 24, 264, 72], "from": "loft", "to": "lower-ledge", "lever": "loft-lever"},

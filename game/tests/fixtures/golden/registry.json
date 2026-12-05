@@ -409,13 +409,13 @@
 			"world_script": "res://presentation/journey_world.gd"
 		},
 		"high-and-low@2": {
-			"definition_digest": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
-			"definition_typed_digest": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+			"definition_digest": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
+			"definition_typed_digest": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Your progress is saved.",
-				"definition_hash": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+				"definition_hash": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 				"ending": "",
 				"key": "high-and-low@2",
 				"level_id": "high-and-low",
@@ -428,8 +428,8 @@
 				"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 				"title": "High and Low"
 			},
-			"initial_checkpoint_hash": "b53bd64065c50848555a37bb6b31fd64e00bcdbce51091ac4ec61f0b8e741ccf",
-			"initial_checkpoint_typed_digest": "821c9e2833f0bec020e43775ca6ad425598224cae52d0f36f269a5611d332c90",
+			"initial_checkpoint_hash": "b5e6c4c87c1bbbaf1b108cf50fa24ffb9f0aee27dfb8e3b4c4536e1c9ffd9ac9",
+			"initial_checkpoint_typed_digest": "1b9fdc939322952bd95c82cff4de717824a928c7b463ff4347c33be73248b3da",
 			"is_cooperative": true,
 			"is_journey": false,
 			"keepsake_local_path": "user://high-and-low-journey-v2.json",
@@ -443,21 +443,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "821c9e2833f0bec020e43775ca6ad425598224cae52d0f36f269a5611d332c90",
+				"both_fields": "1b9fdc939322952bd95c82cff4de717824a928c7b463ff4347c33be73248b3da",
 				"final": {
 					"fixture": "cooperative/high-and-low-v2-final-checkpoint.json",
-					"fixture_hash": "986a63d40c90fc8899b38fee19326cdc1f7fcf184295fbf6daf9c08578ae00bf",
-					"previous_hash": "63de628cbef2b36586a7172839a3df98e6faa5db3c383a350575be5ff9018c80",
+					"fixture_hash": "b3ecf768808f167380788a31a4245ad26907b577b4bcebbea54c018b64b387e2",
+					"previous_hash": "fa2af16a2d2fc5f3c688135dd9de3bc98cac2bd38e34be8350e1a2c8ba9add3f",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "fef4d795eeac3a6180510447d08ceba98ce6f4466e612225488ae2a7ec50e7f3"
+					"previous_typed_digest": "1e876ab6493a712aa9b7e713695698c52922b4eb32bc5f018285e44527095fb0"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/high-and-low-v2-upper-path-checkpoint.json",
-					"fixture_hash": "63de628cbef2b36586a7172839a3df98e6faa5db3c383a350575be5ff9018c80",
-					"previous_hash": "b53bd64065c50848555a37bb6b31fd64e00bcdbce51091ac4ec61f0b8e741ccf",
+					"fixture_hash": "fa2af16a2d2fc5f3c688135dd9de3bc98cac2bd38e34be8350e1a2c8ba9add3f",
+					"previous_hash": "b5e6c4c87c1bbbaf1b108cf50fa24ffb9f0aee27dfb8e3b4c4536e1c9ffd9ac9",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "726d46b385f85725072dbfd8283d876398514d6a278b8d203ad1a79537d735a6"
+					"previous_typed_digest": "b27f11021f030c752b66f06075f93cf55da22eab6135ff42efe8d59ec3253b45"
 				},
 				"no_proof": {}
 			},
@@ -466,7 +466,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 18,
-					"state_hash": "e334cb174b92b5417f24c9a1e6036026757d787f6a9ae235d160288ff6605c85"
+					"state_hash": "3afb0eb74fd9409aff13bcafab83156a33995f5fe529b7a0205e7d22c8d6e6d7"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -478,7 +478,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 18,
-					"state_hash": "e334cb174b92b5417f24c9a1e6036026757d787f6a9ae235d160288ff6605c85"
+					"state_hash": "3afb0eb74fd9409aff13bcafab83156a33995f5fe529b7a0205e7d22c8d6e6d7"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -517,7 +517,7 @@
 					"hint_b": "Reach the garden bell.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "a9dd1d4217b323b385ca2e4bb2839750b8dede9e534904bf22368e1c343a0df4"
+					"typed_digest": "3abbd44ce81c7736704bd3749b6341bfb3c111503648851fbb7113ad9fa834b9"
 				},
 				"upper-path": {
 					"hint_a": "Help your partner reach the loft.",
@@ -1434,7 +1434,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+						"definition_hash": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -1736,7 +1736,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+						"definition_hash": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -1917,7 +1917,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+						"definition_hash": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -2123,7 +2123,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+						"definition_hash": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -2319,7 +2319,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a",
+						"definition_hash": "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",

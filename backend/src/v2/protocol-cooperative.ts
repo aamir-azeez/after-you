@@ -10,7 +10,7 @@ import rollingV2Initial from "./rolling-home-v2-initial.json";
 import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
 
-export const HIGH_AND_LOW_V2_HASH = "fd814bbc9ea99091b7611a8d9260b46f635193627e24bbf218fd5d148e008f8a";
+export const HIGH_AND_LOW_V2_HASH = "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18";
 export const ROLLING_HOME_V2_HASH = "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868";
 export const HOUSE_V2_HASH = "9582ef0bc2e297fb685c2ebf5b3be69bcff878a0de658c89958d6452def04433";
 

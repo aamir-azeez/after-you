@@ -63,7 +63,7 @@ static func _base() -> Dictionary:
 		},{
 			"id":"down-and-around","version":1,"first_player_slot":"p1","kind":"hold_switch","ball_pads":[],
 			"levers":[Shapes.goal("loft-lever",[184,48],"loft","p1")],
-			"pressure_pads":[Shapes.pad("lower-ledge-switch",[520,-70],"lower-ledge","p1")],
+			"pressure_pads":[Shapes.pad("lower-ledge-switch",[520,-52],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"","minimum_hold_ticks":15},
 			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("garden-bell",[912,0],"garden","p0")),

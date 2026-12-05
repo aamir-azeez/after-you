@@ -268,7 +268,7 @@
 					"id": "lower-ledge-switch",
 					"position_cm": [
 						520,
-						-70
+						-52
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-ledge"
