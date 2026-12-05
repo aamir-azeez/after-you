@@ -86,7 +86,7 @@ static func _base_open_house() -> Dictionary:
 		"id": "open-the-house", "version": 1, "title": "Open the House", "first_player_slot": "p0", "kind": "weight_switch",
 		"pressure_pads": [],
 		"ball_pads": [_base_ball_pad("entry-weight", [-246,112], "foyer"), _base_ball_pad("stair-weight", [142,-165], "workshop")],
-		"levers": [_base_goal("workshop-lever", [-112,56], "workshop", "p0")],
+		"levers": [_base_goal("workshop-lever", [-112,0], "workshop", "p0")],
 		"gates": [
 			_base_gate("workshop-entry", "entry-weight"),
 			_base_gate("workshop-entry", "", "workshop-lever"),
