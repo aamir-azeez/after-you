@@ -84,17 +84,22 @@ func _first_stage(level: Dictionary) -> void:
 		_check(absf(world._physical_pads[pad.id].global_position.y - 0.96 - PadKit.BOARD_RIM) < 0.01, "A waiting-step pad sits on its raised step: " + str(pad.id))
 	for problem: String in SpotChecks.shapes(world, level.stages[0]) + SpotChecks.beacon_rings(world, level.stages[0]): _check(false, problem)
 	_check(SpotChecks.held(world, level.stages[0], state).is_empty(), "No step's spot shows held while nobody stands on it")
-	# The gauges explain every tide crossing and the sea gate wears its owner's gates: only the locks hang a pulley post, on the terrace.
+	# The water explains every tide crossing and the sea gate wears its owner's gates: only the locks hang a pulley post, on the terrace.
 	_check(world._weights.keys() == ["lock-west", "lock-east"] and absf(world._pulleys["lock-west"].root.position.y + float(world._weights["lock-west"].get_meta("rest_y")) - 0.93) < 0.01 and world._pulleys["lock-west"].style == "theme_hanger", "Only the lock gates keep a pulley, the harbour's anchor, lifted to the terrace")
 	for route: Dictionary in level.bridges:
 		if route.to_surface != route.id: continue
 		var frame: Node3D = world.terrain.find_child("StubFrame_" + str(route.id), false, false)
 		_check(frame != null and absf(frame.get_child(0).position.y - float(route.height_cm) / 100.0 + 0.07) < 0.01, "A stub keeps its frame in view while its boards are up: " + str(route.id))
-	var tide_gates: Array = level.stages[0].gates.filter(func(gate: Dictionary) -> bool: return _tide_value(gate) != "")
-	_check(world._gauges.size() == tide_gates.size(), "Every tide crossing carries a gauge instead of a cable (%d of %d)" % [world._gauges.size(), tide_gates.size()])
-	for id: String in world._gauges:
+	# Only the steps off the quay, which no water reaches, mark the tide they want: flat bars in the
+	# floor at their mouths. Nothing stands up beside a crossing or a control (no gauge posts).
+	var tide_steps: Array = level.stages[0].gates.filter(func(gate: Dictionary) -> bool: return _tide_value(gate) != "" and WaterBodies.is_stub(_route_of(level, str(gate.route_id)))).map(func(gate: Dictionary) -> String: return str(gate.route_id))
+	_check(not tide_steps.is_empty() and world._step_marks.keys().all(func(id: String) -> bool: return id in tide_steps) and world._step_marks.size() == tide_steps.size(), "Every tide step, and only a step, carries a tide mark (%s)" % [world._step_marks.keys()])
+	_check(world.terrain.find_children("TideGauge_*", "", false, false).is_empty(), "No gauge post stands anywhere")
+	for id: String in world._step_marks:
 		var value := _tide_value(_gate(level.stages[0], id))
-		_check(world._gauges[id].bands.size() == ["low", "half", "high"].find(value) + 1, "A gauge's bands count its tide: " + id)
+		_check(world._step_marks[id].bands.size() == ["low", "half", "high"].find(value) + 1, "A step mark's bars count its tide: " + id)
+		for band: MeshInstance3D in world._step_marks[id].bands:
+			_check(band.mesh.get_aabb().size.y < 0.02 and absf(band.global_position.y - 0.96) < 0.05, "A step mark lies flat in the quay floor: " + id)
 	_check(_crests(world, "").size() > 0 and _crests(world, "tide").is_empty(), "Pair tags mark the other machines but never the tide")
 	# Wheels: the tide wheel shows three values; the winch and lock stay two-way.
 	_check(world._wheels.keys() == _three_way(level.stages[0]), "Only the three-way tide wheel gets a hand wheel in the first stage")
@@ -102,7 +107,7 @@ func _first_stage(level: Dictionary) -> void:
 	_highlights(world, sim, level.stages[0])
 	_slip_ramp(world, sim)
 	# The first spirit at the tide wheel: its bubble rises clear of it and of the
-	# waiting steps' gauges behind it.
+	# controls round it.
 	var at_wheel: Dictionary = sim.snapshot()
 	at_wheel.players = at_wheel.players.duplicate(true)
 	at_wheel.players.p0 = {"x": wheel[0], "z": wheel[1], "height": 96, "surface_id": "m-quay"}
@@ -111,7 +116,7 @@ func _first_stage(level: Dictionary) -> void:
 	world._frame_camera()
 	_lifted_clear(world, "set-the-tide, the first spirit at the tide wheel")
 	# Behind and left of the tide wheel's lever: the bubble slides aside or
-	# rises, and still clears the gauges and wheels in one placement.
+	# rises, and still clears the wheels in one placement.
 	at_wheel.players.p0 = {"x": int(wheel[0]) - 45, "z": int(wheel[1]) - 35, "height": 96, "surface_id": "m-quay"}
 	world.present(at_wheel, true)
 	world._follow_center = world._camera_center()
@@ -131,8 +136,8 @@ func _first_stage(level: Dictionary) -> void:
 		_check(world._wheels.tide.wheel.get_meta("value") == value, "The tide wheel's pointer shows " + value)
 		levels[value] = world.waters.bodies.harbour.position.y
 		_check(is_equal_approx(world.waters.bodies.harbour.position.y, HARBOUR_LEVELS[value]), "Harbour water stands at the " + value + " level")
-		for id: String in world._gauges:
-			_check(world._gauges[id].post.get_meta("lit") == (value in world._gauges[id].values), "Gauge lights only for its own tide: %s at %s" % [id, value])
+		for id: String in world._step_marks:
+			_check(world._step_marks[id].bands[0].get_meta("lit") == (value in world._step_marks[id].values), "A step mark lights only for its own tide: %s at %s" % [id, value])
 	_check(levels.low < 0.0 and levels.half > 0.0 and levels.half < 0.48 and levels.high > 0.48 and levels.high < 0.96, "Low is below the beaches, half below the terraces, high below the quays")
 	_check(angles[0] > angles[1] and angles[1] > angles[2], "The pointer swings one way from low through half to high")
 	_check(is_equal_approx(world.waters.bodies.sea.position.y, SEA_LEVELS.shut) and is_equal_approx(world.waters.bodies.chamber.position.y, HARBOUR_LEVELS.half), "The outer sea rests shut and the chamber at half in the first stage")
@@ -202,8 +207,6 @@ func _first_stage(level: Dictionary) -> void:
 		for tint: Color in World.WHEEL_WATER.values():
 			if colour.is_equal_approx(tint) or colour.is_equal_approx(tint.darkened(0.35)): blue.append(node.name)
 	_check(blue.is_empty(), "The valve wears no water blue: %s" % [blue])
-	for id: String in world._gauges:
-		_check(world._gauges[id].icon is Label3D and world._gauges[id].icon.fixed_size and world._gauges[id].bands[0].mesh.top_radius >= 0.1, "A gauge carries large bands and a wave sign that keeps its size: " + id)
 	# Boats ride the harbour.
 	_check(world._boats.size() == 3, "Three rowboats moor in the channels")
 	# The float rule (kit/floats.gd): each kind keeps its floor over the water
@@ -335,8 +338,8 @@ func _second_stage(level: Dictionary) -> void:
 	world.present(state, true)
 	_check(world._decks["punt-ferry"].visible and not world._crossing_shown("punt-ferry"), "The shut punt over its dry pit hangs slack, never missing")
 	_check(world.terrain.find_child("KeySign_sea-gate-out", true, false) != null, "The sea gate out shows a large key sign")
-	# Spirits by the wheels: every bubble rises clear of them, of the gauges and
-	# of each other, as in every chapter.
+	# Spirits by the wheels: every bubble rises clear of them
+	# and of each other, as in every chapter.
 	var step_at: Array = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "wheel-step-pad")[0].position_cm
 	var chamber_rect: Array = level.islands.filter(func(island: Dictionary) -> bool: return island.id == "sea-chamber")[0].rect_cm
 	var chamber := [(int(chamber_rect[0]) + int(chamber_rect[2])) / 2, (int(chamber_rect[1]) + int(chamber_rect[3])) / 2]
@@ -526,7 +529,7 @@ func _open_under_water(level: Dictionary, index: int, initial: Dictionary) -> Ar
 ## Every selector of a stage: one shared speech bubble naming its values,
 ## pointing at its lever (the kit default anchor, as in every chapter), whose
 ## settled tail lands within 1 cm of that lever; and, as the bubbles stand,
-## clear of every spirit, gauge, hand wheel, other lever, pad and bubble.
+## clear of every spirit, hand wheel, other lever, pad and bubble.
 ## Measured on the fixed journey view plane in metres (LabelBubble.plane_rect,
 ## plane_point), never the live camera, so it holds on every platform.
 func _bubbles(world: Node3D, stage: Dictionary) -> void:
@@ -544,10 +547,6 @@ func _bubbles(world: Node3D, stage: Dictionary) -> void:
 		var tip := LabelBubble.plane_point(world.terrain.to_global(bubble.anchor))
 		_check(_plane_tail(bubble).distance_to(tip) < 0.01, "%s: %s's settled tail lands within 1 cm of its lever (%.3f m)" % [stage.id, control.id, _plane_tail(bubble).distance_to(tip)])
 	_lifted_clear(world, str(stage.id) + " as placed")
-
-## The follow camera's authored view height (metres). The gauges' waves keep
-## their size on screen: this share of it.
-const VIEW_HEIGHT := 9.2
 
 ## Where a bubble's tail tip lands on the journey view plane (metres, y down),
 ## as the body shader draws it: the body's centre, then sideways by its scale
@@ -614,18 +613,12 @@ func _highlights(world: Node3D, sim: Simulation, stage: Dictionary) -> void:
 		world.present(sim.snapshot(), true)
 
 ## However the bubbles stand (settled or raised), none covers more than the
-## journey worlds' share (10%) of a spirit, a gauge's waves and bands, a hand
+## journey worlds' share (10%) of a spirit, a hand
 ## wheel, another lever's knob or a pad, and no two bubbles touch. On the fixed
 ## journey view plane in metres, like the lift itself. A bubble's body counts
 ## for scenery; its thin tail may pass in front.
 func _lifted_clear(world: Node3D, label: String) -> void:
 	var marks: Dictionary = {}
-	for id: String in world._gauges:
-		var icon: Label3D = world._gauges[id].icon
-		var foot := LabelBubble.plane_point(icon.global_position)
-		var tall := VIEW_HEIGHT * icon.font_size * icon.pixel_size * 0.5
-		var low := LabelBubble.plane_point(world._gauges[id].bands[-1].global_position).y
-		marks["gauge " + id] = Rect2(foot.x - tall * float(icon.text.length()) * 0.25, foot.y - tall * 0.8, tall * float(icon.text.length()) * 0.5, low - foot.y + tall * 0.8)
 	for id: String in world._wheels:
 		var hub := LabelBubble.plane_point(world._wheels[id].wheel.global_position)
 		var reach := Vector2(World.VALVE_MARK_REACH, World.VALVE_MARK_REACH * LabelBubble.screen_up().y)
@@ -654,7 +647,7 @@ func _lifted_clear(world: Node3D, label: String) -> void:
 		for j in range(i + 1, ids.size()):
 			_check(not rect.intersects(world._journey_switches[ids[j]].bubble.plane_rect()), "%s: the %s and %s bubbles stay apart" % [label, ids[i], ids[j]])
 
-## The most of any gauge, wheel, knob or pad a bubble may cover: the journey
+## The most of any wheel, knob or pad a bubble may cover: the journey
 ## worlds' share over a spirit.
 const SCENERY_SHARE := 0.10
 
@@ -960,3 +953,9 @@ func _check(value: bool, label: String) -> void:
 	if not value:
 		failures += 1
 		push_error(label)
+
+## A crossing or stair of `level` by id.
+func _route_of(level: Dictionary, id: String) -> Dictionary:
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if str(route.id) == id: return route
+	return {}

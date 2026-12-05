@@ -147,9 +147,9 @@ func _check_look_cues() -> void:
 				var event_only := ChapterSoundMap.cues(key, {"role": "b", "events": ["selector:" + id]})
 				_check(event_only.cues == [pair[0]] and event_only.sources == turned.sources.slice(0, 1), "A %s heard from its event alone plays the same cue and identity: %s %s" % [kind, key, id])
 	_check(looked > 0, "Some pinned chapter draws a control as a machine")
-	# Turn of the Tide's sluice lever and slipway winch have no look.
-	var plain_seen := ChapterSoundMap.remember({"role": "a", "levers": {"sluice": false}, "controls": {"winch": "stowed"}, "events": []})
-	var plain := ChapterSoundMap.cues("turn-of-the-tide@3", {"role": "a", "levers": {"sluice": true}, "controls": {"winch": "slip"}, "events": []}, plain_seen)
+	# Turn of the Tide's boom pin lever and slipway winch have no look.
+	var plain_seen := ChapterSoundMap.remember({"role": "a", "levers": {"boom-pin": false}, "controls": {"winch": "stowed"}, "events": []})
+	var plain := ChapterSoundMap.cues("turn-of-the-tide@3", {"role": "a", "levers": {"boom-pin": true}, "controls": {"winch": "slip"}, "events": []}, plain_seen)
 	_check(plain.cues == ["lever_pulled", "switch_set"], "A control with no look keeps the shared lever and switch cues: " + str(plain))
 
 ## The same look cue under the same identity sounds the same stream, pitch and

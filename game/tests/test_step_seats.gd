@@ -1,9 +1,9 @@
 extends SceneTree
 ## Step seats (journey_world.gd, the descriptor's "seats"): whoever holds a
 ## seat's step sits on its prop while still, and stands the tick it moves.
-## - Turn of the Tide as shipped seats nobody: its bollard stands on the mill
-##   quay's back fender beside the bollard step (its dressing), clear of the
-##   step and of a spirit anywhere on its stand spot, and whoever holds the
+## - Turn of the Tide as shipped seats nobody: no bollard stands on the bollard
+##   step (one beside it, if the dressing puts one there, stands clear of the
+##   step and of a spirit anywhere on its stand spot), and whoever holds the
 ##   step stands on the spot.
 ## - Seated by a stand-in descriptor (the bollard as a seat): the memory of
 ##   the recorded first turn sits on it once it has stopped on the bollard
@@ -40,9 +40,9 @@ func _run() -> void:
 	print("STEP SEATS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## As shipped, nobody sits: the bollard nearest the bollard step stands off
-## the step, clear of a spirit anywhere on its stand spot, and the spirit
-## holding the step stands.
+## As shipped, nobody sits: a bollard by the bollard step (none since its dark
+## bollard went, 2026-12-05) stands off the step, clear of a spirit anywhere on
+## its stand spot, and the spirit holding the step stands.
 func _bollard_beside() -> void:
 	var a := _first_turn()
 	var world := _world(ChapterIndex.data(KEY))
@@ -58,8 +58,9 @@ func _bollard_beside() -> void:
 	var step: Array = level.bridges.filter(func(route: Dictionary) -> bool: return route.id == "bollard-step")[0].rect_cm
 	var on_step := Rect2(Vector2(step[0], step[1]) / 100.0, Vector2(step[2] - step[0], step[3] - step[1]) / 100.0)
 	var footprint := Rect2(nearest.at - Vector2.ONE * nearest.radius, Vector2.ONE * nearest.radius * 2.0)
-	_check(nearest.at.distance_to(spot) < 0.8 and not on_step.intersects(footprint), "The bollard step's bollard stands beside it, off the step (%s)" % nearest.at)
-	_check(nearest.at.distance_to(spot) - nearest.radius > float(pad.radius_cm) / 100.0 + SPIRIT_RADIUS, "A spirit anywhere on the step's spot stays clear of the bollard")
+	var beside: bool = not nearest.is_empty() and nearest.at.distance_to(spot) < 0.8
+	_check(not beside or not on_step.intersects(footprint), "No bollard stands on the bollard step (%s)" % [nearest.get("at")])
+	_check(not beside or nearest.at.distance_to(spot) - nearest.radius > float(pad.radius_cm) / 100.0 + SPIRIT_RADIUS, "A spirit anywhere on the step's spot stays clear of any bollard beside it")
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
 	_check(world.actors.p0.pose() == SpiritIdle.REST, "The spirit holding the bollard step stands on its spot")

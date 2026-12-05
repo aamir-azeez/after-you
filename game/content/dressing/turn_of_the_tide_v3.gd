@@ -39,10 +39,14 @@ const DATA := {
 	"item_spot": "none",
 	"swing": "crane_bucket",
 	"link": "harbour",
-	# The sluice moves water: it drains the pools over the crossings it holds shut, and
-	# the water is the visible cause, so it has no link.
+	# The sluice moves water: its winch lifts a sluice gate at its foot (tide_world._build_sluice),
+	# which drains the pools over the crossings it holds shut; the water is the visible cause there.
 	"drained_by": ["sluice"],
 	"water_driven": ["sluice"],
+	# Decks that sink whole while shut instead of sagging (tide_world._sink_whole): the railed
+	# gangway goes under the water with its rails, its top this many metres under the surface;
+	# the bollard step, over no water, lets down this far under the quay, its pad on it.
+	"sunk_whole": {"jetty-3": 0.66, "bollard-step": 0.24},
 	# How each crossing is built (tide_world._lay_deck); "stones" stand in
 	# the channel as they are, under the water when it rises over them. The
 	# slipway is its winch's ramp (tide_world._build_ramps).

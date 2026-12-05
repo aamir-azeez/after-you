@@ -24,6 +24,9 @@ var _wake := false
 var _view_center := Vector3(-3.8, 0.1, 0)
 var _view_size := 7.5
 var _decks: Dictionary = {}
+## What else a world lays as a crossing's deck beside _decks (a ramp that is its crossing's only
+## deck): {route id: [Node3D]}, so the closing warning fades it too (cooperative_world closing_parts).
+var closing_with: Dictionary = {}
 var _mirror_nodes: Dictionary = {}
 var _source_nodes: Dictionary = {}
 var _receiver_nodes: Dictionary = {}
@@ -75,6 +78,7 @@ func load_level(definition: Dictionary) -> void:
 	_cable.clear()
 	_badges.clear()
 	_decks.clear()
+	closing_with.clear()
 	stone_hops.clear()
 	crossing_pieces.clear()
 	_mirror_nodes.clear()

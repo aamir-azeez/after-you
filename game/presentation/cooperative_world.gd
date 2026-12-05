@@ -830,10 +830,15 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
 ## (kit/closing_warning.gd): its deck, with everything laid on it (planks,
-## stones, rails and ropes). Posts and banks that stay are not in it.
+## stones, rails and ropes), and whatever else the world lays as its deck (closing_with, a ramp).
+## Posts and banks that stay are not in it.
 func closing_parts(id: String) -> Array:
+	var parts: Array = []
 	var deck: Variant = _decks.get(id)
-	return [deck] if deck is Node3D and is_instance_valid(deck) else []
+	if deck is Node3D and is_instance_valid(deck): parts.append(deck)
+	for node: Variant in closing_with.get(id, []):
+		if node is Node3D and is_instance_valid(node): parts.append(node)
+	return parts
 
 ## Who drowned or fell, from the snapshot (kit/drowning.gd), shoved over the
 ## edge first when something knocked it off (_knock_shove). The water world

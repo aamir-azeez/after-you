@@ -75,12 +75,14 @@ static func definition() -> Dictionary:
 
 ## Controls stand at what they move (2026-12-04): the winch wheel on the slipway
 ## drum's own frame at its hinge, on the beach, and the line lever on the mill quay
-## at the foot of the bollard step it lets down, just east of its mouth and in front of
-## its tide gauge, well apart from the tide wheel. Final spots, after the spread.
+## at the foot of the bollard step it lets down, just east of its mouth, well apart from
+## the tide wheel; the gangway winch on the east quay at the jetty's foot, beside its
+## mouth's north corner, chained to the jetty's deck (2026-12-05). Final spots, after the spread.
 const PLACED := {
 	"set-the-tide": {
 		"winch": {"position_cm": [1402, 284], "surface_id": "e-beach", "height_cm": 0},
 		"line": {"position_cm": [444, -432], "surface_id": "m-quay", "height_cm": 96},
+		"gangway": {"position_cm": [1384, -452], "surface_id": "e-quay", "height_cm": 96},
 	},
 }
 
