@@ -405,7 +405,7 @@ const OWNER_MARK_OVERRIDES := {
 	"res://presentation/wishing_well_scenery.gd": "the bucket's mark rides the bucket (mark); the ladder top's mark steps east of a bell frame that hides it (_mark_stair's feet); marks keep off the notch (keep_clear)",
 }
 const PAIR_TAG_OVERRIDES := {
-	"res://presentation/cooperative_world.gd": "a swing bridge is the control and the bridge in one: no pipe, no letter marks it (skip)",
+	"res://presentation/cooperative_world.gd": "a swing span's tiller is fixed on the span: no pipe, no letter marks it (skip)",
 	"res://presentation/water_world.gd": "no pipe or tag runs to a flooded stair: the water on it is the cause (skip)",
 	"res://presentation/tide_world.gd": "the tide wheel shows on the gauges and the second spirit's stubs on their mouth marks (skip); the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
 	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
@@ -549,6 +549,8 @@ const NO_CONTACT_SHADOW := {
 	"res://presentation/kit/pieces/rope_ladder.gd": "a stair is ground itself",
 	"res://presentation/kit/pieces/ladder.gd": "a ladder is ground itself, like the rope ladder: it lies along a stair",
 	"res://presentation/kit/pieces/taut_bridge.gd": "a crossing's deck is ground itself, slack or taut",
+	"res://presentation/kit/pieces/swing_span.gd": "its deck is a floor that turns on its post, and the drum stands in its own turntable",
+	"res://presentation/kit/pieces/selector.gd": "a swing span's tiller draws nothing: the span's capstan is it (the span stands in the drum's own footprint)",
 }
 
 ## Scripts that name the wallet read only to add request headers, never reading its reply:

@@ -33,10 +33,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 const HANDLES := ["plain", "brass"]
 const Models = preload("res://presentation/kit/models.gd")
 const MODEL := "res://assets/models/lever.glb"
-const SwingBridge = preload("res://presentation/kit/pieces/swing_bridge.gd")
 const MACHINES := ["winch", "bolt", "lantern"]
-## The swing bridge (swing_bridge.gd): a lever that is a bridge, eased like a machine.
-const SWING := SwingBridge.STYLE
 const REACH := 0.28
 const EAST_SIDE := 0.16
 const PULL_SECONDS := 0.45
@@ -54,7 +51,7 @@ const KNOB_CENTRE := 0.3969
 const KNOB_RADIUS := 0.0877
 ## Where a bubble's tail lands on each machine (its top on its axis, m over
 ## its spot), and how far over its anchor that is: the knob's top.
-const TOPS := {"winch": 0.63, "bolt": 0.63, "lantern": 0.90, "swing_bridge": SwingBridge.KNOB_TOP}
+const TOPS := {"winch": 0.63, "bolt": 0.63, "lantern": 0.90}
 const KNOB_REACH := KNOB_CENTRE + KNOB_RADIUS
 ## Winch: drum height and its coil's radius, slack and wound; turns of the crank.
 const DRUM_Y := 0.50
@@ -90,15 +87,12 @@ var _links: Array[MeshInstance3D] = []
 var _bolt: Node3D
 var _glass: MeshInstance3D
 var _pump: Node3D
-var _swing: RefCounted
-var _aims: Array = []
 
 ## A lever in `style` on the spot `at` (parent space) under `parent`, shown let
 ## go. `options`: "owner" ("p0"/"p1") colours its knob. An unknown style is plain.
 static func build(lever_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/lever.gd").new()
-	piece._aims = Array(options.get("aims", []))
-	piece._make(lever_style if lever_style in HANDLES + MACHINES + [SWING] else "plain", at, parent, Parts.owner_color(str(options.get("owner", "p0"))))
+	piece._make(lever_style if lever_style in HANDLES + MACHINES else "plain", at, parent, Parts.owner_color(str(options.get("owner", "p0"))))
 	return piece
 
 ## Shows the lever pulled or let go: eased from here, or at once.
@@ -154,7 +148,6 @@ func moving_parts() -> Array[Node3D]:
 			for link: MeshInstance3D in _links: parts.append(link)
 		"bolt": parts.append(_bolt)
 		"lantern": parts.append_array([_glass, _pump])
-		"swing_bridge": parts.append_array(_swing.moving_parts())
 		_: parts.append(anchor)
 	return parts
 
@@ -175,7 +168,6 @@ func _make(lever_style: String, at: Vector3, parent: Node3D, knob: Color) -> voi
 		"winch": _make_winch(knob)
 		"bolt": _make_bolt(knob)
 		"lantern": _make_lantern(knob)
-		"swing_bridge": _swing = SwingBridge.build(root, knob, _aims if _aims.size() == 2 else SwingBridge.fan(2))
 		_: _make_handle(knob)
 	_pose()
 
@@ -278,8 +270,6 @@ func _pose() -> void:
 			var across := Vector3(1, 0, 0) if index % 2 == 0 else along.cross(Vector3(1, 0, 0)).normalized()
 			_links[index].basis = Basis(along * 1.5, across, along.cross(across).normalized())
 			_links[index].position = at
-	elif style == SwingBridge.STYLE:
-		_swing.pose(lerpf(float(_swing.aims()[0]), float(_swing.aims()[1]), t))
 	elif style == "lantern":
 		_pump.rotation.z = lerpf(PUMP_UP, PUMP_DOWN, t)
 		var lit := t >= 0.5

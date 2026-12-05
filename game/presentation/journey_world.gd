@@ -213,9 +213,12 @@ func _build_mirror(control: Dictionary) -> void:
 func _build_selector(control: Dictionary) -> void:
 	_build_lever(control)
 	var named: Dictionary = _descriptor().get("selector_names",{}).get(str(control.id),{})
-	var names: Array = control.values.map(func(value: Variant) -> String: return str(named.get(str(value),value)))
-	var bubble := _label_bubble(control.values,_selector_anchor(control),terrain,_selector_bubble_shift(control),names)
-	_journey_switches[control.id] = {"values":control.values.duplicate(),"labels":bubble.labels,"bubble":bubble}
+	# A swing span's tiller lists its values in the order its stops lie on screen.
+	var values: Array = control.values
+	if new_pieces != null and new_pieces.is_tiller(str(control.id)): values = new_pieces.tiller_values(str(control.id),LabelBubble.world_view(self))
+	var names: Array = values.map(func(value: Variant) -> String: return str(named.get(str(value),value)))
+	var bubble := _label_bubble(values,_selector_anchor(control),terrain,_selector_bubble_shift(control),names)
+	_journey_switches[control.id] = {"values":values.duplicate(),"labels":bubble.labels,"bubble":bubble}
 	_physical_levers[control.id].name = "RouteSwitch_"+str(control.id)
 	bubble.set_anchor(_knob_top(str(control.id)))
 
@@ -1139,5 +1142,5 @@ func _advance_carriers(delta: float) -> void:
 ## stands from that stop (the one rider rule, kit/new_pieces.gd ride).
 func _ride_items() -> void:
 	for id: String in _item_decks:
-		var deck: Array = new_pieces.ride(str(_item_decks[id][1]))
+		var deck: Array = new_pieces.ride(str(_item_decks[id][1]), _item_decks[id][0] as Vector3)
 		if not deck.is_empty(): _item_pieces[id].place((_item_decks[id][0] as Vector3) + (deck[1] as Vector3))

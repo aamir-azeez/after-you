@@ -6,7 +6,7 @@ type="PackedScene"
 
 [deps]
 
-source_file="res://assets/models/swing_bridge.glb"
+source_file="res://assets/models/swing_span.glb"
 
 [params]
 

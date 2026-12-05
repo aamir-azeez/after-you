@@ -117,8 +117,8 @@ const SLOTS := {
 	# Not props: the puzzle pieces' looks (content/dressing/piece_styles.gd),
 	# each built by its kit under presentation/kit/pieces/. A piece behaves the
 	# same in every style; only its look changes.
-	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}, "swing_bridge": {}},
-	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "swing_bridge": {}, "rope_wheel": {}},
+	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}},
+	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}},
 	"pad": {"board": {}, "crank_board": {}, "crank": {}, "pan": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
 	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}},
@@ -147,6 +147,9 @@ const SLOTS := {
 	# A swing (core/physical/swings.gd, kit/pieces/swing.gd): what hangs and
 	# swings across its lane, and what it hangs from.
 	"swing": {"crane_bucket": {}},
+	# A swing span (core/physical/pieces_rules.gd, kit/pieces/swing_span.gd): a plank deck on
+	# a round turntable turning on a timber drum with a capstan head, its tiller.
+	"span": {"plank": {}},
 	# The post by a missing crossing (kit/pieces/pulley.gd): each style names the
 	# weight that hangs from it, down while the crossing is laid.
 	"pulley": {"lantern_hook": {"weight": "lantern"}, "theme_hanger": {"weight": "anchor"}, "little_roof": {"weight": "sack"}},
@@ -157,14 +160,14 @@ const SLOTS := {
 
 ## Slots that pick a kit piece's look rather than a prop to stand: the resolved
 ## dressing carries the pick as a field of the same name ("tag": "stone_tile").
-const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "link"]
+const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "span", "link"]
 
 ## The pick for a slot that neither the theme nor the level names.
 const DEFAULT_PICKS := {
 	"lamp": "lantern", "tree": "orchard", "shrub": "flowering", "trim": "flowers", "scatter": "tufts",
 	"bank": "meadow", "fence": "hedge", "railing": "picket", "bench": "bench", "path": "stones",
 	"clutter": "crates", "landmark": "cottage", "wall_hanging": "shelf", "tag": "painted_tile", "barrier": "rope",
-	"lever": "plain", "selector": "plain", "pad": "board", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "link": "workshop",
+	"lever": "plain", "selector": "plain", "pad": "board", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "span": "plank", "link": "workshop",
 }
 
 ## Kinds drawn along "from" to "to" by themselves; any other kind given a line

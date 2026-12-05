@@ -30,7 +30,9 @@ const Main = preload("res://main.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
-const SwingBridge = preload("res://presentation/kit/pieces/swing_bridge.gd")
+const NewPieces = preload("res://presentation/kit/new_pieces.gd")
+const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const CarriedItem = preload("res://presentation/kit/pieces/carried_item.gd")
 const Socket = preload("res://presentation/kit/pieces/socket.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
@@ -65,7 +67,7 @@ func _run() -> void:
 	_check_squircle(holder)
 	_check_arrivals(holder)
 	_check_swings(holder)
-	_check_swing_bridge(holder)
+	_check_swing_span(holder)
 	_check_taut(holder)
 	_check_taut_gate(holder)
 	_check_taut_sway(holder)
@@ -732,33 +734,73 @@ func _bridge_clear(world: Node3D, id: String, where: String) -> void:
 	_check(not piece.moving() and steps > 10, "%s pulls taut over %d steps" % [where, steps])
 	_check(float(worst.gap) >= BridgeTops.CLEAR, "%s: the deck stays %.1f mm off every floor top it overlaps (%s over %s at %s)" % [where, minf(float(worst.gap), 1.0) * 1000.0, worst.deck, worst.floor, worst.at])
 
-## The swing bridge (a selector and lever style: the control and the bridge in one): the deck
-## aims at the crossing each value's gates name, the tiller turns with the deck, a snapped and
-## an eased turn end alike, and nothing else (no lever, no link) stands by it.
-func _check_swing_bridge(holder: Node3D) -> void:
-	var crossings := {"east": [200, 0, 400, 100], "south": [0, 200, 100, 400]}
-	var gates := [{"route_id": "east", "when": {"control_id": "sw", "value": "a"}}, {"route_id": "south", "when": {"all": [{"control_id": "sw", "value": "b"}, {"lever_id": "other"}]}}]
-	var aims := SwingBridge.aims_of("sw", ["a", "b"], gates, crossings, [0, 0])
-	_check(absf(float(aims[0]) - atan2(-50.0, 300.0)) < 0.001 and absf(float(aims[1]) - atan2(-300.0, 50.0)) < 0.001, "The deck aims at the crossing each value's gate names (%s)" % [aims])
-	var fanned := SwingBridge.aims_of("sw", ["a", "b"], [], crossings, [0, 0])
-	_check(fanned.size() == 2 and absf(float(fanned[0]) - float(fanned[1])) >= SwingBridge.MIN_FAN, "A control no gate names fans its deck across both ways")
-	_check(SwingBridge.lever_aims("other", gates, crossings, [0, 0]).size() == 2 and float(SwingBridge.lever_aims("other", gates, crossings, [0, 0])[1]) < 0.0, "A lever's pulled deck aims at the crossing its gate names")
-	var swing: RefCounted = Selector.build("swing_bridge", AT, holder, {"owner": "p0", "values": ["a", "b"], "aims": aims})
-	var turn: Node3D = swing._swing.moving_parts()[0]
-	_check(swing.style == "swing_bridge" and swing._lever == null and swing.root.find_children("Lever*", "", true, false).is_empty(), "A swing bridge has no lever: the bridge is the control")
-	_check(turn.get_child_count() == 2 and turn.get_parent().find_children("swing_post", "", false, false).size() == 1, "Its deck and its tiller are fixed together and turn about the one post")
-	swing.set_value(0)
-	_check(not swing.moving() and is_equal_approx(turn.rotation.y, float(aims[0])), "The first value snaps the deck to its aim")
-	swing.set_value(1)
-	_check(swing.moving(), "A later value swings the bridge")
-	for frame in range(120 + SETTLE_FRAMES): swing.advance(1.0 / 60.0)
-	var snapped: RefCounted = Selector.build("swing_bridge", AT, holder, {"values": ["a", "b"], "aims": aims})
+## The swing span (kit/pieces/swing_span.gd, built by new_pieces.gd for a platform with a pivot): its
+## deck lies exactly over each stop's rect at rest, root at the post; it turns at the engine's pace the
+## way swing_way says, a snapped and an eased turn end alike, a rider is turned about the post with it,
+## the capstan's knobs stay inside the drum (clear of the ring a pip works it from), and the tiller
+## draws nothing of its own.
+func _check_swing_span(holder: Node3D) -> void:
+	var pivot := [-304, 112]
+	var rects := [[-256, 64, -64, 160], [-352, 160, -256, 352], [-544, 64, -352, 160]]
+	var floors := [[-640, -352, -256, 160]]
+	var spec := {"pivot_cm": pivot, "height": 0.0, "stops": rects, "floors": floors}
+	var span: RefCounted = SwingSpan.build("plank", spec, holder)
+	_check(span.style == "plank" and span.root.position.is_equal_approx(Vector3(-3.04, 0.0, 1.12)), "A span's root stands at its post")
+	var planks: MeshInstance3D = span.root.find_child("span_planks", true, false)
+	for index in range(rects.size()):
+		span.set_value(index, true)
+		var box := _deck_box(planks)
+		var rect: Array = rects[index]
+		# The walkway runs from the post's axis to the stop's far end, as wide as the stop.
+		var stop := Rect2(float(rect[0]) / 100.0, float(rect[1]) / 100.0, float(rect[2] - rect[0]) / 100.0, float(rect[3] - rect[1]) / 100.0)
+		var reach := stop.merge(Rect2(Vector2(-3.04, 1.12), Vector2.ZERO))
+		_check(absf(box.position.x - reach.position.x) < 0.02 and absf(box.end.x - reach.end.x) < 0.02 and absf(box.position.y - reach.position.y) < 0.02 and absf(box.end.y - reach.end.y) < 0.02, "The span lies over stop %d: deck %s, stop plus its root %s" % [index, box, reach])
+	span.set_value(0, true)
+	span.set_value(1)
+	_check(span.moving(), "A later stop turns the span")
+	# A rider at the second stop's centre is drawn on the deck, still at the first, as the turn starts.
+	var second := Vector3(-3.04, 0.0, 2.56)
+	var first_centre := Vector3(-1.6, 0.0, 1.12)
+	_check((second + span.shift(second)).distance_to(first_centre) < 0.01, "A rider is drawn turned about the post by what the turn has left (%s)" % [second + span.shift(second)])
+	span.advance(1.0)
+	_check(not span.moving() and is_equal_approx(span.root.rotation.y, -PI / 2.0), "A quarter turn takes a second at 90 degrees a second")
+	_check(span.shift(second).length() < 0.0001, "At rest nobody is shifted")
+	# The one rider rule: a frame later a rider on the deck is turned with it, a lift's slides.
+	var before: Transform3D = Transform3D(Basis.IDENTITY, span.root.position)
+	_check(NewPieces.carried(span.root, before, first_centre).distance_to(second) < 0.001, "A rider on a turning span is carried about the post with it")
+	var slid := Node3D.new()
+	holder.add_child(slid)
+	var slid_was := NewPieces.pose_of(slid)
+	slid.position = Vector3(0, 0.5, 0)
+	_check(NewPieces.carried(slid, slid_was, Vector3(1, 0, 1)).is_equal_approx(Vector3(1, 0.5, 1)), "A rider on a lift or raft is slid by it, as before")
+	var snapped: RefCounted = SwingSpan.build("plank", spec, holder)
 	snapped.set_value(0)
 	snapped.set_value(1, true)
-	_check(not swing.moving() and is_equal_approx(turn.rotation.y, float(aims[1])) and _pose(snapped.root) == _pose(swing.root), "A swung and a snapped bridge end in the same pose")
-	var grip := SwingBridge.grip_at(float(aims[0]))
-	_check((SwingBridge.post_offset(aims) + grip + SwingBridge.post_offset(aims) + SwingBridge.grip_at(float(aims[1]))).length() < 0.001, "The tiller's grip swings through the control's spot")
-	var lever: RefCounted = Lever.build("swing_bridge", AT, holder, {"aims": [0.0, -1.0]})
-	lever.set_pulled(true)
-	for frame in range(60 + SETTLE_FRAMES): lever.advance(1.0 / 60.0)
-	_check(not lever.moving() and is_equal_approx((lever._swing.moving_parts()[0] as Node3D).rotation.y, -1.0), "A swing bridge lever pulled swings its deck out to the crossing")
+	_check(_pose(snapped.root) == _pose(span.root), "A turned and a snapped span end in the same pose")
+	# A half turn goes round the side swing_way picks, in the engine's ticks.
+	var half: RefCounted = SwingSpan.build("plank", spec, holder)
+	half.set_value(2)
+	var seconds := 0.0
+	while half.moving():
+		half.advance(1.0 / 30.0)
+		seconds += 1.0 / 30.0
+	var way := PiecesRules.swing_way(pivot, rects[0], rects[2], floors)
+	_check(is_equal_approx(absf(half.root.rotation.y), PI) and (half.root.rotation.y < 0.0) == (way > 0), "A half turn goes the way swing_way says (%d)" % way)
+	_check(absf(seconds - float(PiecesRules.swing_ticks(2)) / float(PiecesRules.TICKS_A_SECOND)) < 0.05, "The span turns at the engine's pace: a half turn in %.2f s" % seconds)
+	# The capstan: knobs inside the drum, so they never sweep the ring a pip stands in to work it.
+	var head: MeshInstance3D = span.root.find_child("span_head", true, false)
+	var bounds := head.get_aabb()
+	var out := maxf(maxf(absf(bounds.position.x), absf(bounds.end.x)), maxf(absf(bounds.position.z), absf(bounds.end.z)))
+	_check(out <= 0.2001 and out > 0.12, "The capstan's knobs stay inside the drum's radius (%.3f m) and within a pip's reach" % out)
+	var tiller: RefCounted = Selector.build(Selector.TILLER, Vector3(-3.04, 0.0, 1.12), holder, {"values": ["landing", "middle"]})
+	_check(tiller.root.get_child_count() == 0 and tiller._lever == null and tiller.anchor.position.y > 0.1, "A tiller draws no model of its own: the span's capstan is it")
+## The walkway's footprint on the ground (terrain x, z) from its part's mesh and its world transform.
+func _deck_box(planks: MeshInstance3D) -> Rect2:
+	var bounds: AABB = planks.get_aabb()
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for corner in range(8):
+		var at: Vector3 = planks.global_transform * (bounds.position + bounds.size * Vector3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1))
+		low = low.min(Vector2(at.x, at.z))
+		high = high.max(Vector2(at.x, at.z))
+	return Rect2(low, high - low)

@@ -31,8 +31,8 @@ const DATA := {
 	"dressing": "res://content/dressing/long_way_home_v3.gd",
 	# The window inside the house stands in a short plaster wall; the finale's
 	# selectors are the hall lamp's post, the walk's gate arch and the porch
-	# shutter beside their levers; the path and return switches and the bank and court gates are swing bridges.
-	"piece_styles": {"second-window": "walled_window", "hall-lamp": "lamp_post", "walk-gate": "gate_arch", "porch-shutter": "shutter", "path-selector": "swing_bridge", "return-selector": "swing_bridge", "bank-gate": "swing_bridge", "court-gate": "swing_bridge"},
+	# shutter beside their levers.
+	"piece_styles": {"second-window": "walled_window", "hall-lamp": "lamp_post", "walk-gate": "gate_arch", "porch-shutter": "shutter"},
 	"keepsakes": [
 		{"stage_id": "the-path-you-leave", "title": "The Path You Leave"},
 		{"stage_id": "a-place-beside-you", "title": "A Place Beside You"},
