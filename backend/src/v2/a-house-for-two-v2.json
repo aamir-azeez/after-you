@@ -160,12 +160,12 @@
 				{
 					"id": "stair-weight",
 					"position_cm": [
-						-352,
-						-112
+						282,
+						-20
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
-					"surface_id": "foyer"
+					"surface_id": "workshop"
 				}
 			],
 			"first_player_slot": "p0",
@@ -240,10 +240,14 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						560,
-						-208
+						548,
+						-190
 					],
 					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
 					"surface_id": "loft"
 				}
 			],
