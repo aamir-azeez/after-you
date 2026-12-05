@@ -91,12 +91,6 @@ var _drain_pools: Array[Dictionary] = []
 ## water leaves them (s).
 const DRAIN_OVER := 0.06
 const DRAIN_UNDER := 0.50
-## A step off a floor that no water reaches (a stub over no body of water) floods differently: a sheet
-## of water DRAIN_SHEET deep over its boards that sinks just under them as it drains, never a column
-## hanging into the gap under it, and spills over the step's far edge in a falling sheet while it
-## stands over the boards (DRAIN_SPILL long).
-const DRAIN_SHEET := 0.035
-const DRAIN_SPILL := 0.45
 const DRAIN_SECONDS := 2.0
 const DRAIN_WET_SECONDS := 2.5
 ## The dark wet sheen on a crossing's stones and steps.
@@ -166,10 +160,10 @@ func _build_drain_pools() -> void:
 				if str(each.id) == str(gate.route_id): route = each
 			if route.is_empty(): continue
 			var r := waters.crossing_rect(route)
+			# A step over no water has no pool to stand over it.
+			if waters.body_of(r).is_empty(): continue
 			var deck := float(WaterBodies.low_cm(route)) / 100.0
-			# Over no water: the step's own sheet, in the harbour's water look.
-			var dry_land := waters.body_of(r).is_empty() and not waters.first_body().is_empty()
-			var full := deck + (DRAIN_SHEET if dry_land else DRAIN_OVER)
+			var full := deck + DRAIN_OVER
 			var node := Node3D.new()
 			node.name = "DrainPool_" + str(route.id)
 			node.position = Vector3(float(r[0] + r[2]) * 0.005, deck - DRAIN_UNDER, float(r[1] + r[3]) * 0.005)
@@ -177,12 +171,9 @@ func _build_drain_pools() -> void:
 			var deep := float(r[3] - r[1]) / 100.0 - 0.03
 			# The water is the river's own (kit/water_look.gd): its colour, ripples and sparkle,
 			# a box from the bed up to the level the lever leaves it at.
-			var look: Material = waters.look.flood_material(waters.first_body(), Vector2(float(r[0]) * 0.01, float(r[1]) * 0.01)) if dry_land else _river_material(r)
-			if look == null: look = _river_material(r)
-			var fill := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide, 1.0, deep)), look, Vector3(0, -0.5, 0), node)
+			var fill := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide, 1.0, deep)), _river_material(r), Vector3(0, -0.5, 0), node)
 			fill.name = "DrainFill"
 			fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var spill: Node3D = _drain_spill(route, wide, deep, node) if dry_land else null
 			terrain.add_child(node)
 			node.visible = false
 			var overlay := Primitives.fresh_material(DRAIN_WET)
@@ -206,31 +197,10 @@ func _build_drain_pools() -> void:
 				placed.basis = placed.basis * Basis.from_scale(Vector3(1.03, 1.08, 1.03))
 				copy.transform = placed
 				sheen.add_child(copy)
-			var dry := deck - (DRAIN_SHEET if dry_land else DRAIN_UNDER)
-			_drain_pools.append({"node": node, "fill": fill, "spill": spill, "sheen": sheen, "overlay": overlay, "lever": str(lever), "deck": deck, "full": full, "dry": dry, "rate": (full - dry) / DRAIN_SECONDS, "target": dry, "bottom": dry - 0.01 if dry_land else waters.seabed(), "wet": 0.0, "level": dry})
+			var dry := deck - DRAIN_UNDER
+			_drain_pools.append({"node": node, "fill": fill, "sheen": sheen, "overlay": overlay, "lever": str(lever), "deck": deck, "full": full, "dry": dry, "rate": (full - dry) / DRAIN_SECONDS, "target": dry, "bottom": waters.seabed(), "wet": 0.0, "level": dry})
 	# A pool built after the first snapshot was shown stands at that snapshot.
 	_present_drain_pools(_drain_levers, true)
-
-## The falling sheet off a flooded step's far edge (the side away from the floor it leaves), under
-## the pool's surface node: pale water hanging DRAIN_SPILL down past the edge.
-func _drain_spill(route: Dictionary, wide: float, deep: float, pool: Node3D) -> Node3D:
-	var r: Array = route.rect_cm
-	var out := Vector2.ZERO
-	for island: Dictionary in chapter_definition.get("islands", []):
-		if str(island.id) != str(route.get("from_surface", "")): continue
-		var f: Array = island.rect_cm
-		if int(r[3]) <= int(f[1]): out = Vector2(0, -1)
-		elif int(r[1]) >= int(f[3]): out = Vector2(0, 1)
-		elif int(r[2]) <= int(f[0]): out = Vector2(-1, 0)
-		elif int(r[0]) >= int(f[2]): out = Vector2(1, 0)
-	if out == Vector2.ZERO: return null
-	var along_x := out.x == 0.0
-	var size := Vector3(wide * 0.8, DRAIN_SPILL, 0.025) if along_x else Vector3(0.025, DRAIN_SPILL, deep * 0.8)
-	var at := Vector3(out.x * (wide * 0.5 + 0.02), -DRAIN_SPILL * 0.5, out.y * (deep * 0.5 + 0.02))
-	var sheet := Primitives.mesh_node(Primitives.box_mesh(size), Primitives.fresh_material(Color(0.80, 0.93, 0.95, 0.75), 0.2), at, pool)
-	sheet.name = "DrainSpill"
-	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return sheet
 
 func _collect_meshes(from: Node, into: Array[MeshInstance3D]) -> void:
 	if from is MeshInstance3D: into.append(from)
@@ -266,12 +236,6 @@ func _set_pool(pool: Dictionary, level: float) -> void:
 	(pool.fill as Node3D).scale.y = height
 	(pool.fill as Node3D).position.y = -height * 0.5
 	node.visible = level > float(pool.dry) + 0.001
-	# A step's spill runs while its water stands over the boards, thinning as it sinks to them.
-	var spill: Node3D = pool.get("spill")
-	if spill != null:
-		var over := clampf((level - float(pool.deck)) / maxf(float(pool.full) - float(pool.deck), 0.001), 0.0, 1.0)
-		spill.visible = over > 0.05
-		spill.scale = Vector3(over, 1.0, 1.0) if absf(spill.position.z) > absf(spill.position.x) else Vector3(1.0, 1.0, over)
 	_show_wet(pool)
 
 func _show_wet(pool: Dictionary) -> void:

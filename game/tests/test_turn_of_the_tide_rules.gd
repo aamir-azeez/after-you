@@ -124,8 +124,8 @@ func _lever_words() -> void:
 	var words := func(kind: String, target: String) -> String:
 		var display: Dictionary = {"context_action": {"id": kind, "label": "Pull lever" if kind == "lever" else "Light lantern", "enabled": true, "target_id": target}}
 		return str(screen._name_lever_action(display).context_action.label)
-	_check(words.call("lever", "boom-chain") == PlayerCopy.TURN_OF_THE_TIDE_PULL_CHAIN and words.call("lever", "punt-chain") == "Pull chain" and words.call("lever", "stone-bar") == "Pull chain", "At a chain the button says Pull chain (the stone bar is a chain winch on its stones)")
-	_check(words.call("lever", "gate-bar") == PlayerCopy.TURN_OF_THE_TIDE_PULL_BAR and words.call("lever", "sea-bar") == "Pull bar", "At a bar the button says Pull bar")
+	_check(words.call("lever", "boom-chain") == PlayerCopy.TURN_OF_THE_TIDE_PULL_CHAIN and words.call("lever", "punt-chain") == "Pull chain", "At a chain the button says Pull chain")
+	_check(words.call("lever", "gate-bar") == PlayerCopy.TURN_OF_THE_TIDE_PULL_BAR and words.call("lever", "sea-bar") == "Pull bar" and words.call("lever", "stone-bar") == "Pull bar", "At a bar the button says Pull bar (the stone bar is a bolt on its stones)")
 	_check(words.call("lever", "boom-pin") == "Pull lever" and words.call("lever", "punt-line") == "Pull lever" and words.call("ring", "harbour-lantern") == "Light lantern", "Every other lever and action keeps its words")
 	screen.free()
 

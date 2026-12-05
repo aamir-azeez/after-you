@@ -686,7 +686,7 @@
 								"value": "slip"
 							},
 							{
-								"pad_id": "wheel-step-pad"
+								"pad_id": "slipway-pad"
 							}
 						]
 					}
@@ -717,7 +717,7 @@
 								"value": "high"
 							},
 							{
-								"pad_id": "bollard-pad"
+								"pad_id": "jetty-pad"
 							},
 							{
 								"lever_id": "gangway"
@@ -740,50 +740,13 @@
 					}
 				},
 				{
-					"route_id": "wheel-step",
-					"when": {
-						"all": [
-							{
-								"control_id": "tide",
-								"value": "low"
-							},
-							{
-								"control_id": "winch",
-								"value": "slip"
-							},
-							{
-								"lever_id": "sluice"
-							}
-						]
-					}
+					"route_id": "wheel-step"
 				},
 				{
-					"route_id": "quay-step",
-					"when": {
-						"all": [
-							{
-								"control_id": "tide",
-								"value": "half"
-							},
-							{
-								"lever_id": "sluice"
-							}
-						]
-					}
+					"route_id": "quay-step"
 				},
 				{
-					"route_id": "bollard-step",
-					"when": {
-						"all": [
-							{
-								"control_id": "tide",
-								"value": "high"
-							},
-							{
-								"lever_id": "line"
-							}
-						]
-					}
+					"route_id": "bollard-step"
 				}
 			],
 			"goal": {
@@ -812,8 +775,8 @@
 					"height_cm": 48,
 					"id": "sluice",
 					"position_cm": [
-						768,
-						96
+						664,
+						-100
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -821,20 +784,6 @@
 						"reach_cm": 20
 					},
 					"surface_id": "e-terrace-west"
-				},
-				{
-					"height_cm": 96,
-					"id": "line",
-					"position_cm": [
-						444,
-						-432
-					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "m-quay"
 				},
 				{
 					"height_cm": 96,
@@ -867,14 +816,14 @@
 			],
 			"pressure_pads": [
 				{
-					"height_cm": 96,
-					"id": "wheel-step-pad",
+					"height_cm": 0,
+					"id": "slipway-pad",
 					"position_cm": [
-						256,
-						-512
+						1340,
+						448
 					],
 					"radius_cm": 20,
-					"surface_id": "wheel-step"
+					"surface_id": "e-beach"
 				},
 				{
 					"height_cm": 96,
@@ -888,13 +837,13 @@
 				},
 				{
 					"height_cm": 96,
-					"id": "bollard-pad",
+					"id": "jetty-pad",
 					"position_cm": [
-						384,
-						-512
+						1340,
+						-256
 					],
 					"radius_cm": 20,
-					"surface_id": "bollard-step"
+					"surface_id": "e-quay"
 				}
 			],
 			"receiver_action_ticks": 4,
@@ -912,7 +861,7 @@
 				"branches": [
 					{
 						"id": "low",
-						"pad_id": "wheel-step-pad",
+						"pad_id": "slipway-pad",
 						"receiver_action_ticks": 2,
 						"receiver_route_cm": [
 							[
@@ -950,7 +899,7 @@
 					},
 					{
 						"id": "high",
-						"pad_id": "bollard-pad",
+						"pad_id": "jetty-pad",
 						"receiver_action_ticks": 4,
 						"receiver_route_cm": [
 							[
@@ -1489,20 +1438,6 @@
 							},
 							{
 								"lever_id": "sluice"
-							}
-						]
-					}
-				},
-				{
-					"route_id": "bollard-step",
-					"when": {
-						"all": [
-							{
-								"control_id": "tide",
-								"value": "high"
-							},
-							{
-								"lever_id": "line"
 							}
 						]
 					}

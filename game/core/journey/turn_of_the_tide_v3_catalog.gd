@@ -17,8 +17,8 @@ const CAPS := {"set-the-tide": 10, "slack-water": 20}
 ## Both pips work a control on every stage (the owner, 2026-11-16; the
 ## checker's "presses alone" probe, tests/test_level_checker.gd): the first
 ## one over is let across by the other, then lets the other across from the
-## far side. Set the Tide: the slipway holds only while someone stands on the
-## wheel step, as the gangway does for the bollard, and the last stepping
+## far side. Set the Tide: the slipway and the jetty hold only while someone
+## stands on the plate at their foot (_root_set_the_tide), and the last stepping
 ## stones are barred from the rock side (the stone bar, a bolt on the rock
 ## terrace beside them). Slack Water: the boom and the punt hold only while
 ## someone stands on their posts, and the sea key hangs on the mole, beside
@@ -26,12 +26,8 @@ const CAPS := {"set-the-tide": 10, "slack-water": 20}
 ## The stone bar stands at the terrace's west lip, so neither its knob nor its
 ## lamp draws over the harbour bell's frame (tests/test_level_checker.gd).
 const STONE_BAR := {"id": "stone-bar", "position_cm": [1370, 96], "radius_cm": 28, "surface_id": "r-terrace", "height_cm": 48}
-const HELD := {"set-the-tide": {"slipway": "wheel-step-pad"}, "slack-water": {"boom-jetty": "boom-post-pad", "punt-ferry": "punt-post-pad"}}
+const HELD := {"set-the-tide": {"slipway": "slipway-pad"}, "slack-water": {"boom-jetty": "boom-post-pad", "punt-ferry": "punt-post-pad"}}
 const SEA_KEY := {"position_cm": [-768, 80], "surface_id": "mole-terrace", "height_cm": 48}
-## The bollard line stands two flags west of the old spot, so the gangway lever
-## and its lamp in front no longer draw over the line's housing on screen
-## (tests/test_level_checker.gd, controls drawn into each other).
-const LINE := {"position_cm": [1024, -448]}
 ## The basin valve stands 80 cm east of the old spot, so its dial no longer
 ## stands over the gate bar and its lamp on the catwalk behind it.
 const BASIN := {"position_cm": [-232, -64]}
@@ -62,8 +58,6 @@ static func definition() -> Dictionary:
 	first.levers.append(STONE_BAR.duplicate(true))
 	for gate: Dictionary in first.gates:
 		if gate.route_id == "stones-3": gate.when.all.append({"lever_id": STONE_BAR.id})
-	for lever: Dictionary in first.levers:
-		if lever.id == "line": lever.merge(LINE, true)
 	for lever: Dictionary in level.stages[1].levers:
 		if lever.id == "sea-key": lever.merge(SEA_KEY, true)
 	for stage: Dictionary in level.stages: stage.goal.position_cm = GOALS[stage.id].duplicate()
@@ -74,14 +68,15 @@ static func definition() -> Dictionary:
 	return level
 
 ## Controls stand at what they move (2026-12-04): the winch wheel on the slipway
-## drum's own frame at its hinge, on the beach, and the line lever on the mill quay
-## at the foot of the bollard step it lets down, just east of its mouth, well apart from
-## the tide wheel; the gangway winch on the east quay at the jetty's foot, beside its
-## mouth's north corner, chained to the jetty's deck (2026-12-05). Final spots, after the spread.
+## drum's own frame at its hinge, on the beach; the gangway winch on the east quay
+## at the jetty's foot, beside its mouth's north corner, chained to the jetty's deck
+## (2026-12-05). Final spots, after the spread. Each crossing's hold plate stands
+## at its foot, beside its mouth's other corner, so the pip holding it stands clear
+## of the way over, and the sluice winch at the east terrace's west edge, its sluice
+## gate right in front of it (_root_set_the_tide, 2026-12-05).
 const PLACED := {
 	"set-the-tide": {
 		"winch": {"position_cm": [1402, 284], "surface_id": "e-beach", "height_cm": 0},
-		"line": {"position_cm": [444, -432], "surface_id": "m-quay", "height_cm": 96},
 		"gangway": {"position_cm": [1384, -452], "surface_id": "e-quay", "height_cm": 96},
 	},
 }
@@ -211,8 +206,7 @@ static func _base_definition() -> Dictionary:
 		{"route_id": "stones-3", "when": {"all": [{"control_id": "tide", "value": "half"}, {"lever_id": "sluice"}]}},
 		{"route_id": "jetty-3", "when": {"control_id": "tide", "value": "high"}},
 		{"route_id": "wheel-step", "when": {"all": [{"control_id": "tide", "value": "low"}, {"control_id": "winch", "value": "slip"}, {"lever_id": "sluice"}]}},
-		{"route_id": "quay-step", "when": {"all": [{"control_id": "tide", "value": "half"}, {"lever_id": "sluice"}]}},
-		{"route_id": "bollard-step", "when": {"all": [{"control_id": "tide", "value": "high"}, {"lever_id": "line"}]}}])
+		{"route_id": "quay-step", "when": {"all": [{"control_id": "tide", "value": "half"}, {"lever_id": "sluice"}]}}])
 	return level
 
 static func _base_move_lever(stage: Dictionary, id: String, at: Array, surface: String) -> void:
@@ -305,13 +299,13 @@ static func _root_lock() -> Dictionary:
 	return _root_selector("lock",[880,48],"lock-chamber",48,"p1",["west","east"],"west")
 
 static func _root_set_the_tide() -> Dictionary:
-	var low: Dictionary={"id":"low","pad_id":"wheel-step-pad","receiver_route_cm":[[320,128],[1344,352],[1444,0]],"receiver_action_ticks":2}
+	var low: Dictionary={"id":"low","pad_id":"slipway-pad","receiver_route_cm":[[320,128],[1344,352],[1444,0]],"receiver_action_ticks":2}
 	var half: Dictionary={"id":"half","pad_id":"quay-step-pad","receiver_route_cm":[[832,0],[880,48],[1444,0]],"receiver_action_ticks":4}
-	var high: Dictionary={"id":"high","pad_id":"bollard-pad","receiver_route_cm":[[1344,-352],[1444,0]],"receiver_action_ticks":4}
+	var high: Dictionary={"id":"high","pad_id":"jetty-pad","receiver_route_cm":[[1344,-352],[1444,0]],"receiver_action_ticks":4}
 	return {"id":"set-the-tide","version":1,"title":"Set the Tide","first_player_slot":"p0","kind":"choice_pad","ball_pads":[],
 		"controls":[_root_tide(),_root_selector("winch",[624,-448],"e-quay",96,"p0",["stowed","slip"],"stowed"),_root_lock()],
-		"levers":[_root_point("sluice",[704,96],"e-terrace-west",48,"p0",28),_root_point("line",[1088,-448],"e-quay",96,"p0",28),_root_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
-		"pressure_pads":[_root_point("wheel-step-pad",[192,-512],"wheel-step",96,"p0",20),_root_point("quay-step-pad",[64,-512],"quay-step",96,"p0",20),_root_point("bollard-pad",[320,-512],"bollard-step",96,"p0",20)],
+		"levers":[_root_point("sluice",[600,-100],"e-terrace-west",48,"p0",28),_root_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
+		"pressure_pads":[_root_point("slipway-pad",[1084,448],"e-beach",0,"p0",20),_root_point("quay-step-pad",[64,-512],"quay-step",96,"p0",20),_root_point("jetty-pad",[1084,-256],"e-quay",96,"p0",20)],
 		"gates":[{"route_id":"w-steps-low"},{"route_id":"w-steps-high"},{"route_id":"mill-steps"},{"route_id":"mill-ladder"},
 			{"route_id":"east-steps"},{"route_id":"boathouse-steps"},{"route_id":"rock-steps-low"},{"route_id":"rock-steps-high"},
 			{"route_id":"sand-1","when":{"control_id":"tide","value":"low"}},
@@ -321,12 +315,10 @@ static func _root_set_the_tide() -> Dictionary:
 			{"route_id":"jetty-2","when":{"control_id":"tide","value":"high"}},
 			{"route_id":"slipway","when":{"all":[{"control_id":"tide","value":"low"},{"control_id":"winch","value":"slip"}]}},
 			{"route_id":"stones-3","when":{"all":[{"control_id":"tide","value":"half"},{"lever_id":"sluice"}]}},
-			{"route_id":"jetty-3","when":{"all":[{"control_id":"tide","value":"high"},{"pad_id":"bollard-pad"},{"lever_id":"gangway"}]}},
+			{"route_id":"jetty-3","when":{"all":[{"control_id":"tide","value":"high"},{"pad_id":"jetty-pad"},{"lever_id":"gangway"}]}},
 			{"route_id":"lock-west","when":{"control_id":"lock","value":"west"}},
 			{"route_id":"lock-east","when":{"control_id":"lock","value":"east"}},
-			{"route_id":"wheel-step","when":{"all":[{"control_id":"tide","value":"low"},{"control_id":"winch","value":"slip"},{"lever_id":"sluice"}]}},
-			{"route_id":"quay-step","when":{"all":[{"control_id":"tide","value":"half"},{"lever_id":"sluice"}]}},
-			{"route_id":"bollard-step","when":{"all":[{"control_id":"tide","value":"high"},{"lever_id":"line"}]}}],
+			{"route_id":"wheel-step"},{"route_id":"quay-step"},{"route_id":"bollard-step"}],
 		"entry_latch_routes":["sand-1","stones-1","jetty-1","stones-2","jetty-2","slipway","stones-3","jetty-3"],
 		"source_policy":{"kind":"choice_pad","branches":[low,half,high]},
 		"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_root_point("harbour-bell",[1440,0],"r-terrace",48,"p1",28)),

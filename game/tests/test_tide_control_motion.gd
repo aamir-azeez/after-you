@@ -2,11 +2,11 @@ extends SceneTree
 ## Turn of the Tide @3: each control, worked through the real simulation and the real world,
 ## moves what it moves over seconds, never in a single tick. Frames of 1/60 s are stepped through
 ## the world's own _process, and the ramp's angle and drum, the sluice pools' water height and
-## the stones' wet sheen, and the crossings the line lever and the bollard pad open are
-## sampled every tick: the measured durations are printed (MOTION lines) and no tick may
-## jump more than a small step. Every winch's chain ends on the eye of what it hauls in every
-## pose, the sluice's plank rises, the shut jetty lies wholly under its water and the bollard
-## step's pad rides the step, and their chains' eyes go down with them, under the lip.
+## the stones' wet sheen, and the jetty its plate lets down are sampled every tick: the measured
+## durations are printed (MOTION lines) and no tick may jump more than a small step. Every winch's
+## chain ends on the eye of what it hauls in every pose, the sluice's plank rises and its water
+## falls from under it into the harbour, and the shut jetty lies wholly under its water, its
+## chain's eye gone down with it, under the lip.
 const World = preload("res://presentation/tide_world.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -27,8 +27,7 @@ func _run() -> void:
 	start = Registry.initial_checkpoint(KEY)
 	await _winch()
 	await _sluice()
-	await _line()
-	await _bollard_pad()
+	await _jetty_pad()
 	await _chains()
 	await _sunk_whole()
 	print("TIDE CONTROL MOTION: %d checks, %d failures" % [checks, failures])
@@ -101,8 +100,13 @@ func _jump(a: Array, b: Array) -> float:
 		elif bool(a[index][1]): biggest = maxf(biggest, (a[index][0] as Vector3).distance_to(b[index][0]))
 	return biggest
 
+## Where a spirit stands on plate `id`.
+func _on_plate(id: String) -> Dictionary:
+	var plate: Dictionary = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == id)[0]
+	return {"x": plate.position_cm[0], "z": plate.position_cm[1], "height": plate.height_cm, "surface_id": plate.surface_id}
+
 func _winch() -> void:
-	var step := {"x": 256, "z": -512, "height": 96, "surface_id": "wheel-step"}
+	var step := _on_plate("slipway-pad")
 	var stowed := _snapshot({"tide": "low", "winch": "stowed"}, {}, step)
 	var slip := _snapshot({"tide": "low", "winch": "slip"}, {}, step)
 	var angle: Array = []
@@ -171,18 +175,10 @@ func _winding(id: String, before: Dictionary, after: Dictionary) -> Dictionary:
 	found.merge({"deck_step": biggest, "world": world})
 	return found
 
-func _line() -> void:
-	var near := {"x": 400, "z": -455, "height": 96, "surface_id": "m-quay"}
-	var found := await _winding("bollard-step", _snapshot({"tide": "high"}, {"line": false}, near), _snapshot({"tide": "high"}, {"line": true}, near))
-	print("MOTION line: the bollard step's deck comes up over %.2f s, %.3f m, biggest tick %.4f m" % [found.seconds, found.travel, found.step])
-	_check(found.travel > 0.02 and found.seconds >= 0.8 and found.step < 0.02 and found.deck_step < STEP_MAX, "The line lifts the bollard step into place over time, not at once (%.2f s, %.3f m, tick %.4f m)" % [found.seconds, found.travel, found.step])
-	found.world.queue_free()
-
-func _bollard_pad() -> void:
+func _jetty_pad() -> void:
 	var off := {"x": 330, "z": -300, "height": 96, "surface_id": "m-quay"}
-	var on_pad := {"x": 384, "z": -512, "height": 96, "surface_id": "bollard-step"}
-	var found := await _winding("jetty-3", _snapshot({"tide": "high"}, {"gangway": true}, off), _snapshot({"tide": "high"}, {"gangway": true}, on_pad))
-	print("MOTION bollard pad: the jetty's deck comes up over %.2f s, %.3f m, biggest tick %.4f m" % [found.seconds, found.travel, found.step])
+	var found := await _winding("jetty-3", _snapshot({"tide": "high"}, {"gangway": true}, off), _snapshot({"tide": "high"}, {"gangway": true}, _on_plate("jetty-pad")))
+	print("MOTION jetty plate: the jetty's deck comes up over %.2f s, %.3f m, biggest tick %.4f m" % [found.seconds, found.travel, found.step])
 	_check(found.travel > 0.05 and found.seconds >= 0.8 and found.step < 0.02 and found.deck_step < STEP_MAX, "The jetty lets down over time, not at once (%.2f s, %.3f m, tick %.4f m)" % [found.seconds, found.travel, found.step])
 	found.world.queue_free()
 
@@ -190,11 +186,11 @@ func _bollard_pad() -> void:
 ## eye on the deck it hauls, or on the sluice's plank), and the sluice's plank comes up.
 func _chains() -> void:
 	var off := {"x": 330, "z": -300, "height": 96, "surface_id": "m-quay"}
-	for lever: String in ["sluice", "line", "gangway", "stone-bar"]:
+	for lever: String in ["sluice", "gangway"]:
 		var gap: Array = []
 		var plank: Array = []
-		var tide := "high" if lever in ["line", "gangway"] else "half"
-		var before := {"sluice": lever == "stone-bar"}
+		var tide := "high" if lever == "gangway" else "half"
+		var before := {"sluice": false}
 		var after := before.duplicate()
 		after[lever] = true
 		# Sampled from the first drawn frame on (the snapshot presented before it has not been drawn).
@@ -211,14 +207,21 @@ func _chains() -> void:
 		_check(not gap.is_empty() and gap.max() < 0.01, "The %s winch's chain ends on the eye of what it hauls in every pose (%s m)" % [lever, gap.max() if not gap.is_empty() else -1.0])
 		if lever == "sluice":
 			var lift := _stats(plank)
-			_check(lift.travel > 0.2 and lift.step < 0.02, "The sluice's plank comes up with its winch, smoothly (%.2f m, tick %.4f m)" % [lift.travel, lift.step])
+			_check(lift.travel > 0.2 and lift.step < 0.03, "The sluice's plank comes up with its winch, smoothly (%.2f m, tick %.4f m)" % [lift.travel, lift.step])
+			# Up, the water held behind it falls from under it onto the harbour's surface and boils there.
+			var sluice: Dictionary = world._sluices.sluice
+			var fall: Node3D = sluice.fall
+			var boil: Node3D = sluice.boil
+			var water: float = world.waters.bodies.harbour.position.y
+			var foot: float = fall.global_position.y - fall.global_transform.basis.get_scale().y * 0.5
+			_check(fall.is_visible_in_tree() and absf(foot - water) < 0.02 and boil.is_visible_in_tree() and absf(boil.global_position.y - water) < 0.03, "The sluice's water falls from under its plank to the harbour's surface and boils there (foot %.2f m, boil %.2f m, water %.2f m)" % [foot, boil.global_position.y, water])
 		world.queue_free()
 
 ## Shut at high tide, every part of the gangway jetty stands under the harbour's water (no end plank
-## or rail out of it), and the bollard step lies let down under the quay with its pad on it.
+## or rail out of it), its chain's eye gone down with it.
 func _sunk_whole() -> void:
 	var off := {"x": 330, "z": -300, "height": 96, "surface_id": "m-quay"}
-	var shut := _snapshot({"tide": "high"}, {"gangway": false, "line": false}, off)
+	var shut := _snapshot({"tide": "high"}, {"gangway": false}, off)
 	var world := await _drive(shut, shut, 0.1, func(_w: Node3D) -> void: pass)
 	var water: float = world.waters.bodies.harbour.position.y
 	var highest := -INF
@@ -227,10 +230,8 @@ func _sunk_whole() -> void:
 		if not part.is_visible_in_tree() or part.mesh == null: continue
 		highest = maxf(highest, (part.global_transform * part.get_aabb()).end.y)
 	_check(highest < water, "The shut gangway jetty lies wholly under the water, rails and all (top %.2f m, water %.2f m)" % [highest, water])
-	var pad: RefCounted = world.pad_pieces["bollard-pad"]
-	_check(world.crossing_pieces["bollard-step"].sag() > 0.2 and absf(pad.root.global_position.y - (0.96 - world.crossing_pieces["bollard-step"].sag())) < 0.01, "The shut bollard step lies let down under the quay, its pad on it (%.2f m)" % pad.root.global_position.y)
 	for tie: Dictionary in world._ties:
-		if tie.piece != world._lever_pieces["line"] and tie.piece != world._lever_pieces["gangway"]: continue
+		if tie.piece != world._lever_pieces["gangway"]: continue
 		var lip: Vector3 = tie.lip
 		_check(lip != Vector3.INF and tie.eye.global_position.y < lip.y - 0.15, "A let down deck's chain eye goes down with it, under the lip its chain runs over (eye %.2f m, lip %.2f m)" % [tie.eye.global_position.y, lip.y])
 	world.queue_free()

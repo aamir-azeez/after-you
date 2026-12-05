@@ -39,14 +39,14 @@ const DATA := {
 	"item_spot": "none",
 	"swing": "crane_bucket",
 	"link": "harbour",
-	# The sluice moves water: its winch lifts a sluice gate at its foot (tide_world._build_sluice),
-	# which drains the pools over the crossings it holds shut; the water is the visible cause there.
+	# The sluice moves water: its winch hauls a sluice gate right in front of it up over a sheave
+	# (tide_world._build_sluice), which drains the pool over the stones it holds shut into the
+	# harbour; the water is the visible cause there.
 	"drained_by": ["sluice"],
 	"water_driven": ["sluice"],
 	# Decks that sink whole while shut instead of sagging (tide_world._sink_whole): the railed
-	# gangway goes under the water with its rails, its top this many metres under the surface;
-	# the bollard step, over no water, lets down this far under the quay, its pad on it.
-	"sunk_whole": {"jetty-3": 0.66, "bollard-step": 0.24},
+	# gangway goes under the water with its rails, its top this many metres under the surface.
+	"sunk_whole": {"jetty-3": 0.66},
 	# How each crossing is built (tide_world._lay_deck); "stones" stand in
 	# the channel as they are, under the water when it rises over them. The
 	# slipway is its winch's ramp (tide_world._build_ramps).
@@ -67,7 +67,7 @@ const DATA := {
 		{"kind": "tree", "at": [-450, -575], "surface": "w-quay", "y": 12, "size": 0.85},
 		{"kind": "lamp_post", "at": [-370, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
 		{"kind": "bench", "at": [-290, -540], "surface": "w-quay", "y": 12},
-		# Behind the mill quay's waiting steps, kept clear of the steps.
+		# Behind the mill quay's steps, kept clear of them.
 		{"kind": "bank", "rect": [64, -690, 448, -560], "surface": "m-quay", "height": 12},
 		{"kind": "tree", "at": [124, -620], "surface": "m-quay", "y": 12, "size": 0.7},
 		{"kind": "bush", "at": [254, -610], "surface": "m-quay", "y": 12, "size": 0.7},

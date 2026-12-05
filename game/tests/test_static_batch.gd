@@ -738,7 +738,6 @@ func _tide() -> void:
 	var same := true
 	var where := ""
 	var marks_same := true
-	var marks_whole := true
 	for state: Dictionary in states:
 		plain.present(state, true)
 		folded.present(state, true)
@@ -749,9 +748,6 @@ func _tide() -> void:
 			world._clear_scenery()
 		var lifts := func(world: Node3D) -> Array: return world._bubbles.map(func(bubble: Object) -> float: return bubble.lift if is_instance_valid(bubble) else -1.0)
 		if plain._scenery_marks.slice(0, plain._scenery_mark_count) != folded._scenery_marks.slice(0, folded._scenery_mark_count) or lifts.call(plain) != lifts.call(folded) or plain.scenery_backstop != folded.scenery_backstop: marks_same = false
-		for entry: Dictionary in folded._step_marks.values():
-			for node: Node in entry.bands:
-				if not is_instance_valid(node) or not node.is_inside_tree() or node.get_parent() is MeshInstance3D: marks_whole = false
 		var a := _named_look(plain)
 		var b := _named_look(folded)
 		if a != b:
@@ -763,7 +759,6 @@ func _tide() -> void:
 				if row not in a: print("  folded only: ", row)
 	_check(same, "Every tide, basin, kept crossing and ghost looks the same folded and unfolded " + where)
 	_check(marks_same, "Bubbles weigh the same wheel, knob and pad marks and lift alike, folded or not")
-	_check(marks_whole and not folded._step_marks.is_empty(), "Every step mark's bars stay their own live nodes, so they light with the tide")
 	plain.get_parent().queue_free()
 	folded.get_parent().queue_free()
 	await process_frame
