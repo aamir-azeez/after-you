@@ -1,27 +1,25 @@
 {
-	"digest": "92bea6836b122e21e7628c139d79766143301ad14cffe0dca37a79ddde2a6e45",
+	"digest": "5ac89f9a51ee1ce3dcb25a353320d9af988fdb1d0925a313cbeaae2565c5b11b",
 	"links": [
 		{
 			"control": "far-step",
 			"gate": "far-home",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "XInHQJqZmT3NJMU/ruQHQZqZmT3H+is/Zt4IQZqZmT2gWyU/0s0JQZqZmT35vh0/8bIKQZqZmT3TJBU/xo0LQZqZmT0ujQs/Tl4MQZqZmT0J+AA/iiQNQZqZmT3Kyuo+r0cRQZqZmT3AzEw+SWAaQZqZmT3KYUA+",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "KWPHQJqZmT3NjMM/UrgWQZqZmT0AAAAAZ2YaQZqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "far-bank>home",
 			"style": "glow",
-			"under": "0000000000",
+			"under": "000",
 			"walls": []
 		},
 		{
 			"control": "home-pad",
 			"gate": "far-home",
 			"group": "ball_pads",
-			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "far-bank>home",
 			"style": "glow",
 			"under": "000",

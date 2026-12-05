@@ -1,62 +1,37 @@
 {
-	"digest": "e3280478b9bb04bc67a8460fbecea78608f5cba16707a034082d484161456e5b",
+	"digest": "1ceedd3b34fd7c924639f980a6e4ba979bbdab7dbec54f8adaa28ad538b4443c",
 	"links": [
 		{
 			"control": "first-path",
 			"gate": "court-rest",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
-			"pts": "tH6gPpqZmT0zb2FA6EOcv5qZmT11XGpA5o6kv5qZmT2+dmpAvnCsv5qZmT3T/2lAcumzv5qZmT2y92hAAfm6v5qZmT1dXmdAa5/Bv5qZmT3TM2VAsNzHv5qZmT0UeGJA4gj+v5qZmT37YUdA4Gr/v5qZmT07mkZAQUYAwJqZmT0mxUVA4rYAwJqZmT284kRAVgcBwJqZmT3+8kNAmzcBwJqZmT3s9UJAsUcBwJqZmT2F60FArkcBwJqZmT1SuD5ArkcBwJqZmT2kcDVArkcBwCeelT00EjRArkcBwM6riT188zJArkcBwCCFaz18FDJArkcBwNbEMz0xdTFArkcBwIQt2DyeFTFArkcBwBDXozvD9TBArkcBwON6JL/D9TBArkcBwPHNJ79s4jBArkcBwEOGKr9lqDBAr0cBwNijLL+uRzBAr0cBwK8mLr9KwC9AsEcBwMsOL782Ei9AsUcBwClcL79yPS5AsUcBwClcL79yPS5AYFUBwClcL78BWy1AaH4BwClcL7/lgyxAy8IBwClcL78cuCtAiCICwClcL7+q9ypAoJ0CwClcL7+LQipAEzQDwClcL7/BmClAqDo4wClcL79RJOk/pf46wClcL79N5uI/50E9wClcL7+kPdw/cQQ/wClcL79YKtU/QUZAwClcL79orM0/VwdBwClcL7/Vw8U/tEdBwClcL7+ecL0/tEdBwClcL7/Bo5I/XDRBwClcL7805Y8/VfpAwClcL78XQ40/n5lAwClcL79qvYo/ORJAwClcL78vVIg/JGQ/wClcL79kB4Y/X48+wClcL78K14M/X48+wClcL78K14M/mro9wLPkLr9r4oE/hQw9wFB+Lb/RSIA/H4U8wAApK797FH4/aSQ8wMTkJ79fTXw/Yuo7wJyxI79OPHs/Ctc7wIePHr9I4Xo/Ctc7wBDXoztI4Xo/Lrc7wIQt2DxI4Xo/nFc7wNfEMz1I4Xo/Urg6wCCFaz1I4Xo/Udk5wM6riT1I4Xo/mLo4wCeelT1I4Xo/KVw3wJqZmT1I4Xo/AJsywJqZmT1I4Xo/QSIxwJqZmT1OPHs/XLwvwJqZmT1fTXw/UGkuwJqZmT17FH4/HiktwJqZmT3RSIA/x/srwJqZmT1r4oE/SuEqwJqZmT0K14M/SuEqwJqZmT0K14M/zcYpwJqZmT2py4U/dZkowJqZmT1DZYc/RFknwJqZmT3Wo4g/OAYmwJqZmT1lh4k/UqAkwJqZmT3tD4o/kycjwJqZmT1wPYo/Aimcv5qZmT1wPYo/f62Tv5qZmT3U+Yk/BUyLv5qZmT0AL4k/lwSDv5qZmT303Ic/Zq51v5qZmT2vA4Y/s4dlv5qZmT0yo4M/FZVVv5qZmT1+u4A/QOF6P5qZmT0gXI8+kCPGP5qZmT1XH4g+",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "mtkcP5qZmT0AeFBAwvWoP5qZmT0AAAAAZmbGP5qZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>rest-rock",
 			"style": "glow",
-			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 3,
-					"v": "AAAAwPUoAMAAAABACtcHQAAAAAAAAAAAAAAAAAAA8L8AAADA9SgAwAAAAGC4HgZAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 1,
-					"v": "AAAAYI/CBcAAAAAAKVzvPwAAAAAAAPC/AAAAAAAAAAAAAABA4XoHwAAAAAApXO8/MzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "second-path",
 			"gate": "rest-tower",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
-			"pts": "nng+P5qZmT0KfadAE5bDP5qZmT083JBAPt7FP5qZmT3hZpBAOEfIP5qZmT3bBpBAANHKP5qZmT0tvI9AlXvNP5qZmT3Vho9A+UbQP5qZmT3TZo9AKzPTP5qZmT0oXI9A9ijcP5qZmT0pXI9AUrjuP5qZmT0pXI9AMXXxPyeelT0pXI9AorLzP86riT0pXI9ApHD1PyCFaz0pXI9AOK/2P9bEMz0pXI9AXm73P4Qt2DwpXI9AFa73PxDXozspXI9AFa73P56ZKb8pXI9AkML3PyxcK78pXI9AAAD4P8/MLL8pXI9AZmb4P4brLb8oXI9AwvX4P1K4Lr8oXI9AE675PzMzL78oXI9AWo/6PylcL78oXI9AWo/6PylcL78oXI9A5H/7PylcL7++WI9A/2X8PylcL7+ATo9Aq0H9PylcL79uPY9A5xL+PylcL7+JJY9AtNn+PylcL7/PBo9AEpb/PylcL79B4Y5ASfK3QClcL78O3o0/PUu4QClcL79Qwow/Hqm4QClcL78o2os/7Au5QClcL7+YJYs/qXO5QClcL7+epIo/U+C5QClcL788V4o/6lG6QClcL79wPYo/6lG6QClcL79wPYo/TLy6QMoOL79wPYo/VxO7QK4mLr9wPYo/Cle7QNWjLL9wPYo/ZYe7QD6GKr9wPYo/aKS7QOrNJ79wPYo/FK67QNl6JL9wPYo/FK67QBDXoztwPYo/Ar67QIQt2DxwPYo/y+27QNfEMz1wPYo/cD28QCCFaz1wPYo/8ay8QM6riT1wPYo/TTy9QCeelT1wPYo/heu9QJqZmT1wPYo/XI/CQJqZmT1wPYo/9CjEQJqZmT1wPYo/a6zEQJqZmT2SF4o/wCXFQJqZmT34pYk/85TFQJqZmT2i6Ig/BPrFQJqZmT2R34c/81TGQJqZmT3EioY/wKXGQJqZmT066oQ/WI/SQJqZmT2AwvU+BCzIQJqZmT0KN+o+",
-			"reason": "",
+			"pts": "hQszP5qZmT0AOKZAPgqHQJqZmT0AAAAAZ2aOQJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "rest-rock>tower",
-			"style": "pipe",
-			"under": "0000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 3,
-					"v": "AAAAwB6F+z8AAAAghesRQAAAAAAAAPA/AAAAAAAAAAAAAACgwvX+PwAAACCF6xFAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAAgOtRGEAAAAAArkfxPwAAAAAAAPC/AAAAAAAAAAAAAACAwnUXQAAAAACuR/E/MzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "tower-path",
 			"gate": "rest-tower",
 			"group": "receivers",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "CQjcQJqZmT0Cufi+wPXYQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",

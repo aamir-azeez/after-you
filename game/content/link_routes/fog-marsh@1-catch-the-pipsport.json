@@ -1,14 +1,13 @@
 {
-	"digest": "8b3a1a9eff03db310d1e8f53604bb7ccdac64526d964ebef8ea0b45c3318f74e",
+	"digest": "e154d996b8cb22cc662668258546f8e8e01fd87fa7d2849274111fa02b84ec84",
 	"links": [
 		{
 			"control": "plank-board",
 			"gate": "plank",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "QjNlQpqZmT31WPi/uB5tQpqZmT30KIxAHDNuQpqZmT1pk4xA",
-			"reason": "the run is longer than a link is laid",
+			"pts": "pTBlQpqZmT1bU/i/rkdtQpqZmT0K15tAMzNuQpqZmT0K15tA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "dock>bank",
 			"style": "glow",
 			"under": "000",
@@ -18,92 +17,45 @@
 			"control": "stair-lever",
 			"gate": "stair",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "rg9aQpqZmT2P87DAbwleQpqZmT0Fkp3AkEReQpqZmT2CjZzAWYFeQpqZmT1euJvAzL9eQpqZmT2XEpvA6f9eQpqZmT0tnJrAsEFfQpqZmT0hVZrAH4VfQpqZmT1yPZrA61FoQpqZmT1yPZrA0JRoQpqZmT0QW5rA+dRoQpqZmT3rs5rAZRJpQpqZmT0CSJvAE01pQpqZmT1WF5zAA4VpQpqZmT3nIZ3AN7ppQpqZmT2zZ57AxqhuQpqZmT06OcDAGK5uQpqZmT3OWcDAsLNuQpqZmT11dMDAjrluQpqZmT0wicDAsr9uQpqZmT3/l8DAHMZuQpqZmT3ioMDAzMxuQpqZmT3Yo8DAR+FuQpqZmT3Xo8DAwnVvQpqZmT3Xo8DAqYtvQieelT3Xo8DAlZ1vQs6riT3Xo8DAhKtvQiCFaz3Xo8DAebVvQtbEMz3Xo8DAcrtvQoQt2DzXo8DAcL1vQhDXozvXo8DAcL1vQh+F673Xo8DAbr9vQoepC77Xo8DAZ8VvQg2VHb7Xo8DAXM9vQh+FK77Xo8DAS91vQr55Nb7Xo8DAN+9vQupyO77Xo8DAHgVwQqRwPb7Xo8DA7FFwQqRwPb7Yo8DAHoV/QqRwPb7Yo8DA4vp/QqRwPb7Xo8DAZAiAQupyO77Xo8DAWhGAQr55Nb7Xo8DAUhiAQh+FK77Xo8DATR2AQg2VHb7Xo8DASSCAQoipC77Xo8DASCGAQh+F673Xo8DASCGAQhDXozvXo8DARyKAQoQt2DzXo8DAQyWAQtfEMz3Xo8DAPiqAQiCFaz3Xo8DANjGAQs6riT3Xo8DALDqAQieelT3Xo8DAH0WAQpqZmT3Xo8DAXI+AQpqZmT3Xo8DAj8KAQpqZmT3Yo8DAn9OAQpqZmT3JocDAq+SAQpqZmT2am8DAtPWAQpqZmT1OkcDAuwaBQpqZmT3igsDAvxeBQpqZmT1XcMDAvyiBQpqZmT2uWcDAlFyJQpqZmT1ha7TALn6JQpqZmT2kJrTA/Z6JQpqZmT1Pu7PABL+JQpqZmT1kKbPAQd6JQpqZmT3jcLLAtfyJQpqZmT3JkbHAXhqKQpqZmT0ZjLDAj8KLQpqZmT3Yo6DAlRmNQpqZmT0claDA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "5yRaQpqZmT1NBLPA16OMQpqZmT2Pwp3AmhmNQpqZmT2Pwp3A",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "north>landing",
 			"style": "glow",
-			"under": "0000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 4,
-					"v": "AAAA4CjcTUAAAADgehQYwAAAAAAAAPA/AAAAAAAAAAAAAAAArvdNQAAAAOB6FBjAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAAgOsRUEAAAADgehQYwAAAAAAAAPC/AAAAAAAAAAAAAAAAKQRQQAAAAOB6FBjAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "boards-lever",
 			"gate": "north-boards",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "x++dQpqZmT3rGzXAsSeXQpqZmT0kRGbAAxeXQpqZmT28smbAQwaXQpqZmT06DWfAcfWWQpqZmT2aU2fAjeSWQpqZmT3ghWfAl9OWQpqZmT0IpGfAj8KWQpqZmT0WrmfAXI+WQpqZmT0UrmfAH0WWQpqZmT0UrmfALDqWQieelT0UrmfANjGWQs6riT0UrmfAPiqWQiCFaz0UrmfAQyWWQtbEMz0UrmfARyKWQoQt2DwUrmfASCGWQhDXozsUrmfASCGWQh+F670UrmfASSCWQoepC74UrmfATR2WQg2VHb4UrmfAUhiWQh+FK74UrmfAWhGWQr55Nb4VrmfAZAiWQupyO74WrmfAcf2VQqRwPb4WrmfA7PGVQqRwPb4WrmfAKuKVQqRwPb5qpWfAddKVQqRwPb5mi2fA0MKVQqRwPb4KYGfAOrOVQqRwPb5UI2fAsaOVQqRwPb5F1WbAN5SVQqRwPb7fdWbASU2OQqRwPb6bbzXAKEGOQqRwPb7VJDXA+zSOQqRwPb6n5zTAwyiOQqRwPb4SuDTAgByOQqRwPb4UljTAMRCOQqRwPb6ugTTA1wOOQqRwPb7iejTAjwKOQqRwPb7iejTAnPeNQupyO77iejTApu6NQr55Nb7iejTArueNQh+FK77iejTAs+KNQg2VHb7hejTAt9+NQoipC77hejTAuN6NQh+F673hejTAuN6NQhDXozvhejTAud2NQoQt2DzhejTAvdqNQtfEMz3hejTAwtWNQiCFaz3hejTAys6NQs6riT3hejTA1MWNQieelT3hejTA4bqNQpqZmT3hejTApHCNQpqZmT3hejTAZmaNQpqZmT3iejTA/GKNQpqZmT3KezTAlF+NQpqZmT2DfjTALFyNQpqZmT0KgzTAxViNQpqZmT1iiTTAX1WNQpqZmT2JkTTA+VGNQpqZmT1/mzTADcKFQpqZmT1uzkzA6KCFQpqZmT1sck3AZoGFQpqZmT0FhU7AiGOFQpqZmT08BlDATUeFQpqZmT0O9lHAtSyFQpqZmT18VFTAwROFQpqZmT2IIVfA9iiCQpqZmT1yPZrAbeaAQpqZmT1zT5rA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "tO6dQpqZmT32djTAKVyBQpqZmT2Pwp3AZuaAQpqZmT2Pwp3A",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "dock>north",
 			"style": "glow",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 7,
-					"v": "AAAAgOvRUkAAAACAwvUMwAAAAAAAAPC/AAAAAAAAAAAAAAAAKcRSQAAAAIDC9QzAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAAgBSuUUAAAAAgXI8GwAAAAAAAAPA/AAAAAAAAAAAAAAAA17tRQAAAACBcjwbAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "north-lantern",
 			"gate": "swirl-stones",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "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",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "mgSMQpqZmT3XvlHA16OfQpqZmT2kcIVAmhmgQpqZmT2kcIVA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "bank>reeds",
 			"style": "glow",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 5,
-					"v": "AAAAgBSuUUAAAAAAKVwLwAAAAAAAAPA/AAAAAAAAAAAAAAAA17tRQAAAAAApXAvAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 7,
-					"v": "AAAAgOvRUkAAAACAwvUMwAAAAAAAAPC/AAAAAAAAAAAAAAAAKcRSQAAAAIDC9QzAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": true,
-					"k": 7,
-					"v": "AAAAgOuxU0AAAAAAexT+vwAAAAAAAAAAAAAAAAAA8D8AAACA67FTQAAAACDXo/q/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 8,
-					"v": "AAAAQLi+U0AAAADgehT+PwAAAAAAAAAAAAAAAAAA8L8AAABAuL5TQAAAAADXo/o/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		},
 		{
 			"control": "north-lantern",
 			"gate": "bend-boards",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
 			"pts": "noeLQpqZmT3McFbAj8KHQpqZmT18FE7AP7mHQpqZmT0cODDA",
-			"reason": "the control has no drum or wheel for a rope",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "north>bend",
 			"style": "glow",
 			"under": "000",

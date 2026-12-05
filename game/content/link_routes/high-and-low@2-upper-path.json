@@ -1,16 +1,15 @@
 {
-	"digest": "d3cd4f579ac07b3adbafdd1f9e03d93ca254a7402f810e43d8fca8633b40d4e4",
+	"digest": "dd1fced980ee5caccdf34848a7721c93e037a792d10f1b9c23f08fcd87b23300",
 	"links": [
 		{
 			"control": "lower-switch",
 			"gate": "blue-stair",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "rvc5wJqZmT0dxTu/SOE6wJqZmT0A16O+/qAWwJqZmT0OVZq+",
-			"reason": "",
+			"pts": "H02LwJqZmT0U/pW/FK5HwJqZmT2AwvW9d28WwJqZmT3Zkea9",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>loft",
-			"style": "pipe",
+			"style": "glow",
 			"under": "001",
 			"walls": []
 		},
@@ -18,10 +17,9 @@
 			"control": "shore-lever",
 			"gate": "blue-stair",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "9iCqwJqZmT1mRog/FK5HwJqZmT0A16M9eGoWwJqZmT2Sppk9",
-			"reason": "the control has no drum or wheel for a rope",
+			"pts": "FQ6qwJqZmT2F64g/w/UowJqZmT0AAAAAZ2YWwJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>loft",
 			"style": "glow",
 			"under": "001",
@@ -31,25 +29,13 @@
 			"control": "stair-top-lever",
 			"gate": "blue-stair",
 			"group": "levers",
-			"hawse": 0.0,
 			"kind": "lever",
-			"pts": "hssFv2Zm1j8exW+/7eVfv2Zm1j+SrYy/Cs5jv2Zm1j9cf42/58Znv2Zm1j8CK46/htBrv2Zm1j+CsI6/5+pvv2Zm1j/eD4+/CRZ0v2Zm1j8WSY+/7FF4v2Zm1j8oXI+/XI+Cv2Zm1j8oXI+/uB6Vv2Zm1j8oXI+/l9uXv68m1j8oXI+/CBmav4ln1T8oXI+/Ctebv/Uo1D8oXI+/nhWdv/Nq0j8oXI+/xNSdv4It0D8oXI+/exSev6NwzT8oXI+/exSev+R6JL8oXI+/Kjuev/LNJ78oXI+/OK+ev0OGKr8oXI+/pHCfv9ijLL8oXI+/bn+gv7AmLr8oXI+/l9uhv8sOL78oXI+/HoWjvylcL78oXI+/HoWjvylcL78oXI+/WFOlvylcL79kaI+/mR2nvylcL78XjY+/4uOovylcL79Byo+/M6aqvylcL7/jH5C/i2SsvylcL7/8jZC/6x6uvylcL7+MFJG/HwfzvylcL7+aDKi/UvHzvylcL7/YU6i/n930vylcL78hjqi/Bsz1vylcL792u6i/hrz2vylcL7/Z26i/Ia/3vylcL79H76i/1qP4vylcL7/B9ai/1qP4vylcL7/B9ai/HYX5vzMzL7/B9ai/bz36v1K4Lr/B9ai/zMz6v4brLb/C9ai/MjP7v87MLL/C9ai/onD7vypcK7/C9ai/HYX7v5yZKb/C9ai/HYX7vxDXozvC9ai/1MT7v4Qt2DzC9ai/+oP8v9fEMz3C9ai/jsL9vyCFaz3C9ai/kID/v86riT3C9ai/AN8AwCeelT3C9ai/cD0CwJqZmT3C9ai/HoULwJqZmT3C9ai///8PwJqZmT3B9ai/p3wRwJqZmT3nCam/C/YSwJqZmT1ZRqm/KmwUwJqZmT0Wq6m/At8VwJqZmT0hOKq/l04XwJqZmT137aq/5roYwJqZmT0Zy6u/o7wuwJqZmT3rdrq/3LIywJqZmT1vb7y/HH02wJqZmT1e87y/Yhs6wJqZmT23Ary/rY09wJqZmT16nbm//dNAwJqZmT2ow7W/VO5DwJqZmT1AdbC/oDpYwJqZmT2o3Ie/1OFawJqZmT37p4G/vc5cwJqZmT2yNna/WwFewJqZmT2GbWi/r3lewJqZmT1w9Fm/tzdewJqZmT1yy0q/dTtdwJqZmT2K8jq/l1dXwJqZmT0kiOi+MUpWwJqZmT3RHtK+ewpVwJqZmT1Drry+dJhTwJqZmT19Nqi+HPRRwJqZmT18t5S+dB1QwJqZmT1EMYK+ehROwJqZmT2gR2G+FK5HwJqZmT2AwvW9d28WwJqZmT3Zkea9",
-			"reason": "another control's link already reaches this crossing",
+			"pts": "Vk8CvmZm1j8yE5O/gML1vWZm1j8oXI+/o8ZXv2Zm1j/Clui+",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "shore>loft",
 			"style": "glow",
-			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000001",
-			"walls": [
-				{
-					"down": true,
-					"k": 1,
-					"v": "AAAAgOtR8L8AAAAAhevxvwAAAAAAAPC/AAAAAAAAAAAAAABgj8LzvwAAAACF6/G/zczMzMzM+j/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 0,
-					"v": "AAAAwKNwAcAAAABAuB71vwAAAAAAAPA/AAAAAAAAAAAAAACgo3D/vwAAAEC4HvW/MzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": []
