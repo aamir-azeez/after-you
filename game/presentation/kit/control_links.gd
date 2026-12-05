@@ -675,14 +675,20 @@ func _socket_end(link: Dictionary, end: String, region: AABB, froms: Array, aims
 		_drop_post(link, end)
 	return {}
 
-## What a socket post keeps off beside the stage's scenery: every control's footprint
-## (foot_of), whatever it draws, but `except`'s own.
+## What a socket post keeps off beside the stage's scenery: every control's model as
+## drawn (its box on the plan, a hand's width round), or its footprint (foot_of) when it
+## draws none, but `except`'s own.
 func _unfit(except: String) -> Array:
 	var found: Array = []
+	var models: Dictionary = _world.call(&"link_models")
 	for pair: Dictionary in _built_pairs:
 		if str(pair.control) == except: continue
 		var at: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
-		found.append({"centre": Vector2(at.x, at.z), "radius": foot_of(pair) + 0.04, "y": at.y, "what": "footprint of %s" % pair.control})
+		var box := _model_box(models.get(str(pair.control), {}))
+		if box.size != Vector3.ZERO and box.has_point(Vector3(at.x, box.position.y + box.size.y * 0.5, at.z)):
+			found.append({"rect": Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).grow(0.1), "y": at.y, "what": "model of %s" % pair.control})
+		else:
+			found.append({"centre": Vector2(at.x, at.z), "radius": foot_of(pair) + 0.04, "y": at.y, "what": "footprint of %s" % pair.control})
 	return found
 
 ## The world's socket-post kit, or null.
