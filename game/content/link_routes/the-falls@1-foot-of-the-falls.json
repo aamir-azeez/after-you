@@ -1,29 +1,17 @@
 {
-	"digest": "633dfe04c0a099e22bd341e38419e993c0d868defabbe2d26ed94b843561ff3b",
+	"digest": "852aba2115d20cb4df8e571a2ba4fb4cbe36856a4184e2303d41709e17245a9b",
 	"links": [
 		{
 			"control": "pan",
 			"gate": "footbridge",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
-			"pts": "1yPAQZqZmT1cD4hA7fqQQZqZmT1fNhs/UOCQQZqZmT26zBg/i8qQQZqZmT3JDBY/nLmQQZqZmT2N9hI/g62QQZqZmT0Fig8/QaaQQZqZmT0yxws/1qOQQZqZmT0Urgc/16OQQZqZmT2PwvU+16OQQZqZmT0ehas+16OQQSeelT2ikaA+16OQQc6riT3fm5c+16OQQSCFaz3Wo5A+16OQQdbEMz2HqYs+16OQQYQt2DzxrIg+16OQQRDXozsUroc+16OQQXAUzr4Uroc+16OQQZG61L5XE4c+16OQQTcr2r4fQ4U+1qOQQWRm3r5uPYI+1qOQQRVs4b6DBHw+1qOQQU084742I3E+1qOQQQrX47701mM+1qOQQQrX47701mM+IKKQQQrX477dr1U+/5yQQQrX474PPkg+c5SQQQrX476KgTs+e4iQQQrX475Pei8+GHmQQQrX475eKCQ+SmaQQQrX4762ixk+OZGNQQrX474V/VC+RIeNQQrX475Lm1a+H3+NQQrX4756mVy+yXiNQQrX476i92K+Q3SNQQrX477EtWm+jHGNQQrX477f03C+pHCNQQrX4770UXi+pHCNQQrX4770UXi+pHCNQR+F474vXH++pHCNQVyP4r5ej4K+pHCNQcT14L7OzIS+pHCNQVS43r5mZoa+pHCNQQ3X274pXIe+pHCNQfBR2L4Uroe+pHCNQXA9mj8Uroe+pHCNQU/6nD/xrIi+pHCNQcA3nz+HqYu+pHCNQcL1oD/Wo5C+pHCNQVY0oj/fm5e+pHCNQXzzoj+ikaC+pHCNQTMzoz8ehau+pHCNQTMzoz+PwvW+pHCNQTMzoz/UzAy/lW2NQTMzoz8omBK/Z2SNQTMzoz/JBxi/HFWNQTMzoz+1Gx2/sT+NQTMzoz/t0yG/KSSNQTMzoz9wMCa/ggKNQTMzoz9AMSq/4Xp0QTMzoz8YrifAXgBsQTMzoz8o3yfA",
-			"reason": "a prop or wall lies across the straight line",
+			"pts": "3zjAQQAAvT05k4dAFK5vQTQzoz+4HjXAAABsQTQzoz+4HjXA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "mill>ledge",
 			"style": "glow",
-			"under": "0000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 2,
-					"v": "AAAA4HoUMkAAAADgUbjePwAAAAAAAAAAAAAAAAAA8L8AAADgehQyQAAAAIDC9dA/MzMzMzMzsz/hehSuR+G6P3oUrkfhety/"
-				},
-				{
-					"down": false,
-					"k": 1,
-					"v": "AAAAgBSuMUAAAADgUbjevwAAAAAAAAAAAAAAAAAA8D8AAACAFK4xQAAAAIDC9dC/ZmZmZmZm9D/hehSuR+G6P3oUrkfhety/"
-				}
-			]
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": []

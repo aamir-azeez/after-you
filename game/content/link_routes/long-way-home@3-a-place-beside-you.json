@@ -1,14 +1,25 @@
 {
-	"digest": "8c7c76ddcedc560ecc04241c2932d7541226ba3113ba1c1b4a72a5b7233753fb",
+	"digest": "d34aaade561598a997a7ff01c71574956522716ad72c3948090749aebcec4b16",
 	"links": [
+		{
+			"control": "near-window",
+			"gate": "near-crossing",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "dvVWQZqZmT3sUc4+4XocQZqZmT0pXA9AzMwYQZqZmT0pXA9A",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "garden>near-porch",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
 		{
 			"control": "near-window",
 			"gate": "porch-door",
 			"group": "pressure_pads",
-			"hawse": 0.0,
 			"kind": "pad",
 			"pts": "zQtYQZqZmT08KvQ+3/ZSQZqZmT0mbX0/H3NSQZqZmT1EE4Y/UgdSQZqZmT16po0/e7NRQZqZmT00cJU/mHdRQZqZmT1xcJ0/qVNRQZqZmT00p6U/r0dRQZqZmT16FK4/r0dRQZqZmT2wR+E/nxVMQZqZmT1nJOQ/",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "near-porch>home-room",
 			"style": "glow",
 			"under": "0000000000",
@@ -18,10 +29,9 @@
 			"control": "walk-gate",
 			"gate": "garden-door",
 			"group": "controls",
-			"hawse": 0.0,
 			"kind": "other",
 			"pts": "SNtCQZqZmT0e+7RAexROQZqZmT2E67FAJ0ZOQZqZmT2rSaJA",
-			"reason": "a prop or wall lies across the straight line",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "garden-walk>home-room",
 			"style": "glow",
 			"under": "000",
@@ -29,12 +39,6 @@
 		}
 	],
 	"skipped": [
-		{
-			"control": "near-window",
-			"detail": "from home-room@13.6,0.3 to [\"garden@7.5,2.2\", \"near-porch@9.8,2.2\"]; { \"portals\": 157, \"visited\": 214, \"edges\": { \"edges\": 86, \"inside\": 85, \"wet\": 1, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 85 }, \"reached\": [\"home-room\"] }",
-			"gate": "near-crossing",
-			"reason": "no surface joins them"
-		},
 		{
 			"control": "porch-shutter",
 			"gate": "porch-door",

@@ -3,36 +3,52 @@ extends RefCounted
 ## are the stage's own control-to-gate wiring (kit/pair_tags.gd pairs_of: a
 ## lever, pad, selector or ball pad and each crossing its gates name, a light
 ## receiver and the crossing it opens), so a new level gets its links with no
-## code of its own. kit/link_chooser.gd picks each one from the real geometry:
-## - a rope (only where the control is itself drawn as a winch): its own drum's
-##   thick rope to an eye on the crossing, where the straight run is short, clean
-##   and over water or a drop, one line to a crossing, none across another;
+## code of its own. kit/link_chooser.gd picks each one from the real geometry, and
+## only ever a short, clean thing between the control's model and the moved piece's
+## (LinkChooser.verdict: at most LinkChooser.LINK_MAX long, one bend at most, never
+## on or low over floor people walk, a pipe never in the air):
+## - a rope or chain (only where the control is itself drawn as a winch): off its own
+##   drum's coil or wheel, the line its piece winds (link_models "line"), to an eye
+##   on the crossing, one line to a crossing, none across another;
 ## - a pipe, where the way kit/link_route.gd finds over the stage's surfaces
-##   (along a floor, over each edge, down the wall, across the water, never through
-##   a floor, deck, wall, rail or prop) runs a fair share over water or a gap, or
-##   under a deck, never across open floor. It ends in a collar on its control and on what it
-##   moves, or goes into the water or the wall, and a bead runs along it when the
+##   (along a floor, over each edge, down the wall, under the water or a deck, never
+##   through a floor, deck, wall, rail or prop) is short and clean. It ends in a
+##   collar on its control and on what it moves, and a bead runs along it when the
 ##   control is used (style PIPE);
 ## - nothing for every other pair (style GLOW, the name the bakes keep): its letter marks
 ##   (kit/pair_tags.gd), a tile at what it moves and the letter in the pop-up at the control,
-##   already tie the two, so no strip or ring is drawn.
+##   already tie the two, so no strip or ring is drawn. Its reason says why (a control
+##   too far off, a line that would cross the floor), and the sweep lists the pair as
+##   needing its control placed closer (tests/control_links_sweep.gd). A control
+##   whose piece already shows its own line (shown_by) draws no other, and one further
+##   from what it moves than a line is drawn is not routed at all.
 ## A pair it cannot lay (no surface joins the control to its gate: a gap with no
 ## water under it) is left out and named by skipped(), the pair tags still tying its
 ## ends. Look: the level's "link" slot (content/dressing/prop_styles.gd; LOOKS
 ## below), which colours the rope, iron, timber, brass, pipe, fittings and the bead.
 ##
+## Every drawn end plugs into a socket on its own model (the world's link_models:
+## the control's at one end, the crossing's at the other, never a floor or a
+## neighbour), the last leg into it at least LinkSockets.MIN_END long and clear of
+## everything else, and what sits round it there (a pipe's collar, an eye's plate)
+## lies on that model all round (LinkSockets.covers); a pair with no such end is
+## drawn as nothing (LinkChooser.R_DOCK). An end on a part that moves (a raft, a lift, a
+## gangway) follows it: its collar or eye rides on the part and only its last leg
+## is redrawn, and only while the part moves.
+##
 ## Presentation only: built from the hashed stage and fed the snapshot;
 ## nothing here feeds the simulation, a recording or a checkpoint. Cost: the
 ## real links and pipes of a stage are baked once into one mesh (a surface per
-## material) and never change; only a bead changes, and only while a trip runs.
+## material) and never change; only a bead changes, and only while a trip runs,
+## and a following leg, only while its part moves.
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
+const LinkSockets = preload("res://presentation/kit/link_sockets.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const FloorSpots = preload("res://presentation/kit/floor_spots.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
-const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
@@ -111,12 +127,34 @@ const SURFACES := ["rope", "iron", "timber", "brass", "pipe", "fitting"]
 const ROPE_RADIUS := 0.03
 ## Two straight links this near (m) seen from above count as crossing (_settle).
 const CROSS_GAP := 0.35
-## A crank's rope leaves its winch this high over the floor (the hawse, m), sags this
-## much of its run in the middle, and a post holds it up where it runs longer than POST_RUN.
+## A crank's rope or chain sags this much of its run in the middle.
 const SAG := 0.04
-const POST_RUN := 2.4
-## An eye on a crossing: how high its ring stands (m).
+## An eye on a crossing: how high its ring stands (m), and half its square plate's
+## side; the plate lies on the model out to its corners, EYE_RIM round.
 const EYE_Y := 0.12
+const EYE_PLATE := 0.045
+const EYE_RIM := EYE_PLATE * 1.41421356
+## A chain's links: the lever winch's own (kit/pieces/lever.gd _link), a ring this
+## wide and this thick (m), drawn this much longer along the chain, one every PITCH.
+const CHAIN_RING := 0.0175
+const CHAIN_WIRE := 0.0065
+const CHAIN_LONG := 1.5
+const CHAIN_PITCH := 0.038
+## Where an end plugs in (_dock): the way is tried this often (m), up to this far
+## back from where it reaches the control or the crossing.
+const DOCK_STEP := 0.1
+## A leg into a socket keeps this share of its radius from everything else (the
+## sweep holds every drawn line to its CLEAR_SHARE, a little less).
+const LEG_SHARE := 0.9
+## A socket is looked for on the faces of its model within this far (m) of
+## where its last leg starts, the nearest AIMS of them first.
+const AIM_REACH := 2.0
+const AIMS := 16
+const DOCK_BACK := 2.0
+## A following end's last leg is redrawn for this long (s) after its control
+## changes or its part is seen moving, and for FOLLOW_ON after the part last moved.
+const FOLLOW_TIME := 2.5
+const FOLLOW_ON := 0.5
 ## Where a stage's laid pipes are baked: one JSON file per chapter stage,
 ## {"digest", "links", "skipped"}, written by the control links sweep
 ## (tests/control_links_sweep.gd) from the same router. Routing costs seconds
@@ -125,7 +163,7 @@ const EYE_Y := 0.12
 const BAKE_DIR := "res://content/link_routes/"
 ## Bump whenever the router would lay a pipe differently for the same level,
 ## so every bake falls back (logged) until it is rewritten.
-const BAKE_VERSION := 5
+const BAKE_VERSION := 7
 ## The numbers of a bake are compared to this far (m): the same router may land a
 ## last digit apart on another platform.
 const BAKE_TOLERANCE := 0.0005
@@ -163,6 +201,19 @@ var _built_pairs: Array[Dictionary] = []
 var _unfolded: Array[Dictionary] = []
 var _unfolded_walls: Array = []
 var reduced_motion := false
+## The stage's drawn meshes for one build, each marked with its model (_meshes),
+## and their triangles by mesh.
+var _seen: Array = []
+var _faces: Dictionary = {}
+## The ends that follow a moving part (link.follow), and how much longer (s)
+## their last legs are redrawn.
+var _followers: Array[Dictionary] = []
+var _follow_left := 0.0
+## What a drawn line is judged over (LinkChooser.verdict): the stage's floors,
+## decks and water.
+var _surfaces: Dictionary = {}
+## The controls whose piece already shows its own line (shown_by).
+var _shown_controls: Dictionary = {}
 
 func _init(world: Node3D = null) -> void:
 	_world = world
@@ -184,6 +235,10 @@ func clear() -> void:
 	from_bake = false
 	file = ""
 	_holder = null
+	_seen = []
+	_faces = {}
+	_followers.clear()
+	_follow_left = 0.0
 
 ## The nodes this kit drew (the static fold leaves them whole).
 func made() -> Array[Node]:
@@ -195,6 +250,7 @@ func made() -> Array[Node]:
 func before_fold() -> void:
 	if _view.is_empty() or _world == null or _world.get("terrain") == null: return
 	_unfolded = _live_meshes()
+	_own(_unfolded)
 	_unfolded_walls = _walls()
 
 ## The stage's pairs: the pair tags' (a control and each crossing its gates
@@ -335,6 +391,9 @@ func build(view: Dictionary, bake_file := "") -> void:
 	_built_view = view
 	_built_radius = radius
 	_built_pairs = pairs
+	_surfaces = {"floors": _floors(view), "decks": LinkChooser.decks(view), "water": LinkChooser.water_of(_world.get("waters"))}
+	_shown_controls = {}
+	for shown_pair: Array in shown: _shown_controls[str(shown_pair[0])] = true
 	if not (use_bakes and not bake_file.is_empty() and _load_bake(bake_file, radius, view)):
 		var router := _router(view, radius)
 		var spent: Dictionary = timing
@@ -342,7 +401,8 @@ func build(view: Dictionary, bake_file := "") -> void:
 		for pair: Dictionary in pairs:
 			for route: Dictionary in pair.gates:
 				_lay(view, router, pair, route, radius)
-		_settle(view, router, radius)
+		_attach(view, pairs)
+		_settle(view, router, radius, pairs)
 		timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
 		timing["spent"] = router.spent
 	_attach(view, pairs)
@@ -352,13 +412,16 @@ func build(view: Dictionary, bake_file := "") -> void:
 	_world.terrain.add_child(_holder)
 	_made.append(_holder)
 	_bake(look)
+	_follow_build(look)
 	for index in range(_links.size()): _links[index]["strip"] = _bead(look) if str(_links[index].style) == LinkChooser.PIPE else null
 
-## Each laid pipe's two ends: the control it runs into (the middle of its
-## footprint, `foot` m across) and the crossing or spot it opens (`target`),
-## whether it was routed now or read from its bake.
+## Each laid link's two ends not yet plugged in: the control it runs into (the
+## middle of its footprint, `foot` m across) and the crossing or spot it opens
+## (`target`), whether it was routed now or read from its bake, each docked
+## into its socket (_dock).
 func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
 	for link: Dictionary in _links:
+		if link.has("sockets"): continue
 		for pair: Dictionary in pairs:
 			if str(pair.control) != str(link.control): continue
 			for route: Dictionary in pair.gates:
@@ -366,6 +429,408 @@ func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
 				link["anchor"] = _world.call(&"_pair_control_anchor", pair.entity)
 				link["foot"] = foot_of(pair)
 				link["target"] = target_of(view, route)
+		_dock(link)
+
+## Plugs the two ends of a drawn `link` into sockets on its own models (the
+## world's link_models): link.sockets {"a" on the control's, "b" on the
+## crossing's: each {"pos", "normal", "moving"}} and the line actually drawn,
+## link.dpts and link.dunder (and its length, dlength). The routed way (pts, as
+## baked) never changes. A link with no clean socket at either end is drawn as
+## nothing (LinkChooser.R_DOCK), and so is one whose drawn line (a rope or chain
+## as it hangs) is not short and clean (LinkChooser.verdict's reason); a glow has none.
+func _dock(link: Dictionary) -> void:
+	var pts: PackedVector3Array = link.pts
+	var under: PackedByteArray = link.under
+	link["sockets"] = {}
+	link["dpts"] = pts
+	link["dunder"] = under
+	link["dlength"] = float(link.length)
+	link["follows"] = []
+	link.erase("dock")
+	if str(link.style) == LinkChooser.GLOW: return
+	var ready: bool = pts.size() >= 2 and not (link.get("target", {}) as Dictionary).is_empty() and link.get("anchor", Vector3.INF) != Vector3.INF
+	var rope := str(link.style) == "crank"
+	var reason := LinkChooser.R_DOCK
+	if ready and (_dock_rope(link) if rope else _dock_pipe(link)):
+		var drawn: PackedVector3Array = link.dpts
+		var length := 0.0
+		for index in range(1, drawn.size()): length += drawn[index - 1].distance_to(drawn[index])
+		link["dlength"] = length
+		var holds: Array[Vector3] = [drawn[0], drawn[1]]
+		var verdict := LinkChooser.verdict(_sagged(holds) if rope else drawn, rope, ROPE_RADIUS if rope else float(link.radius), _surfaces)
+		if str(verdict.reason).is_empty(): return
+		reason = verdict.reason
+		link["detail"] = verdict.detail
+	link["style"] = LinkChooser.GLOW
+	link["reason"] = reason
+	link["sockets"] = {}
+	link["dpts"] = pts
+	link["dunder"] = under
+	link["follows"] = []
+
+## A pipe's ends: walking back from where its way enters the crossing, the first
+## point from which a leg runs clean into the crossing's own model (a part that
+## stays still before one that moves), then from the control's end of the way
+## forward, the first into the control's own still model. Its line is the way
+## between those points, each run on into its socket.
+func _dock_pipe(link: Dictionary) -> bool:
+	var pts: PackedVector3Array = link.pts
+	var under: PackedByteArray = link.under
+	var radius: float = link.radius
+	var anchor: Vector3 = link.anchor
+	var target: Dictionary = link.target
+	var total := 0.0
+	for index in range(1, pts.size()): total += pts[index - 1].distance_to(pts[index])
+	var enter := total
+	while enter > 0.0 and in_target(target, _flat(_along(pts, enter)[0]), 0.0): enter -= DOCK_STEP * 0.2
+	var b_froms: Array = []
+	var at := enter
+	while at >= maxf(enter - DOCK_BACK, total * 0.5):
+		b_froms.append(_along(pts, at) + [at])
+		at -= DOCK_STEP
+	var a_froms: Array = []
+	at = 0.0
+	while at <= minf(DOCK_BACK, total * 0.5):
+		a_froms.append(_along(pts, at) + [at])
+		at += DOCK_STEP
+	if b_froms.is_empty() or a_froms.is_empty(): return _undocked(link, "the way is too short to plug in")
+	var centre: Vector2 = (target.rect as Rect2).get_center() if target.has("rect") else target.centre
+	var half: Vector2 = (target.rect as Rect2).size * 0.5 if target.has("rect") else Vector2.ONE * float(target.radius)
+	var region_b := _box_round(b_froms, AABB(Vector3(centre.x - half.x, 0.0, centre.y - half.y), Vector3(half.x * 2.0, 0.0, half.y * 2.0)), 1.5)
+	var tris_b := _tris(region_b, link.floors)
+	var aims_b := func(from: Vector3) -> Array: return [Vector3(centre.x, from.y, centre.y), Vector3(centre.x, from.y - 0.25, centre.y), Vector3(centre.x, from.y + 0.25, centre.y)]
+	var notes := {}
+	var b := _socket(tris_b, b_froms, aims_b, str(link.gate), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
+	if b.is_empty(): b = _socket(tris_b, b_froms, aims_b, str(link.gate), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
+	if b.is_empty(): return _undocked(link, "no clean leg into %s's model (%d of its triangles near) %s" % [link.gate, tris_b.filter(func(tri: Array) -> bool: return _owns(tri[3], str(link.gate))).size(), notes])
+	var from_b: Array = b_froms[int(b.from)]
+	a_froms = a_froms.filter(func(entry: Array) -> bool: return float(entry[2]) < float(from_b[2]) - LinkSockets.MIN_END)
+	if a_froms.is_empty(): return _undocked(link, "the crossing's end leaves no room for the control's")
+	var foot: float = link.foot
+	var region_a := _box_round(a_froms, AABB(anchor - Vector3(foot, 0.3, foot), Vector3(foot * 2.0, 1.3, foot * 2.0)), 0.6)
+	var aims_a := func(from: Vector3) -> Array: return [Vector3(anchor.x, from.y, anchor.z), Vector3(anchor.x, from.y + 0.1, anchor.z), Vector3(anchor.x, from.y + 0.25, anchor.z)]
+	notes = {}
+	var tris_a := _tris(region_a, link.floors)
+	var a := _socket(tris_a, a_froms, aims_a, str(link.control), ["still"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
+	if a.is_empty(): a = _socket(tris_a, a_froms, aims_a, str(link.control), ["moving"], radius, "", notes, pts, total * 0.5, radius * COLLAR)
+	if a.is_empty(): return _undocked(link, "no clean leg into %s's model (%d of its triangles near) %s" % [link.control, tris_a.filter(func(tri: Array) -> bool: return _owns(tri[3], str(link.control))).size(), notes])
+	var from_a: Array = a_froms[int(a.from)]
+	var line := PackedVector3Array([a.pos, from_a[0]])
+	var flags := PackedByteArray([under[0], under[int(from_a[1]) - 1]])
+	for index in range(int(from_a[1]), int(from_b[1])):
+		if pts[index].distance_to(from_a[0]) < 0.02 or pts[index].distance_to(from_b[0]) < 0.02: continue
+		line.append(pts[index])
+		flags.append(under[index])
+	line.append_array([from_b[0], b.pos])
+	flags.append_array([under[int(from_b[1]) - 1], under[int(from_b[1]) - 1]])
+	link["sockets"] = {"a": a, "b": b}
+	link["dpts"] = line
+	link["dunder"] = flags
+	var follows: Array = []
+	if bool(a.moving): follows.append({"end": "a", "node": a.node, "local": (a.node as Node3D).global_transform.affine_inverse() * (a.pos as Vector3), "from": from_a[0]})
+	if bool(b.moving): follows.append({"end": "b", "node": b.node, "local": (b.node as Node3D).global_transform.affine_inverse() * (b.pos as Vector3), "from": from_b[0]})
+	link["follows"] = follows
+	return true
+
+## A rope's or chain's ends: from the middle of the control's drum coil or wheel
+## (its pull part) to the crossing's own model, where its eye's plate lies flat,
+## and back from the eye's ring to the coil's own surface. Its line: the coil, the
+## eye's ring, the eye's foot; link.line is what the drum winds ("rope" or "chain").
+func _dock_rope(link: Dictionary) -> bool:
+	var anchor: Vector3 = link.anchor
+	var target: Dictionary = link.target
+	var pts: PackedVector3Array = link.pts
+	var foot: float = link.foot
+	var rest_y := pts[0].y - LinkRoute.ROOF - float(link.radius)
+	var region_a := AABB(Vector3(anchor.x - foot - 0.3, rest_y - 0.3, anchor.z - foot - 0.3), Vector3(foot * 2.0 + 0.6, 1.6, foot * 2.0 + 0.6))
+	var tris_a := _tris(region_a, link.floors)
+	var pull := AABB()
+	var found := false
+	for tri: Array in tris_a:
+		if not _owns(tri[3], str(link.control)) or not bool(tri[5]): continue
+		pull = tri[8] if not found else pull.merge(tri[8])
+		found = true
+	if not found: return _undocked(link, "%s has no drum or wheel drawn" % link.control)
+	var models: Dictionary = _world.call(&"link_models") if _world.has_method(&"link_models") else {}
+	link["line"] = str((models.get(str(link.control), {}) as Dictionary).get("line", "rope"))
+	var drum := pull.get_center()
+	var centre: Vector2 = (target.rect as Rect2).get_center() if target.has("rect") else target.centre
+	var half: Vector2 = (target.rect as Rect2).size * 0.5 if target.has("rect") else Vector2.ONE * float(target.radius)
+	var region := _box_round([[drum]], AABB(Vector3(centre.x - half.x, rest_y, centre.y - half.y), Vector3(half.x * 2.0, 0.0, half.y * 2.0)), 1.5).merge(region_a)
+	var tris := _tris(region, link.floors)
+	var aims_b := func(from: Vector3) -> Array: return [Vector3(centre.x, from.y, centre.y), Vector3(centre.x, from.y - 0.2, centre.y), Vector3(centre.x, from.y - 0.4, centre.y), Vector3(centre.x, from.y + 0.2, centre.y)]
+	var notes := {}
+	var b := _socket(tris, [[drum]], aims_b, str(link.gate), ["still"], ROPE_RADIUS, str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true)
+	if b.is_empty(): b = _socket(tris, [[drum]], aims_b, str(link.gate), ["moving"], ROPE_RADIUS, str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true)
+	if b.is_empty(): return _undocked(link, "no clean rope from the drum to %s's model %s" % [link.gate, notes])
+	var tie: Vector3 = (b.pos as Vector3) + (b.normal as Vector3) * EYE_Y
+	var aims_a := func(_from: Vector3) -> Array: return [drum, drum + Vector3.UP * pull.size.y * 0.3, drum - Vector3.UP * pull.size.y * 0.3]
+	notes = {}
+	var a := _socket(tris, [[tie]], aims_a, str(link.control), ["pull"], ROPE_RADIUS, "", notes)
+	if a.is_empty(): return _undocked(link, "the rope from the eye meets something before %s's drum %s" % [link.control, notes])
+	link["sockets"] = {"a": a, "b": b}
+	link["dpts"] = PackedVector3Array([a.pos, tie, b.pos])
+	link["dunder"] = PackedByteArray([0, 0, 0])
+	# The eye (local) rides on its part; "at" is where it stands on it.
+	var held: Transform3D = (b.node as Node3D).global_transform.affine_inverse() if bool(b.moving) else Transform3D.IDENTITY
+	link["follows"] = [{"end": "b", "node": b.node, "local": held * tie, "at": held * (b.pos as Vector3), "from": a.pos}] if bool(b.moving) else []
+	return true
+
+## Notes why `link` has no clean end (link.dock, for the sweep's log); false.
+static func _undocked(link: Dictionary, why: String) -> bool:
+	link["dock"] = why
+	return false
+
+## The point `at` m along `pts` and the index of the point after it.
+static func _along(pts: PackedVector3Array, at: float) -> Array:
+	var run := 0.0
+	for index in range(1, pts.size()):
+		var seg := pts[index - 1].distance_to(pts[index])
+		if run + seg >= at and seg > 0.0: return [pts[index - 1].lerp(pts[index], clampf((at - run) / seg, 0.0, 1.0)), index]
+		run += seg
+	return [pts[pts.size() - 1], pts.size() - 1]
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+## `box` (its height ignored) and every point of `froms` ([pos, ...]), grown
+## 0.3 m round and `tall` m up and down.
+static func _box_round(froms: Array, box: AABB, tall: float) -> AABB:
+	var low := Vector3(box.position.x, INF, box.position.z)
+	var high := Vector3(box.end.x, -INF, box.end.z)
+	for entry: Array in froms:
+		var p: Vector3 = entry[0]
+		low = low.min(p)
+		high = high.max(p)
+	if box.position.y != 0.0 or box.size.y != 0.0:
+		low.y = minf(low.y, box.position.y)
+		high.y = maxf(high.y, box.end.y)
+	low -= Vector3(0.3, tall, 0.3)
+	high += Vector3(0.3, tall, 0.3)
+	return AABB(low, high - low)
+
+## The socket of one end: from each point of `froms` ([pos, ...], best first), a
+## ray toward the nearest point of the wanted triangles and toward each of
+## `aims_of`(from). The first triangle it meets must be model `id`'s own, of a
+## kind in `kinds` ("still", "moving", "pull"), showing its face to the ray, at
+## least LinkSockets.MIN_END off, and the leg to it must keep `radius` clear of
+## every other triangle (`spare`'s model left out: the one the leg starts in).
+## What sits round the end, `rim` m round (a pipe's collar, square to the leg; an
+## eye's plate when `plate`, flat on the face), lies on the model all round
+## (LinkSockets.covers): a post thinner than a collar is no socket.
+## {"pos", "normal", "moving", "node", "from" (its index in froms)}, or {}.
+static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, kinds: Array, radius: float, spare := "", notes := {}, way := PackedVector3Array(), way_to := 0.0, rim := 0.0, plate := false) -> Dictionary:
+	var wanted: Array = tris.filter(func(tri: Array) -> bool: return _owns(tri[3], id) and _kind(tri) in kinds)
+	if wanted.is_empty(): return {}
+	var others: Array = tris if spare.is_empty() else tris.filter(func(tri: Array) -> bool: return _owns(tri[3], id) or not _owns(tri[3], spare))
+	for index in range(froms.size()):
+		var from: Vector3 = froms[index][0]
+		# The way kept from here on (to `way_to` m along it) must keep clear as well.
+		if not way.is_empty():
+			var blocker := _way_blocker(others, way, float(froms[index][2]), way_to, radius)
+			if not blocker.is_empty():
+				notes["way " + blocker] = int(notes.get("way " + blocker, 0)) + 1
+				continue
+		for aim: Vector3 in _aims(wanted, from, aims_of.call(from)):
+			var reach := from.distance_to(aim)
+			if reach < 0.001: continue
+			var dir := (aim - from) / reach
+			var far := from + dir * (reach + 0.5)
+			var low := from.min(far)
+			var span := AABB(low, from.max(far) - low).grow(0.002)
+			var best := INF
+			var hit: Array = []
+			for tri: Array in others:
+				if not span.intersects(tri[8]): continue
+				var t := LinkSockets.ray(from, dir, tri[0], tri[1], tri[2])
+				if t >= 0.0 and t < best:
+					best = t
+					hit = tri
+			if hit.is_empty() or best > reach + 0.5 or best < LinkSockets.MIN_END:
+				var why := "miss" if hit.is_empty() or best > reach + 0.5 else "near"
+				notes[why] = int(notes.get(why, 0)) + 1
+				continue
+			if not _owns(hit[3], id) or not (_kind(hit) in kinds):
+				var key := "hit %s/%s %s" % [hit[3], _kind(hit), _tail(hit[7]) if str(hit[3]) in ["", "-"] else ""]
+				notes[key] = int(notes.get(key, 0)) + 1
+				continue
+			var normal := LinkSockets.front(hit[0], hit[1], hit[2])
+			if normal.dot(dir) >= 0.0:
+				if not bool(hit[6]):
+					notes["back"] = int(notes.get("back", 0)) + 1
+					continue
+				normal = -normal
+			var pos := from + dir * best
+			var blocker := _leg_blocker(others, from, pos, radius, id, "")
+			if not blocker.is_empty():
+				notes["leg " + blocker] = int(notes.get("leg " + blocker, 0)) + 1
+				continue
+			if rim > 0.0 and not LinkSockets.covers(wanted, pos, -normal if plate else dir, rim):
+				notes["rim"] = int(notes.get("rim", 0)) + 1
+				continue
+			return {"pos": pos, "normal": normal, "moving": bool(hit[4]), "node": hit[7], "from": index}
+	return {}
+
+## What the drawn way `way` runs into between `from_at` and `to_at` m along it:
+## as _leg_blocker, "" when clear.
+static func _way_blocker(tris: Array, way: PackedVector3Array, from_at: float, to_at: float, radius: float) -> String:
+	var steps := maxi(1, int(ceilf(absf(to_at - from_at) / 0.25)))
+	var last: Vector3 = _along(way, from_at)[0]
+	for step in range(1, steps + 1):
+		var next: Vector3 = _along(way, lerpf(from_at, to_at, float(step) / float(steps)))[0]
+		var blocker := _leg_blocker(tris, last, next, radius, "", "")
+		if not blocker.is_empty(): return blocker
+		last = next
+	return ""
+
+## Where a leg from `from` is aimed at its model: the nearest point of the
+## `wanted` triangles, then `extra`, then the middles of the nearest AIMS of
+## them that face `from` (each a little apart), within AIM_REACH.
+static func _aims(wanted: Array, from: Vector3, extra: Array) -> Array:
+	var near := INF
+	var nearest := from
+	var faces: Array = []
+	for tri: Array in wanted:
+		var p := LinkSockets.closest_on_triangle(from, tri[0], tri[1], tri[2])
+		var d := p.distance_squared_to(from)
+		if d < near:
+			near = d
+			nearest = p
+		var middle: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
+		var reach := middle.distance_to(from)
+		if reach < LinkSockets.MIN_END or reach > AIM_REACH: continue
+		if not bool(tri[6]) and LinkSockets.front(tri[0], tri[1], tri[2]).dot(from - middle) <= 0.0: continue
+		faces.append([reach, middle])
+	faces.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	var found: Array = [nearest] + extra
+	var taken := 0
+	for face: Array in faces:
+		if taken >= AIMS: break
+		var middle: Vector3 = face[1]
+		if found.any(func(p: Vector3) -> bool: return p.distance_squared_to(middle) < 0.0009): continue
+		found.append(middle)
+		taken += 1
+	return found
+
+## Whether a triangle's `model` (one id, or several joined by "|" for a part
+## two models share) is model `id`'s.
+static func _owns(model: Variant, id: String) -> bool:
+	var named := str(model)
+	return named == id or ("|" in named and id in named.split("|"))
+
+static func _tail(node: Variant) -> String:
+	if not (node is Node) or not is_instance_valid(node): return "?"
+	var n: Node = node
+	return "%s/%s" % [n.get_parent().name if n.get_parent() != null else "", n.name]
+
+static func _kind(tri: Array) -> String:
+	return "pull" if bool(tri[5]) else ("moving" if bool(tri[4]) else "still")
+
+## What a tube of `radius` from `a` to `b` runs into: the model of the first
+## triangle of `tris` it comes within LEG_SHARE of its radius of ("" when clear,
+## "-" a floor, "?" a model of no one's), model `id`'s own where it plugs in at
+## `b` and `spare`'s left out.
+static func _leg_blocker(tris: Array, a: Vector3, b: Vector3, radius: float, id: String, spare: String) -> String:
+	var low := a.min(b) - Vector3.ONE * radius
+	var box := AABB(low, a.max(b) + Vector3.ONE * radius - low)
+	var steps := maxi(2, int(ceilf(a.distance_to(b) / 0.03)))
+	for tri: Array in tris:
+		if not spare.is_empty() and _owns(tri[3], spare): continue
+		if not box.intersects(tri[8]): continue
+		var own := not id.is_empty() and _owns(tri[3], id)
+		for step in range(steps + 1):
+			var p := a.lerp(b, float(step) / float(steps))
+			if own and p.distance_to(b) <= radius + 0.06: continue
+			if LinkSockets.closest_on_triangle(p, tri[0], tri[1], tri[2]).distance_to(p) < radius * LEG_SHARE: return ("? " + _tail(tri[7])) if str(tri[3]).is_empty() else str(tri[3])
+	return ""
+
+## The drawn triangles inside `region`, each [a, b, c, model (its owner's id,
+## "" for none, "-" for a floor), moving, pull, both sides drawn, mesh node, box].
+func _tris(region: AABB, floors: Array) -> Array:
+	var found: Array = []
+	for entry: Dictionary in _meshes():
+		var mesh: Mesh = entry.mesh
+		var xf: Transform3D = entry.xf
+		if not (xf * mesh.get_aabb()).grow(0.001).intersects(region): continue
+		var key := mesh.get_instance_id()
+		if not _faces.has(key): _faces[key] = mesh.get_faces()
+		var all: PackedVector3Array = _faces[key]
+		var model := str(entry.get("model", ""))
+		for index in range(0, all.size(), 3):
+			var a := xf * all[index]
+			var b := xf * all[index + 1]
+			var c := xf * all[index + 2]
+			var low := a.min(b).min(c)
+			var box := AABB(low, a.max(b).max(c) - low).grow(0.001)
+			if not region.intersects(box): continue
+			var floor := model.is_empty() and LinkSockets.is_floor(floors, low, box.end)
+			found.append([a, b, c, "-" if floor else model, bool(entry.get("moving", false)), bool(entry.get("pull", false)), bool(entry.get("both", false)), entry.get("node"), box])
+	return found
+
+## The stage's drawn meshes for this build ({id, mesh, xf, node} marked by _own):
+## those noted before the scenery folded and those drawn since.
+func _meshes() -> Array:
+	if _seen.is_empty():
+		var live := _live_meshes(not _unfolded.is_empty())
+		_own(live)
+		# A part noted before the fold that is still drawn (one that moves, kept whole)
+		# is read where it stands now, from the live list.
+		var drawn := {}
+		for entry: Dictionary in live: drawn[entry.id] = true
+		_seen = _unfolded.filter(func(entry: Dictionary) -> bool: return not drawn.has(entry.id)) + live + _drifting()
+	return _seen
+
+## The meshes the current moves (MOVING_ROOTS) that are part of a model (a raft,
+## stones in a swirl), marked "drifts" and moving: a link may plug into them,
+## though no pipe keeps off them (_mesh_blocks).
+func _drifting() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for name: String in MOVING_ROOTS:
+		var root: Node = _world.terrain.get_node_or_null(name)
+		if root == null: continue
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh_node := node as MeshInstance3D
+			if mesh_node.mesh == null or not mesh_node.is_visible_in_tree(): continue
+			found.append({"id": node.get_instance_id(), "mesh": mesh_node.mesh, "xf": mesh_node.global_transform, "node": mesh_node})
+	_own(found)
+	var owned: Array[Dictionary] = []
+	for entry: Dictionary in found:
+		if str(entry.model).is_empty(): continue
+		entry["drifts"] = true
+		entry["moving"] = true
+		owned.append(entry)
+	return owned
+
+## Marks each mesh entry with the model it is part of (the world's link_models):
+## "model" (the control's or crossing's id, "" for none), "moving" (on a part
+## that moves), "pull" (on the part a rope leaves) and "both" (both sides drawn).
+func _own(entries: Array) -> void:
+	var models: Dictionary = _world.call(&"link_models") if _world.has_method(&"link_models") else {}
+	var root_of := {}
+	var moving := {}
+	var pulls := {}
+	for id: String in models:
+		for node: Node in models[id].nodes:
+			var key := node.get_instance_id()
+			root_of[key] = id if not root_of.has(key) else "%s|%s" % [root_of[key], id]
+		for node: Node in models[id].moving: moving[node.get_instance_id()] = true
+		if models[id].pull is Node: pulls[(models[id].pull as Node).get_instance_id()] = true
+	for entry: Dictionary in entries:
+		var node: Node = entry.node
+		entry["model"] = ""
+		entry["moving"] = false
+		entry["pull"] = false
+		entry["both"] = LinkSockets.two_sided(node as MeshInstance3D)
+		var at := node
+		while at != null and at != _world.terrain:
+			var key := at.get_instance_id()
+			if moving.has(key): entry["moving"] = true
+			if pulls.has(key): entry["pull"] = true
+			if root_of.has(key) and str(entry.model).is_empty(): entry["model"] = root_of[key]
+			at = at.get_parent()
+		if str(entry.model).is_empty():
+			entry["moving"] = false
+			entry["pull"] = false
 
 ## The stage's floors as the router reads them (also what a baked pipe keeps).
 func _floors(view: Dictionary) -> Array:
@@ -373,8 +838,8 @@ func _floors(view: Dictionary) -> Array:
 	for island: Dictionary in view.get("islands", []):
 		var pieces: Array = []
 		for piece: Array in _world.call(&"drawn_pieces", island):
-			pieces.append(_rect(piece))
-		if pieces.is_empty(): pieces.append(_rect(island.rect_cm))
+			pieces.append(LinkChooser.rect_m(piece))
+		if pieces.is_empty(): pieces.append(LinkChooser.rect_m(island.rect_cm))
 		var bounds: Rect2 = pieces[0]
 		for piece: Rect2 in pieces: bounds = bounds.merge(piece)
 		found.append({"id": str(island.id), "y": float(island.get("height_cm", 0)) / 100.0, "pieces": pieces, "bounds": bounds})
@@ -385,22 +850,8 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 	var router := LinkRoute.new()
 	router.r = radius
 	router.floors = _floors(view)
-	for route: Dictionary in view.get("bridges", []):
-		var top := float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0
-		router.crossings.append({"rect": _rect(route.rect_cm), "y": top, "low": top})
-	for stair: Dictionary in view.get("stairs", []):
-		var from := float(stair.get("from_height_cm", 0)) / 100.0
-		var to := float(stair.get("to_height_cm", from * 100.0)) / 100.0
-		router.crossings.append({"rect": _rect(stair.rect_cm).grow(0.1), "y": maxf(from, to), "low": minf(from, to)})
-	var waters: Variant = _world.get("waters")
-	if waters != null and not (waters.water as Dictionary).is_empty():
-		var levels: Dictionary = waters.water_levels()
-		router.water = func(at: Vector2) -> Dictionary:
-			var body := WaterBodies.body_in(waters.water, at * 100.0)
-			if body.is_empty(): return {}
-			var low := INF
-			for level: float in (levels.get(body, waters.levels_of(body)) as Dictionary).values(): low = minf(low, level)
-			return {"low": low, "bed": WaterBodies.bed_in(waters.water, at * 100.0)}
+	router.crossings = LinkChooser.decks(view)
+	router.water = LinkChooser.water_of(_world.get("waters"))
 	var clock := Time.get_ticks_msec()
 	router.blocks = _blocks(view, radius)
 	timing["blocks"] = Time.get_ticks_msec() - clock
@@ -422,9 +873,6 @@ func _walls() -> Array:
 			var mesh := node as MeshInstance3D
 			if mesh.mesh != null and not (folded and str(node.name).begins_with("StaticBatch")): found.append(mesh.global_transform * mesh.get_aabb())
 	return found
-
-static func _rect(r: Array) -> Rect2:
-	return Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0)
 
 ## What a pipe keeps clear of, grown by its radius and MARGIN: the scenery
 ## the marks and tags keep off (kit/floor_spots.gd) and the dressing's props.
@@ -489,17 +937,17 @@ func _raft_spot(view: Dictionary, id: String) -> Dictionary:
 ## pieces drawn since.
 func _mesh_blocks(radius: float, tops: Array) -> Array:
 	var found: Array = []
-	var meshes: Array[Dictionary] = _unfolded + _live_meshes(not _unfolded.is_empty())
-	for entry: Dictionary in meshes:
+	for entry: Dictionary in _meshes():
+		if entry.has("drifts"): continue
 		var mesh: Mesh = entry.mesh
 		var box: AABB = (entry.xf as Transform3D) * mesh.get_aabb()
 		var boxes: Array[AABB] = [box]
 		if box.size.x > BIG_MESH or box.size.z > BIG_MESH: boxes = _split(mesh, entry.xf, tops)
 		for part: AABB in boxes:
-			found.append({"owner": "", "rect": Rect2(Vector2(part.position.x, part.position.z), Vector2(part.size.x, part.size.z)).grow(radius + MESH_MARGIN), "low": part.position.y, "high": part.end.y})
+			found.append({"owner": "", "model": str(entry.get("model", "")), "rect": Rect2(Vector2(part.position.x, part.position.z), Vector2(part.size.x, part.size.z)).grow(radius + MESH_MARGIN), "low": part.position.y, "high": part.end.y})
 	return found
 
-## The visible meshes under the terrain ({id, mesh, xf}), without the batches
+## The visible meshes under the terrain ({id, mesh, xf, node}), without the batches
 ## the fold made when `unbatched`.
 func _live_meshes(unbatched := false) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
@@ -526,7 +974,7 @@ func _live_meshes(unbatched := false) -> Array[Dictionary]:
 		for holder: Node in skip:
 			if is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node)): excluded = true
 		if excluded: continue
-		found.append({"id": node.get_instance_id(), "mesh": mesh_node.mesh, "xf": mesh_node.global_transform})
+		found.append({"id": node.get_instance_id(), "mesh": mesh_node.mesh, "xf": mesh_node.global_transform, "node": mesh_node})
 	return found
 
 ## A big mesh (a whole room's walls, a well, a mill) as the boxes of the
@@ -589,9 +1037,12 @@ static func _cell_box(run: Dictionary) -> AABB:
 	return AABB(Vector3(float(run.x0) * SPLIT, run.low, float(run.z0) * SPLIT), Vector3(float(int(run.x1) - int(run.x0) + 1) * SPLIT, float(run.high) - float(run.low), float(int(run.z1) - int(run.z0) + 1) * SPLIT))
 
 ## Lays the link for control `pair` and crossing `route`, or names why not:
-## a straight real link when the chooser finds one fit, else the way over the
-## floors, which a pair with no real link keeps as its record (style GLOW, nothing drawn). `forced`: the reason a
-## real link is not wanted here (_settle), so the way is laid at once.
+## a straight rope or chain when the control is a winch and the run is clean, else
+## a pipe along the way over the floors; _dock keeps either only when its drawn
+## line is short and clean (style GLOW and its reason, nothing drawn, when not). A
+## control whose piece shows its own line, or that stands further from what it
+## moves than a line is drawn, is not routed: it keeps a straight record. `forced`:
+## the reason a rope is not wanted here (_settle), so the way is laid at once.
 func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictionary, radius: float, forced := "") -> void:
 	var control := str(pair.control)
 	var gate := str(route.id)
@@ -616,30 +1067,43 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		return
 	var target := target_of(view, route)
 	var why := forced
-	var hawse := _winch_height(pair)
+	var winch := is_winch(pair)
 	# A control on no floor of its own still stands somewhere a straight link can start.
 	var base_y := float(router.floors[start_layer].y) if start_layer >= 0 and start_layer < router.floors.size() else anchor.y
 	var from := Vector3(anchor.x, base_y, anchor.z)
 	var by_reach := ends.duplicate()
 	by_reach.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return (x.pos as Vector3).distance_to(from) < (y.pos as Vector3).distance_to(from))
+	var lift := Vector3(0, LinkRoute.ROOF + radius, 0)
+	var unrouted := ""
+	var gap := _gap(from, target, by_reach[0].pos) - foot_of(pair) - LinkChooser.REACH_SLACK
+	if _shown_controls.has(control): unrouted = LinkChooser.R_ONE
+	elif gap > LinkChooser.LINK_MAX: unrouted = LinkChooser.R_FAR
 	for end: Dictionary in by_reach:
-		if not forced.is_empty(): break
-		var facts := LinkChooser.facts(router, from, end.pos, control, target.get("rect"))
-		var pick := LinkChooser.choose(facts, route.has("spot"), hawse > 0.0)
+		if not forced.is_empty() or not unrouted.is_empty(): break
+		var facts := LinkChooser.facts(router, from, end.pos, control, target.get("rect"), gate)
+		var pick := LinkChooser.choose(facts, route.has("spot"), winch)
 		if str(pick.style) == LinkChooser.GLOW:
 			if why.is_empty(): why = str(pick.reason)
 			continue
-		var run := PackedVector3Array([Vector3(from.x, from.y + LinkRoute.ROOF + radius, from.z), Vector3(end.pos.x, end.pos.y + LinkRoute.ROOF + radius, end.pos.z)])
-		var straight := _finish(pair, run, anchor, target)
+		var straight := _finish(pair, PackedVector3Array([from + lift, (end.pos as Vector3) + lift]), anchor, target)
 		if straight.is_empty():
 			_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
 			return
 		_record(pair, route, straight, str(pick.style), "", [], router, radius)
 		_links[_links.size() - 1]["src"] = {"pair": pair, "route": route}
-		_links[_links.size() - 1]["hawse"] = hawse
+		return
+	if not unrouted.is_empty():
+		var kept := _finish(pair, PackedVector3Array([from + lift, (by_reach[0].pos as Vector3) + lift]), anchor, target)
+		if kept.is_empty():
+			_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
+			return
+		_record(pair, route, kept, LinkChooser.GLOW, unrouted, [], router, radius)
+		if unrouted == LinkChooser.R_FAR: _links[_links.size() - 1]["detail"] = "%.2f m past its footprint, most %.2f m" % [gap + LinkChooser.REACH_SLACK, LinkChooser.LINK_MAX + LinkChooser.REACH_SLACK]
 		return
 	if start_layer < 0 or afloat:
-		_skipped.append({"control": control, "gate": gate, "reason": AFLOAT})
+		# A winch out on the water whose rope would not run clean keeps no rope, and
+		# no way leads off the water for a pipe: it says why its rope was refused.
+		_skipped.append({"control": control, "gate": gate, "reason": why if winch and not why.is_empty() else AFLOAT})
 		return
 	if _enclosed.has(control) and ends.all(func(end: Dictionary) -> bool: return int(end.layer) != start_layer):
 		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them", "detail": "its floor is closed in (%s)" % _enclosed[control]})
@@ -650,13 +1114,9 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		router.allow_under = true
 		found = router.route(from, start_layer, ends, own)
 		if found.is_empty():
-			router.allow_void = true
+			router.goal_reach = WIDE_REACH
 			found = router.route(from, start_layer, ends, own)
-			if found.is_empty():
-				router.goal_reach = WIDE_REACH
-				found = router.route(from, start_layer, ends, own)
-				router.goal_reach = LinkRoute.GOAL_REACH
-			router.allow_void = false
+			router.goal_reach = LinkRoute.GOAL_REACH
 		router.allow_under = false
 	if found.is_empty():
 		var ends_on: Array = ends.map(func(end: Dictionary) -> String: return "%s@%.1f,%.1f" % [router.floors[end.layer].id if int(end.layer) < router.floors.size() else "water", end.pos.x, end.pos.z])
@@ -669,47 +1129,77 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		return
 	var length := 0.0
 	for index in range(1, line.size()): length += line[index - 1].distance_to(line[index])
-	_record(pair, route, line, LinkChooser.GLOW, why, found.get("walls", []), router, radius)
-	# Where the way mostly leaves open floor (under water, down a wall, under a deck) a pipe fits.
-	var laid: Dictionary = _links[_links.size() - 1]
-	if LinkChooser.pipe_fits(way_stats(laid)):
-		laid["style"] = LinkChooser.PIPE
-		laid["reason"] = ""
+	# A way far longer than a line is drawn is not docked (its drawn line, a little
+	# shorter at each end, would be refused all the same).
+	var too_long := length > LinkChooser.LINK_MAX + LinkChooser.REACH_SLACK
+	_record(pair, route, line, LinkChooser.GLOW if too_long else LinkChooser.PIPE, LinkChooser.R_FAR if too_long else "", found.get("walls", []), router, radius)
+	if too_long: _links[_links.size() - 1]["detail"] = "the way is %.2f m" % length
 
-## How high the rope leaves the control of `pair` when it is drawn as a winch (its
-## piece style, so a theme or a pin decides; 0 when it is none): its own drum or
-## wheel winds the rope of its link.
-func _winch_height(pair: Dictionary) -> float:
-	if _world == null or not _world.has_method(&"piece_style"): return 0.0
+## How far (m, on the plan) a control at `from` stands from what it moves: from
+## `target`'s rectangle or ring, else from its nearest end `end`.
+static func _gap(from: Vector3, target: Dictionary, end: Vector3) -> float:
+	var flat := Vector2(from.x, from.z)
+	if target.has("rect"): return LinkChooser._off(target.rect, flat)
+	if target.has("centre"): return maxf(0.0, (target.centre as Vector2).distance_to(flat) - float(target.radius))
+	return flat.distance_to(Vector2(end.x, end.z))
+
+## Whether the control of `pair` is drawn as a winch (its piece style, so a theme
+## or a pin decides): its own drum or wheel winds the line of its link.
+func is_winch(pair: Dictionary) -> bool:
+	if _world == null or not _world.has_method(&"piece_style"): return false
 	var slot := "pad" if str(pair.group) in ["pressure_pads", "ball_pads"] else ("selector" if str(pair.entity.get("kind", "")) == "selector" else ("lever" if str(pair.group) == "levers" else ""))
-	return 0.0 if slot.is_empty() else LinkChooser.winch_height(slot, str(_world.call(&"piece_style", slot, str(pair.control))))
+	return not slot.is_empty() and LinkChooser.is_winch(slot, str(_world.call(&"piece_style", slot, str(pair.control))))
 
-## Fewer lines: of the real links laid, one control only reaches a crossing, and
-## none crosses another (the later one gives way). A link given up is laid again
-## as a record without a line.
-func _settle(view: Dictionary, router: LinkRoute, radius: float) -> void:
+## Fewer lines: of the real links laid (each docked), every control keeps one,
+## every crossing is reached by one, and no rope crosses another. Where two want
+## the same, a rope comes before a pipe and the shorter before the longer; the
+## other gives way: a rope is laid again as a way (which may still be a pipe), a
+## pipe keeps its way, unlined.
+func _settle(view: Dictionary, router: LinkRoute, radius: float, pairs: Array[Dictionary]) -> void:
 	for _round in range(64):
+		var real: Array = range(_links.size()).filter(func(index: int) -> bool: return str(_links[index].style) != LinkChooser.GLOW)
+		real.sort_custom(func(x: int, y: int) -> bool: return _before(_links[x], _links[y], x, y))
 		var giving := -1
 		var why := ""
-		var reaching: Dictionary = {}
-		for index in range(_links.size()):
+		var gates := {}
+		var controls := {}
+		var ropes: Array = []
+		for index: int in real:
 			var link: Dictionary = _links[index]
-			if str(link.style) != "crank": continue
-			if reaching.has(str(link.gate)):
+			if gates.has(str(link.gate)): why = LinkChooser.R_SHARED
+			elif controls.has(str(link.control)): why = LinkChooser.R_ONE
+			elif str(link.style) == "crank" and ropes.any(func(other: Dictionary) -> bool: return _crosses(link, other)): why = LinkChooser.R_CROSS
+			if not why.is_empty():
 				giving = index
-				why = LinkChooser.R_SHARED
 				break
-			reaching[str(link.gate)] = index
-			for other in range(index):
-				if str(_links[other].style) == "crank" and _crosses(link, _links[other]):
-					giving = index
-					why = LinkChooser.R_CROSS
-					break
-			if giving >= 0: break
+			gates[str(link.gate)] = true
+			controls[str(link.control)] = true
+			if str(link.style) == "crank": ropes.append(link)
 		if giving < 0: return
-		var src: Dictionary = _links[giving].src
-		_links.remove_at(giving)
-		_lay(view, router, src.pair, src.route, radius, why)
+		var loser: Dictionary = _links[giving]
+		if str(loser.style) == "crank":
+			_links.remove_at(giving)
+			var gaps := _skipped.size()
+			_lay(view, router, loser.src.pair, loser.src.route, radius, why)
+			# No way laid for it either: it keeps its straight run, unlined.
+			if _skipped.size() > gaps:
+				_skipped.resize(gaps)
+				loser["style"] = LinkChooser.GLOW
+				loser["reason"] = why
+				_links.append(loser)
+			_attach(view, pairs)
+			continue
+		loser["style"] = LinkChooser.GLOW
+		loser["reason"] = why
+		_dock(loser)
+
+## Whether real link `x` keeps its place before `y`: a rope first, then the shorter.
+static func _before(x: Dictionary, y: Dictionary, at_x: int, at_y: int) -> bool:
+	var rope_x := str(x.style) == "crank"
+	var rope_y := str(y.style) == "crank"
+	if rope_x != rope_y: return rope_x
+	if absf(float(x.dlength) - float(y.dlength)) > 0.001: return float(x.dlength) < float(y.dlength)
+	return at_x < at_y
 
 ## Whether two straight real links come within CROSS_GAP of each other seen from
 ## above (and are at the same height).
@@ -795,7 +1285,7 @@ func target_of(view: Dictionary, route: Dictionary) -> Dictionary:
 		# A moored raft is solid: the pipe stops at its side, in a ring round it.
 		if not raft.is_empty(): return {"centre": raft.centre, "radius": RAFT_RING, "ports": raft.ports, "swept": raft_swept().map(func(rect: Rect2) -> Rect2: return rect.grow(_built_radius + RAFT_GAP))}
 		return {"centre": Vector2(at.x, at.z), "radius": SPOT_FOOT}
-	if route.has("rect_cm"): return {"rect": _rect(route.rect_cm)}
+	if route.has("rect_cm"): return {"rect": LinkChooser.rect_m(route.rect_cm)}
 	return {}
 
 ## Whether `at` (x, z) is in `target`, grown by `grow` (m).
@@ -950,7 +1440,7 @@ func bake_text() -> String:
 			var kept := {"k": int(wall.k), "down": bool(wall.down), "v": _pack64(PackedFloat64Array([edge.x, edge.y, n.x, n.y, column.x, column.y, wall.top, wall["in"], wall.bottom]))}
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
-		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "hawse": snappedf(float(link.get("hawse", 0.0)), 0.001), "pts": _pack32(flat), "under": under, "walls": walls})
+		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "pts": _pack32(flat), "under": under, "walls": walls})
 	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}, "\t", true) + "\n"
 
 ## Whether two bake texts hold the same pipes: the same names and walls, every
@@ -966,7 +1456,7 @@ static func bakes_match(a_text: String, b_text: String) -> bool:
 	for index in range(left.size()):
 		var x: Dictionary = left[index]
 		var y: Dictionary = right[index]
-		for key: String in ["control", "gate", "group", "kind", "row", "under", "style", "reason", "hawse"]:
+		for key: String in ["control", "gate", "group", "kind", "row", "under", "style", "reason"]:
 			if x.get(key) != y.get(key): return false
 		if not _close(Marshalls.base64_to_raw(x.pts).to_float32_array(), Marshalls.base64_to_raw(y.pts).to_float32_array()): return false
 		if (x.walls as Array).size() != (y.walls as Array).size(): return false
@@ -995,7 +1485,10 @@ func reload(from: String) -> bool:
 		_skipped = gaps
 		return false
 	_attach(_built_view, _built_pairs)
-	for index in range(mini(before.size(), _links.size())): _links[index]["strip"] = before[index].get("strip")
+	# The drawn strips and following legs stay those already built.
+	for index in range(mini(before.size(), _links.size())):
+		_links[index]["strip"] = before[index].get("strip")
+		_links[index]["follows"] = before[index].get("follows", [])
 	return true
 
 ## Takes the pipes from the bake at `path` when it was made from this stage.
@@ -1022,7 +1515,7 @@ func _load_bake(path: String, radius: float, view: Dictionary) -> bool:
 			var kept := {"k": int(wall.k), "down": bool(wall.down), "edge": Vector2(v[0], v[1]), "n": Vector2(v[2], v[3]), "column": Vector2(v[4], v[5]), "top": v[6], "in": v[7], "bottom": v[8]}
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
-		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", "")), "hawse": float(entry.get("hawse", 0.0))})
+		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", ""))})
 	for gap: Dictionary in baked.skipped: _skipped.append(gap)
 	from_bake = true
 	return true
@@ -1034,8 +1527,23 @@ func _bake(look: Dictionary) -> void:
 	for name: String in SURFACES: parts[name] = _Mesh.new()
 	for link: Dictionary in _links:
 		match str(link.style):
-			"crank": _crank(parts, link.pts, float(link.hawse))
+			"crank": _crank(parts, link)
 			"pipe": _pipe(parts, link)
+	var node := _mesh_node(parts, look, "Links")
+	if node != null: _holder.add_child(node)
+
+## `parts` (one _Mesh per SURFACES name) as one mesh node, a surface per material; null when empty.
+static func _mesh_node(parts: Dictionary, look: Dictionary, called: String) -> MeshInstance3D:
+	var mesh := _mesh_of(parts, look)
+	if mesh == null: return null
+	var node := MeshInstance3D.new()
+	node.name = called
+	node.mesh = mesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+## `parts` as one mesh, a surface per material; null when empty.
+static func _mesh_of(parts: Dictionary, look: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var named: Array[String] = []
 	for name: String in SURFACES:
@@ -1048,41 +1556,133 @@ func _bake(look: Dictionary) -> void:
 		arrays[Mesh.ARRAY_INDEX] = part.idx
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		named.append(name)
-	if mesh.get_surface_count() == 0: return
+	if mesh.get_surface_count() == 0: return null
 	for index in range(named.size()):
 		mesh.surface_set_material(index, Primitives.shared_material(look[named[index]], 0.45 if named[index] in ["rope", "pipe"] else 0.6))
-	var node := MeshInstance3D.new()
-	node.name = "Links"
-	node.mesh = mesh
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_holder.add_child(node)
+	return mesh
+
+## Each end that follows a moving part (link.follows: a pad's sinking board at
+## the control's end, a gangway or lift at the crossing's): its collar (a
+## pipe's) or eye (a rope's or chain's) built on the part, so it rides it for free,
+## and its last leg as a unit tube whose transform alone is set (_place_leg) while
+## the part moves; a chain's leg is laid link by link again.
+func _follow_build(look: Dictionary) -> void:
+	var legs := {}
+	for link: Dictionary in _links:
+		for follow: Dictionary in link.get("follows", []):
+			if not is_instance_valid(follow.node): continue
+			var node: Node3D = follow.node
+			var rope := str(link.style) == "crank"
+			var radius := ROPE_RADIUS if rope else float(link.radius)
+			var pts: PackedVector3Array = link.dpts
+			var last := pts.size() - 1
+			var tip := pts[0] if follow.end == "a" else pts[last]
+			var back := pts[1] if follow.end == "a" else pts[last - 1]
+			var parts := {}
+			for name: String in SURFACES: parts[name] = _Mesh.new()
+			if rope: _eye(parts, tip, (pts[1] - pts[0]).normalized(), link.sockets.b.normal)
+			else:
+				_cap(parts.pipe, tip, (tip - back).normalized(), radius)
+				_collar(parts.fitting, tip, back, radius)
+			var end := _mesh_node(parts, look, "LinkEnd")
+			node.add_child(end)
+			end.global_transform = Transform3D.IDENTITY
+			_made.append(end)
+			if rope and str(link.get("line", "rope")) == "chain":
+				var chain := MeshInstance3D.new()
+				chain.name = "LinkLeg"
+				chain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_holder.add_child(chain)
+				follow["leg"] = chain
+				follow["chain"] = look
+				_place_leg(follow)
+				_followers.append(follow)
+				continue
+			var key := "%s:%s" % [rope, radius]
+			if not legs.has(key):
+				var unit := {"rope": _Mesh.new(), "pipe": _Mesh.new()}
+				for name: String in SURFACES: if not unit.has(name): unit[name] = _Mesh.new()
+				_tube(unit["rope" if rope else "pipe"], PackedVector3Array([Vector3.ZERO, Vector3.UP]), radius)
+				legs[key] = _mesh_node(unit, look, "LinkLeg").mesh
+			var leg := MeshInstance3D.new()
+			leg.name = "LinkLeg"
+			leg.mesh = legs[key]
+			leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_holder.add_child(leg)
+			follow["leg"] = leg
+			_place_leg(follow)
+			_followers.append(follow)
+
+## A following end's last leg, from its fixed point to where its part now holds its end.
+static func _place_leg(follow: Dictionary) -> void:
+	var from: Vector3 = follow.from
+	if follow.has("chain"):
+		var parts := {}
+		for name: String in SURFACES: parts[name] = _Mesh.new()
+		var holds: Array[Vector3] = [from, (follow.node as Node3D).global_transform * (follow.local as Vector3)]
+		_chain(parts.iron, _sagged(holds))
+		var leg := follow.leg as MeshInstance3D
+		leg.mesh = _mesh_of(parts, follow.chain)
+		leg.global_transform = Transform3D.IDENTITY
+		follow["seen"] = (follow.node as Node3D).global_transform
+		return
+	var axis: Vector3 = (follow.node as Node3D).global_transform * (follow.local as Vector3) - from
+	var side := axis.cross(Vector3.UP)
+	if side.length_squared() < 0.000001: side = axis.cross(Vector3.RIGHT)
+	side = side.normalized()
+	(follow.leg as Node3D).global_transform = Transform3D(Basis(side, axis, side.cross(axis).normalized()), from)
+	follow["seen"] = (follow.node as Node3D).global_transform
+
+## Every following leg set to where its part stands now (a test moves a part).
+func follow_now() -> void:
+	for follow: Dictionary in _followers:
+		if not is_instance_valid(follow.node) or not is_instance_valid(follow.leg): continue
+		_place_leg(follow)
+
+## Where `link`'s following leg at `end` ("a" or "b") ends now (a test reads
+## it), or Vector3.INF when that end does not follow.
+func follow_end(link: Dictionary, end := "b") -> Vector3:
+	for follow: Dictionary in link.get("follows", []):
+		if follow.end == end and follow.has("leg"): return (follow.leg as Node3D).global_transform * Vector3.UP
+	return Vector3.INF
 
 ## A pipe: the tube along the way, a closed end (cap) at each end, a collar ring
 ## where it enters its control and where it meets what it moves, a strap every
 ## STRAP_EVERY along a run (not under a deck) and brackets down every wall.
 func _pipe(parts: Dictionary, link: Dictionary) -> void:
-	var pts: PackedVector3Array = link.pts
+	var pts: PackedVector3Array = link.get("dpts", link.pts)
+	var under: PackedByteArray = link.get("dunder", link.under)
 	var radius: float = link.radius
 	var pipe: _Mesh = parts.pipe
 	var fit: _Mesh = parts.fitting
-	_tube(pipe, pts, radius)
-	_cap(pipe, pts[0], (pts[0] - pts[1]).normalized(), radius)
-	_cap(pipe, pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized(), radius)
-	var anchor: Vector3 = link.get("anchor", pts[0])
-	var enter: Array = _leaves(pts, Vector2(anchor.x, anchor.z), float(link.get("foot", 0.0))) if link.has("foot") else []
-	if enter.is_empty(): enter = [pts[0], pts[1] - pts[0]]
-	_band(fit, enter[0], enter[1], radius * COLLAR, COLLAR_LONG)
-	var arrive: Array = _enters(pts, link.target) if not (link.get("target", {}) as Dictionary).is_empty() else []
-	if arrive.is_empty(): arrive = [pts[pts.size() - 1], pts[pts.size() - 1] - pts[pts.size() - 2]]
-	_band(fit, arrive[0], arrive[1], radius * COLLAR, COLLAR_LONG)
+	var last := pts.size() - 1
+	# A collar clamps the pipe where it plugs into each socket. An end that follows a
+	# moving part leaves its last leg and collar to _follow_build; a strap hides the joint.
+	var ends := {}
+	for follow: Dictionary in link.get("follows", []): ends[follow.end] = true
+	_tube(pipe, pts.slice(1 if ends.has("a") else 0, last if ends.has("b") else last + 1), radius)
+	if ends.has("a"): _band(fit, pts[1], pts[2] - pts[1], radius * 1.45, 0.035)
+	else:
+		_cap(pipe, pts[0], (pts[0] - pts[1]).normalized(), radius)
+		_collar(fit, pts[0], pts[1], radius)
+	if ends.has("b"): _band(fit, pts[last - 1], pts[last - 1] - pts[last - 2], radius * 1.45, 0.035)
+	else:
+		_cap(pipe, pts[last], (pts[last] - pts[last - 1]).normalized(), radius)
+		_collar(fit, pts[last], pts[last - 1], radius)
 	var run := 0.0
 	var next := STRAP_EVERY * 0.5
 	for index in range(1, pts.size()):
 		run += pts[index - 1].distance_to(pts[index])
-		if run >= next and absf((pts[index] - pts[index - 1]).normalized().y) < 0.5 and not bool(link.under[index]):
+		if run >= next and absf((pts[index] - pts[index - 1]).normalized().y) < 0.5 and not bool(under[index]):
 			next += STRAP_EVERY
 			_band(fit, pts[index], pts[index] - pts[index - 1], radius * 1.45, 0.035)
 	for wall: Dictionary in link.walls: _brackets(fit, link, wall)
+
+## The collar where a pipe of `radius` coming from `back` plugs into its model at
+## `tip`: it stands on the model's face, all of it outside the model.
+static func _collar(into: _Mesh, tip: Vector3, back: Vector3, radius: float) -> void:
+	var out := (back - tip).normalized()
+	_band(into, tip + out * COLLAR_LONG * 0.5, out, radius * COLLAR, COLLAR_LONG)
 
 ## A closed end: a flat disc facing `out`.
 static func _cap(into: _Mesh, at: Vector3, out: Vector3, radius: float) -> void:
@@ -1113,81 +1713,61 @@ func _brackets(into: _Mesh, link: Dictionary, wall: Dictionary) -> void:
 		_box(into, arm_centre, Vector3(n.x, 0.0, n.y), Vector3(n.y, 0.0, -n.x), reach, 0.018, 0.03)
 		y -= BRACKET_EVERY
 
-## The point along `pts` where it first reaches `dist` from `centre` (x, z),
-## walking from the start; empty when it never does.
-static func _leaves(pts: PackedVector3Array, centre: Vector2, dist: float) -> Array:
-	for index in range(1, pts.size()):
-		var a := Vector2(pts[index - 1].x, pts[index - 1].z).distance_to(centre)
-		var b := Vector2(pts[index].x, pts[index].z).distance_to(centre)
-		if a < dist and b >= dist:
-			return [pts[index - 1].lerp(pts[index], (dist - a) / maxf(b - a, 0.0001)), pts[index] - pts[index - 1]]
-	return []
+## A crank's rope or chain: the control is a winch (its own piece look), so its
+## line (a chain off a chain drum, a rope off a rope one: link.line) comes off its
+## own drum's coil or wheel rim (its socket) and runs on, sagging a little, to an
+## iron eye fixed on the crossing it hauls (_eye, on its socket). An eye that
+## rides a moving part, and the line to it, are _follow_build's.
+static func _crank(parts: Dictionary, link: Dictionary) -> void:
+	if not (link.get("follows", []) as Array).is_empty(): return
+	var pts: PackedVector3Array = link.dpts
+	var sockets: Dictionary = link.sockets
+	_eye(parts, sockets.b.pos, (pts[1] - pts[0]).normalized(), sockets.b.normal)
+	var holds: Array[Vector3] = [pts[0], pts[1]]
+	if str(link.get("line", "rope")) == "chain": _chain(parts.iron, _sagged(holds))
+	else: _tube(parts.rope, _sagged(holds), ROPE_RADIUS)
 
-## The point along `pts`, walking back from its end, where it first leaves `target`.
-static func _enters(pts: PackedVector3Array, target: Dictionary) -> Array:
-	for index in range(pts.size() - 1, 0, -1):
-		var a := pts[index - 1]
-		var b := pts[index]
-		if in_target(target, Vector2(a.x, a.z), 0.0) or not in_target(target, Vector2(b.x, b.z), 0.0): continue
-		var low := 0.0
-		var high := 1.0
-		for _step in range(12):
-			var mid := (low + high) * 0.5
-			if in_target(target, Vector2(a.lerp(b, mid).x, a.lerp(b, mid).z), 0.0): high = mid
-			else: low = mid
-		return [a.lerp(b, high), b - a]
-	return []
-
-## How a laid way lies, as shares of its length: {"floor" (level on a floor's top),
-## "under" (under a deck), "drop" (up or down a wall or stair), "wet" (the rest, over
-## water or a gap, and under a deck)}. The chooser lays a pipe only where "wet" is a fair share.
-static func way_stats(link: Dictionary) -> Dictionary:
-	var pts: PackedVector3Array = link.pts
-	var under: PackedByteArray = link.under
+## A chain along `pts`: iron rings one every CHAIN_PITCH, each turned a quarter
+## from the last, as the lever winch's own chain is drawn.
+static func _chain(into: _Mesh, pts: PackedVector3Array) -> void:
 	var total := 0.0
-	var on_floor := 0.0
-	var below := 0.0
-	var steep := 0.0
-	for index in range(1, pts.size()):
-		var seg := pts[index - 1].distance_to(pts[index])
-		total += seg
-		if bool(under[index]) or bool(under[index - 1]): below += seg
-		elif absf(pts[index].y - pts[index - 1].y) > 0.05: steep += seg
-		elif _lies_on_floor(link, pts[index]) and _lies_on_floor(link, pts[index - 1]): on_floor += seg
-	total = maxf(total, 0.001)
-	return {"floor": on_floor / total, "under": below / total, "drop": steep / total, "wet": maxf(0.0, 1.0 - (on_floor + steep) / total)}
+	for index in range(1, pts.size()): total += pts[index - 1].distance_to(pts[index])
+	var count := maxi(1, int(roundf(total / CHAIN_PITCH)))
+	var side := Vector3.ZERO
+	for ring in range(count):
+		var at: Array = _along(pts, total * (float(ring) + 0.5) / float(count))
+		var p: Vector3 = at[0]
+		var next := mini(int(at[1]), pts.size() - 1)
+		var along := (pts[next] - pts[next - 1]).normalized()
+		if side == Vector3.ZERO: side = _frame(along, Vector3.UP)[0]
+		else:
+			var carried := side - along * side.dot(along)
+			side = carried.normalized() if carried.length() > 0.001 else _frame(along, Vector3.UP)[0]
+		var up := along.cross(side).normalized()
+		_ring(into, p, along, side if ring % 2 == 0 else up)
 
-## Where a point of a laid line rests on its floor (the pipe's own height under it).
-static func _rest(p: Vector3, link_radius := 0.045) -> Vector3:
-	return p - Vector3(0, LinkRoute.ROOF + link_radius, 0)
-
-## A crank's rope: the control is a winch (its own piece look), so the rope comes
-## off its own drum or wheel rim, `hawse` m over the floor, and runs on, sagging a
-## little, to an iron eye fixed on the crossing it hauls (_eye). A post with a
-## wheel to run over carries it half way where the run is long (_sheave).
-static func _crank(parts: Dictionary, pts: PackedVector3Array, hawse: float) -> void:
-	var first := pts[0]
-	var last := pts[pts.size() - 1]
-	var along := (last - first).normalized()
-	var start := _rest(first) + Vector3(0, hawse, 0)
-	var end := _eye(parts, last, along)
-	var holds: Array[Vector3] = [start]
-	if first.distance_to(last) > POST_RUN:
-		var mid := first.lerp(last, 0.5)
-		var top := start.lerp(end, 0.5).y - _rest(mid).y
-		_sheave(parts, mid, top, along)
-		holds.append(_rest(mid) + Vector3(0, top, 0))
-	holds.append(end)
-	_tube(parts.rope, _sagged(holds), ROPE_RADIUS)
-
-## A timber post on the floor at `at` with an iron wheel at its top, the rope
-## running over it `top` m over the floor.
-static func _sheave(parts: Dictionary, at: Vector3, top: float, along: Vector3) -> void:
-	var foot := _rest(at)
-	var across := along.cross(Vector3.UP).normalized() if absf(along.y) < 0.9 else Vector3.RIGHT
-	var tall := maxf(0.1, top - 0.1)
-	_obox(parts.timber, foot + Vector3(0, tall * 0.5, 0), along, Vector3.UP, across, 0.07, tall, 0.07)
-	_band(parts.iron, foot + Vector3(0, tall + 0.02, 0), across, 0.08, 0.035)
+## One chain ring centred `at`, long along `along`, its hole facing `facing`.
+static func _ring(into: _Mesh, at: Vector3, along: Vector3, facing: Vector3) -> void:
+	var w := along.cross(facing).normalized()
+	var base := into.verts.size()
+	var around := 8
+	var tube := 5
+	for u in range(around):
+		var angle := TAU * float(u) / float(around)
+		var out := along * cos(angle) + w * sin(angle)
+		var centre := at + along * cos(angle) * CHAIN_RING * CHAIN_LONG + w * sin(angle) * CHAIN_RING
+		for v in range(tube):
+			var turn := TAU * float(v) / float(tube)
+			var d := out * cos(turn) + facing * sin(turn)
+			into.verts.append(centre + d * CHAIN_WIRE)
+			into.norms.append(d)
+	for u in range(around):
+		for v in range(tube):
+			var a := base + u * tube + v
+			var b := base + ((u + 1) % around) * tube + v
+			var c := base + u * tube + (v + 1) % tube
+			var d := base + ((u + 1) % around) * tube + (v + 1) % tube
+			into.idx.append_array([a, b, c, c, b, d])
 
 ## The rope's centre line through `holds`, each leg hanging a little between its two ends.
 static func _sagged(holds: Array[Vector3]) -> PackedVector3Array:
@@ -1202,15 +1782,16 @@ static func _sagged(holds: Array[Vector3]) -> PackedVector3Array:
 			line.append(a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0))
 	return line
 
-## An eye a line is made fast to, fixed on the crossing at `at` (an iron plate on its
-## edge with an upright tab and a ring): returns where the line ties (the ring's middle).
-static func _eye(parts: Dictionary, at: Vector3, along: Vector3) -> Vector3:
-	var foot := _rest(at)
-	var across := along.cross(Vector3.UP).normalized() if absf(along.y) < 0.9 else Vector3.RIGHT
-	_obox(parts.iron, foot + Vector3(0, 0.012, 0), along, Vector3.UP, across, 0.16, 0.024, 0.14)
-	_obox(parts.iron, foot + Vector3(0, EYE_Y * 0.5, 0), along, Vector3.UP, across, 0.03, EYE_Y, 0.05)
-	_band(parts.brass, foot + Vector3(0, EYE_Y, 0), across, 0.06, 0.025)
-	return foot + Vector3(0, EYE_Y, 0)
+## An eye a line is made fast to, fixed on a surface at `foot` facing `up` (an
+## iron plate with an upright tab and a ring): returns where the line ties (the
+## ring's middle).
+static func _eye(parts: Dictionary, foot: Vector3, along: Vector3, up: Vector3) -> Vector3:
+	var across := along.cross(up).normalized() if absf(along.normalized().dot(up)) < 0.9 else Vector3.RIGHT
+	var flat := up.cross(across).normalized()
+	_obox(parts.iron, foot + up * 0.012, flat, up, across, EYE_PLATE * 2.0, 0.024, EYE_PLATE * 2.0)
+	_obox(parts.iron, foot + up * (EYE_Y * 0.5), flat, up, across, 0.03, EYE_Y, 0.05)
+	_band(parts.brass, foot + up * EYE_Y, across, 0.06, 0.025)
+	return foot + up * EYE_Y
 
 ## Growing mesh data.
 class _Mesh:
@@ -1350,8 +1931,9 @@ func _place_bead(index: int, t: float) -> void:
 	var link: Dictionary = _links[index]
 	var bead: Node3D = link.get("strip")
 	if bead == null: return
-	var pts: PackedVector3Array = link.pts
-	var want := float(link.length) * (1.0 if reduced_motion else t * t * (3.0 - 2.0 * t))
+	var pts: PackedVector3Array = link.dpts
+	var flags: PackedByteArray = link.dunder
+	var want := float(link.dlength) * (1.0 if reduced_motion else t * t * (3.0 - 2.0 * t))
 	var run := 0.0
 	var at := pts[pts.size() - 1]
 	var hide := false
@@ -1359,7 +1941,7 @@ func _place_bead(index: int, t: float) -> void:
 		var seg := pts[i - 1].distance_to(pts[i])
 		if run + seg >= want and seg > 0.0:
 			at = pts[i - 1].lerp(pts[i], (want - run) / seg)
-			hide = bool(link.under[i]) and bool(link.under[i - 1])
+			hide = bool(flags[i]) and bool(flags[i - 1])
 			break
 		run += seg
 	bead.position = at
@@ -1370,10 +1952,11 @@ func moving_nodes() -> Array:
 	var found: Array = []
 	for link: Dictionary in _links:
 		if link.get("strip") is Node: found.append(link.strip)
+	for follow: Dictionary in _followers: found.append(follow.leg)
 	return found
 
 func moving() -> bool:
-	return not _trips.is_empty()
+	return not _trips.is_empty() or _follow_left > 0.0
 
 ## What a control is doing now, in the snapshot's terms: a lever's or pad's
 ## on, a selector's value, a receiver's light.
@@ -1393,18 +1976,23 @@ func present(state: Dictionary) -> void:
 	if _links.is_empty(): return
 	for index in range(_links.size()):
 		var link: Dictionary = _links[index]
-		if str(link.style) != LinkChooser.PIPE: continue
+		if str(link.style) == LinkChooser.GLOW: continue
 		var key := "%s>%s" % [link.control, link.gate]
 		var now := _state_of(link, state)
 		var had: Variant = _last.get(key)
 		_last[key] = now
-		if had == null or had == now: continue
+		# A following end is redrawn a while after its control changes or its part is seen moving.
+		for follow: Dictionary in link.get("follows", []):
+			if not follow.has("leg") or not is_instance_valid(follow.node): continue
+			if had == null: _place_leg(follow)
+			elif had != now or (follow.node as Node3D).global_transform != follow.seen: _follow_left = FOLLOW_TIME
+		if str(link.style) != LinkChooser.PIPE or had == null or had == now: continue
 		# A pad is used when it goes down, a lever either way.
 		if str(link.kind) == "pad" and now != "true": continue
 		_start(index)
 
 func _start(index: int) -> void:
-	var time := trip_seconds(float(_links[index].length), reduced_motion)
+	var time := trip_seconds(float(_links[index].dlength), reduced_motion)
 	for trip: Dictionary in _trips:
 		if trip.link == index:
 			trip.t = 0.0
@@ -1415,6 +2003,13 @@ func _start(index: int) -> void:
 	_place_bead(index, 0.0)
 
 func advance(delta: float) -> void:
+	if _follow_left > 0.0:
+		for follow: Dictionary in _followers:
+			# A part freed with its piece (the stage rebuilt) leaves its end be.
+			if not is_instance_valid(follow.node) or not is_instance_valid(follow.get("leg")) or (follow.node as Node3D).global_transform == follow.seen: continue
+			_place_leg(follow)
+			_follow_left = maxf(_follow_left, FOLLOW_ON)
+		_follow_left -= delta
 	var keep: Array[Dictionary] = []
 	for trip: Dictionary in _trips:
 		trip.t = float(trip.t) + delta / float(trip.time)
