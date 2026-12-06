@@ -54,6 +54,17 @@ const SHORE_WASH := preload("res://assets/audio/shore-wash.wav")
 const TICK := preload("res://assets/audio/tick.wav")
 const SPARKLE := preload("res://assets/audio/sparkle.wav")
 const WOOD_CHIME := preload("res://assets/audio/wood-chime.wav")
+## Placeholders the owner may swap by replacing the file alone.
+const PAD_DOWN := preload("res://assets/audio/pad-down.wav")
+const PAD_UP := preload("res://assets/audio/pad-up.wav")
+const PICKUP := preload("res://assets/audio/pickup.wav")
+const PUTDOWN := preload("res://assets/audio/putdown.wav")
+const PLACED := preload("res://assets/audio/placed.wav")
+const GOAL_LIT := preload("res://assets/audio/goal-lit.wav")
+const LIFT := preload("res://assets/audio/lift.wav")
+const SINK := preload("res://assets/audio/sink.wav")
+const BONK := preload("res://assets/audio/bonk.wav")
+const WAKE := preload("res://assets/audio/wake.wav")
 
 ## The level every cue plays at (dB), and how far its gain wanders unless its
 ## entry sets "gain".
@@ -131,6 +142,20 @@ const CUES := {
 	# A pip teetering at a drop (water, a gap, the edge): the reaction pop, high
 	# and quiet, a little "whoa".
 	"spirit_teeter": {"clip": POP, "range": Vector2(5.0, 8.0), "db": -9.0},
+	# World moments (chapter_sound_map.gd), none louder than the lever's click: a
+	# pressure pad pressed and let go, an item taken, put down, set on a goal's
+	# pedestal or handed over, the goal lit, a platform setting off with a rider,
+	# a stone going under, a swing's knock, and a pip waking from its doze.
+	"pad_pressed": {"clip": PAD_DOWN, "range": Vector2(-1.5, 1.5), "db": -3.0, "priority": 2},
+	"pad_released": {"clip": PAD_UP, "range": Vector2(-1.5, 1.5), "db": -5.0},
+	"item_taken": {"clip": PICKUP, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_put": {"clip": PUTDOWN, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_placed": {"clip": PLACED, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 2},
+	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
+	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3},
+	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
+	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
+	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
 	# Fixed cues (soundscape play_fixed_cue): one pitch from the cue's name and
 	# a variant, never an engine event's, so a keepsake or a screen sounds the
 	# same every time and no turn's pitches move. No engine event has these names.
@@ -151,23 +176,29 @@ const CUES := {
 	"ui_second": {"clip": BLOOM, "range": Vector2(2.0, 2.0), "db": -4.0, "fixed": true},
 	"ui_first": {"clip": BELL, "range": Vector2(0.0, 0.0), "db": -3.0, "voice": "long", "fixed": true},
 	# Bell sound items (content/cosmetics/ "sound"): the player's result screen
-	# plays the worn one once, quietly, at one pitch.
-	"bell_wood_chime": {"clip": WOOD_CHIME, "range": Vector2(0.0, 0.0), "db": -9.0, "fixed": true},
+	# plays the worn one once, quietly, its pitch picked from the room and
+	# chapter (relay_preview.gd _ring_bell_sound), so each finish rings a little
+	# differently and the same finish always rings the same.
+	"bell_wood_chime": {"clip": WOOD_CHIME, "range": Vector2(0.0, 3.0), "db": -9.0, "fixed": true},
 	# Ending scenes (services/ending_scene.gd): a pip's splash into a pool, low
-	# and full, and a stamp's thunk on a desk, the bolt low and dull.
-	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-6.0, -6.0), "db": -1.0, "fixed": true},
-	"ending_stamp": {"clip": BOLT, "range": Vector2(-5.0, -5.0), "db": -2.0, "fixed": true},
+	# and full, and a stamp's thunk on a desk, the bolt low and dull. A scene's
+	# repeats of one cue walk its span (each repeat is the next variant), so a
+	# run of splashes never sounds the same twice and a rewatch sounds the same.
+	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-7.5, -4.5), "db": -1.0, "fixed": true},
+	"ending_stamp": {"clip": BOLT, "range": Vector2(-6.0, -4.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
 	# opening and shutting (the bridge's creak, then a bolt), the engine catching
 	# (a valve's hiss) and the liftoff (a long low surge of water, pitched down).
-	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 0.0), "db": -10.0, "fixed": true},
-	"ending_hatch": {"clip": BRIDGE, "range": Vector2(-3.0, -3.0), "db": -6.0, "fixed": true},
-	"ending_latch": {"clip": BOLT, "range": Vector2(1.0, 1.0), "db": -4.0, "fixed": true},
-	"ending_ignite": {"clip": VALVE, "range": Vector2(-4.0, -4.0), "db": -3.0, "fixed": true},
-	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-8.0, -8.0), "db": -1.0, "fixed": true},
+	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
+	"ending_hatch": {"clip": BRIDGE, "range": Vector2(-4.0, -2.0), "db": -6.0, "fixed": true},
+	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
+	"ending_ignite": {"clip": VALVE, "range": Vector2(-5.0, -3.0), "db": -3.0, "fixed": true},
+	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-9.0, -7.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
-	"rope_creak": {"clip": WINCH, "range": Vector2(5.0, 5.0), "db": -8.0, "fixed": true},
-	"rope_twang": {"clip": BOLT, "range": Vector2(6.0, 6.0), "db": -4.0, "fixed": true},
+	"rope_creak": {"clip": WINCH, "range": Vector2(4.0, 6.5), "db": -8.0, "fixed": true},
+	"rope_twang": {"clip": BOLT, "range": Vector2(5.0, 7.0), "db": -4.0, "fixed": true},
+	# A pip waking from its doze by the goal (presentation/memory_wait.gd).
+	"spirit_woke": {"clip": WAKE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/

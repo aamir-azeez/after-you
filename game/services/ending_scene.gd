@@ -97,7 +97,9 @@ extends RefCounted
 ##              true step replaces the slide-in, a show false step the slide-out
 ##     tint:    {"color": hex, "alpha": 0..1, "time", "ease"}: the screen washes
 ##              toward a colour (warm glow, cool fog, black to fade out)
-##     sound:   {"cue": a fixed cue of services/sound_cues.gd, "variant"}
+##     sound:   {"cue": a fixed cue of services/sound_cues.gd, "variant"}; the
+##              variant defaults to how often the scene already played the cue,
+##              so repeats walk the cue's pitch span
 ##     prop:    {"id", "to", "time", "ease", "arc", "show", "alpha",
 ##              "follow": a role it rides on ("" lets go), "spin": degrees a second,
 ##              "scale": a size to grow or shrink to (1 is as built; an item
@@ -451,7 +453,9 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				screen.tint_colors.append({"at": cursor, "color": Color(str(step.color))})
 				_append(screen.tints, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(screen.tints, 0.0, cursor))
 			"sound":
-				compiled.events.append({"at": cursor, "kind": "sound", "cue": str(step.cue), "variant": int(step.get("variant", 0))})
+				var cue := str(step.cue)
+				var repeats: int = compiled.events.filter(func(event: Dictionary) -> bool: return event.kind == "sound" and event.cue == cue).size()
+				compiled.events.append({"at": cursor, "kind": "sound", "cue": cue, "variant": int(step.get("variant", repeats))})
 			"splash":
 				compiled.events.append({"at": cursor, "kind": "splash", "point": origin + _point(step.at), "size": float(step.size)})
 			"prop":

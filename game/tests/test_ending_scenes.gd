@@ -15,6 +15,7 @@ extends SceneTree
 ## runs and never with Reduce motion or Haptics off, and bad camera and shake
 ## steps are refused.
 const EndingScene = preload("res://services/ending_scene.gd")
+const Soundscape = preload("res://services/soundscape.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
@@ -98,6 +99,8 @@ func _files() -> void:
 		_check(problem.is_empty(), "The ending %s is a valid scene: %s" % [filename, problem])
 	for name: String in SCENES: _check(name in found, "The %s ending exists" % name)
 	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "sound", "cue": "spirit_drowned"}]}).is_empty(), "A scene plays fixed cues only, never a turn's")
+	var splashes: Array = EndingScene.compile({"cast": {"fallback": "p0"}, "steps": [{"do": "sound", "cue": "ending_splash"}, {"do": "sound", "cue": "ending_splash"}, {"do": "sound", "cue": "ending_splash"}]}, _start_at()).events.map(func(event: Dictionary) -> float: return Soundscape.fixed_pitch(event.cue, event.variant))
+	_check(splashes.size() == 3 and splashes[0] != splashes[1] and splashes[1] != splashes[2], "A scene's repeats of one cue walk its pitch span: %s" % [splashes])
 	_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "pose", "who": "carrier", "face": "nope"}]}).is_empty(), "A scene's faces are the pips' own")
 	_check(EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "wait", "time": EndingScene.LONGEST * 2.0}]}).is_empty(), "A scene's length is never refused when it is played, only swept by tests/test_ending_reach.gd")
 
