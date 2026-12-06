@@ -72,6 +72,6 @@ const DATA := {
 	# current (from the bucket spot) as the hoist the winch crank board winds up,
 	# the stage 3 basket line a hoist across the rope bridge's gap too, and the stage 4 stream basket one the lookout crank winds.
 	"block_source": ["res://core/journey/the_falls_catalog.gd", "source"],
-	"piece_styles": {"leap": "ladder", "stones": "stones", "pool": "valve", "stream": "valve", "bucket": "bucket", "basket": "bucket", "stream-basket": "bucket", "hook": "sack", "hatch": "bolt"},
+	"piece_styles": {"stones": "stones", "pool": "valve", "stream": "valve", "bucket": "bucket", "basket": "bucket", "stream-basket": "bucket", "hook": "sack", "hatch": "bolt"},
 	"server": {"flag": "THE_FALLS_CHAPTER_ENABLED", "max_branches": 7},
 }

@@ -124,10 +124,13 @@ extends RefCounted
 ##   hold:    {"id", "window", "miss", "who": the role it asks of (carrier)}: the player stops
 ##            here, the scene's clock held, a one-button prompt up for `window` seconds. A tap plays on
 ##            from here; a window that runs out jumps to the mark named by
-##            "miss", whose steps end in a `loop`.
+##            "miss", whose steps end in a `fail`.
 ##   stop:    the play ends here (the steps after it are branches played only
 ##            when jumped to), so a scene's end is its stop, not its last step.
-##   loop:    {"to": a mark} when the clock reaches it, it goes back to that mark.
+##   fail:    when the clock reaches it the scene is over as a failure: the player
+##            stops there and tells its flow (EndingPlayer.failed), which shows the
+##            fell-in-the-water card; its Try again plays the scene from the start.
+##            Nothing of a miss is recorded or sent.
 ## Shape "cloud" (size [radius], "count" puffs, "spread": [x, y, z] half-sizes of
 ## the box they scatter in): soft round puffs that always face the camera, in
 ## "color" (additive when it has a "glow", for a flame). One prop: alpha, scale
@@ -149,7 +152,7 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const ROLES := ["carrier", "other"]
 const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock"]
 const EASES := Motion.EASES
-const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "loop"]
+const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail"]
 ## A pip's walking pace in a scene (presentation/spirit_visual.gd WALK_SPEED), m/s.
 const WALK_SPEED := 2.4
 ## A walk that hops (its "hop" height): the pace, and the stride of each hop (m/s, m).
@@ -221,7 +224,7 @@ static func check(data: Dictionary) -> String:
 	for step: Variant in steps:
 		if not step is Dictionary: continue
 		var kind := str(step.get("do", ""))
-		if kind in ["restore", "loop"] and not marks.has(str(step.get("id", step.get("to", "")))): return "%s names a mark that is not there" % kind
+		if kind == "restore" and not marks.has(str(step.get("id", ""))): return "restore names a mark that is not there"
 		if kind == "hold" and not marks.has(str(step.get("miss", ""))): return "a hold needs a miss mark"
 	var compiled := compile(data, {"carrier": Vector3.ZERO, "other": Vector3.RIGHT, "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 10.0})
 	if float(compiled.duration) <= 0.0: return "a scene lasts a moment at least"
@@ -276,8 +279,6 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if str(step.get("id", "")).is_empty() or float(step.get("window", 0.0)) <= 0.0: return "a hold needs an id and a window"
 		"splash":
 			if not _point(step.get("at")) is Vector3 or float(step.get("size", 0.0)) <= 0.0: return "a splash needs a point and a size"
-		"loop":
-			if str(step.get("to", "")).is_empty(): return "a loop needs a mark to go to"
 		"caption":
 			if str(step.get("text", "")).is_empty() or float(step.get("for", 0.0)) <= 0.0: return "a caption needs text and for"
 		"bars":
@@ -339,7 +340,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 			"shows": [[-1.0, bool(spec.get("shown", true))]], "spins": [], "turns": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
 			"ride": str(spec.get("ride", "")), "shivers": [], "afloats": [[-1.0, bool(spec.get("afloat", false))]], "flicker": Vector2(float(flicker.get("amp", 0.0)), float(flicker.get("rate", 1.0)))}
 	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
-		"marks": {}, "holds": [], "loops": [], "stop": -1.0}
+		"marks": {}, "holds": [], "fails": [], "stop": -1.0}
 	# A rider keeps its offset from the prop it rides on.
 	for id: String in props:
 		if not str(props[id].ride).is_empty(): props[id].ride_offset = props[id].start - props[str(props[id].ride)].start
@@ -455,15 +456,14 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				compiled.holds.append({"at": cursor, "id": str(step.id), "window": float(step.window), "miss": str(step.miss), "who": str(step.get("who", "carrier"))})
 			"stop":
 				compiled.stop = cursor
-			"loop":
-				compiled.loops.append({"at": cursor, "to": str(step.to)})
+			"fail":
+				compiled.fails.append(cursor)
 			"caption":
 				compiled.captions.append({"at": cursor, "until": cursor + float(step.get("for", 1.0)), "text": str(step.text)})
 				ends = maxf(ends, cursor + float(step.get("for", 1.0)))
 		ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
 	for hold: Dictionary in compiled.holds: hold.miss_at = float(compiled.marks.get(hold.miss, 0.0))
-	for loop: Dictionary in compiled.loops: loop.to_at = float(compiled.marks.get(loop.to, 0.0))
 	compiled.events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	return compiled
 

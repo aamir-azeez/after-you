@@ -67,6 +67,7 @@ func _run() -> void:
 	_check_taut(holder)
 	_check_taut_gate(holder)
 	_check_taut_sway(holder)
+	_check_taut_waterline(holder)
 	await _check_bridge_clear()
 	_check_closing_fade(holder)
 	holder.free()
@@ -441,11 +442,135 @@ func _check_taut_sway(holder: Node3D) -> void:
 		var most := 0.0
 		for value: float in first: most = maxf(most, absf(value))
 		_check(most > 0.005 and most <= TautBridge.SWAY + 0.0001 and first[0] == 0.0 and first[first.size() - 1] == 0.0 and range(first.size()).all(func(index: int) -> bool: return absf(first[index] - again[index]) < 0.0001), "A sunk deck %s sways slowly within %.0f cm and a clock a turn later shows the same (%.1f cm)" % [where, TautBridge.SWAY * 100.0, most * 100.0])
+		var foam := (piece.root as Node3D).get_node_or_null("Waterline") as MultiMeshInstance3D
+		_check(foam == null or foam.multimesh.visible_instance_count == 0, "A deck told no water draws no foam %s" % where)
+		piece.set_waterline(0.1)
+		foam = (piece.root as Node3D).get_node_or_null("Waterline") as MultiMeshInstance3D
+		_check(foam != null and foam.multimesh.visible_instance_count == 2 and foam.multimesh.mesh.material is ShaderMaterial, "A sunk deck %s cuts its water twice (down and up its curve), one shared material" % where)
+		var cut_at: Vector3 = piece.waterline_cuts()[0]
+		_check(absf(cut_at.y + 0.1 - 0.004) < 0.0001, "The foam lies just over the surface %s (%s)" % [where, cut_at])
+		piece.set_waterline(NAN)
+		_check(foam.multimesh.visible_instance_count == 0, "A deck told no water again draws no foam %s" % where)
+		piece.set_waterline(0.1)
 		piece.sway_to(NAN)
 		_check((slid.call() as Array).all(func(value: float) -> bool: return value == 0.0), "A deck's runs go back where they were laid at NAN %s" % where)
 		piece.set_sunk(false)
 		_check(not piece.is_sunk() and runs.call().size() == 1, "A deck lifted out of the water is one mesh per look again %s" % where)
 		deck.free()
+
+## Where a sunk deck's foam stands against where its drawn planks cross the water: for every deck direction,
+## bank-to-bank length, water height and moment of the sway, each end's cut lies on the point where the planks'
+## tops (as they are drawn, tilted on the curve) meet the surface, within WATERLINE_SLACK.
+const WATERLINE_SLACK := 0.02
+
+func _check_taut_waterline(holder: Node3D) -> void:
+	for across_x: bool in [true, false]:
+		for gap: float in [3.0, 6.0]:
+			var deck := Node3D.new()
+			holder.add_child(deck)
+			var count := int(gap / 0.25)
+			for index in range(count):
+				var along := -gap * 0.5 + 0.125 + 0.25 * float(index)
+				Parts.box(Vector3(0.24, 0.1, 1.0) if across_x else Vector3(1.0, 0.1, 0.24), Parts.TIMBER, Vector3(along, -0.05, 0.0) if across_x else Vector3(0.0, -0.05, along), deck)
+			for side: float in [-0.5, 0.5]:
+				Parts.box(Vector3(gap, 0.05, 0.05) if across_x else Vector3(0.05, 0.05, gap), Parts.CREAM, Vector3(0.0, 0.5, side) if across_x else Vector3(side, 0.5, 0.0), deck)
+			var piece: RefCounted = TautBridge.build(deck, across_x, -gap * 0.5, gap * 0.5)
+			piece.set_open(false, true)
+			piece.set_sunk(true)
+			var worst := 0.0
+			var cuts_seen := 0
+			for drop: float in [0.15, 0.35, 0.6]:
+				piece.set_waterline(drop)
+				for seconds: float in [0.0, 1.3, 2.9, 5.1]:
+					piece.sway_to(seconds)
+					var truth := _plank_crossings(piece, across_x)
+					var cuts: Array[Vector3] = piece.waterline_cuts()
+					for side in range(2):
+						if is_nan(truth[side][0]) or cuts.size() < 2: continue
+						cuts_seen += 1
+						var drawn := cuts[side].x if across_x else cuts[side].z
+						worst = maxf(worst, maxf(maxf(truth[side][0] - drawn, drawn - truth[side][1]), 0.0))
+			_check(cuts_seen == 24 and worst <= WATERLINE_SLACK, "The foam sits where the planks cross the water at both ends %s over %.0f m (worst %.1f cm off, of %d)" % ["along x" if across_x else "along z", gap, worst * 100.0, cuts_seen])
+			var unrolled := 0
+			var unroll_worst := 0.0
+			var placing := 0
+			var placing_usec := 0
+			for drop: float in [0.15, 0.35, 0.6]:
+				for opening: bool in [true, false]:
+					piece.set_open(not opening, true)
+					piece.set_waterline(drop)
+					piece.set_open(opening)
+					var frames := 0
+					while piece.moving() and frames < 400:
+						piece.advance(0.025)
+						var began := Time.get_ticks_usec()
+						piece._place_foam()
+						placing_usec += Time.get_ticks_usec() - began
+						placing += 1
+						piece.sway_to(0.025 * float(frames))
+						frames += 1
+						var truth := _plank_crossings(piece, across_x)
+						var cuts: Array[Vector3] = piece.waterline_cuts()
+						for side in range(2):
+							if is_nan(truth[side][0]): continue
+							if cuts.size() < 2:
+								# Under a centimetre of dip the foam isn't drawn yet; deeper, a missing cut is a miss.
+								if _plank_dip(piece) > TautBridge.FOAM_FROM + 0.005: unroll_worst = INF
+								continue
+							unrolled += 1
+							var drawn := cuts[side].x if across_x else cuts[side].z
+							unroll_worst = maxf(unroll_worst, maxf(maxf(truth[side][0] - drawn, drawn - truth[side][1]), 0.0))
+			_check(unrolled > 100 and unroll_worst <= WATERLINE_SLACK, "The foam keeps to the planks' crossing all through the unroll and the sag %s over %.0f m (worst %.1f cm off, of %d; %.2f ms a frame to place its foam, one multimesh draw)" % ["along x" if across_x else "along z", gap, unroll_worst * 100.0, unrolled, float(placing_usec) / 1000.0 / float(maxi(placing, 1))])
+			deck.free()
+
+## How far (m) the lowest of a taut piece's drawn planks' tops stands under the water now (0 when none does).
+func _plank_dip(piece: RefCounted) -> float:
+	var level := -float(piece._water_drop)
+	var dip := 0.0
+	for part: Dictionary in piece._parts:
+		var node := part.node as MeshInstance3D
+		var local := node.mesh.get_aabb()
+		if local.size.y < 0.05: continue
+		var top: Vector3 = (part.to_deck as Transform3D) * node.transform * Vector3(local.get_center().x, local.end.y, local.get_center().z)
+		dip = maxf(dip, level - top.y)
+	return dip
+
+## Where a taut piece's planks, as drawn now, cross the water (deck-local m along the crossing, [low bank, high
+## bank], each as [from, to]): from each bank inward, the first plank whose top is under the surface; where its
+## tilted top meets it, or, when that falls in the gap between it and the plank before, the whole gap (a deck
+## steep enough to leave gaps shows no plank there, so the surface may be cut anywhere across it).
+func _plank_crossings(piece: RefCounted, across_x: bool) -> Array:
+	var found: Array = [[NAN, NAN], [NAN, NAN]]
+	var level := -float(piece._water_drop)
+	var tops: Array = []
+	for part: Dictionary in piece._parts:
+		var node := part.node as MeshInstance3D
+		var local := node.mesh.get_aabb()
+		if local.size.y < 0.05: continue
+		var placed: Transform3D = (part.to_deck as Transform3D) * node.transform
+		var low_end: Vector3 = placed * Vector3(local.position.x if across_x else local.get_center().x, local.end.y, local.get_center().z if across_x else local.position.z)
+		var high_end: Vector3 = placed * Vector3(local.end.x if across_x else local.get_center().x, local.end.y, local.get_center().z if across_x else local.end.z)
+		tops.append([low_end.x if across_x else low_end.z, low_end.y, high_end.x if across_x else high_end.z, high_end.y])
+	tops.sort_custom(func(left: Array, right: Array) -> bool: return left[0] < right[0])
+	var middle: float = (float(piece._low) + float(piece._high)) * 0.5
+	for side in range(2):
+		var from_bank := tops.filter(func(plank: Array) -> bool: return (plank[0] < middle) == (side == 0))
+		if side == 1: from_bank.reverse()
+		var last := NAN
+		for plank: Array in from_bank:
+			var outer: float = plank[0] if side == 0 else plank[2]
+			var outer_top: float = plank[1] if side == 0 else plank[3]
+			var inner: float = plank[2] if side == 0 else plank[0]
+			var inner_top: float = plank[3] if side == 0 else plank[1]
+			if outer_top <= level:
+				found[side] = [outer, outer] if is_nan(last) else [minf(last, outer), maxf(last, outer)]
+				break
+			if inner_top <= level:
+				var at := outer + (inner - outer) * (outer_top - level) / (outer_top - inner_top)
+				found[side] = [at, at]
+				break
+			last = inner
+	return found
 
 ## A closing crossing (kit/closing_warning.gd) fades whole, every mesh the
 ## world's closing_parts() names: solid as its warning starts and as it shuts,

@@ -8,16 +8,18 @@ extends Node
 ## when it starts and freed when it ends, so nothing of it exists while a world
 ## is built, folded or fingerprinted.
 ##
-## A tap skips to the end when `skippable`; otherwise taps are held so nothing
-## under the scene is pressed. finished(watched) comes once: true when the
-## scene reached its end (played or skipped), false when stop() cut it short.
-## The caller presents its snapshot again afterwards.
+## A tap anywhere does nothing (taps are held so nothing under the scene is
+## pressed); when `skippable`, only the Skip button at the bottom right skips to the
+## end. finished(watched) comes once: true when the scene reached its end (played or
+## skipped), false when stop() cut it short. The caller presents its snapshot again
+## afterwards.
 ##
 ## A scene may stop for the player (EndingScene "hold": the Falls' Jump): the
 ## scene's clock stands still, a one-button pill sits in Finish's spot with a
 ## ring draining over its window, a tap plays on and a window that runs out
-## plays the scene's own miss and goes back to the hold. Nothing of it is
-## recorded or sent: it is only this screen's play. When the local player does
+## plays the scene's own miss, which ends in a `fail` step: the scene stops there and
+## failed comes (the flow shows the fell-in-the-water card; its Try again starts the
+## scene over). Nothing of it is recorded or sent: it is only this screen's play. When the local player does
 ## not steer the pip a hold asks of (`asked_of` false for that role) there is no pill and
 ## the pip simply does it, a moment after the hold begins.
 const EndingScene = preload("res://services/ending_scene.gd")
@@ -48,6 +50,9 @@ const Spirit = preload("res://presentation/spirit_visual.gd")
 const FOG_FADE := 1.2
 
 signal finished(watched: bool)
+## A missed prompt's scene has played to its fail step; the scene is already handed back (like stop()).
+## `slot` is the world slot of the pip that fell in.
+signal failed(slot: String)
 
 var skippable := false
 ## Per role: false when another player steers the pip a hold asks of, so there is no prompt and it acts by itself.
@@ -81,10 +86,17 @@ var compiled_specs: Dictionary = {}
 ## and the holds already answered (forgotten again when a loop goes back past them).
 var _hold: Dictionary = {}
 var _waited := 0.0
+## The role whose prompt was missed (the pip that falls in), "" until one is.
+var _missed := ""
 var _released: Dictionary = {}
 var _jump: Button
+## The dedicated Skip button, bottom right of the safe area (only when `skippable`); the one way to skip.
+var _skip_button: Button
 var _ring: Control
 var _hint: Label
+## The Skip button's size and its gap from the safe area's bottom right corner.
+const SKIP_SIZE := Vector2(210.0, 54.0)
+const SKIP_MARGIN := 16.0
 ## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
 const PROMPT_IN := 0.25
 ## The prompt is one card in the middle of the safe area (a tap moment must be unmissable), drawn after the Shadow hop board in
@@ -238,7 +250,9 @@ func answer() -> bool:
 const LONGEST_FRAME := 0.1
 
 func _process(delta: float) -> void:
-	if playing: advance(minf(delta, LONGEST_FRAME))
+	if not playing: return
+	_place_skip()
+	advance(minf(delta, LONGEST_FRAME))
 
 ## Moves the scene on by `delta` seconds (the frame's, or a test's).
 func advance(delta: float) -> void:
@@ -251,8 +265,8 @@ func advance(delta: float) -> void:
 	var stop := float(compiled.get("stop", -1.0))
 	var next := {"at": INF}
 	if stop >= 0.0 and before < stop and stop <= reach: next = {"kind": "stop", "at": stop}
-	for loop: Dictionary in compiled.get("loops", []):
-		if loop.at > before and loop.at <= reach and loop.at < float(next.at): next = {"kind": "loop", "at": loop.at, "to": loop.to_at}
+	for at: float in compiled.get("fails", []):
+		if at > before and at <= reach and at < float(next.at): next = {"kind": "fail", "at": at}
 	for hold: Dictionary in compiled.get("holds", []):
 		if not _released.has(hold.id) and hold.at >= before - 0.0001 and hold.at <= reach and hold.at < float(next.at): next = {"kind": "hold", "at": hold.at, "hold": hold}
 	if next.at == INF:
@@ -268,11 +282,10 @@ func advance(delta: float) -> void:
 		"stop":
 			_apply(EndingScene.state(compiled, t), delta, false)
 			_end(true)
-		"loop":
-			t = float(next.to)
-			for hold: Dictionary in compiled.holds:
-				if hold.at >= t - 0.0001: _released.erase(hold.id)
+		"fail":
 			_apply(EndingScene.state(compiled, t), delta, false)
+			_end(false, false)
+			failed.emit(str(slots.get(_missed, slots.carrier)))
 		"hold":
 			_hold = next.hold
 			_waited = 0.0
@@ -280,7 +293,7 @@ func advance(delta: float) -> void:
 			_apply(EndingScene.state(compiled, t), delta, false)
 
 ## The clock stands still; the pips keep their own idle. A tap answers, the
-## window running out is a miss: the scene goes to its miss steps.
+## window running out is a miss: the scene goes to its miss steps (which fail).
 func _wait(delta: float) -> void:
 	_waited += delta
 	var mine := _asked()
@@ -289,6 +302,7 @@ func _wait(delta: float) -> void:
 		return
 	if mine and _waited >= float(_hold.window):
 		var hold := _hold
+		_missed = str(hold.get("who", "carrier"))
 		answer()
 		t = float(hold.miss_at)
 		_fire(t - 0.001, t)
@@ -711,7 +725,6 @@ func _build_layer(overlay: Control) -> void:
 	_layer.name = "EndingScene"
 	_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_layer.gui_input.connect(_tapped)
 	overlay.add_child(_layer)
 	overlay.visible = true
 	# Under the caption: the colour wash, then the bars over it.
@@ -749,6 +762,14 @@ func _build_layer(overlay: Control) -> void:
 	_caption.visible = false
 	_layer.add_child(_caption)
 	_build_prompt(_layer)
+	if skippable:
+		_skip_button = Actions.create("skip_wait", skip)
+		_skip_button.name = "Skip"
+		_skip_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		_skip_button.mouse_filter = Control.MOUSE_FILTER_STOP
+		_skip_button.tooltip_text = "Skip the ending."
+		_layer.add_child(_skip_button)
+		_place_skip()
 
 ## The Jump card: the shared "jump" action (action_buttons.gd) grown into one big card in the middle of the safe area, breathing as
 ## the fast-forward badge does. The button is the tap target; the icon, the shadow rim and the two lines of text sit inside it.
@@ -866,8 +887,13 @@ func _along(path: PackedVector2Array, fraction: float) -> PackedVector2Array:
 		want -= seg
 	return out
 
-func _tapped(event: InputEvent) -> void:
-	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: skip()
+## Puts the Skip button in the safe area's bottom right (by position from the top left, so a later layout never undoes it).
+func _place_skip() -> void:
+	if not is_instance_valid(_skip_button) or not is_instance_valid(_world): return
+	var view := _world.get_viewport()
+	var safe := SafeArea.rect(view)
+	_skip_button.size = SKIP_SIZE
+	_skip_button.position = safe.end - view.get_visible_rect().position - SKIP_SIZE - Vector2.ONE * SKIP_MARGIN
 
 func _end(watched: bool, tell: bool = true) -> void:
 	playing = false

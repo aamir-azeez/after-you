@@ -24,7 +24,18 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## rate and never more than LEAD ticks past the last one, and falls back onto
 ## it smoothly (or snaps when far off or on an immediate call), so it looks
 ## the same at any frame rate, live, in a memory and in a replay, and stops
-## when play stops. Presentation only: nothing here feeds the simulation.
+## when play stops.
+##
+## A pip in the lane (the simulation's view, Swings.in_lane) is never drawn
+## through: the bucket is a solid the pip's body stops (press()). From first
+## touch until the simulation knocks the pip off, the bucket presses against
+## the pip's surface while the beat runs on under it, and the pip leans away,
+## wobbles and strains (the reactions press() returns, spirit_visual.gd
+## set_pressed); when the knock comes the bucket follows the shoved pip over
+## the edge and, once the pip is clear of it, swings on to where the beat has
+## it, at most MAX_CHASE metres a second. Which tick knocks the pip off, and so
+## every hash, is the simulation's alone. Presentation only: nothing here
+## feeds the simulation.
 const Models = preload("res://presentation/kit/models.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const STYLES := ["crane_bucket"]
@@ -36,6 +47,16 @@ const LEAD := 1.5
 const SNAP := 8.0
 ## How far past the lane's edge a knocked pip is shoved (m).
 const SHOVE_CLEAR := 0.3
+## A pip's body as the bucket meets it: a standing cylinder this wide and tall (m).
+const PIP_RADIUS := 0.26
+const PIP_HEIGHT := 0.9
+## How fast a pressed bucket swings on to its beat once let go (m/s), how close
+## to a pip's surface counts as touching (m), the seconds a pip takes to strain
+## its hardest and the share of it a first touch starts at.
+const MAX_CHASE := 4.0
+const TOUCH := 0.03
+const STRAIN_RAMP := 0.5
+const STRAIN_FIRST := 0.25
 const COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "metal": Color("4f5458"), "rope": Color("d1b98c"), "bucket_wood": Color("a07850")}
 
 ## The swing's beat (ticks).
@@ -57,6 +78,20 @@ var _still_far := 0.0
 var _shown := 0.0
 var _target := 0.0
 var _held := false
+## The bucket as a solid: its radius and half height (m) and its middle's
+## height at rest (the hanger's space is the root's, up to its turn).
+var _bucket_radius := 0.25
+var _bucket_half := 0.2
+var _bucket_y := 0.0
+## Where the pips are (the root's space) and whether the simulation has each in
+## the lane, what stops the bucket now, the metres the drawn bucket is held
+## back from where the beat has it (along its way), and the seconds each pip
+## has been pressed.
+var _pips: Array = []
+var _stopper := {"has": false, "at": 0.0, "stops": {}}
+var _lag := 0.0
+var _lag_way := 1.0
+var _pressed_for: Dictionary = {}
 
 ## A swing in `swing_style` for the stage's `swing` (its definition entry),
 ## the crane standing at `ground` metres (the floor under its pivot), under
@@ -90,6 +125,7 @@ func _make(swing_style: String, swing: Dictionary, ground: float, _lane_height: 
 	Models.moving(CRANE, "crane_bucket", COLORS, hanger, false)
 	anchor = hanger
 	bucket = _bucket_middle()
+	_bucket_y = (hanger.transform * bucket).y
 	# Each pass swings in from still, and out to still, at the lane's pace.
 	var reach := (_far - _near) / float(maxi(sweep, 1)) * float(period - sweep) / 4.0
 	_still_near = _near - reach
@@ -111,6 +147,9 @@ func _bucket_middle() -> Vector3:
 		var part: AABB = xform * mesh.mesh.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
+	# What hangs is as wide as the bucket and, from its foot, as tall as it is deep.
+	_bucket_radius = box.size.x / 2.0
+	_bucket_half = box.size.z / 2.0
 	return Vector3(0.0, box.position.y + box.size.z / 2.0, 0.0)
 
 ## Where the bucket's middle is along the jib (m from the crane's foot) at
@@ -132,8 +171,12 @@ func along(time: float) -> float:
 ## The swing's angle from plumb (radians, out along the jib positive) at
 ## `time` ticks into the two-pass cycle: its bucket's middle where along() says.
 func pose(time: float) -> float:
+	return _angle(along(time))
+
+## The angle that puts the bucket's middle `at` metres along the jib.
+func _angle(at: float) -> float:
 	var drop := maxf(-bucket.y, 0.01)
-	return asin(clampf((along(time) - hanger.position.z) / drop, -0.95, 0.95))
+	return asin(clampf((at - hanger.position.z) / drop, -0.95, 0.95))
 
 ## The bucket's middle now, in the parent's space (the terrain's).
 func bucket_point() -> Vector3:
@@ -170,10 +213,10 @@ func set_beat(view: Dictionary, immediate: bool = false) -> void:
 	_target = time_of(view)
 	_held = bool(view.get("held", false))
 	if immediate or absf(_ahead(_target, _shown)) > SNAP: _shown = _target
-	_pose()
+	_pose(-1.0 if immediate else 0.0)
 
 func moving() -> bool:
-	return absf(_ahead(_limit(), _shown)) > 0.001
+	return _lag > 0.0005 or absf(_ahead(_limit(), _shown)) > 0.001
 
 ## A frame: the shown time runs on at the tick rate (not while held), never
 ## past LEAD ticks beyond the last snapshot.
@@ -181,7 +224,7 @@ func advance(delta: float) -> void:
 	var step := maxf(delta, 0.0) * TICK_RATE
 	var gap := _ahead(_limit(), _shown)
 	_shown = fposmod(_shown + clampf(gap, -step, step), float(period * 2))
-	_pose()
+	_pose(delta)
 
 func moving_parts() -> Array[Node3D]:
 	return [hanger]
@@ -193,5 +236,70 @@ func _limit() -> float:
 func _ahead(a: float, b: float) -> float:
 	return fposmod(a - b + float(period), float(period * 2)) - float(period)
 
-func _pose() -> void:
-	hanger.rotation.x = -pose(_shown)
+## The bucket's way along the jib now: +1 on the pass out to the far side, -1 back.
+func _way() -> float:
+	return 1.0 if fposmod(_shown, float(period * 2)) < float(period) else -1.0
+
+## Draws the bucket where the beat has it unless a pip in the lane stands in
+## its way: then it stops at the pip's surface, `_lag` metres short of the beat
+## (it builds up while the beat runs on under it). Let go, `_lag` runs down at
+## MAX_CHASE (`delta` seconds; negative: at once).
+func _pose(delta: float = 0.0) -> void:
+	var beat := along(_shown)
+	var way := _way()
+	# A new pass starts from rest: nothing is held back from the one before.
+	if way != _lag_way: _lag = 0.0
+	_lag_way = way
+	_stopper = _stop(beat, way)
+	var wanted := maxf((beat - float(_stopper.at)) * way, 0.0) if bool(_stopper.has) else 0.0
+	if wanted >= _lag or delta < 0.0: _lag = wanted
+	else: _lag = maxf(wanted, _lag - MAX_CHASE * delta)
+	hanger.rotation.x = -_angle(beat - way * _lag)
+
+## The nearest pip the bucket would run into going `way` from `beat`: {"has",
+## "at": the farthest the bucket's middle may go along the jib (m), "stops":
+## each pip in its way's slot -> where it stops the bucket}. Only a pip the
+## simulation has in the lane, whose body stands at the bucket's height and
+## ahead of the bucket's middle.
+func _stop(beat: float, way: float) -> Dictionary:
+	var out := {"has": false, "at": 0.0, "stops": {}}
+	var here := beat - way * _lag
+	var reach := _bucket_radius + PIP_RADIUS
+	var best := INF
+	for pip: Dictionary in _pips:
+		if not bool(pip.live): continue
+		var at: Vector3 = pip.at
+		if at.y > _bucket_y + _bucket_half or at.y + PIP_HEIGHT < _bucket_y - _bucket_half: continue
+		var across := absf(at.x - hanger.position.x)
+		if across >= reach: continue
+		if (at.z - here) * way <= 0.0: continue
+		var stand := at.z - way * sqrt(reach * reach - across * across)
+		out.stops[str(pip.slot)] = stand
+		if stand * way < best:
+			best = stand * way
+			out.has = true
+			out.at = stand
+	return out
+
+## The pips' places this frame, `pips` as {"slot", "at": their feet in the
+## parent's space, "live": whether the simulation has them in the lane}, with
+## `delta` seconds since the last: the bucket is drawn stopped by them (_pose),
+## and each pip touching it comes back as {"amount": how hard it strains, 0 to
+## 1, "away": the way it is pushed (x, z in the parent's space)}.
+func press(pips: Array, delta: float) -> Dictionary:
+	var inverse := root.transform.affine_inverse()
+	_pips = []
+	for pip: Dictionary in pips: _pips.append({"slot": str(pip.slot), "at": inverse * (pip.at as Vector3), "live": bool(pip.live)})
+	_pose(0.0)
+	var way := _way()
+	var here := along(_shown) - way * _lag
+	var jib := root.transform.basis.z.normalized() * way
+	var out := {}
+	for slot: String in _stopper.stops:
+		if (float(_stopper.stops[slot]) - here) * way > TOUCH: continue
+		var age := float(_pressed_for.get(slot, 0.0)) + maxf(delta, 0.0)
+		_pressed_for[slot] = age
+		out[slot] = {"amount": STRAIN_FIRST + (1.0 - STRAIN_FIRST) * smoothstep(0.0, 1.0, age / STRAIN_RAMP), "away": Vector2(jib.x, jib.z)}
+	for slot: String in _pressed_for.keys():
+		if not out.has(slot): _pressed_for.erase(slot)
+	return out

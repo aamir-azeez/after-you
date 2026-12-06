@@ -23,6 +23,7 @@ const DATA := {
 	"bridge_sound": "rope",
 	"raft": "logs",
 	"ladder": "rope",
+	"leap": "ladder",
 	"fog": "mist",
 	"spillway": "trickle",
 	"carried_item": "parcel",

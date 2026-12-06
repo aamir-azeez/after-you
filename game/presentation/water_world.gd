@@ -79,10 +79,8 @@ var _floating: Array = []
 ## (its open height), "water" (body id), "down", "tall", "y" (shown height)}.
 var _stones: Dictionary = {}
 ## Slack decks that can sink into their water (a crossing hanging slack through it): id -> {"piece", "deck",
-## "level" (the water's shown level, m), "points" (where the deck cuts the surface, the rings' places), "shown" (the state last worked out)}.
+## "level" (the water's shown level, m), "shown" (the state last worked out)}.
 var _sunk: Dictionary = {}
-## The few nodes the rings of every sunk deck spread from (SUNK_MARKS), each stood at a waterline point or lifted off the water.
-var _ring_marks: Array[Node3D] = []
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -92,7 +90,6 @@ func show_stage(stage: Dictionary) -> void:
 	_floating.clear()
 	_stones.clear()
 	_sunk.clear()
-	_ring_marks.clear()
 	_forget_stage()
 	waters.start(stage, _water_block(), _standing_routes(stage))
 	await super.show_stage(stage)
@@ -192,17 +189,12 @@ func _hangs_into_spill(piece: RefCounted, definition: Dictionary) -> bool:
 			reach += 0.2
 	return false
 
-## How far (m) under its water's surface a slack deck's middle must hang to count as sunk, how many
-## metres its rings' marks stay off the water while it is not, and how strong its rings are.
+## How far (m) under its water's surface a slack deck's middle must hang to count as sunk.
 const SUNK_BY := 0.03
-const SUNK_RINGS := 0.55
-## How many waterline points ring at once across the whole stage: the water look has eight ring spots for
-## everything (boats, pips, floats), so decks take a few and never crowd those out.
-const SUNK_MARKS := 3
 
 ## Every slack deck that can hang into the water under it sways while it does (kit/pieces/taut_bridge.gd
-## set_sunk, sway_to: the world's clock, never the simulation's), and rings spread where it cuts the
-## surface, through the shared water look (waters.ripple_from). Each deck's water tells it its level (waters.ride).
+## set_sunk, sway_to: the world's clock, never the simulation's), and the deck itself draws the foam
+## where its planks and ropes cut the surface (set_waterline). Each deck's water tells it its level (waters.ride).
 func _track_sunk_decks() -> void:
 	for definition: Dictionary in current_level.get("bridges", []):
 		var id := str(definition.id)
@@ -211,25 +203,15 @@ func _track_sunk_decks() -> void:
 		var deck: Node3D = piece.deck
 		var body := waters.body_under(Vector2(deck.position.x, deck.position.z) * 100.0)
 		if body.is_empty() or waters.levels_of(body).is_empty(): continue
-		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "points": [], "shown": Vector2(NAN, NAN)}
+		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "shown": Vector2(NAN, NAN)}
 		waters.ride(body, _deck_level.bind(id))
-	if _sunk.is_empty(): return
-	for index in range(SUNK_MARKS):
-		var mark := Node3D.new()
-		mark.name = "DeckWaterline"
-		mark.position.y = 1000.0
-		terrain.add_child(mark)
-		waters.ripple_from(mark, SUNK_RINGS)
-		_ring_marks.append(mark)
-	_assign_marks()
 
 func _deck_level(level: float, id: String) -> void:
 	if not _sunk.has(id): return
 	_sunk[id].level = level
 	_refresh_sunk(_sunk[id])
 
-## Each frame: a sunk deck sways with the world's clock (held still under Reduce motion), and the
-## marks that its rings spread from follow the waterline as the deck or the water moves.
+## Each frame: a sunk deck sways with the world's clock (held still under Reduce motion), its foam with it.
 func _sway_sunk_decks() -> void:
 	for id: String in _sunk:
 		var entry: Dictionary = _sunk[id]
@@ -238,8 +220,8 @@ func _sway_sunk_decks() -> void:
 		_refresh_sunk(entry)
 		piece.sway_to(NAN if reduced_motion or not piece.is_sunk() else time)
 
-## Works out whether the deck is sunk (its middle hanging under the surface) and where the marks stand, when
-## its sag or its water has moved since last time.
+## Works out whether the deck is sunk (its middle hanging under the surface) and tells it where the water
+## stands, when its sag or its water has moved since last time.
 func _refresh_sunk(entry: Dictionary) -> void:
 	var piece: RefCounted = entry.piece
 	var level: float = entry.level
@@ -249,40 +231,7 @@ func _refresh_sunk(entry: Dictionary) -> void:
 	entry.shown = now
 	var drop: float = (entry.deck as Node3D).position.y - level
 	piece.set_sunk(piece.sag() > drop + SUNK_BY)
-	_place_waterline(entry, drop)
-	_assign_marks()
-
-## Works out the two points where the shut deck's top meets the water (a deck level with or under the surface
-## cuts it nowhere: none).
-func _place_waterline(entry: Dictionary, drop: float) -> void:
-	var piece: RefCounted = entry.piece
-	var deck: Node3D = entry.deck
-	var level: float = entry.level
-	var span: Vector2 = piece.span()
-	var sag: float = piece.sag()
-	var cuts: bool = sag > drop + SUNK_BY and drop > 0.0
-	var points: Array[Vector3] = []
-	if cuts:
-		# Where the sagging curve reaches the surface, on the way down (the curve rises again after the middle).
-		var near := 0.0
-		var far := 0.5
-		for step in range(14):
-			var middle := (near + far) * 0.5
-			if (piece.drop_at(span.x + (span.y - span.x) * middle, sag) as Vector2).x >= drop: far = middle
-			else: near = middle
-		for share: float in [far, 1.0 - far]:
-			var along := span.x + (span.y - span.x) * share
-			points.append(Vector3(deck.position.x + (along if piece.runs_along_x() else 0.0), level, deck.position.z + (0.0 if piece.runs_along_x() else along)))
-	entry.points = points
-
-## Stands the ring marks at the first waterline points (every sunk deck's, in the level's order) and lifts
-## the rest off the water, where their rings fade.
-func _assign_marks() -> void:
-	var points: Array[Vector3] = []
-	for id: String in _sunk: points.append_array(_sunk[id].points)
-	for index in range(_ring_marks.size()):
-		var mark := _ring_marks[index]
-		if is_instance_valid(mark): mark.position = points[index] if index < points.size() else Vector3(0.0, 1000.0, 0.0)
+	piece.set_waterline(drop)
 
 ## A crossing standing in the water is a row of stones that sink and rise:
 ## never pulled taut.

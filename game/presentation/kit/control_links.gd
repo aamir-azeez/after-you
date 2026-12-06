@@ -1152,6 +1152,9 @@ func _router(view: Dictionary, radius: float) -> LinkRoute:
 	router.r = radius
 	router.floors = _floors(view)
 	router.crossings = LinkChooser.decks(view)
+	var bridges: Array = view.get("bridges", [])
+	for index in range(bridges.size()):
+		if _world.has_method(&"_piece_style") and str(_world.call(&"_piece_style", "deck", str(bridges[index].id))) == "rope": router.crossings[index]["extra"] = LinkRoute.CROSS_EXTRA_MOST
 	router.water = LinkChooser.water_of(_world.get("waters"))
 	var clock := Time.get_ticks_msec()
 	router.blocks = _blocks(view, radius)

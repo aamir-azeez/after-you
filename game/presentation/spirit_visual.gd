@@ -242,6 +242,22 @@ const TEETER_REDUCED := 0.3
 var _teeter_age := TEETER_DURATION
 ## The way to the drop, in the spirit's parent space (x, z), unit.
 var _teeter_toward := Vector2.ZERO
+## Pressed by something that will not give (set_pressed): a swinging bucket
+## leaning on the body until it loses its footing. How hard (0 to 1), the way
+## it is pushed (x, z in the parent's space, unit), seconds it has been
+## pressed, and whether the strained face is on. PRESS_LEAN radians at most,
+## PRESS_ROCK radians of wobble PRESS_RATE times a second, PRESS_SQUASH of
+## squash, PRESS_REDUCED of the lean under Reduce motion (no wobble or squash).
+const PRESS_LEAN := 0.34
+const PRESS_ROCK := 0.1
+const PRESS_RATE := 5.0
+const PRESS_SQUASH := 0.12
+const PRESS_REDUCED := 0.4
+const PRESS_FACE_LINGER := 0.15
+var _press := 0.0
+var _press_dir := Vector2.ZERO
+var _press_time := 0.0
+var _press_face := false
 
 func _init(color: Color=Look.PEACH) -> void:
 	# A hop ends in the same little landing squash a drop does (landing_squash()).
@@ -543,6 +559,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_wake_age=minf(SpiritIdle.WAKE_DURATION,_wake_age+delta)
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
+	_press_time=_press_time+delta if _press>0.0 else 0.0
 	var landed := false
 	if _hop_age<_hop_duration:
 		_hop_age=minf(_hop_duration,_hop_age+delta)
@@ -724,6 +741,19 @@ func _apply_pose(amount: float) -> void:
 		upper_body.position+=Vector3(toward.x,0.0,toward.y)*teeter.x*0.12
 		squash+=teeter.z
 		flail=teeter.y*2.4
+	if _press>0.0:
+		# Pressed: it leans away from what pushes, wobbling and squashed, until it gives.
+		var local_push := facing.basis.inverse()*Vector3(_press_dir.x,0.0,_press_dir.y)
+		var way := Vector2(local_push.x,local_push.z).normalized()
+		var press_lean := _press*PRESS_LEAN*(PRESS_REDUCED if _reduced_motion else 1.0)
+		var press_rock := 0.0 if _reduced_motion else sin(_press_time*TAU*PRESS_RATE)*PRESS_ROCK*_press
+		var push_tip := way*press_lean+Vector2(-way.y,way.x)*press_rock
+		upper_body.rotation.x+=push_tip.y
+		upper_body.rotation.z-=push_tip.x
+		upper_body.position+=Vector3(way.x,0.0,way.y)*press_lean*0.12
+		if not _reduced_motion:
+			squash+=_press*PRESS_SQUASH
+			flail+=press_rock*2.4
 	var nod := 0.0
 	if not _reduced_motion:
 		squash+=Motion.kick(start_age,START_CROUCH)*0.1-Motion.kick(start_age-START_CROUCH,START_STRETCH)*0.06
@@ -906,6 +936,21 @@ func teeter_pose() -> Vector3:
 	# A "whoa": a stretch up as it tips, and a little plop as it steadies.
 	var squash := -Motion.kick(age,TEETER_TIP*1.4)*0.09+Motion.kick(age-TEETER_DURATION*0.62,TEETER_DURATION*0.3)*0.07
 	return Vector3(lean,rock,squash)
+
+## Something that will not give presses on the spirit: `amount` 0 (nothing) to
+## 1 (as hard as it goes) and the way it pushes, `away` (x, z, in the parent's
+## space). It leans that way, wobbles and squashes, and the face strains; 0
+## lets go (the strained face lingers a moment). Called every frame by the
+## piece doing the pressing (kit/pieces/swing.gd), from the drawing alone.
+func set_pressed(amount: float, away: Vector2 = Vector2.ZERO) -> void:
+	_press=clampf(amount,0.0,1.0)
+	if _press>0.0 and not away.is_zero_approx(): _press_dir=away.normalized()
+	if _press>0.0 and not _press_face:
+		_press_face=true
+		show_expression(Look.SQUEEZE,600.0)
+	elif _press<=0.0 and _press_face:
+		_press_face=false
+		if _reaction==Look.SQUEEZE and _reaction_age<_reaction_duration: _reaction_duration=_reaction_age+PRESS_FACE_LINGER
 
 ## A ride's seated tuck (`sit` 0 to 1: the body drops and the feet come
 ## forward) and its lean (radians, in the facing pivot: +x leans forward).

@@ -491,7 +491,7 @@ func _hop_rows() -> Array:
 func _hop_frame(frame: Dictionary, slot: String) -> Dictionary:
 	var heading: Variant = _players[slot].get("hop")
 	if heading == null: return frame
-	return {"x": int(heading[0]) * 100, "z": int(heading[1]) * 100, "action": frame.get("action", false)}
+	return {"x": int(heading[0]) * HopPath.AIR_SPEED_PCT, "z": int(heading[1]) * HopPath.AIR_SPEED_PCT, "action": frame.get("action", false)}
 
 ## After a pip's move: on a stone or off the crossing it rests ("hop" cleared); between stones it is in the
 ## air, heading the way it went (or the nearer stone). A hop with no stone ahead (shut or sunk) springs back to

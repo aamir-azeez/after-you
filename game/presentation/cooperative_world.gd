@@ -79,6 +79,8 @@ var turn_paths := TurnPaths.new()
 ## it, where that deck stood] as of the last frame it rode (kit/new_pieces.gd ride).
 var _floors: Dictionary = {}
 var _rode: Dictionary = {}
+## The spirits whose roll a rocking deck set (_tilt_rider), by role.
+var _rolled: Dictionary = {}
 ## How far inside a deck's edge (m) a pip that stepped off it waits (_carry).
 const DECK_EDGE := 0.2
 ## A drowning or a fall, shown from the snapshot (kit/drowning.gd): the one
@@ -878,7 +880,9 @@ func _advance_carriers(delta: float) -> void:
 ## the live pip or a memory, goes along with its deck's movement since the last
 ## frame and is drawn as far from its snapshot place as the deck stands from
 ## that stop; one that stepped off before its deck got there waits on it until
-## it is (ride_off).
+## it is (ride_off). A deck that rocks or tips takes its rider with it: the
+## spirit is drawn where the turned deck has it and rolled the deck's way
+## (new_pieces.tilt).
 func _carry(role: String, actor: Node3D) -> Vector3:
 	if drowning.falling_away(role): return Vector3.ZERO
 	var deck: Array = new_pieces.ride(str(_floors.get(role, ""))) if new_pieces != null else []
@@ -890,11 +894,12 @@ func _carry(role: String, actor: Node3D) -> Vector3:
 	if off: deck = new_pieces.ride_off(was[0])
 	if deck.is_empty():
 		_rode.erase(role)
+		_tilt_rider(role, actor, Vector3.ZERO, false)
 		return Vector3.ZERO
 	var root: Node3D = deck[0]
 	if riding and was[0] == root: actor.position += root.position - (was[1] as Vector3)
 	_rode[role] = [root, root.position]
-	if not off: return deck[1]
+	if not off: return (deck[1] as Vector3) + _tilt_rider(role, actor, (actor_targets[role] as Vector3) + (deck[1] as Vector3))
 	# Off: its walk goes on only as far as the deck's edge (DECK_EDGE in), at
 	# the deck's height, until the deck is there.
 	var target: Vector3 = (actor_targets[role] as Vector3) + (deck[1] as Vector3)
@@ -902,6 +907,17 @@ func _carry(role: String, actor: Node3D) -> Vector3:
 	target.x = clampf(target.x, root.position.x - room.x, root.position.x + room.x)
 	target.z = clampf(target.z, root.position.z - room.y, root.position.z + room.y)
 	return target - (actor_targets[role] as Vector3)
+
+## The rider's roll on a rocking deck, written to the spirit; how far the
+## deck's turn moves the point `at` (new_pieces.tilt). A spirit that was rolled
+## and no longer rides is set level again.
+func _tilt_rider(role: String, actor: Node3D, at: Vector3, riding: bool = true) -> Vector3:
+	var turn: Array = new_pieces.tilt(str(_floors.get(role, "")), at) if riding and not reduced_motion else [Vector3.ZERO, 0.0]
+	var roll := float(turn[1])
+	if not is_zero_approx(roll) or _rolled.get(role, false):
+		_rolled[role] = not is_zero_approx(roll)
+		actor.rotation.z = roll
+	return turn[0]
 
 ## All the level's fog faded by `share` (0 whole, 1 gone); an ending's player
 ## sets it from the scene's clock (ending_player.gd FOG_FADE).

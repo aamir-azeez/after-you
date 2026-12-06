@@ -48,12 +48,12 @@ const RULES := [OpenControls.PIECES_RULES_VERSION]
 ## How fast a deck travels, cm a second: a lift (its stops share a rectangle)
 ## and a raft. The world draws its decks at the same pace (kit/new_pieces.gd).
 const LIFT_CM_A_SECOND := 80
-## A wheel ride's car at rest at its top lets a pip stand 3 s (ticks) before the
+## A wheel ride's car at rest at its top lets a pip stand 1.5 s (ticks) before the
 ## wheel carries it on, then turns it this many degrees over the top before the
 ## pip tips off. The rim the car hangs from is this far from the axle, cm
 ## (kit/pieces/lift.gd WHEEL_FIN), so the car goes over at the lift's pace.
-const WHEEL_STAY_TICKS := 90
-const WHEEL_TIP_DEGREES := 60
+const WHEEL_STAY_TICKS := 45
+const WHEEL_TIP_DEGREES := 30
 const WHEEL_RIM_CM := 160
 const RAFT_CM_A_SECOND := 160
 ## The simulation's ticks a second (runtime.gd TICK_RATE).
