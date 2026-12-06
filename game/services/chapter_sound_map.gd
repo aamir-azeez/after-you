@@ -48,6 +48,15 @@ const PHYSICAL := {
 ## the seed's throw, catch and landing, named as the seed's, so every throw
 ## sounds alike live, as the memory, on a retry and in a replay.
 const ITEM_THROWS := {"item_thrown": "seed_thrown", "item_caught": "seed_caught", "item_landed": "seed_landed"}
+## Cues for the journey engine's world events, keyed by the event's name before
+## its colon (core/journey/simulation.gd, core/physical/runtime.gd): an item
+## taken or handed over, a platform setting off with a rider, a stone going
+## under, a swing's knock, a wheel car tipping and a pip stepped back from a
+## drop (the same reaction pop as a teeter). item_put is _put_cue's.
+const WORLD_EVENTS := {"item_taken": "item_taken", "item_given": "item_given", "rode": "platform_rode", "sank": "stone_sank",
+	"knocked": "spirit_knocked", "tipping": "spirit_teeter", "stepped_back": "spirit_teeter"}
+## A goal's pedestal item spot is named "<goal id>-pedestal" (core/blocks/stage_blocks.gd).
+const PEDESTAL := "-pedestal"
 ## No chapter cues or water levels: shared and never written.
 const NO_TABLE := {}
 ## A tick with no cue, and a diff with no change: shared and never written.
@@ -84,6 +93,8 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	var controls := _changed(seen, "controls", state) if journey else NONE
 	var props := _changed(seen, "props", state) if cooperative else NONE
 	var closed: Array = _bridge_changes(seen, state)[1]
+	var pads := _changed(seen, "hold_pads", state)
+	var goal_lit := _goal_lit(seen, state)
 	var ghost_drop := _ghost_dropped(seen, state) if cooperative else false
 	var ramps := _ramp_changes(chapter_key, seen, state)
 	var events: Array = state.get("events", [])
@@ -91,7 +102,7 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	# refusal finder (presentation/barrier_refusals.gd) put them in the snapshot.
 	var refused: Array = state.get("refused", NONE)
 	var locked: Array = state.get("locked", NONE)
-	if events.is_empty() and levers.is_empty() and controls.is_empty() and props.is_empty() and closed.is_empty() and not ghost_drop and refused.is_empty() and locked.is_empty() and ramps == NO_TURNS: return NO_CUES
+	if events.is_empty() and levers.is_empty() and controls.is_empty() and props.is_empty() and closed.is_empty() and not ghost_drop and pads.is_empty() and not goal_lit and refused.is_empty() and locked.is_empty() and ramps == NO_TURNS: return NO_CUES
 	var chapter := Index.data(chapter_key)
 	var overrides: Dictionary = chapter.get("sound_cues", NO_TABLE)
 	var dressing := DressingCatalog.for_key(chapter_key)
@@ -120,6 +131,8 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event.begins_with("fell:"): cue = "well_plunk" if not str(chapter.get("water", "")).is_empty() else "spirit_fell_away"
 		# The pieces rules: a carrier on a crossing needing both hands lets its item go, which lands with a thud.
 		elif event.begins_with("dropped:"): cue = "seed_landed"
+		elif event.begins_with("item_put:"): cue = _put_cue(state, event.get_slice(":", 1))
+		elif event.contains(":") and WORLD_EVENTS.has(event.get_slice(":", 0)): cue = WORLD_EVENTS[event.get_slice(":", 0)]
 		# A swing (core/physical/swings.gd) creaks on its rope as it draws back
 		# (the winch's pawl, low) and swishes across its lane (a throw's swish).
 		elif event.begins_with("swing_creak:"): cue = "winch_unwound"
@@ -151,6 +164,11 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 			var rising := levels.find(str(state.controls[id])) > levels.find(str(seen.previous_controls.get(id, "")))
 			_add(out, "water_rise" if rising else "water_fall", "water:%s|water" % id)
 			water_moved = true
+	# A pressure pad pressed or let go, named by the pad (either pip's press sounds alike).
+	for id: String in pads: _add(out, "pad_pressed" if bool(state.hold_pads[id]) else "pad_released", "pad:%s|pad:%s" % [id, id])
+	# The goal lighting is the change itself, once per turn; a bell rung on that
+	# tick already sounds it.
+	if goal_lit and not events.has("bell"): _add(out, "goal_lit", "goal:lit|goal_lit")
 	for id: String in props:
 		var status := str(state.props[id].get("status", ""))
 		# The memory's offer replays without its event in the second turn.
@@ -196,13 +214,33 @@ static func _add_slack(out: Dictionary, seen: Dictionary, chapter: Dictionary, d
 		return
 	_add(out, _bridge_cue(chapter, dressing, id, true), "bridge_opened:%s|bridge_closed" % id)
 
+## The cue of item `id` put down: set on a goal's pedestal (the snapshot's item
+## now rests at a spot named for one) it is placed, anywhere else just put down.
+static func _put_cue(state: Dictionary, id: String) -> String:
+	var items: Variant = state.get("mechanisms", NO_TABLE).get("items")
+	var item: Variant = items.get(id) if items is Dictionary else null
+	return "item_placed" if item is Dictionary and str(item.get("spot", "")).contains(PEDESTAL) else "item_put"
+
+## Whether the goal lit since the last tick (the snapshot's objective_done turned
+## on): once, so a pip leaving the goal and coming back stays quiet. The first
+## snapshot seen is only remembered.
+static func _goal_lit(seen: Dictionary, state: Dictionary) -> bool:
+	var done := bool(state.get("objective_done", false))
+	if not seen.has("goal_lit"):
+		seen["goal_lit"] = done
+		return false
+	if not done or bool(seen.goal_lit): return false
+	seen["goal_lit"] = true
+	return true
+
 static func _add(out: Dictionary, cue: String, source: String) -> void:
 	out.cues.append(cue)
 	out.sources.append(source)
 
 ## Starts remembering every field a diff reads.
 static func _track(seen: Dictionary, state: Dictionary) -> void:
-	for field: String in ["levers", "controls", "mirrors", "selectors", "props", "bridges"]:
+	seen["goal_lit"] = bool(state.get("objective_done", false))
+	for field: String in ["levers", "controls", "mirrors", "selectors", "props", "bridges", "hold_pads"]:
 		if state.get(field) is Dictionary: _track_field(seen, field, state[field])
 	var heights := {}
 	var players: Variant = state.get("players")

@@ -20,7 +20,7 @@ const GOLDEN := "sound_map.json"
 ## prefixed forms, plus an unknown name. Events seen in the replay golden are
 ## added at run time, so a real event can never be missing from the table.
 const EVENTS := ["bell", "bridge_opened", "bridge_opened:probe-route", "drop", "handoff_claim", "handoff_offer", "item_caught:probe-item",
-	"item_landed:probe-item", "item_thrown:probe-item", "lever", "selector:probe-selector", "stage_complete", "turn_finished", "unknown-probe-event"]
+	"item_given:probe-item", "item_landed:probe-item", "item_put:probe-item", "item_taken:probe-item", "item_thrown:probe-item", "knocked:probe-swing", "rode:probe-platform", "sank:probe-stone", "stepped_back:p0", "tipping:probe-wheel", "lever", "selector:probe-selector", "stage_complete", "turn_finished", "unknown-probe-event"]
 ## Places whose world shows water, and the beds that sound like it.
 const WATER_PLACES := ["turn-of-the-tide@3", "sleeping-lighthouse@3", "the-wishing-well@2"]
 const WATER_BEDS := ["water_near", "water_far", "shore", "well_drips"]
@@ -78,6 +78,7 @@ func _run() -> void:
 	_check_known_fields()
 	_check_look_cues()
 	_check_look_identity()
+	_check_world_moments()
 	_check_fixed_cues(events)
 	_check_water_beds()
 	var result := Golden.check(GOLDEN, {"events": events, "chapters": table, "audible_cues": Soundscape.CLIPS.keys()})
@@ -151,6 +152,45 @@ func _check_look_cues() -> void:
 	var plain_seen := ChapterSoundMap.remember({"role": "a", "levers": {"boom-pin": false}, "controls": {"winch": "stowed"}, "events": []})
 	var plain := ChapterSoundMap.cues("turn-of-the-tide@3", {"role": "a", "levers": {"boom-pin": true}, "controls": {"winch": "slip"}, "events": []}, plain_seen)
 	_check(plain.cues == ["lever_pulled", "switch_set"], "A control with no look keeps the shared lever and switch cues: " + str(plain))
+
+## The world moments that had no sound (a pressure pad, an item taken, put down,
+## set on a pedestal or handed over, the goal lit, a platform ride, a stone going
+## under, a knock, a teeter) each give their cue exactly once, from the change
+## or the event, and nothing on a tick where nothing changed. One shared path,
+## so any chapter hears them: the key only picks a journey chapter.
+func _check_world_moments() -> void:
+	var key := "turn-of-the-tide@3"
+	var seen := ChapterSoundMap.remember({"role": "a", "hold_pads": {"plate": false}, "objective_done": false, "events": []})
+	var pressed := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": true}, "objective_done": false, "events": []}, seen)
+	_check(pressed.cues == ["pad_pressed"] and pressed.sources == ["pad:plate|pad:plate"], "A pad pressed sounds once, named by the pad: " + str(pressed))
+	var held := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": true}, "objective_done": false, "events": []}, seen)
+	_check(held.cues.is_empty(), "A pad held down is silent: " + str(held))
+	var released := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": false}, "objective_done": false, "events": []}, seen)
+	_check(released.cues == ["pad_released"], "A pad let go sounds once: " + str(released))
+	var lit := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": false}, "objective_done": true, "events": []}, seen)
+	_check(lit.cues == ["goal_lit"], "The goal lighting sounds once: " + str(lit))
+	var again := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": false}, "objective_done": true, "events": []}, seen)
+	_check(again.cues.is_empty(), "A goal that stays lit is silent: " + str(again))
+	var relit := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": false}, "objective_done": false, "events": []}, seen)
+	var back := ChapterSoundMap.cues(key, {"role": "a", "hold_pads": {"plate": false}, "objective_done": true, "events": []}, seen)
+	_check(relit.cues.is_empty() and back.cues.is_empty(), "A pip leaving the goal and returning does not light it twice")
+	var rung := ChapterSoundMap.cues(key, {"role": "b", "objective_done": true, "events": ["bell"]}, ChapterSoundMap.remember({"role": "b", "objective_done": false, "events": []}))
+	_check(rung.cues == ["bell_rung"], "A bell rung on the tick the goal lights is the one sound: " + str(rung))
+	var items := {"key": {"holder": "", "spot": "", "x": 0, "z": 0, "height": 0, "surface_id": "shore"}}
+	var moments := {"item_taken:key": "item_taken", "item_put:key": "item_put", "item_given:key": "item_given", "rode:lift": "platform_rode", "sank:stone": "stone_sank",
+		"knocked:swing": "spirit_knocked", "tipping:wheel": "spirit_teeter", "stepped_back:p0": "spirit_teeter"}
+	for event: String in moments:
+		var heard := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": [event]})
+		_check(heard.cues == [moments[event]] and heard.sources.size() == 1, "%s sounds %s once: %s" % [event, moments[event], heard])
+		_check(Soundscape.CLIPS.has(moments[event]), moments[event] + " has a clip")
+	items["key"].spot = "bell-pedestal"
+	var placed := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": ["item_put:key"]})
+	_check(placed.cues == ["item_placed"], "An item put on a goal's pedestal is placed: " + str(placed))
+	var quiet := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": []})
+	_check(quiet.cues.is_empty(), "A tick with no event and no change is silent")
+	for cue: String in ["pad_pressed", "pad_released", "item_taken", "item_put", "item_placed", "item_given", "goal_lit", "platform_rode", "stone_sank", "spirit_knocked"]:
+		_check(int(SoundCues.CUES[cue].get("db", 0.0)) <= 0 and not SoundCues.is_fixed(cue), cue + " is no louder than the lever's click")
+	_check(SoundCues.is_fixed("spirit_woke") and SoundCues.CUES.spirit_woke.db <= -8.0, "A pip's wake is a quiet fixed cue")
 
 ## The same look cue under the same identity sounds the same stream, pitch and
 ## gain in two fresh soundscapes: live, as the memory, on a retry, in a replay.

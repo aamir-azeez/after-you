@@ -60,6 +60,8 @@ var _prior_end := 0
 ## Tick at which the objective was first seen done; -1 before.
 var _objective_tick := -1
 var _waiting := false
+## Set while a tick is stepped without being heard (step_silently): a wake then makes no sound.
+var _silent := false
 var _tick := 0
 ## The memory ended after a wait; seconds since, while the ring is pending.
 var _arrived := false
@@ -265,7 +267,9 @@ func step(state: Dictionary, sounds: Dictionary, live_play: bool, immediate: boo
 ## One tick stepped without being shown (a resumed draft, a skip): cue
 ## identities still advance, and a press made in the wait is still held.
 func step_silently(state: Dictionary, sounds: Dictionary) -> void:
+	_silent = true
 	var hold := _observe(state, sounds)
+	_silent = false
 	_feels.tick(state, world, sounds, false)
 	if not is_instance_valid(soundscape): return
 	if hold.is_empty(): soundscape.note_turn_events(sounds.get("cues", []), sounds.get("sources", []))
@@ -481,7 +485,10 @@ func _apply_wait(immediate: bool = false) -> void:
 	if _waiting and not _watching: world.show_memory_wait(_live_key, _memory_key, immediate)
 	else: world.end_memory_wait(_live_key)
 
+## The pip wakes from its doze (any wake, a skip's included, but never one
+## stepped silently): its quiet fixed cue, then the world's start.
 func _wake() -> void:
+	if not _silent and is_instance_valid(soundscape) and soundscape.has_method("play_fixed_cue"): soundscape.play_fixed_cue("spirit_woke")
 	if is_instance_valid(world) and world.has_method("wake_from_memory_wait"): world.wake_from_memory_wait(_live_key, reduced_motion)
 
 func _release_world() -> void:

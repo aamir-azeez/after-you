@@ -54,6 +54,17 @@ const SHORE_WASH := preload("res://assets/audio/shore-wash.wav")
 const TICK := preload("res://assets/audio/tick.wav")
 const SPARKLE := preload("res://assets/audio/sparkle.wav")
 const WOOD_CHIME := preload("res://assets/audio/wood-chime.wav")
+## Placeholders the owner may swap by replacing the file alone.
+const PAD_DOWN := preload("res://assets/audio/pad-down.wav")
+const PAD_UP := preload("res://assets/audio/pad-up.wav")
+const PICKUP := preload("res://assets/audio/pickup.wav")
+const PUTDOWN := preload("res://assets/audio/putdown.wav")
+const PLACED := preload("res://assets/audio/placed.wav")
+const GOAL_LIT := preload("res://assets/audio/goal-lit.wav")
+const LIFT := preload("res://assets/audio/lift.wav")
+const SINK := preload("res://assets/audio/sink.wav")
+const BONK := preload("res://assets/audio/bonk.wav")
+const WAKE := preload("res://assets/audio/wake.wav")
 
 ## The level every cue plays at (dB), and how far its gain wanders unless its
 ## entry sets "gain".
@@ -131,6 +142,20 @@ const CUES := {
 	# A pip teetering at a drop (water, a gap, the edge): the reaction pop, high
 	# and quiet, a little "whoa".
 	"spirit_teeter": {"clip": POP, "range": Vector2(5.0, 8.0), "db": -9.0},
+	# World moments (chapter_sound_map.gd), none louder than the lever's click: a
+	# pressure pad pressed and let go, an item taken, put down, set on a goal's
+	# pedestal or handed over, the goal lit, a platform setting off with a rider,
+	# a stone going under, a swing's knock, and a pip waking from its doze.
+	"pad_pressed": {"clip": PAD_DOWN, "range": Vector2(-1.5, 1.5), "db": -3.0, "priority": 2},
+	"pad_released": {"clip": PAD_UP, "range": Vector2(-1.5, 1.5), "db": -5.0},
+	"item_taken": {"clip": PICKUP, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_put": {"clip": PUTDOWN, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_placed": {"clip": PLACED, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 2},
+	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
+	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3},
+	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
+	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
+	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
 	# Fixed cues (soundscape play_fixed_cue): one pitch from the cue's name and
 	# a variant, never an engine event's, so a keepsake or a screen sounds the
 	# same every time and no turn's pitches move. No engine event has these names.
@@ -172,6 +197,8 @@ const CUES := {
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
 	"rope_creak": {"clip": WINCH, "range": Vector2(4.0, 6.5), "db": -8.0, "fixed": true},
 	"rope_twang": {"clip": BOLT, "range": Vector2(5.0, 7.0), "db": -4.0, "fixed": true},
+	# A pip waking from its doze by the goal (presentation/memory_wait.gd).
+	"spirit_woke": {"clip": WAKE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/
