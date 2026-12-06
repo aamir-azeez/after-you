@@ -317,7 +317,7 @@ func _track_sunk_decks() -> void:
 		var deck: Node3D = piece.deck
 		var body := waters.body_under(Vector2(deck.position.x, deck.position.z) * 100.0)
 		if body.is_empty() or waters.levels_of(body).is_empty(): continue
-		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "shown": Vector2(NAN, NAN)}
+		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "shown": Vector3(NAN, NAN, NAN), "id": id}
 		waters.ride(body, _deck_level.bind(id))
 
 ## Calls `follow` with the level (m) of the water under `at` (the terrain's space), now and whenever it changes: anything
@@ -348,12 +348,20 @@ func _refresh_sunk(entry: Dictionary) -> void:
 	var piece: RefCounted = entry.piece
 	var level: float = entry.level
 	if is_nan(level) or piece.raised(): return
-	var now := Vector2(piece.sag(), level)
+	var wet := _deck_wet(str(entry.id))
+	var now := Vector3(piece.sag(), level, 1.0 if wet else 0.0)
 	if now.is_equal_approx(entry.shown): return
 	entry.shown = now
 	var drop: float = (entry.deck as Node3D).position.y - level
 	piece.set_sunk(piece.sag() > drop + SUNK_BY)
-	piece.set_waterline(drop)
+	# Foam only where the surface is seen: a walled crossing is a dry pit unless its flood shows (while shut).
+	piece.set_waterline(drop if wet else NAN)
+
+## Whether water stands over the crossing `id` now: always, unless it is walled (a pit kept dry) and its flood is not showing.
+func _deck_wet(id: String) -> bool:
+	if id not in waters.walled: return true
+	var flood: Variant = waters.floods.get(id)
+	return flood != null and is_instance_valid(flood.node) and (flood.node as Node3D).visible
 
 ## A crossing standing in the water is a row of stones that sink and rise:
 ## never pulled taut.
