@@ -1,10 +1,10 @@
 {
-	"digest": "c3400ebafe8fcd806358443329a210bf7a9860bb40c282a3bce39c58b6ee71ab",
+	"digest": "ba0e4e3e79825b849a5b979a80d69bbf43c7b264488c26a2bd2cab4734072035",
 	"links": [],
 	"skipped": [
 		{
 			"control": "north-eye",
-			"detail": "0.50 m apart on the plan",
+			"detail": "0.82 m apart on the plan",
 			"gate": "court-north",
 			"reason": "the control stands at its crossing, but their models do not touch"
 		}

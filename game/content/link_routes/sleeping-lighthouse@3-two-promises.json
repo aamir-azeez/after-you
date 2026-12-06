@@ -1,26 +1,14 @@
 {
-	"digest": "b068b1861bc2ef984eacb3ec5536a2883e61549c5b4f057c9f488680a0784806",
+	"digest": "1000a05426bee339eefd7da6107076403c02e8d697a5f339e868fb1763d67b90",
 	"links": [
 		{
 			"control": "north-promise",
 			"gate": "court-north",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
+			"pts": "m9TMP5qZmT1QeOm/MArXP5qZmT3oUfi/if3YP5qZmT3KzhjA",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "court>north",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "south-way",
-			"gate": "court-south",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "court>south",
 			"style": "glow",
 			"under": "000",
 			"walls": []
@@ -30,7 +18,7 @@
 			"gate": "court-south",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
+			"pts": "rbdYQJqZmT2FS59AULgeQJqZmT24HpVA0lUdQJqZmT0EcIlA",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "court>south",
 			"style": "glow",
@@ -38,5 +26,12 @@
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "south-way",
+			"detail": "0.82 m apart on the plan",
+			"gate": "court-south",
+			"reason": "the control stands at its crossing, but their models do not touch"
+		}
+	]
 }

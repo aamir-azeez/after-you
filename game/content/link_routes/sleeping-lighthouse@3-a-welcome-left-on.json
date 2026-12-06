@@ -1,12 +1,12 @@
 {
-	"digest": "a22bcbe30a7482daf07b8d99a2e9d2e24eed0aa8cf347ac059436bfa4b9716ba",
+	"digest": "83b73baf50b278cdbcc32390251a0fce45086ede08d3c97e4ef8b1f132779c34",
 	"links": [
 		{
 			"control": "tower-eye",
 			"gate": "rest-tower",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"pts": "eutRQZqZmT1yTVW/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "rest-rock>tower",
 			"style": "glow",

@@ -1,12 +1,24 @@
 {
-	"digest": "b3953d8a4e534a11230ec40313d51d4eda103ccc60a63d51a6ec388d119c7996",
+	"digest": "db2c66874bef3e75c33c7b1225bcc70e61fdfe9b4765ed860544fa3456d2d67c",
 	"links": [
 		{
 			"control": "first-path",
 			"gate": "court-rest",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "mtkcP5qZmT0AeFBAwvWoP5qZmT0AAAAAZmbGP5qZmT0AAAAA",
+			"pts": "FD0XQZqZmT1Jwba+rEcBQZqZmT2AFK6+Z6/xQJqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "rest-eye",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "j7oBQZqZmT3k2oM/9Cj8QJqZmT1Ahes+Fb/xQJqZmT120uA+",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "court>rest-rock",
 			"style": "glow",
@@ -18,7 +30,7 @@
 			"gate": "rest-tower",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "hQszP5qZmT0AOKZAPgqHQJqZmT0AAAAAZ2aOQJqZmT0AAAAA",
+			"pts": "N7RUQZqZmT1CKs4+rEdRQZqZmT3AHoU+ZNNIQZqZmT1IW30+",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "rest-rock>tower",
 			"style": "glow",
@@ -30,7 +42,7 @@
 			"gate": "rest-tower",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "CQjcQJqZmT0Cufi+wPXYQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"pts": "ox5UQZqZmT2QmoK/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "rest-rock>tower",
 			"style": "glow",
@@ -38,12 +50,5 @@
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "rest-eye",
-			"detail": "0.30 m apart on the plan",
-			"gate": "court-rest",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		}
-	]
+	"skipped": []
 }

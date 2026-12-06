@@ -1,12 +1,24 @@
 {
-	"digest": "299ab542e9c0f50727e2d31d7ad985adcecf244ee5c180827978cedb44e4d091",
+	"digest": "5c87fb86bf9f756e3af2704fee55199c756582b1a9193dee2d1f906e0983cb4a",
 	"links": [
+		{
+			"control": "cradle-eye",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "ozCoQJqZmT14PVU/wPWoQJqZmT1Ahes+Uae0QJqZmT120uA+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
 		{
 			"control": "perch-eye",
 			"gate": "court-rest",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "2xqvP5qZmT2OVLm+0KOwP5qZmT0g16O+rhDGP5qZmT0Xq5u+",
+			"pts": "hBuoQJqZmT3ENVW/wPWoQJqZmT2AFK6+/7a0QJqZmT3h1qW+",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "court>rest-rock",
 			"style": "glow",
@@ -18,26 +30,25 @@
 			"gate": "rest-tower",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "eutRQZqZmT1yTVW/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "rest-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "projector-eye",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "a3ROQZqZmT3hNe8+ehROQZqZmT1Ahes+i99IQZqZmT120uA+",
+			"reason": "the line would bend more than once",
 			"row": "rest-rock>tower",
 			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "cradle-eye",
-			"detail": "0.30 m apart on the plan",
-			"gate": "court-rest",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		},
-		{
-			"control": "projector-eye",
-			"detail": "0.40 m apart on the plan",
-			"gate": "rest-tower",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		}
-	]
+	"skipped": []
 }
