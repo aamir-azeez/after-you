@@ -123,9 +123,9 @@ static func _borrowed_light() -> Dictionary:
 	stage.blocks = [
 		_pad("harbour-pad", [-800, 120], "harbour"),
 		{"block": "light", "bounds": BOUNDS,
-			"lamps": [_lamp("harbour-lamp", [-690, -100], "east", {"pad_id": "harbour-pad"}), _lamp("court-lamp", [100, 60], "west")],
-			"mirrors": [_mirror("harbour-mirror", [-560, -100], "harbour", "backslash"), _mirror("court-mirror", [-60, 60], "court", "slash")],
-			"receivers": [_receiver("harbour-eye", [-560, -160]), _receiver("court-eye", [-60, -100])],
+			"lamps": [_lamp("harbour-lamp", [-690, -150], "east", {"pad_id": "harbour-pad"}), _lamp("court-lamp", [100, 95], "west")],
+			"mirrors": [_mirror("harbour-mirror", [-500, -150], "harbour", "slash"), _mirror("court-mirror", [-230, 95], "court", "slash")],
+			"receivers": [_receiver("harbour-eye", [-500, -95]), _receiver("court-eye", [-230, 45])],
 			"routes": {"harbour-court": ["harbour-eye", "court-eye"]}},
 		_goal("court-bell", [90, -60], "court")]
 	return stage
@@ -152,9 +152,10 @@ static func _two_promises() -> Dictionary:
 		_pad("north-pad", [100, -450], "north"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("lens-west", [-150, 116], "west", _in("court-cradle")), _lamp("lens-south", [-94, 60], "south", _in("court-cradle")),
-				_lamp("north-lamp", [-200, -300], "south", {"pad_id": "north-pad"})],
+				_lamp("north-lamp", [-50, -360], "south", {"pad_id": "north-pad"})],
+			"fixed_mirrors": [{"id": "north-turn", "at": [-220, -90], "orientation": "slash"}, {"id": "south-turn", "at": [40, 350], "orientation": "slash"}],
 			"mirrors": [_mirror("upper-mirror", [-220, 116], "court", "slash"), _mirror("south-mirror", [-94, 350], "south", "slash")],
-			"receivers": [_receiver("north-promise", [-220, -420]), _receiver("south-promise", [0, 350]), _receiver("south-way", [-200, 270])],
+			"receivers": [_receiver("north-promise", [-80, -90]), _receiver("south-promise", [40, 280]), _receiver("south-way", [-50, 280])],
 			"routes": {"court-north": "north-promise", "court-south": ["south-way", "south-promise"]}},
 		{"block": "open_route", "routes": ["harbour-court"]},
 		_goal("promise-crest", [60, -60], "court", {"all": [{"signal_id": "north-promise"}, {"signal_id": "south-promise"}]})]
@@ -170,8 +171,8 @@ static func _after_the_first_bell() -> Dictionary:
 			"fixed_mirrors": [{"id": "path-mirror", "at": [56, 350], "orientation": "slash"}, {"id": "second-turn", "at": [56, 30], "orientation": "slash"}, {"id": "first-turn", "at": [56, -20], "orientation": "slash"}],
 			"selectors": [{"id": "path-selector", "at": [-120, 420], "surface": "south", "owner": "p0", "values": ["off", "first", "second"], "initial": "off",
 				"optics": {"off": {"path-lamp": {"enabled": false}}, "first": {"second-turn": {"enabled": false}}, "second": {"second-turn": {"enabled": true}}}}],
-			"mirrors": [_mirror("rest-mirror", [260, -80], "rest-rock", "backslash"), _mirror("tower-mirror", [520, -120], "tower", "backslash")],
-			"receivers": [_receiver("first-path", [310, -20]), _receiver("second-path", [500, 30]), _receiver("rest-eye", [260, 70]), _receiver("tower-path", [520, -70])],
+			"mirrors": [_mirror("rest-mirror", [260, -80], "rest-rock", "backslash"), _mirror("tower-mirror", [490, -120], "tower", "backslash")],
+			"receivers": [_receiver("first-path", [310, -20]), _receiver("second-path", [500, 30]), _receiver("rest-eye", [260, 70]), _receiver("tower-path", [490, -70])],
 			"routes": {"court-rest": ["first-path", "rest-eye"], "rest-tower": ["second-path", "tower-path"]}},
 		{"block": "open_route", "routes": ["harbour-court", "court-north", "court-south"]},
 		_goal("tower-bell", [700, 100], "tower")]

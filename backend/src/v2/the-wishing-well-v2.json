@@ -16,22 +16,9 @@
 			"from_surface": "cliff",
 			"hands": true,
 			"height_cm": 160,
-			"id": "rope-walk-west",
+			"id": "rope-walk",
 			"rect_cm": [
 				1232,
-				-176,
-				1424,
-				-112
-			],
-			"to_surface": "rope-rock"
-		},
-		{
-			"from_surface": "rope-rock",
-			"hands": true,
-			"height_cm": 160,
-			"id": "rope-walk-east",
-			"rect_cm": [
-				1472,
 				-176,
 				1664,
 				-112
@@ -72,7 +59,7 @@
 			"rect_cm": [
 				250,
 				144,
-				1040,
+				1080,
 				288
 			]
 		},
@@ -94,16 +81,6 @@
 				-48,
 				1200,
 				48
-			]
-		},
-		{
-			"height_cm": 160,
-			"id": "rope-rock",
-			"rect_cm": [
-				1424,
-				-192,
-				1472,
-				-96
 			]
 		},
 		{
@@ -215,25 +192,16 @@
 					}
 				},
 				{
-					"route_id": "well-ladder",
-					"when": {
-						"pad_id": "ladder-step"
-					}
-				},
-				{
-					"route_id": "rope-walk-west",
-					"when": {
-						"pad_id": "ladder-step"
-					}
-				},
-				{
-					"route_id": "rope-walk-east",
+					"route_id": "rope-walk",
 					"when": {
 						"pad_id": "ladder-step"
 					}
 				},
 				{
 					"route_id": "garden-plank"
+				},
+				{
+					"route_id": "well-ladder"
 				}
 			],
 			"goal": {
@@ -283,8 +251,8 @@
 					"height_cm": 160,
 					"id": "ladder-step",
 					"position_cm": [
-						1172,
-						-144
+						1180,
+						-85
 					],
 					"radius_cm": 32,
 					"surface_id": "cliff"
@@ -347,21 +315,7 @@
 			"first_player_slot": "p1",
 			"gates": [
 				{
-					"route_id": "rope-walk-west",
-					"when": {
-						"any": [
-							{
-								"pad_id": "still-holding"
-							},
-							{
-								"item_id": "handle",
-								"spot_id": "winch"
-							}
-						]
-					}
-				},
-				{
-					"route_id": "rope-walk-east",
+					"route_id": "rope-walk",
 					"when": {
 						"any": [
 							{
@@ -472,9 +426,9 @@
 			"from_surface": "cliff",
 			"id": "long-stair",
 			"rect_cm": [
-				944,
+				1000,
 				-16,
-				1008,
+				1064,
 				144
 			],
 			"to_height_cm": 0,

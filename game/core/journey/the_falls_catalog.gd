@@ -17,7 +17,7 @@ extends RefCounted
 ## row). Heights in cm.
 ##   1 foot-of-the-falls: the mill wheel sets the pool (LOW shows the stepping
 ##     stones; either pip turns it); the footbridge from the mill is down while
-##     its pan on the island is weighed (a pip or the pipsport); the island
+##     its pan at the ledge end is weighed (a pip or the pipsport); the island
 ##     ladder needs both hands; the bucket on the island winds up to the ledge
 ##     while a pip stands on the crank board beside its top.
 ##   2 the-old-mill: the water gate board turns the big wheel (ride it up to
@@ -31,8 +31,8 @@ extends RefCounted
 ##     middle steps (MID) or the sinking stones (LOW); stones, the leap and the
 ##     rope bridge take both hands, so the pipsport goes round by the log and
 ##     the middle steps or over in the basket line; the lookout crank board
-##     winds the basket across and keeps the rope bridge tight, and so does the
-##     crank board on the big stone; the far gate is held by its board outside
+##     winds the basket across and keeps the rope bridge (from the lookout's
+##     east edge to the big stone) tight, and so does the crank board on the big stone; the far gate is held by its board outside
 ##     or by the bar pulled inside.
 ## No player words here: the title and hints are the descriptor's copy and
 ## stage_copy, so changing them never changes the definition hash.
@@ -58,7 +58,7 @@ static func source() -> Dictionary:
 		"props": [], "drops": [],
 		"items": [{"id": "pipsport", "at": "post"}],
 		"item_spots": [
-			_spot("post", "isle", [1584, 434], 0), _spot("pan", "isle", [2416, 434], 0), _spot("bucket", "isle", [2416, 126], 0), _spot("bucket-top", "ledge", [2364, -406], 120),
+			_spot("post", "isle", [1584, 434], 0), _spot("pan", "ledge", [1535, -190], 120), _spot("bucket", "isle", [2416, 126], 0), _spot("bucket-top", "ledge", [2364, -406], 120),
 			_spot("hook", "yard", [4400, 154], 320), _spot("sack-top", "loft", [4400, -574], 440),
 			_spot("basket", "wtop", [7320, -574], 810), _spot("basket-end", "etop", [9440, -574], 810),
 			_spot("stream-basket", "look", [10700, -570], 940), _spot("stream-basket-end", "big", [11880, -570], 940)],
@@ -74,7 +74,7 @@ static func source() -> Dictionary:
 			_bridge("rope-bridge", [7380, -471, 9380, -375], 810, "wtop", "etop", true), _bridge("behind", [6670, 369, 9380, 465], 570, "wledge", "eledge"),
 			_bridge("log", [10504, -70, 10600, 210], 940, "look", "ledge-4"), _bridge("s1", [10780, -490, 10960, -378], 940, "look", "rock"), _bridge("s2", [10960, -490, 11140, -378], 940, "look", "rock"),
 			_bridge("s3", [11140, -490, 11320, -378], 940, "look", "rock"), _bridge("s4", [11320, -490, 11500, -378], 940, "look", "rock"),
-			_bridge("leap", [11650, -490, 11790, -378], 940, "rock", "big", true), _bridge("rope-span", [10780, 299, 11790, 395], 940, "ledge-4", "big", true),
+			_bridge("leap", [11650, -490, 11790, -378], 940, "rock", "big", true), _bridge("rope-span", [10780, -190, 11790, -94], 940, "look", "big", true),
 			_bridge("middle-steps", [10780, 509, 11790, 605], 940, "ledge-4", "big"), _bridge("far-gate", [12300, -420, 12800, -286], 940, "big", "far"),
 			_bridge("wheel-low", [5553, -350, 5633, -240], 320, "deck", "loft"), _bridge("wheel-high", [5553, -350, 5633, -240], 440, "deck", "loft")],
 		"stairs": [
@@ -98,7 +98,7 @@ static func _foot() -> Dictionary:
 		{"block": "selector", "id": "pool", "at": [208, -406], "surface": "mill", "owner": "p0", "height": 120, "values": ["HIGH", "LOW"], "initial": "HIGH"},
 		{"block": "pad", "id": "winch", "at": [2380, -250], "surface": "ledge", "owner": "p0", "height": 120, "style": "crank_board"},
 		{"block": "selector_gate", "selector": "pool", "routes": {"stones": "LOW"}},
-		{"block": "weight_pan", "pad": _pad("pan", [2416, 434], "isle", 0), "items": ["pipsport"], "routes": ["footbridge"]},
+		{"block": "weight_pan", "pad": _pad("pan", [1535, -190], "ledge", 120), "items": ["pipsport"], "routes": ["footbridge"]},
 		{"block": "open_route", "routes": ["ladder"]},
 		_goal("foot-goal", [1688, -406], "ledge", 120, CARRIED)]
 	return stage
@@ -115,7 +115,7 @@ static func _mill() -> Dictionary:
 		{"block": "pad", "id": "winding-board", "at": [5560, -574], "surface": "loft", "owner": "p0", "height": 440, "style": "crank_board"},
 		{"block": "raw", "gates": [{"route_id": "mill-steps", "when": {"not": gate}}, {"route_id": "riverbed", "when": gate}]},
 		{"block": "wheel_ride", "id": "wheel", "low": "wheel-low", "high": "wheel-high", "when": gate},
-		{"block": "relay_lever", "lever": {"id": "hatch", "at": [4890, -445], "surface": "loft", "owner": "p0", "height": 440}, "routes": ["attic-ladder"]},
+		{"block": "relay_lever", "lever": {"id": "hatch", "at": [4770, -410], "surface": "loft", "owner": "p0", "height": 440}, "routes": ["attic-ladder"]},
 		_goal("mill-goal", [5120, -490], "loft", 440, CARRIED)]
 	return stage
 
@@ -141,8 +141,8 @@ static func _stones() -> Dictionary:
 		{"block": "selector", "id": "stream", "at": [10420, -140], "surface": "look", "owner": "p0", "height": 940, "values": ["HIGH", "MID", "LOW"], "initial": "HIGH"},
 		{"block": "selector_gate", "selector": "stream", "routes": {"log": "HIGH", "middle-steps": "MID"}},
 		{"block": "sinking_stones", "stones": ["s1", "s2", "s3", "s4"], "when": {"control_id": "stream", "value": "LOW"}},
-		{"block": "crank_bridge", "pads": [_pad("look-crank", [10720, -140], "look", 940), _pad("big-crank", [11830, 440], "big", 940)], "routes": ["rope-span"]},
-		{"block": "pad", "id": "gate-step", "at": [12230, -250], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
+		{"block": "crank_bridge", "pads": [_pad("look-crank", [10735, -245], "look", 940), _pad("big-crank", [11835, -40], "big", 940)], "routes": ["rope-span"]},
+		{"block": "pad", "id": "gate-step", "at": [12245, -345], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
 		{"block": "lever", "id": "bar", "at": [12840, -235], "surface": "far", "owner": "p0", "height": 940},
 		{"block": "raw", "gates": [{"route_id": "far-gate", "when": {"any": [{"pad_id": "gate-step"}, {"lever_id": "bar"}]}}]},
 		_goal("stones-goal", [13025, -210], "far", 940, CARRIED)]

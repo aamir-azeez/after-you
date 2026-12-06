@@ -36,7 +36,7 @@ const CLIFF := 160
 ## mouth, a metre and more east of it, so the step's board and the bell's
 ## frame stand clear of each other.
 const LOOKOUT := [1040, -110]
-const LADDER_STEP := [1172, -144]
+const LADDER_STEP := [1180, -85]
 const REUNION := [1786, 16]
 ## The garden plank over the stream, and the stretch of it the crane's bucket
 ## sweeps: the bucket's own width either side of the crane's line, and a
@@ -60,18 +60,16 @@ static func source() -> Dictionary:
 			{"id": "winch", "surface_id": "tower", "position_cm": [2236, -144], "height_cm": CLIFF, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}}],
 		"islands": [
 			_island("garden", [-560, 144, 150, 288], 0),
-			_island("garden-east", [250, 144, 1040, 288], 0),
+			_island("garden-east", [250, 144, 1080, 288], 0),
 			_island("cliff", [-560, -208, 1232, -16], CLIFF),
 			_island("well-floor", [1120, -48, 1200, 48], 0),
-			_island("rope-rock", [1424, -192, 1472, -96], CLIFF),
 			_island("tower", [1664, -208, 2336, 48], CLIFF)],
 		"bridges": [
 			{"id": "garden-plank", "rect_cm": PLANK, "from_surface": "garden", "to_surface": "garden-east", "height_cm": 0},
-			_rope("rope-walk-west", [1232, -176, 1424, -112], "cliff", "rope-rock"),
-			_rope("rope-walk-east", [1472, -176, 1664, -112], "rope-rock", "tower")],
+			_rope("rope-walk", [1232, -176, 1664, -112], "cliff", "tower")],
 		"stairs": [
 			_stair("cliff-steps", [-528, -16, -464, 144], "z", "cliff", "garden", CLIFF, 0),
-			_stair("long-stair", [944, -16, 1008, 144], "z", "cliff", "garden-east", CLIFF, 0),
+			_stair("long-stair", [1000, -16, 1064, 144], "z", "cliff", "garden-east", CLIFF, 0),
 			# The rope ladder out of the well needs both hands.
 			_stair("well-ladder", [1200, -8, 1664, 40], "x", "well-floor", "tower", 0, CLIFF).merged({"hands": true})],
 		# Every centre inside the mouth lands fully on the well floor below.
@@ -89,8 +87,8 @@ static func _go_on_ahead() -> Dictionary:
 		{"block": "hold_door", "pad": _step("gate-step", [-496, 205], "garden", 0, 32), "routes": ["cliff-steps"]},
 		# The whole well floor lies inside the rope's reach, wherever the pip stands.
 		{"block": "hold_door", "pad": _step("bucket-rope", [1160, 0], "well-floor", 0, 48), "routes": ["long-stair"]},
-		{"block": "hold_door", "pad": _step("ladder-step", LADDER_STEP, "cliff", CLIFF, 32), "routes": ["well-ladder", "rope-walk-west", "rope-walk-east"]},
-		{"block": "open_route", "routes": ["garden-plank"]},
+		{"block": "hold_door", "pad": _step("ladder-step", LADDER_STEP, "cliff", CLIFF, 32), "routes": ["rope-walk"]},
+		{"block": "open_route", "routes": ["garden-plank", "well-ladder"]},
 		# The crane stands in the gap below the cliff edge, its bucket over the plank.
 		{"block": "swinging_bucket", "id": "well-crane", "pivot": [200, 40], "lane": {"surface": "garden-plank", "rect": BUCKET_LANE},
 			"brake": _step("brake-board", [200, -72], "cliff", CLIFF, 32)},
@@ -107,8 +105,7 @@ static func _back_for_you() -> Dictionary:
 		# The rope at the bottom of the well, as yesterday: the pip still holding it.
 		{"block": "pad", "id": "still-holding", "at": [1160, 0], "surface": "well-floor", "owner": "p0", "height": 0, "radius": 48},
 		{"block": "raw", "gates": [
-			{"route_id": "rope-walk-west", "when": {"any": [{"pad_id": "still-holding"}, fitted]}},
-			{"route_id": "rope-walk-east", "when": {"any": [{"pad_id": "still-holding"}, fitted]}},
+			{"route_id": "rope-walk", "when": {"any": [{"pad_id": "still-holding"}, fitted]}},
 			{"route_id": "well-ladder", "when": fitted}]},
 		{"block": "ring_bell", "id": "reunion-bell", "at": REUNION, "surface": "tower", "owner": "p0", "height": CLIFF, "radius": 60, "plate": true}]
 	return stage
