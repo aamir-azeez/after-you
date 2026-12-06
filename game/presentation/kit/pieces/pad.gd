@@ -53,7 +53,7 @@ const BELLOWS_RIM_Y := 0.12
 const BELLOWS_SQUASH := 0.7
 const BELLOWS_ROD_TILT := -0.09
 ## The bellows' treadle top over its floor and the bellows' reach north of the pad's centre (m).
-const BELLOWS_TOP := 0.135
+const BELLOWS_TOP := 0.133
 const DEFAULT_STYLE := "board"
 ## A "crank" pad's stand: how far from the pad's centre it stands (m), just
 ## off the board's edge.

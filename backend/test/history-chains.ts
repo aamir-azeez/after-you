@@ -40,7 +40,7 @@ import light4A from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-wh
 import light4C from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-what-carried-you-c.json";
 import light4End from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-what-carried-you-checkpoint.json";
 import light5A from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-a-welcome-left-on-a.json";
-import light5C from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-a-welcome-left-on-c.json";
+import light5B from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-a-welcome-left-on-b.json";
 import light5End from "../../game/tests/fixtures/journey/sleeping-lighthouse-v3-a-welcome-left-on-checkpoint.json";
 /** One played-through lineage of a chapter: each stage's records and the checkpoint they reach. */
 export type Json = Record<string, any>;
@@ -53,7 +53,7 @@ export const CHAINS: Chain[] = [
   chain("first-steps", [...await openStages(firstStepsV2.initial(), [[steps0A, steps0C, steps0End], [steps1A, steps1C, steps1End]])]),
   chain("high-and-low", [...await openStages(highAndLowV2.initial(), [[high0A, high0C, high0End], [high1A, high1C, high1End]])]),
   chain("turn-of-the-tide", [...await openStages(turnOfTheTideV3.initial(), [[tide0A, tide0C, tide0End], [tide1A, tide1C, tide1End]])]),
-  chain("sleeping-lighthouse", [...await openStages(sleepingLighthouseV3.initial(), [[light0A, light0C, light0End], [light1A, light1C, light1End], [light2A, light2C, light2End], [light3A, light3C, light3End], [light4A, light4C, light4End], [light5A, light5C, light5End]])])
+  chain("sleeping-lighthouse", [...await openStages(sleepingLighthouseV3.initial(), [[light0A, light0C, light0End], [light1A, light1C, light1End], [light2A, light2C, light2End], [light3A, light3C, light3End], [light4A, light4C, light4End], [light5A, light5B, light5End]])])
 ];
 export const HOST = "H".repeat(22), GUEST = "G".repeat(22), ROOM = "R".repeat(22), INVITE = "AB".repeat(10);
 export { JOIN_VERSIONS };
