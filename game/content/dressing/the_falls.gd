@@ -31,6 +31,8 @@ const DATA := {
 	"lever": "winch",
 	"selector": "valve",
 	"spillway": "falls",
+	# The old mill's gate board lets the river run: the running water, not a pipe, is its link to what it moves.
+	"water_driven": ["gate-board"],
 	"carried_item": "pipsport",
 	"current": "ripples",
 	"props": {"*": [
