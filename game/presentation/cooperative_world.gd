@@ -195,7 +195,8 @@ func show_stage(stage: Dictionary) -> void:
 		var rect: Array = drop.rect_cm
 		var center := point([(rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5])
 		var height := _surface_height(str(drop.surface_id))
-		for side in [-1, 1]:
+		var marked := _marks_drops()
+		for side in ([-1, 1] if marked else []):
 			box(Vector3(0.045, 0.04, float(rect[3] - rect[1]) / 100.0), TEAL, center + Vector3(side * float(rect[2] - rect[0]) / 200.0, height + 0.02, 0), terrain)
 		# The hatch's rungs fold shut or open about the opening's middle (_set_hatch).
 		var hatch := Node3D.new()
@@ -205,7 +206,7 @@ func show_stage(stage: Dictionary) -> void:
 			box(Vector3(float(rect[2] - rect[0]) / 100.0, 0.035, 0.035), CREAM, Vector3(0, 0, (float(index) - 1.5) * float(rect[3] - rect[1]) / 400.0), hatch)
 		if str(drop.get("requires_lever", "")).is_empty(): hatch.visible = false
 		else: _hatches[drop.requires_lever] = hatch
-		ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
+		if marked: ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
 	_build_gate_links(view)
@@ -724,6 +725,11 @@ const LINK_LIFT := 0.03
 ## (_hangs_pulley). The links themselves are the stage's pipes
 ## (kit/control_links.gd); a theme with "cables": "floor" notes only a crossing
 ## whose control stands on the same floor as its near end.
+## Whether a drop's opening gets teal rails along its sides and a teal ring at its foot. A world
+## whose water already shows why the drop opens (tide_world's spout) draws neither.
+func _marks_drops() -> bool:
+	return true
+
 func _build_gate_links(view: Dictionary) -> void:
 	var on_floor := str(dressing.get("cables", "")) == "floor"
 	for gate: Dictionary in view.get("gates", []):
@@ -857,10 +863,15 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
 ## (kit/closing_warning.gd): its deck, with everything laid on it (planks,
-## stones, rails and ropes). Posts and banks that stay are not in it.
+## stones, rails and ropes), and whatever else the world lays as its deck (closing_with, a ramp).
+## Posts and banks that stay are not in it.
 func closing_parts(id: String) -> Array:
+	var parts: Array = []
 	var deck: Variant = _decks.get(id)
-	return [deck] if deck is Node3D and is_instance_valid(deck) else []
+	if deck is Node3D and is_instance_valid(deck): parts.append(deck)
+	for node: Variant in closing_with.get(id, []):
+		if node is Node3D and is_instance_valid(node): parts.append(node)
+	return parts
 
 ## Who drowned or fell, from the snapshot (kit/drowning.gd), shoved over the
 ## edge first when something knocked it off (_knock_shove). The water world

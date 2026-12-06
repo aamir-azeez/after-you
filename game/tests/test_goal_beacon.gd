@@ -122,10 +122,10 @@ func _opt_in() -> void:
 		if not other.begins_with("turn-of-the-tide"): _check(not ChapterIndex.data(other).goal_beacon, "%s leaves the beacon off" % other)
 	# A pad's beacon ring breathes on the pad's board, inside its square
 	# outline (kit/pieces/pad.gd rim_inside), and a
-	# seat on a pad (a stand-in seating the bollard step) leaves that beacon no ring.
+	# seat on a pad (a stand-in seating the jetty's plate) leaves that beacon no ring.
 	for seated: bool in [false, true]:
 		descriptor = ChapterIndex.data(key).duplicate(true)
-		if seated: descriptor.seats = {"bollard-pad": {"kind": "bollard", "size": 1.6}}
+		if seated: descriptor.seats = {"jetty-pad": {"kind": "bollard", "size": 1.6}}
 		world = Registry.world_script(key).new()
 		world.descriptor_override = descriptor
 		root.add_child(world)

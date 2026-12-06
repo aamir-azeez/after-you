@@ -74,12 +74,12 @@ var _stage: Array = []
 var _stage_checkpoint: Dictionary = {}
 ## Turn 1 recorded from the fixture's inputs on today's rules (_first).
 var _turn_one: Dictionary = {}
-## The first pip's way from where turn 1 leaves it (on the bollard pad) to the
+## The first pip's way from where turn 1 leaves it (on the jetty's plate) to the
 ## goal, turning the tide to half and the sluice and lock on the way; and the
 ## second pip's last steps from the stone bar to the goal. Both are on Tide@3's
 ## spread-out floors (the goal at x 1746; the same as the
 ## checked-in route, game/tests/routes/turn-of-the-tide@3.json).
-const P0_TO_GOAL := [["walk", [384, -400]], ["walk", [256, -400]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [768, 0]], ["walk", [768, 72]], ["tap"], ["walk", [768, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
+const P0_TO_GOAL := [["walk", [1340, -340]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [664, 0]], ["walk", [664, 80]], ["tap"], ["walk", [664, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
 const P1_TO_GOAL := [["walk", [1756, 64]], ["walk", [1756, 0]]]
 
 ## The chapter screen with its saves, review and turn check left out: it
@@ -189,12 +189,16 @@ func _timeline() -> void:
 	_check(OpenTurns.RECORD_FIELDS == ["handoff_tick", "start_hash", "handoff_hash"] and OpenTurns.NEXT_FIRST_SLOT == "next_first_slot", "The record and checkpoint field names")
 
 ## Turn 1 of Set the Tide, the first pip's part, recorded from the fixture's
-## inputs on today's rules (the fixture itself is on rules that are gone).
+## inputs on today's rules (the fixture itself is on rules that are gone), then
+## held on the jetty's plate a little longer, so a turn 2 stopped at its end has
+## crossed the jetty and drawn the stone bar, still short of the goal.
+const TURN_ONE_HOLD := 80
 func _first() -> Dictionary:
 	if not _turn_one.is_empty(): return _turn_one
 	var one := Simulation.new()
 	one.reset(Registry.definition(TIDE), STAGE, Registry.initial_checkpoint(TIDE), {}, "a")
 	for frame: Dictionary in Simulation.expand_recording_inputs(_fixture("turn-of-the-tide-v3-set-the-tide-a.json")): one.step(frame)
+	for _tick in range(TURN_ONE_HOLD): one.step({})
 	_turn_one = _json(one.export_recording())
 	return _turn_one
 
@@ -627,15 +631,15 @@ func _memories() -> void:
 	# A drowned friend fails the turn.
 	var drown := Simulation.new()
 	drown.reset(level, STAGE, start, a, "b")
-	while int(drown.tick) < length - 150 and not drown.finished: drown.step(still)
-	_check(str(drown._players.p0.surface_id) == "bollard-step", "Turn 1's replay stands on the bollard step (%s)" % str(drown._players.p0.surface_id))
-	var line := Simulation._entity(drown.stage.levers, "line")
-	drown._players[drown.active_slot] = {"x": int(line.position_cm[0]), "z": int(line.position_cm[1]), "height": int(line.height_cm), "surface_id": str(line.surface_id)}
-	_check(drown.context_action().id == "lever" and drown.context_action().target_id == "line", "The live pip may unhook the line (%s)" % str(drown.context_action()))
+	while not drown.finished and str(drown._players.p0.surface_id) != "jetty-2": drown.step(still)
+	_check(str(drown._players.p0.surface_id) == "jetty-2", "Turn 1's replay walks over the second jetty at high tide (%s)" % str(drown._players.p0.surface_id))
+	var wheel := Simulation._entity(drown.stage.controls, "tide")
+	drown._players[drown.active_slot] = {"x": int(wheel.position_cm[0]), "z": int(wheel.position_cm[1]), "height": int(wheel.height_cm), "surface_id": str(wheel.surface_id)}
+	_check(drown.context_action().target_id == "tide", "The live pip may turn the tide (%s)" % str(drown.context_action()))
 	drown.step({"interact": true})
 	while not drown.finished: drown.step(still)
 	var drowned: Dictionary = drown.snapshot().drowned
-	_check(drowned.get("slot") == "p0" and drowned.get("route") == "bollard-step", "The step shuts under the friend's replay and it drowns (%s)" % str(drowned))
+	_check(drowned.get("slot") == "p0" and drowned.get("route") == "jetty-2", "The tide drops from under the friend's replay and it drowns (%s)" % str(drowned))
 	_check(drown.commit_reason() == Simulation.DROWNED_FRIEND and not drown.can_commit() and not drown.can_pass() and not drown.keeps_draft(), "The turn fails with DROWNED_FRIEND, cannot be saved or passed and keeps no draft")
 	# Ten turns of passes.
 	var short := _passes(level, start, a, 10, length)

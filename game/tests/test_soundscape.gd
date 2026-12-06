@@ -649,11 +649,11 @@ const BUSY_TICKS := [
 	[["bridge_closed_water", "closing:stones-1"], ["bridge_closed_water", "closing:stones-2"], ["bridge_opened_water", "bridge_opened:jetty-1"],
 		["bridge_opened_water", "bridge_opened:jetty-2"], ["valve_turned", "selector:tide"], ["water_rise", "water:tide|water"]],
 	[["bridge_closed_water", "closing:jetty-1"], ["bridge_closed_water", "closing:jetty-2"], ["bridge_opened_water", "bridge_opened:sand-1"],
-		["bridge_opened_water", "bridge_opened:slipway"], ["bridge_opened_water", "bridge_opened:wheel-step"], ["valve_turned", "selector:tide"],
+		["bridge_opened_water", "bridge_opened:slipway"], ["valve_turned", "selector:tide"],
 		["water_fall", "water:tide|water"]],
-	[["bridge_closed_water", "closing:sand-1"], ["bridge_closed_water", "closing:slipway"], ["bridge_closed_water", "closing:wheel-step"],
+	[["bridge_closed_water", "closing:sand-1"], ["bridge_closed_water", "closing:slipway"],
 		["bridge_closed_water", "closing:race-stage"], ["bridge_opened_water", "bridge_opened:stones-1"], ["bridge_opened_water", "bridge_opened:stones-2"],
-		["bridge_opened_water", "bridge_opened:stones-3"], ["bridge_opened_water", "bridge_opened:bollard-step"], ["valve_turned", "selector:tide"],
+		["bridge_opened_water", "bridge_opened:stones-3"], ["valve_turned", "selector:tide"],
 		["water_rise", "water:tide|water"]],
 ]
 

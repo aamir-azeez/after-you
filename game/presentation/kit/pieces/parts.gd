@@ -44,16 +44,16 @@ static func owner_color(slot: String) -> Color:
 static func box(size: Vector3, color: Color, at: Vector3, parent: Node3D) -> MeshInstance3D:
 	return Primitives.mesh_node(Primitives.cached_box(size), Primitives.shared_material(color), at, parent)
 
-## A sluice gate `width` across (x) standing at `at`: two timber posts and a
+## A sluice gate `width` across (x) standing at `at`: two timber posts `tall` high and a
 ## lintel, the blue plank in them. Returns the plank, which sits at SLUICE_SHUT
 ## (its middle's height) when the gate is shut; slide it up to open it.
 const SLUICE_SHUT := 0.17
 ## The blue plank's height (m), its middle at its origin.
 const SLUICE_PLANK_HEIGHT := 0.3
-static func sluice_gate(width: float, at: Vector3, parent: Node3D) -> Node3D:
+static func sluice_gate(width: float, at: Vector3, parent: Node3D, tall: float = 0.62) -> Node3D:
 	var post := width * 0.5 - 0.03
-	for x: float in [-post, post]: box(Vector3(0.06, 0.62, 0.06), TIMBER_DARK, at + Vector3(x, 0.31, 0), parent)
-	box(Vector3(width, 0.05, 0.07), TIMBER_DARK, at + Vector3(0, 0.64, 0), parent)
+	for x: float in [-post, post]: box(Vector3(0.06, tall, 0.06), TIMBER_DARK, at + Vector3(x, tall * 0.5, 0), parent)
+	box(Vector3(width, 0.05, 0.07), TIMBER_DARK, at + Vector3(0, tall + 0.02, 0), parent)
 	var plank := Node3D.new()
 	plank.position = at + Vector3(0, SLUICE_SHUT, 0)
 	parent.add_child(plank)

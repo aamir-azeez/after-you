@@ -14,6 +14,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## decides from the real geometry): shut, its two halves stand raised from their banks
 ## like a drawbridge, each turned up about its own bank's edge, and opening lowers them
 ## level, the same ease and the same snap, so they meet as one deck.
+## A deck that sinks whole (set_whole) never sags: shut, every part drops the same depth, level, so a
+## pontoon goes under its water rails and all, or a step lets down below its floor as one board.
 ## A deck sunk into water sways (set_sunk, sway_to): its middle slides a little across the crossing,
 ## slowly, as if the current moved it, from the world's clock, never the simulation's. Where its planks and
 ## ropes cut the water's surface (set_waterline) a thin broken foam line hugs each cut, re-placed on the deck's
@@ -26,7 +28,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## when the crossing is walkable; an immediate call (a seek, a retry) or
 ## reduce motion snaps, so live play, the memory and a replay show the same.
 ## How long the ropes take to pull the deck taut, or to let it sag (s).
-const SECONDS := 1.0
+const SECONDS := 0.9
+## A deck sinking whole comes up at most this far (m) a second on average, so a deep one eases up over longer.
+const WHOLE_RATE := 0.55
 ## How deep the slack deck's middle hangs under its ends: this share of the
 ## gap, at most SAG_MOST (m). The curve is level at both ends (a parabola eased level over the end FLAT of the gap, smooth to its bend), so
 ## the deck leaves each bank flush with its walking surface and only sags between the banks.
@@ -92,6 +96,10 @@ var _low := 0.0
 var _high := 1.0
 ## Whether the deck is a gate: its two halves stand raised while shut, never hanging.
 var _raised := false
+## How far (m) a deck that sinks whole drops while shut (negative: it sags), and whether that depth
+## is still following water that moves (the deck stays unbaked until it settles).
+var _whole := -1.0
+var _settling := false
 ## How taut the deck is (0 slack, 1 taut) and where it is going.
 var _taut := 0.0
 var _target := 0.0
@@ -160,7 +168,19 @@ func _make(pulled: Node3D, across_x: bool, low: float, high: float) -> void:
 
 ## How deep the slack deck's middle hangs (m); a gate never hangs.
 func slack() -> float:
+	if _whole >= 0.0 and not _raised: return _whole
 	return 0.0 if _raised else minf((_high - _low) * SAG_SHARE, SAG_MOST)
+
+## Makes the deck sink whole while shut, `depth` m under where it lies taut, every part alike; called
+## again as the water under it moves (`settling` while it still moves, so the deck is not baked each frame).
+func set_whole(depth: float, settling: bool = false) -> void:
+	var changed := not is_equal_approx(depth, _whole) or settling != _settling
+	_whole = maxf(depth, 0.0)
+	_settling = settling
+	if changed: _apply()
+
+func sinks_whole() -> bool:
+	return _whole >= 0.0
 
 ## Makes the deck a gate: shut, its halves stand raised from their banks, never hanging under them.
 func raise_leaves() -> void:
@@ -182,6 +202,7 @@ func span() -> Vector2:
 ## How far (m) the slack deck would hang at `along` (deck-local m along the crossing) were it not a
 ## gate: what the world measures against the rock and water under it.
 func hang_at(along: float) -> float:
+	if _whole >= 0.0: return _whole
 	var length := _high - _low
 	return minf(length * SAG_SHARE, SAG_MOST) * _bowl(clampf((along - _low) / length, 0.0, 1.0))
 
@@ -203,11 +224,12 @@ func progress() -> float:
 	return _taut
 
 func moving() -> bool:
-	return _taut != _target or _arriving()
+	return _taut != _target or _arriving() or _settling
 
 func advance(delta: float) -> void:
 	if _taut != _target:
-		_taut = move_toward(_taut, _target, maxf(delta, 0.0) / SECONDS)
+		# A deck sinking whole rises its full depth, so it takes longer the deeper it lies (WHOLE_RATE).
+		_taut = move_toward(_taut, _target, maxf(delta, 0.0) / (maxf(SECONDS, _whole / WHOLE_RATE) if _whole >= 0.0 else SECONDS))
 		if _taut == 1.0: _arrive(BOUNCE)
 	else:
 		_arrival_step(delta)
@@ -227,6 +249,8 @@ func sag() -> float:
 ## metre). Zero, and level, at both ends and past them (the deck's parts laid on a bank): the whole slack
 ## curve while shut, none of it behind the pull as it unrolls, bowed up past level in the bounce.
 func drop_at(along: float) -> Vector2:
+	# Sinking whole: every part the same depth, level, the ends too.
+	if _whole >= 0.0: return Vector2(sag(), 0.0)
 	var length := _high - _low
 	var share := clampf((along - _low) / length, 0.0, 1.0)
 	if share <= 0.0 or share >= 1.0: return Vector2.ZERO

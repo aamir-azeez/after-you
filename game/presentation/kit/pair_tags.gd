@@ -781,9 +781,21 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			for gate: String in place.gates[index]: _join(into, index, GATE, gate)
 		into.surfaces.append_array(place.surfaces)
 	var avoid := _avoid(view)
+	for row: Dictionary in merged: row.pairs.sort()
+	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
+	var done := _place_rows(merged, floors, avoid)
+	if not done.any(func(row: Dictionary) -> bool: return row.squeezed): return done
+	# Where a row found no clear place, the longest rows go first: they need
+	# the most room, and a lone tile still fits in what they leave.
+	var order := range(fresh.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return fresh[a].pairs.size() > fresh[b].pairs.size() or (fresh[a].pairs.size() == fresh[b].pairs.size() and a < b))
+	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid)
+	return longest if longest.filter(func(row: Dictionary) -> bool: return row.squeezed).size() < done.filter(func(row: Dictionary) -> bool: return row.squeezed).size() else done
+
+## Places `rows` in order, each clear of those before it.
+func _place_rows(rows: Array, floors: Array, avoid: Array) -> Array[Dictionary]:
 	var done: Array[Dictionary] = []
-	for row: Dictionary in merged:
-		row.pairs.sort()
+	for row: Dictionary in rows:
 		_place(row, floors, avoid, done)
 		done.append(row)
 	return done

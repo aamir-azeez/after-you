@@ -1,17 +1,16 @@
 extends SceneTree
 ## Step seats (journey_world.gd, the descriptor's "seats"): whoever holds a
 ## seat's step sits on its prop while still, and stands the tick it moves.
-## - Turn of the Tide as shipped seats nobody: its bollard stands on the mill
-##   quay's back fender beside the bollard step (its dressing), clear of the
-##   step and of a spirit anywhere on its stand spot, and whoever holds the
-##   step stands on the spot.
-## - Seated by a stand-in descriptor (the bollard as a seat): the memory of
-##   the recorded first turn sits on it once it has stopped on the bollard
-##   step; the first spirit does in its own turn.
+## - Turn of the Tide as shipped seats nobody: a bollard beside the jetty's
+##   plate, if the dressing puts one there, stands clear of a spirit anywhere
+##   on the plate, and whoever holds the plate stands on it.
+## - Seated by a stand-in descriptor (a bollard as a seat): the memory of
+##   the recorded first turn sits on it once it has stopped on the jetty's
+##   plate; the first spirit does in its own turn.
 ## - Sitting never holds a move back: the first input moves the spirit on its
 ##   own tick and it is up that same tick.
-## - Data alone: a stand-in descriptor seating the bollard step with a barrel
-##   builds that seat on the step it names, and seats the spirit holding it.
+## - Data alone: a stand-in descriptor seating the jetty's plate with a barrel
+##   builds that seat on the plate it names, and seats the spirit holding it.
 const Registry = preload("res://services/chapter_registry.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -40,40 +39,36 @@ func _run() -> void:
 	print("STEP SEATS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## As shipped, nobody sits: the bollard nearest the bollard step stands off
-## the step, clear of a spirit anywhere on its stand spot, and the spirit
-## holding the step stands.
+## As shipped, nobody sits: a bollard by the jetty's plate stands clear of a
+## spirit anywhere on it, and the spirit holding the plate stands.
 func _bollard_beside() -> void:
 	var a := _first_turn()
 	var world := _world(ChapterIndex.data(KEY))
-	_check(ChapterIndex.data(KEY).seats.is_empty() and world.terrain.find_child("Seat_bollard-pad", true, false) == null, "The bollard step has no seat")
+	_check(ChapterIndex.data(KEY).seats.is_empty() and world.terrain.find_child("Seat_jetty-pad", true, false) == null, "The jetty's plate has no seat")
 	var level := Registry.definition(KEY)
-	var pad: Dictionary = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "bollard-pad")[0]
+	var pad: Dictionary = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "jetty-pad")[0]
 	var spot := Vector2(pad.position_cm[0], pad.position_cm[1]) / 100.0
 	var nearest := {}
 	for spec: Dictionary in Dressing.DATA.props["*"]:
 		if spec.get("kind") != "bollard": continue
 		var at := Vector2(spec.at[0], spec.at[1]) / 100.0
 		if nearest.is_empty() or at.distance_to(spot) < nearest.at.distance_to(spot): nearest = {"at": at, "radius": (Props.extent(spec).rect as Rect2).size.x * 0.5}
-	var step: Array = level.bridges.filter(func(route: Dictionary) -> bool: return route.id == "bollard-step")[0].rect_cm
-	var on_step := Rect2(Vector2(step[0], step[1]) / 100.0, Vector2(step[2] - step[0], step[3] - step[1]) / 100.0)
-	var footprint := Rect2(nearest.at - Vector2.ONE * nearest.radius, Vector2.ONE * nearest.radius * 2.0)
-	_check(nearest.at.distance_to(spot) < 0.8 and not on_step.intersects(footprint), "The bollard step's bollard stands beside it, off the step (%s)" % nearest.at)
-	_check(nearest.at.distance_to(spot) - nearest.radius > float(pad.radius_cm) / 100.0 + SPIRIT_RADIUS, "A spirit anywhere on the step's spot stays clear of the bollard")
+	var beside: bool = not nearest.is_empty() and nearest.at.distance_to(spot) < 0.8
+	_check(not beside or nearest.at.distance_to(spot) - nearest.radius > float(pad.radius_cm) / 100.0 + SPIRIT_RADIUS, "A spirit anywhere on the plate stays clear of any bollard beside it")
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
-	_check(world.actors.p0.pose() == SpiritIdle.REST, "The spirit holding the bollard step stands on its spot")
+	_check(world.actors.p0.pose() == SpiritIdle.REST, "The spirit holding the jetty's plate stands on it")
 	world.free()
 
-## The bollard as a seat on the step.
+## A bollard as a seat on the plate.
 func _seated() -> Dictionary:
 	var descriptor: Dictionary = ChapterIndex.data(KEY).duplicate(true)
-	descriptor["seats"] = {"bollard-pad": {"kind": "bollard", "size": 1.6}}
+	descriptor["seats"] = {"jetty-pad": {"kind": "bollard", "size": 1.6}}
 	return descriptor
 
 ## The second turn on the recorded first turn's memory: the memory reaches the
-## bollard step and sits once it has stopped; the live spirit never sits on
-## another's step.
+## jetty's plate and sits once it has stopped; the live spirit never sits on
+## another's plate.
 func _memory_sits() -> void:
 	var level := Registry.definition(KEY)
 	var checkpoint := Catalog.initial_checkpoint(level)
@@ -86,20 +81,20 @@ func _memory_sits() -> void:
 	while not b.finished and (arrived < 0 or int(b.tick) < arrived + 10) and b.tick < 1500:
 		var state: Dictionary = b.step({})
 		world.present(state, false)
-		if arrived < 0 and bool(state.hold_pads.get("bollard-pad", false)): arrived = int(state.tick)
-	_check(arrived > 0, "The memory reaches the bollard step (t%d)" % arrived)
+		if arrived < 0 and bool(state.hold_pads.get("jetty-pad", false)): arrived = int(state.tick)
+	_check(arrived > 0, "The memory reaches the jetty's plate (t%d)" % arrived)
 	_check(world.actors.p0.pose() == SpiritIdle.SIT, "The memory sits on the bollard once it has stopped there")
-	_check(world.actors.p1.pose() == SpiritIdle.REST, "The live spirit is not seated by another's step")
+	_check(world.actors.p1.pose() == SpiritIdle.REST, "The live spirit is not seated by another's plate")
 	world.free()
 
-## The first spirit sits on the bollard step in its own turn; its first move
+## The first spirit sits on the jetty's plate in its own turn; its first move
 ## is taken on the same tick and it is up at once.
 func _first_input_stands() -> void:
 	var a := _first_turn()
 	var world := _world(_seated())
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
-	_check(world.actors.p0.pose() == SpiritIdle.SIT, "The live spirit on the bollard step sits on its bollard")
+	_check(world.actors.p0.pose() == SpiritIdle.SIT, "The live spirit on the jetty's plate sits on its bollard")
 	var before: Dictionary = a.snapshot().players.p0
 	var moved: Dictionary = a.step({"move_x": 0.0, "move_z": 1.0})
 	world.present(moved, false)
@@ -107,25 +102,25 @@ func _first_input_stands() -> void:
 	_check(world.actors.p0.pose() == SpiritIdle.REST, "It is up the same tick it moves")
 	world.free()
 
-## A stand-in descriptor seats the bollard step with a barrel: that seat is
-## built on the step it names and the spirit holding the step sits on it.
+## A stand-in descriptor seats the jetty's plate with a barrel: that seat is
+## built on the plate it names and the spirit holding the plate sits on it.
 func _data_alone() -> void:
 	var descriptor: Dictionary = ChapterIndex.data(KEY).duplicate(true)
-	descriptor["seats"] = {"bollard-pad": {"kind": "barrel"}}
+	descriptor["seats"] = {"jetty-pad": {"kind": "barrel"}}
 	var a := _first_turn()
 	var world := _world(descriptor)
-	_check(world.terrain.find_child("Seat_bollard-pad", true, false) != null and world.terrain.find_child("Seat_quay-step-pad", true, false) == null, "Data alone: the seat stands on the step the descriptor names")
+	_check(world.terrain.find_child("Seat_jetty-pad", true, false) != null and world.terrain.find_child("Seat_quay-step-pad", true, false) == null, "Data alone: the seat stands on the plate the descriptor names")
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
-	_check(world.actors.p0.pose() == SpiritIdle.SIT, "Data alone: the spirit holding that step sits on it")
+	_check(world.actors.p0.pose() == SpiritIdle.SIT, "Data alone: the spirit holding that plate sits on it")
 	world.free()
 
 ## The seat is plain scenery: it folds with the rest, and the spirit holding
-## its step still sits on it afterwards.
+## its plate still sits on it afterwards.
 func _seat_folds() -> void:
 	var a := _first_turn()
 	var world := _world(_seated())
-	var seat: Node3D = world.terrain.find_child("Seat_bollard-pad", true, false)
+	var seat: Node3D = world.terrain.find_child("Seat_jetty-pad", true, false)
 	var before := seat.find_children("*", "MeshInstance3D", true, false).size()
 	world._bubbles_placed = true
 	world.fold_over_frames = false
@@ -133,11 +128,11 @@ func _seat_folds() -> void:
 	_check(world.terrain.has_meta(StaticBatch.FOLDED_META) and seat.find_children("*", "MeshInstance3D", true, false).size() < before, "The seat folds with the scenery (%d meshes before)" % before)
 	world.present(a.snapshot(), true)
 	for _tick in range(3): world.present(a.step({}), false)
-	_check(world.actors.p0.pose() == SpiritIdle.SIT, "After the fold the spirit holding the step still sits")
+	_check(world.actors.p0.pose() == SpiritIdle.SIT, "After the fold the spirit holding the plate still sits")
 	world.free()
 
 ## The recorded route's first turn (tests/routes/turn-of-the-tide@3.json): it
-## walks to the bollard step and waits there.
+## walks to the jetty's plate and waits there.
 func _first_turn() -> RefCounted:
 	var level := Registry.definition(KEY)
 	var a := Simulation.new()

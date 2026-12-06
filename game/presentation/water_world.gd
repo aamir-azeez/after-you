@@ -78,6 +78,20 @@ var _stones: Dictionary = {}
 ## Slack decks that can sink into their water (a crossing hanging slack through it): id -> {"piece", "deck",
 ## "level" (the water's shown level, m), "shown" (the state last worked out)}.
 var _sunk: Dictionary = {}
+## The few nodes the rings of every sunk deck spread from (SUNK_MARKS), each stood at a waterline point or lifted off the water.
+var _ring_marks: Array[Node3D] = []
+## Water that stands over the crossings a draining lever holds shut (_build_drain_pools).
+var _drain_pools: Array[Dictionary] = []
+## How far over its deck the water stands while the lever holds it (m): a skin of water just
+## over it, never a block standing up out of the water round it. How far under the deck it
+## drains, how long it takes to drain or fill (s), and how long the stones stay dark after the
+## water leaves them (s).
+const DRAIN_OVER := 0.06
+const DRAIN_UNDER := 0.50
+const DRAIN_SECONDS := 2.0
+const DRAIN_WET_SECONDS := 2.5
+## The dark wet sheen on a crossing's stones and steps.
+const DRAIN_WET := Color(0.08, 0.20, 0.27, 0.46)
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -87,6 +101,8 @@ func show_stage(stage: Dictionary) -> void:
 	_floating.clear()
 	_stones.clear()
 	_sunk.clear()
+	_ring_marks.clear()
+	_drain_pools.clear()
 	_forget_stage()
 	waters.start(stage, _water_block(), _standing_routes(stage))
 	await super.show_stage(stage)
@@ -101,6 +117,7 @@ func show_stage(stage: Dictionary) -> void:
 	# Every wall now stands: a coil behind one goes.
 	drop_unseen_coils(waters.standing_walls())
 	await _build_water_scenery()
+	_build_drain_pools()
 	_build_boats()
 	_find_stones(stage)
 	_track_sunk_decks()
@@ -110,8 +127,113 @@ func show_stage(stage: Dictionary) -> void:
 ## A control the dressing lists in "water_driven" (a sluice, a gate the water
 ## itself moves) has no drawn link: no pipe, no tag.
 func _build_gate_links(view: Dictionary) -> void:
-	for id: Variant in dressing.get("water_driven", []): pair_tags.skip(str(id))
+	_skip_water_links()
 	super(view)
+
+## What the water itself shows needs no drawn link (_build_gate_links); a world that draws its
+## own gate links (tide_world) calls this too.
+func _skip_water_links() -> void:
+	for id: Variant in dressing.get("water_driven", []): pair_tags.skip(str(id))
+
+## A lever the dressing's "drained_by" lists works a sluice: water stands over
+## every crossing a gate holds shut on it while it is off, and drains away to show
+## the deck while it is on (the water is the visible cause, so the lever has no link:
+## list it in "water_driven" too). Zero per-level code; the water takes the look of
+## the water round it.
+## The levers the last snapshot showed, for pools built after it (a stage still building when it was shown).
+var _drain_levers: Dictionary = {}
+
+func _build_drain_pools() -> void:
+	for lever: Variant in dressing.get("drained_by", []):
+		for gate: Dictionary in current_level.get("gates", []):
+			if not (str(lever) in PairTags.predicate_references(gate.get("when", {}))): continue
+			var route: Dictionary = {}
+			for each: Dictionary in chapter_definition.get("bridges", []) + chapter_definition.get("stairs", []):
+				if str(each.id) == str(gate.route_id): route = each
+			if route.is_empty(): continue
+			var r := waters.crossing_rect(route)
+			# A step over no water has no pool to stand over it.
+			if waters.body_of(r).is_empty(): continue
+			var deck := float(WaterBodies.low_cm(route)) / 100.0
+			var full := deck + DRAIN_OVER
+			var node := Node3D.new()
+			node.name = "DrainPool_" + str(route.id)
+			node.position = Vector3(float(r[0] + r[2]) * 0.005, deck - DRAIN_UNDER, float(r[1] + r[3]) * 0.005)
+			var wide := float(r[2] - r[0]) / 100.0 - 0.03
+			var deep := float(r[3] - r[1]) / 100.0 - 0.03
+			# The water is the river's own (kit/water_look.gd): its colour, ripples and sparkle,
+			# a box from the bed up to the level the lever leaves it at.
+			var fill := Primitives.mesh_node(Primitives.box_mesh(Vector3(wide, 1.0, deep)), _river_material(r), Vector3(0, -0.5, 0), node)
+			fill.name = "DrainFill"
+			fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			terrain.add_child(node)
+			node.visible = false
+			var overlay := Primitives.fresh_material(DRAIN_WET)
+			overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			overlay.render_priority = 1
+			# The crossing's own stones or boards, copied a hair bigger in the wet sheen: they darken while the water
+			# stands on them and dry out slowly once it has gone (the deck's own parts are never touched).
+			var sheen := Node3D.new()
+			sheen.name = "WetSheen"
+			terrain.add_child(sheen)
+			var parts: Array[MeshInstance3D] = []
+			if _decks.has(str(route.id)): _collect_meshes(_decks[str(route.id)], parts)
+			var to_terrain := terrain.global_transform.affine_inverse()
+			for part: MeshInstance3D in parts:
+				if part.mesh == null or not part.visible: continue
+				var copy := MeshInstance3D.new()
+				copy.mesh = part.mesh
+				copy.material_override = overlay
+				copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var placed := to_terrain * part.global_transform
+				placed.basis = placed.basis * Basis.from_scale(Vector3(1.03, 1.08, 1.03))
+				copy.transform = placed
+				sheen.add_child(copy)
+			var dry := deck - DRAIN_UNDER
+			_drain_pools.append({"node": node, "fill": fill, "sheen": sheen, "overlay": overlay, "lever": str(lever), "deck": deck, "full": full, "dry": dry, "rate": (full - dry) / DRAIN_SECONDS, "target": dry, "bottom": waters.seabed(), "wet": 0.0, "level": dry})
+	# A pool built after the first snapshot was shown stands at that snapshot.
+	_present_drain_pools(_drain_levers, true)
+
+func _collect_meshes(from: Node, into: Array[MeshInstance3D]) -> void:
+	if from is MeshInstance3D: into.append(from)
+	for child in from.get_children(): _collect_meshes(child, into)
+
+func _present_drain_pools(levers: Dictionary, immediate: bool) -> void:
+	_drain_levers = levers
+	for pool: Dictionary in _drain_pools:
+		pool.target = pool.dry if bool(levers.get(pool.lever, false)) else pool.full
+		# The first look, a seek or a retry, and reduced motion show it settled.
+		if immediate or reduced_motion or not bool(pool.get("seen", false)):
+			pool.wet = 1.0 if float(pool.target) >= float(pool.full) else 0.0
+			_set_pool(pool, float(pool.target))
+		pool.seen = true
+
+func _advance_drain_pools(delta: float) -> void:
+	for pool: Dictionary in _drain_pools:
+		var node: Node3D = pool.node
+		if not is_instance_valid(node): continue
+		if not is_equal_approx(float(pool.level), float(pool.target)):
+			_set_pool(pool, move_toward(float(pool.level), float(pool.target), float(pool.rate) * maxf(delta, 0.0)))
+		# The stones stay dark a while after the water leaves them, then dry.
+		if float(pool.level) >= float(pool.full) - 0.001: pool.wet = 1.0
+		elif float(pool.wet) > 0.0: pool.wet = move_toward(float(pool.wet), 0.0, maxf(delta, 0.0) / DRAIN_WET_SECONDS)
+		_show_wet(pool)
+
+## The water stands at `level`: a box from the bed up to it, drawn until it has drained under the deck.
+func _set_pool(pool: Dictionary, level: float) -> void:
+	var node: Node3D = pool.node
+	var height := maxf(level - float(pool.bottom), 0.02)
+	pool.level = level
+	node.position.y = level
+	(pool.fill as Node3D).scale.y = height
+	(pool.fill as Node3D).position.y = -height * 0.5
+	node.visible = level > float(pool.dry) + 0.001
+	_show_wet(pool)
+
+func _show_wet(pool: Dictionary) -> void:
+	var overlay: StandardMaterial3D = pool.overlay
+	(pool.sheen as Node3D).visible = float(pool.wet) > 0.001 and float(pool.level) < minf(float(pool.full) - 0.001, float(pool.deck) + 0.02)
+	overlay.albedo_color = Color(DRAIN_WET.r, DRAIN_WET.g, DRAIN_WET.b, DRAIN_WET.a * float(pool.wet))
 
 func _forget_stage() -> void:
 	pass
@@ -515,6 +637,7 @@ func _present_drowned(_state: Dictionary) -> void:
 ## The water at the snapshot's levels, the walled stubs' floods, and the
 ## doors and wall fade round where the spirits stand.
 func _present_water(state: Dictionary, immediate: bool) -> void:
+	_present_drain_pools(state.get("levers", {}), immediate)
 	waters.present_controls(state.get("controls", {}), immediate)
 	waters.show_floods(_crossing_shown)
 	_occupy_water(state, immediate)
@@ -538,6 +661,7 @@ func _advance_camera(delta: float) -> void:
 func _advance_water(delta: float) -> void:
 	_clock += maxf(delta, 0.0)
 	waters.advance(delta)
+	_advance_drain_pools(delta)
 	if not _stones.is_empty(): _sink_stones(delta)
 	if not _sunk.is_empty(): _sway_sunk_decks()
 	waters.advance_fade(delta)
@@ -584,5 +708,6 @@ func _static_keep() -> Array:
 	var keep := super._static_keep()
 	keep.append_array(waters.moving_nodes())
 	keep.append_array(_boats)
+	for pool: Dictionary in _drain_pools: keep.append_array([pool.node, pool.sheen])
 	for stone: Dictionary in _stones.values(): keep.append(stone.deck)
 	return keep

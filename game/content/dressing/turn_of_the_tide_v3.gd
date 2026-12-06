@@ -40,10 +40,22 @@ const DATA := {
 	"item_spot": "none",
 	"swing": "crane_bucket",
 	"link": "harbour",
+	# The sluice moves water: its winch hauls a sluice gate right in front of it up over a sheave
+	# (tide_world._build_sluice), which drains the pool over the stones it holds shut into the
+	# harbour; the water is the visible cause there.
+	"drained_by": ["sluice"],
+	"water_driven": ["sluice"],
+	# Decks that sink whole while shut instead of sagging (tide_world._sink_whole): the railed
+	# gangway goes under the water with its rails, its top this many metres under the surface.
+	"sunk_whole": {"jetty-3": 0.66},
 	# How each crossing is built (tide_world._lay_deck); "stones" stand in
-	# the channel as they are, under the water when it rises over them.
-	"decks": {"sand-1": "sand", "slipway": "sand", "stones-1": "stones", "stones-2": "stones", "stones-3": "stones",
+	# the channel as they are, under the water when it rises over them. The
+	# slipway is its winch's ramp (tide_world._build_ramps).
+	"decks": {"sand-1": "sand", "stones-1": "stones", "stones-2": "stones", "stones-3": "stones",
 		"jetty-1": "jetty", "jetty-2": "jetty", "boom-jetty": "jetty", "jetty-3": "gangway", "towpath": "towpath", "punt-ferry": "punt"},
+	# Mooring posts on the bank at a crossing's end ([x, z] cm, tide_world._moorings), each tied
+	# to by the rope of the winch that hauls the crossing.
+	"moorings": {"jetty-3": [[1396, -424]], "sea-gate-out": [[-906, 76]]},
 	# Rowboats moored in the harbour channels, clear of every crossing, riding
 	# the named water: heading in radians.
 	"moored_boats": [{"at": [-32, 176], "heading": 0.12, "water": "harbour"}, {"at": [544, 168], "heading": -0.18, "water": "harbour"},
@@ -54,12 +66,12 @@ const DATA := {
 		{"kind": "bank", "rect": [-1152, -690, -896, -490], "surface": "mole-quay", "height": 12},
 		{"kind": "tower", "at": [-1052, -605], "surface": "mole-quay", "y": 12, "size": 0.7},
 		{"kind": "bush", "at": [-942, -540], "surface": "mole-quay", "y": 12, "size": 0.7},
-		# Behind the west quay, west of the quay catwalk: a tree, a lamp and a bench.
-		{"kind": "bank", "rect": [-512, -650, -224, -490], "surface": "w-quay", "height": 12},
-		{"kind": "tree", "at": [-450, -575], "surface": "w-quay", "y": 12, "size": 0.85},
-		{"kind": "lamp_post", "at": [-370, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
-		{"kind": "bench", "at": [-290, -540], "surface": "w-quay", "y": 12},
-		# Behind the mill quay's waiting steps, kept clear of the steps.
+		# Behind the west quay, east of the quay catwalk: a tree, a lamp and a bench.
+		{"kind": "bank", "rect": [-424, -650, -224, -490], "surface": "w-quay", "height": 12},
+		{"kind": "tree", "at": [-384, -585], "surface": "w-quay", "y": 12, "size": 0.8},
+		{"kind": "lamp_post", "at": [-322, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
+		{"kind": "bench", "at": [-264, -545], "surface": "w-quay", "y": 12},
+		# Behind the mill quay's steps, kept clear of them.
 		{"kind": "bank", "rect": [64, -690, 448, -560], "surface": "m-quay", "height": 12},
 		{"kind": "tree", "at": [124, -620], "surface": "m-quay", "y": 12, "size": 0.7},
 		{"kind": "bush", "at": [254, -610], "surface": "m-quay", "y": 12, "size": 0.7},
@@ -78,8 +90,8 @@ const DATA := {
 		# The beach fronts: low banks of flowers that never hide a spirit.
 		{"kind": "bank", "rect": [-1152, 484, -896, 514], "surface": "mole-beach", "height": 6},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-1117, 499], "to": [-932, 499], "count": 3, "surface": "mole-beach", "y": 6, "vary": true},
-		{"kind": "bank", "rect": [-512, 484, -224, 514], "surface": "w-beach", "height": 6},
-		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-480, 499], "to": [-260, 499], "count": 3, "surface": "w-beach", "y": 6, "vary": true},
+		{"kind": "bank", "rect": [-270, 484, -150, 514], "surface": "w-beach", "height": 6},
+		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-240, 499], "to": [-180, 499], "count": 2, "surface": "w-beach", "y": 6, "vary": true},
 		{"kind": "bank", "rect": [64, 484, 256, 514], "surface": "m-beach", "height": 6},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [104, 499], "to": [214, 499], "count": 2, "surface": "m-beach", "y": 6, "vary": true},
 		{"kind": "bank", "rect": [640, 484, 1408, 514], "surface": "e-beach", "height": 6},
@@ -95,9 +107,6 @@ const DATA := {
 		{"kind": "bollard", "at": [76, -216], "surface": "m-quay"}, {"kind": "bollard", "at": [436, -216], "surface": "m-quay"},
 		{"kind": "bollard", "at": [652, -216], "surface": "e-quay"}, {"kind": "bollard", "at": [1396, -216], "surface": "e-quay"},
 		{"kind": "bollard", "at": [1612, -216], "surface": "r-quay"}, {"kind": "bollard", "at": [1972, -216], "surface": "r-quay"},
-		# The bollard step's own bollard, on the mill quay's back fender beside the
-		# step: whoever holds the step stands on its spot, clear of it.
-		{"kind": "bollard", "at": [330, -490], "surface": "m-quay"},
 		# Ivy down the quay faces.
 		{"kind": "ivy", "at": [-952, -213], "surface": "mole-quay", "length": 50}, {"kind": "ivy", "at": [-632, -213], "surface": "w-quay", "length": 45},
 		{"kind": "ivy", "at": [-300, -213], "surface": "w-quay", "length": 55}, {"kind": "ivy", "at": [230, -213], "surface": "m-quay", "length": 50},

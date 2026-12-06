@@ -91,7 +91,7 @@ const SHUTTER_UP := 0.86
 ## and the rope on its drum.
 const ROPE_WHEEL_AT := Vector3(0, 0.66, 0.02)
 const WHEEL_R := 0.26
-const ROPE_TOP := 0.95
+const ROPE_TOP := 1.02
 const ROPE := Color("c9b48a")
 
 var _lever: RefCounted

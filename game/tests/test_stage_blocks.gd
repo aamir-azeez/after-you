@@ -191,19 +191,17 @@ func _tide() -> Dictionary:
 		{"block": "selector", "id": "tide", "at": [192, -352], "surface": "m-quay", "height": 96, "owner": "p0", "values": ["low", "half", "high"], "initial": "low"},
 		{"block": "selector", "id": "winch", "at": [624, -448], "surface": "e-quay", "height": 96, "owner": "p0", "values": ["stowed", "slip"], "initial": "stowed"},
 		{"block": "selector", "id": "lock", "at": [880, 48], "surface": "lock-chamber", "height": 48, "owner": "p1", "values": ["west", "east"], "initial": "west"},
-		{"block": "lever", "id": "sluice", "at": [704, 96], "surface": "e-terrace-west", "height": 48, "owner": "p0"},
-		{"block": "lever", "id": "line", "at": [1088, -448], "surface": "e-quay", "height": 96, "owner": "p0"},
+		{"block": "lever", "id": "sluice", "at": [600, 108], "surface": "e-terrace-west", "height": 48, "owner": "p0"},
 		{"block": "lever", "id": "gangway", "at": [1104, -352], "surface": "e-quay", "height": 96, "owner": "p1"},
-		{"block": "pad", "id": "wheel-step-pad", "at": [192, -512], "surface": "wheel-step", "height": 96, "owner": "p0", "radius": 20},
+		{"block": "pad", "id": "slipway-pad", "at": [1084, 448], "surface": "e-beach", "height": 0, "owner": "p0", "radius": 20},
 		{"block": "pad", "id": "quay-step-pad", "at": [64, -512], "surface": "quay-step", "height": 96, "owner": "p0", "radius": 20},
-		{"block": "pad", "id": "bollard-pad", "at": [320, -512], "surface": "bollard-step", "height": 96, "owner": "p0", "radius": 20},
+		{"block": "pad", "id": "jetty-pad", "at": [1084, -256], "surface": "e-quay", "height": 96, "owner": "p0", "radius": 20},
 		{"block": "open_route", "routes": ["w-steps-low", "w-steps-high", "mill-steps", "mill-ladder", "east-steps", "boathouse-steps", "rock-steps-low", "rock-steps-high"]},
 		{"block": "selector_gate", "selector": "tide", "routes": {"sand-1": "low", "stones-1": "half", "jetty-1": "high", "stones-2": "half", "jetty-2": "high"}},
 		{"block": "raw", "gates": gates.slice(13, 16)},
 		{"block": "selector_gate", "selector": "lock", "routes": {"lock-west": "west", "lock-east": "east"}},
 		{"block": "raw", "gates": gates.slice(18)},
-		{"block": "one_way_drop", "id": "spout", "rect": [600, 268, 648, 308], "from": "aq-span", "to": "e-beach", "lever": "sluice",
-			"lip": {"id": "spout-lip", "rect": [552, 256, 672, 320], "owner": "p1"}},
+		{"block": "one_way_drop", "id": "spout", "rect": [600, 268, 648, 308], "from": "aq-span", "to": "e-beach", "lever": "sluice"},
 		{"block": "ring_bell", "id": "harbour-bell", "at": [1440, 0], "surface": "r-terrace", "height": 48, "owner": "p1", "radius": 60, "plate": true}])
 	return level
 

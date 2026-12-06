@@ -412,15 +412,10 @@ func _lift_bubbles() -> void:
 ## How far a bubble whose settled box is `rect` must rise: clear of every
 ## spirit it covers and of the world's own scenery (_scenery_need), then
 ## straight up over any bubble already placed (they are placed from the lowest
-## on screen up), in whole centimetres.
+## on screen up), in whole centimetres. A climb over scenery that carries it
+## onto a spirit it cleared below climbs over that spirit too.
 func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
-	var need := 0.0
-	for index in range(_spirit_count):
-		var spirit := _spirit_boxes[index]
-		if rect.intersection(spirit).get_area() > spirit.get_area()*SPIRIT_COVER:
-			need = maxf(need,(rect.end.y-spirit.position.y)/rise+BUBBLE_CLEARANCE)
-		var badge := _spirit_badges[index]
-		if rect.intersects(badge): need = maxf(need,(rect.end.y-badge.position.y)/rise+BUBBLE_CLEARANCE)
+	var need := _spirit_need(rect,rise,0.0)
 	for _pass in range(4):
 		var climb := _scenery_need(Rect2(rect.position-Vector2(0,need*rise),rect.size),bubble)
 		need += climb
@@ -429,7 +424,17 @@ func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
 			var raised := Rect2(rect.position-Vector2(0,need*rise),rect.size)
 			if raised.intersects(other): need += (raised.end.y-other.position.y)/rise+BUBBLE_CLEARANCE
 		if climb <= 0.0: break
+		need = _spirit_need(rect,rise,need)
 	return ceilf(need*100.0)/100.0
+
+## `need`, or more where the bubble at `rect` raised by it still covers a spirit.
+func _spirit_need(rect: Rect2, rise: float, need: float) -> float:
+	var raised := Rect2(rect.position-Vector2(0,need*rise),rect.size)
+	for index in range(_spirit_count):
+		var spirit := _spirit_boxes[index]
+		if raised.intersection(spirit).get_area() > spirit.get_area()*SPIRIT_COVER:
+			need = maxf(need,(rect.end.y-spirit.position.y)/rise+BUBBLE_CLEARANCE)
+	return need
 
 ## How much further (metres) a bubble whose box is `rect` (as plane_rect, on
 ## the view plane) must climb to clear what the world keeps in view, for a

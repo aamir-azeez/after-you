@@ -8,7 +8,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "winch": a hand winch. A crank on a timber frame turns an iron drum; the
 ##       chain runs off the drum down through a hawse ring in the sill. Pulled,
 ##       the crank turns over, the drum fills with chain and the chain comes up
-##       taut; let go, it pays out into a slack loop.
+##       taut; let go, it pays out into a slack loop. What joins it to what it
+##       hauls is drawn by kit/control_links.gd, off pull_part and pull_line.
 ##   "bolt": a sliding bolt. A round iron bolt with a knob lies in two staples
 ##       on a timber block. Pulled, it slides home into the iron catch; let go,
 ##       it draws back.
@@ -84,6 +85,7 @@ var _crank: Node3D
 var _drum: Node3D
 var _coil: Node3D
 var _links: Array[MeshInstance3D] = []
+var _hawse: MeshInstance3D
 var _bolt: Node3D
 var _glass: MeshInstance3D
 var _pump: Node3D
@@ -214,9 +216,9 @@ func _make_winch(knob: Color) -> void:
 	Parts.rod(0.016, 0.04, Parts.IRON, Vector3(-0.02, 0.11, 0), _crank)
 	Parts.ball(0.032, knob, Vector3(-0.04, 0.11, 0), _crank)
 	# The hawse the chain runs down through, in the sill's front.
-	var hawse := _link(root)
-	hawse.position = Vector3(DRUM_X, 0.055, 0.075)
-	hawse.scale = Vector3(1.8, 1.0, 1.8)
+	_hawse = _link(root)
+	_hawse.position = Vector3(DRUM_X, 0.055, 0.075)
+	_hawse.scale = Vector3(1.8, 1.0, 1.8)
 	for index in range(LINKS): _links.append(_link(root))
 
 func _make_bolt(knob: Color) -> void:
@@ -274,7 +276,10 @@ func _pose() -> void:
 			var s := (float(index) + 0.5) / float(LINKS)
 			var at := from.lerp(bend, s).lerp(bend.lerp(to, s), s)
 			var along := (bend - from).lerp(to - bend, s).normalized()
-			var across := Vector3(1, 0, 0) if index % 2 == 0 else along.cross(Vector3(1, 0, 0)).normalized()
+			# Square to the run: every other link turned a quarter.
+			var axis := Vector3(1, 0, 0) if absf(along.x) < 0.9 else Vector3(0, 1, 0)
+			var flat := (axis - along * along.dot(axis)).normalized()
+			var across := flat if index % 2 == 0 else along.cross(flat).normalized()
 			_links[index].basis = Basis(along * 1.5, across, along.cross(across).normalized())
 			_links[index].position = at
 	elif style == "lantern":

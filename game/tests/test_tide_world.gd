@@ -81,20 +81,18 @@ func _first_stage(level: Dictionary) -> void:
 		var height: float = float(route.height_cm) / 100.0 if stone.is_empty() or not stone.down else world._stone_target(stone)
 		_check(world._decks.has(route.id) and (stone.is_empty() or world._decks[route.id].visible) and is_equal_approx(world._decks[route.id].position.y, height), "Crossing deck stands at its height (a stone that is down just under its water), not on the ground: " + str(route.id))
 	for pad: Dictionary in level.stages[0].pressure_pads:
-		_check(absf(world._physical_pads[pad.id].global_position.y - 0.96 - PadKit.BOARD_RIM) < 0.01, "A waiting-step pad sits on its raised step: " + str(pad.id))
+		_check(absf(world._physical_pads[pad.id].global_position.y - float(pad.height_cm) / 100.0 - PadKit.BOARD_RIM) < 0.01, "A hold plate sits on its own floor: " + str(pad.id))
 	for problem: String in SpotChecks.shapes(world, level.stages[0]) + SpotChecks.beacon_rings(world, level.stages[0]): _check(false, problem)
 	_check(SpotChecks.held(world, level.stages[0], state).is_empty(), "No step's spot shows held while nobody stands on it")
-	# The gauges explain every tide crossing and the sea gate wears its owner's gates: only the locks hang a pulley post, on the terrace.
+	# The water explains every tide crossing and the sea gate wears its owner's gates: only the locks hang a pulley post, on the terrace.
 	_check(world._weights.keys() == ["lock-west", "lock-east"] and absf(world._pulleys["lock-west"].root.position.y + float(world._weights["lock-west"].get_meta("rest_y")) - 0.93) < 0.01 and world._pulleys["lock-west"].style == "theme_hanger", "Only the lock gates keep a pulley, the harbour's anchor, lifted to the terrace")
 	for route: Dictionary in level.bridges:
 		if route.to_surface != route.id: continue
 		var frame: Node3D = world.terrain.find_child("StubFrame_" + str(route.id), false, false)
 		_check(frame != null and absf(frame.get_child(0).position.y - float(route.height_cm) / 100.0 + 0.07) < 0.01, "A stub keeps its frame in view while its boards are up: " + str(route.id))
-	var tide_gates: Array = level.stages[0].gates.filter(func(gate: Dictionary) -> bool: return _tide_value(gate) != "")
-	_check(world._gauges.size() == tide_gates.size(), "Every tide crossing carries a gauge instead of a cable (%d of %d)" % [world._gauges.size(), tide_gates.size()])
-	for id: String in world._gauges:
-		var value := _tide_value(_gate(level.stages[0], id))
-		_check(world._gauges[id].bands.size() == ["low", "half", "high"].find(value) + 1, "A gauge's bands count its tide: " + id)
+	# Nothing stands up beside a crossing or a control (no gauge posts), and no step carries a tide mark:
+	# the floor letters pair the rest.
+	_check(world.terrain.find_children("TideGauge_*", "", false, false).is_empty(), "No gauge post stands anywhere")
 	_check(_crests(world, "").size() > 0 and _crests(world, "tide").is_empty(), "Pair tags mark the other machines but never the tide")
 	# Wheels: the tide wheel shows three values; the winch and lock stay two-way.
 	_check(world._wheels.keys() == _three_way(level.stages[0]), "Only the three-way tide wheel gets a hand wheel in the first stage")
@@ -102,7 +100,7 @@ func _first_stage(level: Dictionary) -> void:
 	_highlights(world, sim, level.stages[0])
 	_slip_ramp(world, sim)
 	# The first spirit at the tide wheel: its bubble rises clear of it and of the
-	# waiting steps' gauges behind it.
+	# controls round it.
 	var at_wheel: Dictionary = sim.snapshot()
 	at_wheel.players = at_wheel.players.duplicate(true)
 	at_wheel.players.p0 = {"x": wheel[0], "z": wheel[1], "height": 96, "surface_id": "m-quay"}
@@ -111,7 +109,7 @@ func _first_stage(level: Dictionary) -> void:
 	world._frame_camera()
 	_lifted_clear(world, "set-the-tide, the first spirit at the tide wheel")
 	# Behind and left of the tide wheel's lever: the bubble slides aside or
-	# rises, and still clears the gauges and wheels in one placement.
+	# rises, and still clears the wheels in one placement.
 	at_wheel.players.p0 = {"x": int(wheel[0]) - 45, "z": int(wheel[1]) - 35, "height": 96, "surface_id": "m-quay"}
 	world.present(at_wheel, true)
 	world._follow_center = world._camera_center()
@@ -131,8 +129,6 @@ func _first_stage(level: Dictionary) -> void:
 		_check(world._wheels.tide.wheel.get_meta("value") == value, "The tide wheel's pointer shows " + value)
 		levels[value] = world.waters.bodies.harbour.position.y
 		_check(is_equal_approx(world.waters.bodies.harbour.position.y, HARBOUR_LEVELS[value]), "Harbour water stands at the " + value + " level")
-		for id: String in world._gauges:
-			_check(world._gauges[id].post.get_meta("lit") == (value in world._gauges[id].values), "Gauge lights only for its own tide: %s at %s" % [id, value])
 	_check(levels.low < 0.0 and levels.half > 0.0 and levels.half < 0.48 and levels.high > 0.48 and levels.high < 0.96, "Low is below the beaches, half below the terraces, high below the quays")
 	_check(angles[0] > angles[1] and angles[1] > angles[2], "The pointer swings one way from low through half to high")
 	_check(is_equal_approx(world.waters.bodies.sea.position.y, SEA_LEVELS.shut) and is_equal_approx(world.waters.bodies.chamber.position.y, HARBOUR_LEVELS.half), "The outer sea rests shut and the chamber at half in the first stage")
@@ -202,8 +198,6 @@ func _first_stage(level: Dictionary) -> void:
 		for tint: Color in World.WHEEL_WATER.values():
 			if colour.is_equal_approx(tint) or colour.is_equal_approx(tint.darkened(0.35)): blue.append(node.name)
 	_check(blue.is_empty(), "The valve wears no water blue: %s" % [blue])
-	for id: String in world._gauges:
-		_check(world._gauges[id].icon is Label3D and world._gauges[id].icon.fixed_size and world._gauges[id].bands[0].mesh.top_radius >= 0.1, "A gauge carries large bands and a wave sign that keeps its size: " + id)
 	# Boats ride the harbour.
 	_check(world._boats.size() == 3, "Three rowboats moor in the channels")
 	# The float rule (kit/floats.gd): each kind keeps its floor over the water
@@ -249,25 +243,31 @@ func _first_stage(level: Dictionary) -> void:
 		world.actors["p0"].position = Vector3(float(case[0]) / 100.0, 0, float(case[1]) / 100.0)
 		var center: Vector3 = world._camera_center()
 		_check(is_equal_approx(center.x, case[2]) and is_equal_approx(center.z, case[3]), "Camera centre clamps to the harbour: %s" % str(case))
-	# On the wheel step's edge, outside its pad, the pad does not count and its
-	# spot stays free; on the spot it counts, and the spot lights and sinks.
-	var step_pad: Dictionary = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "wheel-step-pad")[0]
+	# Beside the slipway's plate, off it, the plate does not count and its spot
+	# stays free; on the plate it counts, and the spot lights and sinks.
+	var step_pad: Dictionary = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "slipway-pad")[0]
 	var step_at: Array = step_pad.position_cm
-	sim._players.p0 = {"x": int(step_at[0]) + 22, "z": int(step_at[1]) + 18, "height": 96, "surface_id": "wheel-step"}
+	sim._players.p0 = {"x": int(step_at[0]) + 22, "z": int(step_at[1]) + 18, "height": 0, "surface_id": "e-beach"}
 	var edge: Dictionary = sim.snapshot()
 	world.present(edge, true)
-	_check(not edge.hold_pads["wheel-step-pad"], "A spirit on the wheel step's edge is outside its pad")
+	_check(not edge.hold_pads["slipway-pad"], "A spirit beside the slipway's plate is off it")
 	for problem: String in SpotChecks.held(world, level.stages[0], edge): _check(false, problem)
-	sim._players.p0 = {"x": step_at[0], "z": step_at[1], "height": 96, "surface_id": "wheel-step"}
+	sim._players.p0 = {"x": step_at[0], "z": step_at[1], "height": 0, "surface_id": "e-beach"}
 	var centre: Dictionary = sim.snapshot()
 	world.present(centre, true)
-	_check(centre.hold_pads["wheel-step-pad"], "A spirit on the wheel step's spot holds its pad")
+	_check(centre.hold_pads["slipway-pad"], "A spirit on the slipway's plate holds it")
 	for problem: String in SpotChecks.held(world, level.stages[0], centre): _check(false, problem)
 	world.present(edge, true)
 	for problem: String in SpotChecks.held(world, level.stages[0], edge): _check(false, problem)
-	world.present(centre, true)
+	# Each plate is framed from the spirit standing on it.
 	for pad: Dictionary in level.stages[0].pressure_pads:
-		_check(_on_screen(world, world._physical_pads[pad.id].global_position), "Every waiting step is framed from the wheel step: " + str(pad.id))
+		var on_pad: Dictionary = sim.snapshot()
+		on_pad.players = on_pad.players.duplicate(true)
+		on_pad.players.p0 = {"x": pad.position_cm[0], "z": pad.position_cm[1], "height": pad.height_cm, "surface_id": pad.surface_id}
+		world.present(on_pad, true)
+		world._follow_center = world._camera_center()
+		world._frame_camera()
+		_check(_on_screen(world, world._physical_pads[pad.id].global_position), "A plate is framed from the spirit on it: " + str(pad.id))
 	_check(_textures(world), "Every first-stage mesh has geometry and a material")
 	world.queue_free()
 	await process_frame
@@ -297,8 +297,9 @@ func _second_stage(level: Dictionary) -> void:
 	_check(world._lever_pieces["boom-chain"].shown() == 1.0 and world._lever_pieces["gate-bar"].shown() == 1.0 and world._lever_pieces["punt-chain"].shown() == 0.0 and world._lever_pieces["sea-bar"].shown() == 0.0, "Each look shows its own lever's state")
 	world.present(state, true)
 	_check(world._lever_pieces["boom-chain"].shown() == 0.0, "Let go in the snapshot, a look is let go")
-	for id: String in ["boom-post-pad", "gate-post-pad", "punt-post-pad"]:
-		_check(absf(world._physical_pads[id].global_position.y - 0.48 - PadKit.BOARD_RIM) < 0.01, "A post pad sits on its raised post: " + id)
+	var posts := {"boom-post-pad": 0.48, "gate-post-pad": 0.48, "punt-post-pad": 0.0}
+	for id: String in posts:
+		_check(absf(world._physical_pads[id].global_position.y - float(posts[id]) - PadKit.BOARD_RIM) < 0.01, "A post pad sits on its post's deck: " + id)
 	for problem: String in SpotChecks.shapes(world, level.stages[1]) + SpotChecks.beacon_rings(world, level.stages[1]) + SpotChecks.held(world, level.stages[1], state): _check(false, problem)
 	var wheel_ids: Array = world._wheels.keys()
 	wheel_ids.sort()
@@ -323,21 +324,22 @@ func _second_stage(level: Dictionary) -> void:
 	_check(checkpoint.mechanisms.latched_bridges.filter(func(id: String) -> bool: return not id in STAIRS).is_empty() and world._remembered.get_child_count() == 0 and world._memory_markers.values().all(func(marker: Node3D) -> bool: return not marker.visible), "The first stage keeps no crossing for the second")
 	world.present(state, true)
 	_walls(world, level, 1)
-	# Stepping stones, and the stubs open only over dry water or standing above
-	# every water, stand in the open water, never walled.
-	for id: String in ["stones-1", "stones-2", "stones-3", "beach-catwalk", "quay-catwalk"]:
+	# Stepping stones, and the stubs open only over dry water, on the dry
+	# foreshore or above every water, are never walled.
+	for id: String in ["stones-1", "stones-2", "stones-3", "beach-catwalk", "punt-post", "line-step", "quay-catwalk"]:
 		_check(id not in world.waters.walled, "Stage two leaves %s in the open water, unwalled" % id)
 	# The posts and the gate and bar catwalks have gates that tie them to no
 	# tide value: open at high tide over terrace-high decks, so walled dry like
 	# any crossing.
-	for id: String in ["boom-post", "gate-post", "punt-post", "gate-catwalk", "bar-catwalk"]:
+	for id: String in ["boom-post", "gate-post", "gate-catwalk", "bar-catwalk"]:
 		_check(id in world.waters.walled, "Stage two walls %s, open whatever the tide" % id)
 	world.present(state, true)
 	_check(world._decks["punt-ferry"].visible and not world._crossing_shown("punt-ferry"), "The shut punt over its dry pit hangs slack, never missing")
 	_check(world.terrain.find_child("KeySign_sea-gate-out", true, false) != null, "The sea gate out shows a large key sign")
-	# Spirits by the wheels: every bubble rises clear of them, of the gauges and
-	# of each other, as in every chapter.
-	var step_at: Array = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "wheel-step-pad")[0].position_cm
+	# Spirits by the wheels: every bubble rises clear of them
+	# and of each other, as in every chapter.
+	var step_rect: Array = level.bridges.filter(func(item: Dictionary) -> bool: return item.id == "wheel-step")[0].rect_cm
+	var step_at: Array = [(int(step_rect[0]) + int(step_rect[2])) / 2, (int(step_rect[1]) + int(step_rect[3])) / 2]
 	var chamber_rect: Array = level.islands.filter(func(island: Dictionary) -> bool: return island.id == "sea-chamber")[0].rect_cm
 	var chamber := [(int(chamber_rect[0]) + int(chamber_rect[2])) / 2, (int(chamber_rect[1]) + int(chamber_rect[3])) / 2]
 	var valve: Array = _control(level.stages[1], "basin").position_cm
@@ -404,7 +406,7 @@ func _second_stage(level: Dictionary) -> void:
 	var lantern: MeshInstance3D = world.terrain.find_child("HarbourLantern", true, false)
 	_check(lantern != null and absf(lantern.get_parent().position.y - 0.48) < 0.01, "The goal is the harbour lantern on the mole terrace")
 	# Framing the stubs, and the lantern from the mole.
-	for at: Array in [[-484, -160, 48], [-268, 160, 48], [-832, 0, 48], [-172, 512, 0], [-172, -512, 96]]:
+	for at: Array in [[-484, -160, 48], [-316, -160, 48], [-832, 0, 48], [-172, 512, 0], [-172, -512, 96]]:
 		sim._players.p1 = {"x": at[0], "z": at[1], "height": at[2], "surface_id": "w-terrace"}
 		world.present(sim.snapshot(), true)
 		_check(_on_screen(world, Vector3(float(at[0]) / 100.0, float(at[2]) / 100.0, float(at[1]) / 100.0)), "The camera frames the second spirit at %s" % str(at))
@@ -457,15 +459,15 @@ func _open_crossings_dry() -> void:
 			var stage: Dictionary = level.stages[index]
 			var under := _open_under_water(level, index, checkpoint.mechanisms.controls)
 			if str(stage.id) == "slack-water":
-				for id: String in ["boom-post", "gate-post", "punt-post", "gate-catwalk", "bar-catwalk"]:
+				for id: String in ["boom-post", "gate-post", "gate-catwalk", "bar-catwalk"]:
 					_check(id in under, "%s: the rules can hold %s open under the high tide" % [key, id])
 			var world := _world(level, index, checkpoint)
 			if str(stage.id) == "set-the-tide": _check(world.waters.fade._spots.is_empty(), "%s: no walls fade in the first stage, which walls no post or catwalk" % key)
 			if str(stage.id) == "slack-water":
-				# The live row: the punt post, east end, fades its own south and east walls.
-				world.waters.fade.occupy(PackedVector2Array([Vector2(-268, 160)]), true)
+				# The live row: the gate post, its mouth on the camera's side, fades only its own east wall.
+				world.waters.fade.occupy(PackedVector2Array([Vector2(-316, -160)]), true)
 				var faded := _faded_walls(world)
-				_check(faded.size() == 2 and faded.all(func(wall: Node3D) -> bool: return str(wall.name).begins_with("CrossingWall_punt-post") and (wall.position.z > 1.92 or wall.position.x > -2.40)), "%s: a spirit on the punt post fades exactly its south and east walls: %s" % [key, faded])
+				_check(faded.size() == 1 and faded.all(func(wall: Node3D) -> bool: return str(wall.name).begins_with("CrossingWall_gate-post") and wall.position.x > -3.14), "%s: a spirit on the gate post fades exactly its east wall: %s" % [key, faded])
 			var rects: Array[Rect2] = []
 			for body: Node3D in world.waters.bodies.values(): rects.append_array(_water_rects(body))
 			for id: String in under:
@@ -526,7 +528,7 @@ func _open_under_water(level: Dictionary, index: int, initial: Dictionary) -> Ar
 ## Every selector of a stage: one shared speech bubble naming its values,
 ## pointing at its lever (the kit default anchor, as in every chapter), whose
 ## settled tail lands within 1 cm of that lever; and, as the bubbles stand,
-## clear of every spirit, gauge, hand wheel, other lever, pad and bubble.
+## clear of every spirit, hand wheel, other lever, pad and bubble.
 ## Measured on the fixed journey view plane in metres (LabelBubble.plane_rect,
 ## plane_point), never the live camera, so it holds on every platform.
 func _bubbles(world: Node3D, stage: Dictionary) -> void:
@@ -544,10 +546,6 @@ func _bubbles(world: Node3D, stage: Dictionary) -> void:
 		var tip := LabelBubble.plane_point(world.terrain.to_global(bubble.anchor))
 		_check(_plane_tail(bubble).distance_to(tip) < 0.01, "%s: %s's settled tail lands within 1 cm of its lever (%.3f m)" % [stage.id, control.id, _plane_tail(bubble).distance_to(tip)])
 	_lifted_clear(world, str(stage.id) + " as placed")
-
-## The follow camera's authored view height (metres). The gauges' waves keep
-## their size on screen: this share of it.
-const VIEW_HEIGHT := 9.2
 
 ## Where a bubble's tail tip lands on the journey view plane (metres, y down),
 ## as the body shader draws it: the body's centre, then sideways by its scale
@@ -614,18 +612,12 @@ func _highlights(world: Node3D, sim: Simulation, stage: Dictionary) -> void:
 		world.present(sim.snapshot(), true)
 
 ## However the bubbles stand (settled or raised), none covers more than the
-## journey worlds' share (10%) of a spirit, a gauge's waves and bands, a hand
+## journey worlds' share (10%) of a spirit, a hand
 ## wheel, another lever's knob or a pad, and no two bubbles touch. On the fixed
 ## journey view plane in metres, like the lift itself. A bubble's body counts
 ## for scenery; its thin tail may pass in front.
 func _lifted_clear(world: Node3D, label: String) -> void:
 	var marks: Dictionary = {}
-	for id: String in world._gauges:
-		var icon: Label3D = world._gauges[id].icon
-		var foot := LabelBubble.plane_point(icon.global_position)
-		var tall := VIEW_HEIGHT * icon.font_size * icon.pixel_size * 0.5
-		var low := LabelBubble.plane_point(world._gauges[id].bands[-1].global_position).y
-		marks["gauge " + id] = Rect2(foot.x - tall * float(icon.text.length()) * 0.25, foot.y - tall * 0.8, tall * float(icon.text.length()) * 0.5, low - foot.y + tall * 0.8)
 	for id: String in world._wheels:
 		var hub := LabelBubble.plane_point(world._wheels[id].wheel.global_position)
 		var reach := Vector2(World.VALVE_MARK_REACH, World.VALVE_MARK_REACH * LabelBubble.screen_up().y)
@@ -654,7 +646,7 @@ func _lifted_clear(world: Node3D, label: String) -> void:
 		for j in range(i + 1, ids.size()):
 			_check(not rect.intersects(world._journey_switches[ids[j]].bubble.plane_rect()), "%s: the %s and %s bubbles stay apart" % [label, ids[i], ids[j]])
 
-## The most of any gauge, wheel, knob or pad a bubble may cover: the journey
+## The most of any wheel, knob or pad a bubble may cover: the journey
 ## worlds' share over a spirit.
 const SCENERY_SHARE := 0.10
 
@@ -738,7 +730,7 @@ func _memory_camera(level: Dictionary) -> void:
 	world.free()
 
 
-## Turn of the Tide@3's slipway also needs someone on the wheel step: over
+## Turn of the Tide@3's slipway also needs someone on its plate: over
 ## dry ground its ramp stays raised, a crossing plainly shut, until the pad is
 ## held, so a lowered ramp out of the water is always a way across. Over the
 ## water the winch lowers it under the surface.
@@ -752,14 +744,15 @@ func _ramp_waits_for_pad() -> void:
 		var opening := start.duplicate(true)
 		opening.mechanisms.controls.merge({"tide": "low", "winch": "slip"}, true)
 		opening.mechanisms.get_or_add("levers", {})["sluice"] = true
-		if held: opening.players.p0 = {"x": 256, "z": -512, "height": 96, "surface_id": "wheel-step"}
+		var plate: Dictionary = level.stages[0].pressure_pads.filter(func(item: Dictionary) -> bool: return item.id == "slipway-pad")[0]
+		if held: opening.players.p0 = {"x": plate.position_cm[0], "z": plate.position_cm[1], "height": plate.height_cm, "surface_id": plate.surface_id}
 		var sim := Simulation.new()
 		sim.simulation_version = 19
 		sim._reset_trusted(level, "set-the-tide", opening, {}, "a")
 		var state: Dictionary = sim.snapshot()
 		world.present(state, true)
-		lowered.append([bool(state.hold_pads.get("wheel-step-pad", false)), bool(state.bridges.get("slipway", false)), is_zero_approx(world._ramps.slipway.rotation.z)])
-	_check(lowered == [[false, false, false], [true, true, true]], "Tide@3: at low tide with the winch at slip the ramp stays raised until someone holds the wheel step, and lies down once they do: %s" % [lowered])
+		lowered.append([bool(state.hold_pads.get("slipway-pad", false)), bool(state.bridges.get("slipway", false)), is_zero_approx(world._ramps.slipway.rotation.z)])
+	_check(lowered == [[false, false, false], [true, true, true]], "Tide@3: at low tide with the winch at slip the ramp stays raised until someone holds its plate, and lies down once they do: %s" % [lowered])
 	# Over half or high water the winch lowers it all the same, under the
 	# water, where the shut crossing shows it is no way across.
 	var drowned: Array = []
@@ -881,18 +874,6 @@ func _control(stage: Dictionary, id: String) -> Dictionary:
 ## The ids of the stage's controls with three values or more, in order.
 func _three_way(stage: Dictionary) -> Array:
 	return stage.controls.filter(func(control: Dictionary) -> bool: return control.values.size() >= 3).map(func(control: Dictionary) -> String: return str(control.id))
-
-## The tide value a gate waits on ("" when it reads no tide).
-func _tide_value(gate: Dictionary) -> String:
-	var value: String = gate.when.value if gate.has("when") and gate.when.get("control_id", "") == "tide" else ""
-	for child: Dictionary in gate.get("when", {}).get("all", []):
-		if child.get("control_id", "") == "tide": value = child.value
-	return value
-
-func _gate(stage: Dictionary, route_id: String) -> Dictionary:
-	for gate: Dictionary in stage.gates:
-		if gate.route_id == route_id: return gate
-	return {}
 
 func _players(state: Dictionary, slot: String, x: int, z: int, height: int) -> Dictionary:
 	var value := state.duplicate(true)
