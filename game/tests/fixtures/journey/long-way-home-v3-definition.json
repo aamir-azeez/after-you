@@ -41,9 +41,9 @@
 			"height_cm": 0,
 			"id": "drop-garden",
 			"rect_cm": [
-				528,
+				576,
 				-224,
-				624,
+				672,
 				-32
 			],
 			"to_surface": "garden"
@@ -139,9 +139,9 @@
 			"height_cm": 0,
 			"id": "garden-descent",
 			"rect_cm": [
-				536,
+				416,
 				-264,
-				584,
+				464,
 				-216
 			],
 			"surface_id": "upper-lane"
@@ -185,7 +185,7 @@
 			"rect_cm": [
 				-64,
 				-352,
-				640,
+				480,
 				-160
 			]
 		},
@@ -193,10 +193,10 @@
 			"height_cm": 0,
 			"id": "drop-landing",
 			"rect_cm": [
-				480,
+				384,
 				-352,
-				640,
-				-224
+				672,
+				-160
 			]
 		},
 		{

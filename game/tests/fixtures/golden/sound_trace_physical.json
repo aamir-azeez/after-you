@@ -19,15 +19,15 @@
 			},
 			{
 				"a": [
-					"26 lever_pulled lever:loft-lever|lever:loft-lever",
-					"37 seed_landed a|drop",
-					"50 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage"
+					"12 lever_pulled lever:loft-lever|lever:loft-lever",
+					"18 seed_landed a|drop",
+					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage"
 				],
 				"b": [
-					"26 lever_pulled lever:loft-lever|lever:loft-lever",
-					"37 seed_landed a|drop",
-					"50 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
-					"340 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry"
+					"12 lever_pulled lever:loft-lever|lever:loft-lever",
+					"18 seed_landed a|drop",
+					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"2161 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry"
 				],
 				"stage_id": "the-room-below"
 			}
@@ -47,18 +47,18 @@
 			},
 			{
 				"a": [
-					"23 lever_pulled lever:loft-lever|lever:loft-lever",
-					"33 seed_landed a|drop",
+					"17 lever_pulled lever:loft-lever|lever:loft-lever",
+					"27 seed_landed a|drop",
 					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
 					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage"
 				],
 				"b": [
-					"23 lever_pulled lever:loft-lever|lever:loft-lever",
-					"33 seed_landed a|drop",
+					"17 lever_pulled lever:loft-lever|lever:loft-lever",
+					"27 seed_landed a|drop",
 					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
 					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
-					"47 seed_landed b|drop",
-					"143 lever_pulled lever:garden-lever|lever:garden-lever"
+					"42 seed_landed b|drop",
+					"140 lever_pulled lever:garden-lever|lever:garden-lever"
 				],
 				"stage_id": "down-and-around"
 			}

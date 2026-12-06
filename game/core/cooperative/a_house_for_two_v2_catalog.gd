@@ -65,7 +65,7 @@ static func _base_definition() -> Dictionary:
 		"islands": [
 			_base_island("foyer", [-640,-256,-192,256], 0),
 			_base_island("workshop", [-128,-256,192,256], 0),
-			_base_island("loft", [384,-256,704,256], 160),
+			_base_island("loft", [384,-256,632,0], 160),
 			_base_island("lower-hall", [384,-256,704,256], 0),
 			_base_island("sunroom", [768,-256,1152,256], 0)],
 		"bridges": [
@@ -75,7 +75,7 @@ static func _base_definition() -> Dictionary:
 			_base_bridge("sunroom-entry", [704,-48,768,48], "lower-hall", "sunroom")],
 		"stairs": [{"id": "loft-stairs", "rect_cm": [192,-160,384,-64], "axis": "x",
 			"from_surface": "workshop", "to_surface": "loft", "from_height_cm": 0, "to_height_cm": 160, "owner_slot": "p1"}],
-		"drops": [{"id": "loft-hatch", "rect_cm": [464,64,528,128], "surface_id": "loft",
+		"drops": [{"id": "loft-hatch", "rect_cm": [448,-72,512,-8], "surface_id": "loft",
 			"destination_surface": "lower-hall", "height_cm": 0, "requires_lever": "loft-lever"}],
 		"props": [{"id": "house-ball", "kind": "ball", "position_cm": [-448,112], "surface_id": "foyer", "radius_cm": 20}],
 		"obstacles": [{"id": "workshop-bench", "rect_cm": [-40,-16,32,80], "surface_id": "workshop"}],
@@ -103,8 +103,8 @@ static func _base_open_house() -> Dictionary:
 static func _base_room_below() -> Dictionary:
 	return {
 		"id": "the-room-below", "version": 1, "title": "The Room Below", "first_player_slot": "p1", "kind": "offer_ball",
-		"pressure_pads": [], "ball_pads": [_base_ball_pad("sunroom-weight", [664,-70], "lower-hall")],
-		"levers": [_base_goal("loft-lever", [560,80], "loft", "p1")],
+		"pressure_pads": [], "ball_pads": [_base_ball_pad("sunroom-weight", [664,30], "lower-hall")],
+		"levers": [_base_goal("loft-lever", [560,-36], "loft", "p1")],
 		"gates": [_base_gate("lower-hall-passage", "", "loft-lever"), _base_gate("sunroom-entry", "sunroom-weight")],
 		"source_policy": {"kind": "offer_ball", "prop_id": "house-ball", "lever_id": "loft-lever", "release_socket_id": "lower-hall-handoff"},
 		"handoff": {"id": "lower-hall-handoff", "position_cm": [464,0], "surface_id": "lower-hall", "radius_cm": 36, "owner_slot": "p1"},

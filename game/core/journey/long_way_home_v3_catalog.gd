@@ -59,13 +59,13 @@ const MATCHED := {"any": [{"all": [{"control_id": "hall-lamp", "value": "rose"},
 const ISLANDS := {
 	"partner-bank": [-352, 640, -96, 960], "selector-landing": [-64, -64, 32, 400], "recovery-landing": [224, 32, 384, 448], "near-porch": [960, 160, 1088, 288],
 	"service-landing": [928, -128, 1088, 64],
-	"garden": [384, -32, 768, 320], "drop-landing": [480, -352, 640, -224], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
+	"garden": [384, -32, 768, 320], "drop-landing": [384, -352, 672, -160], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
 }
 const CROSSINGS := {
 	"court-landing": [-256, 64, -64, 160], "friend-crossing": [-256, 352, -64, 448], "near-crossing": [768, 176, 960, 272], "porch-door": [1088, 176, 1280, 272],
 	"garden-arch": [704, 320, 768, 512], "garden-door": [1280, 320, 1344, 512],
 	"service-up": [768, -32, 928, 64], "service-down": [1088, -32, 1280, 64],
-	"home-shortcut": [32, 352, 224, 448], "drop-garden": [528, -224, 624, -32],
+	"home-shortcut": [32, 352, 224, 448], "drop-garden": [576, -224, 672, -32],
 }
 const SHIFT := {"near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
 ## Controls moved onto what they work (2026-12-04, controls integrated with the level):
@@ -157,7 +157,7 @@ static func _base_definition() -> Dictionary:
 	return {"schema_version":7,"simulation_version":7,"id":"long-way-home","version":1,"title":"Long Way Home","premium":true,
 		"starts":{"p0":{"position_cm":[-528,64],"height_cm":0,"surface_id":"source-court"},"p1":{"position_cm":[-416,400],"height_cm":0,"surface_id":"partner-bank"}},"props":[],
 		"islands":[_base_island("source-court",[-640,-352,-256,160],0),_base_island("partner-bank",[-640,224,-256,544],0),_base_island("selector-landing",[-64,-64,192,320],0),
-			_base_island("upper-lane",[-64,-352,640,-160],160),_base_island("drop-landing",[512,-320,640,-160],0),_base_island("recovery-landing",[288,32,384,128],0),_base_island("garden",[384,-96,768,320],0),
+			_base_island("upper-lane",[-64,-352,480,-160],160),_base_island("drop-landing",[512,-320,640,-160],0),_base_island("recovery-landing",[288,32,384,128],0),_base_island("garden",[384,-96,768,320],0),
 			_base_island("service-landing",[864,-128,1024,64],96),_base_island("near-porch",[896,160,1024,288],0),_base_island("garden-walk",[704,384,1184,480],0),_base_island("home-room",[1120,-96,1504,320],0)],
 		"stairs":[_base_stair("upper-stair",[-256,-288,-64,-192],"x","source-court","upper-lane",0,160,"p0"),
 			_base_stair("recovery-stair",[288,-160,384,32],"z","upper-lane","recovery-landing",160,0,"p0"),
@@ -171,7 +171,7 @@ static func _base_definition() -> Dictionary:
 			_base_bridge("porch-door",[1024,176,1120,272],"near-porch","home-room","p0"),
 			_base_bridge("garden-arch",[704,320,768,384],"garden","garden-walk","p0"),
 			_base_bridge("garden-door",[1120,320,1184,384],"garden-walk","home-room","p0")],
-		"drops":[{"id":"garden-descent","rect_cm":[536,-264,584,-216],"surface_id":"upper-lane","destination_surface":"drop-landing","height_cm":0}],
+		"drops":[{"id":"garden-descent","rect_cm":[416,-264,464,-216],"surface_id":"upper-lane","destination_surface":"drop-landing","height_cm":0}],
 		"stages":[_base_leave_a_path(),_base_welcome_home()]}
 
 ## The house and the first stage, with a finale of three ways to win.

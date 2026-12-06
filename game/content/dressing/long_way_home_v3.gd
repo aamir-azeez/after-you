@@ -35,10 +35,10 @@ const DATA := {
 		# East of the bank span's steps.
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-230, 664], "to": [-110, 664], "count": 3, "surface": "partner-bank", "vary": true},
 		# The raised lane: a rail along its back and posts under it.
-		{"kind": "fence", "from": [-58, -366], "to": [634, -366], "surface": "upper-lane"},
+		{"kind": "fence", "from": [-58, -366], "to": [474, -366], "surface": "upper-lane"},
 		{"kind": "post", "at": [-40, -335], "y": -40, "height": 180},
 		{"kind": "post", "at": [230, -335], "y": -40, "height": 180},
-		{"kind": "post", "at": [470, -335], "y": -40, "height": 180},
+		{"kind": "post", "at": [440, -335], "y": -40, "height": 180},
 		# The service landing on its posts.
 		{"kind": "post", "at": [948, -112], "y": -30, "height": 104},
 		{"kind": "post", "at": [1068, -112], "y": -30, "height": 104},

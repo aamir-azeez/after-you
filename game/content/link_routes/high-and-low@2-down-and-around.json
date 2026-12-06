@@ -1,13 +1,13 @@
 {
-	"digest": "c8214820833b7bbc88a68d584fbb4a0a127a0db39155f53b74b8ab00b361c852",
+	"digest": "a5daf72d85a7e72d58e42e0e0215a78e518be36a6d83528caa7234bfadf3264e",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
 			"gate": "lower-causeway",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "UbgNQJqZmT1EXOs8OArXP5qZmT2AFC4/kZ2dP5qZmT2YDjE/",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "cd0JQJqZmT0Ubo0/2KPwP5qZmT1wPYo/B3GdP5qZmT0MYYo/",
+			"reason": "the line would bend more than once",
 			"row": "shore>lower-ledge",
 			"style": "glow",
 			"under": "000",
@@ -18,8 +18,8 @@
 			"gate": "red-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "9uwbQJqZmT2g6548vB5FQJqZmT2AFC4/TipaQJqZmT2P1DA/",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "exwfQJqZmT1c140/7FE4QJqZmT1wPYo/Rj1aQJqZmT0zXoo/",
+			"reason": "the line would bend more than once",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",

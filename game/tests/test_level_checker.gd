@@ -82,13 +82,7 @@ const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
-const KNOWN := {
-	"high-and-low@2 stacked lower-causeway crosses floor loft": "found by the stacked rule, not yet reworked: the causeway runs under the loft",
-	"high-and-low@2 stacked lower-ledge-switch on lower-ledge stands under floor loft": "found by the stacked rule, not yet reworked: the switch stands under the loft",
-	"a-house-for-two@2 stacked hall-step on lower-hall stands under floor loft": "found by the stacked rule, not yet reworked: the step stands under the loft",
-	"a-house-for-two@2 stacked sunroom-weight on lower-hall stands under floor loft": "found by the stacked rule, not yet reworked: the weight stands under the loft",
-	"long-way-home@3 stacked drop-garden crosses floor upper-lane": "found by the stacked rule, not yet reworked: the drop crosses the upper lane",
-}
+const KNOWN := {}
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}

@@ -55,10 +55,10 @@
 			"height_cm": 0,
 			"id": "loft-hatch",
 			"rect_cm": [
-				592,
-				64,
-				656,
-				128
+				576,
+				-72,
+				640,
+				-8
 			],
 			"requires_lever": "loft-lever",
 			"surface_id": "loft"
@@ -92,8 +92,8 @@
 			"rect_cm": [
 				512,
 				-256,
-				832,
-				256
+				760,
+				0
 			]
 		},
 		{
@@ -309,7 +309,7 @@
 					"id": "sunroom-weight",
 					"position_cm": [
 						792,
-						-70
+						30
 					],
 					"prop_id": "house-ball",
 					"radius_cm": 36,
@@ -358,7 +358,7 @@
 					"id": "loft-lever",
 					"position_cm": [
 						688,
-						80
+						-36
 					],
 					"radius_cm": 28,
 					"solid": {
