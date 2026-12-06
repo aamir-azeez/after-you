@@ -778,9 +778,10 @@ func _item_action(slot: String) -> Dictionary:
 		if not _throws.is_empty() and not CarriedItems.throw_at(stage, player).is_empty(): return _action("throw", CarriedItems.LABELS.throw, true, mine)
 		# Standing in an item spot's ring the item goes to the spot, even with the partner near
 		# (a goal's pedestal is never missed for a hand over).
-		if not str(_lay(player).get("spot", "")).is_empty(): return _action("put", CarriedItems.LABELS.put, true, mine)
+		var rest := _lay(player)
+		if not str(rest.get("spot", "")).is_empty(): return _action("put", CarriedItems.put_label(level, rest), true, mine)
 		if CarriedItems.held_by(items, other).is_empty() and CarriedItems.can_hand(level, _hands, player, _players[other], _routes): return _action("give", CarriedItems.LABELS.give, true, mine)
-		if not _lay(player).is_empty(): return _action("put", CarriedItems.LABELS.put, true, mine)
+		if not rest.is_empty(): return _action("put", CarriedItems.LABELS.put, true, mine)
 		return _action("", "", false, "")
 	if _hands.has(str(player.surface_id)): return _action("", "", false, "")
 	for id: String in _item_order:
@@ -816,6 +817,21 @@ func _throw(id: String, slot: String) -> bool:
 	_legs_taken.erase(id)
 	_events.append("item_thrown:" + id)
 	return true
+
+## A pip that fell through a drop this tick takes the item its stage's
+## "fall_takes" names for that drop, if its hands are empty and the item rests
+## loose on the floor it landed on (carried_items.gd), p0 first, the live pip
+## and the friend's replay alike.
+func _take_on_fall() -> void:
+	for slot: String in SLOTS:
+		var drop := CarriedItems.fallen_through(level, str(_surfaces_before.get(slot, "")), _players[slot])
+		if drop.is_empty() or not CarriedItems.held_by(_mechanisms.items, slot).is_empty(): continue
+		var found := CarriedItems.fall_take(stage, str(drop.id))
+		if found.is_empty(): continue
+		var id := str(found.item_id)
+		var state: Dictionary = _mechanisms.items.get(id, {})
+		if state.is_empty() or not str(state.holder).is_empty() or str(state.surface_id) != str(_players[slot].surface_id): continue
+		_take(id, slot)
 
 ## Each item in flight moves a tick along its arc; in its last ticks a pip
 ## with empty hands at the landing catches it (p0 first, so a catch is the
@@ -902,6 +918,7 @@ func _standing_stops() -> Dictionary:
 ## A wound leg's item rides its carrier and reaches the end with it.
 func _after_interact() -> void:
 	if not _carrying: return
+	if not stage.get("fall_takes", []).is_empty(): _take_on_fall()
 	if not _flights.is_empty(): _advance_flights()
 	var legs: Array = stage.get("current_legs", [])
 	if not _hoists.is_empty(): _wind(legs)

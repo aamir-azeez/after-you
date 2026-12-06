@@ -117,11 +117,12 @@ func _every_mark_has_its_icon() -> void:
 				var icon := world.terrain.find_child(ThrowMark.ICON + "_" + spot.id, true, false) as MeshInstance3D
 				_check(icon != null and icon.mesh == ThrowMark.icon_mesh() and icon.material_override == Primitives.shared_material(Parts.CREAM), "The throw mark has its cream icon: " + where)
 				if icon == null: continue
+				_check(icon.has_meta(ThrowMark.UNFOLDED_META), "The icon stays out of the static fold, which hid it on the floor: " + where)
 				var ring: Node3D = null
 				if not str(spot.ring).is_empty(): ring = world.terrain.find_child(spot.ring, true, false) as Node3D
 				var on_pad: bool = world.pad_pieces.values().any(func(piece: RefCounted) -> bool: return piece.rim.get_parent() == icon.get_parent())
 				var at := icon.global_position
-				if ring != null: _check(Vector2(at.x, at.z).distance_to(Vector2(ring.global_position.x, ring.global_position.z)) < 0.001 and at.y < ring.global_position.y, "The icon lies flat in the middle of its ring: " + where)
+				if ring != null: _check(Vector2(at.x, at.z).distance_to(Vector2(ring.global_position.x, ring.global_position.z)) < 0.001 and absf(at.y - ring.global_position.y) < 0.01, "The icon lies flat in the middle of its ring: " + where)
 				else: _check(on_pad or icon.get_parent() == world.terrain, "A mark inside a pad puts its icon on that pad (on the floor where the pad is drawn as something else): " + where)
 				var heading := icon.global_transform.basis.x.normalized()
 				var to: Vector3 = world.terrain.to_global(spot.to) - at

@@ -175,7 +175,6 @@ const KNOWN := {
 	"the-falls west-ladder": "the ladder climbs the top tier's face, so a pip near its top stands against that wall",
 	"the-falls wheel": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"the-wishing-well cliff": "its corner by the well ladder, 8 cm off: the gap stays readable",
-	"the-wishing-well tower": "its corner by the well ladder's top: the rungs are an open deck",
 	"the-wishing-well well-ladder": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"turn-of-the-tide aq-feeder": "a neighbour 48 cm off (the towpath) and the lock wall under the aqueduct: the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide aq-span": "a neighbour 32 cm off (the boathouse steps) and the lock wall under the aqueduct: the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
@@ -799,7 +798,7 @@ func _pulls(world: Node3D, where: String, _view: Dictionary, base: Dictionary) -
 			var was: Transform3D = laid[index]
 			rose = maxf(rose, now.origin.y - was.origin.y)
 			if gate: kept = kept and now.origin.y >= was.origin.y - 0.1 and Vector2(now.origin.x - was.origin.x, now.origin.z - was.origin.z).length() < 0.6
-			else: kept = kept and now.origin.y <= was.origin.y + 0.001 and Vector2(now.origin.x - was.origin.x, now.origin.z - was.origin.z).length() < 0.12
+			else: kept = kept and now.origin.y <= was.origin.y + 0.001 and Vector2(now.origin.x - was.origin.x, now.origin.z - was.origin.z).length() < 0.12 + piece.slack() * Vector2(deck.global_basis.y.x, deck.global_basis.y.z).length()
 		var deepest := level - _lowest_shown(deck)
 		if gate:
 			_gates_seen += 1

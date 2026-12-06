@@ -109,16 +109,16 @@
 			{
 				"a": [
 					"26 well_plunk a|drop",
+					"26 item_taken:handle a|item_taken:handle",
 					"26 bridge_opened bridge_opened:rope-walk|bridge_opened:rope-walk",
-					"37 item_taken:handle a|item_taken:handle",
-					"47 seed_thrown a|seed_thrown"
+					"32 seed_thrown a|seed_thrown"
 				],
 				"b": [
+					"26 item_taken:handle b|item_taken:handle",
 					"26 bridge_opened bridge_opened:rope-walk|bridge_opened:rope-walk",
 					"26 well_plunk a|drop",
-					"37 item_taken:handle b|item_taken:handle",
-					"47 seed_thrown a|seed_thrown",
-					"151 seed_caught b|seed_caught",
+					"32 seed_thrown a|seed_thrown",
+					"148 seed_caught b|seed_caught",
 					"226 item_put:handle b|item_put:handle",
 					"226 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder"
 				],

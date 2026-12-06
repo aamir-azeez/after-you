@@ -8,7 +8,7 @@ extends RefCounted
 ## the garden has a stream with a plank over it.
 ##   1 go-on-ahead (the host's pip first): a step in the garden holds the cliff
 ##     steps, the bucket rope at the bottom of the well holds the long stair,
-##     and the ladder step beside the lookout bell lowers the rope ladder out of
+##     and the ladder step beside the lookout bell lowers the rope bridge out of
 ##     the well and the rope-walks back; whoever holds it steps across to the
 ##     bell once the other is over the ropes (under the bell itself the step and
 ##     the bell would draw into each other, tests/test_level_checker.gd). An old crane at the cliff edge swings its bucket across the
@@ -16,13 +16,14 @@ extends RefCounted
 ##     plank where it passes is knocked off into the sky. The brake board on the
 ##     cliff path above parks it the next time it swings up, while someone
 ##     stands there; else the one in the garden dodges on the beat.
-##   2 back-for-you: the winch has lost its handle, which lies at the bottom of
-##     the well. One hops in and holds the rope (the rope-walks come down),
-##     picks the handle up and throws it from the mark to the landing by the
-##     winch (carried_items.gd throws); the other catches it or picks it up
-##     and fits it in the winch, which then holds the rope ladder and the
-##     rope-walks down. The ladder and the rope-walks need both hands, so the
-##     handle only goes up by the throw.
+##   2 back-for-you: the winch has lost its handle, which lies on the floor of
+##     the well. One hops in and holds the rope (the rope-walks come down); the
+##     fall puts the handle in its hands (the stage's fall_takes) and the whole
+##     well floor is the throw mark, so it throws the handle up to the landing
+##     by the winch (carried_items.gd throws); the other catches it or picks it
+##     up and fits it on the winch, which turns, unrolls the rope bridge out of
+##     the well and holds it and the rope-walks down. The bridge and the
+##     rope-walks need both hands, so the handle only goes up by the throw.
 ## Neither pip can do either stage alone (tests/test_level_checker.gd; the
 ## design solver claude-20261011\wishing-well-redesign\solve.py). No player
 ## words here: the title and hints are the descriptor's copy and stage_copy.
@@ -56,8 +57,8 @@ static func source() -> Dictionary:
 		"item_spots": [
 			{"id": "well-bottom", "surface_id": "well-floor", "position_cm": [1180, 28], "height_cm": 0, "radius_cm": 24},
 			{"id": "winch-landing", "surface_id": "tower", "position_cm": [2156, -40], "height_cm": CLIFF, "radius_cm": 66},
-			# The winch is solid: a pip fits the handle from beside it, on any side.
-			{"id": "winch", "surface_id": "tower", "position_cm": [2236, -144], "height_cm": CLIFF, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}}],
+			# The winch is solid: a pip fits the handle from beside it, on any side. The handle is fitted, not put down.
+			{"id": "winch", "surface_id": "tower", "position_cm": [2236, -144], "height_cm": CLIFF, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}, "fits": true}],
 		"islands": [
 			_island("garden", [-560, 144, 150, 288], 0),
 			_island("garden-east", [250, 144, 1080, 288], 0),
@@ -70,7 +71,7 @@ static func source() -> Dictionary:
 		"stairs": [
 			_stair("cliff-steps", [-528, -16, -464, 144], "z", "cliff", "garden", CLIFF, 0),
 			_stair("long-stair", [1000, -16, 1064, 144], "z", "cliff", "garden-east", CLIFF, 0),
-			# The rope ladder out of the well needs both hands.
+			# The rope bridge out of the well needs both hands.
 			_stair("well-ladder", [1200, -8, 1664, 40], "x", "well-floor", "tower", 0, CLIFF).merged({"hands": true})],
 		# Every centre inside the mouth lands fully on the well floor below.
 		"drops": [{"id": "well-mouth", "rect_cm": [1132, -36, 1188, -28], "surface_id": "cliff", "destination_surface": "well-floor", "height_cm": 0}],
@@ -99,7 +100,10 @@ static func _go_on_ahead() -> Dictionary:
 static func _back_for_you() -> Dictionary:
 	var stage := _stage("back-for-you", "p1", REUNION)
 	stage.item_starts = {"handle": "well-bottom"}
-	stage.throws = [{"id": "handle-throw", "mark": {"position_cm": [1148, -12], "surface_id": "well-floor", "height_cm": 0, "radius_cm": 30}, "to": "winch-landing", "flight_ticks": 120, "catch_cm": 100}]
+	# A pip that falls into the well takes the handle at once, and may throw it from anywhere on the well floor:
+	# the mark covers the whole floor (80 by 96 cm, its corners within 63 cm of the middle).
+	stage.fall_takes = [{"drop_id": "well-mouth", "item_id": "handle"}]
+	stage.throws = [{"id": "handle-throw", "mark": {"position_cm": [1160, 0], "surface_id": "well-floor", "height_cm": 0, "radius_cm": 48}, "to": "winch-landing", "flight_ticks": 120, "catch_cm": 100}]
 	var fitted := {"item_id": "handle", "spot_id": "winch"}
 	stage.blocks = [
 		# The rope at the bottom of the well, as yesterday: the pip still holding it.

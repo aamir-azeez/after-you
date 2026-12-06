@@ -116,6 +116,7 @@
 			"surface_id": "tower"
 		},
 		{
+			"fits": true,
 			"height_cm": 160,
 			"id": "winch",
 			"position_cm": [
@@ -312,6 +313,12 @@
 			"ball_pads": [],
 			"controls": [],
 			"entry_latch_routes": [],
+			"fall_takes": [
+				{
+					"drop_id": "well-mouth",
+					"item_id": "handle"
+				}
+			],
 			"first_player_slot": "p1",
 			"gates": [
 				{
@@ -392,10 +399,10 @@
 					"mark": {
 						"height_cm": 0,
 						"position_cm": [
-							1148,
-							-12
+							1160,
+							0
 						],
-						"radius_cm": 30,
+						"radius_cm": 48,
 						"surface_id": "well-floor"
 					},
 					"to": "winch-landing"

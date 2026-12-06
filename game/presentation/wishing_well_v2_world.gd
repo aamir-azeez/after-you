@@ -1,6 +1,6 @@
 extends "res://presentation/journey_world.gd"
 ## The Wishing Well on the journey world: the cliff, well, rope bucket,
-## folding stairs, rope ladder, rope-walks and winch house
+## folding stairs, rope bridge out of the well, rope-walks and winch house
 ## (presentation/wishing_well_scenery.gd), fitted to
 ## the level's short walks, with the journey world's own items, throws, swings and
 ## gate links. Everything here is presentation; movement and gates come from
@@ -13,7 +13,7 @@ var well := Scenery.new(self)
 var _well_held: Array:
 	get: return well.held()
 
-## A folding stair's mark sits before its foot; the rope ladder's past its roll.
+## A folding stair's mark sits before its foot; the way out's past its foot.
 func _mark_stair(stair: Dictionary) -> Dictionary:
 	return well.stair_mark(stair, super._mark_stair(stair))
 
@@ -84,7 +84,7 @@ func _build_bridge(definition: Dictionary) -> void:
 func _build_stair(stair: Dictionary) -> void:
 	well.build_stair(stair)
 
-## The rope-walks and the rope ladder draw their own rungs and hand ropes
+## The rope-walks and the way out of the well draw their own rungs and hand ropes
 ## (wishing_well_scenery.gd), so no journey rungs lie across them.
 func _ladder_rungs(_route: Dictionary) -> void:
 	pass
