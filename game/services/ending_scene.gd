@@ -89,7 +89,11 @@ extends RefCounted
 ##              a splash or a slam. The Haptics and Reduce motion settings turn
 ##              it off, as they do a big change's
 ##     bars:    {"show": true or false, "time", "ease"}: letterbox bars slide in
-##              or out (each 10% of the screen's height), for the film feel
+##              or out (each 10% of the screen's height), for the film feel.
+##              Every scene has them by default: they slide in at time 0 (0.7 s,
+##              inout) and out over its last 0.8 s, unless the scene's top
+##              level "bars" is false. The scene's own bars steps win: a show
+##              true step replaces the slide-in, a show false step the slide-out
 ##     tint:    {"color": hex, "alpha": 0..1, "time", "ease"}: the screen washes
 ##              toward a colour (warm glow, cool fog, black to fade out)
 ##     sound:   {"cue": a fixed cue of services/sound_cues.gd, "variant"}
@@ -153,6 +157,9 @@ const ROLES := ["carrier", "other"]
 const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock"]
 const EASES := Motion.EASES
 const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail"]
+## The default letterbox bars (see the format above): the slide-in and the slide-out.
+const BARS_IN := 0.7
+const BARS_OUT := 0.8
 ## A pip's walking pace in a scene (presentation/spirit_visual.gd WALK_SPEED), m/s.
 const WALK_SPEED := 2.4
 ## A walk that hops (its "hop" height): the pace, and the stride of each hop (m/s, m).
@@ -349,6 +356,8 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	var cursor := lead
 	var ends := lead
 	if lead > 0.0: compiled.events.append({"at": 0.0, "kind": "sound", "cue": "bridge_opened", "variant": 0})
+	var bars_default := _default_bars(data)
+	if bars_default.opens: _append(screen.bars, {"at": lead, "time": BARS_IN, "ease": "inout", "arc": 0.0, "to": 1.0}, 0.0)
 	for step: Dictionary in data.get("steps", []):
 		var time := float(step.get("time", 0.0))
 		var ease := str(step.get("ease", "inout"))
@@ -463,9 +472,24 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				ends = maxf(ends, cursor + float(step.get("for", 1.0)))
 		ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
+	if bars_default.closes:
+		var out_at := maxf(lead, compiled.duration - BARS_OUT)
+		_append(screen.bars, {"at": out_at, "time": BARS_OUT, "ease": "inout", "arc": 0.0, "to": 0.0}, _track(screen.bars, 0.0, out_at))
 	for hold: Dictionary in compiled.holds: hold.miss_at = float(compiled.marks.get(hold.miss, 0.0))
 	compiled.events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	return compiled
+
+## The default bars (see the format above): whether the scene slides them in at its
+## start and out over its last BARS_OUT seconds. A show true (or show false) bars step
+## in the scene's own steps replaces that default; a top level "bars": false drops both.
+static func _default_bars(data: Dictionary) -> Dictionary:
+	var on: bool = data.get("bars", true) != false
+	var result := {"opens": on, "closes": on}
+	for step: Variant in data.get("steps", []):
+		if step is Dictionary and str(step.get("do", "")) == "bars":
+			if bool(step.get("show", false)): result.opens = false
+			else: result.closes = false
+	return result
 
 ## Puts everything back as it stood at `at`, now, in no time (a restore step).
 static func _restore(compiled: Dictionary, at: float, now: float) -> void:
