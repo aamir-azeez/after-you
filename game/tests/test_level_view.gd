@@ -132,6 +132,8 @@ const OVERLAP_PX2 := 16.0
 ## The pip reach checks (kit/walk_reach.gd) name a chapter (every version)
 ## and a surface: where a neighbour or a piece leaves a side short.
 const KNOWN := {
+	"sleeping-lighthouse gallery-ladder": "an open deck by design: rungs between two rails, nothing solid under them, drawn wider (kit/walk_reach.gd) but never a solid floor",
+	"sleeping-lighthouse gallery": "its edge by the gallery ladder's top: the rungs are an open deck",
 	"long-way-home source-court": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
 	"long-way-home partner-bank": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
 	"long-way-home selector-landing": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",

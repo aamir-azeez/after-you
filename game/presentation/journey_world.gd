@@ -128,6 +128,13 @@ var hands_signs := HandsSigns.new()
 ## -> cables), lit while the lamp shines.
 var _cradles: Dictionary = {}
 var _lamp_cables: Dictionary = {}
+## The Lighthouse keep's big lens and lamp glass (kit/props.gd _lighthouse): the lens turns to the
+## heading of the lens crank, the glass glows while the keeper's lamp shines.
+var _keep_lens: Node3D
+var _keep_glass: MeshInstance3D
+var _keep_heading := ""
+## The lens's turn (radians about up) for each heading of the lens crank (lens_crank values).
+const LENS_TURNS := {"south": -PI / 2.0, "west": PI, "north": PI / 2.0}
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -149,6 +156,9 @@ func show_stage(stage: Dictionary) -> void:
 	hands_signs = HandsSigns.new()
 	_cradles.clear()
 	_lamp_cables.clear()
+	_keep_lens = null
+	_keep_glass = null
+	_keep_heading = ""
 	_shown_stage = stage
 	_stage_built = false
 	# Before the build awaits: a present meanwhile reads this stage's crossings.
@@ -630,7 +640,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	_present_items(state, immediate)
 	_note_drifts(state, immediate)
 	hands_signs.present(state)
-	_present_light(state)
+	_present_light(state, immediate)
 	if _wait_hints_on and _wait_hints.update(state): _show_wait_marks()
 	# What a world sets after this (its own levers and wheels) is read by the
 	# next pass, not by the one an immediate present already ran.
@@ -909,7 +919,33 @@ static func _lamp_powers(when: Dictionary, found: Array) -> void:
 			if child is Dictionary: _lamp_powers(child, found)
 
 ## Each cradle glows while its lens rests there, each lamp's cables while it shines.
-func _present_light(state: Dictionary) -> void:
+func _dressed_prop(prop: Node3D) -> void:
+	super._dressed_prop(prop)
+	var lens := prop.find_child("KeepLens", true, false) as Node3D
+	if lens == null: return
+	_keep_lens = lens
+	_keep_glass = prop.find_child("TowerLamp", true, false) as MeshInstance3D
+	if _keep_glass != null:
+		Primitives.own_material(_keep_glass)
+		_glow(_keep_glass, LIGHT_COLOR, 0.0)
+
+## The keep's lens at the crank's heading, its glass lit while the keeper's lamp shines.
+func _present_keep(state: Dictionary, immediate: bool) -> void:
+	if not is_instance_valid(_keep_lens): return
+	var heading := str(state.get("mechanisms", {}).get("controls", {}).get("lens-crank", "south"))
+	if heading != _keep_heading and LENS_TURNS.has(heading):
+		var first := _keep_heading.is_empty()
+		_keep_heading = heading
+		if immediate or first: _keep_lens.rotation.y = LENS_TURNS[heading]
+		else: create_tween().tween_property(_keep_lens, "rotation:y", LENS_TURNS[heading], 0.6)
+	if not is_instance_valid(_keep_glass): return
+	var burning := false
+	for segment: Dictionary in state.get("optics", {}).get("segments", []):
+		if str(segment.get("emitter_id", "")) == "keeper-lamp": burning = true
+	_glow(_keep_glass, LIGHT_COLOR, 2.2 if burning else 0.0)
+
+func _present_light(state: Dictionary, immediate: bool = false) -> void:
+	_present_keep(state, immediate)
 	if _cradles.is_empty() and _lamp_cables.is_empty(): return
 	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
 	for id: String in _cradles:

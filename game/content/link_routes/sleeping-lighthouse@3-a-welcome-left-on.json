@@ -1,18 +1,12 @@
 {
-	"digest": "ed6b9c9f0752d4104e43d7d88b903d2f3c30022fc64d4eb8601136ef08bbad81",
-	"links": [
+	"digest": "ab9db74e2d8e2cbf895902f3882368f86bb173ee7c02a3d4516708643610d6a7",
+	"links": [],
+	"skipped": [
 		{
-			"control": "tower-eye",
-			"gate": "rest-tower",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "eutRQZqZmT1yTVW/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "rest-rock>tower",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"control": "ladder-eye",
+			"detail": "0.36 m apart on the plan",
+			"gate": "gallery-ladder",
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
-	],
-	"skipped": []
+	]
 }

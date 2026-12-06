@@ -18,6 +18,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "gate_board": the board with a little sluice gate at its north edge (a
 ##       board that opens the water gate): the blue plank slides up between
 ##       its two posts while held, and drops shut when it is let go.
+##   "bellows": the Lighthouse's lamp feeder (assets/models/lamp_feeder.glb): a
+##       low treadle board a pip stands on, a push bar along the floor to a leather
+##       bellows standing west of the pad (clear of its radius) and a nozzle collar
+##       the lamp's link plugs into. Held, the treadle sinks, the bar tilts and the
+##       bellows squash. The pad draws only its small lit rim (BELLOWS_RIM of its radius).
 ##   "pan": a weight lift's pan (rules 20's weight_lift block): a wide brass
 ##       dish on a timber cradle, nothing over it (a pip stands in it). Held
 ##       (something heavy in it), it sinks down its cradle.
@@ -35,7 +40,20 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## (kit/static_batch.gd), so a board draws its planks and its rim.
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
-const STYLES := ["board", "crank_board", "crank", "pan"]
+const Models = preload("res://presentation/kit/models.gd")
+const STYLES := ["board", "crank_board", "crank", "pan", "bellows"]
+## The bellows' model, its slot colours, how far it squashes and how far its rod tilts while held.
+const BELLOWS_MODEL := "res://assets/models/lamp_feeder.glb"
+const BELLOWS_COLORS := {"wood": Color("7a5d45"), "leather": Color("8c6a4a"), "iron": Color("4f5458"), "brass": Color("b8914f")}
+## The lit rim is a small frame round the treadle: the pad draws about half of its radius, so a goal plate can lie close.
+const BELLOWS_RIM_SCALE := 0.5
+const BELLOWS_RIM := 0.57
+## The lit rim sits low enough to be stepped over (under STEP_ON).
+const BELLOWS_RIM_Y := 0.12
+const BELLOWS_SQUASH := 0.7
+const BELLOWS_ROD_TILT := -0.09
+## The bellows' treadle top over its floor and the bellows' reach north of the pad's centre (m).
+const BELLOWS_TOP := 0.135
 const DEFAULT_STYLE := "board"
 ## A "crank" pad's stand: how far from the pad's centre it stands (m), just
 ## off the board's edge.
@@ -78,6 +96,9 @@ var _dish: Node3D
 var _drum: Node3D
 ## A "crank" pad's winch frame, turned to face what it pulls (face).
 var _stand: Node3D
+## A bellows pad's squashing bellows and tilting rod.
+var _bellows: Node3D
+var _rod: Node3D
 var _held := false
 ## Whether the drum follows wind() and not the held pad.
 var _driven := false
@@ -98,6 +119,7 @@ static func drawn_radius(pad_style: String, radius_m: float) -> float:
 		"board": return half * sqrt(2.0)
 		"crank_board": return maxf(half * sqrt(2.0), Vector2(0.205, half + 0.125).length())
 		"crank": return maxf(half * sqrt(2.0), CRANK_OFFSET + 0.25)
+		"bellows": return radius_m * BELLOWS_RIM
 	return radius_m
 
 ## Half the side of a board `radius_m` across (m).
@@ -156,6 +178,9 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on else 0.0
 	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
 	elif _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
+	if _bellows != null:
+		_bellows.scale.y = BELLOWS_SQUASH if on else 1.0
+		_rod.rotation.x = BELLOWS_ROD_TILT if on else 0.0
 	_dip_rest = _dish.position.y
 	if pressed and not immediate: _arrive(-DIP)
 
@@ -176,7 +201,7 @@ func rest_rim() -> Vector3:
 ## of its board or dish, sunk with it while held, so it never sinks into the
 ## pad.
 func top() -> float:
-	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BOARD_TOP)
+	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BELLOWS_TOP if style == "bellows" else BOARD_TOP)
 
 ## A "crank" pad's stand turns to face `to` (parent space): its rope leaves
 ## the drum towards it.
@@ -212,6 +237,7 @@ func pull_part() -> Node3D:
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [rim, _dish]
 	if _drum != null: parts.append(_drum)
+	if _bellows != null: parts.append_array([_bellows, _rod])
 	return parts
 
 func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D, options: Dictionary, heavy: bool) -> void:
@@ -225,6 +251,7 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	anchor = root
 	_driven = bool(options.get("driven", false))
 	if pad_style == "pan": _make_pan(radius_m, color)
+	elif pad_style == "bellows": _make_bellows(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	elif options.has("squircle"): _make_squircle_board(options.squircle, color)
 	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color, heavy)
 	_rim_rest = rim.position.y
@@ -246,6 +273,23 @@ func _make_squircle_board(squircle: Dictionary, color: Color) -> void:
 	slab.name = "SquircleBoard"
 	var tube := rim_tube(half_size)
 	rim = Parts.Primitives.mesh_node(Squircle.half_frame(whole - Vector2.ONE * RIM_EDGE, tube * 2.0, RIM_HEIGHT, side), Parts.Primitives.shared_material(color), shift + Vector3(0, BOARD_RIM - RIM_HEIGHT * 0.5, 0), _dish)
+
+## The lamp feeder (BELLOWS_MODEL): the treadle is the board that sinks (with the
+## pad's lit rim over it); the frame, bellows, rod and nozzle collar stand round it.
+func _make_bellows(size: Vector2, color: Color) -> void:
+	half_size = size * 0.5 * BELLOWS_RIM_SCALE
+	# The model's machine runs north (-z); turned a quarter, it runs west to the lamp.
+	var feeder := Node3D.new()
+	feeder.rotation.y = PI * 0.5
+	root.add_child(feeder)
+	_dish = Node3D.new()
+	feeder.add_child(_dish)
+	Models.still(BELLOWS_MODEL, "treadle", BELLOWS_COLORS, _dish)
+	for part: String in ["frame", "machine", "nozzle_mark"]: Models.still(BELLOWS_MODEL, part, BELLOWS_COLORS, feeder)
+	_bellows = Models.moving(BELLOWS_MODEL, "bellows", BELLOWS_COLORS, feeder)
+	_rod = Models.moving(BELLOWS_MODEL, "rod", BELLOWS_COLORS, feeder)
+	var frame := (half_size - Vector2.ONE * RIM_EDGE) * 2.0
+	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh(frame, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(color), Vector3(0, BELLOWS_RIM_Y, 0), _dish)
 
 ## The pan: a timber cradle ring on the floor, the dish in it (its rim the
 ## ring the world lights). Every part stays within the pad's radius and under

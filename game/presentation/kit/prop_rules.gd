@@ -62,7 +62,7 @@ const SMALL_STAND := 0.18
 ## The view lists whose spots a pip stands inside.
 const STAND_IN := ["sockets", "props", "plates", "plate", "pressure_pads", "ball_pads", "hold_pads", "goals", "goal", "landing"]
 ## Kinds whose footprint is a rectangle; every other kind is judged as a circle.
-const SQUARE_KINDS := ["bench", "cottage", "rug", "path", "planter", "boat", "lobster_pot", "shelf", "frame", "fence", "hedge", "wall", "washing_line", "fishing_rod", "dock", "net_rack", "driftwood", "gull"]
+const SQUARE_KINDS := ["bench", "cottage", "rug", "path", "planter", "boat", "lobster_pot", "shelf", "frame", "fence", "hedge", "wall", "washing_line", "fishing_rod", "dock", "net_rack", "driftwood", "gull", "lighthouse"]
 
 static func rect(r: Array) -> Rect2:
 	return Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0)
@@ -104,7 +104,7 @@ static func places(view: Dictionary, floor_heights: Dictionary) -> Array:
 	for spot: Dictionary in LevelLayout.spots(view):
 		var radius := float(spot.radius_cm) / 100.0
 		var at := Vector2(float(spot.position_cm[0]), float(spot.position_cm[1])) / 100.0
-		var place := {"rect": Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), "y": float(spot.height_cm) / 100.0, "name": "%s %s" % [spot.kind, spot.id], "sweep": along}
+		var place := {"rect": Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), "y": float(spot.height_cm) / 100.0, "name": "%s %s" % [spot.kind, spot.id], "surface": str(spot.get("surface_id", "")), "sweep": along}
 		# A solid item spot's own kept-out circle is where its desk stands.
 		if spot.kind == "item_spots":
 			for item: Dictionary in view.get("item_spots", []):
@@ -126,14 +126,14 @@ static func footing(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	var ground := float(floor_heights.get(str(spec.get("surface", "")), 0.0))
 	var base := ground + float(extent.base)
 	var footprint: Rect2 = extent.rect
-	return {"rect": footprint, "inner": footprint.grow(-0.01), "base": base, "top": base + float(extent.height), "ground": ground, "flat": bool(extent.flat), "wall": bool(extent.get("wall", false)), "nook": bool(spec.get("nook", false)), "surface": str(spec.get("surface", ""))}
+	return {"rect": footprint, "inner": footprint.grow(-0.01), "base": base, "top": base + float(extent.height), "ground": ground, "flat": bool(extent.flat), "wall": bool(extent.get("wall", false)), "nook": bool(spec.get("nook", false)), "surface": str(spec.get("surface", "")), "holds": spec.get("holds", [])}
 
 ## The prop stands in a walking space it shares (flat props never do; a
 ## wall-hung prop over its own room's back wall does not).
 static func on_walkable(foot: Dictionary, space: Dictionary) -> bool:
 	if bool(foot.flat): return false
 	if bool(foot.wall) and on_back_wall(foot.rect, float(foot.base), space): return false
-	if in_kept(foot.rect, space): return false
+	if in_kept(foot.rect, space) or carries(foot, space): return false
 	var shares := float(foot.top) > float(space.y) + 0.02 and float(foot.base) < float(space.y) + float(space.rise) + SPIRIT
 	if bool(foot.get("nook", false)): return shares and not nook_fits(foot, space)
 	return shares and (foot.inner as Rect2).intersects(space.rect)
@@ -153,7 +153,7 @@ static func nook_fits(foot: Dictionary, space: Dictionary) -> bool:
 
 ## The prop stands over a control, start or drop.
 static func covers(foot: Dictionary, place: Dictionary) -> bool:
-	if in_kept(foot.rect, place): return false
+	if in_kept(foot.rect, place) or carries(foot, place): return false
 	var clear := NOOK_CLEAR if bool(foot.get("nook", false)) else CLEAR
 	return float(foot.top) > float(place.y) and float(foot.base) < float(place.y) + SPIRIT and (foot.inner as Rect2).intersects((place.rect as Rect2).grow(clear))
 
@@ -161,11 +161,19 @@ static func covers(foot: Dictionary, place: Dictionary) -> bool:
 static func low(foot: Dictionary) -> bool:
 	return float(foot.top) - float(foot.ground) <= Props.LOW or bool(foot.flat)
 
+## A fixture that carries its own decks ("holds": the Lighthouse keep and its gallery, ladder and porch
+## landing) stands over them by design: they are neither blocked nor hidden by it.
+static func carries(foot: Dictionary, target: Dictionary) -> bool:
+	var held: Array = foot.get("holds", [])
+	return str(target.get("id", target.get("surface", ""))) in held
+
 ## The prop hides `target` (a walking space or a place) from the camera.
 static func hides_target(foot: Dictionary, target: Dictionary) -> bool:
 	# A wall-hung prop sits above head height against its own room's back wall.
 	if bool(foot.wall) and on_back_wall(foot.rect, float(foot.base), target): return false
 	if in_kept(foot.rect, target): return false
+	# A fixture carries its own deck (the Lighthouse keep and its gallery): it hides nothing of it.
+	if carries(foot, target): return false
 	# A nook prop stands on its own floor, in its corner: it hides nothing of it.
 	if bool(foot.get("nook", false)) and str(target.get("id", "")) == str(foot.get("surface", "")): return false
 	return hides(foot.rect, float(foot.base), float(foot.top), target)

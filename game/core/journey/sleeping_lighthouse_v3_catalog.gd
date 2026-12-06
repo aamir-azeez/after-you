@@ -35,11 +35,11 @@ extends RefCounted
 ##     Rest Rock's perch, where it lights the way again. The tower bridge
 ##     stands while someone holds the tower's light pad, or once the lens is in
 ##     the tower's projector, the goal.
-##   6 a-welcome-left-on: the projector shines west and north. West, the
-##     welcome mirror on Rest Rock turned sends it to the welcome below; north,
-##     the beacon mirror sends it to the beacon. The tower bridge stands only
-##     while someone holds the tower's light pad, both ways. Both lights lit
-##     light the goal: the welcome left on.
+##   6 a-welcome-left-on: the climax, two jobs at once. The bellows at the
+##     tower's foot feed the lamp while a pip stands on them, and the lamp lights
+##     the gallery ladder; up on the gallery the lens crank turns the big lens
+##     until the beam lands on the harbour. Both pips on the keeper's step round
+##     the bellows, the beam home, ends the stage.
 ## Neither pip can do any stage alone (claude-20261011\lighthouse-open\
 ## solver_lighthouse.py; tests/test_level_checker.gd).
 ## No player words here: the title and hints are the descriptor's copy and
@@ -120,7 +120,9 @@ static func _source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "sleeping-lighthouse", "version": 3, "premium": true, "closing_ticks": 30,
 		"turn_limits": {"a_ticks":2700,"b_ticks":2700},
 		"starts": {"p0": {"position_cm": [-760, 0], "height_cm": 0, "surface_id": "harbour"}, "p1": {"position_cm": [-520, 80], "height_cm": 0, "surface_id": "harbour"}},
-		"props": [], "drops": [], "stairs": [],
+		"props": [], "drops": [],
+		# The iron ladder from the tower's floor up to the gallery deck (stage 6 lights it).
+		"stairs": [{"id": "gallery-ladder", "rect_cm": [637, -298, 667, -180], "axis": "z", "from_surface": "gallery", "to_surface": "tower", "from_height_cm": 200, "to_height_cm": 0, "hands": true}],
 		# Away until the lens appears on the north isle.
 		"items": [{"id": LENS, "at": "away"}],
 		"item_spots": [
@@ -129,7 +131,11 @@ static func _source() -> Dictionary:
 			{"id": "rest-perch", "surface_id": "rest-rock", "position_cm": [290, 50], "height_cm": 0, "radius_cm": 28},
 			{"id": "tower-projector", "surface_id": "tower", "position_cm": [650, 0], "height_cm": 0, "radius_cm": 32}],
 		"islands": [_island("harbour", [-850, -180, -450, 180]), _island("court", [-250, -130, 150, 130]), _island("north", [-250, -500, 150, -240]),
-			_island("south", [-250, 240, 150, 500]), _island("rest-rock", [240, -100, 340, 100]), _island("tower", [450, -180, 850, 180])],
+			_island("south", [-250, 240, 150, 500]), _island("rest-rock", [240, -100, 340, 100]), _island("tower", [450, -180, 850, 180]),
+				# The lighthouse's gallery deck on the tower's west flank, 200 cm up (stage 6).
+				{"id": "gallery", "rect_cm": [541, -443, 699, -298], "height_cm": 200},
+				# The doorstep: a strip of the tower floor out to the lighthouse door.
+				{"id": "doorstep", "rect_cm": [725, -263, 795, -176], "height_cm": 0}],
 		"bridges": [_bridge("harbour-court", [-450, -50, -250, 50], "harbour", "court"), _bridge("court-north", [-100, -240, 0, -130], "court", "north"),
 			_bridge("court-south", [-100, 130, 0, 240], "court", "south"), _bridge("court-rest", [150, -50, 240, 50], "court", "rest-rock"),
 			_bridge("rest-tower", [340, -50, 450, 50], "rest-rock", "tower")],
@@ -212,22 +218,36 @@ static func _what_carried_you() -> Dictionary:
 		_goal("projector-crest", [720, -90], "tower", _in("tower-projector"))]
 	return stage
 
-## Both start by the projector; the welcome is lit from Rest Rock and the beacon.
-## The goal is the keeper's step at the lighthouse's foot: a roomy plate (radius
-## 100), the first pip's half west and the second's east, the two spots the
-## finale's ending starts from (content/endings/sleeping_lighthouse.gd).
+## Both start by the projector. The climax: the lighthouse's two jobs at once. The
+## bellows at the tower's foot, trodden by a pip, keep the keeper's lamp fed (it burns
+## only while a pip stands on them) and the lamp lights the gallery ladder; up on the
+## gallery the lens crank turns the big lens south, west or north, and only west lands
+## the beam on the harbour. The goal is the keeper's step round the bellows: both pips
+## stand there once the lens is set, the bellows trodden and the beam home (the
+## finale's ending starts from there, content/endings/sleeping_lighthouse.gd). The
+## ladder leans from the floor's back edge, west of the door, to the gallery deck, 200 cm up.
 static func _a_welcome_left_on() -> Dictionary:
-	var stage := _stage("a-welcome-left-on", "p1", [700, 100])
+	var stage := _stage("a-welcome-left-on", "p1", [798, -90])
 	stage.blocks = [
-		_pad("tower-pad", [800, 150], "tower"),
+		{"block": "pad", "id": "bellows", "at": [802, -158], "surface": "tower", "owner": "p0", "radius": 60, "style": "bellows"},
 		{"block": "light", "bounds": BOUNDS,
-			"lamps": [_lamp("tower-lamp", [790, -60], "west", {"pad_id": "tower-pad"}), _lamp("projector-west", [610, -20], "west", _in("tower-projector")),
-				_lamp("projector-north", [650, -40], "north", _in("tower-projector"))],
-			"mirrors": [_mirror("welcome-mirror", [290, -20], "rest-rock", "backslash"), _mirror("beacon-mirror", [650, -130], "tower", "backslash")],
-			"receivers": [_receiver("tower-eye", [480, -60]), _receiver("welcome-below", [290, 90]), _receiver("beacon", [800, -130])],
-			"routes": {"rest-tower": "tower-eye"}},
-		_goal("beacon-crest", [700, 100], "tower", {"all": [{"signal_id": "beacon"}, {"signal_id": "welcome-below"}]}, 100)]
+			"lamps": [_lamp("keeper-lamp", [720, -158], "west", {"pad_id": "bellows"}),
+				_lamp("lens-south", [760, -125], "south", {"pad_id": "bellows"}), _lamp("lens-west", [749, -125], "west", {"pad_id": "bellows"}),
+				_lamp("lens-north", [771, -125], "north", {"pad_id": "bellows"})],
+			"selectors": [{"id": "lens-crank", "at": [672, -330], "surface": "gallery", "height": 200, "owner": "p0",
+				"values": ["south", "west", "north"], "initial": "south",
+				"optics": {"south": _lens_beams("south"), "west": _lens_beams("west"), "north": _lens_beams("north")}}],
+			"receivers": [_receiver("ladder-eye", [652, -158]), _receiver("home", [-650, -125])],
+			"routes": {"gallery-ladder": "ladder-eye"}},
+		{"block": "open_route", "routes": ["harbour-court", "court-north", "court-south", "court-rest", "rest-tower"]},
+		_ring_goal("keeper-step", [798, -90], "tower", {"signal_id": "home"}, 80)]
 	return stage
+
+## The lens at `heading`: that beam on, the other two off.
+static func _lens_beams(heading: String) -> Dictionary:
+	var beams := {}
+	for other: String in ["south", "west", "north"]: beams["lens-" + other] = {"enabled": other == heading}
+	return beams
 
 static func _pad(id: String, at: Array, surface: String) -> Dictionary:
 	return {"block": "pad", "id": id, "at": at, "surface": surface, "owner": "p0", "radius": 32}
@@ -250,6 +270,12 @@ static func _in(spot: String) -> Dictionary:
 static func _goal(id: String, at: Array, surface: String, when: Dictionary = {}, radius: int = 60) -> Dictionary:
 	var goal := {"block": "ring_bell", "id": id, "at": at, "surface": surface, "owner": "p1", "radius": radius, "plate": true}
 	if not when.is_empty(): goal["when"] = when
+	return goal
+
+## A goal both pips stand at together, anywhere in its ring (no split plate).
+static func _ring_goal(id: String, at: Array, surface: String, when: Dictionary, radius: int) -> Dictionary:
+	var goal := _goal(id, at, surface, when, radius)
+	goal.erase("plate")
 	return goal
 
 static func _stage(id: String, first: String, goal: Array) -> Dictionary:

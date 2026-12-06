@@ -51,7 +51,7 @@ const DATA := {
 	# The court and tower bells keep their bells, the crests where the light
 	# ends are low crests, the lens is the Lighthouse's lens, resting on a stone
 	# pedestal on the north isle and in a cradle wherever it lights a lamp.
-	"piece_styles": {"court-bell": "bell", "tower-bell": "bell", "lens-crest": "crest", "promise-crest": "crest", "projector-crest": "crest", "beacon-crest": "crest", "lens": "lens",
+	"piece_styles": {"court-bell": "bell", "tower-bell": "bell", "lens-crest": "crest", "promise-crest": "crest", "projector-crest": "crest", "keeper-step": "crest", "lens": "lens", "bellows": "bellows", "lens-crank": "lens_crank",
 		"north-shelf": "stone_bowl", "court-cradle": "stone_bowl", "rest-perch": "stone_bowl", "tower-projector": "stone_bowl"},
 	"keepsakes": [
 		{"stage_id": "borrowed-light", "title": "Borrowed Light"},

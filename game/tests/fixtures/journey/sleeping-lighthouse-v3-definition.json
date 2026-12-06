@@ -124,6 +124,26 @@
 				1980,
 				324
 			]
+		},
+		{
+			"height_cm": 200,
+			"id": "gallery",
+			"rect_cm": [
+				1424,
+				-799,
+				1708,
+				-538
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "doorstep",
+			"rect_cm": [
+				1755,
+				-475,
+				1881,
+				-317
+			]
 		}
 	],
 	"item_spots": [
@@ -2515,43 +2535,55 @@
 			"ball_pads": [],
 			"controls": [
 				{
-					"height_cm": 0,
-					"id": "welcome-mirror",
-					"initial": "backslash",
-					"kind": "mirror",
+					"height_cm": 200,
+					"id": "lens-crank",
+					"initial": "south",
+					"kind": "selector",
+					"optics": {
+						"north": {
+							"lens-north": {
+								"enabled": true
+							},
+							"lens-south": {
+								"enabled": false
+							},
+							"lens-west": {
+								"enabled": false
+							}
+						},
+						"south": {
+							"lens-north": {
+								"enabled": false
+							},
+							"lens-south": {
+								"enabled": true
+							},
+							"lens-west": {
+								"enabled": false
+							}
+						},
+						"west": {
+							"lens-north": {
+								"enabled": false
+							},
+							"lens-south": {
+								"enabled": false
+							},
+							"lens-west": {
+								"enabled": true
+							}
+						}
+					},
 					"position_cm": [
-						910,
-						-36
+						1660,
+						-596
 					],
 					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "rest-rock",
+					"surface_id": "gallery",
 					"values": [
-						"slash",
-						"backslash"
-					]
-				},
-				{
-					"height_cm": 0,
-					"id": "beacon-mirror",
-					"initial": "backslash",
-					"kind": "mirror",
-					"position_cm": [
-						1620,
-						-234
-					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "tower",
-					"values": [
-						"slash",
-						"backslash"
+						"south",
+						"west",
+						"north"
 					]
 				}
 			],
@@ -2559,55 +2591,59 @@
 			"first_player_slot": "p1",
 			"gates": [
 				{
-					"route_id": "rest-tower",
+					"route_id": "gallery-ladder",
 					"when": {
-						"signal_id": "tower-eye"
+						"signal_id": "ladder-eye"
 					}
+				},
+				{
+					"route_id": "harbour-court"
+				},
+				{
+					"route_id": "court-north"
+				},
+				{
+					"route_id": "court-south"
+				},
+				{
+					"route_id": "court-rest"
+				},
+				{
+					"route_id": "rest-tower"
 				}
 			],
 			"goal": {
 				"height_cm": 0,
-				"id": "beacon-crest",
+				"id": "keeper-step",
 				"owner_slot": "p1",
-				"plate": true,
-				"plate_cm": [
-					59,
-					30
-				],
 				"position_cm": [
-					1710,
-					180
+					1886,
+					-162
 				],
-				"radius_cm": 60,
+				"radius_cm": 80,
 				"surface_id": "tower"
 			},
 			"goal_policy": {
 				"kind": "ring",
 				"when": {
-					"all": [
-						{
-							"signal_id": "beacon"
-						},
-						{
-							"signal_id": "welcome-below"
-						}
-					]
+					"signal_id": "home"
 				}
 			},
 			"id": "a-welcome-left-on",
 			"kind": "route_endpoint",
 			"levers": [],
 			"lit_when": {
-				"projector-north": {
-					"item_id": "lens",
-					"spot_id": "tower-projector"
+				"keeper-lamp": {
+					"pad_id": "bellows"
 				},
-				"projector-west": {
-					"item_id": "lens",
-					"spot_id": "tower-projector"
+				"lens-north": {
+					"pad_id": "bellows"
 				},
-				"tower-lamp": {
-					"pad_id": "tower-pad"
+				"lens-south": {
+					"pad_id": "bellows"
+				},
+				"lens-west": {
+					"pad_id": "bellows"
 				}
 			},
 			"optical_field": {
@@ -2622,74 +2658,56 @@
 					{
 						"direction": "west",
 						"enabled": true,
-						"id": "tower-lamp",
+						"id": "keeper-lamp",
 						"position_cm": [
-							1872,
-							-108
+							1746,
+							-284
+						]
+					},
+					{
+						"direction": "south",
+						"enabled": true,
+						"id": "lens-south",
+						"position_cm": [
+							1818,
+							-225
 						]
 					},
 					{
 						"direction": "west",
 						"enabled": true,
-						"id": "projector-west",
+						"id": "lens-west",
 						"position_cm": [
-							1548,
-							-36
+							1798,
+							-225
 						]
 					},
 					{
 						"direction": "north",
 						"enabled": true,
-						"id": "projector-north",
+						"id": "lens-north",
 						"position_cm": [
-							1620,
-							-72
+							1838,
+							-225
 						]
 					}
 				],
-				"mirrors": [
-					{
-						"enabled": true,
-						"id": "welcome-mirror",
-						"orientation": "backslash",
-						"position_cm": [
-							910,
-							-36
-						]
-					},
-					{
-						"enabled": true,
-						"id": "beacon-mirror",
-						"orientation": "backslash",
-						"position_cm": [
-							1620,
-							-234
-						]
-					}
-				],
+				"mirrors": [],
 				"receivers": [
 					{
 						"enabled": true,
-						"id": "tower-eye",
+						"id": "ladder-eye",
 						"position_cm": [
-							1314,
-							-108
+							1624,
+							-284
 						]
 					},
 					{
 						"enabled": true,
-						"id": "welcome-below",
+						"id": "home",
 						"position_cm": [
-							910,
-							162
-						]
-					},
-					{
-						"enabled": true,
-						"id": "beacon",
-						"position_cm": [
-							1890,
-							-234
+							-680,
+							-225
 						]
 					}
 				],
@@ -2698,20 +2716,20 @@
 			"pressure_pads": [
 				{
 					"height_cm": 0,
-					"id": "tower-pad",
+					"id": "bellows",
 					"position_cm": [
-						1890,
-						270
+						1894,
+						-284
 					],
-					"radius_cm": 32,
+					"radius_cm": 60,
 					"surface_id": "tower"
 				}
 			],
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					1710,
-					180
+					1886,
+					-162
 				]
 			],
 			"scenery": [
@@ -2976,7 +2994,23 @@
 			"version": 1
 		}
 	],
-	"stairs": [],
+	"stairs": [
+		{
+			"axis": "z",
+			"from_height_cm": 200,
+			"from_surface": "gallery",
+			"hands": true,
+			"id": "gallery-ladder",
+			"rect_cm": [
+				1597,
+				-538,
+				1651,
+				-324
+			],
+			"to_height_cm": 0,
+			"to_surface": "tower"
+		}
+	],
 	"starts": {
 		"p0": {
 			"height_cm": 0,

@@ -46,7 +46,7 @@ const DEFAULT_FEEL := "tap"
 const KINDS := {
 	"pad": "press", "pad_release": "release", "gate": "thud",
 	"lever": "press", "lever:winch": "step",
-	"selector": "tap", "selector:valve": "step", "selector:rope_wheel": "step",
+	"selector": "tap", "selector:valve": "step", "selector:rope_wheel": "step", "selector:lens_crank": "step",
 	"bell": "thud", "loft_opened": "thud", "court_activated": "thud", "beacon_lit": "thud", "tower_anchored": "thud",
 	"item_caught": "press", "handoff_claim": "press", "lens_fitted": "press",
 	"mirror_rotated": "step",

@@ -20,11 +20,12 @@ const SOUTH := [
 	{"kind": "crate", "at": [-286, 300], "surface": "south", "stack": true, "size": 1.0, "rot": -10},
 ]
 const TOWER := [
-	{"kind": "bank", "rect": [440, -340, 860, -180], "surface": "tower", "height": 12, "top": "8fa56c"},
+	{"kind": "bank", "rect": [440, -340, 576, -180], "surface": "tower", "height": 12, "top": "8fa56c"},
+	{"kind": "bank", "rect": [700, -340, 850, -263], "surface": "tower", "height": 12, "top": "8fa56c"},
 	{"kind": "bank", "rect": [850, -180, 930, 180], "surface": "tower", "height": 12, "top": "8fa56c"},
-	{"kind": "tower", "at": [760, -275], "surface": "tower", "size": 1.8, "anchor": "lighthouse_foot"},
+	{"kind": "lighthouse", "at": [760, -330], "surface": "tower", "size": 1.0, "anchor": "lighthouse_foot", "holds": ["gallery", "gallery-ladder", "doorstep"]},
 	{"kind": "lantern", "at": [520, -222], "surface": "tower"},
-	{"kind": "rock", "at": [620, -225], "surface": "tower"},
+	{"kind": "rock", "at": [820, -225], "surface": "tower"},
 	{"kind": "crate", "at": [905, 40], "surface": "tower", "stack": true},
 ]
 
@@ -41,7 +42,7 @@ const COURT_BACK := [
 
 const BASE := {
 	"look": "golden",
-	"ground": {"*": "harbour"},
+	"ground": {"*": "harbour", "gallery": "timber"},
 	"bridges": "timber",
 	"fireflies": 44,
 	# Mossy banks, and the court's front lip grown along its edge
@@ -131,9 +132,8 @@ const ROOMY := [
 	{"kind": "tuft", "floor": "rest-rock", "edge": "front", "along": 0.25},
 	# The tower isle: pines and a garden on the big bank behind it, creels by the right bank.
 	{"kind": "pine", "at": [1340, -560], "surface": "tower", "size": 0.9},
-	{"kind": "pine", "at": [1960, -575], "surface": "tower", "size": 0.75},
 	{"kind": "bush", "at": [1620, -560], "surface": "tower", "size": 0.8},
-	{"kind": "flowers", "at": [1470, -480], "surface": "tower", "size": 0.5},
+	{"kind": "flowers", "at": [1380, -480], "surface": "tower", "size": 0.5},
 	{"kind": "flowers", "at": [1700, -470], "surface": "tower", "size": 0.5},
 	{"kind": "signpost", "at": [1300, -370], "surface": "tower", "size": 0.8, "rot": 20},
 	{"slot": "bank", "floor": "tower", "edge": "front", "span": [0.1, 0.9], "gap": 24, "depth": 28, "height": 12},
