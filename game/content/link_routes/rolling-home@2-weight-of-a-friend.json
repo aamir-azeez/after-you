@@ -42,10 +42,10 @@
 			"gate": "shore-middle",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "7DE2wJqZmT1n5ky+uR4lwJqZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "U6AlwJqZmT2AZsK7uR4lwJqZmT0AAAAA",
+			"reason": "",
 			"row": "shore>middle",
-			"style": "glow",
+			"style": "pipe",
 			"under": "00",
 			"walls": []
 		}

@@ -6,10 +6,10 @@
 			"gate": "far-home",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "hXMSQZqZmT1n5ky+UrgWQZqZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "7JcWQZqZmT2AZsK7UrgWQZqZmT0AAAAA",
+			"reason": "",
 			"row": "far-bank>home",
-			"style": "glow",
+			"style": "pipe",
 			"under": "00",
 			"walls": []
 		},

@@ -151,6 +151,10 @@ var _pieces: Dictionary = {}
 var _bursts: Array = []
 ## A floating prop's bob and tilt grow in over this long (seconds), so it starts from rest.
 const FLOAT_EASE := 0.6
+## A model prop reaching this far (m, at its size) under its origin stands on piles in the water; cut points this close are one pile; its ring is this much wider than the pile.
+const STILT_DEPTH := 0.05
+const PILE_JOIN := 0.12
+const PILE_RIM := 0.1
 ## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
 const CARRY_SETTLE := 0.2
 ## An item prop's carry scale by prop id: what a pip's overhead carry draws it at (1, or less for anything wider than
@@ -560,10 +564,11 @@ func _ring_floats() -> void:
 ## its mesh's footprint, kept on the surface its water stands at (`_hull_water`, by the float rule from where the prop rests) as the prop
 ## moves and bobs (_float).
 func _float_foam(id: String, spec: Dictionary) -> void:
-	var node := _props[id] as MeshInstance3D
-	if node == null: return
+	var node: Node3D = _props[id]
+	var body_mesh := node as MeshInstance3D if node is MeshInstance3D else node.get_child(0) as MeshInstance3D
+	if body_mesh == null: return
 	var at: Array = spec.get("at", [0, 0, 0])
-	var box := node.get_aabb()
+	var box := body_mesh.get_aabb()
 	# Its water by the float rule (kit/floats.gd): where it rests, its kind's draft up from its keel.
 	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
 	_hull_water[id] = origin.y + float(at[1]) + float(Floats.kind(str(spec.floats)).draft)
@@ -663,9 +668,12 @@ func _cloud_prop(id: String, spec: Dictionary) -> Node3D:
 func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	var colors: Dictionary = {}
 	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
-	var node := Models.moving(str(spec.model), str(spec.part), colors, _root, false)
-	node.name = id
-	node.set_meta("ending_prop", id)
+	# A plain container carries the prop (its place, turn and size), so its contact shadow can be marked on it.
+	var holder := Node3D.new()
+	holder.name = id
+	holder.set_meta("ending_prop", id)
+	_root.add_child(holder)
+	var node := Models.moving(str(spec.model), str(spec.part), colors, holder, false)
 	var glows := float(spec.get("glow", 0.0)) > 0.0
 	if glows or _fades(id, spec):
 		var material := (node.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -679,9 +687,65 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 			_materials[id] = material
 		node.material_override = material
 	var turn: Array = spec.get("rot", [0, 0, 0])
-	node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
-	node.set_meta("yaw", node.rotation.y)
-	return node
+	holder.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
+	holder.set_meta("yaw", holder.rotation.y)
+	_ground_prop(holder, node, spec)
+	return holder
+
+## What a model prop gets where it meets what it stands on, by what it is (the same two looks as the level's pieces): a prop that
+## stands on its own base casts the shared soft contact shadow (kit/contact_shadows.gd, a live one: it moves, scales and lifts off,
+## fading as it rises); one standing on piles down into water has the shared waterline foam (kit/waterline_foam.gd) round each pile
+## and no shadow (nothing under it to fall on). What rides another prop, glows or floats has neither here.
+func _ground_prop(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> void:
+	if spec.has("ride") or spec.has("floats") or float(spec.get("glow", 0.0)) > 0.0: return
+	if mesh.get_aabb().position.y * float(spec.get("scale", 1.0)) < -STILT_DEPTH:
+		_pile_foam(holder, mesh, spec)
+	else:
+		ContactShadows.mark(holder, true)
+
+## The shared foam round every pile of `mesh` standing in the water where the prop is put: the mesh cut at the water's level, one
+## ring a pile (cut points within PILE_JOIN of each other are one pile), on the surface.
+func _pile_foam(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> void:
+	var waters: Variant = _world.get("waters")
+	if waters == null: return
+	var at: Array = spec.get("at", [0, 0, 0])
+	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
+	var body := str(waters.body_under(Vector2(origin.x + float(at[0]), origin.z + float(at[2])) * 100.0))
+	if body.is_empty() or not (waters.bodies as Dictionary).has(body): return
+	var level := (float((waters.bodies[body] as Dictionary).level) - origin.y - float(at[1])) / float(spec.get("scale", 1.0))
+	var rings := _waterline_cuts(mesh.mesh, level)
+	if rings.is_empty(): return
+	var foam: RefCounted = WaterlineFoam.build(holder, "Waterline")
+	for box: Rect2 in rings:
+		foam.ring(Vector3(box.get_center().x, level + WaterlineFoam.FOAM_LIFT, box.get_center().y), box.size + Vector2.ONE * PILE_RIM, 1.0, 1.0)
+	foam.commit()
+
+## The boxes (x, z of the mesh's space) where its triangles cross height `level`, the crossings of one standing thing together.
+static func _waterline_cuts(mesh: Mesh, level: float) -> Array[Rect2]:
+	var boxes: Array[Rect2] = []
+	for surface in range(mesh.get_surface_count()):
+		var arrays := mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if index.is_empty(): index = PackedInt32Array(range(verts.size()))
+		for tri in range(0, index.size() - 2, 3):
+			for edge in range(3):
+				var a := verts[index[tri + edge]]
+				var b := verts[index[tri + (edge + 1) % 3]]
+				if (a.y - level) * (b.y - level) >= 0.0: continue
+				var cut := a.lerp(b, (level - a.y) / (b.y - a.y))
+				var point := Vector2(cut.x, cut.z)
+				var joined := -1
+				for found in range(boxes.size() - 1, -1, -1):
+					if not boxes[found].grow(PILE_JOIN).has_point(point): continue
+					if joined < 0:
+						boxes[found] = boxes[found].expand(point)
+						joined = found
+					else:
+						boxes[joined] = boxes[joined].merge(boxes[found])
+						boxes.remove_at(found)
+				if joined < 0: boxes.append(Rect2(point, Vector2.ZERO))
+	return boxes
 
 ## A rope from its fixed end to a tie on another prop (EndingScene "rope"): a
 ## little tube through points that sag while the rope is longer than the gap
