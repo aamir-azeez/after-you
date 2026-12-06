@@ -213,6 +213,9 @@ static func _what_carried_you() -> Dictionary:
 	return stage
 
 ## Both start by the projector; the welcome is lit from Rest Rock and the beacon.
+## The goal is the keeper's step at the lighthouse's foot: a roomy plate (radius
+## 100), the first pip's half west and the second's east, the two spots the
+## finale's ending starts from (content/endings/sleeping_lighthouse.gd).
 static func _a_welcome_left_on() -> Dictionary:
 	var stage := _stage("a-welcome-left-on", "p1", [700, 100])
 	stage.blocks = [
@@ -223,7 +226,7 @@ static func _a_welcome_left_on() -> Dictionary:
 			"mirrors": [_mirror("welcome-mirror", [290, -20], "rest-rock", "backslash"), _mirror("beacon-mirror", [650, -130], "tower", "backslash")],
 			"receivers": [_receiver("tower-eye", [480, -60]), _receiver("welcome-below", [290, 90]), _receiver("beacon", [800, -130])],
 			"routes": {"rest-tower": "tower-eye"}},
-		_goal("beacon-crest", [700, 100], "tower", {"all": [{"signal_id": "beacon"}, {"signal_id": "welcome-below"}]})]
+		_goal("beacon-crest", [700, 100], "tower", {"all": [{"signal_id": "beacon"}, {"signal_id": "welcome-below"}]}, 100)]
 	return stage
 
 static func _pad(id: String, at: Array, surface: String) -> Dictionary:
@@ -244,8 +247,8 @@ static func _receiver(id: String, at: Array) -> Dictionary:
 static func _in(spot: String) -> Dictionary:
 	return {"item_id": LENS, "spot_id": spot}
 
-static func _goal(id: String, at: Array, surface: String, when: Dictionary = {}) -> Dictionary:
-	var goal := {"block": "ring_bell", "id": id, "at": at, "surface": surface, "owner": "p1", "radius": 60, "plate": true}
+static func _goal(id: String, at: Array, surface: String, when: Dictionary = {}, radius: int = 60) -> Dictionary:
+	var goal := {"block": "ring_bell", "id": id, "at": at, "surface": surface, "owner": "p1", "radius": radius, "plate": true}
 	if not when.is_empty(): goal["when"] = when
 	return goal
 

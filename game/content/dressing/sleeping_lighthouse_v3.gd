@@ -22,7 +22,7 @@ const SOUTH := [
 const TOWER := [
 	{"kind": "bank", "rect": [440, -340, 860, -180], "surface": "tower", "height": 12, "top": "8fa56c"},
 	{"kind": "bank", "rect": [850, -180, 930, 180], "surface": "tower", "height": 12, "top": "8fa56c"},
-	{"kind": "tower", "at": [760, -275], "surface": "tower", "size": 0.85},
+	{"kind": "tower", "at": [760, -275], "surface": "tower", "size": 1.8, "anchor": "lighthouse_foot"},
 	{"kind": "lantern", "at": [520, -222], "surface": "tower"},
 	{"kind": "rock", "at": [620, -225], "surface": "tower"},
 	{"kind": "crate", "at": [905, 40], "surface": "tower", "stack": true},

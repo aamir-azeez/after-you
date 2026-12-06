@@ -78,6 +78,7 @@ const DATA := {
 	},
 	"letter": {"stamp": "lighthouse", "address": [PlayerCopy.LETTER_LIGHTHOUSE, PlayerCopy.LETTER_LIGHTHOUSE_LINE],
 		"postmark": PlayerCopy.LETTER_POST_HARBOUR, "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
+	"ending": "sleeping_lighthouse",
 	"leads_picker": true,
 	"server": {"flag": "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }
