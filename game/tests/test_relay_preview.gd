@@ -159,8 +159,7 @@ func _run() -> void:
 	var after_retry := _save_bytes(path)
 	_press(app, "Replays")
 	_check(app.mode == "replay_collection", "Replays remains accessible before completing the first new stage")
-	var saved: Dictionary = app.journey.archived_attempts()[0]
-	_press(app, "%s · %d / %d" % [Time.get_datetime_string_from_unix_time(int(saved.modified)).replace("T", " "), saved.stage_count, app.definition.stages.size()])
+	_press(app, "Stage 1 · Turn 1")
 	_check(app.mode == "replay", "Selecting an archived attempt opens its exact replay")
 	replay_ticks = 0
 	while app.mode in ["replay", "bloom"] and replay_ticks < 1250:

@@ -132,8 +132,8 @@ func advance_input(input: Dictionary) -> void:
 func _show_local_replays() -> void:
 	if _access_allowed(): super._show_local_replays()
 
-func _watch_local_pairs(pairs: Array) -> void:
-	if _access_allowed(): super._watch_local_pairs(pairs)
+func _watch_local_pairs(pairs: Array, from_stage: int = 0) -> void:
+	if _access_allowed(): super._watch_local_pairs(pairs, from_stage)
 
 func _redo_self() -> void:
 	if _access_allowed(): await super._redo_self()

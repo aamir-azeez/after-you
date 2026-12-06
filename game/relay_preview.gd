@@ -3595,18 +3595,33 @@ func _show_local_replays() -> void:
 	mode = "replay_collection"
 	var card := _card("Replays", PlayerCopy.LIGHTHOUSE_PREVIEW_E569853CE1C8)
 	if not journey.pairs().is_empty():
-		card.add_child(_button("Replays · %d / %d" % [journey.pairs().size(), definition.stages.size()], func(): _watch_local_pairs(journey.pairs())))
+		_add_replay_rows(card, journey.pairs())
 	for attempt: Dictionary in archives:
-		var date := Time.get_datetime_string_from_unix_time(int(attempt.modified)).replace("T", " ")
-		card.add_child(_button("%s · %d / %d" % [date, attempt.stage_count, definition.stages.size()], func():
-			var saved: Array = journey.archived_pairs(str(attempt.id))
-			if saved.is_empty(): _show_error(journey.last_error)
-			else: _watch_local_pairs(saved)))
+		var saved: Array = journey.archived_pairs(str(attempt.id))
+		if saved.is_empty(): _show_error(journey.last_error)
+		else: _add_replay_rows(card, saved)
 	card.add_child(_action_button("back", _show_ready))
 
-func _watch_local_pairs(pairs: Array) -> void:
+## One row per turn, "Stage N · Turn M" in play order; a row plays its stage
+## and the stages after it.
+static func replay_row_labels(pairs: Array) -> Array[String]:
+	var labels: Array[String] = []
+	for stage in range(pairs.size()):
+		for turn in range(OpenTurns.pair_turns(pairs[stage]).size()):
+			labels.append(PlayerCopy.REPLAY_STAGE_TURN % [stage + 1, turn + 1])
+	return labels
+
+func _add_replay_rows(card: Control, pairs: Array) -> void:
+	var labels := replay_row_labels(pairs)
+	var label := 0
+	for stage in range(pairs.size()):
+		for turn in range(OpenTurns.pair_turns(pairs[stage]).size()):
+			card.add_child(_button(labels[label], func(): _watch_local_pairs(pairs, stage)))
+			label += 1
+
+func _watch_local_pairs(pairs: Array, from_stage: int = 0) -> void:
 	_replay_collection = pairs.duplicate(true)
-	replay_pair_index = 0
+	replay_pair_index = from_stage
 	_play_collection_pair()
 
 ## New room waits in a busy-tap gate, as Begin does, while the finished card's
