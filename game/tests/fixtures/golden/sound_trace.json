@@ -98,41 +98,41 @@
 				"a": [
 					"40 bridge_opened bridge_opened:court-north|bridge_opened:court-north",
 					"40 switch_set selector:upper-mirror|selector:upper-mirror",
-					"241 bridge_opened bridge_opened:court-south|bridge_opened:court-south"
+					"205 bridge_opened bridge_opened:court-south|bridge_opened:court-south"
 				],
 				"b": [
 					"40 bridge_opened bridge_opened:court-north|bridge_opened:court-north",
 					"40 switch_set selector:upper-mirror|selector:upper-mirror",
-					"241 bridge_opened bridge_opened:court-south|bridge_opened:court-south",
-					"298 switch_set selector:south-mirror|selector:south-mirror"
+					"205 bridge_opened bridge_opened:court-south|bridge_opened:court-south",
+					"262 switch_set selector:south-mirror|selector:south-mirror"
 				],
 				"stage_id": "two-promises"
 			},
 			{
 				"a": [
 					"157 switch_set selector:path-selector|selector:path-selector",
-					"172 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
-					"238 bridge_closed closing:court-rest|closing:court-rest",
-					"255 switch_set selector:path-selector|selector:path-selector",
-					"270 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
+					"181 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"247 bridge_closed closing:court-rest|closing:court-rest",
+					"285 switch_set selector:path-selector|selector:path-selector",
+					"309 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
 				],
 				"b": [
 					"157 switch_set selector:path-selector|selector:path-selector",
-					"172 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
-					"238 bridge_closed closing:court-rest|closing:court-rest",
-					"244 switch_set selector:rest-mirror|selector:rest-mirror",
-					"255 switch_set selector:path-selector|selector:path-selector",
-					"270 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
-					"450 switch_set selector:tower-mirror|selector:tower-mirror"
+					"181 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"247 bridge_closed closing:court-rest|closing:court-rest",
+					"253 switch_set selector:rest-mirror|selector:rest-mirror",
+					"285 switch_set selector:path-selector|selector:path-selector",
+					"309 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"459 switch_set selector:tower-mirror|selector:tower-mirror"
 				],
 				"stage_id": "after-the-first-bell"
 			},
 			{
 				"a": [
-					"32 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
+					"41 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
 				],
 				"b": [
-					"32 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"41 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
 					"263 item_taken:lens b|item_taken:lens",
 					"263 bridge_closed closing:court-rest|closing:court-rest",
 					"354 seed_thrown b|seed_thrown",
