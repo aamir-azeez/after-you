@@ -24,12 +24,12 @@ import sleepingLighthouseV3Initial from "./sleeping-lighthouse-v3-initial.json";
 import wellV2Definition from "./the-wishing-well-v2.json";
 import wellV2Initial from "./the-wishing-well-v2-initial.json";
 
-export const LONG_WAY_HOME_V3_HASH = "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa";
+export const LONG_WAY_HOME_V3_HASH = "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f";
 export const TURN_OF_THE_TIDE_V3_HASH = "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e";
-export const CONSERVATORY_V2_HASH = "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca";
+export const CONSERVATORY_V2_HASH = "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
 export const THE_FALLS_HASH = "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33";
-export const RELAY_ISLES_V3_HASH = "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1";
+export const RELAY_ISLES_V3_HASH = "84221ed8ad87fb66513acc1f15564ea19525c6eb4903028f480105b56baebbac";
 export const WISHING_WELL_V2_HASH = "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138";
 export const FOG_MARSH_HASH = "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812";
 export const SLEEPING_LIGHTHOUSE_V3_HASH = "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e";

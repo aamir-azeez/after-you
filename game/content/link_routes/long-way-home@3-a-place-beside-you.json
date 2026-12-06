@@ -1,13 +1,13 @@
 {
-	"digest": "7e237a222e2657501ad950e70e86239c330805706e5424ad47a3758a5ebde727",
+	"digest": "c714cd0ce16b250743784c04eddfc73741ada35d732701277132d475499a4e83",
 	"links": [
 		{
 			"control": "near-window",
 			"gate": "near-crossing",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "zNDlQJqZmT0VZvA/wvXoQJqZmT1I4fo/xkv3QJqZmT0JrPw/",
-			"reason": "the line would bend more than once",
+			"pts": "98zeQJqZmT2uZ/Y/Xo/iQJqZmT1wPQpAvlr3QJqZmT14gQpA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "garden>near-porch",
 			"style": "glow",
 			"under": "000",

@@ -1,30 +1,28 @@
 {
-	"digest": "53de54ac88e33c55cf26ef88c8126cf5de5b007679d26d89361d3883d5e6910a",
+	"digest": "a4bd2a81dee3ec8c65da80df4f4b4e0d7884970a06c1f7eb6492f6ad5861d2dd",
 	"links": [
 		{
-			"apart": true,
 			"control": "west-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "H20ywJqZmT2AZsK7hesxwJqZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "rptIwJqZmT3OA6O+FK5HwJqZmT0A16O+PV0jwJqZmT2Svpu+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "west>relay",
 			"style": "glow",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
-			"apart": true,
 			"control": "relay-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "uD7qvpqZmT0wMze9AAAAv5qZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "qR7fvZqZmT18q6a+gML1vZqZmT0A16O+Hzk6v5qZmT2Svpu+",
+			"reason": "the line would bend more than once",
 			"row": "west>relay",
 			"style": "glow",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		}
 	],
