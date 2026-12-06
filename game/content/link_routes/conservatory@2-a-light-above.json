@@ -2,18 +2,6 @@
 	"digest": "f7e6d6844542ec2c2cd704598de3de9335f858a28f0788f98af9cf070a619c26",
 	"links": [
 		{
-			"control": "high-light",
-			"gate": "high-stair",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "PUYIwJqZmT16nAvAFK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
-			"reason": "the line would bend more than once",
-			"row": "court>gallery",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
 			"control": "garden-light",
 			"gate": "garden-door",
 			"group": "receivers",
@@ -26,5 +14,11 @@
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "high-light",
+			"gate": "high-stair",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }
