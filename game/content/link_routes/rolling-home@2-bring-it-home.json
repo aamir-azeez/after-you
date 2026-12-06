@@ -1,14 +1,16 @@
 {
-	"digest": "74c0e8674b0e96f4fe77d834c220be6351301cf7d80b932426d883b10482370b",
+	"digest": "3c681ba99193a5cc30477f7c1401142fadb6dbfa5add5e292e487a2b05790d94",
 	"links": [
 		{
 			"control": "far-step",
 			"gate": "far-home",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "XInHQJqZmT3NJMU/ruQHQZqZmT3H+is/Zt4IQZqZmT2gWyU/0s0JQZqZmT35vh0/8bIKQZqZmT3TJBU/xo0LQZqZmT0ujQs/Tl4MQZqZmT0J+AA/iiQNQZqZmT3Kyuo+r0cRQZqZmT3AzEw+SWAaQZqZmT3KYUA+",
+			"pts": "KWPHQJqZmT3NjMM/UrgWQZqZmT0AAAAAZ2YaQZqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "far-bank>home",
-			"under": "0000000000",
+			"style": "glow",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -17,7 +19,9 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "far-bank>home",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

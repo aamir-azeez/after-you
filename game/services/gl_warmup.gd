@@ -53,6 +53,7 @@ const FogCover = preload("res://presentation/kit/fog_cover.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
+const ControlLinks = preload("res://presentation/kit/control_links.gd")
 
 const IDLE_SECONDS := 1.0
 const STAMP_PATH := "user://gl-warmup-v1.json"
@@ -96,18 +97,18 @@ const MATERIALS: Array[Dictionary] = [
 ## Which listed keys each chapter draws: "m" indices into MATERIALS, "s" into
 ## shaders(), "l" into LABELS. Kept by tests/test_gl_warmup_coverage.gd.
 const CHAPTERS := {
-	"first-steps@2": {"m": [0,  1,  3,  5,  6,  8,  9,  12,  13], "s": [0,  4,  7,  12,  20,  21,  22], "l": [2]},
-	"relay-isles@3": {"m": [0,  1,  4,  5,  6,  8,  12], "s": [0,  1,  4,  7,  12,  20,  21,  22], "l": [0,  2]},
-	"high-and-low@2": {"m": [0,  1,  4,  6,  8,  12,  13], "s": [0,  7,  12,  16,  20,  21,  22], "l": [2]},
-	"rolling-home@2": {"m": [0,  1,  4,  6,  8,  12], "s": [0,  7,  12,  20,  21,  22], "l": [2]},
-	"a-house-for-two@2": {"m": [0,  1,  2,  3,  4,  6,  12,  13], "s": [0,  7,  12,  16,  20,  21,  22], "l": [2]},
-	"conservatory@2": {"m": [0,  1,  2,  3,  4,  6,  8,  9,  12], "s": [0,  7,  12,  16,  20,  21,  22], "l": [2]},
-	"the-wishing-well@2": {"m": [0,  1,  4,  5,  6,  8,  12,  13], "s": [0,  1,  4,  7,  12,  20,  21,  22], "l": [0,  2]},
-	"long-way-home@3": {"m": [0,  1,  2,  4,  5,  6,  8,  12,  13], "s": [0,  1,  7,  12,  16,  20,  21,  22], "l": [0,  2]},
-	"turn-of-the-tide@3": {"m": [0,  1,  2,  3,  4,  5,  6,  7,  12,  13], "s": [0,  1,  7,  12,  16,  17,  20,  21,  22], "l": [0,  1,  2]},
-	"sleeping-lighthouse@3": {"m": [0,  1,  3,  4,  5,  6,  8,  12], "s": [0,  1,  4,  7,  12,  20,  21,  22], "l": [0,  2]},
-	"the-falls@1": {"m": [0,  1,  5,  6,  12,  14,  15,  17], "s": [0,  1,  7,  16,  17,  18,  20,  21,  22,  23], "l": [0,  2]},
-	"fog-marsh@1": {"m": [0,  1,  5,  6,  12,  16,  17], "s": [0,  1,  7,  16,  17,  19,  20,  21,  22,  23,  24,  25,  26], "l": [0,  2]},
+	"first-steps@2": {"l": [2], "m": [0,1,3,5,6,8,9,12,13], "s": [0,4,7,12,20,21,22]},
+	"relay-isles@3": {"l": [0,2], "m": [0,1,5,6,8,12], "s": [0,1,4,7,12,20,21,22]},
+	"high-and-low@2": {"l": [2], "m": [0,1,6,8,12,13], "s": [0,7,12,16,20,21,22]},
+	"rolling-home@2": {"l": [2], "m": [0,1,6,8,12], "s": [0,7,12,20,21,22]},
+	"a-house-for-two@2": {"l": [2], "m": [0,1,2,3,6,12,13], "s": [0,7,12,16,20,21,22]},
+	"conservatory@2": {"l": [2], "m": [0,1,2,3,4,6,8,9,12], "s": [0,7,12,16,20,21,22]},
+	"the-wishing-well@2": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,4,7,12,20,21,22]},
+	"long-way-home@3": {"l": [0,2], "m": [0,1,2,5,6,8,12,13], "s": [0,1,7,12,16,20,21,22]},
+	"turn-of-the-tide@3": {"l": [0,1,2], "m": [0,1,2,3,4,5,6,7,12,13], "s": [0,1,7,12,16,17,20,21,22]},
+	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,3,5,6,8,12], "s": [0,1,4,7,12,20,21,22]},
+	"the-falls@1": {"l": [0,2], "m": [0,1,5,6,12,14,15,17], "s": [0,1,7,16,17,18,20,21,22,23]},
+	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,16,17], "s": [0,1,7,16,17,19,20,21,22,23,24,25,26]},
 }
 ## Every Label3D key the chapters draw ("msdf": the font draws from a distance field).
 const LABELS: Array[Dictionary] = [

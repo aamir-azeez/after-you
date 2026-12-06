@@ -166,6 +166,9 @@ func _make(current_style: String, legs: Array, parent: Node3D) -> void:
 			if not style in HOISTS and not str(leg.get(key, "")).is_empty(): _spots[str(leg[key])] = leg.from if key == "from_id" else leg.to
 		if not style in HOISTS and bool(leg.get("loses", false)): _lost[str(leg.get("to_id", ""))] = true
 		if not style in HOISTS: _runs.append([leg.from, leg.to])
+		# The wheel that turns a marks leg shows on the water itself: its marks light
+		# up the way it runs, so no link is drawn to it (kit/control_links.gd shown_by).
+		if not style in HOISTS and not str(leg.get("from_id", "")).is_empty() and not str(leg.get("control_id", "")).is_empty(): _shown.append([str(leg.control_id), "current:" + str(leg.from_id)])
 		if style in HOISTS:
 			_legs.append(_hoist(index, leg, entry))
 			continue

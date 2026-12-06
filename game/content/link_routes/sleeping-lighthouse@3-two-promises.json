@@ -1,5 +1,5 @@
 {
-	"digest": "45f9bf4698e46eae7b3134d40776aa0ea1ef9f3afd2a22a10f80b4e7c3bc4808",
+	"digest": "b068b1861bc2ef984eacb3ec5536a2883e61549c5b4f057c9f488680a0784806",
 	"links": [
 		{
 			"control": "north-promise",
@@ -7,7 +7,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>north",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>south",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -27,7 +31,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>south",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

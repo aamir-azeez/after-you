@@ -1,13 +1,15 @@
 {
-	"digest": "32ae3c8cf7d2a6b210d79b56cb5274e515c4fd8c216faa3a41204746406fe8a6",
+	"digest": "31b20670703493c0848a3b25088a6aa0d9695e9430ace387aec8e0d38ab5841d",
 	"links": [
 		{
 			"control": "path-selector",
 			"gate": "friend-crossing",
 			"group": "controls",
 			"kind": "other",
-			"pts": "Z2aOPpqZmT0exSc/EA6MvpqZmT1Cyj1AklKTvpqZmT0k80FAzkSZvpqZmT0BIUZAxOSdvpqZmT3YU0pAdDKhvpqZmT2qi05A3S2jvpqZmT12yFJAANejvpqZmT09CldAANejvpqZmT0M12NA3Xkvv5qZmT1fLGVA",
+			"pts": "Cte/PpqZmT3s4dY/Oo3APZqZmT2gTWpA+BayPZqZmT1OPWxAWtiZPZqZmT3b0m1AvaJvPZqZmT1KDm9ADAQYPZqZmT2Z729AkFIzPJqZmT3IdnBAANejvJqZmT3Yo3BAgML1vZqZmT3Yo3BAAUIwv5qZmT2HanFA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "partner-bank>selector-landing",
+			"style": "glow",
 			"under": "0000000000",
 			"walls": []
 		},
@@ -16,18 +18,10 @@
 			"gate": "home-shortcut",
 			"group": "controls",
 			"kind": "other",
-			"pts": "D9f9PpqZmT1L4QQ/gBQuP5qZmT0wXA8/YCGqP5qZmT0QuBE/",
+			"pts": "IAUMP5qZmT0erbI/sEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "selector-landing>garden",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "return-selector",
-			"gate": "friend-crossing",
-			"group": "controls",
-			"kind": "other",
-			"pts": "5Xo4PpqZmT321ElAANejvpqZmT0M12NA3Xkvv5qZmT1fLGVA",
-			"row": "partner-bank>selector-landing",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -36,8 +30,10 @@
 			"gate": "home-shortcut",
 			"group": "controls",
 			"kind": "other",
-			"pts": "9ii+PpqZmT3XgzdAsEdhP5qZmT3gepQ/PwCqP5qZmT1Jv5I/",
+			"pts": "zRyevpqZmT16FE1AzMyMP5qZmT3NzEw/cD2qP5qZmT3NzEw/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "selector-landing>garden",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -47,7 +43,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "KbBGwJqZmT2QbJFASOE6wJqZmT0ghYtAANggwJqZmT1O9YpA",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "partner-bank>selector-landing",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -57,7 +55,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "hf9TwJqZmT2kFJJA1qOQwJqZmT3Yo3BAf06RwJqZmT35Xl5A",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "source-court>partner-bank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -67,10 +67,18 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "pOyDwJqZmT3jmpY/1qOQwJqZmT2AFK4/f06RwJqZmT02ntI/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "source-court>partner-bank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "return-selector",
+			"gate": "friend-crossing",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

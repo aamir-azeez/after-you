@@ -1,13 +1,15 @@
 {
-	"digest": "c94f73e798155ce064f4ec38322c37698fd87a0309e23cc1ca46111f2f3483a6",
+	"digest": "7f93a3f65e1d6c9be6a59420d842f459feb06e1cc3043e4d97c43b7bd386d95f",
 	"links": [
 		{
 			"control": "crank",
 			"gate": "rope-bridge",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "Ex2MQs3MAkFm0jbAXI+SQs3MAkHYo4DAMrOTQs3MAkFyrIDA",
+			"pts": "yByMQs3MAkEKCzfAcT2TQs3MAkEpXIfANLOTQs3MAkEpXIfA",
+			"reason": "the control already has its link",
 			"row": "wtop>etop",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -16,8 +18,10 @@
 			"gate": "rope-bridge",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "LBXDQs3MAkF6BLbAXI+8Qs3MAkEM15PABYC7Qs3MAkEWx5PA",
+			"pts": "WRfDQs3MAkGurLXAw/W7Qs3MAkEpXIfAAIC7Qs3MAkEpXIfA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "wtop>etop",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -26,21 +30,12 @@
 			"gate": "behind",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "oGTDQs3MAkEfjyrAKV3DQs3MAkELJwbAbVzDQs3MAkEMigTA5lrDQs3MAkGj8gLAkljDQs3MAkHOYAHAclXDQs3MAkEdqf+/hVHDQs3MAkHGm/y/zUzDQs3MAkGbmfm/zUzDQs3MAkGbmfm/HEjDQs3MAkFql/a/RETDQs3MAkECivO/SEHDQs3MAkFlcfC/Jj/DQs3MAkGTTe2/3j3DQs3MAkGLHuq/cT3DQs3MAkFO5Oa/cT3DQs3MAkF6FN6/cT3DQtbEAkGbV9u/cT3DQvGsAkEqGtm/cT3DQh+FAkEoXNe/cT3DQl9NAkGUHda/cT3DQrAFAkFuXtW/cT3DQhWuAUG3HtW/cT3DQhKumUC3HtW/3j3DQjVQmUA8CtW/Jj/DQmgDmUDMzNS/SEHDQq7HmEBmZtS/RETDQgOdmEAL19O/HEjDQmqDmEC6HtO/zUzDQuF6mEB0PdK/zUzDQuF6mEB0PdK/ZVHDQuF6mEChOtG/8VTDQuF6mECsHdC/cFfDQuF6mECU5s6/4VjDQuF6mEBYlc2/R1nDQuF6mED7Kcy/n1jDQuF6mEB6pMq/+SzCQuF6mECm5MQ/vyvCQuF6mECTrcY/vyrCQuF6mEDTd8g/9ynCQuF6mEBmQ8o/aCnCQuF6mEBNEMw/EinCQuF6mECH3s0/9ijCQuF6mEAUrs8/9ijCQuF6mEAUrs8/9ijCQo2EmECbV9E/9ijCQpChmEDFs9I/9ijCQuzRmECPwtM/9ijCQp4VmUD7g9Q/9ijCQqhsmUAJ+NQ/9ijCQgrXmUC4HtU/9ijCQlyPtkC4HtU/9ijCQpQ+t0BvXtU/9ijCQvDNt0CVHdY/9ijCQnA9uEApXNc/9ijCQhaNuEArGtk/9ijCQt+8uECcV9s/9ijCQs3MuEB7FN4/9ijCQs3MuEDXo/A/9ijCQs3MuEA8Cvc/bijCQs3MuEAXHfk/1ibCQs3MuEBlEfs/LiTCQs3MuEAm5/w/dSDCQs3MuEBanv4/rBvCQs3MuECBGwBA1BXCQs3MuECO2ABA5du+Qs3MuEC8nVxAucG+Qs3MuEDHSF9AOKa+Qs3MuECTnmFAZIm+Qs3MuEAhn2NAPGu+Qs3MuEBySmVAwku+Qs3MuECEoGZA8yq+Qs3MuEBZoWdAXI+8Qs3MuECA63FAAoC7Qs3MuEASA3JA",
+			"pts": "2UXDQs0kAkGZkyvAw/W7QszMuECkcIVA/3+7QszMuECkcIVA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "wledge>eledge",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 10,
-					"v": "AAAAIK5nWEAAAADAehT+vwAAAAAAAAAAAAAAAAAA8D8AAAAgrmdYQAAAAODWo/q/mZmZmZlZIEDhehSuR+G6P4/C9ShcDxNA"
-				},
-				{
-					"down": false,
-					"k": 11,
-					"v": "AAAAwB5FWEAAAADgehT+PwAAAAAAAAAAAAAAAAAA8L8AAADAHkVYQAAAAADXo/o/mpmZmZkZF0DhehSuR+G6P4/C9ShcDxNA"
-				}
-			]
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": []

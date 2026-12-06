@@ -140,16 +140,24 @@ func show_stage(stage: Dictionary) -> void:
 		_court_light.position.y += _surface_height(str(goal.surface_id))
 	await _build_step()
 	for stair: Dictionary in view.get("stairs", []):
+		var from := _model_from()
 		_build_stair(stair)
+		_model_note(str(stair.id), from)
 		await _build_step()
 	for pad: Dictionary in view.get("pressure_pads", []):
+		var from := _model_from()
 		_build_physical_pad(pad, false)
+		_model_note(str(pad.id), from)
 		await _build_step()
 	for pad: Dictionary in view.get("ball_pads", []):
+		var from := _model_from()
 		_build_physical_pad(pad, true)
+		_model_note(str(pad.id), from)
 		await _build_step()
 	for lever: Dictionary in view.get("levers", []):
+		var from := _model_from()
 		_build_lever(lever)
+		_model_note(str(lever.id), from)
 		await _build_step()
 	var lanterns: Dictionary = {}
 	for lever: Dictionary in view.get("levers", []):
@@ -189,16 +197,14 @@ func show_stage(stage: Dictionary) -> void:
 		var height := _surface_height(str(drop.surface_id))
 		for side in [-1, 1]:
 			box(Vector3(0.045, 0.04, float(rect[3] - rect[1]) / 100.0), TEAL, center + Vector3(side * float(rect[2] - rect[0]) / 200.0, height + 0.02, 0), terrain)
+		# The hatch's rungs fold shut or open about the opening's middle (_set_hatch).
 		var hatch := Node3D.new()
+		hatch.position = center + Vector3(0, height, 0)
 		terrain.add_child(hatch)
 		for index in range(4):
-			box(Vector3(float(rect[2] - rect[0]) / 100.0, 0.035, 0.035), CREAM, center + Vector3(0, height, (float(index) - 1.5) * float(rect[3] - rect[1]) / 400.0), hatch)
+			box(Vector3(float(rect[2] - rect[0]) / 100.0, 0.035, 0.035), CREAM, Vector3(0, 0, (float(index) - 1.5) * float(rect[3] - rect[1]) / 400.0), hatch)
 		if str(drop.get("requires_lever", "")).is_empty(): hatch.visible = false
-		else:
-			_hatches[drop.requires_lever] = hatch
-			for lever: Dictionary in view.get("levers", []):
-				if lever.id == drop.requires_lever:
-					_bar_between(_at(lever) + Vector3(0, 0.04, 0), center + Vector3(0, height + 0.04, 0), 0.025, Color("b6a480"), terrain)
+		else: _hatches[drop.requires_lever] = hatch
 		ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
@@ -351,6 +357,13 @@ func _advance_drift(delta: float) -> void:
 	if _drift_age >= DRIFT_FOLLOW or (_drift_age >= DRIFT_START_GRACE and _drift_still >= DRIFT_REST_HOLD): end_drift()
 
 ## The beacon shows and hides with play and changes nothing, so it never folds.
+func _piece_models() -> Dictionary:
+	return new_pieces.models() if new_pieces != null else {}
+
+## A lever's or selector's line leaves its piece's pull part.
+func _pull_piece(id: String) -> Variant:
+	return _lever_pieces[id] if _lever_pieces.has(id) else super._pull_piece(id)
+
 func _static_keep() -> Array:
 	var keep := super._static_keep()
 	if is_instance_valid(_goal_beacon): keep.append(_goal_beacon)
@@ -435,6 +448,24 @@ func _shore(island: Dictionary, color: Color) -> void:
 	terrain = original
 	raised.set_meta("bounds", island.rect_cm.duplicate())
 	_surface_built(island, raised)
+
+## How long a hatch takes to fold open or shut (s).
+const HATCH_TIME := 0.3
+
+## Folds the hatch's rungs open (`open`) or shut, or sets them at once when `still`.
+func _set_hatch(hatch: Node3D, open: bool, still: bool) -> void:
+	if hatch.has_meta("open") and bool(hatch.get_meta("open")) == open: return
+	hatch.set_meta("open", open)
+	if hatch.has_meta("fold") and (hatch.get_meta("fold") as Tween).is_valid(): (hatch.get_meta("fold") as Tween).kill()
+	if still or not hatch.is_inside_tree():
+		hatch.scale.z = 1.0
+		hatch.visible = not open
+		return
+	hatch.visible = true
+	var fold := hatch.create_tween()
+	hatch.set_meta("fold", fold)
+	fold.tween_property(hatch, "scale:z", 0.02 if open else 1.0, HATCH_TIME).from(hatch.scale.z).set_trans(Tween.TRANS_SINE)
+	if open: fold.tween_callback(func() -> void: hatch.visible = false)
 
 func _surface_built(_island: Dictionary, _surface: Node3D) -> void:
 	pass
@@ -799,7 +830,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		trail.tint = material.albedo_color
 		trail.set_motion_allowed(str(prop.get("status", "")) == "free" and str(prop.get("socket_id", "")).is_empty(), immediate)
 	for id: String in _lever_pieces: _lever_pieces[id].set_pulled(bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
-	for id: String in _hatches: _hatches[id].visible = not state.get("levers", {}).get(id, false)
+	for id: String in _hatches: _set_hatch(_hatches[id], bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
 	for id: String in _physical_pads:
 		var pressed: bool = state.get("hold_pads", {}).get(id, false)
 		_glow(_physical_pads[id], LIGHT_COLOR, 1.0 if pressed else 0.0)

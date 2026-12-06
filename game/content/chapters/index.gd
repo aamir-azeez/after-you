@@ -104,10 +104,6 @@ const OPTIONAL := {
 	## "goal", "carried_item"), over the dressing's and theme's pick for its slot
 	## (content/dressing/piece_styles.gd). Visual only.
 	"piece_styles": {},
-	## {lever or selector id: "chain", "rope" or "rod"}: the real link laid from that control
-	## to the crossings it works within a few metres (kit/pieces/linkage.gd),
-	## which then get no pipe. Visual only.
-	"linkages": {},
 	## {lever id: the action button's words at that lever}, where they differ
 	## from the simulation's own ("Pull lever"). PlayerCopy constants.
 	"lever_actions": {},

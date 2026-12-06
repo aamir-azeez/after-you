@@ -1,5 +1,5 @@
 {
-	"digest": "e77c9d8b8bef35f171b7010c349bd171fe9934a1ddf31349c49365f819c70457",
+	"digest": "a22bcbe30a7482daf07b8d99a2e9d2e24eed0aa8cf347ac059436bfa4b9716ba",
 	"links": [
 		{
 			"control": "tower-eye",
@@ -7,7 +7,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "rest-rock>tower",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

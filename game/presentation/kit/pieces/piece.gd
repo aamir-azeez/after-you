@@ -26,6 +26,8 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 var style := ""
 ## Everything the piece built stands under this, at its spot.
 var root: Node3D
+## Every root the piece built (_root): a piece with more than one part keeps each.
+var roots: Array[Node3D] = []
 ## The node a bubble's tail and a pair tag follow: a plain lever's tilting
 ## pivot (its knob at journey_world KNOB), else a fixed point over the spot.
 var anchor: Node3D
@@ -69,6 +71,24 @@ func advance(_delta: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	return []
 
+## The piece's own drawn model, for the link sockets (kit/link_sockets.gd): every
+## root it built, and its anchor when that stands apart.
+func model() -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for node: Node3D in roots:
+		if is_instance_valid(node): found.append(node)
+	if is_instance_valid(anchor) and not found.any(func(node: Node3D) -> bool: return node == anchor or node.is_ancestor_of(anchor)): found.append(anchor)
+	return found
+
+## The part that pulls (a winch's coil, a rope wheel), where a line leaves the
+## piece; null when the piece has none.
+func pull_part() -> Node3D:
+	return null
+
+## What the pull part winds: "rope" or "chain" (a link draws the same line off it).
+func pull_line() -> String:
+	return "rope"
+
 ## A deck that rocks or tips about a pivot says so: [the pivot in the root's
 ## own space, the roll about z (radians, as a node's rotation.z)], or [] for a
 ## deck that stays level. Whatever rides it (kit/new_pieces.gd tilt) is turned
@@ -110,5 +130,6 @@ func _root(name: String, at: Vector3, parent: Node3D, shadow: bool = true) -> No
 	root.name = name
 	root.position = at
 	parent.add_child(root)
+	roots.append(root)
 	if shadow: ContactShadows.mark(root)
 	return root

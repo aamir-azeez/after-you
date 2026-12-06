@@ -52,6 +52,7 @@ const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 ## The lettered tiles that tie a control to the gates it works.
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
+const CrossingAnchors = preload("res://presentation/kit/crossing_anchors.gd")
 const FIREFLY := Color("ffe9a8")
 ## This chapter's scenery data (content/dressing); empty keeps the plain world.
 var dressing: Dictionary = {}
@@ -1624,7 +1625,7 @@ func _barrier_style() -> String:
 ## kit/floor_spots.gd): the route barriers by default. A world that adds its
 ## own appends to this.
 func _pair_keep_clear() -> Array:
-	return route_barriers.discs() + control_links.keep_clear()
+	return route_barriers.discs() + crossing_anchors.discs() + control_links.keep_clear()
 
 ## The floor point a pair tag's control stands on (kit/pair_tags.gd).
 func _pair_control_anchor(entity: Dictionary) -> Vector3:
@@ -1638,12 +1639,16 @@ var pair_tags := PairTags.new(self)
 ## The shown stage's control links (kit/control_links.gd): a pipe from every
 ## control to what it moves, laid over the stage's surfaces.
 var control_links := ControlLinks.new(self)
+## The socket posts the links ask for at the ends of the crossings they move
+## (kit/crossing_anchors.gd): one per link that needs one, built by the link.
+var crossing_anchors := CrossingAnchors.new(self)
 
 ## Takes down the shown stage's barriers, marks and tags (another is coming).
 func _clear_stage_marks() -> void:
 	owner_marks.clear()
 	pair_tags.clear()
 	control_links.clear()
+	crossing_anchors.clear()
 	route_barriers.clear()
 
 ## Puts up the shown stage's route barriers, ownership marks and pair tags
@@ -1656,6 +1661,7 @@ func _build_stage_marks(view: Dictionary, tag_view: Dictionary = {}) -> void:
 	route_barriers.build(view)
 	_build_barrier_extras()
 	var tagged := view if tag_view.is_empty() else tag_view
+	crossing_anchors.prepare(view)
 	control_links.prepare(tagged, ControlLinks.bake_path(_chapter_key(), displayed_stage_id))
 	owner_marks.build(tagged)
 	pair_tags.prepare(tagged)
@@ -1753,6 +1759,64 @@ func _pair_gate_anchors(route: Dictionary) -> Array:
 	var height := Vector3(0, float(route.get("height_cm", route.get("from_height_cm", 0))) / 100.0, 0)
 	var ends := OwnerMark.route_ends_of(route, _route_islands())
 	return [ends[0] + height, ends[1] + height]
+
+## What each control and crossing drew, by id: every node its build added under
+## the terrain or a floor root (_model_from, _model_note), so a link plugs only into
+## its own model (link_models). Kept for the terrain it was noted in, as instance
+## ids: a node named by a variable the static fold reads stays whole there
+## (kit/static_batch.gd), and these only need finding.
+var _models: Dictionary = {}
+var _models_terrain: Node3D
+
+## Where every parent a build adds to stands now; pass it to _model_note once the
+## control or crossing is built.
+func _model_from() -> Dictionary:
+	if _models_terrain != terrain:
+		_models.clear()
+		_models_terrain = terrain
+	var counts := {}
+	for parent: Node in [terrain] + _surface_nodes.values():
+		if is_instance_valid(parent): counts[parent] = parent.get_child_count()
+	return counts
+
+## Notes the nodes added since `from` (_model_from) as the model of `id`.
+func _model_note(id: String, from: Dictionary) -> void:
+	var nodes: Array = _models.get(id, [])
+	for parent: Node in from:
+		if not is_instance_valid(parent): continue
+		for index in range(int(from[parent]), parent.get_child_count()): nodes.append(parent.get_child(index).get_instance_id())
+	_models[id] = nodes
+
+## Each control's and crossing's own drawn model, for the link sockets
+## (kit/control_links.gd): {id: {"nodes": the roots it drew, "moving": those
+## parts of it the static fold keeps whole (they move, show or hide), "pull": the
+## part a line leaves (a winch's coil, a rope wheel) or null, "line": what that part
+## winds, "rope" or "chain"}}.
+func link_models() -> Dictionary:
+	var found := {}
+	var keep: Array = _static_keep().filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D)
+	var noted := {}
+	for id: String in _models: noted[id] = (_models[id] as Array).map(func(at: int) -> Variant: return instance_from_id(at))
+	var built := _piece_models()
+	for id: String in built: noted[id] = (noted.get(id, []) as Array) + (built[id] as Array)
+	var anchored := crossing_anchors.models()
+	for id: String in anchored: noted[id] = (noted.get(id, []) as Array) + (anchored[id] as Array)
+	for id: String in noted:
+		# A pop-up over a control is no part of its model.
+		var nodes: Array = (noted[id] as Array).filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D and not str(node.name).begins_with("LabelBubble"))
+		var moving: Array = keep.filter(func(part: Node3D) -> bool: return nodes.any(func(node: Node3D) -> bool: return node == part or node.is_ancestor_of(part) or part.is_ancestor_of(node)))
+		var piece: Variant = _pull_piece(id)
+		found[id] = {"nodes": nodes, "moving": moving, "pull": piece.pull_part() if piece != null else null, "line": piece.pull_line() if piece != null else "rope"}
+	return found
+
+## The models a world's piece kits draw whole, by id (a lift's or raft's stops).
+func _piece_models() -> Dictionary:
+	return {}
+
+## The piece of control `id` whose pull part a line leaves (kit/pieces/piece.gd
+## pull_part, pull_line), or null.
+func _pull_piece(id: String) -> Variant:
+	return pad_pieces.get(id)
 
 ## The pad pieces by id (_build_pad), for present() to light.
 var pad_pieces: Dictionary = {}
@@ -1948,7 +2012,9 @@ func _layout_pads() -> Array:
 
 func _build_pads(pads: Array) -> void:
 	for pad: Dictionary in pads:
+		var from := _model_from()
 		pad_pieces[str(pad.id)] = _build_pad(pad, _floor_point(pad.position_cm, str(pad.get("surface_id", ""))))
+		_model_note(str(pad.id), from)
 	# A pad a pip throws from carries the throw icon (kit/throw_mark.gd).
 	for spot: Dictionary in _throw_pads():
 		if pad_pieces.has(spot.pad): ThrowMark.on_pad(pad_pieces[spot.pad], spot.to, str(spot.pad))

@@ -23,9 +23,6 @@ extends RefCounted
 ##   - each swing (core/physical/swings.gd) in its "swing" style
 ##     (kit/pieces/swing.gd): an old crane's bucket over its lane, drawn back
 ##     and creaking before each beat's sweep, parked while braked;
-##   - a chain, rope or rod from each control the descriptor's "linkages" names
-##     to the crossings it works nearby (kit/pieces/linkage.gd), which then
-##     need no pipe (shown_links);
 ##   - the fog round lantern levers (kit/fog.gd, the dressing's "fog" pick),
 ##     and the thick fog over the whole stage when the dressing's look has a
 ##     cover (kit/fog_cover.gd), thinned round every control and opened for
@@ -46,8 +43,6 @@ const FogCover = preload("res://presentation/kit/fog_cover.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
-const Linkage = preload("res://presentation/kit/pieces/linkage.gd")
-const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The water in a filled pan.
 const PAN_WATER := Color("7fa7b0")
@@ -213,7 +208,6 @@ func build(lantern_spots: Dictionary) -> void:
 	var lanterns: Dictionary = {}
 	for id: String in lantern_spots: lanterns[id] = _world.terrain.to_global(lantern_spots[id])
 	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), spots, lanterns, _world.terrain)
-	_lay_linkages()
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
@@ -391,6 +385,14 @@ func advance_cover(delta: float, seconds: float) -> void:
 func set_quality(quality: String) -> void:
 	if cover != null: cover.set_quality(quality)
 ## Every node that moves or changes after the build, kept whole by the static fold.
+## The drawn model of each lift's and raft's stops, by stop id (its piece's roots),
+## for the control links' sockets (island_world link_models).
+func models() -> Dictionary:
+	var found := {}
+	for entry: Dictionary in _platforms:
+		for stop: String in entry.stops: found[stop] = (entry.piece.roots as Array).duplicate()
+	return found
+
 func moving_nodes() -> Array:
 	var nodes: Array = []
 	for entry: Dictionary in _platforms: nodes.append_array(entry.piece.moving_parts())
@@ -467,25 +469,6 @@ func _drive(platform: Dictionary) -> Dictionary:
 				options.ids.append(str(pad.id))
 	if not cranks.is_empty(): options["cranks"] = cranks
 	return options
-
-## The runs of the descriptor's "linkages" ({control id: style}): from each such
-## control to the nearer end of every crossing its gates name, when the run is
-## no longer than Linkage.MAX_RUN. Those pairs are shown (shown_links).
-func _lay_linkages() -> void:
-	var picks: Variant = _world._descriptor().get("linkages", {})
-	if not picks is Dictionary or (picks as Dictionary).is_empty(): return
-	for pair: Dictionary in PairTags.pairs_of(_view, []):
-		var style := str((picks as Dictionary).get(str(pair.control), ""))
-		if not Linkage.is_style(style): continue
-		var from: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
-		for route: Dictionary in pair.gates:
-			var ends: Array = _world.call(&"_pair_gate_anchors", route)
-			var best: Vector3 = ends[0]
-			for end: Vector3 in ends:
-				if end.distance_to(from) < best.distance_to(from): best = end
-			if best.distance_to(from) > Linkage.MAX_RUN: continue
-			Linkage.build(style, from, best, _world.terrain)
-			_shown.append([str(pair.control), str(route.id)])
 
 ## The [control, crossing] pairs a piece already shows a physical link for (a
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.

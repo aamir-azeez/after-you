@@ -1,11 +1,12 @@
 {
-	"digest": "14e8e7e8a4933ebcab9c5a72bd0a3732fe1d1ca40d114d51d79ad21a31249716",
+	"digest": "c3400ebafe8fcd806358443329a210bf7a9860bb40c282a3bce39c58b6ee71ab",
 	"links": [],
 	"skipped": [
 		{
 			"control": "north-eye",
+			"detail": "0.50 m apart on the plan",
 			"gate": "court-north",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

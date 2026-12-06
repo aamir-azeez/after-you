@@ -1,5 +1,5 @@
 {
-	"digest": "3fda624f843cd2097c9bafcbd16b097733ce2b5bb9a14635e004f3d95263e16f",
+	"digest": "4809f87eb937d30d344ad3e8e0de5aa9c481d8cea5e1d0517e3308d01a56f5bd",
 	"links": [
 		{
 			"control": "high-light",
@@ -7,7 +7,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "hU8NwJqZmT2EQ8O/FK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
+			"reason": "the line would bend more than once",
 			"row": "court>gallery",
+			"style": "glow",
 			"under": "001",
 			"walls": []
 		},
@@ -16,17 +18,12 @@
 			"gate": "garden-door",
 			"group": "receivers",
 			"kind": "other",
-			"pts": "ZhYKQGZm1j8Uxuy/mj5fQGZm1j8gdLq/1VljQGZm1j+6PLi/h3xnQGZm1j9+bLa/rqZrQGZm1j9sA7W/TNhvQGZm1j+EAbS/YBF0QGZm1j/FZrO/6VF4QGZm1j8wM7O/n0+NQGZm1j8wM7O/zOaNQGZm1j+tBbO/oE6OQGZm1j8lfbK/HIeOQGZm1j+XmbG/P5COQGZm1j8DW7C/CmqOQGZm1j9qwa6/fBSOQGZm1j/LzKy/fBSOQGZm1j/LzKy/XLCNQGZm1j/knaq/cF6NQGZm1j9xVai/uB6NQGZm1j9086W/NvGMQGZm1j/rd6O/59WMQGZm1j/Y4qC/zcyMQGZm1j85NJ6/zcyMQGZm1j8K15O/zcyMQK8m1j8rGpG/zcyMQIln1T+63I6/zcyMQPUo1D+4Ho2/zcyMQPNq0j8k4Iu/zcyMQIIt0D/+IIu/zcyMQKNwzT9H4Yq/zcyMQF2QCD5H4Yq/59WMQP6a7D2Yuoq/NvGMQDa5zj2KRoq/uB6NQGJ7tz0ehYm/cF6NQIHhpj1Udoi/XLCNQJTrnD0rGoe/fBSOQJqZmT2kcIW/fBSOQJqZmT2kcIW/1HuOQJqZmT2Tk4O/ateOQJqZmT3NnIG/PCePQJqZmT2mGH+/S2uPQJqZmT1IxHq/l6OPQJqZmT2APHa/H9CPQJqZmT1PgXG/jsKVQJqZmT3AzEy+kEylQJqZmT0Gyje+",
+			"pts": "cPMHQM2MyD9HweO/exSeQJqZmT0K1yM+pHClQJqZmT0K1yM+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "lower-room>garden",
-			"under": "000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": false,
-					"k": 1,
-					"step": true,
-					"v": "AAAAoJmZEUAAAADAzMz0vwAAAAAAAAAAAAAAAAAA8D8AAACgmZkRQAAAAOAoXPG/zczMzMzM+j/hehSuR+G6PzMzMzMzM7M/"
-				}
-			]
+			"style": "glow",
+			"under": "000",
+			"walls": []
 		}
 	],
 	"skipped": []

@@ -1,5 +1,5 @@
 {
-	"digest": "96e3411b768470280c585441a4497d7315d2f99dc839f74c295e038bf5da76b4",
+	"digest": "3096c678d9d1ffc7db232cfed3e1ee8428dd994f4745c032012441c34b7f2da6",
 	"links": [
 		{
 			"control": "heavy-pad",
@@ -7,7 +7,9 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "cEfJvJqZmT0AAAAAANejvpqZmT0AAAAAm5lZv5qZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>middle",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -16,8 +18,10 @@
 			"gate": "middle-far",
 			"group": "ball_pads",
 			"kind": "pad",
-			"pts": "PoqwPpqZmT0AAAAAVLheQJqZmT0AAAAAmpmBQJqZmT0AAAAA",
+			"pts": "XJ+wPpqZmT0AAAAA4Xp0QJqZmT0AAAAAmpmBQJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "middle>far-bank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -27,7 +31,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "uFYCQJqZmT0AkIY/VLheQJqZmT3AzEw+X42BQJqZmT3KYUA+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "middle>far-bank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -36,8 +42,10 @@
 			"gate": "shore-middle",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "4TyuwJqZmT1c15u/SOE6wJqZmT3AzEy+3H4WwJqZmT3KYUC+",
+			"pts": "4UquwJqZmT0ehZu/uR4lwJqZmT0AAAAAZ2YWwJqZmT0AAAAA",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>middle",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

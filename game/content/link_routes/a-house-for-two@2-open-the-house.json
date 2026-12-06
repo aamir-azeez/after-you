@@ -1,5 +1,5 @@
 {
-	"digest": "c6460bba6a1158d3349e58769993e32a8c8590720870f1d3b22592701cd7c1e9",
+	"digest": "5945a845afe5453956eac4f7b9003f2c8869b145ce8ccce3cfb14f301c41b85f",
 	"links": [
 		{
 			"control": "entry-weight",
@@ -7,7 +7,9 @@
 			"group": "ball_pads",
 			"kind": "pad",
 			"pts": "64EswJqZmT0oXI8/rEchwJqZmT0oXI8/KVzvv5qZmT0oXI8/",
+			"reason": "the line would bend more than once",
 			"row": "foyer>workshop",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "cZ27P5qZmT2QerY/oML1PpqZmT3I9ag/w35IvZqZmT2fp6c/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "foyer>workshop",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -26,9 +30,11 @@
 			"gate": "workshop-return",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "XI/AP5qZmT18FKw/8L2CP5qZmT0hhlw/gtx5P5qZmT2IJ1A/MiFvP5qZmT2ILkM/8EllP5qZmT0imzU/vVZcP5qZmT1VbSc/mEdUP5qZmT0hpRg/gRxNP5qZmT2GQgk/IFyPPpqZmT1wFC6/Ky06vZqZmT28aTO/",
+			"pts": "w2nEP5qZmT00M6k/7FE4PpqZmT0pXI+/zcxMvZqZmT0pXI+/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "foyer>workshop",
-			"under": "0000000000",
+			"style": "glow",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -36,9 +42,11 @@
 			"gate": "loft-stairs",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "e9QnP5qZmT3C9fQ/QIBcP5qZmT2Mzo++/EpfP5qZmT029a++kXtkP5qZmT0+ccy+/hFsP5qZmT2jQuW+RA52P5qZmT1kafq+MDiBP5qZmT3B8gW/LJyIP5qZmT1/2wy/VLgeQJqZmT1wPYq/Sv9PQJqZmT2lgYq/",
+			"pts": "zew8P5qZmT2j8Pg/pHA9QJqZmT0pXI+/AABQQJqZmT0pXI+/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "workshop>loft",
-			"under": "0000000001",
+			"style": "glow",
+			"under": "001",
 			"walls": []
 		},
 		{
@@ -46,21 +54,12 @@
 			"gate": "loft-stairs",
 			"group": "ball_pads",
 			"kind": "pad",
-			"pts": "FJZawJqZmT17tHe/O+wOwJqZmT0QTkE/r7UMwJqZmT1PoE8/JeYKwJqZmT1Ycl4/nn0JwJqZmT0pxG0/GHwIwJqZmT3DlX0/leEHwJqZmT2U84Y/FK4HwJqZmT0qXI8/FK4HwJqZmT18FC5AFK4HwJqZmT2F6zFAFK4HwJqZmT0zMztAFK4HwCeelT2ikTxAFK4HwM6riT1bsD1AFK4HwCCFaz1cjz5AFK4HwNbEMz2mLj9AFK4HwIQt2Dw4jj9AFK4HwBDXozsUrj9AFK4HwClcH78Urj9AFK4HwLg/JL+Gyj9AFK4HwLc/KL/bH0BAFK4HwClcK78UrkBAFK4HwA2VLb8xdUFAFK4HwGLqLr8wdUJAFK4HwClcL78UrkNAFK4HwClcL78UrkNAopEHwClcL7/45kRATTwHwClcL7/35kVAFK4GwClcL78UrkZA9+YFwClcL79NPEdA+OYEwClcL7+ikUdAFK4DwClcL78UrkdAsEdRPylcL78UrkdAPitWPylcL7+ikUdAPitaPylcL79NPEdAsEddPylcL78UrkZAk4BfPylcL7/35kVA6NVgPylcL7/45kRAr0dhPylcL78UrkNAr0dhPylcL78UrkNAr0dhP2LqLr8wdUJAr0dhPw2VLb8xdUFArkdhPylcK78UrkBArkdhP7c/KL/bH0BArkdhP7g/JL+Gyj9ArkdhPylcH78Urj9ArkdhPxDXozsUrj9ArkdhP4Qt2Dw4jj9ArkdhP9fEMz2mLj9ArkdhPyCFaz1cjz5ArkdhP86riT1bsD1ArkdhPyeelT2ikTxArkdhP5qZmT0zMztArkdhP5qZmT2F6zFAr0dhP5qZmT0AADBApHFhP5qZmT0TYS9Age9hP5qZmT35yy5ASMFiP5qZmT2zQC5A9+ZjP5qZmT1Avy1AkGBlP5qZmT2fRy1AES5nP5qZmT3T2SxA2pL2P5qZmT17jOw/JL78P5qZmT0i2eY/zREBQJqZmT0crOA/nGEDQJqZmT1oBdo/gk4FQJqZmT0E5dI/fdgGQJqZmT3ySss/jf8HQJqZmT0zN8M/HIUrQJqZmT2wR2G/i+dPQJqZmT1uYmS/",
+			"pts": "Cm9VwJqZmT0pXI+/pHA9QJqZmT0pXI+/AABQQJqZmT0pXI+/",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "workshop>loft",
-			"under": "000000000000000000000000000000000000000000000000000000000000000000001",
-			"walls": [
-				{
-					"down": true,
-					"k": 0,
-					"v": "AAAAgML1AMAAAACgcD0GQAAAAAAAAAAAAAAAAAAA8D8AAACAwvUAwAAAAIDC9QdAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				},
-				{
-					"down": false,
-					"k": 1,
-					"v": "AAAAwPUo7D8AAACgcD0GQAAAAAAAAAAAAAAAAAAA8D8AAADA9SjsPwAAAIDC9QdAMzMzMzMzsz/hehSuR+G6P+xRuB6F6+W/"
-				}
-			]
+			"style": "glow",
+			"under": "001",
+			"walls": []
 		},
 		{
 			"control": "stair-top-lever",
@@ -68,7 +67,9 @@
 			"group": "levers",
 			"kind": "lever",
 			"pts": "cMWzQGZm1j88Gvm/jsK1QGZm1j+gcL2/hVeiQGZm1j9YMbu/",
+			"reason": "the line would bend more than once",
 			"row": "workshop>loft",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

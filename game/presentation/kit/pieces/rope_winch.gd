@@ -31,11 +31,11 @@ func _make(parent: Node3D, width: float, at: float) -> void:
 	_root("RopeWinch", Vector3(at, 0, 0), parent)
 	anchor = root
 	for side: int in [-1, 1]:
-		var edge := float(side) * (width * 0.5 - 0.03)
+		var edge := float(side) * Deck.rail_side(width)
 		Parts.box(Vector3(0.05, Deck.RAIL_HEIGHT + 0.1, 0.05), Parts.TIMBER_DARK, Vector3(-LENGTH, Deck.RAIL_HEIGHT * 0.5 - 0.05, edge), root)
-		# In line with the rope (its height, hanging SAG), ends inside the two posts.
+		# In line with the rope (its height), ends inside the two posts.
 		var drum := Node3D.new()
-		drum.position = Vector3(-LENGTH * 0.5, Deck.RAIL_HEIGHT - Deck.SAG, edge)
+		drum.position = Vector3(-LENGTH * 0.5, Deck.RAIL_HEIGHT, edge)
 		root.add_child(drum)
 		Parts.rod(DRUM, LENGTH, Parts.TIMBER, Vector3.ZERO, drum)
 		Parts.rod(COIL, COIL_LONG, Deck.ROPE, Vector3(LENGTH * 0.12, 0, 0), drum)

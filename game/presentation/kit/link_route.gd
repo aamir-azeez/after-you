@@ -49,6 +49,9 @@ const WANDER := 8.0
 ## Water runs and ways down walls keep this far from a crossing's rectangle
 ## (a shut one hangs slack below its deck).
 const CROSS_AWAY := 0.3
+## A crossing's own "extra" (m, at most this) widens that keep-away: a rope bridge's end posts stand tall at its
+## sides, so water runs keep a little further off (kit/control_links.gd).
+const CROSS_EXTRA_MOST := 0.1
 ## A drawn mesh this near the control (m) is part of it, not an obstacle to
 ## its own pipe.
 const OWN_REACH := 0.3
@@ -63,8 +66,6 @@ const BUCKET := 2.0
 const HEADROOM := 1.2
 ## A floor's ways are found once a search comes this near it (m).
 const NEAR_FLOOR := 1.2
-## The void run lies this far under the lowest floor's top (m).
-const VOID_DROP := 0.6
 
 var floors: Array = []
 var crossings: Array = []
@@ -75,10 +76,6 @@ var walls: Array = []
 var water: Callable = Callable()
 var r := 0.045
 var allow_under := false
-## Where no water lies between two floors (rooms apart on dry ground), the
-## pipe goes down one wall, across under the floors and up the other: the
-## last resort, after the water and under-deck runs.
-var allow_void := false
 ## An end counts as reached this near (m); the last pass takes a wider one.
 var goal_reach := GOAL_REACH
 ## What the last route() did, for a test to read.
@@ -106,7 +103,6 @@ var _near_grid: Dictionary = {}
 ## The ways, the cells' validity and the edge counts of each pass (_key()), kept
 ## so a stage's pairs do not find them again each time the pass changes.
 var _passes: Dictionary = {}
-var _void_low := 0.0
 ## Per floor, why its edges gave no way (for a test to read): {floor index: {reason: count}}.
 var _why: Dictionary = {}
 
@@ -136,7 +132,7 @@ func prepare() -> void:
 		for piece: Rect2 in floors[k].pieces:
 			_bucket(_floor_grid, piece.grow(FOOT + 0.05), [k, piece])
 			_bucket(_near_grid, piece.grow(NEAR_FLOOR), k)
-	for crossing: Dictionary in crossings: _bucket(_cross_grid, (crossing.rect as Rect2).grow(CROSS_AWAY + 0.1), crossing)
+	for crossing: Dictionary in crossings: _bucket(_cross_grid, (crossing.rect as Rect2).grow(CROSS_AWAY + CROSS_EXTRA_MOST + 0.1), crossing)
 	for block: Dictionary in blocks:
 		if block.has("rect"): _bucket(_block_grid, block.rect, block)
 		else: _bucket(_block_grid, Rect2(block.centre - Vector2.ONE * float(block.radius), Vector2.ONE * float(block.radius) * 2.0), block)
@@ -146,8 +142,6 @@ func prepare() -> void:
 	_ensured = {}
 	_passes.clear()
 	_portals_for = -1
-	_void_low = (floors[0].y if not floors.is_empty() else 0.0) - VOID_DROP
-	for floor: Dictionary in floors: _void_low = minf(_void_low, float(floor.y) - VOID_DROP)
 
 static func _bucket(grid: Dictionary, rect: Rect2, item: Variant) -> void:
 	for ix in range(int(floorf(rect.position.x / BUCKET)), int(floorf(rect.end.x / BUCKET)) + 1):
@@ -226,7 +220,7 @@ func _in_the_way(p: Vector2, y: float) -> bool:
 
 func _in_crossing(p: Vector2, grow: float, y: float, wet: bool) -> bool:
 	for crossing: Dictionary in _at(_cross_grid, p):
-		if not (crossing.rect as Rect2).grow(grow).has_point(p): continue
+		if not (crossing.rect as Rect2).grow(grow + (float(crossing.get("extra", 0.0)) if grow >= CROSS_AWAY else 0.0)).has_point(p): continue
 		if wet or absf(float(crossing.y) - y) < SAME_FLOOR or (float(crossing.y) > y and float(crossing.low) < y + 2.0): return true
 	return false
 
@@ -248,13 +242,11 @@ func _ok(layer: int, p: Vector2, with_walls: bool = true) -> bool:
 	return float(sea.low) - SUBMERGE - 2.0 * r > float(sea.bed) + BED_CLEAR
 
 func _key() -> int:
-	return (1 if allow_under else 0) + (2 if allow_void else 0)
+	return 1 if allow_under else 0
 
-## The water at `p`: {low, bed}, or with allow_void the dry void's level.
+## The water at `p`: {low, bed}, or {}.
 func _sea(p: Vector2) -> Dictionary:
-	var sea: Dictionary = water.call(p) if water.is_valid() else {}
-	if sea.is_empty() and allow_void: return {"low": _void_low, "bed": _void_low - 1.0}
-	return sea
+	return water.call(p) if water.is_valid() else {}
 
 func _valid(id: int) -> bool:
 	if id == _start_id: return true

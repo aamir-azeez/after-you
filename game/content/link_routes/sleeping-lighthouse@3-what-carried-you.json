@@ -1,5 +1,5 @@
 {
-	"digest": "21477b4941d4057dcf9243c1183ca3109efc63f83154baa6d146468e3495a896",
+	"digest": "299ab542e9c0f50727e2d31d7ad985adcecf244ee5c180827978cedb44e4d091",
 	"links": [
 		{
 			"control": "perch-eye",
@@ -7,7 +7,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "2xqvP5qZmT2OVLm+0KOwP5qZmT0g16O+rhDGP5qZmT0Xq5u+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "court>rest-rock",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "taLSQJqZmT3Cx7S+WI/SQJqZmT0g16O+bhXIQJqZmT0Xq5u+",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "rest-rock>tower",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
@@ -25,13 +29,15 @@
 	"skipped": [
 		{
 			"control": "cradle-eye",
+			"detail": "0.30 m apart on the plan",
 			"gate": "court-rest",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "projector-eye",
+			"detail": "0.40 m apart on the plan",
 			"gate": "rest-tower",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

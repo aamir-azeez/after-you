@@ -1,5 +1,5 @@
 {
-	"digest": "8c19449ee19d4e99fba0d247d10f6bc188d1670c14602c23fd0ef505fd781ce4",
+	"digest": "e2e0fc7a19e27dcba2021e0550d37bd7bc66a844d16578e6d36b84e2a2abd6a5",
 	"links": [
 		{
 			"control": "harbour-eye",
@@ -7,7 +7,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "mg6uwJqZmT1nrrS/FcukwJqZmT3FPIm/NIajwJqZmT0pk4K/ZnyiwJqZmT30JHe/qa2hwJqZmT1udWi//RmhwJqZmT3AF1m/Y8GgwJqZmT3rC0m/2qOgwJqZmT3tUTi/2qOgwJqZmT0g16O+43mOwJqZmT2+CZy+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "harbour>court",
+			"style": "glow",
 			"under": "0000000000",
 			"walls": []
 		},
@@ -17,7 +19,9 @@
 			"group": "receivers",
 			"kind": "other",
 			"pts": "TMFSv5qZmT1JoWS/tEcBwJqZmT0g16O+OgwjwJqZmT2+CZy+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "harbour>court",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

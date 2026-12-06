@@ -51,7 +51,7 @@ const PIP_LIFT := 0.40
 ## The share of a pip's ellipsoid inside one solid beyond which the pip clips it.
 const PIP_SHARE := 0.18
 ## Nodes (names) never read: flat shadows, the baked rope and pipe meshes (their box is not their shape), folded batches, a bell's clapper (it hangs inside the hollow bell).
-const SKIP_NAMES := ["ContactShadow", "Shadow", "Baked", "Pipes", "StaticBatch", "BellClapper"]
+const SKIP_NAMES := ["ContactShadow", "Shadow", "Baked", "Links", "StaticBatch", "BellClapper"]
 
 ## Every solid of `world` in the terrain's space: {node, id, name, group, c (centre),
 ## u (unit axes), h (half sizes along them), lo, hi (world box), vol, moving}.
