@@ -34,6 +34,16 @@
 		"barrier_rattle",
 		"control_locked",
 		"spirit_teeter",
+		"pad_pressed",
+		"pad_released",
+		"item_taken",
+		"item_put",
+		"item_placed",
+		"item_given",
+		"goal_lit",
+		"platform_rode",
+		"stone_sank",
+		"spirit_knocked",
 		"drip",
 		"slosh",
 		"ui_tap",
@@ -54,7 +64,8 @@
 		"ending_ignite",
 		"ending_liftoff",
 		"rope_creak",
-		"rope_twang"
+		"rope_twang",
+		"spirit_woke"
 	],
 	"chapters": {
 		"a-house-for-two@2": {
@@ -755,6 +766,14 @@
 						"item_caught:seed"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						false
@@ -781,50 +800,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -859,6 +894,14 @@
 						"item_thrown:seed"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -869,10 +912,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -1067,6 +1126,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -1081,6 +1148,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -1188,21 +1263,27 @@
 				"item_caught:handle",
 				"item_caught:probe-item",
 				"item_caught:seed",
+				"item_given",
 				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"item_thrown:handle",
 				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -1227,8 +1308,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -1931,6 +2014,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -1957,50 +2048,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -2035,6 +2142,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -2045,10 +2160,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -2243,6 +2374,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -2257,6 +2396,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -2364,21 +2511,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -2403,8 +2556,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -3107,6 +3262,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -3133,50 +3296,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -3211,6 +3390,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -3221,10 +3408,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -3419,6 +3622,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -3433,6 +3644,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -3540,21 +3759,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -3579,8 +3804,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -4283,6 +4510,14 @@
 						"item_caught:seed"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						false
@@ -4309,50 +4544,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -4387,6 +4638,14 @@
 						"item_thrown:seed"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -4397,10 +4656,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -4595,6 +4870,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -4609,6 +4892,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -4716,21 +5007,27 @@
 				"item_caught:handle",
 				"item_caught:probe-item",
 				"item_caught:seed",
+				"item_given",
 				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"item_thrown:handle",
 				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -4755,8 +5052,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -5459,6 +5758,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -5485,50 +5792,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -5563,6 +5886,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -5573,10 +5904,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -5771,6 +6118,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -5785,6 +6140,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -5892,21 +6255,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -5931,8 +6300,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -6635,6 +7006,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -6661,50 +7040,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -6739,6 +7134,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -6749,10 +7152,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -6947,6 +7366,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -6961,6 +7388,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -7068,21 +7503,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -7107,8 +7548,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -7811,6 +8254,14 @@
 						"item_caught:seed"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						false
@@ -7837,50 +8288,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -7915,6 +8382,14 @@
 						"item_thrown:seed"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -7925,10 +8400,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -8123,6 +8614,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -8137,6 +8636,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -8244,21 +8751,27 @@
 				"item_caught:handle",
 				"item_caught:probe-item",
 				"item_caught:seed",
+				"item_given",
 				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"item_thrown:handle",
 				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -8283,8 +8796,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -8987,6 +9502,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -9013,50 +9536,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -9091,6 +9630,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -9101,10 +9648,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -9299,6 +9862,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -9313,6 +9884,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -9420,21 +9999,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -9459,8 +10044,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -10163,6 +10750,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -10189,50 +10784,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -10267,6 +10878,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -10277,10 +10896,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -10475,6 +11110,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -10489,6 +11132,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -10596,21 +11247,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -10635,8 +11292,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -11339,6 +11998,14 @@
 						"seed_caught"
 					]
 				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
 				"item_landed:lens": {
 					"audible": [
 						true
@@ -11365,50 +12032,66 @@
 				},
 				"item_put:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:handle"
+						"item_put"
 					]
 				},
 				"item_put:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:lens"
+						"item_put"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_put"
 					]
 				},
 				"item_put:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_put:seed"
+						"item_put"
 					]
 				},
 				"item_taken:handle": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:handle"
+						"item_taken"
 					]
 				},
 				"item_taken:lens": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:lens"
+						"item_taken"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_taken"
 					]
 				},
 				"item_taken:seed": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"item_taken:seed"
+						"item_taken"
 					]
 				},
 				"item_thrown:handle": {
@@ -11443,6 +12126,14 @@
 						"seed_thrown"
 					]
 				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
 				"lever": {
 					"audible": [
 						true
@@ -11453,10 +12144,26 @@
 				},
 				"rode:little-lift": {
 					"audible": [
-						false
+						true
 					],
 					"cues": [
-						"rode:little-lift"
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
 					]
 				},
 				"selector:bank-swing": {
@@ -11651,6 +12358,14 @@
 						"island_bloomed"
 					]
 				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
 				"swing:well-crane": {
 					"audible": [
 						true
@@ -11665,6 +12380,14 @@
 					],
 					"cues": [
 						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
 					]
 				},
 				"turn_finished": {
@@ -11772,21 +12495,27 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"item_given",
 				"seed_landed",
 				"seed_landed",
 				"seed_landed",
-				"item_put:handle",
-				"item_put:lens",
-				"item_put:seed",
-				"item_taken:handle",
-				"item_taken:lens",
-				"item_taken:seed",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_put",
+				"item_taken",
+				"item_taken",
+				"item_taken",
+				"item_taken",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
+				"spirit_knocked",
 				"lever_pulled",
-				"rode:little-lift",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
 				"switch_set",
 				"valve_turned",
 				"switch_set",
@@ -11811,8 +12540,10 @@
 				"switch_set",
 				"switch_set",
 				"island_bloomed",
+				"spirit_teeter",
 				"seed_thrown",
 				"winch_unwound",
+				"spirit_teeter",
 				"turn_finished",
 				"unknown-probe-event"
 			]
@@ -11906,21 +12637,27 @@
 		"item_caught:handle",
 		"item_caught:probe-item",
 		"item_caught:seed",
+		"item_given:probe-item",
 		"item_landed:lens",
 		"item_landed:probe-item",
 		"item_landed:seed",
 		"item_put:handle",
 		"item_put:lens",
+		"item_put:probe-item",
 		"item_put:seed",
 		"item_taken:handle",
 		"item_taken:lens",
+		"item_taken:probe-item",
 		"item_taken:seed",
 		"item_thrown:handle",
 		"item_thrown:lens",
 		"item_thrown:probe-item",
 		"item_thrown:seed",
+		"knocked:probe-swing",
 		"lever",
 		"rode:little-lift",
+		"rode:probe-platform",
+		"sank:probe-stone",
 		"selector:bank-swing",
 		"selector:basin",
 		"selector:court-fork",
@@ -11945,8 +12682,10 @@
 		"selector:upper-mirror",
 		"selector:walk-gate",
 		"stage_complete",
+		"stepped_back:p0",
 		"swing:well-crane",
 		"swing_creak:well-crane",
+		"tipping:probe-wheel",
 		"turn_finished",
 		"unknown-probe-event"
 	]
