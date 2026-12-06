@@ -32,7 +32,7 @@ static func definition() -> Dictionary:
 	var level: Dictionary = _base_definition().duplicate(true)
 	level.version = 2
 	OpenTurns.pin(level, CAPS)
-	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
+	level.turn_limits = {"a_ticks":2700,"b_ticks":2700}
 	OpenControls.open_crossings(level, OWNED)
 	var house: Dictionary = level.stages[0]
 	house.pressure_pads = [WORKSHOP_STEP.duplicate(true)]
