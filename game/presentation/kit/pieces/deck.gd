@@ -27,6 +27,7 @@ extends RefCounted
 ## except the handrails, which stand on its long edges.
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
+const HopPath = preload("res://core/physical/hop_path.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
@@ -66,6 +67,8 @@ const STONE_DROP := 0.53
 ## (its stones stand where core/physical/hop_path.gd puts them, `deck` at the crossing's place).
 static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = []) -> void:
 	var length := high - low
+	# The crossing's own number (its planks and stones are each a little different, the same every time).
+	var seed := HopPath.seed_of(rect_cm) if not rect_cm.is_empty() else 0
 	var middle := (low + high) * 0.5
 	var span := depth if across_x else width
 	match style:
