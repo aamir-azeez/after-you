@@ -42,7 +42,7 @@ async function joined(): Promise<{ host: Account; guest: Account; room: RoomSnap
 const read = (roomId: string, account: Account, vars: Record<string, string> = {}, headers: Record<string, string> = ASK) => call(`/v2/rooms/${roomId}`, "GET", account, undefined, vars, headers);
 const list = (roomId: string, account: Account, vars: Record<string, string> = {}, headers: Record<string, string> = ASK) => call(`/v2/rooms/${roomId}/end-reactions`, "GET", account, undefined, vars, headers);
 const table = (roomId: string) => runInDurableObject(env.ROOMS_V2.getByName(roomId), async (_instance, state) => state.storage.sql.exec(LOOKUP, RUN_REACTIONS.name).toArray().length > 0);
-const HAPPY: Track = [{ tick: 12, id: "happy" }, { tick: 120, id: "heart" }];
+const HAPPY: Track = [{ tick: 12, id: "happy" }, { tick: 100, id: "heart" }];
 
 afterEach(async () => { await reset(); });
 
