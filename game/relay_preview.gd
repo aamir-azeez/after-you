@@ -134,6 +134,8 @@ var _saw_unfinished := false
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
 const BELL_AFTER := 0.4
+## How many pitch steps the worn Bell sound picks between (_bell_variant).
+const BELL_VARIANTS := 8
 var controls: CanvasLayer
 ## The wait for the friend's memory at the end of a second turn.
 var memory_wait := MemoryWait.new()
@@ -3530,7 +3532,13 @@ func _ring_bell_sound() -> void:
 	if cue.is_empty(): return
 	_bell_rung = true
 	get_tree().create_timer(BELL_AFTER).timeout.connect(func() -> void:
-		if is_instance_valid(soundscape) and mode == "complete": soundscape.play_fixed_cue(cue))
+		if is_instance_valid(soundscape) and mode == "complete": soundscape.play_fixed_cue(cue, _bell_variant()))
+
+## The worn Bell sound's pitch step for this finish: from the room and chapter,
+## so each finish rings a little differently and the same one always the same.
+func _bell_variant() -> int:
+	var room_id := str(journey.snapshot().get("room_id", "")) if journey != null else ""
+	return Soundscape.identity_hash(["bell_sound", chapter_key, room_id]) % BELL_VARIANTS
 
 ## True when this screen's simulation finished exactly the accepted turn, so
 ## its state is the one a rebuild from the chain would reach.

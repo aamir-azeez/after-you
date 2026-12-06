@@ -151,23 +151,27 @@ const CUES := {
 	"ui_second": {"clip": BLOOM, "range": Vector2(2.0, 2.0), "db": -4.0, "fixed": true},
 	"ui_first": {"clip": BELL, "range": Vector2(0.0, 0.0), "db": -3.0, "voice": "long", "fixed": true},
 	# Bell sound items (content/cosmetics/ "sound"): the player's result screen
-	# plays the worn one once, quietly, at one pitch.
-	"bell_wood_chime": {"clip": WOOD_CHIME, "range": Vector2(0.0, 0.0), "db": -9.0, "fixed": true},
+	# plays the worn one once, quietly, its pitch picked from the room and
+	# chapter (relay_preview.gd _ring_bell_sound), so each finish rings a little
+	# differently and the same finish always rings the same.
+	"bell_wood_chime": {"clip": WOOD_CHIME, "range": Vector2(0.0, 3.0), "db": -9.0, "fixed": true},
 	# Ending scenes (services/ending_scene.gd): a pip's splash into a pool, low
-	# and full, and a stamp's thunk on a desk, the bolt low and dull.
-	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-6.0, -6.0), "db": -1.0, "fixed": true},
-	"ending_stamp": {"clip": BOLT, "range": Vector2(-5.0, -5.0), "db": -2.0, "fixed": true},
+	# and full, and a stamp's thunk on a desk, the bolt low and dull. A scene's
+	# repeats of one cue walk its span (each repeat is the next variant), so a
+	# run of splashes never sounds the same twice and a rewatch sounds the same.
+	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-7.5, -4.5), "db": -1.0, "fixed": true},
+	"ending_stamp": {"clip": BOLT, "range": Vector2(-6.0, -4.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
 	# opening and shutting (the bridge's creak, then a bolt), the engine catching
 	# (a valve's hiss) and the liftoff (a long low surge of water, pitched down).
-	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 0.0), "db": -10.0, "fixed": true},
-	"ending_hatch": {"clip": BRIDGE, "range": Vector2(-3.0, -3.0), "db": -6.0, "fixed": true},
-	"ending_latch": {"clip": BOLT, "range": Vector2(1.0, 1.0), "db": -4.0, "fixed": true},
-	"ending_ignite": {"clip": VALVE, "range": Vector2(-4.0, -4.0), "db": -3.0, "fixed": true},
-	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-8.0, -8.0), "db": -1.0, "fixed": true},
+	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
+	"ending_hatch": {"clip": BRIDGE, "range": Vector2(-4.0, -2.0), "db": -6.0, "fixed": true},
+	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
+	"ending_ignite": {"clip": VALVE, "range": Vector2(-5.0, -3.0), "db": -3.0, "fixed": true},
+	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-9.0, -7.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
-	"rope_creak": {"clip": WINCH, "range": Vector2(5.0, 5.0), "db": -8.0, "fixed": true},
-	"rope_twang": {"clip": BOLT, "range": Vector2(6.0, 6.0), "db": -4.0, "fixed": true},
+	"rope_creak": {"clip": WINCH, "range": Vector2(4.0, 6.5), "db": -8.0, "fixed": true},
+	"rope_twang": {"clip": BOLT, "range": Vector2(5.0, 7.0), "db": -4.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/
