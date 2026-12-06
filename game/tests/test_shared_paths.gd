@@ -598,6 +598,7 @@ func _initialize() -> void:
 	_hands()
 	_contact_shadows()
 	_fades()
+	_music()
 	_thrown()
 	_stage_turns()
 	_playback_controls()
@@ -1285,6 +1286,19 @@ func _contact_shadows() -> void:
 	_check(_found("\\bContactShadows\\.mark\\(root\\)", str(_sources.get(PIECE_KIT_BASE, ""))) > 0, "piece.gd _root() marks every piece root for a contact shadow")
 	_check(_found("\\bContactShadows\\.prop\\(root, spec\\)", str(_sources.get("res://presentation/kit/props.gd", ""))) > 0, "kit/props.gd build() marks every dressing prop for a contact shadow")
 	_check(_found("\\bContactShadows\\.(?:single_material|pip_quad)\\(", str(_sources.get("res://presentation/spirit_visual.gd", ""))) > 0, "A pip's shadow takes the contact shadows' look")
+
+# (ad) Music -------------------------------------------------------------------
+
+## The one script that owns the music voices, the Music bus and the track folder.
+const MUSIC_OWNER := "res://services/soundscape.gd"
+
+func _music() -> void:
+	var touches := RegEx.create_from_string("assets/audio/music|MUSIC_BUS|\\.bus\\s*=\\s*\"Music\"|AudioServer\\.add_bus")
+	for path: String in _sources:
+		if path == MUSIC_OWNER: continue
+		_rule("music:" + path, touches.search(_sources[path]) == null, "%s plays music or builds the Music bus itself: only services/soundscape.gd has the music voices (its track comes from a chapter's \"music\" or MUSIC_DIR)" % path)
+	var owner: String = _sources.get(MUSIC_OWNER, "")
+	_check(owner.contains("MUSIC_BUS") and owner.contains("_sync_music"), "The soundscape owns the music voices")
 
 # (aa) Thrown things -----------------------------------------------------------
 

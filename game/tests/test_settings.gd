@@ -30,7 +30,7 @@ const Flow=preload("res://presentation/settings_flow.gd")
 const PlayerCopy=preload("res://presentation/player_copy.gd")
 const FakeApi=preload("res://tests/fake_rooms_api.gd")
 const RoomsApi=preload("res://services/rooms_api.gd")
-const SAVED_SWITCHES := ["assistance","reduced_motion","left_handed","sound","haptics","photo_prompts","share_online_status","skip_waits"]
+const SAVED_SWITCHES := ["assistance","reduced_motion","left_handed","sound","music","haptics","photo_prompts","share_online_status","skip_waits"]
 var checks := 0
 var failures := 0
 
@@ -81,6 +81,12 @@ func _settle() -> void:
 
 func _click(app: Node, control: Control) -> void:
 	var viewport: Viewport = app.get_viewport()
+	# A tile below the fold of a short panel is scrolled into view first, as a finger would.
+	var holder: Node = control.get_parent()
+	while holder != null and not holder is ScrollContainer: holder = holder.get_parent()
+	if holder != null:
+		(holder as ScrollContainer).ensure_control_visible(control)
+		await process_frame
 	var motion := InputEventMouseMotion.new()
 	motion.position=control.get_global_rect().get_center()
 	viewport.push_input(motion,true)
@@ -400,7 +406,7 @@ func _long_page(app: Node) -> void:
 	scroll.scroll_vertical = 0
 	await _settle()
 	_check(fade.visible,"and comes back above the end")
-	app.settings_flow.show_settings(Flow.EVERYDAY)
+	app.settings_flow.show_settings(Flow.GRAPHICS)
 	await _settle()
 	var short_fade := app.overlay.find_child("MoreBelow",true,false) as Control
 	_check(short_fade != null and not short_fade.visible,"A page that fits shows no fade")
