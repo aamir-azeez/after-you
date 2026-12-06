@@ -1,5 +1,5 @@
 {
-	"digest": "778e1825ae6223bb68f9a54854d67703648bef50bb76bb414b5f95c162f4fe29",
+	"digest": "d8f7bcb032c860a763a897f2c1d97116d46db6047e21b92099de78943fafff54",
 	"links": [
 		{
 			"control": "look-crank",
@@ -41,8 +41,9 @@
 	"skipped": [
 		{
 			"control": "gate-step",
+			"detail": "0.50 m apart on the plan",
 			"gate": "far-gate",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

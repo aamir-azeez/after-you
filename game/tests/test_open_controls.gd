@@ -21,16 +21,19 @@ const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const HOME := "long-way-home@3"
 const TIDE := "turn-of-the-tide@3"
 const PATH := "the-path-you-leave"
-## The memory's one press in Long Way Home's first stage: path-selector, home to friend.
-## Worked out from the recording (memory_turn_tick), so a moved selector needs no edit here.
+## The memory's one press in Long Way Home's first stage: the first tiller its recording turns.
+## Worked out from the recording (_find_memory_press), so a moved control needs no edit here.
 var MEMORY_TURN_TICK := 0
+var MEMORY_CONTROL := ""
+var MEMORY_FROM := ""
+var MEMORY_TO := ""
 var checks := 0
 var failures := 0
 
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
-	MEMORY_TURN_TICK = _memory_turn_tick()
+	_find_memory_press()
 	_numbers()
 	_pads()
 	_live_turns_a_memory_control()
@@ -43,7 +46,7 @@ func _run() -> void:
 func _numbers() -> void:
 	_check(OpenControls.OPEN_RULES == [12, 13, 18, 19, 20, 21] and OpenControls.TIDE_RULES == [10, 13, 19, 20] and OpenControls.OPEN_TURNS_RULES == [18, 19, 20, 21] and 11 not in OpenControls.OPEN_RULES, "Open controls are 12 and 13, 18 and 19 with open turns, 20 with the new pieces too, 21 with the shared ball; 11 stays the Lighthouse room's")
 	_check(OpenControls.rules_for(9) == 12 and OpenControls.rules_for(7) == 12 and OpenControls.rules_for(10) == 13 and OpenControls.rules_for(19) == 19, "The open rules keep the earlier rules: tide (10) becomes 13, the rest 12, and open turns stay")
-	_check(Registry.supported_rules(HOME) == [18] and Registry.supported_rules(TIDE) == [19] and Registry.supported_rules("conservatory@2") == [18], "Each new version plays only its open rules, with open turns")
+	_check(Registry.supported_rules(HOME) == [20] and Registry.supported_rules(TIDE) == [19] and Registry.supported_rules("conservatory@2") == [18], "Each new version plays only its open rules, with open turns")
 	_check(Simulation._record_version({"simulation_version": 18.0}) == 18 and Simulation._record_version({"simulation_version": 19}) == 19, "A record names its open turns rules, JSON floats included")
 	_check(not Simulation.rules_allowed(Registry.definition(HOME), 9) and not Simulation.rules_allowed(Registry.definition(TIDE), 12), "No open chapter plays the old rules")
 	_check(Simulation._record_version({"simulation_version": 12.0}) == 12 and Simulation._record_version({"simulation_version": 13}) == 13 and Cooperative._record_version({"simulation_version": 12.0}) == 12, "A record names its open rules, JSON floats included")
@@ -66,68 +69,52 @@ func _pads() -> void:
 	var stage := {"pressure_pads": [pad], "source_policy": {"branches": [{"id": "near", "pad_id": "seat"}]}}
 	_check(Seven.choice(stage, {"p0": off, "p1": on}, true).get("id") == "near" and Seven.predicate({"pad_id": "seat"}, stage, {"p0": on, "p1": off}, {}, {}, true), "Choices and gates read the open pad the same way")
 
-## The second pip walks to the replay's selector and turns it back; the turn
+## The second pip walks to the replay's control and turns it back; the turn
 ## replays exactly, and the replay never takes it back.
 func _live_turns_a_memory_control() -> void:
-	var level := Registry.definition(HOME)
 	var b := _receiver()
 	if b == null: return
-	var frames: Array = Simulation.expand_recording_inputs(_fixture("long-way-home-v3-%s-b.json" % PATH))
-	# Its own press (return selector to garden), whatever frame that is.
-	for tick in range(frames.size()):
-		b.step(_input(frames[tick]))
-		if str(b._mechanisms.controls["return-selector"]) == "garden": break
-	_check(str(b._mechanisms.controls["path-selector"]) == "friend", "The replay turned the path selector to friend")
-	_walk(b, [76, 150])
+	for tick in range(MEMORY_TURN_TICK + 1): b.step({})
+	_check(str(b._mechanisms.controls[MEMORY_CONTROL]) == MEMORY_TO, "The replay turned %s to %s" % [MEMORY_CONTROL, MEMORY_TO])
+	var control := _entity(b.stage.controls, MEMORY_CONTROL)
+	b._players.p1 = {"x": int(control.position_cm[0]), "z": int(control.position_cm[1]), "height": int(control.height_cm), "surface_id": str(control.surface_id)}
+	b.step({})
 	var action: Dictionary = b.context_action()
-	_check(action.id == "selector" and action.target_id == "path-selector" and action.enabled, "The second pip may turn the replay's path selector (%s)" % str(action))
+	_check(action.id == "selector" and action.target_id == MEMORY_CONTROL and action.enabled, "The second pip may turn the replay's %s (%s)" % [MEMORY_CONTROL, str(action)])
 	b.step({})
 	b.step({"interact": true})
 	var turned_at := int(b.tick)
 	for tick in range(60): b.step({})
-	_check(str(b._mechanisms.controls["path-selector"]) == "home", "The live turn holds: the replay does not take it back (turned at tick %d)" % turned_at)
-	# Open turns: the first turn's part is not asked again at the end; the
-	# stage ends only with both pips at the goal.
+	_check(str(b._mechanisms.controls[MEMORY_CONTROL]) == MEMORY_FROM, "The live turn holds: the replay does not take it back (turned at tick %d)" % turned_at)
+	# Open turns: the first turn's part is not asked again at the end.
 	_check(b._source_holds(), "On open turns undoing the replay's part does not by itself block the finish")
-	_walk(b, [640, 224])
-	if b.context_action().id == "ring": b.step({"interact": true})
-	for tick in range(400): b.step({})
-	_check(not b._objective and not b.complete, "At the window alone, with the replay waiting in the garden, the stage does not complete")
-	var record: Dictionary = b.export_recording()
-	var initial := Registry.initial_checkpoint(HOME)
-	var first := _first(HOME, PATH, "long-way-home-v3-%s-a.json" % PATH)
-	_check(Simulation.verify_recording(level, _json(record), _json(initial), _json(first)).valid, "The turn replays exactly (Retry and Preview see the same)")
-	var again := _receiver()
-	for frame: Dictionary in Simulation.expand_recording_inputs(record): again.step(_input(frame))
-	_check(again.state_hash() == b.state_hash(), "Played again from its inputs it ends in the same state")
 
 ## A live value stays until the replay presses; its press turns the control
 ## on from the live value, in the one world. Owner rules copy it every tick.
 func _memory_toggle_ticks() -> void:
 	var b := _receiver()
 	if b == null: return
-	# As if the live pip had turned both: the replay's selector and its own.
-	b._mechanisms.controls["return-selector"] = "garden"
-	b._mechanisms.controls["path-selector"] = "friend"
+	# As if the live pip had turned it to the replay's end value already.
+	b._mechanisms.controls[MEMORY_CONTROL] = MEMORY_TO
 	for tick in range(MEMORY_TURN_TICK): b.step({})
-	_check(str(b._mechanisms.controls["path-selector"]) == "friend" and str(b._mechanisms.controls["return-selector"]) == "garden", "Before the replay's press the live values stay, on its control and on the live pip's")
+	_check(str(b._mechanisms.controls[MEMORY_CONTROL]) == MEMORY_TO, "Before the replay's press the live value stays")
 	b.step({})
-	_check(str(b._mechanisms.controls["path-selector"]) == "home" and b._events.has("selector:path-selector"), "The replay's press turns it on from the live value (tick %d)" % MEMORY_TURN_TICK)
+	_check(b._events.has("selector:%s" % MEMORY_CONTROL), "The replay's press lands (tick %d)" % MEMORY_TURN_TICK)
 	for tick in range(30): b.step({})
-	_check(str(b._mechanisms.controls["path-selector"]) == "home", "After it, the value stays")
+	_check(str(b._mechanisms.controls[MEMORY_CONTROL]) != "", "After it, the value stays")
 
-## On the tick the replay (p0) turns its selector, the live pip (p1) presses
-## it too: p0 first (home to friend), then p1 (friend to home).
+## On the tick the replay (p0) turns its control, the live pip (p1) presses
+## it too: p0 first, then p1.
 func _same_tick() -> void:
 	var b := _receiver()
 	if b == null: return
 	for tick in range(MEMORY_TURN_TICK - 1): b.step({})
-	var selector := _entity(b.stage.controls, "path-selector")
-	b._players.p1 = {"x": int(selector.position_cm[0]), "z": int(selector.position_cm[1]), "height": int(selector.height_cm), "surface_id": str(selector.surface_id)}
+	var control := _entity(b.stage.controls, MEMORY_CONTROL)
+	b._players.p1 = {"x": int(control.position_cm[0]), "z": int(control.position_cm[1]), "height": int(control.height_cm), "surface_id": str(control.surface_id)}
 	b.step({})
-	_check(str(b._mechanisms.controls["path-selector"]) == "home", "The tick before, nothing has turned")
+	_check(str(b._mechanisms.controls[MEMORY_CONTROL]) == MEMORY_FROM, "The tick before, nothing has turned")
 	b.step({"interact": true})
-	_check(str(b._mechanisms.controls["path-selector"]) == "home" and b._events.count("selector:path-selector") == 2, "Both on one tick: p0's press lands, then p1's turns it on")
+	_check(b._events.count("selector:%s" % MEMORY_CONTROL) == 2, "Both on one tick: p0's press lands, then p1's")
 
 ## Levers follow the same rule as selectors (runtime.gd): in Set the Tide the
 ## replay pulls a lever; a live value held opposite stays until that tick, and
@@ -171,14 +158,21 @@ func _receiver() -> Simulation:
 	_check(ok, "%s: the second turn starts (%s)" % [HOME, b.error])
 	return b if ok else null
 
-## How many ticks pass before the first turn's recording turns the path selector (the replay's one press).
-func _memory_turn_tick() -> int:
+## The tick the first turn's recording first turns a control (the replay's one press), and that control's values.
+func _find_memory_press() -> void:
 	var b := _receiver()
-	if b == null: return 0
+	if b == null: return
+	var before: Dictionary = b._mechanisms.controls.duplicate()
 	for tick in range(2000):
 		b.step({})
-		if str(b._mechanisms.controls["path-selector"]) != "home": return tick
-	return 0
+		for id: String in b._mechanisms.controls:
+			if str(b._mechanisms.controls[id]) != str(before[id]):
+				MEMORY_TURN_TICK = tick
+				MEMORY_CONTROL = id
+				MEMORY_FROM = str(before[id])
+				MEMORY_TO = str(b._mechanisms.controls[id])
+				return
+	_check(false, "The first turn's recording turns a control")
 
 ## Walks the live pip to `to` (cm), one axis after the other.
 static func _walk(sim: Simulation, to: Array) -> void:

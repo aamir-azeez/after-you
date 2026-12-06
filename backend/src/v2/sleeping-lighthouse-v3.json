@@ -1450,10 +1450,10 @@
 				},
 				{
 					"height_cm": 0,
-					"id": "scenery-fern--44--188-0",
+					"id": "scenery-fern-420-194-0",
 					"position_cm": [
-						-44,
-						-188
+						420,
+						194
 					],
 					"radius_cm": 14,
 					"solid": {
@@ -1464,10 +1464,10 @@
 				},
 				{
 					"height_cm": 0,
-					"id": "scenery-pot--132--200-0",
+					"id": "scenery-pot-480-194-0",
 					"position_cm": [
-						-132,
-						-200
+						480,
+						194
 					],
 					"radius_cm": 22,
 					"solid": {
