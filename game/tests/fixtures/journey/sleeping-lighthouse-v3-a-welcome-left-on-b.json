@@ -1,10 +1,10 @@
 {
 	"catch_assistance": true,
-	"checkpoint_hash": "8e0686987fe6759064f7a58b0105b30e096012e02294ec6af1144acae98c3c72",
+	"checkpoint_hash": "83a76550f91187cb8b9a4de479575a75a5de6bf1f15802ed63ac6c75f7ac4cab",
 	"completed": true,
-	"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+	"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 	"duration_ticks": 342,
-	"final_state_hash": "082d0d083c1f0c8bfb5fec6f98304dccceb783b749c19ed057b7ee33afff4dd7",
+	"final_state_hash": "84c226fd8a771df2140e50c3d9658fbb7b4a260ad012e5f07f3f8c95d2394acb",
 	"handoff_hash": "",
 	"handoff_tick": 0,
 	"level_id": "sleeping-lighthouse",
@@ -13,15 +13,15 @@
 		"objective_complete": true,
 		"source_ready": true
 	},
-	"packed": "ARysAgAAGpwAAqgAKACcAgDnIgCcAgDOGACcAgDODACcAgDnBGQAAksAAgC1AgAAAwAAPAAABJwAArUAAgBLDABkAgAZGABkAgAyIgBkAgAyQmQAEABkHF2ent0oPW4P9XOstWWLQpyb5Z51my0yifSdFlYqpn+aCTZ5UIVni2/SmfxmdHUmI9mMsi6vC2kv2FpzngAfXlva93RJr8OlKL8wSKfSVXq5mH1q6EomiM4jM2i6BxtfbISZNT1mX9u+R28kWK/WFKJA1bjVeKSNvP06q2iOoF7FP8oSoqkgRg==",
+	"packed": "ARusAgAAHJwAKACcAgDOIgCcAgDOGACcAgDODACcAgDnBGQAAksAAgC1AgAAAwAAPAAABJwAArUAAgBLDABkAgAZGABkAgAyIgBkAgAyQmQAEABkb8B4ECsDre0fKAxIv/OIo4YshU0Mvfuxie7mqsJ8RHGetS/hrV1awtozhScL7dNkoYAvIzzYSe2K1DKHteq2Hi9EV9PswiyKn1I1HMiZ6RBRTOIo5IJjEXCCSLDlcclP9TYxsWkqut7QjfBMFbCc9wX689CSe7/s3zAp4yw/0OU7br+aOp8zAw==",
 	"player_slot": "p0",
-	"recording_hash": "c8493128859adf444d9481593bea356db3d9a7a5f86471cf64812f102f8dd8c0",
+	"recording_hash": "2864ec59dffd46d7b838442f25edde59235105860a3f0bd9d7977777b4f9d61d",
 	"role": "b",
 	"schema_version": 7,
 	"simulation_version": 20,
-	"source_recording_hash": "e4ed0361bdc42cd0e095ef15ced2dcee81036d469af84f666c4218ba60f89cff",
+	"source_recording_hash": "2531e6742f194f7006d6c7e0ec0e3241cf330566de12958b6e31ec926c00b369",
 	"stage_id": "a-welcome-left-on",
 	"stage_version": 1,
-	"start_hash": "8e53d7047490bef1f78bb2c92133d5755f9cd204672910f90b7036b9f11bcaf9",
+	"start_hash": "a3ff4e1490e5d2b2a927488f7d798ba1c99458d3427c33e3fe5008d1b25f1604",
 	"tick_rate": 30
 }

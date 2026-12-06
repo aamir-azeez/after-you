@@ -13,21 +13,21 @@
 					"101 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
 					"101 lever_pulled lever:workshop-lever|lever:workshop-lever",
 					"329 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
-					"546 lever_pulled lever:stair-top-lever|lever:stair-top-lever"
+					"1447 lever_pulled lever:stair-top-lever|lever:stair-top-lever"
 				],
 				"stage_id": "open-the-house"
 			},
 			{
 				"a": [
-					"12 lever_pulled lever:loft-lever|lever:loft-lever",
-					"18 seed_landed a|drop",
-					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage"
+					"16 lever_pulled lever:loft-lever|lever:loft-lever",
+					"22 seed_landed a|drop",
+					"43 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage"
 				],
 				"b": [
-					"12 lever_pulled lever:loft-lever|lever:loft-lever",
-					"18 seed_landed a|drop",
-					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
-					"2161 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry"
+					"16 lever_pulled lever:loft-lever|lever:loft-lever",
+					"22 seed_landed a|drop",
+					"43 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"2168 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry"
 				],
 				"stage_id": "the-room-below"
 			}
@@ -47,14 +47,14 @@
 			},
 			{
 				"a": [
-					"17 lever_pulled lever:loft-lever|lever:loft-lever",
-					"27 seed_landed a|drop",
+					"19 lever_pulled lever:loft-lever|lever:loft-lever",
+					"28 seed_landed a|drop",
 					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
 					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage"
 				],
 				"b": [
-					"17 lever_pulled lever:loft-lever|lever:loft-lever",
-					"27 seed_landed a|drop",
+					"19 lever_pulled lever:loft-lever|lever:loft-lever",
+					"28 seed_landed a|drop",
 					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
 					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
 					"42 seed_landed b|drop",
