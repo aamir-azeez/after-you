@@ -234,7 +234,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_definition_hash = ""
 	_hop_ready = false
 	stage = stage_by_id(level, stage_id)
-	_solids = Solid.solids(level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []))
+	_solids = Solid.solids(level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", []))
 	role = current_role
 	# Open turns: the stage's first pip comes from the checkpoint (the host's on a first stage).
 	first_player_slot = OpenTurns.first_slot(checkpoint) if _open_turns() else stage.first_player_slot

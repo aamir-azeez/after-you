@@ -45,12 +45,14 @@ const SLOTS := {
 	"scatter": {
 		"tufts": {"kind": "tuft", "detail": true},
 		"shells": {"kind": "shells", "size": 2.6, "row_every": 2},
+		"starfish": {"kind": "starfish"},
 	},
 	# The low planted bank edge props stand on.
 	"bank": {
 		"meadow": {"kind": "bank"},
 		"terracotta": {"kind": "bank", "side": "b97b5a", "top": "6b5240"},
 		"moss": {"kind": "bank", "top": "8fa56c"},
+		"sand": {"kind": "bank", "side": "c7a877", "top": "e7d5a6"},
 	},
 	# A line along the ground at an island's side or back.
 	"fence": {
@@ -145,8 +147,14 @@ const SLOTS := {
 	"carried_item": {"parcel": {}, "pipsport": {}, "raft": {}, "seed": {}, "winch_handle": {}, "lens": {}},
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
-	# or a lens cradle, or a ring round a desk (a solid spot a pip sets things on).
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}},
+	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
+	# or a lens holder from the Lighthouse set (kit/pieces/socket.gd holder():
+	# a wooden stool with a brass ring, a stone bowl, an iron stool).
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "stool_ring": {}, "stone_bowl": {}, "iron_stool": {}},
+	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
+	# default), two posts and a hung frame, a stone pillar or a tripod. The
+	# mirror turns on its holder in every style.
+	"mirror": {"post": {}, "wood_frame": {}, "stone_pillar": {}, "tripod": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
 	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}},
@@ -166,14 +174,14 @@ const SLOTS := {
 
 ## Slots that pick a kit piece's look rather than a prop to stand: the resolved
 ## dressing carries the pick as a field of the same name ("tag": "stone_tile").
-const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "leap", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "span", "link"]
+const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "leap", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "span", "link", "mirror"]
 
 ## The pick for a slot that neither the theme nor the level names.
 const DEFAULT_PICKS := {
 	"lamp": "lantern", "tree": "orchard", "shrub": "flowering", "trim": "flowers", "scatter": "tufts",
 	"bank": "meadow", "fence": "hedge", "railing": "picket", "bench": "bench", "path": "stones",
 	"clutter": "crates", "landmark": "cottage", "wall_hanging": "shelf", "tag": "painted_tile", "barrier": "rope",
-	"lever": "plain", "selector": "plain", "pad": "board", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "span": "plank", "link": "workshop",
+	"lever": "plain", "selector": "plain", "pad": "board", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "span": "plank", "mirror": "post", "link": "workshop",
 }
 
 ## Kinds drawn along "from" to "to" by themselves; any other kind given a line

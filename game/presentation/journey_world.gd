@@ -180,7 +180,8 @@ func _configure_shared_view(view: Dictionary) -> void:
 	for slot: String in view.starts:
 		if view.starts[slot] is Dictionary: view.starts[slot] = view.starts[slot].position_cm.duplicate()
 
-func _beam_height() -> float: return 2.4
+## The ray's height: a level's dressing "beam_height" (the Lighthouse's chest-high 1.2), else the common 2.4.
+func _beam_height() -> float: return float(dressing.get("beam_height", 2.4))
 func _uses_lower_cutaway() -> bool: return true
 
 ## A control without a floor of its own stands on the highest island under it.
@@ -854,7 +855,7 @@ func _build_light(stage: Dictionary) -> void:
 	var set := LightPieces.orientations(stage, {})
 	for mirror: Dictionary in field.get("mirrors", []):
 		if turned.has(str(mirror.id)): continue
-		var pivot := _mirror_body(point(mirror.position_cm), _control_base_height(mirror), terrain, false)
+		var pivot := _mirror_body(point(mirror.position_cm), _control_base_height(mirror), terrain, false, str(mirror.id))
 		pivot.rotation.y = PI / 4.0 if set.get(str(mirror.id), "") == "slash" else -PI / 4.0
 		_mirror_nodes[str(mirror.id)] = pivot
 	var lit: Dictionary = stage.get("lit_when", {})

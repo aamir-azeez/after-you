@@ -54,12 +54,22 @@ const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const CrossingAnchors = preload("res://presentation/kit/crossing_anchors.gd")
 const FIREFLY := Color("ffe9a8")
+## The props fireflies drift near: planting, lamps and the shore's reeds and grass.
+const FIREFLY_HAUNTS := ["tree", "bush", "hedge", "flowers", "fern", "planter", "lantern", "lamp_post", "reeds", "reed_bed", "beach_grass", "tide_pool"]
 ## This chapter's scenery data (content/dressing); empty keeps the plain world.
 var dressing: Dictionary = {}
 ## Walkable surface roots by island id, where props on that surface belong.
 var _surface_nodes: Dictionary = {}
-var _fireflies: Array[MeshInstance3D] = []
+## The fireflies: one MultiMeshInstance3D (one draw call whatever the count) in
+## the array, with a second of soft glows behind each, so the graphics policy
+## shows or hides them all at once, and where each drifts around (its rest spot).
+var _fireflies: Array[GeometryInstance3D] = []
+var _firefly_rests: Array[Vector3] = []
+## Dressing props that bob on their water (a spec's "bob"): each holds its rest
+## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
+var _bobbing: Array[Node3D] = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
+const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 ## The world's soft contact shadows (kit/contact_shadows.gd).
@@ -216,7 +226,7 @@ func apply_graphics_quality(quality: String) -> void:
 	if not is_node_ready(): return
 	relight(_look)
 	SpaceBackdrop.apply_quality(environment, _motion_quality)
-	for fly: MeshInstance3D in _fireflies:
+	for fly: GeometryInstance3D in _fireflies:
 		if is_instance_valid(fly): fly.visible = GraphicsPolicy.fireflies(quality)
 
 # --- Staged build: the one way a world is built over frames ---
@@ -487,10 +497,11 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	if rect[2]-rect[0] < 180 or rect[3]-rect[1] < 180: return
 	var occupied: Array[Vector2] = []
 	_keepsake_points(current_level, occupied)
+	var margin := float(dressing.get("keepsake_margin", 70))
 	var best := Vector2.ZERO
 	var best_distance := -1.0
-	for x: float in [float(rect[0])+70, float(rect[2])-70]:
-		for z: float in [float(rect[1])+70, float(rect[3])-70]:
+	for x: float in [float(rect[0])+margin, float(rect[2])-margin]:
+		for z: float in [float(rect[1])+margin, float(rect[3])-margin]:
 			var candidate := Vector2(x,z)
 			var distance := INF
 			for point_cm: Vector2 in occupied: distance = minf(distance,candidate.distance_to(point_cm))
@@ -2084,6 +2095,8 @@ func _load_dressing() -> void:
 	if dressing.has("look"): relight(str(dressing.look))
 	_surface_nodes.clear()
 	_fireflies.clear()
+	_firefly_rests.clear()
+	_bobbing.clear()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2123,27 +2136,100 @@ func _build_dressing() -> void:
 		var prop := Props.build(spec, parent, base, lit)
 		if prop == null: continue
 		prop.set_meta("dressing", true)
-		if str(spec.kind) in ["tree", "bush", "hedge", "flowers", "fern", "planter", "lantern", "lamp_post"]:
+		if str(spec.kind) in FIREFLY_HAUNTS:
 			anchors.append(parent.position + prop.position)
 		_dressed_prop(prop)
-	_build_fireflies(int(dressing.get("fireflies", 0)), anchors)
+	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
+	var air: Array[Vector3] = []
+	var spreads: Array[float] = []
+	for spot: Dictionary in dressing.get("firefly_air", []):
+		var surface := str(spot.get("surface", ""))
+		var parent: Node3D = _surface_nodes.get(surface, terrain)
+		air.append(parent.position + Vector3(float(spot.at[0]), float(spot.get("y", 120)), float(spot.at[1])) / 100.0)
+		spreads.append(float(spot.get("spread", 1.0)))
+	_build_fireflies(int(dressing.get("fireflies", 0)), anchors, air, spreads)
+
+## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).
+static func _firefly_mesh() -> SphereMesh:
+	var bead := SphereMesh.new()
+	bead.radius = 0.028
+	bead.height = 0.056
+	bead.radial_segments = 4
+	bead.rings = 2
+	return bead
 
 ## Small warm lights drifting near the planting. GraphicsPolicy.fireflies hides
 ## them on Low.
-func _build_fireflies(count: int, anchors: Array[Vector3]) -> void:
-	if count <= 0 or anchors.is_empty(): return
-	var root := Node3D.new()
-	root.name = "Fireflies"
-	terrain.add_child(root)
-	var glow := Primitives.shared_material(FIREFLY, 0.9, FIREFLY, 2.2)
+func _build_fireflies(count: int, anchors: Array[Vector3], air: Array[Vector3] = [], spreads: Array[float] = []) -> void:
+	if count <= 0 or (anchors.is_empty() and air.is_empty()): return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = _firefly_mesh()
+	multi.instance_count = count
+	var flies := MultiMeshInstance3D.new()
+	flies.name = "Fireflies"
+	flies.multimesh = multi
+	flies.material_override = Primitives.shared_material(FIREFLY, 0.9, FIREFLY, 2.2)
+	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flies.visible = GraphicsPolicy.fireflies(_motion_quality)
+	terrain.add_child(flies)
+	# The first lights hang over the play floors at lamp height, each in a soft round glow (one more draw
+	# call, always facing the camera); the rest drift near the planting.
+	var hung := mini(count, air.size() * AIR_FLIES) if not air.is_empty() else 0
+	var halo_multi := MultiMesh.new()
+	halo_multi.transform_format = MultiMesh.TRANSFORM_3D
+	halo_multi.mesh = _firefly_glow_mesh()
+	halo_multi.instance_count = hung
+	var halo := MultiMeshInstance3D.new()
+	halo.name = "FireflyGlow"
+	halo.multimesh = halo_multi
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.visible = flies.visible
+	if hung > 0: terrain.add_child(halo)
 	for index in range(count):
-		var anchor: Vector3 = anchors[(index * 7) % anchors.size()]
-		var at := anchor + Vector3(sin(index * 2.3) * 0.5, 0.45 + 0.25 * float(index % 3), cos(index * 1.7) * 0.35)
-		var fly := Primitives.mesh_node(Primitives.shared_mesh("sphere", 0.028), glow, at, root)
-		fly.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fly.set_meta("rest", at)
-		fly.visible = GraphicsPolicy.fireflies(_motion_quality)
-		_fireflies.append(fly)
+		var at: Vector3
+		if index < hung or anchors.is_empty():
+			var spread := spreads[index % air.size()] if index % air.size() < spreads.size() else 1.0
+			at = air[index % air.size()] + Vector3(sin(index * 2.3) * 0.9 * spread, 0.18 * float(index % 3), cos(index * 1.7) * 0.7 * spread)
+		else:
+			var anchor: Vector3 = anchors[(index * 7) % anchors.size()]
+			at = anchor + Vector3(sin(index * 2.3) * 0.5, 0.45 + 0.25 * float(index % 3), cos(index * 1.7) * 0.35)
+		_firefly_rests.append(at)
+		multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, at))
+		if index < hung: halo_multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, at))
+	_fireflies.append(flies)
+	if hung > 0: _fireflies.append(halo)
+	else: halo.free()
+
+## How many lamp-high lights hang over each "firefly_air" spot.
+const AIR_FLIES := 3
+static var _glow_mesh: QuadMesh = null
+
+## The glow's quad: a soft warm disc (a radial gradient), added to what it
+## lies over, never lit, shared by every world.
+static func _firefly_glow_mesh() -> QuadMesh:
+	if _glow_mesh != null: return _glow_mesh
+	var fade := Gradient.new()
+	fade.set_color(0, Color(FIREFLY, 0.55))
+	fade.set_color(1, Color(FIREFLY, 0.0))
+	var disc := GradientTexture2D.new()
+	disc.gradient = fade
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(1.0, 0.5)
+	disc.width = 64
+	disc.height = 64
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.albedo_texture = disc
+	material.disable_receive_shadows = true
+	_glow_mesh = QuadMesh.new()
+	_glow_mesh.size = Vector2(0.36, 0.36)
+	_glow_mesh.material = material
+	return _glow_mesh
 
 ## Moves the space backdrop on by delta seconds of the world's time (none
 ## under Reduce motion) and shifts it with the camera on screen. An ending
@@ -2165,12 +2251,17 @@ func backdrop_layout_key() -> String:
 
 func _advance_fireflies() -> void:
 	if reduced_motion: return
-	for index in range(_fireflies.size()):
-		var fly := _fireflies[index]
-		if not is_instance_valid(fly): continue
-		var rest: Vector3 = fly.get_meta("rest")
+	for index in range(_bobbing.size()):
+		var prop := _bobbing[index]
+		if is_instance_valid(prop): prop.position.y = float(prop.get_meta("rest_y")) + Floats.heave("rowboat", time, float(prop.get_meta("phase")))
+	if _fireflies.is_empty() or not is_instance_valid(_fireflies[0]): return
+	var multi: MultiMesh = (_fireflies[0] as MultiMeshInstance3D).multimesh
+	var glow: MultiMesh = (_fireflies[1] as MultiMeshInstance3D).multimesh if _fireflies.size() > 1 and is_instance_valid(_fireflies[1]) else null
+	for index in range(_firefly_rests.size()):
 		var phase := time * 0.7 + float(index) * 1.9
-		fly.position = rest + Vector3(sin(phase) * 0.18, sin(phase * 1.3) * 0.08, cos(phase * 0.8) * 0.12)
+		var moved := Transform3D(Basis.IDENTITY, _firefly_rests[index] + Vector3(sin(phase) * 0.18, sin(phase * 1.3) * 0.08, cos(phase * 0.8) * 0.12))
+		multi.set_instance_transform(index, moved)
+		if glow != null and index < glow.instance_count: glow.set_instance_transform(index, moved)
 
 ## Where the dressing prop whose "anchor" is `anchor_name` stands (its foot,
 ## in the world's space): an ending scene's origin (services/ending_scene.gd).
@@ -2185,8 +2276,11 @@ func ending_anchor(anchor_name: String) -> Variant:
 	return null
 
 ## A built dressing prop, for a world that wakes a part of it later.
-func _dressed_prop(_prop: Node3D) -> void:
-	pass
+func _dressed_prop(prop: Node3D) -> void:
+	if prop.has_meta("bob"):
+		prop.set_meta("rest_y", prop.position.y)
+		prop.set_meta("phase", float(prop.position.x) * 0.9)
+		_bobbing.append(prop)
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.

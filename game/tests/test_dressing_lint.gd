@@ -58,6 +58,7 @@ const QUAD_USES := {
 	"res://presentation/kit/pip_wear_kit.gd": "a pip cosmetic's soft glow sprite",
 	"res://presentation/ending_player.gd": "an ending's soft fog, smoke and flame puffs",
 	"res://presentation/kit/splash_burst.gd": "a splash's soft foam patches and expanding rings on the water",
+	"res://presentation/island_world.gd": "the fireflies' soft glow discs",
 }## Chapters still being built in another session: reported, never failed.
 const ADVISORY_KEYS := []
 ## Published bodies that stand where a pip must stand, by chapter and the body's
@@ -486,11 +487,14 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 		if bool(Props.extent(spec).flat): continue
 		# What it cuts into.
 		var cuts: Dictionary = {}
+		var footing := PropRules.footing(spec, levels)
 		for whole: Dictionary in shapes:
 			var shape := whole.merged({"outline": whole.round}, true)
 			for space: Dictionary in spaces:
 				# A desk wholly inside a solid item spot's kept-out circle stands where no pip walks.
 				if PropRules.in_kept(_bounds(shape.outline), space): continue
+				# A nook prop stands on its own floor in a dead corner, clear of every other walking space.
+				if bool(footing.nook) and PropRules.nook_fits(footing, space): continue
 				var room := {"outline": _corners((space.rect as Rect2).grow(-PropRules.EDGE_GRACE)), "low": float(space.y) - SLAB, "high": float(space.y) + float(space.rise) + PropRules.SPIRIT}
 				if _cuts(shape, room): cuts["walking space " + str(space.name)] = true
 			for place: Dictionary in places:

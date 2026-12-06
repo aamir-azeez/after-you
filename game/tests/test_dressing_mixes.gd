@@ -32,9 +32,9 @@ class Holder extends Node3D:
 ## could hide a pip unseen.
 const BUILT_WITHIN := ["stone_wall", "shells"]
 ## Fields the themes fill that a published file may leave out (High and Low @2
-## has no pulley, item spot or swing): left off the resolved copy when its
+## has no pulley, item spot, swing or mirror): left off the resolved copy when its
 ## published file lacks them, so the rest still has to match exactly.
-const THEME_ONLY := ["pulley", "item_spot", "swing", "span", "link"]
+const THEME_ONLY := ["pulley", "item_spot", "swing", "span", "link", "mirror"]
 ## theme -> [published key it was taken from, least share of its props written as slots]
 const SOURCES := {
 	"garden": ["high-and-low@2", 0.85],

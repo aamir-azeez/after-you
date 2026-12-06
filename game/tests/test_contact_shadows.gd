@@ -163,6 +163,9 @@ func _check_dressing_stamps(holder: Node3D) -> void:
 		if prop == null: continue
 		var feet := ContactShadows.feet(prop)
 		var tiny := feet.size() == 1 and float(feet[0][5]) < 1.0
+		var sun_fills: Array = (prop.get_meta(ContactShadows.CASTERS_META) as Array).map(func(caster: Array) -> float: return float(caster[4]))
+		if kind == "net_rack": _check(not sun_fills.is_empty() and sun_fills.all(func(fill: float) -> bool: return fill < 0.4), "A net rack's open net casts a light sun shadow, never a solid block: %s" % [sun_fills])
+		if kind == "crate": _check(sun_fills.all(func(fill: float) -> bool: return is_equal_approx(fill, 1.0)), "A solid crate casts a full sun shadow: %s" % [sun_fills])
 		_check(ContactShadows.PROP_SOFT.has(kind) == (str(prop.get_meta(ContactShadows.LOOK_META)) == "soft"), "A %s is marked soft only when PROP_SOFT names it" % kind)
 		if not tiny and not ContactShadows.PROP_SOFT.has(kind): continue
 		tested += 1
