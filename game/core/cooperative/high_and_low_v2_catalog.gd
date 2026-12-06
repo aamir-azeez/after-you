@@ -47,10 +47,10 @@ static func definition() -> Dictionary:
 static func _base() -> Dictionary:
 	return {"schema_version":6,"simulation_version":6,"id":"high-and-low","version":1,"title":"High and Low","premium":false,
 		"starts":{"p0":[-528,-128],"p1":[-288,0]},"props":[],
-		"islands":[Shapes.island("shore",[-640,-240,-240,240],0),Shapes.island("loft",[-80,-240,320,240],160),Shapes.island("lower-ledge",[128,-96,336,192],0),Shapes.island("garden",[736,-176,1088,176],0)],
+		"islands":[Shapes.island("shore",[-640,-240,-240,240],0),Shapes.island("loft",[-80,-240,320,48],160),Shapes.island("lower-ledge",[128,-96,336,192],0),Shapes.island("garden",[736,-176,1088,176],0)],
 		"stairs":[{"id":"blue-stair","rect_cm":[-240,-48,-80,48],"axis":"x","from_surface":"shore","to_surface":"loft","from_height_cm":0,"to_height_cm":160,"owner_slot":"p1"}],
 		"bridges":[Shapes.bridge("lower-causeway",[-240,64,128,160],"shore","lower-ledge","p0"),Shapes.bridge("red-passage",[336,64,736,160],"lower-ledge","garden","p0")],
-		"drops":[{"id":"loft-hole","rect_cm":[216,24,264,72],"surface_id":"loft","destination_surface":"lower-ledge","height_cm":0,"requires_lever":"loft-lever"}],
+		"drops":[{"id":"loft-hole","rect_cm":[216,-16,264,32],"surface_id":"loft","destination_surface":"lower-ledge","height_cm":0,"requires_lever":"loft-lever"}],
 		"stages":[{
 			"id":"upper-path","version":1,"first_player_slot":"p0","kind":"hold_switch","levers":[Shapes.goal("shore-lever",[-246,56],"shore","p0")],"ball_pads":[],
 			"pressure_pads":[Shapes.pad("lower-switch",[-292,-52],"shore","p0")],
@@ -62,8 +62,8 @@ static func _base() -> Dictionary:
 			"hint_b":"Reach the bell above."
 		},{
 			"id":"down-and-around","version":1,"first_player_slot":"p1","kind":"hold_switch","ball_pads":[],
-			"levers":[Shapes.goal("loft-lever",[184,48],"loft","p1")],
-			"pressure_pads":[Shapes.pad("lower-ledge-switch",[232,-10],"lower-ledge","p1")],
+			"levers":[Shapes.goal("loft-lever",[176,10],"loft","p1")],
+			"pressure_pads":[Shapes.pad("lower-ledge-switch",[232,112],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"","minimum_hold_ticks":15},
 			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(Shapes.goal("garden-bell",[912,0],"garden","p0")),

@@ -32,9 +32,9 @@
 			"id": "loft-hole",
 			"rect_cm": [
 				216,
-				24,
+				-16,
 				264,
-				72
+				32
 			],
 			"requires_lever": "loft-lever",
 			"surface_id": "loft"
@@ -59,7 +59,7 @@
 				-80,
 				-240,
 				320,
-				240
+				48
 			]
 		},
 		{
@@ -239,8 +239,8 @@
 				{
 					"id": "loft-lever",
 					"position_cm": [
-						184,
-						48
+						176,
+						10
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -268,7 +268,7 @@
 					"id": "lower-ledge-switch",
 					"position_cm": [
 						232,
-						-10
+						112
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-ledge"

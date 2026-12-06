@@ -90,6 +90,11 @@ const CROSSINGS := {
 	"court-return": [-160, 16, 0, 96], "room-return": [192, 16, 384, 96], "garden-door": [512, -32, 672, 64],
 	"lower-crossing": [-160, 160, 384, 256],
 }
+## The recovery landing and its stair stand north of the mirror room, clear of it
+## in plan (tests/test_level_checker.gd stacked): the landing used to hang over
+## the room, its underside and the stair running through the room's floor and the
+## final mirror's post.
+const STAIR_CM := [128, -120, 384, -52]
 const HATCH_CM := [456, -264, 504, -216]
 ## Light and walks laid by hand (cm), for what stands on the moved floors.
 const FIELD_SHIFT := {"return-lamp": 96, "final-mirror": 96, "second-light": 96, "room-warm": 96,
@@ -105,7 +110,7 @@ static func _spread(level: Dictionary) -> void:
 	for route: Dictionary in level.bridges:
 		if CROSSINGS.has(route.id): route.rect_cm = CROSSINGS[route.id].duplicate()
 	for route: Dictionary in level.stairs:
-		if route.id == "recovery-stair": route.rect_cm = [128, -96, 384, 0]
+		if route.id == "recovery-stair": route.rect_cm = STAIR_CM.duplicate()
 	for drop: Dictionary in level.drops:
 		if drop.id == "gallery-hatch": drop.rect_cm = HATCH_CM.duplicate()
 	for stage: Dictionary in level.stages:
@@ -135,9 +140,9 @@ const GoalPlate = preload("res://core/goal_plate.gd")
 static func _base_definition() -> Dictionary:
 	return {"schema_version":7,"simulation_version":7,"id":"conservatory","version":1,"title":"Conservatory","premium":true,
 		"starts":{"p0":{"position_cm":[-528,144],"height_cm":0,"surface_id":"court"},"p1":{"position_cm":[-208,-256],"height_cm":0,"surface_id":"court"}},"props":[],
-		"islands":[_base_island("court",[-640,-448,-160,320],0),_base_island("gallery",[32,-448,672,-128],160),_base_island("recovery-landing",[32,-128,128,64],160),
-			_base_island("lower-room",[320,-320,448,320],0),_base_island("garden",[544,-128,864,320],0),_base_island("mirror-room",[-96,-96,96,96],0)],
-		"stairs":[_base_stair("high-stair",[-160,-304,32,-208],"court","gallery",0,160),_base_stair("recovery-stair",[128,-96,320,0],"recovery-landing","lower-room",160,0)],
+		"islands":[_base_island("court",[-640,-448,-160,320],0),_base_island("gallery",[32,-448,672,-128],160),_base_island("recovery-landing",[32,-128,128,-52],160),
+			_base_island("lower-room",[320,-320,448,320],0),_base_island("garden",[544,-128,864,320],0),_base_island("mirror-room",[-96,-28,96,96],0)],
+		"stairs":[_base_stair("high-stair",[-160,-304,32,-208],"court","gallery",0,160),_base_stair("recovery-stair",[128,-120,320,-52],"recovery-landing","lower-room",160,0)],
 		"bridges":[_base_bridge("garden-door",[448,-32,544,64],"lower-room","garden"),_base_bridge("lower-crossing",[-160,160,320,256],"court","lower-room","p0"),
 			_base_bridge("court-return",[-160,16,-96,96],"court","mirror-room","p0"),_base_bridge("room-return",[96,16,320,96],"mirror-room","lower-room","p0")],
 		"drops":[{"id":"gallery-hatch","rect_cm":[392,-264,440,-216],"surface_id":"gallery","destination_surface":"lower-room","height_cm":0}],

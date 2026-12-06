@@ -1,5 +1,5 @@
 {
-	"digest": "817f3b2389ee02c089644710e799831a750abd61e0f31bc779ffbe3228d5b626",
+	"digest": "c024d9e9b107c20410688e260a5b36c45db2e72dd01499f6742d78a5a7969e8a",
 	"links": [
 		{
 			"control": "hall-step",
@@ -17,8 +17,9 @@
 	"skipped": [
 		{
 			"control": "sunroom-weight",
+			"detail": "0.16 m apart on the plan",
 			"gate": "sunroom-entry",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

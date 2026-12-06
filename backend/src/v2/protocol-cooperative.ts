@@ -10,9 +10,9 @@ import rollingV2Initial from "./rolling-home-v2-initial.json";
 import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
 
-export const HIGH_AND_LOW_V2_HASH = "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215";
+export const HIGH_AND_LOW_V2_HASH = "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7";
 export const ROLLING_HOME_V2_HASH = "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8";
-export const HOUSE_V2_HASH = "d29a1ec276a1ede7d88dbd07ab236d5ba0ca1558938557b3891497c59f41ab89";
+export const HOUSE_V2_HASH = "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3";
 
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
 type Marker = { id: string; position_cm: number[]; surface_id: string; radius_cm: number; owner_slot?: string; prop_id?: string; plate?: boolean; plate_cm?: number[] };
