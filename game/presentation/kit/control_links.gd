@@ -1478,13 +1478,13 @@ func _settle(view: Dictionary, router: LinkRoute, radius: float, pairs: Array[Di
 		var ropes: Array = []
 		for index: int in real:
 			var link: Dictionary = _links[index]
-			if gates.has(str(link.gate)): why = LinkChooser.R_SHARED
+			if gates.has(_reach_key(link)): why = LinkChooser.R_SHARED
 			elif controls.has(str(link.control)): why = LinkChooser.R_ONE
 			elif str(link.style) == "crank" and ropes.any(func(other: Dictionary) -> bool: return _crosses(link, other)): why = LinkChooser.R_CROSS
 			if not why.is_empty():
 				giving = index
 				break
-			gates[str(link.gate)] = true
+			gates[_reach_key(link)] = true
 			controls[str(link.control)] = true
 			if str(link.style) == "crank": ropes.append(link)
 		if giving < 0: return
@@ -1505,6 +1505,20 @@ func _settle(view: Dictionary, router: LinkRoute, radius: float, pairs: Array[Di
 		loser["style"] = LinkChooser.GLOW
 		loser["reason"] = why
 		_dock(loser)
+
+## What a link reaches: its crossing and the end of it the routed way arrives at (a crossing
+## is reached by one link at each end, so a control at either end plugs into its own end's
+## post); a spot, or a crossing whose ends are not told apart, by its id alone.
+func _reach_key(link: Dictionary) -> String:
+	var route: Dictionary = link.get("route", {})
+	var pts: PackedVector3Array = link.get("pts", PackedVector3Array())
+	if route.is_empty() or route.has("spot") or pts.is_empty(): return str(link.gate)
+	var ends: Array = _world.call(&"_pair_gate_anchors", route)
+	if ends.size() < 2: return str(link.gate)
+	var last: Vector3 = pts[pts.size() - 1]
+	var at := Vector2(last.x, last.z)
+	var first_end := Vector2(ends[0].x, ends[0].z).distance_to(at) <= Vector2(ends[1].x, ends[1].z).distance_to(at)
+	return "%s#%d" % [link.gate, 0 if first_end else 1]
 
 ## Whether real link `x` keeps its place before `y`: a rope first, then the shorter.
 static func _before(x: Dictionary, y: Dictionary, at_x: int, at_y: int) -> bool:
