@@ -29,7 +29,7 @@ const DATA := {
 		"beam": {"shape": "model", "model": BEAM_MODEL, "part": "beam_core", "colors": {"beam_core": "fff1c4"}, "alpha": 0.0, "glow": 1.4, "glow_color": "fff0b8", "scale": 1.8, "rot": TOWARD_HOME, "at": [0.0, LAMP_Y, 0.0]},
 		"beam_soft": {"shape": "model", "model": BEAM_MODEL, "part": "beam_soft", "colors": {"beam_soft": "ffd894"}, "alpha": 0.0, "glow": 0.6, "glow_color": "ffd894", "scale": 1.8, "rot": TOWARD_HOME, "at": [0.0, LAMP_Y, 0.0]},
 		"beam_flare": {"shape": "model", "model": BEAM_MODEL, "part": "beam_flare", "colors": {"beam_flare": "fff6dc"}, "alpha": 0.0, "glow": 2.0, "glow_color": "fff6dc", "scale": 1.8, "rot": TOWARD_HOME, "at": [0.0, LAMP_Y, 0.0]},
-		"landing": {"shape": "ring", "size": [1.1], "at": HOME, "alpha": 0.0, "glow": 1.6},
+		"landing": {"shape": "ring", "size": [1.1], "at": HOME, "alpha": 0.0, "glow": 1.6, "shown": false},
 	},
 	"steps": [
 		# Where the last turn ended: both by the doorstep, the lamp fed and the lens turned home. They look at each other.
@@ -41,8 +41,8 @@ const DATA := {
 		{"do": "wait", "time": 1.4},
 		# Over to the ladder foot and up to the gallery, side by side, the camera going with the first.
 		{"do": "camera", "who": "carrier", "track": true, "size": 7.0, "time": 1.0},
-		{"do": "walk", "who": "other", "to": [-2.7, 2.0, -1.0], "via": [[-2.2, 0.0, 3.5], [-2.02, 0.0, 2.8], [-2.02, 0.8, 2.0], [-2.02, 1.5, 1.2], [-2.02, 2.0, 0.55]], "together": true},
-		{"do": "walk", "who": "carrier", "to": [-2.2, 2.0, -0.2], "via": [[-1.6, 0.0, 3.5], [-1.75, 0.0, 2.8], [-1.75, 0.8, 2.0], [-1.75, 1.5, 1.2], [-1.75, 2.0, 0.55]]},
+		{"do": "walk", "who": "other", "to": [-3.1, 2.0, -1.4], "via": [[-2.2, 0.0, 3.5], [-2.02, 0.0, 2.8], [-2.02, 0.8, 2.0], [-2.02, 1.5, 1.2], [-2.02, 2.0, 0.55]], "together": true},
+		{"do": "walk", "who": "carrier", "to": [-2.4, 2.0, -0.9], "via": [[-1.6, 0.0, 3.5], [-1.75, 0.0, 2.8], [-1.75, 0.8, 2.0], [-1.75, 1.5, 1.2], [-1.75, 2.0, 0.55]]},
 		{"do": "wait", "time": 1.2},
 		{"do": "face", "who": "carrier", "toward": [-8.0, GALLERY_Y, 4.0]},
 		{"do": "face", "who": "other", "toward": [-8.0, GALLERY_Y, 4.0]},
@@ -61,13 +61,13 @@ const DATA := {
 		{"do": "prop", "id": "beam_flare", "alpha": 0.7, "time": 1.2},
 		{"do": "camera", "frame": [[0.0, LAMP_Y, 0.0], HOME], "margin": 3.0, "time": 3.0},
 		{"do": "wait", "time": 1.6},
-		{"do": "prop", "id": "landing", "alpha": 1.0, "time": 1.2},
+		{"do": "prop", "id": "landing", "show": true, "alpha": 1.0, "time": 1.2},
 		{"do": "wait", "time": 2.2},
 		# Then it builds: the light grows brighter along its whole way, the halo swells and the view shakes with it.
 		{"do": "prop", "id": "beam", "alpha": 0.9, "time": 2.0},
 		{"do": "prop", "id": "beam_soft", "alpha": 0.45, "time": 2.0},
 		{"do": "prop", "id": "beam_flare", "alpha": 1.0, "time": 2.0},
-		{"do": "prop", "id": "halo", "alpha": 1.0, "scale": 2.2, "time": 2.0},
+		{"do": "prop", "id": "halo", "alpha": 1.0, "scale": 1.7, "time": 2.0},
 		{"do": "tint", "color": "ffe9b0", "alpha": 0.14, "time": 2.0},
 		{"do": "shake", "amount": 0.6, "for": 1.0, "hold": 0.5},
 		{"do": "wait", "time": 2.4},

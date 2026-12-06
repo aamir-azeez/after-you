@@ -231,7 +231,7 @@ static func _a_welcome_left_on() -> Dictionary:
 	stage.blocks = [
 		{"block": "pad", "id": "bellows", "at": [802, -158], "surface": "tower", "owner": "p0", "radius": 60, "style": "bellows"},
 		{"block": "light", "bounds": BOUNDS,
-			"lamps": [_lamp("keeper-lamp", [738, -172], "west", {"pad_id": "bellows"}),
+			"lamps": [_lamp("keeper-lamp", [700, -172], "west", {"pad_id": "bellows"}),
 				_lamp("lens-south", [760, -125], "south", {"pad_id": "bellows"}), _lamp("lens-west", [749, -125], "west", {"pad_id": "bellows"}),
 				_lamp("lens-north", [771, -125], "north", {"pad_id": "bellows"})],
 			"selectors": [{"id": "lens-crank", "at": [672, -330], "surface": "gallery", "height": 200, "owner": "p0",
