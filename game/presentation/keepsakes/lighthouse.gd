@@ -33,7 +33,9 @@ const FADES := [0.28, 0.14]
 ## A beam reaching out of the lamp starts this thin and short.
 const REACH_FROM := Vector3(0.02, 0.3, 0.3)
 const HARD_LIFT := 0.32
-const FOOT := 0.78
+const FOOT := 0.62
+## Hard's square plinth, wide enough to carry the keep's round foot.
+const PLINTH := 1.56
 const POND := Vector3(1.25, 0, 0.95)
 const BEAM := Color("fff3b8")
 const BEAM_GOLD := Color("ffc93c")
@@ -50,7 +52,7 @@ static func _lens_y(state: Dictionary) -> float:
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
 	var y0 := _y0(state)
-	if hard: P.plinth(root, FOOT * 2.0, FOOT * 2.0)
+	if hard: P.plinth(root, PLINTH, PLINTH)
 	var keep := Node3D.new()
 	keep.position.y = y0
 	keep.scale = Vector3.ONE * KEEP_SCALE
