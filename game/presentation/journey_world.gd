@@ -999,8 +999,7 @@ func _build_items(stage: Dictionary) -> void:
 		var target: Dictionary = CarriedItems.spot(view, str(thrown.to))
 		var pad := LevelLayout.mark_pad(view, thrown.mark)
 		var radius := float(thrown.mark.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0
-		if pad.is_empty(): ThrowMark.mark(radius, _at(thrown.mark), _at(target), terrain, str(thrown.id))
-		elif pad_pieces.has(pad.id): ThrowMark.on_pad(pad_pieces[pad.id], _at(target), str(thrown.id))
+		if not pad.is_empty() and pad_pieces.has(pad.id): ThrowMark.on_pad(pad_pieces[pad.id], _at(target), str(thrown.id))
 		else: _draw_throw_mark(_at(thrown.mark), _at(target), radius, str(thrown.id))
 		var landing := Node3D.new()
 		landing.name = "ThrowLanding_" + str(thrown.id)
@@ -1016,9 +1015,9 @@ func _is_ladder_piece(id: String) -> bool:
 	for stair: Dictionary in chapter_definition.get("stairs", []):
 		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and (not stair.has("one_way") or new_pieces.leap_look(id) == "ladder")
 	return false
-## A throw mark's cream ring and icon at `at`, pointing at `toward`, for a mark
-## inside a pad this world draws as something else. A world whose pad stands off
-## the floor draws them on it.
+## A throw mark's cream ring and icon at `at`, pointing at `toward`: on the floor,
+## or, for a mark inside a pad this world draws as something else, where that pad
+## stands off the floor (the Wishing Well's rope bucket).
 func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> void:
 	ThrowMark.mark(radius, at, toward, terrain, id)
 

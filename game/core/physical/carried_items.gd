@@ -99,6 +99,16 @@ extends RefCounted
 ## holds one. Nothing in a throw names a level: First Steps throws the seed
 ## from the loft's edge, and Relay Isles can throw from its plate.
 ##
+## Fall takes (a stage's "fall_takes", optional): [{"drop_id", "item_id"}]. A pip
+## that falls through the level's drop `drop_id` and lands with empty hands
+## takes item `item_id` at once if it rests loose on the floor it lands on
+## (core/journey/simulation.gd _take_on_fall), as if it had pressed Pick up: for a
+## stage where the thing to take lies where a pip lands. Nothing in it names a level.
+##
+## Fit spots (an item spot with "fits": true): the item is fitted there, not put
+## down, so the action reads LABELS.fit (put_label); the action and its rules are
+## put's, so a recording is unchanged.
+##
 ## Predicate terms (Seven.predicate, the level graph, the server's
 ## protocol-items.ts): {"item_id", "carried": true} while a pip holds it;
 ## {"item_id", "spot_id"} while it rests at that spot.
@@ -122,7 +132,7 @@ const BODY_CM := Solid.BODY_CM
 ## Heights within this many cm count as level (stair ends, pip heights).
 const LEVEL_CM := 2
 const ACTS := ["take", "put", "give", "throw"]
-const LABELS := {"take": "Pick up", "put": "Put down", "give": "Hand over", "throw": "Throw"}
+const LABELS := {"take": "Pick up", "put": "Put down", "give": "Hand over", "throw": "Throw", "fit": "Fit"}
 ## A throw leaves this far over the thrower's floor, rises this far over its
 ## straight line at the middle, and may be caught in its last ticks (cm, ticks).
 const THROW_LIFT_CM := 75
@@ -350,6 +360,24 @@ static func lay(level: Dictionary, player: Dictionary, stops: Dictionary = {}, g
 	if not best.is_empty(): return at_spot(best)
 	return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": surface}
 
+## The label of the put that rests an item as `rest` (lay()): fit at a spot that
+## takes a fitted item, put down anywhere else.
+static func put_label(level: Dictionary, rest: Dictionary) -> String:
+	return LABELS.fit if bool(spot(level, str(rest.get("spot", ""))).get("fits", false)) else LABELS.put
+
+## The drop of `level` a pip went through, from surface `before` to where it
+## stands now, or {}.
+static func fallen_through(level: Dictionary, before: String, player: Dictionary) -> Dictionary:
+	for drop: Dictionary in level.get("drops", []):
+		if str(drop.surface_id) == before and str(drop.destination_surface) == str(player.surface_id): return drop
+	return {}
+
+## The fall take of `stage` for drop `drop_id`, or {}.
+static func fall_take(stage: Dictionary, drop_id: String) -> Dictionary:
+	for found: Dictionary in stage.get("fall_takes", []):
+		if str(found.drop_id) == drop_id: return found
+	return {}
+
 ## The throw of `stage` whose mark `player` stands in, or {}.
 static func throw_at(stage: Dictionary, player: Dictionary) -> Dictionary:
 	for found: Dictionary in stage.get("throws", []):
@@ -441,6 +469,10 @@ static func problems(level: Dictionary) -> Array:
 			for key: String in ["flight_ticks", "catch_cm"]:
 				var value: Variant = thrown.get(key)
 				if not (value is int or (value is float and value == floor(value))) or int(value) < CATCH_WINDOW_TICKS or int(value) > 600: found.append("%s: throw %s's %s must be a whole number from %d to 600" % [stage.id, thrown.id, key, CATCH_WINDOW_TICKS])
+		var drop_ids: Dictionary = {}
+		for drop: Dictionary in level.get("drops", []): drop_ids[str(drop.id)] = true
+		for taken: Variant in stage.get("fall_takes", []):
+			if not taken is Dictionary or not drop_ids.has(str(taken.get("drop_id", ""))) or not ids.has(str(taken.get("item_id", ""))): found.append("%s: a fall take needs a drop and an item of the level" % stage.id)
 		for leg: Variant in stage.get("current_legs", []):
 			if not leg is Dictionary:
 				found.append("%s: a current leg must be a dictionary" % stage.id)

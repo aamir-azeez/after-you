@@ -37,6 +37,8 @@ const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
 const HANDLE := "res://assets/models/winch_handle.glb"
 ## The handle lying on its side: turned onto its grip's flat, its 5 cm iron
 ## half over the floor, the middle of its length over its spot.
+## How far over a handle's origin its stub's middle, its turning axis, lies (m).
+const STUB_AXIS := 0.02
 const HANDLE_LIE := Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0.12, 0.026, 0))
 ## The lens: its glass and ring radii (m) and colours, light_world.gd's.
 const LENS_RADIUS := 0.18
@@ -81,6 +83,8 @@ var _handoff_age := HANDOFF
 var _shown := false
 ## A handle's pose (fit()): lying, or standing in its socket. Null for other styles.
 var _pose: Node3D = null
+## A handle's turning part about its stub's middle (turn()), under the pose.
+var _spin: Node3D = null
 ## Its flight's look (kit/throw_look.gd), given by the world on a stage with
 ## throws (island_world.gd throw_look); null where nothing is thrown.
 var throw_look: RefCounted = null
@@ -112,7 +116,12 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			_pose.name = "HandlePose"
 			_pose.transform = HANDLE_LIE
 			root.add_child(_pose)
-			Models.moving(HANDLE, "winch_handle", {"metal": Parts.IRON, "grip": Color("b08a62")}, _pose)
+			# It turns about its stub's middle, 2 cm over the model's origin (winch_handle.py).
+			_spin = Node3D.new()
+			_spin.name = "HandleSpin"
+			_spin.position = Vector3(0, STUB_AXIS, 0)
+			_pose.add_child(_spin)
+			Models.moving(HANDLE, "winch_handle", {"metal": Parts.IRON, "grip": Color("b08a62")}, _spin).position = Vector3(0, -STUB_AXIS, 0)
 		"lens":
 			# On its edge, its lowest point on the ground, facing the camera.
 			var lens := Node3D.new()
@@ -277,3 +286,8 @@ func moving_parts() -> Array[Node3D]:
 ## stands with its stub in it, else lies on its side. Other styles keep one pose.
 func fit(fitted: bool) -> void:
 	if _pose != null: _pose.transform = Transform3D.IDENTITY if fitted else HANDLE_LIE
+	if not fitted: turn(0.0)
+
+## Turns a fitted handle `angle` radians about its stub (the winch it works turns its drum the same).
+func turn(angle: float) -> void:
+	if _spin != null: _spin.rotation.z = angle

@@ -76,6 +76,7 @@ func _run() -> void:
 		_server_files(stage_one)
 	_raft_ride()
 	_lift_ride()
+	_fit_and_fall_take()
 	print("CARRIED ITEMS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -688,3 +689,17 @@ func _check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 		print("FAIL: " + message)
+
+## The Wishing Well data options: a spot that "fits" its item reads Fit (the
+## action stays put), and the stage fall take names the drop and the item the
+## pip who falls through it picks up (the well route plays it end to end).
+func _fit_and_fall_take() -> void:
+	var well: Dictionary = Registry.definition("the-wishing-well@2")
+	var winch := CarriedItems.at_spot(CarriedItems.spot(well, "winch"))
+	_check(CarriedItems.put_label(well, winch) == CarriedItems.LABELS.fit, "A spot that fits its item reads Fit")
+	var plain: Array = well.get("item_spots", []).filter(func(found: Dictionary) -> bool: return not bool(found.get("fits", false)))
+	if not plain.is_empty(): _check(CarriedItems.put_label(well, CarriedItems.at_spot(plain[0])) == CarriedItems.LABELS.put, "Any other spot reads Put down")
+	var stage: Dictionary = well.stages[1]
+	var take := CarriedItems.fall_take(stage, "well-mouth")
+	_check(str(take.get("item_id", "")) == "handle", "The back-for-you stage takes the handle on the fall through the well mouth")
+	_check(CarriedItems.fall_take(stage, "elsewhere").is_empty(), "No other drop takes anything")

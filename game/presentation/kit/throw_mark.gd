@@ -11,18 +11,23 @@ extends RefCounted
 ## throw marks and throw pads only through here (tests/test_throw_look.gd
 ## checks every throw has its icon).
 ##
-## Cost: one cached mesh for every icon, in the ring's shared cream look; on
-## the floor it is a plain leaf the static fold batches with the ring
-## (kit/static_batch.gd, MODEL_MESH_META), so no new material or draw.
+## Cost: one cached mesh for every icon, in the ring's shared cream material,
+## one small draw each (left out of the static fold, see UNFOLDED_META).
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
-const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 ## Every icon's name starts with this.
 const ICON := "ThrowIcon"
-## How high over the floor the icon lies, and over a pad's top (m).
-const LIFT := 0.012
+## How high over the floor the icon lies (m): clear of the boards and grass a floor draws
+## over its height, which hid it at 1.2 cm, and level with the ring. Over a pad's top it lies PAD_LIFT.
+const LIFT := 0.035
+## A meta on the icon leaf keeps the static fold off it (the fold batches only leaves with no
+## metadata): folded, the flat icon vanished on the floors of First Steps and Relay Isles.
+const UNFOLDED_META := &"throw_icon"
 const PAD_LIFT := 0.004
+## The icon is this many times its mark's radius, so it fills the ring (at 1 it spans 0.6 radii):
+## the one size every throw shows, the Wishing Well's bucket among them.
+const FILL := 1.5
 ## The icon in a mark of radius 1 (scaled by the mark's radius): the seed's
 ## middle and radius, the arc's ends and the height of its bow, its stroke's
 ## half width, its dashes (start, end as shares of the arc) and the
@@ -52,7 +57,8 @@ static func mark(radius: float, at: Vector3, toward: Vector3, parent: Node3D, id
 static func icon(radius: float, at: Vector3, toward: Vector3, parent: Node3D, id: String) -> MeshInstance3D:
 	var node := Primitives.mesh_node(icon_mesh(), Primitives.shared_material(Parts.CREAM), at + Vector3(0, LIFT, 0), parent)
 	node.name = ICON + "_" + id
-	node.scale = Vector3.ONE * radius
+	node.set_meta(UNFOLDED_META, true)
+	node.scale = Vector3.ONE * radius * FILL
 	node.rotation.y = _heading(toward - at)
 	return node
 
@@ -113,8 +119,6 @@ static func icon_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	_mesh = ArrayMesh.new()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	# Folds like a model mesh (one surface, a fixed shape).
-	_mesh.set_meta(StaticBatch.MODEL_MESH_META, "throw_mark#icon")
 	SessionRelease.on_exit(Callable(load("res://presentation/kit/throw_mark.gd"), "release_cached"))
 	return _mesh
 

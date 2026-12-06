@@ -97,6 +97,8 @@ const CRADLE_BRASS := Color("d5b876")
 ## handle's stub sits (its origin 2 cm under the stub's middle).
 const WINCH := "res://assets/models/winch.glb"
 const WINCH_AXLE := 0.40
+## The winch drum's part name in the model, which a world turns about its z axis.
+const WINCH_DRUM := "winch_drum"
 ## How far the winch model reaches from its spot on the floor: its far back
 ## corner, 17 cm to a side and 33 cm back.
 const WINCH_REACH := 0.38
@@ -307,6 +309,8 @@ static func pulse(outline_node: Node3D, time: float, reduced: bool) -> void:
 static func winch(root: Node3D) -> void:
 	ContactShadows.mark(root)
 	Models.still(WINCH, "winch_frame", WINCH_COLORS, root)
+	# The drum is its own part: its world turns it with the handle fitted (WINCH_DRUM).
+	Models.moving(WINCH, WINCH_DRUM, WINCH_COLORS, root)
 
 ## A nest item spot's stone base: its ring's outer edge on the spot's radius.
 static func nest_base(spot: Dictionary) -> float:

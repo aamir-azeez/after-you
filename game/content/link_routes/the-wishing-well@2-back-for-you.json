@@ -1,10 +1,10 @@
 {
-	"digest": "fea72c784654d7a0986f696a96f1618071df8fb45061c7d87fa6c4405af4f0c1",
+	"digest": "f79065d39d835f7c90af1b4251a80bda0568fd6869e7ec0c36d5e445d7d1a49c",
 	"links": [],
 	"skipped": [
 		{
 			"control": "still-holding",
-			"detail": "from well-floor@11.6,0.0 to [\"cliff@12.1,-1.4\", \"tower@16.8,-1.4\"]; { \"portals\": 0, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
+			"detail": "from well-floor@11.6,0.0 to [\"cliff@12.1,-1.4\", \"tower@16.8,-1.4\"]; { \"portals\": 0, \"visited\": 27, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
 			"gate": "rope-walk",
 			"reason": "no surface joins them"
 		}
