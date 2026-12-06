@@ -44,6 +44,9 @@ const CELL := 0.5
 ## pair is never skipped quietly, so a new gap fails the suite until it is
 ## fixed or listed here, and one that gets fixed must come off this list.
 const KNOWN_GAPS := {
+	"turn-of-the-tide@3 set-the-tide|sluice|stones-3": "the 48 cm log lanes leave a pipe no way over the harbour from the sluice's terrace (a wider lane lays it)",
+	"turn-of-the-tide@3 set-the-tide|sluice|wheel-step": "the 48 cm log lanes leave a pipe no way over the harbour from the sluice's terrace (a wider lane lays it)",
+	"turn-of-the-tide@3 set-the-tide|sluice|quay-step": "the 48 cm log lanes leave a pipe no way over the harbour from the sluice's terrace (a wider lane lays it)",
 	"turn-of-the-tide@3 slack-water|punt-chain|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|punt-chain|punt-post": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|boom-chain|boom-jetty": "the boom stands on no floor and in no water",

@@ -40,11 +40,15 @@ const LAND_IN_CM := 8
 ## slim, about a pip's footing (its body is PLAYER_RADIUS 12 either side) and a little more, so a hop over
 ## its gap is a small one.
 const BASE_CM := 100
-const BASE_CM_OF := {"stone": 100, "log": 48}
-## How far (cm) a row's first and last stone stand from its banks at least, so the quay walls beside a lane
-## (their inner faces stand 34 cm in, and a camera behind the lane sees them over a stone near them) never
-## cover one (a log row; a stone row sits as its gaps put it), and how far (percent) its widths vary.
-const EDGE_CM_OF := {"log": 33}
+const BASE_CM_OF := {"stone": 100, "log": 40}
+## How far (cm) a row's first and last stone stand from its banks at least and at most (a log row; a stone row sits
+## as its gaps put it). Every floor is drawn WalkReach.REACH_CM (22) past its walkable edge and its quay wall stands
+## on that edge, so the walls at a bank's mouth reach 31 cm out from the bank (measured from the built world,
+## tests/test_tide_world.gd). A log nearer than 48 cm to the bank sits under those walls from the camera, so the first
+## hop is 48 cm (the other levels' longest bank hop is the marsh's 34): two logs stand 17 cm clear of the walls and
+## of each other. Widths vary by SPREAD_PCT_OF.
+const EDGE_CM_OF := {"log": 48}
+const EDGE_MAX_CM_OF := {"log": 50}
 const SPREAD_PCT_OF := {"log": 5}
 const MIN_GAP_PCT := 40
 const MAX_GAP_PCT := 70
@@ -133,11 +137,12 @@ static func problems(row: Dictionary) -> Array[String]:
 	var found: Array[String] = []
 	var base := base_of(str(row.kind))
 	var longest := base * MAX_GAP_PCT / 100 + 1
+	var edge_longest := maxi(longest, int(EDGE_MAX_CM_OF.get(str(row.kind), 0)))
 	var axis := int(row.axis)
 	var rect: Array = row.rect
 	var last := int(rect[axis])
 	for stone: Array in row.stones:
-		if int(stone[0]) - last > longest: found.append("the gap before the stone at %d cm is %d cm (a %s hop is at most %d)" % [int(stone[0]), int(stone[0]) - last, row.kind, longest])
+		if int(stone[0]) - last > (edge_longest if last == int(rect[axis]) else longest): found.append("the gap before the stone at %d cm is %d cm (a %s hop is at most %d)" % [int(stone[0]), int(stone[0]) - last, row.kind, longest])
 		var width := int(stone[1]) - int(stone[0])
 		if width < MIN_STONE_CM: found.append("the stone at %d cm is %d cm wide (at least %d, a pip's footing and a little more)" % [int(stone[0]), width, MIN_STONE_CM])
 		if width > base * 3 / 2: found.append("the stone at %d cm is %d cm wide, a platform (at most %d)" % [int(stone[0]), width, base * 3 / 2])
@@ -145,7 +150,7 @@ static func problems(row: Dictionary) -> Array[String]:
 	var edge := int(EDGE_CM_OF.get(str(row.kind), 0))
 	if not row.stones.is_empty() and (int(row.stones[0][0]) - int(rect[axis]) < edge or int(rect[axis + 2]) - int(row.stones[-1][1]) < edge):
 		found.append("a stone stands closer than %d cm to a bank, where the quay wall's corner blocks cover it" % edge)
-	if int(rect[axis + 2]) - last > longest: found.append("the gap after the last stone is %d cm (at most %d)" % [int(rect[axis + 2]) - last, longest])
+	if int(rect[axis + 2]) - last > edge_longest: found.append("the gap after the last stone is %d cm (at most %d)" % [int(rect[axis + 2]) - last, edge_longest])
 	var lane := int(rect[3 - axis]) - int(rect[1 - axis])
 	if lane > base * 14 / 10: found.append("the lane is %d cm across, wider than a %s row (at most %d)" % [lane, row.kind, base * 14 / 10])
 	return found

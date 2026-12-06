@@ -28,7 +28,7 @@ const LOOKS := {
 		"toned": ["stone", "stone_dark"], "foot": "stone_dark", "foot_depth": 0.64},
 	"log": {"model": "res://assets/models/hop_logs.glb", "variants": ["hop_log_a", "hop_log_b", "hop_log_c", "hop_log_d"],
 		"colors": {"bark": Color("735740"), "bark_dark": Color("4c3b2d"), "cut": Color("c4a070"), "ring": Color("876646"), "moss": Color("6f8f5a")},
-		"toned": ["bark", "bark_dark", "cut", "ring"], "foot": "bark", "foot_depth": 0.76, "foot_radius": 0.44, "moving": true},
+		"toned": ["bark", "bark_dark", "cut", "ring"], "foot": "bark", "foot_depth": 0.76, "foot_radius": 0.45, "moving": true},
 }
 const DEFAULT_LOOK := "stone"
 ## Three tones a stone's top and sides take (lighter, plain, darker).

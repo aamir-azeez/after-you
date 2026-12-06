@@ -110,7 +110,9 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 						# A round column of the model's own radius, in the stone's own stretch (the model's foot ends with that
 						# radius), so the log runs straight from its top to the bed with no step at the water.
 						var round_foot: float = look.foot_radius
-						Parts.disc(round_foot, drop - look.foot_depth, colors[look.foot], Vector3(0.0, -(look.foot_depth + drop) * 0.5, 0.0), holder, round_foot, 14)
+						# Turned a quarter so its corners stand where the model's own do (its x reaches full, its z a hair short).
+						var column := Parts.disc(round_foot, drop - look.foot_depth, colors[look.foot], Vector3(0.0, -(look.foot_depth + drop) * 0.5, 0.0), holder, round_foot, 14)
+						column.rotation.y = PI * 0.5
 					else:
 						var foot := minf(float(stone.width), float(stone.depth)) * 0.4
 						Parts.disc(foot, drop - look.foot_depth, colors[look.foot], _on(across_x, along, -(look.foot_depth + drop) * 0.5, 0.0), deck, foot * 0.9, 8)

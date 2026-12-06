@@ -1,5 +1,5 @@
 {
-	"digest": "fad787e52ee9b748e71ac12cef5270eb4398131e6cf2e19d595e1e96a167ddfa",
+	"digest": "7b826f3c5f67dd175086e5044ea68a698bbdba6b1bd2e4fcf50230e591e8b104",
 	"runs": [
 		{
 			"a": "island:w-beach",
@@ -28,13 +28,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -24.0,
 			"kind": "door",
 			"line": -128.0,
 			"mouth": "stones-1",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 24.0,
 			"top": -1.2
 		},
 		{
@@ -46,13 +46,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -24.0,
 			"kind": "door",
 			"line": 1408.0,
 			"mouth": "stones-3",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 24.0,
 			"top": -1.2
 		},
 		{
@@ -100,13 +100,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -24.0,
 			"kind": "door",
 			"line": 1600.0,
 			"mouth": "stones-3",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 24.0,
 			"top": -1.2
 		},
 		{
@@ -180,13 +180,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -24.0,
 			"kind": "door",
 			"line": 448.0,
 			"mouth": "stones-2",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 24.0,
 			"top": -1.2
 		},
 		{
@@ -216,13 +216,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -24.0,
 			"kind": "door",
 			"line": 640.0,
 			"mouth": "stones-2",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 24.0,
 			"top": -1.2
 		},
 		{
@@ -234,13 +234,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -24.0,
 			"kind": "door",
 			"line": 64.0,
 			"mouth": "stones-1",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 24.0,
 			"top": -1.2
 		},
 		{

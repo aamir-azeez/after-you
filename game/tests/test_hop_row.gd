@@ -21,6 +21,7 @@ func _run() -> void:
 	_deck()
 	_same_as_core()
 	_looks()
+	_gaps_match()
 	print("HOP ROW: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -84,6 +85,19 @@ func _same_as_core() -> void:
 ## variants inside the metre square the game stretches, a flat top at y = 0 and a colour for every slot,
 ## no log over 300 triangles; a deck lays the look its row's kind names (Tide: logs), slimmer rows for logs.
 const LOG_TRIANGLES := 300
+
+## The hops between two stones of a row: a log row's are no wider than the narrowest of the stone rows in the
+## other levels (the shared limit, HopPath MIN_GAP_PCT and MAX_GAP_PCT of a kind's width, is untouched).
+func _gaps_match() -> void:
+	var narrowest := 100000
+	var widest_log := 0
+	for level: Dictionary in [Falls.definition(), Marsh.definition(), Tide.definition()]:
+		for row: Dictionary in HopPath.rows_for(level, "hop-gaps-" + str(level.id)):
+			for index in range(1, row.stones.size()):
+				var gap := int(row.stones[index][0]) - int(row.stones[index - 1][1])
+				if row.kind == "stone": narrowest = mini(narrowest, gap)
+				else: widest_log = maxi(widest_log, gap)
+	_check(widest_log > 0 and widest_log <= narrowest, "Between two logs at most %d cm, as the narrowest between stones (%d cm)" % [widest_log, narrowest])
 
 func _looks() -> void:
 	_check(HopRow.LOOKS.has("stone") and HopRow.LOOKS.has("log") and HopPath.base_of("log") < HopPath.base_of("stone"), "A log row is slimmer than a stone row")

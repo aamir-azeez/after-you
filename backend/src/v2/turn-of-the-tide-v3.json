@@ -28,13 +28,13 @@
 		{
 			"from_surface": "w-terrace",
 			"height_cm": 48,
-			"hop": "stone",
+			"hop": "log",
 			"id": "stones-1",
 			"rect_cm": [
 				-128,
-				-64,
+				-24,
 				64,
-				64
+				24
 			],
 			"to_surface": "m-terrace"
 		},
@@ -53,13 +53,13 @@
 		{
 			"from_surface": "m-terrace",
 			"height_cm": 48,
-			"hop": "stone",
+			"hop": "log",
 			"id": "stones-2",
 			"rect_cm": [
 				448,
-				-64,
+				-24,
 				640,
-				64
+				24
 			],
 			"to_surface": "e-terrace-west"
 		},
@@ -114,13 +114,13 @@
 		{
 			"from_surface": "e-terrace-east",
 			"height_cm": 48,
-			"hop": "stone",
+			"hop": "log",
 			"id": "stones-3",
 			"rect_cm": [
 				1408,
-				-64,
+				-24,
 				1600,
-				64
+				24
 			],
 			"to_surface": "r-terrace"
 		},

@@ -580,7 +580,7 @@ func _hops(key: String) -> void:
 
 ## The hop rule on small cases, so it can fail at all.
 func _hop_rule() -> void:
-	var fine := {"kind": "log", "axis": 0, "rect": [0, 0, 192, 60], "stones": HopPath.layout_of(0, 192, 7, "log")}
+	var fine := {"kind": "log", "axis": 0, "rect": [0, 0, 192, 48], "stones": HopPath.layout_of(0, 192, 7, "log")}
 	_check(HopPath.problems(fine).is_empty(), "A laid log row passes the hop rule: %s" % [HopPath.problems(fine)])
 	_check(not HopPath.problems({"kind": "log", "axis": 0, "rect": [0, 0, 192, 60], "stones": [[10, 60], [150, 190]]}).is_empty(), "A log row with a gap too big to hop fails")
 	_check(not HopPath.problems({"kind": "log", "axis": 0, "rect": [0, 0, 192, 128], "stones": fine.stones}).is_empty(), "A log row across a wide lane fails")

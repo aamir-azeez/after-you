@@ -47,6 +47,7 @@ func _run() -> void:
 	var level := TideCatalog.definition(KEY)
 	var digest := Canonical.digest(level)
 	await _first_stage(level)
+	_hop_logs(level)
 	_memory_camera(level)
 	await _second_stage(level)
 	_dressing(level)
@@ -721,6 +722,59 @@ func _sound(level: Dictionary) -> void:
 ## While the second spirit waits for its friend's memory (memory_wait.gd), the
 ## harbour camera follows the memory, as every chapter's does; otherwise it
 ## follows the live spirit.
+## The Tide logs, measured from the built meshes in the world (not from the core's numbers): each stands at least
+## LOG_CLEAR_CM from every parapet round a bank's mouth, runs straight from its body's lowest ring to the bed (no
+## step or narrowing at the water), and the gap between two logs is no wider than the narrowest gap between
+## stepping stones in the other levels (the falls', 40 cm).
+const LOG_CLEAR_CM := 20.0
+const LOG_GAP_CM := 40.0
+func _hop_logs(level: Dictionary) -> void:
+	var world := _world(level, 0, JourneyCatalog.initial_checkpoint(level))
+	var walls: Array[AABB] = []
+	for wall: Node in world.find_children("Parapet*", "MeshInstance3D", true, false):
+		if wall.get_parent().name == "Parapets": walls.append((wall as MeshInstance3D).global_transform * (wall as MeshInstance3D).mesh.get_aabb())
+	_check(walls.size() > 20, "The quay's parapets are there to measure against: %d" % walls.size())
+	var rows: Dictionary = {}
+	for holder: Node in world.find_children("HopStone*", "Node3D", true, false):
+		var low := Vector3(INF, INF, INF)
+		var high := Vector3(-INF, -INF, -INF)
+		var rings := {}
+		for leaf: Node in holder.find_children("*", "MeshInstance3D", true, false):
+			var mesh_node := leaf as MeshInstance3D
+			var to_world := mesh_node.global_transform
+			for surface in range(mesh_node.mesh.get_surface_count()):
+				for vertex: Vector3 in mesh_node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					var at := to_world * vertex
+					low = low.min(at)
+					high = high.max(at)
+					var key := roundi(at.y * 100.0)
+					var ring: Array = rings.get(key, [INF, -INF])
+					ring[0] = minf(ring[0], at.x)
+					ring[1] = maxf(ring[1], at.x)
+					rings[key] = ring
+		var box := AABB(low, high - low)
+		var near := INF
+		for wall: AABB in walls:
+			var dx := maxf(maxf(wall.position.x - box.end.x, box.position.x - wall.end.x), 0.0)
+			var dz := maxf(maxf(wall.position.z - box.end.z, box.position.z - wall.end.z), 0.0)
+			near = minf(near, Vector2(dx, dz).length())
+		var id := str(holder.get_parent().name)
+		_check(near * 100.0 >= LOG_CLEAR_CM, "A log of %s stands %.1f cm from the nearest parapet (at least %.0f)" % [id, near * 100.0, LOG_CLEAR_CM])
+		# From the 60 cm under the top down to the bed (the model's body ends at 76 cm) every ring is as wide as the body's lowest.
+		var heights: Array = rings.keys().filter(func(key: int) -> bool: return float(key) / 100.0 < high.y - 0.60)
+		var body_bottom: int = heights.max()
+		var bottom_width: float = rings[body_bottom][1] - rings[body_bottom][0]
+		for key: int in heights: _check(absf(float(rings[key][1] - rings[key][0]) - bottom_width) < 0.006, "A log of %s runs straight to the bed: %.1f cm wide at %d cm, %.1f at its foot" % [id, (rings[key][1] - rings[key][0]) * 100.0, key, bottom_width * 100.0])
+		if not rows.has(id): rows[id] = []
+		rows[id].append(box)
+	for id: String in rows:
+		var boxes: Array = rows[id]
+		boxes.sort_custom(func(a: AABB, b: AABB) -> bool: return a.position.x < b.position.x)
+		for index in range(1, boxes.size()):
+			var gap: float = (boxes[index].position.x - boxes[index - 1].end.x) * 100.0
+			_check(gap <= LOG_GAP_CM, "The gap between two logs of %s is %.1f cm (at most %.0f)" % [id, gap, LOG_GAP_CM])
+	world.queue_free()
+
 func _memory_camera(level: Dictionary) -> void:
 	var checkpoint := JourneyCatalog.initial_checkpoint(level)
 	var world := _world(level, 0, checkpoint)
