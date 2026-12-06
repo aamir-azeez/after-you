@@ -14,6 +14,19 @@
 			"walls": []
 		},
 		{
+			"apart": true,
+			"control": "south-way",
+			"gate": "court-south",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "AAAAQJqZmT1I/5lAAAAAQJqZmT3Xo5BA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "court>south",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
 			"control": "south-promise",
 			"gate": "court-south",
 			"group": "receivers",
@@ -26,12 +39,5 @@
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "south-way",
-			"detail": "0.82 m apart on the plan",
-			"gate": "court-south",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		}
-	]
+	"skipped": []
 }
