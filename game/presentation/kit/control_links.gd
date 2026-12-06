@@ -1048,7 +1048,7 @@ static func _owns(model: Variant, id: String) -> bool:
 	return named == id or ("|" in named and id in named.split("|"))
 
 static func _tail(node: Variant) -> String:
-	if not (node is Node) or not is_instance_valid(node): return "?"
+	if not is_instance_valid(node) or not (node is Node): return "?"
 	var n: Node = node
 	return "%s/%s" % [n.get_parent().name if n.get_parent() != null else "", n.name]
 
