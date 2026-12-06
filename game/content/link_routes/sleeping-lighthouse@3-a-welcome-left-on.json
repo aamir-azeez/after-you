@@ -1,18 +1,11 @@
 {
-	"digest": "21a5778b7c04137debfab19675e7666aa9812807b1896ad9b5542e648331e57d",
-	"links": [
+	"digest": "c2297d87a0bf4d001120cd31526565a29b7d9cb32e65ac47bcbd7ea54461b683",
+	"links": [],
+	"skipped": [
 		{
-			"control": "tower-eye",
-			"gate": "rest-tower",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "eutRQZqZmT1yTVW/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "rest-rock>tower",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"control": "ladder-eye",
+			"gate": "gallery-ladder",
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

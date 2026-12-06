@@ -51,14 +51,14 @@ const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
 ## tree stands on its trunk, a lamp on its foot. A kind not named rests on
 ## the whole of it.
-const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "signpost": 0.35, "tower": 0.8, "bush": 0.8, "fern": 0.6}
+const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6}
 ## Kinds hung on a wall or a quay face, resting on no floor.
 const HUNG := ["ivy", "shelf", "frame", "basket"]
 ## Kinds that are only light lying on whatever is under them.
 const GLOWS := ["light_pool"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
-## wall, the wheel turning in the mill's race): they stand where they are put.
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set"]
+## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck): they stand where they are put.
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "lighthouse"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
@@ -124,6 +124,10 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"signpost": radius = 0.38 * s; height = 1.05 * s
 		"cottage": half = Vector2(float(spec.get("width", 160)) * 1.225, float(spec.get("depth", 110)) * 1.42) / 200.0 * s; height = 2.0 * s
 		"tower": radius = 0.75 * s; height = 3.3 * s
+		"lighthouse":
+			# the keep, its porch and the gallery rail on its west flank: not centred on its foot
+			var keep := _point(spec.get("at", [0, 0]))
+			return {"rect": Rect2(keep + Vector2(-3.96, -2.04) * s, Vector2(5.24, 3.6) * s), "height": 4.4 * s, "base": float(spec.get("y", 0)) / 100.0, "flat": false, "wall": false}
 		"post": radius = 0.07 * s; height = float(spec.get("height", 100)) / 100.0
 		"rug", "path": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.018
 		"planter": half = Vector2(float(spec.get("width", 120)), float(spec.get("depth", 40))) / 200.0; height = 0.45 * s
@@ -281,6 +285,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"signpost": _signpost(root, s)
 		"cottage": _cottage(root, s, float(spec.get("width", 160)) / 100.0, float(spec.get("depth", 110)) / 100.0, lit)
 		"tower": _tower(root, s, lit)
+		"lighthouse": _lighthouse(root, s, lit)
 		"post": _post(root, float(spec.get("height", 100)) / 100.0, s)
 		"rug": _rug(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0, spec.get("color", "c98f6a"))
 		"path": _path(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0)
@@ -490,6 +495,22 @@ static func _tower(root: Node3D, s: float, lit: bool) -> void:
 	# (assets/models/harbour_more.glb). The Lighthouse finds and lights the lamp by name.
 	_model(root, "harbour_more", "tower", {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER}, Vector3.ONE * s)
 	_model_leaf(root, "harbour_more", "tower_lamp", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, Vector3.ONE * s, "TowerLamp")
+
+## The Sleeping Lighthouse's keep (assets/models/lighthouse_keep.glb), centred on its foot: a striped
+## round tower with a porch and door, a lantern room with its big lens and a rail for the gallery
+## deck the journey draws on its east flank (island "gallery"). Its glass is named "TowerLamp" and
+## its lens "KeepLens" for the world to light and turn; the inlet and bearing collars are where the
+## bellows nozzle and the lens crank's rod plug in.
+const KEEP_MODEL := "res://assets/models/lighthouse_keep.glb"
+const BRASS_KEEP := Color("b8914f")
+static func _lighthouse(root: Node3D, s: float, lit: bool) -> void:
+	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("c9dfe0")}
+	var scale := Vector3.ONE * s
+	for part: String in ["keep", "door", "inlet_mark", "bearing_mark"]: _model(root, "lighthouse_keep", part, colors, scale)
+	_model_leaf(root, "lighthouse_keep", "lantern_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, scale, "TowerLamp")
+	var lens := Models.moving(KEEP_MODEL, "lens", {"brass": BRASS_KEEP, "glass": LAMP}, root)
+	lens.name = "KeepLens"
+	lens.scale = scale
 
 static func _post(root: Node3D, height: float, s: float) -> void:
 	# A support post standing from its base up to the floor it holds.

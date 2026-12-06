@@ -1,19 +1,12 @@
 {
-	"digest": "44fd3d4b513b67c7b5e3c6a4446f0db97cf7b9dd919c1e694d7f294e21186a8a",
-	"links": [
+	"digest": "457b24d9dbeaa634947f9e97cebcee96ef198f9f0ff1e5975c96f60114168fa3",
+	"links": [],
+	"skipped": [
 		{
-			"apart": true,
 			"control": "north-eye",
+			"detail": "0.82 m apart on the plan",
 			"gate": "court-north",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "AAAAQJqZmT0fDe+/AAAAQJqZmT1xPQrA",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "court>north",
-			"style": "glow",
-			"under": "00",
-			"walls": []
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
-	],
-	"skipped": []
+	]
 }

@@ -4391,5 +4391,5 @@ const SLEEPING_LIGHTHOUSE_BELL_HINT_B := "Cross each path as it lights, and turn
 const SLEEPING_LIGHTHOUSE_CARRIED_HINT_A := "Hold the tower pad so the tower bridge stays lit."
 const SLEEPING_LIGHTHOUSE_CARRIED_HINT_B := "Taking the lens darkens its path. Throw it from the court's edge to Rest Rock."
 const SLEEPING_LIGHTHOUSE_WELCOME_TITLE := "A Welcome, Left On"
-const SLEEPING_LIGHTHOUSE_WELCOME_HINT_A := "Hold the tower pad while your friend is on Rest Rock."
-const SLEEPING_LIGHTHOUSE_WELCOME_HINT_B := "Turn both mirrors so the welcome and the beacon shine. Come back while the bridge is lit."
+const SLEEPING_LIGHTHOUSE_WELCOME_HINT_A := "Stand on the bellows by the tower door to keep the lamp burning."
+const SLEEPING_LIGHTHOUSE_WELCOME_HINT_B := "Climb the ladder while the lamp burns, then turn the big lens until the beam lands on the harbour."

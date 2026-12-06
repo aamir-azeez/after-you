@@ -1,23 +1,22 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "d8ea88bf786cef5bb6d48ee6825836128f79d0ac4bc69f9e266372d5b36099e7",
+	"checkpoint_hash": "aa3b59d732cd3d7ac5792d2467183331dfbc1d583e76c1c0088b428437d17918",
 	"completed_stage_id": "",
-	"definition_hash": "d858df19fc6e2b005377e04f167e54eafc9cdbbf4cd50dc45aecde66e0f8a047",
+	"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
 	"level_id": "sleeping-lighthouse",
 	"level_version": 3,
 	"mechanisms": {
 		"controls": {
-			"beacon-mirror": "backslash",
 			"court-mirror": "slash",
 			"harbour-mirror": "slash",
+			"lens-crank": "south",
 			"north-mirror": "slash",
 			"path-selector": "off",
 			"rest-mirror": "backslash",
 			"south-mirror": "slash",
 			"tower-mirror": "backslash",
-			"upper-mirror": "slash",
-			"welcome-mirror": "backslash"
+			"upper-mirror": "slash"
 		},
 		"items": {
 			"lens": {

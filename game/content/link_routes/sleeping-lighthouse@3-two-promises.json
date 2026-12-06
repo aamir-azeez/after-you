@@ -1,5 +1,5 @@
 {
-	"digest": "a74dd89423a74c0b758d5cbba273562fc88774c0cd149dbba93f1347ca618155",
+	"digest": "e13adc533a2a83f45711786964118428add2bd7c708b629e82dbb3a11d2151e4",
 	"links": [
 		{
 			"control": "north-promise",
@@ -11,19 +11,6 @@
 			"row": "court>north",
 			"style": "glow",
 			"under": "000",
-			"walls": []
-		},
-		{
-			"apart": true,
-			"control": "south-way",
-			"gate": "court-south",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "AAAAQJqZmT1I/5lAAAAAQJqZmT3Xo5BA",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "court>south",
-			"style": "glow",
-			"under": "00",
 			"walls": []
 		},
 		{
@@ -39,5 +26,12 @@
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "south-way",
+			"detail": "0.82 m apart on the plan",
+			"gate": "court-south",
+			"reason": "the control stands at its crossing, but their models do not touch"
+		}
+	]
 }

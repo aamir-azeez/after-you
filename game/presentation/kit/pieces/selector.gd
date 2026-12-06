@@ -37,6 +37,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## The world passes
 ## "values" (the selector's values in order) and, for a valve, "marks": per
 ## value, how many bands mark it on the dial (0: a bar).
+const Models = preload("res://presentation/kit/models.gd")
 const Lever = preload("res://presentation/kit/pieces/lever.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
@@ -44,7 +45,12 @@ const LEVER_STYLES := ["plain", "brass"]
 ## Styles that stand a prop beside a plain lever.
 const PROPS := ["lamp_post", "gate_arch", "shutter"]
 ## Styles that are a turning wheel, the control itself, with no lever.
-const WHEELS := ["valve", "rope_wheel"]
+const WHEELS := ["valve", "rope_wheel", "lens_crank"]
+## Lens crank: the Lighthouse gallery crank (assets/models/lens_crank.glb), a flat hand wheel turning about up
+## a third of a turn to each next value; the rod from its gearbox plugs into the keep lantern room.
+const CRANK_MODEL := "res://assets/models/lens_crank.glb"
+const CRANK_COLORS := {"wood": Color("7a5d45"), "iron": Color("4f5458"), "brass": Color("b8914f")}
+const CRANK_TOP := 1.05
 ## The style of a swing span's tiller (kit/pieces/swing_span.gd): nothing drawn, the span's
 ## capstan is the control. Not a slot style; the world builds it for the platform's tiller.
 const TILLER := "tiller"
@@ -124,8 +130,8 @@ func set_value(index: int, immediate: bool = false) -> void:
 	if index < 0: return
 	var value := str(_values[index]) if index < _values.size() else ""
 	match style:
-		"valve", "rope_wheel":
-			var target := value_angle(index, _count) if style == "valve" else PI * float(index) + _knob_turn
+		"valve", "rope_wheel", "lens_crank":
+			var target := value_angle(index, _count) if style == "valve" else TAU * float(index) / 3.0 if style == "lens_crank" else PI * float(index) + _knob_turn
 			if target != _target or immediate:
 				_stop_arrival()
 				_over = 0.0
@@ -152,7 +158,7 @@ func _face_first_pill() -> void:
 		# A handle at the first value leans over by -TILT about z.
 		var pulled := Vector3(sin(Lever.TILT), cos(Lever.TILT), 0.0)
 		_lever.set_mirror(-1.0 if handle_side(pulled, frame, LabelBubble.world_view(anchor)) > 0.0 else 1.0)
-	elif is_instance_valid(_rope_wheel):
+	elif is_instance_valid(_rope_wheel) and style != "lens_crank":
 		var knob := Vector3.RIGHT
 		var turn := PI if handle_side(knob, _frame(_rope_wheel.get_parent()), LabelBubble.world_view(_rope_wheel)) > 0.0 else 0.0
 		_knob_turn = turn
@@ -196,6 +202,7 @@ func anchor_lift() -> float:
 	match style:
 		"valve": return VALVE_TOP - Lever.KNOB_REACH
 		"rope_wheel": return ROPE_TOP - Lever.KNOB_REACH
+		"lens_crank": return CRANK_TOP - Lever.KNOB_REACH
 		"tiller": return SwingSpan.TILLER_TOP - Lever.KNOB_REACH
 	return _lever.anchor_lift()
 
@@ -216,11 +223,11 @@ func shown() -> float:
 
 ## A rope wheel's rope leaves its rim; a lever selector's, its lever's drum.
 func pull_part() -> Node3D:
-	if is_instance_valid(_rope_wheel): return _rope_wheel
+	if is_instance_valid(_rope_wheel) and style != "lens_crank": return _rope_wheel
 	return _lever.pull_part() if _lever != null else null
 
 func pull_line() -> String:
-	if is_instance_valid(_rope_wheel): return "rope"
+	if is_instance_valid(_rope_wheel) and style != "lens_crank": return "rope"
 	return _lever.pull_line() if _lever != null else "rope"
 
 func moving_parts() -> Array[Node3D]:
@@ -250,6 +257,7 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		parent.add_child(anchor)
 		var knob := Parts.owner_color(str(options.get("owner", "p0")))
 		if style == "valve": _make_valve(knob, Array(options.get("marks", [])))
+		elif style == "lens_crank": _make_lens_crank()
 		else: _make_rope_wheel(knob)
 		_pose()
 		return
@@ -261,6 +269,14 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		"lamp_post": _make_lamp_post(str(options.get("id", "")))
 		"gate_arch": _make_gate_arch(str(options.get("id", "")), options.get("arch", {}))
 		"shutter": _make_shutter()
+
+## The gallery lens crank (CRANK_MODEL): the stand, rod and collar stand still, the
+## hand wheel turns about up (kept in _rope_wheel, so it counts among the moving parts).
+func _make_lens_crank() -> void:
+	Models.still(CRANK_MODEL, "stand", CRANK_COLORS, root)
+	Models.still(CRANK_MODEL, "rod_mark", CRANK_COLORS, root)
+	_rope_wheel = Models.moving(CRANK_MODEL, "rim", CRANK_COLORS, root)
+	_rope_wheel.name = "LensCrankWheel"
 
 ## A timber post on a plank foot holding a spoked wheel (turning about the
 ## north-south axis, so it faces the camera) with rope wound on its drum and
@@ -404,4 +420,4 @@ func _make_valve(knob: Color, marks: Array) -> void:
 
 func _pose() -> void:
 	if is_instance_valid(_wheel): _wheel.rotation.y = _shown + _over
-	if is_instance_valid(_rope_wheel): _rope_wheel.rotation.z = _shown + _over
+	if is_instance_valid(_rope_wheel): _rope_wheel.rotation = Vector3(0, _shown + _over, 0) if style == "lens_crank" else Vector3(0, 0, _shown + _over)
