@@ -135,7 +135,7 @@ static func _source() -> Dictionary:
 				# The lighthouse's gallery deck on the tower's west flank, 200 cm up (stage 6).
 				{"id": "gallery", "rect_cm": [541, -443, 699, -298], "height_cm": 200},
 				# The doorstep: a strip of the tower floor out to the lighthouse door.
-				{"id": "doorstep", "rect_cm": [725, -263, 795, -176], "height_cm": 0}],
+				{"id": "doorstep", "rect_cm": [725, -263, 830, -176], "height_cm": 0}],
 		"bridges": [_bridge("harbour-court", [-450, -50, -250, 50], "harbour", "court"), _bridge("court-north", [-100, -240, 0, -130], "court", "north"),
 			_bridge("court-south", [-100, 130, 0, 240], "court", "south"), _bridge("court-rest", [150, -50, 240, 50], "court", "rest-rock"),
 			_bridge("rest-tower", [340, -50, 450, 50], "rest-rock", "tower")],
@@ -231,13 +231,13 @@ static func _a_welcome_left_on() -> Dictionary:
 	stage.blocks = [
 		{"block": "pad", "id": "bellows", "at": [802, -158], "surface": "tower", "owner": "p0", "radius": 60, "style": "bellows"},
 		{"block": "light", "bounds": BOUNDS,
-			"lamps": [_lamp("keeper-lamp", [720, -158], "west", {"pad_id": "bellows"}),
+			"lamps": [_lamp("keeper-lamp", [738, -172], "west", {"pad_id": "bellows"}),
 				_lamp("lens-south", [760, -125], "south", {"pad_id": "bellows"}), _lamp("lens-west", [749, -125], "west", {"pad_id": "bellows"}),
 				_lamp("lens-north", [771, -125], "north", {"pad_id": "bellows"})],
 			"selectors": [{"id": "lens-crank", "at": [672, -330], "surface": "gallery", "height": 200, "owner": "p0",
 				"values": ["south", "west", "north"], "initial": "south",
 				"optics": {"south": _lens_beams("south"), "west": _lens_beams("west"), "north": _lens_beams("north")}}],
-			"receivers": [_receiver("ladder-eye", [652, -158]), _receiver("home", [-650, -125])],
+			"receivers": [_receiver("ladder-eye", [612, -172]), _receiver("home", [-650, -125])],
 			"routes": {"gallery-ladder": "ladder-eye"}},
 		{"block": "open_route", "routes": ["harbour-court", "court-north", "court-south", "court-rest", "rest-tower"]},
 		_ring_goal("keeper-step", [798, -90], "tower", {"signal_id": "home"}, 80)]

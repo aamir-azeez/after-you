@@ -1,12 +1,11 @@
 {
-	"digest": "ab9db74e2d8e2cbf895902f3882368f86bb173ee7c02a3d4516708643610d6a7",
+	"digest": "889b1ee6771d14247e3e652bcccac68e5d56739a7856e8f41567f8802567a874",
 	"links": [],
 	"skipped": [
 		{
 			"control": "ladder-eye",
-			"detail": "0.36 m apart on the plan",
 			"gate": "gallery-ladder",
-			"reason": "the control stands at its crossing, but their models do not touch"
+			"reason": "the control and its crossing touch"
 		}
 	]
 }

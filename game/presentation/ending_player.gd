@@ -179,6 +179,8 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		exploration.manual = true
 	_held.processing = world.is_processing()
 	world.set_process(false)
+	# A world with speech bubbles over its controls puts them away while the scene plays.
+	if world.has_method("set_ending_quiet"): world.call("set_ending_quiet", true)
 	for slot: String in [slots.carrier, slots.other]:
 		for badge: Node in (actors[slot] as Node).find_children("*", "Label3D", true, false):
 			if badge.has_meta("replay_role_badge") and (badge as Node3D).visible:
@@ -951,6 +953,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if is_instance_valid(exploration) and _held.has("manual"): exploration.manual = _held.manual
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(0.0)
 	_world.set_process(bool(_held.get("processing", true)))
+	if _world.has_method("set_ending_quiet"): _world.call("set_ending_quiet", false)
 	for badge: Node3D in _badges:
 		if is_instance_valid(badge): badge.visible = true
 	_badges.clear()

@@ -278,14 +278,13 @@ func _make_squircle_board(squircle: Dictionary, color: Color) -> void:
 ## pad's lit rim over it); the frame, bellows, rod and nozzle collar stand round it.
 func _make_bellows(size: Vector2, color: Color) -> void:
 	half_size = size * 0.5 * BELLOWS_RIM_SCALE
-	# The model's machine runs north (-z); turned a quarter, it runs west to the lamp.
+	# The model's machine runs north (-z), its link pipe on to the tower's inlet collar (the level lays the pad that far south of the wall).
 	var feeder := Node3D.new()
-	feeder.rotation.y = PI * 0.5
 	root.add_child(feeder)
 	_dish = Node3D.new()
 	feeder.add_child(_dish)
 	Models.still(BELLOWS_MODEL, "treadle", BELLOWS_COLORS, _dish)
-	for part: String in ["frame", "machine", "nozzle_mark"]: Models.still(BELLOWS_MODEL, part, BELLOWS_COLORS, feeder)
+	for part: String in ["frame", "machine", "nozzle_mark", "link"]: Models.still(BELLOWS_MODEL, part, BELLOWS_COLORS, feeder)
 	_bellows = Models.moving(BELLOWS_MODEL, "bellows", BELLOWS_COLORS, feeder)
 	_rod = Models.moving(BELLOWS_MODEL, "rod", BELLOWS_COLORS, feeder)
 	var frame := (half_size - Vector2.ONE * RIM_EDGE) * 2.0

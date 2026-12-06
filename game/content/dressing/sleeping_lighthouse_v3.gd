@@ -25,7 +25,6 @@ const TOWER := [
 	{"kind": "bank", "rect": [850, -180, 930, 180], "surface": "tower", "height": 12, "top": "8fa56c"},
 	{"kind": "lighthouse", "at": [760, -330], "surface": "tower", "size": 1.0, "anchor": "lighthouse_foot", "holds": ["gallery", "gallery-ladder", "doorstep"]},
 	{"kind": "lantern", "at": [520, -222], "surface": "tower"},
-	{"kind": "rock", "at": [820, -225], "surface": "tower"},
 	{"kind": "crate", "at": [905, 40], "surface": "tower", "stack": true},
 ]
 
