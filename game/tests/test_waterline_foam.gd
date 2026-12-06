@@ -17,6 +17,8 @@ const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 ## How close (m) the ring must lie to the surface.
+## The crossing the stone row is laid over (cm: the simulation's rect).
+const ROW_CM := [-100, 0, 100, 100]
 const SLACK := WaterlineFoam.LIFT_STEP + 0.0002
 var checks := 0
 var failures := 0
@@ -139,9 +141,9 @@ func _pieces() -> void:
 	_check(item.root.get_node_or_null("Waterline") != null and worst < SLACK, "A floating item's hull foam stays on the surface as it bobs (%.4f)" % worst)
 	var deck := Node3D.new()
 	host.add_child(deck)
-	Deck.lay("stones", deck, 1.0, 1.0, true, -1.0, 1.0)
+	Deck.lay("stones", deck, 1.0, 1.0, true, -1.0, 1.0, Deck.STONE_DROP, 0.0, ROW_CM)
 	var rings: int = (deck.get_meta(WaterlineFoam.META) as RefCounted).count if deck.has_meta(WaterlineFoam.META) else -1
-	var holders := HopRow.plan(2.0, 1.0, 0).size()
+	var holders := HopRow.plan(ROW_CM, true, 0.0, 1.0).size()
 	_check(rings > 0 and rings == holders, "A row of stones has a ring a stone (%d rings, %d stones)" % [rings, holders])
 	host.free()
 
