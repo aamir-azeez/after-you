@@ -1,21 +1,36 @@
 extends "res://presentation/water_world.gd"
 ## Turn of the Tide at dusk: a harbour of beaches, terraces and quays between
 ## channels whose water follows the tide wheel, an outer sea past the mole that
-## follows the basin wheel, and a sea chamber between them. Water, wheels, tide
-## gauges and kept-crossing marks only read the snapshot; nothing here feeds
+## follows the basin wheel, and a sea chamber between them. Water, wheels and
+## kept-crossing marks only read the snapshot; nothing here feeds
 ## back into the simulation, a recording or a checkpoint.
 
 ## The water (its bodies, the walls that hold it, its floods and its locks,
 ## from the chapter's water block, content/water/turn_of_the_tide.gd) is the
 ## water world's (presentation/water_world.gd); Tide adds its chamber, sea
-## gates, spout, foreshore, ramps, gauges and lamps through its hooks (its
+## gates, spout, foreshore, ramps and lamps through its hooks (its
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
+const Motion = preload("res://presentation/kit/motion.gd")
+const HopRow = preload("res://presentation/kit/hop_row.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const PUNT := "res://assets/models/punt.glb"
 ## How far a raised ramp stands up (radians), and how fast it swings (radians a second).
+## How far a mooring post stands over its deck (m).
+const MOORING_RISE := 0.55
 const RAMP_RAISED := 0.95
-const RAMP_RATE := 1.6
+const RAMP_RATE := 0.73
+## How high the ramp's drum and its winch wheel's axle stand over the hinge (m).
+const RAMP_AXLE := 0.66
+## The ramp's winch drum: where it starts south of the wheel's own spot, how long and how thick it is (m), and its pegs' colour.
+const DRUM_FROM := 0.08
+const DRUM_LENGTH := 0.50
+const DRUM_RADIUS := 0.11
+const BRASS_PEG := Color("c9a24a")
+## How far the ramp's side rails stop short of each end (m).
+const RAIL_INSET := 0.30
+## How far the drum turns for each radian the ramp swings.
+const DRUM_TURNS := 8.0
 ## A closing crossing's warning and a drowning are every world's
 ## (kit/closing_warning.gd, kit/drowning.gd).
 ## The sea gates' leaves stand across both ends of the harbour mouth: from the
@@ -30,6 +45,19 @@ const CHAMBER_WALL_TOP := 0.74
 const CHAMBER_LAMP := 0.45
 const MOUTH_LAMP := 0.9
 const SPOUT := Color(0.80, 0.93, 0.95, 0.86)
+## A sluice gate (_build_sluice), m: how far its plank rises when its winch is pulled; its width; its
+## sill under the floor's top and its lintel over it; how far off the floor's face it stands; its
+## sheave's radius; and how big the eye on the plank's top is (times a plain one).
+const SLUICE_LIFT := 0.42
+const SLUICE_WIDTH := 0.28
+const SLUICE_SILL := -0.12
+const SLUICE_TOP := 0.80
+const SLUICE_OFF := 0.06
+const SLUICE_SHEAVE := 0.06
+const SLUICE_EYE := 1.6
+## About one chain link every SLUICE_LINK m on the sluice's lift chain, SLUICE_LINKS at most a run.
+const SLUICE_LINK := 0.04
+const SLUICE_LINKS := 40
 const STONE := Parts.STONE
 const STONE_DARK := Color("7d6d58")
 const TIMBER := Parts.TIMBER
@@ -37,6 +65,15 @@ const PILE := Parts.TIMBER_DARK
 const SAND := Color("e3cf9f")
 const BRASS := Parts.BRASS
 const COPING := Color("dccaa4")
+## The flume a sluice pours into (_build_flume), m: its water's width, its walls' height over the
+## water, its water under the sill at its head, how far out of the
+## floor's face it runs, how fast its water runs (m a second) and its water.
+const FLUME_WIDTH := 0.16
+const FLUME_CURB := 0.03
+const FLUME_UNDER_SILL := 0.08
+const FLUME_OUT := 0.10
+const FLUME_SPEED := 1.2
+const FLUME_WATER := Color(0.42, 0.68, 0.76, 0.9)
 const ROPE := Color("d1b98c")
 ## Walls under each tier, by deck height in cm: pale sand, terracotta, honey.
 const WALLS := {0: Color("bca681"), 48: Color("a3705a"), 96: Color("8e6d48")}
@@ -44,7 +81,7 @@ const WALLS := {0: Color("bca681"), 48: Color("a3705a"), 96: Color("8e6d48")}
 const DEFAULT_GROUND := {0: "sand", 48: "terracotta", 96: "honey_cobble"}
 const CAMERA_X := Vector2(-9.6, 17.28)
 const CAMERA_Z := Vector2(-5.44, 5.44)
-## Dark sign plates: the water signs, the key sign and the gauge waves' outline.
+## Dark sign plates: the water signs and the key sign.
 const CHIP_DARK := Color("102133")
 ## A valve's water sign, scaled from the full-size sign (a 0.34 m plate).
 const VALVE_SIGN_SCALE := 0.8
@@ -55,14 +92,14 @@ const VALVE_MARK_REACH := 0.275
 ## shift to the farthest its tail still meets the body), clear of its valve's
 ## sign: the tide's and the chamber's to the left. The sea's keeps one spot on
 ## screen wherever its valve stands (BASIN_BUBBLE_CM), so once it has risen over
-## the gate-bar and sea-bar levers it stays clear of jetty-1's gauge and of the
+## the gate-bar and sea-bar levers it stays clear of the
 ## tide's bubble, with or without a spirit at its lever. Whatever a bubble would
 ## still cover, it rises over (_clear_scenery); its tail stays on its lever.
 const BUBBLE_SHIFTS := {"tide": -4.0, "chamber": -4.0}
 ## Where the sea's bubble stands, east to west (cm): 10 cm east of its valve's
 ## first spot.
 const BASIN_BUBBLE_CM := -302
-## A bubble rises over a gauge's head, another control's valve, another
+## A bubble rises over another control's valve, another
 ## lever's knob or a pad once it covers more than this share of it (the share the journey worlds
 ## allow over a spirit).
 const SCENERY_COVER := 0.10
@@ -72,7 +109,6 @@ const WHEEL_WATER := {"tide": Color("6fb3c2"), "basin": Color("4f8fb5"), "chambe
 const MOUTHS := {"half": "boom-jetty", "low": "sea-gate-out", "high": "punt-ferry"}
 
 var _wheels: Dictionary = {}
-var _gauges: Dictionary = {}
 var _mouth_lamps: Dictionary = {}
 var _catwalks: Array[String] = []
 var _slack_marks: Array[MeshInstance3D] = []
@@ -88,6 +124,15 @@ var _history_tide := ""
 ## "target"), and what lowers each: crossing id -> [selector id, value,
 ## the water selector its gate names].
 var _ramps: Dictionary = {}
+## Decks that sink whole while shut (the dressing's "sunk_whole"): {route id: {piece, depth, body, height}}.
+var _whole_decks: Dictionary = {}
+## A sluice a winch hauls (_build_sluice): {lever id: {plank, rest (its y), fall, boil, piece, sill,
+## chain (its links), drum (the winch's coil), over (the sheave's top), down (where the chain leaves
+## the sheave for the eye), eye}}.
+var _sluices: Dictionary = {}
+## The flume from a sluice to the spout (_build_flume): {lever, rills [{node, length}], length, fall
+## (the spout's height), front and back (how far along the water's head and tail are), on}.
+var _flume: Dictionary = {}
 var _ramp_on: Dictionary = {}
 ## How far a kept crossing's pennant stands over the highest water over it.
 const MAST_CLEARANCE := 0.25
@@ -125,7 +170,6 @@ func _show_first_stage() -> void:
 
 func _forget_stage() -> void:
 	_wheels.clear()
-	_gauges.clear()
 	_mouth_lamps.clear()
 	_catwalks.clear()
 	_slack_marks.clear()
@@ -138,6 +182,9 @@ func _forget_stage() -> void:
 	_history_tide = ""
 	_ramps.clear()
 	_ramp_on.clear()
+	_whole_decks.clear()
+	_sluices.clear()
+	_flume = {}
 	_bubbles_placed = false
 
 func _terrain_name() -> String:
@@ -152,6 +199,7 @@ func _build_water_scenery() -> void:
 	await _build_step()
 	_build_mouth_lamps()
 	await _build_step()
+	_build_sluices()
 	_build_spout()
 	await _build_step()
 	_build_foreshore()
@@ -200,6 +248,11 @@ func _aqueduct_piers(island: Dictionary, raised: Node3D) -> void:
 		var size := Vector3(0.18 if island.id == "aq-span" else float(r[2] - r[0]) / 100.0 - 0.04, -0.20 - bottom, 0.50 if island.id == "aq-span" else 0.18)
 		box(size, STONE, Vector3(float(at[0]) / 100.0, (bottom - 0.20) * 0.5, float(at[1]) / 100.0), raised).name = "AqueductPier"
 
+## The crossings drawn as ramps (kit/ramp_rules.gd), worked out once per chapter.
+func _ramp_routes() -> Dictionary:
+	if _ramp_on.is_empty(): _ramp_on = RampRules.ramps(chapter_definition, waters.water)
+	return _ramp_on
+
 func _route(id: String) -> Dictionary:
 	for route: Dictionary in chapter_definition.get("bridges", []) + chapter_definition.get("stairs", []):
 		if route.id == id: return route
@@ -219,16 +272,43 @@ func _build_bridge(definition: Dictionary) -> void:
 	var id := str(definition.id)
 	_kept_pennant(definition)
 	if id.begins_with("jetty") or id == "boom-jetty": _piles(definition)
+	_moorings(definition)
 	if _is_stub(definition): _stub_frame(definition)
+	_sink_whole(definition)
+
+## A deck the dressing's "sunk_whole" lists never sags while shut: it drops whole, level, that many
+## metres under the water over it (so a railed gangway goes under rails and all, never leaving its
+## end planks and rails standing out of the water).
+func _sink_whole(definition: Dictionary) -> void:
+	var id := str(definition.id)
+	var under: Variant = dressing.get("sunk_whole", {}).get(id)
+	var piece: RefCounted = crossing_pieces.get(id)
+	var body := waters.body_of(definition.rect_cm)
+	if under == null or piece == null or piece.style != "taut" or body.is_empty(): return
+	var entry := {"piece": piece, "depth": float(under), "body": body, "height": float(definition.get("height_cm", 0)) / 100.0, "level": NAN}
+	_whole_decks[id] = entry
+	waters.ride(body, func(level: float) -> void: _follow_water(entry, level))
+
+## How deep a deck sinking whole lies under the water's `level` (its top `depth` under the surface, on
+## the bed at most), settling while the water still moves.
+func _follow_water(entry: Dictionary, level: float) -> void:
+	var root: Node3D = waters.bodies.get(str(entry.body))
+	var target := float(root.get_meta("target", level)) if is_instance_valid(root) else level
+	var deepest := float(entry.height) - waters.seabed() - 0.12
+	(entry.piece as RefCounted).set_whole(clampf(float(entry.height) - level + float(entry.depth), 0.0, deepest), not is_equal_approx(level, target))
 
 ## A stub shows its owner on its own pads and levers; a route this stage never
 ## gates needs no ownership mark at all.
 func _marks_route_owner(route: Dictionary) -> bool:
 	return not (_is_stub(route) or _gate_for(str(route.id)).is_empty())
 
-## Tide crossings carry a gauge and stubs their own marks instead of a pulley.
+## Tide crossings show their water and stubs their own marks instead of a pulley.
 func _hangs_pulley(route: Dictionary) -> bool:
 	return super._hangs_pulley(route) and not _quiet_route(route)
+
+## A ramp (_build_ramps) is its crossing's only deck: never a slack deck hung under it.
+func _pulls_deck(definition: Dictionary) -> bool:
+	return not _ramp_routes().has(str(definition.id)) and super._pulls_deck(definition)
 
 ## A route that never needs the pulley: a stub, a tide crossing, or one this
 ## stage leaves closed or always open.
@@ -247,10 +327,11 @@ func _gate_for(route_id: String) -> Dictionary:
 
 ## Each crossing in its own build, by the dressing's "decks": a rippled sand
 ## hump, round stepping stones, piled timber, a rope-railed gangway, flagged
-## towpath stones or a punt, over the whole crossing. The long edges glow while
-## the crossing is open, in gold where the tide opens it.
+## towpath stones or a punt, over the whole crossing.
 func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: float, across_x: bool, low: float, high: float) -> void:
 	var id := str(route.id)
+	# A ramp lays its own planks on its hinge (_build_ramps).
+	if _ramp_routes().has(id): return
 	# Laid over the open span only (low..high along the crossing): where a
 	# floor at the deck's height reaches over its end (kit/walk_reach.gd),
 	# that floor is already drawn there.
@@ -279,6 +360,7 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 			# over it left high, its foot always STONE_FOOT under the bed): the
 			# water only covers more or less of it, and it only moves whole.
 			var column := stone_drop(route)
+			var foam := WaterlineFoam.stones(deck)
 			for stone: Dictionary in row:
 				var thick := float(stone.depth)
 				var along := float(stone.along)
@@ -286,6 +368,7 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 				var stone_node := box(Vector3(float(stone.width), column, thick) if across_x else Vector3(thick, column, float(stone.width)), HopRow.tint(STONE, stone).darkened(0.02), at, deck)
 				stone_node.name = "SteppingStone"
 				stone_node.set_meta(WaterLook.STONE, true)
+				WaterlineFoam.stone(foam, Vector3(at.x, 0.0, at.z), float(stone.width), thick, across_x, 1.0, 0.0)
 				var cap := Vector3(float(stone.width) * 0.86, 0.012, thick * 0.86)
 				box(cap if across_x else Vector3(cap.z, cap.y, cap.x), HopRow.tint(STONE, stone).lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
 		"towpath":
@@ -296,7 +379,7 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 				box(Vector3(0.014, 0.006, lane - 0.04) if across_x else Vector3(lane - 0.04, 0.006, 0.014), COPING.darkened(0.25), Vector3(along, 0.003, 0) if across_x else Vector3(0, 0.003, along), deck)
 		"punt":
 			# The punt model, its deck top at 0, stretched to the crossing.
-			var punt := Models.moving(PUNT, "punt", {"hull": TIMBER.darkened(0.2), "deck": TIMBER.lightened(0.15), "side": TIMBER.darkened(0.1), "pole": ROPE}, deck)
+			var punt := Models.moving(PUNT, "punt", {"hull": TIMBER.darkened(0.2), "deck": TIMBER.lightened(0.15), "side": TIMBER.darkened(0.1), "pole": null}, deck)
 			punt.scale = Vector3(length / 1.92, 1.0, lane / 1.28)
 			if not across_x: punt.rotation.y = PI / 2.0
 		_:
@@ -314,11 +397,6 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 						cylinder(0.025, 0.50, TIMBER.darkened(0.2), at + Vector3(0, 0.25, 0), deck)
 						posts.append(at + Vector3(0, 0.46, 0))
 					_bar_between(posts[0], posts[2], 0.022, ROPE, deck)
-	var tide := not _tide_marks(_gate_for(id).get("when", {})).is_empty()
-	for side in [-1, 1]:
-		var trim := box(Vector3(width, 0.025, 0.035) if across_x else Vector3(0.035, 0.025, depth), GOLD if tide else LIGHT_COLOR, Vector3(0, 0.015, side * (depth / 2.0 - 0.025)) if across_x else Vector3(side * (width / 2.0 - 0.025), 0.015, 0), deck)
-		trim.name = "OpenEdge"
-		_glow(trim, GOLD if tide else LIGHT_COLOR, 0.9 if tide else 0.65)
 	var shift := Vector3((low + high) * 0.5, 0, 0) if across_x else Vector3(0, 0, (low + high) * 0.5)
 	for index in range(before, deck.get_child_count()): (deck.get_child(index) as Node3D).position += shift
 
@@ -389,6 +467,17 @@ func _piles(route: Dictionary) -> void:
 		for z: int in [r[1] + 8, r[3] - 8]:
 			cylinder(0.05, top - waters.seabed(), PILE, Vector3(float(x) / 100.0, (top + waters.seabed()) * 0.5, float(z) / 100.0), terrain).name = "JettyPile"
 
+## The mooring posts the dressing's "moorings" lists for a crossing ([x, z] cm): slim timber
+## posts with a cap, standing on the bank beside the deck's end (kit/crossing_anchors.gd takes
+## them for its end posts), which the winch that hauls the crossing ties its rope to.
+func _moorings(route: Dictionary) -> void:
+	var top := float(route.height_cm) / 100.0 + MOORING_RISE
+	for at: Array in (dressing.get("moorings", {}) as Dictionary).get(str(route.id), []):
+		var x := float(at[0]) / 100.0
+		var z := float(at[1]) / 100.0
+		cylinder(0.05, top - waters.seabed(), PILE, Vector3(x, (top + waters.seabed()) * 0.5, z), terrain).name = "Mooring_" + str(route.id)
+		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.015, z), terrain).name = "MooringCap_" + str(route.id)
+
 # --- Wheels and levers ---
 
 ## Every selector names its values in the shared speech bubble over its lever
@@ -409,7 +498,7 @@ func _register_valve(control: Dictionary) -> void:
 		sign.scale = Vector3.ONE * VALVE_SIGN_SCALE
 
 ## A valve's dial: one band for low, two for half, three for high, a bar for
-## a shut sea (the tide gauges' bands).
+## a shut sea (the steps' marks).
 func _look_marks(control: Dictionary) -> Array:
 	return control.get("values", []).map(func(value: Variant) -> int: return _water_mark(str(value)))
 
@@ -449,11 +538,13 @@ func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D
 	glass.name = lamp_name
 	return glass
 
-# --- Gate links: tide gauges, crests and the catwalks' slack marks ---
+# --- Gate links: crests and the catwalks' slack marks ---
 
 func _build_gate_links(view: Dictionary) -> void:
-	# The tide's own wheel shows on every crossing's gauge, never as a pair tag.
-	pair_tags.skip("tide")
+	_skip_water_links()
+	# A ramp's winch is joined to its ramp by the drum's own rope (_build_ramps): no pipe, no tag.
+	var ramps := _ramp_routes()
+	for ramp_id: String in ramps: pair_tags.skip(str(ramps[ramp_id][0]), ramp_id)
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
 		for candidate: Dictionary in view.bridges + view.get("stairs", []):
@@ -461,10 +552,10 @@ func _build_gate_links(view: Dictionary) -> void:
 		if route.is_empty(): continue
 		var when: Dictionary = gate.get("when", {})
 		var references := PairTags.predicate_references(when)
-		# Eleven routes read the tide in the first stage alone: each gets a gauge
-		# post with its bands rather than a crest or cable back to the wheel.
-		var marks := _tide_marks(when)
-		if not marks.is_empty(): _build_gauge(route, marks)
+		# A crossing over the water needs no tag from the tide's wheel: the water itself shows
+		# when the tide opens it (stones above it, a jetty floated up, the sand bar dry). Only a
+		# step off a floor that no water reaches shares the wheel's letter.
+		if not (_is_stub(route) and waters.body_of(route.rect_cm).is_empty()): pair_tags.skip("tide", str(route.id))
 		if when.has("any") and "basin" in references and "tide" in references:
 			_catwalks.append(str(route.id))
 			_build_slack_mark(route)
@@ -529,36 +620,14 @@ func _pair_gate_anchors(route: Dictionary) -> Array:
 	var ends := super._pair_gate_anchors(route)
 	return [_route_anchor(route) - Vector3(0, 0.025, 0), ends[1]]
 
-## Pair tags keep clear of the gauges and mouth marks built at the routes,
-## the route barriers and the crossings' glowing deck edges.
+## Pair tags keep clear of the mouth marks built at the routes,
+## and the route barriers.
 func _pair_keep_clear() -> Array:
 	var found: Array = super._pair_keep_clear()
-	for gauge: Dictionary in _gauges.values(): found.append({"centre": Vector2(gauge.post.position.x, gauge.post.position.z), "radius": 0.12, "what": "gauge " + str(gauge.post.name)})
 	var marks: Array = _slack_marks.duplicate()
 	for entry: Dictionary in _post_marks.values(): marks.append_array(entry.bands)
 	for planks: Array in _dry_marks.values(): marks.append_array(planks)
 	for mark: Node3D in marks: found.append({"centre": Vector2(mark.position.x, mark.position.z), "radius": 0.16, "y": mark.position.y, "what": str(mark.name)})
-	found.append_array(_deck_edge_strips())
-	return found
-
-## The two glowing edges each crossing's deck lays (_lay_deck "OpenEdge"), as
-## things to keep clear of: where they meet a floor, a tile beside them would
-## lie under them.
-func _deck_edge_strips() -> Array:
-	var found: Array = []
-	for route: Dictionary in current_level.get("bridges", []):
-		if not _decks.has(str(route.id)): continue
-		# As _lay_deck lays them: the drawn width, over the open span.
-		var r := drawn_rect(route)
-		var across_x := WalkReach.run_axis(route, WalkReach.walkable(current_level)) == 0
-		var span := open_span(route)
-		var width := (float(span[1]) - float(span[0])) / 100.0 if across_x else float(r[2] - r[0]) / 100.0
-		var depth := float(r[3] - r[1]) / 100.0 if across_x else (float(span[1]) - float(span[0])) / 100.0
-		var centre := Vector2((float(span[0]) + float(span[1])) * 0.005, float(r[1] + r[3]) * 0.005) if across_x else Vector2(float(r[0] + r[2]) * 0.005, (float(span[0]) + float(span[1])) * 0.005)
-		var half := Vector2(width * 0.5, 0.0175) if across_x else Vector2(0.0175, depth * 0.5)
-		for side in [-1, 1]:
-			var at := centre + (Vector2(0, side * (depth / 2.0 - 0.025)) if across_x else Vector2(side * (width / 2.0 - 0.025), 0))
-			found.append({"rect": Rect2(at - half, half * 2.0), "y": float(route.get("height_cm", 0)) / 100.0, "what": "the edge of " + str(route.id)})
 	return found
 
 func _carries_pad(view: Dictionary, surface_id: String) -> bool:
@@ -582,39 +651,6 @@ func _build_post_mark(route: Dictionary, value: String) -> void:
 		bands.append(band)
 	_post_marks[route.id] = {"value": value, "bands": bands}
 
-## A gauge post beside a tide crossing: 1, 2 or 3 bands for low, half or high,
-## capped with a wave sign that keeps its size on screen.
-## A crossing over water stands its post in the channel; a stub on its floor.
-func _build_gauge(route: Dictionary, values: Array) -> void:
-	var r := drawn_rect(route)
-	var base := waters.seabed()
-	var at := point([r[0] + 16, r[3] + 12])
-	var top := float(route.get("height_cm", 0)) / 100.0 + 0.92
-	if route.has("axis"):
-		at = point([r[2] + 12, (r[1] + r[3]) * 0.5])
-		top = maxf(float(route.from_height_cm), float(route.to_height_cm)) / 100.0 + 0.90
-	elif _is_stub(route):
-		# Past the coping's corner when the stub is walled, else beside its deck.
-		var out := 17 if str(route.id) in waters.walled else 10
-		at = point([r[2] + out, r[3] + 10]) if _route_anchor(route).z > float(r[3]) / 100.0 else point([r[2] + out, r[1] - 10])
-		base = float(route.height_cm) / 100.0
-		top = base + 0.85
-	var post := Node3D.new()
-	post.name = "TideGauge_" + str(route.id)
-	post.position = at
-	terrain.add_child(post)
-	cylinder(0.045, top - base, CREAM.darkened(0.15), Vector3(0, (top + base) * 0.5, 0), post)
-	var bands: Array[MeshInstance3D] = []
-	var count := 0
-	for value: String in values: count = maxi(count, _water_mark(value))
-	for index in range(count):
-		var band := cylinder(0.10, 0.09, GOLD, Vector3(0, top - 0.10 - float(index) * 0.15, 0), post)
-		band.name = "GaugeBand"
-		bands.append(band)
-	var icon := Badges.glyph(post, "~".repeat(count), Vector3(0, top + 0.06, 0), GOLD, CHIP_DARK)
-	icon.name = "GaugeWaves"
-	_gauges[route.id] = {"bands": bands, "values": values.duplicate(), "post": post, "icon": icon}
-
 ## A catwalk that reads the sea alone: a plank across its mouth glows while
 ## the sea leaves it dry (the same for both spirits, as the sea is copied).
 func _build_dry_mark(route: Dictionary) -> void:
@@ -630,11 +666,253 @@ func _build_slack_mark(route: Dictionary) -> void:
 		wave.name = "SlackMark_" + str(route.id)
 		_slack_marks.append(wave)
 
+## The spout's water falling down the drop's opening shows why it opens: no teal rails or ring.
+func _marks_drops() -> bool:
+	return false
+
+## The sluice gates the water winches haul (the dressing's "water_driven"), one at each one's foot.
+func _build_sluices() -> void:
+	for lever: Dictionary in current_level.get("levers", []):
+		var id := str(lever.id)
+		var piece: RefCounted = _lever_pieces.get(id)
+		if piece == null or piece.style != "winch" or not (id in dressing.get("water_driven", [])): continue
+		_build_sluice(lever, piece)
+
+## A sluice gate at a water winch's foot, in its floor's edge straight in front of it, on the edge
+## nearest it (the winch stands so that edge looks over the water and no crossing's mouth): two tall
+## posts down the floor's face and a lintel with an iron sheave on top. The winch's chain runs up
+## over the sheave and drops straight down to an eye on the plank's top, so a pull lifts the plank
+## SLUICE_LIFT, and the water held behind it pours out under it into the flume below while it is up
+## (_advance_sluices): a short falling sheet and a white boil in the flume's head. The winch turns to
+## face its gate. The gate is its winch's own: the water it lets out is the visible cause of what it
+## opens, so no other link is drawn for it (water_world._skip_water_links).
+func _build_sluice(lever: Dictionary, piece: RefCounted) -> void:
+	var floor: Array = []
+	for island: Dictionary in chapter_definition.get("islands", []):
+		if str(island.id) == str(lever.get("surface_id", "")): floor = island.rect_cm
+	if floor.is_empty(): return
+	var x := int(lever.position_cm[0])
+	var z := int(lever.position_cm[1])
+	# [distance, the gate's spot, out]: the nearest edge, the gate straight across from the winch.
+	var edges: Array = [[x - int(floor[0]), [floor[0], z], Vector2(-1, 0)], [int(floor[2]) - x, [floor[2], z], Vector2(1, 0)],
+		[z - int(floor[1]), [x, floor[1]], Vector2(0, -1)], [int(floor[3]) - z, [x, floor[3]], Vector2(0, 1)]]
+	edges.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	var spot: Array = edges[0][1]
+	var out: Vector2 = edges[0][2]
+	for route: Dictionary in chapter_definition.get("bridges", []) + chapter_definition.get("stairs", []):
+		var r: Array = route.rect_cm
+		if spot[0] >= r[0] - 20 and spot[0] <= r[2] + 20 and spot[1] >= r[1] - 20 and spot[1] <= r[3] + 20:
+			push_warning("sluice %s: its gate would stand in %s's mouth" % [lever.id, route.id])
+			return
+	var height := float(lever.get("height_cm", 0)) / 100.0
+	var gate := Node3D.new()
+	gate.name = "Sluice_" + str(lever.id)
+	# Just off the floor's face, its plank facing out over the water (local +z is out).
+	gate.position = point(spot) + Vector3(out.x * SLUICE_OFF, height, out.y * SLUICE_OFF)
+	gate.rotation.y = atan2(out.x, out.y)
+	terrain.add_child(gate)
+	var plank := Parts.sluice_gate(SLUICE_WIDTH, Vector3(0, SLUICE_SILL, 0), gate, SLUICE_TOP - SLUICE_SILL)
+	# The sheave on the lintel, turning across the gate between two iron cheeks; its front rim stands
+	# straight over the plank's eye.
+	var hub := Vector3(0, SLUICE_TOP + 0.045 + SLUICE_SHEAVE, -SLUICE_SHEAVE)
+	var sheave := Parts.disc(SLUICE_SHEAVE, 0.03, Parts.IRON_LIGHT, hub, gate)
+	sheave.name = "SluiceSheave"
+	sheave.rotation.z = PI / 2.0
+	for side: float in [-1.0, 1.0]:
+		Parts.box(Vector3(0.012, SLUICE_SHEAVE + 0.05, 0.044), Parts.IRON, Vector3(side * 0.03, SLUICE_TOP + 0.045 + SLUICE_SHEAVE * 0.5, hub.z), gate)
+	# A big iron eye standing on the plank's top on its plate, its hole facing out, so it shows at rest.
+	var eye := Node3D.new()
+	eye.name = "SluiceEye"
+	eye.position = Vector3(0, 0.15 + 0.012 * SLUICE_EYE, 0)
+	eye.scale = Vector3.ONE * SLUICE_EYE
+	plank.add_child(eye)
+	Parts.box(Vector3(0.07, 0.012, 0.05), Parts.IRON, Vector3(0, -0.006, 0), eye)
+	Parts.torus(0.03, 0.008, Parts.IRON, Vector3(0, 0.03, 0), eye, 12, 5).rotation.x = PI / 2.0
+	# Its lift chain: up off the winch's drum to the sheave's top, over it and down to the eye.
+	var chain: Array[MeshInstance3D] = []
+	for index in range(SLUICE_LINKS * 2): chain.append(Parts.torus(0.0175, 0.0065, Parts.IRON, Vector3.ZERO, terrain, 8, 5))
+	# The water let out under the plank: a sheet falling from the sill into the flume and its boil there.
+	var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(SLUICE_WIDTH - 0.12, 1.0, 0.03)), Primitives.fresh_material(Color(SPOUT, 0.8), 0.2), Vector3(0, SLUICE_SILL, FLUME_OUT - SLUICE_OFF), gate)
+	fall.name = "SluiceWater"
+	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow(fall, SPOUT, 0.5)
+	var boil := Parts.disc(FLUME_WIDTH * 0.5 - 0.01, 0.01, Color("eef7f4"), Vector3(0, SLUICE_SILL - FLUME_UNDER_SILL + 0.006, FLUME_OUT - SLUICE_OFF), gate)
+	boil.name = "SluiceBoil"
+	boil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow(boil, Color("eef7f4"), 0.3)
+	fall.visible = false
+	boil.visible = false
+	var over := gate.to_global(hub + Vector3(0, SLUICE_SHEAVE * 0.71, -SLUICE_SHEAVE * 0.71))
+	var facing: Vector3 = over - piece.root.global_position
+	piece.root.rotation.y = atan2(facing.x, facing.z)
+	_sluices[str(lever.id)] = {"plank": plank, "rest": plank.position.y, "fall": fall, "boil": boil, "piece": piece, "chain": chain,
+		"over": over, "down": gate.to_global(hub + Vector3(0, 0, SLUICE_SHEAVE)), "eye": eye,
+		"spot": Vector2(float(spot[0]), float(spot[1])) / 100.0, "out": out, "sill": height + SLUICE_SILL}
+	_pose_sluice(_sluices[str(lever.id)])
+
+## A sluice's plank where its winch has it, its chain from the drum over the sheave to the eye, and its
+## water falling while it is up and its flume has somewhere to take it.
+func _pose_sluice(sluice: Dictionary) -> void:
+	var piece: RefCounted = sluice.piece
+	var pulled := clampf(float(piece.shown()), 0.0, 1.0)
+	(sluice.plank as Node3D).position.y = float(sluice.rest) + SLUICE_LIFT * smoothstep(0.0, 1.0, pulled)
+	var coil: Node3D = piece.pull_part()
+	var over: Vector3 = sluice.over
+	var from := coil.global_position + (over - coil.global_position).normalized() * coil.scale.y
+	var eye: Node3D = sluice.eye
+	var chain: Array[MeshInstance3D] = sluice.chain
+	_lay_chain(chain.slice(0, SLUICE_LINKS), from, over)
+	_lay_chain(chain.slice(SLUICE_LINKS), sluice.down, eye.global_position + Vector3(0, 0.055 * SLUICE_EYE, 0))
+	var open := pulled > 0.35 and not _flume.is_empty()
+	(sluice.fall as Node3D).visible = open
+	(sluice.boil as Node3D).visible = open
+	if open:
+		(sluice.fall as Node3D).scale.y = FLUME_UNDER_SILL
+		(sluice.fall as Node3D).position.y = SLUICE_SILL - FLUME_UNDER_SILL * 0.5
+
+## Lays `links` straight from `from` to `to` (global), about one every SLUICE_LINK m, every other one
+## turned a quarter; the spare ones hide.
+func _lay_chain(links: Array[MeshInstance3D], from: Vector3, to: Vector3) -> void:
+	var run := to - from
+	var count := clampi(roundi(run.length() / SLUICE_LINK), 2, links.size())
+	var along := run.normalized()
+	var axis := Vector3(1, 0, 0) if absf(along.x) < 0.9 else Vector3(0, 1, 0)
+	var flat := (axis - along * along.dot(axis)).normalized()
+	for index in range(links.size()):
+		var link := links[index]
+		link.visible = index < count
+		if not link.visible: continue
+		var across := flat if index % 2 == 0 else along.cross(flat).normalized()
+		link.basis = Basis(along * 1.5, across, along.cross(across).normalized())
+		link.global_position = from.lerp(to, (float(index) + 0.5) / float(count))
+
+## The stone flume a sluice pours into, from under its gate to the pier the drop it feeds lies in:
+## along the floor's face to the drop, then straight out to that pier's face, where it runs in under
+## the deck through a dark culvert mouth and spills down the opening. Both ends are closed (a cap
+## behind the gate, the pier's face at the far end), and two piers carry the run out over the water.
+## Its water runs in from the gate over time while the sluice is up (_advance_flume) and runs out
+## when it shuts. Returns {at (where the spill falls), top (its water's height)}.
+func _build_flume(lever_id: String, sluice: Dictionary, drop: Dictionary) -> Dictionary:
+	var out: Vector2 = sluice.out
+	var line: Vector2 = sluice.spot + out * FLUME_OUT
+	var dr: Array = drop.rect_cm
+	var corners: Array[Vector2] = [Vector2(dr[0], dr[1]) / 100.0, Vector2(dr[2], dr[1]) / 100.0, Vector2(dr[0], dr[3]) / 100.0, Vector2(dr[2], dr[3]) / 100.0]
+	var middle: Vector2 = (corners[0] + corners[3]) * 0.5
+	var side := Vector2(-out.y, out.x)
+	if (middle - line).dot(side) < 0.0: side = -side
+	var half := FLUME_WIDTH * 0.5
+	var thick := 0.04
+	var near := INF
+	for corner: Vector2 in corners: near = minf(near, (corner - line).dot(side))
+	var turn := line + side * maxf(near + half + thick, 0.0)
+	# Out to the face of the pier the drop lies in (else to the drop's own edge).
+	var pier: Array = dr
+	for island: Dictionary in chapter_definition.get("islands", []):
+		if str(island.id) == str(drop.surface_id): pier = island.rect_cm
+	var reach := INF
+	for corner: Vector2 in [Vector2(pier[0], pier[1]) / 100.0, Vector2(pier[2], pier[3]) / 100.0]: reach = minf(reach, (corner - turn).dot(out))
+	if reach <= half: return {}
+	var end := turn + out * reach
+	var start: Vector2 = line - side * (SLUICE_WIDTH * 0.5 + 0.02)
+	var water := float(sluice.sill) - FLUME_UNDER_SILL
+	var base := water - 0.05
+	var top := water + FLUME_CURB
+	var root := Node3D.new()
+	root.name = "Flume_" + lever_id
+	terrain.add_child(root)
+	# Along the face: its floor, the wall against the face, the outer wall up to the turn, the cap behind the gate.
+	_flume_box(root, start - side * thick, turn + side * (half + thick), Vector2.ZERO, FLUME_WIDTH + thick * 2.0, base - thick, base)
+	_flume_box(root, start - side * thick, turn + side * (half + thick), -out * (half + thick * 0.5), thick, base, top)
+	_flume_box(root, start - side * thick, turn - side * half, out * (half + thick * 0.5), thick, base, top)
+	_flume_box(root, start - side * thick, start, Vector2.ZERO, FLUME_WIDTH + thick * 2.0, base, top)
+	# Out to the pier: its floor and two walls, the far one closing the turn's corner.
+	_flume_box(root, turn + out * half, end, Vector2.ZERO, FLUME_WIDTH + thick * 2.0, base - thick, base)
+	_flume_box(root, turn + out * half, end, -side * (half + thick * 0.5), thick, base, top)
+	_flume_box(root, turn - out * (half + thick), end, side * (half + thick * 0.5), thick, base, top)
+	# The culvert mouth in the pier's face it runs into.
+	_flume_box(root, end - out * 0.008, end, Vector2.ZERO, FLUME_WIDTH + 0.02, base, top + 0.06, Color("3d362d"))
+	# Two stone piers carry it out over the water.
+	var seabed := waters.seabed()
+	for share: float in [0.3, 0.75]:
+		var at := (turn + out * (half + thick)).lerp(end, share)
+		box(Vector3(0.08, base - thick - seabed, 0.08), STONE_DARK, Vector3(at.x, (base - thick + seabed) * 0.5, at.y), root)
+	var material := Primitives.fresh_material(FLUME_WATER, 0.2)
+	material.render_priority = 1
+	var rills: Array = []
+	var from := 0.0
+	for leg: Array in [[start, turn + side * half, side], [turn + out * half, end, out]]:
+		var length: float = (leg[1] as Vector2).distance_to(leg[0])
+		var rill := Primitives.mesh_node(Primitives.box_mesh(Vector3(1.0, 0.008, FLUME_WIDTH - 0.01)), material, Vector3.ZERO, root)
+		rill.name = "FlumeWater"
+		rill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rill.rotation.y = atan2(-(leg[2] as Vector2).y, (leg[2] as Vector2).x)
+		rill.visible = false
+		rills.append({"node": rill, "from": Vector3(leg[0].x, water, leg[0].y), "way": Vector3(leg[2].x, 0, leg[2].y), "start": from, "length": length})
+		from += length
+	# It spills just inside the opening's near edge.
+	var inside := INF
+	for corner: Vector2 in corners: inside = minf(inside, (corner - end).dot(out))
+	var spill := end + out * (maxf(inside, 0.0) + 0.06)
+	_flume = {"lever": lever_id, "piece": sluice.piece, "rills": rills, "length": from, "front": 0.0, "back": 0.0, "root": root}
+	return {"at": Vector3(spill.x, 0, spill.y), "top": water}
+
+## A level box from `a` to `b` (plan, m), moved by `shift`, `across` wide, from `low` up to `high`.
+func _flume_box(parent: Node3D, a: Vector2, b: Vector2, shift: Vector2, across: float, low: float, high: float, color: Color = STONE_DARK) -> MeshInstance3D:
+	var way := b - a
+	var middle := (a + b) * 0.5 + shift
+	# Walls and floors end a hair short, so their end faces never share a plane with the deck or the culvert mouth.
+	var trim := 0.01 if color == STONE_DARK else 0.0
+	var node := box(Vector3(way.length() - trim, high - low, across - trim), color, Vector3(middle.x, (low + high) * 0.5, middle.y), parent)
+	node.rotation.y = atan2(-way.y, way.x)
+	node.name = "Flume"
+	return node
+
+## Each frame: the flume's water runs in from the gate while its sluice is up, at FLUME_SPEED, and
+## out from the gate end when it shuts; the spout falls once the water reaches the opening.
+func _advance_flume(delta: float) -> void:
+	if _flume.is_empty(): return
+	var running := float((_flume.piece as RefCounted).shown()) > 0.35
+	var whole := float(_flume.length) + float(_flume.get("fall", 0.0))
+	var step := INF if reduced_motion else delta * FLUME_SPEED
+	if running:
+		_flume.back = 0.0
+		_flume.front = minf(float(_flume.front) + step, whole)
+	else:
+		_flume.back = minf(float(_flume.back) + step, float(_flume.front))
+		if float(_flume.back) >= float(_flume.front): _flume.merge({"front": 0.0, "back": 0.0}, true)
+	_pose_flume()
+
+## The water standing in the flume and falling down the spout, from `back` to `front` along the way.
+func _pose_flume() -> void:
+	var front := float(_flume.front)
+	var back := float(_flume.back)
+	for rill: Dictionary in _flume.rills:
+		var low := clampf(back - float(rill.start), 0.0, float(rill.length))
+		var high := clampf(front - float(rill.start), 0.0, float(rill.length))
+		var node: MeshInstance3D = rill.node
+		node.visible = high - low > 0.005
+		if not node.visible: continue
+		node.scale.x = high - low
+		node.position = (rill.from as Vector3) + (rill.way as Vector3) * ((low + high) * 0.5)
+	if not is_instance_valid(_spout): return
+	var fall := float(_flume.get("fall", 0.0))
+	var top := float(_flume.get("top", 0.0))
+	var low := clampf(back - float(_flume.length), 0.0, fall)
+	var high := clampf(front - float(_flume.length), 0.0, fall)
+	_spout.visible = high - low > 0.005
+	for sheet: MeshInstance3D in _flume.get("sheets", []):
+		sheet.scale.y = maxf(high - low, 0.001)
+		sheet.position.y = top - (low + high) * 0.5
+	var landed := high >= fall - 0.001 and low <= 0.001
+	for part: Node3D in _flume.get("landing", []): part.visible = landed
+
 # --- Water, chamber, sea gates, mouth lamps and spout ---
 
 func _advance_water(delta: float) -> void:
 	super._advance_water(delta)
 	_swing_ramps(delta)
+	for sluice: Dictionary in _sluices.values(): _pose_sluice(sluice)
+	_advance_flume(delta)
 	if not reduced_motion:
 		# Pale streaks run down the falling water.
 		if is_instance_valid(_spout) and _spout.visible:
@@ -685,8 +963,13 @@ func _build_sea_gates() -> void:
 			hinge.position = Vector3(west if side < 0 else east, 0, z)
 			terrain.add_child(hinge)
 			# The leaf stops 2 cm under high water, inside its cap.
-			box(Vector3(span - 0.02, 1.28, 0.08), TIMBER, Vector3(-side * (span * 0.5), waters.seabed() + 0.74, 0), hinge)
-			box(Vector3(span - 0.034, 0.05, 0.10), TIMBER.darkened(0.2), Vector3(-side * (span * 0.5), 0.70, 0), hinge)
+			box(Vector3(span - 0.02, 1.28, 0.12), TIMBER, Vector3(-side * (span * 0.5), waters.seabed() + 0.74, 0), hinge)
+			# A chunky pale coping beam with a short post every half metre or so reads as a gate, never a thin line.
+			box(Vector3(span - 0.034, 0.07, 0.20), COPING.darkened(0.05), Vector3(-side * (span * 0.5), 0.715, 0), hinge)
+			var posts := maxi(2, roundi(span / 0.55))
+			for post in range(posts):
+				var along := (float(post) + 0.5) / float(posts) * (span - 0.1) + 0.05
+				box(Vector3(0.10, 0.16, 0.18), TIMBER.darkened(0.2), Vector3(-side * along, 0.82, 0), hinge)
 			hinge.set_meta("side", side)
 			hinge.set_meta("outward", 1.0 if z > 0 else -1.0)
 			_sea_gates.append(hinge)
@@ -709,68 +992,60 @@ func _build_mouth_lamps() -> void:
 			cylinder(0.05, 0.03, TEAL, at + Vector3(0, top - 0.24 - float(band) * 0.07, 0), terrain)
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
 
-## The spout: a pale ribbon of falling water from the aqueduct to the beach,
-## with streaks running down it, foam and a splash ring where it lands, and a
-## glowing teal lip round the opening while the sluice runs.
+## The spout: a pale ribbon of water falling down the opening of a drop its sluice feeds, with
+## streaks running down it and a wet pool and splash ring where it lands. Fed by the sluice's
+## flume (_build_flume), it falls from the flume's water once that water reaches the opening.
 func _build_spout() -> void:
 	for drop: Dictionary in current_level.get("drops", []):
 		var r: Array = drop.rect_cm
-		var top := _surface_height(str(drop.surface_id))
+		var lever_id := str(drop.get("requires_lever", ""))
+		var sluice: Dictionary = _sluices.get(lever_id, {})
+		if sluice.is_empty(): continue
+		var spill := _build_flume(lever_id, sluice, drop)
+		if spill.is_empty(): continue
+		var top := float(spill.top)
 		var bottom := float(drop.get("height_cm", 0)) / 100.0
 		_spout = Node3D.new()
 		_spout.name = "SpoutWater"
-		_spout.position = point([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5])
+		_spout.position = spill.at
 		terrain.add_child(_spout)
-		var width := float(r[2] - r[0]) / 100.0 - 0.08
-		var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(width, top - bottom + 0.06, 0.10)), Primitives.fresh_material(Color(SPOUT, 0.80), 0.2), Vector3(0, (top + bottom) * 0.5 + 0.03, 0.04), _spout)
+		var width := FLUME_WIDTH + 0.02
+		var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(width, 1.0, 0.10)), Primitives.fresh_material(Color(SPOUT, 0.80), 0.2), Vector3.ZERO, _spout)
 		fall.name = "SpoutRibbon"
 		fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_glow(fall, SPOUT, 0.6)
-		var core := Primitives.mesh_node(Primitives.box_mesh(Vector3(width * 0.55, top - bottom, 0.14)), Primitives.fresh_material(Color(1, 1, 1, 0.55), 0.2), Vector3(0, (top + bottom) * 0.5, 0.04), _spout)
+		var core := Primitives.mesh_node(Primitives.box_mesh(Vector3(width * 0.55, 1.0, 0.14)), Primitives.fresh_material(Color(1, 1, 1, 0.55), 0.2), Vector3.ZERO, _spout)
 		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_glow(core, Color("eaf8fa"), 0.5)
+		var landing: Array[Node3D] = []
 		# Streaks run down the front of the falling water.
-		for index in range(4):
-			var streak := box(Vector3(0.03, 0.14, 0.012), CREAM, Vector3((float(index) - 1.5) * 0.08, top - 0.10, 0.10), _spout)
+		for index in range(3):
+			var streak := box(Vector3(0.03, 0.10, 0.012), CREAM, Vector3((float(index) - 1.0) * 0.05, top - 0.08, 0.06), _spout)
 			streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_glow(streak, CREAM, 0.6)
-			streak.set_meta("top", top - 0.08)
-			streak.set_meta("span", top - bottom - 0.16)
-			streak.set_meta("phase", float(index) * 0.27)
-			streak.position.y = top - 0.08 - fmod(float(index) * 0.27, 1.0) * (top - bottom - 0.16)
+			streak.set_meta("top", top - 0.06)
+			streak.set_meta("span", top - bottom - 0.12)
+			streak.set_meta("phase", float(index) * 0.33)
+			streak.position.y = top - 0.06 - fmod(float(index) * 0.33, 1.0) * (top - bottom - 0.12)
 			_spout_streaks.append(streak)
-		var foam := cylinder(0.46, 0.012, Color("eef7f4"), Vector3(0, bottom + 0.012, 0.10), _spout)
-		foam.name = "SpoutFoam"
-		_glow(foam, Color("eef7f4"), 0.3)
-		var splash := ring(0.52, Color("d7ecec"), Vector3(0, bottom + 0.03, 0.10), _spout)
+			landing.append(streak)
+		# It lands in a wet pool on the beach, ringed where it splashes.
+		var foam := cylinder(0.30, 0.012, FLUME_WATER, Vector3(0, bottom + 0.012, 0.04), _spout)
+		foam.name = "SpoutPool"
+		var splash := ring(0.34, Color("d7ecec"), Vector3(0, bottom + 0.03, 0.04), _spout)
 		splash.scale.y = 0.5
-		for index in range(5):
-			var spray := sphere(0.05, Color("f4fbfb"), Vector3((float(index) - 2.0) * 0.12, bottom + 0.10 + 0.05 * float(index % 2), 0.40), _spout)
+		landing.append_array([foam, splash])
+		for index in range(4):
+			var spray := sphere(0.04, Color("f4fbfb"), Vector3((float(index) - 1.5) * 0.10, bottom + 0.08 + 0.04 * float(index % 2), 0.20), _spout)
 			spray.name = "SpoutSpray"
 			_glow(spray, Color("f4fbfb"), 0.4)
-		# The sluice sends water along the aqueduct to the opening: a pale rill
-		# down the feeder and the span, seen from above while it runs.
-		var rill := Primitives.fresh_material(Color(SPOUT, 0.85), 0.2)
-		rill.render_priority = 1
-		for island: Dictionary in chapter_definition.get("islands", []):
-			if str(island.id) not in waters.water.get("piers", []): continue
-			var a: Array = island.rect_cm
-			var along_x: bool = int(a[2] - a[0]) >= int(a[3] - a[1])
-			var from := Vector3(float(a[0]) / 100.0 + 0.04, top + 0.008, float(a[1] + a[3]) / 200.0) if along_x else Vector3(float(a[0] + a[2]) / 200.0, top + 0.008, float(a[1]) / 100.0 + 0.04)
-			var to := Vector3(float(r[0]) / 100.0, top + 0.008, from.z) if along_x else Vector3(from.x, top + 0.008, float(a[3]) / 100.0 - 0.04)
-			var flow := Primitives.mesh_node(Primitives.box_mesh(Vector3(absf(to.x - from.x), 0.008, 0.20) if along_x else Vector3(0.20, 0.008, absf(to.z - from.z))), rill, (from + to) * 0.5 - _spout.position, _spout)
-			flow.name = "AqueductRill"
-			flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			landing.append(spray)
 		for side in [-1, 1]:
-			var lip := box(Vector3(float(r[2] - r[0]) / 100.0 - 0.014, 0.03, 0.03), TEAL, Vector3(0, top + 0.02, side * float(r[3] - r[1]) / 200.0), _spout)
-			_glow(lip, TEAL, 0.8)
-		_spout.set_meta("lever", str(drop.get("requires_lever", "")))
+			box(Vector3(float(r[2] - r[0]) / 100.0 - 0.014, 0.03, 0.03), COPING, point([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5]) + Vector3(0, _surface_height(str(drop.surface_id)) + 0.02, side * float(r[3] - r[1]) / 200.0), terrain)
+		_spout.set_meta("lever", lever_id)
 		_spout.visible = false
-		# The lip only the second spirit may cross, at the access zone's edge.
-		for zone: Dictionary in current_level.get("access_zones", []):
-			if zone.surface_id != drop.surface_id: continue
-			var z: Array = zone.rect_cm
-			box(Vector3(0.05, 0.04, float(z[3] - z[1]) / 100.0 - 0.04), TEAL, Vector3(float(z[0]) / 100.0 - 0.03, top + 0.02, float(z[1] + z[3]) / 200.0), terrain).name = "SpoutLip"
+		_flume.merge({"fall": top - bottom, "top": top, "sheets": [fall, core], "landing": landing}, true)
+		_pose_flume()
 		return
 
 # --- The harbour's edges: foreshore, moored boats, lamplight ---
@@ -810,8 +1085,7 @@ func _build_foreshore() -> void:
 ## west end, with a winch drum on two posts beside the hinge. It starts raised;
 ## present() sets where it heads. Its sounds come from its hinge.
 func _build_ramps() -> void:
-	_ramp_on = RampRules.ramps(chapter_definition, waters.water)
-	for id: String in _ramp_on:
+	for id: String in _ramp_routes():
 		var route := _route(id)
 		var r := drawn_rect(route)
 		var length := float(r[2] - r[0]) / 100.0
@@ -823,36 +1097,118 @@ func _build_ramps() -> void:
 		for index in range(6):
 			var along := (float(index) + 0.5) / 6.0 * length
 			box(Vector3(length / 6.0 - 0.012, 0.05, lane - 0.06), TIMBER.lightened(0.08 * float(index % 2)), Vector3(along, 0, 0), hinge)
+		# The side rails stop inside the walls that hold the water at each end, never poking out of them.
 		for side in [-1, 1]:
-			box(Vector3(length, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
-			cylinder(0.04, 0.42, PILE, Vector3(-0.06, 0.21, side * (lane * 0.5 - 0.06)) + hinge.position, terrain).name = "RampPost"
-		var drum := cylinder(0.07, lane - 0.16, ROPE.darkened(0.15), hinge.position + Vector3(-0.06, 0.36, 0), terrain)
-		drum.name = "RampDrum"
-		drum.rotation.x = PI / 2.0
+			box(Vector3(length - 2.0 * RAIL_INSET, 0.06, 0.05), TIMBER.darkened(0.2), Vector3(length * 0.5, 0.02, side * (lane * 0.5 - 0.03)), hinge)
+		# The winch drum stands on its own frame at the hinge, on the winch wheel's axle: the
+		# wheel's post holds its north end, a frame post its south end, and the rope winds
+		# from the drum's coil to a cleat on the ramp's lip, where the rails end inside the far wall.
+		var wheel := _wheel_offset(str(_ramp_on[id][0]), hinge.position, lane)
+		var drum_z := wheel.y + DRUM_FROM + DRUM_LENGTH * 0.5
+		var axle_at := hinge.position + Vector3(wheel.x, RAMP_AXLE, 0)
+		var turner := Node3D.new()
+		turner.name = "RampDrum"
+		turner.position = axle_at + Vector3(0, 0, drum_z)
+		terrain.add_child(turner)
+		var barrel := cylinder(DRUM_RADIUS, DRUM_LENGTH - 0.02, ROPE.darkened(0.25), Vector3.ZERO, turner)
+		barrel.rotation.x = PI / 2.0
+		for end in [-1, 1]:
+			var flange := cylinder(DRUM_RADIUS + 0.05, 0.03, TIMBER, Vector3(0, 0, end * (DRUM_LENGTH * 0.5 - 0.015)), turner)
+			flange.rotation.x = PI / 2.0
+			box(Vector3(0.05, 0.05, 0.06), BRASS_PEG, Vector3(0, DRUM_RADIUS + 0.04, end * (DRUM_LENGTH * 0.5 - 0.015)), turner)
+		# A dark slat along the barrel, so its turning reads at a glance.
+		box(Vector3(0.05, 0.03, DRUM_LENGTH - 0.10), PILE, Vector3(0, DRUM_RADIUS + 0.01, 0), turner)
+		for band in range(3):
+			var coil := cylinder(DRUM_RADIUS + 0.012, 0.025, ROPE, Vector3(0, 0, (float(band) - 1.0) * 0.12), turner)
+			coil.rotation.x = PI / 2.0
+		var axle := cylinder(0.03, DRUM_LENGTH + 0.12, PILE, Vector3.ZERO, turner)
+		axle.rotation.x = PI / 2.0
+		var frame_z := drum_z + DRUM_LENGTH * 0.5 + 0.05
+		box(Vector3(0.34, 0.04, 0.16), TIMBER.darkened(0.3), Vector3(wheel.x, 0.02, frame_z) + hinge.position, terrain).name = "RampFrameFoot"
+		box(Vector3(0.08, RAMP_AXLE + 0.08, 0.08), PILE, Vector3(wheel.x, (RAMP_AXLE + 0.08) * 0.5, frame_z) + hinge.position, terrain).name = "RampFrame"
+		for lean in [-1, 1]:
+			var brace := box(Vector3(0.05, 0.40, 0.05), PILE, Vector3(wheel.x + lean * 0.10, 0.20, frame_z) + hinge.position, terrain)
+			brace.rotation.z = -lean * 0.45
+			brace.name = "RampBrace"
+		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
+		rope.name = "RampRope"
+		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lip := length - RAIL_INSET - 0.05
+		var cleat := box(Vector3(0.10, 0.07, 0.12), PILE, Vector3(lip, 0.07, drum_z), hinge)
+		cleat.name = "RampCleat"
+		hinge.set_meta("rope", rope)
+		hinge.set_meta("drum_node", turner)
+		hinge.set_meta("drum", turner.position + Vector3(0, DRUM_RADIUS + 0.02, 0))
+		hinge.set_meta("lip", Vector3(lip, 0.12, drum_z))
 		hinge.rotation.z = RAMP_RAISED
 		hinge.set_meta("target", RAMP_RAISED)
 		_ramps[id] = hinge
+		# While its crossing closes, the ramp blinks with it (kit/closing_warning.gd).
+		closing_with[id] = [hinge]
+		_place_ramp_rope(hinge)
 		mark_sound("bridge:%s" % id, hinge)
+	# A ramp built after the first snapshot was shown heads where that snapshot says.
+	_aim_ramps(_ramp_controls, _ramp_held, _ramp_bridges, true)
+
+## The controls, held pads and open crossings the last snapshot showed, for ramps built after it.
+var _ramp_controls: Dictionary = {}
+var _ramp_held: Dictionary = {}
+var _ramp_bridges: Dictionary = {}
 
 ## Where each ramp heads from the snapshot's controls and held pads, by the
 ## shared ramp rules (kit/ramp_rules.gd), which the sound map hears too. A ramp
 ## that starts to move is a big change (island_world note_big_change) for as
 ## long as it swings.
-func _aim_ramps(controls: Dictionary, held: Dictionary, immediate: bool) -> void:
+func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, immediate: bool) -> void:
+	_ramp_controls = controls
+	_ramp_held = held
+	_ramp_bridges = bridges
 	for id: String in _ramps:
 		var hinge: Node3D = _ramps[id]
-		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held)
+		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held, bridges)
 		var target := 0.0 if lowered else RAMP_RAISED
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
-		if not immediate and not is_equal_approx(was, target): note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE)
-		if immediate or reduced_motion: hinge.rotation.z = target
+		if not is_equal_approx(was, target):
+			hinge.set_meta("from", hinge.rotation.z)
+			hinge.set_meta("age", 0.0)
+			if not immediate: note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE, id, 1 if lowered else -1)
+		if immediate or reduced_motion:
+			hinge.rotation.z = target
+			_place_ramp_rope(hinge)
 
 func _swing_ramps(delta: float) -> void:
 	for hinge: Node3D in _ramps.values():
 		if not is_instance_valid(hinge): continue
 		var target := float(hinge.get_meta("target"))
-		if not is_equal_approx(hinge.rotation.z, target): hinge.rotation.z = move_toward(hinge.rotation.z, target, RAMP_RATE * maxf(delta, 0.0))
+		if not is_equal_approx(hinge.rotation.z, target):
+			# Eased over its swing's seconds (Motion "inout"), the drum turning in step.
+			var from := float(hinge.get_meta("from", hinge.rotation.z))
+			var seconds := maxf(absf(target - from) / RAMP_RATE, 0.001)
+			var age := minf(float(hinge.get_meta("age", 0.0)) + maxf(delta, 0.0), seconds)
+			hinge.set_meta("age", age)
+			hinge.rotation.z = lerpf(from, target, Motion.ease("inout", age / seconds)) if age < seconds else target
+			_place_ramp_rope(hinge)
+
+## Where the winch wheel `control` stands against a ramp's hinge at `hinge_at` (x, and z along the lane, m);
+## at the lane's north edge when the chapter has no such control.
+func _wheel_offset(control: String, hinge_at: Vector3, lane: float) -> Vector2:
+	for spot: Dictionary in current_level.get("controls", []):
+		if str(spot.id) == control:
+			var at := point(spot.position_cm)
+			return Vector2(at.x - hinge_at.x, at.z - hinge_at.z)
+	return Vector2(-0.06, -lane * 0.5 - 0.04)
+
+## The rope runs straight from the drum to the ramp's lip, wherever the ramp heads; the drum winds it.
+func _place_ramp_rope(hinge: Node3D) -> void:
+	var turner: Variant = hinge.get_meta("drum_node", null)
+	if is_instance_valid(turner): (turner as Node3D).rotation.z = (RAMP_RAISED - hinge.rotation.z) * DRUM_TURNS
+	var rope: Variant = hinge.get_meta("rope", null)
+	if not is_instance_valid(rope): return
+	var from: Vector3 = hinge.get_meta("drum")
+	var to: Vector3 = hinge.position + hinge.basis * (hinge.get_meta("lip") as Vector3)
+	(rope as Node3D).position = (from + to) * 0.5
+	(rope as Node3D).basis = Basis.looking_at(to - from, Vector3.UP) * Basis.from_scale(Vector3(1, 1, from.distance_to(to)))
 
 ## Warm pools of light under the bank lamps that name "bunting" in the
 ## dressing, and bunting strung from each to that point along its bank.
@@ -908,25 +1264,25 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 		# The valve turned itself with the journey switches.
 		wheel.wheel.set_meta("value", str(controls.get(id, "")))
 	_follow_knobs()
-	_aim_ramps(controls, state.get("hold_pads", {}), immediate)
+	_aim_ramps(controls, state.get("hold_pads", {}), state.get("bridges", {}), immediate)
+	_present_drain_pools(levers, immediate)
 	waters.present_controls(controls, immediate)
-	for id: String in _gauges:
-		var gauge: Dictionary = _gauges[id]
-		var lit: bool = tide in gauge.values
-		for band: MeshInstance3D in gauge.bands: _glow(band, GOLD, 0.9 if lit else 0.0)
-		gauge.icon.modulate = GOLD if lit else Color(GOLD, 0.5)
-		gauge.post.set_meta("lit", lit)
 	for value: String in _mouth_lamps: _lamp(_mouth_lamps[value], TEAL, basin == value)
 	var matched := controls.has("chamber") and str(controls.get("chamber")) == tide
 	for lamp: MeshInstance3D in _chamber_lamps: _lamp(lamp, GOLD, matched)
+	var gate_open := basin != "shut"
+	if not immediate and _sea_gates.size() > 0 and gate_open != bool(_sea_gates[0].get_meta("open", gate_open)): note_big_change("gate", BigChange.SECONDS, "sea-gate", 1 if gate_open else -1)
 	for hinge: Node3D in _sea_gates:
 		# Open leaves swing in along the mouth, staying in the water.
 		hinge.rotation.y = 0.0 if basin == "shut" else -float(hinge.get_meta("side")) * float(hinge.get_meta("outward")) * 1.35
 		hinge.set_meta("open", basin != "shut")
 	var pouring := false
-	if is_instance_valid(_spout):
-		_spout.visible = bool(levers.get(str(_spout.get_meta("lever")), false))
-		pouring = _spout.visible
+	if not _flume.is_empty():
+		pouring = bool(levers.get(str(_flume.lever), false))
+		# Shown at once, the flume is already full or dry.
+		if immediate or reduced_motion:
+			_flume.merge({"front": float(_flume.length) + float(_flume.get("fall", 0.0)) if pouring else 0.0, "back": 0.0}, true)
+			_pose_flume()
 	# Every stage reports it, so a stage without a spout silences the last one.
 	note_motion("spout", "spout", 1 if pouring else 0, false)
 	# Catwalks read "dry at slack" from the remembered tide: the second spirit
@@ -977,7 +1333,7 @@ var _bubbles_placed := false
 
 ## Everything that moves, shows, hides or glows with the tide stays whole
 ## (_static_keep): crossing decks, water, walled stubs' floods, kept marks and masts, sea gates, the
-## spout, wheels, gauges, levers and lamps, and the remembered routes (found by
+## spout, wheels, levers and lamps, and the remembered routes (found by
 ## index). The island floors fold like every world's (cooperative_world).
 func _folds_static_scenery() -> bool:
 	return _bubbles_placed and super._folds_static_scenery()
@@ -986,12 +1342,15 @@ func _static_keep() -> Array:
 	var keep := super._static_keep()
 	for group: Dictionary in [_decks, _memory_markers]: keep.append_array(group.values())
 	for wheel: Dictionary in _wheels.values(): keep.append(wheel.wheel)
-	for gauge: Dictionary in _gauges.values(): keep.append_array([gauge.post, gauge.icon] + gauge.bands)
 	keep.append_array(_mouth_lamps.values())
 	keep.append_array(_chamber_lamps)
 	keep.append_array(_sea_gates)
 	keep.append_array(_ramps.values())
+	for hinge: Node3D in _ramps.values():
+		if is_instance_valid(hinge) and hinge.has_meta("rope"): keep.append_array([hinge.get_meta("rope"), hinge.get_meta("drum_node")])
 	keep.append_array(_spout_streaks)
+	for sluice: Dictionary in _sluices.values(): keep.append_array([sluice.plank, sluice.fall, sluice.boil] + (sluice.chain as Array))
+	for rill: Dictionary in _flume.get("rills", []): keep.append(rill.node)
 	keep.append_array(_slack_marks)
 	for marks: Array in _dry_marks.values(): keep.append_array(marks)
 	for mark: Dictionary in _post_marks.values(): keep.append_array(mark.get("bands", []))
@@ -1002,7 +1361,7 @@ func _static_keep() -> Array:
 
 ## The shared placement's scenery rule (journey_world._scenery_need), counted
 ## in every place it tries for a bubble, straight up or leaning aside: how much
-## further a bubble at `rect` climbs to leave every gauge's head, valve,
+## further a bubble at `rect` climbs to leave every valve,
 ## other lever's knob and pad in view.
 func _scenery_need(rect: Rect2, bubble: LabelBubble) -> float:
 	var rise := LabelBubble.screen_up().y
@@ -1027,8 +1386,7 @@ func _mark_climb(rect: Rect2, climb: float, own: String, rise: float) -> float:
 	return climb
 
 ## The backstop: every bubble, as the shared placement left it, keeps
-## climbing by the same rule over what it would still cover (a tide gauge's
-## waves and bands, another control's valve, another lever's knob or a pad) and the
+## climbing by the same rule over what it would still cover (another control's valve, another lever's knob or a pad) and the
 ## bubbles placed below it; scenery_backstop records the most it climbed. Its
 ## tail stays on its lever. Lowest on screen first, from the current state
 ## alone, so a frame never depends on the last; like the journey lift it is
@@ -1073,11 +1431,10 @@ func _bubble_owner(bubble: LabelBubble) -> String:
 	return ""
 
 ## What a bubble must not cover, on the journey view plane (metres, y down),
-## with the control each belongs to: every gauge's head, every valve (its
+## with the control each belongs to: every valve (its
 ## own bubble may stand over it), every lever's knob and every pad.
 func _mark_scenery() -> void:
 	_scenery_mark_count = 0
-	for id: String in _gauges: _add_mark(_gauge_head(_gauges[id]), "")
 	for id: String in _wheels:
 		var hub := LabelBubble.plane_point((_wheels[id].wheel as Node3D).global_position)
 		var reach := Vector2(VALVE_MARK_REACH, VALVE_MARK_REACH * LabelBubble.screen_up().y)
@@ -1100,18 +1457,6 @@ func _add_mark(mark: Rect2, owner: String) -> void:
 	_scenery_marks[_scenery_mark_count] = mark
 	_scenery_owners[_scenery_mark_count] = owner
 	_scenery_mark_count += 1
-
-## A gauge's readable head on the journey view plane (metres, y down): its
-## waves and the bands under them. The waves keep their size on screen, so
-## their height in metres follows the follow camera's authored view height.
-func _gauge_head(gauge: Dictionary) -> Rect2:
-	var icon: Label3D = gauge.icon
-	var foot := LabelBubble.plane_point(icon.global_position)
-	var em := float(icon.font_size) * icon.pixel_size * 0.5 * (10.6 if _completion_view else 9.2)
-	var bands: Array = gauge.bands
-	var low := LabelBubble.plane_point((bands[-1] as Node3D).global_position).y + 0.05 if not bands.is_empty() else foot.y
-	var half := maxf(em * 0.3 * float(icon.text.length()), 0.10)
-	return Rect2(foot.x - half, foot.y - em, half * 2.0, low - foot.y + em)
 
 ## Only the aqueduct ever stands over another floor. Fade it while it hides a
 ## spirit from the camera; the stepped tiers rise away from the camera and

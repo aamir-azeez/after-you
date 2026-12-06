@@ -371,6 +371,8 @@ func _prompted(setup: Dictionary, data: Dictionary, asked: bool) -> Node:
 	root.add_child(overlay)
 	var player: Node = EndingPlayer.new()
 	player.asked_of = {"carrier": asked, "other": asked}
+	# No bridge is pulled taut first (the lead), so the holds stand at the times their steps give.
+	player.reduced_motion = true
 	root.add_child(player)
 	player.set_process(false)
 	_check(player.start(setup.world, data, setup.sim.snapshot(), overlay), "the prompted scene starts")
