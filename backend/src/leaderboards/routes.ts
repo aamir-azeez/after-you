@@ -12,6 +12,7 @@ import { roomRun, type LeaderboardRun } from "./run";
 import { readTurnBody, type TurnBody } from "../v2/turn-wire";
 import { postRun } from "./submit";
 import { limitBoardRead } from "../limits";
+import { duelRunChecksOn, sendDuelNote } from "../duels/turn-hook";
 
 /**
  * The phone's leaderboard routes, all absent (falling through to 404) while
@@ -124,10 +125,14 @@ async function postRoomRun(env: Env, playerId: string, roomId: string): Promise<
  * stage's turns nested again from the phone's copy. The room checks it against its own stored fingerprints and pair
  * checkpoints and encodes it (RoomV2.postedRun); then it is posted as any run, with the same answers as postRoomRun.
  * Requests (beside auth): 1 room request, then as postRoomRun. Retried posts answer "posted" from the board.
+ * A duel room's run is its duel's proof too (v2/room.ts postedRun): while duel run checks are on, the room hands back
+ * the duel's note with it, and it goes to the duel's board (1 request more), whatever the run's own board answers.
  */
 async function postOpenRun(env: Env, playerId: string, roomId: string, body: TurnBody): Promise<unknown> {
+  const posted = unwrap(await env.ROOMS_V2.getByName(roomId).postedRun(playerId, body, looksOn(env), duelRunChecksOn(env)));
+  if (posted.duel) await sendDuelNote(env, roomId, posted.duel.link, posted.duel.made, playerId);
   // RPC loses the members tuple's length; the room built it as a LeaderboardRun.
-  return answerPost(env, playerId, unwrap(await env.ROOMS_V2.getByName(roomId).postedRun(playerId, body, looksOn(env))).run as LeaderboardRun | null);
+  return answerPost(env, playerId, posted.run as LeaderboardRun | null);
 }
 async function answerPost(env: Env, playerId: string, run: LeaderboardRun | null): Promise<unknown> {
   if (!run) return { schema_version: 1, status: "not_postable" };

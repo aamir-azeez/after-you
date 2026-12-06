@@ -324,10 +324,10 @@ func _partner_name() -> String:
 
 ## The line under Your turn: the partner's path, the first turn, or a public duel's first step.
 func _first_line(own: Dictionary, partner: String, open_beside: bool) -> String:
-	if own.steps > 0 and not open_beside: return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner
+	if own.get("played", own.steps > 0) and not open_beside: return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner
 	if not DuelModel.is_public(view): return PlayerCopy.DUEL_FIRST_TURN
 	if open_beside: return PlayerCopy.PUBLIC_GO_FIRST
-	return PlayerCopy.PUBLIC_EITHER_FIRST % partner if own.steps == 0 else PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner
+	return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner if own.get("played", own.steps > 0) else PlayerCopy.PUBLIC_EITHER_FIRST % partner
 
 ## A public side's seats: rings for open seats, pips with names, a stranger's pip tappable for their card.
 func _public_seats(row: HBoxContainer, index: int) -> void:

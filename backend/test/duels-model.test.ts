@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { accept, awaitsCheck, blankSide, claimRoom, deadlines, decide, decline, endsAt, forgetPlayer, giveUp, giveUpCounts, isOpen, keepPlaying, knownKey, leave, milestone, newFriendDuel, newsRecipients, newGhostRace, players, progress as progressWith, score, settle, sideOf, verdict, viewFor, waiveChecks, type Duel, type ProgressNote } from "../src/duels/model";
 import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
 import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/party";
-import { replaySplits, runProgress, validSplits } from "../src/duels/ticks";
+import { replaySplits, runProgress, stageProgress, validSplits } from "../src/duels/ticks";
+import { stageShares } from "../src/leaderboards/run";
+import { timelineShares } from "../src/v2/open-turns";
 import { claimSeats, newPublicDuel, publicWaitingSlot } from "../src/duels/public";
 import { encodeBlob } from "../src/blob-codec";
-import type { CheckpointV2, RecordingV2 } from "../src/v2/protocol";
+import type { CheckpointV2 } from "../src/v2/protocol";
 import { price } from "../src/pollen/earn";
 import { duelPremium, validDuelLink } from "../src/duels/room-link";
 import { validTurnFacts } from "../src/pollen/turn-facts";
@@ -513,21 +515,28 @@ describe("public waiting seat", () => {
 
 describe("duel time", () => {
   const stages = 2;
-  // A run as a phone posts it: each stage's checkpoint nests that stage's turns (leaderboards/run.ts walkRun), here two a stage.
+  // A run as a phone posts it: each stage's checkpoint nests that stage's turns (leaderboards/run.ts walkRun). The first
+  // stage's turns are from before open turns (no hand-off tick: each counts whole); the second's are open turns, three
+  // overlapping on one timeline, timed by the board's rule (v2/open-turns.ts timelineShares).
   const turn = (duration_ticks: number, catch_assistance = false) => ({ duration_ticks, catch_assistance, simulation_version: 20 });
-  const link = (stage_index: number, turns: ReturnType<typeof turn>[], checkpoint: unknown) => ({ stage_index, proof: { checkpoint, turns } }) as unknown as CheckpointV2;
-  const [first, second, third, fourth] = [130, 466, 119, 425];
+  const open = (duration_ticks: number, handoff_tick: number, catch_assistance = false) => ({ ...turn(duration_ticks, catch_assistance), handoff_tick });
+  const link = (stage_index: number, turns: object[], checkpoint: unknown) => ({ stage_index, proof: { checkpoint, turns } }) as unknown as CheckpointV2;
+  const [first, second] = [130, 466];
+  const lengths = [119, 425, 300];
+  const openStage = timelineShares(lengths).reduce((sum, share) => sum + share, 0);
   const start = { stage_index: 0 } as unknown as CheckpointV2;
-  const middle = link(1, [turn(first), turn(second)], start), final = link(2, [turn(third), turn(fourth)], middle);
-  const assisted = link(2, [turn(third, true), turn(fourth)], middle);
-  const plainA = { ...turn(third), role: "a" } as unknown as RecordingV2;
+  const middle = link(1, [turn(first), turn(second)], start), final = link(2, lengths.map((length, at) => open(length, at === 0 ? 0 : 60)), middle);
+  const assisted = link(2, lengths.map((length, at) => open(length, at === 0 ? 0 : 60, at === 1)), middle);
 
-  it("counts every turn on the branch, with the pending first turn of the stage under way", () => {
-    const whole = runProgress(final, stages)!;
-    expect(whole).toEqual({ steps: 4, ticks: first + second + third + fourth, complete: true, splits: [first, first + second, first + second + third, first + second + third + fourth] });
-    const half = runProgress(middle, stages, plainA)!;
-    expect(half).toEqual({ steps: 3, ticks: first + second + third, complete: false, splits: [first, first + second, first + second + third] });
-    expect(runProgress(middle, stages)).toEqual({ steps: 2, ticks: first + second, complete: false, splits: [first, first + second] });
+  it("counts finished stages: each stage's time once, however many turns it took", () => {
+    expect(openStage).toBe(stageShares(lengths.map((length, at) => open(length, at === 0 ? 0 : 60))).reduce((sum, share) => sum + share, 0));
+    expect(runProgress(final, stages)).toEqual({ steps: 2, ticks: first + second + openStage, complete: true, splits: [first + second, first + second + openStage] });
+    expect(runProgress(middle, stages)).toEqual({ steps: 1, ticks: first + second, complete: false, splits: [first + second] });
+    expect(runProgress(start, stages)).toEqual({ steps: 0, ticks: 0, complete: false, splits: [] });
+    // The same numbers from stage times an open turns room works out itself (v2/room.ts duelProgress).
+    expect(stageProgress([first + second, openStage], stages)).toEqual(runProgress(final, stages));
+    expect(stageProgress([first + second, 0], stages)).toBeNull();
+    expect(stageProgress([1, 2, 3], stages)).toBeNull();
   });
 
   it("checks splits as one rising whole total per step that ends at the time", () => {
@@ -539,17 +548,16 @@ describe("duel time", () => {
   it("reads a kept replay's splits only for the ghost's own whole run", async () => {
     const run = final, bytes = new TextEncoder().encode(JSON.stringify(run)), body = await encodeBlob(bytes);
     const splits = runProgress(run, stages)!.splits;
-    expect(await replaySplits(body, bytes.byteLength, 4, splits[3])).toEqual(splits);
-    expect(await replaySplits(body, bytes.byteLength, 4, splits[3] + 1)).toBeNull();
-    expect(await replaySplits(body, bytes.byteLength, 6, splits[3])).toBeNull();
-    expect(await replaySplits(body, bytes.byteLength + 1, 4, splits[3])).toBeNull();
+    expect(await replaySplits(body, bytes.byteLength, stages, splits[1])).toEqual(splits);
+    expect(await replaySplits(body, bytes.byteLength, stages, splits[1] + 1)).toBeNull();
+    expect(await replaySplits(body, bytes.byteLength, 3, splits[1])).toBeNull();
+    expect(await replaySplits(body, bytes.byteLength + 1, stages, splits[1])).toBeNull();
     const assistedBytes = new TextEncoder().encode(JSON.stringify(assisted));
-    expect(await replaySplits(await encodeBlob(assistedBytes), assistedBytes.byteLength, 4, splits[3])).toBeNull();
+    expect(await replaySplits(await encodeBlob(assistedBytes), assistedBytes.byteLength, stages, splits[1])).toBeNull();
   });
 
   it("reads no duel time from a run with an assisted turn, as the board refuses it too", () => {
     expect(runProgress(assisted, stages)).toBeNull();
-    expect(runProgress(middle, stages, turn(third, true) as unknown as RecordingV2)).toBeNull();
   });
 
   it("refuses a broken chain", () => {

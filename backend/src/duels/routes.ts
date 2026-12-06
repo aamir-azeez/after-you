@@ -18,7 +18,7 @@ import type { DuelAction, FinishProof } from "./store";
 import { giveUpFreeAt, mutual, type DuelRef, type PartyOp, type PartyState } from "./party";
 import type { MemberState } from "../leaderboards/member";
 import { CHALLENGE_TTL_MS, PARTY_ACTIONS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, RESULT_SHOWN_MS } from "./rules";
-import { duelsOn, roomNote } from "./turn-hook";
+import { duelsOn } from "./turn-hook";
 import type { DuelLink } from "./room-link";
 import { THEIR_RUN_KEEP_MS } from "./their-run";
 import { announceLobby, hintsField } from "./news";
@@ -429,7 +429,7 @@ async function challenge(env: Env, reach: Reach, player: string, input: unknown,
   // Each of the starting pair pays 1 energy while ENERGY is on, given back if the board refuses (energy-charge.ts). The board
   // is asked only inside, after the charge: an RPC starts when it is called, so it must not be called before.
   const { value: made, energy } = await withEnergy(env, reach, player, a, duelId, async () => {
-    const made = await duelsAt(env, key).create(newFriendDuel({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length * 2, starter: player,
+    const made = await duelsAt(env, key).create(newFriendDuel({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, starter: player,
       a: blankSide(a, aKeys.pair_key, shownLooks ? mine.looks : undefined, aKeys.account_key), b: blankSide(b, bKeys.pair_key, shownLooks ? theirs.looks : undefined, bKeys.account_key), known }, now));
     if (!made) throw new ApiError(503, "duels_busy");
     return made;
@@ -478,7 +478,7 @@ async function ghostRace(env: Env, reach: Reach, player: string, input: unknown,
   const { duels } = await duelsOf(env, mine.state.duels, player);
   if (openDuels(duels, a, aKeys) >= MAX_DUELS_PER_PAIR) throw new ApiError(409, "duel_limit_reached");
   const { value: made, energy } = await withEnergy(env, reach, player, a, duelId, async () => {
-    const made = await duelsAt(env, key).create(newGhostRace({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length * 2, starter: player,
+    const made = await duelsAt(env, key).create(newGhostRace({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, starter: player,
       a: blankSide(a, aKeys.pair_key, shownLooks ? mine.looks : undefined, aKeys.account_key), ghost }, now));
     if (!made) throw new ApiError(503, "duels_busy");
     return made;
@@ -528,11 +528,10 @@ async function duelAction(env: Env, reach: Reach, player: string, key: string, d
   // sync: the phone saw its room ahead of the duel; note the room as it is now.
   const room = duel.sides[mine as 0 | 1]!.room;
   if (room && duel.status === "running") {
-    const snapshot = await env.ROOMS_V2.getByName(room.room_id).snapshot(player);
-    const link = snapshot.ok ? await env.ROOMS_V2.getByName(room.room_id).duelLinkOf() : null;
-    if (snapshot.ok && link?.duel_id === duelId) {
-      const made = await roomNote(snapshot.value, link);
-      if (made) { const noted = await duelsAt(env, key).progress(duelId, made.note, made.proof, player); if (noted.ok) return { schema_version: 1, duel: viewFor(noted.value, player, shownLooks, now) }; }
+    const asked = await env.ROOMS_V2.getByName(room.room_id).duelNote(player);
+    if (asked?.made && asked.link.duel_id === duelId) {
+      const noted = await duelsAt(env, key).progress(duelId, asked.made.note, asked.made.proof, player);
+      if (noted.ok) return { schema_version: 1, duel: viewFor(noted.value, player, shownLooks, now) };
     }
   }
   return { schema_version: 1, duel: viewFor(duel, player, shownLooks, now) };

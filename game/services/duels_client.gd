@@ -586,7 +586,8 @@ static func _side(value: Variant) -> Dictionary:
 		if member != null and not _id(member): return {}
 	if not Typed.whole_number(value.get("steps")) or not Typed.whole_number(value.get("ticks")) or not value.get("finished") is bool or not value.get("left") is bool or not value.get("check") in CHECKS: return {}
 	var turn: Variant = value.get("turn")
-	var side := {"members": value.members.duplicate(), "you": value.you, "steps": int(value.steps), "ticks": int(value.ticks),
+	# played: a turn is in (a step is a whole stage); a server from before it says so only through its steps.
+	var side := {"members": value.members.duplicate(), "you": value.you, "steps": int(value.steps), "ticks": int(value.ticks), "played": value.get("played") == true or int(value.steps) > 0,
 		"turn": int(turn) if Typed.whole_number(turn) and int(turn) < 2 else -1, "finished": value.finished, "left": value.left, "check": value.check, "looks": _looks(value.get("looks")),
 		"splits": _splits(value.get("splits"), int(value.steps), int(value.ticks))}
 	# A public duel's seats: open, this player's own, and a stranger's label ("" when they show no name).

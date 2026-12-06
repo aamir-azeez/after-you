@@ -403,8 +403,11 @@ export async function routeV2(request: Request, path: string, playerId: string, 
       if (context) return json(unwrap(await room.operation(playerId, key, context)));
       // A retried final turn posts its run again; the board answers "known" when the first post arrived.
       if (operation === "turns") await postFinishedRun(env, previous.value, context);
-      // A duel's notes are absolute, so a repeat changes nothing; only a duel room (its snapshot says so) asks for its link.
-      if (operation === "turns" && duelsOn(env) && previous.value.room.duel) await noteDuelTurn(env, previous.value.room, await room.duelLinkOf(), playerId);
+      // A duel's notes are absolute, so a repeat changes nothing; only a duel room (its snapshot says so) asks for its note, as the room is now.
+      if (operation === "turns" && duelsOn(env) && previous.value.room.duel) {
+        const asked = await room.duelNote(playerId);
+        if (asked) await sendDuelNote(env, previous.value.room.room_id, asked.link, asked.made, playerId);
+      }
       return json(previous.value);
     }
     if (previous.code !== "operation_not_found") unwrap(previous);
@@ -417,12 +420,12 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   }
   if (operation === "fork") return json(unwrap(await room.fork(playerId, input, context, await bearerDigest(request), context === undefined ? safetyToken : undefined)));
   // Story rooms never earn; a standalone turn with `pollen` freezes its facts and is credited once.
-  // `board_looks`, `duel_link`, `duel_looks` and `duel_partner_hint` are server only: they go to the board, the duel and the partner, never into the reply.
-  const { board_looks, duel_link, duel_looks, duel_partner_hint, ...committed } = unwrap(await room.commit(playerId, input, context, besideWanted(request, env, context), memberName, context === undefined ? pollen : undefined, context === undefined ? look : undefined));
+  // `board_looks`, `duel_link`, `duel_progress`, `duel_looks` and `duel_partner_hint` are server only: they go to the board, the duel and the partner, never into the reply.
+  const { board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...committed } = unwrap(await room.commit(playerId, input, context, besideWanted(request, env, context), memberName, context === undefined ? pollen : undefined, context === undefined ? look : undefined));
   // A turn that finished a together run that might place goes to its board (leaderboards/submit.ts); the reply is unchanged.
   await postFinishedRun(env, committed, context, board_looks);
   // A duel room's turn moves its duel (duels/turn-hook.ts); the reply is unchanged.
-  const noted = await noteDuelTurn(env, committed.room, duel_link, playerId, duel_looks, duel_partner_hint?.to);
+  const noted = await noteDuelTurn(env, committed.room, duel_link, duel_progress, playerId, duel_looks, duel_partner_hint?.to);
   // Its partner hears of it once, now that the duel has it: the room's hint and the duel's in one call, beside the credit.
   const [, reply] = await Promise.all([duel_partner_hint ? sendTurnHints(env, duel_partner_hint, noted) : null, creditCommitted(request, env, playerId, committed)]);
   return json(reply);

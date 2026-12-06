@@ -89,10 +89,13 @@ func line_for(snapshot: Dictionary, chapter_key: String) -> Control:
 	if gated: _wire_sign_in(client, run, str(snapshot.room_id), line)
 	var guess := BoardStatus.of_run(run, supported, kept, _now(), Runs.on_board(owner, run.board))
 	line.show_status(guess)
-	if gated and _should_post(run, guess, kept): _read_then_post(client, run, str(snapshot.room_id), line)
+	var open := OpenTurns.pinned(Registry.definition(chapter_key))
+	# An open turns duel room's run is checked only from a member's post (backend v2/room.ts postedRun), so it is posted whatever the board read says.
+	var proof: bool = open and snapshot.get("duel") == true
+	if gated and _should_post(run, guess, kept): _read_then_post(client, run, str(snapshot.room_id), line, proof)
 	elif client != null and not run.assisted:
 		# Open turns fingerprints: the server keeps only fingerprints, so this phone posts the run (WIRE.md section 10), once.
-		if OpenTurns.pinned(Registry.definition(chapter_key)) and not _asked.has(run.entry_id): _post(client, run, str(snapshot.room_id))
+		if open and not _asked.has(run.entry_id): _post(client, run, str(snapshot.room_id))
 		# Once the line is on the card, so the room it belongs to is known. A refused run is
 		# never celebrated (BoardStatus.shown_rows leaves it out); the read still says where it stands.
 		# Under the platform rule a run this card did not just post is celebrated only once a read lists it.
@@ -126,14 +129,15 @@ func _should_post(run: Dictionary, guess: Dictionary, kept: Dictionary) -> bool:
 ## the turn's own post stored it), as for any run. Only a run that read neither
 ## lists nor rules out is posted through the route (3 Durable Object requests
 ## or so): a pair both linked already got on the board from the final turn.
-func _read_then_post(client: RefCounted, run: Dictionary, room_id: String, line: Control) -> void:
+## `proof`: an open turns duel room's run, posted after the read whatever it shows (its duel needs the post).
+func _read_then_post(client: RefCounted, run: Dictionary, room_id: String, line: Control, proof := false) -> void:
 	_asked[run.entry_id] = true
 	_posting[run.entry_id] = true
 	var view: Dictionary = await _read_for_line(client, run, line, true)
 	var mine: Array = Runs.on_board(_owner(), run.board)
 	# Settled only by what the read shows, never by the run's age: listed, or one the server would never take.
 	var settled: bool = not view.is_empty() and (BoardStatus.of_run(_kept_run(run), true, view, _now(), mine).state == BoardStatus.RANKED or BoardStatus.listed_checking(run, view) or BoardStatus.ruled_out(run, view, mine))
-	if not settled: await _post_for_line(client, run, room_id, line)
+	if not settled or proof: await _post_for_line(client, run, room_id, line)
 	_posting.erase(run.entry_id)
 
 ## Asks the server to post the room's run, then says who must sign in when it

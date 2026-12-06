@@ -171,9 +171,9 @@ static func looks(view: Dictionary, index: int) -> Array:
 	return shown
 
 ## What a side's lane shows, the one path every duel surface takes for its time and dots (tests/test_shared_paths.gd):
-## {ticks, counted, played, total, compared}. While the duel runs and one side has played more turns than the other,
+## {ticks, counted, played, total, compared}, counted in steps (finished stages). While the duel runs and one side has played more steps than the other,
 ## which has played some, the side ahead shows its time after the same number of turns as the side behind (owner,
-## 2026-11-08), from the splits the server sends (services/duels_client.gd `splits`): `counted` is how many turns that
+## 2026-11-08), from the splits the server sends (services/duels_client.gd `splits`): `counted` is how many steps that
 ## time covers, `played` how many the side has played, `total` the run's. Without splits (an older server, a race made
 ## before them), and once the duel is over, each side shows its whole time so far, as before.
 static func lane(view: Dictionary, index: int) -> Dictionary:
@@ -347,10 +347,11 @@ static func ahead_line(view: Dictionary) -> String:
 	if view.kind != "friend" or view.status != "running": return ""
 	var a: Dictionary = view.sides[0]
 	var b: Dictionary = view.sides[1]
-	if a.steps != b.steps or a.steps == 0 or a.steps % 2 != 0 or a.ticks == b.ticks: return ""
+	# A step is a finished stage (backend duels/ticks.ts), however many turns it took.
+	if a.steps != b.steps or a.steps == 0 or a.ticks == b.ticks: return ""
 	var mine: Dictionary = view.sides[view.mine]
 	var other: Dictionary = view.sides[1 - view.mine]
-	var stage: int = a.steps / 2
+	var stage: int = a.steps
 	if mine.ticks < other.ticks: return PlayerCopy.DUEL_AHEAD % [time_text(other.ticks - mine.ticks), stage]
 	return PlayerCopy.DUEL_BEHIND % [time_text(mine.ticks - other.ticks), stage]
 

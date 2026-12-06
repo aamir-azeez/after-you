@@ -33,6 +33,12 @@ export const MAX_GIVE_UPS = 3;
 export const GIVE_UP_WINDOW_MS = CHALLENGE_TTL_MS;
 /** A running duel with no turn from anyone for this long ends unfinished: no win and no loss. Any turn starts it again. */
 export const STALL_MS = 30 * 86_400_000;
+/**
+ * An open turns run waiting for the replay check has no proof until a member's phone posts it (duels/store.ts progress,
+ * v2/room.ts postedRun); its phones post at the end card. A run still with no proof this long after it finished fails
+ * its check, so a pair cannot hold a duel it lost open by never posting (owner decision pending, 2026-12-06).
+ */
+export const PROOF_WAIT_MS = 3 * 86_400_000;
 /** A side's room claim whose room never appeared may be taken over by the partner after this long. */
 export const ROOM_CLAIM_TAKEOVER_MS = 120_000;
 /** A party invite fades after this long. */

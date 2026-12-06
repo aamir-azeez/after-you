@@ -85,7 +85,7 @@ func _model() -> void:
 	_check(DuelModel.pair_title(view, 1, _name_of) == "Finn + Finn's friend", "a player the server did not name reads as Finn's friend: " + DuelModel.pair_title(view, 1, _name_of))
 	_check(DuelModel.turn_line(view, 0, _name_of) == PlayerCopy.DUEL_YOUR_TURN and DuelModel.turn_line(view, 1, _name_of) == PlayerCopy.DUEL_WAITING_FOR % PlayerCopy.DUEL_PARTNER, "whose turn each pair shows")
 	_check(DuelModel.action(view, ME) == "play" and DuelModel.action(view, MAYA) == "open", "Play for the player whose turn it is, Open for the partner")
-	var level := Client.valid_view(_wire("running", {"sides": [_wire().sides[0].merged({"steps": 4, "ticks": 3000}, true), _wire().sides[1].merged({"steps": 4, "ticks": 3360}, true)]}))
+	var level := Client.valid_view(_wire("running", {"sides": [_wire().sides[0].merged({"steps": 2, "ticks": 3000}, true), _wire().sides[1].merged({"steps": 2, "ticks": 3360}, true)]}))
 	_check(DuelModel.ahead_line(level) == PlayerCopy.DUEL_AHEAD % ["0:12.0", 2], "ahead once both pairs finished the same stage: " + DuelModel.ahead_line(level))
 	_check(DuelModel.ahead_line(view) == "", "no ahead line mid stage")
 	_check(DuelModel.margin_text(720) == PlayerCopy.DUEL_MARGIN_SECONDS % 24 and DuelModel.margin_text(2) == PlayerCopy.DUEL_MARGIN_HUNDREDTHS % (2.0 / 30.0), "the gap reads seconds, or hundredths under a tenth")

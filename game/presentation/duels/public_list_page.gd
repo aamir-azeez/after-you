@@ -323,11 +323,13 @@ static func status_line(row: Dictionary, partner: String = "") -> String:
 		return PlayerCopy.PUBLIC_STEPS_OF % [who, int(sides[index].steps), int(row.steps)]
 	var a := int(sides[0].steps)
 	var b := int(sides[1].steps)
-	if a > 0 and b > 0: return PlayerCopy.PUBLIC_BOTH_PLAYED % a if a == b else PlayerCopy.PUBLIC_BOTH_STARTED
-	if a == 0 and b == 0: return PlayerCopy.PUBLIC_NO_STEPS
-	var side: Dictionary = sides[0] if a > 0 else sides[1]
+	# A step is a whole stage, so a pair that has played its first turns may still have 0 steps.
+	var played := [bool(sides[0].get("played", a > 0)), bool(sides[1].get("played", b > 0))]
+	if played[0] and played[1]: return PlayerCopy.PUBLIC_BOTH_PLAYED % a if a == b and a > 0 else PlayerCopy.PUBLIC_BOTH_STARTED
+	if not played[0] and not played[1]: return PlayerCopy.PUBLIC_NO_STEPS
+	var side: Dictionary = sides[0] if played[0] else sides[1]
 	var named: Array = side.seats.filter(func(held: Dictionary) -> bool: return not held.open)
-	if named.size() == 1 and not str(named[0].label).is_empty():
+	if named.size() == 1 and not str(named[0].label).is_empty() and int(side.steps) > 0:
 		var steps := int(side.steps)
 		return PlayerCopy.PUBLIC_PLAYED_ONE % named[0].label if steps == 1 else PlayerCopy.PUBLIC_PLAYED % [named[0].label, steps]
 	return PlayerCopy.DUEL_STEPS % [int(side.steps), int(row.steps)]

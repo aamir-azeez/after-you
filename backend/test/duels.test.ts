@@ -12,7 +12,7 @@ import { forgetViews } from "../src/leaderboards/view-cache";
 import { forgetReplays } from "../src/leaderboards/replays";
 import { accept, blankSide, newFriendDuel, newGhostRace, type DuelView } from "../src/duels/model";
 import { DuelStore } from "../src/duels/store";
-import { MAX_BOARD_DUELS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, MAX_SETTLED_ON_FULL, STALL_MS, UNCLAIMED_RACE_MS } from "../src/duels/rules";
+import { MAX_BOARD_DUELS, MAX_DUEL_PROOF_CHARS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, MAX_SETTLED_ON_FULL, STALL_MS, UNCLAIMED_RACE_MS } from "../src/duels/rules";
 import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
 import { encodeProof } from "../src/leaderboards/proofs";
 import type { CheckpointV2 } from "../src/v2/protocol";
@@ -24,7 +24,7 @@ import { PLATFORM_LINKS_OBJECT } from "../src/platform-links";
 import { POLLEN_CLIENT, configJson as baseConfigJson, openCostly } from "./config";
 
 // Duels end to end through the Worker: parties, challenges, limits, give ups, hints, board guards,
-// pay and erasure. A duel's rooms are not made here: duel rooms cannot be made on an open turns chapter (v2/room.ts), so a side's finished run reaches the board as its room would report it. Synthetic identities only: every account is made by POST /v1/identity here.
+// pay and erasure. A duel's rooms are not made here (test/open-chapter-duels.test.ts plays them): a side's finished run reaches the board as its room would report it. Synthetic identities only: every account is made by POST /v1/identity here.
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Any = Record<string, unknown>;
 type Lobby = { party: { partner: string | null; intact: boolean; invites_in: string[]; invite_out: string | null }; duels: DuelView[] };
@@ -140,7 +140,7 @@ async function seedDuels(members: [Account, Account], count: number, boards: str
     const board = boards[index % boards.length], row = CHAPTERS.find(item => boardOfRow(item) === board)!;
     const duel_id = (await digest(`seed\n${key}\n${index}\n${end}\n${now}`)).slice(0, 32);
     const others = [`s${index}`.padEnd(22, "s"), `t${index}`.padEnd(22, "t")] as [string, string];
-    const duel = newFriendDuel({ duel_id, board, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length * 2, starter: ids[0], a: blankSide(ids, key), b: blankSide(others, `other${index}`), known: [] }, now);
+    const duel = newFriendDuel({ duel_id, board, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, starter: ids[0], a: blankSide(ids, key), b: blankSide(others, `other${index}`), known: [] }, now);
     Object.assign(duel, { status: "running", accepted_ms: now });
     if (end !== "running") Object.assign(duel, { status: "decided", result: { winner: end === "won" ? 0 : 1, reason: "faster", decided_ms: now, margin_ticks: 30 } });
     await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(board), async (target: LeaderboardBoard) => { await target.duelCreate(duel); });
@@ -238,7 +238,7 @@ describe("friend duels", () => {
     const refs = Array.from({ length: 10 }, (_, index) => ({ duel_id: (index + 1).toString(16).padStart(32, "e"), board: RELAY, at: now }));
     await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (board: LeaderboardBoard) => {
       for (const [index, ref] of refs.entries()) {
-        const race = newGhostRace({ duel_id: ref.duel_id, board: RELAY, chapter: RELAY_KEY, steps: 4, starter: members[0], a: blankSide(members, key),
+        const race = newGhostRace({ duel_id: ref.duel_id, board: RELAY, chapter: RELAY_KEY, steps: 2, starter: members[0], a: blankSide(members, key),
           ghost: { source: "board", entry_id: "e".repeat(32), rank: 1, ticks: 9_000, names: null } }, now);
         if (index === 0) Object.assign(race.sides[0], { finished_ms: now, check: "waiting" });
         await board.duelCreate(race);
@@ -443,16 +443,22 @@ describe("the first win over Our run", () => {
     await stub.verdicts(RELAY, [{ entry_id: ourRun.entry_id, proof_hash: work.proof_hash, valid: true, measured_ticks: OURS, reason: "" }], 1, 0, owner);
     const ours = { source: "developer" as const, entry_id: null, rank: null, ticks: OURS, names: null };
     // A race this build never checked, decided as a win the moment the pair finished.
-    const old = newGhostRace({ duel_id: "c".repeat(32), board: RELAY, chapter: RELAY_KEY, steps: 4, starter: a1.player_id, a: blankSide(members, "pair"), ghost: ours }, now);
-    Object.assign(old.sides[0], { finished_ms: now, ticks: OURS - 5, steps: 4, check: "none" });
+    const old = newGhostRace({ duel_id: "c".repeat(32), board: RELAY, chapter: RELAY_KEY, steps: 2, starter: a1.player_id, a: blankSide(members, "pair"), ghost: ours }, now);
+    Object.assign(old.sides[0], { finished_ms: now, ticks: OURS - 5, steps: 2, check: "none" });
     Object.assign(old, { status: "decided", result: { winner: 0, reason: "faster", decided_ms: now, margin_ticks: 5 } });
-    // A fast finish whose checkpoint never arrived: the check cannot run, so the race ends unchecked.
-    const lost = newGhostRace({ duel_id: "f".repeat(32), board: RELAY, chapter: RELAY_KEY, steps: 4, starter: a1.player_id, a: blankSide(members, "pair"), ghost: ours }, now);
+    // A fast finish whose run came too big to keep: the check cannot run, so the race ends unchecked. Before any proof
+    // comes (an open turns room's run comes later, from a member's post), the race waits for one.
+    const lost = newGhostRace({ duel_id: "f".repeat(32), board: RELAY, chapter: RELAY_KEY, steps: 2, starter: a1.player_id, a: blankSide(members, "pair"), ghost: ours }, now);
     const boards = env.LEADERBOARD_BOARDS.getByName(RELAY);
     for (const duel of [old, lost]) await runInDurableObject(boards, async (board: LeaderboardBoard) => { await board.duelCreate(duel); });
     for (const id of members) await env.LEADERBOARD_MEMBERS.getByName(id).partyApply(id, { kind: "add_duels", refs: [old, lost].map(duel => ({ duel_id: duel.duel_id, board: RELAY, at: now })) }, now);
     await boards.duelAct(lost.duel_id, { kind: "claim", player: a1.player_id, room_id: "r".repeat(22), invite_code: "i".repeat(20), room_absent: false });
-    const noted = await boards.duelProgress(lost.duel_id, { room_id: "r".repeat(22), revision: 4, steps: 4, ticks: OURS - 5, turn: null, complete: true, at_ms: now, entry_id: "e".repeat(32) });
+    const finish = { room_id: "r".repeat(22), revision: 4, steps: 2, ticks: OURS - 5, turn: null, complete: true, at_ms: now, entry_id: "e".repeat(32) };
+    const waiting = await boards.duelProgress(lost.duel_id, finish);
+    expect(waiting.ok && waiting.value.status).toBe("running");
+    expect(waiting.ok && waiting.value.sides[0]!.check).toBe("waiting");
+    const tooBig = { proof: { ...await encodeProof(checkpoint), byte_length: MAX_DUEL_PROOF_CHARS + 1 }, simulation_version: 20 };
+    const noted = await boards.duelProgress(lost.duel_id, { ...finish, revision: 5 }, tooBig);
     expect(noted.ok && noted.value.result).toMatchObject({ reason: "unchecked", winner: null });
     const views = (await lobby(a1)).duels;
     expect(views.find(duel => duel.duel_id === old.duel_id)!.result).toMatchObject({ outcome: "won" });
@@ -620,7 +626,7 @@ describe("pair keys by platform account in duels (PAIR-KEYS.md)", () => {
     for (const [index, [pair, account]] of opponents.entries()) {
       const duel_id = (await digest(`won\n${key}\n${index}\n${now}`)).slice(0, 32);
       const others = [`s${index}`.padEnd(22, "s"), `t${index}`.padEnd(22, "t")] as [string, string];
-      const duel = newFriendDuel({ duel_id, board: RELAY, chapter: { ...RELAY_KEY }, steps: CHAPTERS[0].adapter.stages.length * 2, starter: ids[0], a: blankSide(ids, key),
+      const duel = newFriendDuel({ duel_id, board: RELAY, chapter: { ...RELAY_KEY }, steps: CHAPTERS[0].adapter.stages.length, starter: ids[0], a: blankSide(ids, key),
         b: blankSide(others, pair.repeat(64), undefined, account?.repeat(64)), known: [] }, now);
       Object.assign(duel, { status: "decided", accepted_ms: now, result: { winner: 0, reason: "faster", decided_ms: now, margin_ticks: 30 } });
       await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (target: LeaderboardBoard) => { await target.duelCreate(duel); });
@@ -641,7 +647,7 @@ describe("pair keys by platform account in duels (PAIR-KEYS.md)", () => {
 describe("duel board guards", () => {
   const T0 = 1_900_000_000_000;
   const side = (n: number) => blankSide(["p" + n + "a".padEnd(20, "a"), "p" + n + "b".padEnd(20, "b")], "pk" + n);
-  const race = (n: number, now: number) => newGhostRace({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: RELAY_KEY, steps: 4, starter: side(n).members[0]!, a: side(n),
+  const race = (n: number, now: number) => newGhostRace({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: RELAY_KEY, steps: 2, starter: side(n).members[0]!, a: side(n),
     ghost: { source: "developer", entry_id: null, rank: null, ticks: 900, names: null } }, now);
   it("a board full of races nobody opened refuses until they expire, then settles the oldest and takes the new one", async () => {
     await runInDurableObject(env.LEADERBOARD_BOARDS.getByName("guards-" + RELAY), async (_, ctx) => {
@@ -663,7 +669,7 @@ describe("duel board guards", () => {
         expect(store.act(duel.duel_id, { kind: "claim", player: duel.sides[0].members[0]!, room_id: "room" + n, invite_code: "code" + n, room_absent: false }, at).ok).toBe(true); return duel; };
       // The oldest rows: a race that was decided, then MAX_SETTLED_ON_FULL claimed races that are still running.
       const won = claim(0, T0);
-      expect((await store.progress(won.duel_id, { room_id: "room0", revision: 1, steps: 4, ticks: 500, turn: null, complete: true, at_ms: T0 + 1, entry_id: "e".repeat(32) }, T0 + 1)).ok).toBe(true);
+      expect((await store.progress(won.duel_id, { room_id: "room0", revision: 1, steps: 2, ticks: 500, turn: null, complete: true, at_ms: T0 + 1, entry_id: "e".repeat(32) }, T0 + 1)).ok).toBe(true);
       for (let n = 1; n <= MAX_SETTLED_ON_FULL; n++) claim(n, T0 + 10 + n);
       // One race that ended unfinished long after, then roomless races fill the board.
       const stalled = race(MAX_SETTLED_ON_FULL + 1, T0 + 100);
@@ -703,7 +709,7 @@ describe("duel board guards", () => {
     await runInDurableObject(env.LEADERBOARD_BOARDS.getByName("guards-copies-" + RELAY), async (_, ctx) => {
       const store = new DuelStore(ctx.storage);
       const [a, b] = [side(1), side(2)];
-      const duel = newFriendDuel({ duel_id: "f".repeat(32), board: RELAY, chapter: RELAY_KEY, steps: 4, starter: a.members[0]!, a, b, known: [] }, T0);
+      const duel = newFriendDuel({ duel_id: "f".repeat(32), board: RELAY, chapter: RELAY_KEY, steps: 2, starter: a.members[0]!, a, b, known: [] }, T0);
       accept(duel, b.members[0]!, T0 + 1, true);
       store.create(duel, T0 + 1);
       const claim = (player: string, room: string) => store.act(duel.duel_id, { kind: "claim", player, room_id: room, invite_code: "i" + room, room_absent: false }, T0 + 2);
@@ -754,7 +760,7 @@ describe("payout receipts on an ended duel", () => {
   }
   /**
    * A friend duel played to its end with duel run checks off: pair A wins by 40 ticks. Each side's first pip claims a room
-   * and the room reports its finished run to the board, as its final turn does (a duel room cannot be made on an open turns chapter).
+   * and the room reports its finished run to the board, as its final turn does.
    */
   async function ended() {
     await checksOn(ON.CONFIG);
@@ -765,7 +771,7 @@ describe("payout receipts on an ended duel", () => {
     for (const [host, ticks, letter] of [[a1, 1000, "a"], [b1, 1040, "b"]] as [Account, number, string][]) {
       const room_id = letter.repeat(22);
       await board.duelAct(duel.duel_id, { kind: "claim", player: host.player_id, room_id, invite_code: letter.repeat(20), room_absent: false });
-      await board.duelProgress(duel.duel_id, { room_id, revision: 4, steps: 4, ticks, turn: null, complete: true, at_ms: now, entry_id: letter.repeat(32) });
+      await board.duelProgress(duel.duel_id, { room_id, revision: 4, steps: 2, ticks, turn: null, complete: true, at_ms: now, entry_id: letter.repeat(32) });
     }
     return { a1, a2, b1, b2, duel };
   }
@@ -776,7 +782,7 @@ describe("payout receipts on an ended duel", () => {
       const store = new DuelStore(ctx.storage, news => told.push(...news), () => false, changes => told.push(...changes));
       const T0 = 1_900_000_000_000, ids = ["ra", "rb", "rc", "rd"].map(id => id.padEnd(22, "x"));
       const make = (n: number, end: boolean) => {
-        const duel = newFriendDuel({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: RELAY_KEY, steps: 4, starter: ids[0], a: blankSide([ids[0], ids[1]], "pa"), b: blankSide([ids[2], ids[3]], "pb"), known: [] }, T0);
+        const duel = newFriendDuel({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: RELAY_KEY, steps: 2, starter: ids[0], a: blankSide([ids[0], ids[1]], "pa"), b: blankSide([ids[2], ids[3]], "pb"), known: [] }, T0);
         Object.assign(duel, { status: "running", accepted_ms: T0 });
         if (end) Object.assign(duel, { status: "decided", result: { winner: 0, reason: "faster", decided_ms: T0, margin_ticks: 30 } });
         store.create(duel, T0);
