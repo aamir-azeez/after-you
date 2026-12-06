@@ -37,16 +37,31 @@ def binary(explicit: str = "") -> str:
     return found
 
 
+def assert_not_real_user_dir(state: Path) -> None:
+    """Refuses a user-data root that is the real Roaming folder (or inside it) or the real Local folder: a run there
+    would write the owner's saves. TEMP lives under the real Local folder, so only Local itself is refused."""
+    home = Path.home()
+    roaming = (home / "AppData" / "Roaming").resolve()
+    local = (home / "AppData" / "Local").resolve()
+    resolved = state.resolve()
+    if resolved == roaming or roaming in resolved.parents:
+        raise ToolError(f"REFUSED: user data root {resolved} is inside the real Roaming folder; use a TEMP run folder")
+    if resolved == local:
+        raise ToolError(f"REFUSED: user data root {resolved} is the real Local folder; use a TEMP run folder")
+
+
 def run(godot: str, game: Path, state: Path, args: list[str], timeout: int = 900, env: dict[str, str] | None = None) -> tuple[bool, str]:
     """Runs one headless Godot process in `game` with user data under `state`.
     Returns (passed, log): passed is a zero exit with no script error in the log."""
+    assert_not_real_user_dir(state)
     environment = {name: value for name, value in os.environ.items() if name not in WRITE_SWITCHES}
     for name in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME"):
-        folder = state / name
-        folder.mkdir(parents=True, exist_ok=True)
-        environment[name] = str(folder)
+        (state / name).mkdir(parents=True, exist_ok=True)
     environment["GODOT_SILENCE_ROOT_WARNING"] = "1"
     environment.update(env or {})
+    # Re-assert the user dirs after the caller's env, so an override cannot point Godot at the real folders.
+    for name in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME"):
+        environment[name] = str(state / name)
     try:
         result = subprocess.run([godot, "--headless", "--path", str(game), *args], capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=timeout, env=environment)
