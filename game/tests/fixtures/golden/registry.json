@@ -1255,13 +1255,13 @@
 			"world_script": "res://presentation/wishing_well_v2_world.gd"
 		},
 		"turn-of-the-tide@3": {
-			"definition_digest": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
-			"definition_typed_digest": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+			"definition_digest": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
+			"definition_typed_digest": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The harbour lantern is alight.",
-				"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+				"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 				"ending": "",
 				"key": "turn-of-the-tide@3",
 				"level_id": "turn-of-the-tide",
@@ -1274,8 +1274,8 @@
 				"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 				"title": "Turn of the Tide"
 			},
-			"initial_checkpoint_hash": "534bf38d41bae423dc30a758de766ae83c25f596a8a6b492119becd3679a5355",
-			"initial_checkpoint_typed_digest": "4cf609ac0e8d7baa17bcd8d2a16b1072c4bec29ee6becf6f19f6b2485dc6ca91",
+			"initial_checkpoint_hash": "f2a887cc890606a4a63928fdaf7bcfca1fb4731f9c9b09a30b0fcc5b1da13029",
+			"initial_checkpoint_typed_digest": "0ec64e2321f7db2fd04673e4e44dd0fc32bcb32e7eeeea1bf19774dc1bc91d95",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://turn-of-the-tide-journey-v3.json",
@@ -1289,21 +1289,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "4cf609ac0e8d7baa17bcd8d2a16b1072c4bec29ee6becf6f19f6b2485dc6ca91",
+				"both_fields": "0ec64e2321f7db2fd04673e4e44dd0fc32bcb32e7eeeea1bf19774dc1bc91d95",
 				"final": {
 					"fixture": "journey/turn-of-the-tide-v3-final-checkpoint.json",
-					"fixture_hash": "9ef9280998fb5ecebf8aaf2cf8a848bed2bb913dad9b5a4b4e644f024257400f",
-					"previous_hash": "7819240715d7f481d510ceaa32b5fdee533d09cb988e2bee0bb32a7f7c8f7c94",
+					"fixture_hash": "ab26fec20dfd611eae76f015f731f6ac59edfbff1daf416dfd9a2a20f5d94ba9",
+					"previous_hash": "60f23ee4a94044a7140a22a82904c04a45f321f1251e7b5e74c26c8358ff44d1",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "61d688e34cb029fd6b98f7aacad93358ff2eb93a05ab35ef9237c6465c16043a"
+					"previous_typed_digest": "5f7e6932d2cf716f507b7031a5a3e596a51b814357277feddf36265798e02d8e"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/turn-of-the-tide-v3-set-the-tide-checkpoint.json",
-					"fixture_hash": "7819240715d7f481d510ceaa32b5fdee533d09cb988e2bee0bb32a7f7c8f7c94",
-					"previous_hash": "534bf38d41bae423dc30a758de766ae83c25f596a8a6b492119becd3679a5355",
+					"fixture_hash": "60f23ee4a94044a7140a22a82904c04a45f321f1251e7b5e74c26c8358ff44d1",
+					"previous_hash": "f2a887cc890606a4a63928fdaf7bcfca1fb4731f9c9b09a30b0fcc5b1da13029",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "6efda7a6fd5a7d54bceb2ad9e911e479251899275c68c574fce631907f120fb8"
+					"previous_typed_digest": "fcb8cae6270d52d6afa795d87b547a030eee50c5d2486f5e81737f192018c7b1"
 				},
 				"no_proof": {}
 			},
@@ -1312,7 +1312,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 19,
-					"state_hash": "07746ea620ed71b88d69b3eb8288b2594071d582d4b604721329efb23536257f"
+					"state_hash": "733e7267cc65c9be289f74df61c8124bd90358894cf2f16560349e48d4391e4e"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1324,7 +1324,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 19,
-					"state_hash": "07746ea620ed71b88d69b3eb8288b2594071d582d4b604721329efb23536257f"
+					"state_hash": "733e7267cc65c9be289f74df61c8124bd90358894cf2f16560349e48d4391e4e"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1553,7 +1553,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+						"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 						"ending": "",
 						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
@@ -1646,7 +1646,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+						"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 						"ending": "",
 						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
@@ -1855,7 +1855,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+						"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 						"ending": "",
 						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
@@ -2036,7 +2036,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+						"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 						"ending": "",
 						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
@@ -2242,7 +2242,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+						"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 						"ending": "",
 						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",
@@ -2438,7 +2438,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
+						"definition_hash": "185f8db95ce377b3893076dd93454a7100bb6c913bc3d0e5fd84451d8c31b91f",
 						"ending": "",
 						"key": "turn-of-the-tide@3",
 						"level_id": "turn-of-the-tide",

@@ -289,7 +289,7 @@ static func _root_set_the_tide() -> Dictionary:
 	var high: Dictionary={"id":"high","pad_id":"bollard-pad","receiver_route_cm":[[1344,-352],[1444,0]],"receiver_action_ticks":4}
 	return {"id":"set-the-tide","version":1,"title":"Set the Tide","first_player_slot":"p0","kind":"choice_pad","ball_pads":[],
 		"controls":[_root_tide(),_root_selector("winch",[624,-448],"e-quay",96,"p0",["stowed","slip"],"stowed"),_root_lock()],
-		"levers":[_root_point("sluice",[704,96],"e-terrace-west",48,"p0",28),_root_point("line",[1088,-448],"e-quay",96,"p0",28),_root_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
+		"levers":[_root_point("sluice",[640,-80],"e-terrace-west",48,"p0",28),_root_point("line",[1088,-448],"e-quay",96,"p0",28),_root_point("gangway",[1104,-352],"e-quay",96,"p1",28)],
 		"pressure_pads":[_root_point("wheel-step-pad",[192,-512],"wheel-step",96,"p0",20),_root_point("quay-step-pad",[64,-512],"quay-step",96,"p0",20),_root_point("bollard-pad",[320,-512],"bollard-step",96,"p0",20)],
 		"gates":[{"route_id":"w-steps-low"},{"route_id":"w-steps-high"},{"route_id":"mill-steps"},{"route_id":"mill-ladder"},
 			{"route_id":"east-steps"},{"route_id":"boathouse-steps"},{"route_id":"rock-steps-low"},{"route_id":"rock-steps-high"},

@@ -69,7 +69,7 @@ const VOID_DROP := 0.6
 ## none that near is open floor, and a step over it costs OPEN_COST times a step along a wall (a pipe runs along walls
 ## or under water, never across the open floor, unless there is no other way).
 const HUG := 0.45
-const OPEN_COST := 12.0
+const OPEN_COST := 3.0
 ## What a step over open floor costs for this router: 1 (no preference) unless the stage asks for OPEN_COST.
 var open_cost := 1.0
 

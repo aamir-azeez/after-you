@@ -815,8 +815,8 @@
 					"height_cm": 48,
 					"id": "sluice",
 					"position_cm": [
-						768,
-						96
+						704,
+						-80
 					],
 					"radius_cm": 28,
 					"solid": {
