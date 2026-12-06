@@ -347,6 +347,7 @@ relay_room_coordinator 3
 relay_room_coordinator_poll_cost 1
 relay_store_capture 1
 render_efficiency 2
+replay_facing 2
 replay_golden 3
 replay_golden_journey 1
 replay_golden_physical 3

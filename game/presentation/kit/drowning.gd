@@ -367,9 +367,10 @@ static func _tip(push: Vector3, angle: float) -> Vector3:
 	var way := Vector2(push.x, push.z).normalized()
 	return Vector3(way.y * angle, 0.0, -way.x * angle)
 
-## Whether spirit `role` is falling away now: the kit draws it, nothing carries it.
+## Whether spirit `role` is falling away or knocked off now: the kit draws it,
+## nothing carries or tilts it.
 func falling_away(role: String) -> bool:
-	return _away and slot == role
+	return (_away or _knocked) and slot == role
 
 func _land() -> void:
 	_landed = true
@@ -422,9 +423,10 @@ func clear() -> void:
 	if actors.has(slot):
 		actors[slot].set_expression(SpiritLook.NORMAL, true)
 		(actors[slot] as Node3D).rotation.z = 0.0
-		if _away:
+		# A tumble turned the whole spirit (tip and yaw, not only the roll): level and upright again.
+		if _away or _knocked:
 			(actors[slot] as Node3D).rotation = Vector3.ZERO
-			(actors[slot] as Node3D).scale = Vector3.ONE
+		if _away: (actors[slot] as Node3D).scale = Vector3.ONE
 	if _faded != null: _faded.restore()
 	_faded = null
 	for ball: MeshInstance3D in puff:

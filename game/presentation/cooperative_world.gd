@@ -905,7 +905,9 @@ func _advance_carriers(delta: float) -> void:
 ## spirit is drawn where the turned deck has it and rolled the deck's way
 ## (new_pieces.tilt).
 func _carry(role: String, actor: Node3D) -> Vector3:
-	if drowning.falling_away(role): return Vector3.ZERO
+	if drowning.falling_away(role):
+		_rode.erase(role)
+		return Vector3.ZERO
 	var deck: Array = new_pieces.ride(str(_floors.get(role, "")), actor_targets.get(role, Vector3.ZERO)) if new_pieces != null else []
 	var was: Array = _rode.get(role, [])
 	var riding := not was.is_empty() and is_instance_valid(was[0])
