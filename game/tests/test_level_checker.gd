@@ -82,7 +82,13 @@ const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
-const KNOWN := {}
+const KNOWN := {
+	"high-and-low@2 stacked lower-causeway crosses floor loft": "found by the stacked rule, not yet reworked: the causeway runs under the loft",
+	"high-and-low@2 stacked lower-ledge-switch on lower-ledge stands under floor loft": "found by the stacked rule, not yet reworked: the switch stands under the loft",
+	"a-house-for-two@2 stacked hall-step on lower-hall stands under floor loft": "found by the stacked rule, not yet reworked: the step stands under the loft",
+	"a-house-for-two@2 stacked sunroom-weight on lower-hall stands under floor loft": "found by the stacked rule, not yet reworked: the weight stands under the loft",
+	"long-way-home@3 stacked drop-garden crosses floor upper-lane": "found by the stacked rule, not yet reworked: the drop crosses the upper lane",
+}
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}
@@ -96,6 +102,7 @@ func _run() -> void:
 	_share_rule()
 	_controls_rule()
 	_span_rule()
+	_stack_rule()
 	var covered := 0
 	var skipped: Array[String] = []
 	for key: String in Registry.keys():
@@ -111,6 +118,7 @@ func _run() -> void:
 		_props(key)
 		_controls_apart(key)
 		_spans(key)
+		_stacked(key)
 		_pieces(key, Registry.definition(key))
 		covered += 1
 		print("LEVEL CHECKER: %s in %d ms" % [key, Time.get_ticks_msec() - started])
@@ -563,6 +571,55 @@ func _spans(key: String) -> void:
 			if span < 0: continue
 			print("SPAN %s %s %d" % [key, id, span])
 			_expect(span >= MIN_SPAN_CM, "%s bridge %s spans" % [key, id], "%s: the bridge %s spans only %d cm between its floors (at least %d)" % [key, id, span, MIN_SPAN_CM])
+
+## Stairs and crossings through floors, and controls under floors. A stair or
+## crossing may not cross a floor other than the two it joins (its steps run
+## through that floor), and a control, lever, pad or goal may not stand on a
+## floor under a higher one (a tall mirror or lamp post comes up through the
+## upper floor's deck). Floors over floors with nothing standing under them
+## are decks on posts, which stay.
+static func inside_cm(point: Array, rect: Array) -> bool:
+	return int(point[0]) > int(rect[0]) and int(point[0]) < int(rect[2]) and int(point[1]) > int(rect[1]) and int(point[1]) < int(rect[3])
+
+static func overlap_cm(a: Array, b: Array) -> int:
+	return mini(mini(int(a[2]), int(b[2])) - maxi(int(a[0]), int(b[0])), mini(int(a[3]), int(b[3])) - maxi(int(a[1]), int(b[1])))
+
+## Each fault as a message; `routes` are stairs and bridges, `spots` carry a surface_id and position_cm.
+static func stacked(islands: Array, routes: Array, spots: Array) -> Array[String]:
+	var found: Array[String] = []
+	var by_id: Dictionary = {}
+	for island: Dictionary in islands: by_id[str(island.id)] = island
+	for route: Dictionary in routes:
+		for island: Dictionary in islands:
+			if str(island.id) in [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]: continue
+			if overlap_cm(route.rect_cm, island.rect_cm) > 0:
+				found.append("%s crosses floor %s" % [route.id, island.id])
+	for spot: Dictionary in spots:
+		var own: Variant = by_id.get(str(spot.get("surface_id", "")))
+		if own == null: continue
+		for island: Dictionary in islands:
+			if int(island.get("height_cm", 0)) > int(own.get("height_cm", 0)) and inside_cm(spot.position_cm, island.rect_cm):
+				found.append("%s on %s stands under floor %s" % [spot.id, own.id, island.id])
+	return found
+
+func _stacked(key: String) -> void:
+	var seen: Dictionary = {}
+	for item: Dictionary in _stages_of(key):
+		var spots: Array = []
+		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]: spots.append_array(item.stage.get(field, []))
+		spots.append(item.stage.get("goal", {}))
+		for message: String in stacked(item.view.get("islands", []), item.view.get("stairs", []) + item.view.get("bridges", []), spots.filter(func(spot: Dictionary) -> bool: return spot.has("position_cm"))):
+			if seen.has(message): continue
+			seen[message] = true
+			_expect(false, "%s stacked %s" % [key, message], "%s: %s" % [key, message])
+
+func _stack_rule() -> void:
+	var floors := [{"id": "low", "height_cm": 0, "rect_cm": [0, 0, 200, 200]}, {"id": "high", "height_cm": 160, "rect_cm": [100, -100, 300, 50]}, {"id": "far", "height_cm": 0, "rect_cm": [400, 0, 500, 100]}]
+	var under := {"id": "post", "surface_id": "low", "position_cm": [150, 20]}
+	var clear := {"id": "lamp", "surface_id": "low", "position_cm": [50, 150]}
+	_check(stacked(floors, [], [under, clear]).size() == 1, "A control under a higher floor is found, one standing clear is not")
+	_check(stacked([floors[0], floors[2]], [{"id": "s", "rect_cm": [150, 20, 450, 80], "from_surface": "low", "to_surface": "far"}], []).is_empty(), "A stair between its own two floors is clear")
+	_check(stacked(floors, [{"id": "s", "rect_cm": [350, 20, 450, 80], "from_surface": "low", "to_surface": "high"}], []).size() == 1, "A stair that crosses a third floor is found")
 
 ## The span rule on small cases, so it can fail at all.
 func _span_rule() -> void:

@@ -105,7 +105,7 @@
 				32,
 				-128,
 				128,
-				64
+				-52
 			]
 		},
 		{
@@ -133,7 +133,7 @@
 			"id": "mirror-room",
 			"rect_cm": [
 				0,
-				-96,
+				-28,
 				192,
 				96
 			]
@@ -869,9 +869,9 @@
 			"id": "recovery-stair",
 			"rect_cm": [
 				128,
-				-96,
+				-120,
 				384,
-				0
+				-52
 			],
 			"to_height_cm": 0,
 			"to_surface": "lower-room"
