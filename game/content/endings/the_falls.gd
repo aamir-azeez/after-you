@@ -109,7 +109,6 @@ const DATA := {
 	},
 	"steps": [
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
-		{"do": "bars", "show": true, "time": 0.7},
 		{"do": "camera", "frame": ["carrier", "other", N], "margin": 1.2, "time": 1.4, "orbit": -8},
 		# Both walk from where the level left them to the lookout's edge.
 		{"do": "walk", "who": "other", "to": EDGE_O, "hop": 0.1, "together": true},
