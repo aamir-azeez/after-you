@@ -37,7 +37,12 @@ func _run() -> void:
 	_check(Seven.predicate({"item_id": "pipsport", "spot_id": "desk"}, stage, sim._players, sim._mechanisms), "The goal's desk term holds")
 	var when: Dictionary = stage.goal_policy.when
 	_check(not Seven.predicate(when, stage, sim._players, sim._mechanisms), "The goal still waits for the home lantern")
-	_go(sim, [11440, 554])
+	# The lantern stands at the lift's foot on the landing; the pip steps there and lights it.
+	var player: Dictionary = sim._players[sim.active_slot]
+	player.x = 9100
+	player.z = -530
+	player.height = 0
+	player.surface_id = "landing-3"
 	_tap(sim)
 	_check(bool(sim._mechanisms.levers.get("home-lantern", false)) and Seven.predicate(when, stage, sim._players, sim._mechanisms), "With the lantern lit the goal's rules hold: %s" % [sim._mechanisms.levers])
 	# Anywhere short of the ring it lies loose, and anywhere short of it counts for nothing.

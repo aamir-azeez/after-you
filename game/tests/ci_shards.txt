@@ -439,6 +439,7 @@ string_line_breaks 1
 subclass_statics 2
 subscription_access 3
 swing_piece 2
+swing_span 3
 tap_reliability 1
 tester_access 2
 tester_access_integration 1

@@ -4,8 +4,9 @@ const Witness = preload("res://tests/fog_marsh_witness.gd")
 const FogCover = preload("res://presentation/kit/fog_cover.gd")
 
 ## What may draw over the fog, by node name in its path: the cover itself, and what tells the
-## players something (tags, bubbles, signs, the trail of steps, where the fog has opened anyway).
-const OVER_FOG := ["FogCover", "PairTags", "LabelBubble", "HandsSign", "FootprintTrail"]
+## players something (tags, bubbles, signs, the trail of steps, the link glows and beads, which the marsh link look
+## draws over the cover so their rings keep their colour; where the fog has opened anyway).
+const OVER_FOG := ["FogCover", "PairTags", "LabelBubble", "HandsSign", "FootprintTrail", "ControlLinks"]
 
 ## The fog lies over everything else of the marsh (FogCover.lies_over): its scenery, the pipes and
 ## oddities, and every shadow, as over the piers.

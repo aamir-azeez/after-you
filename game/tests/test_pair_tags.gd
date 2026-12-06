@@ -363,10 +363,12 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	_check(wired.size() <= PairTags.MAX_PAIRS, "%s: %d pairs fit the shader's states and three bands (%d)" % [where, wired.size(), PairTags.MAX_PAIRS])
 	# Both ends of every wired pair, one letter per control.
 	var letters := {}
+	var foot_tiles := bool(world.dressing.get("foot_tiles", false))
 	for pair: Dictionary in wired:
 		var tiles := placed.filter(func(tile: Dictionary) -> bool: return tile.control == pair.control)
 		var beside := tiles.any(func(tile: Dictionary) -> bool: return PairTags.CONTROL in tile.sides)
-		if pair.prompted or pair.group == PairTags.PLAQUED: _check(not beside, "%s: %s (in the action pop-up or on its plaque) has no floor tile" % [where, pair.control])
+		if foot_tiles: _check(beside, "%s: %s (foot_tiles dressing) shows its tile at its foot" % [where, pair.control])
+		elif pair.prompted or pair.group == PairTags.PLAQUED: _check(not beside, "%s: %s (in the action pop-up or on its plaque) has no floor tile" % [where, pair.control])
 		else: _check(beside, "%s: %s (no pop-up names it) shows its tile beside it" % [where, pair.control])
 		for route: Dictionary in pair.gates:
 			_check(tiles.any(func(tile: Dictionary) -> bool: return str(route.id) in tile.gates), "%s: %s shows its tile at the gate of %s" % [where, pair.control, route.id])
@@ -482,7 +484,9 @@ func _states(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
 	if wired.is_empty(): return
 	var far := {"players": {"p0": {"x": 99999, "z": 99999, "height": 0}, "p1": {"x": -99999, "z": -99999, "height": 0}}, "levers": {}, "hold_pads": {}, "bridges": {}}
 	tags.present(far)
-	_check(tags.states().values().all(func(s: Dictionary) -> bool: return not s.clear and not s.lit), "%s: with no spirit near and nothing active every tile is faint" % where)
+	var foot_tiles := bool(world.dressing.get("foot_tiles", false))
+	if not foot_tiles: _check(tags.states().values().all(func(s: Dictionary) -> bool: return not s.clear and not s.lit), "%s: with no spirit near and nothing active every tile is faint" % where)
+	else: _check(tags.states().values().all(func(s: Dictionary) -> bool: return not s.lit), "%s: foot tiles show in full colour but none is lit while nothing is active" % where)
 	var pair: Dictionary = wired[0]
 	var at: Vector3 = world._pair_control_anchor(pair.inputs[0].entity)
 	for slot: String in ["p0", "p1"]:
@@ -491,7 +495,7 @@ func _states(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
 		tags.present(near)
 		var shown: Dictionary = tags.states()
 		_check(shown[pair.control].clear and not shown[pair.control].lit, "%s: %s shows clearly while %s stands near it" % [where, pair.control, slot])
-		_check(shown.keys().filter(func(id: String) -> bool: return id != pair.control and shown[id].clear).all(func(id: String) -> bool: return _near(world, wired, id, near)), "%s: only pairs a spirit is near show clearly" % where)
+		if not foot_tiles: _check(shown.keys().filter(func(id: String) -> bool: return id != pair.control and shown[id].clear).all(func(id: String) -> bool: return _near(world, wired, id, near)), "%s: only pairs a spirit is near show clearly" % where)
 	# Each pair glows while active, by the one thing that makes its kind active.
 	var active := far.duplicate(true)
 	for each: Dictionary in wired:

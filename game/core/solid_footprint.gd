@@ -78,20 +78,27 @@ static func solids(entities: Array) -> Array:
 ## `level` with every hand control that fits on its floor made solid (HAND).
 ## Changes and returns `level`. A hand control's "solid" is this rule's
 ## alone: it is worked out again each time, so a catalog built on another's
-## definition gets the answer for its own floors.
+## definition gets the answer for its own floors. A swing span's tiller (the
+## control a stage's platform names as its "tiller", core/physical/pieces_rules.gd)
+## stands on the span's post, so it is always solid: the post is in the way
+## wherever it stands, and the level leaves room to walk round it.
 static func with_hands(level: Dictionary) -> Dictionary:
 	var floors := _floors(level)
 	for stage: Variant in level.get("stages", []):
 		if not stage is Dictionary: continue
+		var posts: Dictionary = {}
+		for platform: Variant in stage.get("platforms", []):
+			if platform is Dictionary and platform.has("tiller"): posts[str(platform.tiller)] = true
 		for list: String in HAND_LISTS:
 			for control: Variant in stage.get(list, []):
-				if control is Dictionary and control.get("position_cm") is Array: _hand(control, floors.get(str(control.get("surface_id", "")), {}))
+				if control is Dictionary and control.get("position_cm") is Array: _hand(control, floors.get(str(control.get("surface_id", "")), {}), posts.has(str(control.get("id", ""))))
 	return level
 
-## One hand control on `floor` ({} for none): solid where it fits.
-static func _hand(control: Dictionary, floor: Dictionary) -> void:
+## One hand control on `floor` ({} for none): solid where it fits, or always
+## when it is a span's post.
+static func _hand(control: Dictionary, floor: Dictionary, post: bool = false) -> void:
 	control.erase("solid")
-	if not floor.is_empty() and fits(control, floor.rect_cm, HAND, BODY_CM): control["solid"] = HAND.duplicate()
+	if post or (not floor.is_empty() and fits(control, floor.rect_cm, HAND, BODY_CM)): control["solid"] = HAND.duplicate()
 
 ## Floor id -> floor, of `level`'s islands, bridges and stairs.
 static func _floors(level: Dictionary) -> Dictionary:

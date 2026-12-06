@@ -436,8 +436,8 @@
 			"height_cm": 192,
 			"id": "top-pan",
 			"position_cm": [
-				9990,
-				-126
+				9480,
+				-330
 			],
 			"surface_id": "stilts"
 		},
@@ -459,8 +459,8 @@
 			"height_cm": 0,
 			"id": "catch-goal-pedestal",
 			"position_cm": [
-				6750,
-				-377
+				6600,
+				-387
 			],
 			"radius_cm": 36,
 			"solid": {
@@ -490,15 +490,15 @@
 					"initial": "BOAT",
 					"kind": "selector",
 					"position_cm": [
-						4260,
-						126
+						2380,
+						548
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "jetty",
+					"surface_id": "boat-steps",
 					"values": [
 						"BOAT",
 						"JETTY"
@@ -509,9 +509,6 @@
 			"first_player_slot": "p0",
 			"gates": [
 				{
-					"route_id": "middle-jetty"
-				},
-				{
 					"route_id": "west-boards",
 					"when": {
 						"lever_id": "west"
@@ -521,6 +518,12 @@
 					"route_id": "high-boards",
 					"when": {
 						"lever_id": "high"
+					}
+				},
+				{
+					"route_id": "middle-jetty",
+					"when": {
+						"pad_id": "jetty-board"
 					}
 				},
 				{
@@ -588,22 +591,8 @@
 					"height_cm": 0,
 					"id": "east",
 					"position_cm": [
-						90,
-						126
-					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "path"
-				},
-				{
-					"height_cm": 0,
-					"id": "west",
-					"position_cm": [
-						2010,
-						588
+						2280,
+						395
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -614,24 +603,38 @@
 				},
 				{
 					"height_cm": 0,
-					"id": "high",
+					"id": "west",
 					"position_cm": [
-						2040,
-						-224
+						400,
+						-260
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "middle"
+					"surface_id": "path"
+				},
+				{
+					"height_cm": 0,
+					"id": "high",
+					"position_cm": [
+						3955,
+						-410
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "jetty"
 				},
 				{
 					"height_cm": 0,
 					"id": "lantern",
 					"position_cm": [
-						2310,
-						-224
+						2010,
+						110
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -650,7 +653,18 @@
 					]
 				}
 			],
-			"pressure_pads": [],
+			"pressure_pads": [
+				{
+					"height_cm": 0,
+					"id": "jetty-board",
+					"position_cm": [
+						2335,
+						-180
+					],
+					"radius_cm": 32,
+					"surface_id": "middle"
+				}
+			],
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
@@ -674,8 +688,8 @@
 					"initial": "SOUTH",
 					"kind": "selector",
 					"position_cm": [
-						5440,
-						560
+						5885,
+						330
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -726,6 +740,9 @@
 					"route_id": "bank-landing"
 				},
 				{
+					"route_id": "swirl-stones"
+				},
+				{
 					"route_id": "plank",
 					"when": {
 						"pad_id": "plank-board"
@@ -741,14 +758,6 @@
 					"route_id": "north-boards",
 					"when": {
 						"lever_id": "boards-lever"
-					}
-				},
-				{
-					"route_id": "swirl-stones",
-					"when": {
-						"not": {
-							"lever_id": "north-lantern"
-						}
 					}
 				},
 				{
@@ -768,8 +777,8 @@
 					30
 				],
 				"position_cm": [
-					6750,
-					-490
+					6600,
+					-500
 				],
 				"radius_cm": 60,
 				"surface_id": "north"
@@ -777,15 +786,8 @@
 			"goal_policy": {
 				"kind": "ring",
 				"when": {
-					"all": [
-						{
-							"lever_id": "north-lantern"
-						},
-						{
-							"item_id": "pipsport",
-							"spot_id": "catch-goal-pedestal"
-						}
-					]
+					"item_id": "pipsport",
+					"spot_id": "catch-goal-pedestal"
 				}
 			},
 			"id": "catch-the-pipsport",
@@ -798,22 +800,8 @@
 					"height_cm": 0,
 					"id": "stair-lever",
 					"position_cm": [
-						5440,
-						-560
-					],
-					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "dock"
-				},
-				{
-					"height_cm": 0,
-					"id": "boards-lever",
-					"position_cm": [
-						7910,
-						-280
+						7600,
+						-350
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -824,10 +812,24 @@
 				},
 				{
 					"height_cm": 0,
+					"id": "boards-lever",
+					"position_cm": [
+						6505,
+						-345
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "north"
+				},
+				{
+					"height_cm": 0,
 					"id": "north-lantern",
 					"position_cm": [
-						6990,
-						-336
+						6870,
+						-335
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -842,8 +844,8 @@
 					"height_cm": 0,
 					"id": "plank-board",
 					"position_cm": [
-						5725,
-						-210
+						5895,
+						580
 					],
 					"radius_cm": 32,
 					"surface_id": "dock"
@@ -862,8 +864,8 @@
 			"receiver_action_ticks": 2,
 			"receiver_route_cm": [
 				[
-					6750,
-					-490
+					6600,
+					-500
 				]
 			],
 			"source_policy": {
@@ -1013,18 +1015,18 @@
 			"kind": "route_endpoint",
 			"levers": [
 				{
-					"height_cm": 192,
+					"height_cm": 0,
 					"id": "home-lantern",
 					"position_cm": [
-						11440,
-						574
+						9100,
+						-570
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "office"
+					"surface_id": "landing-3"
 				}
 			],
 			"platforms": [
@@ -1051,8 +1053,8 @@
 					"height_cm": 192,
 					"id": "top-pan",
 					"position_cm": [
-						9990,
-						-126
+						9480,
+						-330
 					],
 					"radius_cm": 32,
 					"surface_id": "stilts"
@@ -1061,8 +1063,8 @@
 					"height_cm": 192,
 					"id": "step",
 					"position_cm": [
-						11440,
-						-574
+						11390,
+						-110
 					],
 					"radius_cm": 32,
 					"surface_id": "jetty-3"
@@ -1120,8 +1122,8 @@
 		}
 	},
 	"turn_limits": {
-		"a_ticks": 4050,
-		"b_ticks": 4050
+		"a_ticks": 4350,
+		"b_ticks": 4350
 	},
 	"version": 1
 }

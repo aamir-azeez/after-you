@@ -39,7 +39,8 @@ static func problems(level: Dictionary, pins: Dictionary) -> Array[String]:
 				var unreached := _unreached(level, spot, solids)
 				if not unreached.is_empty() and not found.has(unreached): found.append(unreached)
 		for platform: Variant in stage.get("platforms", []):
-			if not platform is Dictionary: continue
+			# A swing span turns on its post: it glides over nothing (pieces_rules.gd).
+			if not platform is Dictionary or platform.has("pivot_cm"): continue
 			var stops: Array = platform.get("stops", []).filter(func(stop: Variant) -> bool: return _rect_of(solids, str(stop)).size() == 4)
 			var own: Array = stops.map(func(stop: Variant) -> String: return str(stop))
 			for first in range(stops.size()):

@@ -796,8 +796,8 @@
 					"kind": "selector",
 					"optics": {
 						"first": {
-							"path-mirror": {
-								"orientation": "slash"
+							"second-turn": {
+								"enabled": false
 							}
 						},
 						"off": {
@@ -806,8 +806,8 @@
 							}
 						},
 						"second": {
-							"path-mirror": {
-								"orientation": "backslash"
+							"second-turn": {
+								"enabled": true
 							}
 						}
 					},
@@ -953,10 +953,28 @@
 					{
 						"enabled": true,
 						"id": "path-mirror",
-						"orientation": "backslash",
+						"orientation": "slash",
 						"position_cm": [
 							56,
 							430
+						]
+					},
+					{
+						"enabled": true,
+						"id": "second-turn",
+						"orientation": "slash",
+						"position_cm": [
+							56,
+							30
+						]
+					},
+					{
+						"enabled": true,
+						"id": "first-turn",
+						"orientation": "slash",
+						"position_cm": [
+							56,
+							-20
 						]
 					}
 				],
@@ -965,16 +983,16 @@
 						"enabled": true,
 						"id": "first-path",
 						"position_cm": [
-							56,
-							350
+							410,
+							-20
 						]
 					},
 					{
 						"enabled": true,
 						"id": "second-path",
 						"position_cm": [
-							56,
-							540
+							680,
+							30
 						]
 					},
 					{

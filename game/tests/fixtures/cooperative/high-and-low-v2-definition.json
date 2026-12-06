@@ -131,8 +131,8 @@
 				{
 					"id": "shore-lever",
 					"position_cm": [
-						-544,
-						112
+						-246,
+						56
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -144,8 +144,8 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						-16,
-						-128
+						-72,
+						-54
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -159,8 +159,8 @@
 				{
 					"id": "lower-switch",
 					"position_cm": [
-						-448,
-						-128
+						-292,
+						-52
 					],
 					"radius_cm": 32,
 					"surface_id": "shore"
@@ -196,13 +196,13 @@
 			"gates": [
 				{
 					"ball_pad_id": "",
-					"lever_id": "loft-lever",
+					"lever_id": "",
 					"pad_id": "lower-ledge-switch",
 					"route_id": "lower-causeway"
 				},
 				{
 					"ball_pad_id": "",
-					"lever_id": "loft-lever",
+					"lever_id": "",
 					"pad_id": "lower-ledge-switch",
 					"route_id": "red-passage"
 				},
@@ -239,8 +239,8 @@
 				{
 					"id": "loft-lever",
 					"position_cm": [
-						240,
-						-128
+						184,
+						48
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -252,8 +252,8 @@
 				{
 					"id": "garden-lever",
 					"position_cm": [
-						800,
-						-112
+						746,
+						-54
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -267,8 +267,8 @@
 				{
 					"id": "lower-ledge-switch",
 					"position_cm": [
-						448,
-						48
+						520,
+						-52
 					],
 					"radius_cm": 32,
 					"surface_id": "lower-ledge"
@@ -295,7 +295,7 @@
 			],
 			"source_policy": {
 				"kind": "hold_switch",
-				"lever_id": "loft-lever",
+				"lever_id": "",
 				"minimum_hold_ticks": 15,
 				"pad_id": "lower-ledge-switch"
 			},

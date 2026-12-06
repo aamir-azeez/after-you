@@ -12,7 +12,7 @@ const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const JourneySimulation = preload("res://core/journey/simulation.gd")
 const AT := Vector3(1, 0.5, 2)
-const STYLES := ["plain", "brass", "lamp_post", "gate_arch", "shutter", "bridge_post", "rope_wheel"]
+const STYLES := ["plain", "brass", "lamp_post", "gate_arch", "shutter", "rope_wheel"]
 const VIEWS := [Vector3(3, 13, 10), Vector3(-3, 13, 10), Vector3(8, 12, 18), Vector3(10, 10, -4), Vector3(-9, 11, -7)]
 const TURNS := [0.0, 0.7, PI, -PI / 2.0]
 var checks := 0
@@ -86,6 +86,10 @@ func _chapter(key: String) -> void:
 				await process_frame
 				# A lever has two poses: with three values only the first and last
 				# pill sit clearly to one side of it (a middle pill is no side).
+				# A swing span's tiller leans no way: its pills stand in the order its stops lie.
+				if piece.style == "tiller":
+					_tiller_pills(world, level, stage, id, switch, index, view)
+					continue
 				if switch.values.size() > 2 and piece.style not in ["valve", "rope_wheel"] and index not in [0, switch.values.size() - 1]: continue
 				var lean := _lean(piece, piece.style, view)
 				var here := _x(switch.bubble.labels[index].global_position, view)
@@ -97,6 +101,28 @@ func _chapter(key: String) -> void:
 	print("SELECTORS %s: %s" % [key, ", ".join(listed)])
 	viewport.queue_free()
 	await process_frame
+
+## A tiller's pill for value `index` stands on the screen side of the post its span swings
+## to for that value (the stop the engine pairs with it), read from the stop's real rect.
+func _tiller_pills(world: Node3D, level: Dictionary, stage: Dictionary, id: String, switch: Dictionary, index: int, view: Vector3) -> void:
+	var platform: Dictionary = stage.platforms.filter(func(entry: Dictionary) -> bool: return str(entry.get("tiller", "")) == id)[0]
+	var values: Array = world._hand_controls[id].values
+	var rects := {}
+	for bridge: Dictionary in level.bridges: rects[str(bridge.id)] = bridge.rect_cm
+	var sides: Array[float] = []
+	for stop: Variant in platform.stops:
+		var rect: Array = rects[str(stop)]
+		var away := Vector3(float(rect[0] + rect[2]) / 200.0 - float(platform.pivot_cm[0]) / 100.0, 0.0, float(rect[1] + rect[3]) / 200.0 - float(platform.pivot_cm[1]) / 100.0)
+		sides.append(_x(away, view))
+	var mean := 0.0
+	for side: float in sides: mean += side / float(sides.size())
+	var stop_side := sides[values.find(switch.values[index])] - mean
+	var here := _x(switch.bubble.labels[index].global_position, view)
+	var middle := 0.0
+	for label: Label3D in switch.bubble.labels: middle += _x(label.global_position, view) / float(switch.bubble.labels.size())
+	if absf(stop_side) < 0.05 or absf(here - middle) < 0.05: return
+	_seen += 1
+	_check(stop_side * (here - middle) > 0.0, "%s %s: %s's pill for %s is on the side its span swings to (stop %.3f, pill %.3f)" % [level.id, stage.id, id, switch.values[index], stop_side, here - middle])
 
 ## The handle's tip (a rope wheel's knob) over its pivot, on the view plane's x.
 func _lean(piece: RefCounted, style: String, view: Vector3) -> float:

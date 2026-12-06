@@ -574,11 +574,12 @@ func present(state: Dictionary) -> void:
 	var players: Dictionary = state.get("players", {})
 	var near: Array[bool] = []
 	for pair: Dictionary in _pairs: near.append(_spirit_near(pair, players))
+	var clear := _foot_tiles()
 	for index in range(_tiles.size()):
 		var tile: Dictionary = _tiles[index]
 		var slot := mini(index, MAX_STATES - 1)
 		var lit := _tile_lit(_pairs[tile.pair], tile.gates, state)
-		_next[slot] = Vector2(maxf(_next[slot].x, 1.0 if near[tile.pair] or lit else 0.0), maxf(_next[slot].y, 1.0 if lit else 0.0))
+		_next[slot] = Vector2(maxf(_next[slot].x, 1.0 if near[tile.pair] or lit or clear else 0.0), maxf(_next[slot].y, 1.0 if lit else 0.0))
 	if _next == _states: return
 	var shown := _states
 	_states = _next
@@ -712,6 +713,13 @@ static func _entities(view: Dictionary, groups: Dictionary) -> Dictionary:
 
 # --- Layout -----------------------------------------------------------------------
 
+## Whether a level's prompted inputs also keep a tile at their foot (its dressing's "foot_tiles"), so a lever far from what it moves shows
+## its letter beside it as well as in the pop-up. Such a level's tiles all read at full colour, never faint: a tile is the
+## only pairing a far lever has.
+func _foot_tiles() -> bool:
+	var dressing: Variant = _world.get("dressing") if _world != null else null
+	return dressing is Dictionary and bool(dressing.get("foot_tiles", false))
+
 ## Rows: {at (floor point of the row's centre), pairs (indices left to right),
 ## sides and gates per index, rect, squeezed, clash}.
 func _layout(view: Dictionary) -> Array[Dictionary]:
@@ -726,7 +734,7 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			input["anchor"] = anchor if input.id == pair.control else _world.call(&"_pair_control_anchor", input.entity)
 		# A prompted input's letter is in the action pop-up, a receiver's on its
 		# plaque (_plaque), not on the floor.
-		if pair.prompted or pair.group == PLAQUED: continue
+		if (pair.prompted and not _foot_tiles()) or pair.group == PLAQUED: continue
 		# Beside the control on its floor, else on the nearest floor beside it
 		# (a bucket hanging in a shaft shows its tile on the rim above).
 		var ends: Array = [anchor]

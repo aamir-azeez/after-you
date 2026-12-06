@@ -46,6 +46,7 @@ const BLOCKS := {
 	"platform": {"cues": ["bridge_opened"]},
 	"weight_lift": {"cues": ["bridge_opened"]},
 	"rope_raft": {"cues": ["switch_set", "bridge_opened"]},
+	"swing_span": {"cues": ["switch_set", "bridge_opened"]},
 	"sinking_stones": {"cues": []},
 	"rope_ladder": {"cues": []},
 	"wheel_ride": {"cues": ["bridge_opened"]},

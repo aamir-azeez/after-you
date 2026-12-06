@@ -24,9 +24,9 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"open-the-house": 10, "the-room-below": 10}
-const WORKSHOP_STEP := {"id": "workshop-step", "position_cm": [-64, 208], "surface_id": "workshop", "radius_cm": 32}
-const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [432, -208], "surface_id": "loft", "radius_cm": 28}
-const HALL_STEP := {"id": "hall-step", "position_cm": [640, -192], "surface_id": "lower-hall", "radius_cm": 32}
+const WORKSHOP_STEP := {"id": "workshop-step", "position_cm": [140, -50], "surface_id": "workshop", "radius_cm": 32}
+const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [394, -168], "surface_id": "loft", "radius_cm": 28}
+const HALL_STEP := {"id": "hall-step", "position_cm": [442, 50], "surface_id": "lower-hall", "radius_cm": 32}
 
 static func definition() -> Dictionary:
 	var level: Dictionary = _base_definition().duplicate(true)
@@ -78,15 +78,15 @@ static func _base_definition() -> Dictionary:
 		"drops": [{"id": "loft-hatch", "rect_cm": [464,64,528,128], "surface_id": "loft",
 			"destination_surface": "lower-hall", "height_cm": 0, "requires_lever": "loft-lever"}],
 		"props": [{"id": "house-ball", "kind": "ball", "position_cm": [-448,112], "surface_id": "foyer", "radius_cm": 20}],
-		"obstacles": [{"id": "workshop-bench", "rect_cm": [-16,-16,80,80], "surface_id": "workshop"}],
+		"obstacles": [{"id": "workshop-bench", "rect_cm": [-64,-16,32,80], "surface_id": "workshop"}],
 		"stages": [_base_open_house(), _base_room_below()]}
 
 static func _base_open_house() -> Dictionary:
 	return {
 		"id": "open-the-house", "version": 1, "title": "Open the House", "first_player_slot": "p0", "kind": "weight_switch",
 		"pressure_pads": [],
-		"ball_pads": [_base_ball_pad("entry-weight", [-288,112], "foyer"), _base_ball_pad("stair-weight", [-352,-112], "foyer")],
-		"levers": [_base_goal("workshop-lever", [32,144], "workshop", "p0")],
+		"ball_pads": [_base_ball_pad("entry-weight", [-246,112], "foyer"), _base_ball_pad("stair-weight", [142,-165], "workshop")],
+		"levers": [_base_goal("workshop-lever", [-112,56], "workshop", "p0")],
 		"gates": [
 			_base_gate("workshop-entry", "entry-weight"),
 			_base_gate("workshop-entry", "", "workshop-lever"),
@@ -103,7 +103,7 @@ static func _base_open_house() -> Dictionary:
 static func _base_room_below() -> Dictionary:
 	return {
 		"id": "the-room-below", "version": 1, "title": "The Room Below", "first_player_slot": "p1", "kind": "offer_ball",
-		"pressure_pads": [], "ball_pads": [_base_ball_pad("sunroom-weight", [592,0], "lower-hall")],
+		"pressure_pads": [], "ball_pads": [_base_ball_pad("sunroom-weight", [664,-70], "lower-hall")],
 		"levers": [_base_goal("loft-lever", [560,80], "loft", "p1")],
 		"gates": [_base_gate("lower-hall-passage", "", "loft-lever"), _base_gate("sunroom-entry", "sunroom-weight")],
 		"source_policy": {"kind": "offer_ball", "prop_id": "house-ball", "lever_id": "loft-lever", "release_socket_id": "lower-hall-handoff"},

@@ -66,6 +66,12 @@ extends RefCounted
 ##                            otherwise
 ##   rope_raft             J  platform "id" at the stop "stops" {value: route}
 ##                            names for its rope wheel "selector"'s value
+##   swing_span            J  a plank bridge "id" turning on its post at
+##                            "pivot" [x, z] to the stop "stops" {value: route}
+##                            names for its "tiller"'s value ({"id",
+##                            "surface", "owner"}: a selector on the post, its
+##                            values the stops' in order, the first to start);
+##                            with no tiller it rests at its first stop, open
 ##   sinking_stones        J  "stones" that hold one pip each, open while
 ##                            "when" holds (always without one)
 ##   rope_ladder           J  "stairs" climbed up only, always hung
@@ -140,13 +146,13 @@ const NEEDS := {
 	"platform": ["id", "stops"], "weight_lift": ["id", "low", "high", "pads"],
 	"rope_raft": ["id", "selector", "stops"], "sinking_stones": ["stones"], "rope_ladder": ["stairs"],
 	"wheel_ride": ["id", "low", "high", "when"], "falls_path": ["lever", "routes"], "light": ["bounds"],
-	"swinging_bucket": ["id", "pivot", "lane"],
+	"swinging_bucket": ["id", "pivot", "lane"], "swing_span": ["id", "pivot", "stops"],
 }
 ## A swinging bucket's beat when the block gives none (ticks): a 3 s beat,
 ## 1 s across the lane after 1 s of warning.
 const SWING_BEAT := {"period": 90, "sweep": 30, "warn": 30, "offset": 0}
 ## The new pieces' blocks (rules 20).
-const PIECE_BLOCKS := ["fog_lantern", "crank_bridge", "weight_pan", "platform", "weight_lift", "rope_raft", "sinking_stones", "rope_ladder", "wheel_ride", "falls_path", "swinging_bucket", "light"]
+const PIECE_BLOCKS := ["fog_lantern", "crank_bridge", "weight_pan", "platform", "weight_lift", "rope_raft", "sinking_stones", "rope_ladder", "wheel_ride", "falls_path", "swinging_bucket", "swing_span", "light"]
 ## Blocks each family's rules can play.
 const FAMILY_BLOCKS := {
 	COOPERATIVE: ["pad", "lever", "open_route", "hold_door", "relay_lever", "weight_pad", "one_way_drop", "ring_bell", "raw"],
@@ -269,6 +275,10 @@ static func _piece_missing(found: Array[String], kind: String, block: Dictionary
 			if block.has("items") and not block.items is Array: found.append("block weight_lift's items must be a list")
 		"rope_raft":
 			if not block.stops is Dictionary or block.stops.size() < 2: found.append("block rope_raft's stops must map two values or more to routes")
+		"swing_span":
+			if not block.stops is Dictionary or block.stops.size() < 2: found.append("block swing_span's stops must map two values or more to routes")
+			if not (block.pivot is Array and block.pivot.size() == 2): found.append("block swing_span's pivot must be [x, z]")
+			if block.has("tiller"): _need(found, kind, "tiller", block.tiller, ["id", "surface"])
 		"swinging_bucket":
 			_need(found, kind, "lane", block.lane, ["surface", "rect"])
 			if not block.pivot is Array: found.append("block swinging_bucket's pivot must be a list")
@@ -395,6 +405,17 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 			var stops: Dictionary = {}
 			for value: Variant in block.stops: stops[str(block.stops[value])] = _value(rope, value)
 			_platform(level, stage, str(block.id), stops)
+		"swing_span":
+			var values: Array = block.stops.keys()
+			var tiller := ""
+			if block.has("tiller"):
+				var spec := {"id": block.tiller.id, "at": block.pivot, "surface": block.tiller.surface, "owner": block.tiller.get("owner", ""), "height": block.tiller.get("height", 0), "values": values, "initial": values[0]}
+				tiller = _place(level, stage, spec, "controls", "selector", family)
+			var stops: Dictionary = {}
+			for value: Variant in values: stops[str(block.stops[value])] = _value(tiller, value) if not tiller.is_empty() else {} if value == values[0] else {"any": []}
+			var span := {"pivot_cm": block.pivot.duplicate()}
+			if not tiller.is_empty(): span["tiller"] = tiller
+			_platform(level, stage, str(block.id), stops, "", span)
 		"sinking_stones":
 			for stone: Variant in block.stones:
 				var gate := {"route_id": str(stone)}
@@ -518,12 +539,13 @@ static func _pan(level: Dictionary, stage: Dictionary, pad: Variant, items: Arra
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the
 ## stage's "platforms" entry naming them.
-static func _platform(level: Dictionary, stage: Dictionary, id: String, stops: Dictionary, tips: String = "") -> void:
+static func _platform(level: Dictionary, stage: Dictionary, id: String, stops: Dictionary, tips: String = "", more: Dictionary = {}) -> void:
 	for route: String in stops:
 		var when: Dictionary = stops[route]
 		_add(level, stage, "gates", {"route_id": route, "when": when.duplicate(true)} if not when.is_empty() else {"route_id": route})
 	var platform := {"id": id, "stops": stops.keys()}
 	if not tips.is_empty(): platform["tips"] = tips
+	platform.merge(more.duplicate(true))
 	_add(level, stage, "platforms", platform)
 
 ## One gate in the family's own form. Cooperative gates list every condition,

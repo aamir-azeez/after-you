@@ -20,6 +20,11 @@ extends RefCounted
 ##     (kit/pieces/ladder.gd), always standing;
 ##   - water in a weight lift's pan while a lantern its lift reads burns (the
 ##     lantern pump fills the pan);
+##   - a platform with a "pivot_cm" as a swing span (kit/pieces/swing_span.gd,
+##     "span" style): a plank deck turning on a post at the pivot, its tiller
+##     (the control the platform names) a capstan fixed on it; it turns to the
+##     stop the snapshot opens and whatever stands or rests on it is turned
+##     about the pivot with it (ride);
 ##   - each swing (core/physical/swings.gd) in its "swing" style
 ##     (kit/pieces/swing.gd): an old crane's bucket over its lane, drawn back
 ##     and creaking before each beat's sweep, parked while braked;
@@ -44,6 +49,8 @@ const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
+const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 ## The water in a filled pan.
 const PAN_WATER := Color("7fa7b0")
 ## A lift's ride, metres a second, the simulation's own pace for it.
@@ -175,10 +182,13 @@ func build(lantern_spots: Dictionary) -> void:
 		# Drawn past the stop's walkable edge (island_world drawn_rect).
 		var rect := _rect(_world.drawn_rect(stops[0]))
 		var heights: Array = stops.map(func(stop: Dictionary) -> float: return float(stop.get("height_cm", 0)) / 100.0)
-		var lift: bool = stops.all(func(stop: Dictionary) -> bool: return stop.rect_cm == stops[0].rect_cm)
+		var span: bool = platform.has("pivot_cm")
+		var lift: bool = not span and stops.all(func(stop: Dictionary) -> bool: return stop.rect_cm == stops[0].rect_cm)
 		var anchors: Array = []
 		for index in range(stops.size()): anchors.append(Vector3(_rect(stops[index].rect_cm).get_center().x, heights[index], _rect(stops[index].rect_cm).get_center().y))
-		var entry := {"id": str(platform.id), "stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "shown": heights[0], "target": heights[0], "at": 0, "hurry": false}
+		# A span turns on its post: its root stays there, so that is every stop's anchor.
+		if span: anchors = anchors.map(func(_anchor: Vector3) -> Vector3: return Vector3(float(platform.pivot_cm[0]) / 100.0, heights[0], float(platform.pivot_cm[1]) / 100.0))
+		var entry := {"id": str(platform.id), "stops": Array(platform.stops).map(func(id: Variant) -> String: return str(id)), "heights": heights, "anchors": anchors, "half": _rect(stops[0].rect_cm).size / 2.0, "lift": lift, "span": span, "shown": heights[0], "target": heights[0], "at": 0, "landed": 0, "tiller": str(platform.get("tiller", "")), "hurry": false}
 		if lift:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
@@ -190,24 +200,32 @@ func build(lantern_spots: Dictionary) -> void:
 					for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
+		elif span:
+			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform), "tiller": platform.has("tiller")}, _world.terrain)
 		else:
 			var centres: Array[Vector3] = []
 			centres.assign(anchors)
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain)
+			var wheels: Array[Vector3] = []
+			var wheel_ids: Array[String] = []
+			for control: Dictionary in _view.get("controls", []):
+				if _world._piece_style("selector", str(control.get("id", ""))) == "rope_wheel":
+					wheels.append(_world._at(control))
+					wheel_ids.append(str(control.id))
+			var shores: Array[Vector2] = []
+			for stop: Dictionary in stops: shores.append(_shore(stop))
+			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
+			for index: int in entry.piece.wound:
+				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
 		_swing_defs[id] = swing
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
-	var spots: Array = []
-	for field: String in ["levers", "controls", "pressure_pads", "ball_pads"]:
-		for spot: Dictionary in _view.get(field, []):
-			if not lantern_spots.has(str(spot.get("id", ""))): spots.append([_world.terrain.to_global(_world._at(spot)), float(spot.get("radius_cm", 28)) / 100.0])
-	if _view.has("goal") and _view.goal.has("position_cm"): spots.append([_world.terrain.to_global(_world._at(_view.goal)), float(_view.goal.get("radius_cm", 40)) / 100.0])
 	var lanterns: Dictionary = {}
 	for id: String in lantern_spots: lanterns[id] = _world.terrain.to_global(lantern_spots[id])
-	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), spots, lanterns, _world.terrain)
+	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), lanterns, _world.terrain)
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
@@ -312,12 +330,26 @@ func moving() -> bool:
 ## the live one or a memory, and an item resting on the stop are drawn that
 ## far from their snapshot place, moved with the root as it goes (the world's
 ## _carry and _advance_carriers), and an item on a pip's back rides with the pip.
-func ride(surface: String) -> Array:
+func ride(surface: String, at: Vector3 = Vector3.ZERO) -> Array:
 	if not _stops.has(surface): return []
 	for entry: Dictionary in _platforms:
 		var index: int = entry.stops.find(surface)
-		if index >= 0: return [entry.piece.root, (entry.piece.root as Node3D).position - (entry.anchors[index] as Vector3)]
+		if index < 0: continue
+		# A span turns about its post: the offset depends on where `at` (the rider's
+		# snapshot place, terrain space) is.
+		if entry.span: return [entry.piece.root, entry.piece.shift(at)]
+		return [entry.piece.root, (entry.piece.root as Node3D).position - (entry.anchors[index] as Vector3)]
 	return []
+
+## Deck `root` as ride() left it, to be handed to carried() a frame later.
+static func pose_of(root: Node3D) -> Transform3D:
+	return root.transform
+
+## Where a rider drawn at `at` (terrain space) goes when its deck `root` moves on from
+## `was` (pose_of): a lift or raft slides it, a swing span turns it about its post.
+static func carried(root: Node3D, was: Transform3D, at: Vector3) -> Vector3:
+	if root.basis.is_equal_approx(was.basis): return at + root.position - was.origin
+	return (root.transform * was.affine_inverse()) * at
 
 ## A pip that stepped off the deck `root` (ride's) onto a floor while that deck
 ## is still on its way here (the simulation's deck got there first, at the
@@ -404,6 +436,76 @@ func moving_nodes() -> Array:
 	for piece: RefCounted in _swings.values(): nodes.append_array(piece.moving_parts())
 	return nodes
 
+## The colour of a swing span's capstan knobs: its tiller's owner's, else cream.
+func _knob_of(platform: Dictionary) -> Color:
+	for control: Dictionary in _view.get("controls", []):
+		if str(control.id) == str(platform.get("tiller", "")): return Parts.owner_color(str(control.get("owner_slot", "")))
+	return Parts.owner_color("")
+
+## Whether control `id` is a swing span's tiller (the span draws it).
+func is_tiller(id: String) -> bool:
+	return _view.get("platforms", []).any(func(platform: Dictionary) -> bool: return platform.has("pivot_cm") and str(platform.get("tiller", "")) == id)
+
+## The values of tiller `id` ordered left to right on screen by the side each one's stop lies
+## from the post as seen from `view` (a journey view), so its bubble's pills match the way
+## the span swings; [] for a control that is no tiller. A stop's value is the one its gate
+## names, else its place among the stops.
+func tiller_values(id: String, view: Vector3) -> Array:
+	for platform: Dictionary in _view.get("platforms", []):
+		if not platform.has("pivot_cm") or str(platform.get("tiller", "")) != id: continue
+		var values: Array = []
+		for control: Dictionary in _view.get("controls", []):
+			if str(control.id) == id: values = Array(control.get("values", []))
+		var rects: Dictionary = {}
+		for bridge: Dictionary in _view.get("bridges", []): rects[str(bridge.id)] = bridge.rect_cm
+		var pivot := Vector2(float(platform.pivot_cm[0]), float(platform.pivot_cm[1])) / 100.0
+		var along := {}
+		for index in range(platform.stops.size()):
+			var value: Variant = _value_of_stop(str(platform.stops[index]), id, values[index] if index < values.size() else "")
+			var away := _rect(rects[str(platform.stops[index])]).get_center() - pivot
+			along[str(value)] = LabelBubble.plane_point(Vector3(away.x, 0.0, away.y), view).x
+		var ordered: Array = values.duplicate()
+		ordered.sort_custom(func(a: Variant, b: Variant) -> bool: return float(along.get(str(a), 0.0)) < float(along.get(str(b), 0.0)))
+		return ordered
+	return []
+
+## The value tiller `id` shows: that of the stop its span has turned to and stands still at, so
+## the lit word in its bubble changes as the deck arrives, not at the tap; `chosen` (the control's
+## value) for a control that is no tiller.
+func landed_value(id: String, chosen: Variant) -> Variant:
+	for entry: Dictionary in _platforms:
+		if str(entry.tiller) != id or not entry.span: continue
+		if not entry.piece.moving(): entry.landed = entry.at
+		var values: Array = []
+		for control: Dictionary in _view.get("controls", []):
+			if str(control.id) == id: values = Array(control.get("values", []))
+		var index: int = int(entry.landed)
+		return _value_of_stop(str(entry.stops[index]), id, values[index] if index < values.size() else chosen)
+	return chosen
+
+## The value of control `id` the gate on crossing `route` names, else `fallback`.
+func _value_of_stop(route: String, id: String, fallback: Variant) -> Variant:
+	for gate: Dictionary in _view.get("gates", []):
+		if str(gate.route_id) != route: continue
+		var found: Variant = _names_value(gate.get("when", {}), id)
+		if found != null: return found
+	return fallback
+
+static func _names_value(when: Variant, id: String) -> Variant:
+	if when is Array:
+		for part: Variant in when:
+			var found: Variant = _names_value(part, id)
+			if found != null: return found
+		return null
+	if not when is Dictionary: return null
+	var node: Dictionary = when
+	if str(node.get("control_id", "")) == id and node.has("value"): return node.value
+	for key: String in ["all", "any"]:
+		if node.has(key):
+			var found: Variant = _names_value(node[key], id)
+			if found != null: return found
+	return null
+
 ## The height (m) of the floor or crossing `id` (a stair at its middle).
 func _height_of(id: String) -> float:
 	for surface: Dictionary in _view.get("islands", []) + _view.get("bridges", []):
@@ -449,7 +551,8 @@ func _fill_pans(platform: Dictionary, lantern_spots: Dictionary) -> void:
 ## A lift's options: its winch rope runs to the first pad its rising gate
 ## wants held (the power spot) that is not a "crank" pad, when it has one; a
 ## "crank" pad it wants has its own winch and rope to the tower ("cranks").
-## "ids" names every pad the lift's ropes reach.
+## A pad under a "not" in that gate (the pan at the top, which sends the cage
+## down) has its own winch too ("also"), where the dressing sets "pan_winches". "ids" names every pad the lift's ropes reach.
 func _drive(platform: Dictionary) -> Dictionary:
 	var high := str(platform.stops[platform.stops.size() - 1])
 	var options := {"ids": []}
@@ -458,6 +561,14 @@ func _drive(platform: Dictionary) -> Dictionary:
 		if str(gate.route_id) != high: continue
 		var found := {"pads": [], "levers": []}
 		_terms(gate.get("when", {}), found, false)
+		var against := {"pads": [], "levers": []}
+		if bool(_world.dressing.get("pan_winches", false)): _terms({"not": gate.get("when", {})}, against, false)
+		for pad: Dictionary in _view.get("pressure_pads", []):
+			if str(pad.id) in against.pads and str(pad.id) not in options.ids:
+				var piece: Variant = _world.pad_pieces.get(pad.id)
+				if piece != null and piece.style != "crank":
+					options["also"] = options.get("also", []) + [_world._at(pad)]
+					options.ids.append(str(pad.id))
 		for pad: Dictionary in _view.get("pressure_pads", []):
 			if str(pad.id) not in found.pads or str(pad.id) in options.ids: continue
 			var piece: Variant = _world.pad_pieces.get(pad.id)
@@ -474,6 +585,20 @@ func _drive(platform: Dictionary) -> Dictionary:
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
 func shown_links() -> Array:
 	return _shown.duplicate(true)
+
+## The way (x, z) from `stop` to the floors whose edges it lies against.
+func _shore(stop: Dictionary) -> Vector2:
+	var at := _rect(stop.rect_cm)
+	var way := Vector2.ZERO
+	for island: Dictionary in _view.get("islands", []):
+		if not str(island.id) in [str(stop.from_surface), str(stop.to_surface)]: continue
+		var floor_rect := _rect(island.rect_cm)
+		if not at.grow(0.02).intersects(floor_rect): continue
+		if absf(at.end.x - floor_rect.position.x) <= 0.02: way.x += 1.0
+		elif absf(at.position.x - floor_rect.end.x) <= 0.02: way.x -= 1.0
+		elif absf(at.end.y - floor_rect.position.y) <= 0.02: way.y += 1.0
+		elif absf(at.position.y - floor_rect.end.y) <= 0.02: way.y -= 1.0
+	return way
 
 ## Which way along z (-1 or 1) the higher of the two floors crossing `stop` joins
 ## lies from it (a wheel ride's axle runs to that floor's wall).
