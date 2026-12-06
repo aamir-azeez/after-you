@@ -37,9 +37,9 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## The west bridge runs from x -260 (the shore's edge) to -140; the shore's
-## plate is at (-500, -60).
+## plate is at (-330, -30).
 const EDGE := -260
-const PLATE := [-500, -60]
+const PLATE := [-330, -30]
 var checks := 0
 var failures := 0
 var level: Dictionary
@@ -87,7 +87,7 @@ func _replay_steps_back() -> void:
 	var b := _turn_two(level, first)
 	_idle(b, 60)
 	_check(int(b._players.p0.x) == EDGE - 6, "The replay waits at the bridge's edge: %s" % [b._players.p0])
-	_walk(b, [-500, 150])
+	_walk(b, [-400, 0])
 	_idle_until_shut(b)
 	_check("stepped_back:p0" in b._events and not b.finished and b._players.p0.surface_id == "west" and int(b._players.p0.x) <= EDGE - Runtime.PLAYER_RADIUS, "The friend's replay steps back onto the shore as the bridge shuts: %s" % [b._players.p0])
 	_idle(b, 120)
@@ -357,7 +357,6 @@ func _idle_until_shut(sim: Simulation) -> void:
 	for tick in range(400):
 		if sim.finished or not bool(sim._routes["west-relay"]): break
 		sim.step({})
-
 ## Over the shore to the bridge's line, then along it to `x`.
 static func _to_bridge(sim: Simulation, x: int) -> void:
 	_walk(sim, [-300, 0])

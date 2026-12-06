@@ -72,8 +72,8 @@ static func _relay() -> Dictionary:
 	var stage := _stage("relay", "p0", BELL)
 	stage.throws = [{"id": "relay-throw", "mark": {"position_cm": [-360, 110], "surface_id": "west", "height_cm": 0, "radius_cm": 30}, "to": "relay-landing", "flight_ticks": 90, "catch_cm": 100}]
 	stage.blocks = [
-		{"block": "hold_door", "pad": _plate("west-plate", [-318, -30], "west"), "routes": ["west-relay"]},
-		{"block": "hold_door", "pad": _plate("relay-plate", [-12, -40], "relay"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("west-plate", [-330, -30], "west"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("relay-plate", [4, -40], "relay"), "routes": ["west-relay"]},
 		{"block": "ring_bell", "id": "relay-bell", "at": BELL, "surface": "relay", "owner": "p1", "height": 0, "radius": 60, "plate": true, "style": "bell",
 			"when": {"item_id": "seed", "spot_id": "relay-socket"}}]
 	return stage
