@@ -47,7 +47,7 @@ static func definition() -> Dictionary:
 static func source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "relay-isles", "version": 3, "premium": false, "closing_ticks": 30,
 		"turn_limits": {"a_ticks":1800,"b_ticks":1800},
-		"starts": {"p0": {"position_cm": [-480, 100], "height_cm": 0, "surface_id": "west"}, "p1": {"position_cm": [-320, -120], "height_cm": 0, "surface_id": "west"}},
+		"starts": {"p0": {"position_cm": [-480, 100], "height_cm": 0, "surface_id": "west"}, "p1": {"position_cm": [-440, -120], "height_cm": 0, "surface_id": "west"}},
 		"props": [], "drops": [],
 		"items": [{"id": "seed", "at": "seed-pedestal"}],
 		# The pedestal and the nest are solid: a pip takes or places from up to
@@ -55,9 +55,9 @@ static func source() -> Dictionary:
 		"item_spots": [
 			{"id": "seed-pedestal", "surface_id": "west", "position_cm": [-620, 40], "height_cm": 0, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}},
 			{"id": "relay-socket", "surface_id": "relay", "position_cm": [202, 110], "height_cm": 0, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}},
-			{"id": "relay-landing", "surface_id": "relay", "position_cm": [62, 0], "height_cm": 0, "radius_cm": 66},
+			{"id": "relay-landing", "surface_id": "relay", "position_cm": [130, 0], "height_cm": 0, "radius_cm": 66},
 			{"id": "garden", "surface_id": "east", "position_cm": [764, 120], "height_cm": 0, "radius_cm": 55},
-			{"id": "garden-landing", "surface_id": "east", "position_cm": [564, 0], "height_cm": 0, "radius_cm": 66}],
+			{"id": "garden-landing", "surface_id": "east", "position_cm": [620, 0], "height_cm": 0, "radius_cm": 66}],
 		"islands": [{"id": "west", "rect_cm": [-720, -220, -260, 220], "height_cm": 0},
 			{"id": "relay", "rect_cm": [-68, -220, 292, 220], "height_cm": 0},
 			{"id": "east", "rect_cm": [484, -220, 924, 220], "height_cm": 0}],
@@ -72,8 +72,8 @@ static func _relay() -> Dictionary:
 	var stage := _stage("relay", "p0", BELL)
 	stage.throws = [{"id": "relay-throw", "mark": {"position_cm": [-360, 110], "surface_id": "west", "height_cm": 0, "radius_cm": 30}, "to": "relay-landing", "flight_ticks": 90, "catch_cm": 100}]
 	stage.blocks = [
-		{"block": "hold_door", "pad": _plate("west-plate", [-500, -60], "west"), "routes": ["west-relay"]},
-		{"block": "hold_door", "pad": _plate("relay-plate", [212, -60], "relay"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("west-plate", [-318, -30], "west"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("relay-plate", [-12, -40], "relay"), "routes": ["west-relay"]},
 		{"block": "ring_bell", "id": "relay-bell", "at": BELL, "surface": "relay", "owner": "p1", "height": 0, "radius": 60, "plate": true, "style": "bell",
 			"when": {"item_id": "seed", "spot_id": "relay-socket"}}]
 	return stage
@@ -82,11 +82,11 @@ static func _relay() -> Dictionary:
 ## garden.
 static func _garden() -> Dictionary:
 	var stage := _stage("garden", "p1", LAMP)
-	stage.throws = [{"id": "garden-throw", "mark": {"position_cm": [212, -80], "surface_id": "relay", "height_cm": 0, "radius_cm": 30}, "to": "garden-landing", "flight_ticks": 120, "catch_cm": 100}]
+	stage.throws = [{"id": "garden-throw", "mark": {"position_cm": [140, -150], "surface_id": "relay", "height_cm": 0, "radius_cm": 30}, "to": "garden-landing", "flight_ticks": 120, "catch_cm": 100}]
 	stage.blocks = [
 		{"block": "crank_bridge", "pads": [
-			{"id": "relay-crank", "at": [12, -130], "surface": "relay", "owner": "p0", "height": 0, "radius": 32},
-			{"id": "garden-crank", "at": [784, -60], "surface": "east", "owner": "p0", "height": 0, "radius": 32}], "routes": ["relay-east"]},
+			{"id": "relay-crank", "at": [240, -130], "surface": "relay", "owner": "p0", "height": 0, "radius": 32},
+			{"id": "garden-crank", "at": [522, -135], "surface": "east", "owner": "p0", "height": 0, "radius": 32}], "routes": ["relay-east"]},
 		{"block": "ring_bell", "id": "garden-lamp", "at": LAMP, "surface": "east", "owner": "p1", "height": 0, "radius": 60, "plate": true, "style": "crest",
 			"when": {"item_id": "seed", "spot_id": "garden"}}]
 	return stage

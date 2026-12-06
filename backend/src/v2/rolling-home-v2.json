@@ -18,7 +18,7 @@
 			"height_cm": 0,
 			"id": "middle-far",
 			"rect_cm": [
-				400,
+				32,
 				-56,
 				560,
 				56
@@ -57,7 +57,7 @@
 			"rect_cm": [
 				-80,
 				-208,
-				400,
+				32,
 				208
 			]
 		},
@@ -115,7 +115,7 @@
 				{
 					"id": "heavy-pad",
 					"position_cm": [
-						16,
+						-24,
 						0
 					],
 					"prop_id": "round-ball",
@@ -170,8 +170,8 @@
 				{
 					"id": "middle-lever",
 					"position_cm": [
-						192,
-						112
+						10,
+						-84
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -185,8 +185,8 @@
 				{
 					"id": "shore-step",
 					"position_cm": [
-						-560,
-						-128
+						-298,
+						-30
 					],
 					"radius_cm": 32,
 					"surface_id": "shore"
@@ -199,20 +199,28 @@
 					0
 				],
 				[
-					192,
+					-24,
 					0
 				],
 				[
-					192,
-					112
+					-24,
+					-64
 				],
 				[
-					192,
-					0
+					10,
+					-84
+				],
+				[
+					20,
+					-36
+				],
+				[
+					100,
+					-36
 				],
 				[
 					608,
-					0
+					-36
 				],
 				[
 					608,
@@ -241,8 +249,8 @@
 				{
 					"id": "home-pad",
 					"position_cm": [
-						1232,
-						128
+						1176,
+						0
 					],
 					"prop_id": "round-ball",
 					"radius_cm": 36,
@@ -288,8 +296,8 @@
 				{
 					"id": "far-step",
 					"position_cm": [
-						608,
-						160
+						902,
+						-30
 					],
 					"radius_cm": 32,
 					"surface_id": "far-bank"

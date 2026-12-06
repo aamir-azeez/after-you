@@ -28,10 +28,10 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"weight-of-a-friend": 10, "bring-it-home": 10}
-const SHORE_STEP := {"id": "shore-step", "position_cm": [-560, -128], "surface_id": "shore", "radius_cm": 32}
-const HEAVY_PAD := {"id": "heavy-pad", "position_cm": [16, 0], "surface_id": "middle", "radius_cm": 36, "prop_id": "round-ball"}
-const FAR_STEP := {"id": "far-step", "position_cm": [608, 160], "surface_id": "far-bank", "radius_cm": 32}
-const HOME_PAD := {"id": "home-pad", "position_cm": [1232, 128], "surface_id": "home", "radius_cm": 36, "prop_id": "round-ball"}
+const SHORE_STEP := {"id": "shore-step", "position_cm": [-298, -30], "surface_id": "shore", "radius_cm": 32}
+const HEAVY_PAD := {"id": "heavy-pad", "position_cm": [-24, 0], "surface_id": "middle", "radius_cm": 36, "prop_id": "round-ball"}
+const FAR_STEP := {"id": "far-step", "position_cm": [902, -30], "surface_id": "far-bank", "radius_cm": 32}
+const HOME_PAD := {"id": "home-pad", "position_cm": [1176, 0], "surface_id": "home", "radius_cm": 36, "prop_id": "round-ball"}
 
 static func definition() -> Dictionary:
 	var level: Dictionary = _base()
@@ -40,7 +40,11 @@ static func definition() -> Dictionary:
 	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
 	OpenControls.open_crossings(level, OWNED)
 	level.access_zones = []
+	_narrow_middle(level)
 	var friend: Dictionary = level.stages[0]
+	for lever: Dictionary in friend.levers:
+		if lever.id == "middle-lever": lever.position_cm = [10, -84]
+	friend.receiver_route_cm = [[-400, 0], [-24, 0], [-24, -64], [10, -84], [20, -36], [100, -36], [608, -36], [608, 128], [896, 128], [896, 96]]
 	friend.pressure_pads = [SHORE_STEP.duplicate(true)]
 	friend.ball_pads = [HEAVY_PAD.duplicate(true)]
 	friend.gates.append(_gate("shore-middle", SHORE_STEP.id))
@@ -53,6 +57,16 @@ static func definition() -> Dictionary:
 	home.gates = [_gate("far-home", FAR_STEP.id), _gate("far-home", "", HOME_PAD.id)]
 	home.source_policy = {"kind": "hold_switch", "pad_id": FAR_STEP.id, "prop_id": "round-ball", "minimum_hold_ticks": 15}
 	return level
+
+## Every control stands at the foot of what it moves (a link is at most 1.5 m, and a
+## pad within about 0.6 m of a crossing is part of it), so the middle island is a
+## narrow pier: the heavy pad stands between the two bridges, 56 cm from each,
+## and the far bridge is the long plank causeway from the pier to the far bank.
+static func _narrow_middle(level: Dictionary) -> void:
+	for island: Dictionary in level.islands:
+		if island.id == "middle": island.rect_cm = [-80, -208, 32, 208]
+	for bridge: Dictionary in level.bridges:
+		if bridge.id == "middle-far": bridge.rect_cm = [32, -56, 560, 56]
 
 static func _gate(route: String, pad: String, ball_pad: String = "") -> Dictionary:
 	return {"route_id": route, "pad_id": pad, "lever_id": "", "ball_pad_id": ball_pad}

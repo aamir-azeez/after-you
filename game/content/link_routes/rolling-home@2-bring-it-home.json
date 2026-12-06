@@ -1,30 +1,16 @@
 {
-	"digest": "3c681ba99193a5cc30477f7c1401142fadb6dbfa5add5e292e487a2b05790d94",
-	"links": [
+	"digest": "c81052c68f8851902f1637f48b1526d7f831f68ba51ec070794e7936443c5696",
+	"links": [],
+	"skipped": [
 		{
 			"control": "far-step",
 			"gate": "far-home",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "KWPHQJqZmT3NjMM/UrgWQZqZmT0AAAAAZ2YaQZqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "far-bank>home",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "home-pad",
 			"gate": "far-home",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "62FDQZqZmT09upA/R+E6QZqZmT3AzMw+BnwyQZqZmT3lWcE+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "far-bank>home",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

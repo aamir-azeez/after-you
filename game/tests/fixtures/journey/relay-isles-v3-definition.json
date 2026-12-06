@@ -94,7 +94,7 @@
 			"height_cm": 0,
 			"id": "relay-landing",
 			"position_cm": [
-				62,
+				130,
 				0
 			],
 			"radius_cm": 66,
@@ -114,7 +114,7 @@
 			"height_cm": 0,
 			"id": "garden-landing",
 			"position_cm": [
-				564,
+				620,
 				0
 			],
 			"radius_cm": 66,
@@ -182,8 +182,8 @@
 					"height_cm": 0,
 					"id": "west-plate",
 					"position_cm": [
-						-500,
-						-60
+						-318,
+						-30
 					],
 					"radius_cm": 32,
 					"surface_id": "west"
@@ -192,8 +192,8 @@
 					"height_cm": 0,
 					"id": "relay-plate",
 					"position_cm": [
-						212,
-						-60
+						-12,
+						-40
 					],
 					"radius_cm": 32,
 					"surface_id": "relay"
@@ -281,7 +281,7 @@
 					"height_cm": 0,
 					"id": "relay-crank",
 					"position_cm": [
-						12,
+						240,
 						-130
 					],
 					"radius_cm": 32,
@@ -291,8 +291,8 @@
 					"height_cm": 0,
 					"id": "garden-crank",
 					"position_cm": [
-						784,
-						-60
+						522,
+						-135
 					],
 					"radius_cm": 32,
 					"surface_id": "east"
@@ -317,8 +317,8 @@
 					"mark": {
 						"height_cm": 0,
 						"position_cm": [
-							212,
-							-80
+							140,
+							-150
 						],
 						"radius_cm": 30,
 						"surface_id": "relay"
@@ -343,7 +343,7 @@
 		"p1": {
 			"height_cm": 0,
 			"position_cm": [
-				-320,
+				-440,
 				-120
 			],
 			"surface_id": "west"
