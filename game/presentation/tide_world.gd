@@ -12,7 +12,6 @@ extends "res://presentation/water_world.gd"
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
-const HopRow = preload("res://presentation/kit/hop_row.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const PUNT := "res://assets/models/punt.glb"
 ## How far a raised ramp stands up (radians), and how fast it swings (radians a second).
