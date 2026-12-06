@@ -2,6 +2,7 @@
 	"digest": "e0646c54a4bf942ed22f2ccd2302fcbb18439064913a8bd5b8d1692d85c91673",
 	"links": [
 		{
+			"apart": true,
 			"control": "gate-step",
 			"gate": "cliff-steps",
 			"group": "pressure_pads",

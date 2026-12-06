@@ -2,12 +2,13 @@
 	"digest": "44fd3d4b513b67c7b5e3c6a4446f0db97cf7b9dd919c1e694d7f294e21186a8a",
 	"links": [
 		{
+			"apart": true,
 			"control": "north-eye",
 			"gate": "court-north",
 			"group": "receivers",
 			"kind": "other",
 			"pts": "AAAAQJqZmT0fDe+/AAAAQJqZmT1xPQrA",
-			"reason": "the line would lie on or hang low over floor people walk",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "court>north",
 			"style": "glow",
 			"under": "00",

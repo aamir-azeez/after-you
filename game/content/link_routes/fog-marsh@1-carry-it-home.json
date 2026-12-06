@@ -26,6 +26,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "step",
 			"gate": "door",
 			"group": "pressure_pads",

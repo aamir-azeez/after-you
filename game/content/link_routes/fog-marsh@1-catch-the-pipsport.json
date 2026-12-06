@@ -14,18 +14,20 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "stair-lever",
 			"gate": "stair",
 			"group": "levers",
 			"kind": "lever",
 			"pts": "4bqXQpqZmT2Pwp3AKVyXQpqZmT2Pwp3A",
-			"reason": "the line would bend more than once",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "north>landing",
 			"style": "glow",
 			"under": "00",
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "boards-lever",
 			"gate": "north-boards",
 			"group": "levers",
@@ -38,6 +40,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "north-lantern",
 			"gate": "bend-boards",
 			"group": "levers",

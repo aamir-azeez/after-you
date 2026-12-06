@@ -2,6 +2,7 @@
 	"digest": "6719c332da8a7d9bf528f35fab21eab53867d97193794bce0e83e02361bfa628",
 	"links": [
 		{
+			"apart": true,
 			"control": "entry-weight",
 			"gate": "workshop-entry",
 			"group": "ball_pads",
@@ -26,6 +27,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "stair-weight",
 			"gate": "loft-stairs",
 			"group": "ball_pads",

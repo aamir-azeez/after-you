@@ -14,6 +14,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "high",
 			"gate": "high-boards",
 			"group": "levers",
@@ -26,6 +27,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "jetty-board",
 			"gate": "middle-jetty",
 			"group": "pressure_pads",

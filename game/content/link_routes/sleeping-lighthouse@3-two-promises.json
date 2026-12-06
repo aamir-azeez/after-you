@@ -14,12 +14,13 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "south-way",
 			"gate": "court-south",
 			"group": "receivers",
 			"kind": "other",
 			"pts": "AAAAQJqZmT1I/5lAAAAAQJqZmT3Xo5BA",
-			"reason": "the line would lie on or hang low over floor people walk",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "court>south",
 			"style": "glow",
 			"under": "00",

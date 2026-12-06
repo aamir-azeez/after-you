@@ -14,6 +14,7 @@ extends SceneTree
 ## - a pip turns to where it goes on a hopping walk, as it does on a plain one.
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const EndingCrossings = preload("res://presentation/ending_crossings.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
@@ -35,6 +36,7 @@ func _run() -> void:
 	_bridges(setup, data)
 	_items(setup, data)
 	_flush(setup, data)
+	_shadows(setup, data)
 	await _prompt(setup)
 	_facing(setup)
 	setup.world.free()
@@ -239,6 +241,18 @@ func _height(tops: Array, world: Node3D, anchor: Vector3, x: float, z: float, ca
 
 ## The gangway's boards meet the office deck's top at its edge and the landing's boards at the other end, with no gap or step,
 ## and the pips' own walk runs along them.
+## The rocket stands on its pad a little over its origin (its base is 0.16 m up): it still has the contact shadow its tank has,
+## and so do its fins (they ride it), but not what hangs on its hull.
+func _shadows(setup: Dictionary, data: Dictionary) -> void:
+	var player := _player(setup, data)
+	for id: String in ["rocket", "fins", "tank"]:
+		var holder: Node3D = player._props[id]
+		_check(holder.is_in_group(ContactShadows.GROUP), "%s is marked for a contact shadow" % id)
+		_check(not ContactShadows.feet(holder).is_empty(), "%s has a foot on its ground" % id)
+	for id: String in ["door", "window", "beacon", "gauge", "ports"]:
+		_check(not (player._props[id] as Node3D).is_in_group(ContactShadows.GROUP), "%s hangs on the hull and has no contact shadow" % id)
+	player.queue_free()
+
 func _flush(setup: Dictionary, data: Dictionary) -> void:
 	var world: Node3D = setup.world
 	var player := _player(setup, data)

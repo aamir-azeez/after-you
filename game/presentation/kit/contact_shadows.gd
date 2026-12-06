@@ -100,6 +100,9 @@ const CASTERS_META := &"contact_shadow_casters"
 const OFF_META := &"contact_shadow_off"
 ## On a marked root: it moves, so it gets a quad instead of being baked.
 const LIVE_META := &"contact_shadow_live"
+## On a marked root: its lowest point is where it stands (a model that rests on its own base a
+## little over its origin, as a rocket does on its pad), however high that is over the root's origin.
+const STANDS_META := &"contact_shadow_stands"
 ## On a part under a marked root that moves, shows or hides as it plays (a
 ## keepsake's spinning arm, a lamp that lights): it is no foot of its root
 ## (changes()), but a mover of its own.
@@ -246,11 +249,12 @@ static var _bottoms: Dictionary = {}
 
 ## Marks root for a contact shadow (its world's layer measures it). A `live`
 ## root moves (a carried item): it gets a quad, never a bake.
-static func mark(root: Node3D, live: bool = false) -> void:
+static func mark(root: Node3D, live: bool = false, stands: bool = false) -> void:
 	if root is GeometryInstance3D:
 		push_error("A contact shadow root is a plain container: %s" % root.name)
 		return
 	if live: root.set_meta(LIVE_META, true)
+	if stands: root.set_meta(STANDS_META, true)
 	root.add_to_group(GROUP)
 
 ## Marks `part` as one that moves, shows or hides as its thing plays: no foot
@@ -375,8 +379,9 @@ static func feet(root: Node3D, kept: Dictionary = {}) -> Array:
 	if not parts.is_empty():
 		var lowest := INF
 		for part: Array in parts: lowest = minf(lowest, (part[0] as AABB).position.y)
-		ground_y = maxf(lowest, 0.0)
-		if lowest <= GROUND_REACH: measured = _measure(parts, ground_y, str(root.get_meta(LOOK_META, "")))
+		var stands := root.has_meta(STANDS_META)
+		ground_y = lowest if stands else maxf(lowest, 0.0)
+		if stands or lowest <= GROUND_REACH: measured = _measure(parts, ground_y, str(root.get_meta(LOOK_META, "")))
 		else: movers.clear()
 	root.set_meta(CASTERS_META, measured[1])
 	root.set_meta(FEET_META, measured[0])

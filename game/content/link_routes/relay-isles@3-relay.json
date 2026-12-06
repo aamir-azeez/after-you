@@ -2,26 +2,28 @@
 	"digest": "53de54ac88e33c55cf26ef88c8126cf5de5b007679d26d89361d3883d5e6910a",
 	"links": [
 		{
+			"apart": true,
 			"control": "west-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "H20ywJqZmT2AZsK7hesxwJqZmT0AAAAA",
-			"reason": "",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "west>relay",
-			"style": "pipe",
+			"style": "glow",
 			"under": "00",
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "relay-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "uD7qvpqZmT0wMze9AAAAv5qZmT0AAAAA",
-			"reason": "",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "west>relay",
-			"style": "pipe",
+			"style": "glow",
 			"under": "00",
 			"walls": []
 		}

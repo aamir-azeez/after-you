@@ -14,6 +14,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "porch-shutter",
 			"gate": "porch-door",
 			"group": "controls",

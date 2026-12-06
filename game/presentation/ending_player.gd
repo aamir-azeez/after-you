@@ -153,6 +153,8 @@ var _bursts: Array = []
 const FLOAT_EASE := 0.6
 ## A model prop reaching this far (m, at its size) under its origin stands on piles in the water; cut points this close are one pile; its ring is this much wider than the pile.
 const STILT_DEPTH := 0.05
+## A model whose base lies up to this far (m, at its size) over its origin still stands on it (it has a contact shadow there).
+const STAND_REACH := 0.3
 const PILE_JOIN := 0.12
 const PILE_RIM := 0.1
 ## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
@@ -695,13 +697,17 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 ## What a model prop gets where it meets what it stands on, by what it is (the same two looks as the level's pieces): a prop that
 ## stands on its own base casts the shared soft contact shadow (kit/contact_shadows.gd, a live one: it moves, scales and lifts off,
 ## fading as it rises); one standing on piles down into water has the shared waterline foam (kit/waterline_foam.gd) round each pile
-## and no shadow (nothing under it to fall on). What rides another prop, glows or floats has neither here.
+## and no shadow (nothing under it to fall on). What rides a carried thing, glows or floats has neither here; what rides another model
+## prop (a rocket's fins) is part of it standing there, so its own base casts too.
 func _ground_prop(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> void:
-	if spec.has("ride") or spec.has("floats") or float(spec.get("glow", 0.0)) > 0.0: return
-	if mesh.get_aabb().position.y * float(spec.get("scale", 1.0)) < -STILT_DEPTH:
+	var rides_carried := spec.has("ride") and str((compiled_specs.get(str(spec.ride), {}) as Dictionary).get("shape", "")) != "model"
+	if rides_carried or spec.has("floats") or float(spec.get("glow", 0.0)) > 0.0: return
+	var low := mesh.get_aabb().position.y * float(spec.get("scale", 1.0))
+	if low < -STILT_DEPTH:
 		_pile_foam(holder, mesh, spec)
-	else:
-		ContactShadows.mark(holder, true)
+	elif low <= STAND_REACH:
+		# A model resting on its own base a little over its origin (the rocket on its pad) stands there all the same.
+		ContactShadows.mark(holder, true, low > ContactShadows.GROUND_REACH)
 
 ## The shared foam round every pile of `mesh` standing in the water where the prop is put: the mesh cut at the water's level, one
 ## ring a pile (cut points within PILE_JOIN of each other are one pile), on the surface.

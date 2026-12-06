@@ -14,6 +14,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "court-shutter",
 			"gate": "court-return",
 			"group": "pressure_pads",
@@ -26,6 +27,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "return-shutter",
 			"gate": "room-return",
 			"group": "pressure_pads",

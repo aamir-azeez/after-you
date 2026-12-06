@@ -56,10 +56,11 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 
 ## The look of each style of the "link" slot: the rope, the iron of rods and
 ## caps, the timber of sheave posts, the brass of eyes, the clearance
-## radius (m) a way keeps and the bead's colour.
+## radius (m) a way keeps and the bead's colour. The rope is the rope bridge's own rope
+## (kit/pieces/deck.gd ROPE), so a link's rope and a bridge's rails are one material.
 const LOOKS := {
-	"workshop": {"rope": Color("ead7a4"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
-	"harbour": {"rope": Color("d9c89a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
+	"workshop": {"rope": Color("c9b48a"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
+	"harbour": {"rope": Color("c9b48a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
 }
 const DEFAULT_STYLE := "workshop"
 ## The "link" look (a LOOKS key) the world's level draws, else the default.
@@ -370,11 +371,18 @@ func keep_clear() -> Array:
 	var found: Array = []
 	for link: Dictionary in _links:
 		if str(link.style) == LinkChooser.GLOW: continue
-		var pts: PackedVector3Array = link.pts
+		var apart := bool(link.get("end_post_only", false))
+		# A short link between a control and the end post of a crossing standing apart is
+		# drawn above the floor along its docked line; the letter marks keep off the floor under it.
+		var pts: PackedVector3Array = link.get("dpts", link.pts) if apart else link.pts
 		var radius: float = link.radius
 		for index in range(1, pts.size()):
 			var a := pts[index - 1]
 			var b := pts[index]
+			if apart:
+				var span := Vector2(minf(a.x, b.x), minf(a.z, b.z))
+				found.append({"rect": Rect2(span, Vector2(maxf(a.x, b.x), maxf(a.z, b.z)) - span).grow(radius + 0.08), "y": float(link.anchor.y) if link.has("anchor") else a.y, "what": "the link of %s" % link.control})
+				continue
 			if absf(a.y - b.y) > 0.05 or not _lies_on_floor(link, a): continue
 			var low := Vector2(minf(a.x, b.x), minf(a.z, b.z))
 			var high := Vector2(maxf(a.x, b.x), maxf(a.z, b.z))
@@ -682,6 +690,9 @@ func _socket_end(link: Dictionary, end: String, region: AABB, froms: Array, aims
 		spots = anchors.around(Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)), (link.anchor as Vector3).y, near, _unfit(id), id)
 	var passed := 0
 	for spot: Dictionary in spots:
+		# A short link between a control and a crossing standing apart plugs into the crossing's
+		# own end post (a bracket on it), never a stub post standing loose beside the model.
+		if end == "b" and bool(link.get("end_post_only", false)) and str(spot.get("kind", "post")) != "bracket": continue
 		var post: Node3D = anchors.place(id, spot, LOOKS[_style])
 		_note_post(post, id)
 		var rect: Rect2 = spot.rect
@@ -1475,6 +1486,7 @@ func _reach_apart(pair: Dictionary, route: Dictionary, router: LinkRoute, radius
 	_record(pair, route, line, "crank" if rope else LinkChooser.PIPE, "", [], router, radius)
 	_links[_links.size() - 1]["src"] = {"pair": pair, "route": route}
 	_links[_links.size() - 1]["min_line"] = APART_LINE
+	_links[_links.size() - 1]["end_post_only"] = true
 	return true
 
 ## How far (m, on the plan) a control at `from` stands from what it moves: from
@@ -1797,7 +1809,7 @@ func bake_text() -> String:
 			var kept := {"k": int(wall.k), "down": bool(wall.down), "v": _pack64(PackedFloat64Array([edge.x, edge.y, n.x, n.y, column.x, column.y, wall.top, wall["in"], wall.bottom]))}
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
-		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "pts": _pack32(flat), "under": under, "walls": walls})
+		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "pts": _pack32(flat), "under": under, "walls": walls}.merged({"apart": true} if bool(link.get("end_post_only", false)) else {}))
 	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}, "\t", true) + "\n"
 
 ## Whether two bake texts hold the same pipes: the same names and walls, every
@@ -1872,7 +1884,7 @@ func _load_bake(path: String, radius: float, view: Dictionary) -> bool:
 			var kept := {"k": int(wall.k), "down": bool(wall.down), "edge": Vector2(v[0], v[1]), "n": Vector2(v[2], v[3]), "column": Vector2(v[4], v[5]), "top": v[6], "in": v[7], "bottom": v[8]}
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
-		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", ""))})
+		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", ""))}.merged({"min_line": APART_LINE, "end_post_only": true} if bool(entry.get("apart", false)) else {}))
 	for gap: Dictionary in baked.skipped: _skipped.append(gap)
 	from_bake = true
 	return true

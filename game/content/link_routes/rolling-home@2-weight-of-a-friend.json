@@ -2,6 +2,7 @@
 	"digest": "4123d38b531e1bf8276e2225ff7be51378a780e3604ea16787b07c6d62f75143",
 	"links": [
 		{
+			"apart": true,
 			"control": "heavy-pad",
 			"gate": "shore-middle",
 			"group": "ball_pads",
@@ -14,6 +15,7 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "heavy-pad",
 			"gate": "middle-far",
 			"group": "ball_pads",
@@ -38,14 +40,15 @@
 			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "shore-step",
 			"gate": "shore-middle",
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "U6AlwJqZmT2AZsK7uR4lwJqZmT0AAAAA",
-			"reason": "",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "shore>middle",
-			"style": "pipe",
+			"style": "glow",
 			"under": "00",
 			"walls": []
 		}
