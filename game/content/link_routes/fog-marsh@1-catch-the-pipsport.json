@@ -18,10 +18,10 @@
 			"gate": "stair",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "ZmaXQpqZmT2Pwp3AKVyXQpqZmT2Pwp3A",
-			"reason": "",
+			"pts": "4bqXQpqZmT2Pwp3AKVyXQpqZmT2Pwp3A",
+			"reason": "the line would bend more than once",
 			"row": "north>landing",
-			"style": "pipe",
+			"style": "glow",
 			"under": "00",
 			"walls": []
 		},

@@ -18,7 +18,7 @@
 			"gate": "porch-door",
 			"group": "controls",
 			"kind": "other",
-			"pts": "jz0qQZqZmT0pXA9AMzMrQZqZmT0pXA9A",
+			"pts": "a7gmQZqZmT0pXA9AMzMrQZqZmT0pXA9A",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "near-porch>home-room",
 			"style": "glow",

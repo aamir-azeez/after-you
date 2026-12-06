@@ -138,10 +138,12 @@ const TOUCH_MODEL := 0.15
 ## A control at its crossing whose model stands this far (m) from the crossing's own gets a
 ## short link to its end post (_reach_apart); further apart it is placed closer.
 const APART_MIN := 0.15
-const APART_MAX := 0.6
+const APART_MAX := 1.7
 ## The shortest link drawn between a control and its crossing's post there (m): a shorter one
 ## is no more than its two collars.
-const APART_LINE := 0.2
+const APART_LINE := 0.6
+## The way of such a link starts this far (m) past the control footprint, clear of its body.
+const APART_CLEAR := 0.12
 ## A way no longer than this (m) may plug in at one point of itself at both ends (one bend,
 ## or none), the control's socket and the crossing's meeting there.
 const SHORT_WAY := 1.6
@@ -1467,7 +1469,7 @@ func _reach_apart(pair: Dictionary, route: Dictionary, router: LinkRoute, radius
 	var rope := forced.is_empty() and is_winch(pair)
 	# From the control's own edge (its body is no part of the way), else from inside it.
 	var way := PackedVector3Array([from + lift, end + lift])
-	var line := _start_after(way, from, foot_of(pair))
+	var line := _start_after(way, from, foot_of(pair) + APART_CLEAR)
 	if line.size() < 2: line = _start_after(way, from, foot_of(pair) * START_IN)
 	if line.size() < 2: return false
 	_record(pair, route, line, "crank" if rope else LinkChooser.PIPE, "", [], router, radius)

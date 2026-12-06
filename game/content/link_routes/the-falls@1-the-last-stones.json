@@ -30,10 +30,10 @@
 			"gate": "far-gate",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "lp/1QpmZF0EUzmHA16P1QpmZF0GF62HA",
-			"reason": "",
+			"pts": "vjn1QpmZF0FxDV/A16P1QpmZF0GF62HA",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "big>far",
-			"style": "pipe",
+			"style": "glow",
 			"under": "00",
 			"walls": []
 		},
