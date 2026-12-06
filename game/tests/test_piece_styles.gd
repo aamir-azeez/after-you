@@ -344,6 +344,11 @@ func _check_roped_decks(holder: Node3D) -> void:
 			piece.set_open(false, true)
 			_check(piece.slack() > 0.2 and piece.moving_parts().size() > 0, "A %s deck hangs slack while shut" % where)
 			ends.free()
+			# Posts set in from an end (a deck whose ends have no ground past them) stand on the deck, inside it.
+			var inset := Deck.rope_ends(holder, Vector3.ZERO, 1.0 if across_x else 4.0, 4.0 if across_x else 1.0, across_x, -2.0, 2.0, Vector2(Deck.POST_OUT, -0.3))
+			var set_in := inset.get_children().filter(func(post: Node) -> bool: return absf(((post as Node3D).position.x if across_x else (post as Node3D).position.z) - 1.7) < 0.001)
+			_check(set_in.size() == 2, "A %s deck can set its high end's posts 0.3 m in from the end (%d)" % [where, set_in.size()])
+			inset.free()
 			deck.free()
 	var walk := Node3D.new()
 	holder.add_child(walk)

@@ -14,6 +14,8 @@ const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
+const Deck = preload("res://presentation/kit/pieces/deck.gd")
+const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
@@ -27,7 +29,6 @@ const GRASS := Color("6f8b66")
 const SOIL := Color("6b5240")
 const TIMBER := Color("7a5d45")
 const ROPE := Color("d1b98c")
-const WATER := Color("3f6a77")
 const GOLD := OwnerMark.GOLD
 ## The open shaft in the cliff top is the drop mouth plus two centimetres, so no
 ## spirit ever stands over open air. The shaft below is the whole well floor.
@@ -40,7 +41,7 @@ const FOLD_OFF := 0.11
 const STAIR_CLEAR := 0.05
 ## The held rope reads as a big wooden bucket the friend stands in: about the
 ## walkable well floor across, a low lip, an open front and a tall bail.
-const BUCKET_RADIUS := 0.32
+const BUCKET_RADIUS := 0.30
 const BUCKET_LIP := 0.20
 ## The top of the bucket's floor disc, and the gold ring's reach in from its edge.
 const BUCKET_FLOOR := 0.05
@@ -52,10 +53,19 @@ const BAIL_TOP := 1.30
 ## lowers only while someone stands in it (the rope pad is held). The pad, the
 ## drop and every position stay the simulation's; only the drawing moves.
 const BUCKET_RAISE := 0.90
-## The rope bridge from the well's lip to the tower (its id), the winch it works, the handle that fits it,
+## The way out of the well (its stair's id), the winch it works, the handle that fits it,
 ## and how many turns the drum makes as the way out winds in.
-const WELL_ROUTE := "well-bridge"
+const WELL_ROUTE := "well-ladder"
 const WINCH_SPOT := "winch"
+## The way out's landing: this far (m) back under its foot, this far along the climb, this far past
+## each side of the deck; and how far the front rim stops short of the shaft's east edge.
+const LANDING_BACK := 0.10
+const LANDING_LEN := 0.40
+const LANDING_SIDE := 0.07
+const LANDING_CLEAR := 0.30
+## The way out's four posts stand this far (m) in from the deck's ends, on the deck, not past its ends
+## where the well's rim and the tower's edge are.
+const POSTS_IN := 0.32
 const HANDLE_ITEM := "handle"
 const WINCH_TURNS := 3.0
 ## About three quarters of a second from the top to the floor.
@@ -63,6 +73,9 @@ const BUCKET_RATE := 1.35
 ## A route the rope opens finishes unfolding by this share of the descent.
 const ROUTE_LEAD := 0.6
 const DRUM_RADIUS := 0.09
+## A stage's bell, around its centre: its base, its frame and the floor its
+## frame and bell hide from the camera behind them.
+const BELL_SHADE := Rect2(-0.53, -1.6, 1.06, 1.94)
 ## Cliff face blocks and ivy stand this far (m) clear of a swing's crane.
 const CRANE_CLEAR := 0.4
 ## Dressing on the cliff face sinks this far (m) into the rock, so its back never
@@ -92,8 +105,10 @@ var _folds: Dictionary = {}
 var _drum: Node3D
 var _winch_fitted := false
 var _rope_rails: Dictionary = {}
-## Where each folding stair's mark wants to sit, by stair id.
+## Where each folding stair's and the way out's mark wants to sit, by stair id.
 var _stair_marks: Dictionary = {}
+## The shown stage's goal (its bell).
+var _shown_goal: Dictionary = {}
 
 func _init(world: Node3D) -> void:
 	w = world
@@ -108,7 +123,7 @@ func held() -> Array:
 func keep_clear() -> void:
 	w.owner_marks.keep_clear(Rect2(Vector2(NOTCH[0], NOTCH[1]) / 100.0, Vector2(NOTCH[2] - NOTCH[0], NOTCH[3] - NOTCH[1]) / 100.0))
 
-## A folding stair's mark sits before its foot.
+## A folding stair's mark sits before its foot; the way out's past its foot.
 func stair_mark(stair: Dictionary, fallback: Dictionary) -> Dictionary:
 	return _stair_marks.get(stair.id, fallback)
 
@@ -119,6 +134,7 @@ func apply_graphics_quality(quality: String) -> void:
 
 ## Before the world builds a new stage: forget the last stage's rig.
 func reset(stage: Dictionary) -> void:
+	_shown_goal = stage.get("goal", {})
 	_folds.clear()
 	_stair_marks.clear()
 	_rope_rails.clear()
@@ -191,7 +207,7 @@ func camera_center(target: Vector3) -> Vector3:
 func shore(island: Dictionary) -> bool:
 	match str(island.id):
 		"cliff": _build_rock(island, NOTCH, SHAFT)
-		"tower", "well-lip": _build_rock(island, [], [])
+		"tower": _build_rock(island, [], [])
 		"well-floor": _build_rock(island, [], [], STONE_DARK, STONE_DARK.darkened(0.1))
 		_: return false
 	return true
@@ -272,14 +288,14 @@ func _build_well() -> void:
 	var left := float(SHAFT[0]) / 100.0
 	var right := float(SHAFT[2]) / 100.0
 	var front := 0.48
-	# Low front rim and a west kerb; the east side stays open for the ladder's foot.
-	w.box(Vector3(right - left + 0.12, 0.22, 0.10), STONE_LIGHT, Vector3((left + right) * 0.5, 0.11, front + 0.05), well)
+	# Low front rim and a west kerb; the east side is the way out's landing.
+	# It stops short of the way out's foot, so that foot's posts stand clear of it.
+	w.box(Vector3(right - left + 0.06 - LANDING_CLEAR, 0.22, 0.10), STONE_LIGHT, Vector3((left + right - LANDING_CLEAR) * 0.5, 0.11, front + 0.05), well)
 	# The west kerb stops a centimetre short of the shaft, off the cliff's side there.
 	# It starts at the rock's drawn front there, not inside the rock.
 	var rock := _rock_front("cliff", left - 0.055)
 	w.box(Vector3(0.09, 0.30, front - rock), STONE_LIGHT, Vector3(left - 0.055, 0.15, (front + rock) * 0.5), well)
-	# A dark pool edge at the back makes the pit read as a well, not a ledge.
-	w.box(Vector3(right - left - 0.04, 0.012, 0.10), WATER, Vector3((left + right) * 0.5, 0.013, -0.42), well)
+	_build_landing(well)
 	# The windlass straddles the open mouth; its rope drops straight to the bucket.
 	var top: float = w._surface_height("cliff")
 	var beam_z := -0.27
@@ -311,6 +327,18 @@ func _build_well() -> void:
 	_bucket_rope.name = "BucketRope"
 	_place_bucket()
 
+## The way out's foot stands on a small stone landing flush with the well floor, at the
+## deck's starting height and as wide as the deck, so its two near posts have ground
+## under them rather than the well's rim.
+func _build_landing(parent: Node3D) -> void:
+	for stair: Dictionary in w.chapter_definition.get("stairs", []):
+		if str(stair.id) != WELL_ROUTE: continue
+		var r: Array = w.drawn_rect(stair)
+		var x0 := float(r[0]) / 100.0 - LANDING_BACK
+		var z0 := float(r[1]) / 100.0 - LANDING_SIDE
+		var z1 := float(r[3]) / 100.0 + LANDING_SIDE
+		w.box(Vector3(LANDING_BACK + LANDING_LEN, 0.20, z1 - z0), STONE_LIGHT, Vector3(x0 + (LANDING_BACK + LANDING_LEN) * 0.5, -0.12, (z0 + z1) * 0.5), parent)
+
 ## Whether `pad` is the rope at the bottom of the well, which this draws as the bucket.
 static func is_bucket_pad(pad: Dictionary) -> bool:
 	return str(pad.get("surface_id", "")) == "well-floor"
@@ -338,7 +366,7 @@ func build_bucket(pad: Dictionary) -> void:
 		var angle := TAU * float(index) / float(count)
 		var facing := Vector2(sin(angle), cos(angle))
 		if facing.y > 0.55: continue
-		var stave: MeshInstance3D = w.box(Vector3(0.11, BUCKET_LIP, 0.035), TIMBER if index % 2 == 0 else TIMBER.lightened(0.08), Vector3(facing.x * BUCKET_RADIUS, BUCKET_LIP * 0.5, facing.y * BUCKET_RADIUS), bucket)
+		var stave: MeshInstance3D = w.box(Vector3(0.26 * BUCKET_RADIUS, BUCKET_LIP, 0.035), TIMBER if index % 2 == 0 else TIMBER.lightened(0.08), Vector3(facing.x * BUCKET_RADIUS, BUCKET_LIP * 0.5, facing.y * BUCKET_RADIUS), bucket)
 		stave.rotation.y = atan2(facing.x, facing.y)
 	var hoop: MeshInstance3D = w.ring(BUCKET_RADIUS + 0.01, STONE_DARK, Vector3(0, BUCKET_LIP * 0.6, 0), bucket)
 	hoop.scale = Vector3(1, 1.4, 1)
@@ -495,6 +523,9 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 	return true
 
 func build_stair(stair: Dictionary) -> void:
+	if stair.axis == "x":
+		_build_way_out(stair)
+		return
 	var r: Array = w.drawn_rect(stair)
 	var width := float(r[2] - r[0]) / 100.0
 	var top_z := float(r[1]) / 100.0
@@ -518,6 +549,40 @@ func build_stair(stair: Dictionary) -> void:
 	pivot.rotation.x = _folds[stair.id].fold
 	pivot.position.z = top_z + FOLD_OFF
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
+
+## The way out of the well is the shared rope bridge (kit/pieces/deck.gd "rope",
+## pulled by kit/pieces/taut_bridge.gd: shut it hangs slack, opening it winds in
+## and runs taut from the winch's end), laid along the climb the simulation
+## walks: its deck tilted to the stair's slope, the end posts with it, and
+## registered with the world's crossings (island_world.gd crossing_pieces) so
+## its snapshot opens and shuts it like any rope bridge.
+func _build_way_out(stair: Dictionary) -> void:
+	var r: Array = w.drawn_rect(stair)
+	var low := Vector3(float(r[0]) / 100.0, float(stair.from_height_cm) / 100.0, float(r[1] + r[3]) / 200.0)
+	var high := Vector3(float(r[2]) / 100.0, float(stair.to_height_cm) / 100.0, low.z)
+	var width := float(r[3] - r[1]) / 100.0
+	var slope := atan2(absf(high.y - low.y), absf(high.x - low.x))
+	var run := Vector2(high.x - low.x, high.y - low.y).length()
+	var deck := Node3D.new()
+	deck.name = str(stair.id)
+	deck.position = (low + high) * 0.5
+	# The deck's own x runs from the winch's end (the higher one) down to the well, so it
+	# winds in from the winch: turned about y, then tilted down along the climb.
+	deck.basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -slope)
+	w.terrain.add_child(deck)
+	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, stair.rect_cm, "stone", Vector2(Deck.POST_OUT, -POSTS_IN))
+	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, run * 0.5, Vector2(Deck.POST_OUT, -POSTS_IN))
+	ends.basis = deck.basis
+	var piece: RefCounted = TautBridge.build(deck, true, -run * 0.5, run * 0.5)
+	w.crossing_pieces[str(stair.id)] = piece
+	w.mark_sound("bridge:%s" % stair.id, piece.root)
+	# The mark of its foot, and of its head: beside it, or just east of the bell frame when
+	# the stage's bell stands over its top and hides the floor there.
+	var head := high + Vector3(0.18, 0, -0.36)
+	if _shown_goal.has("position_cm"):
+		var shade := Rect2(BELL_SHADE.position + Vector2(float(_shown_goal.position_cm[0]), float(_shown_goal.position_cm[1])) / 100.0, BELL_SHADE.size)
+		if shade.grow(OwnerMark.REACH).has_point(Vector2(head.x, head.z)): head.x = shade.end.x + OwnerMark.REACH + OwnerMark.CLEAR
+	_stair_marks[stair.id] = {"anchor": low, "away": Vector3.LEFT, "kind": &"ladder", "head": head}
 
 ## After the world presented `state`: the bucket, its riders, the folding
 ## stairs and the rope bridge out of the well.
@@ -612,12 +677,13 @@ func _dress() -> void:
 	# The cliff's west edge and the tower's east end, in m (-12.8 and 28.16 on the base level).
 	var west := float(cliff_rect[0]) / 100.0
 	var tower_east := int(tower_rect[2])
+	var tower_west := float(tower_rect[0]) / 100.0
 	var steps_x := _stair_x("cliff-steps")
 	var stair_x := _stair_x("long-stair")
 	var face := _face_z("cliff")
 	# Sandstone coping and weathered blocks along the cliff face.
 	# The coping sits just under the cliff top and short of its ends.
-	for run: Array in [[west, 11.29], [11.90, 12.31]]:
+	for run: Array in [[west, 11.29], [12.10, 12.31]]:
 		for span: Array in _less_stairs(run[0], run[1]):
 			w.box(Vector3(span[1] - span[0], 0.07, 0.10), SAND_TRIM, Vector3((span[0] + span[1]) * 0.5, cliff - 0.041, _on_face(face, 0.10)), props)
 	for index in range(26):
@@ -701,13 +767,15 @@ func _dress() -> void:
 	w.box(Vector3(float(walk_cm) / 100.0, 0.34, 0.14), STONE, Vector3(walk_x, tower + 0.17, -2.15), props)
 	for index in range(26):
 		var x := 15.9 + float(index) * 0.48
-		if x + 0.11 > east: continue
+		# Only over the tower itself: merlons before its west end would hang over the rope-walk's gap.
+		if x + 0.11 > east or x - 0.11 < tower_west: continue
 		w.box(Vector3(0.22, 0.15, 0.15), SAND_TRIM, Vector3(x, tower + 0.40, -2.15), props)
 	# The front kerb starts past the way out's top end, which now lies open there.
 	w.box(Vector3(float(walk_cm - 60) / 100.0, 0.12, 0.10), SAND_TRIM, Vector3(walk_x + 0.30, tower + 0.06, 0.54), props)
-	for x: float in [16.5, 20.6, 24.8]:
+	# The first lamp stands on the tower, a little past the rope-walk's end post.
+	for x: float in [16.95, 20.6, 24.8]:
 		if x + 0.3 > east: continue
-		_lantern(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.0, props)
+		_lantern(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.5, props)
 	# Between two merlons (they stand every 0.48 m from 15.9), not on one.
 	for x: float in [17.58, 18.06, 25.74]:
 		if x + 0.3 > east: continue

@@ -15,7 +15,7 @@ const DATA := {
 	# Scenery: lit windows down the cliff.
 	"dressing": "res://content/dressing/the_wishing_well_v2.gd",
 	# The winch handle, the winch it fits and the old crane's bucket.
-	"piece_styles": {"rope-walk": "plank_walk", "well-bridge": "rope", "handle": "winch_handle", "winch": "winch", "well-crane": "crane_bucket"},
+	"piece_styles": {"rope-walk": "plank_walk", "handle": "winch_handle", "winch": "winch", "well-crane": "crane_bucket"},
 	"copy": {
 		"title": PlayerCopy.WISHING_WELL_TITLE,
 		"summary": PlayerCopy.WISHING_WELL_SUMMARY,

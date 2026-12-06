@@ -13,7 +13,7 @@ var well := Scenery.new(self)
 var _well_held: Array:
 	get: return well.held()
 
-## A folding stair's mark sits before its foot.
+## A folding stair's mark sits before its foot; the way out's past its foot.
 func _mark_stair(stair: Dictionary) -> Dictionary:
 	return well.stair_mark(stair, super._mark_stair(stair))
 
@@ -83,13 +83,11 @@ func _build_bridge(definition: Dictionary) -> void:
 	if lift <= 0.0: return
 	for index in range(before, terrain.get_child_count()): (terrain.get_child(index) as Node3D).position.y += lift
 
-## The folding stairs on the cliff are the well's own; the ladder out of the well is the shared one.
 func _build_stair(stair: Dictionary) -> void:
-	if stair.axis == "x": super._build_stair(stair)
-	else: well.build_stair(stair)
+	well.build_stair(stair)
 
-## The rope ladder out of the well (kit/pieces/rope_ladder.gd) hangs its own rungs, so no
-## journey rungs lie across it, pulled up or let down.
+## The rope-walks and the way out of the well draw their own rungs and hand ropes
+## (wishing_well_scenery.gd), so no journey rungs lie across them.
 func _ladder_rungs(_route: Dictionary) -> void:
 	pass
 

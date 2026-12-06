@@ -127,7 +127,7 @@ func deck_style(id: String) -> String:
 func leap_look(id: String) -> String:
 	if _climbs.has(id): return "ladder"
 	if _stops.has(id) or not (_hands.has(id) or _pulls.has(id)): return ""
-	if _world._piece_style("deck", id) == "rope": return "rope_walk"
+	if Deck.ROPED.has(_world._piece_style("deck", id)): return "rope_walk"
 	return _world._piece_style("leap", id)
 
 ## Whether crossing `id` hangs between two end posts on hand ropes (deck.gd ROPED).
