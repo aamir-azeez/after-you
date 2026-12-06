@@ -1,7 +1,7 @@
 {
-	"checkpoint_hash": "4d91dddc44c4c24813edbb66ac623f986d88d176497f06c66c61c9b7ec29ad0f",
+	"checkpoint_hash": "71ccdee8f02ea53ebdcac117335d54d30fd709ba28fc5480b99830ded1ca169b",
 	"completed_stage_id": "foot-of-the-falls",
-	"definition_hash": "9229c24cc1d61697e8b1cf6b45ffecf8f70f3218926a54ada25dcb97660d1bd5",
+	"definition_hash": "093c0e6409b111283c2a7bc2de8ffe87ea2ed7d9b9ba55a0e254857080844e0e",
 	"level_id": "the-falls",
 	"level_version": 1,
 	"mechanisms": {
@@ -29,7 +29,7 @@
 		"p0": {
 			"height": 120,
 			"surface_id": "ledge",
-			"x": 1632,
+			"x": 1688,
 			"z": -406
 		},
 		"p1": {
@@ -39,14 +39,14 @@
 			"z": -406
 		}
 	},
-	"previous_checkpoint_hash": "064850bd3ad0641c964ce80557b06572a0cb72708ea5ea8b1bb28fc3cf54ccbf",
+	"previous_checkpoint_hash": "e583430c1108ecf2a3c3e5b984036d556b143b2054e270c272cadd995a5c0fc8",
 	"proof": {
 		"checkpoint": {
 			"a_recording_hash": "",
 			"b_recording_hash": "",
-			"checkpoint_hash": "064850bd3ad0641c964ce80557b06572a0cb72708ea5ea8b1bb28fc3cf54ccbf",
+			"checkpoint_hash": "e583430c1108ecf2a3c3e5b984036d556b143b2054e270c272cadd995a5c0fc8",
 			"completed_stage_id": "",
-			"definition_hash": "9229c24cc1d61697e8b1cf6b45ffecf8f70f3218926a54ada25dcb97660d1bd5",
+			"definition_hash": "093c0e6409b111283c2a7bc2de8ffe87ea2ed7d9b9ba55a0e254857080844e0e",
 			"level_id": "the-falls",
 			"level_version": 1.0,
 			"mechanisms": {
@@ -91,11 +91,11 @@
 		"turns": [
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "064850bd3ad0641c964ce80557b06572a0cb72708ea5ea8b1bb28fc3cf54ccbf",
+				"checkpoint_hash": "e583430c1108ecf2a3c3e5b984036d556b143b2054e270c272cadd995a5c0fc8",
 				"completed": false,
-				"definition_hash": "9229c24cc1d61697e8b1cf6b45ffecf8f70f3218926a54ada25dcb97660d1bd5",
+				"definition_hash": "093c0e6409b111283c2a7bc2de8ffe87ea2ed7d9b9ba55a0e254857080844e0e",
 				"duration_ticks": 113.0,
-				"final_state_hash": "5402e11205d62f1f243a9ddfcf2b4645648ea4744f8d2fa0ae5648d5d80a5323",
+				"final_state_hash": "bdebc47e6eef52e5e8363dc10d83adbfcf9f4e8401c201ce9b43e7954b593883",
 				"handoff_hash": "16841172befb2f0dc6783d07fe1eccec8c8ebb227201f11707a73e423d75c8a2",
 				"handoff_tick": 0.0,
 				"level_id": "the-falls",
@@ -104,9 +104,9 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQgsnAACtQAWAJwCAM4CAAADAAAWAGSCAWQAZg2Y15C9ZebHudiCeRTQ3J2gDhsbRF3t",
+				"packed": "AQgsnAACtQAWAJwCAM4CAAADAAAWAGSCAWQAcKojRNEX4zDVDj/sAfkk8kjvx5opOrOp",
 				"player_slot": "p0",
-				"recording_hash": "9a8f3312367cc0a247980c22a6cc21ffcbf86bb307326c20e21dbc280e2b07d3",
+				"recording_hash": "7f01b48a422a7ea0dae453d140ec6f9a45f55f327481a1842e4595ae85759a3a",
 				"role": "a",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
@@ -118,12 +118,12 @@
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "064850bd3ad0641c964ce80557b06572a0cb72708ea5ea8b1bb28fc3cf54ccbf",
+				"checkpoint_hash": "e583430c1108ecf2a3c3e5b984036d556b143b2054e270c272cadd995a5c0fc8",
 				"completed": false,
-				"definition_hash": "9229c24cc1d61697e8b1cf6b45ffecf8f70f3218926a54ada25dcb97660d1bd5",
-				"duration_ticks": 352.0,
-				"final_state_hash": "af29f805e9ce5c0ece40a8847353cc948cfbc38c93f10313c54621494d5392e0",
-				"handoff_hash": "d077f9788fdab6f37fe3df2bef69780f310ca6f17f9466068fde9a6705862bc0",
+				"definition_hash": "093c0e6409b111283c2a7bc2de8ffe87ea2ed7d9b9ba55a0e254857080844e0e",
+				"duration_ticks": 506.0,
+				"final_state_hash": "537f338fa366e1c8cb9ea809f7b4891c2a5101a7d5bec938dca0fe57fde9b615",
+				"handoff_hash": "8a1078d9b17392efd3f468dfbee19f2f9584e5fe7faa6085a91b8764aa439c22",
 				"handoff_tick": 0.0,
 				"level_id": "the-falls",
 				"level_version": 1.0,
@@ -131,13 +131,13 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQZQAAACANrEBGQAAksAJgBkAgA/OcwWnA72xo9atU1BUKkGuyND7vIyuosESdwkUp6YKojSA1QvLFg2CVIA3f/tuuYJgxJx4Eoi1Nze2Fn/CYaEFR/Bk7qhuWBQlc3tlPtRq7LAIzJF5sZNQTj1ePlt2IzNG5kIK7WSioxw418d6TLniAw3dMw/XRGeMs4TLfc1hm8PsuT6ZvcXjQ==",
+				"packed": "ARICANr0AmQAAksAJgBkAgA/AgAAAwAA0AFkAEwAnAIAzgIAAAMAAEqcAEIAnAIA55IBnAAMAJwCAOfQChEiM5hMFGI3Uplh8Ej9bgf+qCYFo0QwX+UV49gVgJmlKv5keTi5K0qp7SiQApxXRB0soWNgbIlUGI75ZyHJf9s4BIDKKNy7PfiPOmWeGOA6WGkWzP70rKOiA6n3PqYQ1ugpFYyTy0Z1z/BTxT/dTV0vnLmP71bZoSI7LhhlS9NhcZD4QT3H091BOgCQp4Jyw2/Odg442REfw3c8iySwhiX5U+DV3r9gqvyLaCe26TSzz4qv65diH67DvgPckGokM7G/KgRFlA==",
 				"player_slot": "p1",
-				"recording_hash": "accfd5819f2e7b69b7f939ebf7596022c30ed6ae6b2f3eec80dc19b791d8f4f0",
+				"recording_hash": "9d17afbd6890e26dceb5f8ad89f4f7f43003a0915880ffa5a19a256032304654",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
-				"source_recording_hash": "9a8f3312367cc0a247980c22a6cc21ffcbf86bb307326c20e21dbc280e2b07d3",
+				"source_recording_hash": "7f01b48a422a7ea0dae453d140ec6f9a45f55f327481a1842e4595ae85759a3a",
 				"stage_id": "foot-of-the-falls",
 				"stage_version": 1.0,
 				"start_hash": "16841172befb2f0dc6783d07fe1eccec8c8ebb227201f11707a73e423d75c8a2",
@@ -145,12 +145,12 @@
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "064850bd3ad0641c964ce80557b06572a0cb72708ea5ea8b1bb28fc3cf54ccbf",
+				"checkpoint_hash": "e583430c1108ecf2a3c3e5b984036d556b143b2054e270c272cadd995a5c0fc8",
 				"completed": false,
-				"definition_hash": "9229c24cc1d61697e8b1cf6b45ffecf8f70f3218926a54ada25dcb97660d1bd5",
-				"duration_ticks": 833.0,
-				"final_state_hash": "dbf36e971a4f6bbc55b9d400b5b7cd3143a329be11ddcd64cf40950661c0537d",
-				"handoff_hash": "93b33860e68f5a1a9db2990ee5e07194d4fc684f191d3c419ec5b79f5087d54c",
+				"definition_hash": "093c0e6409b111283c2a7bc2de8ffe87ea2ed7d9b9ba55a0e254857080844e0e",
+				"duration_ticks": 922.0,
+				"final_state_hash": "a8828857fc5ad37bfa1a560427088d0f4416f523322aa6380ca32059eb40c425",
+				"handoff_hash": "65f752d536479f019c3c88b7cb7ba3943fa70f3bf75a1c4698f51512c9043ba1",
 				"handoff_tick": 113.0,
 				"level_id": "the-falls",
 				"level_version": 1.0,
@@ -158,43 +158,43 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "ARPAAQAADABkAgBLwARkAAI/ABwAZAIAS9gEAABonAACwQAiAJwCAM4WZAACAAADAAAWnAAmAJwCAOcWZADFn4/XdAcu8H+FBP+dlAkqUVZbhmVzSZlNlCyrvZA4dbTQkHWllefgvSt4HBauj5LH9GPVD039mIBFyKJSpCDTjVkugwE719Y1cra/A1rhwM3422/+klOG3cdFerPhHD1j7A3MoC34BQWgLqWBvhdhQ8mcfDf27D+xSkFKD1OsUz8utv8PxKMjoOvH7Y8UpTVyIKUGoMyU7BQM8Wvsky2fxD0THjdj7AheKet91UpJM40i7yH6oyueBG47Fhx6CBr3513P2clhDUzaV5JsMRVBLtnk535sC4EcHziISNYItB7evlxVByjnz22U4sI/icLDRmtnzOCg5SShWzHuQR1yDILJ40dbAl2xZAJq1F14QkZYdh2q/af0t+38kcUq24C5E/G4bUdVr2H+c7wa17spL80G7mmGclzG0HGquGXt09v0SX6Nfe3NgoscpAUJXz0=",
+				"packed": "ARjYBAAAhgNkAAIyACgAZAIAMr4BZAAgAJwCAOfwAQAABJwAJgCcAgDOAgAAAwAAJgBkAgAZqAGcAALOAAIAAAMAABacACYAnAIA5xZkAGWCmSbSKVGFUCoxhEpodtCWoNbS2sUk5QxLr32S7tiStQC5qMRvkz46DXjHeqClyG7S8/mn+snO0AdHHrsRw4tzhO3vgij5F7WsZjbkFH0kLs1ivI/Oizf5tlOcAX8++EoTSCcTJqfplo2DP9IuKl3NA/0Mn7iwFegksUCe+vzSTkMH45evrU4pLsnt8oSoj2zX+QzQ/rqRNbEZwvUZO9pJ8wZ5xkI5KmPAnFOODLgXmmPPuyAVEMZF809+2m3Iag0SKsAQFiB0QviiARzC0v76nMmqf+mz0HE9d9J49fTkQZzDQLd32+jR6ooXDVI7JfBUdNIj+MCzyYAsbRHNMr/pXGa6CJi65A1V9WZ+3HkzRzsP09oWVTKcXieSdOg+zw4SqC2jK5sfNvpVJewKGWbv7KmRkfca1n1vAuogFzwRZEvM3jmHQmDXBbS7bbXKpXeTHl+/EQx208dsgs5G2cF8rOMRvgNdD2OMHUb81B/q2Z0K1rhtxobgcMZhN/hBSA==",
 				"player_slot": "p0",
-				"recording_hash": "2a6d5ce8d20871dc6a86255f9324e6becba49e16d125d157da4d558bdf38f7bc",
+				"recording_hash": "4f59813a8804a7996bc9f2b0e6e5a93f5c96d257e7a5aafd75b4244206344efd",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
-				"source_recording_hash": "accfd5819f2e7b69b7f939ebf7596022c30ed6ae6b2f3eec80dc19b791d8f4f0",
+				"source_recording_hash": "9d17afbd6890e26dceb5f8ad89f4f7f43003a0915880ffa5a19a256032304654",
 				"stage_id": "foot-of-the-falls",
 				"stage_version": 1.0,
-				"start_hash": "d077f9788fdab6f37fe3df2bef69780f310ca6f17f9466068fde9a6705862bc0",
+				"start_hash": "8a1078d9b17392efd3f468dfbee19f2f9584e5fe7faa6085a91b8764aa439c22",
 				"tick_rate": 30.0
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "064850bd3ad0641c964ce80557b06572a0cb72708ea5ea8b1bb28fc3cf54ccbf",
+				"checkpoint_hash": "e583430c1108ecf2a3c3e5b984036d556b143b2054e270c272cadd995a5c0fc8",
 				"completed": true,
-				"definition_hash": "9229c24cc1d61697e8b1cf6b45ffecf8f70f3218926a54ada25dcb97660d1bd5",
-				"duration_ticks": 587.0,
-				"final_state_hash": "4fd78463da4d2159e2e7b8e5eccc4d8417745c5173dd78981033c7d506c19a02",
-				"handoff_hash": "",
-				"handoff_tick": 239.0,
+				"definition_hash": "093c0e6409b111283c2a7bc2de8ffe87ea2ed7d9b9ba55a0e254857080844e0e",
+				"duration_ticks": 646.0,
+				"final_state_hash": "69541598a5588c75ede0cf65e271f60e63ada3dfbfa34aae504e1908cffd4ca7",
+				"handoff_hash": "22529ef7c913c18e5fb096230ad65307242eaba13563b79b4512090bcaf85b43",
+				"handoff_tick": 393.0,
 				"level_id": "the-falls",
 				"level_version": 1.0,
 				"outcome": {
 					"objective_complete": true,
 					"source_ready": true
 				},
-				"packed": "ARN4AADQAZwAAgAAAwAAbGQAAj8AUACcAgDnAgAAAwAABmQAAlgAPgCcAgDOQgCcAgDnWpwAAs4AngMAACp4kp9Tv/0zezQ3RqF6sRR+6/TVv5E//nwat78qMXvUJX/Pwf/tNqdmdUIbNxd8lgttndL+jAgtnoFxNNudJZaXAK37Z1TxkJLBgVP9qutY62dGywjl0sxThgj0vNXfgp1NvhdP2yxokORoSSqdy8a2mSFpCYC9xDExlg9OtwzInFU3ivrK7TM1DKF0o21G9l5Rul7hQGvSXFfHA2KZHdE1uAoYihR02uK2obWpX3I/7BynQKwtdhQi36dxcvIT3KEiWWv69k0UGEtASWmqlKQMPQAVQnGLaAk9sw0aDTsQ",
+				"packed": "AQOwCQAANgCcJmQAkUjCmos9ZUNwr0O1UxQ2bn+pd82ltzhJ1BCJLI2vCUXmfor7pzo50EfGpQ52f0w9mm2V2NwEMxI80Rv+fv9Qsh4rV0QdeyLd1mB1Jp/hMu77Si5NH3qdnVRhuZGbCBTgYpjz2S1pXCO3NHue2sIkY0hOZcky5+U0hnL7oXquIJYulpFfQf94Wj6BsLc/B1pQqFG1ltrPaWVcCU5Xn8/cAvOTWEya+jDcEqJ1rE8C4b92lKBCnezjoU+Vsdoq9zwpJq/LLQYcbELqp9E79LpskgqrK8FULWbzjplL0wYfTuD+o5iQM2kbYwCLe9WapNYpgqIhnF/ZzIbEYTrqY5vQXcRo4urJ+uRq",
 				"player_slot": "p1",
-				"recording_hash": "eeee00b3572cbe40e07830796d5fcaf726cac6efdc91ccf3e525185c50b3a86a",
+				"recording_hash": "059d8ed88da3f723168567dd550b5cbe5157dd8d0d80e8c81c8e0ba570debe09",
 				"role": "b",
 				"schema_version": 7.0,
 				"simulation_version": 20.0,
-				"source_recording_hash": "2a6d5ce8d20871dc6a86255f9324e6becba49e16d125d157da4d558bdf38f7bc",
+				"source_recording_hash": "4f59813a8804a7996bc9f2b0e6e5a93f5c96d257e7a5aafd75b4244206344efd",
 				"stage_id": "foot-of-the-falls",
 				"stage_version": 1.0,
-				"start_hash": "93b33860e68f5a1a9db2990ee5e07194d4fc684f191d3c419ec5b79f5087d54c",
+				"start_hash": "65f752d536479f019c3c88b7cb7ba3943fa70f3bf75a1c4698f51512c9043ba1",
 				"tick_rate": 30.0
 			}
 		]
@@ -202,9 +202,9 @@
 	"schema_version": 9,
 	"stage_index": 1,
 	"turn_hashes": [
-		"9a8f3312367cc0a247980c22a6cc21ffcbf86bb307326c20e21dbc280e2b07d3",
-		"accfd5819f2e7b69b7f939ebf7596022c30ed6ae6b2f3eec80dc19b791d8f4f0",
-		"2a6d5ce8d20871dc6a86255f9324e6becba49e16d125d157da4d558bdf38f7bc",
-		"eeee00b3572cbe40e07830796d5fcaf726cac6efdc91ccf3e525185c50b3a86a"
+		"7f01b48a422a7ea0dae453d140ec6f9a45f55f327481a1842e4595ae85759a3a",
+		"9d17afbd6890e26dceb5f8ad89f4f7f43003a0915880ffa5a19a256032304654",
+		"4f59813a8804a7996bc9f2b0e6e5a93f5c96d257e7a5aafd75b4244206344efd",
+		"059d8ed88da3f723168567dd550b5cbe5157dd8d0d80e8c81c8e0ba570debe09"
 	]
 }

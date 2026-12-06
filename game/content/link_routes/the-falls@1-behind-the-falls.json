@@ -1,12 +1,12 @@
 {
-	"digest": "7f93a3f65e1d6c9be6a59420d842f459feb06e1cc3043e4d97c43b7bd386d95f",
+	"digest": "689e8da4a3ff0ba49a7f70e9ac705f35db1c50d28a55fc2aa337fe16aee7d5c0",
 	"links": [
 		{
 			"control": "crank",
 			"gate": "rope-bridge",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "yByMQs3MAkEKCzfAcT2TQs3MAkEpXIfANLOTQs3MAkEpXIfA",
+			"pts": "7LKSQs3MAkHD/FbAcT2TQs3MAkEpXIfANLOTQs3MAkEpXIfA",
 			"reason": "the control already has its link",
 			"row": "wtop>etop",
 			"style": "glow",
@@ -18,10 +18,10 @@
 			"gate": "rope-bridge",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "WRfDQs3MAkGurLXAw/W7Qs3MAkEpXIfAAIC7Qs3MAkEpXIfA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "SIC8Qs3MAkHD/FbAw/W7Qs3MAkEpXIfAAIC7Qs3MAkEpXIfA",
+			"reason": "",
 			"row": "wtop>etop",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		},
@@ -30,10 +30,10 @@
 			"gate": "behind",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "2UXDQs0kAkGZkyvAw/W7QszMuECkcIVA/3+7QszMuECkcIVA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "cKS9QszMuEDX46pAw/W7QszMuECkcIVA/3+7QszMuECkcIVA",
+			"reason": "",
 			"row": "wledge>eledge",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		}

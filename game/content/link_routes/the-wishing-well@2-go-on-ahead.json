@@ -1,38 +1,14 @@
 {
-	"digest": "7ebe3e6246ee1d87f8d8f8dff0f0cece550f6c01ad368ccef366a75ec7a90696",
+	"digest": "e0646c54a4bf942ed22f2ccd2302fcbb18439064913a8bd5b8d1692d85c91673",
 	"links": [
 		{
-			"control": "gate-step",
-			"gate": "cliff-steps",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "9SCAwJqZmT0VDvI/1qOQwJqZmT1oZuY/AROVwJqZmT21YLI/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "cliff>garden",
-			"style": "glow",
-			"under": "001",
-			"walls": []
-		},
-		{
 			"control": "ladder-step",
-			"gate": "rope-walk-west",
+			"gate": "rope-walk",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "CzMrQWZm1j+k8Iu/KVwvQWZm1j/tUbi/7wcwQWZm1j99zb6/lMMwQWZm1j/pmMS/F48xQWZm1j8ytMm/eGoyQWZm1j9ZH86/uFUzQWZm1j9d2tG/11A0QWZm1j895dS/s1w5QWZm1j8wWuK/z945QWZm1j/PluO/F2I6QWZm1j/dmeS/iuY6QWZm1j9aY+W/Jmw7QWZm1j9F8+W/7/I7QWZm1j+fSea/4no8QWZm1j9oZua/fBQ+QWZm1j9oZua/AuFFQWZm1j+SQd+/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "cliff>rope-rock",
-			"style": "glow",
-			"under": "00000000000000000",
-			"walls": []
-		},
-		{
-			"control": "ladder-step",
-			"gate": "rope-walk-east",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "SD8sQWdm1j+F63q/16NoQWdm1j/sUbi/7FFsQWdm1j/sUbi/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "rope-rock>tower",
+			"pts": "9iU/QWZm1j9num2/rkdBQWZm1j8AAIC/T+lFQWZm1j9ETJC/",
+			"reason": "the line would bend more than once",
+			"row": "cliff>tower",
 			"style": "glow",
 			"under": "000",
 			"walls": []
@@ -40,15 +16,15 @@
 	],
 	"skipped": [
 		{
-			"control": "bucket-rope",
-			"detail": "from well-floor@11.6,0.0 to [\"cliff@9.8,-0.4\", \"garden-east@9.8,1.7\"]; { \"portals\": 0, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
-			"gate": "long-stair",
-			"reason": "no surface joins them"
+			"control": "gate-step",
+			"detail": "1.66 m apart on the plan",
+			"gate": "cliff-steps",
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
-			"control": "ladder-step",
-			"detail": "from cliff@10.6,-1.0 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 437, \"edges\": { \"edges\": 207, \"inside\": 107, \"wet\": 100, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 107 }, \"reached\": [\"cliff\"] }",
-			"gate": "well-ladder",
+			"control": "bucket-rope",
+			"detail": "from well-floor@11.6,0.0 to [\"cliff@10.3,-0.4\", \"garden-east@10.3,1.7\"]; { \"portals\": 0, \"visited\": 30, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
+			"gate": "long-stair",
 			"reason": "no surface joins them"
 		}
 	]

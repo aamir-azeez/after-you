@@ -1,12 +1,12 @@
 {
-	"digest": "5b76c1969f8fdf1259e2bdd58f8ed8bb84374a0a424a91e80a26166c4c2308eb",
+	"digest": "846aade51f34c24339d648a1caf788e6b60ac804d9e0bc5ec6e7b22f0b4b3bd5",
 	"links": [
 		{
 			"control": "pan",
 			"gate": "footbridge",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "3zjAQQAAvT05k4dAFK5vQTQzoz+4HjXAAABsQTQzoz+4HjXA",
+			"pts": "Ul90QTMzoz+4DgPArUdxQTMzoz9I4RrAZAFsQTMzoz+YQBvA",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "mill>ledge",
 			"style": "glow",

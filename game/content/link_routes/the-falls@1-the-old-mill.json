@@ -1,13 +1,13 @@
 {
-	"digest": "f00b328ac8c22c00750ffb1fa615f5a87943ddfbea14917aa5ebb092a6529d1c",
+	"digest": "a1d5f4677611151bc3b4fe68d7b88596785c5821c2b90d1903b07707de4f10a8",
 	"links": [
 		{
 			"control": "hatch",
 			"gate": "attic-ladder",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "dttCQjMzj0AUVrTA16M8QjMzj0ApXG/A16M8QjMzj0DNzFzA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "1ko+QjMzj0AfuYHAhes9QjMzj0DYo4DAPNY9QjMzj0D1Fl3A",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "loft>yard",
 			"style": "glow",
 			"under": "000",

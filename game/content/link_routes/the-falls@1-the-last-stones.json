@@ -1,14 +1,14 @@
 {
-	"digest": "d5c65bee80650dbf856aaa76ee140d97081902fd3140f17f704d492dc204bc35",
+	"digest": "778e1825ae6223bb68f9a54854d67703648bef50bb76bb414b5f95c162f4fe29",
 	"links": [
 		{
 			"control": "look-crank",
 			"gate": "rope-span",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "wG3WQpmZF0HN5J2/cT3XQpmZF0F7FF5ANLPXQpmZF0F7FF5A",
+			"pts": "1cjWQpmZF0HhexLAcT3XQpmZF0GPwrW/NLPXQpmZF0GPwrW/",
 			"reason": "the control already has its link",
-			"row": "ledge-4>big",
+			"row": "look>big",
 			"style": "glow",
 			"under": "000",
 			"walls": []
@@ -18,22 +18,10 @@
 			"gate": "rope-span",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "/LPtQpmZF0Gu2kRA9ijsQpmZF0F7FF5AM7PrQpmZF0F7FF5A",
+			"pts": "XZ3sQpmZF0FxpQ+/9ijsQpmZF0GPwrW/M7PrQpmZF0GPwrW/",
 			"reason": "",
-			"row": "ledge-4>big",
+			"row": "look>big",
 			"style": "crank",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-step",
-			"gate": "far-gate",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "vdD0QpmZF0Gz2a1A16P1QpmZF0GF62HAmhn2QpmZF0GF62HA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "big>far",
-			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -42,13 +30,19 @@
 			"gate": "far-gate",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "iHwDQ5mZF0H1VLXAFC4AQ5mZF0GF62HAZub/QpmZF0GF62HA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "D2AAQ5mZF0FS5h7AFC4AQ5mZF0GF62HAZub/QpmZF0GF62HA",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "big>far",
 			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "gate-step",
+			"gate": "far-gate",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }
