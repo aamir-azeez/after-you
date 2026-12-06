@@ -572,7 +572,7 @@ func _build_way_out(stair: Dictionary) -> void:
 	# winds in from the winch: turned about y, then tilted down along the climb.
 	deck.basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -slope)
 	w.terrain.add_child(deck)
-	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, HopPath.seed_of(stair.rect_cm))
+	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, stair.rect_cm)
 	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, run * 0.5)
 	ends.basis = deck.basis
 	var piece: RefCounted = TautBridge.build(deck, true, -run * 0.5, run * 0.5)
