@@ -79,7 +79,7 @@ var _turn_one: Dictionary = {}
 ## second pip's last steps from the stone bar to the goal. Both are on Tide@3's
 ## spread-out floors (the goal at x 1746; the same as the
 ## checked-in route, game/tests/routes/turn-of-the-tide@3.json).
-const P0_TO_GOAL := [["walk", [1340, -340]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [664, 0]], ["walk", [664, 80]], ["tap"], ["walk", [664, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1726, 52]], ["walk", [1726, 0]]]
+const P0_TO_GOAL := [["walk", [1340, -340]], ["walk", [256, -340]], ["tap"], ["tap"], ["walk", [160, -340]], ["walk", [160, 0]], ["walk", [664, 0]], ["walk", [664, 80]], ["tap"], ["walk", [664, 52]], ["walk", [1016, 52]], ["tap"], ["walk", [1360, 52]], ["walk", [1360, 0]], ["walk", [1726, 0]]]
 const P1_TO_GOAL := [["walk", [1756, 64]], ["walk", [1756, 0]]]
 
 ## The chapter screen with its saves, review and turn check left out: it
@@ -633,6 +633,10 @@ func _memories() -> void:
 	drown.reset(level, STAGE, start, a, "b")
 	while not drown.finished and str(drown._players.p0.surface_id) != "jetty-2": drown.step(still)
 	_check(str(drown._players.p0.surface_id) == "jetty-2", "Turn 1's replay walks over the second jetty at high tide (%s)" % str(drown._players.p0.surface_id))
+	# A pip already on a crossing keeps it (entry latches), so the tide drops just before the replay steps onto it.
+	var reach := int(drown.tick)
+	drown.reset(level, STAGE, start, a, "b")
+	while int(drown.tick) < reach - 6: drown.step(still)
 	var wheel := Simulation._entity(drown.stage.controls, "tide")
 	drown._players[drown.active_slot] = {"x": int(wheel.position_cm[0]), "z": int(wheel.position_cm[1]), "height": int(wheel.height_cm), "surface_id": str(wheel.surface_id)}
 	_check(drown.context_action().target_id == "tide", "The live pip may turn the tide (%s)" % str(drown.context_action()))

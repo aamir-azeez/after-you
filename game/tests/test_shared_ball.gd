@@ -129,10 +129,16 @@ func _ball_home() -> void:
 	var level := Registry.definition(KEY)
 	var cradle: Dictionary = level.stages[1].goal
 	var at := int(cradle.position_cm[0])
-	var near := _placed({"p0": [at - 100, 0, "home"], "p1": [at - 160, 160, "home"]}, [at - 60, 0, "home"], 1)
-	var first := _turn(near, _repeat(EAST, 10))
+	# The cradle has a bell beside it: each pip ends on its half of the bell's plate (p0 west of its middle, p1 east).
+	var bell: Dictionary = level.stages[1].bell
+	var bell_x := int(bell.position_cm[0])
+	var bell_z := int(bell.position_cm[1])
+	var near := _placed({"p0": [at - 100, 0, "home"], "p1": [bell_x + 16, bell_z, "home"]}, [at - 60, 0, "home"], 1)
+	# p0 rolls the ball in, then walks back west and north onto its half of the plate.
+	var to_bell := _repeat(EAST, 10) + _repeat({"move_x": -1.0, "move_z": 0.0}, ceili(float(at - 20 - bell_x) / 8.0)) + _repeat({"move_x": 0.0, "move_z": 1.0}, bell_z / 8)
+	var first := _turn(near, to_bell)
 	_check(str(first.path[-1][2]) == "fitted" and int(first.path[-1][0]) == at and not first.sim._objective and not first.sim.complete, "A first turn rolls the ball into its cradle, where it snaps in, and cannot end the stage")
-	var second := _turn(near, _repeat(IDLE, 12), first.record)
+	var second := _turn(near, _repeat(IDLE, to_bell.size() + 2), first.record)
 	_check(second.sim.complete and str(second.sim._mechanisms.props[BALL].socket_id) == str(cradle.id), "The next turn ends the stage: the ball is in and both pips are home")
 	var away := near.duplicate(true)
 	away.players.p1 = {"x": 900, "z": 160, "height": 0, "surface_id": "far-bank"}

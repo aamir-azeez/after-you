@@ -37,11 +37,12 @@ const ROOT := "user://open-turns-arrival-test"
 ## (its last `tail` steps are dropped: both stand at the goal with its light
 ## out) or "" (the witness as it is).
 const CASES := [
-	{"chapter": "the-falls@1", "arrive": "friend_first", "waits": [[3, 8, 600]], "tail": 2},
+	# The goal is a plate: the live pip (p1) arrives from the west on the middle line, so its walk goes on 60 cm past it.
+	{"chapter": "the-falls@1", "arrive": "friend_first", "tail": 2, "past": 60},
 	# The friend's replay puts the pipsport on the pedestal, then waits before it walks to the goal; the live pip comes later still.
-	{"chapter": "the-falls@1", "arrive": "live_first", "waits": [[2, 10, 900], [3, 9, 600]]},
+	{"chapter": "the-falls@1", "arrive": "live_first", "waits": [[2, 14, 900]]},
 	{"chapter": "fog-marsh@1", "arrive": "friend_first", "waits": [[2, 4, 300]], "tail": 2},
-	{"chapter": "fog-marsh@1", "arrive": "live_first", "waits": [[1, 5, 900]]},
+	{"chapter": "fog-marsh@1", "arrive": "live_first", "waits": [[1, 9, 1500]]},
 	{"chapter": "fog-marsh@1", "arrive": "dark", "drop": [[2, 2]]},
 	{"chapter": "first-steps@2", "arrive": "", "stages": 2},
 ]
@@ -93,6 +94,9 @@ static func _routes(spec: Dictionary) -> Array:
 		if index == 0:
 			for wait: Array in spec.get("waits", []): turns[wait[0]].insert(wait[1], ["wait", wait[2]])
 			for drop: Array in spec.get("drop", []): turns[drop[0]].remove_at(drop[1])
+			if spec.has("past"):
+				var end: Array = turns[-1][-1][1]
+				turns[-1].append(["walk", [int(end[0]) + int(spec.past), int(end[1])]])
 		stages.append(turns)
 	return stages
 
