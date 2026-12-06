@@ -41,7 +41,7 @@ const FOLD_OFF := 0.11
 const STAIR_CLEAR := 0.05
 ## The held rope reads as a big wooden bucket the friend stands in: about the
 ## walkable well floor across, a low lip, an open front and a tall bail.
-const BUCKET_RADIUS := 0.30
+const BUCKET_RADIUS := 0.26
 const BUCKET_LIP := 0.20
 ## The top of the bucket's floor disc, and the gold ring's reach in from its edge.
 const BUCKET_FLOOR := 0.05
@@ -62,7 +62,7 @@ const WINCH_SPOT := "winch"
 const LANDING_BACK := 0.10
 const LANDING_LEN := 0.40
 const LANDING_SIDE := 0.07
-const LANDING_CLEAR := 0.30
+const LANDING_CLEAR := 0.04
 ## The way out's four posts stand this far (m) in from the deck's ends, on the deck, not past its ends
 ## where the well's rim and the tower's edge are.
 const POSTS_IN := 0.32
@@ -787,8 +787,6 @@ func _dress() -> void:
 	for loop in range(3):
 		var coil: MeshInstance3D = w.ring(0.20 - loop * 0.03, ROPE, Vector3(float(tower_east - 16) / 100.0, tower + 0.03 + loop * 0.035, 0.24), props)
 		coil.scale.y = 1.6
-	for x: float in [13.86, 14.12]:
-		_kit_prop({"kind": "tuft"}, Vector3(x, cliff, -1.86), props)
 
 ## A kit prop (kit/props.gd) the well's own cliff garden places at `at`,
 ## apart from the chapter's dressing.
