@@ -1032,7 +1032,7 @@ func _build_items(stage: Dictionary) -> void:
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []):
 		# A rope bridge's slats and hand ropes, and a plank leap's laid ladder, are the deck's own
 		# look; rungs that stay would draw over its gap while it is shut. Stepping stones have no rungs.
-		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) in ["rope", "ladder"]
+		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and (new_pieces.roped(str(route.id)) or new_pieces.deck_style(str(route.id)) == "ladder")
 		# A wheel ride's bucket is its own look: no rungs over it.
 		var wheel: bool = new_pieces != null and new_pieces.is_wheel_stop(str(route.id))
 		# A two way stair that needs both hands is the ladder piece (kit/pieces/ladder.gd), rungs and all.
@@ -1087,7 +1087,7 @@ func hands_crossing(id: String) -> String:
 	for route: Dictionary in chapter_definition.get("bridges", []):
 		if str(route.id) == id and route.has("hop"): return "stones"
 	if new_pieces != null and new_pieces.is_wheel_stop(id): return "wheel"
-	if new_pieces != null and chapter_definition.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == id) and new_pieces.deck_style(id) == "rope": return "rope_bridge"
+	if new_pieces != null and chapter_definition.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == id) and new_pieces.roped(id): return "rope_bridge"
 	return "ladder"
 
 ## The node drawing item `id` (over its carrier's head or where it rests), or

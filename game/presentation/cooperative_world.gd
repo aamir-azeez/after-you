@@ -601,7 +601,7 @@ func _stepping_stones() -> Array:
 ## the path behind the falls and a platform's stops show their own cause.
 func _pulls_deck(definition: Dictionary) -> bool:
 	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else "plank"
-	return style in ["plank", "rope"]
+	return style in ["plank", "rope", "plank_walk"]
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.
