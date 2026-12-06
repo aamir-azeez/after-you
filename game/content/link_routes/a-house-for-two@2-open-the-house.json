@@ -1,5 +1,5 @@
 {
-	"digest": "20a58d2d46326a7c4592350e4c4dfb4bcaf4b9218e8dbac2f06f3ad5f1726546",
+	"digest": "e9db592f345cd1b63824357db29f2f9f2e5d01845e56c693aa177b7a7194857e",
 	"links": [
 		{
 			"apart": true,
@@ -42,6 +42,11 @@
 	],
 	"skipped": [
 		{
+			"control": "stair-top-lever",
+			"gate": "loft-stairs",
+			"reason": "the control and its crossing touch"
+		},
+		{
 			"control": "workshop-lever",
 			"gate": "workshop-entry",
 			"reason": "the control and its crossing touch"
@@ -49,11 +54,6 @@
 		{
 			"control": "workshop-lever",
 			"gate": "workshop-return",
-			"reason": "the control and its crossing touch"
-		},
-		{
-			"control": "stair-top-lever",
-			"gate": "loft-stairs",
 			"reason": "the control and its crossing touch"
 		}
 	]

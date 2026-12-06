@@ -51,6 +51,11 @@ func _surface_built(island: Dictionary, surface: Node3D) -> void:
 			# Clear of the tile style's own seam lines (6 mm) where they cross.
 			if not in_hatch: box(Vector3(0.06,0.006,0.06),Color("c0cbb6"),Vector3(float(x)/100,0.0095,float(z)/100),surface)
 	if island.id not in ["court","gallery","mirror-room"]: return
+	# The mirror room has no glass wall or gable: they ran over its mirror and
+	# posts and into the recovery stair beside it. Only its low side ribs stay.
+	if island.id == "mirror-room":
+		_side_ribs(surface,middle,width,depth)
+		return
 	# Its posts' faces clear of the floor's trim along that edge (kit/surfaces.gd).
 	var rear_z := float(r[1])/100.0+0.036
 	var wall_height := 1.45
@@ -76,6 +81,9 @@ func _surface_built(island: Dictionary, surface: Node3D) -> void:
 	var peak := Vector3(wall_middle,wall_height+0.62*wall_width/width,rear_z-0.03)
 	_bar_between(Vector3(float(span[0])/100,wall_height,rear_z),peak,0.045,CONSERVATORY_FRAME,surface)
 	_bar_between(peak,Vector3(float(span[1])/100,wall_height,rear_z),0.045,CONSERVATORY_FRAME,surface)
+	_side_ribs(surface,middle,width,depth)
+
+func _side_ribs(surface: Node3D, middle: Vector3, width: float, depth: float) -> void:
 	for side: int in [-1,1]:
 		# On the floor's trim (kit/surfaces.gd), its faces clear of the trim's,
 		# and its top clear of a stair's tread over it.

@@ -62,7 +62,7 @@ static func _base() -> Dictionary:
 			"hint_b":"Reach the bell above."
 		},{
 			"id":"down-and-around","version":1,"first_player_slot":"p1","kind":"hold_switch","ball_pads":[],
-			"levers":[Shapes.goal("loft-lever",[176,10],"loft","p1")],
+			"levers":[Shapes.goal("loft-lever",[196,8],"loft","p1")],
 			"pressure_pads":[Shapes.pad("lower-ledge-switch",[232,112],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"","minimum_hold_ticks":15},

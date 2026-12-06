@@ -360,8 +360,8 @@
 					"height_cm": 0,
 					"id": "harbour-pad",
 					"position_cm": [
-						-920,
-						216
+						-744,
+						-162
 					],
 					"radius_cm": 32,
 					"surface_id": "harbour"
@@ -759,8 +759,8 @@
 					"height_cm": 0,
 					"id": "court-pad",
 					"position_cm": [
-						488,
-						162
+						470,
+						108
 					],
 					"radius_cm": 32,
 					"surface_id": "court"
@@ -1243,8 +1243,8 @@
 					"height_cm": 0,
 					"id": "north-pad",
 					"position_cm": [
-						470,
-						-812
+						200,
+						-794
 					],
 					"radius_cm": 32,
 					"surface_id": "north"
@@ -1778,7 +1778,7 @@
 					"id": "path-pad",
 					"position_cm": [
 						-70,
-						812
+						722
 					],
 					"radius_cm": 32,
 					"surface_id": "south"
@@ -2239,8 +2239,8 @@
 					"height_cm": 0,
 					"id": "tower-pad",
 					"position_cm": [
-						1890,
-						270
+						1872,
+						0
 					],
 					"radius_cm": 32,
 					"surface_id": "tower"
