@@ -191,6 +191,17 @@ int main(void) {
 			[url getResourceValue:&value forKey:NSURLIsExcludedFromBackupKey error:nil];
 			return value.boolValue;
 		};
+		// The host applies the flag a few milliseconds after setResourceValue returns, and the folder's
+		// earlier mark can land again in between (macOS 27). Read only once the expected state has held.
+		BOOL (^settledState)(void) = ^BOOL {
+			return !excluded(@"") && !excluded(@"journey.json") && excluded(@"platform-games-v1.json") && excluded(@"relay-online");
+		};
+		NSDate *settleDeadline = [NSDate dateWithTimeIntervalSinceNow:5];
+		NSDate *heldSince = nil;
+		while (settleDeadline.timeIntervalSinceNow > 0 && (heldSince == nil || -heldSince.timeIntervalSinceNow < 0.25)) {
+			heldSince = settledState() ? (heldSince ?: [NSDate date]) : nil;
+			usleep(5000);
+		}
 		check(!excluded(@"") && !excluded(@"journey.json"), @"The user folder and its saves are backed up again");
 		check(excluded(@"platform-games-v1.json") && excluded(@"relay-online") && excluded(@"photo-library") && excluded(@"cloud-save-staging"), @"Platform bookkeeping, device-bound room state, photos and staging stay out");
 		NSString *rules = [NSString stringWithContentsOfFile:@"native/plugin/src/main/res/xml/after_you_full_backup_rules.xml" encoding:NSUTF8StringEncoding error:nil];

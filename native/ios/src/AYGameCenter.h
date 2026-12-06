@@ -33,6 +33,8 @@ typedef void (^AYGamesAccountChanged)(NSString *payloadJson);
 - (void)snapshotCommit:(NSString *)handle data:(NSString *)base64 description:(NSString *)description requestId:(NSString *)requestId;
 - (void)snapshotResolve:(NSString *)handle data:(NSString *)base64 requestId:(NSString *)requestId;
 - (void)snapshotDiscard:(NSString *)handle requestId:(NSString *)requestId;
+/// Account deletion: every saved game with this name leaves the iCloud of the player: {"deleted": true}, also when none exists.
+- (void)snapshotDelete:(NSString *)name requestId:(NSString *)requestId;
 /// A chapter time (hundredths of a second) on one classic leaderboard: {"submitted": true}.
 - (void)submitScore:(NSString *)board score:(int64_t)score requestId:(NSString *)requestId;
 /// Game Center's own screen of one leaderboard, all time, everyone: {"shown": true} once it is on screen.

@@ -62,6 +62,11 @@ func snapshot_resolve(_handle: String, _data: PackedByteArray) -> Dictionary:
 func snapshot_discard(_handle: String) -> Dictionary:
 	return {"ok": false, "code": "unavailable"}
 
+## Removes every saved game with this slot name from the player's own account (account deletion).
+## {"ok": true} also when there was none; a retry after a failure is safe.
+func snapshot_delete(_name: String) -> Dictionary:
+	return {"ok": false, "code": "unavailable"}
+
 ## One platform achievement unlocked (`id` is the platform's own id, platform_achievement_ids.gd):
 ## {"ok"} or a code. The platforms ignore an achievement already unlocked.
 func unlock_achievement(_id: String) -> Dictionary:

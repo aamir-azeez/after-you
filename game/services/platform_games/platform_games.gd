@@ -76,6 +76,10 @@ const LINK_ERROR := "error"
 
 ## The first step waits this long after launch, so it never touches the first frames.
 const START_DELAY_MS := 4000
+## The cloud-state key of the deletion marker: {"owner", "left": slot names still to clear}.
+const ERASE_KEY := "erase"
+## A sync already running when the deletion starts gets this long to end before the slots go.
+const ERASE_WAIT_MS := 60000
 ## How long an online tap on a phone with no friend code waits for the account check.
 const NEW_IDENTITY_WAIT_MS := 12000
 ## Check failures that only mean "not reachable now": no new friend code is made on them.
@@ -113,6 +117,7 @@ var _poll_left := 1.0
 var _autostart := true
 ## One start pipeline at a time.
 var _running := false
+var _erasing := false
 ## Bumped when work that ran through Main is abandoned (Main left): an older coroutine that
 ## wakes up later sees a different number and changes nothing.
 var _generation := 0
@@ -187,27 +192,56 @@ func _set_cloud_sources(account: RefCounted) -> void:
 ## Sync soon. pull: also read the cloud; a replay slot pulls only until it first synced on this
 ## install (a new phone or a reinstall), so later launches never download every slot again.
 func _cloud_flush(pull: bool = false) -> void:
-	if cloud == null: return
+	if cloud == null or erase_pending(): return
 	cloud.flush(pull)
 	for sync: RefCounted in replays: sync.flush(pull and not sync.synced_once())
 
-## Account deletion: takes the deleted player's items out of every replay and photo slot. Best
-## effort: signed out, offline or a slot in conflict leaves them in the player's own account.
+## Account deletion: removes every Saved Games slot of this app (progress, room history, shared
+## replays, duel runs and photos) from the player's own Play Games or Game Center account, and
+## keeps the phone from putting them back until a new online identity exists. Never blocks the
+## deletion: the slots still to clear are written down first (ERASE_KEY), so signed out, offline
+## or a platform error is retried at the next sign-in, and calling again is safe at any moment.
 func erase_backups(owner: String) -> void:
-	if provider == null or not provider.available() or not signed_in() or owner.length() != 22: return
+	if owner.length() != 22 or not _ensure_provider(): return
 	_cloud_stop()
-	for index: int in ReplayBundle.SLOTS:
-		var opened: Dictionary = await provider.snapshot_open(ReplayBundle.slot_name(index))
-		if not opened.get("ok", false): return
-		var held := ReplayBundle.decode(opened.data)
-		var kept := {}
-		for key: String in held.get("items", {}):
-			if held.items[key].owner != owner: kept[key] = held.items[key]
-		if opened.has("conflict") or held.is_empty() or kept.size() == held.items.size():
-			await provider.snapshot_discard(opened.handle)
-			continue
-		held.items = kept
-		await provider.snapshot_commit(opened.handle, ReplayBundle.encode(held), PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION)
+	# A marker already there (a retry, a second tap) keeps what it has left.
+	var left: Array = [CloudSync.SLOT]
+	for index: int in ReplayBundle.SLOTS: left.append(ReplayBundle.slot_name(index))
+	if erase_pending(): left = state.cloud(ERASE_KEY).get("left", [])
+	state.set_cloud({ERASE_KEY: {"owner": owner, "left": left}})
+	await _run_erase()
+
+## The erase marker: while it exists the phone writes no Saved Games, and it names what is left.
+func erase_pending() -> bool:
+	return state != null and state.cloud(ERASE_KEY) is Dictionary
+
+func _run_erase() -> void:
+	if _erasing or not erase_pending(): return
+	_erasing = true
+	var deadline := Time.get_ticks_msec() + ERASE_WAIT_MS
+	while _sync_busy() and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+	var held: Dictionary = state.cloud(ERASE_KEY)
+	var left: Array = held.get("left", []).duplicate()
+	for slot_name: String in held.get("left", []):
+		if provider == null or not provider.available() or not signed_in(): break
+		var answer: Dictionary = await provider.snapshot_delete(slot_name)
+		if answer.get("ok", false):
+			left.erase(slot_name)
+			state.set_cloud({ERASE_KEY: {"owner": held.get("owner", ""), "left": left}})
+		elif answer.get("code", "") in ["signed_out", "unavailable", "offline", "not_configured"]: break
+	_erasing = false
+
+func _sync_busy() -> bool:
+	return cloud != null and (cloud.busy or replays.any(func(sync: RefCounted) -> bool: return sync.busy))
+
+## At each sign-in: finish what an earlier deletion could not, and lift the hold once a new
+## identity (not the erased one) is in place.
+func _resume_erase() -> void:
+	await _run_erase()
+	if not erase_pending() or _account == null: return
+	var held: Dictionary = state.cloud(ERASE_KEY)
+	if held.get("left", []).is_empty() and _account.identity_state() == "ready" and _account.player_id() != held.get("owner", ""):
+		state.set_cloud({ERASE_KEY: null})
 
 func _cloud_stop() -> void:
 	if cloud == null: return
@@ -532,6 +566,7 @@ func _on_account_changed() -> void:
 
 func _after_sign_in(capability: Dictionary, generation: int) -> void:
 	if _account == null: return
+	await _resume_erase()
 	if _account.identity_state() == "missing":
 		await _offer_for_new_phone(capability, generation)
 		# Every launch pulls the account's saved games, before any chapter here is started.
@@ -771,7 +806,7 @@ func forget_identity() -> void:
 # ---- Cloud save ------------------------------------------------------------------------------
 
 func _cloud_allowed() -> bool:
-	return cloud != null and signed_in() and offered()
+	return cloud != null and signed_in() and offered() and not erase_pending()
 
 ## Progress may have changed (a chapter finished, Settings closed): sync after a quiet moment.
 func note_progress() -> void:

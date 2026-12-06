@@ -9,6 +9,7 @@ import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.gms.games.SnapshotsClient
 import com.google.android.gms.games.leaderboard.LeaderboardVariant
 import com.google.android.gms.games.snapshot.Snapshot
+import com.google.android.gms.games.snapshot.SnapshotMetadata
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange
 import java.util.concurrent.Executor
 
@@ -27,6 +28,8 @@ internal interface GamesClient {
     fun resolve(opened: OpenedSnapshot, bytes: ByteArray, done: (OpenedSnapshot?, Int?) -> Unit)
     fun commit(opened: OpenedSnapshot, bytes: ByteArray, description: String, done: (Boolean, Int?) -> Unit)
     fun discard(opened: OpenedSnapshot, done: (Boolean) -> Unit)
+    /** Deletes every saved game with this name from the player's account (account deletion); true also when none exists. */
+    fun deleteByName(name: String, done: (Boolean, Int?) -> Unit)
     /** A chapter time on one leaderboard (milliseconds on a Time board). */
     fun submitScore(boardId: String, score: Long, done: (Boolean, Int?) -> Unit)
     /** Opens Play Games' own screen of one leaderboard, all time, public. Answers once it is started. */
@@ -135,6 +138,30 @@ internal class GooglePlayGamesClient(private val activity: Activity, private val
         val snapshot = opened.snapshot as? Snapshot
         if (snapshot == null || !ready()) { done(false); return }
         snapshots().discardAndClose(snapshot).addOnCompleteListener(worker) { result -> done(result.isSuccessful) }
+    }
+
+    override fun deleteByName(name: String, done: (Boolean, Int?) -> Unit) {
+        if (!ready()) { done(false, 10); return }
+        snapshots().load(true).addOnCompleteListener(worker) { listed ->
+            if (!listed.isSuccessful) { done(false, status(listed.exception)); return@addOnCompleteListener }
+            // A conflict leaves two saved games under one name: both go.
+            val matches = ArrayList<SnapshotMetadata>()
+            try {
+                val buffer = listed.result?.get()
+                if (buffer != null) {
+                    try { for (item in buffer) if (item.uniqueName == name) matches.add(item.freeze()) } finally { buffer.release() }
+                }
+            } catch (_: Exception) { done(false, null); return@addOnCompleteListener }
+            deleteAll(matches, done)
+        }
+    }
+
+    private fun deleteAll(left: List<SnapshotMetadata>, done: (Boolean, Int?) -> Unit) {
+        val next = left.firstOrNull()
+        if (next == null) { done(true, null); return }
+        snapshots().delete(next).addOnCompleteListener(worker) { result ->
+            if (result.isSuccessful) deleteAll(left.drop(1), done) else done(false, status(result.exception))
+        }
     }
 
     override fun submitScore(boardId: String, score: Long, done: (Boolean, Int?) -> Unit) {
