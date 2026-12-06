@@ -190,6 +190,9 @@ func _worlds() -> void:
 					if entry.piece.get_script() == Raft and entry.piece._waterline != null: seen[key + " raft"] = true
 			for piece: RefCounted in world.crossing_pieces.values():
 				if piece.get_script() == TautBridge: seen[key + " bridge"] = true
+			# No foam where the surface is not seen: a deck in a walled pit that is not flooded draws no cuts.
+			for id: String in world.get("_sunk") if world.get("_sunk") != null else {}:
+				if not world._deck_wet(id): _check((world._sunk[id].piece as RefCounted).waterline_cuts().is_empty(), "%s %s: a deck in a dry walled pit has no foam" % [key, id])
 			var current: Variant = world.get("_current_piece")
 			if current != null:
 				for leg: Dictionary in current._legs:
