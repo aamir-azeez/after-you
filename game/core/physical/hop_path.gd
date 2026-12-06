@@ -40,15 +40,12 @@ const LAND_IN_CM := 8
 ## slim, about a pip's footing (its body is PLAYER_RADIUS 12 either side) and a little more, so a hop over
 ## its gap is a small one.
 const BASE_CM := 100
-const BASE_CM_OF := {"stone": 100, "log": 40}
+const BASE_CM_OF := {"stone": 100, "log": 50}
 ## How far (cm) a row's first and last stone stand from its banks at least and at most (a log row; a stone row sits
-## as its gaps put it). Every floor is drawn WalkReach.REACH_CM (22) past its walkable edge and its quay wall stands
-## on that edge, so the walls at a bank's mouth reach 31 cm out from the bank (measured from the built world,
-## tests/test_tide_world.gd). A log nearer than 48 cm to the bank sits under those walls from the camera, so the first
-## hop is 48 cm (the other levels' longest bank hop is the marsh's 34): two logs stand 17 cm clear of the walls and
-## of each other. Widths vary by SPREAD_PCT_OF.
-const EDGE_CM_OF := {"log": 48}
-const EDGE_MAX_CM_OF := {"log": 50}
+## as its gaps put it). The most is the longest first hop any other level has (the marsh's 34 cm). The quay walls beside
+## a log row's mouth are opened wider (water_bodies.gd HOP_MOUTH_OPEN_CM), so the end logs stand clear of them.
+const EDGE_CM_OF := {"log": 33}
+const EDGE_MAX_CM_OF := {"log": 34}
 const SPREAD_PCT_OF := {"log": 5}
 const MIN_GAP_PCT := 40
 const MAX_GAP_PCT := 70

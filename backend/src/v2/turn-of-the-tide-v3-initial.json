@@ -1,9 +1,9 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "6972fc9c40301fd13fa65239bafd7d02a2843c86abbb6df02766322ba82b023a",
+	"checkpoint_hash": "534bf38d41bae423dc30a758de766ae83c25f596a8a6b492119becd3679a5355",
 	"completed_stage_id": "",
-	"definition_hash": "0fa2234daafa9600acb5601096bb488947cc10e4efa9e21b96ed9f1ad3246186",
+	"definition_hash": "5bd4bbfe29d1e73714ea2a8b095095c7f1f838e298f8fbdf4ff55af2d428bee3",
 	"level_id": "turn-of-the-tide",
 	"level_version": 3,
 	"mechanisms": {

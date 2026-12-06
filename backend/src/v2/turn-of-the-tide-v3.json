@@ -32,9 +32,9 @@
 			"id": "stones-1",
 			"rect_cm": [
 				-128,
-				-24,
+				-32,
 				64,
-				24
+				32
 			],
 			"to_surface": "m-terrace"
 		},
@@ -57,9 +57,9 @@
 			"id": "stones-2",
 			"rect_cm": [
 				448,
-				-24,
+				-32,
 				640,
-				24
+				32
 			],
 			"to_surface": "e-terrace-west"
 		},
@@ -118,9 +118,9 @@
 			"id": "stones-3",
 			"rect_cm": [
 				1408,
-				-24,
+				-32,
 				1600,
-				24
+				32
 			],
 			"to_surface": "r-terrace"
 		},
