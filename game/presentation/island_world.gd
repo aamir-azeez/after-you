@@ -1301,7 +1301,9 @@ func note_motion(kind: String, id: String, direction: int, animated: bool = true
 	if animated and reduced_motion: direction = 0
 	if int(_mechanism_motion.get(id, 0)) == direction: return
 	if direction == 0: _mechanism_motion.erase(id)
-	else: _mechanism_motion[id] = direction
+	else:
+		_mechanism_motion[id] = direction
+		if kind == "drawbridge": note_big_change(kind, TautBridge.SECONDS, id, direction)
 	mechanism_moving.emit(kind, id, direction)
 
 ## The screen's buzz for a big change (Callable(ms, amplitude)): set only by
@@ -1311,14 +1313,19 @@ var big_change_haptic: Callable
 ## The Haptics setting, which a big change's shake follows like its buzz.
 var big_change_shake := true
 
-## A piece of a big change kind (kit/big_change.gd) started to move for
-## `seconds`: the view shakes for that long, unless Haptics is off or Reduce
-## motion on, and the screen's buzz plays. Call it when the piece's pose
-## changes, never on an immediate present (a reset, a retry's first frame or
-## a jump), wherever the piece is: off screen too.
-func note_big_change(kind: String, seconds: float) -> void:
+## A piece of a big change kind (kit/big_change.gd) started to move and
+## stops in `seconds`: the view gets a soft kick now and a thump then, as
+## strong as the piece is heavy (BigChange.gain from its kind, `style` as
+## "slot:style" and `size` in m), leaning the way the move's own seed says
+## (kind, `id`, `direction`); unless Haptics is off or Reduce motion on. The
+## screen's buzz plays either way. Call it when the piece's pose changes,
+## never on an immediate present (a reset, a retry's first frame or a jump),
+## wherever the piece is: off screen too.
+func note_big_change(kind: String, seconds: float, id: String = "", direction: int = 1, style: String = "", size: float = 0.0) -> void:
 	if not BigChange.is_big(kind, _chapter_key()): return
-	if big_change_shake and not reduced_motion and seconds > 0.0 and is_instance_valid(camera_exploration): camera_exploration.shake(seconds)
+	var gain := BigChange.gain(kind, style, size)
+	if gain <= 0.0: return
+	if big_change_shake and not reduced_motion and is_instance_valid(camera_exploration): camera_exploration.bump(gain, BigChange.seed_of(kind, id, direction), seconds)
 	if big_change_haptic.is_valid(): big_change_haptic.call(int(BigChange.HAPTIC.ms), float(BigChange.HAPTIC.amplitude))
 
 ## Each frame before the spirits move: whatever can carry a spirit moves
@@ -1895,7 +1902,7 @@ func _present_crossings(bridges: Dictionary, immediate: bool) -> void:
 ## Opens or shuts crossing `id`'s piece (_present_crossings, and a world that
 ## reads its own cause for some crossings).
 func _open_crossing(id: String, open: bool, immediate: bool) -> void:
-	if not immediate and open != crossing_pieces[id].is_open(): note_big_change("crossing", BigChange.SECONDS)
+	if not immediate and open != crossing_pieces[id].is_open(): note_big_change("crossing", TautBridge.SECONDS, id, 1 if open else -1, "", absf(crossing_pieces[id].span().y - crossing_pieces[id].span().x))
 	crossing_pieces[id].reduced_motion = reduced_motion
 	crossing_pieces[id].set_open(open, immediate)
 

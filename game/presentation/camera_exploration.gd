@@ -29,9 +29,21 @@ var _return_pan := Vector2.ZERO
 var _returning := false
 var _foreground := true
 var _frame: Dictionary = {}
-## The shake running now: seconds into it, and how long it lasts (0: none).
-var _shake_age := 0.0
-var _shake_seconds := 0.0
+## The big-change kicks held (kit/big_change.gd SLOTS, filled in turn, never
+## allocated per frame): when each starts on the shake clock, its length and
+## strength, and its seed. A spent or empty slot has no length.
+var _shake_clock := 0.0
+var _kick_start := PackedFloat32Array()
+var _kick_seconds := PackedFloat32Array()
+var _kick_gain := PackedFloat32Array()
+var _kick_seed := PackedInt32Array()
+var _kick_next := 0
+
+func _init() -> void:
+	_kick_start.resize(BigChange.SLOTS)
+	_kick_seconds.resize(BigChange.SLOTS)
+	_kick_gain.resize(BigChange.SLOTS)
+	_kick_seed.resize(BigChange.SLOTS)
 
 func _ready() -> void:
 	# Worlds finish their authored framing before this child composes offsets.
@@ -169,21 +181,43 @@ func apply_frame() -> void:
 	camera.size = authored_size * zoom_ratio
 	apply_pan(camera, authored_size)
 	# Like the pan, on top of the authored frame, so restore_frame takes it off.
-	var sway := BigChange.offset(_shake_age, _shake_seconds) * authored_size
+	var sway := _sway() * authored_size
 	if sway != Vector2.ZERO: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
 	frame_applied.emit()
 
-## Shakes the view a little for `seconds` (at most the shake's max_seconds);
-## one already running goes on to whichever ends later. The world checks
-## Haptics and Reduce motion before it asks.
-func shake(seconds: float) -> void:
-	var length := minf(seconds, float(BigChange.SHAKE.max_seconds))
-	if length > _shake_seconds - _shake_age:
-		_shake_age = 0.0
-		_shake_seconds = length
+## Kicks the view for a move that starts now and ends in `seconds` (at most
+## BigChange.END_MOST): a soft kick now and a bigger thump at the end, `gain`
+## (0 to 1, BigChange.gain) strong, leaning as `seed` says (BigChange.seed_of).
+## The world checks Haptics and Reduce motion before it asks; a view that is
+## not exploring (an ending runs its own shake) takes none.
+func bump(gain: float, seed: int, seconds: float) -> void:
+	if gain <= 0.0 or not is_active(): return
+	_add_kick(0.0, float(BigChange.KICK.start_seconds), gain * float(BigChange.KICK.start_gain), seed)
+	_add_kick(clampf(seconds, 0.0, BigChange.END_MOST), float(BigChange.KICK.end_seconds), gain * float(BigChange.KICK.end_gain), seed ^ 0x5bd1)
 
+func _add_kick(after: float, seconds: float, gain: float, seed: int) -> void:
+	_kick_start[_kick_next] = _shake_clock + after
+	_kick_seconds[_kick_next] = seconds
+	_kick_gain[_kick_next] = gain
+	_kick_seed[_kick_next] = seed
+	_kick_next = (_kick_next + 1) % BigChange.SLOTS
+
+## Whether a kick is running or waiting its turn.
 func shaking() -> bool:
-	return _shake_age < _shake_seconds
+	for slot in BigChange.SLOTS:
+		if _shake_clock < _kick_start[slot] + _kick_seconds[slot]: return true
+	return false
+
+## The kicks' summed offset now (shares of the view's height).
+func _sway() -> Vector2:
+	var sum := Vector2.ZERO
+	for slot in BigChange.SLOTS:
+		sum += BigChange.kick(_shake_clock - _kick_start[slot], _kick_seconds[slot], _kick_gain[slot], _kick_seed[slot])
+	return sum
+
+func _clear_kicks() -> void:
+	_kick_seconds.fill(0.0)
+	_kick_gain.fill(0.0)
 
 func apply_pan(target: Camera3D, authored_size: float) -> void:
 	# Translation in the camera plane never changes walking orientation.
@@ -193,10 +227,10 @@ func _process(delta: float) -> void:
 	if manual: return
 	if not is_active():
 		cancel_gesture()
-		_shake_seconds = 0.0
+		_clear_kicks()
 		return
 	advance(delta, reduced_motion.is_valid() and reduced_motion.call() == true)
-	if shaking(): _shake_age += maxf(0.0, delta)
+	_shake_clock += maxf(0.0, delta)
 	apply_frame()
 
 func _notification(what: int) -> void:

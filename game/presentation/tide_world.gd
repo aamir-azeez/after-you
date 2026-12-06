@@ -852,7 +852,7 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, immediate: bool) -> void
 		var target := 0.0 if lowered else RAMP_RAISED
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
-		if not immediate and not is_equal_approx(was, target): note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE)
+		if not immediate and not is_equal_approx(was, target): note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE, id, 1 if lowered else -1)
 		if immediate or reduced_motion: hinge.rotation.z = target
 
 func _swing_ramps(delta: float) -> void:
@@ -926,6 +926,8 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 	for value: String in _mouth_lamps: _lamp(_mouth_lamps[value], TEAL, basin == value)
 	var matched := controls.has("chamber") and str(controls.get("chamber")) == tide
 	for lamp: MeshInstance3D in _chamber_lamps: _lamp(lamp, GOLD, matched)
+	var gate_open := basin != "shut"
+	if not immediate and _sea_gates.size() > 0 and gate_open != bool(_sea_gates[0].get_meta("open", gate_open)): note_big_change("gate", BigChange.SECONDS, "sea-gate", 1 if gate_open else -1)
 	for hinge: Node3D in _sea_gates:
 		# Open leaves swing in along the mouth, staying in the water.
 		hinge.rotation.y = 0.0 if basin == "shut" else -float(hinge.get_meta("side")) * float(hinge.get_meta("outward")) * 1.35
