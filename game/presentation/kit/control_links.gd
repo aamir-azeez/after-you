@@ -2091,7 +2091,7 @@ static func _sagged(holds: Array[Vector3]) -> PackedVector3Array:
 ## iron plate with an upright tab and a ring): returns where the line ties (the
 ## ring's middle).
 static func _eye(parts: Dictionary, foot: Vector3, along: Vector3, up: Vector3) -> Vector3:
-	var across := along.cross(up).normalized() if absf(along.normalized().dot(up)) < 0.9 else Vector3.RIGHT
+	var across: Vector3 = along.cross(up).normalized() if absf(along.normalized().dot(up)) < 0.9 else _frame(up, Vector3.UP)[0]
 	var flat := up.cross(across).normalized()
 	_obox(parts.iron, foot + up * 0.012, flat, up, across, EYE_PLATE * 2.0, 0.024, EYE_PLATE * 2.0)
 	_obox(parts.iron, foot + up * (EYE_Y * 0.5), flat, up, across, 0.03, EYE_Y, 0.05)
