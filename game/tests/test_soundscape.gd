@@ -1138,6 +1138,53 @@ func _check(condition: bool, message: String) -> void:
 		failures+=1
 		push_error(message)
 
+## Music: the track a place gets, silence for a missing file, and every way it
+## goes quiet. The loader hands out a tiny silent clip for the paths in `have`.
+func _check_music() -> void:
+	var probe := _tuned(91)
+	var have := {}
+	var clip := AudioStreamWAV.new()
+	clip.data = PackedByteArray([0, 0, 0, 0])
+	probe.music_loader = func(path: String) -> AudioStream: return clip if have.has(path) else null
+	var world := FakeWorld.new()
+	root.add_child(world)
+	var dir := Soundscape.MUSIC_DIR
+	_check(Soundscape.track_of("home", {}) == dir + "home.ogg" and Soundscape.track_of("a-walk@2", {}) == dir + "a-walk.ogg", "A place with no music field looks for MUSIC_DIR/<id>.ogg, Home included")
+	_check(Soundscape.track_of("a-walk@2", {"music": "res://x/own.ogg"}) == "res://x/own.ogg" and Soundscape.track_of("", {}).is_empty(), "A music field wins; no place has no track")
+	_check(AudioServer.get_bus_index(Soundscape.MUSIC_BUS) >= 0 and probe.music_voices.all(func(voice: AudioStreamPlayer) -> bool: return voice.bus == Soundscape.MUSIC_BUS), "The music voices sit on the Music bus")
+	probe.listen_to(world, "home")
+	_check(probe.music_path.is_empty(), "A missing file plays nothing")
+	have[dir + "home.ogg"] = true
+	probe.listen_to(world, "home")
+	_check(probe.music_path == dir + "home.ogg" and probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "Home plays home.ogg")
+	have[dir + "a-walk.ogg"] = true
+	probe.begin_turn("a-walk@2", "s")
+	var first := probe._music_voice
+	_check(probe.music_path == dir + "a-walk.ogg" and probe._music_voice != null and probe._music_voice != probe.music_voices[0 if first == probe.music_voices[1] else 1], "A level plays its own track by the path rule")
+	probe.begin_turn("a-walk@2", "t")
+	_check(probe._music_voice == first, "The same track keeps playing across stages")
+	have.erase(dir + "other.ogg")
+	probe.begin_turn("other@1", "s")
+	_check(probe.music_path.is_empty() and probe._music_voice == null, "A level with no file leaves silence")
+	probe.begin_turn("a-walk@2", "s")
+	_check(not probe.music_path.is_empty(), "Back on a track")
+	probe.configure({"sound": true, "music": false, "haptics": false})
+	_check(probe.music_path.is_empty() and not probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "The Music setting silences it at once")
+	probe.configure({"sound": true, "music": true, "haptics": false})
+	_check(not probe.music_path.is_empty(), "Music back on plays again")
+	probe.configure({"sound": false, "music": true, "haptics": false})
+	_check(probe.music_path.is_empty() and not probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "Sound off silences music")
+	probe.configure({"sound": true, "haptics": false})
+	_check(not probe.music_path.is_empty(), "Music is on unless the save says otherwise")
+	probe.set_backgrounded(true)
+	_check(probe.music_path.is_empty() and not probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "Backgrounded silences music")
+	probe.set_backgrounded(false)
+	probe.set_covered(true)
+	_check(probe.music_path.is_empty(), "Covered silences music")
+	probe.set_covered(false)
+	probe.clear_turn()
+	_check(probe.music_path == dir + "home.ogg", "Leaving a turn goes back to Home's track")
+
 func _run() -> void:
 	var sound := Probe.new()
 	sound.configure({"sound":false,"haptics":true})
@@ -1220,6 +1267,7 @@ func _run() -> void:
 	await _check_button_ticks()
 	await _check_covered()
 	await _check_directional()
+	_check_music()
 	sound.queue_free()
 	await process_frame
 	# Let the audio thread consume its queued stop commands before shutting down.

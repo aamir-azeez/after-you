@@ -87,6 +87,10 @@ const OPTIONAL := {
 	## Background layers (services/sound_cues.gd LOOPS or CALLS) under the shared ambience
 	## while this chapter's world is on screen.
 	"beds": [],
+	## The music track: a res:// path to an Ogg Vorbis file. "": the chapter's
+	## own res://assets/audio/music/<key before the @>.ogg, and silence when
+	## that file does not exist (Soundscape.music_track).
+	"music": "",
 	## Why a crossing the live spirit has done its part for is still shut,
 	## waiting on the memory (presentation/wait_hints.gd has the rules):
 	## {"reasons": {mechanism id: phrase, or for a "water_levels" control

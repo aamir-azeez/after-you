@@ -1060,6 +1060,7 @@ const SETTINGS_RECOVER_NOTE := "Use recovery details from another phone."
 const SETTINGS_COMMUNITY_NOTE := "Community rules and privacy."
 # The rows' labels: the older Settings, Notifications and Account wording, unchanged.
 const SETTINGS_SOUND := "Sound"
+const SETTINGS_MUSIC := "Music"
 const SETTINGS_SKIP_WAITS := "Always skip waits"
 const SETTINGS_REDUCED_MOTION := "Reduce motion"
 const SETTINGS_ASSISTANCE := "Forgiving catches"

@@ -50,10 +50,19 @@ const MAX_CUES_PER_FRAME := CUE_VOICES
 ## Loops and beds fade in and out instead of clicking.
 const LOOP_FADE := 0.15
 const SILENT_DB := -60.0
+## Music: its own bus, a short crossfade, and the folder a place's track is
+## looked for in when its chapter descriptor sets none.
+const MUSIC_BUS := "Music"
+const MUSIC_DIR := "res://assets/audio/music/"
+const MUSIC_HOME := "home"
+const MUSIC_FADE := 1.0
+const MUSIC_DB := -6.0
 ## How often a listened world is checked for being on screen and moving.
 const WORLD_CHECK_SECONDS := 0.25
 
 var sound_enabled := true
+## The Music setting. Music also follows sound_enabled, backgrounded and covered.
+var music_enabled := true
 var haptics_enabled := true
 var backgrounded := false
 ## A full-screen child (a room, a shared replay, Photo transfer) covers this
@@ -126,6 +135,13 @@ var _motions: Dictionary = {}
 ## Which loop voice plays which mechanism or bed: id -> voice.
 var _sounding: Dictionary = {}
 var _world: Node3D
+## The two music voices (one sounds, the other takes over in a crossfade), the
+## one sounding now, and the path it plays ("" is silence).
+var music_voices: Array[AudioStreamPlayer] = []
+var music_path := ""
+var _music_voice: AudioStreamPlayer
+## (path) -> AudioStream, or null when there is no such file.
+var music_loader: Callable = _load_music
 ## The place whose bed plays outside a recorded turn ("home" on Home).
 var idle_place := ""
 var _world_check: Timer
@@ -198,6 +214,12 @@ func _ready() -> void:
 	_call_timer.one_shot = true
 	_call_timer.timeout.connect(_on_call_due)
 	add_child(_call_timer)
+	_ensure_music_bus()
+	for i in range(2):
+		var voice := AudioStreamPlayer.new()
+		voice.bus = MUSIC_BUS
+		add_child(voice)
+		music_voices.append(voice)
 	_update_ambience()
 
 ## A looping copy of an imported clip, across its full length.
@@ -211,6 +233,7 @@ static func _looping(clip: AudioStreamWAV) -> AudioStreamWAV:
 
 func configure(settings: Dictionary) -> void:
 	sound_enabled = bool(settings.get("sound", true))
+	music_enabled = bool(settings.get("music", true))
 	haptics_enabled = bool(settings.get("haptics", true))
 	if not sound_enabled:
 		_stop_effects()
@@ -246,6 +269,7 @@ func listen_to(world: Node3D, place: String = "") -> void:
 	if is_instance_valid(world) and world.has_signal("mechanism_moving"):
 		world.mechanism_moving.connect(_on_mechanism_moving)
 	_sync_loops()
+	_sync_music()
 	_view_size = -1.0
 	if is_inside_tree(): set_process(_view_camera() != null)
 	follow_camera()
@@ -260,7 +284,9 @@ func begin_turn(chapter: String, stage: String) -> void:
 	_step_detunes.clear()
 	_turn_reunion = NO_PITCH
 	_held_cues.clear()
-	if place_changed: _sync_loops()
+	if place_changed:
+		_sync_loops()
+		_sync_music()
 
 ## Leaves recorded play, e.g. for Home, where meetups are random again.
 func clear_turn() -> void:
@@ -756,6 +782,73 @@ func _update_ambience() -> void:
 	elif not ambience.playing:
 		ambience.play()
 	_sync_loops()
+	_sync_music()
+
+# --- Music: one track per place, on its own bus -------------------------------
+
+static func _ensure_music_bus() -> void:
+	if AudioServer.get_bus_index(MUSIC_BUS) >= 0: return
+	AudioServer.add_bus()
+	var index := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(index, MUSIC_BUS)
+	AudioServer.set_bus_send(index, "Master")
+
+## A place's track: its chapter descriptor's "music", else
+## MUSIC_DIR/<chapter id>.ogg ("home" for Home). Only a path: whether the file
+## exists is the loader's answer.
+static func track_of(place: String, chapter: Dictionary) -> String:
+	if place.is_empty(): return ""
+	var set := str(chapter.get("music", ""))
+	return set if not set.is_empty() else "%s%s.ogg" % [MUSIC_DIR, place.get_slice("@", 0)]
+
+func music_track() -> String:
+	return track_of(place(), SoundCues.Index.data(place()))
+
+func _load_music(path: String) -> AudioStream:
+	return load(path) as AudioStream if ResourceLoader.exists(path) else null
+
+## Plays the place's track while music may sound, crossfading when the track
+## changes; silence when sound or music is off, the app is in the background,
+## a child covers this screen, no world is on screen or the file is missing.
+func _sync_music() -> void:
+	if music_voices.is_empty(): return
+	var path := ""
+	if sound_enabled and music_enabled and not _hushed() and is_instance_valid(_world):
+		path = music_track()
+	var stream: AudioStream = music_loader.call(path) if not path.is_empty() else null
+	if stream == null: path = ""
+	if path == music_path: return
+	var instant := path.is_empty() and (not sound_enabled or not music_enabled or _hushed())
+	if instant:
+		# Sound or music went off, or the app is hushed: a voice still fading out goes too.
+		for voice in music_voices: _fade_music(voice, SILENT_DB, true, true)
+	var old := _music_voice
+	music_path = path
+	_music_voice = null
+	if old != null: _fade_music(old, SILENT_DB, instant, true)
+	if path.is_empty(): return
+	var next: AudioStreamPlayer = music_voices[1] if old == music_voices[0] else music_voices[0]
+	next.stop()
+	_kill_fade(next)
+	var track: AudioStream = stream.duplicate()
+	if "loop" in track: track.loop = true
+	elif track is AudioStreamWAV: track.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	next.stream = track
+	next.volume_db = SILENT_DB if old != null and old.playing else MUSIC_DB
+	next.play()
+	_music_voice = next
+	_fade_music(next, MUSIC_DB, false, false)
+
+func _fade_music(voice: AudioStreamPlayer, target_db: float, instant: bool, stop_after: bool) -> void:
+	_kill_fade(voice)
+	if instant or not voice.is_inside_tree() or not voice.playing:
+		if stop_after: voice.stop()
+		else: voice.volume_db = target_db
+		return
+	var tween := voice.create_tween()
+	tween.tween_property(voice, "volume_db", target_db, MUSIC_FADE)
+	if stop_after: tween.tween_callback(voice.stop)
+	voice.set_meta("fade", tween)
 
 # --- Loops: moving mechanisms and place beds ---------------------------------
 
