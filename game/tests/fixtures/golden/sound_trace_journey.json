@@ -27,7 +27,7 @@
 					"70 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
 					"70 switch_set selector:crossing-return|selector:crossing-return",
 					"72 bridge_opened bridge_opened:room-return|bridge_opened:room-return",
-					"320 bridge_closed closing:room-return|closing:room-return"
+					"321 bridge_closed closing:room-return|closing:room-return"
 				],
 				"stage_id": "the-way-light-returns"
 			}
@@ -53,12 +53,12 @@
 				"a": [
 					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
 					"21 switch_set selector:hall-lamp|selector:hall-lamp",
-					"46 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
+					"47 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
 				],
 				"b": [
 					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
 					"21 switch_set selector:hall-lamp|selector:hall-lamp",
-					"46 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"47 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
 					"225 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
 					"225 switch_set selector:walk-gate|selector:walk-gate",
 					"375 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",

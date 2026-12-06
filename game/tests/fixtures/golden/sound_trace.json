@@ -50,8 +50,8 @@
 				"b": [
 					"22 item_taken:seed b|item_taken:seed",
 					"60 seed_thrown a|seed_thrown",
-					"70 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
-					"73 bridge_closed closing:west-relay|closing:west-relay",
+					"68 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
+					"71 bridge_closed closing:west-relay|closing:west-relay",
 					"134 seed_caught b|seed_caught",
 					"166 item_put:seed b|item_put:seed"
 				],
@@ -146,12 +146,15 @@
 			},
 			{
 				"a": [
-					"25 bridge_opened bridge_opened:gallery-ladder|bridge_opened:gallery-ladder"
+					"25 bridge_opened bridge_opened:gallery-ladder|bridge_opened:gallery-ladder",
+					"530 bridge_closed closing:gallery-ladder|closing:gallery-ladder"
 				],
 				"b": [
 					"25 bridge_opened bridge_opened:gallery-ladder|bridge_opened:gallery-ladder",
 					"229 switch_set selector:lens-crank|selector:lens-crank",
-					"342 island_bloomed b|stage_complete"
+					"530 bridge_closed closing:gallery-ladder|closing:gallery-ladder",
+					"828 bridge_opened bridge_opened:gallery-ladder|bridge_opened:gallery-ladder",
+					"844 bridge_closed closing:gallery-ladder|closing:gallery-ladder"
 				],
 				"stage_id": "a-welcome-left-on"
 			}
