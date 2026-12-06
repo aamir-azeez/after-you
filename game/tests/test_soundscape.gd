@@ -1232,6 +1232,38 @@ func _check_music_rests(probe: Soundscape, world: Node3D, have: Dictionary) -> v
 	probe.configure({"sound": true, "music": false, "haptics": false})
 	probe.configure({"sound": true, "music": true, "haptics": false})
 	_check(probe._music_section == 2, "Music off and on again also resumes at the next section")
+	_check_two_tracks(probe, have)
+
+## A place with a second track (<name>-2.ogg) switches tracks after every rest,
+## each track carrying on from its own next section.
+func _check_two_tracks(probe: Soundscape, have: Dictionary) -> void:
+	var dir := Soundscape.MUSIC_DIR
+	var home := dir + "home.ogg"
+	var second := dir + "home-2.ogg"
+	_check(Soundscape.partner_of(home) == second and Soundscape.partner_of(second) == home, "The first and second tracks are each other's partner")
+	_check(Soundscape._sections_of(second) == SoundCues.MUSIC_SECTIONS["home"], "The second track shares its place's section times")
+	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
+	_check(missing.is_empty(), "Every place with music has a second track, imported with loop off (missing: %s)" % [missing])
+	have[second] = true
+	var starts := []
+	for i in range(4):
+		probe._on_music_finished(probe._music_voice)
+		probe._music_gap.stop()
+		probe._on_music_gap_due()
+		starts.append([probe._music_section_path, probe._music_section])
+	_check(starts == [[second, 0], [home, 3], [second, 1], [home, 4]], "After each rest the other track plays, each from its own next section (%s)" % [starts])
+	probe._on_music_finished(probe._music_voice)
+	probe._music_gap.stop()
+	probe._on_music_gap_due()
+	probe.set_backgrounded(true)
+	probe.set_backgrounded(false)
+	_check(probe._music_section_path == second and probe._music_section == 3 and probe.music_path == home, "A hush resumes the track last heard at its next section")
+	have.erase(second)
+	for i in range(2):
+		probe._on_music_finished(probe._music_voice)
+		probe._music_gap.stop()
+		probe._on_music_gap_due()
+	_check(probe._music_section_path == home and probe._music_section == 1, "With no second track the one track plays on from its next section")
 
 func _run() -> void:
 	var sound := Probe.new()
