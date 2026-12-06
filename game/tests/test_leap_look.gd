@@ -14,7 +14,7 @@ const Styles = preload("res://content/dressing/prop_styles.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 ## Both-hands crossings that are rope-walks, by level key, with why.
 const ROPE_WALKS := {
-	"the-wishing-well@2": {"rope-walk-west": "the dressing's leap pick: hung walks with posts and hand ropes", "rope-walk-east": "the dressing's leap pick: hung walks with posts and hand ropes"},
+	"the-wishing-well@2": {"rope-walk": "the dressing's leap pick: a hung walk with posts and hand ropes"},
 	"the-falls@1": {"rope-bridge": "a crank rope bridge: its slack and taut rope is the visible cause", "rope-span": "a crank rope bridge: its slack and taut rope is the visible cause"},
 	"relay-isles@3": {"relay-east": "a crank rope bridge: its slack and taut rope is the visible cause"},
 }
