@@ -140,6 +140,13 @@ var _world: Node3D
 var music_voices: Array[AudioStreamPlayer] = []
 var music_path := ""
 var _music_voice: AudioStreamPlayer
+## The rest between two plays, the track's last started section, and the track
+## that section belongs to (kept across hush so music resumes at the next one).
+var _music_gap: Timer
+var _music_section := 0
+var _music_section_path := ""
+## () -> seconds: how long the next rest lasts. Tests replace it.
+var music_gap_picker: Callable = _pick_music_gap
 ## (path) -> AudioStream, or null when there is no such file.
 var music_loader: Callable = _load_music
 ## The place whose bed plays outside a recorded turn ("home" on Home).
@@ -218,8 +225,13 @@ func _ready() -> void:
 	for i in range(2):
 		var voice := AudioStreamPlayer.new()
 		voice.bus = MUSIC_BUS
+		voice.finished.connect(_on_music_finished.bind(voice))
 		add_child(voice)
 		music_voices.append(voice)
+	_music_gap = Timer.new()
+	_music_gap.one_shot = true
+	_music_gap.timeout.connect(_on_music_gap_due)
+	add_child(_music_gap)
 	_update_ambience()
 
 ## A looping copy of an imported clip, across its full length.
@@ -807,9 +819,10 @@ func music_track() -> String:
 func _load_music(path: String) -> AudioStream:
 	return load(path) as AudioStream if ResourceLoader.exists(path) else null
 
-## Plays the place's track while music may sound, crossfading when the track
-## changes; silence when sound or music is off, the app is in the background,
-## a child covers this screen, no world is on screen or the file is missing.
+## Plays the place's track once, then rests (nature sounds only) and plays it
+## again from the next section; crossfades when the track changes; silence
+## when sound or music is off, the app is in the background, a child covers
+## this screen, no world is on screen or the file is missing.
 func _sync_music() -> void:
 	if music_voices.is_empty(): return
 	var path := ""
@@ -825,19 +838,48 @@ func _sync_music() -> void:
 	var old := _music_voice
 	music_path = path
 	_music_voice = null
+	_music_gap.stop()
 	if old != null: _fade_music(old, SILENT_DB, instant, true)
 	if path.is_empty(): return
+	# The same track resumes at its next section; a new place starts at 0.
+	var section := (_music_section + 1) % _sections_of(path).size() if path == _music_section_path else 0
+	_start_music(path, stream, section, old)
+
+static func _sections_of(path: String) -> Array:
+	return SoundCues.MUSIC_SECTIONS.get(path.get_file().get_basename(), SoundCues.MUSIC_DEFAULT_SECTIONS)
+
+## Starts the track once (no loop) at a section, fading in from silence.
+func _start_music(path: String, stream: AudioStream, section: int, old: AudioStreamPlayer) -> void:
 	var next: AudioStreamPlayer = music_voices[1] if old == music_voices[0] else music_voices[0]
 	next.stop()
 	_kill_fade(next)
 	var track: AudioStream = stream.duplicate()
-	if "loop" in track: track.loop = true
-	elif track is AudioStreamWAV: track.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	if "loop" in track: track.loop = false
+	elif track is AudioStreamWAV: track.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	next.stream = track
-	next.volume_db = SILENT_DB if old != null and old.playing else MUSIC_DB
-	next.play()
+	next.volume_db = SILENT_DB
+	_music_section = section
+	_music_section_path = path
+	next.play(float(_sections_of(path)[section]))
 	_music_voice = next
 	_fade_music(next, MUSIC_DB, false, false)
+
+## The sounding track ended: rest for a while, then play again.
+func _on_music_finished(voice: AudioStreamPlayer) -> void:
+	if voice != _music_voice or music_path.is_empty(): return
+	_music_gap.start(maxf(float(music_gap_picker.call()), 0.01))
+
+func _pick_music_gap() -> float:
+	return randf_range(SoundCues.MUSIC_GAP_MIN, SoundCues.MUSIC_GAP_MAX)
+
+## The rest is over: the same track from its next section.
+func _on_music_gap_due() -> void:
+	if music_path.is_empty(): return
+	var stream: AudioStream = music_loader.call(music_path)
+	if stream == null: return
+	var old := _music_voice
+	_music_voice = null
+	_start_music(music_path, stream, (_music_section + 1) % _sections_of(music_path).size(), old)
 
 func _fade_music(voice: AudioStreamPlayer, target_db: float, instant: bool, stop_after: bool) -> void:
 	_kill_fade(voice)

@@ -9,6 +9,14 @@ extends RefCounted
 const Index = preload("res://content/chapters/index.gd")
 ## A place with no bed: shared and never written.
 const NO_BEDS := []
+## Where each music track may start, in seconds, keyed by the track file's base
+## name. A track plays through once, rests, then starts at the next of these.
+## No entry means the whole track from 0.
+const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0]}
+const MUSIC_DEFAULT_SECTIONS := [0.0]
+## The rest between two plays of a track, in seconds (nature sounds only).
+const MUSIC_GAP_MIN := 30.0
+const MUSIC_GAP_MAX := 90.0
 
 const BRIDGE := preload("res://assets/audio/bridge.wav")
 const BRIDGE_TAUT := preload("res://assets/audio/bridge-taut.wav")

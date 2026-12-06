@@ -11,7 +11,7 @@ Versions published before this change keep the MIT license they were published w
 - The After You name and logo, the app icon and the splash art: game/assets/icon.svg, game/assets/splash_icon.svg, game/assets/boot_splash.png and the logo, icon, banner and thumbnail files in docs/branding.
 - Art and images: game/assets/chapter_thumbnails, game/assets/paid_levels, game/assets/ui/seed.svg, scripts/chapter_templates/placeholder-thumbnail.png, docs/screenshots (except docs/screenshots/photo-memory-android.png, whose shared photo has not been traced) and the rest of docs/branding, apart from the third-party marks named below.
 - Icons drawn for After You: the SVG files directly in game/assets/ui and those in game/assets/ui/settings and game/assets/ui/whats_new, except the files named under Third-party files.
-- Sound and music: every file in game/assets/audio.
+- Sound: every file in game/assets/audio except the music in game/assets/audio/music, which is named under Third-party files.
 - Level and chapter content and design: game/content/chapters, game/content/dressing, game/content/cosmetics, game/content/campaigns, game/content/compatibility, game/content/water_locks and the chapter definition files (.json) in backend/src/v2.
 - Player-facing text: game/presentation/player_copy.gd, game/content/changelog.json, game/content/changelog_archive.json, game/content/anonymous_names.json and backend/src/public-policy.ts.
 - 3D models and textures: the repository has no model or texture files today. The game builds its characters and scenery in code under game/presentation, and that code is under LICENSE. Model or texture files added later are covered here.
@@ -20,7 +20,7 @@ The files and folders listed above are excluded from the AGPL-3.0 code license a
 
 ## Third-party files
 
-These keep their own licenses and are not covered by this notice:
+These keep their own licenses or terms and are not covered by this notice:
 
 - The fonts in game/assets/fonts with their OFL files: Fredoka, Nunito, and the date pen font made from Nanum Pen Script.
 - The Phosphor icons in game/assets/ui/social and game/assets/ui/room, with their LICENSE.txt. Some room icons are changed for After You: door-exit (from sign-out), eye-off (from eye-slash), flag and phone (from device-mobile).
@@ -29,5 +29,6 @@ These keep their own licenses and are not covered by this notice:
 - The name filter word lists in game/content/display_name_blocklist.json, partly adapted from the lists named in game/assets/licenses/name-filter-word-lists-MIT.txt.
 - The backend dependencies in backend/THIRD_PARTY_NOTICES.md and backend/licenses.
 - The iOS notices in native/ios/licenses.
+- The music in game/assets/audio/music/home.ogg was generated with ElevenLabs Music on the owner's paid plan (2026-12-06) and is used under ElevenLabs' music terms for indie games.
 - The Google Play game controller badge in game/assets/ui/platform, with its NOTICE.txt. It belongs to Google.
 - The RevenueCat logo and the Shipaton wordmark in docs/images, and those marks where they appear in docs/branding/AfterYou-YouTube-Shipaton.png and docs/branding/AfterYou-YouTube-Devpost-Safe.png. They belong to their owners.

@@ -1184,6 +1184,54 @@ func _check_music() -> void:
 	probe.set_covered(false)
 	probe.clear_turn()
 	_check(probe.music_path == dir + "home.ogg", "Leaving a turn goes back to Home's track")
+	_check_music_rests(probe, world, have)
+
+## A track plays once, rests, then plays from the next section; every start fades in.
+func _check_music_rests(probe: Soundscape, world: Node3D, have: Dictionary) -> void:
+	var dir := Soundscape.MUSIC_DIR
+	var sections: Array = SoundCues.MUSIC_SECTIONS["home"]
+	_check(ResourceLoader.exists(dir + "home.ogg") and load(dir + "home.ogg") is AudioStreamOggVorbis and not (load(dir + "home.ogg") as AudioStreamOggVorbis).loop, "home.ogg exists, loads and is imported with loop off")
+	_check(Soundscape._sections_of(dir + "new-level.ogg") == [0.0] and sections.size() > 1 and sections[0] == 0.0, "A track with no section data starts at 0 only; Home has several")
+	var voice: AudioStreamPlayer = probe._music_voice
+	var track := voice.stream
+	_check(not ("loop" in track and track.loop) and not (track is AudioStreamWAV and track.loop_mode != AudioStreamWAV.LOOP_DISABLED), "The track does not loop")
+	_check(probe._music_section == 0 and is_equal_approx(voice.volume_db, Soundscape.SILENT_DB) and voice.has_meta("fade"), "The first start is section 0 and fades in from silence")
+	# The track ends: a gap of 30 to 90 s starts (default picker), nothing else plays.
+	probe._on_music_finished(voice)
+	var left := probe._music_gap.time_left
+	_check(not probe._music_gap.is_stopped() and left >= SoundCues.MUSIC_GAP_MIN - 0.01 and left <= SoundCues.MUSIC_GAP_MAX + 0.01, "The finish starts a gap within 30 to 90 s")
+	var picks := []
+	for i in range(40): picks.append(probe._pick_music_gap())
+	_check(picks.all(func(g: float) -> bool: return g >= 30.0 and g <= 90.0) and picks.min() != picks.max(), "Gaps are random within the range")
+	# An older voice finishing mid-crossfade does not start a gap.
+	probe._music_gap.stop()
+	var other: AudioStreamPlayer = probe.music_voices[1 if voice == probe.music_voices[0] else 0]
+	probe._on_music_finished(other)
+	_check(probe._music_gap.is_stopped(), "Only the sounding voice's finish starts a gap")
+	# Gap end: next section, fades in from silence, wraps after the last one.
+	probe.music_gap_picker = func() -> float: return 42.0
+	for step in range(1, sections.size() + 1):
+		probe._on_music_finished(probe._music_voice)
+		_check(is_equal_approx(probe._music_gap.time_left, 42.0), "The injected gap length is used")
+		probe._music_gap.stop()
+		probe._on_music_gap_due()
+		_check(probe._music_section == step % sections.size() and is_equal_approx(probe._music_voice.volume_db, Soundscape.SILENT_DB) and probe._music_voice.playing, "Gap %d ends at section %d and fades in" % [step, step % sections.size()])
+	# A place change cancels a pending gap and starts the new track at once, from its start.
+	probe._on_music_finished(probe._music_voice)
+	have[dir + "a-walk.ogg"] = true
+	probe.begin_turn("a-walk@2", "s")
+	_check(probe._music_gap.is_stopped() and probe.music_path == dir + "a-walk.ogg" and probe._music_voice.playing and probe._music_section == 0 and is_equal_approx(probe._music_voice.volume_db, Soundscape.SILENT_DB), "A place change cancels the gap and starts the new track at once, fading in")
+	# Hush stops the gap clock; music back resumes at the track's next section.
+	probe.clear_turn()
+	_check(probe.music_path == dir + "home.ogg" and probe._music_section == 0, "Back at Home from another place starts at 0")
+	probe._on_music_finished(probe._music_voice)
+	probe.set_backgrounded(true)
+	_check(probe._music_gap.is_stopped(), "Hush stops the gap timer")
+	probe.set_backgrounded(false)
+	_check(probe._music_voice.playing and probe._music_section == 1 and is_equal_approx(probe._music_voice.volume_db, Soundscape.SILENT_DB), "The same track after a hush starts at its next section, fading in")
+	probe.configure({"sound": true, "music": false, "haptics": false})
+	probe.configure({"sound": true, "music": true, "haptics": false})
+	_check(probe._music_section == 2, "Music off and on again also resumes at the next section")
 
 func _run() -> void:
 	var sound := Probe.new()
