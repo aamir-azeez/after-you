@@ -84,11 +84,11 @@ static func source() -> Dictionary:
 static func _stream() -> Dictionary:
 	var stage := _stage("where-the-stream-went", "p0", [4125, -420])
 	stage.blocks = [
-		{"block": "lever", "id": "east", "at": [2280, 395], "surface": "boat-steps", "owner": "p0", "height": 0},
-		{"block": "relay_lever", "lever": _thing("west", [400, -260], "path", 0), "routes": ["west-boards"]},
-		{"block": "relay_lever", "lever": _thing("high", [3955, -410], "jetty", 0), "routes": ["high-boards"]},
-		{"block": "hold_door", "pad": _thing("jetty-board", [2335, -180], "middle", 0), "routes": ["middle-jetty"]},
-		{"block": "fog_lantern", "lever": _thing("lantern", [2010, 110], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
+		{"block": "lever", "id": "east", "at": [2310, 380], "surface": "boat-steps", "owner": "p0", "height": 0},
+		{"block": "relay_lever", "lever": _thing("west", [420, -250], "path", 0), "routes": ["west-boards"]},
+		{"block": "relay_lever", "lever": _thing("high", [3945, -521], "jetty", 0), "routes": ["high-boards"]},
+		{"block": "hold_door", "pad": _thing("jetty-board", [2345, -100], "middle", 0), "routes": ["middle-jetty"]},
+		{"block": "fog_lantern", "lever": _thing("lantern", [2060, 110], "middle", 0), "floods": {"low-boards": {"lever_id": "east"}}, "drains": {"reed-stones": {}}},
 		{"block": "rope_raft", "id": "raft", "selector": {"id": "rope", "at": [2380, 548], "surface": "boat-steps", "owner": "p0", "height": 0, "values": ["BOAT", "JETTY"], "initial": "BOAT"},
 			"stops": {"BOAT": "raft-boat", "JETTY": "raft-jetty"}},
 		_goal("stream-goal", [4125, -420], "jetty", 0, {"lever_id": "lantern"})]
@@ -107,11 +107,11 @@ static func _catch() -> Dictionary:
 	stage.blocks = [
 		{"block": "open_route", "routes": ["over-to-dock", "bank-landing", "swirl-stones"]},
 		{"block": "selector", "id": "current", "at": [5885, 330], "surface": "dock", "owner": "p0", "height": 0, "values": ["SOUTH", "NORTH"], "initial": "SOUTH"},
-		{"block": "hold_door", "pad": _thing("plank-board", [5895, 580], "dock", 0), "routes": ["plank"]},
-		{"block": "relay_lever", "lever": _thing("stair-lever", [7600, -350], "landing", 0), "routes": ["stair"]},
-		{"block": "relay_lever", "lever": _thing("boards-lever", [6505, -345], "north", 0), "routes": ["north-boards"]},
+		{"block": "hold_door", "pad": _thing("plank-board", [5900, 560], "dock", 0), "routes": ["plank"]},
+		{"block": "relay_lever", "lever": _thing("stair-lever", [7600, -493], "landing", 0), "routes": ["stair"]},
+		{"block": "relay_lever", "lever": _thing("boards-lever", [6490, -493], "north", 0), "routes": ["north-boards"]},
 		{"block": "pad", "id": "water-gate", "at": [9010, 560], "surface": "reeds", "owner": "p0", "height": 0},
-		{"block": "fog_lantern", "lever": _thing("north-lantern", [6870, -335], "north", 0), "drains": {"bend-boards": {}}},
+		{"block": "fog_lantern", "lever": _thing("north-lantern", [6747, -320], "north", 0), "drains": {"bend-boards": {}}},
 		_goal("catch-goal", [6600, -500], "north", 0, {"item_id": "pipsport", "carried": true})]
 	return stage
 
@@ -121,12 +121,12 @@ static func _home() -> Dictionary:
 	stage.item_starts = {"pipsport": "p1"}
 	stage.blocks = [
 		{"block": "open_route", "routes": ["stair", "over-to-landing", "stilts-jetty"]},
-		{"block": "lever", "id": "home-lantern", "at": [9100, -570], "surface": "landing-3", "owner": "p0", "height": 0},
+		{"block": "lever", "id": "home-lantern", "at": [9120, -550], "surface": "landing-3", "owner": "p0", "height": 0},
 		{"block": "weight_lift", "id": "lift", "low": "lift-low", "high": "lift-high",
 			"pads": [_thing("pan", [8560, -126], "landing-3", 0)], "top_pads": [_thing("top-pan", [9480, -330], "stilts", 192)],
 			"items": ["pipsport"], "also": {"lever_id": "home-lantern"}},
 		{"block": "rope_ladder", "stairs": ["rope-ladder"]},
-		{"block": "hold_door", "pad": _thing("step", [11390, -110], "jetty-3", 192), "routes": ["door"]},
+		{"block": "hold_door", "pad": _thing("step", [11272, -120], "jetty-3", 192), "routes": ["door"]},
 		_goal("home-goal", [11140, -420], "jetty-3", 192, {"all": [{"item_id": "pipsport", "spot_id": "desk"}, {"lever_id": "home-lantern"}]})]
 	return stage
 
