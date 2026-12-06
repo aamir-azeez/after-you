@@ -12,15 +12,21 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
+		},
+		{
+			"control": "porch-shutter",
+			"gate": "porch-door",
+			"group": "controls",
+			"kind": "other",
+			"pts": "jz0qQZqZmT0pXA9AMzMrQZqZmT0pXA9A",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "near-porch>home-room",
+			"style": "glow",
+			"under": "00",
+			"walls": []
 		}
 	],
 	"skipped": [
-		{
-			"control": "porch-shutter",
-			"detail": "0.17 m apart on the plan",
-			"gate": "porch-door",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		},
 		{
 			"control": "walk-gate",
 			"gate": "garden-door",

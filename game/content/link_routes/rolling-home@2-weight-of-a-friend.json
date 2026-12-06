@@ -2,6 +2,30 @@
 	"digest": "4123d38b531e1bf8276e2225ff7be51378a780e3604ea16787b07c6d62f75143",
 	"links": [
 		{
+			"control": "heavy-pad",
+			"gate": "shore-middle",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "hVvZvpqZmT0AAAAAUrgev5qZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "shore>middle",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "heavy-pad",
+			"gate": "middle-far",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "UDhjvZqZmT0AAAAAKFwPPpqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "middle>far-bank",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
 			"control": "middle-lever",
 			"gate": "middle-far",
 			"group": "levers",
@@ -12,26 +36,19 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
-		{
-			"control": "heavy-pad",
-			"detail": "0.43 m apart on the plan",
-			"gate": "shore-middle",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		},
-		{
-			"control": "heavy-pad",
-			"detail": "0.43 m apart on the plan",
-			"gate": "middle-far",
-			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "shore-step",
-			"detail": "0.48 m apart on the plan",
 			"gate": "shore-middle",
-			"reason": "the control stands at its crossing, but their models do not touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "H8UrwJqZmT2amZ+9uR4lwJqZmT0AAAAA",
+			"reason": "the line would bend more than once",
+			"row": "shore>middle",
+			"style": "glow",
+			"under": "00",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

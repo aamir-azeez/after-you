@@ -2,6 +2,18 @@
 	"digest": "eaf7d446cf0aabdc6301e0ef460f9d73737aec0d38131900e0e2d74ac1bc1a31",
 	"links": [
 		{
+			"control": "relay-crank",
+			"gate": "relay-east",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "e0wcQJqZmT0zw5G/KVwvQJqZmT0AAAAAexQ+QJqZmT0AAAAA",
+			"reason": "",
+			"row": "relay>east",
+			"style": "crank",
+			"under": "000",
+			"walls": []
+		},
+		{
 			"control": "garden-crank",
 			"gate": "relay-east",
 			"group": "pressure_pads",
@@ -10,18 +22,6 @@
 			"reason": "",
 			"row": "relay>east",
 			"style": "crank",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "relay-crank",
-			"gate": "relay-east",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "rncaQJqZmT1wJZG/ULgeQJqZmT0A16O+ceo9QJqZmT2Svpu+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "relay>east",
-			"style": "glow",
 			"under": "000",
 			"walls": []
 		}

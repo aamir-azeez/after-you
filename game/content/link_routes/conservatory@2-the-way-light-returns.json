@@ -12,20 +12,31 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		}
-	],
-	"skipped": [
+		},
 		{
 			"control": "court-shutter",
-			"detail": "0.49 m apart on the plan",
 			"gate": "court-return",
-			"reason": "the control stands at its crossing, but their models do not touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "XPPov5qZmT0pXA8/Ctfjv5qZmT0pXA8/",
+			"reason": "",
+			"row": "court>mirror-room",
+			"style": "pipe",
+			"under": "00",
+			"walls": []
 		},
 		{
 			"control": "return-shutter",
-			"detail": "0.50 m apart on the plan",
 			"gate": "room-return",
-			"reason": "the control stands at its crossing, but their models do not touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "uDyCQJqZmT0pXA8/16OAQJqZmT0pXA8/",
+			"reason": "",
+			"row": "mirror-room>lower-room",
+			"style": "pipe",
+			"under": "00",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }

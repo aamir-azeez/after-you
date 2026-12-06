@@ -1,13 +1,15 @@
 {
-	"digest": "4485db314c5f67f94ccde97ca22b89da58e5be617c5933dff2c4dd314991b202",
+	"digest": "da30dbcda451c61ee2b1e5723c1073ba08f1513ea88cf8c4dd1cf9cb0d18ca5f",
 	"links": [
 		{
 			"control": "plank-board",
 			"gate": "plank",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "QjNlQpqZmT31WPi/uB5tQpqZmT30KIxAHDNuQpqZmT1pk4xA",
+			"pts": "7B9sQpqZmT2Q9q1A7FFsQpqZmT2QwqVAKTNuQpqZmT20sqVA",
+			"reason": "the line would bend more than once",
 			"row": "dock>bank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -16,115 +18,36 @@
 			"gate": "stair",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "rg9aQpqZmT2P87DAbwleQpqZmT0Fkp3AkEReQpqZmT2CjZzAWYFeQpqZmT1euJvAzL9eQpqZmT2XEpvA6f9eQpqZmT0tnJrAsEFfQpqZmT0hVZrAH4VfQpqZmT1yPZrA61FoQpqZmT1yPZrA0JRoQpqZmT0QW5rA+dRoQpqZmT3rs5rAZRJpQpqZmT0CSJvAE01pQpqZmT1WF5zAA4VpQpqZmT3nIZ3AN7ppQpqZmT2zZ57AxqhuQpqZmT06OcDAGK5uQpqZmT3OWcDAsLNuQpqZmT11dMDAjrluQpqZmT0wicDAsr9uQpqZmT3/l8DAHMZuQpqZmT3ioMDAzMxuQpqZmT3Yo8DAR+FuQpqZmT3Xo8DAwnVvQpqZmT3Xo8DAqYtvQieelT3Xo8DAlZ1vQs6riT3Xo8DAhKtvQiCFaz3Xo8DAebVvQtbEMz3Xo8DAcrtvQoQt2DzXo8DAcL1vQhDXozvXo8DAcL1vQh+F673Xo8DAbr9vQoepC77Xo8DAZ8VvQg2VHb7Xo8DAXM9vQh+FK77Xo8DAS91vQr55Nb7Xo8DAN+9vQupyO77Xo8DAHgVwQqRwPb7Xo8DA7FFwQqRwPb7Yo8DAHoV/QqRwPb7Yo8DA4vp/QqRwPb7Xo8DAZAiAQupyO77Xo8DAWhGAQr55Nb7Xo8DAUhiAQh+FK77Xo8DATR2AQg2VHb7Xo8DASSCAQoipC77Xo8DASCGAQh+F673Xo8DASCGAQhDXozvXo8DARyKAQoQt2DzXo8DAQyWAQtfEMz3Xo8DAPiqAQiCFaz3Xo8DANjGAQs6riT3Xo8DALDqAQieelT3Xo8DAH0WAQpqZmT3Xo8DAXI+AQpqZmT3Xo8DAj8KAQpqZmT3Yo8DAn9OAQpqZmT3JocDAq+SAQpqZmT2am8DAtPWAQpqZmT1OkcDAuwaBQpqZmT3igsDAvxeBQpqZmT1XcMDAvyiBQpqZmT2uWcDAlFyJQpqZmT1ha7TALn6JQpqZmT2kJrTA/Z6JQpqZmT1Pu7PABL+JQpqZmT1kKbPAQd6JQpqZmT3jcLLAtfyJQpqZmT3JkbHAXhqKQpqZmT0ZjLDAj8KLQpqZmT3Yo6DAlRmNQpqZmT0claDA",
+			"pts": "ZmaXQpqZmT2Pwp3AKVyXQpqZmT2Pwp3A",
+			"reason": "",
 			"row": "north>landing",
-			"under": "0000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 4,
-					"v": "AAAA4CjcTUAAAADgehQYwAAAAAAAAPA/AAAAAAAAAAAAAAAArvdNQAAAAOB6FBjAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAAgOsRUEAAAADgehQYwAAAAAAAAPC/AAAAAAAAAAAAAAAAKQRQQAAAAOB6FBjAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"style": "pipe",
+			"under": "00",
+			"walls": []
 		},
 		{
 			"control": "boards-lever",
 			"gate": "north-boards",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "x++dQpqZmT3rGzXAsSeXQpqZmT0kRGbAAxeXQpqZmT28smbAQwaXQpqZmT06DWfAcfWWQpqZmT2aU2fAjeSWQpqZmT3ghWfAl9OWQpqZmT0IpGfAj8KWQpqZmT0WrmfAXI+WQpqZmT0UrmfAH0WWQpqZmT0UrmfALDqWQieelT0UrmfANjGWQs6riT0UrmfAPiqWQiCFaz0UrmfAQyWWQtbEMz0UrmfARyKWQoQt2DwUrmfASCGWQhDXozsUrmfASCGWQh+F670UrmfASSCWQoepC74UrmfATR2WQg2VHb4UrmfAUhiWQh+FK74UrmfAWhGWQr55Nb4VrmfAZAiWQupyO74WrmfAcf2VQqRwPb4WrmfA7PGVQqRwPb4WrmfAKuKVQqRwPb5qpWfAddKVQqRwPb5mi2fA0MKVQqRwPb4KYGfAOrOVQqRwPb5UI2fAsaOVQqRwPb5F1WbAN5SVQqRwPb7fdWbASU2OQqRwPb6bbzXAKEGOQqRwPb7VJDXA+zSOQqRwPb6n5zTAwyiOQqRwPb4SuDTAgByOQqRwPb4UljTAMRCOQqRwPb6ugTTA1wOOQqRwPb7iejTAjwKOQqRwPb7iejTAnPeNQupyO77iejTApu6NQr55Nb7iejTArueNQh+FK77iejTAs+KNQg2VHb7hejTAt9+NQoipC77hejTAuN6NQh+F673hejTAuN6NQhDXozvhejTAud2NQoQt2DzhejTAvdqNQtfEMz3hejTAwtWNQiCFaz3hejTAys6NQs6riT3hejTA1MWNQieelT3hejTA4bqNQpqZmT3hejTApHCNQpqZmT3hejTAZmaNQpqZmT3iejTA/GKNQpqZmT3KezTAlF+NQpqZmT2DfjTALFyNQpqZmT0KgzTAxViNQpqZmT1iiTTAX1WNQpqZmT2JkTTA+VGNQpqZmT1/mzTADcKFQpqZmT1uzkzA6KCFQpqZmT1sck3AZoGFQpqZmT0FhU7AiGOFQpqZmT08BlDATUeFQpqZmT0O9lHAtSyFQpqZmT18VFTAwROFQpqZmT2IIVfA9iiCQpqZmT1yPZrAbeaAQpqZmT1zT5rA",
+			"pts": "qoeBQpqZmT2Pwp3AKVyBQpqZmT2Pwp3A",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "dock>north",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 7,
-					"v": "AAAAgOvRUkAAAACAwvUMwAAAAAAAAPC/AAAAAAAAAAAAAAAAKcRSQAAAAIDC9QzAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 5,
-					"v": "AAAAgBSuUUAAAAAgXI8GwAAAAAAAAPA/AAAAAAAAAAAAAAAA17tRQAAAACBcjwbAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
-		},
-		{
-			"control": "north-lantern",
-			"gate": "swirl-stones",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "vBGMQpqZmT3rs1fA81GNQpqZmT0myFrAW1WNQpqZmT3Uz1rAwliNQpqZmT0d1lrAK1yNQpqZmT0A21rAk1+NQpqZmT193lrA/GKNQpqZmT2V4FrAZmaNQpqZmT1I4VrApHCNQpqZmT1I4VrA4bqNQpqZmT1I4VrA1MWNQieelT1I4VrAys6NQs6riT1I4VrAwtWNQiCFaz1I4VrAvdqNQtbEMz1I4VrAud2NQoQt2DxI4VrAuN6NQhDXoztI4VrAuN6NQh+F671I4VrAt9+NQoepC75I4VrAs+KNQg2VHb5I4VrArueNQh+FK75I4VrApu6NQr55Nb5I4VrAnPeNQupyO75I4VrAjwKOQqRwPb5I4VrA1wOOQqRwPb5I4VrANhCOQqRwPb4E41rAlRyOQqRwPb446FrA8iiOQqRwPb7k8FrAUDWOQqRwPb4H/VrArEGOQqRwPb6jDFvACE6OQqRwPb63H1vAQ5OVQqRwPb5wXmfACKOVQqRwPb7HdmfAzbKVQqRwPb6wimfAlMKVQqRwPb4ummfAWtKVQqRwPb4+pWfAI+KVQqRwPb7gq2fA7PGVQqRwPb4WrmfAcf2VQqRwPb4WrmfAZAiWQupyO74WrmfAWhGWQr55Nb4VrmfAUhiWQh+FK74UrmfATR2WQg2VHb4UrmfASSCWQoipC74UrmfASCGWQh+F670UrmfASCGWQhDXozsUrmfARyKWQoQt2DwUrmfAQyWWQtfEMz0UrmfAPiqWQiCFaz0UrmfANjGWQs6riT0UrmfALDqWQieelT0UrmfAH0WWQpqZmT0UrmfAXI+WQpqZmT0UrmfAj8KWQpqZmT0WrmfAetOWQpqZmT28mWfAF+SWQpqZmT2uXGfAaPSWQpqZmT3q9mbAbASXQpqZmT1yaGbAIxSXQpqZmT1GsWXAjSOXQpqZmT1k0WTAxDSdQpqZmT39vQPAhEGdQpqZmT2K3QLAf02dQpqZmT1k4AHAtlidQpqZmT2KxgDAKWOdQpqZmT3+H/+/2GydQpqZmT2Aefy/wnWdQpqZmT2cmfm/wnWdQpqZmT2cmfm/lH2dQpqZmT1wjva/+4OdQpqZmT0YZvO/9oidQpqZmT2WIPC/hIydQpqZmT3ovey/po6dQpqZmT0PPum/XI+dQpqZmT0LoeW/XI+dQpqZmT18FN6/XI+dQieelT2dV9u/XI+dQs6riT0sGtm/XI+dQiCFaz0qXNe/XI+dQtbEMz2WHda/XI+dQoQt2DxwXtW/XI+dQhDXozu5HtW/XI+dQrJLBb65HtW/po6dQm5zFr4+CtW/hIydQqp8JL7OzNS/9oidQmhnL75oZtS/+4OdQqYzN74M19O/lH2dQmThO767HtO/wnWdQqRwPb50PdK/wnWdQqRwPb50PdK//G2dQqRwPb5eKtG/u2edQqRwPb6g3M+/AGOdQqRwPb45VM6/yF+dQqRwPb4qkcy/Fl6dQqRwPb5yk8q/6V2dQqRwPb4RW8i/dsCdQqRwPb5X28E/0MGdQqRwPb7HkcQ/eMSdQqRwPb5bHsc/b8idQqRwPb4Tgck/tM2dQqRwPb7vucs/R9SdQqRwPb7wyM0/KNydQqRwPb4Urs8/KNydQqRwPb4Urs8/+uOdQs2SO76bV9E/YeqdQkf5Nb7Fs9I/XO+dQhKkLL6PwtM/6vKdQjCTH777g9Q/DPWdQp7GDr4J+NQ/wvWdQr189L24HtU/wvWdQhDXozu4HtU/wvWdQoQt2DxvXtU/wvWdQtfEMz2VHdY/wvWdQiCFaz0pXNc/wvWdQs6riT0rGtk/wvWdQieelT2cV9s/wvWdQpqZmT17FN4/wvWdQpqZmT3Rluc/DPWdQpqZmT1PiOo/6vKdQpqZmT0YVO0/XO+dQpqZmT0v+u8/YeqdQpqZmT2RevI/+uOdQpqZmT1A1fQ/KNydQpqZmT08Cvc/KNydQpqZmT08Cvc/vtSdQpqZmT2rOfk/ks+dQpqZmT21g/s/osydQpqZmT1b6P0/8MudQpqZmT3OMwBAe82dQpqZmT29gAFAQ9GdQpqZmT352gJAKVyfQpqZmT2A63FAaxmgQpqZmT0bTXJA",
-			"row": "bank>reeds",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 5,
-					"v": "AAAAgBSuUUAAAAAAKVwLwAAAAAAAAPA/AAAAAAAAAAAAAAAA17tRQAAAAAApXAvAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 7,
-					"v": "AAAAgOvRUkAAAACAwvUMwAAAAAAAAPC/AAAAAAAAAAAAAAAAKcRSQAAAAIDC9QzAMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": true,
-					"k": 7,
-					"v": "AAAAgOuxU0AAAAAAexT+vwAAAAAAAAAAAAAAAAAA8D8AAACA67FTQAAAACDXo/q/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				},
-				{
-					"down": false,
-					"k": 8,
-					"v": "AAAAQLi+U0AAAADgehT+PwAAAAAAAAAAAAAAAAAA8L8AAABAuL5TQAAAAADXo/o/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
+			"style": "glow",
+			"under": "00",
+			"walls": []
 		},
 		{
 			"control": "north-lantern",
 			"gate": "bend-boards",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "noeLQpqZmT3McFbAj8KHQpqZmT18FE7AP7mHQpqZmT0cODDA",
+			"pts": "pPCGQpqZmT17KETApPCGQpqZmT1SuD7A",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "north>bend",
-			"under": "000",
+			"style": "glow",
+			"under": "00",
 			"walls": []
-		},
-		{
-			"control": "current",
-			"gate": "current:channel",
-			"group": "controls",
-			"kind": "other",
-			"pts": "KUlaQpqZmT0UT7FA9qRuQpqZmT1HVnJAcqtuQpqZmT2mNXJA/rFuQpqZmT31GnJAmrhuQpqZmT0zBnJARb9uQpqZmT1f93FAAMZuQpqZmT157nFAzMxuQpqZmT2D63FAR+FuQpqZmT2G63FAwnVvQpqZmT2G63FAqYtvQieelT2G63FAlZ1vQs6riT2G63FAhKtvQiCFaz2G63FAebVvQtbEMz2G63FAcrtvQoQt2DyG63FAcL1vQhDXozuG63FAcL1vQh+F672G63FAbr9vQoepC76G63FAZ8VvQg2VHb6G63FAXM9vQh+FK76F63FAS91vQr55Nb6F63FAN+9vQupyO76E63FAHgVwQqRwPb6D63FArgdwQqRwPb6D63FAbCBwQqRwPb5c6XFAKDlwQqRwPb7q4nFA4lFwQqRwPb4u2HFAmmpwQqRwPb4lyXFAT4NwQqRwPb7RtXFAApxwQqRwPb4ynnFAXI+KQqRwPb4ghUtA12OLQqRwPb4AAEBA",
-			"row": ">",
-			"under": "00000000000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 4,
-					"v": "AAAA4CjcTUAAAADAcD0OQAAAAAAAAPA/AAAAAAAAAAAAAAAArvdNQAAAAMBwPQ5AMzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
-		},
-		{
-			"control": "current",
-			"gate": "current:bend",
-			"group": "controls",
-			"kind": "other",
-			"pts": "uTJaQpqZmT1c669AbqduQpqZmT0v4/4/Ka1uQpqZmT31cf4/FrNuQpqZmT1SFf4/OLluQpqZmT1Ezf0/jL9uQpqZmT3Nmf0/EsZuQpqZmT3tev0/zMxuQpqZmT2icP0/R+FuQpqZmT2kcP0/wnVvQpqZmT2kcP0/qYtvQieelT2kcP0/lZ1vQs6riT2kcP0/hKtvQiCFaz2kcP0/ebVvQtbEMz2kcP0/crtvQoQt2DykcP0/cL1vQhDXozukcP0/cL1vQh+F672kcP0/br9vQoepC76kcP0/Z8VvQg2VHb6kcP0/XM9vQh+FK76kcP0/S91vQr55Nb6jcP0/N+9vQupyO76icP0/HgVwQqRwPb6icP0/7FFwQqRwPb6gcP0/KVyLQqRwPb6gcP0/",
-			"row": ">",
-			"under": "0000000000000000000000000",
-			"walls": [
-				{
-					"down": true,
-					"k": 4,
-					"v": "AAAA4CjcTUAAAACAFK7/PwAAAAAAAPA/AAAAAAAAAAAAAAAArvdNQAAAAIAUrv8/MzMzMzMzsz/hehSuR+G6P65H4XoUrse/"
-				}
-			]
 		}
 	],
 	"skipped": []

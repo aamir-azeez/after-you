@@ -26,6 +26,18 @@
 			"walls": []
 		},
 		{
+			"control": "gate-step",
+			"gate": "far-gate",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "lp/1QpmZF0EUzmHA16P1QpmZF0GF62HA",
+			"reason": "",
+			"row": "big>far",
+			"style": "pipe",
+			"under": "00",
+			"walls": []
+		},
+		{
 			"control": "bar",
 			"gate": "far-gate",
 			"group": "levers",
@@ -38,12 +50,5 @@
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "gate-step",
-			"detail": "0.50 m apart on the plan",
-			"gate": "far-gate",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		}
-	]
+	"skipped": []
 }

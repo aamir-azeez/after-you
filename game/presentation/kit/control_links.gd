@@ -135,6 +135,13 @@ const POST_TRIES := 3
 ## (TOUCH; its letter marks tie the two). Only a link that finds no clean way in counts;
 ## one that docks keeps its link.
 const TOUCH_MODEL := 0.15
+## A control at its crossing whose model stands this far (m) from the crossing's own gets a
+## short link to its end post (_reach_apart); further apart it is placed closer.
+const APART_MIN := 0.15
+const APART_MAX := 0.6
+## The shortest link drawn between a control and its crossing's post there (m): a shorter one
+## is no more than its two collars.
+const APART_LINE := 0.2
 ## A way no longer than this (m) may plug in at one point of itself at both ends (one bend,
 ## or none), the control's socket and the crossing's meeting there.
 const SHORT_WAY := 1.6
@@ -493,6 +500,8 @@ func _dock(link: Dictionary) -> void:
 		link["dlength"] = length
 		var holds: Array[Vector3] = [drawn[0], drawn[1]]
 		var verdict := LinkChooser.verdict(_sagged(holds) if rope else drawn, rope, ROPE_RADIUS if rope else float(link.radius), _surfaces)
+		if str(verdict.reason).is_empty() and length < float(link.get("min_line", 0.0)):
+			verdict = {"reason": LinkChooser.R_DOCK, "detail": "the line would be %.2f m, shorter than its sockets" % length}
 		if str(verdict.reason).is_empty():
 			link.erase("post_skip")
 			return
@@ -1399,7 +1408,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 			continue
 		var straight := _finish(pair, PackedVector3Array([from + lift, (end.pos as Vector3) + lift]), anchor, target)
 		if straight.is_empty():
-			_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
+			if not _reach_apart(pair, route, router, radius, from, by_reach[0].pos, lift, forced): _skipped.append({"control": control, "gate": gate, "reason": TOUCH})
 			return
 		_record(pair, route, straight, str(pick.style), "", [], router, radius)
 		_links[_links.size() - 1]["src"] = {"pair": pair, "route": route}
@@ -1407,7 +1416,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	if not unrouted.is_empty():
 		var kept := _finish(pair, PackedVector3Array([from + lift, (by_reach[0].pos as Vector3) + lift]), anchor, target)
 		if kept.is_empty():
-			_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
+			if not _reach_apart(pair, route, router, radius, from, by_reach[0].pos, lift, forced): _skipped.append({"control": control, "gate": gate, "reason": TOUCH})
 			return
 		_record(pair, route, kept, LinkChooser.GLOW, unrouted, [], router, radius)
 		if unrouted == LinkChooser.R_FAR: _links[_links.size() - 1]["detail"] = "%.2f m past its footprint, most %.2f m" % [gap + LinkChooser.REACH_SLACK, LinkChooser.LINK_MAX + LinkChooser.REACH_SLACK]
@@ -1437,7 +1446,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		return
 	var line := _finish(pair, found.pts, anchor, target)
 	if line.is_empty():
-		_skipped.append({"control": control, "gate": gate, "reason": TOUCH})
+		if not _reach_apart(pair, route, router, radius, from, by_reach[0].pos, lift, forced): _skipped.append({"control": control, "gate": gate, "reason": TOUCH})
 		return
 	var length := 0.0
 	for index in range(1, line.size()): length += line[index - 1].distance_to(line[index])
@@ -1446,6 +1455,25 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	var too_long := length > LinkChooser.LINK_MAX + LinkChooser.REACH_SLACK
 	_record(pair, route, line, LinkChooser.GLOW if too_long else LinkChooser.PIPE, LinkChooser.R_FAR if too_long else "", found.get("walls", []), router, radius)
 	if too_long: _links[_links.size() - 1]["detail"] = "the way is %.2f m" % length
+
+## A control that stands inside its crossing's plan but whose drawn model stands APART_MIN to
+## APART_MAX from the crossing's own (model_gap) has no way to route, yet its model does not
+## touch: a short straight link runs from it to the crossing's nearest end, docked like any
+## other into a bracket on that end's own post. A rope when the control is a winch (and none was
+## refused: `forced`), else a pipe. False when the pair is not that case.
+func _reach_apart(pair: Dictionary, route: Dictionary, router: LinkRoute, radius: float, from: Vector3, end: Vector3, lift: Vector3, forced: String) -> bool:
+	var gap := model_gap(str(pair.control), str(route.id))
+	if gap < APART_MIN or gap > APART_MAX: return false
+	var rope := forced.is_empty() and is_winch(pair)
+	# From the control's own edge (its body is no part of the way), else from inside it.
+	var way := PackedVector3Array([from + lift, end + lift])
+	var line := _start_after(way, from, foot_of(pair))
+	if line.size() < 2: line = _start_after(way, from, foot_of(pair) * START_IN)
+	if line.size() < 2: return false
+	_record(pair, route, line, "crank" if rope else LinkChooser.PIPE, "", [], router, radius)
+	_links[_links.size() - 1]["src"] = {"pair": pair, "route": route}
+	_links[_links.size() - 1]["min_line"] = APART_LINE
+	return true
 
 ## How far (m, on the plan) a control at `from` stands from what it moves: from
 ## `target`'s rectangle or ring, else from its nearest end `end`.

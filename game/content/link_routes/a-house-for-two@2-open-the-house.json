@@ -2,6 +2,18 @@
 	"digest": "6719c332da8a7d9bf528f35fab21eab53867d97193794bce0e83e02361bfa628",
 	"links": [
 		{
+			"control": "entry-weight",
+			"gate": "workshop-entry",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "pKARwJqZmT0pXI8/ZmYGwJqZmT0pXI8/",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "foyer>workshop",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
 			"control": "workshop-step",
 			"gate": "loft-stairs",
 			"group": "pressure_pads",
@@ -12,21 +24,21 @@
 			"style": "pipe",
 			"under": "001",
 			"walls": []
-		}
-	],
-	"skipped": [
-		{
-			"control": "entry-weight",
-			"detail": "0.47 m apart on the plan",
-			"gate": "workshop-entry",
-			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "stair-weight",
-			"detail": "0.19 m apart on the plan",
 			"gate": "loft-stairs",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		},
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "mls4QJqZmT1mFKS/pHA9QJqZmT0pXI+/",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "workshop>loft",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": [
 		{
 			"control": "workshop-lever",
 			"gate": "workshop-entry",
