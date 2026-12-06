@@ -13,7 +13,7 @@ var well := Scenery.new(self)
 var _well_held: Array:
 	get: return well.held()
 
-## A folding stair's mark sits before its foot; the way out's past its foot.
+## A folding stair's mark sits before its foot.
 func _mark_stair(stair: Dictionary) -> Dictionary:
 	return well.stair_mark(stair, super._mark_stair(stair))
 
@@ -74,18 +74,22 @@ func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -
 func _build_obstacle(obstacle: Dictionary) -> void:
 	if not well.build_obstacle(obstacle): super._build_obstacle(obstacle)
 
-## The rope-walks hang at the cliff height with posts and hand ropes; the
-## garden plank keeps the world's own deck.
+## A crossing at the cliff height is lifted whole, with its posts and ropes (the rope-walk's
+## "plank_walk" look is the shared deck.gd one); the garden plank keeps the world's own deck.
 func _build_bridge(definition: Dictionary) -> void:
 	var before := terrain.get_child_count()
 	super._build_bridge(definition)
-	well.dress_bridge(definition, before, true)
+	var lift := float(definition.get("height_cm", 0)) / 100.0
+	if lift <= 0.0: return
+	for index in range(before, terrain.get_child_count()): (terrain.get_child(index) as Node3D).position.y += lift
 
+## The folding stairs on the cliff are the well's own; the ladder out of the well is the shared one.
 func _build_stair(stair: Dictionary) -> void:
-	well.build_stair(stair)
+	if stair.axis == "x": super._build_stair(stair)
+	else: well.build_stair(stair)
 
-## The rope-walks and the way out of the well draw their own rungs and hand ropes
-## (wishing_well_scenery.gd), so no journey rungs lie across them.
+## The rope ladder out of the well (kit/pieces/rope_ladder.gd) hangs its own rungs, so no
+## journey rungs lie across it, pulled up or let down.
 func _ladder_rungs(_route: Dictionary) -> void:
 	pass
 

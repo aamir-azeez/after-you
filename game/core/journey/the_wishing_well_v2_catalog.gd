@@ -8,8 +8,8 @@ extends RefCounted
 ## the garden has a stream with a plank over it.
 ##   1 go-on-ahead (the host's pip first): a step in the garden holds the cliff
 ##     steps, the bucket rope at the bottom of the well holds the long stair,
-##     and the ladder step beside the lookout bell lowers the rope bridge out of
-##     the well and the rope-walks back; whoever holds it steps across to the
+##     and the ladder step beside the lookout bell lowers the rope-walks back (the ladder out of the well
+##     and the rope bridge from its lip stand open); whoever holds it steps across to the
 ##     bell once the other is over the ropes (under the bell itself the step and
 ##     the bell would draw into each other, tests/test_level_checker.gd). An old crane at the cliff edge swings its bucket across the
 ##     garden plank on a steady beat (core/physical/swings.gd): a pip on the
@@ -21,8 +21,8 @@ extends RefCounted
 ##     fall puts the handle in its hands (the stage's fall_takes) and the whole
 ##     well floor is the throw mark, so it throws the handle up to the landing
 ##     by the winch (carried_items.gd throws); the other catches it or picks it
-##     up and fits it on the winch, which turns, unrolls the rope bridge out of
-##     the well and holds it and the rope-walks down. The bridge and the
+##     up and fits it on the winch, which turns, unrolls the rope bridge from the
+##     well's lip to the tower and holds it and the rope-walks down. The ladder, the bridge and the
 ##     rope-walks need both hands, so the handle only goes up by the throw.
 ## Neither pip can do either stage alone (tests/test_level_checker.gd; the
 ## design solver claude-20261011\wishing-well-redesign\solve.py). No player
@@ -64,15 +64,18 @@ static func source() -> Dictionary:
 			_island("garden-east", [250, 144, 1080, 288], 0),
 			_island("cliff", [-560, -208, 1232, -16], CLIFF),
 			_island("well-floor", [1120, -48, 1200, 48], 0),
+			# The landing at the well's lip: the ladder out of the well leans against it, and the level rope bridge starts there.
+			_island("well-lip", [1360, -8, 1440, 40], CLIFF),
 			_island("tower", [1664, -208, 2336, 48], CLIFF)],
 		"bridges": [
 			{"id": "garden-plank", "rect_cm": PLANK, "from_surface": "garden", "to_surface": "garden-east", "height_cm": 0},
-			_rope("rope-walk", [1232, -176, 1664, -112], "cliff", "tower")],
+			_rope("rope-walk", [1232, -176, 1664, -112], "cliff", "tower"),
+			_rope("well-bridge", [1440, -8, 1664, 40], "well-lip", "tower")],
 		"stairs": [
 			_stair("cliff-steps", [-528, -16, -464, 144], "z", "cliff", "garden", CLIFF, 0),
 			_stair("long-stair", [1000, -16, 1064, 144], "z", "cliff", "garden-east", CLIFF, 0),
-			# The rope bridge out of the well needs both hands.
-			_stair("well-ladder", [1200, -8, 1664, 40], "x", "well-floor", "tower", 0, CLIFF).merged({"hands": true})],
+			# The ladder out of the well needs both hands.
+			_stair("well-ladder", [1200, -8, 1360, 40], "x", "well-floor", "well-lip", 0, CLIFF).merged({"hands": true})],
 		# Every centre inside the mouth lands fully on the well floor below.
 		"drops": [{"id": "well-mouth", "rect_cm": [1132, -36, 1188, -28], "surface_id": "cliff", "destination_surface": "well-floor", "height_cm": 0}],
 		"obstacles": [
@@ -89,7 +92,7 @@ static func _go_on_ahead() -> Dictionary:
 		# The whole well floor lies inside the rope's reach, wherever the pip stands.
 		{"block": "hold_door", "pad": _step("bucket-rope", [1160, 0], "well-floor", 0, 48), "routes": ["long-stair"]},
 		{"block": "hold_door", "pad": _step("ladder-step", LADDER_STEP, "cliff", CLIFF, 32), "routes": ["rope-walk"]},
-		{"block": "open_route", "routes": ["garden-plank", "well-ladder"]},
+		{"block": "open_route", "routes": ["garden-plank", "well-ladder", "well-bridge"]},
 		# The crane stands in the gap below the cliff edge, its bucket over the plank.
 		{"block": "swinging_bucket", "id": "well-crane", "pivot": [200, 40], "lane": {"surface": "garden-plank", "rect": BUCKET_LANE},
 			"brake": _step("brake-board", [200, -72], "cliff", CLIFF, 32)},
@@ -110,7 +113,9 @@ static func _back_for_you() -> Dictionary:
 		{"block": "pad", "id": "still-holding", "at": [1160, 0], "surface": "well-floor", "owner": "p0", "height": 0, "radius": 48},
 		{"block": "raw", "gates": [
 			{"route_id": "rope-walk", "when": {"any": [{"pad_id": "still-holding"}, fitted]}},
-			{"route_id": "well-ladder", "when": fitted}]},
+			{"route_id": "well-bridge", "when": fitted}]},
+		# The ladder out of the well is pulled up until the winch turns, like the bridge from its lip.
+		{"block": "rope_ladder", "stairs": ["well-ladder"], "when": fitted},
 		{"block": "ring_bell", "id": "reunion-bell", "at": REUNION, "surface": "tower", "owner": "p0", "height": CLIFF, "radius": 60, "plate": true}]
 	return stage
 

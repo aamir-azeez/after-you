@@ -14,8 +14,6 @@ const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
-const Deck = preload("res://presentation/kit/pieces/deck.gd")
-const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
@@ -42,7 +40,7 @@ const FOLD_OFF := 0.11
 const STAIR_CLEAR := 0.05
 ## The held rope reads as a big wooden bucket the friend stands in: about the
 ## walkable well floor across, a low lip, an open front and a tall bail.
-const BUCKET_RADIUS := 0.40
+const BUCKET_RADIUS := 0.32
 const BUCKET_LIP := 0.20
 ## The top of the bucket's floor disc, and the gold ring's reach in from its edge.
 const BUCKET_FLOOR := 0.05
@@ -54,9 +52,9 @@ const BAIL_TOP := 1.30
 ## lowers only while someone stands in it (the rope pad is held). The pad, the
 ## drop and every position stay the simulation's; only the drawing moves.
 const BUCKET_RAISE := 0.90
-## The way out of the well (its stair's id), the winch it works, the handle that fits it,
+## The rope bridge from the well's lip to the tower (its id), the winch it works, the handle that fits it,
 ## and how many turns the drum makes as the way out winds in.
-const WELL_ROUTE := "well-ladder"
+const WELL_ROUTE := "well-bridge"
 const WINCH_SPOT := "winch"
 const HANDLE_ITEM := "handle"
 const WINCH_TURNS := 3.0
@@ -65,9 +63,6 @@ const BUCKET_RATE := 1.35
 ## A route the rope opens finishes unfolding by this share of the descent.
 const ROUTE_LEAD := 0.6
 const DRUM_RADIUS := 0.09
-## A stage's bell, around its centre: its base, its frame and the floor its
-## frame and bell hide from the camera behind them.
-const BELL_SHADE := Rect2(-0.53, -1.6, 1.06, 1.94)
 ## Cliff face blocks and ivy stand this far (m) clear of a swing's crane.
 const CRANE_CLEAR := 0.4
 ## Dressing on the cliff face sinks this far (m) into the rock, so its back never
@@ -97,10 +92,8 @@ var _folds: Dictionary = {}
 var _drum: Node3D
 var _winch_fitted := false
 var _rope_rails: Dictionary = {}
-## Where each folding stair's and the way out's mark wants to sit, by stair id.
+## Where each folding stair's mark wants to sit, by stair id.
 var _stair_marks: Dictionary = {}
-## The shown stage's goal (its bell).
-var _shown_goal: Dictionary = {}
 
 func _init(world: Node3D) -> void:
 	w = world
@@ -115,7 +108,7 @@ func held() -> Array:
 func keep_clear() -> void:
 	w.owner_marks.keep_clear(Rect2(Vector2(NOTCH[0], NOTCH[1]) / 100.0, Vector2(NOTCH[2] - NOTCH[0], NOTCH[3] - NOTCH[1]) / 100.0))
 
-## A folding stair's mark sits before its foot; the way out's past its foot.
+## A folding stair's mark sits before its foot.
 func stair_mark(stair: Dictionary, fallback: Dictionary) -> Dictionary:
 	return _stair_marks.get(stair.id, fallback)
 
@@ -126,7 +119,6 @@ func apply_graphics_quality(quality: String) -> void:
 
 ## Before the world builds a new stage: forget the last stage's rig.
 func reset(stage: Dictionary) -> void:
-	_shown_goal = stage.get("goal", {})
 	_folds.clear()
 	_stair_marks.clear()
 	_rope_rails.clear()
@@ -199,7 +191,7 @@ func camera_center(target: Vector3) -> Vector3:
 func shore(island: Dictionary) -> bool:
 	match str(island.id):
 		"cliff": _build_rock(island, NOTCH, SHAFT)
-		"tower": _build_rock(island, [], [])
+		"tower", "well-lip": _build_rock(island, [], [])
 		"well-floor": _build_rock(island, [], [], STONE_DARK, STONE_DARK.darkened(0.1))
 		_: return false
 	return true
@@ -280,14 +272,12 @@ func _build_well() -> void:
 	var left := float(SHAFT[0]) / 100.0
 	var right := float(SHAFT[2]) / 100.0
 	var front := 0.48
-	# Low front rim and side kerbs; the east kerb leaves the way out's gap open.
+	# Low front rim and a west kerb; the east side stays open for the ladder's foot.
 	w.box(Vector3(right - left + 0.12, 0.22, 0.10), STONE_LIGHT, Vector3((left + right) * 0.5, 0.11, front + 0.05), well)
 	# The west kerb stops a centimetre short of the shaft, off the cliff's side there.
 	# It starts at the rock's drawn front there, not inside the rock.
 	var rock := _rock_front("cliff", left - 0.055)
 	w.box(Vector3(0.09, 0.30, front - rock), STONE_LIGHT, Vector3(left - 0.055, 0.15, (front + rock) * 0.5), well)
-	w.box(Vector3(0.10, 0.30, 0.08), STONE_LIGHT, Vector3(right + 0.05, 0.15, -0.12), well)
-	w.box(Vector3(0.10, 0.30, 0.08), STONE_LIGHT, Vector3(right + 0.05, 0.15, 0.44), well)
 	# A dark pool edge at the back makes the pit read as a well, not a ledge.
 	w.box(Vector3(right - left - 0.04, 0.012, 0.10), WATER, Vector3((left + right) * 0.5, 0.013, -0.42), well)
 	# The windlass straddles the open mouth; its rope drops straight to the bucket.
@@ -504,30 +494,7 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 	else: return false
 	return true
 
-## After the world built crossing `definition` (its nodes from child `before`
-## on): a rope-walk hangs at the cliff height with posts and hand ropes. With
-## `raised_only`, a crossing on the ground (a garden plank) keeps the world's look.
-func dress_bridge(definition: Dictionary, before: int, raised_only: bool = false) -> void:
-	var lift := float(definition.get("height_cm", 0)) / 100.0
-	if raised_only and lift <= 0.0: return
-	# Rope-walks hang at the cliff height; lift everything this builder made.
-	for index in range(before, w.terrain.get_child_count()):
-		w.terrain.get_child(index).position.y += lift
-	var r: Array = w.drawn_rect(definition)
-	var deck: Node3D = w._decks.get(definition.id)
-	for side: int in [-1, 1]:
-		var z := float(r[1] if side < 0 else r[3]) / 100.0
-		for x: float in [float(r[0]) / 100.0, float(r[2]) / 100.0]:
-			w.box(Vector3(0.07, 0.62, 0.07), TIMBER, Vector3(x, lift + 0.31, z), w.terrain)
-		if deck != null:
-			# Hand ropes belong to the deck: they are taut only while it is open.
-			var rail: MeshInstance3D = w._bar_between(Vector3(-float(r[2] - r[0]) / 200.0, 0.55, z - deck.position.z), Vector3(float(r[2] - r[0]) / 200.0, 0.55, z - deck.position.z), 0.022, ROPE, deck)
-			rail.name = "HandRope"
-
 func build_stair(stair: Dictionary) -> void:
-	if stair.axis == "x":
-		_build_way_out(stair)
-		return
 	var r: Array = w.drawn_rect(stair)
 	var width := float(r[2] - r[0]) / 100.0
 	var top_z := float(r[1]) / 100.0
@@ -551,40 +518,6 @@ func build_stair(stair: Dictionary) -> void:
 	pivot.rotation.x = _folds[stair.id].fold
 	pivot.position.z = top_z + FOLD_OFF
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
-
-## The way out of the well is the shared rope bridge (kit/pieces/deck.gd "rope",
-## pulled by kit/pieces/taut_bridge.gd: shut it hangs slack, opening it winds in
-## and runs taut from the winch's end), laid along the climb the simulation
-## walks: its deck tilted to the stair's slope, the end posts with it, and
-## registered with the world's crossings (island_world.gd crossing_pieces) so
-## its snapshot opens and shuts it like any rope bridge.
-func _build_way_out(stair: Dictionary) -> void:
-	var r: Array = w.drawn_rect(stair)
-	var low := Vector3(float(r[0]) / 100.0, float(stair.from_height_cm) / 100.0, float(r[1] + r[3]) / 200.0)
-	var high := Vector3(float(r[2]) / 100.0, float(stair.to_height_cm) / 100.0, low.z)
-	var width := float(r[3] - r[1]) / 100.0
-	var slope := atan2(absf(high.y - low.y), absf(high.x - low.x))
-	var run := Vector2(high.x - low.x, high.y - low.y).length()
-	var deck := Node3D.new()
-	deck.name = str(stair.id)
-	deck.position = (low + high) * 0.5
-	# The deck's own x runs from the winch's end (the higher one) down to the well, so it
-	# winds in from the winch: turned about y, then tilted down along the climb.
-	deck.basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -slope)
-	w.terrain.add_child(deck)
-	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, stair.rect_cm)
-	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, run * 0.5)
-	ends.basis = deck.basis
-	var piece: RefCounted = TautBridge.build(deck, true, -run * 0.5, run * 0.5)
-	w.crossing_pieces[str(stair.id)] = piece
-	w.mark_sound("bridge:%s" % stair.id, piece.root)
-	# The mark of its foot, and of its head: beside it, or just east of the bell frame when
-	# the stage's bell stands over its top and hides the floor there.
-	var head := high + Vector3(0.18, 0, -0.36)
-	if _shown_goal.has("position_cm"):
-		var shade := Rect2(BELL_SHADE.position + Vector2(float(_shown_goal.position_cm[0]), float(_shown_goal.position_cm[1])) / 100.0, BELL_SHADE.size)
-		if shade.grow(OwnerMark.REACH).has_point(Vector2(head.x, head.z)): head.x = shade.end.x + OwnerMark.REACH + OwnerMark.CLEAR
-	_stair_marks[stair.id] = {"anchor": low, "away": Vector3.LEFT, "kind": &"ladder", "head": head}
 
 ## After the world presented `state`: the bucket, its riders, the folding
 ## stairs and the rope bridge out of the well.

@@ -1,5 +1,5 @@
 {
-	"digest": "856c71226306ec383d3b52b15a42612a62c39e71f27c5362cc0f9cfec8c5e85f",
+	"digest": "b4572087bb93e650eae2bde46b2d555cfd0d56a3a09434d11e8304eec63b588e",
 	"links": [
 		{
 			"apart": true,
@@ -30,7 +30,7 @@
 	"skipped": [
 		{
 			"control": "bucket-rope",
-			"detail": "from well-floor@11.6,0.0 to [\"cliff@10.3,-0.4\", \"garden-east@10.3,1.7\"]; { \"portals\": 0, \"visited\": 27, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
+			"detail": "from well-floor@11.6,0.0 to [\"cliff@10.3,-0.4\", \"garden-east@10.3,1.7\"]; { \"portals\": 0, \"visited\": 28, \"edges\": { \"edges\": 24, \"inside\": 24, \"wet\": 0, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 24 }, \"reached\": [\"well-floor\"] }",
 			"gate": "long-stair",
 			"reason": "no surface joins them"
 		}

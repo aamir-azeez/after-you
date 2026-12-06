@@ -130,6 +130,10 @@ func leap_look(id: String) -> String:
 	if _world._piece_style("deck", id) == "rope": return "rope_walk"
 	return _world._piece_style("leap", id)
 
+## Whether crossing `id` hangs between two end posts on hand ropes (deck.gd ROPED).
+func roped(id: String) -> bool:
+	return Deck.ROPED.has(deck_style(id))
+
 ## Whether this kit lays crossing `definition`'s deck (the world lays plank).
 func lays(definition: Dictionary) -> bool:
 	return deck_style(str(definition.id)) != "plank"
@@ -139,7 +143,7 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 	# A stone is built once, down to its water's bed (water_world.gd stone_drop).
 	var drop: float = _world.stone_drop(definition) if style == "stones" and _world.has_method("stone_drop") else Deck.STONE_DROP
 	if not style.is_empty(): Deck.lay(style, deck, width, depth, across_x, low, high, drop, 0.0, definition.rect_cm, str(definition.get("hop", HopRow.DEFAULT_LOOK)))
-	if style == "rope":
+	if Deck.ROPED.has(style):
 		# The posts stand for good; shut, the deck hangs slack between them
 		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).
 		Deck.rope_ends(deck.get_parent() as Node3D, deck.position, width, depth, across_x, low, high)

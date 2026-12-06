@@ -178,6 +178,8 @@ const KNOWN := {
 	"the-falls wheel": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"the-wishing-well cliff": "its corner by the well ladder, 8 cm off: the gap stays readable",
 	"the-wishing-well well-ladder": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
+	"the-wishing-well well-bridge": "a rope bridge sags between its ends: an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
+	"the-wishing-well well-lip": "its edge by the rope ladder's top: the rungs are an open deck",
 	"turn-of-the-tide aq-feeder": "a neighbour 48 cm off (the towpath) and the lock wall under the aqueduct: the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide aq-span": "a neighbour 32 cm off (the boathouse steps) and the lock wall under the aqueduct: the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"turn-of-the-tide bar-catwalk": "a neighbour 16 cm off (the next catwalk post): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",

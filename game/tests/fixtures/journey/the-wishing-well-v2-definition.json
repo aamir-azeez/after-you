@@ -24,6 +24,19 @@
 				-112
 			],
 			"to_surface": "tower"
+		},
+		{
+			"from_surface": "well-lip",
+			"hands": true,
+			"height_cm": 160,
+			"id": "well-bridge",
+			"rect_cm": [
+				1440,
+				-8,
+				1664,
+				40
+			],
+			"to_surface": "tower"
 		}
 	],
 	"closing_ticks": 30,
@@ -81,6 +94,16 @@
 				-48,
 				1200,
 				48
+			]
+		},
+		{
+			"height_cm": 160,
+			"id": "well-lip",
+			"rect_cm": [
+				1360,
+				-8,
+				1440,
+				40
 			]
 		},
 		{
@@ -203,6 +226,9 @@
 				},
 				{
 					"route_id": "well-ladder"
+				},
+				{
+					"route_id": "well-bridge"
 				}
 			],
 			"goal": {
@@ -336,6 +362,13 @@
 					}
 				},
 				{
+					"route_id": "well-bridge",
+					"when": {
+						"item_id": "handle",
+						"spot_id": "winch"
+					}
+				},
+				{
 					"route_id": "well-ladder",
 					"when": {
 						"item_id": "handle",
@@ -447,14 +480,15 @@
 			"from_surface": "well-floor",
 			"hands": true,
 			"id": "well-ladder",
+			"one_way": "up",
 			"rect_cm": [
 				1200,
 				-8,
-				1664,
+				1360,
 				40
 			],
 			"to_height_cm": 160,
-			"to_surface": "tower"
+			"to_surface": "well-lip"
 		}
 	],
 	"starts": {

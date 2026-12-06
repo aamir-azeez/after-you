@@ -11,6 +11,9 @@ extends RefCounted
 ##       posts at both ends. Let out (shut), it hangs slack between the posts
 ##       (rope_ends()), as every held crossing's deck does
 ##       (kit/pieces/taut_bridge.gd), and is pulled taut as it opens.
+##   "plank_walk": a rope walk with pale planks (a cliff-top walk): pale boards that sag a little in
+##       the middle, hand and foot ropes each side and the same end posts as "rope" (rope_ends()),
+##       hanging slack while shut and pulled taut as it opens like every held deck.
 ##   "ladder": a plank crossing that needs both hands (a leap). The shared
 ##       ladder piece (kit/pieces/ladder.gd) laid flat across the gap, its top
 ##       at the walk, so it reads like every other both-hands crossing. It is
@@ -33,7 +36,12 @@ const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
-const STYLES := ["rope", "stones", "falls_path", "ladder"]
+const STYLES := ["rope", "plank_walk", "stones", "falls_path", "ladder"]
+## The styles that hang between two end posts (rope_ends()).
+const ROPED := ["rope", "plank_walk"]
+## The "plank_walk" boards: pale, about a quarter metre along the walk, as wide as the crossing (a pip stands on them to the edge).
+const WALK_BOARD := Color("bdc9c1")
+const BOARD_LENGTH := 0.25
 const ROPE := Color("c9b48a")
 const SLAT := Color("a98a64")
 const RAIL_HEIGHT := 0.5
@@ -91,20 +99,20 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				var scale := Vector3((pitch - PLANK_GAP) * (1.0 - 0.1 * luck.x) / 0.1, thick, span * SLAT_SHARE)
 				var turn := Basis(Vector3.UP, (luck.x - 0.5) * 0.02 + (0.0 if across_x else PI * 0.5))
 				plank.transform = Transform3D(turn * Basis.from_scale(scale), _on(across_x, along, -0.014 - 0.006 * luck.y - 0.0175 * thick, 0.0))
-			# The ropes: one smooth hand rope and foot rope a side and an upright now and then, one mesh
-			# (rope_rig.gd) the deck bends and unrolls with the planks (taut_bridge.gd).
-			var strands := PackedFloat32Array()
-			var uprights := maxi(roundi(run / STRAND_SPACE), 1)
-			for index in range(uprights): strands.append(middle + (-0.5 + (float(index) + 0.5) / float(uprights)) * run)
-			var rig := {"across_x": across_x, "low": low - POST_OUT, "high": high + POST_OUT, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
-					"colors": {"hand": ROPE_LOOK.rope.darkened(0.2), "foot": ROPE_LOOK.rope.lightened(0.06), "strand": ROPE_LOOK.rope.darkened(0.26)}}
-			var lines := MeshInstance3D.new()
-			lines.name = "RopeRig"
-			lines.mesh = RopeRig.build(rig, RopeRig.laid(across_x), ArrayMesh.new())
-			lines.material_override = Primitives.palette_material(Primitives.shared_material(Color.WHITE))
-			lines.set_meta("rope_rig", rig)
-			lines.set_meta("rope_rest", lines.mesh)
-			deck.add_child(lines)
+			_lay_ropes(deck, across_x, low, high, run, middle, reach)
+		"plank_walk":
+			# Pale boards over the open gap (a bank's top is left bare, as "rope" does), one lit strip along each edge;
+			# the taut bridge drops each onto the sag and bends the strips (kit/pieces/taut_bridge.gd).
+			var run := maxf(length - 2.0 * bank, 0.12)
+			var count := maxi(2, roundi(run / BOARD_LENGTH))
+			var pitch := run / float(count)
+			var wide := span - 0.02
+			for index in range(count):
+				var along := middle + (-0.5 + (float(index) + 0.5) / float(count)) * run
+				Parts.box(Vector3(pitch - 0.012, 0.10, wide) if across_x else Vector3(wide, 0.10, pitch - 0.012), WALK_BOARD.darkened(0.05 * float(index % 2)), _on(across_x, along, -0.05, 0.0), deck)
+			for side: int in [-1, 1]:
+				Parts.box(Vector3(run, 0.025, 0.035) if across_x else Vector3(0.035, 0.025, run), Parts.LIGHT, _on(across_x, middle, 0.015, float(side) * (wide * 0.5 - 0.0175)), deck)
+			_lay_ropes(deck, across_x, low, high, run, middle, rail_side(span))
 		"ladder":
 			# The ladder lies in the deck's own frame (its centre at the deck's middle, along x
 			# when `across_x`), its rails just under the walk, as long as the open gap and as wide as the crossing.
@@ -152,7 +160,23 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 						Parts.disc(foot, drop - look.foot_depth, colors[look.foot], _on(across_x, along, -(look.foot_depth + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
 				WaterlineFoam.stone(foam, _on(across_x, along, 0.0, 0.0), float(stone.width), float(stone.depth), across_x)
 
-## A "rope" crossing's end posts, standing open or shut, under `parent` at
+## The hand and foot ropes of a roped deck (one mesh, rope_rig.gd, which the deck bends and unrolls with its planks,
+## taut_bridge.gd) and an upright now and then, over `run` m of planks centred on `middle`, `reach` m out from the middle.
+static func _lay_ropes(deck: Node3D, across_x: bool, low: float, high: float, run: float, middle: float, reach: float) -> void:
+	var strands := PackedFloat32Array()
+	var uprights := maxi(roundi(run / STRAND_SPACE), 1)
+	for index in range(uprights): strands.append(middle + (-0.5 + (float(index) + 0.5) / float(uprights)) * run)
+	var rig := {"across_x": across_x, "low": low - POST_OUT, "high": high + POST_OUT, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
+			"colors": {"hand": ROPE_LOOK.rope.darkened(0.2), "foot": ROPE_LOOK.rope.lightened(0.06), "strand": ROPE_LOOK.rope.darkened(0.26)}}
+	var lines := MeshInstance3D.new()
+	lines.name = "RopeRig"
+	lines.mesh = RopeRig.build(rig, RopeRig.laid(across_x), ArrayMesh.new())
+	lines.material_override = Primitives.palette_material(Primitives.shared_material(Color.WHITE))
+	lines.set_meta("rope_rig", rig)
+	lines.set_meta("rope_rest", lines.mesh)
+	deck.add_child(lines)
+
+## A roped crossing's ("rope" or "plank_walk") end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
 ## between them while it is shut (kit/pieces/taut_bridge.gd).
 static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float, across_x: bool, low: float, high: float) -> Node3D:
