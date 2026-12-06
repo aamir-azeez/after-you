@@ -555,6 +555,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gallery-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:gate-post": {
 					"audible": [
 						true
@@ -1148,6 +1156,7 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -1722,6 +1731,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gallery-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:gate-post": {
 					"audible": [
 						true
@@ -2315,6 +2332,7 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -2889,6 +2907,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gallery-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:gate-post": {
 					"audible": [
 						true
@@ -3482,6 +3508,7 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -4056,6 +4083,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gallery-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:gate-post": {
 					"audible": [
 						true
@@ -4649,6 +4684,7 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -5223,6 +5259,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gallery-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:gate-post": {
 					"audible": [
 						true
@@ -5816,6 +5860,7 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -6390,6 +6435,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gallery-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:gate-post": {
 					"audible": [
 						true
@@ -7008,6 +7061,7 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -7550,6 +7604,14 @@
 					]
 				},
 				"closing:court-south": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -8175,6 +8237,7 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -8717,6 +8780,14 @@
 					]
 				},
 				"closing:court-south": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -9342,6 +9413,7 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
+				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -9884,6 +9956,14 @@
 					]
 				},
 				"closing:court-south": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -10509,6 +10589,7 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
+				"bridge_closed",
 				"well_plunk",
 				"seed_caught",
 				"handoff_offered",
@@ -11051,6 +11132,14 @@
 					]
 				},
 				"closing:court-south": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -11676,6 +11765,7 @@
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
+				"bridge_closed_water",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -11791,6 +11881,7 @@
 		"closing:court-north",
 		"closing:court-rest",
 		"closing:court-south",
+		"closing:gallery-ladder",
 		"closing:gate-post",
 		"closing:jetty-1",
 		"closing:jetty-2",
