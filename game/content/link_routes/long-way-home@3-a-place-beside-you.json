@@ -1,16 +1,25 @@
 {
-	"digest": "0dab72a784dd11943917f97e4622457261092b6ecfef7fb1c80cc1ebd3733676",
-	"links": [],
-	"skipped": [
-		{
-			"control": "porch-shutter",
-			"gate": "porch-door",
-			"reason": "the control and its crossing touch"
-		},
+	"digest": "c1ee1094e126d19e3914d7abf4c89f990c260261724cd59977c8c66129f4b51e",
+	"links": [
 		{
 			"control": "near-window",
 			"gate": "near-crossing",
-			"reason": "the control and its crossing touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "zNDlQJqZmT0VZvA/wvXoQJqZmT1I4fo/xkv3QJqZmT0JrPw/",
+			"reason": "the line would bend more than once",
+			"row": "garden>near-porch",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "porch-shutter",
+			"detail": "0.17 m apart on the plan",
+			"gate": "porch-door",
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "walk-gate",

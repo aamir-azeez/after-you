@@ -1,30 +1,18 @@
 {
-	"digest": "e4d5e23c6b0c4260e70ef0e93aa048dd219d0e06d0e8bdf059691f025a0b93bc",
-	"links": [
+	"digest": "53de54ac88e33c55cf26ef88c8126cf5de5b007679d26d89361d3883d5e6910a",
+	"links": [],
+	"skipped": [
 		{
 			"control": "west-plate",
+			"detail": "0.48 m apart on the plan",
 			"gate": "west-relay",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "UtmawJqZmT1ndg6/hesxwJqZmT0AAAAAMzMjwJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "west>relay",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "relay-plate",
+			"detail": "0.46 m apart on the plan",
 			"gate": "west-relay",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "UZD6P5qZmT00ExC/AAAAv5qZmT0AAAAAR+E6v5qZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "west>relay",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
-	],
-	"skipped": []
+	]
 }

@@ -1,30 +1,24 @@
 {
-	"digest": "477e9ec50c1ff266d4f5cb091187d279024bb4a33b0b8c255c9ec7d2332d05a7",
+	"digest": "c8c1d25c283023dda42fee090ecb381ba647bbbf36b74d088fc27e216677e5d8",
 	"links": [
 		{
 			"control": "hall-step",
 			"gate": "lower-hall-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "UpjxQJqZmT3rUei/mpmpQJqZmT0AAAAAcD2iQJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "workshop>lower-hall",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sunroom-weight",
-			"gate": "sunroom-entry",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "RznsQJqZmT3Sevi8jsL1QJqZmT0A16O90OoFQZqZmT0EVpu9",
+			"pts": "wc+1QJqZmT3rQ6s+jsK1QJqZmT0g16M+dVKiQJqZmT2xvps+",
 			"reason": "the line would bend more than once",
-			"row": "lower-hall>sunroom",
+			"row": "workshop>lower-hall",
 			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "sunroom-weight",
+			"gate": "sunroom-entry",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

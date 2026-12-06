@@ -78,6 +78,8 @@ const KNOWN_GAPS := {
 	"turn-of-the-tide@3 slack-water|basin|punt-ferry": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|beach-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|quay-catwalk": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
+	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",
+	"the-wishing-well@2 back-for-you|still-holding|rope-walk": "the control stands in the well's pit, walled in by the well",
 }
 ## Pipes that run closer than CLEAR_SHARE of their radius to a mesh the router
 ## does not see yet (stage|control|crossing: why); like KNOWN_GAPS, none may

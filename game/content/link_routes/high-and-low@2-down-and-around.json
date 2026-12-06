@@ -1,12 +1,12 @@
 {
-	"digest": "30020422baa14f6c185101ecab4b1d7951694176c2dadc8f0a3a8d04524eff93",
+	"digest": "c8214820833b7bbc88a68d584fbb4a0a127a0db39155f53b74b8ab00b361c852",
 	"links": [
 		{
 			"control": "lower-ledge-switch",
 			"gate": "lower-causeway",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "hUOKQJqZmT0K1wc/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
+			"pts": "UbgNQJqZmT1EXOs8OArXP5qZmT2AFC4/kZ2dP5qZmT2YDjE/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "shore>lower-ledge",
 			"style": "glow",
@@ -18,49 +18,19 @@
 			"gate": "red-passage",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "9oiUQJqZmT1aD+E+wvWoQJqZmT0gXI8+h9S5QJqZmT0l54Y+",
+			"pts": "9uwbQJqZmT2g6548vB5FQJqZmT2AFC4/TipaQJqZmT2P1DA/",
 			"reason": "the line would be longer than a link is drawn",
-			"row": "lower-ledge>garden",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "loft-lever",
-			"gate": "lower-causeway",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "7MMWQAHAzD9cb5O/SOG6P5qZmT3sUbg/pHCdP5qZmT3sUbg/",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "shore>lower-ledge",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "loft-lever",
-			"gate": "red-passage",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "PqYhQM1Mzj8pXJ2/XY+yQJqZmT0AAAAAhuu5QJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "lower-ledge>garden",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "garden-lever",
-			"gate": "red-passage",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "zaT9QJqZmT0p3IC/KlzvQJqZmT0A16O+0QjqQJqZmT0OVZq+",
-			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "lower-ledge>garden",
 			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "garden-lever",
+			"gate": "red-passage",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

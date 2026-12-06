@@ -1,66 +1,37 @@
 {
-	"digest": "db7202d7f0eb42a4d041b9a5cbdd65abce4270557329013f11ee919b6f585dcf",
+	"digest": "da30dbcda451c61ee2b1e5723c1073ba08f1513ea88cf8c4dd1cf9cb0d18ca5f",
 	"links": [
 		{
 			"control": "plank-board",
 			"gate": "plank",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "pTBlQpqZmT1bU/i/rkdtQpqZmT0K15tAMzNuQpqZmT0K15tA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "7B9sQpqZmT2Q9q1A7FFsQpqZmT2QwqVAKTNuQpqZmT20sqVA",
+			"reason": "the line would bend more than once",
 			"row": "dock>bank",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "stair-lever",
-			"gate": "stair",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "5yRaQpqZmT1NBLPA16OMQpqZmT2Pwp3AmhmNQpqZmT2Pwp3A",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "north>landing",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "boards-lever",
-			"gate": "north-boards",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "tO6dQpqZmT32djTAKVyBQpqZmT2Pwp3AZuaAQpqZmT2Pwp3A",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "dock>north",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "north-lantern",
-			"gate": "swirl-stones",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "mgSMQpqZmT3XvlHA16OfQpqZmT2kcIVAmhmgQpqZmT2kcIVA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "bank>reeds",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "north-lantern",
-			"gate": "bend-boards",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "noeLQpqZmT3McFbAj8KHQpqZmT18FE7AP7mHQpqZmT0cODDA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "north>bend",
 			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "stair-lever",
+			"detail": "0.37 m apart on the plan",
+			"gate": "stair",
+			"reason": "the control stands at its crossing, but their models do not touch"
+		},
+		{
+			"control": "boards-lever",
+			"detail": "0.27 m apart on the plan",
+			"gate": "north-boards",
+			"reason": "the control stands at its crossing, but their models do not touch"
+		},
+		{
+			"control": "north-lantern",
+			"detail": "0.47 m apart on the plan",
+			"gate": "bend-boards",
+			"reason": "the control stands at its crossing, but their models do not touch"
+		}
+	]
 }

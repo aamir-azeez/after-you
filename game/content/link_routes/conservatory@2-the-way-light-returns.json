@@ -17,13 +17,15 @@
 	"skipped": [
 		{
 			"control": "court-shutter",
+			"detail": "0.49 m apart on the plan",
 			"gate": "court-return",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "return-shutter",
+			"detail": "0.50 m apart on the plan",
 			"gate": "room-return",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

@@ -4,13 +4,15 @@
 	"skipped": [
 		{
 			"control": "far-step",
+			"detail": "0.48 m apart on the plan",
 			"gate": "far-home",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		},
 		{
 			"control": "home-pad",
+			"detail": "0.43 m apart on the plan",
 			"gate": "far-home",
-			"reason": "the control and its crossing touch"
+			"reason": "the control stands at its crossing, but their models do not touch"
 		}
 	]
 }

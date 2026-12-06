@@ -449,8 +449,8 @@
 	},
 	"title": "A House for Two",
 	"turn_limits": {
-		"a_ticks": 1800,
-		"b_ticks": 1800
+		"a_ticks": 2700,
+		"b_ticks": 2700
 	},
 	"version": 2
 }
