@@ -72,6 +72,8 @@ const WHEEL_WATER := {"tide": Color("6fb3c2"), "basin": Color("4f8fb5"), "chambe
 ## Which mouth crossing each sea value serves.
 const MOUTHS := {"half": "boom-jetty", "low": "sea-gate-out", "high": "punt-ferry"}
 
+## The stage keeps its control pipes off open floor (kit/control_links.gd asks): its terraces are wide and bare.
+var link_open_floor := true
 var _wheels: Dictionary = {}
 var _gauges: Dictionary = {}
 var _mouth_lamps: Dictionary = {}
