@@ -12,14 +12,20 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
+		},
+		{
+			"apart": true,
+			"control": "sunroom-weight",
+			"gate": "sunroom-entry",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "XHcAQZqZmT3NzBo+cD0CQZqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "lower-hall>sunroom",
+			"style": "glow",
+			"under": "00",
+			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "sunroom-weight",
-			"detail": "0.16 m apart on the plan",
-			"gate": "sunroom-entry",
-			"reason": "the control stands at its crossing, but their models do not touch"
-		}
-	]
+	"skipped": []
 }

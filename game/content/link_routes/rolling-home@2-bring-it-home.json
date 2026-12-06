@@ -1,18 +1,32 @@
 {
 	"digest": "7c5cb3e6858e4f77a1ab07ce0533e0ce326462e657cb7ebee8d8dc45529ada85",
-	"links": [],
-	"skipped": [
+	"links": [
 		{
+			"apart": true,
 			"control": "far-step",
-			"detail": "0.48 m apart on the plan",
 			"gate": "far-home",
-			"reason": "the control stands at its crossing, but their models do not touch"
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "7JcWQZqZmT2AZsK7UrgWQZqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "far-bank>home",
+			"style": "glow",
+			"under": "00",
+			"walls": []
 		},
 		{
+			"apart": true,
 			"control": "home-pad",
-			"detail": "0.43 m apart on the plan",
 			"gate": "far-home",
-			"reason": "the control stands at its crossing, but their models do not touch"
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "JDU5QZqZmT0AAAAAexQ2QZqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "far-bank>home",
+			"style": "glow",
+			"under": "00",
+			"walls": []
 		}
-	]
+	],
+	"skipped": []
 }
