@@ -28,7 +28,7 @@ const HIGH_AND_LOW := {
 		{"kind": "post", "at": [150, -115], "y": -30, "height": 170},
 		{"kind": "post", "at": [300, -115], "y": -30, "height": 170},
 		{"slot": "bank", "rect": [128, 192, 336, 222], "surface": "lower-ledge", "height": 6},
-		{"slot": "shrub", "at": [225, -150], "surface": "lower-ledge", "y": 10, "size": 0.8},
+		{"slot": "shrub", "at": [300, -70], "surface": "lower-ledge", "y": 10, "size": 0.8},
 		{"slot": "lamp", "at": [335, -130], "surface": "lower-ledge", "y": 10},
 		{"slot": "trim", "at": [180, -150], "surface": "lower-ledge", "y": 10, "size": 0.7},
 		{"slot": "trim", "size": 0.5, "from": [160, 212], "to": [320, 212], "count": 3, "surface": "lower-ledge", "y": 6, "vary": true},
