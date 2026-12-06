@@ -728,16 +728,17 @@ func build_rings(balls: Dictionary, radii: Dictionary, parent: Node3D) -> void:
 		_rings[id] = ring
 		_ring_radius[id] = radius
 
-## Shows a ball's lock ring while the second pip may not push it yet: in the
-## second turn, until it takes the ball over.
+## Shows a ball's lock ring while it is free: under offer and claim in the
+## second turn, until that pip takes the ball over; on open turns (the shared
+## ball, which either pip pushes in any turn) in every turn from the first.
 func _present_rings(state: Dictionary) -> void:
 	if _rings.is_empty(): return
-	var second := str(state.get("role", "")) == "b"
+	var open_or_second := str(state.get("role", "")) == "b" or state.has("turn_number")
 	for id: String in _rings:
 		var ring: MeshInstance3D = _rings[id]
 		if not is_instance_valid(ring): continue
 		var prop: Variant = state.get("props", {}).get(id)
-		var locked: bool = second and prop is Dictionary and str(prop.get("status", "")) in ["free", "offered"]
+		var locked: bool = open_or_second and prop is Dictionary and str(prop.get("status", "")) in ["free", "offered"]
 		ring.visible = locked
 		# Round the ball's middle (the world draws a ball's centre BALL_LIFT up).
 		if locked: ring.position = Vector3(float(prop.x) / 100.0, float(prop.get("height", 0)) / 100.0 + BALL_LIFT, float(prop.z) / 100.0)

@@ -18,6 +18,8 @@ const TICK_RATE := 30
 const MAX_TICKS := 900
 const MOVE_PER_TICK := 8
 const PLAYER_RADIUS := 12
+## How far a free shared ball creeps a tick onto a ball pad it rests in (_settle_balls).
+const SETTLE_CM := 4
 const COMFORT_SIMULATION_VERSION := 8
 const RECEIVER_GRACE_TICKS := 300
 ## From these rules on a pinned definition may set its own turn lengths:
@@ -182,6 +184,9 @@ var _move_floor: Dictionary = {}
 var _definition_hash := ""
 ## The level's hop rows (_hop_rows), looked up on first use.
 var _hop_cache: Array = []
+## The shared ball ids a pip pushed this tick (_try_move): a ball nobody pushed
+## that rests in a ball pad's radius settles onto it (_settle_balls).
+var _pushed_now: Dictionary = {}
 var _hop_ready := false
 ## The level's item spots and the stage's hand controls that are solid
 ## (core/solid_footprint.gd), set at reset: a pip walks round them. [] on a
@@ -307,6 +312,7 @@ func _tick(input: Dictionary = {}) -> void:
 		error = "Unsupported control input."
 		return
 	_events = []
+	_pushed_now = {}
 	var previous_routes := _routes.duplicate()
 	var frame := quantize_input(input)
 	_append_frame(frame)
@@ -327,6 +333,7 @@ func _tick(input: Dictionary = {}) -> void:
 	if _open_turns(): _keep_footing(previous_routes)
 	_check_hazards()
 	if role == "a": _update_source_readiness()
+	if _shared_ball(): _settle_balls()
 	if (role == "b" or _shared_ball()) and stage.goal_policy.kind == "ball_home": _check_ball_home()
 	# Open turns: the goal holds while both pips stand at it (open_turns.gd), a ball home goal with its ball in.
 	if role == "b" and _open_turns(): _objective = _at_goal(active_slot) and _at_goal(memory_slot) and _goal_filled()
@@ -590,7 +597,9 @@ func _try_move(delta: Vector2i, cells: Dictionary, routes: Dictionary, slot: Str
 	if _in_solid(position, previous) or not _may_step(previous, position): return false
 	var pushed: Variant = _pushes(previous, x, z, int(position.height), delta, slot, slot == active_slot or _shared_ball(), cells)
 	if pushed == null: return false
-	for id: String in pushed: _mechanisms.props[id] = pushed[id]
+	for id: String in pushed:
+		_mechanisms.props[id] = pushed[id]
+		_pushed_now[id] = true
 	_players[slot] = position
 	if slot == active_slot and int(previous.height) > int(position.height) + 2: _events.append("drop")
 	return true
@@ -666,7 +675,11 @@ func _gate_open(gate: Dictionary) -> bool:
 	for key: String in ["lever_id", "second_lever_id"]:
 		if not str(gate.get(key, "")).is_empty(): enabled = enabled and bool(_mechanisms.levers.get(gate[key], false))
 	if not str(gate.get("pad_id", "")).is_empty(): enabled = enabled and _pad_active(_entity(stage.pressure_pads, gate.pad_id))
-	if not str(gate.get("ball_pad_id", "")).is_empty(): enabled = enabled and _ball_at(_entity(stage.ball_pads, gate.ball_pad_id), str(stage.source_policy.get("prop_id", "")))
+	if not str(gate.get("ball_pad_id", "")).is_empty():
+		var prop_id := str(stage.source_policy.get("prop_id", ""))
+		# Under the shared ball a ball fitted in its cradle has done its weight's work for good,
+		# so a crossing it held stays up for the pip left behind (never a dead end).
+		enabled = enabled and (_ball_at(_entity(stage.ball_pads, gate.ball_pad_id), prop_id) or (_weighted(str(gate.route_id)) and str(_mechanisms.props.get(prop_id, {}).get("status", "")) == "fitted"))
 	return enabled
 
 func _pad_active(pad: Dictionary) -> bool:
@@ -823,7 +836,11 @@ func pass_turn() -> Dictionary:
 ## Open turns: whether `slot`'s pip stands at the goal now, where it holds:
 ## by the bell, or under the shared ball on a ball home cradle's floor.
 func _at_goal(slot: String) -> bool:
-	if stage.goal_policy.kind == "ball_home" and _shared_ball(): return str(_players[slot].surface_id) == str(stage.goal.surface_id)
+	if stage.goal_policy.kind == "ball_home" and _shared_ball():
+		# A cradle with a bell beside it (the stage's "bell", a plated goal marker) asks each pip on
+		# its half of the bell's plate; without one, any spot on the cradle's floor.
+		if stage.has("bell"): return _near_goal(_players[slot], slot, stage.bell)
+		return str(_players[slot].surface_id) == str(stage.goal.surface_id)
 	return stage.goal_policy.kind == "ring" and _near_goal(_players[slot], slot)
 
 ## The snapshot's objective_done: the objective, or under open turns in a
@@ -870,6 +887,33 @@ static func _declared_turns(limits: Variant, version: int) -> Dictionary:
 
 static func _whole_ticks(value: Variant) -> bool:
 	return value is int or (value is float and is_finite(value) and value == floor(value) and absf(value) <= 9007199254740991.0)
+
+## The shared ball rolls to rest on a ball pad that says "snap": true: a free ball
+## no pip pushed this tick, inside the pad's radius on its floor, creeps SETTLE_CM a tick to the
+## pad's centre, so a ball left near a pad ends on it. It never creeps into a
+## pip, off its floor or through a shut crossing. The same rule every tick, live,
+## as a memory and on retry.
+func _settle_balls() -> void:
+	for pad: Dictionary in stage.get("ball_pads", []):
+		var id := str(pad.get("prop_id", ""))
+		if not bool(pad.get("snap", false)) or _pushed_now.has(id) or not _mechanisms.props.has(id): continue
+		var ball: Dictionary = _mechanisms.props[id]
+		if str(ball.status) != "free" or str(ball.surface_id) != str(pad.surface_id): continue
+		var centre := Vector2i(int(pad.position_cm[0]), int(pad.position_cm[1]))
+		var here := Vector2i(int(ball.x), int(ball.z))
+		var gap := centre - here
+		if gap == Vector2i.ZERO or gap.length_squared() > int(pad.radius_cm) ** 2: continue
+		var step := Vector2(gap).limit_length(float(SETTLE_CM))
+		var to := here + Vector2i(roundi(step.x), roundi(step.y))
+		var radius := int(_entity(level.props, id).radius_cm)
+		var blocked := false
+		for slot: String in SLOTS:
+			var pip: Dictionary = _players[slot]
+			if int(pip.height) == int(ball.height) and Vector2i(int(pip.x), int(pip.z)).distance_squared_to(to) < (PLAYER_RADIUS + radius) ** 2: blocked = true
+		if blocked: continue
+		var moved := Navigation.at(level, _routes, _mechanisms.levers, ball, to.x, to.y, active_slot, radius, false, _navigation_cells())
+		if moved.is_empty(): continue
+		ball.merge(moved, true)
 
 func _snap_ball(target: Dictionary, prop_id: String) -> bool:
 	# Only the explicit current handoff/finale target can snap. Check every cm
@@ -1057,8 +1101,8 @@ static func _other(slot: String) -> String:
 ## footprint, any other spot's radius_cm).
 ## Whether `slot`'s pip is at the stage's goal: inside its radius, or on its own
 ## half of the plate when the goal counts one (core/goal_plate.gd).
-func _near_goal(player: Dictionary, slot: String) -> bool:
-	var goal: Dictionary = stage.goal
+func _near_goal(player: Dictionary, slot: String, marker: Dictionary = {}) -> bool:
+	var goal: Dictionary = stage.goal if marker.is_empty() else marker
 	if not goal.get("plate", false): return _near_entity(player, goal)
 	return player.surface_id == goal.surface_id and GoalPlate.on_half(slot, Vector2i(int(goal.position_cm[0]), int(goal.position_cm[1])), Vector2i(goal.plate_cm[0], goal.plate_cm[1]), Vector2i(int(player.x), int(player.z)))
 
@@ -1249,6 +1293,16 @@ func _keeps_routes_at_completion() -> bool:
 func _kept_open(_route_id: String) -> bool:
 	return true
 
+## Under the shared ball, whether crossing `route_id` is one a ball's weight holds
+## (the bridge's "ball_held": true). Walking onto it never latches it open
+## (_after_move): the ball's weight is what keeps it, so a pip left behind needs
+## the ball on its pad, not a crossing a friend's walk happened to leave open.
+func _weighted(route_id: String) -> bool:
+	if not _shared_ball(): return false
+	for route: Dictionary in level.get("bridges", []):
+		if str(route.id) == route_id: return bool(route.get("ball_held", false))
+	return false
+
 ## `slot`: the pip that walked, the live one unless named. Open turns latch
 ## for either pip in every turn; published rules for the second turn's live pip.
 func _after_move(slot: String = "") -> void:
@@ -1258,7 +1312,7 @@ func _after_move(slot: String = "") -> void:
 	var point := Vector2i(player.x, player.z)
 	var diagonal := int(ceil(float(PLAYER_RADIUS)*0.707107))
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if not bool(_routes.get(route.id, false)) or not Navigation._owns(route, slot): continue
+		if not bool(_routes.get(route.id, false)) or not Navigation._owns(route, slot) or _weighted(str(route.id)): continue
 		for offset: Vector2i in [Vector2i.ZERO,Vector2i(PLAYER_RADIUS,0),Vector2i(-PLAYER_RADIUS,0),Vector2i(0,PLAYER_RADIUS),Vector2i(0,-PLAYER_RADIUS),Vector2i(diagonal,diagonal),Vector2i(-diagonal,diagonal),Vector2i(diagonal,-diagonal),Vector2i(-diagonal,-diagonal)]:
 			var sample := point + offset
 			if not Navigation.inside(sample, route.rect_cm): continue

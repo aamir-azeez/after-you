@@ -20,6 +20,12 @@ extends RefCounted
 ## levers that opened the home bridge are gone (either pip could pull both),
 ## and so are the far bank's two pip lanes (hidden per-pip ownership) and the
 ## hand-off mark (no offer or claim on the shared ball).
+##
+## A crossing a ball pad holds is never latched open by a pip walking onto it
+## (runtime.gd _weighted): the ball's weight is what keeps it, so the pip left
+## behind needs the ball on the pad. The ball in its cradle keeps it up for good
+## (no dead end). Bring It Home ends with the ball in its cradle and both pips on
+## the plate of the bell beside it (the stage's "bell").
 const Shapes = preload("res://core/cooperative/shapes.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
@@ -29,9 +35,12 @@ const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"weight-of-a-friend": 10, "bring-it-home": 10}
 const SHORE_STEP := {"id": "shore-step", "position_cm": [-298, -30], "surface_id": "shore", "radius_cm": 32}
-const HEAVY_PAD := {"id": "heavy-pad", "position_cm": [-24, 0], "surface_id": "middle", "radius_cm": 36, "prop_id": "round-ball"}
+const HEAVY_PAD := {"snap": true, "id": "heavy-pad", "position_cm": [-24, 0], "surface_id": "middle", "radius_cm": 36, "prop_id": "round-ball"}
 const FAR_STEP := {"id": "far-step", "position_cm": [902, -30], "surface_id": "far-bank", "radius_cm": 32}
-const HOME_PAD := {"id": "home-pad", "position_cm": [1176, 0], "surface_id": "home", "radius_cm": 36, "prop_id": "round-ball"}
+## Where the final island's bell stands: clear of the cradle's bed, the pad and the island's edge.
+const HOME_BELL_CM := [1296, 148]
+const BALL_HELD := ["shore-middle", "middle-far", "far-home"]
+const HOME_PAD := {"snap": true, "id": "home-pad", "position_cm": [1176, 0], "surface_id": "home", "radius_cm": 36, "prop_id": "round-ball"}
 
 static func definition() -> Dictionary:
 	var level: Dictionary = _base()
@@ -40,6 +49,9 @@ static func definition() -> Dictionary:
 	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
 	OpenControls.open_crossings(level, OWNED)
 	level.access_zones = []
+	# The crossings a ball's weight holds (runtime.gd _weighted): a pip walking onto one never latches it open.
+	for route: Dictionary in level.bridges:
+		if route.id in BALL_HELD: route["ball_held"] = true
 	var friend: Dictionary = level.stages[0]
 	for lever: Dictionary in friend.levers:
 		if lever.id == "middle-lever": lever.position_cm = [10, -84]
@@ -55,6 +67,8 @@ static func definition() -> Dictionary:
 	home.ball_pads = [HOME_PAD.duplicate(true)]
 	home.gates = [_gate("far-home", FAR_STEP.id), _gate("far-home", "", HOME_PAD.id)]
 	home.source_policy = {"kind": "hold_switch", "pad_id": FAR_STEP.id, "prop_id": "round-ball", "minimum_hold_ticks": 15}
+	# The stage ends with the ball in its cradle and both pips on the bell's plate, beside the cradle on the garden's south side.
+	home.bell = GoalPlate.plated(Shapes.goal("home-bell", HOME_BELL_CM, "home", "p0"))
 	return level
 
 static func _gate(route: String, pad: String, ball_pad: String = "") -> Dictionary:
