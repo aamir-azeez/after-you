@@ -146,12 +146,12 @@
 			},
 			{
 				"a": [
-					"67 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
+					"25 bridge_opened bridge_opened:gallery-ladder|bridge_opened:gallery-ladder"
 				],
 				"b": [
-					"23 switch_set selector:beacon-mirror|selector:beacon-mirror",
-					"67 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
-					"163 switch_set selector:welcome-mirror|selector:welcome-mirror"
+					"25 bridge_opened bridge_opened:gallery-ladder|bridge_opened:gallery-ladder",
+					"229 switch_set selector:lens-crank|selector:lens-crank",
+					"342 island_bloomed b|stage_complete"
 				],
 				"stage_id": "a-welcome-left-on"
 			}
