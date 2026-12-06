@@ -187,6 +187,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -236,6 +244,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -339,14 +355,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -379,15 +387,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -499,14 +499,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -555,6 +547,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -579,6 +579,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -595,7 +603,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -603,7 +611,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -635,15 +643,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -676,14 +676,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -1155,7 +1147,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -1363,6 +1354,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -1412,6 +1411,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -1515,14 +1522,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -1555,15 +1554,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -1675,14 +1666,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -1731,6 +1714,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -1755,6 +1746,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -1771,7 +1770,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -1779,7 +1778,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -1811,15 +1810,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -1852,14 +1843,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -2331,7 +2314,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -2539,6 +2521,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -2588,6 +2578,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -2691,14 +2689,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -2731,15 +2721,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -2851,14 +2833,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -2907,6 +2881,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -2931,6 +2913,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -2947,7 +2937,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -2955,7 +2945,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -2987,15 +2977,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -3028,14 +3010,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -3507,7 +3481,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -3715,6 +3688,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -3764,6 +3745,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -3867,14 +3856,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -3907,15 +3888,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -4027,14 +4000,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -4083,6 +4048,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -4107,6 +4080,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -4123,7 +4104,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -4131,7 +4112,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -4163,15 +4144,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -4204,14 +4177,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -4683,7 +4648,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -4891,6 +4855,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -4940,6 +4912,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -5043,14 +5023,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -5083,15 +5055,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -5203,14 +5167,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -5259,6 +5215,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -5283,6 +5247,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -5299,7 +5271,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -5307,7 +5279,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -5339,15 +5311,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -5380,14 +5344,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -5859,7 +5815,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -6067,6 +6022,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -6116,6 +6079,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -6219,14 +6190,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -6259,15 +6222,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -6379,14 +6334,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -6435,6 +6382,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -6459,6 +6414,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -6475,7 +6438,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -6483,7 +6446,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -6515,15 +6478,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -6556,14 +6511,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -7060,7 +7007,6 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
-				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -7243,6 +7189,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -7292,6 +7246,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -7395,14 +7357,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -7435,15 +7389,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -7555,14 +7501,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -7611,6 +7549,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -7635,6 +7581,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -7651,7 +7605,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -7659,7 +7613,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -7691,15 +7645,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -7732,14 +7678,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -8236,7 +8174,6 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
-				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -8419,6 +8356,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -8468,6 +8413,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -8571,14 +8524,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -8611,15 +8556,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -8731,14 +8668,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -8787,6 +8716,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -8811,6 +8748,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -8827,7 +8772,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -8835,7 +8780,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -8867,15 +8812,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -8908,14 +8845,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -9412,7 +9341,6 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
-				"bridge_closed",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -9595,6 +9523,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -9644,6 +9580,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -9747,14 +9691,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -9787,15 +9723,7 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -9907,14 +9835,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -9963,6 +9883,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -9987,6 +9915,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -10003,7 +9939,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -10011,7 +9947,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -10043,15 +9979,7 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -10084,14 +10012,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -10588,7 +10508,6 @@
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
-				"bridge_closed",
 				"well_plunk",
 				"seed_caught",
 				"handoff_offered",
@@ -10771,6 +10690,14 @@
 						"bridge_opened_water"
 					]
 				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
 				"bridge_opened:harbour-court": {
 					"audible": [
 						true
@@ -10820,6 +10747,14 @@
 					]
 				},
 				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:line-step": {
 					"audible": [
 						true
 					],
@@ -10923,14 +10858,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:race-stage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:red-passage": {
 					"audible": [
 						true
@@ -10963,15 +10890,7 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:rope-walk-west": {
+				"bridge_opened:rope-walk": {
 					"audible": [
 						true
 					],
@@ -11083,14 +11002,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:beach-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:bollard-step": {
 					"audible": [
 						true
@@ -11139,6 +11050,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:jetty-1": {
 					"audible": [
 						true
@@ -11163,6 +11082,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:lock-west": {
 					"audible": [
 						true
@@ -11179,7 +11106,7 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:quay-step": {
+				"closing:quay-catwalk": {
 					"audible": [
 						true
 					],
@@ -11187,7 +11114,7 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:race-stage": {
+				"closing:quay-step": {
 					"audible": [
 						true
 					],
@@ -11219,15 +11146,7 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:rope-walk-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:rope-walk-west": {
+				"closing:rope-walk": {
 					"audible": [
 						true
 					],
@@ -11260,14 +11179,6 @@
 					]
 				},
 				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:well-ladder": {
 					"audible": [
 						true
 					],
@@ -11764,7 +11675,6 @@
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
-				"bridge_closed_water",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -11835,6 +11745,7 @@
 		"bridge_opened:garden-arch",
 		"bridge_opened:garden-door",
 		"bridge_opened:gate-catwalk",
+		"bridge_opened:gate-post",
 		"bridge_opened:harbour-court",
 		"bridge_opened:high-stair",
 		"bridge_opened:jetty-1",
@@ -11842,6 +11753,7 @@
 		"bridge_opened:jetty-3",
 		"bridge_opened:lift-high",
 		"bridge_opened:lift-low",
+		"bridge_opened:line-step",
 		"bridge_opened:lock-east",
 		"bridge_opened:loft-stairs",
 		"bridge_opened:long-stair",
@@ -11854,13 +11766,11 @@
 		"bridge_opened:porch-door",
 		"bridge_opened:probe-route",
 		"bridge_opened:quay-step",
-		"bridge_opened:race-stage",
 		"bridge_opened:red-passage",
 		"bridge_opened:relay-east",
 		"bridge_opened:rest-tower",
 		"bridge_opened:room-return",
-		"bridge_opened:rope-walk-east",
-		"bridge_opened:rope-walk-west",
+		"bridge_opened:rope-walk",
 		"bridge_opened:sand-1",
 		"bridge_opened:sea-gate-in",
 		"bridge_opened:sea-gate-out",
@@ -11874,30 +11784,29 @@
 		"bridge_opened:workshop-entry",
 		"bridge_opened:workshop-return",
 		"closing:bar-catwalk",
-		"closing:beach-catwalk",
 		"closing:bollard-step",
 		"closing:boom-jetty",
 		"closing:cliff-steps",
 		"closing:court-north",
 		"closing:court-rest",
 		"closing:court-south",
+		"closing:gate-post",
 		"closing:jetty-1",
 		"closing:jetty-2",
 		"closing:jetty-3",
+		"closing:line-step",
 		"closing:lock-west",
 		"closing:long-stair",
+		"closing:quay-catwalk",
 		"closing:quay-step",
-		"closing:race-stage",
 		"closing:relay-east",
 		"closing:rest-tower",
 		"closing:room-return",
-		"closing:rope-walk-east",
-		"closing:rope-walk-west",
+		"closing:rope-walk",
 		"closing:sand-1",
 		"closing:stones-1",
 		"closing:stones-2",
 		"closing:stones-3",
-		"closing:well-ladder",
 		"closing:west-relay",
 		"drop",
 		"handoff_claim",

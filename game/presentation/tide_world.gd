@@ -480,7 +480,7 @@ func _moorings(route: Dictionary) -> void:
 		var x := float(at[0]) / 100.0
 		var z := float(at[1]) / 100.0
 		cylinder(0.05, top - waters.seabed(), PILE, Vector3(x, (top + waters.seabed()) * 0.5, z), terrain).name = "Mooring_" + str(route.id)
-		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.02, z), terrain).name = "MooringCap_" + str(route.id)
+		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.015, z), terrain).name = "MooringCap_" + str(route.id)
 
 # --- Wheels and levers ---
 
@@ -864,7 +864,9 @@ func _build_flume(lever_id: String, sluice: Dictionary, drop: Dictionary) -> Dic
 func _flume_box(parent: Node3D, a: Vector2, b: Vector2, shift: Vector2, across: float, low: float, high: float, color: Color = STONE_DARK) -> MeshInstance3D:
 	var way := b - a
 	var middle := (a + b) * 0.5 + shift
-	var node := box(Vector3(way.length(), high - low, across), color, Vector3(middle.x, (low + high) * 0.5, middle.y), parent)
+	# Walls and floors end a hair short, so their end faces never share a plane with the deck or the culvert mouth.
+	var trim := 0.004 if color == STONE_DARK else 0.0
+	var node := box(Vector3(way.length() - trim, high - low, across - trim), color, Vector3(middle.x, (low + high) * 0.5, middle.y), parent)
 	node.rotation.y = atan2(-way.y, way.x)
 	node.name = "Flume"
 	return node

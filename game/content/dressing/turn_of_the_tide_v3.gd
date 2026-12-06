@@ -77,7 +77,7 @@ const DATA := {
 		{"kind": "bush", "at": [254, -610], "surface": "m-quay", "y": 12, "size": 0.7},
 		{"kind": "tree", "at": [389, -625], "surface": "m-quay", "y": 12, "size": 0.7, "variant": 1},
 		# Behind the east quay: the boathouse, crates, a lamp and a beached boat.
-		{"kind": "bank", "rect": [640, -700, 1408, -490], "surface": "e-quay", "height": 12},
+		{"kind": "bank", "rect": [640, -700, 1356, -490], "surface": "e-quay", "height": 12},
 		{"kind": "crate", "at": [714, -535], "surface": "e-quay", "y": 12, "stack": true},
 		{"kind": "cottage", "at": [874, -605], "surface": "e-quay", "y": 12, "width": 170, "depth": 100, "size": 0.85},
 		{"kind": "lamp_post", "at": [1221, -530], "surface": "e-quay", "y": 12, "bunting": [1396, -655]},

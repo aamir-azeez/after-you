@@ -212,8 +212,8 @@ static var DATA: Dictionary = {
 		{"surface": "tower", "at": [1214, -243], "y": 105, "spread": 0.4},
 	],
 	"picks": {"bank": "moss", "mirror": "stone_pillar"},
-	# The corner keepsake sits close to the floor's edge, a tile clear of the stage 1 mirror.
-	"keepsake_margin": 46,
+	# The corner keepsake sits set in from the floor's edge, clear of the harbour pad and the stage 1 mirror.
+	"keepsake_margin": 150,
 	# Chest high: the lamps, mirrors and receivers stand a little over a pip, so the holders stay low.
 	"beam_height": 1.2,
 	"edging": BASE.edging,

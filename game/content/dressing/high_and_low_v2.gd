@@ -25,7 +25,7 @@ const REST := [
 	{"kind": "post", "at": [300, -115], "y": -30, "height": 170},
 	# Lower ledge: a bank of planting behind its open end, flowers in front.
 	{"kind": "bank", "rect": [128, 192, 336, 222], "surface": "lower-ledge", "height": 6},
-	{"kind": "bush", "at": [225, -150], "surface": "lower-ledge", "y": 10, "size": 0.8},
+	{"kind": "bush", "at": [300, -70], "surface": "lower-ledge", "y": 10, "size": 0.8},
 	{"kind": "lantern", "at": [335, -130], "surface": "lower-ledge", "y": 10},
 	{"kind": "flowers", "at": [180, -150], "surface": "lower-ledge", "y": 10, "size": 0.7},
 	{"kind": "row", "of": {"kind": "flowers", "size": 0.5}, "from": [160, 212], "to": [320, 212], "count": 3, "surface": "lower-ledge", "y": 6, "vary": true},
