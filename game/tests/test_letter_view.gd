@@ -3,14 +3,18 @@ extends SceneTree
 ## of a 6-inch phone's canvas (1600 x 720) and the iPhone Duo's outer screen
 ## (1280 x 880): the closed envelope first, the letter out after a tap with
 ## its Back tag, a long letter scrolling under the title, emphasis leaning and
-## underlined, and reduced motion showing the letter at once.
+## underlined, reduced motion showing the letter at once, and every chapter's
+## letter opening and settling (on a 1280 x 720 window too).
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
 const SCREENS := {"phone": Vector2(1600, 720), "duo outer": Vector2(1280, 880)}
+## The Windows window where High and Low's letter hung the game (2026-12-04).
+const WINDOW := Vector2(1280, 720)
 ## The letter with *knew* in it, and one that fits without scrolling. The
 ## long letter is that one written out three times.
 const ITALIC_KEY := "long-way-home@3"
@@ -36,17 +40,18 @@ func _run() -> void:
 	await _names()
 	_pen_has_every_letter()
 	_every_stamp_draws()
+	await _every_letter_opens()
 	print("AFTER YOU LETTER VIEW: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _view(letter: Dictionary, area: Vector2, reduced: bool) -> Control:
+func _view(letter: Dictionary, area: Vector2, reduced: bool, title_font: Font = ThemeDB.fallback_font) -> Control:
 	var holder := Control.new()
 	holder.size = area
 	root.add_child(holder)
 	var view := LetterView.new()
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(view)
-	view.configure("Chapter", letter, ThemeDB.fallback_font, reduced, Actions.create("back", func() -> void: _backs += 1))
+	view.configure("Chapter", letter, title_font, reduced, Actions.create("back", func() -> void: _backs += 1))
 	await process_frame
 	await process_frame
 	return view
@@ -138,3 +143,32 @@ func _every_stamp_draws() -> void:
 	for kind: String in StampArt.KINDS:
 		var stamp := StampArt.texture(kind, 2.0, Color("f0e9d8"))
 		_check(stamp != null and stamp.get_size() == StampArt.SIZE * 2.0, "The %s stamp draws" % kind)
+
+## Every chapter's letter opens and settles on every screen under the picker's
+## heading, High and Low's at 1280 x 720 among them, and is as wide whether it
+## scrolls or not: a scroll bar that took width from the paper rewrapped it,
+## and a letter one line from fitting (High and Low's there) showed and hid the
+## bar forever in one frame.
+func _every_letter_opens() -> void:
+	var screens: Dictionary = SCREENS.duplicate()
+	screens.window = WINDOW
+	for screen: String in screens:
+		var long := Registry.letter(SHORT_KEY)
+		long.body = " ".join([long.body, long.body, long.body])
+		var scrolling := await _view(long, screens[screen], true, WorldPicker.HEADING)
+		var width: float = scrolling.body.size.x
+		_check(scrolling.scroll.get_v_scroll_bar().visible, "The long letter scrolls (%s)" % screen)
+		scrolling.get_parent().queue_free()
+		for key: String in Registry.keys():
+			# Opened over a laid-out card, as a tap opens it.
+			var view := await _view(Registry.letter(key), screens[screen], false, WorldPicker.HEADING)
+			view.open(true)
+			await process_frame
+			var bar: ScrollBar = view.scroll.get_v_scroll_bar()
+			var settled: float = view.paper.size.y
+			await process_frame
+			_check(view.opened and view.scroll.visible and view.back_button.visible and view.body.line_count() > 0, "%s's letter opens (%s)" % [key, screen])
+			_check(is_equal_approx(view.body.size.x, width), "%s's letter is as wide as one that scrolls (%s): %.0f, not %.0f" % [key, screen, view.body.size.x, width])
+			_check(view.paper.size.y == settled and bar.visible == (bar.max_value > view.scroll.size.y), "%s's letter settles, its scroll bar only where it scrolls (%s)" % [key, screen])
+			view.get_parent().queue_free()
+	await process_frame
