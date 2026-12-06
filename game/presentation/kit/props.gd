@@ -1133,8 +1133,9 @@ static func _stamp_desk(root: Node3D, s: float) -> void:
 	for x: float in [-0.31, 0.31]:
 		for z: float in [-0.18, 0.18]: _box(Vector3(0.05, 0.625, 0.05) * s, TIMBER, Vector3(x * s, 0.3125 * s, z * s), root)
 	_box(Vector3(0.66, 0.16, 0.03) * s, TIMBER, Vector3(0, 0.55 * s, -0.15 * s), root)
-	_box(Vector3(0.14, 0.02, 0.1) * s, Color("b0473c"), Vector3(0.18 * s, 0.695 * s + STANDOFF, 0.04 * s), root)
-	var forms := _box(Vector3(0.2, 0.03, 0.26) * s, PICKET, Vector3(-0.22 * s, 0.7 * s + STANDOFF, -0.02 * s), root)
+	# The middle of the top stays clear: the pipsport rests there (socket.gd DESK_TOP), whichever way the desk faces.
+	_box(Vector3(0.14, 0.02, 0.1) * s, Color("b0473c"), Vector3(0.26 * s, 0.695 * s + STANDOFF, 0.04 * s), root)
+	var forms := _box(Vector3(0.18, 0.03, 0.24) * s, PICKET, Vector3(-0.26 * s, 0.7 * s + STANDOFF, -0.02 * s), root)
 	forms.rotation.y = 0.12
 
 # --- Lived-in touches: a washing line, a fishing rod, a coil of rope, and the
