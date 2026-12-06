@@ -1105,7 +1105,7 @@ func _open_photo_transfer() -> void:
 	mode="photo_transfer"
 	_set_world_visible(false)
 	ui.visible=false
-	soundscape.set_covered(true)
+	soundscape.set_covered(true, false)
 	photo_transfer_child=screen.new(api,_relay_identity,_leave_photo_transfer)
 	add_child(photo_transfer_child)
 
