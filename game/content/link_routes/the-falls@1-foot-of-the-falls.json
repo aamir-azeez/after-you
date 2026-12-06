@@ -1,18 +1,11 @@
 {
-	"digest": "d5111f2a90d35b8aa1f7e34956270721f733c1324e301168b4c026698db8ec9d",
-	"links": [
+	"digest": "504648b5be063ad9143bf4aa77eeecfddba19ba9d26948b4c9cca8c2c9959a80",
+	"links": [],
+	"skipped": [
 		{
 			"control": "pan",
 			"gate": "footbridge",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "3zjAQQAAvT05k4dAFK5vQTQzoz+4HjXAAABsQTQzoz+4HjXA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "mill>ledge",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

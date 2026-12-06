@@ -1,18 +1,11 @@
 {
-	"digest": "60b6292289d8b72b965b8a2cf9dcfa1f7fb3496ebffa10d7f47d923f64a4124a",
-	"links": [
+	"digest": "7a72b6491d3235c84780cbbeb8ce0cf96c5bbebaa5cdbe4712fb3be9e44ef355",
+	"links": [],
+	"skipped": [
 		{
 			"control": "hatch",
 			"gate": "attic-ladder",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "dttCQjMzj0AUVrTA16M8QjMzj0ApXG/A16M8QjMzj0DNzFzA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "loft>yard",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

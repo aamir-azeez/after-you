@@ -140,15 +140,15 @@
 			"to_surface": "big"
 		},
 		{
-			"from_surface": "ledge-4",
+			"from_surface": "look",
 			"hands": true,
 			"height_cm": 940,
 			"id": "rope-span",
 			"rect_cm": [
 				10780,
-				299,
+				-190,
 				11790,
-				395
+				-94
 			],
 			"to_surface": "big"
 		},
@@ -389,13 +389,13 @@
 			"surface_id": "isle"
 		},
 		{
-			"height_cm": 0,
+			"height_cm": 120,
 			"id": "pan",
 			"position_cm": [
-				2416,
-				434
+				1535,
+				-190
 			],
-			"surface_id": "isle"
+			"surface_id": "ledge"
 		},
 		{
 			"height_cm": 0,
@@ -639,14 +639,14 @@
 					"surface_id": "ledge"
 				},
 				{
-					"height_cm": 0,
+					"height_cm": 120,
 					"id": "pan",
 					"position_cm": [
-						2416,
-						434
+						1535,
+						-190
 					],
 					"radius_cm": 32,
-					"surface_id": "isle"
+					"surface_id": "ledge"
 				}
 			],
 			"receiver_action_ticks": 2,
@@ -759,8 +759,8 @@
 					"height_cm": 440,
 					"id": "hatch",
 					"position_cm": [
-						4890,
-						-445
+						4770,
+						-410
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1101,8 +1101,8 @@
 					"height_cm": 940,
 					"id": "look-crank",
 					"position_cm": [
-						10720,
-						-140
+						10735,
+						-245
 					],
 					"radius_cm": 32,
 					"surface_id": "look"
@@ -1111,8 +1111,8 @@
 					"height_cm": 940,
 					"id": "big-crank",
 					"position_cm": [
-						11830,
-						440
+						11835,
+						-40
 					],
 					"radius_cm": 32,
 					"surface_id": "big"
@@ -1121,8 +1121,8 @@
 					"height_cm": 940,
 					"id": "gate-step",
 					"position_cm": [
-						12230,
-						-250
+						12245,
+						-345
 					],
 					"radius_cm": 32,
 					"surface_id": "big"

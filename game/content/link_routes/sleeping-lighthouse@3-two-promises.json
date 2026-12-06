@@ -1,42 +1,21 @@
 {
-	"digest": "9d2984d6d7c17d3f9ff2eebc908759e2759f259f8d9441afab13307a2ba52baa",
-	"links": [
+	"digest": "8c1c5bf5a0ed6152c0b117733d714fff86cbc9d442423519364d894df05f1673",
+	"links": [],
+	"skipped": [
 		{
 			"control": "north-promise",
 			"gate": "court-north",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "hi0BwJqZmT0pnJrAoOtRv5qZmT18FG7Am9VNv5qZmT12xEnA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "court>north",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "south-way",
 			"gate": "court-south",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "A6jgv5qZmT0AZGJAoOtRv5qZmT0ghWtAm9VNv5qZmT11xElA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "court>south",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "south-promise",
 			"gate": "court-south",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "zYKpvZqZmT3DIoJAAEhhvpqZmT0ghWtAkMFvvpqZmT0Eu0lA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "court>south",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

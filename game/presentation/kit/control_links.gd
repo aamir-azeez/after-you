@@ -76,6 +76,7 @@ const ROW := "its row of stones shares the pipe"
 ## The other reasons a pair may have no pipe: the control stands at its
 ## crossing (nothing to run), or on no floor (a boat or a stone in the water).
 const TOUCH := "the control and its crossing touch"
+const NO_SURFACE := "no surface joins them"
 const AFLOAT := "the control stands on no floor"
 ## The control's own footprint (m), by what it is: a link runs into it. A pad's
 ## footprint is its radius plus PAD_FOOT.
@@ -726,13 +727,20 @@ func _forget(post: Node) -> void:
 func _join_touching() -> void:
 	var kept: Array[Dictionary] = []
 	for link: Dictionary in _links:
-		var undocked := str(link.style) == LinkChooser.GLOW and str(link.reason) in [LinkChooser.R_DOCK, LinkChooser.R_BENDS, LinkChooser.R_WALK, LinkChooser.R_AIR]
+		var undocked := str(link.style) == LinkChooser.GLOW and str(link.reason) in [LinkChooser.R_DOCK, LinkChooser.R_BENDS, LinkChooser.R_WALK, LinkChooser.R_AIR, LinkChooser.R_FAR, LinkChooser.R_ONE]
 		var gap := model_gap(str(link.control), str(link.gate)) if undocked else -1.0
 		if gap >= 0.0 and gap <= TOUCH_MODEL:
 			_skipped.append({"control": str(link.control), "gate": str(link.gate), "reason": TOUCH})
 		else:
 			kept.append(link)
 	_links = kept
+	# A pair no surface joins whose control touches its crossing is joined all the same.
+	for gap: Dictionary in _skipped:
+		if str(gap.reason) != NO_SURFACE: continue
+		var apart := model_gap(str(gap.control), str(gap.gate))
+		if apart >= 0.0 and apart <= TOUCH_MODEL:
+			gap["reason"] = TOUCH
+			gap.erase("detail")
 
 ## The gap between the boxes of two models (m) as the world drew them (link_models, this
 ## kit's own meshes left out): 0 where they touch, -1 when either is not drawn.
@@ -1320,7 +1328,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 		_skipped.append({"control": control, "gate": gate, "reason": why if winch and not why.is_empty() else AFLOAT})
 		return
 	if _enclosed.has(control) and ends.all(func(end: Dictionary) -> bool: return int(end.layer) != start_layer):
-		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them", "detail": "its floor is closed in (%s)" % _enclosed[control]})
+		_skipped.append({"control": control, "gate": gate, "reason": NO_SURFACE, "detail": "its floor is closed in (%s)" % _enclosed[control]})
 		return
 	var own := maxf(0.45, float(pair.entity.get("radius_cm", 0)) / 100.0 + 0.3)
 	var found := router.route(from, start_layer, ends, own)
@@ -1335,7 +1343,7 @@ func _lay(view: Dictionary, router: LinkRoute, pair: Dictionary, route: Dictiona
 	if found.is_empty():
 		var ends_on: Array = ends.map(func(end: Dictionary) -> String: return "%s@%.1f,%.1f" % [router.floors[end.layer].id if int(end.layer) < router.floors.size() else "water", end.pos.x, end.pos.z])
 		if (router.stats.get("reached", []) as Array).size() <= 1: _enclosed[control] = str(router.stats)
-		_skipped.append({"control": control, "gate": gate, "reason": "no surface joins them", "detail": "from %s@%.1f,%.1f to %s; %s" % [router.floors[start_layer].id if start_layer < router.floors.size() else "water", from.x, from.z, ends_on, router.stats]})
+		_skipped.append({"control": control, "gate": gate, "reason": NO_SURFACE, "detail": "from %s@%.1f,%.1f to %s; %s" % [router.floors[start_layer].id if start_layer < router.floors.size() else "water", from.x, from.z, ends_on, router.stats]})
 		return
 	var line := _finish(pair, found.pts, anchor, target)
 	if line.is_empty():

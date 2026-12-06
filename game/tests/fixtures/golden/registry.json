@@ -949,13 +949,13 @@
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
 		"sleeping-lighthouse@3": {
-			"definition_digest": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
-			"definition_typed_digest": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+			"definition_digest": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
+			"definition_typed_digest": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The lighthouse is on.",
-				"definition_hash": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+				"definition_hash": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 				"ending": "",
 				"key": "sleeping-lighthouse@3",
 				"level_id": "sleeping-lighthouse",
@@ -968,8 +968,8 @@
 				"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 				"title": "Sleeping Lighthouse"
 			},
-			"initial_checkpoint_hash": "6e8efbde8d1050f57c1bafc1fb9ecce2acbe7fb2fe3ea0a341437297d21df233",
-			"initial_checkpoint_typed_digest": "0867b6c6a5f9ad98351df7ce347878ece45cba39e3fa5a047d8c71e29d98c9bd",
+			"initial_checkpoint_hash": "1c9948c47b8fb3492378abc9debda96d8ba7a33ba076b2e5a1143dd7129f9f95",
+			"initial_checkpoint_typed_digest": "d91d9939c9e27d62fefd15c703af61268d2fcc03bfefb7dd424ceb2704ce31ec",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://sleeping-lighthouse-journey-v3.json",
@@ -993,21 +993,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "0867b6c6a5f9ad98351df7ce347878ece45cba39e3fa5a047d8c71e29d98c9bd",
+				"both_fields": "d91d9939c9e27d62fefd15c703af61268d2fcc03bfefb7dd424ceb2704ce31ec",
 				"final": {
 					"fixture": "journey/sleeping-lighthouse-v3-final-checkpoint.json",
-					"fixture_hash": "bef62e6df3a3bbaf12835175a631b6d9e6f485e6189b11b562d2613ea0542b2c",
-					"previous_hash": "02aa3b43abc5aaaab49229b0f175b8642fae9479663dd5b8c1afac7297128805",
+					"fixture_hash": "82db5e3a2d1eeb543d9b2255bc39a90b5bcd7cc8107dd9fb6929276a1576020f",
+					"previous_hash": "f85d689aece625692f69605b3124cdf89099304b9856e6a6e5e94824e451b619",
 					"previous_stage_index": "f:5.000000",
-					"previous_typed_digest": "44cca21c1ae84195a4cdafe2b70a1a3f1c49a5ce4d8f9b86360d23a54647e54c"
+					"previous_typed_digest": "eecfb51368ff3da790711ecc9b466e30a527c27c8810ab2f20d4950f6f587ef6"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/sleeping-lighthouse-v3-borrowed-light-checkpoint.json",
-					"fixture_hash": "f45ac43bb9dde72810bb2d85fe9dd113141ef3f04732ba7c4942948ec5da9a41",
-					"previous_hash": "6e8efbde8d1050f57c1bafc1fb9ecce2acbe7fb2fe3ea0a341437297d21df233",
+					"fixture_hash": "b6c4cb98102b26cd84351e37a510d196a1d0d60fb1bb78dd3bc2f84d9b8c0139",
+					"previous_hash": "1c9948c47b8fb3492378abc9debda96d8ba7a33ba076b2e5a1143dd7129f9f95",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "46b5629c345f3f4b3be37bf013f574a96d31cf31b38a5ed7043150ae34ee929f"
+					"previous_typed_digest": "f88a39804022acf824c4fb538fec3de9bf2bd1dee4abe1bbbe5a564d83a1ffac"
 				},
 				"no_proof": {}
 			},
@@ -1016,7 +1016,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "b8406681b8cd18c454b7ebecd3cd1efd634e042c777b062cb304980521a180fc"
+					"state_hash": "93148869ac54f59d4da8e7f13278cfd4346bbfd35698fb980bc68e665eeafaf4"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1028,7 +1028,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "b8406681b8cd18c454b7ebecd3cd1efd634e042c777b062cb304980521a180fc"
+					"state_hash": "93148869ac54f59d4da8e7f13278cfd4346bbfd35698fb980bc68e665eeafaf4"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1123,13 +1123,13 @@
 			"world_script": "res://presentation/journey_world.gd"
 		},
 		"the-wishing-well@2": {
-			"definition_digest": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
-			"definition_typed_digest": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+			"definition_digest": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
+			"definition_typed_digest": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both out of the well.",
-				"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+				"definition_hash": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 				"ending": "",
 				"key": "the-wishing-well@2",
 				"level_id": "the-wishing-well",
@@ -1142,8 +1142,8 @@
 				"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 				"title": "The Wishing Well"
 			},
-			"initial_checkpoint_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
-			"initial_checkpoint_typed_digest": "78b9fe8e83a1a68989753c79c7d7408f7df2b6e6d1f771db500ad2ca4e28f686",
+			"initial_checkpoint_hash": "a1b0923e38246f451140ad87037398ff87291ad92d55a44a7dd0cc007230a559",
+			"initial_checkpoint_typed_digest": "1171810c8998af8c2402cb1aeb0b6b77b15cd44d188d6f2f746485b1d824b21f",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://the-wishing-well-journey-v2.json",
@@ -1157,21 +1157,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "78b9fe8e83a1a68989753c79c7d7408f7df2b6e6d1f771db500ad2ca4e28f686",
+				"both_fields": "1171810c8998af8c2402cb1aeb0b6b77b15cd44d188d6f2f746485b1d824b21f",
 				"final": {
 					"fixture": "journey/the-wishing-well-v2-final-checkpoint.json",
-					"fixture_hash": "5df71a5431dec9130aa36cad0d7cc732fff6c9c0bec2281e965c70eea0b68d4b",
-					"previous_hash": "9a3894726e8cd22a71b0fdab2e9feb241ecdedba46ca3492e2fc8757d1ba3912",
+					"fixture_hash": "1feb1393dc255f5a3967268b8cb88707fbe15a180abbfb1fbb8081b6dab82255",
+					"previous_hash": "7992f4755620edb98afa6f00a8629bec32c32f61a90c9a95cb9510322f9f362f",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "02aa85d562c9badf5e32141221b9ec5c949e683d528ee70a54f6b5cdb082d4bf"
+					"previous_typed_digest": "6174b7376fe4f997072ec81deee3c56860596e0f6a6b90157b29896311ef29a7"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/the-wishing-well-v2-go-on-ahead-checkpoint.json",
-					"fixture_hash": "9a3894726e8cd22a71b0fdab2e9feb241ecdedba46ca3492e2fc8757d1ba3912",
-					"previous_hash": "770636214bd84bd0cea03be66064b47f58efc4cf7ee42af8ffd069f0e2122792",
+					"fixture_hash": "7992f4755620edb98afa6f00a8629bec32c32f61a90c9a95cb9510322f9f362f",
+					"previous_hash": "a1b0923e38246f451140ad87037398ff87291ad92d55a44a7dd0cc007230a559",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "3f6ed360d2a45f6aa3145fb061faf6c46c062871a305a54061240bd2fffc27a1"
+					"previous_typed_digest": "94b54b742e66ed6d9deaad350f5ee70c52bacbbe74456f1ae586e2893eda82ae"
 				},
 				"no_proof": {}
 			},
@@ -1180,7 +1180,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "ba289fc7c720687523f85bbcfb4987675b672a6fa4f5773e1a390d3b41135f0b"
+					"state_hash": "f4b86a7aba30593e7904977836c04f524f801dc4b1b6a95f7ce7997f14c3b481"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1192,7 +1192,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "ba289fc7c720687523f85bbcfb4987675b672a6fa4f5773e1a390d3b41135f0b"
+					"state_hash": "f4b86a7aba30593e7904977836c04f524f801dc4b1b6a95f7ce7997f14c3b481"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1502,7 +1502,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+						"definition_hash": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -1536,7 +1536,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+						"definition_hash": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -1804,7 +1804,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+						"definition_hash": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -1838,7 +1838,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+						"definition_hash": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -1985,7 +1985,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+						"definition_hash": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -2019,7 +2019,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+						"definition_hash": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2191,7 +2191,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+						"definition_hash": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -2225,7 +2225,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+						"definition_hash": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2387,7 +2387,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "e1dad3f36b9909deceb2e4872f25b6d869210aaf8e0ac9058a77398c01f52e82",
+						"definition_hash": "97c1eaea16601578c11ad87e8b7230e9e684ef116380c485f87a6718480aacd1",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -2421,7 +2421,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "0c411e78a1522f958aa23083945c3811aa1278f3d1776a50e546f12e8be8f57f",
+						"definition_hash": "cb72de6e92a08bdb4f6456fff7493b6a928d3cf818f849970dc35606d7288c62",
 						"ending": "",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",

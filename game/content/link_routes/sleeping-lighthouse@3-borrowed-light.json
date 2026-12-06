@@ -1,30 +1,16 @@
 {
-	"digest": "8eaa848bf4444dc45f904a351187c0cedddea012843c144458137ff2f1420f4a",
-	"links": [
-		{
-			"control": "harbour-eye",
-			"gate": "harbour-court",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "mg6uwJqZmT1nrrS/FcukwJqZmT3FPIm/NIajwJqZmT0pk4K/ZnyiwJqZmT30JHe/qa2hwJqZmT1udWi//RmhwJqZmT3AF1m/Y8GgwJqZmT3rC0m/2qOgwJqZmT3tUTi/2qOgwJqZmT0g16O+43mOwJqZmT2+CZy+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "harbour>court",
-			"style": "glow",
-			"under": "0000000000",
-			"walls": []
-		},
+	"digest": "df18c7d075e49ee8ccd84a066f452d54d78987aaa4de84851bdad82b02f04767",
+	"links": [],
+	"skipped": [
 		{
 			"control": "court-eye",
 			"gate": "harbour-court",
-			"group": "receivers",
-			"kind": "other",
-			"pts": "TMFSv5qZmT1JoWS/tEcBwJqZmT0g16O+OgwjwJqZmT2+CZy+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "harbour>court",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "harbour-eye",
+			"gate": "harbour-court",
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

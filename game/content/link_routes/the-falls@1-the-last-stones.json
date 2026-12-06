@@ -1,54 +1,34 @@
 {
-	"digest": "10a2bad2b0f1f24f2759b2a0d7a7ace7142ff32233a0eb0df016b053d0bb0213",
+	"digest": "55f1d4a1f739284dc190ca7ccef025419fc6cc6622dfdd91a44c499a757eaa3b",
 	"links": [
-		{
-			"control": "look-crank",
-			"gate": "rope-span",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "wG3WQpmZF0HN5J2/cT3XQpmZF0F7FF5ANLPXQpmZF0F7FF5A",
-			"reason": "the control already has its link",
-			"row": "ledge-4>big",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
 		{
 			"control": "big-crank",
 			"gate": "rope-span",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "/LPtQpmZF0Gu2kRA9ijsQpmZF0F7FF5AM7PrQpmZF0F7FF5A",
+			"pts": "XZ3sQpmZF0FxpQ+/9ijsQpmZF0GPwrW/M7PrQpmZF0GPwrW/",
 			"reason": "",
-			"row": "ledge-4>big",
+			"row": "look>big",
 			"style": "crank",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "gate-step",
-			"gate": "far-gate",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "vdD0QpmZF0Gz2a1A16P1QpmZF0GF62HAmhn2QpmZF0GF62HA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "big>far",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "bar",
-			"gate": "far-gate",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "iHwDQ5mZF0H1VLXAFC4AQ5mZF0GF62HAZub/QpmZF0GF62HA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "big>far",
-			"style": "glow",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "gate-step",
+			"gate": "far-gate",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "look-crank",
+			"gate": "rope-span",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "bar",
+			"gate": "far-gate",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

@@ -147,7 +147,11 @@ func build(stage: Dictionary) -> void:
 	for gate: Dictionary in stage.get("gates", []):
 		if not _bucket_pad.is_empty() and _bucket_pad in _gate_pads(gate): _bucket_routes.append(str(gate.route_id))
 	w.terrain.name = "WishingWell"
+	# The well's rig (bucket, rope, windlass and kerbs) is the pit pad's own model: it stands
+	# at the foot of the rope-walk and the ladder it holds, so no link is drawn to them.
+	var rig: Dictionary = w._model_from()
 	_build_well()
+	if not _bucket_pad.is_empty(): w._model_note(_bucket_pad, rig)
 	_build_winch_house()
 	await w._build_step()
 	await _dress()
@@ -193,7 +197,7 @@ func camera_center(target: Vector3) -> Vector3:
 func shore(island: Dictionary) -> bool:
 	match str(island.id):
 		"cliff": _build_rock(island, NOTCH, SHAFT)
-		"tower", "rope-rock": _build_rock(island, [], [])
+		"tower": _build_rock(island, [], [])
 		"well-floor": _build_rock(island, [], [], STONE_DARK, STONE_DARK.darkened(0.1))
 		_: return false
 	return true
@@ -757,7 +761,8 @@ func _dress() -> void:
 		var x := 15.9 + float(index) * 0.48
 		if x + 0.11 > east: continue
 		w.box(Vector3(0.22, 0.15, 0.15), SAND_TRIM, Vector3(x, tower + 0.40, -2.15), props)
-	w.box(Vector3(float(walk_cm) / 100.0, 0.12, 0.10), SAND_TRIM, Vector3(walk_x, tower + 0.06, 0.54), props)
+	# The front kerb starts past the rope ladder's top end, which now lies open there.
+	w.box(Vector3(float(walk_cm - 60) / 100.0, 0.12, 0.10), SAND_TRIM, Vector3(walk_x + 0.30, tower + 0.06, 0.54), props)
 	for x: float in [16.5, 20.6, 24.8]:
 		if x + 0.3 > east: continue
 		_lantern(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.0, props)
