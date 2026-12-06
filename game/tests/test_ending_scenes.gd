@@ -553,14 +553,16 @@ func _kit(setup: Dictionary) -> void:
 	_check(not EndingScene.check(broken).is_empty(), "a model prop with no model file is refused")
 	var player := _player(setup, data, true)
 	var wheel: Variant = player._props.get("wheel")
-	_check(wheel is MeshInstance3D and (wheel as MeshInstance3D).mesh != null, "the model prop is built as its painted part")
-	if wheel is MeshInstance3D:
-		_check((wheel as MeshInstance3D).scale.is_equal_approx(Vector3.ONE * 2.0), "the model prop stands at its scale")
-		_check(((wheel as MeshInstance3D).material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "a fading model prop gets its own see-through look")
-		var start: Vector3 = (wheel as MeshInstance3D).position
+	# The prop is a plain container (its place, turn and size, and its contact shadow) holding the painted part.
+	var wheel_mesh: Variant = (wheel as Node3D).get_child(0) if wheel is Node3D and (wheel as Node3D).get_child_count() > 0 else null
+	_check(wheel is Node3D and wheel_mesh is MeshInstance3D and (wheel_mesh as MeshInstance3D).mesh != null, "the model prop is built as its painted part")
+	if wheel_mesh is MeshInstance3D:
+		_check((wheel as Node3D).scale.is_equal_approx(Vector3.ONE * 2.0), "the model prop stands at its scale")
+		_check(((wheel_mesh as MeshInstance3D).material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "a fading model prop gets its own see-through look")
+		var start: Vector3 = (wheel as Node3D).position
 		player.advance(1.0)
 		var placed: Vector3 = EndingScene.prop_position(player.compiled, "wheel", player.t)
-		_check((wheel as MeshInstance3D).position.distance_to(placed) < 0.01 and placed.distance_to(start) > 0.9, "the model prop moves like any prop")
+		_check((wheel as Node3D).position.distance_to(placed) < 0.01 and placed.distance_to(start) > 0.9, "the model prop moves like any prop")
 	_done(setup, player)
 	# A solid prop stays opaque even when a restore branch holds its alpha, so the water tints what stands under it as in the level.
 	var solid := {"cast": {"fallback": "p0"},
@@ -568,7 +570,7 @@ func _kit(setup: Dictionary) -> void:
 			"foam": {"shape": "cylinder", "size": [0.3, 0.01], "color": "ffffff", "at": [0, 0.01, 0], "alpha": 0.3}},
 		"steps": [{"do": "mark", "id": "again"}, {"do": "wait", "time": 1.0}, {"do": "stop"}, {"do": "restore", "id": "again"}, {"do": "wait", "time": 0.5}]}
 	var solid_player := _player(setup, solid, true)
-	_check((solid_player._props.rock as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "a solid prop stays opaque beside a restore branch, so the water tints it")
+	_check(((solid_player._props.rock as Node3D).get_child(0) as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "a solid prop stays opaque beside a restore branch, so the water tints it")
 	_check((solid_player._props.foam as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "a see-through prop still draws see-through")
 	_done(setup, solid_player)
 

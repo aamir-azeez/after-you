@@ -711,8 +711,8 @@ func _pile_foam(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> void:
 	var at: Array = spec.get("at", [0, 0, 0])
 	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
 	var body := str(waters.body_under(Vector2(origin.x + float(at[0]), origin.z + float(at[2])) * 100.0))
-	if body.is_empty() or not (waters.bodies as Dictionary).has(body): return
-	var level := (float((waters.bodies[body] as Dictionary).level) - origin.y - float(at[1])) / float(spec.get("scale", 1.0))
+	if body.is_empty(): return
+	var level := (float(waters.rest_level(body)) - origin.y - float(at[1])) / float(spec.get("scale", 1.0))
 	var rings := _waterline_cuts(mesh.mesh, level)
 	if rings.is_empty(): return
 	var foam: RefCounted = WaterlineFoam.build(holder, "Waterline")

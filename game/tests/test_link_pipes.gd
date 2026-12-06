@@ -55,7 +55,8 @@ func _run() -> void:
 					continue
 				_check(style in LinkChooser.STYLES, "%s: a link is a winch rope or a pipe (%s)" % [where, style])
 				for other: Dictionary in kept:
-					_check(str(other.gate) != str(link.gate), "%s: the %s of %s already reaches %s" % [where, other.style, other.control, link.gate])
+					# A crossing may be reached once at each end (ControlLinks._reach_key): two links to one gate end at different posts.
+					_check(str(other.gate) != str(link.gate) or _ends(other).distance_to(_ends(link)) > 0.5, "%s: the %s of %s already reaches %s" % [where, other.style, other.control, link.gate])
 					_check(str(other.control) != str(link.control), "%s: %s already has its %s, to %s" % [where, link.control, other.style, other.gate])
 					if style == "crank" and str(other.style) == "crank": _check(not ControlLinks.bake_cross(link, other), "%s: crosses the rope of %s" % [where, other.control])
 				kept.append(link)
@@ -90,3 +91,9 @@ func _bead_shape() -> void:
 	_check(is_equal_approx(ControlLinks.trip_seconds(0.1, false), ControlLinks.BEAD_MIN) and is_equal_approx(ControlLinks.trip_seconds(500.0, false), ControlLinks.BEAD_MAX), "a bead's time stays between its least and most")
 	_check(ControlLinks.trip_seconds(6.0, false) <= ControlLinks.trip_seconds(12.0, false), "a longer pipe takes no less time")
 	_check(is_equal_approx(ControlLinks.trip_seconds(6.0, true), ControlLinks.BEAD_STILL), "a still bead takes one fixed time")
+
+
+## Where a baked link ends (its last point, packed in "pts").
+func _ends(link: Dictionary) -> Vector3:
+	var flat := Marshalls.base64_to_raw(str(link.pts)).to_float32_array()
+	return Vector3(flat[flat.size() - 3], flat[flat.size() - 2], flat[flat.size() - 1])

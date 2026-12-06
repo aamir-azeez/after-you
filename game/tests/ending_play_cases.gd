@@ -45,9 +45,9 @@ const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
 ## the closing turn ends once its live pip stands at the goal: "play" (its
 ## recorded inputs), "doze" (the screen's own still ticks) or "skip" (Skip to end).
 const CASES := [
-	{"label": "the live pip arrives last", "chapter": FOG, "waits": [[3, 12, 120]], "last": "live", "end": "play"},
+	{"label": "the live pip arrives last", "chapter": FOG, "waits": [[3, 11, 360]], "last": "live", "end": "play"},
 	{"label": "the friend's replay arrives last", "chapter": FOG, "waits": [], "last": "friend", "end": "doze"},
-	{"label": "the friend's replay arrives inside Skip to end", "chapter": FOG, "waits": [[2, 11, 900]], "last": "friend", "end": "skip"},
+	{"label": "the friend's replay arrives inside Skip to end", "chapter": FOG, "waits": [[2, 15, 900]], "last": "friend", "end": "skip"},
 	{"label": "the witness", "chapter": FALLS, "waits": [], "last": "", "end": "play"},
 ]
 const FRAME := 1.0 / 30.0
