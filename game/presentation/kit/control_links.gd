@@ -795,7 +795,7 @@ func _parts(id: String, pieces := false) -> Array:
 	for entry: Dictionary in _meshes():
 		if not _owns(entry.get("model", ""), id): continue
 		var node: Variant = entry.get("node")
-		if node is Node and is_instance_valid(node):
+		if is_instance_valid(node) and node is Node:
 			if anchors != null and anchors.post_of(node) != null: continue
 			if _made.any(func(holder: Node) -> bool: return is_instance_valid(holder) and (holder == node or holder.is_ancestor_of(node))): continue
 		var xf: Transform3D = entry.xf

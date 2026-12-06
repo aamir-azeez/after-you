@@ -142,7 +142,7 @@ static func _stones() -> Dictionary:
 		{"block": "selector_gate", "selector": "stream", "routes": {"log": "HIGH", "middle-steps": "MID"}},
 		{"block": "sinking_stones", "stones": ["s1", "s2", "s3", "s4"], "when": {"control_id": "stream", "value": "LOW"}},
 		{"block": "crank_bridge", "pads": [_pad("look-crank", [10735, -245], "look", 940), _pad("big-crank", [11835, -40], "big", 940)], "routes": ["rope-span"]},
-		{"block": "pad", "id": "gate-step", "at": [12280, -345], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
+		{"block": "pad", "id": "gate-step", "at": [12245, -345], "surface": "big", "owner": "p0", "height": 940, "style": "board"},
 		{"block": "lever", "id": "bar", "at": [12840, -235], "surface": "far", "owner": "p0", "height": 940},
 		{"block": "raw", "gates": [{"route_id": "far-gate", "when": {"any": [{"pad_id": "gate-step"}, {"lever_id": "bar"}]}}]},
 		_goal("stones-goal", [13025, -210], "far", 940, CARRIED)]
