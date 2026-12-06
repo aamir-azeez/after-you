@@ -43,6 +43,11 @@ const COURT_LEFT := [
 	{"kind": "fern", "at": [-44, -188], "surface": "court", "size": 1.5, "nook": true, "solid": [[0, 0, 14]]},
 	{"kind": "pot", "at": [-132, -200], "surface": "court", "size": 2.0, "nook": true, "solid": [[0, 0, 22]]},
 ]
+## Stage 3's court has beams across most of its floor, so its pair stands in the free south-east corner.
+const COURT_SOUTH_EAST := [
+	{"kind": "fern", "at": [420, 194], "surface": "court", "size": 1.5, "nook": true, "solid": [[0, 0, 14]]},
+	{"kind": "pot", "at": [480, 194], "surface": "court", "size": 2.0, "nook": true, "solid": [[0, 0, 22]]},
+]
 const COURT_RIGHT := [
 	{"kind": "fern", "at": [444, -188], "surface": "court", "size": 1.5, "nook": true, "solid": [[0, 0, 14]]},
 	{"kind": "pot", "at": [532, -200], "surface": "court", "size": 2.0, "nook": true, "solid": [[0, 0, 22]]},
@@ -64,6 +69,7 @@ const TOWER_BACK := [
 static func extra(stage_id: String) -> Array:
 	match stage_id:
 		"missing-piece": return COURT_RIGHT
+		"two-promises": return COURT_SOUTH_EAST
 		"after-the-first-bell": return COURT_LEFT + SOUTH_BACK
 		"what-carried-you", "a-welcome-left-on": return COURT_LEFT + TOWER_BACK
 	return COURT_LEFT

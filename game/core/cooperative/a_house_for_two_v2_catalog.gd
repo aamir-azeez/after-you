@@ -78,7 +78,7 @@ static func _base_definition() -> Dictionary:
 		"drops": [{"id": "loft-hatch", "rect_cm": [464,64,528,128], "surface_id": "loft",
 			"destination_surface": "lower-hall", "height_cm": 0, "requires_lever": "loft-lever"}],
 		"props": [{"id": "house-ball", "kind": "ball", "position_cm": [-448,112], "surface_id": "foyer", "radius_cm": 20}],
-		"obstacles": [{"id": "workshop-bench", "rect_cm": [-64,-16,32,80], "surface_id": "workshop"}],
+		"obstacles": [{"id": "workshop-bench", "rect_cm": [-8,-16,88,80], "surface_id": "workshop"}],
 		"stages": [_base_open_house(), _base_room_below()]}
 
 static func _base_open_house() -> Dictionary:
