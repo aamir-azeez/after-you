@@ -29,7 +29,7 @@ const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
 const WaterLocks = preload("res://presentation/kit/water_locks.gd")
 const Gorge = preload("res://presentation/kit/gorge.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
-const StairCascade = preload("res://presentation/kit/stair_cascade.gd")
+const Floats = preload("res://presentation/kit/floats.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 ## Every boat that floats is the rowboat model at this size, so one set of
@@ -53,8 +53,6 @@ const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
 
 ## The water kit for the shown stage.
 var waters := WaterBodies.new(self)
-## The stairs the dressing's "flooded_stairs" keeps shut with running water instead of a chain.
-var _cascades := StairCascade.new()
 ## Where the spirits stand (plan cm), refilled each snapshot for the locks and
 ## the wall fade.
 var _water_spirits := PackedVector2Array()
@@ -96,7 +94,6 @@ func show_stage(stage: Dictionary) -> void:
 	var name_given := _terrain_name()
 	if not name_given.is_empty(): terrain.name = name_given
 	await waters.build_bodies()
-	_cascades.build(terrain, chapter_definition, dressing.get("flooded_stairs", []), _river_material)
 	await waters.build_walls()
 	await _build_step()
 	await _build_water_walls()
@@ -111,20 +108,11 @@ func show_stage(stage: Dictionary) -> void:
 	# The dressing's gorge: rock behind the floors and rainbows in the spray.
 	await Gorge.build(self, dressing.get("gorge", {}))
 
-## A stair a water control keeps shut (the dressing's "flooded_stairs") shows
-## a sluice gate at its head and the river running down it, never a chain. A
-## control the dressing lists in "water_driven" (a sluice, a gate the water
+## A control the dressing lists in "water_driven" (a sluice, a gate the water
 ## itself moves) has no drawn link: no pipe, no tag.
 func _build_gate_links(view: Dictionary) -> void:
-	var flooded: Array = dressing.get("flooded_stairs", [])
-	for id: Variant in flooded: route_barriers.skip(str(id), "the water runs down it while it is shut (kit/stair_cascade.gd)")
 	for id: Variant in dressing.get("water_driven", []): pair_tags.skip(str(id))
 	super(view)
-
-## The river's own water material for a crossing's rect (cm), so what runs over it matches the water round it.
-func _river_material(rect: Array) -> Material:
-	var made: Material = waters.look.flood_material(waters.body_of(rect), Vector2(float(rect[0]) * 0.01, float(rect[1]) * 0.01))
-	return made if made != null else Props._falls_material()
 
 func _forget_stage() -> void:
 	pass
@@ -518,7 +506,6 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	if not state.has("players"): return
 	_present_stones(state, immediate)
 	_present_water(state, immediate)
-	_cascades.present(state, immediate or reduced_motion)
 	var drowned: Dictionary = state.get("drowned", {})
 	drowning.show(drowned, _knock_shove(drowned))
 
@@ -552,7 +539,6 @@ func _advance_camera(delta: float) -> void:
 func _advance_water(delta: float) -> void:
 	_clock += maxf(delta, 0.0)
 	waters.advance(delta)
-	if _cascades.moving(): _cascades.advance(delta)
 	if not _stones.is_empty(): _sink_stones(delta)
 	if not _sunk.is_empty(): _sway_sunk_decks()
 	waters.advance_fade(delta)
