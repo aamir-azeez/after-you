@@ -434,13 +434,13 @@
 			"surface_id": "loft"
 		},
 		{
-			"height_cm": 810,
+			"height_cm": 570,
 			"id": "basket",
 			"position_cm": [
-				7320,
+				6560,
 				-574
 			],
-			"surface_id": "wtop"
+			"surface_id": "wledge"
 		},
 		{
 			"height_cm": 810,

@@ -25,7 +25,8 @@ extends RefCounted
 ##     riverbed; the sack lift carries the hook up while the gate board or the
 ##     loft's winding board is held; the attic ladder is bolted from the loft.
 ##   3 behind-the-falls: the rope bridge is tight while a crank board at either
-##     end is held, and the west one winds the basket line across; the water
+##     end is held, and the west one winds the basket line from the west ledge (below
+##     the ladder, so the pipsport rides up and across in it) to the east top; the water
 ##     gate lever on the east top dries the path behind the falls.
 ##   4 the-last-stones: the stream wheel shows the floating log (HIGH), the
 ##     middle steps (MID) or the sinking stones (LOW); stones, the leap and the
@@ -60,7 +61,7 @@ static func source() -> Dictionary:
 		"item_spots": [
 			_spot("post", "isle", [1584, 434], 0), _spot("pan", "ledge", [1535, -190], 120), _spot("bucket", "isle", [2416, 126], 0), _spot("bucket-top", "ledge", [2364, -406], 120),
 			_spot("hook", "yard", [4400, 154], 320), _spot("sack-top", "loft", [4400, -574], 440),
-			_spot("basket", "wtop", [7320, -574], 810), _spot("basket-end", "etop", [9440, -574], 810),
+			_spot("basket", "wledge", [6560, -574], 570), _spot("basket-end", "etop", [9440, -574], 810),
 			_spot("stream-basket", "look", [10700, -570], 940), _spot("stream-basket-end", "big", [11880, -570], 940)],
 		"islands": [
 			_island("mill", [0, -490, 780, -70], 120), _island("ledge", [1480, -490, 2520, -70], 120), _island("isle", [1480, 70, 2520, 490], 0), _island("beach", [0, 70, 780, 490], 0),
