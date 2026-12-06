@@ -865,7 +865,7 @@ func _flume_box(parent: Node3D, a: Vector2, b: Vector2, shift: Vector2, across: 
 	var way := b - a
 	var middle := (a + b) * 0.5 + shift
 	# Walls and floors end a hair short, so their end faces never share a plane with the deck or the culvert mouth.
-	var trim := 0.02 if color == STONE_DARK else 0.0
+	var trim := 0.01 if color == STONE_DARK else 0.0
 	var node := box(Vector3(way.length() - trim, high - low, across - trim), color, Vector3(middle.x, (low + high) * 0.5, middle.y), parent)
 	node.rotation.y = atan2(-way.y, way.x)
 	node.name = "Flume"
