@@ -888,12 +888,12 @@ describe("carry-over turns", () => {
     expect(current).toMatchObject({ stage_index: 1, checkpoint: stageOne, first_player_id: host.player_id, active_player_id: host.player_id, active_role: "a" });
     const status = async (who: Account) => (await json<{ rooms: { room_id: string; status: string }[] }>(call("/v1/room-inbox", "GET", who))).rooms.find(row => row.room_id === joined.room_id)?.status;
     expect([await status(host), await status(guest)]).toEqual(["your_turn", "waiting_for_their_turn"]);
-    await refused(current, guest, await carryTurn(slackA as Rec, stageOne, "p1", [], 700), "wrong_turn");
-    await refused(current, host, await carryTurn(slackA as Rec, stageOne, "p1", [], 700), "wrong_turn");
-    const s1 = await carryTurn(slackA as Rec, stageOne, "p0", [], 700);
+    await refused(current, guest, await carryTurn(slackA as Rec, stageOne, "p1", [], 800), "wrong_turn");
+    await refused(current, host, await carryTurn(slackA as Rec, stageOne, "p1", [], 800), "wrong_turn");
+    const s1 = await carryTurn(slackA as Rec, stageOne, "p0", [], 800);
     current = (await send(current, host, s1)).room;
     expect([await status(host), await status(guest)]).toEqual(["waiting_for_their_turn", "your_turn"]);
-    const s2 = await carryTurn(slackB as Rec, stageOne, "p1", [s1], 891, true), stageTwo = await carryClosing(slackEnd as Rec, stageOne, [s1, s2]);
+    const s2 = await carryTurn(slackB as Rec, stageOne, "p1", [s1], 960, true), stageTwo = await carryClosing(slackEnd as Rec, stageOne, [s1, s2]);
     current = (await send(current, guest, s2, stageTwo)).room;
     expect(current).toMatchObject({ stage_index: 2, active_role: "complete", checkpoint: stageTwo });
     expect(stageTwo.next_first_slot).toBe("p0");
