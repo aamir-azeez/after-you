@@ -81,7 +81,11 @@ static func definition() -> Dictionary:
 const PLACED := {
 	"set-the-tide": {
 		"winch": {"position_cm": [1402, 284], "surface_id": "e-beach", "height_cm": 0},
-		"gangway": {"position_cm": [1384, -452], "surface_id": "e-quay", "height_cm": 96},
+		"gangway": {"position_cm": [1396, -466], "surface_id": "e-quay", "height_cm": 96},
+	},
+	"slack-water": {
+		"boom-pin": {"position_cm": [-930, -246], "surface_id": "mole-quay", "height_cm": 96},
+		"sea-key": {"position_cm": [-935, 104], "surface_id": "mole-terrace", "height_cm": 48},
 	},
 }
 

@@ -776,8 +776,8 @@
 					"height_cm": 96,
 					"id": "gangway",
 					"position_cm": [
-						1384,
-						-452
+						1396,
+						-466
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1460,8 +1460,8 @@
 					"height_cm": 96,
 					"id": "boom-pin",
 					"position_cm": [
-						-960,
-						-260
+						-930,
+						-246
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1474,8 +1474,8 @@
 					"height_cm": 48,
 					"id": "sea-key",
 					"position_cm": [
-						-960,
-						80
+						-935,
+						104
 					],
 					"radius_cm": 28,
 					"solid": {

@@ -16,6 +16,8 @@ const HopRow = preload("res://presentation/kit/hop_row.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const PUNT := "res://assets/models/punt.glb"
 ## How far a raised ramp stands up (radians), and how fast it swings (radians a second).
+## How far a mooring post stands over its deck (m).
+const MOORING_RISE := 0.55
 const RAMP_RAISED := 0.95
 const RAMP_RATE := 0.73
 ## How high the ramp's drum and its winch wheel's axle stand over the hinge (m).
@@ -270,6 +272,7 @@ func _build_bridge(definition: Dictionary) -> void:
 	var id := str(definition.id)
 	_kept_pennant(definition)
 	if id.begins_with("jetty") or id == "boom-jetty": _piles(definition)
+	_moorings(definition)
 	if _is_stub(definition): _stub_frame(definition)
 	_sink_whole(definition)
 
@@ -460,6 +463,17 @@ func _piles(route: Dictionary) -> void:
 	for x: int in [r[0] + 10, r[2] - 10]:
 		for z: int in [r[1] + 8, r[3] - 8]:
 			cylinder(0.05, top - waters.seabed(), PILE, Vector3(float(x) / 100.0, (top + waters.seabed()) * 0.5, float(z) / 100.0), terrain).name = "JettyPile"
+
+## The mooring posts the dressing's "moorings" lists for a crossing ([x, z] cm): slim timber
+## posts with a cap, standing on the bank beside the deck's end (kit/crossing_anchors.gd takes
+## them for its end posts), which the winch that hauls the crossing ties its rope to.
+func _moorings(route: Dictionary) -> void:
+	var top := float(route.height_cm) / 100.0 + MOORING_RISE
+	for at: Array in (dressing.get("moorings", {}) as Dictionary).get(str(route.id), []):
+		var x := float(at[0]) / 100.0
+		var z := float(at[1]) / 100.0
+		cylinder(0.05, top - waters.seabed(), PILE, Vector3(x, (top + waters.seabed()) * 0.5, z), terrain).name = "Mooring_" + str(route.id)
+		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.02, z), terrain).name = "MooringCap_" + str(route.id)
 
 # --- Wheels and levers ---
 

@@ -52,6 +52,9 @@ const DATA := {
 	# slipway is its winch's ramp (tide_world._build_ramps).
 	"decks": {"sand-1": "sand", "stones-1": "stones", "stones-2": "stones", "stones-3": "stones",
 		"jetty-1": "jetty", "jetty-2": "jetty", "boom-jetty": "jetty", "jetty-3": "gangway", "towpath": "towpath", "punt-ferry": "punt"},
+	# Mooring posts on the bank at a crossing's end ([x, z] cm, tide_world._moorings), each tied
+	# to by the rope of the winch that hauls the crossing.
+	"moorings": {"jetty-3": [[1396, -424]], "sea-gate-out": [[-906, 76]]},
 	# Rowboats moored in the harbour channels, clear of every crossing, riding
 	# the named water: heading in radians.
 	"moored_boats": [{"at": [-32, 176], "heading": 0.12, "water": "harbour"}, {"at": [544, 168], "heading": -0.18, "water": "harbour"},

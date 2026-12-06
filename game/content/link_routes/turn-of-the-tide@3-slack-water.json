@@ -1,15 +1,15 @@
 {
-	"digest": "4fa95f9d91b3879102dd1c48d2df5181e1af64e36263dd1d2c9bf5aa961a8e34",
+	"digest": "88066a2f6c8528aa09be59cb00f0537851fe0e0d3160eaba813343a42409e7a5",
 	"links": [
 		{
 			"control": "boom-chain",
 			"gate": "boom-jetty",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "4vGewOF6hD/XU6LAcT0SweF6hD+uR2HAXI8OweF6hD+uR2HA",
-			"reason": "",
+			"pts": "SCabwOF6hD8Kh5/AexSewOF6hD+uR2HApHClwOF6hD+uR2HA",
+			"reason": "the line would lie on or hang low over floor people walk",
 			"row": "w-quay>mole-quay",
-			"style": "crank",
+			"style": "glow",
 			"under": "000",
 			"walls": []
 		},
@@ -18,21 +18,21 @@
 			"gate": "mole-steps",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "ccIbweF6hD976CbApws3weF6hD8QVC3AiAU4weF6hD/WMy3A+tE4weF6hD/gUizA/nA5weF6hD8usSrAk+I5weF6hD+/TijAuSY6weF6hD+VKyXAcD06weF6hD+vRyHAcD06weF6hD+F8QrAIEM6weF6hD/N9gnAMVQ6weF6hD+ZMwnAo3A6weF6hD/opwjAdpg6weF6hD+8UwjAqcs6weF6hD8UNwjAPQo7weF6hD/uUQjAPQo7weF6hD/uUQjAnk47weF6hD/9gwjAOZM7weF6hD/yrAjADtg7weF6hD/OzAjAHB08weF6hD+P4wjAZGI8weF6hD828QjA5ac8weF6hD/D9QjA9ig+weF6hD/D9QjAkoA+wSo7hD/D9QjAQMg+wQR8gz/D9QjAAAA/wXA9gj/D9QjA0ic/wW5/gD/D9QjAtz8/wfuDfD/D9QjArkc/wT0Kdz/D9QjArkc/wUnOhb7D9QjAhEw/weGijL428QjABls/wY05kr6P4wjAM3M/wUuSlr7OzAjADJU/wRytmb7yrAjAksA/wf+Jm779gwjAwvU/wfYonL7uUQjAwvU/wfYonL7uUQjA9CpAwfYonL4ADAjAeFZAwfYonL5tpwfAUnhAwfYonL44JAfAf5BAwfYonL5fggbAAZ9AwfYonL7iwQXA16NAwfYonL7C4gTA16NAwfYonL43brC/AZ9AwfYonL5FSq6/f5BAwfYonL5j2ay/UnhAwfYonL6SG6y/eFZAwfYonL7QEKy/9CpAwfYonL4euay/wvU/wfYonL5+FK6/wvU/wfYonL5+FK6/ksA/wXhUm779pK+/DJU/wf3WmL6q7LC/M3M/wYewlL6G67G/Bls/wRThjr6RobK/hEw/waVoh77KDrO/rkc/wXKOfL4zM7O/rkc/wTMzUz8zM7O/tz8/wfGsWD8zM7O/0ic/wdInXT8zM7O/AAA/wdejYD8zM7O/QMg+wf8gYz8zM7O/koA+wUqfZD8zM7O/9ig+wbgeZT8zM7O/PQo7wbgeZT8zM7O/orI6wUqfZD8zM7O/82o6wf8gYz8zM7O/MzM6wdejYD8zM7O/YQs6wdInXT8zM7O/fPM5wfGsWD8zM7O/hes5wTMzUz8zM7O/hes5wZOiGD8zM7O/qOw5wfBoFT/KDrO/EvA5wWnFEj+RobK/wvU5wQG4ED+G67G/uf05wbdADz+q7LC/9gc6wYpfDj/9pK+/ehQ6wXsUDj9+FK6/cD06wXsUDj/I9ai/3wwwwXsUDj/jSK2/",
+			"pts": "+w8TweF6hD+GTRjAmRgOweF6hD+qngnAl98NweF6hD98CwnAiaQNweF6hD//nAjAbmcNweF6hD8yUwjARygNweF6hD8VLgjAFecMweF6hD+qLQjA16MMweF6hD/uUQjA16MMweF6hD/uUQjAdl8MweF6hD/9gwjA2xoMweF6hD/yrAjABtYLweF6hD/OzAjA+JALweF6hD+P4wjAsEsLweF6hD828QjALwYLweF6hD/D9QjAHoUJweF6hD/D9QjAgi0JwSo7hD/D9QjA1OUIwQR8gz/D9QjAFK4IwXA9gj/D9QjAQoYIwW5/gD/D9QjAXW4IwfuDfD/D9QjAZmYIwT0Kdz/D9QjAZmYIwUnOhb7D9QjAkGEIweGijL428QjADlMIwY05kr6P4wjA4ToIwUuSlr7OzAjACBkIwRytmb7yrAjAgu0Hwf+Jm779gwjAUrgHwfYonL7uUQjAUrgHwfYonL7uUQjAIIMHwfYonL4ADAjAnFcHwfYonL5tpwfAwjUHwfYonL44JAfAlR0HwfYonL5fggbAEw8HwfYonL7iwQXAPQoHwfYonL7C4gTAPQoHwfYonL43brC/Ew8HwfYonL5FSq6/lR0HwfYonL5j2ay/wjUHwfYonL6SG6y/nFcHwfYonL7QEKy/IIMHwfYonL4euay/UrgHwfYonL5+FK6/UrgHwfYonL5+FK6/gu0HwXhUm779pK+/CBkIwf3WmL6q7LC/4ToIwYewlL6G67G/DlMIwRThjr6RobK/kGEIwaVoh77KDrO/ZmYIwXKOfL4zM7O/ZmYIwTMzUz8zM7O/XW4IwfGsWD8zM7O/QoYIwdInXT8zM7O/FK4IwdejYD8zM7O/1OUIwf8gYz8zM7O/gi0JwUqfZD8zM7O/HoUJwbgeZT8zM7O/16MMwbgeZT8zM7O/cvsMwUqfZD8zM7O/IUMNwf8gYz8zM7O/4XoNwdejYD8zM7O/s6INwdInXT8zM7O/mLoNwfGsWD8zM7O/j8INwTMzUz8zM7O/j8INwZOiGD8zM7O/bMENwfBoFT/KDrO/Ar4NwWnFEj+RobK/UrgNwQG4ED+G67G/W7ANwbdADz+q7LC/HqYNwYpfDj/9pK+/mpkNwXsUDj9+FK6/mpkNwXsUDj9+FK6/x5ENwXsUDj//g6y/nJUNwXsUDj9SPKu/GqUNwXsUDj92Paq/QMANwXsUDj9qh6m/D+cNwXsUDj8xGqm/hRkOwXsUDj/I9ai/CtcTwXsUDj/I9ai/SOQUwXsUDj/NkKi/4+kVwXsUDj/cYae/2OcWwXsUDj/2aKW/KN4XwXsUDj8ZpqK/1MwYwXsUDj9HGZ+/27MZwXsUDj9/wpq/CE8fwXsUDj9ouHm/i8IfwXsUDj+gYXW/4TkgwXsUDj/O1HG/CrUgwXsUDj/yEW+/BDQhwXsUDj8MGW2/0bYhwXsUDj8b6mu/cD0iwXsUDj8ghWu/CtcjwXsUDj8ghWu/pEgkwXsUDj9FKqm/",
 			"reason": "the line would be longer than a link is drawn",
 			"row": "mole-quay>mole-terrace",
 			"style": "glow",
-			"under": "00000000000000000000000000000000000000000000000000000000000000000000000000000001",
+			"under": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
 			"walls": [
 				{
 					"down": true,
 					"k": 2,
-					"v": "AAAAQOF6J8AAAABguB4BwAAAAAAAAPC/AAAAAAAAAAAAAADA9egnwAAAAGC4HgHAj8L1KFyP8D/hehSuR+G6P4XrUbgehdO/"
+					"v": "AAAAQOF6IcAAAABguB4BwAAAAAAAAPA/AAAAAAAAAAAAAADAzAwhwAAAAGC4HgHAj8L1KFyP8D/hehSuR+G6P4XrUbgehdO/"
 				},
 				{
 					"down": false,
 					"k": 1,
-					"v": "AAAAQOF6J8AAAABgZmb2vwAAAAAAAPC/AAAAAAAAAAAAAADA9egnwAAAAGBmZva/Z2ZmBtej7D+6HoXrUbi+P4XrUbgehdO/"
+					"v": "AAAAQOF6IcAAAABgZmb2vwAAAAAAAPA/AAAAAAAAAAAAAADAzAwhwAAAAGBmZva/Z2ZmBtej7D+6HoXrUbi+P4XrUbgehdO/"
 				}
 			]
 		},
@@ -41,23 +41,11 @@
 			"gate": "sea-gate-in",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "M6eCwHsUDj8NL7y/cPeBwHsUDj9qkrK/gdOBwHsUDj+Ooq+/4dyBwHsUDj9lO62/kBOCwHsUDj/wXKu/jXeCwHsUDj8vB6q/2QiDwHsUDj8iOqm/dMeDwHsUDj/I9ai/rUeRwHsUDj/I9ai//UGSwHsUDj/Cmqi/yQ6TwHsUDj+xiae/E66TwHsUDj+VwqW/2h+UwHsUDj9tRaO/H2SUwHsUDj86EqC/4HqUwHsUDj/8KJy/4HqUwHsUDj8wXI+/4halwHsUDj8K2Bu/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "M6eCwHsUDj8NL7y/cPeBwHsUDj9qkrK/4MqBwHsUDj+ZZa+/XrqBwHsUDj+TR6y/6MWBwHsUDj9WOKm/ge2BwHsUDj/kN6a/JTGCwHsUDj88RqO/15CCwHsUDj9fY6C/4HqUwHsUDj8g16O+WFOlwHsUDj8tVZq+",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "w-terrace>sea-chamber",
 			"style": "glow",
-			"under": "00000000000000000",
-			"walls": []
-		},
-		{
-			"control": "sea-key",
-			"gate": "sea-gate-out",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "9vsXwXsUDj/q0TU/CtcTwXsUDj+AwvU+jKwOwXsUDj+0lug+",
-			"reason": "the line would bend more than once",
-			"row": "sea-chamber>mole-terrace",
-			"style": "glow",
-			"under": "000",
+			"under": "0000000000",
 			"walls": []
 		},
 		{
@@ -65,18 +53,18 @@
 			"gate": "punt-ferry",
 			"group": "levers",
 			"kind": "lever",
-			"pts": "mt1gwJqZmT2FmxZAgMqRwJqZmT1/pkFAmLOSwJqZmT3ltUJA9KOTwJqZmT30k0NAlZuUwJqZmT2qQERAe5qVwJqZmT0HvERApaCWwJqZmT0MBkVAFK6XwJqZmT24HkVASOGawJqZmT24HkVASmalwJqZmT211UVA",
+			"pts": "rldgwJqZmT2FWxdA4HqUwJqZmT2A61FAem2lwJqZmT0cUVJA",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "w-beach>mole-beach",
 			"style": "glow",
-			"under": "0000000000",
+			"under": "000",
 			"walls": []
 		}
 	],
 	"skipped": [
 		{
 			"control": "boom-post-pad",
-			"detail": "from w-terrace@-4.8,-1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 6, \"visited\": 7, \"edges\": { \"edges\": 72, \"inside\": 68, \"wet\": 3, \"column\": 0, \"step\": 0, \"ways\": 1, \"blocked\": 35, \"crossing\": 9, \"off\": 24 }, \"reached\": [\"w-terrace\"] }",
+			"detail": "from w-terrace@-4.8,-1.6 to [\"mole-quay@-9.1,-3.5\", \"w-quay@-4.9,-3.5\"]; { \"portals\": 26, \"visited\": 166, \"edges\": { \"edges\": 72, \"inside\": 66, \"wet\": 4, \"column\": 1, \"step\": 0, \"ways\": 1, \"blocked\": 31, \"crossing\": 11, \"off\": 24 }, \"reached\": [\"w-terrace\"] }",
 			"gate": "boom-jetty",
 			"reason": "no surface joins them"
 		},
@@ -94,6 +82,11 @@
 			"control": "punt-post-pad",
 			"gate": "punt-ferry",
 			"reason": "the control stands on no floor"
+		},
+		{
+			"control": "sea-key",
+			"gate": "sea-gate-out",
+			"reason": "the control and its crossing touch"
 		}
 	]
 }
