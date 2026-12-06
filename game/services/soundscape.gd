@@ -54,6 +54,8 @@ const SILENT_DB := -60.0
 ## looked for in when its chapter descriptor sets none.
 const MUSIC_BUS := "Music"
 const MUSIC_DIR := "res://assets/audio/music/"
+## A place's second track: MUSIC_DIR/<name>-2.ogg beside its first (partner_of).
+const SECOND_TRACK := "-2"
 const MUSIC_HOME := "home"
 const MUSIC_FADE := 1.0
 const MUSIC_DB := -6.0
@@ -145,6 +147,8 @@ var _music_voice: AudioStreamPlayer
 var _music_gap: Timer
 var _music_section := 0
 var _music_section_path := ""
+## The section each of the place's two tracks last started at, by file.
+var _music_sections := {}
 ## () -> seconds: how long the next rest lasts. Tests replace it.
 var music_gap_picker: Callable = _pick_music_gap
 ## (path) -> AudioStream, or null when there is no such file.
@@ -841,12 +845,30 @@ func _sync_music() -> void:
 	_music_gap.stop()
 	if old != null: _fade_music(old, SILENT_DB, instant, true)
 	if path.is_empty(): return
-	# The same track resumes at its next section; a new place starts at 0.
-	var section := (_music_section + 1) % _sections_of(path).size() if path == _music_section_path else 0
-	_start_music(path, stream, section, old)
+	# The place's track last heard resumes at its next section; a new place starts its first track at 0.
+	var file := path
+	if _music_section_path == partner_of(path):
+		var second: AudioStream = music_loader.call(_music_section_path)
+		if second != null:
+			file = _music_section_path
+			stream = second
+	elif _music_section_path != path: _music_sections.clear()
+	_start_music(file, stream, _next_section(file), old)
 
+## A place's second track sits beside its first as <name>-2.ogg; each is the
+## other's partner, and the two take turns after every rest.
+static func partner_of(path: String) -> String:
+	var base := path.get_basename()
+	var other := base.trim_suffix(SECOND_TRACK) if base.ends_with(SECOND_TRACK) else base + SECOND_TRACK
+	return "%s.%s" % [other, path.get_extension()]
+
+## Both tracks of a place share its section times.
 static func _sections_of(path: String) -> Array:
-	return SoundCues.MUSIC_SECTIONS.get(path.get_file().get_basename(), SoundCues.MUSIC_DEFAULT_SECTIONS)
+	return SoundCues.MUSIC_SECTIONS.get(path.get_file().get_basename().trim_suffix(SECOND_TRACK), SoundCues.MUSIC_DEFAULT_SECTIONS)
+
+## The section after the one `file` last started at, 0 if it has not played here.
+func _next_section(file: String) -> int:
+	return (int(_music_sections[file]) + 1) % _sections_of(file).size() if _music_sections.has(file) else 0
 
 ## Starts the track once (no loop) at a section, fading in from silence.
 func _start_music(path: String, stream: AudioStream, section: int, old: AudioStreamPlayer) -> void:
@@ -860,6 +882,7 @@ func _start_music(path: String, stream: AudioStream, section: int, old: AudioStr
 	next.volume_db = SILENT_DB
 	_music_section = section
 	_music_section_path = path
+	_music_sections[path] = section
 	next.play(float(_sections_of(path)[section]))
 	_music_voice = next
 	_fade_music(next, MUSIC_DB, false, false)
@@ -872,14 +895,19 @@ func _on_music_finished(voice: AudioStreamPlayer) -> void:
 func _pick_music_gap() -> float:
 	return randf_range(SoundCues.MUSIC_GAP_MIN, SoundCues.MUSIC_GAP_MAX)
 
-## The rest is over: the same track from its next section.
+## The rest is over: the place's other track if it has one, else the same
+## track, from that track's next section.
 func _on_music_gap_due() -> void:
 	if music_path.is_empty(): return
-	var stream: AudioStream = music_loader.call(music_path)
+	var file := partner_of(_music_section_path)
+	var stream: AudioStream = music_loader.call(file)
+	if stream == null:
+		file = _music_section_path
+		stream = music_loader.call(file)
 	if stream == null: return
 	var old := _music_voice
 	_music_voice = null
-	_start_music(music_path, stream, (_music_section + 1) % _sections_of(music_path).size(), old)
+	_start_music(file, stream, _next_section(file), old)
 
 func _fade_music(voice: AudioStreamPlayer, target_db: float, instant: bool, stop_after: bool) -> void:
 	_kill_fade(voice)

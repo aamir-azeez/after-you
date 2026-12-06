@@ -29,7 +29,7 @@ These keep their own licenses or terms and are not covered by this notice:
 - The name filter word lists in game/content/display_name_blocklist.json, partly adapted from the lists named in game/assets/licenses/name-filter-word-lists-MIT.txt.
 - The backend dependencies in backend/THIRD_PARTY_NOTICES.md and backend/licenses.
 - The iOS notices in native/ios/licenses.
-- Every file in game/assets/audio/music/ (home.ogg and the 12 level tracks) was generated with ElevenLabs Music on the owner's paid plan (2026-12-06) and is used under ElevenLabs' music terms for indie games.
+- Every file in game/assets/audio/music/ (home.ogg, the 12 level tracks and each one's second track, <name>-2.ogg) was generated with ElevenLabs Music on the owner's paid plan (2026-12-06) and is used under ElevenLabs' music terms for indie games.
 - The sound effect files game/assets/audio/pad-down.wav, pad-up.wav, pickup.wav, putdown.wav, placed.wav, goal-lit.wav, lift.wav, sink.wav, bonk.wav and wake.wav were generated with ElevenLabs Sound Effects on the owner's paid plan (2026-12-06) and are used under ElevenLabs' terms.
 - The Google Play game controller badge in game/assets/ui/platform, with its NOTICE.txt. It belongs to Google.
 - The RevenueCat logo and the Shipaton wordmark in docs/images, and those marks where they appear in docs/branding/AfterYou-YouTube-Shipaton.png and docs/branding/AfterYou-YouTube-Devpost-Safe.png. They belong to their owners.
