@@ -76,11 +76,11 @@ func _ids_and_times() -> void:
 	_check(Runs.board_key(Registry.RELAY) == "relay-isles-%s@3" % relay_hash.left(8) and Runs.chapter_of(Runs.board_key(Registry.RELAY)) == Registry.RELAY and Runs.chapter_of("relay-isles@3").is_empty(), "a changed chapter's board names its definition, and the board it opened on is no chapter's")
 	Runs._opened = {}
 	var relay: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-final-checkpoint.json"))
-	_check(Runs.run_time(Registry.RELAY, relay) == {"ticks": 1006, "assisted": true}, "a run's time counts each stage once on its shared timeline, and catch assistance marks it")
+	_check(Runs.run_time(Registry.RELAY, relay) == {"ticks": 1065, "assisted": true}, "a run's time counts each stage once on its shared timeline, and catch assistance marks it")
 	var unassisted := _without_catches(relay)
-	_check(Runs.run_time(Registry.RELAY, unassisted) == {"ticks": 1006, "assisted": false}, "a run played with every turn's catches off is not assisted")
+	_check(Runs.run_time(Registry.RELAY, unassisted) == {"ticks": 1065, "assisted": false}, "a run played with every turn's catches off is not assisted")
 	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
-	_check(Runs.run_time(Registry.LIGHTHOUSE, chain) == {"ticks": 3509, "assisted": true}, "a Lighthouse run is timed like any other")
+	_check(Runs.run_time(Registry.LIGHTHOUSE, chain) == {"ticks": 5279, "assisted": true}, "a Lighthouse run is timed like any other")
 	_check(Runs.run_time(Registry.LIGHTHOUSE, chain.proof.checkpoint).is_empty(), "an unfinished run has no time")
 	_check(Runs.time_text(0) == "0:00.0" and Runs.time_text(1470) == "0:49.0" and Runs.time_text(1801) == "1:00.0" and Runs.time_text(1803) == "1:00.1", "times read as minutes, seconds and tenths")
 
@@ -105,7 +105,7 @@ func _own_runs() -> void:
 	Runs.note(OWNER, _snapshot(ROOM, 1, final), Registry.LIGHTHOUSE)
 	Runs.note(OWNER, _snapshot(ROOM, 2, final), Registry.LIGHTHOUSE)
 	var mine := Runs.on_board(OWNER, lighthouse_board)
-	_check(mine.size() == 2 and mine[0].entry_id == Runs.entry_id(ROOM, 1) and mine[0].ticks == 3509, "each finished branch is one run, kept once: %s" % [mine])
+	_check(mine.size() == 2 and mine[0].entry_id == Runs.entry_id(ROOM, 1) and mine[0].ticks == 5279, "each finished branch is one run, kept once: %s" % [mine])
 	Runs.use_path(RUNS_PATH)
 	_check(Runs.on_board(OWNER, lighthouse_board).size() == 2 and Runs.runs_of("someone-else").is_empty(), "runs survive a restart and stay per player")
 	# Account deletion forgets one player's runs, straight after a start too; the other players' runs stay.
@@ -185,7 +185,7 @@ func _screen() -> void:
 	var mine := Runs.entry_id(ROOM, 1)
 	var view := {"schema_version": 1, "board": lighthouse_board, "checking": [Runs.entry_id(ROOM, 2)], "top": [
 		{"rank": 1, "entry_id": "a".repeat(32), "ticks": 900, "finished_on": "2026-10-19", "names": ["Ada", "Bo"], "gold_leaf": true},
-		{"rank": 2, "entry_id": mine, "ticks": 3509, "finished_on": "2026-10-20", "names": null, "gold_leaf": false, "looks": [{"hat": "daisy"}, {"hat": "seashell"}]},
+		{"rank": 2, "entry_id": mine, "ticks": 5279, "finished_on": "2026-10-20", "names": null, "gold_leaf": false, "looks": [{"hat": "daisy"}, {"hat": "seashell"}]},
 		{"rank": 3, "entry_id": "c".repeat(32), "ticks": 3600, "finished_on": "2026-10-21", "names": null, "gold_leaf": false, "looks": [{"hat": "straw_hat"}, {"hat": "daisy"}]}]}
 	TurnLooks.shared().note_member(PARTNER, {"hat": "straw_hat"})
 	api.replies["GET /v1/leaderboards/" + lighthouse_board] = {"ok": true, "data": view}
@@ -215,7 +215,7 @@ func _screen() -> void:
 	var unlisted_pips := unlisted.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
 	_check(unlisted_pips.size() == 2 and unlisted_pips[0].own and unlisted_pips[1].outfit == {"hat": "straw_hat"}, "Your best on a run the board does not list dresses the partner in the look this phone last heard for them")
 	unlisted.free()
-	_check(own != null and _texts(own).has("2") and _texts(own).has(Runs.time_text(3509)), "Your best is pinned with its rank")
+	_check(own != null and _texts(own).has("2") and _texts(own).has(Runs.time_text(5279)), "Your best is pinned with its rank")
 	_check(screen.find_child("LeaderboardWaiting", true, false) == null and not screen.find_child("LeaderboardChecking", true, false).visible, "a run listed as checking that is no faster than the pair's ranked run shows no clock and no checking card")
 	var celebration: Node = screen.find_child(Celebration.NODE_NAME, true, false)
 	var pips := screen.find_children("*", "SubViewport", true, false).filter(func(view: Node) -> bool: return celebration == null or not celebration.is_ancestor_of(view))

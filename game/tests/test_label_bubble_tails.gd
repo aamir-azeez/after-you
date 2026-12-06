@@ -251,6 +251,9 @@ func _knobs(world: Node3D, state: Dictionary, bubbles: Array, label: String) -> 
 				# A rope wheel is the control itself, with no lever: the tail lands
 				# on its rim's top, over its spot.
 				top = world.terrain.to_local((world._lever_pieces[id].root as Node3D).global_position) + Vector3(0, Selector.ROPE_TOP, 0)
+			elif world._lever_pieces[id].style == "lens_crank":
+				# The lens crank is a hand wheel with no lever: the tail lands on its top, over its spot.
+				top = world.terrain.to_local((world._lever_pieces[id].root as Node3D).global_position) + Vector3(0, Selector.CRANK_TOP, 0)
 			elif world._lever_pieces[id].style == Selector.TILLER:
 				# A swing span's tiller: the tail lands over the capstan on the post.
 				top = world.terrain.to_local((world._lever_pieces[id].root as Node3D).global_position) + Vector3(0, Selector.SwingSpan.TILLER_TOP, 0)
