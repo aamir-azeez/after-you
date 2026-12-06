@@ -1248,6 +1248,19 @@ func _process(delta: float) -> void:
 	if is_instance_valid(seed) and not _seed_status.is_empty() and _seed_throw != null and not _seed_throw.flying: _rest_seed()
 	for trail: Node3D in _motion_trails:
 		if is_instance_valid(trail): trail.advance(delta, reduced_motion)
+	_advance_ambient(delta)
+	advance_backdrop(delta)
+	_advance_camera(delta)
+
+## The world's own clock and what only looks alive on it (the shared pieces, the
+## garden, the fireflies). An ending scene, which owns the frame (the spirits, camera
+## and space behind), runs this every frame so the world around it keeps moving;
+## worlds add their own ambient motion by extending it. Nothing here touches play.
+func advance_ambient(delta: float) -> void:
+	time+=delta
+	_advance_ambient(delta)
+
+func _advance_ambient(delta: float) -> void:
 	for piece: RefCounted in crossing_pieces.values():
 		if piece.moving(): piece.advance(delta)
 	for piece: RefCounted in pad_pieces.values():
@@ -1258,8 +1271,6 @@ func _process(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
-	advance_backdrop(delta)
-	_advance_camera(delta)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose

@@ -63,7 +63,8 @@ extends RefCounted
 ##              its marks.
 ##     face:    {"who", "toward": a role or a point}
 ##     pose:    {"who", "face": a spirit_look.gd expression, "for": seconds,
-##              "rest": rest|doze|sit, "hop": seconds, "wake", "bump", "cheer",
+##              "rest": rest|doze|sit, "hop": seconds, "wake", "bump", "cheer", "sparkle" (the
+##              game's little sparkles round the pip for half a second; none under Reduce motion),
 ##              "hidden": true|false (a pip that has gone indoors, or comes out),
 ##              "fade": 0..1 over "time" ("ease"): the pip fades to that strength
 ##              through kit/fade.gd (into a dark doorway; never a pop),
@@ -102,7 +103,15 @@ extends RefCounted
 ##              0, never short by a spin's drift),
 ##              "shiver": {"amp": metres, "rate": per second, "for": seconds}
 ##              shakes it on the spot, building to a peak and easing away
-##              (a rocket rumbling on its pad; its riders shake with it)}
+##              (a rocket rumbling on its pad; its riders shake with it),
+##              "tilt": [x, z] degrees to lean to about its own origin over "time" (eased
+##              like a turn; negative z leans toward +x), "sway": {"amp": degrees, "rate":
+##              per second, "for": seconds, "peak": 0.05 to 0.95, where in the time it is
+##              widest (0.8)} rocks it on the spot, "squash": the height factor to
+##              press or stretch it to (1 as built; the width gives back, so the volume
+##              stays), "bend": [x, y, z] metres a move bulges sideways at its middle, so
+##              the path is a curve. A prop that tilts, sways or squashes takes its
+##              riders with it (they lean, turn and squash round its origin)}
 ##     caption: {"text": a PlayerCopy line, "for"}
 ##     splash:  {"at": a point, "size": metres across the thing that fell in}: the burst
 ##              of drops, foam and rings where something drops into the water
@@ -269,6 +278,11 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if not props.has(str(step.get("id", ""))): return "unknown prop %s" % step.get("id", "")
 			if step.has("to") and not _point(step.to) is Vector3: return "a prop's to is a point"
 			if step.has("follow") and str(step.follow) not in ROLES + [""]: return "unknown follow %s" % step.follow
+			if step.has("bend") and not _point(step.bend) is Vector3: return "a prop's bend is a point"
+			if step.has("tilt") and not (step.tilt is Array and (step.tilt as Array).size() == 2): return "a prop's tilt is [x, z] degrees"
+			if step.has("squash") and float(step.squash) <= 0.0: return "a prop's squash is above zero"
+			for kind: String in ["shiver", "sway"]:
+				if step.has(kind) and not step[kind] is Dictionary: return "a prop's %s is a dictionary" % kind
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
 			if bool(props[str(step.id)].get("standing", false)): return "a standing prop is the level's, no step moves it"
 			if step.has("afloat") and not props[str(step.id)].has("floats"): return "only a floating prop is afloat"
@@ -337,7 +351,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		var spec: Dictionary = data.props[id]
 		var flicker: Dictionary = spec.get("flicker", {})
 		props[id] = {"start": origin + _point(spec.get("at", [0, 0, 0])), "moves": [], "start_alpha": float(spec.get("alpha", 1.0)), "alphas": [],
-			"shows": [[-1.0, bool(spec.get("shown", true))]], "spins": [], "turns": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
+			"shows": [[-1.0, bool(spec.get("shown", true))]], "posed": false, "rot": _euler(spec.get("rot", [0, 0, 0])), "spins": [], "turns": [], "tilts": [], "sways": [], "squashes": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
 			"ride": str(spec.get("ride", "")), "shivers": [], "afloats": [[-1.0, bool(spec.get("afloat", false))]], "flicker": Vector2(float(flicker.get("amp", 0.0)), float(flicker.get("rate", 1.0)))}
 	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
 		"marks": {}, "holds": [], "fails": [], "stop": -1.0}
@@ -394,7 +408,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					if step.has(wave): actor[wave + "s"].append({"at": cursor, "until": cursor + float(step[wave].get("for", 1.0)), "amp": float(step[wave].get("amp", 0.0)), "rate": float(step[wave].get("rate", 1.0))})
 				if step.has("hidden"): actor.hides.append({"at": cursor, "hidden": bool(step.hidden)})
 				if step.has("fade"): _append(actor.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.fade)}, _track(actor.alphas, 1.0, cursor))
-				for kind: String in ["hop", "wake", "bump", "cheer"]:
+				for kind: String in ["hop", "wake", "bump", "cheer", "sparkle"]:
 					if step.has(kind): compiled.events.append({"at": cursor, "kind": kind, "who": str(step.who), "time": float(step[kind]) if kind == "hop" else 0.0})
 			"camera":
 				var home := bool(step.get("home", false))
@@ -438,16 +452,19 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("alpha"): _append(prop.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(prop.alphas, prop.start_alpha, cursor))
 				if step.has("spin"): prop.spins.append([cursor, float(step.spin)])
 				if step.has("turn"): _append(prop.turns, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.turn)}, _track(prop.turns, 0.0, cursor))
-				if step.has("shiver"):
-					var shiver: Dictionary = step.shiver
-					prop.shivers.append({"at": cursor, "until": cursor + float(shiver.get("for", 1.0)), "amp": float(shiver.get("amp", 0.03)), "rate": float(shiver.get("rate", 14.0))})
-					ends = maxf(ends, cursor + float(shiver.get("for", 1.0)))
+				if step.has("tilt"): _append(prop.tilts, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": Vector3(float(step.tilt[0]), 0.0, float(step.tilt[1]))}, _track(prop.tilts, Vector3.ZERO, cursor))
+				if step.has("squash"): _append(prop.squashes, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.squash)}, _track(prop.squashes, 1.0, cursor))
+				for kind: String in ["shiver", "sway"]:
+					if not step.has(kind): continue
+					var wave: Dictionary = step[kind]
+					(prop[kind + "s"] as Array).append({"at": cursor, "until": cursor + float(wave.get("for", 1.0)), "amp": float(wave.get("amp", 0.03 if kind == "shiver" else 3.0)), "rate": float(wave.get("rate", 14.0 if kind == "shiver" else 1.0)), "peak": float(wave.get("peak", 0.8))})
+					ends = maxf(ends, cursor + float(wave.get("for", 1.0)))
 				if step.has("scale"): _append(prop.scales, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.scale)}, _track(prop.scales, prop.start_scale, cursor))
 				if step.has("follow"):
 					var rider := str(step.follow)
 					_append(prop.moves, {"at": cursor, "time": 0.0, "ease": "linear", "arc": 0.0, "to": Vector3.ZERO, "follow": rider}, own_position(compiled, str(step.id), cursor))
 				if step.has("to"):
-					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "to": origin + _point(step.to)}, own_position(compiled, str(step.id), cursor))
+					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "bend": _point(step.bend) if step.has("bend") else Vector3.ZERO, "to": origin + _point(step.to)}, own_position(compiled, str(step.id), cursor))
 			"mark":
 				compiled.marks[str(step.id)] = cursor
 			"restore":
@@ -463,6 +480,15 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				ends = maxf(ends, cursor + float(step.get("for", 1.0)))
 		ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
+	# A prop that tilts, sways or squashes (and whatever rides it, through any chain) is posed: the player sets its whole turn and stretch.
+	for id: String in props:
+		var chain := id
+		while not chain.is_empty():
+			var link: Dictionary = props[chain]
+			if not (link.tilts.is_empty() and link.sways.is_empty() and link.squashes.is_empty()):
+				props[id].posed = true
+				break
+			chain = str(link.ride)
 	for hold: Dictionary in compiled.holds: hold.miss_at = float(compiled.marks.get(hold.miss, 0.0))
 	compiled.events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	return compiled
@@ -498,11 +524,18 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 		_append(prop.alphas, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.alphas, prop.start_alpha, at))}, _track(prop.alphas, prop.start_alpha, now))
 		_append(prop.scales, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.scales, prop.start_scale, at))}, _track(prop.scales, prop.start_scale, now))
 		_append(prop.turns, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.turns, 0.0, at))}, _track(prop.turns, 0.0, now))
+		_append(prop.tilts, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(prop.tilts, Vector3.ZERO, at)}, _track(prop.tilts, Vector3.ZERO, now))
+		_append(prop.squashes, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.squashes, 1.0, at))}, _track(prop.squashes, 1.0, now))
 		_append(prop.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": own_position(compiled, id, at)}, own_position(compiled, id, now))
 
 static func _append(segments: Array, segment: Dictionary, from: Variant) -> void:
 	segment.from = from
 	segments.append(segment)
+
+## A spec's "rot" (degrees x, y, z) as radians.
+static func _euler(value: Variant) -> Vector3:
+	var turn: Variant = _point(value)
+	return Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z)) if turn is Vector3 else Vector3.ZERO
 
 static func _point(value: Variant) -> Variant:
 	if not value is Array or (value as Array).size() != 3: return null
@@ -528,7 +561,7 @@ static func _segment(segment: Dictionary, t: float) -> Variant:
 	var time := float(segment.time)
 	var u := 1.0 if time <= 0.0 else clampf((t - float(segment.at)) / time, 0.0, 1.0)
 	var value: Variant = segment.from
-	if value is Vector3: value = (value as Vector3).lerp(segment.to, _eased(segment.ease, u)) + Vector3.UP * float(segment.arc) * 4.0 * u * (1.0 - u)
+	if value is Vector3: value = (value as Vector3).lerp(segment.to, _eased(segment.ease, u)) + (Vector3.UP * float(segment.arc) + segment.get("bend", Vector3.ZERO)) * 4.0 * u * (1.0 - u)
 	else: value = lerpf(float(value), float(segment.to), _eased(segment.ease, u))
 	return value
 
@@ -587,16 +620,55 @@ static func prop_position(compiled: Dictionary, id: String, t: float) -> Vector3
 	if str(prop.ride).is_empty(): return own_position(compiled, id, t) + _shiver(prop, t)
 	var parent: Dictionary = compiled.props[str(prop.ride)]
 	var grown := float(_track(parent.scales, parent.start_scale, t)) / maxf(float(parent.start_scale), 0.0001)
-	return prop_position(compiled, str(prop.ride), t) + prop.ride_offset * grown
+	var offset: Vector3 = prop.ride_offset * grown
+	# A parent that tilts, turns or squashes carries its riders round its origin.
+	if bool(parent.get("posed", false)): offset = orientation(compiled, str(prop.ride), t) * (stretch(compiled, str(prop.ride), t) * offset)
+	return prop_position(compiled, str(prop.ride), t) + offset
 
 ## A prop's shake at `t`: round and round on the spot, growing for most of its time and easing away.
 static func _shiver(prop: Dictionary, t: float) -> Vector3:
-	var found: Variant = _latest(prop.shivers, t)
+	return _rock(prop.shivers, t)
+
+## A sway's lean at `t` in degrees: the same rocking as a shiver, about the origin.
+static func _sway(prop: Dictionary, t: float) -> Vector3:
+	return _rock(prop.sways, t)
+
+## Round and round on the spot, growing to its peak and easing away (a shiver's metres, a sway's degrees).
+static func _rock(waves: Array, t: float) -> Vector3:
+	var found: Variant = _latest(waves, t)
 	if found == null or t >= float(found.until): return Vector3.ZERO
 	var u := (t - float(found.at)) / maxf(float(found.until) - float(found.at), 0.0001)
-	var strength := u / 0.8 if u < 0.8 else (1.0 - u) / 0.2
+	var peak := clampf(float(found.get("peak", 0.8)), 0.05, 0.95)
+	var strength := u / peak if u < peak else (1.0 - u) / (1.0 - peak)
 	var phase := TAU * float(found.rate) * (t - float(found.at))
 	return Vector3(sin(phase), 0.0, cos(phase * 1.31)) * float(found.amp) * strength
+
+## Prop `id`'s own turn about the vertical, in radians (its spin and its turns).
+static func _yaw(prop: Dictionary, t: float) -> float:
+	var spin := 0.0
+	for index in range(prop.spins.size()):
+		var begin := float(prop.spins[index][0])
+		if begin > t: break
+		var end := t if index + 1 >= prop.spins.size() else minf(t, float(prop.spins[index + 1][0]))
+		spin += deg_to_rad(float(prop.spins[index][1])) * (end - begin)
+	return spin + deg_to_rad(float(_track(prop.turns, 0.0, t)))
+
+## How a posed prop (one that tilts, sways or squashes, or rides one) is turned at `t`: its turn and lean, and its parent's round it.
+static func orientation(compiled: Dictionary, id: String, t: float) -> Basis:
+	var prop: Dictionary = compiled.props[id]
+	var lean: Vector3 = (_track(prop.tilts, Vector3.ZERO, t) as Vector3) + _sway(prop, t)
+	var turned: Vector3 = prop.rot
+	var own := Basis.from_euler(Vector3(turned.x + deg_to_rad(lean.x), turned.y + _yaw(prop, t), turned.z + deg_to_rad(lean.z)))
+	if str(prop.ride).is_empty() or not bool(compiled.props[str(prop.ride)].get("posed", false)): return own
+	return orientation(compiled, str(prop.ride), t) * own
+
+## How far a posed prop is pressed (y) and so spread (x, z) at `t`, its parent's too.
+static func stretch(compiled: Dictionary, id: String, t: float) -> Vector3:
+	var prop: Dictionary = compiled.props[id]
+	var height := float(_track(prop.squashes, 1.0, t))
+	var own := Vector3(1.0 / sqrt(height), height, 1.0 / sqrt(height))
+	if str(prop.ride).is_empty() or not bool(compiled.props[str(prop.ride)].get("posed", false)): return own
+	return stretch(compiled, str(prop.ride), t) * own
 
 ## Who prop `id` is carried by at `t` ({"role", "since"}, role "" when it moves on its own): the player holds it on that pip's real carry point.
 static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary:
@@ -671,13 +743,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var shown := false
 		for change: Array in prop.shows:
 			if float(change[0]) <= t: shown = bool(change[1])
-		var spin := 0.0
-		for index in range(prop.spins.size()):
-			var begin := float(prop.spins[index][0])
-			if begin > t: break
-			var end := t if index + 1 >= prop.spins.size() else minf(t, float(prop.spins[index + 1][0]))
-			spin += deg_to_rad(float(prop.spins[index][1])) * (end - begin)
-		spin += deg_to_rad(float(_track(prop.turns, 0.0, t)))
+		var spin := _yaw(prop, t)
 		var breathe := 1.0 + float(prop.flicker.x) * sin(TAU * float(prop.flicker.y) * t)
 		var carried := carried_by(compiled, id, t)
 		# Seconds it has been afloat (-1 while it is not): a floating prop's bob and tilt start from rest.
@@ -690,7 +756,8 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			floated = bool(change[1])
 		if floated: afloat_age = t - since
 		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin, "afloat_age": afloat_age,
-			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe, "carried_by": carried.role, "carried_since": carried.since}
+			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe, "posed": bool(prop.posed),
+			"basis": orientation(compiled, id, t) if prop.posed else Basis.IDENTITY, "stretch": stretch(compiled, id, t) if prop.posed else Vector3.ONE, "carried_by": carried.role, "carried_since": carried.since}
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text
 	return result

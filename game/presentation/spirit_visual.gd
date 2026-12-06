@@ -522,6 +522,12 @@ func play_greeting(reduced: bool) -> void:
 	reunion_age=0.0
 	reunion_sparkle_age=0.0
 
+## Just the reunion's little sparkles round the spirit, with no hop or face of
+## its own (an ending's hop or twirl); Reduce motion shows none.
+func play_sparkles(reduced: bool) -> void:
+	if reduced: return
+	reunion_sparkle_age=0.0
+
 func end_greeting() -> void:
 	reunion_age=REUNION_DURATION
 	_clear_reunion_sparkles()

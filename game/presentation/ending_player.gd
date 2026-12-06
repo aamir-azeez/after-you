@@ -2,7 +2,8 @@ extends Node
 ## Plays an ending scene (services/ending_scene.gd) in a chapter world with
 ## its real pips, their animations and the world's camera, then hands all of it
 ## back. While it plays it owns the world: the world's own frame (pips easing
-## to the snapshot, its camera, pan and zoom) is paused, and every frame here
+## to the snapshot, its camera, pan and zoom) is paused (its ambient motion, the
+## water, steam, fog and fireflies, keeps running: advance_ambient), and every frame here
 ## puts the pips, camera and props where the timeline says for this moment, so
 ## the scene is the same at any frame rate. Its placeholder props are built
 ## when it starts and freed when it ends, so nothing of it exists while a world
@@ -354,6 +355,7 @@ func _fire(from: float, to: float) -> void:
 			"wake": actor.play_wake(reduced_motion)
 			"bump": actor.play_bump(reduced_motion)
 			"cheer": actor.set_celebration(true, false, reduced_motion)
+			"sparkle": actor.play_sparkles(reduced_motion)
 
 func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 	for role: String in EndingScene.ROLES:
@@ -377,10 +379,9 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var travel := target - before
 			actor.advance_motion(Vector3.ZERO if shown.carried else travel, delta, reduced_motion)
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
-	# The world's own frame is paused, so the bridges being pulled taut move on here.
-	if delta > 0.0:
-		for piece: RefCounted in _pulled.values():
-			if piece.call("moving"): piece.call("advance", delta)
+	# The world's own frame is paused (the simulation and the spirits' easing), but what only looks alive keeps going: water, steam, fog drift,
+	# fireflies, and the bridges being pulled taut, all through the world's one ambient step.
+	if delta > 0.0 and _world.has_method("advance_ambient"): _world.advance_ambient(delta)
 	if _world.has_method("update_spirit_attention"): _world.update_spirit_attention()
 	if not _bursts.is_empty():
 		_bursts = _bursts.filter(func(burst: RefCounted) -> bool: return burst.advance(delta))
@@ -425,6 +426,9 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
 		if spec.has("floats"): _float(node, spec, float(prop.afloat_age))
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
+		if prop.posed and kind not in ["ring", "rope", "outline", "item"]:
+			# A prop that tilts, sways or squashes (and what rides it) is set whole: its turn and lean (its own "rot" in them), then its stretch.
+			node.basis = (prop.basis as Basis) * Basis.from_scale((prop.stretch as Vector3) * float(prop.scale))
 		if carried.has(id):
 			var hold: Dictionary = carried[id]
 			node.position = hold.position

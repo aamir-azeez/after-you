@@ -663,6 +663,10 @@ func _advance_camera(delta: float) -> void:
 	_advance_water(delta)
 	super._advance_camera(delta)
 
+func advance_ambient(delta: float) -> void:
+	super.advance_ambient(delta)
+	_advance_water(delta)
+
 func _advance_water(delta: float) -> void:
 	_clock += maxf(delta, 0.0)
 	waters.advance(delta)

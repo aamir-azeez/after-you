@@ -9,7 +9,9 @@ extends RefCounted
 ## on the north deck) and walk the way they would in play. The scene adds the
 ## stamp and its print (Blender models, models/marsh_stamp.py), its landing out in
 ## the marsh with its rocket (models/marsh_rocket_v3b.py), clouds for the fog, the
-## smoke and the flame, and the real pipsport in place of the world's.
+## smoke and the flame, and the real pipsport in place of the world's. The rocket is fuelled from a tank on its landing: two green hoses
+## run to its side, a green gauge glows on its hull, and the hoses pop off and drop with a puff as it lifts. The launch builds (a rumble
+## and a squat on the pad), then it climbs in a curve, rolling and rocking, leaving a trail, and shrinks into the sky.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const MODEL := "res://assets/models/marsh_rocket.glb"
@@ -17,7 +19,7 @@ const STAMP := "res://assets/models/marsh_stamp.glb"
 ## Weathered and marsh-built: the post office's boards and the marsh's greens, the paint gone dull and mossy.
 const COLORS := {"hull": "b1a68b", "nose": "7f8d88", "teal": "5f8672", "gold": "b08a48", "glass": "a8c7cf", "inside": "2f261f",
 	"nozzle": "5a4636", "door": "7d6a4c", "beacon": "ffe29a", "pad": "7a6648", "pad_dark": "4d3f2f", "ring": "e8c47a", "reed": "6f8f52", "moss": "5f7d3e",
-	"grime": "3f3b2d", "board": "6b5238", "patch": "6f8a5e", "plank": "c9a46a", "rope": "c4aa78", "iron": "3e4447", "rust": "94593b", "tin": "93988f"}
+	"grime": "3f3b2d", "board": "6b5238", "patch": "6f8a5e", "plank": "c9a46a", "rope": "c4aa78", "iron": "3e4447", "rust": "94593b", "tin": "93988f", "hose": "3f9a4a", "fuel": "7be86a"}
 const STAMP_COLORS := {"wood": "b98f5a", "handle": "6b5038", "rubber": "c0504d", "ink": "c0504d", "paper": "f7ecd0"}
 ## The marsh's own fog colour (kit/fog_cover.gd lit_tint), for the fog over the rocket.
 const FOG := "d6e6e0"
@@ -25,6 +27,18 @@ const FOG := "d6e6e0"
 const RX := 7.3
 ## The rocket is built a little under full size so it does not dwarf the marsh (every rocket part and its landing is drawn at this scale).
 const S := 0.8
+## Where the fuel tank's hoses meet the rocket and the tank (models/marsh_rocket.py, model metres): each hose leaves its nozzle and is turned
+## by its yaw to face its collar on the hull; the puffs are where they come off.
+const FUEL_GREEN := "8dff7a"
+const TANK_AT := [RX + 2.5702 * S, -0.3, -5.2 + 2.6616 * S]
+const HOSE_A := [RX + 2.269 * S, -0.3 + 1.3 * S, -5.2 + 2.0905 * S]
+const HOSE_B := [RX + 2.0101 * S, -0.3 + 1.9 * S, -5.2 + 2.3406 * S]
+const COLLAR_A := [RX + 0.94 * S, -0.3 + 1.5 * S, -5.2 + 1.11 * S]
+const COLLAR_B := [RX + 0.77 * S, -0.3 + 2.3 * S, -5.2 + 1.14 * S]
+## The climb: where the rocket ends up, how far its path bulges sideways on the way, and how long it takes.
+const CLIMB := 5.2
+const SKY := [RX + 2.4, 15.0, -5.2]
+const BEND := -1.1
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
@@ -32,14 +46,31 @@ const DATA := {
 	"props": {
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [1.17, 1.06, 0.25]},
 		# The stamp comes down on the pipsport's cover, below its crest; the print rides the pipsport wherever it goes.
-		"stamp": {"shape": "model", "model": STAMP, "part": "marsh_stamp", "colors": STAMP_COLORS, "scale": 0.75, "at": [0.0, 1.2, 0.055], "alpha": 0.0},
-		"mark": {"shape": "model", "model": STAMP, "part": "marsh_mark", "colors": STAMP_COLORS, "scale": 1.08, "at": [1.17, 1.0985, 0.305], "alpha": 0.0, "ride": "pipsport"},
+		"stamp": {"shape": "model", "model": STAMP, "part": "marsh_stamp", "colors": STAMP_COLORS, "scale": 0.7, "at": [0.0, 1.2, 0.048], "alpha": 0.0},
+		"mark": {"shape": "model", "model": STAMP, "part": "marsh_mark", "colors": STAMP_COLORS, "scale": 0.6, "at": [1.17, 1.0985, 0.298], "alpha": 0.0, "ride": "pipsport"},
 		"pad": {"shape": "model", "model": MODEL, "part": "rocket_pad", "colors": COLORS, "scale": S, "at": [RX, -0.3, -5.2]},
 		"rocket": {"shape": "model", "model": MODEL, "part": "rocket_body", "colors": COLORS, "scale": S, "at": [RX, -0.3, -5.2]},
 		"fins": {"shape": "model", "model": MODEL, "part": "rocket_fins", "colors": COLORS, "scale": S, "at": [RX, -0.3, -5.2], "ride": "rocket"},
 		"door": {"shape": "model", "model": MODEL, "part": "rocket_door", "colors": COLORS, "scale": S, "at": [RX - 0.45 * S, -0.3, -5.2 + 1.35 * S], "ride": "rocket"},
 		"window": {"shape": "model", "model": MODEL, "part": "rocket_window", "colors": COLORS, "scale": S, "glow": 0.9, "glow_color": "bfe9f4", "at": [RX, -0.3 + 2.7 * S, -5.2 + 1.18 * S], "ride": "rocket"},
 		"beacon": {"shape": "model", "model": MODEL, "part": "rocket_beacon", "colors": COLORS, "scale": S, "glow": 3.0, "glow_color": "ffd27a", "at": [RX, -0.3 + 6.42 * S, -5.2], "ride": "rocket"},
+		# The fuel: a green-filled tank on the landing with its sight glass, two hoses to the hull (hinged at the tank, turned to face their
+		# collars), the collars and a gauge frame on the hull, and the glowing gauge, which rides the rocket.
+		"tank": {"shape": "model", "model": MODEL, "part": "fuel_tank", "colors": COLORS, "scale": S, "at": TANK_AT},
+		"tank_glass": {"shape": "model", "model": MODEL, "part": "fuel_tank_glass", "colors": COLORS, "scale": S, "glow": 1.4, "glow_color": FUEL_GREEN, "at": TANK_AT},
+		"hose_a": {"shape": "model", "model": MODEL, "part": "fuel_hose_a", "colors": COLORS, "scale": S, "at": HOSE_A, "rot": [0, -36.2, 0]},
+		"hose_b": {"shape": "model", "model": MODEL, "part": "fuel_hose_b", "colors": COLORS, "scale": S, "at": HOSE_B, "rot": [0, -44.1, 0]},
+		"ports": {"shape": "model", "model": MODEL, "part": "rocket_ports", "colors": COLORS, "scale": S, "at": [RX, -0.3, -5.2], "ride": "rocket"},
+		"gauge": {"shape": "model", "model": MODEL, "part": "rocket_fuel", "colors": COLORS, "scale": S, "glow": 1.6, "glow_color": FUEL_GREEN, "at": [RX, -0.3, -5.2], "ride": "rocket"},
+		# A green puff where each hose lets go, and the exhaust trail: puffs left along the climb.
+		"puff_a": {"shape": "cloud", "size": [0.3], "count": 6, "spread": [0.18, 0.15, 0.18], "color": "a8f08a", "alpha": 0.0, "scale": 0.2, "at": COLLAR_A},
+		"puff_b": {"shape": "cloud", "size": [0.3], "count": 6, "spread": [0.18, 0.15, 0.18], "color": "a8f08a", "alpha": 0.0, "scale": 0.2, "at": COLLAR_B},
+		"trail_1": {"shape": "cloud", "size": [0.8], "count": 8, "spread": [0.5, 0.4, 0.5], "color": "f1ece2", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.0, -5.2]},
+		"trail_2": {"shape": "cloud", "size": [0.8], "count": 8, "spread": [0.5, 0.4, 0.5], "color": "f1ece2", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.0, -5.2]},
+		"trail_3": {"shape": "cloud", "size": [0.8], "count": 8, "spread": [0.5, 0.4, 0.5], "color": "ece7dc", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.0, -5.2]},
+		"trail_4": {"shape": "cloud", "size": [0.8], "count": 8, "spread": [0.5, 0.4, 0.5], "color": "ece7dc", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.0, -5.2]},
+		"trail_5": {"shape": "cloud", "size": [0.8], "count": 8, "spread": [0.5, 0.4, 0.5], "color": "f1ece2", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.0, -5.2]},
+		"trail_6": {"shape": "cloud", "size": [0.8], "count": 8, "spread": [0.5, 0.4, 0.5], "color": "ece7dc", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.0, -5.2]},
 		# Fog over the rocket: a floor of mist on the deck and five banks, wide at the foot and narrowing to over the nose, each a little off
 		# the one below so the mass billows. They hide the rocket completely until they lift, soft at every edge.
 		"fog_floor": {"shape": "cloud", "size": [1.25], "count": 34, "spread": [3.5, 0.15, 3.0], "color": FOG, "at": [RX, 0.25, -5.2]},
@@ -77,7 +108,7 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		# Thunk. Stamped for Space: the rubber face lands on the cover and leaves its print.
 		{"do": "prop", "id": "stamp", "alpha": 1.0, "time": 0.2},
-		{"do": "prop", "id": "stamp", "to": [0.0, 0.7285, 0.055], "time": 0.35, "ease": "in"},
+		{"do": "prop", "id": "stamp", "to": [0.0, 0.7285, 0.048], "time": 0.35, "ease": "in"},
 		{"do": "wait", "time": 0.35},
 		{"do": "sound", "cue": "ending_stamp"},
 		{"do": "prop", "id": "mark", "alpha": 1.0, "time": 0.12},
@@ -131,18 +162,18 @@ const DATA := {
 		{"do": "wait", "time": 1.1},
 		{"do": "camera", "frame": [[0.65, 1.3, 0.25], [1.7, 0.0, 0.25], [RX + 1.8, -0.3, -2.5], [RX - 1.9, -0.3, -5.0]], "margin": 0.8, "time": 1.4},
 		{"do": "wait", "time": 1.4},
-		# They take the pipsport: it hangs where it was held up, the carrier steps under it and dips, the pipsport drops to its head
-		# and rests on the carrier's carry point as it does in play, and the carrier comes back up with it. Then they set off over the
-		# gangway to the rocket, one after the other, walking.
+		# They take the pipsport: it hangs where it was held up, the carrier steps under it and hops to catch it, the pipsport comes down into
+		# the carrier's hands and rests on its carry point as it does in play. Then they set off over the gangway to the rocket, one after
+		# the other, walking.
 		{"do": "face", "who": "other", "toward": "carrier"},
 		{"do": "move", "who": "carrier", "to": [1.0, 0.0, 0.25], "time": 0.4},
 		{"do": "face", "who": "carrier", "toward": [1.17, 0.0, 0.25]},
 		{"do": "wait", "time": 0.4},
-		{"do": "pose", "who": "carrier", "bob": {"amp": -0.12, "rate": 1.0, "for": 0.5}, "wobble": {"amp": 0.25, "rate": 1.0, "for": 0.5}},
-		{"do": "prop", "id": "pipsport", "to": [1.0, 0.94, 0.25], "time": 0.25, "ease": "in"},
-		{"do": "wait", "time": 0.25},
+		{"do": "pose", "who": "carrier", "face": "joy", "for": 0.9, "hop": 0.45},
+		{"do": "prop", "id": "pipsport", "to": [1.04, 1.18, 0.25], "time": 0.3, "ease": "inout"},
+		{"do": "wait", "time": 0.3},
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
-		{"do": "wait", "time": 0.25},
+		{"do": "wait", "time": 0.5},
 		{"do": "face", "who": "carrier", "toward": [3.1, 0.0, -2.8]},
 		{"do": "face", "who": "other", "toward": [3.1, 0.0, -2.8]},
 		{"do": "wait", "time": 0.1},
@@ -159,18 +190,22 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": "other"},
 		{"do": "face", "who": "other", "toward": "carrier"},
 		{"do": "camera", "at": [RX, 1.2, -3.9], "size": 4.8, "time": 1.0},
-		{"do": "pose", "who": "carrier", "face": "joy", "for": 2.6, "hop": 0.5, "cheer": true},
+		{"do": "pose", "who": "carrier", "face": "joy", "for": 2.6, "hop": 0.5, "cheer": true, "sparkle": true},
 		{"do": "move", "who": "carrier", "to": [RX + 0.9, -0.3, -2.9], "time": 0.5, "arc": 0.5},
 		{"do": "wait", "time": 0.5},
-		{"do": "pose", "who": "other", "face": "joy", "for": 2.4, "hop": 0.5, "cheer": true},
+		{"do": "pose", "who": "other", "face": "joy", "for": 2.4, "hop": 0.5, "cheer": true, "sparkle": true},
 		{"do": "move", "who": "other", "to": [RX - 0.7, -0.3, -2.9], "time": 0.5, "arc": 0.5},
 		{"do": "wait", "time": 0.6},
+		{"do": "pose", "who": "carrier", "sparkle": true},
+		{"do": "pose", "who": "other", "sparkle": true},
 		{"do": "face", "who": "carrier", "toward": [RX + 1.9, 0.0, -2.9]},
 		{"do": "face", "who": "other", "toward": [RX + 0.3, 0.0, -2.9]},
 		{"do": "wait", "time": 0.17},
 		{"do": "face", "who": "carrier", "toward": [RX + 0.9, 0.0, -1.9]},
 		{"do": "face", "who": "other", "toward": [RX - 0.7, 0.0, -1.9]},
 		{"do": "wait", "time": 0.17},
+		{"do": "pose", "who": "carrier", "sparkle": true},
+		{"do": "pose", "who": "other", "sparkle": true},
 		{"do": "face", "who": "carrier", "toward": [RX - 0.1, 0.0, -2.9]},
 		{"do": "face", "who": "other", "toward": [RX - 1.7, 0.0, -2.9]},
 		{"do": "wait", "time": 0.17},
@@ -179,8 +214,8 @@ const DATA := {
 		{"do": "wait", "time": 0.17},
 		{"do": "face", "who": "carrier", "toward": [RX, 0.0, -5.2]},
 		{"do": "face", "who": "other", "toward": [RX, 0.0, -5.2]},
-		{"do": "pose", "who": "carrier", "hop": 0.4},
-		{"do": "pose", "who": "other", "hop": 0.4},
+		{"do": "pose", "who": "carrier", "hop": 0.4, "sparkle": true},
+		{"do": "pose", "who": "other", "hop": 0.4, "sparkle": true},
 		{"do": "move", "who": "carrier", "to": [RX + 0.9, -0.3, -2.9], "time": 0.4, "arc": 0.35},
 		{"do": "move", "who": "other", "to": [RX - 0.7, -0.3, -2.9], "time": 0.4, "arc": 0.35},
 		{"do": "wait", "time": 0.5},
@@ -201,48 +236,97 @@ const DATA := {
 		{"do": "wait", "time": 0.5},
 		{"do": "pose", "who": "other", "hidden": true},
 		{"do": "wait", "time": 0.25},
-		# The hatch shuts. The engine builds: the rocket rumbles, steam and smoke pile up on the landing and the view shakes harder each time.
+		# The hatch shuts. The engine builds: the rocket rumbles and rocks, the hoses strain, steam and smoke pile up on the landing and the
+		# view shakes harder each time.
 		{"do": "sound", "cue": "ending_hatch"},
 		{"do": "prop", "id": "door", "turn": 0.0, "time": 0.9},
 		{"do": "camera", "at": [RX, 2.6, -5.2], "size": 8.5, "time": 2.0},
 		{"do": "wait", "time": 0.9},
 		{"do": "sound", "cue": "ending_latch"},
-		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.04, "rate": 13.0, "for": 1.4}},
+		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.04, "rate": 13.0, "for": 1.4}, "sway": {"amp": 0.5, "rate": 6.0, "for": 1.4}},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.2, "scale": 0.5, "time": 0.6, "ease": "out"},
 		{"do": "wait", "time": 0.5},
-		# Ignition. Three beats, each worse than the last: the rocket shivers harder, smoke and steam pile up and spread, flames
-		# catch, and the view shakes more each time.
+		# Ignition. Three beats, each worse than the last: the rocket shivers and rocks harder, smoke and steam pile up and spread, flames
+		# catch, the hoses jump on their nozzles, and the view shakes more each time.
 		{"do": "sound", "cue": "ending_ignite"},
-		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.08, "rate": 15.0, "for": 2.0}},
+		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.08, "rate": 15.0, "for": 2.0}, "sway": {"amp": 0.9, "rate": 7.0, "for": 2.0}},
+		{"do": "prop", "id": "hose_a", "sway": {"amp": 1.2, "rate": 8.0, "for": 2.0}},
+		{"do": "prop", "id": "hose_b", "sway": {"amp": 1.2, "rate": 9.0, "for": 2.0}},
 		{"do": "shake", "amount": 1.2, "for": 1.0, "hold": 0.8},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.6, "scale": 0.8, "time": 1.0, "ease": "out"},
 		{"do": "prop", "id": "smoke_up", "alpha": 0.45, "scale": 0.7, "time": 1.0, "ease": "out"},
 		{"do": "wait", "time": 1.0},
-		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.17, "rate": 17.0, "for": 2.2}},
+		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.17, "rate": 17.0, "for": 2.2}, "sway": {"amp": 1.5, "rate": 8.0, "for": 2.2}},
+		{"do": "prop", "id": "hose_a", "sway": {"amp": 2.2, "rate": 10.0, "for": 2.2}},
+		{"do": "prop", "id": "hose_b", "sway": {"amp": 2.2, "rate": 11.0, "for": 2.2}},
 		{"do": "shake", "amount": 2.4, "for": 1.0, "hold": 0.8},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.85, "scale": 1.3, "time": 1.0, "ease": "out"},
 		{"do": "prop", "id": "smoke_up", "alpha": 0.7, "scale": 1.1, "to": [RX, 2.0, -5.2], "time": 1.0, "ease": "out"},
 		{"do": "prop", "id": "flame_out", "alpha": 0.5, "scale": 0.5, "time": 1.0},
 		{"do": "prop", "id": "flame_mid", "alpha": 0.6, "scale": 0.5, "time": 1.0},
 		{"do": "wait", "time": 1.0},
-		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.3, "rate": 19.0, "for": 2.4}},
+		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.3, "rate": 19.0, "for": 2.4}, "sway": {"amp": 2.0, "rate": 9.0, "for": 2.4}},
+		{"do": "prop", "id": "hose_a", "sway": {"amp": 3.2, "rate": 12.0, "for": 1.0}},
+		{"do": "prop", "id": "hose_b", "sway": {"amp": 3.2, "rate": 13.0, "for": 1.0}},
 		{"do": "shake", "amount": 3.8, "for": 1.0, "hold": 0.8},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.9, "scale": 1.6, "time": 1.0},
 		{"do": "prop", "id": "smoke_up", "alpha": 0.8, "scale": 1.3, "to": [RX, 2.9, -5.2], "time": 1.0},
 		{"do": "prop", "id": "flame_out", "alpha": 0.85, "scale": 0.9, "time": 1.0},
 		{"do": "prop", "id": "flame_mid", "alpha": 0.95, "scale": 0.9, "time": 1.0},
 		{"do": "prop", "id": "flame_core", "alpha": 1.0, "scale": 0.9, "time": 1.0},
+		# It squats on its pad, pressed down, ready to spring.
+		{"do": "prop", "id": "rocket", "squash": 0.9, "time": 0.9, "ease": "inout"},
 		{"do": "wait", "time": 1.0},
-		# Liftoff: the shake peaks, then eases away as it climbs out of the view.
+		# Liftoff: the squash springs up long, the hoses tear off at the hull and fall away with a green puff, the shake peaks, and it goes.
+		# It climbs in a curve, rolling and rocking, leaning into the bend, leaving a trail of puffs, and shrinks into the sky.
 		{"do": "sound", "cue": "ending_liftoff"},
 		{"do": "shake", "amount": 4.0, "for": 1.5},
-		{"do": "prop", "id": "rocket", "to": [RX, 30.0, -5.2], "time": 4.0, "ease": "in"},
+		{"do": "prop", "id": "rocket", "squash": 1.1, "time": 0.15, "ease": "out"},
+		{"do": "prop", "id": "rocket", "to": SKY, "bend": [BEND, 0.0, 0.0], "time": CLIMB, "ease": "in"},
+		{"do": "prop", "id": "rocket", "scale": 0.14, "time": CLIMB, "ease": "inout"},
+		{"do": "prop", "id": "rocket", "turn": 65.0, "time": CLIMB, "ease": "inout"},
+		{"do": "prop", "id": "rocket", "tilt": [0.0, 7.0], "time": 1.4, "ease": "inout"},
+		{"do": "prop", "id": "rocket", "sway": {"amp": 4.0, "rate": 1.1, "for": CLIMB, "peak": 0.12}},
 		{"do": "prop", "id": "flame_out", "scale": 1.2, "time": 1.0},
-		{"do": "camera", "at": [RX, 5.0, -5.2], "size": 11.0, "time": 4.0},
+		{"do": "camera", "at": [RX + 1.0, 8.0, -5.2], "size": 14.0, "time": CLIMB},
+		{"do": "sound", "cue": "ending_latch"},
+		{"do": "prop", "id": "hose_a", "tilt": [0.0, 56.0], "time": 0.9, "ease": "bounce"},
+		{"do": "prop", "id": "hose_b", "tilt": [0.0, 62.0], "time": 1.0, "ease": "bounce"},
+		{"do": "prop", "id": "puff_a", "alpha": 0.8, "scale": 1.0, "time": 0.15},
+		{"do": "prop", "id": "puff_b", "alpha": 0.8, "scale": 1.0, "time": 0.15},
 		{"do": "prop", "id": "smoke_pad", "alpha": 0.0, "scale": 2.6, "time": 3.0},
 		{"do": "prop", "id": "smoke_up", "alpha": 0.0, "scale": 2.0, "to": [RX, 5.0, -5.2], "time": 3.0},
-		{"do": "wait", "time": 2.7},
-		{"do": "prop", "id": "flame_out", "alpha": 0.0, "scale": 1.6, "time": 0.6},
+		{"do": "wait", "time": 0.15},
+		{"do": "prop", "id": "rocket", "squash": 1.0, "time": 0.6, "ease": "inout"},
+		{"do": "prop", "id": "puff_a", "alpha": 0.0, "scale": 2.4, "time": 1.0},
+		{"do": "prop", "id": "puff_b", "alpha": 0.0, "scale": 2.4, "time": 1.0},
+		{"do": "prop", "id": "rocket", "tilt": [0.0, -9.0], "time": 1.8, "ease": "inout"},
+		{"do": "wait", "time": 0.99},
+		{"do": "prop", "id": "trail_1", "to": [RX + -0.64, 0.74, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_1", "alpha": 0.7, "scale": 0.8, "time": 0.2},
+		{"do": "prop", "id": "trail_1", "alpha": 0.0, "scale": 2.4, "time": 1.6},
+		{"do": "wait", "time": 0.62},
+		{"do": "prop", "id": "trail_2", "to": [RX + -0.71, 1.77, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_2", "alpha": 0.7, "scale": 0.8, "time": 0.2},
+		{"do": "prop", "id": "trail_2", "alpha": 0.0, "scale": 2.4, "time": 1.6},
+		{"do": "wait", "time": 0.62},
+		{"do": "prop", "id": "trail_3", "to": [RX + -0.59, 3.24, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_3", "alpha": 0.7, "scale": 0.8, "time": 0.2},
+		{"do": "prop", "id": "trail_3", "alpha": 0.0, "scale": 2.4, "time": 1.6},
+		{"do": "wait", "time": 0.62},
+		{"do": "prop", "id": "trail_4", "to": [RX + -0.26, 5.15, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_4", "alpha": 0.7, "scale": 0.8, "time": 0.2},
+		{"do": "prop", "id": "trail_4", "alpha": 0.0, "scale": 2.4, "time": 1.6},
+		{"do": "wait", "time": 0.62},
+		{"do": "prop", "id": "trail_5", "to": [RX + 0.25, 7.50, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_5", "alpha": 0.7, "scale": 0.8, "time": 0.2},
+		{"do": "prop", "id": "trail_5", "alpha": 0.0, "scale": 2.4, "time": 1.6},
+		{"do": "wait", "time": 0.62},
+		{"do": "prop", "id": "trail_6", "to": [RX + 0.96, 10.29, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_6", "alpha": 0.7, "scale": 0.8, "time": 0.2},
+		{"do": "prop", "id": "trail_6", "alpha": 0.0, "scale": 2.4, "time": 1.6},
+		{"do": "wait", "time": 1.24},
+		{"do": "prop", "id": "flame_out", "alpha": 0.0, "scale": 0.4, "time": 0.6},
 		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 2.2},
 	],
 }
