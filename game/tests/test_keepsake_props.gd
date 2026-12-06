@@ -19,10 +19,10 @@ const Reach = preload("res://tests/keepsake_reach.gd")
 ## Round 2's keepsakes are bigger: the README budget for all eleven with every
 ## upgrade is 45,000 triangles (Home's isles included, counted by the layer suite).
 ## The Mill Wheel and the Fog Lantern add about 5,100 more before folding
-## (approved 2026-11-20).
+## (approved 2026-11-20). The Sleeping Lighthouse is the climax keep model: +800, so 43,000.
 const MAX_PARTS := 90
 const MAX_TRIANGLES := 6000
-const ALL_TRIANGLES := 42000
+const ALL_TRIANGLES := 43000
 const MAX_MOVING := 6
 ## Kit bells (kit/pieces/bell.gd) move apart from that: each keeps its swing,
 ## hammer and clapper whole (Bell.hold), and a keepsake hangs at most this many.

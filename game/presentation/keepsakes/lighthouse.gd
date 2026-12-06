@@ -3,7 +3,9 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## past the island's edge. Walking out to the end of the jetty (or a tap) wakes
 ## the lamp: its beam reaches out and starts a slow turn across every Home
 ## island, and stays on, turning, until it is pressed again, when the beam
-## fades back into the lamp and it sleeps. Together: a mint boat on its own
+## fades back into the lamp and it sleeps. The tower, lens and beam are the
+## lighthouse the level and its ending stand (assets/models/lighthouse_keep.glb,
+## lighthouse_beam.glb), shrunk to sit in Home. Together: a mint boat on its own
 ## pond whose lamp blinks back each time the beam passes. Hard: a gallery rail
 ## and a bell on a slate plinth, and a second, faster sweep that eases back
 ## into the slow turn. Together Hard: a gold weathervane on the roof, and the
@@ -13,6 +15,14 @@ const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Models = preload("res://presentation/kit/models.gd")
 ## One full turn of the beam, in seconds, once it is on.
 const SWEEP := 10.0
+const KEEP := "res://assets/models/lighthouse_keep.glb"
+const BEAM_MODEL := "res://assets/models/lighthouse_beam.glb"
+## The keep model's size in Home (the level stands it at 1.0), and its lens height in the model.
+const KEEP_SCALE := 0.7
+const LENS_Y := 2.7
+const KEEP_COLORS := {"stone": P.STONE, "plaster": P.CREAM, "stripe": P.CORAL, "rail": P.WOOD, "roof": P.CORAL, "door": P.WOOD, "brass": Color("b8914f"), "glass": P.LAMP_OFF}
+## The beam model is 14 m long; it is drawn at this size to reach across Home.
+const BEAM_SCALE := 0.34
 ## Pressing it again while it is on: SWITCH fades it off (a lamp switched off);
 ## REPLAY would put it out and wake it again from the start.
 const PRESS_AGAIN := SWITCH
@@ -23,6 +33,9 @@ const FADES := [0.28, 0.14]
 ## A beam reaching out of the lamp starts this thin and short.
 const REACH_FROM := Vector3(0.02, 0.3, 0.3)
 const HARD_LIFT := 0.32
+const FOOT := 0.62
+## Hard's square plinth, wide enough to carry the keep's round foot.
+const PLINTH := 1.56
 const POND := Vector3(1.25, 0, 0.95)
 const BEAM := Color("fff3b8")
 const BEAM_GOLD := Color("ffc93c")
@@ -32,18 +45,21 @@ const JETTY_HALF := 0.31
 static func _y0(state: Dictionary) -> float:
 	return HARD_LIFT if state.get("hard", false) else 0.0
 
+## Where the lens and the beam's pivot sit.
+static func _lens_y(state: Dictionary) -> float:
+	return _y0(state) + LENS_Y * KEEP_SCALE
+
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
 	var y0 := _y0(state)
-	if hard: P.plinth(root, 1.25, 1.25)
-	P.cyl(root, 0.62, 0.22, P.STONE, Vector3(0, y0 + 0.11, 0), 0.58)
-	P.cyl(root, 0.42, 1.9, P.CREAM, Vector3(0, y0 + 1.17, 0), 0.31)
-	for index in range(3): P.cyl(root, 0.41 - index * 0.04, 0.17, P.CORAL, Vector3(0, y0 + 0.62 + index * 0.55, 0), 0.39 - index * 0.04)
-	P.box(root, Vector3(0.22, 0.38, 0.06), P.WOOD, Vector3(0, y0 + 0.4, 0.4))
-	P.cyl(root, 0.44, 0.08, P.WOOD, Vector3(0, y0 + 2.15, 0))
-	var lamp := P.cyl(root, 0.24, 0.34, P.LAMP_OFF, Vector3(0, y0 + 2.36, 0))
+	if hard: P.plinth(root, PLINTH, PLINTH)
+	var keep := Node3D.new()
+	keep.position.y = y0
+	keep.scale = Vector3.ONE * KEEP_SCALE
+	root.add_child(keep)
+	for part: String in ["keep", "door", "lens"]: Models.still(KEEP, part, KEEP_COLORS, keep)
+	var lamp := Models.moving(KEEP, "lantern_glass", KEEP_COLORS, keep)
 	lamp.name = "Lamp"
-	P.cone(root, 0.35, 0.38, P.ROOF, Vector3(0, y0 + 2.72, 0))
 	# The jetty runs out past the island's edge; its last plank wakes the lamp.
 	for index in range(7): P.box(root, Vector3(0.24, 0.06, 0.62), P.PLANK, Vector3(-0.72 - index * 0.27, 0.03, 0))
 	for side: int in [-1, 1]:
@@ -59,15 +75,11 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		boat_lamp.name = "BoatLamp"
 		parts.boat_lamp = boat_lamp
 	if hard:
-		P.ring(root, 0.47, 0.035, P.WOOD_LIGHT, Vector3(0, y0 + 2.24, 0))
-		for index in range(8):
-			var angle := index * TAU / 8.0
-			P.box(root, Vector3(0.025, 0.12, 0.025), P.WOOD_LIGHT, Vector3(cos(angle) * 0.47, y0 + 2.2, sin(angle) * 0.47))
-		var bell := P.pivot(root, Vector3(0.5, y0 + 2.05, 0.2), "Bell")
+		var bell := P.pivot(root, Vector3(0.78, y0 + 1.3, 0.5), "Bell")
 		Bell.hold(parts, "bell", Bell.build(bell, Vector3.ZERO, Vector2(0.4, 0.28), "loop", P.GOLD, null, true, true))
 	if state.get("top", false):
-		P.cyl(root, 0.02, 0.28, P.WOOD, Vector3(0, y0 + 3.0, 0))
-		var vane := P.pivot(root, Vector3(0, y0 + 3.05, 0), "Weathervane")
+		P.cyl(root, 0.02, 0.28, P.WOOD, Vector3(0, y0 + 3.15, 0))
+		var vane := P.pivot(root, Vector3(0, y0 + 3.2, 0), "Weathervane")
 		vane.rotation.y = 0.6
 		P.node(vane, P.Primitives.shared_mesh("box", 0.46, 0.04, 0.04), P.gold(), Vector3.ZERO)
 		P.gold_ball(vane, Vector3(0, 0.15, 0), 0.09)
@@ -92,10 +104,10 @@ func off_time() -> float:
 ## ("cone"). Made in the first beat, kept while the lamp is on.
 func _beam(anim: RefCounted, state: Dictionary) -> Dictionary:
 	if anim.made.has("beam"): return anim.made.beam
-	var turn: Node3D = anim.spawn_pivot(anim.fx, Vector3(0, _y0(state) + 2.36, 0))
+	var turn: Node3D = anim.spawn_pivot(anim.fx, Vector3(0, _lens_y(state), 0))
 	var arm: Node3D = anim.spawn_pivot(turn, Vector3.ZERO)
 	arm.scale = REACH_FROM
-	var cone: MeshInstance3D = anim.spawn(arm, P.Primitives.shared_mesh("cone", 0.5, 4.2), P.clear(BEAM, BEAM_ALPHA, 1.2), Vector3(2.3, 0, 0), Vector3(0, 0, PI / 2))
+	var cone: MeshInstance3D = anim.spawn(arm, Models.painted(BEAM_MODEL, "beam_soft", {"beam_soft": BEAM}), P.clear(BEAM, BEAM_ALPHA, 1.2), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * BEAM_SCALE)
 	anim.made.beam = {"turn": turn, "arm": arm, "cone": cone}
 	return anim.made.beam
 
@@ -109,7 +121,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			# seconds as the tap ends; from there the layer keeps it turning.
 			anim.set_at(lamp, "material_override", P.glow(P.LAMP, 2.0), 0.0)
 			anim.keep(lamp)
-			anim.halo(anim.fx, Vector3(0, _y0(state) + 2.36, 0), 0.42, P.LAMP, 0.0, 2.3)
+			anim.halo(anim.fx, Vector3(0, _lens_y(state), 0), 0.38, P.LAMP, 0.0, 2.3)
 			var beam := _beam(anim, state)
 			var turn: Node3D = beam.turn
 			anim.set_at(turn, "visible", true, 0.15)
@@ -167,10 +179,10 @@ func walkways() -> Array[Rect2]:
 
 ## The round stone foot, or Hard's square plinth, and the mint boat's pond.
 func solids(state: Dictionary) -> Array[Rect2]:
-	var result: Array[Rect2] = round_solid(Vector2.ZERO, 0.62)
-	if state.get("hard", false): result = [Rect2(-0.63, -0.63, 1.26, 1.26)]
+	var result: Array[Rect2] = round_solid(Vector2.ZERO, FOOT)
+	if state.get("hard", false): result = [Rect2(-FOOT, -FOOT, FOOT * 2.0, FOOT * 2.0)]
 	if state.get("together", false): result.append_array(round_solid(Vector2(POND.x, POND.z), 0.56))
 	return result
 
 func footprint() -> Rect2:
-	return Rect2(JETTY_END, -0.65, 1.85 - JETTY_END, 2.2)
+	return Rect2(JETTY_END, -0.8, 1.85 - JETTY_END, 2.35)
