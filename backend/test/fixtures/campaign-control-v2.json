@@ -74,7 +74,7 @@
   },
   "continue_body": {
     "schema_version": 1,
-    "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
+    "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
     "campaign_key": {
       "campaign_id": "fixture-two-chapter",
       "campaign_version": 1,
@@ -117,7 +117,7 @@
     "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
     "body": {
       "schema_version": 1,
-      "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
+      "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
@@ -133,15 +133,15 @@
       }
     }
   },
-  "request_hash_canonical_json": "{\"body\":{\"campaign_key\":{\"campaign_id\":\"fixture-two-chapter\",\"campaign_version\":1,\"definition_hash\":\"f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa\"},\"expected_revision\":1,\"from_index\":0,\"idempotency_key\":\"1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f\",\"schema_version\":1,\"source\":{\"branch\":0,\"checkpoint_hash\":\"f702483360ac52d51a368343453e7995fded0cf1b80e77d82cf7f8ab2b9040d3\",\"revision\":5,\"room_id\":\"6678208f2a339f44fb6f94\"}},\"campaign_room_id\":\"6678208f2a339f44fb6f94\",\"operation\":\"campaign_continue\",\"player_id\":\"HHHHHHHHHHHHHHHHHHHHHH\"}",
-  "expected_request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+  "request_hash_canonical_json": "{\"body\":{\"campaign_key\":{\"campaign_id\":\"fixture-two-chapter\",\"campaign_version\":1,\"definition_hash\":\"f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa\"},\"expected_revision\":1,\"from_index\":0,\"idempotency_key\":\"051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000\",\"schema_version\":1,\"source\":{\"branch\":0,\"checkpoint_hash\":\"f702483360ac52d51a368343453e7995fded0cf1b80e77d82cf7f8ab2b9040d3\",\"revision\":5,\"room_id\":\"6678208f2a339f44fb6f94\"}},\"campaign_room_id\":\"6678208f2a339f44fb6f94\",\"operation\":\"campaign_continue\",\"player_id\":\"HHHHHHHHHHHHHHHHHHHHHH\"}",
+  "expected_request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
   "pending_result": {
     "schema_version": 1,
     "operation": "campaign_continue",
     "status": "pending",
     "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-    "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-    "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+    "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+    "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
     "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "campaign": {
       "schema_version": 2,
@@ -215,8 +215,8 @@
         "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-      "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+      "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+      "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
       "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "origin": {
         "expected_revision": 1,
@@ -475,8 +475,8 @@
         "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-      "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+      "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+      "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
       "origin": {
         "expected_revision": 1,
         "from_index": 0,
@@ -549,8 +549,8 @@
         "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-      "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+      "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+      "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
       "origin": {
         "expected_revision": 1,
         "from_index": 0,
@@ -633,8 +633,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -710,8 +710,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -787,8 +787,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -864,8 +864,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -941,7 +941,7 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
           "request_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
           "origin": {
             "expected_revision": 1,
@@ -1018,8 +1018,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "GGGGGGGGGGGGGGGGGGGGGG",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1095,8 +1095,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1172,8 +1172,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1256,8 +1256,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1346,8 +1346,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1430,8 +1430,8 @@
             "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-          "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+          "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+          "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1506,8 +1506,8 @@
         "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "1a9f3518a86021b42de1313b1fe20be5ba37b0d8f37d23edf8119ea25711af1f",
-      "request_hash": "a70e4942cd3f10922c0c828571d31532819c3f09a8e8726a33c2ed499932cb81",
+      "idempotency_key": "051fadd66da9c97ccfdefbdb8e29ab5253eaadbf2049e793d28762230e746000",
+      "request_hash": "e8a56e3ab9162e5abfbf269099787e18261eab3c41f1641e55b30f6155de17c1",
       "origin": {
         "expected_revision": 1,
         "from_index": 0,
