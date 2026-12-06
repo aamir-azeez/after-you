@@ -1,30 +1,16 @@
 {
-	"digest": "ef1622ac5af684d0cdde2d39d2b8f2d6f862d4973b69855a52f15fe13bcf0c6b",
-	"links": [
+	"digest": "f304f917ef476342cbd67821ce10822604468c1a07fb8ec55a70e2670a362dbe",
+	"links": [],
+	"skipped": [
 		{
 			"control": "west-plate",
 			"gate": "west-relay",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "UtmawJqZmT1ndg6/hesxwJqZmT0AAAAAMzMjwJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "west>relay",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "relay-plate",
 			"gate": "west-relay",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "UZD6P5qZmT00ExC/AAAAv5qZmT0AAAAAR+E6v5qZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "west>relay",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

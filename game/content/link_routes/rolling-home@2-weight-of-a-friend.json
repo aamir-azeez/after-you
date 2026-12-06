@@ -1,54 +1,26 @@
 {
-	"digest": "3096c678d9d1ffc7db232cfed3e1ee8428dd994f4745c032012441c34b7f2da6",
-	"links": [
+	"digest": "4123d38b531e1bf8276e2225ff7be51378a780e3604ea16787b07c6d62f75143",
+	"links": [],
+	"skipped": [
 		{
 			"control": "heavy-pad",
 			"gate": "shore-middle",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "cEfJvJqZmT0AAAAAANejvpqZmT0AAAAAm5lZv5qZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "shore>middle",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "heavy-pad",
 			"gate": "middle-far",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "XJ+wPpqZmT0AAAAA4Xp0QJqZmT0AAAAAmpmBQJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "middle>far-bank",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "middle-lever",
-			"gate": "middle-far",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "uFYCQJqZmT0AkIY/VLheQJqZmT3AzEw+X42BQJqZmT3KYUA+",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "middle>far-bank",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
 		},
 		{
 			"control": "shore-step",
 			"gate": "shore-middle",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "4UquwJqZmT0ehZu/uR4lwJqZmT0AAAAAZ2YWwJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "shore>middle",
-			"style": "glow",
-			"under": "000",
-			"walls": []
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "middle-lever",
+			"gate": "middle-far",
+			"reason": "the control and its crossing touch"
 		}
-	],
-	"skipped": []
+	]
 }

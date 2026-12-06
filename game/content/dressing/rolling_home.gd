@@ -20,16 +20,12 @@ const DATA := {
 		{"kind": "tree", "at": [-300, -264], "surface": "shore", "y": 12, "size": 0.8, "variant": 1},
 		{"kind": "hedge", "from": [-688, -180], "to": [-688, 200], "surface": "shore", "y": 12},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.5}, "from": [-610, 226], "to": [-270, 226], "count": 5, "surface": "shore", "y": 6, "vary": true},
-		# Middle island.
-		{"kind": "bank", "rect": [-80, -300, 400, -208], "surface": "middle", "height": 12},
-		{"kind": "bank", "rect": [-80, 208, 400, 240], "surface": "middle", "height": 6},
-		{"kind": "tree", "at": [-20, -264], "surface": "middle", "y": 12, "size": 0.85, "variant": 2},
-		{"kind": "bench", "at": [110, -256], "surface": "middle", "y": 12},
-		{"kind": "lantern", "at": [195, -252], "surface": "middle", "y": 12},
-		{"kind": "bush", "at": [270, -262], "surface": "middle", "y": 12, "size": 0.8},
-		{"kind": "tree", "at": [350, -266], "surface": "middle", "y": 12, "size": 0.9, "variant": 1},
-		{"kind": "row", "of": {"kind": "flowers", "size": 0.5}, "from": [-50, 226], "to": [370, 226], "count": 5, "surface": "middle", "y": 6, "vary": true},
-		{"kind": "row", "of": {"kind": "tuft", "detail": true}, "from": [-50, -190], "to": [370, -190], "count": 7, "surface": "middle", "vary": true},
+		# Middle island: a narrow pier between the two bridges.
+		{"kind": "bank", "rect": [-80, -300, 32, -208], "surface": "middle", "height": 12},
+		{"kind": "bank", "rect": [-80, 208, 32, 240], "surface": "middle", "height": 6},
+		{"kind": "tree", "at": [-36, -264], "surface": "middle", "y": 12, "size": 0.85, "variant": 2},
+		{"kind": "lantern", "at": [0, -252], "surface": "middle", "y": 12},
+		{"kind": "row", "of": {"kind": "flowers", "size": 0.5}, "from": [-56, 226], "to": [16, 226], "count": 2, "surface": "middle", "y": 6, "vary": true},
 		# Far bank.
 		{"kind": "bank", "rect": [560, -300, 960, -208], "surface": "far-bank", "height": 12},
 		{"kind": "bank", "rect": [560, 208, 960, 240], "surface": "far-bank", "height": 6},

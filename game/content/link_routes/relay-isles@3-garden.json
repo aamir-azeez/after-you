@@ -1,30 +1,24 @@
 {
-	"digest": "3aa27370baf4828e83a9be3e7d37b83f6055c61014a539d023ceef5ddb27fdc5",
+	"digest": "4e03f5c36e506558c608089ae0054b81274f008a6f347fd3b4ad78df6db32710",
 	"links": [
 		{
 			"control": "relay-crank",
 			"gate": "relay-east",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "MxOKPpqZmT3M5Jy/KVwvQJqZmT0AAAAAexQ+QJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "e0wcQJqZmT0zw5G/KVwvQJqZmT0AAAAAexQ+QJqZmT0AAAAA",
+			"reason": "",
 			"row": "relay>east",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "garden-crank",
-			"gate": "relay-east",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "mqj1QJqZmT1nthC/16OgQJqZmT0AAAAArkeZQJqZmT0AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "relay>east",
-			"style": "glow",
+			"style": "crank",
 			"under": "000",
 			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "garden-crank",
+			"gate": "relay-east",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }

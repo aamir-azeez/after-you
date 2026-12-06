@@ -11,7 +11,7 @@ import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
 
 export const HIGH_AND_LOW_V2_HASH = "5d4b7b269828ecd9ebf20d655223b28e95c8ea06c20a0814abf3f125f4a18a18";
-export const ROLLING_HOME_V2_HASH = "664c226ad84f0d60df652d68320c301ed1b245cefb29a27936ee0c30b38bd868";
+export const ROLLING_HOME_V2_HASH = "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8";
 export const HOUSE_V2_HASH = "8c37586271ffeaab3020b9842f38a66bceeec3aeca20df93a757736faa587d3e";
 
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
