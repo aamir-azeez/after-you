@@ -170,7 +170,7 @@ func _first_stage(level: Dictionary) -> void:
 	_check(not world.crossing_pieces.has("stones-1") and world._decks["stones-1"].visible, "At half water the open stones show their deck")
 	_check(world.crossing_pieces.has("jetty-1") and not world.crossing_pieces["jetty-1"].is_open() and world._decks["jetty-1"].visible, "At half water the shut jetty hangs slack, never missing")
 	_check(world.crossing_pieces.keys().all(func(id: String) -> bool: return world._decks[id].visible), "No crossing ever pops out of view: " + str(world.crossing_pieces.keys()))
-	_check(world._decks["stones-1"].find_children("SteppingStone*", "", true, false).size() >= 1 and world._decks["sand-1"].find_children("*", "MeshInstance3D", true, false).size() > 4, "Stones are built as stepping stones and the sand bar as a rippled hump")
+	_check(world._decks["stones-1"].find_children("HopStone*", "", true, false).size() >= 1 and world._decks["sand-1"].find_children("*", "MeshInstance3D", true, false).size() > 4, "Stones are built as stepping stones and the sand bar as a rippled hump")
 	var bubble: LabelBubble = world._journey_switches["tide"].bubble
 	var chips: Array = bubble.labels
 	_check(chips[1].modulate == LabelBubble.ACTIVE_INK and (chips[1].get_meta("backing").material_override as StandardMaterial3D).albedo_color == LabelBubble.ACTIVE_FILL, "The current tide value is filled in its bubble")

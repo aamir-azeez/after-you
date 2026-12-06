@@ -40,8 +40,6 @@ const FOOT_ROPE_OUT := 0.016
 const SLAT_SHARE := 0.86
 const FLAG := Color("8a8f8a")
 const MOSS := Color("6f8f5a")
-## Where the model's stone foot ends (m below its top, the deepest variant).
-const MODEL_FOOT := 0.64
 ## How far a stone reaches down from its top (m) when its world gives no
 ## other (a water world builds each to its bed, water_world.gd stone_drop).
 const STONE_DROP := 0.53
@@ -49,8 +47,9 @@ const STONE_DROP := 0.53
 ## Lays `style` into `deck` (a crossing `width` by `depth` m, along x when
 ## `across_x`), over its open span `low`..`high` (deck-local m along it); a
 ## "stones" stone reaches `drop` down from its top, `rect_cm` the crossing's rect as the simulation has it
-## (its stones stand where core/physical/hop_path.gd puts them, `deck` at the crossing's place).
-static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = []) -> void:
+## (its stones stand where core/physical/hop_path.gd puts them, `deck` at the crossing's place), drawn
+## in the `hop` look, the row's kind in the level's data (stones or logs, kit/hop_row.gd LOOKS).
+static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = [], hop := HopRow.DEFAULT_LOOK) -> void:
 	var length := high - low
 	var middle := (low + high) * 0.5
 	var span := depth if across_x else width
@@ -89,8 +88,9 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 			Parts.box(_along(across_x, length, 0.05, 0.04), MOSS, _on(across_x, middle, -0.015, span * 0.5 - 0.025), deck)
 		"stones":
 			# A row of hop landings (kit/hop_row.gd): the core's own places, each stone filling the
-			# crossing's width, each its own Blender variant and tone.
-			var row := HopRow.plan(rect_cm, across_x, deck.position.x if across_x else deck.position.z, span)
+			# crossing's width, each its own Blender variant and tone, in the row's own look (stones or logs).
+			var look := HopRow.look_of(hop)
+			var row := HopRow.plan(rect_cm, across_x, deck.position.x if across_x else deck.position.z, span, hop)
 			for index in range(row.size()):
 				var stone: Dictionary = row[index]
 				var along := float(stone.along)
@@ -101,13 +101,19 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				holder.rotation.y = 0.0 if across_x else PI * 0.5
 				holder.scale = Vector3(float(stone.width), 1.0, float(stone.depth))
 				deck.add_child(holder)
-				var colors := {}
-				for slot: String in HopRow.LOOK: colors[slot] = HopRow.tint(HopRow.LOOK[slot], stone) if slot.begins_with("stone") else HopRow.LOOK[slot]
-				Models.still(HopRow.MODEL, HopRow.part(stone), colors, holder)
+				var colors := HopRow.colors(stone, hop)
+				if look.get("moving", false): Models.moving(look.model, HopRow.part(stone, hop), colors, holder)
+				else: Models.still(look.model, HopRow.part(stone, hop), colors, holder)
 				# Under the model's own foot, down to the water's bed.
-				if drop > MODEL_FOOT + 0.02:
-					var foot := minf(float(stone.width), float(stone.depth)) * 0.4
-					Parts.disc(foot, drop - MODEL_FOOT, colors.stone_dark, _on(across_x, along, -(MODEL_FOOT + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
+				if drop > look.foot_depth + 0.02:
+					if look.has("foot_radius"):
+						# A round column of the model's own radius, in the stone's own stretch (the model's foot ends with that
+						# radius), so the log runs straight from its top to the bed with no step at the water.
+						var round_foot: float = look.foot_radius
+						Parts.disc(round_foot, drop - look.foot_depth, colors[look.foot], Vector3(0.0, -(look.foot_depth + drop) * 0.5, 0.0), holder, round_foot, 14)
+					else:
+						var foot := minf(float(stone.width), float(stone.depth)) * 0.4
+						Parts.disc(foot, drop - look.foot_depth, colors[look.foot], _on(across_x, along, -(look.foot_depth + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
 
 ## A "rope" crossing's end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
