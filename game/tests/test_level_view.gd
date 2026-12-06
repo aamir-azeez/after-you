@@ -132,6 +132,11 @@ const OVERLAP_PX2 := 16.0
 ## The pip reach checks (kit/walk_reach.gd) name a chapter (every version)
 ## and a surface: where a neighbour or a piece leaves a side short.
 const KNOWN := {
+	"long-way-home source-court": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
+	"long-way-home partner-bank": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
+	"long-way-home selector-landing": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
+	"long-way-home recovery-landing": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
+	"long-way-home middle-rock": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
 	"conservatory mirror-room": "a neighbour 32 cm off (the gallery): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"conservatory recovery-stair": "a neighbour 16 cm off (the room return): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"conservatory room-return": "a neighbour 16 cm off (the recovery stair): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
