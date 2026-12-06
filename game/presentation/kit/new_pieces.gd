@@ -36,6 +36,7 @@ extends RefCounted
 ## and selector styles the world builds itself.
 ## Presentation only: nothing here feeds the simulation.
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
+const HopRow = preload("res://presentation/kit/hop_row.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const Swings = preload("res://core/physical/swings.gd")
@@ -137,7 +138,7 @@ func lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, 
 	var style := deck_style(str(definition.id))
 	# A stone is built once, down to its water's bed (water_world.gd stone_drop).
 	var drop: float = _world.stone_drop(definition) if style == "stones" and _world.has_method("stone_drop") else Deck.STONE_DROP
-	if not style.is_empty(): Deck.lay(style, deck, width, depth, across_x, low, high, drop, 0.0, definition.rect_cm)
+	if not style.is_empty(): Deck.lay(style, deck, width, depth, across_x, low, high, drop, 0.0, definition.rect_cm, str(definition.get("hop", HopRow.DEFAULT_LOOK)))
 	if style == "rope":
 		# The posts stand for good; shut, the deck hangs slack between them
 		# (light_world _pulls_deck, kit/pieces/taut_bridge.gd).

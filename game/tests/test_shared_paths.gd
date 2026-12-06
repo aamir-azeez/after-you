@@ -465,6 +465,7 @@ const PIECE_BUILDERS := {
 	"res://presentation/kit/new_pieces.gd": "builds the new pieces' decks, moving platforms, rope ladders and swings (rules 20) in the styles they resolve to, for cooperative_world",
 	"res://presentation/kit/prop_rules.gd": "builds nothing: reads how wide each pad and goal style is drawn (drawn_radius), so the level checker keeps pieces apart as drawn",
 	"res://presentation/kit/goal_needs.gd": "builds the small copy of a lever, selector or pad on a goal's need sign, by the kit and style the world resolves for that piece",
+	"res://presentation/tide_world.gd": "lays its stepping stone crossings through the deck kit (kit/pieces/deck.gd), in the hop look the dressing names, so a level's rows are drawn by one rule",
 	"res://presentation/control_feels.gd": "builds nothing: asks the pad kit whether a pip stands on a pad as drawn (PadKit.covers), so a goal's half buzzes where it is drawn",
 }
 ## Scripts that read a descriptor's pins themselves, with why.
@@ -1400,7 +1401,7 @@ func _hops() -> void:
 		if path != HOP_ROW and _found("\\bHopRow\\.plan\\(", source) > 0:
 			planners += 1
 			_check(_found("\\bHopRow\\.plan\\([^)]*rect_cm", source) > 0, "%s draws hop stones from something other than the crossing's rect: HopRow.plan(rect_cm, ...)" % path)
-	_check(planners == 2, "Two decks draw hop stones (kit/pieces/deck.gd, tide_world.gd): %d" % planners)
+	_check(planners == 1, "One deck draws hop stones and logs, tide_world lays through it (kit/pieces/deck.gd): %d" % planners)
 	var runtime: String = _sources.get(SIM_RUNTIME, "")
 	_check(_found("\\b_hop_start\\(", runtime) >= 2 and _found("\\b_hop_fly\\(", runtime) >= 2 and _found("(?m)^func _move\\(", runtime) == 1, "Every pip's move goes through the hop path (runtime.gd _move: _hop_fly in a hop, else a walk then _hop_start)")
 	for entry: Array in [["res://core/journey/the_falls_catalog.gd", "the-falls"], ["res://core/journey/fog_marsh_catalog.gd", "fog-marsh"]]:

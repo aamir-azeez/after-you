@@ -66,6 +66,15 @@ const BUCKET := 2.0
 const HEADROOM := 1.2
 ## A floor's ways are found once a search comes this near it (m).
 const NEAR_FLOOR := 1.2
+## The void run lies this far under the lowest floor's top (m).
+const VOID_DROP := 0.6
+## A pipe on a floor keeps within HUG of a wall, an edge or something standing on the floor; a stretch of floor with
+## none that near is open floor, and a step over it costs OPEN_COST times a step along a wall (a pipe runs along walls
+## or under water, never across the open floor, unless there is no other way).
+const HUG := 0.45
+const OPEN_COST := 3.0
+## What a step over open floor costs for this router: 1 (no preference) unless the stage asks for OPEN_COST.
+var open_cost := 1.0
 
 var floors: Array = []
 var crossings: Array = []
@@ -84,6 +93,7 @@ var stats: Dictionary = {}
 var spent := {"portals": 0, "search": 0, "build": 0, "searches": 0}
 
 var _memo: Dictionary = {}
+var _open_memo: Dictionary = {}
 var _portals: Dictionary = {}
 var _forced: Dictionary = {}
 var _start_id := -1
@@ -137,6 +147,7 @@ func prepare() -> void:
 		if block.has("rect"): _bucket(_block_grid, block.rect, block)
 		else: _bucket(_block_grid, Rect2(block.centre - Vector2.ONE * float(block.radius), Vector2.ONE * float(block.radius) * 2.0), block)
 	_memo = {}
+	_open_memo = {}
 	_portals = {}
 	_done = {}
 	_ensured = {}
@@ -226,10 +237,10 @@ func _in_crossing(p: Vector2, grow: float, y: float, wet: bool) -> bool:
 
 ## Whether a pipe may lie on layer `layer` (a floor index, or floors.size()
 ## for water) at plan point `p`.
-func _ok(layer: int, p: Vector2, with_walls: bool = true) -> bool:
+func _ok(layer: int, p: Vector2, with_walls: bool = true, inset: float = EDGE) -> bool:
 	if layer < floors.size():
 		var y: float = floors[layer].y
-		if not _in_pieces(layer, p, -EDGE): return false
+		if not _in_pieces(layer, p, -inset): return false
 		for j in range(floors.size()):
 			if j != layer and float(floors[j].y) > y + 0.06 and float(floors[j].y) < y + HEADROOM and _in_pieces(j, p, 0.1): return false
 		return not _blocked(p, y, false) and not _in_crossing(p, 0.1, y, false) and not (with_walls and _on_wall(p, y))
@@ -240,6 +251,26 @@ func _ok(layer: int, p: Vector2, with_walls: bool = true) -> bool:
 	if _in_wall_wet(p, float(sea.low) - SUBMERGE - r) or _in_mesh_wet(p, float(sea.low) - SUBMERGE - r): return false
 	if not allow_under and _in_crossing(p, CROSS_AWAY, float(sea.low), true): return false
 	return float(sea.low) - SUBMERGE - 2.0 * r > float(sea.bed) + BED_CLEAR
+
+## Whether the floor cell `id` is open floor: nothing within HUG of it (all eight ways) stops a pipe.
+func _open(id: int) -> bool:
+	if _open_memo.has(id): return _open_memo[id]
+	var layer := id % _layers
+	var found := layer < floors.size()
+	if found:
+		var here := _centre_of(id)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				if (dx != 0 or dz != 0) and not _ok(layer, here + Vector2(dx, dz).normalized() * HUG, true, -0.02):
+					found = false
+					break
+			if not found: break
+	_open_memo[id] = found
+	return found
+
+## What a step into cell `next` costs: its length, dearer over open floor.
+func _step(next: int, length: float) -> float:
+	return length * (open_cost if open_cost > 1.0 and _open(next) else 1.0)
 
 func _key() -> int:
 	return 1 if allow_under else 0
@@ -518,7 +549,7 @@ func _route(start: Vector3, start_layer: int, ends: Array, own: float = 0.0) -> 
 				# A move round a corner touches both cells it passes.
 				if dx != 0 and dz != 0 and not (_valid(_id(Vector2i(nx, cell.y), layer)) and _valid(_id(Vector2i(cell.x, nz), layer))): continue
 				var next := _id(Vector2i(nx, nz), layer)
-				if _valid(next): _relax(open, best, from, id, next, float(best[id]) + CELL * (1.41421 if dx != 0 and dz != 0 else 1.0), goals)
+				if _valid(next): _relax(open, best, from, id, next, float(best[id]) + _step(next, CELL * (1.41421 if dx != 0 and dz != 0 else 1.0)), goals)
 		# Over an edge, between a floor and the water beside it.
 		var bucket := Vector2i(int(floorf(centre.x / BUCKET)), int(floorf(centre.y / BUCKET)))
 		if not _ensured.has(bucket):
@@ -607,12 +638,26 @@ func _sees(layer: int, a: Vector2, b: Vector2) -> bool:
 		if not _valid(_id(low_cell(a.lerp(b, float(s) / float(steps))), layer)): return false
 	return true
 
+## How many half cells of the straight line from `a` to `b` on `layer` are open floor.
+func _open_along(layer: int, a: Vector2, b: Vector2) -> int:
+	var steps := maxi(1, int(ceilf(a.distance_to(b) / (CELL * 0.5))))
+	var count := 0
+	for s in range(0, steps + 1):
+		if _open(_id(low_cell(a.lerp(b, float(s) / float(steps))), layer)): count += 1
+	return count
+
+## The open half cells along the path `pts` from point `i` to point `j`.
+func _open_over(layer: int, pts: Array, i: int, j: int) -> int:
+	var count := 0
+	for k in range(i, j): count += _open_along(layer, pts[k], pts[k + 1])
+	return count
+
 func _pull(layer: int, pts: Array) -> Array:
 	var out: Array = [pts[0]]
 	var i := 0
 	while i < pts.size() - 1:
 		var j := pts.size() - 1
-		while j > i + 1 and not _sees(layer, pts[i], pts[j]): j -= 1
+		while j > i + 1 and not (_sees(layer, pts[i], pts[j]) and (open_cost <= 1.0 or _open_along(layer, pts[i], pts[j]) <= _open_over(layer, pts, i, j))): j -= 1
 		out.append(pts[j])
 		i = j
 	return out

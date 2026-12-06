@@ -36,8 +36,17 @@ const SQUAT_TICKS := 3
 const AIR_BASE_TICKS := 9
 const AIR_TICKS_PER_M := 12
 const LAND_IN_CM := 8
-## A stone's usual width (cm), and the gaps' limits as a percent of it.
+## A stone's usual width (cm), and the gaps' limits as a percent of it. A row's kind sets its size: a log is
+## slim, about a pip's footing (its body is PLAYER_RADIUS 12 either side) and a little more, so a hop over
+## its gap is a small one.
 const BASE_CM := 100
+const BASE_CM_OF := {"stone": 100, "log": 50}
+## How far (cm) a row's first and last stone stand from its banks at least and at most (a log row; a stone row sits
+## as its gaps put it). The most is the longest first hop any other level has (the marsh's 34 cm).
+## Stones stand clear of the quay walls by that edge (the walls reach WalkReach past the bank).
+const EDGE_CM_OF := {"log": 33}
+const EDGE_MAX_CM_OF := {"log": 34}
+const SPREAD_PCT_OF := {"log": 5}
 const MIN_GAP_PCT := 40
 const MAX_GAP_PCT := 70
 ## How far (percent) a stone's width varies either way.
@@ -69,25 +78,34 @@ static func _build(level: Dictionary) -> Array:
 		var rect: Array = bridge.rect_cm
 		var axis := 0 if int(rect[2]) - int(rect[0]) >= int(rect[3]) - int(rect[1]) else 1
 		found.append({"id": str(bridge.id), "rect": rect, "axis": axis, "kind": str(bridge[KIND]),
-			"stones": layout(int(rect[axis]), int(rect[axis + 2]), seed_of(rect))})
+			"stones": layout_of(int(rect[axis]), int(rect[axis + 2]), seed_of(rect), str(bridge[KIND]))})
 	return found
 
 ## The stones of a crossing from `low` to `high` cm: [[low, high], ...] whole cm,
 ## the same for the same arguments on every device. `seed` is the crossing's own
 ## number (its rect's corner), so the same place lays the same stones.
-static func layout(low: int, high: int, seed: int, base: int = BASE_CM) -> Array:
+## `edge` (cm, 0 for none) keeps the first and last stone that far from the banks; `spread` is the widths' variation.
+static func layout(low: int, high: int, seed: int, base: int = BASE_CM, edge: int = 0, spread: int = SPREAD_PCT) -> Array:
 	var length := high - low
-	var count := maxi(1, ceili(float(length * 100) / float(base * (100 + MAX_GAP_PCT))))
+	var count := maxi(1, ceili(float((length - 2 * edge) * 100) / float(base * (100 + MAX_GAP_PCT))))
 	var widths: Array[int] = []
 	var total := 0
 	for index in range(count):
-		var width := base * (100 + (look(seed, index) % (SPREAD_PCT * 2 + 1)) - SPREAD_PCT) / 100
+		var width := base * (100 + (look(seed, index) % (spread * 2 + 1)) - spread) / 100
 		widths.append(width)
 		total += width
-	var gap := clampi((length - total) / count, base * MIN_GAP_PCT / 100, base * MAX_GAP_PCT / 100)
-	var room := length - gap * count
+	var gap: int
+	var room: int
+	var cursor: int
+	if edge > 0:
+		gap = clampi((length - 2 * edge - total) / maxi(count - 1, 1), base * MIN_GAP_PCT / 100, base * MAX_GAP_PCT / 100)
+		room = length - 2 * edge - gap * (count - 1)
+		cursor = low + edge
+	else:
+		gap = clampi((length - total) / count, base * MIN_GAP_PCT / 100, base * MAX_GAP_PCT / 100)
+		room = length - gap * count
+		cursor = low + gap / 2
 	var found: Array = []
-	var cursor := low + gap / 2
 	var used := 0
 	for index in range(count):
 		var width := room * widths[index] / total
@@ -96,6 +114,42 @@ static func layout(low: int, high: int, seed: int, base: int = BASE_CM) -> Array
 		found.append([cursor, cursor + width])
 		used += width
 		cursor += width + gap
+	return found
+
+## The stones of a crossing laid for a row of `kind` (its size, edge and spread).
+static func layout_of(low: int, high: int, seed: int, kind: String) -> Array:
+	return layout(low, high, seed, base_of(kind), int(EDGE_CM_OF.get(kind, 0)), int(SPREAD_PCT_OF.get(kind, SPREAD_PCT)))
+
+## A stone's usual width (cm) in a row of `kind` (a stone's when it names no other look).
+static func base_of(kind: String) -> int:
+	return int(BASE_CM_OF.get(kind, BASE_CM))
+
+## What is wrong with a hop row for its kind, as messages (empty when it is fine): the level checker
+## (tests/test_level_checker.gd) asks it of every hop row of every chapter. A pip must be able to
+## believably hop every gap (the water between two stones, and from a bank to the first stone, at most
+## MAX_GAP_PCT of the kind's usual width), every stone must hold its footing (MIN_STONE_CM) and not be
+## a wide platform, and the lane across the row is only a little wider than a stone.
+const MIN_STONE_CM := 36
+static func problems(row: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	var base := base_of(str(row.kind))
+	var longest := base * MAX_GAP_PCT / 100 + 1
+	var edge_longest := maxi(longest, int(EDGE_MAX_CM_OF.get(str(row.kind), 0)))
+	var axis := int(row.axis)
+	var rect: Array = row.rect
+	var last := int(rect[axis])
+	for stone: Array in row.stones:
+		if int(stone[0]) - last > (edge_longest if last == int(rect[axis]) else longest): found.append("the gap before the stone at %d cm is %d cm (a %s hop is at most %d)" % [int(stone[0]), int(stone[0]) - last, row.kind, longest])
+		var width := int(stone[1]) - int(stone[0])
+		if width < MIN_STONE_CM: found.append("the stone at %d cm is %d cm wide (at least %d, a pip's footing and a little more)" % [int(stone[0]), width, MIN_STONE_CM])
+		if width > base * 3 / 2: found.append("the stone at %d cm is %d cm wide, a platform (at most %d)" % [int(stone[0]), width, base * 3 / 2])
+		last = int(stone[1])
+	var edge := int(EDGE_CM_OF.get(str(row.kind), 0))
+	if not row.stones.is_empty() and (int(row.stones[0][0]) - int(rect[axis]) < edge or int(rect[axis + 2]) - int(row.stones[-1][1]) < edge):
+		found.append("a stone stands closer than %d cm to a bank, where the quay wall's corner blocks cover it" % edge)
+	if int(rect[axis + 2]) - last > edge_longest: found.append("the gap after the last stone is %d cm (at most %d)" % [int(rect[axis + 2]) - last, edge_longest])
+	var lane := int(rect[3 - axis]) - int(rect[1 - axis])
+	if lane > base * 14 / 10: found.append("the lane is %d cm across, wider than a %s row (at most %d)" % [lane, row.kind, base * 14 / 10])
 	return found
 
 ## A crossing's own number, from its rect's corner (rect_cm).

@@ -1,5 +1,5 @@
 {
-	"digest": "06683543cb1eb800f2d1202ec2df00df09eb74fbb67a82dc9e0f81e126adbcc3",
+	"digest": "c5477864017a7feac25c3457e45d6b13554d58bf8d5fbf823cd3d131bb6363a4",
 	"runs": [
 		{
 			"a": "island:w-beach",
@@ -10,13 +10,13 @@
 				true,
 				true
 			],
-			"from": 300.0,
+			"from": 268.0,
 			"kind": "door",
 			"line": -106.0,
 			"mouth": "sand-1",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 468.0,
+			"to": 436.0,
 			"top": -1.2
 		},
 		{
@@ -28,13 +28,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -32.0,
 			"kind": "door",
 			"line": -128.0,
 			"mouth": "stones-1",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 32.0,
 			"top": -1.2
 		},
 		{
@@ -46,13 +46,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -32.0,
 			"kind": "door",
 			"line": 1408.0,
 			"mouth": "stones-3",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 32.0,
 			"top": -1.2
 		},
 		{
@@ -100,13 +100,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -32.0,
 			"kind": "door",
 			"line": 1600.0,
 			"mouth": "stones-3",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 32.0,
 			"top": -1.2
 		},
 		{
@@ -149,13 +149,13 @@
 				true,
 				true
 			],
-			"from": 300.0,
+			"from": 268.0,
 			"kind": "door",
 			"line": 42.0,
 			"mouth": "sand-1",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 468.0,
+			"to": 436.0,
 			"top": -1.2
 		},
 		{
@@ -180,13 +180,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -32.0,
 			"kind": "door",
 			"line": 448.0,
 			"mouth": "stones-2",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 32.0,
 			"top": -1.2
 		},
 		{
@@ -216,13 +216,13 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -32.0,
 			"kind": "door",
 			"line": 640.0,
 			"mouth": "stones-2",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 32.0,
 			"top": -1.2
 		},
 		{
@@ -234,31 +234,31 @@
 				true,
 				true
 			],
-			"from": -64.0,
+			"from": -32.0,
 			"kind": "door",
 			"line": 64.0,
 			"mouth": "stones-1",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": 64.0,
+			"to": 32.0,
 			"top": -1.2
 		},
 		{
 			"a": "harbour",
 			"along_x": true,
-			"b": "island:w-terrace",
+			"b": "island:m-terrace",
 			"base": 0.45,
 			"ends": [
 				true,
 				true
 			],
-			"from": -436.0,
+			"from": 242.0,
 			"kind": "door",
 			"line": -150.0,
-			"mouth": "bar-catwalk",
+			"mouth": "race-stage",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": -376.0,
+			"to": 340.0,
 			"top": -1.2
 		},
 		{
@@ -273,10 +273,10 @@
 			"from": -512.0,
 			"kind": "door",
 			"line": -150.0,
-			"mouth": "boom-post",
+			"mouth": "bar-catwalk",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": -456.0,
+			"to": -436.0,
 			"top": -1.2
 		},
 		{
@@ -288,13 +288,13 @@
 				true,
 				true
 			],
-			"from": -354.0,
+			"from": -384.0,
 			"kind": "door",
 			"line": -150.0,
-			"mouth": "gate-post",
+			"mouth": "gate-catwalk",
 			"shift": 6.5,
 			"shut": 0.749999988079071,
-			"to": -268.0,
+			"to": -296.0,
 			"top": -1.2
 		},
 		{
@@ -306,31 +306,49 @@
 				true,
 				true
 			],
-			"from": -512.0,
+			"from": -368.0,
 			"kind": "door",
 			"line": 150.0,
-			"mouth": "gate-catwalk",
+			"mouth": "boom-post",
 			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": -440.0,
+			"to": -312.0,
 			"top": -1.2
 		},
 		{
-			"a": "harbour",
+			"a": "island:w-terrace",
 			"along_x": true,
-			"b": "island:w-beach",
-			"base": -0.03,
+			"b": "harbour",
+			"base": 0.45,
 			"ends": [
 				true,
 				true
 			],
-			"from": -388.0,
+			"from": -460.0,
 			"kind": "door",
-			"line": 234.0,
-			"mouth": "line-step",
-			"shift": 6.5,
+			"line": 150.0,
+			"mouth": "gate-post",
+			"shift": -6.5,
 			"shut": 0.749999988079071,
-			"to": -292.0,
+			"to": -388.0,
+			"top": -1.2
+		},
+		{
+			"a": "island:w-terrace",
+			"along_x": true,
+			"b": "harbour",
+			"base": 0.45,
+			"ends": [
+				true,
+				true
+			],
+			"from": -292.0,
+			"kind": "door",
+			"line": 150.0,
+			"mouth": "punt-post",
+			"shift": -6.5,
+			"shut": 0.749999988079071,
+			"to": -240.0,
 			"top": -1.2
 		},
 		{

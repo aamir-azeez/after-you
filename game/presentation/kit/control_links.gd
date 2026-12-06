@@ -1180,6 +1180,8 @@ func _floors(view: Dictionary) -> Array:
 func _router(view: Dictionary, radius: float) -> LinkRoute:
 	var router := LinkRoute.new()
 	router.r = radius
+	# A stage that asks (its world's link_open_floor) keeps its pipes off open floor: along walls or under water.
+	if _world.get("link_open_floor") == true: router.open_cost = LinkRoute.OPEN_COST
 	router.floors = _floors(view)
 	router.crossings = LinkChooser.decks(view)
 	var bridges: Array = view.get("bridges", [])
@@ -1779,6 +1781,7 @@ func _digest(view: Dictionary, skips: Array, shown: Array = []) -> String:
 	var waters: Variant = _world.get("waters")
 	var shape := [BAKE_VERSION, view, dressing if dressing is Dictionary else {}, skips]
 	var swept := raft_swept()
+	if _world.get("link_open_floor") == true: shape.append("open floor")
 	if not swept.is_empty(): shape.append(swept)
 	if not shown.is_empty(): shape.append(shown)
 	if waters != null and not (waters.water as Dictionary).is_empty(): shape.append([waters.water, waters.water_levels()])

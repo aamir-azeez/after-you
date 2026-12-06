@@ -1,4 +1,17 @@
 {
+	"access_zones": [
+		{
+			"id": "spout-lip",
+			"owner_slot": "p1",
+			"rect_cm": [
+				616,
+				256,
+				736,
+				320
+			],
+			"surface_id": "aq-span"
+		}
+	],
 	"bridges": [
 		{
 			"from_surface": "w-beach",
@@ -6,22 +19,22 @@
 			"id": "sand-1",
 			"rect_cm": [
 				-128,
-				320,
+				288,
 				64,
-				448
+				416
 			],
 			"to_surface": "m-beach"
 		},
 		{
 			"from_surface": "w-terrace",
 			"height_cm": 48,
-			"hop": "stone",
+			"hop": "log",
 			"id": "stones-1",
 			"rect_cm": [
 				-128,
-				-64,
+				-32,
 				64,
-				64
+				32
 			],
 			"to_surface": "m-terrace"
 		},
@@ -40,13 +53,13 @@
 		{
 			"from_surface": "m-terrace",
 			"height_cm": 48,
-			"hop": "stone",
+			"hop": "log",
 			"id": "stones-2",
 			"rect_cm": [
 				448,
-				-64,
+				-32,
 				640,
-				64
+				32
 			],
 			"to_surface": "e-terrace-west"
 		},
@@ -101,13 +114,13 @@
 		{
 			"from_surface": "e-terrace-east",
 			"height_cm": 48,
-			"hop": "stone",
+			"hop": "log",
 			"id": "stones-3",
 			"rect_cm": [
 				1408,
-				-64,
+				-32,
 				1600,
-				64
+				32
 			],
 			"to_surface": "r-terrace"
 		},
@@ -220,37 +233,25 @@
 			"to_surface": "mole-beach"
 		},
 		{
-			"from_surface": "w-quay",
-			"height_cm": 96,
-			"id": "quay-catwalk",
-			"rect_cm": [
-				-512,
-				-544,
-				-456,
-				-480
-			],
-			"to_surface": "quay-catwalk"
-		},
-		{
-			"from_surface": "w-terrace",
+			"from_surface": "m-terrace",
 			"height_cm": 48,
-			"id": "boom-post",
+			"id": "race-stage",
 			"rect_cm": [
-				-512,
+				256,
 				-192,
-				-456,
+				320,
 				-128
 			],
-			"to_surface": "boom-post"
+			"to_surface": "race-stage"
 		},
 		{
 			"from_surface": "w-terrace",
 			"height_cm": 48,
 			"id": "bar-catwalk",
 			"rect_cm": [
-				-440,
+				-512,
 				-192,
-				-384,
+				-456,
 				-128
 			],
 			"to_surface": "bar-catwalk"
@@ -258,62 +259,74 @@
 		{
 			"from_surface": "w-terrace",
 			"height_cm": 48,
-			"id": "gate-catwalk",
+			"id": "punt-post",
 			"rect_cm": [
-				-512,
+				-296,
 				128,
-				-456,
+				-240,
 				192
 			],
-			"to_surface": "gate-catwalk"
+			"to_surface": "punt-post"
 		},
 		{
-			"from_surface": "w-beach",
-			"height_cm": 0,
-			"id": "line-step",
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "gate-catwalk",
 			"rect_cm": [
 				-368,
-				200,
+				-192,
 				-312,
-				256
+				-128
 			],
-			"to_surface": "line-step"
+			"to_surface": "gate-catwalk"
 		},
 		{
 			"from_surface": "w-terrace",
 			"height_cm": 48,
 			"id": "gate-post",
 			"rect_cm": [
-				-344,
-				-192,
-				-288,
-				-128
+				-440,
+				128,
+				-384,
+				192
 			],
 			"to_surface": "gate-post"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "boom-post",
+			"rect_cm": [
+				-368,
+				128,
+				-312,
+				192
+			],
+			"to_surface": "boom-post"
 		},
 		{
 			"from_surface": "w-beach",
 			"height_cm": 0,
 			"id": "beach-catwalk",
 			"rect_cm": [
-				-476,
+				-200,
 				480,
-				-420,
+				-144,
 				544
 			],
 			"to_surface": "beach-catwalk"
 		},
 		{
-			"from_surface": "w-beach",
-			"height_cm": 0,
-			"id": "punt-post",
+			"from_surface": "w-quay",
+			"height_cm": 96,
+			"id": "quay-catwalk",
 			"rect_cm": [
-				-356,
-				480,
-				-300,
-				544
+				-200,
+				-544,
+				-144,
+				-480
 			],
-			"to_surface": "punt-post"
+			"to_surface": "quay-catwalk"
 		}
 	],
 	"closing_ticks": 25,
@@ -379,7 +392,7 @@
 			"id": "w-beach",
 			"rect_cm": [
 				-512,
-				256,
+				224,
 				-128,
 				480
 			]
@@ -565,20 +578,20 @@
 					]
 				},
 				{
-					"height_cm": 0,
+					"height_cm": 96,
 					"id": "winch",
 					"initial": "stowed",
 					"kind": "selector",
 					"position_cm": [
-						1402,
-						284
+						688,
+						-448
 					],
 					"radius_cm": 28,
 					"solid": {
 						"radius_cm": 20,
 						"reach_cm": 20
 					},
-					"surface_id": "e-beach",
+					"surface_id": "e-quay",
 					"values": [
 						"stowed",
 						"slip"
@@ -676,7 +689,7 @@
 								"value": "slip"
 							},
 							{
-								"pad_id": "slipway-pad"
+								"pad_id": "wheel-step-pad"
 							}
 						]
 					}
@@ -707,7 +720,7 @@
 								"value": "high"
 							},
 							{
-								"pad_id": "jetty-pad"
+								"pad_id": "bollard-pad"
 							},
 							{
 								"lever_id": "gangway"
@@ -730,13 +743,50 @@
 					}
 				},
 				{
-					"route_id": "wheel-step"
+					"route_id": "wheel-step",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "low"
+							},
+							{
+								"control_id": "winch",
+								"value": "slip"
+							},
+							{
+								"lever_id": "sluice"
+							}
+						]
+					}
 				},
 				{
-					"route_id": "quay-step"
+					"route_id": "quay-step",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "half"
+							},
+							{
+								"lever_id": "sluice"
+							}
+						]
+					}
 				},
 				{
-					"route_id": "bollard-step"
+					"route_id": "bollard-step",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "high"
+							},
+							{
+								"lever_id": "line"
+							}
+						]
+					}
 				}
 			],
 			"goal": {
@@ -765,8 +815,8 @@
 					"height_cm": 48,
 					"id": "sluice",
 					"position_cm": [
-						664,
-						108
+						704,
+						-80
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -777,10 +827,24 @@
 				},
 				{
 					"height_cm": 96,
+					"id": "line",
+					"position_cm": [
+						1280,
+						-448
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "e-quay"
+				},
+				{
+					"height_cm": 96,
 					"id": "gangway",
 					"position_cm": [
-						1396,
-						-466
+						1360,
+						-352
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -806,14 +870,14 @@
 			],
 			"pressure_pads": [
 				{
-					"height_cm": 0,
-					"id": "slipway-pad",
+					"height_cm": 96,
+					"id": "wheel-step-pad",
 					"position_cm": [
-						1340,
-						448
+						256,
+						-512
 					],
 					"radius_cm": 20,
-					"surface_id": "e-beach"
+					"surface_id": "wheel-step"
 				},
 				{
 					"height_cm": 96,
@@ -827,13 +891,13 @@
 				},
 				{
 					"height_cm": 96,
-					"id": "jetty-pad",
+					"id": "bollard-pad",
 					"position_cm": [
-						1340,
-						-256
+						384,
+						-512
 					],
 					"radius_cm": 20,
-					"surface_id": "e-quay"
+					"surface_id": "bollard-step"
 				}
 			],
 			"receiver_action_ticks": 4,
@@ -851,7 +915,7 @@
 				"branches": [
 					{
 						"id": "low",
-						"pad_id": "slipway-pad",
+						"pad_id": "wheel-step-pad",
 						"receiver_action_ticks": 2,
 						"receiver_route_cm": [
 							[
@@ -889,7 +953,7 @@
 					},
 					{
 						"id": "high",
-						"pad_id": "jetty-pad",
+						"pad_id": "bollard-pad",
 						"receiver_action_ticks": 4,
 						"receiver_route_cm": [
 							[
@@ -1070,6 +1134,9 @@
 								"lever_id": "boom-chain"
 							},
 							{
+								"lever_id": "gate-bar"
+							},
+							{
 								"control_id": "basin",
 								"value": "half"
 							},
@@ -1086,13 +1153,17 @@
 				{
 					"route_id": "mole-steps",
 					"when": {
-						"all": [
+						"any": [
 							{
-								"lever_id": "boom-pin"
-							},
-							{
-								"control_id": "basin",
-								"value": "half"
+								"all": [
+									{
+										"lever_id": "boom-pin"
+									},
+									{
+										"control_id": "basin",
+										"value": "half"
+									}
+								]
 							}
 						]
 					}
@@ -1155,6 +1226,12 @@
 					"when": {
 						"all": [
 							{
+								"lever_id": "gate-bar"
+							},
+							{
+								"lever_id": "sea-bar"
+							},
+							{
 								"lever_id": "sea-key"
 							},
 							{
@@ -1201,7 +1278,7 @@
 					}
 				},
 				{
-					"route_id": "line-step",
+					"route_id": "race-stage",
 					"when": {
 						"control_id": "tide",
 						"value": "low"
@@ -1213,6 +1290,9 @@
 						"all": [
 							{
 								"lever_id": "punt-chain"
+							},
+							{
+								"lever_id": "sea-bar"
 							},
 							{
 								"lever_id": "punt-line"
@@ -1272,14 +1352,14 @@
 					}
 				},
 				{
-					"route_id": "quay-catwalk",
+					"route_id": "beach-catwalk",
 					"when": {
 						"control_id": "basin",
 						"value": "shut"
 					}
 				},
 				{
-					"route_id": "beach-catwalk",
+					"route_id": "quay-catwalk",
 					"when": {
 						"any": [
 							{
@@ -1300,22 +1380,52 @@
 				{
 					"route_id": "boom-post",
 					"when": {
-						"control_id": "basin",
-						"value": "half"
+						"all": [
+							{
+								"lever_id": "boom-chain"
+							},
+							{
+								"lever_id": "gate-bar"
+							},
+							{
+								"control_id": "basin",
+								"value": "half"
+							}
+						]
 					}
 				},
 				{
 					"route_id": "gate-post",
 					"when": {
-						"control_id": "basin",
-						"value": "low"
+						"all": [
+							{
+								"lever_id": "gate-bar"
+							},
+							{
+								"lever_id": "sea-bar"
+							},
+							{
+								"control_id": "basin",
+								"value": "low"
+							}
+						]
 					}
 				},
 				{
 					"route_id": "punt-post",
 					"when": {
-						"control_id": "basin",
-						"value": "high"
+						"all": [
+							{
+								"lever_id": "punt-chain"
+							},
+							{
+								"lever_id": "sea-bar"
+							},
+							{
+								"control_id": "basin",
+								"value": "high"
+							}
+						]
 					}
 				},
 				{
@@ -1385,6 +1495,20 @@
 							}
 						]
 					}
+				},
+				{
+					"route_id": "bollard-step",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "high"
+							},
+							{
+								"lever_id": "line"
+							}
+						]
+					}
 				}
 			],
 			"goal": {
@@ -1410,31 +1534,31 @@
 			"kind": "choice_pad",
 			"levers": [
 				{
-					"height_cm": 96,
+					"height_cm": 0,
 					"id": "boom-chain",
 					"position_cm": [
-						-484,
-						-512
-					],
-					"radius_cm": 28,
-					"surface_id": "quay-catwalk"
-				},
-				{
-					"height_cm": 0,
-					"id": "punt-chain",
-					"position_cm": [
-						-448,
+						-172,
 						512
 					],
 					"radius_cm": 28,
 					"surface_id": "beach-catwalk"
 				},
 				{
+					"height_cm": 96,
+					"id": "punt-chain",
+					"position_cm": [
+						-172,
+						-512
+					],
+					"radius_cm": 28,
+					"surface_id": "quay-catwalk"
+				},
+				{
 					"height_cm": 48,
 					"id": "gate-bar",
 					"position_cm": [
-						-484,
-						160
+						-340,
+						-160
 					],
 					"radius_cm": 28,
 					"surface_id": "gate-catwalk"
@@ -1443,42 +1567,38 @@
 					"height_cm": 48,
 					"id": "sea-bar",
 					"position_cm": [
-						-412,
+						-484,
 						-160
 					],
 					"radius_cm": 28,
 					"surface_id": "bar-catwalk"
 				},
 				{
-					"height_cm": 0,
+					"height_cm": 48,
 					"id": "punt-line",
 					"position_cm": [
-						-340,
-						228
+						288,
+						-160
 					],
 					"radius_cm": 28,
-					"surface_id": "line-step"
+					"surface_id": "race-stage"
 				},
 				{
 					"height_cm": 96,
 					"id": "boom-pin",
 					"position_cm": [
-						-930,
-						-246
+						128,
+						-512
 					],
 					"radius_cm": 28,
-					"solid": {
-						"radius_cm": 20,
-						"reach_cm": 20
-					},
-					"surface_id": "mole-quay"
+					"surface_id": "quay-step"
 				},
 				{
 					"height_cm": 48,
 					"id": "sea-key",
 					"position_cm": [
-						-935,
-						104
+						-960,
+						80
 					],
 					"radius_cm": 28,
 					"solid": {
@@ -1493,8 +1613,8 @@
 					"height_cm": 48,
 					"id": "boom-post-pad",
 					"position_cm": [
-						-484,
-						-160
+						-340,
+						160
 					],
 					"radius_cm": 16,
 					"surface_id": "boom-post"
@@ -1503,18 +1623,18 @@
 					"height_cm": 48,
 					"id": "gate-post-pad",
 					"position_cm": [
-						-316,
-						-160
+						-412,
+						160
 					],
 					"radius_cm": 16,
 					"surface_id": "gate-post"
 				},
 				{
-					"height_cm": 0,
+					"height_cm": 48,
 					"id": "punt-post-pad",
 					"position_cm": [
-						-328,
-						512
+						-268,
+						160
 					],
 					"radius_cm": 16,
 					"surface_id": "punt-post"
@@ -1555,7 +1675,7 @@
 						"receiver_action_ticks": 26,
 						"receiver_route_cm": [
 							[
-								-484,
+								128,
 								-512
 							],
 							[
@@ -1567,8 +1687,8 @@
 								-352
 							],
 							[
-								-960,
-								-260
+								256,
+								-352
 							],
 							[
 								-1056,
@@ -1617,16 +1737,24 @@
 						"receiver_action_ticks": 10,
 						"receiver_route_cm": [
 							[
-								-340,
-								228
-							],
-							[
 								256,
 								-352
 							],
 							[
-								-512,
-								352
+								184,
+								-128
+							],
+							[
+								272,
+								-144
+							],
+							[
+								184,
+								-128
+							],
+							[
+								256,
+								-352
 							],
 							[
 								-896,
@@ -1659,7 +1787,7 @@
 				-224,
 				128,
 				-128,
-				256
+				224
 			],
 			"to_height_cm": 0,
 			"to_surface": "w-beach"

@@ -78,6 +78,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const HopPath = preload("res://core/physical/hop_path.gd")
 const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## Known failures: {failure id: why it is left}. Published worlds never change
@@ -97,6 +98,7 @@ func _run() -> void:
 	_controls_rule()
 	_span_rule()
 	_stack_rule()
+	_hop_rule()
 	var covered := 0
 	var skipped: Array[String] = []
 	for key: String in Registry.keys():
@@ -113,6 +115,7 @@ func _run() -> void:
 		_controls_apart(key)
 		_spans(key)
 		_stacked(key)
+		_hops(key)
 		_pieces(key, Registry.definition(key))
 		covered += 1
 		print("LEVEL CHECKER: %s in %d ms" % [key, Time.get_ticks_msec() - started])
@@ -616,6 +619,20 @@ func _stack_rule() -> void:
 	_check(stacked(floors, [], [under, clear]).size() == 1, "A control under a higher floor is found, one standing clear is not")
 	_check(stacked([floors[0], floors[2]], [{"id": "s", "rect_cm": [150, 20, 450, 80], "from_surface": "low", "to_surface": "far"}], []).is_empty(), "A stair between its own two floors is clear")
 	_check(stacked(floors, [{"id": "s", "rect_cm": [350, 20, 450, 80], "from_surface": "low", "to_surface": "high"}], []).size() == 1, "A stair that crosses a third floor is found")
+## The hop rule: every hop row of the chapter (core/physical/hop_path.gd problems) has gaps a pip can
+## believably hop, stones that hold its footing and are no platforms, and a lane only a little wider than a stone.
+func _hops(key: String) -> void:
+	for row: Dictionary in HopPath.rows_for(Registry.definition(key), "checker-" + key):
+		var problems := HopPath.problems(row)
+		_expect(problems.is_empty(), "%s hop row %s" % [key, row.id], "%s: hop row %s: %s" % [key, row.id, "; ".join(problems)])
+
+## The hop rule on small cases, so it can fail at all.
+func _hop_rule() -> void:
+	var fine := {"kind": "log", "axis": 0, "rect": [0, 0, 192, 48], "stones": HopPath.layout_of(0, 192, 7, "log")}
+	_check(HopPath.problems(fine).is_empty(), "A laid log row passes the hop rule: %s" % [HopPath.problems(fine)])
+	_check(not HopPath.problems({"kind": "log", "axis": 0, "rect": [0, 0, 192, 60], "stones": [[10, 60], [150, 190]]}).is_empty(), "A log row with a gap too big to hop fails")
+	_check(not HopPath.problems({"kind": "log", "axis": 0, "rect": [0, 0, 192, 128], "stones": fine.stones}).is_empty(), "A log row across a wide lane fails")
+	_check(not HopPath.problems({"kind": "stone", "axis": 0, "rect": [0, 0, 192, 100], "stones": [[20, 40], [100, 160]]}).is_empty(), "A stone too narrow to stand on fails")
 
 ## The span rule on small cases, so it can fail at all.
 func _span_rule() -> void:
