@@ -11,7 +11,7 @@ import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
 
 export const HIGH_AND_LOW_V2_HASH = "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215";
-export const ROLLING_HOME_V2_HASH = "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8";
+export const ROLLING_HOME_V2_HASH = "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047";
 export const HOUSE_V2_HASH = "d29a1ec276a1ede7d88dbd07ab236d5ba0ca1558938557b3891497c59f41ab89";
 
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
@@ -21,7 +21,7 @@ type Definition = {
   props: (Marker & { kind: string })[];
   stages: { id: string; version: number; first_player_slot: string; turn_cap?: number; gates: { route_id: string }[]; levers: Marker[]; ball_pads: Marker[]; pressure_pads: Marker[];
     goal: Marker; goal_policy: { kind: string; prop_id?: string; socket_id?: string };
-    source_policy: { kind: string; pad_id?: string; ball_pad_id?: string; prop_id?: string }; handoff?: Marker }[];
+    source_policy: { kind: string; pad_id?: string; ball_pad_id?: string; prop_id?: string }; handoff?: Marker; bell?: Marker }[];
 };
 function need(value: unknown, code: string): asserts value { if (!value) throw new ApiError(422, code); }
 function inside(p: Record<string, unknown>, marker: Marker, radius = marker.radius_cm): boolean {
@@ -86,7 +86,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
     for (const [slot, player] of Object.entries(players)) { exact(object(player), ["x", "z", "height", "surface_id"]); onSurface(player, routes, slot); }
     const props = object(mechanisms.props); exact(props, definition.props.map(prop => prop.id));
     const ball = sharedBall(pinned), home = ball && stage.goal_policy.kind === "ball_home";
-    need((stage.goal_policy.kind === "ring" || home) && openStageEnds(slot => home ? object(players[slot]).surface_id === stage.goal.surface_id : atGoal(object(players[slot]), stage.goal, slot), true), "checkpoint_goal_mismatch");
+    need((stage.goal_policy.kind === "ring" || home) && openStageEnds(slot => home ? (stage.bell ? atGoal(object(players[slot]), stage.bell, slot) : object(players[slot]).surface_id === stage.goal.surface_id) : atGoal(object(players[slot]), stage.goal, slot), true), "checkpoint_goal_mismatch");
     need(ball || definition.props.length === 0, "checkpoint_prop_mismatch");
     if (ball) {
       const problem = openBallProblem(props, object(prior.props), definition.props, stage, value => {

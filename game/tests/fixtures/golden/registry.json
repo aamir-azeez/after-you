@@ -811,13 +811,13 @@
 			"world_script": "res://presentation/journey_world.gd"
 		},
 		"rolling-home@2": {
-			"definition_digest": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
-			"definition_typed_digest": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+			"definition_digest": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+			"definition_typed_digest": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Your progress is saved.",
-				"definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+				"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 				"ending": "",
 				"key": "rolling-home@2",
 				"level_id": "rolling-home",
@@ -830,8 +830,8 @@
 				"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 				"title": "Rolling Home"
 			},
-			"initial_checkpoint_hash": "12f9606664875578df6c25b90b25dfb46c903ce660199cbbb7bed66c3a413c8f",
-			"initial_checkpoint_typed_digest": "01d94d20e22a29cce875897dc35870341bcdb7bff524643f3adf73b9efc5209e",
+			"initial_checkpoint_hash": "794a2cfc90336296b66334eb6e0878885ebe86f3df42f9515f597600dce6e614",
+			"initial_checkpoint_typed_digest": "3e809127400a6d001d6d6526bbf8a9e058fc49f5712dba213966224324882218",
 			"is_cooperative": true,
 			"is_journey": false,
 			"keepsake_local_path": "user://rolling-home-journey-v2.json",
@@ -851,21 +851,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "01d94d20e22a29cce875897dc35870341bcdb7bff524643f3adf73b9efc5209e",
+				"both_fields": "3e809127400a6d001d6d6526bbf8a9e058fc49f5712dba213966224324882218",
 				"final": {
 					"fixture": "cooperative/rolling-home-v2-final-checkpoint.json",
-					"fixture_hash": "d2e5aa3583467460f0ab107e31f20d4131b994346ae75566fb10010bd071bb70",
-					"previous_hash": "54a20c537d83380f000155781ae36a4c24e683f689bcbd030ae8e4ddf4c903ad",
+					"fixture_hash": "1c1b1fb36ce35d70fb0b69154d66a30e777fb650fdbb419ef104d98d869a6aec",
+					"previous_hash": "c26c5b5ff1e9dfc5d8d22e06e658f1b58dd9325aa79ddaba6fe340ded87ddc80",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "e7bd93de3ff4bab7320d97d063dee73abcb78ae23bc84a21a98d6359454fa617"
+					"previous_typed_digest": "ef881dcc775bdd245c75159798a1e1f9165faaadbbae1e49e0586ddd27637479"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json",
-					"fixture_hash": "54a20c537d83380f000155781ae36a4c24e683f689bcbd030ae8e4ddf4c903ad",
-					"previous_hash": "12f9606664875578df6c25b90b25dfb46c903ce660199cbbb7bed66c3a413c8f",
+					"fixture_hash": "c26c5b5ff1e9dfc5d8d22e06e658f1b58dd9325aa79ddaba6fe340ded87ddc80",
+					"previous_hash": "794a2cfc90336296b66334eb6e0878885ebe86f3df42f9515f597600dce6e614",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "e97c1bd574c5437e9c813e49fe0740aeab0a5a87d45f2ada60ea2247002b6b87"
+					"previous_typed_digest": "5cb251929114025332992e875b77ca56f8d2074dbb543e030a234185924c7e98"
 				},
 				"no_proof": {}
 			},
@@ -874,7 +874,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "5ce457dd4708e6846b3ffc077a9bae0273ef97b78f2284965f66f987311d6d76"
+					"state_hash": "74e02295b00b48683b85f13d50fb945af0e2bc1aae44dd072f729c7bdab5928b"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -886,7 +886,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "5ce457dd4708e6846b3ffc077a9bae0273ef97b78f2284965f66f987311d6d76"
+					"state_hash": "74e02295b00b48683b85f13d50fb945af0e2bc1aae44dd072f729c7bdab5928b"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -925,14 +925,14 @@
 					"hint_b": "Roll the ball home.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "03ae5b08b768ab6cc3ef7af861ca7577ee2ae7e11c18f45b4b770b16bf3113ef"
+					"typed_digest": "56d6d69db56a3f4599c20164c5d18285170689902865a9459b29927fbcd39c7c"
 				},
 				"weight-of-a-friend": {
 					"hint_a": "Help your partner cross with the ball's weight.",
 					"hint_b": "Find what keeps both crossings open.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "a3fc3c8fa2a3fd4a64994ca9bd8f1b725735015d322183aae85bc206950f2c2d"
+					"typed_digest": "f44d56324342d15280bb36bb6f9d373f24e4e2c763433cb40532b543755802c9"
 				}
 			},
 			"supported_rules": [
@@ -1451,7 +1451,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -1753,7 +1753,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -1934,7 +1934,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -2140,7 +2140,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -2336,7 +2336,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",

@@ -2,6 +2,7 @@
 	"access_zones": [],
 	"bridges": [
 		{
+			"ball_held": true,
 			"from_surface": "shore",
 			"height_cm": 0,
 			"id": "shore-middle",
@@ -14,6 +15,7 @@
 			"to_surface": "middle"
 		},
 		{
+			"ball_held": true,
 			"from_surface": "middle",
 			"height_cm": 0,
 			"id": "middle-far",
@@ -26,6 +28,7 @@
 			"to_surface": "far-bank"
 		},
 		{
+			"ball_held": true,
 			"from_surface": "far-bank",
 			"height_cm": 0,
 			"id": "far-home",
@@ -120,6 +123,7 @@
 					],
 					"prop_id": "round-ball",
 					"radius_cm": 36,
+					"snap": true,
 					"surface_id": "middle"
 				}
 			],
@@ -254,9 +258,25 @@
 					],
 					"prop_id": "round-ball",
 					"radius_cm": 36,
+					"snap": true,
 					"surface_id": "home"
 				}
 			],
+			"bell": {
+				"id": "home-bell",
+				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					1296,
+					148
+				],
+				"radius_cm": 60,
+				"surface_id": "home"
+			},
 			"first_player_slot": "p1",
 			"gates": [
 				{

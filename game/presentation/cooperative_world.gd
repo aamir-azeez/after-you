@@ -132,7 +132,11 @@ func show_stage(stage: Dictionary) -> void:
 	var physical_props: Array = view.get("props", []).duplicate(true)
 	view["props"] = []
 	var goal: Dictionary = view.goal.duplicate(true)
-	if view.goal_policy.kind == "ball_home": view.erase("goal")
+	# A ball home stage draws no goal of its own (the cradle is built below), unless it has a bell
+	# beside the cradle ("bell": both pips stand on its plate), which is then the world's goal.
+	if view.goal_policy.kind == "ball_home":
+		if view.has("bell"): view["goal"] = view.bell.duplicate(true)
+		else: view.erase("goal")
 	await super.load_level(view)
 	terrain.name = "CooperativeIslands"
 	if is_instance_valid(_bell):

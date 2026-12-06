@@ -394,6 +394,8 @@ static func _goal_holds(graph: RefCounted, stage: Dictionary, checkpoint: Dictio
 	for slot: String in slots:
 		if not found.floors[slot].has(str(goal.get("surface_id", ""))): return false
 		if ring and not graph.can_stand_at(goal, slot, found.open, journey): return false
+		# A ball home stage's bell (its "bell" marker): each pip must be able to stand on its half.
+		if stage.has("bell") and not graph.can_stand_at(stage.bell, slot, found.open, journey): return false
 	# The shared ball: a ball home goal also needs its ball rolled to the cradle's floor.
 	if _on_goal_floor(graph, stage) and not graph.ball_reaches_goal(stage, found.settable): return false
 	var when: Dictionary = stage.get("goal_policy", {}).get("when", {})
