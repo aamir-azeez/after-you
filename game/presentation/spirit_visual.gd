@@ -15,6 +15,7 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const Outfit = preload("res://services/outfit.gd")
+const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 
 signal stepped
 signal reunion_started
@@ -139,14 +140,14 @@ var hop_lift := 0.0
 ## How deep the pip crouches (0 to 1) on a landing's rim before a hop or after one, and which kind of piece
 ## it last hopped on; `hop_landed` fires as its feet come back down on one (kit/stone_hops.gd apply()).
 var hop_crouch := 0.0
+## Whether that crouch is the simulation's squat on a rim (it holds still while it squats).
+var hop_squat := false
 var hop_kind := ""
 signal hop_landed(kind: String)
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
 const HOP_REDUCED := 0.3
-## The squash a pip lands a hop with, and how high its feet tuck in the air (m).
-const HOP_LAND := 0.08
+## How high its feet tuck in the air (m); its squat and landing squash are kit/stone_hops.gd FEEL.
 const HOP_TUCK := 0.045
-const HOP_CROUCH := 0.14
 var facing_target := 0.0
 ## Where the world's recorded movement has the spirit now, in its parent's
 ## space (a world sets it each frame, from the simulation's tick positions,
@@ -263,7 +264,7 @@ func _init(color: Color=Look.PEACH) -> void:
 	# A hop ends in the same little landing squash a drop does (landing_squash()).
 	hop_landed.connect(func(_kind: String) -> void:
 		land_age=0.0
-		_land_amount=HOP_LAND)
+		_land_amount=float(StoneHops.FEEL.squash))
 	facing.name="Facing"
 	add_child(facing)
 	upper_body.name="UpperBody"
@@ -373,6 +374,7 @@ func reset_motion() -> void:
 	_walking=false
 	hop_lift=0.0
 	hop_crouch=0.0
+	hop_squat=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -706,7 +708,7 @@ func _apply_pose(amount: float) -> void:
 	var squash := compression*0.18-hop*0.035-launch*0.065
 	if not _reduced_motion:
 		# Down into the take-off (and down from a landing) while moving; an airborne pip stretches a little.
-		squash+=hop_crouch*motion_blend*HOP_CROUCH-minf(hop_lift/0.16,1.0)*0.05
+		squash+=hop_crouch*(1.0 if hop_squat else motion_blend)*float(StoneHops.FEEL.crouch)-minf(hop_lift/0.16,1.0)*0.05
 	# A ride's hop: crouch to take off, stretch with the feet tucked, squash to land.
 	var ride_tuck := 0.0
 	if _hop_age<_hop_duration and not _reduced_motion:

@@ -26,31 +26,16 @@ extends RefCounted
 ## Every part stays inside the crossing's rectangle and at or under its walk,
 ## except the handrails, which stand on its long edges.
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
-const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
-const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
-const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
-const Primitives = preload("res://presentation/kit/primitives.gd")
 const STYLES := ["rope", "stones", "falls_path", "ladder"]
 const ROPE := Color("c9b48a")
 const SLAT := Color("a98a64")
+const SAG := 0.05
 const RAIL_HEIGHT := 0.5
-## The rope bridge's Blender parts (claude tools blender models/rope_bridge_deck.py): planks, rope, strands, posts.
-const MODEL := "res://assets/models/rope_bridge_deck.glb"
-## Their slot colours, the "rope" deck look: a theme restyles the bridge through these.
-const ROPE_LOOK := {"wood": SLAT, "wood_dark": Color("5f4a38"), "rope": ROPE, "rope_dark": Color("8a7350")}
-## The gap between two planks (m), about how far apart (m) an upright ties the hand rope to the foot rope,
-## and the foot rope's height (m) over the walk.
-const PLANK_GAP := 0.03
-const STRAND_SPACE := 0.7
-const FOOT_Y := -0.022
-## How far (m) the end posts stand back from the open span, on the bank, so a pipe round the bank's edge or up its wall
-## never runs into one; the ropes reach them there.
-const POST_OUT := 0.1
-## Where a rope runs, as a share of the planks' width out from the middle: the foot rope runs along the planks' ends and the posts stand there.
-const ROPE_SHARE := 0.52
+## How far past a slat's end a foot rope's middle runs (m).
+const FOOT_ROPE_OUT := 0.016
 ## The slats span this share of the crossing's width.
 const SLAT_SHARE := 0.86
 const FLAG := Color("8a8f8a")
@@ -63,8 +48,9 @@ const STONE_DROP := 0.53
 
 ## Lays `style` into `deck` (a crossing `width` by `depth` m, along x when
 ## `across_x`), over its open span `low`..`high` (deck-local m along it); a
-## "stones" stone reaches `drop` down from its top, `seed` the crossing's own number (HopPath.seed_of).
-static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, seed: int = 0) -> void:
+## "stones" stone reaches `drop` down from its top, `rect_cm` the crossing's rect as the simulation has it
+## (its stones stand where core/physical/hop_path.gd puts them, `deck` at the crossing's place).
+static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = []) -> void:
 	var length := high - low
 	var middle := (low + high) * 0.5
 	var span := depth if across_x else width
@@ -72,37 +58,21 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 		"rope":
 			# The slats lie over the open gap only: a bank's drawn top (`bank` m past the ends, a
 			# floor's top the slats would cross within a millimetre of) is left bare; the ropes and
-			# posts still reach the ends. Planks, ropes and strands are Blender parts
-			# (models/rope_bridge_deck.py): each plank a little different and tied at both ends to the
-			# foot rope, the hand rope above joined to the foot rope by a strand every few planks.
+			# posts still reach the ends.
 			var run := maxf(length - 2.0 * bank, 0.12)
 			var count := maxi(6, roundi(run / 0.12))
-			var pitch := run / float(count)
-			var reach := rail_side(span)
 			for index in range(count):
 				var along := middle + (-0.5 + (float(index) + 0.5) / float(count)) * run
-				var luck := _luck(seed, index)
-				var thick := 1.0 + 0.2 * luck.y
-				var colors := ROPE_LOOK.duplicate()
-				colors["wood"] = SLAT.darkened(0.04 * float(index % 2) + 0.05 * luck.z)
-				var plank := Models.moving(MODEL, "bridge_plank_" + "abc"[int(luck.z * 2.99)], colors, deck, false)
-				var scale := Vector3((pitch - PLANK_GAP) * (1.0 - 0.1 * luck.x) / 0.1, thick, span * SLAT_SHARE)
-				var turn := Basis(Vector3.UP, (luck.x - 0.5) * 0.02 + (0.0 if across_x else PI * 0.5))
-				plank.transform = Transform3D(turn * Basis.from_scale(scale), _on(across_x, along, -0.014 - 0.006 * luck.y - 0.0175 * thick, 0.0))
-			# The ropes: one smooth hand rope and foot rope a side and an upright now and then, one mesh
-			# (rope_rig.gd) the deck bends and unrolls with the planks (taut_bridge.gd).
-			var strands := PackedFloat32Array()
-			var uprights := maxi(roundi(run / STRAND_SPACE), 1)
-			for index in range(uprights): strands.append(middle + (-0.5 + (float(index) + 0.5) / float(uprights)) * run)
-			var rig := {"across_x": across_x, "low": low - POST_OUT, "high": high + POST_OUT, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
-					"colors": {"hand": ROPE_LOOK.rope.darkened(0.2), "foot": ROPE_LOOK.rope.lightened(0.06), "strand": ROPE_LOOK.rope.darkened(0.26)}}
-			var lines := MeshInstance3D.new()
-			lines.name = "RopeRig"
-			lines.mesh = RopeRig.build(rig, RopeRig.laid(across_x), ArrayMesh.new())
-			lines.material_override = Primitives.palette_material(Primitives.shared_material(Color.WHITE))
-			lines.set_meta("rope_rig", rig)
-			lines.set_meta("rope_rest", lines.mesh)
-			deck.add_child(lines)
+				var sag := -SAG * (1.0 - pow((along - middle) / maxf(run * 0.5, 0.01), 2.0))
+				var size := Vector3(run / float(count) - 0.025, 0.035, span * SLAT_SHARE) if across_x else Vector3(span * SLAT_SHARE, 0.035, run / float(count) - 0.025)
+				Parts.box(size, SLAT.darkened(0.06 * float(index % 2)), _on(across_x, along, sag - 0.02, 0.0), deck)
+			# The posts stand for good (rope_ends()).
+			for side: int in [-1, 1]:
+				var edge := float(side) * (span * 0.5 - 0.03)
+				Parts.box(_along(across_x, length, 0.025), ROPE, _on(across_x, middle, RAIL_HEIGHT - SAG, edge), deck)
+				# The foot rope runs just outside the slats' ends, so no face of
+				# it lies on a slat's.
+				Parts.box(_along(across_x, length, 0.02), ROPE, _on(across_x, middle, -0.04 - SAG * 0.5, float(side) * (span * 0.43 + FOOT_ROPE_OUT)), deck)
 		"ladder":
 			# The ladder lies in the deck's own frame (its centre at the deck's middle, along x
 			# when `across_x`), its rails just under the walk, as long as the open gap and as wide as the crossing.
@@ -120,11 +90,12 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 		"stones":
 			# A row of hop landings (kit/hop_row.gd): the core's own places, each stone filling the
 			# crossing's width, each its own Blender variant and tone.
-			var foam := WaterlineFoam.stones(deck)
-			for stone: Dictionary in HopRow.plan(length, span, seed):
-				var along := low + float(stone.along)
+			var row := HopRow.plan(rect_cm, across_x, deck.position.x if across_x else deck.position.z, span)
+			for index in range(row.size()):
+				var stone: Dictionary = row[index]
+				var along := float(stone.along)
 				var holder := Node3D.new()
-				holder.name = "HopStone"
+				holder.name = "HopStone%d" % index
 				holder.position = _on(across_x, along, 0.0, 0.0)
 				# The model is a metre square, its x along the row.
 				holder.rotation.y = 0.0 if across_x else PI * 0.5
@@ -137,9 +108,6 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				if drop > MODEL_FOOT + 0.02:
 					var foot := minf(float(stone.width), float(stone.depth)) * 0.4
 					Parts.disc(foot, drop - MODEL_FOOT, colors.stone_dark, _on(across_x, along, -(MODEL_FOOT + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
-				# A pip hops from this stone to the next (kit/stone_hops.gd).
-				StoneHops.mark(holder, "stone", float(stone.width) * 0.5)
-				WaterlineFoam.stone(foam, _on(across_x, along, 0.0, 0.0), float(stone.width), float(stone.depth), across_x)
 
 ## A "rope" crossing's end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
@@ -151,19 +119,9 @@ static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float
 	ends.position = place
 	parent.add_child(ends)
 	for side: int in [-1, 1]:
-		for end: float in [low - POST_OUT, high + POST_OUT]: Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false).position = _on(across_x, end, 0.0, float(side) * rail_side(span))
+		var edge := float(side) * (span * 0.5 - 0.03)
+		for end: float in [low, high]: Parts.box(Vector3(0.05, RAIL_HEIGHT + 0.1, 0.05), Parts.TIMBER_DARK, _on(across_x, end, RAIL_HEIGHT * 0.5 - 0.05, edge), ends)
 	return ends
-
-## How far (m) to each side of the middle the hand, middle and foot ropes and the end posts stand, in a
-## crossing `span` m across: just outside the plank ends, where each plank is lashed.
-static func rail_side(span: float) -> float:
-	return span * SLAT_SHARE * ROPE_SHARE
-
-## Three steady numbers from 0 to 1 for plank `index` of the crossing numbered `seed`: its width, its
-## thickness and height, its look.
-static func _luck(seed: int, index: int) -> Vector3:
-	var mixed := (seed * 73856093) ^ (index * 19349663)
-	return Vector3(float(posmod(mixed * 2654435761, 1000)) / 1000.0, float(posmod((mixed + 17) * 40503, 1000)) / 1000.0, float(posmod((mixed + 91) * 69069, 1000)) / 1000.0)
 
 static func _on(across_x: bool, along: float, y: float, side: float) -> Vector3:
 	return Vector3(along, y, side) if across_x else Vector3(side, y, along)

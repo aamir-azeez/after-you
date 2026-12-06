@@ -490,7 +490,8 @@ static func _walk(sim: Simulation, to: Array) -> void:
 			var input := {"move_x": 0.0, "move_z": 0.0}
 			input["move_" + key] = clampf(float(gap) / 8.0, -1.0, 1.0)
 			sim.step(input)
-			if int(sim._players[sim.active_slot][key]) == before and tick > 3: break
+			# A pip crouching on a rim (a hop's squat) stands still on purpose; only a stuck walk stops.
+			if int(sim._players[sim.active_slot][key]) == before and tick > 3 and not sim._players[sim.active_slot].has("hop"): break
 
 static func _idle(sim: Simulation, ticks: int) -> void:
 	for tick in range(ticks):

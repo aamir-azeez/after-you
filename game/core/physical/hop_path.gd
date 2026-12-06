@@ -11,10 +11,12 @@ extends RefCounted
 ## the next and never rests between them or in the water. Holding a direction
 ## chains hops; once a pip has left a stone it finishes the hop, whatever the
 ## input does, and lands on the next stone (or the bank beyond the crossing).
-## It stands only on a stone top, a landing or the shore. A hop's heading is
-## kept in the pip's state as "hop": [dx, dz] only while it is in the air, so
-## every other state, hash and recording stays as it was. All integer ticks and
-## centimetres.
+## It stands only on a stone top, a landing or the shore. A pip that walks off
+## a stone steps back to its rim and the whole hop is laid out there, kept in
+## its state as "hop": [dx, dz, tick, from, to] (and a sixth 1 while it springs
+## back) only while it hops, so every other state, hash and recording stays as
+## it was: a squat on the rim, then a flight whose ticks grow with the gap
+## (the feel constants below). All integer ticks and centimetres.
 ##
 ## A hop row is a both-hands crossing (owner, 2026-12-01): a pip carrying an item that steps onto a stone drops it
 ## and the turn ends, as on a ladder (CarriedItems.hands_routes, core/journey/simulation.gd _drop_on_hands).
@@ -24,10 +26,16 @@ extends RefCounted
 ## MAX_GAP of a stone wide, the end gaps half of that so the first and last
 ## stones sit by the banks and a row of crossings laid end to end hops evenly.
 const KIND := "hop"
-## A pip in the air covers this percent of a walking step each tick (3 of 8 cm), so a hop
-## over a gap takes two and a half times as long as a walk across it and reads as a leap
-## (owner, 2026-12-04). Whole centimetres a tick: MOVE_PER_TICK * this / 100.
-const AIR_SPEED_PCT := 40
+## The hop's feel, all in one place (the owner picks it from clips). The simulation's part is
+## its timing, whole ticks (runtime.gd TICK_RATE a second): a pip crouches SQUAT_TICKS on the
+## rim, then flies AIR_BASE_TICKS plus AIR_TICKS_PER_M for each metre from take-off to landing,
+## so a longer gap is a longer leap, and lands LAND_IN_CM onto the next stone. The look's part
+## (how high the arc, how long it hangs at the top, how deep the squat and the landing squash)
+## is presentation/kit/stone_hops.gd FEEL, drawn from these same ticks.
+const SQUAT_TICKS := 3
+const AIR_BASE_TICKS := 9
+const AIR_TICKS_PER_M := 12
+const LAND_IN_CM := 8
 ## A stone's usual width (cm), and the gaps' limits as a percent of it.
 const BASE_CM := 100
 const MIN_GAP_PCT := 40
@@ -113,6 +121,55 @@ static func on_stone(row: Dictionary, along: int) -> bool:
 	for stone: Array in row.stones:
 		if along >= int(stone[0]) and along <= int(stone[1]): return true
 	return false
+
+## The water a pip at `along` (not on a stone) is over: [low, high] cm along the row, from the stone (or bank)
+## behind it to the next.
+static func gap_at(row: Dictionary, along: int) -> Array:
+	var low := int(row.rect[int(row.axis)])
+	var high := int(row.rect[int(row.axis) + 2])
+	for stone: Array in row.stones:
+		if int(stone[1]) < along: low = maxi(low, int(stone[1]))
+		if int(stone[0]) > along: high = mini(high, int(stone[0]))
+	return [low, high]
+
+## Where a hop from `along` heading `heading` (+1 or -1 along the row) lands, cm along the row: LAND_IN_CM onto
+## the next stone (at most its middle), on into the next row laid end to end with this one, or onto the bank.
+static func landing(rows: Array, row: Dictionary, along: int, heading: int) -> int:
+	var axis := int(row.axis)
+	var across := (int(row.rect[1 - axis]) + int(row.rect[3 - axis])) / 2
+	var here := row
+	for guard in range(rows.size() + 1):
+		var best: Array = []
+		for stone: Array in here.stones:
+			if heading > 0 and int(stone[0]) > along and (best.is_empty() or int(stone[0]) < int(best[0])): best = stone
+			if heading < 0 and int(stone[1]) < along and (best.is_empty() or int(stone[1]) > int(best[1])): best = stone
+		if not best.is_empty():
+			var inset := mini(LAND_IN_CM, (int(best[1]) - int(best[0])) / 2)
+			return int(best[0]) + inset if heading > 0 else int(best[1]) - inset
+		var edge := int(here.rect[axis + 2]) if heading > 0 else int(here.rect[axis])
+		var beyond := edge + heading
+		var next := row_at(rows, beyond if axis == 0 else across, across if axis == 0 else beyond)
+		if next.is_empty() or next == here or int(next.axis) != axis: return edge + heading * LAND_IN_CM
+		here = next
+		along = edge
+	return along
+
+## How many ticks a hop from `from` to `to` (cm along its row) takes: the squat, then the flight. A spring back
+## (`back`, the stone ahead gone) has no squat.
+static func total_ticks(from: int, to: int, back: bool = false) -> int:
+	return (0 if back else SQUAT_TICKS) + air_ticks(from, to)
+
+## The flight's ticks for a hop from `from` to `to` (cm).
+static func air_ticks(from: int, to: int) -> int:
+	return AIR_BASE_TICKS + absi(to - from) * AIR_TICKS_PER_M / 100
+
+## Where (cm along the row) a pip is `tick` ticks into a hop from `from` to `to`: on the rim through the squat,
+## then at an even pace (its height is the arc the world draws over it).
+static func flight(from: int, to: int, tick: int, back: bool = false) -> int:
+	var air := tick - (0 if back else SQUAT_TICKS)
+	if air <= 0: return from
+	var ticks := air_ticks(from, to)
+	return to if air >= ticks else from + (to - from) * air / ticks
 
 ## The way a pip at `along` that left a stone heads when nothing says: toward the nearer stone
 ## (+1 or -1), or 0 when it is on one.

@@ -1382,26 +1382,26 @@ func _suites() -> void:
 
 const HOP_PATH := "res://core/physical/hop_path.gd"
 const HOP_ROW := "res://presentation/kit/hop_row.gd"
-const STONE_HOPS := "res://presentation/kit/stone_hops.gd"
 const SIM_RUNTIME := "res://core/physical/runtime.gd"
 
 ## (ac) A row of hop-across pieces (stepping stones; logs, posts, lily pads as they come) has one
 ## rule: core/physical/hop_path.gd places the stones and keeps a pip to them (runtime.gd _move
 ## settles every pip through it), kit/hop_row.gd draws them. A level only marks a crossing "hop"
-## in its data. No script lays hop pieces by its own spacing, a world that marks hop landings
-## (kit/stone_hops.gd) takes its places from HopRow.plan, and every sinking stone is a hop row.
+## in its data. No script lays hop pieces by its own spacing, the decks that draw stones take
+## their places from HopRow.plan over the crossing's own rect (never a drawn span), a pip's drawn
+## hop is the simulation's (kit/stone_hops.gd fly), and every sinking stone is a hop row.
 func _hops() -> void:
-	var markers := 0
+	var planners := 0
 	for path: String in _sources:
 		if path.begins_with("res://tests/") or path == HOP_PATH: continue
 		var source: String = _sources[path]
 		if path != HOP_ROW: _check(_found("\\bSTONE_STEP\\b|\\bHopPath\\.layout\\(", source) == 0, "%s lays hop pieces by its own spacing: core/physical/hop_path.gd lays every row (kit/hop_row.gd draws it)" % path)
-		if path != STONE_HOPS and _found("\\bStoneHops\\.mark\\(", source) > 0:
-			markers += 1
-			_check(_found("\\bHopRow\\.plan\\(", source) > 0, "%s marks hop landings without HopRow.plan: draw a row where core/physical/hop_path.gd puts it" % path)
-	_check(markers == 2, "Two decks mark hop landings (kit/pieces/deck.gd, tide_world.gd): %d" % markers)
+		if path != HOP_ROW and _found("\\bHopRow\\.plan\\(", source) > 0:
+			planners += 1
+			_check(_found("\\bHopRow\\.plan\\([^)]*rect_cm", source) > 0, "%s draws hop stones from something other than the crossing's rect: HopRow.plan(rect_cm, ...)" % path)
+	_check(planners == 2, "Two decks draw hop stones (kit/pieces/deck.gd, tide_world.gd): %d" % planners)
 	var runtime: String = _sources.get(SIM_RUNTIME, "")
-	_check(_found("\\b_hop_settle\\(", runtime) >= 2 and _found("\\b_hop_frame\\(", runtime) >= 2 and _found("(?m)^func _move\\(", runtime) == 1, "Every pip's move goes through the hop path (runtime.gd _move: _hop_frame, then _hop_settle)")
+	_check(_found("\\b_hop_start\\(", runtime) >= 2 and _found("\\b_hop_fly\\(", runtime) >= 2 and _found("(?m)^func _move\\(", runtime) == 1, "Every pip's move goes through the hop path (runtime.gd _move: _hop_fly in a hop, else a walk then _hop_start)")
 	for entry: Array in [["res://core/journey/the_falls_catalog.gd", "the-falls"], ["res://core/journey/fog_marsh_catalog.gd", "fog-marsh"]]:
 		var level: Dictionary = load(entry[0]).definition()
 		var rows := HopPathScript.rows_for(level, "shared-" + str(entry[1]))
