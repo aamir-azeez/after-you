@@ -40,7 +40,6 @@ static func definition() -> Dictionary:
 	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
 	OpenControls.open_crossings(level, OWNED)
 	level.access_zones = []
-	_narrow_middle(level)
 	var friend: Dictionary = level.stages[0]
 	for lever: Dictionary in friend.levers:
 		if lever.id == "middle-lever": lever.position_cm = [10, -84]
@@ -58,16 +57,6 @@ static func definition() -> Dictionary:
 	home.source_policy = {"kind": "hold_switch", "pad_id": FAR_STEP.id, "prop_id": "round-ball", "minimum_hold_ticks": 15}
 	return level
 
-## Every control stands at the foot of what it moves (a link is at most 1.5 m, and a
-## pad within about 0.6 m of a crossing is part of it), so the middle island is a
-## narrow pier: the heavy pad stands between the two bridges, 56 cm from each,
-## and the far bridge is the long plank causeway from the pier to the far bank.
-static func _narrow_middle(level: Dictionary) -> void:
-	for island: Dictionary in level.islands:
-		if island.id == "middle": island.rect_cm = [-80, -208, 32, 208]
-	for bridge: Dictionary in level.bridges:
-		if bridge.id == "middle-far": bridge.rect_cm = [32, -56, 560, 56]
-
 static func _gate(route: String, pad: String, ball_pad: String = "") -> Dictionary:
 	return {"route_id": route, "pad_id": pad, "lever_id": "", "ball_pad_id": ball_pad}
 
@@ -77,8 +66,8 @@ static func _base() -> Dictionary:
 		"starts":{"p0":[-528,0],"p1":[-528,144]},"stairs":[],"drops":[],
 		"obstacles":[{"id":"garden-bed","rect_cm":[656,-64,816,64],"surface_id":"far-bank"}],
 		"access_zones":[{"id":"upper-lane","rect_cm":[656,64,816,208],"surface_id":"far-bank","owner_slot":"p1"},{"id":"lower-lane","rect_cm":[656,-208,816,-64],"surface_id":"far-bank","owner_slot":"p0"}],
-		"islands":[Shapes.island("shore",[-640,-208,-240,208],0),Shapes.island("middle",[-80,-208,400,208],0),Shapes.island("far-bank",[560,-208,960,208],0),Shapes.island("home",[1120,-208,1520,208],0)],
-		"bridges":[Shapes.bridge("shore-middle",[-240,-56,-80,56],"shore","middle"),Shapes.bridge("middle-far",[400,-56,560,56],"middle","far-bank"),Shapes.bridge("far-home",[960,-56,1120,56],"far-bank","home")],
+		"islands":[Shapes.island("shore",[-640,-208,-240,208],0),Shapes.island("middle",[-80,-208,32,208],0),Shapes.island("far-bank",[560,-208,960,208],0),Shapes.island("home",[1120,-208,1520,208],0)],
+		"bridges":[Shapes.bridge("shore-middle",[-240,-56,-80,56],"shore","middle"),Shapes.bridge("middle-far",[32,-56,560,56],"middle","far-bank"),Shapes.bridge("far-home",[960,-56,1120,56],"far-bank","home")],
 		"props":[{"id":"round-ball","kind":"ball","position_cm":[-464,0],"surface_id":"shore","radius_cm":20}],
 		"stages":[{
 			"id":"weight-of-a-friend","version":1,"first_player_slot":"p0","kind":"weight_switch","levers":[Shapes.goal("middle-lever",[192,112],"middle","p1")],"pressure_pads":[],
