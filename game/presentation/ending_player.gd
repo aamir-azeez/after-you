@@ -40,6 +40,7 @@ const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const EndingCrossings = preload("res://presentation/ending_crossings.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
@@ -68,6 +69,9 @@ var slots: Dictionary = {}
 var playing := false
 
 var _world: Node3D
+## A floating model prop's water level (m) and hull foam, by prop id (_float_foam).
+var _hull_water: Dictionary = {}
+var _hull_foam: Dictionary = {}
 var _root: Node3D
 var _props: Dictionary = {}
 var _materials: Dictionary = {}
@@ -543,7 +547,24 @@ func _ring_floats() -> void:
 	var waters: Variant = _world.get("waters")
 	if waters == null: return
 	for id: String in _props:
-		if compiled_specs.get(id, {}).has("floats"): waters.ripple_from(_props[id])
+		var spec: Dictionary = compiled_specs.get(id, {})
+		if not spec.has("floats"): continue
+		waters.ripple_from(_props[id])
+		_float_foam(id, spec)
+
+## A floating model prop's hull has the shared waterline foam (kit/waterline_foam.gd) where it meets the water: its ring is
+## its mesh's footprint, kept on the surface its water stands at (`_hull_water`, by the float rule from where the prop rests) as the prop
+## moves and bobs (_float).
+func _float_foam(id: String, spec: Dictionary) -> void:
+	var node := _props[id] as MeshInstance3D
+	if node == null: return
+	var at: Array = spec.get("at", [0, 0, 0])
+	var box := node.get_aabb()
+	# Its water by the float rule (kit/floats.gd): where it rests, its kind's draft up from its keel.
+	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
+	_hull_water[id] = origin.y + float(at[1]) + float(Floats.kind(str(spec.floats)).draft)
+	var foam: RefCounted = WaterlineFoam.afloat(node, Vector2(box.size.x, box.size.z) * 0.92, 0.2, Vector2(box.get_center().x, box.get_center().z))
+	_hull_foam[id] = foam
 
 ## A floating prop (EndingScene "floats") sits on the water as its kind does: while afloat it bobs by its kind's heave (or the prop's
 ## own "bob") and tilts by its "tilt" degrees, from rest over FLOAT_EASE. Reduce motion holds it level.
@@ -554,6 +575,9 @@ func _float(node: Node3D, spec: Dictionary, age: float) -> void:
 	var heave := sin(age * rate) * float(spec.get("bob", spec_kind.bob)) * grown
 	var tilt := deg_to_rad(float(spec.get("tilt", 0.0))) * grown
 	node.position.y += heave
+	var foam: Variant = _hull_foam.get(str(node.get_meta("ending_prop", "")))
+	if foam != null: (foam as RefCounted).set_clock(NAN if reduced_motion else t)
+	if foam != null: (foam as RefCounted).lift_to(0, float(_hull_water[str(node.get_meta("ending_prop"))]) - node.position.y + WaterlineFoam.FOAM_LIFT)
 	node.rotation.x = sin(age * rate * 0.8 + 1.3) * tilt
 	node.rotation.z = sin(age * rate * 0.6) * tilt
 
@@ -938,6 +962,8 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()
+	_hull_water.clear()
+	_hull_foam.clear()
 	_bursts.clear()
 	_pieces.clear()
 	_carry_factors.clear()

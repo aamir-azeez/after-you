@@ -32,6 +32,7 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const StairCascade = preload("res://presentation/kit/stair_cascade.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 ## Every boat that floats is the rowboat model at this size, so one set of
 ## float numbers (Floats "rowboat") holds for all of them.
 const ROWBOAT_SIZE := 0.83
@@ -206,6 +207,14 @@ func _track_sunk_decks() -> void:
 		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "shown": Vector2(NAN, NAN)}
 		waters.ride(body, _deck_level.bind(id))
 
+## Calls `follow` with the level (m) of the water under `at` (the terrain's space), now and whenever it changes: anything
+## standing in the water keeps its waterline foam (kit/waterline_foam.gd) on the surface through it. Nothing under a
+## spot with no water.
+func ride_water_under(at: Vector3, follow: Callable) -> void:
+	var body := waters.body_under(Vector2(at.x, at.z) * 100.0)
+	if body.is_empty() or waters.levels_of(body).is_empty(): return
+	waters.ride(body, follow)
+
 func _deck_level(level: float, id: String) -> void:
 	if not _sunk.has(id): return
 	_sunk[id].level = level
@@ -311,7 +320,9 @@ func _find_stones(stage: Dictionary) -> void:
 	for id: String in _decks:
 		var deck: Node3D = _decks[id]
 		if id not in standing and (new_pieces == null or new_pieces.deck_style(id) != "stones"): continue
-		_stones[id] = {"deck": deck, "rest": deck.position.y, "water": waters.body_of(_route_rect(id)), "down": false, "tall": false, "y": deck.position.y}
+		var water := waters.body_of(_route_rect(id))
+		# The deck's stones' waterline foam (kit/waterline_foam.gd, laid with them by kit/pieces/deck.gd), if it has one.
+		_stones[id] = {"deck": deck, "rest": deck.position.y, "water": water, "down": false, "tall": false, "y": deck.position.y, "bed": waters.bed(water), "foam": deck.get_meta(WaterlineFoam.META, null)}
 
 func _route_rect(id: String) -> Array:
 	for route: Dictionary in current_level.get("bridges", []):
@@ -359,17 +370,32 @@ func pool_drop(route: Dictionary) -> float:
 func _stone_target(stone: Dictionary) -> float:
 	if stone.tall: return float(stone.rest) + STONE_TALL
 	if not stone.down: return float(stone.rest)
+	return minf(float(stone.rest), _stone_level(stone) - STONE_UNDER)
+
+## Where the water a stone stands in is now (m), the stone's own height when it has none shown.
+func _stone_level(stone: Dictionary) -> float:
 	var body: Node3D = waters.bodies.get(str(stone.water))
-	var level: float = float(body.get_meta("shown")) if is_instance_valid(body) and body.has_meta("shown") else float(stone.rest)
-	return minf(float(stone.rest), level - STONE_UNDER)
+	return float(body.get_meta("shown")) if is_instance_valid(body) and body.has_meta("shown") else float(stone.rest)
 
 func _sink_stones(delta: float) -> void:
 	for stone: Dictionary in _stones.values():
 		if not is_instance_valid(stone.deck): continue
 		var target := _stone_target(stone)
-		if is_equal_approx(float(stone.y), target): continue
-		stone.y = target if reduced_motion else move_toward(float(stone.y), target, STONE_RATE * maxf(delta, 0.0))
-		stone.deck.position.y = stone.y
+		var moving := not is_equal_approx(float(stone.y), target)
+		if moving:
+			stone.y = target if reduced_motion else move_toward(float(stone.y), target, STONE_RATE * maxf(delta, 0.0))
+			stone.deck.position.y = stone.y
+		_foam_stone(stone, moving)
+
+## A stone's waterline foam (kit/waterline_foam.gd): its rings stand on its water and show by how far the stone's top
+## breaks the surface, so a stone sinking or rising foams only while it does. The shared sinking path for every row of
+## stones (a tide's logs, the falls' stones); a stone at rest costs one compare, and the foam's clock runs only while it moves.
+func _foam_stone(stone: Dictionary, moving: bool) -> void:
+	var foam: RefCounted = stone.foam
+	if foam == null: return
+	var y := float(stone.y)
+	if moving: foam.set_clock(NAN if reduced_motion else time)
+	foam.surface(_stone_level(stone) - y, 0.0, float(stone.bed) - STONE_FOOT - y)
 
 ## A spirit on a stone rides it up while the stone stands over its open
 ## height (left high), the live pip and the memory alike; a falling or

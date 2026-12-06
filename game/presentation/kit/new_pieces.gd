@@ -217,6 +217,8 @@ func build(lantern_spots: Dictionary) -> void:
 			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
 			for index: int in entry.piece.wound:
 				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
+			# On water, its hull foams where it meets the surface (kit/waterline_foam.gd): the world with water says where it stands.
+			if _world.has_method("ride_water_under"): _world.ride_water_under(centres[0], entry.piece.set_level)
 		_platforms.append(entry)
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)

@@ -30,6 +30,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## draft, its deck clear of it all through its bob. The root is the only part
 ## that changes, so it is the one moving part.
 const Floats = preload("res://presentation/kit/floats.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
@@ -45,6 +46,8 @@ const LENS_RING := Color("d5b876")
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline.
 const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72)}
+## What a float of a style with no footprint of its own covers on the water (m).
+const DEFAULT_HULL := Vector2(0.3, 0.3)
 ## How long a pick-up or a set-down takes between the ground and the head (s).
 const HANDOFF := 0.2
 const NAVY := Color("2f3e66")
@@ -64,6 +67,10 @@ var _rest_at := Vector3.ZERO
 ## Where it was when it last asked the shadows to gather again (rest()).
 var _rested_seen := Transform3D(Basis.IDENTITY, Vector3.INF)
 var _floating := false
+## Where the water it floats on stands (NAN: it floats on none), and its hull's ring of waterline foam
+## (kit/waterline_foam.gd afloat), made when it first floats and kept on the surface as it bobs.
+var _water := NAN
+var _waterline: RefCounted
 var _flying := false
 var _clock := 0.0
 ## Where it is drawn now, a handoff aside, and where a handoff set off from.
@@ -158,6 +165,7 @@ func carry(actor: SpiritVisual, immediate: bool = true) -> void:
 		throw_look.turn(Quaternion.IDENTITY)
 	holder = actor
 	_floating = false
+	_water = NAN
 	_flying = false
 	if root.get_parent() != actor.get_parent(): root.reparent(actor.get_parent(), false)
 	# The pip's own shadow shows it now.
@@ -183,6 +191,28 @@ func _follow() -> void:
 func _draw() -> void:
 	_shown = true
 	root.position = _place if _handoff_age >= HANDOFF else _from.lerp(_place, smoothstep(0.0, 1.0, _handoff_age / HANDOFF))
+	_draw_foam()
+
+## Afloat on water standing at `level` (the parent's space) without rest()'s bob: a float placed by its world (a
+## current's raft glides to its end and bobs by its own clock, kit/pieces/current.gd), `clock` that clock. Its hull's
+## foam stays on the surface.
+func afloat(level: float, clock: float) -> void:
+	_water = level
+	_clock = clock
+
+## Fades the hull's foam with the item (1 whole, 0 gone), as a fade into the fog fades the rest.
+func fade_foam(strength: float) -> void:
+	if _waterline != null: _waterline.set_fade(strength)
+
+## The hull's ring of foam: shown while afloat, lying on the water however the hull heaves, gone once picked up.
+func _draw_foam() -> void:
+	if is_nan(_water):
+		if _waterline != null: _waterline.show_cut(0, 0.0)
+		return
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL))
+	_waterline.show_cut(0, 1.0)
+	_waterline.set_clock(NAN if reduced_motion else _clock)
+	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)
 
 ## Resting at `at` under `parent` (the terrain), or, when `floating`, on the
 ## water whose surface `at` is, bobbing; `flying` while a throw's arc has it,
@@ -199,6 +229,7 @@ func rest(at: Vector3, parent: Node3D, floating: bool, flying: bool = false, imm
 	if root.get_parent() != parent: root.reparent(parent, false)
 	_rest_at = at
 	_floating = floating
+	_water = at.y if floating else NAN
 	_flying = flying
 	# Landed, it stands upright again.
 	if thrown and not flying: throw_look.turn(Quaternion.IDENTITY)

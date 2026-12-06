@@ -51,6 +51,7 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const STYLES := ["ripples", "chevrons", "bucket", "sack"]
@@ -203,14 +204,20 @@ func _gate(leg: Dictionary, entry: Dictionary) -> void:
 			gate.position = Vector3(at.x + along.x * GATE_SPAN, from.y, at.z + along.z * GATE_SPAN)
 			gate.basis = Basis(Vector3.UP, atan2(-side.z, side.x))
 			root.add_child(gate)
-			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate), "gate_shown": 0.0, "gate_target": 0.0})
+			# Its plank foams where it breaks the water while it sinks or rises (kit/waterline_foam.gd), in the gate's frame
+			# whose origin is the surface.
+			var foam := WaterlineFoam.build(gate, "GateFoam")
+			foam.line(Vector3(0.0, WaterlineFoam.FOAM_LIFT, 0.0), GATE_WIDTH - 0.12, 0.0)
+			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate), "foam": foam, "gate_shown": 0.0, "gate_target": 0.0})
 			_pose_gate(entry)
 			return
 		reach += 0.1
 
 ## Puts a leg's gate plank where `gate_shown` has it.
 func _pose_gate(entry: Dictionary) -> void:
-	(entry.plank as Node3D).position.y = lerpf(GATE_SUNK, Parts.SLUICE_SHUT, float(entry.gate_shown))
+	var plank_y := lerpf(GATE_SUNK, Parts.SLUICE_SHUT, float(entry.gate_shown))
+	(entry.plank as Node3D).position.y = plank_y
+	(entry.foam as RefCounted).surface(0.0, plank_y + Parts.SLUICE_PLANK_HEIGHT * 0.5, plank_y - Parts.SLUICE_PLANK_HEIGHT * 0.5)
 
 ## One bucket leg: its posts, line and ring (still, folded with the scenery)
 ## and its trolley, hanging rope and bucket (moving), the bucket at the start.
@@ -437,6 +444,7 @@ func advance(delta: float) -> void:
 		_clock += delta
 		for leg: Dictionary in _legs:
 			if not leg.has("gate"): continue
+			if not is_equal_approx(float(leg.gate_shown), float(leg.gate_target)): (leg.foam as RefCounted).set_clock(NAN if reduced_motion else _clock)
 			leg.gate_shown = move_toward(float(leg.gate_shown), float(leg.gate_target), delta / GATE_TIME)
 			_pose_gate(leg)
 		for raft: Dictionary in _rafts.values():
@@ -522,8 +530,11 @@ func _pose_raft(raft: Dictionary) -> void:
 	var keel := Floats.keel("raft", at.y, _clock, 0.0, reduced_motion)
 	raft.top_y = keel + float(Floats.kind("raft").top)
 	if not piece.root.visible: return
+	# Its hull's waterline foam (carried_item.gd afloat) lies on the surface it floats on, bobbing or gliding.
+	piece.afloat(at.y, _clock)
 	piece.place(Vector3(at.x, keel, at.z))
 	(raft.fader as RefCounted).set_alpha(1.0 - gone)
+	piece.fade_foam(1.0 - gone)
 
 ## How far a raft that is losing its item has faded into the fog (0 not at
 ## all, 1 gone): over the last LOST_FADE metres of its drift to the end of a

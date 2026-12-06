@@ -281,6 +281,7 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 			# over it left high, its foot always STONE_FOOT under the bed): the
 			# water only covers more or less of it, and it only moves whole.
 			var column := stone_drop(route)
+			var foam := WaterlineFoam.stones(deck)
 			for stone: Dictionary in row:
 				var radius := float(stone.width) * 0.5
 				var thick := float(stone.depth)
@@ -291,6 +292,7 @@ func _lay_deck(route: Dictionary, deck: Node3D, full_width: float, full_depth: f
 				stone_node.set_meta(WaterLook.STONE, true)
 				# A pip hops from this stone to the next (kit/stone_hops.gd).
 				StoneHops.mark(stone_node, "stone", radius)
+				WaterlineFoam.stone(foam, Vector3(at.x, 0.0, at.z), float(stone.width), thick, across_x, 1.0, 0.0)
 				var cap := Vector3(float(stone.width) * 0.86, 0.012, thick * 0.86)
 				box(cap if across_x else Vector3(cap.z, cap.y, cap.x), HopRow.tint(STONE, stone).lightened(0.10), Vector3(at.x, 0.002, at.z), deck)
 		"towpath":
