@@ -235,6 +235,11 @@ func _show_wet(pool: Dictionary) -> void:
 	(pool.sheen as Node3D).visible = float(pool.wet) > 0.001 and float(pool.level) < minf(float(pool.full) - 0.001, float(pool.deck) + 0.02)
 	overlay.albedo_color = Color(DRAIN_WET.r, DRAIN_WET.g, DRAIN_WET.b, DRAIN_WET.a * float(pool.wet))
 
+## The river's own water material for a crossing's rect (cm), so what runs over it matches the water round it.
+func _river_material(rect: Array) -> Material:
+	var made: Material = waters.look.flood_material(waters.body_of(rect), Vector2(float(rect[0]) * 0.01, float(rect[1]) * 0.01))
+	return made if made != null else Props._falls_material()
+
 func _forget_stage() -> void:
 	pass
 

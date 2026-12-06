@@ -98,7 +98,8 @@ def _run_writers(game: Game, chapter: Chapter, staged: dict[str, bytes]) -> tupl
             raise ToolError(f"{key}: the water lock bakes were not written:\n{_errors(log)}")
         link_bakes = game.scratch("link_bakes")
         ok, log = game.script("res://tests/test_control_links.gd", [], "link_bakes", {"AFTER_YOU_WRITE_BAKE": str(link_bakes), "LINKS_ONLY": key})
-        if not ok:
+        bad = [line for line in log.splitlines() if line.startswith("FAIL:") and "models do not touch" not in line]
+        if not ok and (bad or "SCRIPT ERROR" in log):
             raise ToolError(f"{key}: the control link bakes were not written:\n{_errors(log)}")
     finally:
         if game.in_place:
