@@ -45,29 +45,30 @@
 				"a": [
 					"22 item_taken:seed a|item_taken:seed",
 					"60 seed_thrown a|seed_thrown",
-					"96 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay"
+					"80 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay"
 				],
 				"b": [
 					"22 item_taken:seed b|item_taken:seed",
 					"60 seed_thrown a|seed_thrown",
-					"96 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
+					"70 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
+					"73 bridge_closed closing:west-relay|closing:west-relay",
 					"134 seed_caught b|seed_caught",
-					"186 item_put:seed b|item_put:seed"
+					"166 item_put:seed b|item_put:seed"
 				],
 				"stage_id": "relay"
 			},
 			{
 				"a": [
-					"23 item_taken:seed a|item_taken:seed",
-					"57 seed_thrown a|seed_thrown",
-					"85 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east"
+					"24 item_taken:seed a|item_taken:seed",
+					"61 seed_thrown a|seed_thrown",
+					"71 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east"
 				],
 				"b": [
-					"23 item_taken:seed b|item_taken:seed",
-					"57 seed_thrown a|seed_thrown",
-					"85 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
-					"176 seed_landed a|seed_landed",
-					"217 item_taken:seed b|item_taken:seed",
+					"24 item_taken:seed b|item_taken:seed",
+					"61 seed_thrown a|seed_thrown",
+					"71 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
+					"180 seed_landed a|seed_landed",
+					"224 item_taken:seed b|item_taken:seed",
 					"259 item_put:seed b|item_put:seed"
 				],
 				"stage_id": "garden"
@@ -77,9 +78,9 @@
 			{
 				"a": [],
 				"b": [
-					"46 bridge_opened bridge_opened:harbour-court|bridge_opened:harbour-court",
-					"46 switch_set selector:harbour-mirror|selector:harbour-mirror",
-					"169 switch_set selector:court-mirror|selector:court-mirror"
+					"54 bridge_opened bridge_opened:harbour-court|bridge_opened:harbour-court",
+					"54 switch_set selector:harbour-mirror|selector:harbour-mirror",
+					"158 switch_set selector:court-mirror|selector:court-mirror"
 				],
 				"stage_id": "borrowed-light"
 			},
@@ -109,20 +110,20 @@
 			},
 			{
 				"a": [
-					"158 switch_set selector:path-selector|selector:path-selector",
-					"173 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
-					"239 bridge_closed closing:court-rest|closing:court-rest",
-					"256 switch_set selector:path-selector|selector:path-selector",
-					"271 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
+					"157 switch_set selector:path-selector|selector:path-selector",
+					"172 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"238 bridge_closed closing:court-rest|closing:court-rest",
+					"255 switch_set selector:path-selector|selector:path-selector",
+					"270 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower"
 				],
 				"b": [
-					"158 switch_set selector:path-selector|selector:path-selector",
-					"173 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
-					"239 bridge_closed closing:court-rest|closing:court-rest",
-					"245 switch_set selector:rest-mirror|selector:rest-mirror",
-					"256 switch_set selector:path-selector|selector:path-selector",
-					"271 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
-					"445 switch_set selector:tower-mirror|selector:tower-mirror"
+					"157 switch_set selector:path-selector|selector:path-selector",
+					"172 bridge_opened bridge_opened:court-rest|bridge_opened:court-rest",
+					"238 bridge_closed closing:court-rest|closing:court-rest",
+					"244 switch_set selector:rest-mirror|selector:rest-mirror",
+					"255 switch_set selector:path-selector|selector:path-selector",
+					"270 bridge_opened bridge_opened:rest-tower|bridge_opened:rest-tower",
+					"450 switch_set selector:tower-mirror|selector:tower-mirror"
 				],
 				"stage_id": "after-the-first-bell"
 			},
