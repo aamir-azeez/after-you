@@ -245,7 +245,14 @@ func _icon(kind: String, term: Dictionary, at: Vector3, root: Node3D, item_style
 			var item: RefCounted = CarriedItemKit.build(look, at, root, {"id": "need-" + id})
 			# Fitted to the token whatever the item's own size; the holder's
 			# scale is the icons' (TOKEN / ICON_BASE), so undo it.
-			item.root.scale = Vector3.ONE * (ITEM_FIT * ICON_BASE / TOKEN / maxf(_widest(item.root), 0.01))
+			var fit := ITEM_FIT * ICON_BASE / TOKEN / maxf(_widest(item.root), 0.01)
+			# Turned to the angle that reads best (carried_item.gd ICON_VIEW), then
+			# centred over the token and set on it.
+			var turn := CarriedItemKit.icon_basis(look)
+			var seen: AABB = Transform3D(turn, Vector3.ZERO) * _bounds(item.root)
+			item.root.basis = turn * Basis.from_scale(Vector3.ONE * fit)
+			var centre := seen.get_center() * fit
+			item.root.position = at + Vector3(-centre.x, -seen.position.y * fit, -centre.z)
 		"lamp":
 			Parts.box(Vector3(0.02, 0.06, 0.02), Parts.TIMBER_DARK, at + Vector3(0, 0.03, 0), root)
 			Parts.sphere(0.035, Parts.LIGHT, at + Vector3(0, 0.08, 0), root)

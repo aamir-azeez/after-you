@@ -48,6 +48,13 @@ const LENS_RING := Color("d5b876")
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline.
 const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72)}
+## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
+## camera looks straight down on: `tilt` stands the item up toward the viewer
+## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about
+## its own up first. A style missing here gets ICON_VIEW_DEFAULT, a three-quarter
+## view; a flat piece that reads edge-on (a lens, a disc, a plate) names its own.
+const ICON_VIEW_DEFAULT := {"tilt": 20.0, "yaw": -20.0}
+const ICON_VIEW := {"lens": {"tilt": 68.0, "yaw": -20.0}}
 ## What a float of a style with no footprint of its own covers on the water (m).
 const DEFAULT_HULL := Vector2(0.3, 0.3)
 ## How long a pick-up or a set-down takes between the ground and the head (s).
@@ -88,6 +95,11 @@ var _spin: Node3D = null
 ## Its flight's look (kit/throw_look.gd), given by the world on a stage with
 ## throws (island_world.gd throw_look); null where nothing is thrown.
 var throw_look: RefCounted = null
+
+## The turn of `item_style`'s icon on a sign (ICON_VIEW).
+static func icon_basis(item_style: String) -> Basis:
+	var view: Dictionary = ICON_VIEW.get(item_style, ICON_VIEW_DEFAULT)
+	return Basis(Vector3.RIGHT, -deg_to_rad(float(view.tilt))) * Basis(Vector3.UP, deg_to_rad(float(view.yaw)))
 
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
