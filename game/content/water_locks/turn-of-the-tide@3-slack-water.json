@@ -1,5 +1,5 @@
 {
-	"digest": "9129a4d34e637aaf53b1234957376a508a4e47c9f06724f00802a66ac7f61db8",
+	"digest": "701eccaab8bdf7d7e10bde1f79c8eb72e815811b65ba77ead15c956ee9dad71e",
 	"runs": [
 		{
 			"a": "island:w-beach",
@@ -23,32 +23,6 @@
 			"a": "island:w-terrace",
 			"along_x": false,
 			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -86.0,
-			"kind": "wall",
-			"line": -106.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -56.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:w-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 56.0,
-			"kind": "wall",
-			"line": -106.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 86.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:w-terrace",
-			"along_x": false,
-			"b": "harbour",
 			"base": 0.45,
 			"ends": [
 				true,
@@ -61,32 +35,6 @@
 			"shift": -6.5,
 			"shut": 0.749999988079071,
 			"to": 32.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:w-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -56.0,
-			"kind": "wall",
-			"line": -128.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -32.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:w-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 32.0,
-			"kind": "wall",
-			"line": -128.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 56.0,
 			"top": -1.2
 		},
 		{
@@ -160,32 +108,6 @@
 			"top": -1.2
 		},
 		{
-			"a": "island:e-terrace-east",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -56.0,
-			"kind": "wall",
-			"line": 1408.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -32.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:e-terrace-east",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 32.0,
-			"kind": "wall",
-			"line": 1408.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 56.0,
-			"top": -1.2
-		},
-		{
 			"a": "island:e-beach",
 			"along_x": false,
 			"b": "harbour",
@@ -201,32 +123,6 @@
 			"shift": -6.5,
 			"shut": 0.749999988079071,
 			"to": 436.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:e-terrace-east",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -86.0,
-			"kind": "wall",
-			"line": 1430.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -56.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:e-terrace-east",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 56.0,
-			"kind": "wall",
-			"line": 1430.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 86.0,
 			"top": -1.2
 		},
 		{
@@ -251,32 +147,6 @@
 			"a": "harbour",
 			"along_x": false,
 			"b": "island:r-terrace",
-			"base": -0.269999998807907,
-			"from": -86.0,
-			"kind": "wall",
-			"line": 1578.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -56.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:r-terrace",
-			"base": -0.269999998807907,
-			"from": 56.0,
-			"kind": "wall",
-			"line": 1578.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 86.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:r-terrace",
 			"base": 0.45,
 			"ends": [
 				true,
@@ -289,32 +159,6 @@
 			"shift": 6.5,
 			"shut": 0.749999988079071,
 			"to": 32.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:r-terrace",
-			"base": -0.269999998807907,
-			"from": -56.0,
-			"kind": "wall",
-			"line": 1600.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -32.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:r-terrace",
-			"base": -0.269999998807907,
-			"from": 32.0,
-			"kind": "wall",
-			"line": 1600.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 56.0,
 			"top": -1.2
 		},
 		{
@@ -349,32 +193,6 @@
 			"top": -1.2
 		},
 		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:m-terrace",
-			"base": -0.269999998807907,
-			"from": -86.0,
-			"kind": "wall",
-			"line": 42.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -56.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:m-terrace",
-			"base": -0.269999998807907,
-			"from": 56.0,
-			"kind": "wall",
-			"line": 42.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 86.0,
-			"top": -1.2
-		},
-		{
 			"a": "island:aq-feeder",
 			"along_x": false,
 			"b": "harbour",
@@ -406,84 +224,6 @@
 			"top": -1.2
 		},
 		{
-			"a": "island:m-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -56.0,
-			"kind": "wall",
-			"line": 448.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -32.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:m-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 32.0,
-			"kind": "wall",
-			"line": 448.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 56.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:m-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -86.0,
-			"kind": "wall",
-			"line": 470.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -56.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:m-terrace",
-			"along_x": false,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 56.0,
-			"kind": "wall",
-			"line": 470.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 86.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:e-terrace-west",
-			"base": -0.269999998807907,
-			"from": -86.0,
-			"kind": "wall",
-			"line": 618.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -56.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:e-terrace-west",
-			"base": -0.269999998807907,
-			"from": 56.0,
-			"kind": "wall",
-			"line": 618.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 86.0,
-			"top": -1.2
-		},
-		{
 			"a": "harbour",
 			"along_x": false,
 			"b": "island:e-terrace-west",
@@ -504,32 +244,6 @@
 		{
 			"a": "harbour",
 			"along_x": false,
-			"b": "island:e-terrace-west",
-			"base": -0.269999998807907,
-			"from": -56.0,
-			"kind": "wall",
-			"line": 640.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -32.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:e-terrace-west",
-			"base": -0.269999998807907,
-			"from": 32.0,
-			"kind": "wall",
-			"line": 640.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 56.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
 			"b": "island:m-terrace",
 			"base": 0.45,
 			"ends": [
@@ -543,32 +257,6 @@
 			"shift": 6.5,
 			"shut": 0.749999988079071,
 			"to": 32.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:m-terrace",
-			"base": -0.269999998807907,
-			"from": -56.0,
-			"kind": "wall",
-			"line": 64.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -32.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": false,
-			"b": "island:m-terrace",
-			"base": -0.269999998807907,
-			"from": 32.0,
-			"kind": "wall",
-			"line": 64.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 56.0,
 			"top": -1.2
 		},
 		{
@@ -636,84 +324,6 @@
 			"shift": 6.5,
 			"shut": 0.749999988079071,
 			"to": 340.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:w-terrace",
-			"along_x": true,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": -128.0,
-			"kind": "wall",
-			"line": -56.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": -106.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:m-terrace",
-			"along_x": true,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 42.0,
-			"kind": "wall",
-			"line": -56.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 64.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:m-terrace",
-			"along_x": true,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 448.0,
-			"kind": "wall",
-			"line": -56.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 470.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:e-terrace-west",
-			"along_x": true,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 618.0,
-			"kind": "wall",
-			"line": -56.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 640.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:e-terrace-east",
-			"along_x": true,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 1408.0,
-			"kind": "wall",
-			"line": -56.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 1430.0,
-			"top": -1.2
-		},
-		{
-			"a": "island:r-terrace",
-			"along_x": true,
-			"b": "harbour",
-			"base": -0.269999998807907,
-			"from": 1578.0,
-			"kind": "wall",
-			"line": -56.0,
-			"mouth": "",
-			"shift": 5.0,
-			"to": 1600.0,
 			"top": -1.2
 		},
 		{
@@ -807,84 +417,6 @@
 			"mouth": "",
 			"shift": 5.0,
 			"to": 618.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:w-terrace",
-			"base": -0.269999998807907,
-			"from": -128.0,
-			"kind": "wall",
-			"line": 56.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": -106.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:m-terrace",
-			"base": -0.269999998807907,
-			"from": 42.0,
-			"kind": "wall",
-			"line": 56.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 64.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:m-terrace",
-			"base": -0.269999998807907,
-			"from": 448.0,
-			"kind": "wall",
-			"line": 56.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 470.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:e-terrace-west",
-			"base": -0.269999998807907,
-			"from": 618.0,
-			"kind": "wall",
-			"line": 56.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 640.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:e-terrace-east",
-			"base": -0.269999998807907,
-			"from": 1408.0,
-			"kind": "wall",
-			"line": 56.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 1430.0,
-			"top": -1.2
-		},
-		{
-			"a": "harbour",
-			"along_x": true,
-			"b": "island:r-terrace",
-			"base": -0.269999998807907,
-			"from": 1578.0,
-			"kind": "wall",
-			"line": 56.0,
-			"mouth": "",
-			"shift": -5.0,
-			"to": 1600.0,
 			"top": -1.2
 		}
 	]

@@ -42,8 +42,8 @@ const LAND_IN_CM := 8
 const BASE_CM := 100
 const BASE_CM_OF := {"stone": 100, "log": 50}
 ## How far (cm) a row's first and last stone stand from its banks at least and at most (a log row; a stone row sits
-## as its gaps put it). The most is the longest first hop any other level has (the marsh's 34 cm). The quay walls beside
-## a log row's mouth are opened wider (water_bodies.gd HOP_MOUTH_OPEN_CM), so the end logs stand clear of them.
+## as its gaps put it). The most is the longest first hop any other level has (the marsh's 34 cm).
+## Stones stand clear of the quay walls by that edge (the walls reach WalkReach past the bank).
 const EDGE_CM_OF := {"log": 33}
 const EDGE_MAX_CM_OF := {"log": 34}
 const SPREAD_PCT_OF := {"log": 5}

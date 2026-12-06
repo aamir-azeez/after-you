@@ -25,7 +25,7 @@ const Simulation = preload("res://core/journey/simulation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const KEY := "turn-of-the-tide@3"
 ## Pieces per Turn of the Tide stage: {kind: count}.
-const TIDE_PIECES := {"set-the-tide": {"door": 18, "wall": 40}, "slack-water": {"door": 16, "wall": 46}}
+const TIDE_PIECES := {"set-the-tide": {"door": 18, "wall": 4}, "slack-water": {"door": 16, "wall": 10}}
 var checks := 0
 var failures := 0
 

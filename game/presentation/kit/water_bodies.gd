@@ -849,20 +849,6 @@ func _build_sea_walls() -> void:
 func crossing_rect(route: Dictionary) -> Array:
 	return host.wall_rect(route) if str(route.id) in walled else host.drawn_rect(route)
 
-## How far (cm) a hop row's mouth is opened past its lane on each side: a log or stone row is a slim lane, and the
-## quay walls beside its mouth (they stand where the floor is drawn REACH_CM out, WalkReach) would otherwise stand
-## against its end logs; the walls open that much wider, like a stair's opening, and the floor's edge shows there.
-const HOP_MOUTH_OPEN_CM := 70
-
-## The rectangle the walls leave open for `route`: its crossing's, a hop row's opened wider across its lane.
-func wall_mouth(route: Dictionary) -> Array:
-	var rect: Array = crossing_rect(route).duplicate()
-	if not route.has("hop"): return rect
-	var across := 1 if int(rect[2]) - int(rect[0]) >= int(rect[3]) - int(rect[1]) else 0
-	rect[across] = int(rect[across]) - HOP_MOUTH_OPEN_CM
-	rect[across + 2] = int(rect[across + 2]) + HOP_MOUTH_OPEN_CM
-	return rect
-
 ## Every parapet and sea-wall run, in build order: {"parapets": [[run, edge,
 ## outward, along_x, height, top (the highest the water it faces stands)]],
 ## "sea_walls": [[run, edge, outward, along_x, [corner at its start, at its
@@ -875,7 +861,7 @@ func _wall_layout() -> Dictionary:
 	var routes: Array = definition.get("bridges", []) + definition.get("stairs", [])
 	# Walls stand at the floors' and crossings' drawn edges (kit/walk_reach.gd).
 	var drawn: Array = islands.map(func(island: Dictionary) -> Array: return host.drawn_pieces(island))
-	var route_rects: Array = routes.map(wall_mouth)
+	var route_rects: Array = routes.map(crossing_rect)
 	var key := [&"water_wall_layout", islands, routes, drawn, route_rects, water]
 	if DefinitionGeometry.has(key): return DefinitionGeometry.kept(key)
 	var holes: Array = basin_rects()

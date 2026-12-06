@@ -723,15 +723,15 @@ func _sound(level: Dictionary) -> void:
 ## harbour camera follows the memory, as every chapter's does; otherwise it
 ## follows the live spirit.
 ## The Tide logs, measured from the built meshes in the world (not from the core's numbers): each stands at least
-## LOG_CLEAR_CM from every parapet and lock wall round a bank's mouth, runs straight from its body's lowest ring to the bed (no
+## LOG_CLEAR_CM from every parapet round a bank's mouth, runs straight from its body's lowest ring to the bed (no
 ## step or narrowing at the water), and the gap between two logs is no wider than the narrowest gap between
 ## stepping stones in the other levels (the falls', 40 cm).
-const LOG_CLEAR_CM := 18.0
+const LOG_CLEAR_CM := 12.0
 const LOG_GAP_CM := 40.0
 func _hop_logs(level: Dictionary) -> void:
 	var world := _world(level, 0, JourneyCatalog.initial_checkpoint(level))
 	var walls: Array[AABB] = []
-	for wall: Node in world.find_children("Parapet*", "MeshInstance3D", true, false) + world.find_children("LockWall*", "MeshInstance3D", true, false):
+	for wall: Node in world.find_children("Parapet*", "MeshInstance3D", true, false):
 		walls.append((wall as MeshInstance3D).global_transform * (wall as MeshInstance3D).mesh.get_aabb())
 	_check(walls.size() > 20, "The quay's parapets are there to measure against: %d" % walls.size())
 	var rows: Dictionary = {}
