@@ -497,7 +497,7 @@ static func _tower(root: Node3D, s: float, lit: bool) -> void:
 	_model_leaf(root, "harbour_more", "tower_lamp", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, Vector3.ONE * s, "TowerLamp")
 
 ## The Sleeping Lighthouse's keep (assets/models/lighthouse_keep.glb), centred on its foot: a striped
-## round tower with a porch and door, a lantern room with its big lens and a rail for the gallery
+## round tower with a porch and door, a lantern room with its big lens and (gallery_rail) a rail for the gallery
 ## deck the journey draws on its east flank (island "gallery"). Its glass is named "TowerLamp" and
 ## its lens "KeepLens" for the world to light and turn; the inlet and bearing collars are where the
 ## bellows nozzle and the lens crank's rod plug in.
@@ -506,7 +506,7 @@ const BRASS_KEEP := Color("b8914f")
 static func _lighthouse(root: Node3D, s: float, lit: bool) -> void:
 	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("c9dfe0")}
 	var scale := Vector3.ONE * s
-	for part: String in ["keep", "door", "inlet_mark", "bearing_mark"]: _model(root, "lighthouse_keep", part, colors, scale)
+	for part: String in ["keep", "gallery_rail", "door", "inlet_mark", "bearing_mark"]: _model(root, "lighthouse_keep", part, colors, scale)
 	_model_leaf(root, "lighthouse_keep", "lantern_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, scale, "TowerLamp")
 	var lens := Models.moving(KEEP_MODEL, "lens", {"brass": BRASS_KEEP, "glass": LAMP}, root)
 	lens.name = "KeepLens"
