@@ -12,7 +12,7 @@ const NO_BEDS := []
 ## Where each music track may start, in seconds, keyed by the track file's base
 ## name. A track plays through once, rests, then starts at the next of these.
 ## No entry means the whole track from 0.
-const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0]}
+const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0], "first-steps": [0.0, 20.0, 55.0, 85.0], "relay-isles": [0.0, 20.0, 55.0, 85.0], "high-and-low": [0.0, 20.0, 55.0, 85.0], "rolling-home": [0.0, 20.0, 55.0, 85.0], "a-house-for-two": [0.0, 20.0, 55.0, 85.0], "conservatory": [0.0, 20.0, 55.0, 85.0], "the-wishing-well": [0.0, 20.0, 55.0, 85.0], "long-way-home": [0.0, 20.0, 55.0, 85.0], "sleeping-lighthouse": [0.0, 20.0, 55.0, 85.0], "turn-of-the-tide": [0.0, 20.0, 55.0, 85.0], "the-falls": [0.0, 20.0, 55.0, 85.0], "fog-marsh": [0.0, 20.0, 55.0, 85.0]}
 const MUSIC_DEFAULT_SECTIONS := [0.0]
 ## The rest between two plays of a track, in seconds (nature sounds only).
 const MUSIC_GAP_MIN := 30.0
