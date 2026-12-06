@@ -1,5 +1,5 @@
 {
-	"digest": "adbe1b97d56e89fdd022bf1624dcd9cefe5fb7fcba374835907d6bd6b61d90a5",
+	"digest": "266f0b14d7a0146f05e25471693f0d6d5f42dc0482533e49982b2d29c3242e8d",
 	"links": [
 		{
 			"control": "slipway-pad",
@@ -7,20 +7,8 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "R91WQZqZmT2P4ItAwvVYQZqZmT3oUXhAcQdiQZqZmT1EMndA",
-			"reason": "the line would bend more than once",
+			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "e-beach>r-beach",
-			"style": "glow",
-			"under": "000",
-			"walls": []
-		},
-		{
-			"control": "sluice",
-			"gate": "stones-3",
-			"group": "levers",
-			"kind": "lever",
-			"pts": "ZsrYQHsUDj/NrIc/ZmZeQXsUDj8AAAAAexRiQXsUDj8AAAAA",
-			"reason": "the line would be longer than a link is drawn",
-			"row": "e-terrace-east>r-terrace",
 			"style": "glow",
 			"under": "000",
 			"walls": []
@@ -43,7 +31,7 @@
 			"group": "pressure_pads",
 			"kind": "pad",
 			"pts": "4V9XQeF6hD9d5ynA9ihcQeF6hD8YrkfAugRiQeF6hD8s6UjA",
-			"reason": "the line would bend more than once",
+			"reason": "the line would be longer than a link is drawn",
 			"row": "e-quay>r-quay",
 			"style": "glow",
 			"under": "000",
@@ -86,11 +74,5 @@
 			"walls": []
 		}
 	],
-	"skipped": [
-		{
-			"control": "winch",
-			"gate": "slipway",
-			"reason": "the control and its crossing touch"
-		}
-	]
+	"skipped": []
 }
