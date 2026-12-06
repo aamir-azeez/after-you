@@ -190,6 +190,14 @@ func _outcome(way: String, index: int) -> Dictionary:
 
 var _references: Dictionary = {}
 
+## Whether `got` is some first cues of `all`, then its last ones.
+func _heard_then_end(got: Array, all: Array) -> bool:
+	if got.size() > all.size(): return false
+	for head in range(got.size() + 1):
+		if got.slice(0, head) == all.slice(0, head) and got.slice(head) == all.slice(all.size() - (got.size() - head)):
+			return true
+	return false
+
 func _test_turn(way: String, index: int) -> void:
 	if not _references.has(index):
 		_references[index] = _outcome("reference", index)
@@ -209,9 +217,9 @@ func _test_turn(way: String, index: int) -> void:
 		_check(got.cues == reference.cues, label + ": every cue sounds, in the same order and pitch")
 		_check(got.ticks < reference.ticks, label + ": Fast-forward plays it in fewer frames (%d < %d)" % [got.ticks, reference.ticks])
 	else:
-		# A skip goes by in silence: only what sounds after it is left, and it sounds as it would have.
-		var tail: Array = reference.cues.slice(reference.cues.size() - got.cues.size()) if got.cues.size() <= reference.cues.size() else []
-		_check(got.cues == tail, label + ": what sounds after the skip is the end of what sounds watching it (%d of %d cues)" % [got.cues.size(), reference.cues.size()])
+		# What sounded before the skip is the start of what sounds watching it; a skip then goes by
+		# in silence, and only what sounds after it is left, as it would have sounded.
+		_check(_heard_then_end(got.cues, reference.cues), label + ": what sounds is the start of what sounds watching it, then its end (%d of %d cues)" % [got.cues.size(), reference.cues.size()])
 		_check(got.ticks <= 3 or way != "skip", label + ": Skip goes straight to the end (%d frames)" % got.ticks)
 		_check(got.ticks < reference.ticks, label + ": the skip is quicker than watching (%d < %d)" % [got.ticks, reference.ticks])
 
