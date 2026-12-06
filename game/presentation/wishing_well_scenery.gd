@@ -335,9 +335,13 @@ func _build_landing(parent: Node3D) -> void:
 		if str(stair.id) != WELL_ROUTE: continue
 		var r: Array = w.drawn_rect(stair)
 		var x0 := float(r[0]) / 100.0 - LANDING_BACK
+		var x1 := x0 + LANDING_BACK + LANDING_LEN
+		# It starts where the well floor's drawn slab ends, so the two never overlap.
+		for island: Dictionary in w.chapter_definition.get("islands", []):
+			if str(island.id) == str(stair.from_surface): x0 = maxf(x0, float(w.drawn_rect(island)[2]) / 100.0)
 		var z0 := float(r[1]) / 100.0 - LANDING_SIDE
 		var z1 := float(r[3]) / 100.0 + LANDING_SIDE
-		w.box(Vector3(LANDING_BACK + LANDING_LEN, 0.20, z1 - z0), STONE_LIGHT, Vector3(x0 + (LANDING_BACK + LANDING_LEN) * 0.5, -0.12, (z0 + z1) * 0.5), parent)
+		w.box(Vector3(x1 - x0, 0.20, z1 - z0), STONE_LIGHT, Vector3((x0 + x1) * 0.5, -0.12, (z0 + z1) * 0.5), parent)
 
 ## Whether `pad` is the rope at the bottom of the well, which this draws as the bucket.
 static func is_bucket_pad(pad: Dictionary) -> bool:

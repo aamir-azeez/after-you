@@ -311,6 +311,8 @@ func _shared_empty(app: Node, viewport: SubViewport, api: Node) -> void:
 func _scrollers(app: Node) -> Array[Node]:
 	var lists: Array[Node] = []
 	for node: Node in app.overlay.find_children("*", "ScrollContainer", true, false):
+		# The wide Replays page scrolls its preview card in a scroller of its own (replays_flow.gd PreviewScroll); the list is the one counted.
+		if node.name == &"PreviewScroll": continue
 		var in_popup := false
 		var ancestor := node.get_parent()
 		while ancestor != null:
@@ -329,7 +331,7 @@ func _label_contains(node: Node, text: String) -> bool:
 func _inspect(app: Node, viewport: SubViewport, expected: Array[String], empty_text: String, back_text: String, context: String, can_drag: bool, card_actions: Array[String] = [], replay_actions: bool = false, two_column: bool = false) -> void:
 	await _settle()
 	context += " at " + str(viewport.size)
-	var lists: Array[Node] = app.overlay.find_children("*", "ScrollContainer", true, false)
+	var lists: Array[Node] = _scrollers(app)
 	_check(lists.size() == 1, context + " has exactly one bounded scrolling list")
 	if lists.size() != 1:
 		return

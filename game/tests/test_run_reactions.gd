@@ -333,7 +333,7 @@ func _room_turns() -> void:
 	_clear_default_store()
 	var recording: Dictionary = fixtures["relay-a"]
 	var hash := str(recording.recording_hash)
-	var track := [{"tick": 12, "id": "happy"}, {"tick": 120, "id": "heart"}]
+	var track := [{"tick": 12, "id": "happy"}, {"tick": 104, "id": "heart"}]
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
 	boundary.responses.append(func(request: Dictionary) -> Dictionary: return _ok(_receipt(request, _snapshot(HOST, 0, true, 2))))

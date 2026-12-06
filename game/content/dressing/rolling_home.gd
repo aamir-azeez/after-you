@@ -37,7 +37,8 @@ const DATA := {
 		# Home: the cottage the ball rolls home to, in its own fenced garden.
 		{"kind": "bank", "rect": [1110, -430, 1530, -208], "surface": "home", "height": 12},
 		{"kind": "bank", "rect": [1520, -208, 1600, 240], "surface": "home", "height": 12},
-		{"kind": "bank", "rect": [1120, 208, 1520, 240], "surface": "home", "height": 6},
+		{"kind": "bank", "rect": [1120, 208, 1200, 240], "surface": "home", "height": 6},
+		{"kind": "bank", "rect": [1400, 208, 1520, 240], "surface": "home", "height": 6},
 		{"kind": "cottage", "at": [1400, -330], "surface": "home", "y": 12, "width": 180, "depth": 120},
 		{"kind": "tree", "at": [1180, -320], "surface": "home", "y": 12, "size": 1.0},
 		{"kind": "lamp_post", "at": [1290, -300], "surface": "home", "y": 12},

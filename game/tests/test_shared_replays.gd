@@ -205,7 +205,7 @@ func _run() -> void:
 	_check(Canonical.digest(online.values) == before, "Fetching an archived replay never switches the active room or reconciles its pending POST")
 	for call: Dictionary in api.calls: _check(call.method == HTTPClient.METHOD_GET and call.body.is_empty(), "Every collection network operation is GET-only")
 	await _viewer(entry, api, owner, "2 · A Place to Grow")
-	for fixture: Array in [[ROLLING_HOME, "cooperative", "rolling-home-v2-bring-it-home"], [CONSERVATORY, "journey", "conservatory-v2-a-light-above"]]:
+	for fixture: Array in [[ROLLING_HOME, "cooperative", "rolling-home-v2-weight-of-a-friend"], [CONSERVATORY, "journey", "conservatory-v2-a-light-above"]]:
 		var published := _published_entry(fixture[0], fixture[1], fixture[2])
 		_check(Collection.verify_entry(published, HOST), "Published physical or Journey pair passes native shared-replay verification: " + str(fixture[0]))
 		await _viewer(published, api, owner, str(Collection.summary(published).title))

@@ -14,7 +14,7 @@ const Styles = preload("res://content/dressing/prop_styles.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 ## Both-hands crossings that are rope-walks, by level key, with why.
 const ROPE_WALKS := {
-	"the-wishing-well@2": {"rope-walk": "the dressing's leap pick: a hung walk with posts and hand ropes"},
+	"the-wishing-well@2": {"rope-walk": "the dressing's leap pick: a hung walk with posts and hand ropes", "well-ladder": "the way out of the well is the shared rope bridge, wound in from the winch"},
 	"the-falls@1": {"rope-bridge": "a crank rope bridge: its slack and taut rope is the visible cause", "rope-span": "a crank rope bridge: its slack and taut rope is the visible cause"},
 	"relay-isles@3": {"relay-east": "a crank rope bridge: its slack and taut rope is the visible cause"},
 }
@@ -61,11 +61,14 @@ func _chapter(key: String, level: Dictionary) -> void:
 			rope_walks.append(id)
 			_check(allowed.has(id), "%s: %s is a rope walk, which this level does not list" % [key, id])
 			continue
+		# A way out laid as the shared rope bridge (the well's) registers its piece with the world's crossings.
+		if stairs.has(route) and allowed.has(id) and world.crossing_pieces.has(id):
+			rope_walks.append(id)
+			continue
 		_check(look == "ladder", "%s: %s needs both hands but is not drawn from the leap slot (%s)" % [key, id, look])
 		var drawn := false
 		if stairs.has(route):
 			var piece: Variant = pieces._ladders.get(id, {}).get("piece")
-			if piece == null and "well" in world and world.well != null: piece = world.well._ladder_piece
 			drawn = piece != null and piece.style == Ladder.STYLE
 		else:
 			var deck: Node3D = world._decks.get(id)
