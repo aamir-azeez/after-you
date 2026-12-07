@@ -26,6 +26,8 @@ const ID_PATTERN := "^[a-z]{1,16}$"
 ## An ability's XP never grows past this (the server's MAX_XP, well past the last level's need).
 const MAX_XP := 1000000
 const MAX_PRICE := 100000000
+## Levels in play that keep an ability at once; the oldest let go first.
+const MAX_LOCKS := 32
 
 ## What was kept for a scope changed (a read, a receipt, wearing, XP).
 signal changed(server: String, owner: String)
@@ -35,6 +37,8 @@ static var _id := RegEx.create_from_string(ID_PATTERN)
 
 var path := PATH
 var _scopes: Dictionary = {}
+## The ability each level in play keeps (level_worn()): "<scope>#<level key>" -> {id, level, progress}, oldest first.
+var _locks: Dictionary = {}
 ## The scope key last read or worn: whose abilities equipped() answers for.
 var _active := ""
 
@@ -196,6 +200,30 @@ func wear(server: String, owner: String, id: String) -> bool:
 	changed.emit(server, owner)
 	return true
 
+# --- The ability a level keeps ---------------------------------------------------
+
+## What the live pip wears for the whole of level `key` (the chapter and room or solo run), every stage and turn of
+## it: {id, level}, or {} for none. The first ask of a level keeps `fresh` (what is worn now, equipped()), and every
+## later ask answers that, whatever wear() does in between; wearing another one counts from the next level.
+## `progress` is how many turns the level has saved (its pairs): a level that goes back below what was seen (a
+## start over) is a new level and keeps `fresh` again. Kept with the rest of this file, so a resumed level keeps it too.
+func level_worn(key: String, progress: int, fresh: Dictionary) -> Dictionary:
+	var full := _active + "#" + key
+	var held: Dictionary = _locks.get(full, {})
+	if not held.is_empty() and progress >= int(held.progress):
+		if progress != int(held.progress):
+			held.progress = progress
+			_save()
+		return _worn_of(held)
+	_locks.erase(full)
+	_locks[full] = {"id": str(fresh.get("id", "")), "level": int(fresh.get("level", 0)), "progress": progress}
+	while _locks.size() > MAX_LOCKS: _locks.erase(_locks.keys()[0])
+	_save()
+	return _worn_of(_locks[full])
+
+static func _worn_of(lock: Dictionary) -> Dictionary:
+	return {} if str(lock.id).is_empty() else {"id": str(lock.id), "level": int(lock.level)}
+
 # --- XP ----------------------------------------------------------------------
 
 ## A finished stage: `amount` XP to the worn ability. The ability that earned it, or "" when none is worn
@@ -224,6 +252,8 @@ func note_stage_finished(amount: int = 1) -> String:
 func clear_owner(owner: String) -> bool:
 	for key: String in _scopes.keys():
 		if key.get_slice("|", 1) == owner: _scopes.erase(key)
+	for key: String in _locks.keys():
+		if key.get_slice("#", 0).get_slice("|", 1) == owner: _locks.erase(key)
 	if _active.get_slice("|", 1) == owner: _active = ""
 	var saved := _save()
 	return AtomicFile.remove_unreadable(path) and saved
@@ -238,6 +268,7 @@ func _scope(server: String, owner: String, create: bool = false) -> Dictionary:
 
 func _load() -> void:
 	_scopes = {}
+	_locks = {}
 	_active = ""
 	var parsed: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool:
 		return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("scopes") is Dictionary)
@@ -256,6 +287,16 @@ func _load() -> void:
 		_scopes[key] = scope
 	var active: Variant = parsed.get("active")
 	if active is String and _scopes.has(active): _active = active
+	var kept_locks: Variant = parsed.get("locks")
+	if kept_locks is Dictionary:
+		for key: Variant in kept_locks:
+			var lock: Variant = kept_locks[key]
+			if not key is String or not key.contains("#") or not lock is Dictionary: continue
+			var id: Variant = lock.get("id")
+			if not id is String or not (id.is_empty() or valid_id(id)): continue
+			if not Typed.whole_number(lock.get("level")) or int(lock.level) < 0 or int(lock.level) > Catalog.MAX_LEVEL: continue
+			if not Typed.whole_number(lock.get("progress")) or int(lock.progress) < 0: continue
+			_locks[key] = {"id": id, "level": int(lock.level), "progress": int(lock.progress)}
 
 func _save() -> bool:
-	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes}))
+	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes, "locks": _locks}))

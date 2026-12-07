@@ -85,7 +85,7 @@ func _catalogue() -> void:
 	for id: String in SKINS: _check(Catalog.slot(id) == "body", "%s is a body skin" % id)
 	for id: String in TRAILS: _check(Catalog.slot(id) == "trail", "%s is a trail" % id)
 	for id: String in EXTRAS: _check(Catalog.slot(id) == EXTRAS[id], "%s goes in its own slot %s" % [id, EXTRAS[id]])
-	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "extras", "rest_face", "records"], "The Wardrobe's chips: the three extras share one, the resting face has its own, and the records chip comes last: %s" % [Catalog.chips()])
+	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "rest_face", "records"] and Catalog.chip("carry") == "extras" and Catalog.held("pocket_pebble"), "The Wardrobe's chips: the three extras share one chip that is held back for 0.9.0, the resting face has its own, and the records chip comes last: %s" % [Catalog.chips()])
 	_check(Catalog.chip("carry") == "extras" and Catalog.chip("bell_sound") == "extras" and Catalog.chip("trail") == "trail", "Each slot names its chip")
 	for chip: String in Catalog.chips(): _check(PlayerCopy.WARDROBE_SLOTS.has(chip), "The chip %s has its words" % chip)
 	var cue := Catalog.sound("wood_chime")

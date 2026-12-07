@@ -60,6 +60,7 @@ func _run() -> void:
 	_rules()
 	_reads()
 	_wearing()
+	_locking()
 	_xp()
 	await _spend()
 	Connectivity.use_shared(null)
@@ -137,6 +138,40 @@ func _wearing() -> void:
 	state.wear(SERVER, ME, "sleep")
 	state.note_view(SERVER, ME, {"balance": 1.0})
 	_check(state.equipped().is_empty(), "While the server does not sell abilities, none is equipped")
+
+# --- The ability a level keeps ----------------------------------------------------------
+
+func _locking() -> void:
+	var state := _state("locking")
+	state.note_view(SERVER, ME, part({"sleep": 1.0, "swap": 1.0}))
+	state.wear(SERVER, ME, "sleep")
+	var first: Dictionary = state.level_worn("relay|solo", 0, state.equipped())
+	_check(first == {"id": "sleep", "level": 1}, "A level starts with the ability worn")
+	state.wear(SERVER, ME, "swap")
+	_check(state.level_worn("relay|solo", 0, state.equipped()) == first, "Wearing another one does not change the level in play")
+	_check(state.level_worn("relay|solo", 3, state.equipped()) == first, "It stays for every later stage and turn")
+	state.wear(SERVER, ME, "")
+	_check(state.level_worn("relay|solo", 3, state.equipped()) == first, "Taking it off does not change it either")
+	_check(state.level_worn("relay|room-x", 0, state.equipped()).is_empty(), "A new level picks up what is worn now (nothing)")
+	state.wear(SERVER, ME, "swap")
+	var next: Dictionary = state.level_worn("tide|solo", 0, state.equipped())
+	_check(next == {"id": "swap", "level": 1} and state.level_worn("relay|solo", 3, state.equipped()) == first, "A new level picks up the new pick, the first keeps its own")
+	var again := AbilityState.new(state.path)
+	again.wear(SERVER, ME, "")
+	_check(again.level_worn("relay|solo", 3, again.equipped()) == first and again.level_worn("tide|solo", 3, again.equipped()) == next, "A resumed level keeps it too")
+	_check(again.level_worn("relay|solo", 0, again.equipped()).is_empty(), "A level started over (fewer turns saved) is new and takes what is worn")
+	# The seam the live turn asks (services/ability_equip.gd).
+	var Equip: GDScript = load("res://services/ability_equip.gd")
+	AbilityState.use_shared(_state("seam"))
+	# One dictionary the source hands out (a lambda keeps its own copy of a plain variable).
+	var worn := {"id": "throw", "level": 2}
+	Equip.use_source(func() -> Dictionary: return worn)
+	_check(Equip.in_level("a|solo", 0) == {"id": "throw", "level": 2}, "The seam locks what is worn at the start")
+	worn.id = "sleep"
+	worn.level = 1
+	_check(Equip.in_level("a|solo", 1) == {"id": "throw", "level": 2} and Equip.in_level("b|solo", 0) == worn, "and keeps it while a new level takes the new one")
+	Equip.use_source(Callable())
+	AbilityState.use_shared(null)
 
 # --- XP --------------------------------------------------------------------------------
 

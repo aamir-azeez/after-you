@@ -13,7 +13,7 @@ extends PanelContainer
 ## (presentation/wardrobe_flow.gd abilities_model); a tap asks through the
 ## signals. Cards are made again only when what they show changes. The model:
 ##   status (a line, "" for none), entries: Array of {id, name, rarity, level,
-##   max_level, worn, step: {level, currency, price, xp_needed, xp, ready} or {}}.
+##   max_level, worn, picked (the card the big pip wears, tapped or the worn one), step: {level, currency, price, xp_needed, xp, ready} or {}}.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
@@ -21,6 +21,9 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
+const TileGrid = preload("res://presentation/kit/tile_grid.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const Lines = preload("res://presentation/ability_lines.gd")
 
 const INK := ShopKit.INK
 const INK_SOFT := ShopKit.INK_SOFT
@@ -28,16 +31,21 @@ const CREAM := ShopKit.CREAM
 const BAR_BACK := Color("d9d3bd")
 const BAR_FILL := Color("3f8f68")
 static var CARD_SIZE: Vector2 = ShopKit.tile(Vector2(250, 250))
+## Each ability's picture, <id>.png, 2:1 (baked by the art branch).
+const ART_DIR := "res://assets/ui/abilities/"
+const ART_HEIGHT := 110.0
 
 ## The player asks to buy, level up or wear (or take off, the worn one) ability `id`.
 signal buy_pressed(id: String)
 signal upgrade_pressed(id: String)
 signal wear_pressed(id: String)
+## A tap on the card itself: the big pip tries the ability on.
+signal pick_pressed(id: String)
 ## Back to the shop's own tabs.
 signal back_pressed
 
 var _status: Label
-var _cards: HFlowContainer
+var _cards: TileGrid
 var _key := ""
 
 func _init() -> void:
@@ -73,13 +81,15 @@ func _init() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	ThemeRules.touch_scroll(scroll)
 	column.add_child(scroll)
-	_cards = HFlowContainer.new()
+	# The shop's one tile layout (kit/tile_grid.gd): as many columns as fit, the cards widening to fill the row.
+	_cards = TileGrid.new()
 	_cards.name = "AbilityCards"
+	_cards.tile = card_size()
+	_cards.separation = 14
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards.add_theme_constant_override("h_separation", 14)
-	_cards.add_theme_constant_override("v_separation", 14)
 	scroll.add_child(_cards)
 
 ## Redraws from the model; the cards only when their content changed.
@@ -104,8 +114,10 @@ func _card(entry: Dictionary) -> Control:
 	var rarity := str(entry.rarity)
 	var card := PanelContainer.new()
 	card.name = "AbilityCard_" + str(entry.id)
-	card.custom_minimum_size = CARD_SIZE
-	card.add_theme_stylebox_override("panel", ThemeRules.padded(TierFrame.style(rarity, 16, bool(entry.worn)), 14, 12))
+	card.custom_minimum_size = _cards.tile
+	card.add_theme_stylebox_override("panel", ThemeRules.padded(TierFrame.style(rarity, 16, bool(entry.get("picked", entry.worn))), 14, 12))
+	card.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: pick_pressed.emit(str(entry.id)))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
@@ -115,12 +127,15 @@ func _card(entry: Dictionary) -> Control:
 	title.add_child(named)
 	title.add_child(TierFrame.label(rarity, ShopKit.tile_text(12), ShopKit.bold_font()))
 	column.add_child(title)
+	var art := _art(str(entry.id))
+	if art != null: column.add_child(art)
 	var level := int(entry.level)
 	var step: Dictionary = entry.step
 	if level > 0:
 		var shown := ShopKit.text(PlayerCopy.ABILITY_LEVEL % level + ("  ·  " + PlayerCopy.WARDROBE_WEARING if bool(entry.worn) else ""), 17, INK_SOFT, ShopKit.bold_font())
 		shown.name = "AbilityLevel"
 		column.add_child(shown)
+		column.add_child(_gives(Lines.level_line(str(entry.id), level), "AbilityGives"))
 		column.add_child(_wear_button(entry))
 		if step.is_empty():
 			var top := ShopKit.text(PlayerCopy.ABILITY_TOP, 16, INK_SOFT)
@@ -128,13 +143,45 @@ func _card(entry: Dictionary) -> Control:
 			column.add_child(top)
 		else:
 			column.add_child(_xp_bar(int(step.xp), int(step.xp_needed)))
+			column.add_child(_gives(Lines.level_text(str(entry.id), int(step.level)), "AbilityNextGives"))
 			column.add_child(_step_button(entry, PlayerCopy.ABILITY_LEVEL_UP_FOR, "AbilityUpgrade", upgrade_pressed))
 	elif not step.is_empty():
 		var spacer := Control.new()
 		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(spacer)
+		column.add_child(_gives(Lines.level_text(str(entry.id), int(step.level)), "AbilityNextGives"))
 		column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
 	return card
+
+## What a level gives, a small wrapped line (ability_lines.gd), nothing for an empty one.
+func _gives(words: String, node_name: String) -> Label:
+	var label := ShopKit.text(words, 14, INK_SOFT)
+	label.name = node_name
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.visible = not words.is_empty()
+	return label
+
+## The ability's picture under the title, in a 2:1 frame (the item alone with its effect), or null while its
+## file is not in the build yet: no placeholder box.
+func _art(id: String) -> Control:
+	var path := art_path(id)
+	if not ResourceLoader.exists(path): return null
+	var picture := TextureRect.new()
+	picture.name = "AbilityArt"
+	picture.texture = load(path) as Texture2D
+	picture.custom_minimum_size = Vector2(0, ART_HEIGHT)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+static func art_path(id: String) -> String:
+	return ART_DIR + id + ".png"
+
+## The card's height: taller by the picture's frame once any ability has its file.
+static func card_size() -> Vector2:
+	var with_art := AbilityCatalog.ids().any(func(id: String) -> bool: return ResourceLoader.exists(art_path(id)))
+	return CARD_SIZE + (Vector2(0.0, ART_HEIGHT + 6.0) if with_art else Vector2.ZERO)
 
 ## The XP bar and its words under it: "12 / 20 XP", or the XP still missing.
 func _xp_bar(have: int, need: int) -> Control:
@@ -184,7 +231,8 @@ static func _style(button: Button, fill: Color) -> void:
 		if state == "hover": color = Color.WHITE
 		if state in ["pressed", "hover_pressed"]: color = fill.darkened(0.08)
 		if state == "disabled": color = Color("8f9f97")
-		button.add_theme_stylebox_override(state, ThemeRules.rounded(color, 14, Color("d3cdb6")))
+		# The wardrobe's button padding (as its pills: wardrobe_page.gd), so a label never touches the edge.
+		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(color, 14, Color("d3cdb6")), 16, 6))
 
 ## The XP bar: a rounded track and its fill, drawn once per resize.
 class Bar extends Control:

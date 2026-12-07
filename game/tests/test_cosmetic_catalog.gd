@@ -76,7 +76,7 @@ func _descriptors() -> void:
 		_check(data.is_read_only(), "%s's descriptor is read only" % id)
 	_check(Index.data("nothing").is_empty() and not Catalog.has("nothing"), "An unknown id has no descriptor")
 	_check(Index.SLOTS == ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face", "record"] and Index.UNWORN_SLOTS == ["reaction", "reaction_slot"], "The slots are the hat, the body, the leaf, the trail, the three little extras, the resting face and the record; reaction faces and slots are owned, never worn")
-	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "extras", "rest_face", "records"] and Catalog.chip("record") == "records", "A record has its own Records chip")
+	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "rest_face", "records"] and Catalog.chip("record") == "records", "A record has its own Records chip")
 
 func _prices() -> void:
 	_check(Index.TIER_PRICES == {"common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 20, "fruit_small": 50, "fruit_hat": 100, "fruit_body": 200, "fruit_big": 300, "fruit_plain": 80,

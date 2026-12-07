@@ -69,8 +69,17 @@ static func slot(id: String) -> String:
 ## build knows shows once the server offers it, whatever its shipped flag says.
 static var _offered: Dictionary = {}
 
-## Whether the item is released: shipped as released, or offered by the server.
+## Wardrobe chips held back from this release, whatever the server offers: the Extras have no button to
+## use them yet (it comes in 0.9.1). Their items stay in the index, unreleased, and the chip is not listed.
+const HELD_CHIPS: Array[String] = ["extras"]
+
+## Whether the item sits under a held chip.
+static func held(id: String) -> bool:
+	return chip(slot(id)) in HELD_CHIPS
+
+## Whether the item is released: shipped as released, or offered by the server, and not held back.
 static func released(id: String) -> bool:
+	if held(id): return false
 	return bool(Index.data(id).get("released", false)) or (_offered.has(id) and has(id))
 
 ## Takes the server's offered ids ([] clears them).
@@ -153,7 +162,7 @@ static func chip(slot_id: String) -> String:
 static func chips() -> Array[String]:
 	var result: Array[String] = []
 	for slot_id: String in Index.SLOTS:
-		if not chip(slot_id) in result: result.append(chip(slot_id))
+		if not chip(slot_id) in result and not chip(slot_id) in HELD_CHIPS: result.append(chip(slot_id))
 	return result
 
 ## The places (presentation/pip_outfit.gd PLACES) the item's art shows in,

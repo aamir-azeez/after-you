@@ -25,6 +25,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
+const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const Sprig = preload("res://presentation/pip_wear/sprig.gd")
 
 const FRUITS := "fruits"
@@ -58,6 +59,8 @@ const RADIUS := 22
 
 signal item_chosen(id: String)
 signal kind_chosen(kind: String)
+## The Abilities tab of the row (the other tab that is not a slot chip).
+signal tab_chosen(tab: String)
 
 var _status: Label
 var _seg: HBoxContainer
@@ -86,10 +89,20 @@ func _init() -> void:
 	var margin := MarginContainer.new()
 	for side: Array in [["left", 30], ["right", 26], ["top", 64], ["bottom", 20]]: margin.add_theme_constant_override("margin_" + side[0], side[1])
 	add_child(margin)
+	# The panel never runs past the screen: what is taller than the room scrolls inside it (a drag or the wheel,
+	# no bar), and where there is room the column fills it as before.
+	var page_scroll := ScrollContainer.new()
+	page_scroll.name = "OrchardScroll"
+	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	ThemeRules.touch_scroll(page_scroll)
+	margin.add_child(page_scroll)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Tight, so the bigger shop tiles (ShopKit.TILE_SCALE) still fit a phone's height.
 	column.add_theme_constant_override("separation", 8)
-	margin.add_child(column)
+	page_scroll.add_child(column)
 	# The title, then the chips beside it, or under it where the panel is too
 	# narrow for both, so the page is never wider than the screen.
 	var header := HFlowContainer.new()
@@ -199,10 +212,10 @@ func render(model: Dictionary, line: String) -> void:
 	var cards: Array = entries.filter(func(entry: Dictionary) -> bool: return not is_sprig(entry))
 	var sprigs: Array = entries.filter(is_sprig)
 	var sets: Array = model.get("sets", [])
-	var key := var_to_str([cards, sprigs, sets, model.get("kinds", [])])
+	var key := var_to_str([cards, sprigs, sets, model.get("kinds", []), model.get("abilities_on", false)])
 	if key != _key:
 		_key = key
-		_fill_seg(model.get("kinds", []))
+		_fill_seg(model)
 		_fill(_cards, cards.map(_card))
 		_even_cards()
 		_fill(_sprigs, sprigs.map(_tile))
@@ -225,26 +238,30 @@ static func _fill(box: Container, made: Array) -> void:
 	for node: Control in made: box.add_child(node)
 
 ## The slot chips on plum, then the Orchard chip, picked.
-func _fill_seg(kinds: Array) -> void:
+func _fill_seg(model: Dictionary) -> void:
 	_fill(_seg, [])
-	for kind: Variant in kinds:
+	# The same tab list as the cream shop's row (wardrobe_tabs.gd).
+	for tab: String in Tabs.list(model.get("kinds", []), true, bool(model.get("abilities_on", false))):
+		if tab == Tabs.ORCHARD:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			row.add_child(CurrencyMark.beside(FRUITS, 20))
+			row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, 18, OrchardSurface.PEACH_INK, ShopKit.bold_font()))
+			var on := ShopKit.content_button(row, 40)
+			on.name = "OrchardKind_orchard"
+			on.accessibility_name = PlayerCopy.ORCHARD_TAB
+			_chip_style(on, true)
+			_seg.add_child(on)
+			continue
 		var chip := Button.new()
-		chip.name = "OrchardKind_" + str(kind)
-		chip.text = str(PlayerCopy.WARDROBE_SLOTS.get(kind, kind))
+		chip.name = "OrchardKind_" + tab
+		chip.text = PlayerCopy.ABILITIES_TAB if tab == Tabs.ABILITIES else str(PlayerCopy.WARDROBE_SLOTS.get(tab, tab))
 		chip.custom_minimum_size = Vector2(0, 40)
 		chip.add_theme_font_size_override("font_size", 18)
 		_chip_style(chip, false)
-		chip.pressed.connect(func() -> void: kind_chosen.emit(str(kind)))
+		if tab == Tabs.ABILITIES: chip.pressed.connect(func() -> void: tab_chosen.emit(Tabs.ABILITIES))
+		else: chip.pressed.connect(func() -> void: kind_chosen.emit(tab))
 		_seg.add_child(chip)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.add_child(CurrencyMark.beside(FRUITS, 20))
-	row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, 18, OrchardSurface.PEACH_INK, ShopKit.bold_font()))
-	var on := ShopKit.content_button(row, 40)
-	on.name = "OrchardKind_orchard"
-	on.accessibility_name = PlayerCopy.ORCHARD_TAB
-	_chip_style(on, true)
-	_seg.add_child(on)
 
 static func _chip_style(chip: Button, picked: bool) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:

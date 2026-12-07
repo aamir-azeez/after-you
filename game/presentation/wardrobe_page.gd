@@ -83,6 +83,7 @@ const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const Abilities = preload("res://presentation/wardrobe_abilities.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const Records = preload("res://services/records.gd")
+const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 
@@ -127,9 +128,13 @@ signal slot_chosen(index: int)
 signal ability_buy(id: String)
 signal ability_upgrade(id: String)
 signal ability_wear(id: String)
+## A tap on an ability's card: the big pip tries it on.
+signal ability_pick(id: String)
 signal retry_pressed
 ## A Home or Menus switch of the chosen record (services/records.gd HOME_KEY or MENUS_KEY, on).
 signal record_switch_chosen(key: String, on: bool)
+## The play or stop square beside a record's main button: play record `id`, or stop it while it plays.
+signal record_play_pressed(id: String)
 signal plus_pressed
 ## The balance on the chip: the Pollen page.
 signal pollen_pressed
@@ -164,6 +169,9 @@ var _grid: TileGrid
 var _reactions: Reactions
 ## Records: the Home and Menus switches under the pip, by settings key.
 var _record_row: Control
+var _record_play: Button
+## The main button's height; the record's play square is as tall and as wide.
+const ACTION_HEIGHT := 58.0
 var _record_switches := {}
 var _soundscape: Node
 ## The scroll's list, and the empty list's drawing in it while there is one.
@@ -213,12 +221,14 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	_orchard.visible = false
 	_orchard.item_chosen.connect(func(id: String) -> void: item_chosen.emit(id))
 	_orchard.kind_chosen.connect(func(kind: String) -> void: kind_chosen.emit(kind))
+	_orchard.tab_chosen.connect(func(tab: String) -> void: tab_chosen.emit(tab))
 	body.add_child(_orchard)
 	_abilities = Abilities.new()
 	_abilities.visible = false
 	_abilities.buy_pressed.connect(func(id: String) -> void: ability_buy.emit(id))
 	_abilities.upgrade_pressed.connect(func(id: String) -> void: ability_upgrade.emit(id))
 	_abilities.wear_pressed.connect(func(id: String) -> void: ability_wear.emit(id))
+	_abilities.pick_pressed.connect(func(id: String) -> void: ability_pick.emit(id))
 	_abilities.back_pressed.connect(func() -> void: kind_chosen.emit(""))
 	body.add_child(_abilities)
 
@@ -288,10 +298,23 @@ func _pip_panel() -> Control:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	column.add_child(gap)
-	action_button = ShopKit.content_button(Control.new(), 58)
+	var action_row := HBoxContainer.new()
+	action_row.name = "WardrobeActionRow"
+	action_row.add_theme_constant_override("separation", 8)
+	column.add_child(action_row)
+	action_button = ShopKit.content_button(Control.new(), ACTION_HEIGHT)
 	action_button.name = "WardrobeAction"
+	action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_button.pressed.connect(func() -> void: if not str(_model.get("selected", "")).is_empty(): action_pressed.emit(str(_model.selected)))
-	column.add_child(action_button)
+	action_row.add_child(action_button)
+	# A record's player: a small square button beside the main one, a stop square while it plays and a play triangle when it does not.
+	_record_play = ShopKit.content_button(RecordGlyph.new(), ACTION_HEIGHT)
+	_record_play.name = "WardrobeRecordPlay"
+	_record_play.custom_minimum_size = Vector2(ACTION_HEIGHT, ACTION_HEIGHT)
+	_record_play.visible = false
+	_cream(_record_play)
+	_record_play.pressed.connect(func() -> void: if not str(_model.get("selected", "")).is_empty(): record_play_pressed.emit(str(_model.selected)))
+	action_row.add_child(_record_play)
 	return panel
 
 ## The Records chip's two switches under the pip: Home and Menus, each a toggle.
@@ -385,9 +408,9 @@ func _shop_panel() -> Control:
 	scroll.name = "WardrobeScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# The bar's room is always kept, so a list that grows past the view or
-	# shrinks back never changes the grid's width under it.
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	# No bar, as the Orchard's row and the other scroll pages: a drag or the wheel scrolls, and no bar's room
+	# is taken, so a list that grows past the view never changes the grid's width under it.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	ThemeRules.touch_scroll(scroll)
 	column.add_child(scroll)
 	_list = VBoxContainer.new()
@@ -500,7 +523,9 @@ func render(model: Dictionary) -> void:
 	# The faces chips leave the shelf out (faces board 4).
 	_shelf.visible = shop and tab == "all" and not featured.is_empty() and not kind in ["rest_face", "reactions"]
 	_show_selected(by_id.get(str(model.get("selected", "")), {}), shop, bool(model.get("buy_offline", false)), bool(model.get("fruits_blocked", false)))
-	if ability_tab: action_button.visible = false
+	if ability_tab:
+		action_button.visible = false
+		_record_play.visible = false
 	if preview.has_method("wear"): preview.wear(model.get("preview", {}))
 	if preview.has_method("show_face"): preview.show_face(model.get("preview_face", SpiritLook.NORMAL))
 	# Records: the player stands beside the pip while one plays; the two switches show on the chip once one is owned.
@@ -553,6 +578,7 @@ func _show_chip(balance: int, known: bool, plus: bool, fruits: Array = []) -> vo
 
 func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fruits_blocked: bool = false) -> void:
 	action_button.visible = not entry.is_empty()
+	_show_record_play(entry)
 	_name.text = str(entry.get("name", ""))
 	_hint.visible = true
 	var fruit: bool = entry.get("currency", "") == "fruits"
@@ -566,12 +592,6 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	# Wear and Take off sound their own chime; a press toward Buy ticks.
 	ButtonTicks.quiet(action_button, bool(entry.owned))
 	var label := ""
-	if record and bool(entry.get("playing", false)):
-		# The button is Stop while the record plays.
-		ShopKit.set_button_content(action_button, ShopKit.text(PlayerCopy.RECORD_STOP, 22, OrchardSurface.TEXT, ShopKit.bold_font()))
-		action_button.accessibility_name = PlayerCopy.RECORD_STOP
-		OrchardSurface.plum_button(action_button)
-		return
 	if bool(entry.get("face", false)) and bool(entry.owned):
 		# A face: Put in a slot (a slotted one moves to another place), Cancel while the row waits.
 		var swapping := bool((_model.get("reactions", {}) as Dictionary).get("swapping", false))
@@ -621,6 +641,15 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	if fruit: OrchardSurface.plum_button(action_button)
 	else: _cream(action_button)
 
+## The record's play square: shown for a picked record, a stop square while it plays, else a play triangle.
+func _show_record_play(entry: Dictionary) -> void:
+	var record: bool = entry.get("slot", "") == Records.SLOT
+	_record_play.visible = record
+	if not record: return
+	var playing := bool(entry.get("playing", false))
+	((_record_play.get_node("ButtonContent") as Node).get_child(0) as RecordGlyph).set_playing(playing)
+	_record_play.accessibility_name = PlayerCopy.RECORD_STOP if playing else PlayerCopy.RECORD_PLAY
+
 func _set_note(text: String) -> void:
 	_note.text = text
 	_note.visible = true
@@ -648,14 +677,14 @@ func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities:
 	for child: Node in _kinds.get_children():
 		_kinds.remove_child(child)
 		child.queue_free()
-	_kinds.visible = kinds.size() + (1 if orchard else 0) + (1 if abilities else 0) > 1
-	# The Records chip comes after the Orchard's (the owner's board).
-	var records_chip := Catalog.chip(Records.SLOT)
-	for kind: Variant in kinds:
-		if str(kind) != records_chip: _kinds.add_child(_kind_button(kind, picked))
-	if orchard: _kinds.add_child(_orchard_chip())
-	if records_chip in kinds: _kinds.add_child(_kind_button(records_chip, picked))
-	if abilities: _kinds.add_child(_abilities_chip())
+	# One list for every view's row (wardrobe_tabs.gd).
+	var tabs := Tabs.list(kinds, orchard, abilities)
+	_kinds.visible = tabs.size() > 1
+	for tab: String in tabs:
+		match tab:
+			Tabs.ORCHARD: _kinds.add_child(_orchard_chip())
+			Tabs.ABILITIES: _kinds.add_child(_abilities_chip())
+			_: _kinds.add_child(_kind_button(tab, picked))
 
 func _kind_button(kind: Variant, picked: String) -> Button:
 	var button := Button.new()
@@ -863,6 +892,30 @@ func _cream(button: Button) -> void:
 		if state in ["pressed", "hover_pressed"]: fill = Color("e4e0cd")
 		if state == "disabled": fill = Color("8f9f97")
 		button.add_theme_stylebox_override(state, ThemeRules.rounded(fill, 16))
+
+## The play triangle or the stop square of a record's player button, drawn in the kit's ink.
+class RecordGlyph extends Control:
+	const SIDE := 22.0
+	var _playing := false
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(SIDE, SIDE)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_playing(on: bool) -> void:
+		if on == _playing: return
+		_playing = on
+		queue_redraw()
+
+	func is_playing() -> bool:
+		return _playing
+
+	func _draw() -> void:
+		var ink := ShopKit.INK
+		if _playing:
+			draw_rect(Rect2(Vector2(3, 3), Vector2(SIDE - 6, SIDE - 6)), ink, true)
+		else:
+			draw_colored_polygon(PackedVector2Array([Vector2(5, 2), Vector2(SIDE - 2, SIDE * 0.5), Vector2(5, SIDE - 2)]), ink)
 
 ## The main button outlined in cream on the dark panel (Cancel while a face waits for a slot).
 func _outlined(button: Button) -> void:

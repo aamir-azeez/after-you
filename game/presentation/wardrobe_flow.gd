@@ -226,11 +226,13 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.ability_buy.connect(func(id: String) -> void: await ability_step(id, false))
 	_page.ability_upgrade.connect(func(id: String) -> void: await ability_step(id, true))
 	_page.ability_wear.connect(wear_ability)
+	_page.ability_pick.connect(pick_ability)
 	# However the page goes (Back, the store, a mode change), changed slots go once.
 	_page.tree_exiting.connect(_save_slots)
 	# A record being tried goes quiet with the page.
 	_page.tree_exiting.connect(_page_leaving)
 	_page.record_switch_chosen.connect(set_record_switch)
+	_page.record_play_pressed.connect(toggle_record)
 	_page.retry_pressed.connect(refresh)
 	_page.plus_pressed.connect(func() -> void: if bundles(): store_requested.emit())
 	_page.pollen_pressed.connect(func() -> void: pollen_requested.emit())
@@ -408,6 +410,13 @@ func _play_preview(id: String) -> void:
 	if sound == null or sound.preview_path == Catalog.music(id): return
 	sound.play_preview(Catalog.music(id))
 
+## The record's play square: stops record `id` while it plays, else plays it over the current music.
+func toggle_record(id: String) -> void:
+	if not Records.is_record(id): return
+	if previewing() == id: _stop_preview()
+	else: _play_preview(id)
+	_redraw()
+
 ## The record being tried, or "": the one whose music the soundscape previews.
 func previewing() -> String:
 	var sound := _soundscape()
@@ -420,6 +429,8 @@ func _page_leaving() -> void:
 	_leaving = false
 
 var _leaving := false
+## The ability whose card was tapped last (ability_picked() falls back to the worn one).
+var _ability_pick := ""
 
 func _stop_preview() -> void:
 	var sound := _soundscape()
@@ -469,11 +480,6 @@ func _save_slots() -> void:
 func act(id: String) -> void:
 	var entry := _entry(id)
 	if entry.is_empty() or _client().busy(): return
-	# The button is Stop while this record plays.
-	if previewing() == id:
-		_stop_preview()
-		_redraw()
-		return
 	if bool(entry.get("face", false)) and bool(entry.owned):
 		# Put in a slot, or Cancel while the row waits for a place.
 		_swapping = not _swapping
@@ -647,7 +653,7 @@ func model() -> Dictionary:
 		var sold: bool = not sale.is_empty() and Catalog.sold(id) and id in offered
 		var earned: bool = Catalog.tier(id) == Catalog.EARNED and id in offered
 		if not mine and not sold and not earned: continue
-		if Catalog.slot(id).is_empty(): continue
+		if Catalog.slot(id).is_empty() or Catalog.held(id): continue
 		var unlock := Catalog.unlock(id)
 		var entry := {"id": id, "name": Catalog.display_name(id), "tier": Catalog.tier(id), "slot": Catalog.slot(id), "price": int(sale.get("price", 0)), "currency": FRUITS if fruit else POLLEN,
 			"owned": mine, "worn": look.get(Catalog.slot(id)) == id, "playing": id == playing, "sold": sold, "locked": not mine and not unlock.is_empty() and not id in unlocked,
@@ -692,6 +698,7 @@ func model() -> Dictionary:
 	if reacting: kind = REACTIONS
 	elif tab != "orchard": kind = _kind if _kind in kinds and _kind != REACTIONS else (picked_chip if not picked.is_empty() and picked_chip in kinds else (str(kinds[0]) if not kinds.is_empty() else ""))
 	var preview := Outfit.from(look)
+	if tab == "abilities": preview.merge(_ability_back(), true)
 	if not picked.is_empty() and bool(picked.get("set", false)): preview.merge(picked.outfit, true)
 	elif not picked.is_empty() and picked.get("classic", false): preview.erase("rest_face")
 	elif not picked.is_empty() and not bool(picked.worn) and picked.slot in Catalog.slots(): preview[str(picked.slot)] = str(picked.id)
@@ -730,8 +737,33 @@ func abilities_model() -> Dictionary:
 		var level: int = state.level(server, owner, id)
 		entries.append({"id": id, "name": str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize())), "rarity": str(rules.abilities.get(id, AbilityCatalog.rarity(id))),
 			"level": level, "max_level": int(rules.get("max_level", AbilityCatalog.MAX_LEVEL)), "worn": state.worn(server, owner) == id and level > 0,
-			"step": state.next_step(server, owner, id)})
+			"picked": id == ability_picked(), "step": state.next_step(server, owner, id)})
 	return {"status": _status, "entries": entries}
+
+## The ability the Abilities tab shows on the big pip: the one tapped, else the one worn, "" for none.
+func ability_picked() -> String:
+	var scope: Dictionary = _client().scope()
+	if scope.is_empty(): return ""
+	var state: RefCounted = _client().abilities
+	var sold: Array[String] = state.sold_ids(str(scope.server), str(scope.owner))
+	if _ability_pick in sold: return _ability_pick
+	var worn: String = state.worn(str(scope.server), str(scope.owner))
+	return worn if worn in sold else ""
+
+## A tap on ability `id`'s card: the big pip tries it on (the same preview the cosmetics use).
+func pick_ability(id: String) -> void:
+	if not AbilityCatalog.has(id): return
+	_ability_pick = id
+	_redraw()
+
+## The back item the picked ability puts on the preview pip, at the level owned (level 1 for one not bought
+## yet). An ability with no model file yet (pip_wear/ability_back.gd) shows the pip bare: the model is the hook.
+func _ability_back() -> Dictionary:
+	var id := ability_picked()
+	if id.is_empty(): return {}
+	var scope: Dictionary = _client().scope()
+	var level: int = _client().abilities.level(str(scope.server), str(scope.owner), id)
+	return {Outfit.BACK: Outfit.back_of(id, maxi(level, 1))}
 
 ## Buying (`upgrade` false) or levelling up (true) ability `id` at the price its card showed: the
 ## short card while the balance is short, else the confirm card, then the spend.
@@ -790,6 +822,7 @@ func wear_ability(id: String) -> void:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return
 	var state: RefCounted = _client().abilities
+	_ability_pick = id
 	var taking_off: bool = state.worn(str(scope.server), str(scope.owner)) == id
 	if state.wear(str(scope.server), str(scope.owner), "" if taking_off else id):
 		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")

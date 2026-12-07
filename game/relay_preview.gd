@@ -2675,12 +2675,18 @@ func _standing_still() -> bool:
 ## tick, and a use the ability button or the Throw's aim made, on `input`.
 func _with_ability(input: Dictionary) -> Dictionary:
 	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return input
-	var worn: Dictionary = AbilityEquip.equipped() if Journey.tick_of(sim) == 0 else {}
+	var worn: Dictionary = AbilityEquip.in_level(_ability_level_key(), _pairs().size()) if Journey.tick_of(sim) == 0 else {}
 	if worn.is_empty() and _ability_press == null: return input
 	if not worn.is_empty(): input[AbilityRules.WORN] = worn
 	if _ability_press != null: input[AbilityRules.USE] = _ability_press
 	_ability_press = null
 	return input
+
+## The level the worn ability is kept for (AbilityEquip.in_level): this chapter in its room, or its solo
+## run (the hard run is its own).
+func _ability_level_key() -> String:
+	var run := "room-" + str(journey.snapshot().get("room_id", "")) if online_session != null else ("hard" if _hard_on() else "solo")
+	return chapter_key + "|" + run
 
 ## The ability button: Sleep dozes through the friend's replay (and a tap
 ## while dozing wakes), Swap is armed for the hand-over, Throw opens its aim.

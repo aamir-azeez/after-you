@@ -420,6 +420,15 @@ const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_XP_MORE := "%s more XP to level up"
 const ABILITY_TOP := "Top level"
+## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
+## how often in turns (every turn, every 2nd, every 3rd).
+const ABILITY_REST_SECONDS := "Rests %d s before you can use it again"
+const ABILITY_EVERY_TURN := "Ready every turn"
+const ABILITY_EVERY_NTH_TURN := "Ready every %s turn"
+const ABILITY_ORDINALS := {2: "2nd", 3: "3rd"}
+const ABILITY_ORDINAL_OTHER := "%dth"
+## The level a card shows beside what it gives: "Level 2: Rests 20 s ...".
+const ABILITY_LEVEL_GIVES := "Level %d: %s"
 const ABILITY_LEVEL_UP_FOR := "Level up for"
 const ABILITY_BOUGHT := "%s is yours."
 const ABILITY_LEVELLED := "%s is now level %d."
@@ -435,10 +444,11 @@ const ABILITY_ERRORS := {
 const WARDROBE_YOUR_PIP := "Your pip"
 const WARDROBE_FRIEND_VIEW := "As your friend sees you"
 const WARDROBE_DRAG := "Drag to turn your pip."
-## Records (presentation/wardrobe_page.gd, kit/record_pill.gd): the main button while one plays, the
-## card's tag while it plays, the pick button for an owned one, its tag while it is the one chosen,
+## Records (presentation/wardrobe_page.gd, kit/record_pill.gd): the names the play and stop square carries for a
+## screen reader, the card's tag while it plays, the pick button for an owned one, its tag while it is the one chosen,
 ## the two switches that say where it plays, and the player's own words for the pill's reader.
 const RECORD_STOP := "Stop"
+const RECORD_PLAY := "Play"
 const RECORD_PLAYING := "Playing"
 const RECORD_CHOOSE := "Choose"
 const RECORD_PUT_AWAY := "Put away"

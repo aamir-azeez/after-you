@@ -72,6 +72,11 @@ const FruitMark = preload("res://presentation/kit/fruit_mark.gd")
 const Orchard = preload("res://presentation/wardrobe_orchard.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Soundscape = preload("res://services/soundscape.gd")
+const Tabs = preload("res://presentation/wardrobe_tabs.gd")
+const AbilityLines = preload("res://presentation/ability_lines.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const AbilityState = preload("res://services/ability_state.gd")
+const AbilityStateTest = preload("res://tests/test_ability_state.gd")
 
 # Synthetic ids only.
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
@@ -237,6 +242,8 @@ func _run() -> void:
 	await _orchard_blocked_and_refused()
 	await _records_listing()
 	await _records_listen()
+	await _abilities_tab()
+	await _tab_rows()
 	await _records_choose()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -1143,7 +1150,7 @@ func _orchard_branch() -> void:
 ## 1600x738 phone, a 20:9 phone (2400x1080, 800x360), the same with a 136 px
 ## camera hole, an iPhone with both side insets (2556x1179, 186 px each side)
 ## and a 4:3 iPad (1366x1024, 2732x2048).
-const SCREENS := [Vector2(1280, 720), Vector2(1561, 720), Vector2(1600, 720), Vector2(1509, 720), Vector2(1334, 720), Vector2(1280, 960)]
+const SCREENS := [Vector2(1280, 720), Vector2(1561, 720), Vector2(1600, 720), Vector2(1509, 720), Vector2(1334, 720), Vector2(1280, 960), Vector2(1426, 720)]
 ## Common landscape phones as [pixel width, pixel height, side inset in pixels]; the page gets their safe area in units.
 const PHONES := [[2400, 1080, 0], [2400, 1080, 136], [2340, 1080, 0], [1920, 1080, 0], [2532, 1170, 132], [2778, 1284, 180], [1334, 750, 0]]
 
@@ -1157,7 +1164,11 @@ static func _page_size(phone: Array) -> Vector2:
 func _fits_every_screen() -> void:
 	var t := await _orchard_setup(["daisy", "straw_hat"], 101, true, false, {}, true)
 	var page: Control = t.host.overlay
-	var views := [["all", "hat"], ["all", "body"], ["all", "leaf"], ["all", "rest_face"], ["all", "reactions"], ["owned", "hat"], ["orchard", ""]]
+	# The Abilities tab shows too, so every right panel is measured: its bottom and the pip panel's stay on screen.
+	var abilities: RefCounted = AbilityState.new(_path("fits-abilities"))
+	abilities.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
+	t.flow.client.abilities = abilities
+	var views := [["all", "hat"], ["all", "body"], ["all", "leaf"], ["all", "rest_face"], ["all", "reactions"], ["owned", "hat"], ["orchard", ""], ["abilities", ""]]
 	var screens: Array = SCREENS + PHONES.map(_page_size)
 	for screen: Vector2 in screens:
 		page.size = screen
@@ -1169,11 +1180,15 @@ func _fits_every_screen() -> void:
 			var outside: Array = []
 			_outside(page, Rect2(Vector2.ZERO, screen).grow(0.5), outside)
 			_check(outside.is_empty(), "%s: every control is on screen: %s" % [label, outside.slice(0, 6)])
-			var blocks: Array = ["WardrobeHeader", "WardrobePipPanel", "WardrobeShopPanel" if view[0] != "orchard" else "WardrobeOrchard"].map(func(id: String) -> Control: return page.find_child(id, true, false))
+			var right := {"orchard": "WardrobeOrchard", "abilities": "WardrobeAbilities"}.get(view[0], "WardrobeShopPanel") as String
+			var blocks: Array = ["WardrobeHeader", "WardrobePipPanel", right].map(func(id: String) -> Control: return page.find_child(id, true, false))
 			var covered := false
 			for a in range(blocks.size()):
 				for b in range(a + 1, blocks.size()): covered = covered or (blocks[a] as Control).get_global_rect().intersects((blocks[b] as Control).get_global_rect())
 			_check(not covered and blocks.all(func(block: Control) -> bool: return block.is_visible_in_tree()), "%s: the header, the pip panel and the shop sit apart" % label)
+			_check(blocks.all(func(block: Control) -> bool: return block.get_global_rect().end.y <= screen.y + 0.5), "%s: the bottom edges of the pip panel and the right panel are on screen: %s" % [label, blocks.map(func(block: Control) -> float: return block.get_global_rect().end.y)])
+			var scroll_bar: ScrollContainer = page.find_child("WardrobeScroll", true, false)
+			_check(scroll_bar.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER and not scroll_bar.get_v_scroll_bar().visible, "%s: the shop page shows no scrollbar" % label)
 			if view == ["all", "hat"]: _shelf_one_line(page, t.flow.model().featured, label)
 			for grid_name: String in ["WardrobeItems", "ReactionFaces"]: _grid_fills(page, grid_name, label)
 	t.host.queue_free()
@@ -1486,6 +1501,77 @@ func _records_listing() -> void:
 	mine.host.queue_free()
 	await _frames(2)
 
+## The Abilities tab: its cards fill the row like the item grid, its Back button has the wardrobe's padding, and a
+## tapped card puts its back item on the preview pip.
+func _abilities_tab() -> void:
+	var t := _setup(true, false)
+	var state: RefCounted = AbilityState.new(_path("abilities"))
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
+	t.flow.client.abilities = state
+	t.flow.show_wardrobe()
+	await _frames()
+	t.flow.set_tab("abilities")
+	await _frames(3)
+	var overlay: Node = t.host.overlay
+	var grid: TileGrid = overlay.find_child("AbilityCards", true, false)
+	var cards: Array = grid.get_children()
+	_check(cards.size() == 4 and grid.size.x > 0.0, "Every ability the server sells has a card")
+	var row: Array = cards.filter(func(card: Control) -> bool: return is_equal_approx(card.position.y, (cards[0] as Control).position.y))
+	var filled := 0.0
+	for card: Control in row: filled += card.size.x
+	_check(is_equal_approx(filled + grid.separation * (row.size() - 1), grid.size.x) and (row[0] as Control).size.x >= grid.tile.x, "The cards share the row exactly, none left empty at the right")
+	var back: Button = overlay.find_child("AbilitiesBack", true, false)
+	_check(back.get_theme_stylebox("normal").content_margin_left >= 14.0 and back.get_theme_stylebox("hover").content_margin_right >= 14.0, "Back to the shop keeps the wardrobe's button padding")
+	var said := func(id: String, node_name: String) -> String:
+		var label: Label = overlay.find_child("AbilityCard_" + id, true, false).find_child(node_name, true, false)
+		return label.text if label != null and label.visible else ""
+	_check(said.call("sleep", "AbilityGives") == "Rests 30 s before you can use it again" and said.call("sleep", "AbilityNextGives") == "Level 2: Rests 20 s before you can use it again", "An owned level and the next one say what they give: Sleep")
+	_check(said.call("swap", "AbilityGives") == "Ready every 2nd turn" and said.call("swap", "AbilityNextGives") == "Level 3: Ready every turn", "in turns: Swap")
+	_check(said.call("throw", "AbilityGives") == "" and said.call("throw", "AbilityNextGives") == "Level 1: Rests 150 s before you can use it again" and said.call("lifesaver", "AbilityNextGives") == "Level 1: Ready every 3rd turn", "A card to buy says what level 1 gives")
+	for id: String in AbilityCatalog.ids():
+		for level in range(1, AbilityCatalog.MAX_LEVEL + 1):
+			var line: String = AbilityLines.level_line(id, level)
+			var number := str(AbilityCatalog.cooldown(id, level))
+			var by_turns := AbilityCatalog.cooldown_unit(id) == AbilityCatalog.UNIT_TURNS
+			_check(not line.is_empty() and (by_turns or number in line), "%s level %d: its line is built from the catalog's number %s: %s" % [id, level, number, line])
+	_check(t.flow.model().preview.get("back", "") == "", "No back item is tried before a card is tapped or worn")
+	t.flow.pick_ability("swap")
+	await _frames()
+	_check(t.flow.model().preview.get("back", "") == "swap:2", "A tapped card puts its back item on the preview pip, at the level owned")
+	t.flow.pick_ability("throw")
+	_check(t.flow.model().preview.get("back", "") == "throw:1", "One not bought yet shows at level 1")
+	t.flow.wear_ability("sleep")
+	_check(state.worn(SERVER, ME) == "sleep" and t.flow.model().preview.get("back", "") == "sleep:1", "Wearing one shows it too")
+	t.flow.set_tab("all")
+	_check(t.flow.model().preview.get("back", "") == "", "Away from the tab the preview is the cosmetics' again")
+	t.host.queue_free()
+	await _frames(2)
+
+## Every view's tab row is the one list (presentation/wardrobe_tabs.gd), and the Extras are held back: no tab,
+## no card, nothing on the shelf, even one the player owns and one the server offers.
+func _tab_rows() -> void:
+	var t := await _orchard_setup(["pocket_pebble", "soft_ring", "daisy"], 101, true, false, {}, true)
+	preload("res://services/cosmetic_catalog.gd").set_offered(SOLD + ORCHARD + ["pocket_pebble", "soft_ring", "wood_chime"])
+	var state: RefCounted = AbilityState.new(_path("tabs"))
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
+	t.flow.client.abilities = state
+	var overlay: Node = t.host.overlay
+	t.flow.set_tab("all")
+	await _frames(3)
+	var model: Dictionary = t.flow.model()
+	var list := Tabs.list(model.kinds, true, true)
+	_check(not "extras" in model.kinds and not "extras" in list, "No Extras tab in the list: %s" % [list])
+	_check(model.items.all(func(entry: Dictionary) -> bool: return not Catalog.held(entry.id)) and not model.featured.any(func(id: String) -> bool: return Catalog.held(id)), "No Extras item in the shop, the shelf or the owned list")
+	_check(not Catalog.released("pocket_pebble") and not Catalog.released("wood_chime") and not "extras" in Catalog.chips(), "The catalog's release gate holds every Extras item, whatever the server offers")
+	var ids := func(row: Node, prefix: String) -> Array:
+		return row.get_children().map(func(chip: Node) -> String: return chip.name.trim_prefix(prefix))
+	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The shop's tab row is the list: %s" % [ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_")])
+	t.flow.set_tab("orchard")
+	await _frames(3)
+	_check(ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_") == list, "The Orchard's tab row is the same list, Abilities included: %s" % [ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_")])
+	t.host.queue_free()
+	await _frames(2)
+
 func _records_listen() -> void:
 	var t := await _records_setup([], {})
 	var sound: Soundscape = t.sound
@@ -1496,16 +1582,24 @@ func _records_listen() -> void:
 	_check(sound.preview_path == Catalog.music("lantern_walk") and t.flow.previewing() == "lantern_walk", "Tapping a record before buying plays it")
 	var pip: Node = overlay.find_child("WardrobePip", true, false)
 	_check(pip.record_player_shown() and pip.record_player_playing(), "The record player stands beside the pip while it plays")
-	_check(_texts(overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.RECORD_STOP], "The main button turns to Stop")
+	var play: Button = overlay.find_child("WardrobeRecordPlay", true, false)
+	var glyph: Node = play.get_node("ButtonContent").get_child(0)
+	var main: Button = overlay.find_child("WardrobeAction", true, false)
+	_check(_texts(main).size() == 2 and play.visible and glyph.is_playing() and play.accessibility_name == PlayerCopy.RECORD_STOP, "The main button stays Buy and the square beside it is the stop square")
+	_check(play.custom_minimum_size.x >= main.custom_minimum_size.y and play.custom_minimum_size.y >= main.custom_minimum_size.y, "The play square is as big as the main button is tall")
 	_check(PlayerCopy.RECORD_PLAYING in _texts(overlay.find_child("WardrobeCard_lantern_walk", true, false)) and not PlayerCopy.RECORD_PLAYING in _texts(overlay.find_child("WardrobeCard_low_tide", true, false)), "Only the playing card says Playing")
 	_check((overlay.find_child("RecordPill", true, false) as Control).visible and "Lantern Walk" in _texts(overlay.find_child("WardrobeHeader", true, false)), "The header's pill names the record")
 	t.flow.select("low_tide")
 	await _frames()
 	_check(sound.preview_path == Catalog.music("low_tide") and t.flow.model().records.playing == "low_tide", "Another record takes over")
-	await t.flow.tap_action("low_tide")
+	play.pressed.emit()
 	await _frames()
 	_check(sound.preview_path.is_empty() and not pip.record_player_shown(), "Stop ends it and the player goes")
-	_check(_texts(overlay.find_child("WardrobeAction", true, false)).size() == 2 and t.fake.sent.size() == 1, "The button is Buy again, and Stop sent nothing")
+	_check(not glyph.is_playing() and play.accessibility_name == PlayerCopy.RECORD_PLAY and play.visible, "The square is the play triangle again")
+	_check(_texts(main).size() == 2 and t.fake.sent.size() == 1, "The button is still Buy, and Stop sent nothing")
+	play.pressed.emit()
+	await _frames()
+	_check(sound.preview_path == Catalog.music("low_tide"), "The play triangle plays it again")
 	t.flow.set_kind("records")
 	t.flow.select("low_tide")
 	t.flow.set_kind("hat")

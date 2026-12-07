@@ -14,6 +14,13 @@ static var _source := Callable()
 static func equipped() -> Dictionary:
 	return clean(_source.call() if _source.is_valid() else AbilityState.shared().equipped())
 
+## What the player's pip wears for the whole of level `key` (a chapter and its room, or its solo run): the
+## ability worn when the level started, kept through every stage and turn, {"id", "level"} or {}. Wear and Take
+## off change the next level's, never one in play (services/ability_state.gd level_worn). `progress` is the
+## number of turns the level has saved.
+static func in_level(key: String, progress: int) -> Dictionary:
+	return clean(AbilityState.shared().level_worn(key, progress, equipped()))
+
 ## Installs `source` (returns a worn value) in place of the shop's store (tests),
 ## or clears it with Callable().
 static func use_source(source: Callable) -> void:
