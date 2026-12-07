@@ -53,6 +53,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
+const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
@@ -683,6 +684,8 @@ func _action_button(action_id: String, callback: Callable, primary: Variant = nu
 	if not hard_flow.offers(action_id):
 		button.visible = false
 		button.disabled = true
+	# A duel's Try again says what it costs: a second on the pair's time (services/duel_penalty.gd).
+	elif action_id in ["retry", "try_again"] and _duel_room(): controls.attach_penalty(button, DuelPenalty.RETRY_SECONDS)
 	return button
 
 
@@ -2129,6 +2132,8 @@ func _show_tries() -> void:
 	_shown_pill = shown
 	if label.is_empty(): controls.show_tries(tries)
 	else: controls.show_tries(tries, label)
+	# A duel turn's retries so far, a second each, beside the timer.
+	controls.show_penalty((tries - 1) * DuelPenalty.RETRY_SECONDS if tries > 1 and _duel_room() else 0)
 
 ## Whether the Sunshine pill shows now (it starts hidden), and what it was last
 ## worked out for: the mode, and whether the kept Fruits changed since.

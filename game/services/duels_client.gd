@@ -589,7 +589,8 @@ static func _side(value: Variant) -> Dictionary:
 	# played: a turn is in (a step is a whole stage); a server from before it says so only through its steps.
 	var side := {"members": value.members.duplicate(), "you": value.you, "steps": int(value.steps), "ticks": int(value.ticks), "played": value.get("played") == true or int(value.steps) > 0,
 		"turn": int(turn) if Typed.whole_number(turn) and int(turn) < 2 else -1, "finished": value.finished, "left": value.left, "check": value.check, "looks": _looks(value.get("looks")),
-		"splits": _splits(value.get("splits"), int(value.steps), int(value.ticks))}
+		"splits": _splits(value.get("splits"), int(value.steps), int(value.ticks)),
+		"penalty_splits": _penalty_splits(value.get("penalty_splits"), value.get("penalty_ticks"), int(value.steps), int(value.ticks))}
 	# A public duel's seats: open, this player's own, and a stranger's label ("" when they show no name).
 	if value.has("seats"):
 		var seats: Variant = value.seats
@@ -628,6 +629,17 @@ static func _splits(value: Variant, steps: int, ticks: int) -> Array:
 		if not Typed.whole_number(total) or int(total) < 1 or (not kept.is_empty() and int(total) <= int(kept[-1])): return []
 		kept.append(int(total))
 	return kept if int(kept[-1]) == ticks else []
+
+## The part of a side's time that is retries and extra turns (backend duels/ticks.ts validPenalty), after each step:
+## one whole, never falling total per step, ending at `penalty` (more than nothing, less than `ticks`). [] for
+## anything else, or none sent, and the pages then show no chip.
+static func _penalty_splits(value: Variant, penalty: Variant, steps: int, ticks: int) -> Array:
+	if not value is Array or value.size() != steps or steps == 0 or not Typed.whole_number(penalty) or int(penalty) < 1 or int(penalty) >= ticks: return []
+	var kept: Array = []
+	for total: Variant in value:
+		if not Typed.whole_number(total) or (not kept.is_empty() and int(total) < int(kept[-1])): return []
+		kept.append(int(total))
+	return kept if int(kept[-1]) == int(penalty) else []
 
 ## Two looks in member order, as sent; {} for each one missing or not a Dictionary.
 static func _looks(value: Variant) -> Array:

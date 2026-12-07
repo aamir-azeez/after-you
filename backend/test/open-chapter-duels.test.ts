@@ -15,7 +15,7 @@ import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
 import { forgetCachedListings } from "../src/duels/public-list";
 import type { Duel, DuelView } from "../src/duels/model";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
-import { PROOF_WAIT_MS } from "../src/duels/rules";
+import { PROOF_WAIT_MS, RETRY_PENALTY_TICKS } from "../src/duels/rules";
 import { POLLEN_CLIENT, configJson, openCostly } from "./config";
 import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY, nest, unassistedRelay, type Json, type RelayStage } from "./relay-chain";
 
@@ -91,8 +91,11 @@ afterEach(async () => {
 });
 
 let chain: RelayStage[];
-/** Each stage's time on its own timeline (v2/open-turns.ts timelineShares), the board's rule for an open turns run. */
-const stageTimes = () => chain.map(stage => timelineShares([stage.a.duration_ticks, stage.b.duration_ticks]).reduce((sum, share) => sum + share, 0));
+/**
+ * Each stage's time on its own timeline (v2/open-turns.ts timelineShares), the board's rule for an open turns run, and
+ * a second for the stage's second turn (duels/rules.ts RETRY_PENALTY_TICKS): the chain sends no retry counts.
+ */
+const stageTimes = () => chain.map(stage => timelineShares([stage.a.duration_ticks, stage.b.duration_ticks]).reduce((sum, share) => sum + share, 0) + RETRY_PENALTY_TICKS);
 const total = () => stageTimes().reduce((sum, time) => sum + time, 0);
 beforeEach(async () => { chain ??= await unassistedRelay(); });
 
@@ -101,17 +104,19 @@ beforeEach(async () => { chain ??= await unassistedRelay(); });
  * they play the Relay chain, the host first in each stage. The board's side is checked as each stage closes. `post` is a
  * member's phone posting the finished run from its own copy (leaderboards/routes.ts postOpenRun).
  */
-async function play(host: Account, guest: Account, duel: { duel_id: string }) {
+async function play(host: Account, guest: Account, duel: { duel_id: string }, tries: number[] = []) {
   const made = await ok<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { ...RELAY_KEY, idempotency_key: crypto.randomUUID(), duel: { duel_id: duel.duel_id, board: RELAY } }));
   let room = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", guest, { invite_code: made.invite_code, supported_simulation_versions: JOIN_VERSIONS }));
   const final = nest(room.checkpoint, chain), times = stageTimes();
   const side = async () => (await boardDuel(duel.duel_id)).sides.find(item => item?.room?.room_id === room.room_id)!;
   for (const [index, stage] of chain.entries()) {
     for (const [who, recording, checkpoint] of [[host, stage.a], [guest, stage.b, stage.checkpoint]] as [Account, Json, Json?][]) {
-      const body = { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}) };
+      const sent = tries[index * 2 + (checkpoint ? 1 : 0)];
+      const body = { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording, ...(checkpoint ? { checkpoint } : {}), ...(sent ? { tries: sent } : {}) };
       room = (await ok<MutationV2>(call(`/v2/rooms/${room.room_id}/turns`, "POST", who, body))).room;
       // Time moves only as a stage closes: a stage's first turn leaves it where the last stage left it.
-      const done = checkpoint ? index + 1 : index, ticks = times.slice(0, done).reduce((sum, time) => sum + time, 0);
+      const done = checkpoint ? index + 1 : index, retries = tries.slice(0, done * 2).reduce((sum, count) => sum + (count ? count - 1 : 0), 0);
+      const ticks = times.slice(0, done).reduce((sum, time) => sum + time, 0) + retries * RETRY_PENALTY_TICKS;
       expect(await side()).toMatchObject({ steps: done, ticks, finished_ms: done === chain.length ? expect.any(Number) : null });
       // The phone still learns the pair has played, though no stage has closed.
       if (index === 0 && !checkpoint) expect((await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", host))).duel.sides.find(item => item?.you)).toMatchObject({ steps: 0, played: true });
@@ -161,6 +166,25 @@ describe("duels on an open turns chapter", () => {
     // Both pairs played the same run, so it ends level once both checks pass.
     expect((await boardDuel(duel.duel_id))).toMatchObject({ status: "decided", result: { winner: null, reason: "draw", margin_ticks: 0 } });
     expect(await proofRows()).toBe(0);
+  }, 120_000);
+
+  it("add a second to a pair's time for each retry its phones told and each extra turn, in the duel's result and both pairs' views", async () => {
+    const { a1, a2, b1, b2 } = await pairs();
+    const duel = (await ok<{ duel: DuelView }>(call("/v1/duels/challenge", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), friend: b1.player_id, board: RELAY }))).duel;
+    await ok(call(`/v1/duels/${RELAY}/${duel.duel_id}/accept`, "POST", b1, { schema_version: 1 }));
+    // Pair A's phones tell 3 tries on one turn and 2 on another: three retries. Pair B tells nothing.
+    const a = await play(a1, a2, duel, [3, 0, 0, 2]), b = await play(b1, b2, duel);
+    const extras = chain.length * RETRY_PENALTY_TICKS;
+    expect(await a.side()).toMatchObject({ ticks: total() + 3 * RETRY_PENALTY_TICKS, penalty_ticks: extras + 3 * RETRY_PENALTY_TICKS });
+    expect(await b.side()).toMatchObject({ ticks: total(), penalty_ticks: extras });
+    // The replay check measures the run itself, so what it is handed leaves the penalty out.
+    expect((await a.post(a2)).status).toBe(200);
+    expect(await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, ctx) => ctx.storage.sql.exec<{ ticks: number }>("SELECT ticks FROM duel_proofs").one().ticks)).toBe(total() - extras);
+    expect((await b.post()).status).toBe(200);
+    await checkRuns([(await a.side()).entry_id!, (await b.side()).entry_id!]);
+    const seen = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", a1))).duel;
+    expect(seen).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "faster", margin_ticks: 3 * RETRY_PENALTY_TICKS } });
+    expect(seen.sides.map(side => side?.penalty_ticks)).toEqual([extras + 3 * RETRY_PENALTY_TICKS, extras]);
   }, 120_000);
 
   it("never let a pair hold a finished duel open: its room cannot go back, and a run never posted fails its check", async () => {

@@ -1,8 +1,9 @@
 extends "res://presentation/duels/duel_page_base.gd"
 ## One duel while it runs (duels-concepts OWNER-CHOSEN-duel-in-progress): each
 ## pair's pips and names, whose turn it is, its step dots, "n of m steps" and
-## its time so far; "Waiting does not add time." with how far ahead a pair is
-## once both reach the same stage; the chapter's picture; and the card for
+## its time so far, with the coral "+N s" chip for its retries and extra turns
+## (services/duel_penalty.gd); how far ahead a pair is once both reach the same
+## stage, when one is; the chapter's picture; and the card for
 ## your own pair's next move: Play your turn (or View turns while your partner
 ## plays). A ghost race shows the recorded run's whole time on the right.
 ## Give up (board forfeit-finished A3 to A7) sits under the card, coral, while
@@ -48,6 +49,7 @@ var _sides: HBoxContainer
 var _tags: HBoxContainer
 var _held: Label
 var _note: Label
+var _info: Control
 var _card: VBoxContainer
 var _picture_holder: Control
 
@@ -64,7 +66,8 @@ func _build() -> void:
 	_sides.name = "DuelSides"
 	_sides.add_theme_constant_override("separation", 16)
 	body.add_child(_sides)
-	var info := Kit.panel("DuelInfo", Kit.PANEL_FILL, Kit.PANEL_EDGE, 14, 12.0)
+	_info = Kit.panel("DuelInfo", Kit.PANEL_FILL, Kit.PANEL_EDGE, 14, 12.0)
+	var info := _info
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	info.add_child(line)
@@ -112,9 +115,11 @@ func _render() -> void:
 	Kit.clear(_sides)
 	for index: int in [view.mine, 1 - view.mine]: _sides.add_child(_side_card(index))
 	var ahead := DuelModel.ahead_line(view)
-	_note.text = _public_note() if DuelModel.is_public(view) and _open_anywhere() else PlayerCopy.DUEL_WAITING_NO_TIME + ("  " + ahead + "." if not ahead.is_empty() else "")
+	_note.text = _public_note() if DuelModel.is_public(view) and _open_anywhere() else ahead + "." if not ahead.is_empty() else ""
 	_held.visible = int(held.get("amount", 0)) > 0 and held.get("state") == "running"
 	if _held.visible: _held.text = PlayerCopy.PUBLIC_HELD_LINE % PollenMoney.grouped(int(held.amount))
+	# The line only says something when a pair is ahead, a public spot is open or a duel extra is held.
+	_info.visible = not _note.text.is_empty() or _held.visible
 	_render_card()
 
 func _side_card(index: int) -> Control:
@@ -176,7 +181,17 @@ func _side_card(index: int) -> Control:
 	var time := Kit.text(DuelModel.time_text(int(lane.ticks)), 50 if not compact else 42, UiTokens.CREAM, true)
 	time.name = "DuelTime%d" % index
 	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	right.add_child(time)
+	# The retries and extra turns the time holds, as the coral chip beside it (board A).
+	var chip := Kit.penalty_chip(lane, 16)
+	if chip == null:
+		right.add_child(time)
+	else:
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override("separation", 8)
+		line.add_child(time)
+		line.add_child(chip)
+		right.add_child(line)
 	return card
 
 ## "Time so far", or "Time after 1 step" while the lane's time covers fewer turns than it played.

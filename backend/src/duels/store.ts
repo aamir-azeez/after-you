@@ -217,7 +217,7 @@ export class DuelStore {
       this.waive(duel, now, checks);
       const answer = progress(duel, note, now, checks);
       const side = answer.ok && note.entry_id ? duel.sides.find(item => item?.room?.room_id === note.room_id && this.awaitsProof(item, note.entry_id!)) : undefined;
-      if (side && kept) { this.keepProof(duel, note.entry_id!, kept, side.ticks, proof!.simulation_version, now); delete side.proof_due_ms; }
+      if (side && kept) { this.keepProof(duel, note.entry_id!, kept, side.ticks - (side.penalty_ticks ?? 0), proof!.simulation_version, now); delete side.proof_due_ms; }
       else if (side && wanted) { side.check = "error"; delete side.proof_due_ms; decide(duel, now); }
       else if (side) missingProof(side, now);
       if (JSON.stringify(duel) !== before) this.save(duel);
