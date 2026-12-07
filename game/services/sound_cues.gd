@@ -47,7 +47,6 @@ const LAYER_THE_FALLS := preload("res://assets/audio/layers/the-falls.wav")
 const LAYER_FOG_MARSH := preload("res://assets/audio/layers/fog-marsh.wav")
 const LAYER_ROLLING_HOME := preload("res://assets/audio/layers/rolling-home.wav")
 const LAYER_LONG_WAY_HOME := preload("res://assets/audio/layers/long-way-home.wav")
-const LAYER_CONSERVATORY := preload("res://assets/audio/layers/conservatory.wav")
 const BIRDS_1 := preload("res://assets/audio/birds-1.wav")
 const BIRDS_2 := preload("res://assets/audio/birds-2.wav")
 const BIRDS_3 := preload("res://assets/audio/birds-3.wav")
@@ -353,9 +352,8 @@ const LOOPS := {
 	"layer_a_house_for_two": {"clip": LAYER_A_HOUSE_FOR_TWO, "db": -19.7},  # 27 dB under the level's music
 	"layer_the_falls": {"clip": LAYER_THE_FALLS, "db": -21.7},  # 27 dB under the level's music
 	"layer_fog_marsh": {"clip": LAYER_FOG_MARSH, "db": -25.6},  # 27 dB under the level's music
-	"layer_rolling_home": {"clip": LAYER_ROLLING_HOME, "db": -17.7},  # 27 dB under the level's music
+	"layer_rolling_home": {"clip": LAYER_ROLLING_HOME, "db": -20.4},  # 24 dB under the level's music
 	"layer_long_way_home": {"clip": LAYER_LONG_WAY_HOME, "db": -19.8},  # 27 dB under the level's music
-	"layer_conservatory": {"clip": LAYER_CONSERVATORY, "db": -20.1},  # 27 dB under the level's music
 }
 
 ## Sparse calls over a place's bed: one-shots on the one call voice, never a
