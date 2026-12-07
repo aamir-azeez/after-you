@@ -73,7 +73,11 @@
 		"rest_wide",
 		"rest_sprout",
 		"reaction_slot_5",
-		"reaction_slot_6"
+		"reaction_slot_6",
+		"rain_on_the_roof",
+		"lantern_walk",
+		"low_tide",
+		"night_porch"
 	],
 	"items": {
 		"apple_hood": {
@@ -364,6 +368,18 @@
 			"tier": "epic",
 			"unlock": ""
 		},
+		"lantern_walk": {
+			"code": 501,
+			"currency": "fruits",
+			"id": "lantern_walk",
+			"price": 100,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_hat",
+			"unlock": ""
+		},
 		"leaves": {
 			"code": 310,
 			"currency": "pollen",
@@ -398,6 +414,18 @@
 			"slot": "trail",
 			"sold": true,
 			"tier": "epic",
+			"unlock": ""
+		},
+		"low_tide": {
+			"code": 502,
+			"currency": "fruits",
+			"id": "low_tide",
+			"price": 200,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_body",
 			"unlock": ""
 		},
 		"lucky": {
@@ -446,6 +474,18 @@
 			"slot": "reaction",
 			"sold": true,
 			"tier": "face_rare",
+			"unlock": ""
+		},
+		"night_porch": {
+			"code": 503,
+			"currency": "fruits",
+			"id": "night_porch",
+			"price": 300,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_big",
 			"unlock": ""
 		},
 		"night_sky": {
@@ -578,6 +618,18 @@
 			"slot": "trail",
 			"sold": true,
 			"tier": "rare",
+			"unlock": ""
+		},
+		"rain_on_the_roof": {
+			"code": 500,
+			"currency": "fruits",
+			"id": "rain_on_the_roof",
+			"price": 100,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_hat",
 			"unlock": ""
 		},
 		"reaction_slot_5": {
@@ -973,9 +1025,11 @@
 		"carry",
 		"foot_ring",
 		"bell_sound",
-		"rest_face"
+		"rest_face",
+		"record"
 	],
 	"tier_currency": {
+		"fruit_big": "fruits",
 		"fruit_body": "fruits",
 		"fruit_hat": "fruits",
 		"fruit_small": "fruits",
@@ -989,6 +1043,7 @@
 		"face_epic": 6000,
 		"face_rare": 3000,
 		"face_uncommon": 1500,
+		"fruit_big": 300,
 		"fruit_body": 200,
 		"fruit_hat": 100,
 		"fruit_small": 50,

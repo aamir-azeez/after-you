@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "slots": ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face"],
+  "slots": ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face", "record"],
   "unworn_slots": ["reaction", "reaction_slot"],
-  "tier_prices": { "common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 20, "fruit_small": 50, "fruit_hat": 100, "fruit_body": 200, "face_common": 1000, "face_uncommon": 1500, "face_rare": 3000, "face_epic": 6000, "reaction_slot": 2500 },
-  "tier_currency": { "sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits" },
+  "tier_prices": { "common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 20, "fruit_small": 50, "fruit_hat": 100, "fruit_body": 200, "fruit_big": 300, "face_common": 1000, "face_uncommon": 1500, "face_rare": 3000, "face_epic": 6000, "reaction_slot": 2500 },
+  "tier_currency": { "sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits" },
   "set_discount_percent": 15,
   "set_round_down": { "pollen": 100, "fruits": 5 },
   "set_min_missing": 2,
@@ -85,7 +85,11 @@
     "rest_wide": { "code": 425, "slot": "rest_face", "tier": "uncommon", "unlock": "", "set": "", "released": false },
     "rest_sprout": { "code": 426, "slot": "rest_face", "tier": "uncommon", "unlock": "", "set": "", "released": false },
     "reaction_slot_5": { "code": 427, "slot": "reaction_slot", "tier": "reaction_slot", "unlock": "", "set": "", "released": false },
-    "reaction_slot_6": { "code": 428, "slot": "reaction_slot", "tier": "reaction_slot", "unlock": "", "set": "", "released": false }
+    "reaction_slot_6": { "code": 428, "slot": "reaction_slot", "tier": "reaction_slot", "unlock": "", "set": "", "released": false },
+    "rain_on_the_roof": { "code": 500, "slot": "record", "tier": "fruit_hat", "unlock": "", "set": "", "released": false },
+    "lantern_walk": { "code": 501, "slot": "record", "tier": "fruit_hat", "unlock": "", "set": "", "released": false },
+    "low_tide": { "code": 502, "slot": "record", "tier": "fruit_body", "unlock": "", "set": "", "released": false },
+    "night_porch": { "code": 503, "slot": "record", "tier": "fruit_big", "unlock": "", "set": "", "released": false }
   },
   "packs": {
     "garden_faces": { "released": true, "faces": ["heart_eyes", "proud", "wink"] },
