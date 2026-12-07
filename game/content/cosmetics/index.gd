@@ -125,8 +125,10 @@ const TIER_PRICES := {
 	"fruit_small": 50,
 	"fruit_hat": 100,
 	"fruit_body": 200,
-	# The records (content/cosmetics/records.gd): 100 and 200 use the Hat and Body tiers.
+	# The records (content/cosmetics/records.gd): 100 and 200 use the Hat and Body tiers, 80 the plain-track tier.
 	"fruit_big": 300,
+	# Records with no layer under the track.
+	"fruit_plain": 80,
 	# The reaction faces' own ladder, and a reaction slot.
 	"face_common": 1000,
 	"face_uncommon": 1500,
@@ -137,7 +139,7 @@ const TIER_PRICES := {
 ## The currency each tier is sold in, for the tiers not sold with Pollen: a
 ## tier left out of this list is "pollen". The server's catalogue names the
 ## same currencies, so a price is always read in the currency it was set in.
-const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits"}
+const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}
 
 const ITEMS := [
 	preload("res://content/cosmetics/daisy.gd"),

@@ -91,7 +91,7 @@ describe("the Fruit rules", () => {
   it("prices the Orchard in Fruits (Sprig 20, small 50, hat 100, body 200, the set 295), sold only while Fruits are on, never from a bloom", () => {
     expect(Object.fromEntries(Object.keys(CATALOG.items).filter(id => itemCurrency(id) === "fruits").map(id => [id, CATALOG.tier_prices[CATALOG.items[id].tier]])))
       .toEqual({ apple_hood: 100, blueberry_hood: 100, blossom_crown: 100, orchard_skin: 200, apple_leaf: 50, sprig_coral: 20, sprig_plum: 20, sprig_sun: 20, sprig_sky: 20,
-        rain_on_the_roof: 100, lantern_walk: 100, low_tide: 200, night_porch: 300 });
+        rain_on_the_roof: 100, lantern_walk: 80, low_tide: 200, night_porch: 300, morning_kettle: 100, picnic_hill: 100, snow_day: 200, firefly_garden: 80, sleepy_train: 300, autumn_leaves: 100, little_boat: 200, stargazing: 300 });
     expect(sold("apple_hood")).toBe(false);
     expect(sold("apple_hood", CATALOG, true)).toBe(true);
     const owned = { owned: new Set<string>(), cleared: () => false };
@@ -108,8 +108,8 @@ describe("the Fruit rules", () => {
     expect(offeredItems(CATALOG, true)).toContain("apple_hood");
     expect(FRUITS_OFFERED_TAG).not.toBe(OFFERED_TAG);
   });
-  it("sells the four records for Fruits only once released and only while Fruits are on, and lets an owned one be worn in the record slot", () => {
-    const records = { rain_on_the_roof: 100, lantern_walk: 100, low_tide: 200, night_porch: 300 };
+  it("sells the twelve records for Fruits only once released and only while Fruits are on, and lets an owned one be worn in the record slot", () => {
+    const records = { rain_on_the_roof: 100, lantern_walk: 80, low_tide: 200, night_porch: 300, morning_kettle: 100, picnic_hill: 100, snow_day: 200, firefly_garden: 80, sleepy_train: 300, autumn_leaves: 100, little_boat: 200, stargazing: 300 };
     expect(CATALOG.slots).toContain("record");
     // A record is kept in the look's record slot like any item, beside what the pip wears, and only in that slot.
     expect(validLook({ record: "low_tide" })).toBe(true);

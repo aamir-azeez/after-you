@@ -78,6 +78,14 @@ const COSMETIC_RECORD_RAIN_ON_THE_ROOF := "Rain on the Roof"
 const COSMETIC_RECORD_LANTERN_WALK := "Lantern Walk"
 const COSMETIC_RECORD_LOW_TIDE := "Low Tide"
 const COSMETIC_RECORD_NIGHT_PORCH := "Night Porch"
+const COSMETIC_RECORD_MORNING_KETTLE := "Morning Kettle"
+const COSMETIC_RECORD_PICNIC_HILL := "Picnic Hill"
+const COSMETIC_RECORD_SNOW_DAY := "Snow Day"
+const COSMETIC_RECORD_FIREFLY_GARDEN := "Firefly Garden"
+const COSMETIC_RECORD_SLEEPY_TRAIN := "Sleepy Train"
+const COSMETIC_RECORD_AUTUMN_LEAVES := "Autumn Leaves"
+const COSMETIC_RECORD_LITTLE_BOAT := "Little Boat"
+const COSMETIC_RECORD_STARGAZING := "Stargazing"
 # End of skins, trails and extras.
 
 # Display names (services/display_names.gd, presentation/display_name_prompt.gd).
@@ -549,7 +557,7 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 const ORCHARD_TAB := "Orchard"
 const ORCHARD_TITLE := "The Orchard"
 ## Each Orchard tier's word: the card's tag (in capitals) and the big pip's line.
-const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big"}
+const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
 ## Under the big pip while an Orchard item is picked ("Orchard hat · drag to turn your pip").
 const ORCHARD_HINT := "Orchard %s · drag to turn your pip"
 ## The sprig row's title, and the price they share ("· 20 each").

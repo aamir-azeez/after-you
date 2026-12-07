@@ -77,7 +77,7 @@ const ME := "aaaaaaaaaaaaaaaaaaaaaa"
 const SERVER := "https://wardrobe-flow.example.test"
 const SOLD := ["daisy", "seashell", "straw_hat", "tide", "lantern", "lighthouse_lamp"]
 ## The records as the server sells them (catalog.json), Fruit prices by id.
-const RECORDS := {"rain_on_the_roof": 100, "lantern_walk": 100, "low_tide": 200, "night_porch": 300}
+const RECORDS := {"rain_on_the_roof": 100, "lantern_walk": 80, "low_tide": 200, "night_porch": 300, "morning_kettle": 100, "picnic_hill": 100, "snow_day": 200, "firefly_garden": 80, "sleepy_train": 300, "autumn_leaves": 100, "little_boat": 200, "stargazing": 300}
 ## The Orchard as the server sells it (catalog.json), Fruit prices by id.
 const ORCHARD := ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"]
 const FRUIT_PRICES := {"apple_hood": 100, "blueberry_hood": 100, "blossom_crown": 100, "orchard_skin": 200, "apple_leaf": 50, "sprig_coral": 20, "sprig_plum": 20, "sprig_sun": 20, "sprig_sky": 20}
@@ -1400,7 +1400,7 @@ func _records_listing() -> void:
 	var t := await _records_setup([], {})
 	var model: Dictionary = t.flow.model()
 	var entries: Array = model.items.filter(func(entry: Dictionary) -> bool: return entry.slot == "record")
-	_check(entries.size() == 4 and entries.all(func(entry: Dictionary) -> bool: return entry.currency == "fruits" and entry.sold and entry.price == RECORDS[entry.id]), "Fruits on: the four records are sold in Fruits at 100, 100, 200 and 300")
+	_check(entries.size() == 12 and entries.all(func(entry: Dictionary) -> bool: return entry.currency == "fruits" and entry.sold and entry.price == RECORDS[entry.id]), "Fruits on: the twelve records are sold in Fruits at their tier prices")
 	_check("records" in model.kinds and not model.records.switches, "The Records chip shows, with no switches before one is owned")
 	_check(entries.all(func(entry: Dictionary) -> bool: return Page.in_tab(entry, "all") and not Page.in_tab(entry, "orchard")), "A record lists on All items, never in the Orchard")
 	_check(not model.featured.any(func(id: String) -> bool: return id in RECORDS), "No record is on the shelf of the week")
@@ -1410,7 +1410,7 @@ func _records_listing() -> void:
 	t.flow.set_kind("records")
 	await _frames()
 	var cards: Array = overlay.find_child("WardrobeItems", true, false).get_children().map(func(card: Node) -> String: return str(card.name))
-	_check(cards == ["WardrobeCard_rain_on_the_roof", "WardrobeCard_lantern_walk", "WardrobeCard_low_tide", "WardrobeCard_night_porch"], "The Records chip lists the four records in order: %s" % [cards])
+	_check(cards == RECORDS.keys().map(func(id: String) -> String: return "WardrobeCard_" + id), "The Records chip lists the twelve records in order: %s" % [cards])
 	_check(overlay.find_child("WardrobeCard_low_tide", true, false).find_child("RecordSleeve", true, false) != null, "A record card shows its sleeve")
 	t.flow.set_tab("orchard")
 	await _frames()

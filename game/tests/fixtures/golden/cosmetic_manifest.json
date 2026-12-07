@@ -77,7 +77,15 @@
 		"rain_on_the_roof",
 		"lantern_walk",
 		"low_tide",
-		"night_porch"
+		"night_porch",
+		"morning_kettle",
+		"picnic_hill",
+		"snow_day",
+		"firefly_garden",
+		"sleepy_train",
+		"autumn_leaves",
+		"little_boat",
+		"stargazing"
 	],
 	"items": {
 		"apple_hood": {
@@ -114,6 +122,18 @@
 			"slot": "body",
 			"sold": true,
 			"tier": "rare",
+			"unlock": ""
+		},
+		"autumn_leaves": {
+			"code": 509,
+			"currency": "fruits",
+			"id": "autumn_leaves",
+			"price": 100,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_hat",
 			"unlock": ""
 		},
 		"aww": {
@@ -260,6 +280,18 @@
 			"tier": "uncommon",
 			"unlock": ""
 		},
+		"firefly_garden": {
+			"code": 507,
+			"currency": "fruits",
+			"id": "firefly_garden",
+			"price": 80,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_plain",
+			"unlock": ""
+		},
 		"flower": {
 			"code": 415,
 			"currency": "pollen",
@@ -372,12 +404,12 @@
 			"code": 501,
 			"currency": "fruits",
 			"id": "lantern_walk",
-			"price": 100,
+			"price": 80,
 			"released": false,
 			"set": "",
 			"slot": "record",
 			"sold": true,
-			"tier": "fruit_hat",
+			"tier": "fruit_plain",
 			"unlock": ""
 		},
 		"leaves": {
@@ -403,6 +435,18 @@
 			"sold": true,
 			"tier": "special",
 			"unlock": "sleeping-lighthouse"
+		},
+		"little_boat": {
+			"code": 510,
+			"currency": "fruits",
+			"id": "little_boat",
+			"price": 200,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_body",
+			"unlock": ""
 		},
 		"little_tune": {
 			"code": 315,
@@ -450,6 +494,18 @@
 			"slot": "leaf",
 			"sold": true,
 			"tier": "uncommon",
+			"unlock": ""
+		},
+		"morning_kettle": {
+			"code": 504,
+			"currency": "fruits",
+			"id": "morning_kettle",
+			"price": 100,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_hat",
 			"unlock": ""
 		},
 		"mushroom": {
@@ -546,6 +602,18 @@
 			"slot": "reaction",
 			"sold": true,
 			"tier": "face_rare",
+			"unlock": ""
+		},
+		"picnic_hill": {
+			"code": 505,
+			"currency": "fruits",
+			"id": "picnic_hill",
+			"price": 100,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_hat",
 			"unlock": ""
 		},
 		"please": {
@@ -764,6 +832,30 @@
 			"tier": "face_common",
 			"unlock": ""
 		},
+		"sleepy_train": {
+			"code": 508,
+			"currency": "fruits",
+			"id": "sleepy_train",
+			"price": 300,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_big",
+			"unlock": ""
+		},
+		"snow_day": {
+			"code": 506,
+			"currency": "fruits",
+			"id": "snow_day",
+			"price": 200,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_body",
+			"unlock": ""
+		},
 		"snow_steps": {
 			"code": 314,
 			"currency": "pollen",
@@ -846,6 +938,18 @@
 			"slot": "leaf",
 			"sold": true,
 			"tier": "sprig",
+			"unlock": ""
+		},
+		"stargazing": {
+			"code": 511,
+			"currency": "fruits",
+			"id": "stargazing",
+			"price": 300,
+			"released": false,
+			"set": "",
+			"slot": "record",
+			"sold": true,
+			"tier": "fruit_big",
 			"unlock": ""
 		},
 		"starry": {
@@ -1032,6 +1136,7 @@
 		"fruit_big": "fruits",
 		"fruit_body": "fruits",
 		"fruit_hat": "fruits",
+		"fruit_plain": "fruits",
 		"fruit_small": "fruits",
 		"sprig": "fruits"
 	},
@@ -1046,6 +1151,7 @@
 		"fruit_big": 300,
 		"fruit_body": 200,
 		"fruit_hat": 100,
+		"fruit_plain": 80,
 		"fruit_small": 50,
 		"rare": 20000,
 		"reaction_slot": 2500,

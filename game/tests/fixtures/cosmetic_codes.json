@@ -79,6 +79,14 @@
 		"rain_on_the_roof": 500,
 		"lantern_walk": 501,
 		"low_tide": 502,
-		"night_porch": 503
+		"night_porch": 503,
+		"morning_kettle": 504,
+		"picnic_hill": 505,
+		"snow_day": 506,
+		"firefly_garden": 507,
+		"sleepy_train": 508,
+		"autumn_leaves": 509,
+		"little_boat": 510,
+		"stargazing": 511
 	}
 }
