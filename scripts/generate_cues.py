@@ -367,6 +367,111 @@ def ability_up_3() -> list[float]:
     return one_shot(mellow(fade_out(out, 0.2), 6000.0))
 
 
+# ---- footsteps and hops by surface --------------------------------------------
+# One foot contact or one hop landing per take, a few takes a surface so a walk
+# never repeats one sound. Cute and soft: rounded knocks and puffs, nothing sharp.
+def shaped_noise(seconds: float, seed: int, cutoff: float, attack: float, decay: float) -> list[float]:
+    """A soft puff of low-passed noise: a slow attack, an exponential decay."""
+    lp = Biquad("lp", cutoff)
+    return [lp(x) * soft_onset(i / RATE, attack) * math.exp(-i / RATE / decay) for i, x in enumerate(noise(seconds, seed))]
+
+
+def step_wood(take: int) -> list[float]:
+    """A hollow wooden knock under a small foot, a little different each take."""
+    f = (205.0, 238.0, 188.0, 222.0)[take]
+    out = silence(0.1)
+    overlay(out, thunk(f, 0.08, 0.02 + 0.002 * take), 0.0, 1.0)
+    overlay(out, shaped_noise(0.05, 300 + take, 1500.0, 0.004, 0.01), 0.0, 0.35)
+    return one_shot(mellow(out, 3600.0))
+
+
+def step_stone(take: int) -> list[float]:
+    """A small round tap on stone: higher and drier than wood, with a faint ring."""
+    f = (540.0, 610.0, 500.0, 575.0)[take]
+    out = silence(0.095)
+    overlay(out, note(f, 0.014 + 0.001 * take, 0.08, (1.0, 0.12, 0.0)), 0.0, 1.0)
+    overlay(out, note(f * 2.4, 0.008, 0.04, (1.0,)), 0.0, 0.12)
+    overlay(out, shaped_noise(0.03, 320 + take, 2200.0, 0.003, 0.006), 0.0, 0.25)
+    return one_shot(mellow(out, 4200.0))
+
+
+def step_grass(take: int) -> list[float]:
+    """A soft rustle of grass with a muffled thud under it."""
+    out = silence(0.1)
+    overlay(out, shaped_noise(0.1, 340 + take, 1700.0 + 150 * take, 0.012, 0.032), 0.0, 1.0)
+    overlay(out, thunk((118.0, 132.0, 108.0, 124.0)[take], 0.06, 0.016), 0.0, 0.7)
+    return one_shot(mellow(out, 3000.0), 6.0)
+
+
+def step_sand(take: int) -> list[float]:
+    """A muted, sandy scuff: low noise swelling in softly, a faint thud under it."""
+    out = silence(0.108)
+    overlay(out, shaped_noise(0.108, 360 + take, 1050.0 + 120 * take, 0.02, 0.04), 0.0, 1.0)
+    overlay(out, thunk((96.0, 108.0, 88.0, 102.0)[take], 0.07, 0.02), 0.0, 0.6)
+    return one_shot(mellow(out, 2400.0), 8.0)
+
+
+def hop_stone(take: int) -> list[float]:
+    """A little boop on stone: a rounded blip that lifts a touch, over a tiny tap."""
+    f = (560.0, 640.0)[take]
+    out = silence(0.13)
+    overlay(out, droplet(f, f * 1.25, 0.06, 0.04), 0.0, 1.0)
+    overlay(out, note(f * 2.0, 0.012, 0.04, (1.0,)), 0.0, 0.18)
+    return one_shot(mellow(out, 4500.0))
+
+
+def hop_log(take: int) -> list[float]:
+    """A hollow wooden boop for a log: lower, rounder, a quick knock under it."""
+    f = (330.0, 372.0)[take]
+    out = silence(0.15)
+    overlay(out, droplet(f, f * 1.18, 0.07, 0.05, (1.0, 0.25)), 0.0, 1.0)
+    overlay(out, thunk(f * 0.62, 0.06, 0.018), 0.0, 0.5)
+    return one_shot(mellow(out, 3600.0))
+
+
+def hop_wood(take: int) -> list[float]:
+    """A springy plank boop: a small knock, then a short rising blip."""
+    f = (430.0, 486.0)[take]
+    out = silence(0.14)
+    overlay(out, thunk(f * 0.55, 0.06, 0.016), 0.0, 0.7)
+    overlay(out, droplet(f, f * 1.2, 0.06, 0.035, (1.0, 0.15)), 0.008, 0.9)
+    return one_shot(mellow(out, 3800.0))
+
+
+def hop_grass(take: int) -> list[float]:
+    """A soft puff and a muffled boop for a landing on grass."""
+    f = (300.0, 340.0)[take]
+    out = silence(0.14)
+    overlay(out, droplet(f, f * 1.15, 0.07, 0.04, (1.0, 0.08)), 0.0, 0.8)
+    overlay(out, shaped_noise(0.1, 380 + take, 1500.0, 0.012, 0.03), 0.0, 0.7)
+    return one_shot(mellow(out, 3000.0), 6.0)
+
+
+def hop_sand(take: int) -> list[float]:
+    """A dull, sandy flump with a small low boop."""
+    f = (230.0, 262.0)[take]
+    out = silence(0.15)
+    overlay(out, droplet(f, f * 1.1, 0.08, 0.05, (1.0, 0.05)), 0.0, 0.8)
+    overlay(out, shaped_noise(0.13, 400 + take, 1000.0, 0.02, 0.04), 0.0, 0.8)
+    return one_shot(mellow(out, 2400.0), 8.0)
+
+
+# Surface -> (recipe, takes). A step on no known ground keeps the original footstep-1 and -2 clips.
+STEP_RECIPES = {"wood": (step_wood, 4), "stone": (step_stone, 4), "grass": (step_grass, 4), "sand": (step_sand, 4)}
+HOP_RECIPES = {"stone": hop_stone, "log": hop_log, "wood": hop_wood, "grass": hop_grass, "sand": hop_sand}
+
+
+def surface_cues() -> dict:
+    found = {}
+    for surface, (recipe, takes) in STEP_RECIPES.items():
+        for take in range(takes):
+            found[f"step-{surface}-{take + 1}"] = lambda r=recipe, t=take: r(t)
+    for kind, recipe in HOP_RECIPES.items():
+        for take in range(2):
+            found[f"hop-{kind}-{take + 1}"] = lambda r=recipe, t=take: r(t)
+    return found
+
+
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
 MATCHED = ("pad-down", "pad-up", "purchase", "placed")
 
@@ -393,6 +498,7 @@ CUES = {
     "ability-equip": ability_equip,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
+    **surface_cues(),
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
@@ -416,6 +522,32 @@ APPROVED = {
     "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
     "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
     "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
+    "step-wood-1": "2c35a65f84b268da4602813b9ad6eb3d01910dda94d710c559776b6182260bba",
+    "step-wood-2": "c90de0c2cf9b171526ddb4c93e7a0ae7b79cb8f97d4559eb7f66acb012ed4f58",
+    "step-wood-3": "1153017d1d174dbcf04234f5e389048f0f06ca7e024c1761ab0d7896729e2bbe",
+    "step-wood-4": "89fb75f231984513589cd14bca98b299faeb18a21897061285f81bc858cc146f",
+    "step-stone-1": "0a22b3eb336ad358237d57d7b654b1e8509338f6c7ce0723042e82c6aa00ec4c",
+    "step-stone-2": "085e0d48a9bf9145559d0b4c1371c360931b1236e827326e8f034cda3ea4ac7a",
+    "step-stone-3": "17f159ec970046dedc801bad4a223772b84e7051f6153923b4429adde7046a91",
+    "step-stone-4": "422c9134a6aa58963834d91976bbe4f088af1cad30621bc641ffff52aee73daa",
+    "step-grass-1": "b07faea981b3ec3cbdb1a01ca8b4b7e1e0e88ec1845772ac7688109cacd0854b",
+    "step-grass-2": "6bea914509e38f1d7358e6a53453f128d178bb85aa4c2994bf0a8bf8abf417c8",
+    "step-grass-3": "c2e13a9f67107285c95105ab969dc1bf1d1dcd808117812e15efed55a92442fc",
+    "step-grass-4": "82f676dfe492493508e55f217f83694673ac76a2de84e3021bc778ff1946edc0",
+    "step-sand-1": "00e7788f140899c4ba9defab298cc3a166093ea057093723d9499c4e55d22994",
+    "step-sand-2": "4834caf96024147e113c23c8ea93ef8a58254f0d848ce8568658ceeb194c1721",
+    "step-sand-3": "2195bf4f47dbf8e4a317e17aa52507889ce2a74a8b69da57f1936895edc6dc68",
+    "step-sand-4": "0749b457c1505cad59fb68f7c9be8a887c163015ebba0886b0d5f04c0faa3967",
+    "hop-stone-1": "4e711093c49738ed6b5db8c6a1726692d273aea51eea8ff0e84fab4409b8cea7",
+    "hop-stone-2": "daee109d07a5cc47ed5681de0b129913482af4ea92a844d7140994ad474d0bf6",
+    "hop-log-1": "e1e5d405b099f50504f8255448f7061577d2b2d0da83c65bbea66623679f6c47",
+    "hop-log-2": "2b450a4c83636f3be94ac6f6d2adf8b01cb4638598d6b8f01b1ce675450d2b33",
+    "hop-wood-1": "359763fe4297a0b85c4f1df850b2169689012948f931c86e830b6db9deb47a31",
+    "hop-wood-2": "011beaf2cf7180dd7a95b86086d5574a97e1c6b7bfa6409df5c52f231340a8df",
+    "hop-grass-1": "eed7b41075298b6b1e7c4802d590933a9616ec7347e30e6fdd6fbf8962cedf9c",
+    "hop-grass-2": "e69925a50af511b733e30c95e962e1e398975665a65556dc32d7d69446034e6d",
+    "hop-sand-1": "0b6b054bcfcef833e015e7eeae742a4006db7af992409548649d56c50c7c4a8c",
+    "hop-sand-2": "ea48464008cd999ae2b83f8aed6c5b5b0aad7e26b4063a543eac79f35402d1ec",
 }
 
 

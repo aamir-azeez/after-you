@@ -551,8 +551,9 @@ func _emit_haptic(duration_ms: int, amplitude: float = -1.0) -> void:
 	if PlatformSupport.is_phone():
 		Input.vibrate_handheld(duration_ms, amplitude)
 
-## One contact of a spirit's foot; `spirit` is its slot or role in this world.
-func play_footstep(spirit: String = "") -> void:
+## One contact of a spirit's foot; `spirit` is its slot or role in this world, `surface` what it stands on
+## (SoundCues.STEP_SURFACES; "" or an unknown one plays the original footsteps).
+func play_footstep(spirit: String = "", surface: String = "") -> void:
 	var ordinal := _next_ordinal(spirit + "|footstep")
 	var id := [turn_chapter, turn_stage, spirit, "footstep", ordinal]
 	# Neighbouring steps of one spirit never share a pitch.
@@ -565,15 +566,17 @@ func play_footstep(spirit: String = "") -> void:
 	var voice: Node = step_voices[next_step % step_voices.size()] if placed == null else _at(world_step_voices[next_step % world_step_voices.size()], placed)
 	# Each spirit alternates its own two contacts; the second spirit starts on
 	# the other one, so both stepping together still use both samples.
-	voice.stream=FOOTSTEPS[(ordinal + (1 if spirit in ["p1", "b"] else 0)) % FOOTSTEPS.size()]
+	var clips: Array = SoundCues.STEP_SURFACES[surface].clips if SoundCues.STEP_SURFACES.has(surface) else FOOTSTEPS
+	voice.stream=clips[(ordinal + (1 if spirit in ["p1", "b"] else 0)) % clips.size()]
 	voice.pitch_scale = semitones_to_pitch(detune)
 	var span: Vector2 = SoundCues.FOOTSTEPS.gain
-	voice.volume_db = STEP_DB + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)
+	var base_db: float = float(SoundCues.STEP_SURFACES[surface].db) if SoundCues.STEP_SURFACES.has(surface) else STEP_DB
+	voice.volume_db = base_db + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)
 	voice.play()
 	step_slots[next_step % step_slots.size()] = voice
 	next_step+=1
 
-## A pip's feet coming down on a stone or log (`kind`, SoundCues.HOPS): placed, pitched and gained like a
+## A pip's feet coming down after a hop (`kind`, SoundCues.HOPS: stone, log, or a floor's material): placed, pitched and gained like a
 ## footstep, from the hop's own identity (chapter, stage, spirit, kind, ordinal), never a free-running random.
 func play_hop(spirit: String, kind: String) -> void:
 	if not SoundCues.HOPS.has(kind): return
@@ -585,7 +588,8 @@ func play_hop(spirit: String, kind: String) -> void:
 	if not sound_enabled or _hushed() or step_voices.is_empty(): return
 	var placed: Variant = _place("spirit:" + spirit) if not spirit.is_empty() else null
 	var voice: Node = step_voices[next_step % step_voices.size()] if placed == null else _at(world_step_voices[next_step % world_step_voices.size()], placed)
-	voice.stream = look.clip
+	var takes: Array = look.clips
+	voice.stream = takes[(ordinal + (1 if spirit in ["p1", "b"] else 0)) % takes.size()]
 	voice.pitch_scale = semitones_to_pitch(detune)
 	var span: Vector2 = look.gain
 	voice.volume_db = float(look.db) + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)

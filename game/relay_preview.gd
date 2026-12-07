@@ -405,8 +405,8 @@ func _ready() -> void:
 	world.fold_over_frames = true
 	add_child(world)
 	GraphicsPolicy.apply(world, settings)
-	world.footstep.connect(func(spirit: String):
-		if running and mode in ["play", "replay", "watch"]: soundscape.play_footstep(spirit))
+	world.footstep.connect(func(spirit: String, surface: String):
+		if running and mode in ["play", "replay", "watch"]: soundscape.play_footstep(spirit, surface))
 	world.hopped.connect(func(spirit: String, kind: String):
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func():

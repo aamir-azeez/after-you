@@ -72,6 +72,7 @@ func _initialize() -> void:
 func _variation() -> void:
 	_check_spread()
 	_check_footsteps()
+	_check_surface_steps()
 	_check_cues()
 	_check_miss_below_catch()
 	_check_reunion_phrase()
@@ -129,6 +130,36 @@ func _check_footsteps() -> void:
 	_check(alternating and probe.next_step == 240, "Footsteps still alternate both contact samples without throttling")
 	_check(distinct.size() >= 40, "Footsteps spread across many distinct pitches")
 	probe.queue_free()
+
+## Footsteps by ground and hops by landing: four takes a surface, short, taken in turn; two a hop kind; the same
+## event always sounds the same.
+func _check_surface_steps() -> void:
+	for surface: String in SoundCues.STEP_SURFACES:
+		var clips: Array = SoundCues.STEP_SURFACES[surface].clips
+		var short := true
+		for clip: AudioStream in clips: short = short and clip.get_length() <= 0.11
+		_check(clips.size() >= 4 and short, "%s has four or more footsteps of 0.11 s or less" % surface)
+		var probe := _tuned(31)
+		var heard := {}
+		for i in range(8):
+			probe.play_footstep("p0", surface)
+			heard[_last_step(probe).stream] = true
+		_check(heard.size() == clips.size() and _last_step(probe).volume_db < -15.0, "%s steps take every clip in turn, softly" % surface)
+		probe.queue_free()
+	for kind: String in SoundCues.HOPS:
+		var takes: Array = SoundCues.HOPS[kind].clips
+		var tight := true
+		for clip: AudioStream in takes: tight = tight and clip.get_length() >= 0.08 and clip.get_length() <= 0.16
+		_check(takes.size() >= 2 and tight, "%s hop has two takes of 0.08 to 0.16 s" % kind)
+		var first := _tuned(32)
+		var again := _tuned(32)
+		first.play_hop("p0", kind)
+		again.play_hop("p0", kind)
+		var a := _last_step(first)
+		var b := _last_step(again)
+		_check(a.stream == b.stream and is_equal_approx(a.pitch_scale, b.pitch_scale) and is_equal_approx(a.volume_db, b.volume_db), "%s hop sounds the same for the same event" % kind)
+		first.queue_free()
+		again.queue_free()
 
 func _check_cues() -> void:
 	var probe := _tuned(23)

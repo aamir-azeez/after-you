@@ -18,6 +18,8 @@ const Outfit = preload("res://services/outfit.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 
 signal stepped
+## Set before each `stepped`: true when the contact is a hop coming down (play_hop), false for a stride.
+var step_landed := false
 signal reunion_started
 
 const STRIDE_LENGTH := 0.82
@@ -604,7 +606,9 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		_drop=0.0
 		_apply_pose(0.0)
 		# Reduced motion changes the pose, not the player's sound preference.
-		if contacts>0 or landed: stepped.emit()
+		if contacts>0 or landed:
+			step_landed=landed
+			stepped.emit()
 		return
 	start_age=minf(MOTION_EVENT_END,start_age+delta)
 	stop_age=minf(MOTION_EVENT_END,stop_age+delta)
@@ -623,7 +627,9 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_apply_pose(motion_blend)
 	_apply_reunion_sparkles()
 	# A stalled render frame must not release a burst of queued sounds.
-	if contacts>0 or landed: stepped.emit()
+	if contacts>0 or landed:
+		step_landed=landed
+		stepped.emit()
 
 ## A descent that started on a walking frame (so not a lift, which never walks)
 ## lands when it stops falling; a ride's hop has its own landing.

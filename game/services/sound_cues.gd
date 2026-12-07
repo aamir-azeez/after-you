@@ -44,6 +44,32 @@ const BIRDS_FAR := preload("res://assets/audio/birds-far.wav")
 const AMBIENCE := preload("res://assets/audio/ambience.wav")
 const FOOTSTEP_1 := preload("res://assets/audio/footstep-1.wav")
 const FOOTSTEP_2 := preload("res://assets/audio/footstep-2.wav")
+const STEP_WOOD_1 := preload("res://assets/audio/step-wood-1.wav")
+const STEP_WOOD_2 := preload("res://assets/audio/step-wood-2.wav")
+const STEP_WOOD_3 := preload("res://assets/audio/step-wood-3.wav")
+const STEP_WOOD_4 := preload("res://assets/audio/step-wood-4.wav")
+const STEP_STONE_1 := preload("res://assets/audio/step-stone-1.wav")
+const STEP_STONE_2 := preload("res://assets/audio/step-stone-2.wav")
+const STEP_STONE_3 := preload("res://assets/audio/step-stone-3.wav")
+const STEP_STONE_4 := preload("res://assets/audio/step-stone-4.wav")
+const STEP_GRASS_1 := preload("res://assets/audio/step-grass-1.wav")
+const STEP_GRASS_2 := preload("res://assets/audio/step-grass-2.wav")
+const STEP_GRASS_3 := preload("res://assets/audio/step-grass-3.wav")
+const STEP_GRASS_4 := preload("res://assets/audio/step-grass-4.wav")
+const STEP_SAND_1 := preload("res://assets/audio/step-sand-1.wav")
+const STEP_SAND_2 := preload("res://assets/audio/step-sand-2.wav")
+const STEP_SAND_3 := preload("res://assets/audio/step-sand-3.wav")
+const STEP_SAND_4 := preload("res://assets/audio/step-sand-4.wav")
+const HOP_STONE_1 := preload("res://assets/audio/hop-stone-1.wav")
+const HOP_STONE_2 := preload("res://assets/audio/hop-stone-2.wav")
+const HOP_LOG_1 := preload("res://assets/audio/hop-log-1.wav")
+const HOP_LOG_2 := preload("res://assets/audio/hop-log-2.wav")
+const HOP_WOOD_1 := preload("res://assets/audio/hop-wood-1.wav")
+const HOP_WOOD_2 := preload("res://assets/audio/hop-wood-2.wav")
+const HOP_GRASS_1 := preload("res://assets/audio/hop-grass-1.wav")
+const HOP_GRASS_2 := preload("res://assets/audio/hop-grass-2.wav")
+const HOP_SAND_1 := preload("res://assets/audio/hop-sand-1.wav")
+const HOP_SAND_2 := preload("res://assets/audio/hop-sand-2.wav")
 const GREETING := preload("res://assets/audio/reunion.wav")
 const POP := preload("res://assets/audio/pop.wav")
 const WINCH := preload("res://assets/audio/winch.wav")
@@ -258,15 +284,28 @@ const BRIDGE_CUES := {
 	"water": ["bridge_opened_water", "bridge_closed_water"],
 }
 
-## A spirit's foot contacts: each spirit alternates the clips; the step's
+## A spirit's foot contacts: each spirit takes the clips in turn; the step's
 ## identity picks a detune in `detune` (semitones) at least `min_move` from the
-## spirit's last one, and a gain in `gain` around `db`.
+## spirit's last one, and a gain in `gain` around `db`. A step on no known
+## ground plays these original two; a ground's own set is in STEP_SURFACES.
 const FOOTSTEPS := {"clips": [FOOTSTEP_1, FOOTSTEP_2], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
-## A pip landing on a stone or log after a hop (soundscape play_hop): a soft tick for stone, a duller
-## footstep for a log, the pitch and gain from the hop's identity like a footstep's.
+## Footsteps by what the ground is made of (kit/surfaces.gd STEP_OF names each style's): four takes a
+## surface, taken round-robin, in the loudness of FOOTSTEPS (same detune and gain).
+const STEP_SURFACES := {
+	"wood": {"clips": [STEP_WOOD_1, STEP_WOOD_2, STEP_WOOD_3, STEP_WOOD_4], "db": -28.7},
+	"stone": {"clips": [STEP_STONE_1, STEP_STONE_2, STEP_STONE_3, STEP_STONE_4], "db": -27.5},
+	"grass": {"clips": [STEP_GRASS_1, STEP_GRASS_2, STEP_GRASS_3, STEP_GRASS_4], "db": -26.9},
+	"sand": {"clips": [STEP_SAND_1, STEP_SAND_2, STEP_SAND_3, STEP_SAND_4], "db": -28.2},
+}
+## A pip landing after a hop (soundscape play_hop), by the piece or ground it lands on: a stepping stone or
+## log (kit/hop_row.gd kinds), or a hop onto a floor (a keepsake ride, an ending) by the floor's material.
+## Two takes a kind, the pitch and gain from the hop's identity like a footstep's.
 const HOPS := {
-	"stone": {"clip": TICK, "db": -15.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 3.0), "min_move": 0.6},
-	"log": {"clip": FOOTSTEP_2, "db": -21.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-5.0, -2.0), "min_move": 0.6},
+	"stone": {"clips": [HOP_STONE_1, HOP_STONE_2], "db": -18.1, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"log": {"clips": [HOP_LOG_1, HOP_LOG_2], "db": -20.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"wood": {"clips": [HOP_WOOD_1, HOP_WOOD_2], "db": -18.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"grass": {"clips": [HOP_GRASS_1, HOP_GRASS_2], "db": -21.9, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"sand": {"clips": [HOP_SAND_1, HOP_SAND_2], "db": -22.8, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 }
 ## Two spirits meeting: one greeting, each meetup at least `min_move`
 ## semitones from the last inside `range` (random on Home, fixed in a turn).

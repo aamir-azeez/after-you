@@ -7,6 +7,7 @@ extends SceneTree
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 
 var checks := 0
@@ -49,6 +50,8 @@ func _check_surfaces(world: Node3D, trail: Node3D) -> void:
 		if ground == null:
 			floor.free()
 			continue
+		_check(Surfaces.STEP_OF.has(style) and SoundCues.STEP_SURFACES.has(Surfaces.STEP_OF[style]), "%s has a step sound surface" % style)
+		_check(Surfaces.step_at([ground], Vector3(2, 0, 2)) == Surfaces.STEP_OF.get(style, "?"), "%s is heard as %s underfoot" % [style, Surfaces.STEP_OF.get(style, "?")])
 		var wants: bool = bool(Surfaces.STYLES[style].get("prints", true))
 		var printed: bool = trail.stamp(Vector3(2, 0, 2), 0.0, 1)
 		_check(printed == wants, "%s prints: %s" % [style, printed])

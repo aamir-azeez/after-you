@@ -200,7 +200,7 @@ func _prepare_replay() -> void:
 	# The pause card holds the world still: its water and calls hush meanwhile.
 	soundscape.quiet_while = func() -> bool: return mode == "paused"
 	add_child(soundscape)
-	world.footstep.connect(func(spirit: String): if running: soundscape.play_footstep(spirit))
+	world.footstep.connect(func(spirit: String, surface: String): if running: soundscape.play_footstep(spirit, surface))
 	world.hopped.connect(func(spirit: String, kind: String): if running: soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func(): if running: soundscape.play_reunion())
 	soundscape.listen_to(world)

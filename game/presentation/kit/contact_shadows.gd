@@ -89,6 +89,8 @@ const GROUND_PIECES_META := &"contact_ground_pieces"
 const GROUND_WORN_META := &"contact_ground_worn"
 ## Whether pips leave footprints on a ground (kit/footprint_trail.gd): false for plank decks.
 const GROUND_PRINTS_META := &"contact_ground_prints"
+## What the ground sounds like underfoot (kit/surfaces.gd step_at): wood, stone, grass, sand, or none set.
+const GROUND_STEP_META := &"contact_ground_step"
 ## On a marked root: its feet, [[centre Vector2, half Vector2, y, round,
 ## across Vector2 (unit), strength 0..1, wears grass]] in its own space; []
 ## for none.

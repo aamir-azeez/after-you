@@ -270,7 +270,7 @@ func _test_card_frames() -> void:
 	world.load_level(HomeLayout.LEVEL)
 	world.present(opening, true)
 	var signals := [0]
-	world.footstep.connect(func(_spirit: String) -> void: signals[0] += 1)
+	world.footstep.connect(func(_spirit: String, _surface: String) -> void: signals[0] += 1)
 	world.reunion.connect(func() -> void: signals[0] += 1)
 	var camera: Transform3D = world.camera.global_transform
 	var backdrop: ShaderMaterial = world.environment.sky.sky_material
