@@ -409,6 +409,12 @@ func prepare(view: Dictionary, bake_file := "") -> void:
 	_view = view
 	_bake_file = bake_file
 
+## Lays the stage's pipes (and the sockets they ask for) now instead of at the first
+## present: the world's warm-up does this before its fold, so its batches are the
+## ones the first view makes.
+func lay() -> void:
+	_ensure_built()
+
 func _ensure_built() -> void:
 	if _view.is_empty(): return
 	var view := _view
