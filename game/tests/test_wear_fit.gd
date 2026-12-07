@@ -36,11 +36,13 @@ const ROLLS := 16
 const CELL := 0.05
 ## The whole hat by leaf check must finish within this many milliseconds.
 const PAIR_BUDGET_MS := 30000
+## Hats the leaf grows up through, by the owner's choice: it may clip the
+## paper it passes, so the gap check skips them.
+const THROUGH_HAT := {"paper_boat": "the leaf comes up through the hull and sail and out of the top"}
 ## The hats that sit to one side of the leaf's root, so it grows where it
 ## always does, each with where it sits; a hat over the leaf's root (a cap,
 ## the Straw hat, a hood) is whole and raises the leaf out of its top.
 const BESIDE := {
-	"paper_boat": "on the head's far side, its left tip clear of the leaf",
 	"daisy": "a flower on the head's far front corner",
 	"seashell": "a shell on the head's front side, under the leaf",
 	"lantern": "hangs on the far side",
@@ -295,7 +297,7 @@ func _pairs() -> void:
 				hidden += 1
 				continue
 			shown += 1
-			if OWNER_KEPT.has(hat): continue
+			if OWNER_KEPT.has(hat) or THROUGH_HAT.has(hat): continue
 			if _seated(hat):
 				if _gap(hats[hat], leaves[leaf], sweep, lift + SEATED_DIP) <= 0.0: failing.append("%s + %s (dips over %.3f into it)" % [hat, _name(leaf), SEATED_DIP])
 				continue

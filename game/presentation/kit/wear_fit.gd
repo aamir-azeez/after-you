@@ -14,16 +14,17 @@ extends RefCounted
 ## "leaf_mode", and the largest class it takes, "leaf_max":
 ## - covers: the leaf hides under it.
 ## - pokes_through: the leaf stays where it grows, beside the hat (a hat on
-##   the head's far side, such as the Paper boat and the Flower pot). A bigger leaf sits on the
+##   the head's far side, such as the Paper boat). A bigger leaf sits on the
 ##   hat instead, raised by the hat's "leaf_lift", or hides when the hat has no
 ##   lift. No hat is cut open for the leaf.
 ## - sits_on_top: the hat is whole and the leaf comes out of its top, seated
-##   right on it as on the Straw hat, never on a long stalk (the caps). A
-##   bigger leaf hides.
+##   right on it as on the Straw hat, never on a long stalk (the caps, the
+##   Paper boat). A bigger leaf hides.
 ## How high a raised leaf sits is one shared rule, the hat's own top anchor
 ## (seat_lift): the highest point of the hat's solid shape over the leaf's
 ## root, measured from its geometry, where the leaf's stalk stands. Only the
-## hats players owned before the fit still name a "leaf_lift".
+## hats players owned before the fit, and the Paper boat (its leaf comes up
+## through its sail), still name a "leaf_lift".
 ## decide() is that table; nothing else picks. The hats players owned before
 ## the fit (Straw hat, fruit hoods, Blossom crown) keep the leaf as it was,
 ## by the owner's choice (tests/test_wear_fit.gd OWNER_KEPT).
