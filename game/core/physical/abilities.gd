@@ -43,6 +43,10 @@ const THROW_CM_A_TICK := 16
 const THROW_MIN_TICKS := 12
 ## Throw: how much further (cm) than its ring an item spot catches a throw.
 const THROW_SPOT_SLACK_CM := 20
+## Throw: the wind-up the screens show before a recorded throw (ticks of charge,
+## then of aim). Only the use is recorded, so the sweep is read back from it.
+const WIND_CHARGE_TICKS := 24
+const WIND_AIM_TICKS := 15
 ## sin of 0 to 90 whole degrees in thousandths: integers, so every device lands
 ## a throw on the same cm.
 const SIN_MILLI := [0, 17, 35, 52, 70, 87, 105, 122, 139, 156, 174, 191, 208, 225, 242, 259, 276, 292, 309, 326, 342, 358, 375, 391, 407, 423, 438, 454, 469, 485, 500, 515, 530, 545, 559, 574, 588, 602, 616, 629, 643, 656, 669, 682, 695, 707, 719, 731, 743, 755, 766, 777, 788, 799, 809, 819, 829, 839, 848, 857, 866, 875, 883, 891, 899, 906, 914, 921, 927, 934, 940, 946, 951, 956, 961, 966, 970, 974, 978, 982, 985, 988, 990, 993, 995, 996, 998, 999, 999, 1000, 1000]
@@ -117,6 +121,26 @@ static func throw_reach(power: int) -> int:
 
 static func throw_ticks(power: int) -> int:
 	return maxi(THROW_MIN_TICKS, throw_reach(power) / THROW_CM_A_TICK)
+
+## The Throw's wind-up a pip shows when `next_tick` is the next frame of `frames`
+## to play: {} when no recorded throw is due within the wind-up, else {"phase":
+## "charge" (the ring fills, "fill" 0 to 1, up to the recorded power) or "aim" (the
+## arrow points at the recorded "dir"), "power", "dir", "fill"}. It ends on the
+## tick the throw is made. Presentation only: reads the recorded frames, never changes them.
+static func wind_at(frames: Array, next_tick: int) -> Dictionary:
+	var total := WIND_CHARGE_TICKS + WIND_AIM_TICKS
+	for ahead in range(total):
+		var index := next_tick + ahead
+		if index < 0: continue
+		if index >= frames.size(): break
+		var use: Variant = frames[index].get(USE)
+		if not (use is Array and use.size() == 2): continue
+		var power := int(use[0])
+		var dir := int(use[1])
+		if ahead < WIND_AIM_TICKS: return {"phase": "aim", "power": power, "dir": dir, "fill": 1.0}
+		var charged := float(total - 1 - ahead) / float(WIND_CHARGE_TICKS - 1)
+		return {"phase": "charge", "power": power, "dir": dir, "fill": charged * float(power) / 100.0}
+	return {}
 
 ## sin of whole degrees, in thousandths.
 static func sin_milli(degrees: int) -> int:

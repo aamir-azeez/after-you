@@ -464,6 +464,7 @@ the_falls_world 2
 the_wishing_well_v2 3
 the_wishing_well_v2_world 3
 throw_look 2
+throw_ring 2
 tide_control_motion 3
 tide_world 3
 toast 1

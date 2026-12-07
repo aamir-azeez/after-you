@@ -210,6 +210,9 @@ var _ability_press: Variant = null
 var _ability_bursts: Array = []
 ## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
 var _throw_trails: Dictionary = {}
+## The Throw's ground cues (kit/throw_ring.gd), slot to cue, and the recorded wind-ups the last tick showed, slot to wind.
+var _throw_rings: Dictionary = {}
+var _throw_winds: Dictionary = {}
 var _sleep_due := false
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
@@ -2076,6 +2079,7 @@ func _advance_watch(_input: Dictionary) -> void:
 	var state: Dictionary = sim.step(memory_wait.playback_input())
 	_watch_state = _wait().step(state, _sounds_of(state), false)
 	_run_player().step(int(state.tick))
+	_note_throw_wind(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
@@ -2459,6 +2463,7 @@ func advance_input(input: Dictionary) -> void:
 	_run_player().step(int(state.tick))
 	_update_hud(state)
 	_ability_effects(state, before)
+	_note_throw_wind(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2762,6 +2767,31 @@ func _ability_effects(state: Dictionary, before: Dictionary) -> void:
 func _advance_ability_bursts(delta: float) -> void:
 	for index in range(_ability_bursts.size() - 1, -1, -1):
 		if not _ability_bursts[index].advance(delta): _ability_bursts.remove_at(index)
+	_advance_throw_rings(delta)
+
+## The Throw's wind-up the tick `state` reached, by slot (Abilities.wind_at): a pip playing
+## a recording (a friend's turn watched, a replay) from its recorded frames, and the friend's
+## pip beside a live turn from the simulation. The live pip's own aim joins it each frame.
+func _note_throw_wind(state: Dictionary) -> void:
+	_throw_winds = {}
+	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return
+	if mode in ["watch", "replay"]:
+		var own: Dictionary = AbilityRules.wind_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
+		if not own.is_empty(): _throw_winds[str(state.get("active_slot", ""))] = own
+	if sim.has_method("friend_wind") and not state.get("finished", false):
+		var friend: Dictionary = sim.friend_wind()
+		if not friend.is_empty(): _throw_winds[str(sim.get("memory_slot"))] = friend
+
+func _advance_throw_rings(delta: float) -> void:
+	if _throw_rings.is_empty() and _throw_winds.is_empty() and not controls.throw_aim.aiming(): return
+	var winds := _throw_winds.duplicate()
+	if running and mode == "play" and controls.throw_aim.aiming(): winds[str(sim.get("active_slot"))] = controls.throw_aim.wind()
+	if not running: winds = {}
+	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
+	if not actors is Dictionary: return
+	var reduced := bool(settings.get("reduced_motion", false))
+	AbilityFx.throw_rings(_throw_rings, winds, actors, (world as Node3D).global_basis, reduced)
+	AbilityFx.advance_rings(_throw_rings, delta)
 
 ## The tick that took a Sleep: the pip dozes once the rules took it.
 func _begin_sleep() -> void:
