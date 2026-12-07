@@ -70,7 +70,7 @@ static func tops(view: Dictionary) -> Array:
 ## once the world has built its scenery, from its terrain.
 static func drawn(world: Object, floors: Array, near: Array) -> Array:
 	var terrain: Variant = world.get("terrain")
-	if not terrain is Node3D: return []
+	if not terrain is Node3D or near.is_empty(): return []
 	var heights: Array = []
 	for f: Dictionary in floors:
 		if float(f.y) not in heights: heights.append(float(f.y))
@@ -78,23 +78,29 @@ static func drawn(world: Object, floors: Array, near: Array) -> Array:
 	var found: Array = []
 	var known: Dictionary = {}
 	for node: MeshInstance3D in (terrain as Node3D).find_children("*", "MeshInstance3D", true, false):
-		if node.mesh == null: continue
+		var mesh: Mesh = node.mesh
+		if mesh == null: continue
 		var at: Transform3D = to_terrain * node.global_transform
-		var boxes: Array[AABB] = []
-		# Only what is near a place and reaches the height of a tile on one of the stage's floors.
+		# Each piece the node draws that is near a place and reaches the height of
+		# a tile on one of the stage's floors: [box, its mesh, its transform]. A
+		# folded batch gives its leaves' own meshes, so a world reads the same
+		# folded or not.
+		var pieces: Array = []
 		if node.has_meta(StaticBatch.PARTS_META):
 			for part: Array in node.get_meta(StaticBatch.PARTS_META):
-				var box: AABB = at * (part[0] as Transform3D) * (part[1] as AABB)
-				if _reaches(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): boxes.append(box)
+				var place: Transform3D = at * (part[0] as Transform3D)
+				var box: AABB = place * (part[1] as AABB)
+				if _reaches(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, part[3] if part.size() > 3 else mesh, place if part.size() > 3 else at])
 		else:
 			var box: AABB = at * node.get_aabb()
-			if _reaches(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): boxes.append(box)
-		if boxes.is_empty() or not node.is_visible_in_tree() or _soft(node, terrain, known): continue
+			if _reaches(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, mesh, at])
+		if pieces.is_empty() or not node.is_visible_in_tree() or _soft(node, terrain, known): continue
 		var what := "the world's " + str(node.name)
-		for box: AABB in boxes:
+		for piece: Array in pieces:
+			var box: AABB = piece[0]
 			# A big mesh's box says little (a rail round a gallery covers all of
 			# it): its own triangles tell where it stands.
-			if box.size.x > BIG_BOX or box.size.z > BIG_BOX: found.append_array(_cells(node.mesh, at, heights, near, what))
+			if box.size.x > BIG_BOX or box.size.z > BIG_BOX: found.append_array(_cells(piece[1], piece[2], heights, near, what))
 			else: found.append({"rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y, "what": what})
 	return found
 
@@ -131,31 +137,52 @@ static func _near(rect: Rect2, near: Array) -> bool:
 ## heights of `heights`, inside the regions `near`, as drawn() things, each
 ## with the span of the triangles over it.
 static func _cells(mesh: Mesh, at: Transform3D, heights: Array, near: Array, what: String) -> Array:
-	var faces := mesh.get_faces()
+	var points := at * mesh.get_faces()
+	# Most triangles lie far from every region or off every tile height: a cheap
+	# box test against all regions and all heights drops them before the exact ones.
+	var area: Rect2 = near[0]
+	for region: Rect2 in near: area = area.merge(region)
+	var lowest := INF
+	var highest := -INF
+	for y: float in heights:
+		lowest = minf(lowest, y + LIFT - SPAN_TOLERANCE)
+		highest = maxf(highest, y + LIFT)
 	var cells: Dictionary = {}
-	for index in range(0, faces.size() - 2, 3):
-		var a := at * faces[index]
-		var b := at * faces[index + 1]
-		var c := at * faces[index + 2]
-		var low := minf(a.y, minf(b.y, c.y))
-		var high := maxf(a.y, maxf(b.y, c.y))
-		if not _reaches(low, high, heights): continue
-		var from := Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z)))
-		var to := Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z)))
-		var span := Rect2(from, to - from)
+	for index in range(0, points.size() - 2, 3):
+		var a := points[index]
+		var b := points[index + 1]
+		var c := points[index + 2]
+		var from := a.min(b).min(c)
+		var to := a.max(b).max(c)
+		if from.y > highest or to.y <= lowest or from.x > area.end.x or to.x < area.position.x or from.z > area.end.y or to.z < area.position.y: continue
+		if not _reaches(from.y, to.y, heights): continue
+		var span := Rect2(from.x, from.z, to.x - from.x, to.z - from.z)
 		for region: Rect2 in near:
 			if not region.intersects(span): continue
 			var clip := region.intersection(span)
 			for x in range(int(floorf(clip.position.x / CELL)), int(floorf(clip.end.x / CELL)) + 1):
 				for z in range(int(floorf(clip.position.y / CELL)), int(floorf(clip.end.y / CELL)) + 1):
 					var key := Vector2i(x, z)
-					var cell: Dictionary = cells.get(key, {"low": INF, "high": -INF})
-					cell.low = minf(float(cell.low), low)
-					cell.high = maxf(float(cell.high), high)
-					cells[key] = cell
+					# (lowest, highest) of the triangles over the cell.
+					var seen: Vector2 = cells.get(key, Vector2(INF, -INF))
+					cells[key] = Vector2(minf(seen.x, from.y), maxf(seen.y, to.y))
+	# Neighbouring cells of one span down a column are one thing, so a long rail is a few.
+	var keys: Array = cells.keys()
+	keys.sort()
 	var found: Array = []
-	for key: Vector2i in cells:
-		found.append({"rect": Rect2(Vector2(key) * CELL, Vector2(CELL, CELL)), "low": cells[key].low, "high": cells[key].high, "what": what})
+	var run: Dictionary = {}
+	var last := Vector2i.ZERO
+	for key: Vector2i in keys:
+		var cell: Vector2 = cells[key]
+		if not run.is_empty() and key.x == last.x and key.y == last.y + 1 and cell.x == run.low and cell.y == run.high:
+			var longer: Rect2 = run.rect
+			longer.size.y += CELL
+			run.rect = longer
+		else:
+			if not run.is_empty(): found.append(run)
+			run = {"rect": Rect2(Vector2(key) * CELL, Vector2(CELL, CELL)), "low": cell.x, "high": cell.y, "what": what}
+		last = key
+	if not run.is_empty(): found.append(run)
 	return found
 
 ## Whether something from height `low` to `high` reaches the height of a tile
