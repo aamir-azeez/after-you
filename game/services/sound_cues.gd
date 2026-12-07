@@ -108,6 +108,7 @@ const SPLASH := preload("res://assets/audio/splash.wav")
 const STAMP := preload("res://assets/audio/stamp.wav")
 const HATCH := preload("res://assets/audio/hatch.wav")
 const IGNITE := preload("res://assets/audio/ignite.wav")
+const FIZZ := preload("res://assets/audio/fizz.wav")
 const ROPE_TWANG := preload("res://assets/audio/rope-twang.wav")
 const ROPE_CREAK := preload("res://assets/audio/rope-creak.wav")
 const GATE_RATTLE := preload("res://assets/audio/gate-rattle.wav")
@@ -250,11 +251,14 @@ const CUES := {
 	"ending_stamp": {"clip": STAMP, "range": Vector2(-1.0, 1.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
 	# opening and shutting (its own creak, then a bolt), the engine catching
-	# (its own puff and hiss) and the liftoff (its own puffing climb with a low rumble under it).
+	# (its own puff and hiss, with a fuse fizz under it that builds into liftoff) and the liftoff
+	# (puffs over a low rumble, a warm whoosh gliding up with the climb and rolling off into the
+	# distance, and a light crackle along the trail).
 	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
 	"ending_hatch": {"clip": HATCH, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
 	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": -3.0, "fixed": true},
+	"ending_fizz": {"clip": FIZZ, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
 	"rope_creak": {"clip": ROPE_CREAK, "range": Vector2(-1.0, 1.0), "db": -8.0, "fixed": true},

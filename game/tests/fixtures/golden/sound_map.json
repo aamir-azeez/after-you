@@ -66,6 +66,7 @@
 		"ending_hatch",
 		"ending_latch",
 		"ending_ignite",
+		"ending_fizz",
 		"ending_liftoff",
 		"rope_creak",
 		"rope_twang",

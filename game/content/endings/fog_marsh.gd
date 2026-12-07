@@ -251,6 +251,7 @@ const DATA := {
 		# Ignition. Three beats, each worse than the last: the rocket shivers and rocks harder, smoke and steam pile up and spread, flames
 		# catch, the hoses jump on their nozzles, and the view shakes more each time.
 		{"do": "sound", "cue": "ending_ignite"},
+		{"do": "sound", "cue": "ending_fizz"},
 		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.08, "rate": 15.0, "for": 2.0}, "sway": {"amp": 0.9, "rate": 7.0, "for": 2.0}},
 		{"do": "prop", "id": "hose_a", "sway": {"amp": 1.2, "rate": 8.0, "for": 2.0}},
 		{"do": "prop", "id": "hose_b", "sway": {"amp": 1.2, "rate": 9.0, "for": 2.0}},

@@ -1375,6 +1375,27 @@ func _check_music_rests(probe: Soundscape, world: Node3D, have: Dictionary) -> v
 	probe.configure({"sound": true, "music": true, "haptics": false})
 	_check(probe._music_section == 2, "Music off and on again also resumes at the next section")
 	_check_two_tracks(probe, have)
+	_check_scene_music(probe, world)
+
+## An ending scene has its level's track: a rest is cut short, and a screen with
+## no place yet (a finished chapter reopened) takes the scene's chapter.
+func _check_scene_music(probe: Soundscape, world: Node3D) -> void:
+	var dir := Soundscape.MUSIC_DIR
+	probe._on_music_finished(probe._music_voice)
+	var due := probe._next_section(probe.music_path)
+	probe.start_scene_music("a-walk@2")
+	_check(probe._music_gap.is_stopped() and probe.music_path == dir + "home.ogg" and probe._music_voice.playing and probe._music_section == due, "An ending during a rest brings the place's track back at once, at its next section")
+	probe.listen_to(world, "")
+	probe.start_scene_music("a-walk@2")
+	_check(probe.place() == "a-walk@2" and probe.music_path == dir + "a-walk.ogg" and probe._music_voice.playing, "An ending on a screen with no place plays its level's track")
+	# A rewatch: steps and hops count from the scene's start, so each play sounds the same.
+	var heard := func() -> Array:
+		probe.restart_steps()
+		for i in range(3): probe.play_footstep("p0")
+		probe.play_hop("p0", SoundCues.HOPS.keys()[0])
+		return [probe._ordinals.duplicate(), probe._step_detunes.duplicate()]
+	probe.play_footstep("p0")
+	_check(heard.call() == heard.call(), "An ending's steps and hops sound the same on every rewatch")
 
 ## A place with a second track (<name>-2.ogg) switches tracks after every rest,
 ## each track carrying on from its own next section.
