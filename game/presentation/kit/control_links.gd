@@ -1885,6 +1885,9 @@ func reload(from: String) -> bool:
 		_links = before
 		_skipped = gaps
 		return false
+	# The earlier build's socket posts come down, as the new docking stands its own: left up
+	# they would be in the way of the second link of a crossing.
+	for link: Dictionary in before: _drop_post(link)
 	_attach(_built_view, _built_pairs)
 	# The drawn strips and following legs stay those already built.
 	for index in range(mini(before.size(), _links.size())):

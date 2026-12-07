@@ -34,7 +34,7 @@ const DATA := {
 	"dressing": "res://content/dressing/relay_isles.gd",
 	# The seed is the seed every world draws, its pedestal First Steps' stone drum,
 	# its nest the relay socket and the garden a planter (kit/pieces/socket.gd).
-	"piece_styles": {"seed": "seed", "seed-pedestal": "pedestal", "relay-socket": "nest", "garden": "planter"},
+	"piece_styles": {"seed": "seed", "seed-pedestal": "pedestal", "relay-socket": "nest", "garden": "planter", "west-relay": "rope"},
 	"keepsakes": [
 		{"stage_id": "relay", "title": "The Relay"},
 		{"stage_id": "garden", "title": "The Garden"},
