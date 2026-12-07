@@ -13,6 +13,7 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const SessionRelease = preload("res://presentation/kit/session_release.gd")
 ## One full turn of the beam, in seconds, once it is on.
 const SWEEP := 10.0
 const KEEP := "res://assets/models/lighthouse_keep.glb"
@@ -20,6 +21,11 @@ const BEAM_MODEL := "res://assets/models/lighthouse_beam.glb"
 ## The keep model's size in Home (the level stands it at 1.0), and its lens height in the model.
 const KEEP_SCALE := 0.7
 const LENS_Y := 2.7
+## The model's finial tip and the underside of its gallery deck, in model metres.
+const TIP_Y := 4.36
+const GALLERY_Y := 2.0
+## The stone's level-only landing starts past this x (the round deck ends at 1.1, the landing's tip is 1.28).
+const LANDING_X := 1.12
 const KEEP_COLORS := {"stone": P.STONE, "plaster": P.CREAM, "stripe": P.CORAL, "rail": P.WOOD, "roof": P.CORAL, "door": P.WOOD, "brass": Color("b8914f"), "glass": P.LAMP_OFF}
 ## The beam model is 14 m long; it is drawn at this size to reach across Home.
 const BEAM_SCALE := 0.34
@@ -32,7 +38,7 @@ const BEAM_ALPHA := 0.42
 const FADES := [0.28, 0.14]
 ## A beam reaching out of the lamp starts this thin and short.
 const REACH_FROM := Vector3(0.02, 0.3, 0.3)
-const HARD_LIFT := 0.32
+const HARD_LIFT := P.PLINTH_TOP
 const FOOT := 0.62
 ## Hard's square plinth, wide enough to carry the keep's round foot.
 const PLINTH := 1.56
@@ -49,6 +55,41 @@ static func _y0(state: Dictionary) -> float:
 static func _lens_y(state: Dictionary) -> float:
 	return _y0(state) + LENS_Y * KEEP_SCALE
 
+## The keep's stone without the gallery landing (the triangles reaching past
+## LANDING_X, model metres), made once and kept until the session ends.
+static var _trimmed := {}
+
+static func _without_landing(source: Mesh) -> Mesh:
+	if _trimmed.has(source): return _trimmed[source]
+	var arrays := source.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: Variant = arrays[Mesh.ARRAY_COLOR]
+	var index: Variant = arrays[Mesh.ARRAY_INDEX]
+	var order := PackedInt32Array(index) if index != null else PackedInt32Array(range(verts.size()))
+	var kept_verts := PackedVector3Array()
+	var kept_normals := PackedVector3Array()
+	var kept_colors := PackedColorArray()
+	for tri in range(0, order.size(), 3):
+		if maxf(maxf(verts[order[tri]].x, verts[order[tri + 1]].x), verts[order[tri + 2]].x) > LANDING_X: continue
+		for corner in range(3):
+			kept_verts.append(verts[order[tri + corner]])
+			kept_normals.append(normals[order[tri + corner]])
+			if colors != null and not (colors as PackedColorArray).is_empty(): kept_colors.append((colors as PackedColorArray)[order[tri + corner]])
+	var kept := []
+	kept.resize(Mesh.ARRAY_MAX)
+	kept[Mesh.ARRAY_VERTEX] = kept_verts
+	kept[Mesh.ARRAY_NORMAL] = kept_normals
+	if not kept_colors.is_empty(): kept[Mesh.ARRAY_COLOR] = kept_colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kept)
+	if _trimmed.is_empty(): SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/lighthouse.gd"), "release_cached"))
+	_trimmed[source] = mesh
+	return mesh
+
+static func release_cached() -> void:
+	_trimmed.clear()
+
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
 	var y0 := _y0(state)
@@ -57,7 +98,11 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	keep.position.y = y0
 	keep.scale = Vector3.ONE * KEEP_SCALE
 	root.add_child(keep)
-	for part: String in ["keep", "door", "lens"]: Models.still(KEEP, part, KEEP_COLORS, keep)
+	for part: String in ["keep", "door", "lens"]:
+		var still := Models.still(KEEP, part, KEEP_COLORS, keep)
+		# The model's stone has a flat landing out of the gallery that only the level uses.
+		var stone := still.get_node_or_null("stone") as MeshInstance3D
+		if part == "keep" and stone != null: stone.mesh = _without_landing(stone.mesh)
 	var lamp := Models.moving(KEEP, "lantern_glass", KEEP_COLORS, keep)
 	lamp.name = "Lamp"
 	# The jetty runs out past the island's edge; its last plank wakes the lamp.
@@ -75,11 +120,16 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		boat_lamp.name = "BoatLamp"
 		parts.boat_lamp = boat_lamp
 	if hard:
-		var bell := P.pivot(root, Vector3(0.78, y0 + 1.3, 0.5), "Bell")
+		# A short wooden bracket runs out under the deck's edge; the bell hangs from its end.
+		var under := y0 + GALLERY_Y * KEEP_SCALE
+		var out := Vector2(0.82, 0.53)
+		P.box(root, Vector3(0.36, 0.04, 0.05), P.WOOD, Vector3(out.x * 0.8, under - 0.03, out.y * 0.8), Vector3(0, -out.angle(), 0))
+		var bell := P.pivot(root, Vector3(out.x, under - 0.05, out.y), "Bell")
 		Bell.hold(parts, "bell", Bell.build(bell, Vector3.ZERO, Vector2(0.4, 0.28), "loop", P.GOLD, null, true, true))
 	if state.get("top", false):
-		P.cyl(root, 0.02, 0.28, P.WOOD, Vector3(0, y0 + 3.15, 0))
-		var vane := P.pivot(root, Vector3(0, y0 + 3.2, 0), "Weathervane")
+		var tip := y0 + TIP_Y * KEEP_SCALE
+		P.cyl(root, 0.02, 0.3, P.WOOD, Vector3(0, tip + 0.1, 0))
+		var vane := P.pivot(root, Vector3(0, tip + 0.28, 0), "Weathervane")
 		vane.rotation.y = 0.6
 		P.node(vane, P.Primitives.shared_mesh("box", 0.46, 0.04, 0.04), P.gold(), Vector3.ZERO)
 		P.gold_ball(vane, Vector3(0, 0.15, 0), 0.09)
