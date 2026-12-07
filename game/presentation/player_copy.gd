@@ -190,15 +190,17 @@ const SHARED_REPLAY_DELETE_CONFIRM := "Delete this replay from Shared Replays on
 # Try counts (services/turn_tries.gd, presentation/try_pill.gd): the pill in
 # play from the second try on, and one turn's count on a Replays row.
 const TRY_PILL := "Try %d"
-## Open turns (core/physical/open_turns.gd): the coral pill under the turn dots on the turn that must finish the stage.
+## Open turns (core/physical/open_turns.gd): the turn line chip (kit/turn_line.gd). Coral on the turn that must finish the stage.
 const OPEN_TURNS_LAST_TURN := "Last turn"
+const OPEN_TURNS_YOUR_TURN := "Your turn"
+## After the number: "2 turns left", "1 turn left".
+const OPEN_TURNS_LEFT := "turns left"
+const OPEN_TURNS_LEFT_ONE := "turn left"
 ## The card when the stage's last turn ends with the stage not finished (presentation/turn_endings.gd).
 ## Draft line, waiting for the owner's words.
 const OPEN_TURNS_OUT_OF_TURNS := "That was the last turn! Try again?"
-## The room page's line under its heading while the friend plays: "Maya's turn", with the turn dots under it.
+## The friend's turn on the turn line chip, the room page's heading and the room list: "Maya's turn".
 const OPEN_TURNS_PARTNER_TURN := "%s's turn"
-## The room list's chip beside the turn dots while the friend plays.
-const OPEN_TURNS_THEIR_TURN := "Their turn"
 const TRY_COUNT := "%s · %d tries"
 ## A Replays turn played on its first try (the retry count concept's chip).
 const TRY_FIRST := "%s · First try"

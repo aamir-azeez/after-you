@@ -230,7 +230,7 @@ func passes() -> Array:
 
 
 ## Open turns: the turn count view a room's coordinator gives (open_turns()),
-## for the turn dots (kit/turn_dots.gd): turn, cap, must_finish, stage_index,
+## for the turn line chip (kit/turn_line.gd): turn, cap, must_finish, stage_index,
 ## and as player_slot the pip this turn steers, since in Solo every turn is the
 ## player's. {} on a chapter without open turns.
 func open_turns() -> Dictionary:

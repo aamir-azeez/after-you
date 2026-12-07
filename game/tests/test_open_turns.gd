@@ -24,10 +24,10 @@ extends SceneTree
 ##   run of every stage at its cap of the longest turns stays well under the
 ##   save's cap, and so does the worst any open level can make at 150 s turns,
 ##   which still backs up to the Saved Games slot;
-## - the turn dots (presentation/kit/turn_dots.gd) ring the last turn: the cap's
-##   once it is next, this one when the room says it must finish; the cap's
-##   turn offers no pass, and Solo counts turns as a room does and shows the
-##   dots too (never in a replay);
+## - the turn line (presentation/kit/turn_line.gd) says whose turn it is and how
+##   many turns are left (the count, its grammar, the three states and Reduce
+##   motion); the cap's turn offers no pass, and Solo counts turns as a room
+##   does and shows the turn line too (never in a replay);
 ## - Finish while the memory still plays (relay_preview.gd _end_turn_early):
 ##   the pip dozes and stands still, played out live, fast-forwarded or
 ##   skipped; the memory's later presses still land, the turn is byte for byte
@@ -56,7 +56,7 @@ const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const Collection = preload("res://services/shared_replay_collection.gd")
 const TraceStore = preload("res://services/memory_trace_store.gd")
-const TurnDots = preload("res://presentation/kit/turn_dots.gd")
+const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
 const Joystick = preload("res://presentation/joystick.gd")
@@ -819,16 +819,60 @@ static func _json(value: Dictionary) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(value))
 
 func _dots() -> void:
-	_check(TurnDots.view({"turn": 4, "cap": 10, "must_finish": false}, "p1") == {"turn": 4, "cap": 10, "first_slot": "p1", "last": 0, "edge": false}, "Mid stage, no turn wears the last turn's ring")
-	_check(TurnDots.view({"turn": 9, "cap": 10, "must_finish": false}, "p0").last == 10, "With the cap's turn next, its dot wears the ring")
-	var last := TurnDots.view({"turn": 10, "cap": 10, "must_finish": true}, "p0")
-	_check(last.last == 10 and last.edge, "The cap's turn must finish: ring and coral edge")
-	var early := TurnDots.view({"turn": 6, "cap": 20, "must_finish": true}, "p0")
-	_check(early.last == 6 and early.edge, "A turn that must finish early (the stage's bytes ran out) wears the ring itself")
-	_check(TurnDots.view({"turn": 3, "cap": 10}, "").is_empty() and TurnDots.view({}, "p0").is_empty(), "No stage or no count draws no dots")
+	var open := {"turn": 8, "cap": 10, "must_finish": false}
+	var mine := TurnLine.view(open, "p0")
+	var say := TurnLine.words(mine, "Maya")
+	_check(mine == {"turn": 8, "cap": 10, "left": 2, "last": false, "friend": false, "slot": "p1"} and say.state == "own" and say.name == "Your turn" and say.count == 2 and say.unit == "turns left", "Turn 8 of 10 says 2 turns left")
+	_check(TurnLine.words(TurnLine.view({"turn": 9, "cap": 10}, "p0")).unit == "turn left" and TurnLine.words(TurnLine.view({"turn": 9, "cap": 10}, "p0")).count == 1, "One turn left drops the s")
+	var last := TurnLine.view({"turn": 10, "cap": 10, "must_finish": true}, "p0")
+	_check(last.last and TurnLine.words(last).state == "last" and TurnLine.words(last).count == -1 and TurnLine.words(last).name == "Last turn", "The cap's turn is the Last turn, with no count")
+	_check(TurnLine.view({"turn": 6, "cap": 20, "must_finish": true}, "p0").last, "A turn that must finish early (the stage's bytes ran out) is the Last turn too")
+	var back := TurnLine.view(open, "p0", true, 1)
+	var heard := TurnLine.words(back, "Maya")
+	_check(back.turn == 7 and back.left == 3 and back.friend and back.slot == "p0" and heard.state == "friend" and heard.name == "Maya's turn" and heard.count == 3, "The friend's turn playing back is the turn before, with the turns after it (3 left)")
+	_check(TurnLine.words(TurnLine.view({"turn": 1, "cap": 10}, "p1", true, 1), "Maya").count == -1, "A stage's closing turn playing back before turn 1 has no count")
+	_check(TurnLine.view({"turn": 3, "cap": 10}, "").is_empty() and TurnLine.view({}, "p0").is_empty(), "No stage or no count draws no turn line")
+	# Reduce motion: every change lands at once, with no roll, pop or fade.
+	var still := TurnLine.new(16, true)
+	root.add_child(still)
+	still.show_line(mine, "Maya")
+	_check(still.text() == "Your turn | 2 turns left" and still.state() == "own", "Your turn chip: your pip face, Your turn and 2 turns left (%s)" % still.text())
+	still.show_line(TurnLine.view({"turn": 9, "cap": 10}, "p0"), "Maya")
+	_check(still.text() == "Your turn | 1 turn left" and still._tween == null and still._pop_tween == null and not still._old.visible, "With Reduce motion the count swaps at once, no pop")
+	still.show_line(back, "Maya")
+	_check(still.text() == "Maya's turn | 3 turns left" and still.state() == "friend", "The friend's chip names them and counts the turns after theirs")
+	still.show_line(last, "Maya")
+	_check(still.text() == "Last turn" and still.state() == "last" and is_equal_approx(still._chip.modulate.a, 1.0) and still._tween == null, "With Reduce motion Last turn shows at once")
+	still.show_line({}, "Maya")
+	_check(not still.visible and still.text().is_empty(), "No view hides the chip")
+	still.free()
+	# With motion: the number rolls and the chip pops; Last turn fades in.
+	var moving := TurnLine.new(16, false)
+	root.add_child(moving)
+	moving.show_line(TurnLine.view({"turn": 7, "cap": 10}, "p0"), "Maya")
+	_check(moving._tween == null and not moving._old.visible, "The first view appears with no motion")
+	moving.show_line(mine, "Maya")
+	_check(moving._tween != null and moving._tween.is_valid() and moving._pop_tween.is_valid() and moving._old.visible and moving._old.text == "3" and moving._num.text == "2" and moving.text() == "Your turn | 2 turns left", "When the count changes the old number rolls out, the new one in, and the chip pops")
+	moving.show_line(last, "Maya")
+	_check(moving._tween.is_valid() and is_zero_approx(moving._chip.modulate.a) and moving.state() == "last", "Last turn fades in")
+	moving.free()
+	# The HUD seats the chip under the timer, and at the timer's place while the timer is hidden.
+	var controls := ChapterControls.new()
+	root.add_child(controls)
+	controls.show_turns(mine, "Maya")
+	_check(controls.turn_line.visible and controls.turn_line.text() == "Your turn | 2 turns left" and is_equal_approx(controls.turn_line.offset_top, ChapterControls.TURN_LINE_TOP), "The HUD shows the turn line under the timer")
+	controls.show_playback("Waiting for Maya", 0.5)
+	_check(is_equal_approx(controls.turn_line.offset_top, ChapterControls.TURN_LINE_TOP_NO_TIMER), "The chip moves up while the timer is hidden for the friend's turn playing back")
+	controls.show_turns(back, "Maya")
+	_check(controls.turn_line.text() == "Maya's turn | 3 turns left", "The HUD names the friend during playback")
+	controls.hide_memory_wait()
+	_check(is_equal_approx(controls.turn_line.offset_top, ChapterControls.TURN_LINE_TOP), "The chip comes back under the timer")
+	controls.show_turns({})
+	_check(not controls.turn_line.visible, "No view hides the HUD's chip")
+	controls.free()
 
 ## Solo: the journal counts a stage's turns as a room does, its player_slot
-## the pip this turn steers, and the chapter screen shows its dots with no
+## the pip this turn steers, and the chapter screen shows its turn line with no
 ## room (relay_preview.gd _open_turns_view), never in a replay.
 func _solo_dots(journal: RefCounted, turn: int, first: String) -> void:
 	var level := Registry.definition(TIDE)
@@ -840,10 +884,10 @@ func _solo_dots(journal: RefCounted, turn: int, first: String) -> void:
 	screen.journey = journal
 	screen.definition = level
 	screen.mode = "play"
-	_check(screen.online_session == null and not open.is_empty() and screen._open_turns_view() == TurnDots.view(open, first), "Solo turn %d shows the turn dots" % turn)
-	_check(screen._own_room_color() == (SpiritLook.PEACH if steered == "p0" else SpiritLook.MINT), "Solo turn %d: the Last turn pill wears the steered pip's colour" % turn)
+	_check(screen.online_session == null and not open.is_empty() and screen._open_turns_view() == TurnLine.view(open, first), "Solo turn %d shows the turn line" % turn)
+	_check(screen._open_turns_view().slot == steered, "Solo turn %d: the chip's pip is the steered pip's" % turn)
 	screen.mode = "replay"
-	_check(screen._open_turns_view().is_empty(), "A Solo replay shows no turn dots")
+	_check(screen._open_turns_view().is_empty(), "A Solo replay shows no turn line")
 	screen.free()
 
 func _check(okay: bool, label: String) -> void:
