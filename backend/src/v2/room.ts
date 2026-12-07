@@ -570,9 +570,9 @@ export class RoomV2 extends DurableObject<Env> {
     if (stage !== index || !hashes.length) return null;
     const turns = hashes.map((_hash, at) => this.turn(turnId(branch, stage, at + 1))).filter((turn, at) => turn.recording_hash === hashes[at]);
     if (turns.length !== hashes.length || turns.some(turn => turn.catch_assistance !== false || !Number.isSafeInteger(turn.duration_ticks) || turn.duration_ticks < 1)) return null;
-    // A second each (duels/rules.ts RETRY_PENALTY_TICKS) for every turn after the stage's first and every retry the phones told.
+    // A second each (duels/rules.ts RETRY_PENALTY_TICKS) for every turn after the stage's second (a clean stage has two) and every retry the phones told.
     const ids = hashes.map((_hash, at) => turnId(branch, stage, at + 1));
-    return { time: stageShares(turns).reduce((sum, share) => sum + share, 0), extras: turns.length - 1 + retriesOf(this.ctx.storage, ids) };
+    return { time: stageShares(turns).reduce((sum, share) => sum + share, 0), extras: Math.max(0, turns.length - 2) + retriesOf(this.ctx.storage, ids) };
   }
   redo(player: string, value?: unknown, deviceHash?: string): Promise<Outcome<RedoState>> { return this.redoInternal(player, value, deviceHash); }
   /**

@@ -93,9 +93,9 @@ afterEach(async () => {
 let chain: RelayStage[];
 /**
  * Each stage's time on its own timeline (v2/open-turns.ts timelineShares), the board's rule for an open turns run, and
- * a second for the stage's second turn (duels/rules.ts RETRY_PENALTY_TICKS): the chain sends no retry counts.
+ * nothing more: the chain's two turns a stage are a clean stage, and it sends no retry counts (duels/rules.ts RETRY_PENALTY_TICKS).
  */
-const stageTimes = () => chain.map(stage => timelineShares([stage.a.duration_ticks, stage.b.duration_ticks]).reduce((sum, share) => sum + share, 0) + RETRY_PENALTY_TICKS);
+const stageTimes = () => chain.map(stage => timelineShares([stage.a.duration_ticks, stage.b.duration_ticks]).reduce((sum, share) => sum + share, 0));
 const total = () => stageTimes().reduce((sum, time) => sum + time, 0);
 beforeEach(async () => { chain ??= await unassistedRelay(); });
 
@@ -174,9 +174,11 @@ describe("duels on an open turns chapter", () => {
     await ok(call(`/v1/duels/${RELAY}/${duel.duel_id}/accept`, "POST", b1, { schema_version: 1 }));
     // Pair A's phones tell 3 tries on one turn and 2 on another: three retries. Pair B tells nothing.
     const a = await play(a1, a2, duel, [3, 0, 0, 2]), b = await play(b1, b2, duel);
-    const extras = chain.length * RETRY_PENALTY_TICKS;
+    const extras = 0;
     expect(await a.side()).toMatchObject({ ticks: total() + 3 * RETRY_PENALTY_TICKS, penalty_ticks: extras + 3 * RETRY_PENALTY_TICKS });
-    expect(await b.side()).toMatchObject({ ticks: total(), penalty_ticks: extras });
+    const clean = await b.side();
+    expect(clean).toMatchObject({ ticks: total() });
+    expect(clean.penalty_ticks).toBeUndefined();
     // The replay check measures the run itself, so what it is handed leaves the penalty out.
     expect((await a.post(a2)).status).toBe(200);
     expect(await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, ctx) => ctx.storage.sql.exec<{ ticks: number }>("SELECT ticks FROM duel_proofs").one().ticks)).toBe(total() - extras);
@@ -184,7 +186,7 @@ describe("duels on an open turns chapter", () => {
     await checkRuns([(await a.side()).entry_id!, (await b.side()).entry_id!]);
     const seen = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", a1))).duel;
     expect(seen).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "faster", margin_ticks: 3 * RETRY_PENALTY_TICKS } });
-    expect(seen.sides.map(side => side?.penalty_ticks)).toEqual([extras + 3 * RETRY_PENALTY_TICKS, extras]);
+    expect(seen.sides.map(side => side?.penalty_ticks)).toEqual([extras + 3 * RETRY_PENALTY_TICKS, undefined]);
   }, 120_000);
 
   it("never let a pair hold a finished duel open: its room cannot go back, and a run never posted fails its check", async () => {

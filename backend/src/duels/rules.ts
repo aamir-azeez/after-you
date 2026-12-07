@@ -69,7 +69,7 @@ export const MAX_DUEL_PROOF_CHARS = 1_900_000;
 export const TICK_RATE = 30;
 /**
  * Added to a pair's duel time for every retry (a turn's tries after the first, as the phone sends them with the turn:
- * v2/turn-tries.ts) and for every extra turn (each turn of a stage after its first): one second (owner, 2026-12-06).
+ * v2/turn-tries.ts) and for every extra turn (each turn of a stage after its second, so a clean stage costs nothing): one second (owner, 2026-12-06).
  * Lifesaver saves are not retries. game/services/duel_penalty.gd mirrors it for the phone's chips.
  */
 export const RETRY_PENALTY_TICKS = TICK_RATE;
