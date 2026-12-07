@@ -860,6 +860,11 @@ func _doze_weight() -> float:
 	if _pose_from==SpiritIdle.DOZE: return 1.0-_pose_blend
 	return 0.0
 
+## How much of the doze shows (0..1), for what a pip wears that goes to sleep with it
+## (pip_wear/ability_back.gd).
+func doze_weight() -> float:
+	return _doze_weight()
+
 ## The z's rise and fade on their own cycle of the spirit clock; Reduce motion
 ## holds them still, part way up.
 func _apply_doze_zs(idle: float) -> void:

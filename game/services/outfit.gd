@@ -11,8 +11,15 @@ extends RefCounted
 ## its outfit came from.
 ## digest() is a short stable key for caches (kit/pip_snapshots.gd).
 const Catalog = preload("res://services/cosmetic_catalog.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
 
 const EMPTY := {}
+
+## The key of the ability back item an outfit may carry besides its slots:
+## "<ability id>:<level>" (back_of), the item a pip wears on its back for its
+## ability (presentation/pip_wear/ability_back.gd). It is not a cosmetic slot:
+## nothing sells, owns or releases it here, so from() keeps any valid one.
+const BACK := "back"
 
 ## Development and tests only (tests/capture_pip_wear.gd, the pip suites):
 ## true lets unreleased items be worn everywhere. Never set by the game.
@@ -30,7 +37,24 @@ static func from(value: Variant, unreleased: bool = false) -> Dictionary:
 		if Catalog.slot(key) != slot: continue
 		if not unreleased and not show_unreleased and not Catalog.released(key): continue
 		result[slot] = key
+	var back: Variant = value.get(BACK)
+	if (back is String or back is StringName) and not back_ability(str(back)).is_empty(): result[BACK] = str(back)
 	return result
+
+## The BACK value for `ability` at `level` ("" for an unknown ability or level).
+static func back_of(ability: String, level: int) -> String:
+	if not AbilityCatalog.has(ability) or not AbilityCatalog.valid_level(level): return ""
+	return "%s:%d" % [ability, level]
+
+## The ability id a BACK value names, or "" when it is not a valid one.
+static func back_ability(back: String) -> String:
+	var bits := back.split(":")
+	if bits.size() != 2 or not bits[1].is_valid_int(): return ""
+	return bits[0] if back_of(bits[0], int(bits[1])) == back else ""
+
+## The level a BACK value names, or 0 when it is not a valid one.
+static func back_level(back: String) -> int:
+	return int(back.split(":")[1]) if not back_ability(back).is_empty() else 0
 
 ## One item, alone in its slot ({} when it can't be worn).
 static func of(id: String, unreleased: bool = false) -> Dictionary:
@@ -52,6 +76,8 @@ static func digest(outfit: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for slot: String in Catalog.slots():
 		parts.append("%s=%s" % [slot, str(outfit.get(slot, ""))])
+	# Only a pip with an ability back item adds to the key, so every other key is as it was.
+	if outfit.has(BACK): parts.append("%s=%s" % [BACK, str(outfit[BACK])])
 	return ";".join(parts)
 
 ## Whether any worn item's look moves on its own.
