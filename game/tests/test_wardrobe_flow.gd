@@ -56,7 +56,8 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Page = preload("res://presentation/wardrobe_page.gd")
-const OneRow = preload("res://presentation/kit/one_row.gd")
+const TileGrid = preload("res://presentation/kit/tile_grid.gd")
+const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -1122,6 +1123,13 @@ func _orchard_branch() -> void:
 ## camera hole, an iPhone with both side insets (2556x1179, 186 px each side)
 ## and a 4:3 iPad (1366x1024, 2732x2048).
 const SCREENS := [Vector2(1280, 720), Vector2(1561, 720), Vector2(1600, 720), Vector2(1509, 720), Vector2(1334, 720), Vector2(1280, 960)]
+## Common landscape phones as [pixel width, pixel height, side inset in pixels]; the page gets their safe area in units.
+const PHONES := [[2400, 1080, 0], [2400, 1080, 136], [2340, 1080, 0], [1920, 1080, 0], [2532, 1170, 132], [2778, 1284, 180], [1334, 750, 0]]
+
+## A phone's page size in units: the stretch scales by the smaller side, and the safe area is at least 1280 wide.
+static func _page_size(phone: Array) -> Vector2:
+	var scale := minf(float(phone[0]) / 1280.0, float(phone[1]) / 720.0)
+	return Vector2(maxf(1280.0, floorf(float(phone[0] - 2 * phone[2]) / scale)), floorf(float(phone[1]) / scale))
 
 ## Every tab on every screen: each control that shows is inside the page, and
 ## the header, the pip panel and the shop or Orchard never cover each other.
@@ -1129,7 +1137,8 @@ func _fits_every_screen() -> void:
 	var t := await _orchard_setup(["daisy", "straw_hat"], 101, true, false, {}, true)
 	var page: Control = t.host.overlay
 	var views := [["all", "hat"], ["all", "body"], ["all", "leaf"], ["all", "rest_face"], ["all", "reactions"], ["owned", "hat"], ["orchard", ""]]
-	for screen: Vector2 in SCREENS:
+	var screens: Array = SCREENS + PHONES.map(_page_size)
+	for screen: Vector2 in screens:
 		page.size = screen
 		for view: Array in views:
 			t.flow.set_tab(view[0])
@@ -1145,28 +1154,63 @@ func _fits_every_screen() -> void:
 				for b in range(a + 1, blocks.size()): covered = covered or (blocks[a] as Control).get_global_rect().intersects((blocks[b] as Control).get_global_rect())
 			_check(not covered and blocks.all(func(block: Control) -> bool: return block.is_visible_in_tree()), "%s: the header, the pip panel and the shop sit apart" % label)
 			if view == ["all", "hat"]: _shelf_one_line(page, t.flow.model().featured, label)
+			for grid_name: String in ["WardrobeItems", "ReactionFaces"]: _grid_fills(page, grid_name, label)
 	t.host.queue_free()
 	await _frames(2)
-	_one_row_rule()
+	_tile_grid_rule()
 
-## The shelf on a screen: one line of cards, none below OneRow.MIN_SCALE of
-## the full card, the first of the shelf's own order kept, the last ones left out.
+## The shelf on a screen: every featured card on one line, none below
+## TileGrid.MIN_SCALE of the full card, all inside the row, none clipped; and
+## the largest shelf the catalog allows (one top slot, the Common and Uncommon
+## slots) laid out in the same row width.
 func _shelf_one_line(page: Control, featured: Array, label: String) -> void:
-	var cards: Array = page.find_child("WardrobeFeatured", true, false).get_children().filter(func(card: Control) -> bool: return card.is_visible_in_tree())
+	var row: Control = page.find_child("WardrobeFeatured", true, false)
+	var cards: Array = row.get_children().filter(func(card: Control) -> bool: return card.is_visible_in_tree())
 	var ids: Array = cards.map(func(card: Control) -> String: return str(card.get_meta("item_id", "")))
 	var full: Vector2 = Page.SHELF_CARD_SIZE
+	var line := row.get_global_rect().grow(0.5)
 	_check(not cards.is_empty() and cards.all(func(card: Control) -> bool: return is_equal_approx(card.global_position.y, (cards[0] as Control).global_position.y)), "%s: the shelf is one line: %s" % [label, cards.map(func(card: Control) -> Vector2: return card.global_position)])
-	_check(cards.all(func(card: Control) -> bool: return card.size.x >= floorf(full.x * OneRow.MIN_SCALE) and card.size.x <= full.x), "%s: shelf cards stay near full size: %s" % [label, cards.map(func(card: Control) -> Vector2: return card.size)])
-	_check(ids == featured.slice(0, ids.size()), "%s: the shelf keeps its first cards in order: %s of %s" % [label, ids, featured])
+	_check(cards.all(func(card: Control) -> bool: return card.size.x >= floorf(full.x * TileGrid.MIN_SCALE) and card.size.x <= full.x and line.encloses(card.get_global_rect())), "%s: shelf cards keep a usable size and stay in the row %s: %s" % [label, line, cards.map(func(card: Control) -> Rect2: return card.get_global_rect())])
+	_check(ids == featured, "%s: every featured card shows, in order: %s of %s" % [label, ids, featured])
+	var most := 1 + FeaturedShelf.COMMON_SLOTS + FeaturedShelf.UNCOMMON_SLOTS
+	var probe := TileGrid.new()
+	probe.single_row = true
+	probe.tile = full
+	probe.size = Vector2(row.size.x, 0.0)
+	root.add_child(probe)
+	for i in range(most): probe.add_child(Control.new())
+	probe.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	var kids := probe.get_children()
+	var inside := kids.all(func(kid: Control) -> bool: return kid.position.x >= 0.0 and kid.position.x + kid.size.x <= row.size.x + 0.5 and is_equal_approx(kid.position.y, 0.0) and kid.size.x >= floorf(full.x * TileGrid.MIN_SCALE))
+	_check(inside, "%s: the largest shelf (%d) fits one row %.0f wide: %s" % [label, most, row.size.x, kids.map(func(kid: Control) -> Rect2: return Rect2(kid.position, kid.size))])
+	probe.free()
 
-## The one-line rule (kit/one_row.gd fit): all at full size where they fit,
-## then a little smaller, then the last ones left out, never fewer than one.
-func _one_row_rule() -> void:
-	_check(OneRow.fit(1000.0, 100.0, 10.0, 6) == {"shown": 6, "scale": 1.0}, "Six 100 px tiles fit 1000 px at full size")
-	var shrunk := OneRow.fit(600.0, 100.0, 10.0, 6)
-	_check(shrunk.shown == 6 and is_equal_approx(shrunk.scale, 550.0 / 600.0), "Six tiles in 600 px all show, a little smaller: " + str(shrunk))
-	_check(OneRow.fit(400.0, 100.0, 10.0, 6) == {"shown": 4, "scale": 370.0 / 400.0}, "Too narrow even at the smallest size, the last tiles are left out")
-	_check(OneRow.fit(10.0, 100.0, 10.0, 6) == {"shown": 1, "scale": OneRow.MIN_SCALE}, "The first tile always shows")
+## A grid of cards on a screen: where it shows, its cards share each row out
+## whole, so the gap at the right is no more than one gap between cards, and
+## none is narrower than the card's own size.
+func _grid_fills(page: Control, grid_name: String, label: String) -> void:
+	var grid: Control = page.find_child(grid_name, true, false)
+	if grid == null or not grid.is_visible_in_tree(): return
+	var cards: Array = grid.get_children().filter(func(card: Control) -> bool: return card.is_visible_in_tree())
+	if cards.size() < 2: return
+	var tile: Vector2 = grid.tile
+	var columns: int = TileGrid.plan(grid.size.x, tile.x, grid.separation, cards.size(), false).columns
+	var used: float = columns * (cards[0] as Control).size.x + (columns - 1) * grid.separation
+	_check(grid.size.x - used <= float(grid.separation) + 0.5, "%s: %s fills its width in %d columns, %.1f empty at the right of %.1f" % [label, grid_name, columns, grid.size.x - used, grid.size.x])
+	_check(cards.size() < 2 or is_equal_approx((cards[1] as Control).position.x, (cards[0] as Control).position.x + (cards[0] as Control).size.x + grid.separation), "%s: %s cards sit a gap apart" % [label, grid_name])
+	_check(cards.all(func(card: Control) -> bool: return card.size.x >= tile.x - 0.5 and card.get_global_rect().position.x >= grid.get_global_rect().position.x - 0.5), "%s: %s cards keep their size" % [label, grid_name])
+
+## The layout rule (kit/tile_grid.gd plan): a grid takes the columns that hold
+## the tile and shares the row out exactly; a single row keeps every tile, at
+## full size where they fit and smaller where they do not, never below MIN_SCALE.
+func _tile_grid_rule() -> void:
+	var grid := TileGrid.plan(1000.0, 200.0, 10.0, 7, false)
+	_check(grid.columns == 4 and is_equal_approx(float(grid.width) * 4.0 + 30.0, 1000.0), "A 1000 wide grid of 200 tiles: 4 columns sharing the row: " + str(grid))
+	_check(TileGrid.plan(150.0, 200.0, 10.0, 3, false).columns == 1, "A line narrower than one tile still has one column")
+	_check(TileGrid.plan(1000.0, 100.0, 10.0, 6, true) == {"columns": 6, "width": 100.0}, "Six 100 px tiles fit 1000 px at full size")
+	var shrunk := TileGrid.plan(600.0, 100.0, 10.0, 6, true)
+	_check(shrunk.columns == 6 and is_equal_approx(float(shrunk.width), 550.0 / 6.0), "Six tiles in 600 px share the line, smaller: " + str(shrunk))
+	_check(is_equal_approx(float(TileGrid.plan(10.0, 100.0, 10.0, 6, true).width), 100.0 * TileGrid.MIN_SCALE), "A single row never goes below MIN_SCALE")
 
 ## Collects each visible button, label or panel under `node` that leaves
 ## `inside`, skipping what a scroll holds out of view on purpose. A row that
