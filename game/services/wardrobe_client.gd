@@ -25,6 +25,8 @@ extends RefCounted
 ## A duel energy refill (refill_energy(), Fruits too) keeps the receipt's
 ## `energy` meter in services/duel_energy.gd the same way, and opening a level
 ## (unlock_level(), Fruits too) keeps the level open in services/fruit_wallet.gd.
+## Buying or upgrading an ability (buy_ability(), Pollen or Fruits by the step)
+## keeps its level in services/ability_state.gd.
 ##
 ## Wearing works offline (services/wardrobe.gd pending): wear() puts the look on
 ## this phone at once, with its revision and key fixed then, and sync() sends
@@ -44,6 +46,7 @@ const Typed = preload("res://services/typed_values.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const AbilityState = preload("res://services/ability_state.gd")
 
 const WALLET_PATH := "/v1/pollen"
 const SPEND_PATH := "/v1/pollen/spend"
@@ -51,7 +54,7 @@ const EQUIP_PATH := "/v1/pollen/equip"
 ## Sends of one action that got no answer before it gives up (the next tap starts a new one).
 const MAX_SENDS := 3
 ## Answers after which the phone reads the wardrobe again, because what it showed was out of date.
-const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled"]
+const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled"]
 ## The spend kinds that turn Fruits into Pollen, and that buy Sunshine (the server's spend route).
 const CONVERT := "convert"
 const SUNSHINE := "sunshine"
@@ -59,6 +62,8 @@ const SUNSHINE := "sunshine"
 const ENERGY := "energy"
 ## The spend kind that opens a level for Fruits (id: the level id).
 const LEVEL := "level"
+## The spend kind that buys or upgrades an ability (id: `<ability>:<level>`, with the phone's XP for it).
+const ABILITY := "ability"
 ## Equip refusals that will not pass: the look put on goes. Anything else
 ## (rate limits, a token problem, an update needed, a server error) keeps it.
 const FINAL_REFUSALS := ["invalid_pollen_equip", "not_owned", "identity_absent"]
@@ -75,6 +80,8 @@ var grant: RefCounted
 var fruits: RefCounted
 ## The duel energy meter kept from the same reads and the refill's receipt (services/duel_energy.gd).
 var energy: RefCounted
+## The abilities kept from the same reads and spends (services/ability_state.gd).
+var abilities: RefCounted
 var _api: Node
 ## () -> {server, owner} of the signed-in player, or {} (Main's _names_scope).
 var _scope: Callable
@@ -84,7 +91,7 @@ var _busy := false
 var connectivity: RefCounted
 
 ## transport(method, path, body) -> response, for tests; else the API's queue.
-func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), wardrobe: RefCounted = null, pollen: RefCounted = null, monthly: RefCounted = null, fruit_store: RefCounted = null, energy_store: RefCounted = null) -> void:
+func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), wardrobe: RefCounted = null, pollen: RefCounted = null, monthly: RefCounted = null, fruit_store: RefCounted = null, energy_store: RefCounted = null, ability_store: RefCounted = null) -> void:
 	_api = api
 	_scope = scope_source
 	_transport = transport
@@ -93,6 +100,7 @@ func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), 
 	grant = monthly if monthly != null else PollenGrant.shared()
 	fruits = fruit_store if fruit_store != null else FruitWallet.shared()
 	energy = energy_store if energy_store != null else DuelEnergy.shared()
+	abilities = ability_store if ability_store != null else AbilityState.shared()
 
 ## {server, owner} while the server has said the wardrobe is on, else {}.
 func scope() -> Dictionary:
@@ -167,10 +175,29 @@ func unlock_level(level_id: String, price: int) -> Dictionary:
 	if price <= 0 or not FruitWallet.valid_level(level_id): return {"ok": false, "code": "invalid_pollen_spend", "receipt": {}}
 	return await _spend(LEVEL, level_id, price, true)
 
+## Buys level 1 of ability `id`, or upgrades it to the next level, at the price
+## its card showed (services/ability_state.gd next_step), with this phone's XP
+## for it. {ok, code, receipt}; refused "ability_xp_short" while the XP is short,
+## "already_owned" once the step is bought and "abilities_disabled" while the
+## server does not sell them. A step priced in Fruits needs Fruits on too.
+func buy_ability(id: String, level: int, price: int) -> Dictionary:
+	var context := scope()
+	var xp := 0
+	if not context.is_empty():
+		var server := str(context.server)
+		var owner := str(context.owner)
+		if not abilities.on(server, owner): return {"ok": false, "code": "abilities_disabled", "receipt": {}}
+		var step: Dictionary = abilities.next_step(server, owner, id)
+		if step.is_empty() or int(step.level) != level or int(step.price) != price: return {"ok": false, "code": "invalid_pollen_spend", "receipt": {}}
+		xp = int(step.xp)
+	if price <= 0 or level < 1: return {"ok": false, "code": "invalid_pollen_spend", "receipt": {}}
+	var fruit_step: bool = not context.is_empty() and str(abilities.next_step(str(context.server), str(context.owner), id).get("currency", "")) == "fruits"
+	return await _spend(ABILITY, "%s:%d" % [id, level], price, fruit_step, {"xp": xp} if level > 1 else {})
+
 ## One spend: never queued (it needs an answer, so offline it is refused), one
 ## key for every send of it, the receipt kept in every store it feeds.
 ## `fruit_only`: a convert or Sunshine, which needs Fruits on too.
-func _spend(kind: String, id: String, cost: int, fruit_only: bool) -> Dictionary:
+func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictionary = {}) -> Dictionary:
 	var context := scope()
 	if context.is_empty() or not store.shop(str(context.server), str(context.owner)): return {"ok": false, "code": "pollen_shop_disabled", "receipt": {}}
 	if fruit_only and not fruits.enabled(str(context.server), str(context.owner)): return {"ok": false, "code": "fruits_disabled", "receipt": {}}
@@ -178,10 +205,11 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool) -> Dictionary
 	if _busy: return {"ok": false, "code": "busy", "receipt": {}}
 	_busy = true
 	var body := {"schema_version": 1, "idempotency_key": new_key(), "kind": kind, "id": id, "expected_cost": cost}
+	body.merge(extra)
 	var response := await _send(SPEND_PATH, body)
 	var answer := _answer(response)
 	if answer.ok and scope() == context:
-		WalletReply.note_spend(context.server, context.owner, answer.receipt, wallet, store, fruits, energy)
+		WalletReply.note_spend(context.server, context.owner, answer.receipt, wallet, store, fruits, energy, abilities)
 		changed.emit()
 	_busy = false
 	if not answer.ok and answer.code in STALE: await refresh()
@@ -267,7 +295,7 @@ func _note_wallet(context: Dictionary, response: Dictionary) -> Dictionary:
 	if not response.get("ok", false) or scope() != context: return {"ok": false, "code": str(response.get("code", "connection_interrupted"))}
 	var data: Variant = response.get("data")
 	# Every store the read feeds keeps its part, the grant's too (services/wallet_reply.gd).
-	var kept: Dictionary = WalletReply.note(context.server, context.owner, data, wallet, store, grant, fruits, energy)
+	var kept: Dictionary = WalletReply.note(context.server, context.owner, data, wallet, store, grant, fruits, energy, abilities)
 	var noted: bool = kept.wallet and kept.wardrobe
 	if noted: changed.emit()
 	return {"ok": noted, "code": "" if noted else "invalid_response"}

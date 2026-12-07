@@ -11,6 +11,7 @@ ability_record 2
 ability_sleep 3
 ability_swap 1
 ability_throw 2
+ability_state 2
 action_buttons 2
 android_back 1
 app_state 3

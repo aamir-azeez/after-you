@@ -743,11 +743,11 @@ func _wallet() -> void:
 		if not alias.is_empty():
 			for call: String in [alias + ".note(", alias + ".note_spend(", alias + ".note_duel("]:
 				var at := _call_at(source, call, 0)
-				var wanted := 8 if call.ends_with(".note(") else 7 if call.ends_with(".note_spend(") else 4
+				var wanted := 9 if call.ends_with(".note(") else 8 if call.ends_with(".note_spend(") else 4
 				while at >= 0:
 					var args := _arguments(source, at + call.length())
-					var stores_named: bool = args.size() == wanted and args.back() != "null" and (wanted == 4 or args[wanted - 2] != "null")
-					_check(stores_named, "%s calls %s without the Fruit store and the energy meter (services/fruit_wallet.gd, services/duel_energy.gd) as its last arguments: %s" % [path, call, args])
+					var stores_named: bool = args.size() == wanted and args.back() != "null" and (wanted == 4 or (args[wanted - 2] != "null" and args[wanted - 3] != "null"))
+					_check(stores_named, "%s calls %s without the Fruit store, the energy meter and the abilities store (services/fruit_wallet.gd, services/duel_energy.gd, services/ability_state.gd) as its last arguments: %s" % [path, call, args])
 					at = _call_at(source, call, at + call.length())
 		if not source.contains("\"/v1/pollen\"") or path in WALLET_PATH_HEADERS_ONLY: continue
 		readers += 1

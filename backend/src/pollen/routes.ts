@@ -1,8 +1,9 @@
 import { ApiError, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, boundedJson, canonicalJson, digest, isObject, unwrap, type Outcome } from "../protocol";
 import type { Reach, ServerVars } from "../flags";
 import { bearerDigest } from "../http";
-import { anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
+import { abilitiesOn, anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
 import { LEVEL_ID_PATTERN } from "./level-unlocks";
+import { ABILITY_SPEND_ID, MAX_XP } from "./abilities";
 import { ITEM_ID_PATTERN, featuredCodeFor, offeredTagFor, type Look } from "./catalog";
 import { withoutFaces } from "./reaction-loadout";
 import { servedFaceVersion } from "../v2/face-packs";
@@ -148,6 +149,8 @@ function featuredCapability(env: ServerVars, reach: Reach): { pollen_featured_co
 export function energyFor(request: Request, env: ServerVars): boolean { return energyOn(env, clientReach(request)); }
 /** Whether this request's wallet read carries the Fruit level prices and unlocks (features.ts levelUnlocksOn), for an app offered the shop. */
 export function levelsFor(request: Request, env: ServerVars): boolean { return pollenShopClient(request) && levelUnlocksOn(env, clientReach(request)); }
+/** Whether this request's wallet read carries the abilities part (features.ts abilitiesOn), for an app offered the shop. */
+export function abilitiesFor(request: Request, env: ServerVars): boolean { return pollenShopClient(request) && abilitiesOn(env); }
 /** Whether this request gets Fruits (features.ts fruitsOn), for an app offered the shop. */
 export function fruitsFor(request: Request, env: ServerVars): boolean { return pollenShopClient(request) && fruitsOn(env, clientReach(request)); }
 /**
@@ -309,8 +312,9 @@ export async function routePollen(request: Request, path: string, playerId: stri
 /**
  * "convert" (id: the Fruit count), "sunshine" (id "sunshine"), "energy" and "level" (id: the level id) are Fruit spends
  * (pollen/fruit-ops.ts, energy.ts, level-unlocks.ts), refused while Fruits are off; "level" also while LEVEL_UNLOCKS is.
+ * "ability" (id `<ability>:<level>`, with the phone's `xp`; pollen/abilities.ts) pays Pollen or Fruits by the step, and is refused while ABILITIES_ENABLED is off.
  */
-const SPEND_KINDS = ["item", "set", "pack", "convert", "sunshine", "energy", "level"] as const;
+const SPEND_KINDS = ["item", "set", "pack", "convert", "sunshine", "energy", "level", "ability"] as const;
 /**
  * POST /v1/pollen/equip (POLLEN_WARDROBE) and /spend (POLLEN_SHOP), after auth(). The body is hashed here, as room
  * operations are, so the Player's spend or equip runs in one synchronous transaction.
@@ -325,19 +329,21 @@ async function routeWardrobe(request: Request, path: string, playerId: string, e
   if (spend ? !shopOn(env) || !pollenShopClient(request) : !wardrobeOn(env)) throw new ApiError(503, spend ? "pollen_shop_disabled" : "pollen_wardrobe_disabled");
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const input = await boundedJson(request, 1024), code = spend ? "invalid_pollen_spend" : "invalid_pollen_equip";
-  const fields = spend ? ["schema_version", "idempotency_key", "kind", "id", "expected_cost"] : ["schema_version", "idempotency_key", "revision", "look", ...(isObject(input) && input.reactions !== undefined ? ["reactions"] : [])];
+  const fields = spend ? ["schema_version", "idempotency_key", "kind", "id", "expected_cost", ...(isObject(input) && input.xp !== undefined ? ["xp"] : [])] : ["schema_version", "idempotency_key", "revision", "look", ...(isObject(input) && input.reactions !== undefined ? ["reactions"] : [])];
   if (!isObject(input) || !only(input, fields) || input.schema_version !== 1 || typeof input.idempotency_key !== "string" || !IDEMPOTENCY_PATTERN.test(input.idempotency_key)) throw new ApiError(400, code);
   const op = { key: input.idempotency_key, hash: await digest(canonicalJson({ operation: spend ? "spend" : "equip", ...input })) };
   const player = env.PLAYERS.getByName(playerId), device = await bearerDigest(request);
   if (spend) {
-    if (!SPEND_KINDS.includes(input.kind as typeof SPEND_KINDS[number]) || typeof input.id !== "string" || !(input.kind === "level" ? LEVEL_ID_PATTERN : ITEM_ID_PATTERN).test(input.id) ||
-      typeof input.expected_cost !== "number" || !Number.isSafeInteger(input.expected_cost) || input.expected_cost < 0) throw new ApiError(400, code);
+    if (!SPEND_KINDS.includes(input.kind as typeof SPEND_KINDS[number]) || typeof input.id !== "string" || !(input.kind === "level" ? LEVEL_ID_PATTERN : input.kind === "ability" ? ABILITY_SPEND_ID : ITEM_ID_PATTERN).test(input.id) ||
+      typeof input.expected_cost !== "number" || !Number.isSafeInteger(input.expected_cost) || input.expected_cost < 0 ||
+      input.xp !== undefined && (input.kind !== "ability" || typeof input.xp !== "number" || !Number.isSafeInteger(input.xp) || input.xp < 0 || input.xp > MAX_XP)) throw new ApiError(400, code);
     const kind = input.kind as typeof SPEND_KINDS[number];
     const reach = clientReach(request), fruits = fruitsOn(env, reach);
     if ((kind === "convert" || kind === "sunshine" || kind === "energy" || kind === "level") && !fruits) throw new ApiError(503, "fruits_disabled");
     if (kind === "level" && !levelUnlocksOn(env, reach)) throw new ApiError(503, "level_unlocks_disabled");
     if (kind === "energy" && !energyOn(env, reach)) throw new ApiError(503, "energy_disabled");
-    return unwrap(await player.pollenSpend(playerId, device, op, { kind, id: input.id }, input.expected_cost, fruits, reach, kind === "level"));
+    if (kind === "ability" && !abilitiesOn(env)) throw new ApiError(503, "abilities_disabled");
+    return unwrap(await player.pollenSpend(playerId, device, op, { kind, id: input.id, ...(input.xp === undefined ? {} : { xp: input.xp as number }) }, input.expected_cost, fruits, reach, kind === "level", kind === "ability"));
   }
   if (typeof input.revision !== "number" || !Number.isSafeInteger(input.revision) || input.revision < 1 || !isObject(input.look)) throw new ApiError(400, code);
   const faces = servedFaceVersion(request, env) >= FACE_SINGLES_VERSION;

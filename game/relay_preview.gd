@@ -26,6 +26,7 @@ const LegacySave = preload("res://services/local_save.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Frames = preload("res://services/frame_policy.gd")
 const Soundscape = preload("res://services/soundscape.gd")
+const AbilityState = preload("res://services/ability_state.gd")
 const LeaderboardCelebration = preload("res://presentation/leaderboard_celebration.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 ## Where a tick's input meets a barrier, or a control its pip may not work.
@@ -2809,6 +2810,8 @@ func _finish() -> void:
 		_end_turn_early()
 		return
 	_hide_race_ghost()
+	# A stage finished on this turn gives the worn ability 1 XP (services/ability_state.gd): counted here, never sent.
+	if mode == "play" and bool(sim.get("finished")): AbilityState.shared().note_stage_finished()
 	# Open turns: a later turn the stage has not closed ends as a pass, once its memory is over.
 	if not sim.snapshot().get("complete", false) and sim.has_method("can_pass") and sim.can_pass(): sim.pass_turn()
 	_take_review()

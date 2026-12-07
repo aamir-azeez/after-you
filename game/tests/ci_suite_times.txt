@@ -4,6 +4,7 @@
 @new_chapter_scaffold 210
 a_house_for_two_v2 6
 a_house_for_two_v2_world 8
+ability_state 4
 action_buttons 7
 android_back 15
 app_state 9

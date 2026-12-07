@@ -36,6 +36,7 @@ import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ow
 import { dropEarned, validEarnedItems } from "./pollen/earned";
 import { anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
+import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { energyView, refundEnergy, spendEnergy, type EnergySpend, type EnergyView } from "./pollen/energy";
@@ -265,7 +266,7 @@ export class Player extends DurableObject<Env> {
     return hint;
   }
   /** `reach`: the reading app (flags.ts Reach), for the release list and face fields; `withFruits` and `withEnergy` are already its answers. */
-  async authorizeWallet(deviceHash: string, view: "wallet" | "history", mode: WardrobeMode = "off", hint: GrantHint = "none", withFruits = false, withEnergy = false, reach: Reach = null, withLevels = false): Promise<{ authorized: boolean; linked: boolean; pollen?: WalletView | HistoryView | (WalletView & { grant?: GrantView }) | (WalletView & { grant?: GrantView; wardrobe: OwnedView }) | (WalletView & { grant?: GrantView; wardrobe: WardrobeView; name_price: number; name_price_next: number; bundles?: BundlesView }) }> {
+  async authorizeWallet(deviceHash: string, view: "wallet" | "history", mode: WardrobeMode = "off", hint: GrantHint = "none", withFruits = false, withEnergy = false, reach: Reach = null, withLevels = false, withAbilities = false): Promise<{ authorized: boolean; linked: boolean; pollen?: WalletView | HistoryView | (WalletView & { grant?: GrantView }) | (WalletView & { grant?: GrantView; wardrobe: OwnedView }) | (WalletView & { grant?: GrantView; wardrobe: WardrobeView; name_price: number; name_price_next: number; bundles?: BundlesView; abilities?: AbilitiesView }) }> {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: true };
     // Fruits ride the shop's read (an app offered the shop), with their own history lines.
@@ -294,7 +295,7 @@ export class Player extends DurableObject<Env> {
     // The Fruits part reads in one transaction: its first read may pay what the player's records already earned (achievements.ts).
     const fruitPart = fruits ? this.fruitsPart(now, withLevels) : undefined;
     return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
-      ...(fruitPart ? { fruits: fruitPart } : {}) } : { ...read, wardrobe } };
+      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
   private refundRetired(): void {
@@ -437,13 +438,13 @@ export class Player extends DurableObject<Env> {
    * Binding only: one purchase (POST /v1/pollen/spend, pollen/wardrobe.ts spend). The device is checked
    * again here, in the call that spends, so a recovery that replaced it can never be spent through.
    */
-  pollenSpend(owner: string, deviceHash: string, op: OpKey, request: SpendRequest, expected: number, fruits = false, reach: Reach = null, levelsOn = false): Outcome<SpendReceipt> {
+  pollenSpend(owner: string, deviceHash: string, op: OpKey, request: SpendRequest, expected: number, fruits = false, reach: Reach = null, levelsOn = false, abilitiesOn = false): Outcome<SpendReceipt> {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
     const now = Date.now();
     // A level unlock (pollen/level-unlocks.ts) is free with Full Journey, as a room counts it (a tester's switch included).
     const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now } : null;
-    return spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels);
+    return spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? {} : null);
   }
   /** Binding only: spends 1 duel energy for a start or join (pollen/energy.ts), once per duel (duels/energy-charge.ts). `started`: only from a meter already used. */
   spendEnergy(owner: string, duelId: string, started = false): Outcome<EnergySpend> {
