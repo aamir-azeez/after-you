@@ -17,6 +17,10 @@ const PulleyPiece = preload("res://presentation/kit/pieces/pulley.gd")
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
 const Drowning = preload("res://presentation/kit/drowning.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
+## The opening glance at the goal (glance_at_goal): this long easing there and
+## looking, then this long easing back to the spirit.
+const GLANCE_TO := 1.6
+const GLANCE_BACK := 0.6
 ## The drift follow (follow_drift): the camera follows an item a current has
 ## set drifting for at most DRIFT_FOLLOW seconds (the one number to tune), or
 ## until it rests, then eases back to the spirit. It eases over at DRIFT_EASE
@@ -54,6 +58,8 @@ var _hatches: Dictionary = {}
 var _upper_islands: Array[Node3D] = []
 ## Where the live spirit's turn ends (the open turns guide), or null.
 var _goal_beacon: GoalBeacon
+var _glance_left := 0.0
+var _glance_target := Vector3.ZERO
 var _drift_id := ""
 var _drift_age := 0.0
 var _drift_still := 0.0
@@ -100,6 +106,7 @@ func show_stage(stage: Dictionary) -> void:
 	drowning.forget()
 	closing_warning.forget()
 	_goal_beacon = null
+	_glance_left = 0.0
 	end_drift()
 	_drift_back_left = 0.0
 	_physical_pads.clear()
@@ -275,8 +282,29 @@ func _build_goal_beacon(view: Dictionary) -> void:
 func set_goal_beacon_live(on: bool, hard: bool = false) -> void:
 	if is_instance_valid(_goal_beacon): _goal_beacon.set_live(on and not hard)
 
-## The drifting item while it is followed, else the live spirit.
+## Starts the turn's opening glance when the goal is off screen: the follow
+## camera eases to the nearest end spot, looks, and eases back, on this
+## world's clock (glancing()). The guide is still hidden then, so the spot is
+## the beacon's own (glance_point), not a shown one. Returns its length in
+## seconds, or 0 when there is nothing to glance at, the camera does not
+## follow, or motion is reduced.
+func glance_at_goal() -> float:
+	if reduced_motion or not _uses_scrolling_camera() or not is_instance_valid(_goal_beacon) or not is_instance_valid(camera) or not actors.has(_active_player): return 0.0
+	if _goal_beacon.on_screen(camera): return 0.0
+	_glance_target = to_local(_goal_beacon.glance_point(actors[_active_player].global_position))
+	_glance_left = GLANCE_TO + GLANCE_BACK
+	return _glance_left
+
+func glancing() -> bool:
+	return _glance_left > 0.0
+
+func end_glance() -> void:
+	_glance_left = 0.0
+
+## The goal while the opening glance looks at it, the drifting item while it
+## is followed, else the live spirit.
 func _focus_point() -> Vector3:
+	if _glance_left > GLANCE_BACK: return _glance_target
 	if not _drift_id.is_empty():
 		var at: Variant = _drift_point(_drift_id)
 		if at is Vector3: return at
@@ -290,10 +318,11 @@ func _drift_point(_id: String) -> Variant:
 ## A current has set item `id` drifting: the camera follows it (eased over;
 ## Reduce motion cuts to it, as the follow camera cuts to the spirit) until it
 ## rests, DRIFT_FOLLOW passes, or end_drift (any input from the player), then
-## eases back. Returns whether it started: not over a finished stage, only
-## where the camera follows and the item has a body shown.
+## eases back. Returns whether it started: not over a finished stage, not
+## while the opening glance runs, only where the camera follows and the item
+## has a body shown.
 func follow_drift(id: String) -> bool:
-	if _completion_view or not _uses_scrolling_camera() or not is_instance_valid(camera): return false
+	if _completion_view or _glance_left > 0.0 or not _uses_scrolling_camera() or not is_instance_valid(camera): return false
 	var at: Variant = _drift_point(id)
 	if not at is Vector3: return false
 	_drift_id = id
@@ -941,6 +970,9 @@ func _advance_camera(delta: float) -> void:
 		# Authored framing advances once per rendered frame. Snapshot delivery
 		# and pinch zoom must never feed back into the follow state.
 		var rate := FOLLOW_RATE
+		if _glance_left > 0.0:
+			_glance_left = maxf(_glance_left - delta, 0.0)
+			rate = 3.5 if _glance_left > GLANCE_BACK else 6.0
 		_advance_drift(delta)
 		if not _drift_id.is_empty(): rate = DRIFT_EASE
 		elif _drift_back_left > 0.0: rate = DRIFT_BACK_EASE

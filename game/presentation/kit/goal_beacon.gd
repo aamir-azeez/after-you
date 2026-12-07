@@ -18,7 +18,8 @@ extends Node3D
 ## so the beacon also says which spot is ready. Within NEAR_CM of a beacon the
 ## live spirit sees only its ring, so the mast never tangles with the spirit.
 ## While every spot is off screen, a pin at the screen's edge points the way
-## to the nearest.
+## to the nearest. The world can glance the camera at the nearest spot when a
+## turn starts (glance_point), though the guide itself is still hidden then.
 ##
 ## Presentation only: it reads the hashed stage and the snapshot, and nothing
 ## here feeds back into the simulation, a recording or a checkpoint.
@@ -287,12 +288,40 @@ func follow(camera: Camera3D) -> void:
 	_pointer.rotation = direction.angle()
 	_pointer.visible = true
 
+## The role whose spots an opening glance looks at: the live turn's, else the
+## stage goal's when that turn has none (a route that ends on a condition). The
+## guide is hidden when a turn starts, so these are the spots shown or not.
+func glance_role() -> String:
+	var role := str(_last_state.get("role", "b"))
+	return role if not _beacons.get(role, []).is_empty() else "b"
+
+## Whether any glance spot is on screen for `camera`; true when there is none.
+func on_screen(camera: Camera3D) -> bool:
+	var lamps := _lamps(glance_role())
+	if lamps.is_empty(): return true
+	var view := camera.get_viewport().get_visible_rect().grow(-ON_SCREEN_MARGIN)
+	for point: Vector3 in lamps:
+		if view.has_point(camera.unproject_position(point)): return true
+	return false
+
+## The glance spot nearest `from` (a global point), or `from` when there is none.
+func glance_point(from: Vector3) -> Vector3:
+	var best := from
+	var best_distance := INF
+	for beacon: Dictionary in _beacons.get(glance_role(), []):
+		var at: Vector3 = beacon.root.global_position
+		var distance := Vector2(at.x - from.x, at.z - from.z).length()
+		if distance < best_distance:
+			best_distance = distance
+			best = at
+	return best
+
 func shown() -> bool:
 	return not _shown_role.is_empty()
 
-func _lamps() -> Array[Vector3]:
+func _lamps(role: String = _shown_role) -> Array[Vector3]:
 	var points: Array[Vector3] = []
-	for beacon: Dictionary in _beacons.get(_shown_role, []):
+	for beacon: Dictionary in _beacons.get(role, []):
 		points.append((beacon.root as Node3D).global_position + Vector3(0, MAST_HEIGHT, 0))
 	return points
 

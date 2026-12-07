@@ -651,6 +651,7 @@ func _play(preview, name: String) -> void:
 	while preview.mode == "watch" and guard < 6000:
 		preview._physics_process(1.0/30.0)
 		guard += 1
+	if preview._glancing: preview._end_glance()
 	_check(preview.mode == "play" and preview.running, "The turn hands the live pip its controls: "+name)
 	var sim: RefCounted = preview.sim
 	var frames: Array = sim.get_script().expand_recording_inputs(fixtures[name])

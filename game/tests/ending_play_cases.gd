@@ -170,6 +170,7 @@ func _play_closing(screen: Node, closing: Dictionary, spec: Dictionary, label: S
 	while screen.mode == "watch" and guard < GUARD:
 		screen._physics_process(FRAME)
 		guard += 1
+	if screen._glancing: screen._end_glance()
 	if not _check(screen.mode == "play" and screen.running, "%s: the hand-off gives the live pip its controls (%s)" % [label, screen.mode]): return
 	var sim: RefCounted = screen.sim
 	var frames: Array = sim.get_script().expand_recording_inputs(closing)

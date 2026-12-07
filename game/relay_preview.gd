@@ -188,6 +188,8 @@ var _live_tries := 0
 ## A start whose try is still to be counted, at its first tick (see _begin).
 var _try_due := false
 var _try_slot := ""
+## Whether the turn waits on its opening glance at its goal (_glance_at_goal).
+var _glancing := false
 ## Whether the stick was off centre last tick (a fresh move ends the drift follow).
 var _stick_was_down := false
 var _shown_pill := ""
@@ -717,6 +719,7 @@ func _plain_card(title: String, body: String) -> VBoxContainer:
 ## What every card does to the room page first: the live world and its
 ## panel stop, and the turn's state is let go.
 func _leave_room_page() -> void:
+	_end_glance()
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(false)
 	_restore_ready_world()
 	_close_room_options()
@@ -1985,6 +1988,7 @@ func _begin() -> void:
 func _open_turn() -> void:
 	if _start_watch(): return
 	_start_play()
+	_glance_at_goal()
 
 ## Carry-over turns (services/open_turn_store.gd playback): the live turn
 ## waiting at its hand-off while its first try watches the friend's turn, and
@@ -2070,6 +2074,7 @@ func _hand_off() -> void:
 	_begin_run_reactions(true, {}, journey.prior_recording())
 	_wait().show(sim.snapshot(), stage_changed)
 	_start_play()
+	_glance_at_goal()
 
 ## A finished room's closing turn has played back: its ending, then the card.
 func _closing_watched() -> void:
@@ -2272,6 +2277,25 @@ func _hide_race_ghost() -> void:
 	_race_ghost = null
 
 
+## A pip's first turn of a stage (turn 1 or 2: the two pips each play one first)
+## glances at its goal when the goal starts off screen (the world's goal beacon,
+## presentation/kit/goal_beacon.gd): the camera eases there and back on the
+## world's clock while the turn waits, so no tick passes and the recording, the
+## timer and any memory start as they would without it. Later turns of the
+## stage never glance, nor does a retry. Any touch, stick or key skips it, and
+## that input still counts; Reduce motion never shows it. Only _begin starts
+## one, after any watching of the friend's turn, so a resumed draft, a memory
+## and a replay never do, and any card ends it.
+func _glance_at_goal() -> void:
+	_glancing = false
+	if _live_tries != 1 or bool(settings.get("reduced_motion", false)) or not world.has_method("glance_at_goal"): return
+	if not journey.has_method("open_turns") or int(journey.open_turns().get("turn", 0)) not in [1, 2]: return
+	_glancing = float(world.glance_at_goal()) > 0.0
+
+func _end_glance() -> void:
+	_glancing = false
+	if is_instance_valid(world) and world.has_method("end_glance"): world.end_glance()
+
 ## Any fresh touch, click or key, or a stick that starts moving, hands the
 ## camera back from an item it follows drifting (world.follow_drift) at once;
 ## the turn goes on untouched, the timer included, and the input still counts.
@@ -2279,6 +2303,7 @@ func _hide_race_ghost() -> void:
 ## cancels it, and a stick or finger still held from then does not either.
 func _input(event: InputEvent) -> void:
 	var pressed: bool = (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey) and event.is_pressed() and not (event is InputEventKey and event.is_echo())
+	if _glancing and pressed: _end_glance()
 	if pressed: _end_drift_follow()
 
 ## Each tick: a stick that has just moved off centre ends the drift follow.
@@ -2319,6 +2344,9 @@ func _physics_process(_delta: float) -> void:
 	if not running or backgrounded:
 		return
 	_note_stick()
+	if _glancing:
+		if world.glancing() and stick.value == Vector2.ZERO and not action_pressed: return
+		_end_glance()
 	if mode == "watch":
 		_step_watch()
 		return
