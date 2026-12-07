@@ -14,12 +14,17 @@ extends RefCounted
 ##   DUST: where a throw comes down on ground: a small cream puff of soft dots
 ##         drifting out and fading. Where it is lost in water the shared
 ##         SplashBurst (kit/splash_burst.gd) is the splash instead.
+##   THROW RING: the Throw's wind-up on the ground under the pip (throw_rings):
+##         a soft ring filling while it charges, turning into a small arrow at the
+##         aim, gone on release; read from the recorded throw, so live, replay and
+##         the friend's pip beside you show it alike.
 ## Everything follows the golden angle, so a burst is the same every time and
 ## draws with no randomness. Reduce motion draws the stars still, fading, and
 ## the ring alone. Visual only; the scene's clock never waits for it.
 const Motion = preload("res://presentation/kit/motion.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
+const ThrowRing = preload("res://presentation/kit/throw_ring.gd")
 
 const SWAP := &"swap"
 const POP := &"pop"
@@ -125,6 +130,34 @@ static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, r
 			if parent != null:
 				made.append(SplashBurst.start(parent, at, 0.5, reduced) if lost else start(DUST, parent, at, 0.5, reduced))
 	return made
+
+## The Throw's ground cue (kit/throw_ring.gd) under each pip that has a wind-up in
+## `winds` (slot to Abilities.wind_at's dictionary): made when it starts, shown by
+## its phase, faded out once the slot has none. `rings` (slot to cue) is the caller's;
+## `actors` are the pips (slot to node), `world_basis` the simulation world's basis.
+## Call once a frame, then ThrowRing.advance through `advance_rings`.
+static func throw_rings(rings: Dictionary, winds: Dictionary, actors: Dictionary, world_basis: Basis, reduced: bool) -> void:
+	for slot: Variant in winds:
+		var pip := actors.get(slot) as Node3D
+		if pip == null or not is_instance_valid(pip) or not pip.is_inside_tree(): continue
+		var cue: RefCounted = rings.get(slot)
+		if cue != null and (not is_instance_valid(cue.root) or cue.root.get_parent() != pip):
+			cue.release()
+			cue = null
+		if cue == null:
+			cue = ThrowRing.start(pip, reduced)
+			rings[slot] = cue
+		cue.set_wind(winds[slot], pip.global_basis.inverse() * world_basis)
+	for slot: Variant in rings:
+		if not winds.has(slot): (rings[slot] as RefCounted).set_wind({}, Basis.IDENTITY)
+
+## One frame of every cue; the ones that have faded away are let go.
+static func advance_rings(rings: Dictionary, delta: float) -> void:
+	for slot: Variant in rings.keys():
+		var cue: RefCounted = rings[slot]
+		if not cue.advance(delta):
+			cue.release()
+			rings.erase(slot)
 
 ## Where the trail's item was last seen (its parent's space).
 func spot() -> Vector3:

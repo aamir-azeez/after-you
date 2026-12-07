@@ -197,6 +197,10 @@ func watching() -> bool:
 func playback_input() -> Dictionary:
 	return _frames[_tick] if (_watching or _replaying) and _tick < _frames.size() else STILL_INPUT
 
+## The recorded inputs a playback or replay steps (all of them, for the Throw's wind-up to read ahead); [] otherwise.
+func playback_frames() -> Array:
+	return _frames if _watching or _replaying else []
+
 ## The prior recording's length, read the same way on every screen.
 static func prior_ticks(prior: Variant) -> int:
 	return int(prior.get("duration_ticks", 0)) if prior is Dictionary else 0

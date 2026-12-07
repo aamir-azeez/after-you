@@ -59,6 +59,14 @@ func start(world: Node3D, camera: Camera3D, pip: Node3D, facing: int) -> void:
 func aiming() -> bool:
 	return visible and not _phase.is_empty()
 
+## The aim as the ground cue shows it (kit/throw_ring.gd, the shape of Abilities.wind_at):
+## the ring fills with the power sweep, then the arrow points where the throw will go;
+## {} when the aim is closed (a release or a cancel).
+func wind() -> Dictionary:
+	if not aiming(): return {}
+	if _phase == "power": return {"phase": "charge", "power": _power, "dir": _facing, "fill": float(_power) / 100.0}
+	return {"phase": "aim", "power": _power, "dir": posmod(_facing + _offset, 360), "fill": 1.0}
+
 ## Closes the aim without a throw.
 func cancel() -> void:
 	_phase = ""

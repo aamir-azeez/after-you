@@ -536,6 +536,10 @@ func _friend_frame() -> Dictionary:
 	var index := handoff_tick + tick
 	return quantize_input(_prior_frames[index]) if role == "b" and index < _prior_frames.size() else STILL
 
+## Open turns: the friend's Throw wind-up now (Abilities.wind_at), read from its recorded turn.
+func friend_wind() -> Dictionary:
+	return Abilities.wind_at(_prior_frames, handoff_tick + tick) if role == "b" and _open_turns() else {}
+
 ## Open turns: M, how long the friend's replay plays beside this turn: the
 ## rest of the friend's turn after the hand-off (0 for a first turn).
 func replay_ticks() -> int:
