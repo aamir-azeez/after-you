@@ -26,7 +26,7 @@ const Look = preload("res://presentation/spirit_look.gd")
 const MAX_TRIANGLES := 300
 ## The pieces each ability's level 3 holds, and the level that brings each.
 const PIECES := {
-	"sleep": {"pillow": 1, "mask_strap": 2, "eye_mask": 2, "plug_cord": 3, "earplug_left": 3, "earplug_right": 3},
+	"sleep": {"pillow": 1, "mask_strap": 2, "eye_mask": 2, "mask_band": 2, "plug_cord": 3, "earplug_left": 3, "earplug_right": 3},
 	"swap": {"badge": 1, "buddies": 2, "bow": 3},
 	"throw": {"pouch": 1, "slingshot": 2, "bandolier": 3},
 	"lifesaver": {"ring": 1, "duck": 2, "flag": 3},

@@ -26,10 +26,10 @@ const SCALE := 1.4
 const NODE_NAME := "AbilityBack"
 
 const COLORS := {
-	"sleep": {"pillow": Color("a9cdee"), "stripe": Color("fff1d6"), "button": Color("e0a96a"), "band": Color("c25a8c"),
-		"mask": Color("ff7fa6"), "foam": Color("ffb02e"), "cord": Color("fff0c4")},
+	"sleep": {"pillow": Color("a9cdee"), "stripe": Color("fff1d6"), "button": Color("e0a96a"), "band": Color("3a3a44"),
+		"mask": Color("24242c"), "foam": Color("ffb02e"), "cord": Color("fff0c4")},
 	"swap": {"felt": Color("f7ecd6"), "coral": Color("ee7b6c"), "mint": Color("7fcdb8"), "peach": Color("f4c38d"),
-		"leaf": Color("5e9e45"), "cord": Color("c9a97a"), "ribbon": Color("d77ae8")},
+		"leaf": Color("5e9e45"), "cord": Color("c9a97a")},
 	"throw": {"cloth": Color("5fb3a5"), "ball_red": Color("ee5a4f"), "ball_cream": Color("fff1d6"), "ball_blue": Color("5aa9e6"),
 		"wood": Color("d9a066"), "elastic": Color("ff5d73"), "strap": Color("f2b632")},
 	"lifesaver": {"ring_red": Color("e5584a"), "ring_cream": Color("fff3e2"), "duck": Color("ffd24a"), "beak": Color("ff9a3d"),
@@ -40,8 +40,8 @@ const COLORS := {
 ## pack's): the mask over the eyes on the face side, a plug into each ear, the pillow under the
 ## head's lower back, as the head rests on it. The mask and plugs fly round the head's side
 ## (ARC metres out) rather than through it.
-const FACE := Vector3(0.0, 0.60, 0.36)
-const MASK_SCALE := Vector3(1.65, 1.4, 0.7)
+const FACE := Vector3(0.0, 0.54, 0.315)
+const MASK_SCALE := Vector3(2.2, 1.8, 0.9)
 const EAR := 0.375
 const EAR_AT := Vector3(EAR, 0.58, 0.0)
 const PILLOW_AT := Vector3(0.0, 0.34, -0.27)
@@ -82,8 +82,18 @@ static func _sleep(look: RefCounted, _seconds: float, parts: Dictionary, rest: D
 	var u := Motion.ease("inout", clampf(weight, 0.0, 1.0))
 	_place(parts, rest, "pillow", to_holder(PILLOW_AT), 0.0, Vector3.ONE * PILLOW_SCALE, u, 0.0, POP)
 	_place(parts, rest, "eye_mask", to_holder(FACE), 0.0, MASK_SCALE, u, ARC_MASK / SCALE)
+	_place_band(parts, rest, u)
 	_place(parts, rest, "earplug_left", to_holder(Vector3(-EAR, EAR_AT.y, EAR_AT.z)), -90.0, Vector3.ONE, u, ARC_PLUG / SCALE)
 	_place(parts, rest, "earplug_right", to_holder(EAR_AT), 90.0, Vector3.ONE, u, ARC_PLUG / SCALE)
+
+## The mask's strap round the head follows the mask and is drawn only once it is on the face
+## (it grows with u from nothing), so nothing head-sized hangs on the back while awake.
+static func _place_band(parts: Dictionary, rest: Dictionary, u: float) -> void:
+	if not parts.has("mask_band") or not parts.has("eye_mask"): return
+	var band: Node3D = parts["mask_band"]
+	band.visible = u > 0.05
+	var mask: Transform3D = (parts["eye_mask"] as Node3D).transform
+	band.transform = Transform3D(mask.basis * Basis.from_scale(Vector3.ONE * u), mask.origin)
 
 ## One piece `u` of the way from where it hangs to `target` (turned `turn`
 ## degrees about z there, scaled), arcing `arc` metres out beside the head on the way.
