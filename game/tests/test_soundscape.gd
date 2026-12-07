@@ -112,7 +112,7 @@ func _check_footsteps() -> void:
 	var previous_stream: AudioStream = null
 	var separated := true
 	var bounded := true
-	var alternating := true
+	var same_clip := true
 	for i in range(240):
 		probe.play_footstep()
 		var voice := _last_step(probe)
@@ -121,12 +121,12 @@ func _check_footsteps() -> void:
 		bounded = bounded and absf(detune) <= Soundscape.STEP_DETUNE + 0.001 and absf(voice.volume_db - Soundscape.STEP_DB) <= Soundscape.STEP_JITTER_DB + 0.001
 		if i > 0:
 			separated = separated and absf(detune - previous) >= Soundscape.STEP_MIN_MOVE - 0.001
-			alternating = alternating and voice.stream != previous_stream
+			same_clip = same_clip and voice.stream == previous_stream
 		previous = detune
 		previous_stream = voice.stream
 	_check(separated, "Consecutive footsteps never share a pitch")
 	_check(bounded, "Footstep detune and gain stay within a subtle range around the original mix")
-	_check(alternating and probe.next_step == 240, "Footsteps still alternate both contact samples without throttling")
+	_check(same_clip and probe.next_step == 240, "Every footstep is the same ground sound, without throttling")
 	_check(distinct.size() >= 40, "Footsteps spread across many distinct pitches")
 	probe.queue_free()
 
@@ -1401,7 +1401,7 @@ func _run() -> void:
 	var first_step: AudioStream = sound.step_voices[0].stream
 	sound.play_footstep()
 	_check(sound.next_step == 2 and sound.step_voices[0].playing and sound.step_voices[1].playing, "Simultaneous player and ghost contacts remain independently audible")
-	_check(sound.step_voices[1].stream != first_step, "Overlapping contacts retain the alternating sound variants")
+	_check(sound.step_voices[1].stream == first_step, "Overlapping contacts keep one ground sound")
 	sound.play_footstep()
 	_check(sound.next_step == 3 and sound.step_voices.size() == 3 and sound.step_voices[2].playing and sound.step_voices[2].stream == first_step, "The third contact is not rate-limited or coalesced")
 	_check(absf(sound.step_voices[0].volume_db - Soundscape.STEP_DB) <= Soundscape.STEP_JITTER_DB + 0.001 and Soundscape.STEP_DB == -23.0 and sound.step_voices[0].stream.get_length() <= 0.11, "The original overlapping mix uses the short revised clips")

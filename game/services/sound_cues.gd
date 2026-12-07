@@ -258,10 +258,11 @@ const BRIDGE_CUES := {
 	"water": ["bridge_opened_water", "bridge_closed_water"],
 }
 
-## A spirit's foot contacts: each spirit alternates the clips; the step's
+## A spirit's foot contacts: one clip for every foot, so both feet sound like the same ground
+## (footstep-2 is a wooden tap, kept for the logs in HOPS); the step's
 ## identity picks a detune in `detune` (semitones) at least `min_move` from the
 ## spirit's last one, and a gain in `gain` around `db`.
-const FOOTSTEPS := {"clips": [FOOTSTEP_1, FOOTSTEP_2], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
+const FOOTSTEPS := {"clips": [FOOTSTEP_1], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
 ## A pip landing on a stone or log after a hop (soundscape play_hop): a soft tick for stone, a duller
 ## footstep for a log, the pitch and gain from the hop's identity like a footstep's.
 const HOPS := {

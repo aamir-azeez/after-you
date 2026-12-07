@@ -226,6 +226,11 @@ func progress() -> float:
 func moving() -> bool:
 	return _taut != _target or _arriving() or _settling
 
+## True only while the ropes wind (the pull itself): not the little bounce after it or a deck sinking
+## with the water. The reel's sound follows this, so it ends with the pull.
+func winding() -> bool:
+	return _taut != _target
+
 func advance(delta: float) -> void:
 	if _taut != _target:
 		# A deck sinking whole rises its full depth, so it takes longer the deeper it lies (WHOLE_RATE).

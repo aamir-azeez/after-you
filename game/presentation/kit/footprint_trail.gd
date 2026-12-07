@@ -21,6 +21,8 @@ extends Node3D
 ## Tests: test_footprint_trail.
 
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const Look = preload("res://presentation/spirit_look.gd")
+const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SHADER = preload("res://presentation/kit/footprint.gdshader")
 const NODE_NAME := "FootprintTrail"
 ## Seconds a print takes to fade out.
@@ -30,9 +32,11 @@ const POOL := 48
 const POOL_LOW := 24
 ## Clock updates a second (the fps cap of the fade).
 const TICK_HZ := 20.0
-## A print's size (m) across and along the step, and how far each foot sits off the pip's line.
+## A print's size (m) across and along the step, how far each foot sits off the pip's line (the
+## drawn feet's own spread) and how far ahead of the pip a foot comes down at a full walk.
 const SIZE := Vector2(0.075, 0.13)
-const SIDE := 0.045
+const SIDE := Look.FOOT_SPREAD
+const AHEAD := Look.FOOT_REST.z + SpiritVisual.STRIDE_LENGTH / 4.0
 ## Over the floor, just over the ground shade (kit/contact_shadows.gd SHADE_TOP).
 const LIFT := ContactShadows.SHADE_TOP + 0.004
 ## How far a pip's feet may be from a ground's top (m) and how far inside its edge a print stays.
@@ -48,7 +52,8 @@ var _clock := 0.0
 var _carry := 0.0
 var _next := 0
 var _births := PackedFloat32Array()
-var _feet: Dictionary = {}
+## Where the last print went (world space).
+var last_spot := Vector3.ZERO
 
 func _init() -> void:
 	name = NODE_NAME
@@ -134,22 +139,25 @@ static func ground_at(grounds: Array, at: Vector3) -> Node3D:
 ## it walks. False when it prints nothing.
 func step(pip: Node3D) -> bool:
 	if not is_instance_valid(pip) or not pip.visible: return false
-	var key := pip.get_instance_id()
-	var count := int(_feet.get(key, 0))
-	_feet[key] = count + 1
 	var turned: Node3D = pip.get("facing") if pip.get("facing") is Node3D else pip
 	var yaw := turned.global_transform.basis.get_euler().y
-	return stamp(pip.global_position, yaw, 1 if count % 2 == 0 else -1)
+	# The foot that just came down is the pip's own (spirit_visual.gd: the left foot plants as the
+	# stride phase passes PI, the right as it wraps), so a print lands under the foot that made it.
+	var phase := float(pip.get("step_phase")) if pip.get("step_phase") != null else 0.0
+	var side := -1 if phase >= PI else 1
+	var swing := float(pip.get("motion_blend")) if pip.get("motion_blend") != null else 1.0
+	return stamp(pip.global_position, yaw, side, AHEAD * swing)
 
 ## Prints one foot at `at` (world space, the pip's feet) heading `yaw`, `side` 1
-## right or -1 left; false when it stands on no ground that keeps prints.
-func stamp(at: Vector3, yaw: float, side: int) -> bool:
+## right or -1 left, `ahead` m forward of `at`; false when it stands on no ground that keeps prints.
+func stamp(at: Vector3, yaw: float, side: int, ahead_by: float = 0.0) -> bool:
 	if _many == null or not is_inside_tree(): return false
 	var ground := ground_at(get_tree().get_nodes_in_group(ContactShadows.GROUND_GROUP), at)
 	if ground == null: return false
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(ahead.z, 0, -ahead.x)
-	var spot := Vector3(at.x, ground.global_position.y + LIFT, at.z) + right * SIDE * side
+	var spot := Vector3(at.x, ground.global_position.y + LIFT, at.z) + right * SIDE * side + ahead * ahead_by
+	last_spot = spot
 	_many.set_instance_transform(_next, Transform3D(Basis(Vector3.UP, yaw), to_local(spot)))
 	_many.set_instance_custom_data(_next, Color(_clock, 0, 0, 0))
 	_births[_next] = _clock

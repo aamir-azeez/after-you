@@ -582,9 +582,7 @@ func play_footstep(spirit: String = "") -> void:
 	# Heard where the spirit is; the step's identity above never reads it.
 	var placed: Variant = _place("spirit:" + spirit) if not spirit.is_empty() else null
 	var voice: Node = step_voices[next_step % step_voices.size()] if placed == null else _at(world_step_voices[next_step % world_step_voices.size()], placed)
-	# Each spirit alternates its own two contacts; the second spirit starts on
-	# the other one, so both stepping together still use both samples.
-	voice.stream=FOOTSTEPS[(ordinal + (1 if spirit in ["p1", "b"] else 0)) % FOOTSTEPS.size()]
+	voice.stream=FOOTSTEPS[ordinal % FOOTSTEPS.size()]
 	voice.pitch_scale = semitones_to_pitch(detune)
 	var span: Vector2 = SoundCues.FOOTSTEPS.gain
 	voice.volume_db = STEP_DB + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)
