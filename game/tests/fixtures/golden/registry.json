@@ -1359,11 +1359,11 @@
 			],
 			"stage_presentation": {
 				"set-the-tide": {
-					"hint_a": "Turn the tide for your friend and wait on a step by the wheel.",
+					"hint_a": "Turn the tide for your friend, then hold a plate by the crossing.",
 					"hint_b": "",
 					"is_authored_stage": false,
 					"title": "Set the Tide",
-					"typed_digest": "1396abb3536a2e7dbb349951637ca9141730194b42e4c6ca24541bfa334533a3"
+					"typed_digest": "50ccb317be5490769888b1768e68a6c4bcda103e3bf9d5baed1edea55e16d1e0"
 				},
 				"slack-water": {
 					"hint_a": "Pull what you can reach while the sea is shut. Then open it, pull the rest and turn the sea wheel to your post's level.",
