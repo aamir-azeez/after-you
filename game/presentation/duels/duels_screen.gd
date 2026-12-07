@@ -443,7 +443,17 @@ func _lane(view: Dictionary, index: int) -> Control:
 	var time := Kit.text(PlayerCopy.PUBLIC_NOBODY_YET if nobody else DuelModel.time_text(int(lane.ticks)), 16 if nobody else 24, UiTokens.SOFT if nobody else UiTokens.CREAM, not nobody)
 	time.name = "TileTime%d" % index
 	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(time)
+	# The retries and extra turns the time holds, as the coral chip beside it (board A).
+	var chip := null if nobody else Kit.penalty_chip(lane, 11)
+	if chip == null:
+		column.add_child(time)
+	else:
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override("separation", 4)
+		line.add_child(time)
+		line.add_child(chip)
+		column.add_child(line)
 	return column
 
 ## A public side on a tile: pips and dashed rings, no names (public_seats.gd).

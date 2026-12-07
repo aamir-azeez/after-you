@@ -37,7 +37,7 @@ export async function roomNote(room: RoomSnapshotV2, link: DuelLink, progress: R
   if (!progress || !Number.isFinite(at)) return null;
   const complete = progress.complete && room.active_role === "complete";
   const note: ProgressNote = { room_id: room.room_id, revision: room.revision, steps: progress.steps, ticks: progress.ticks, splits: progress.splits,
-    turn: complete ? null : nextPlayer(room, link), complete, at_ms: at, entry_id: complete ? await entryId(room.room_id, room.branch) : null,
+    ...(progress.penalty > 0 ? { penalty_ticks: progress.penalty, penalty_splits: progress.penalty_splits } : {}), turn: complete ? null : nextPlayer(room, link), complete, at_ms: at, entry_id: complete ? await entryId(room.room_id, room.branch) : null,
     ...(looks ? { looks: memberLooks(room, looks) } : {}) };
   // A finish that may wait for the check brings its checkpoint: every friend run, and a ghost race run faster than Our
   // run, whose time only the race knows, so every finished run brings it. The board decides (model.ts awaitsCheck, which

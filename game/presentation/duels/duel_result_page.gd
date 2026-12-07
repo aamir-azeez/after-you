@@ -159,7 +159,19 @@ func _card(index: int, won: bool) -> Control:
 	var time := Kit.text(DuelModel.time_text(int(lane.ticks)), 54 if not compact else 46, UiTokens.CREAM, true)
 	time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	middle.add_child(time)
+	# The retries and extra turns the time holds, as the coral chip under it (board C).
+	var chip := Kit.penalty_chip(lane, 17)
+	if chip == null:
+		middle.add_child(time)
+	else:
+		var stack := VBoxContainer.new()
+		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		stack.add_theme_constant_override("separation", 2)
+		stack.add_child(time)
+		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		stack.add_child(chip)
+		middle.add_child(stack)
 	column.add_child(middle)
 	# Stages, not turns: two turns make a stage, as the board's stage dots count them.
 	column.add_child(Kit.stage_line(int(lane.played) / 2, int(lane.total) / 2, _picture_key(), 340.0 if not compact else 290.0))

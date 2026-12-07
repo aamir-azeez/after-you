@@ -22,6 +22,8 @@ const Outfit = preload("res://services/outfit.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const DuelModel = preload("res://services/duel_model.gd")
+const DuelPenalty = preload("res://services/duel_penalty.gd")
+const TryPill = preload("res://presentation/try_pill.gd")
 const CLOCK_ICON = preload("res://assets/ui/social/clock.svg")
 const BACKGROUND := Color("123936")
 const PANEL_FILL := Color("163f3b")
@@ -166,6 +168,16 @@ static func pill(value: String, lit: bool, font_size: int = 17) -> PanelContaine
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(label)
 	return box
+
+## The coral "+N s" chip for the retries and extra turns a lane's time holds (DuelModel.lane `penalty`, services/duel_penalty.gd),
+## beside the pair's time on the lobby tile and the duel page and under it on the result page. Null for none.
+static func penalty_chip(lane: Dictionary, font_size: int = 15) -> Control:
+	var seconds := DuelPenalty.seconds_of(int(lane.get("penalty", 0)))
+	if seconds < 1: return null
+	var chip := TryPill.new(font_size)
+	chip.name = "PenaltyChip"
+	chip.show_penalty(seconds)
+	return chip
 
 ## An open duel's time left tag (services/duel_model.gd time_left_text): the clock and the words, coral
 ## under a day. Null when the duel sends no end (over, or a server without it). `now`: this phone's ticks.

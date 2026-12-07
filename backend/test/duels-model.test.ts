@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { accept, awaitsCheck, blankSide, claimRoom, deadlines, decide, decline, endsAt, forgetPlayer, giveUp, giveUpCounts, isOpen, keepPlaying, knownKey, leave, milestone, newFriendDuel, newsRecipients, newGhostRace, players, progress as progressWith, score, settle, sideOf, verdict, viewFor, waiveChecks, type Duel, type ProgressNote } from "../src/duels/model";
-import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
+import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, RETRY_PENALTY_TICKS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
 import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/party";
-import { replaySplits, runProgress, stageProgress, validSplits } from "../src/duels/ticks";
+import { replaySplits, runProgress, stageProgress, validPenalty, validSplits } from "../src/duels/ticks";
 import { stageShares } from "../src/leaderboards/run";
 import { timelineShares } from "../src/v2/open-turns";
 import { claimSeats, newPublicDuel, publicWaitingSlot } from "../src/duels/public";
@@ -530,13 +530,39 @@ describe("duel time", () => {
 
   it("counts finished stages: each stage's time once, however many turns it took", () => {
     expect(openStage).toBe(stageShares(lengths.map((length, at) => open(length, at === 0 ? 0 : 60))).reduce((sum, share) => sum + share, 0));
-    expect(runProgress(final, stages)).toEqual({ steps: 2, ticks: first + second + openStage, complete: true, splits: [first + second, first + second + openStage] });
-    expect(runProgress(middle, stages)).toEqual({ steps: 1, ticks: first + second, complete: false, splits: [first + second] });
-    expect(runProgress(start, stages)).toEqual({ steps: 0, ticks: 0, complete: false, splits: [] });
+    expect(runProgress(final, stages)).toEqual({ steps: 2, ticks: first + second + openStage, complete: true, splits: [first + second, first + second + openStage], penalty: 0, penalty_splits: [0, 0] });
+    expect(runProgress(middle, stages)).toEqual({ steps: 1, ticks: first + second, complete: false, splits: [first + second], penalty: 0, penalty_splits: [0] });
+    expect(runProgress(start, stages)).toEqual({ steps: 0, ticks: 0, complete: false, splits: [], penalty: 0, penalty_splits: [] });
     // The same numbers from stage times an open turns room works out itself (v2/room.ts duelProgress).
     expect(stageProgress([first + second, openStage], stages)).toEqual(runProgress(final, stages));
     expect(stageProgress([first + second, 0], stages)).toBeNull();
     expect(stageProgress([1, 2, 3], stages)).toBeNull();
+  });
+
+  it("adds a second for each retry and each extra turn, inside the splits and the time, for either pair", () => {
+    const second_ticks = RETRY_PENALTY_TICKS;
+    expect(second_ticks).toBe(30);
+    // Stage 1: two retries and one extra turn; stage 2: nothing.
+    expect(stageProgress([100, 200], stages, [3, 0])).toEqual({ steps: 2, ticks: 390, complete: true, splits: [190, 390], penalty: 90, penalty_splits: [90, 90] });
+    // A stage with no entry has none; no extras at all is the time as before.
+    expect(stageProgress([100, 200], stages, [1])).toEqual({ steps: 2, ticks: 330, complete: true, splits: [130, 330], penalty: 30, penalty_splits: [30, 30] });
+    expect(stageProgress([100, 200], stages)).toEqual({ steps: 2, ticks: 300, complete: true, splits: [100, 300], penalty: 0, penalty_splits: [0, 0] });
+    // Two pairs with the same raw run: the one that retried is slower by exactly its seconds, so it loses the race.
+    const clean = stageProgress([100, 200], stages, [1, 1])!, retried = stageProgress([100, 200], stages, [1, 3])!;
+    expect(retried.ticks - clean.ticks).toBe(2 * RETRY_PENALTY_TICKS);
+    // A stage in play is not counted yet, and a bad extra count is no run.
+    expect(stageProgress([100], stages, [2])).toEqual({ steps: 1, ticks: 160, complete: false, splits: [160], penalty: 60, penalty_splits: [60] });
+    for (const bad of [[-1], [0.5], [0, 0, 1]]) expect(stageProgress([100, 200], stages, bad)).toBeNull();
+    // The side keeps the part the penalty is, the replay check's time is the rest, and a note that cannot be right is dropped.
+    const duel = running();
+    progress(duel, { ...note("ra", 2, 390, false, 2), splits: [190, 390], penalty_ticks: 90, penalty_splits: [60, 90] }, T0 + 10_000);
+    expect(duel.sides[0].penalty_ticks).toBe(90);
+    expect(viewFor(duel, A1)!.sides[0]).toMatchObject({ ticks: 390, penalty_ticks: 90, penalty_splits: [60, 90] });
+    expect(validPenalty([60, 90], 90, 2, 390)).toBe(true);
+    for (const [splits, total, steps, ticks] of [[[60, 90], 400, 2, 390], [[60, 90], 90, 3, 390], [[90, 60], 60, 2, 390], [[60, 90], 90, 2, 90], [[0, 0], 0, 2, 390], "60,90"] as unknown as [unknown, unknown, number, number][]) expect(validPenalty(splits, total, steps, ticks)).toBe(false);
+    progress(duel, { ...note("ra", 3, 400, false, 2), penalty_ticks: 400, penalty_splits: [200, 400] }, T0 + 11_000);
+    expect(duel.sides[0].penalty_ticks).toBeUndefined();
+    expect(viewFor(duel, A1)!.sides[0].penalty_ticks).toBeUndefined();
   });
 
   it("checks splits as one rising whole total per step that ends at the time", () => {

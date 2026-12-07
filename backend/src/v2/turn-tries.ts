@@ -1,8 +1,9 @@
 import { HASH_PATTERN, integer, text } from "../protocol";
 
 /**
- * How many tries a player's phone says an accepted turn took. Presentation only:
- * never part of a recording, its hash, a checkpoint, a receipt or replay bytes.
+ * How many tries a player's phone says an accepted turn took. Never part of a
+ * recording, its hash, a checkpoint, a receipt or replay bytes; it shows in Replays
+ * and, in a duel room, adds a second a retry to the pair's time (retriesOf).
  *
  * The table is created by the first turn that sends a count, so every other
  * room's storage is unchanged. It is keyed by turn id and keeps the turn's
@@ -47,6 +48,17 @@ export function turnTriesView(storage: DurableObjectStorage): TurnTriesView {
     for (const row of storage.sql.exec<{ recording_hash: string; tries: number }>("SELECT recording_hash,tries FROM turn_tries ORDER BY rowid LIMIT 129")) tries[row.recording_hash] = row.tries;
   }
   return { schema_version: 1, tries };
+}
+
+/**
+ * The retries the phone says these turns took: each one's tries after the first, added up. A turn with no kept count
+ * (an older phone) counts none. One query for a stage's turns, only when the table exists. A duel's time reads it
+ * (duels/ticks.ts stageProgress), the one place these counts are more than presentation.
+ */
+export function retriesOf(storage: DurableObjectStorage, turnIds: readonly string[]): number {
+  if (!turnIds.length || !present(storage)) return 0;
+  const marks = turnIds.map(() => "?").join(",");
+  return storage.sql.exec<{ n: number }>(`SELECT COALESCE(SUM(tries-1),0) AS n FROM turn_tries WHERE turn_id IN (${marks})`, ...turnIds).one().n;
 }
 
 /** For the full room erase and a snapshot restore. */

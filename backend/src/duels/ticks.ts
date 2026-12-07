@@ -1,11 +1,13 @@
 import { decodeBlob } from "../blob-codec";
 import { walkRun } from "../leaderboards/run";
+import { RETRY_PENALTY_TICKS } from "./rules";
 import type { CheckpointV2 } from "../v2/protocol";
 
 /**
  * A duel side's time so far, counted in finished stages. Steps are stages: a stage's turns overlap on one shared
  * timeline (open turns, v2/open-turns.ts timelineShares) and their number varies, so the time moves when a stage
- * finishes and "2 of 3 steps" means two stages done. Retries on the phone never add.
+ * finishes and "2 of 3 steps" means two stages done. An open turns room adds a second for each retry and each extra
+ * turn (stageProgress); a board run, a ghost and a published rules room carry none.
  *
  * Read two ways, the same numbers either way:
  * - from a checkpoint whose proofs nest its turns (leaderboards/run.ts walkRun), as the Fastest pair board reads a
@@ -18,16 +20,35 @@ import type { CheckpointV2 } from "../v2/protocol";
  * `splits`: the time after each finished stage, one per step (the last is `ticks`), so a phone can set two sides
  * side by side after the same number of stages while one is ahead (model.ts Side.splits, Ghost.splits).
  */
-export type RunProgress = { steps: number; ticks: number; complete: boolean; splits: number[] };
+export type RunProgress = { steps: number; ticks: number; complete: boolean; splits: number[]; penalty: number; penalty_splits: number[] };
 
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 
-/** Progress from each finished stage's time in play order, on a chapter of `stages` stages, or null when one is not whole. */
-export function stageProgress(times: readonly number[], stages: number): RunProgress | null {
-  if (times.length > stages || !times.every(whole)) return null;
-  const splits = runningTotals(times);
-  const ticks = splits.at(-1) ?? 0;
-  return Number.isSafeInteger(ticks) ? { steps: times.length, ticks, complete: times.length === stages, splits } : null;
+/**
+ * A stage's retries and extra turns, each one second on the pair's duel time (rules.ts RETRY_PENALTY_TICKS), all inside
+ * `ticks`, the time that ranks and decides; `penalty` is how much of it they are, so the phone can show them apart and
+ * the replay check can measure the run itself (store.ts keepProof). `extras[i]`: stage i's retries plus its turns
+ * after the first; a stage without an entry has none.
+ *
+ * Retries on the phone are told by the phone (turn tries, never part of a recording), so a pair can hide them by not
+ * sending the count; extra turns are read from the stage's own turns and cannot be hidden.
+ */
+export function stageProgress(times: readonly number[], stages: number, extras: readonly number[] = []): RunProgress | null {
+  if (times.length > stages || !times.every(whole) || extras.length > times.length || !extras.every(count => Number.isSafeInteger(count) && count >= 0)) return null;
+  const added = times.map((_time, at) => (extras[at] ?? 0) * RETRY_PENALTY_TICKS);
+  const splits = runningTotals(times.map((time, at) => time + added[at]));
+  const penalty_splits = runningTotals(added), ticks = splits.at(-1) ?? 0, penalty = penalty_splits.at(-1) ?? 0;
+  return Number.isSafeInteger(ticks) ? { steps: times.length, ticks, complete: times.length === stages, splits, penalty, penalty_splits } : null;
+}
+
+/**
+ * Whether `penalty` can stand for a side of `steps` stages timed at `ticks`: one whole, never falling total per stage
+ * ending at `penalty`, which is more than nothing and less than the time. The phone shows the part of the time that
+ * the stages it compares hold from these.
+ */
+export function validPenalty(penalty_splits: unknown, penalty: unknown, steps: number, ticks: number): penalty_splits is number[] {
+  return Array.isArray(penalty_splits) && typeof penalty === "number" && Number.isSafeInteger(penalty) && penalty > 0 && penalty < ticks && penalty_splits.length === steps && penalty_splits[steps - 1] === penalty &&
+    penalty_splits.every((value, index) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && (index === 0 || value >= penalty_splits[index - 1]));
 }
 
 /** Progress for a room at `checkpoint` (its proofs nested) with `stages` stages, or null when the chain is not whole or has an assisted turn. */
