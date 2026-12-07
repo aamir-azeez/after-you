@@ -1,6 +1,6 @@
 """Generate After You's synthesised world cues: bell, pop, bird calls and the
 quiet UI confirmations (a toggle's tick, Pollen's sparkle, a purchase), the pad
-press and release and the placed click. The other sounds are ElevenLabs takes
+press and release and the placed click. The other sounds, including the hop landings, are ElevenLabs takes
 shipped as WAV files (ASSETS-LICENSE.md).
 
 Run with Python 3.11+, standard library only. No recordings, samples or network:
@@ -367,6 +367,35 @@ def ability_up_3() -> list[float]:
     return one_shot(mellow(fade_out(out, 0.2), 6000.0))
 
 
+# ---- footsteps and hops by surface --------------------------------------------
+# One foot contact or one hop landing per take, a few takes a surface so a walk
+# never repeats one sound. Cute and soft: rounded knocks and puffs, nothing sharp.
+def shaped_noise(seconds: float, seed: int, cutoff: float, attack: float, decay: float) -> list[float]:
+    """A soft puff of low-passed noise: a slow attack, an exponential decay."""
+    lp = Biquad("lp", cutoff)
+    return [lp(x) * soft_onset(i / RATE, attack) * math.exp(-i / RATE / decay) for i, x in enumerate(noise(seconds, seed))]
+
+
+def step(surface: str, take: int) -> list[float]:
+    """A soft low thump a foot: lower on sand than stone, a little different each take;
+    grass and sand add a faint puff of noise, stone and wood only a whisper of it."""
+    f = {"wood": 160.0, "stone": 300.0, "grass": 110.0, "sand": 90.0}[surface] * (1.0, 1.1, 0.92, 1.05)[take]
+    out = silence(0.1)
+    overlay(out, thunk(f, 0.08, 0.022), 0.0, 1.0)
+    overlay(out, shaped_noise(0.09, 600 + take, 900.0, 0.02, 0.03), 0.0, 0.4 if surface in ("grass", "sand") else 0.15)
+    return one_shot(mellow(out, 1800.0), 8.0)
+
+
+# Surface -> takes. A step on no known ground keeps the original footstep-1 and -2 clips. The hop
+# landings are ElevenLabs recordings shipped as WAV files (hop-<kind>-1/2.wav), not recipes.
+STEP_SURFACES = ("wood", "stone", "grass", "sand")
+
+
+def surface_cues() -> dict:
+    return {f"step-{surface}-{take + 1}": (lambda sf=surface, t=take: step(sf, t))
+            for surface in STEP_SURFACES for take in range(4)}
+
+
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
 MATCHED = ("pad-down", "pad-up", "purchase", "placed")
 
@@ -393,6 +422,7 @@ CUES = {
     "ability-equip": ability_equip,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
+    **surface_cues(),
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
@@ -416,6 +446,22 @@ APPROVED = {
     "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
     "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
     "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
+    "step-wood-1": "ab1bb27761f7d1b5d2fa93183a3049cbb40f3c955faea3d4ec046e042991cef6",
+    "step-wood-2": "a1d13be98d4f847f351382a982abcfa68c270feae5f9185e8a5760e23d4fd108",
+    "step-wood-3": "9f9e61fbb4f46c49dd3cdb8d18ec320c6baa3d44782c5479eb351cbacca33e81",
+    "step-wood-4": "ca07083c7694f7207396d45d824bf83dd1594b8e879d33f1eb2eca3b303e2638",
+    "step-stone-1": "56cc373ffa3984e653240c53bb42ecc019e91406a77f3500b9469ad1bc2cc443",
+    "step-stone-2": "f4609fa5ff742bb2e55ccdd03682b1b2aef29ad15216d351c44a18167ff142bc",
+    "step-stone-3": "db9d6e830635a2411a9854725e90c9d38f8425b4b00176ce8c3e88d57c05751b",
+    "step-stone-4": "f29e8d79918100c9a978e7bf0a05689d780a6647fdcea965668dfa00fa6074b1",
+    "step-grass-1": "a6d1fedd82489bc97d1ee08de98cef613ff4e4c11f6dc2eb0dabfedefb8012da",
+    "step-grass-2": "1f3e3b18826d2e5ebd9dbc6d538422acf9a9639969a074df2a209b093d8e1baa",
+    "step-grass-3": "3c8d79d800e877df35724d12313d38c95487afc1bc34d9e7b18715af28ec7bfb",
+    "step-grass-4": "4f2c5999da6009aab7653283baafb18381160f626727d877af86a61679e1ad00",
+    "step-sand-1": "af8dc66cbf35ccd7f05d70f8cb7a5e3139b7c326be762a6b6b52534c3e3a72f5",
+    "step-sand-2": "e41408272e102670cb4320b7db10965c1d93b2de2760ea2f84a85c239ed27ede",
+    "step-sand-3": "eeefed3a373a388f9a2b60168996232757708f602347b55bc173870c10e0d7f1",
+    "step-sand-4": "ce3e5777764ea412deadaff4115dc6d48fd2290bbc9fe87462cb36a68826e862",
 }
 
 

@@ -49,6 +49,20 @@ const STYLES := {
 static func has_style(name: String) -> bool:
 	return STYLES.has(name)
 
+## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
+const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
+	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone"}
+
+## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the
+## registered ground whose top is at its height and whose drawn pieces hold the point.
+static func step_at(grounds: Array, at: Vector3) -> String:
+	for ground: Node3D in grounds:
+		if not is_instance_valid(ground) or not ground.is_inside_tree(): continue
+		if absf(at.y - ground.global_position.y) > 0.06: continue
+		var local := ground.to_local(at)
+		if ContactShadows.holds(ground, Vector2(local.x, local.z)): return str(ground.get_meta(ContactShadows.GROUND_STEP_META, ""))
+	return ""
+
 ## The style's soil for a floating shell (band, soil, underside and root
 ## colours); {} for a style with none.
 static func soil(name: String) -> Dictionary:
@@ -72,7 +86,7 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	# rectangle's corner, where the pieces laid on the floor are placed from.
 	var origin := Vector2(float(island.rect_cm[0]), float(island.rect_cm[1])) / 100.0
 	# One ground over the whole drawn shape, its shade only over the pieces.
-	ContactShadows.ground_cm(parent, shape, 0.0, bool(style.get("worn", false)), bool(style.get("prints", true)))
+	ContactShadows.ground_cm(parent, shape, 0.0, bool(style.get("worn", false)), bool(style.get("prints", true))).set_meta(ContactShadows.GROUND_STEP_META, STEP_OF.get(style_name, ""))
 	for index in range(shape.size()):
 		var r: Array = shape[index]
 		# Each side: on the whole shape's bounds (1), met by another piece (0),

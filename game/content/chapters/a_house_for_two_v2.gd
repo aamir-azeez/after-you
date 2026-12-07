@@ -16,6 +16,7 @@ const DATA := {
 		"postmark": PlayerCopy.LETTER_POST_HOUSE, "signoff": PlayerCopy.LETTER_BACK_IN_A_BIT},
 	"thumbnail": "res://assets/paid_levels/a-house-for-two.png",
 	"dressing": "res://content/dressing/a_house_for_two_v2.gd",
+	"beds": ["layer_a_house_for_two"],
 	"keepsakes": [
 		{"stage_id": "open-the-house", "title": "Open the House"},
 		{"stage_id": "the-room-below", "title": "The Room Below"},

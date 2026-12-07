@@ -1,6 +1,7 @@
 extends Node3D
 
-signal footstep(spirit: String)
+## `surface`: what the ground under the foot is made of (kit/surfaces.gd STEP_OF), "" on none.
+signal footstep(spirit: String, surface: String)
 ## A pip's feet came down on a stone or log after a hop (kit/stone_hops.gd): its slot and the piece kind.
 signal hopped(spirit: String, kind: String)
 signal reunion
@@ -673,7 +674,7 @@ func _island_shell(cx: float, cz: float, width: float, depth: float, grass: Colo
 	shell.material_override=shell_material
 	(parent if parent != null else terrain).add_child(shell)
 	# Its grass is a ground what stands on it is baked into (kit/contact_shadows.gd).
-	ContactShadows.ground(parent if parent != null else terrain, Rect2(cx-hx, cz-hz, width, depth), 0.0, true)
+	ContactShadows.ground(parent if parent != null else terrain, Rect2(cx-hx, cz-hz, width, depth), 0.0, true).set_meta(ContactShadows.GROUND_STEP_META, "grass")
 
 func _shell_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
 	surface.set_color(color)
@@ -704,7 +705,12 @@ func _create_spirit(color: Color, slot_id: String = "") -> Node3D:
 	spirit.stepped.connect(func():
 		# Name the spirit by its slot so each one keeps its own step sounds.
 		var slot: Variant = actors.find_key(spirit)
-		if spirit.visible: footstep.emit("" if slot == null else str(slot))
+		if spirit.visible:
+			var who := "" if slot == null else str(slot)
+			var surface := Surfaces.step_at(get_tree().get_nodes_in_group(ContactShadows.GROUND_GROUP), spirit.global_position) if spirit.is_inside_tree() else ""
+			# A hop's landing (a keepsake ride, an ending) is a hop sound on that floor; a stride is a footstep.
+			if spirit.step_landed: hopped.emit(who, surface if not surface.is_empty() else "wood")
+			else: footstep.emit(who, surface)
 		if is_instance_valid(footprints): footprints.step(spirit))
 	spirit.hop_landed.connect(func(kind: String):
 		var slot: Variant = actors.find_key(spirit)

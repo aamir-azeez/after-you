@@ -85,6 +85,17 @@ class CuesTest(unittest.TestCase):
                 rate, values = samples(rendered(name))
                 self.assertGreater(max(abs(v) for v in values[: int(0.015 * rate)]), 0.05, "no lead-in")
 
+    def test_step_and_hop_cues_fit_their_moments(self) -> None:
+        # A footstep stays at 0.11 s or less like the originals; a hop landing is a touch longer.
+        for name in generate_cues.surface_cues():
+            low, high = (0.09, 0.11) if name.startswith("step-") else (0.12, 0.16)
+            with self.subTest(name=name):
+                rate, values = samples(rendered(name))
+                self.assertGreaterEqual(len(values) / rate, low)
+                self.assertLessEqual(len(values) / rate, high)
+                # Soft attack: the first millisecond carries almost nothing.
+                self.assertLess(max(abs(v) for v in values[: int(0.001 * rate)]), 0.05)
+
 
 if __name__ == "__main__":
     unittest.main()

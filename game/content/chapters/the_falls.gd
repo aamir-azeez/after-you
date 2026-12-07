@@ -65,7 +65,7 @@ const DATA := {
 	"dressing": "res://content/dressing/the_falls.gd",
 	"water": "res://content/water/the_falls.gd",
 	"water_levels": {"pool": ["LOW", "HIGH"], "stream": ["LOW", "MID", "HIGH"]},
-	"beds": ["water_near"],
+	"beds": ["water_near", "layer_the_falls"],
 	"ending": "the_falls",
 	# Each block's own looks (content/blocks/defaults.gd), and the pieces no
 	# block styles: the stepping stones, water wheels as valves, and the stage 1
