@@ -58,6 +58,9 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const STEM_RADIUS := 0.011
 const STEM_TUCK := 0.02
 
+## The art that puts an ability's back item on the pip's back (Outfit.BACK).
+const BACK_ART := "res://presentation/pip_wear/ability_back.gd"
+
 ## The idle card rate (island_world.gd IDLE_CARD_HZ; test_pip_outfit pins it).
 const ANIMATION_HZ := 12.0
 
@@ -110,6 +113,10 @@ static func dress(target: Node3D, worn: Dictionary) -> RefCounted:
 		if path.is_empty() or not ResourceLoader.exists(path) or not Catalog.shows_in(id, target.place): continue
 		made._slot = Catalog.slot(id)
 		made.apply_art(load(path))
+	# The ability back item (not a cosmetic slot): shown in every place.
+	if worn.has(Outfit.BACK):
+		made._slot = Outfit.BACK
+		made.apply_art(load(BACK_ART))
 	made._slot = ""
 	var hat := str(worn.get("hat", ""))
 	if not hat.is_empty():

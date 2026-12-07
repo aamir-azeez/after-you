@@ -1,0 +1,154 @@
+extends RefCounted
+## World kit: the two short moments an ability's back item makes, each one burst
+## under a parent node at a spot (like kit/splash_burst.gd; call `start`, then
+## advance() each frame while it lasts):
+##   SWAP: Teleport swap's sparkle, where a pip leaves and where it arrives:
+##         six four-pointed stars in the two pips' colours and cream, spiralling
+##         out and up from the spot, each swelling and shrinking away;
+##   POP:  the Lifesaver's pop-back when it saves a pip: a soft ring of the
+##         swim ring's red and cream pushing out round the pip, and a dozen
+##         dots thrown up and out, falling back.
+## Everything follows the golden angle, so a burst is the same every time and
+## draws with no randomness. Reduce motion draws the stars still, fading, and
+## the ring alone. Visual only; the scene's clock never waits for it.
+const Motion = preload("res://presentation/kit/motion.gd")
+const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
+
+const SWAP := &"swap"
+const POP := &"pop"
+## How long each lasts, in seconds.
+const LIFE := {SWAP: 0.85, POP: 0.7}
+## The swap's star colours (the pips' peach and mint, and cream) and the pop's (the ring's red and cream).
+const SWAP_COLORS: Array[Color] = [Color("f4c38d"), Color("91d6c6"), Color("fff3dc")]
+const POP_COLORS: Array[Color] = [Color("e5584a"), Color("fff3e2")]
+const STARS := 6
+const DOTS := 12
+## A star's size (its half width, metres, times the burst's size) and how far it spirals and rises.
+const STAR_SIZE := 0.09
+const STAR_OUT := 0.6
+const STAR_RISE := 0.35
+const STAR_TURN := 1.4
+## A dot falls under this pull (m/s squared), thrown up at this much (m/s) and out at this much times the size.
+const GRAVITY := 6.0
+const DOT_UP := Vector2(1.1, 0.6)
+const DOT_OUT := 1.1
+const DOT_SIZE := 0.07
+## The pop's ring: where it starts and ends (times the size) and its strength.
+const RING_FROM := 0.55
+const RING_TO := 1.9
+const RING_ALPHA := 0.55
+
+var root: Node3D
+var _kind: StringName = SWAP
+var _age := 0.0
+var _size := 0.5
+var _reduced := false
+var _bits: Array[MeshInstance3D] = []
+var _ring: MeshInstance3D
+
+## Starts a burst of `kind` under `parent` at `at` (parent's space), for a pip
+## `size` m across. Returns it; its advance() says while it lasts.
+static func start(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced: bool) -> RefCounted:
+	var burst := new()
+	burst._build(kind, parent, at, maxf(size, 0.1), reduced)
+	return burst
+
+## One frame of `delta` seconds. True while any of it is still showing.
+func advance(delta: float) -> bool:
+	_age += maxf(delta, 0.0)
+	var life := _age / float(LIFE[_kind])
+	var live := life < 1.0
+	if live:
+		if _kind == SWAP: _swirl(life)
+		else: _pop(life)
+	elif is_instance_valid(root):
+		root.queue_free()
+	return live
+
+func _swirl(life: float) -> void:
+	var grown: float = 0.5 if _reduced else Motion.ease("out", life)
+	for index in range(_bits.size()):
+		var bit := _bits[index]
+		var turn: float = float(bit.get_meta("angle")) + (0.0 if _reduced else STAR_TURN * grown)
+		var out := _size * STAR_OUT * float(bit.get_meta("reach")) * grown
+		bit.position = Vector3(cos(turn) * out, _size * STAR_RISE * grown, sin(turn) * out)
+		bit.scale = Vector3.ONE * (_size * STAR_SIZE * float(bit.get_meta("vary")) * sin(PI * life))
+
+func _pop(life: float) -> void:
+	var grown: float = 1.0 if _reduced else Motion.ease("out", life)
+	var width := _size * lerpf(RING_FROM, RING_TO, grown)
+	_ring.scale = Vector3(width, 1.0, width)
+	(_ring.material_override as StandardMaterial3D).albedo_color.a = RING_ALPHA * (1.0 - life) * (1.0 - life * 0.5)
+	for bit in _bits:
+		var velocity: Vector3 = bit.get_meta("velocity")
+		var height := velocity.y * _age - 0.5 * GRAVITY * _age * _age
+		bit.visible = height > -0.01
+		bit.position = (bit.get_meta("from") as Vector3) + Vector3(velocity.x * _age, height, velocity.z * _age)
+		bit.scale = Vector3.ONE * (_size * DOT_SIZE * float(bit.get_meta("vary")) * clampf(2.0 - 2.0 * life, 0.0, 1.0))
+
+func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced: bool) -> void:
+	_kind = kind
+	_size = size
+	_reduced = reduced
+	root = Node3D.new()
+	root.name = "AbilityFx"
+	root.position = at
+	parent.add_child(root)
+	if kind == SWAP:
+		for index in range(STARS):
+			var vary := 0.7 + 0.3 * fposmod(float(index) * 0.618034, 1.0)
+			var star := MeshInstance3D.new()
+			star.name = "SwapStar"
+			star.mesh = SparkleStar.star()
+			star.material_override = SparkleStar.look(SWAP_COLORS[index % SWAP_COLORS.size()])
+			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			star.set_meta("angle", float(index) * 2.399963)
+			star.set_meta("reach", 0.55 + 0.45 * fposmod(float(index) * 0.381966, 1.0))
+			star.set_meta("vary", vary)
+			root.add_child(star)
+			_bits.append(star)
+	else:
+		_ring = MeshInstance3D.new()
+		_ring.name = "PopRing"
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.46
+		torus.outer_radius = 0.5
+		torus.rings = 20
+		torus.ring_segments = 6
+		_ring.mesh = torus
+		_ring.material_override = _flat(POP_COLORS[0], true)
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ring.position = Vector3(0.0, 0.12, 0.0)
+		root.add_child(_ring)
+		if not reduced:
+			var dot := SphereMesh.new()
+			dot.radius = 0.5
+			dot.height = 1.0
+			dot.radial_segments = 6
+			dot.rings = 3
+			var looks := [_flat(POP_COLORS[0], false), _flat(POP_COLORS[1], false)]
+			for index in range(DOTS):
+				var turn := float(index) * 2.399963
+				var vary := 0.7 + 0.3 * fposmod(float(index) * 0.618034, 1.0)
+				var out := size * DOT_OUT * (0.4 + 0.6 * fposmod(float(index) * 0.381966, 1.0))
+				var bit := MeshInstance3D.new()
+				bit.name = "PopDot"
+				bit.mesh = dot
+				bit.material_override = looks[index % 2]
+				bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				bit.set_meta("velocity", Vector3(cos(turn) * out, lerpf(DOT_UP.x, DOT_UP.y, vary) + 0.3, sin(turn) * out))
+				bit.set_meta("from", Vector3(cos(turn), 0.1, sin(turn)) * size * 0.25)
+				bit.set_meta("vary", vary)
+				root.add_child(bit)
+				_bits.append(bit)
+	advance(0.0)
+
+## An unshaded flat colour (the ring's own, so its alpha is its own).
+static func _flat(color: Color, fading: bool) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	if fading:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
