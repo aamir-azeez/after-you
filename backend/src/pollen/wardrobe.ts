@@ -6,6 +6,7 @@ import { purse } from "./currency";
 import { buySunshine, convertFruits, payFruits } from "./fruit-ops";
 import { refillEnergy, type EnergyView } from "./energy";
 import { LEVEL_PRICES, unlockLevel } from "./level-unlocks";
+import { ABILITY_RULES, ABILITY_SPEND_ID, MAX_XP, spendAbility, type AbilityRules } from "./abilities";
 import { charge, quote, setCost, type SpendRequest } from "./spend";
 import { chapterCleared, payFromWallet, walletBalance } from "./wallet";
 import { boardSource, earnedItems, setEarned } from "./earned";
@@ -37,6 +38,8 @@ export type OpKey = { key: string; hash: string };
  * price table (tests pass their own). Absent while LEVEL_UNLOCKS is off for the app, so kind "level" is refused.
  */
 export type LevelTerms = { fullJourney: boolean; prices?: Readonly<Record<string, number>> };
+/** An ability step's terms (abilities.ts): `rules` the table (tests pass their own). Absent while ABILITIES_ENABLED is off, so kind "ability" is refused. */
+export type AbilityTerms = { rules?: AbilityRules };
 /**
  * `balance` is always the Pollen balance. `currency`: what the spend cost, "fruits" for an Orchard item, a conversion or
  * Sunshine (absent on receipts kept before Fruits, read as Pollen), with `fruit_balance` after it; `pollen`: what a
@@ -162,11 +165,12 @@ export function validOpKey(op: OpKey): boolean { return IDEMPOTENCY_PATTERN.test
  * balance and the cost the phone showed (`expected`), then paid, owned and receipted together.
  * `active` re-checks the identity inside the transaction.
  */
-export function spend(storage: DurableObjectStorage, op: OpKey, request: SpendRequest, expected: number, now: number, active: () => boolean, catalog: Catalog = CATALOG, fruits = false, levels: LevelTerms | null = null): Outcome<SpendReceipt> {
+export function spend(storage: DurableObjectStorage, op: OpKey, request: SpendRequest, expected: number, now: number, active: () => boolean, catalog: Catalog = CATALOG, fruits = false, levels: LevelTerms | null = null, abilities: AbilityTerms | null = null): Outcome<SpendReceipt> {
   if (!validOpKey(op)) return fail(400, "invalid_pollen_spend");
   return storage.transactionSync((): Outcome<SpendReceipt> => {
     if (!active()) return fail(404, "identity_absent");
     const prior = priorOp<SpendReceipt>(storage, op); if (prior) return prior;
+    if (request.kind === "ability") return abilitySpend(storage, op, request, expected, now, fruits, abilities);
     if (request.kind === "convert" || request.kind === "sunshine" || request.kind === "energy" || request.kind === "level") return fruitSpend(storage, op, request, expected, now, fruits, levels);
     const items = owned(storage);
     // A face owned in a pack is owned: it is never sold again on its own.
@@ -184,6 +188,23 @@ export function spend(storage: DurableObjectStorage, op: OpKey, request: SpendRe
     saveOp(storage, op, now, receipt);
     return ok(receipt);
   });
+}
+
+/**
+ * Buying or upgrading an ability ("ability", `id` `<ability>:<level>`, `xp` the phone's count; abilities.ts), receipted like
+ * any spend. Pollen or Fruits by the step's currency; `abilities` is absent while ABILITIES_ENABLED is off.
+ */
+function abilitySpend(storage: DurableObjectStorage, op: OpKey, request: SpendRequest, expected: number, now: number, fruits: boolean, abilities: AbilityTerms | null): Outcome<SpendReceipt> {
+  if (!abilities) return fail(503, "abilities_disabled");
+  if (!ABILITY_SPEND_ID.test(request.id) || request.xp !== undefined && !(Number.isSafeInteger(request.xp) && request.xp >= 0 && request.xp <= MAX_XP)) return fail(400, "invalid_pollen_spend");
+  const [ability, level] = request.id.split(":");
+  const done = spendAbility(storage, ability, Number(level), request.xp ?? 0, expected, now, fruits, abilities.rules ?? ABILITY_RULES);
+  if (!done.ok) return done;
+  const receipt: SpendReceipt = { schema_version: 1, op: "spend", kind: "ability", id: request.id, pieces: [], cost: done.value.cost, balance: done.value.balance, currency: done.value.currency,
+    ...(done.value.fruit_balance !== undefined ? { fruit_balance: done.value.fruit_balance } : {}) };
+  ensureTables(storage);
+  saveOp(storage, op, now, receipt);
+  return ok(receipt);
 }
 
 /**

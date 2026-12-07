@@ -18,8 +18,9 @@ import type { Currency } from "./currency";
  * charge() then refuses a negative balance in the purchase's currency (it blocks every spend in it), a cost the
  * phone did not show (`expected`), and a balance that is short.
  */
-export type SpendKind = "item" | "set" | "pack" | "convert" | "sunshine" | "energy" | "level";
-export type SpendRequest = { kind: SpendKind; id: string };
+export type SpendKind = "item" | "set" | "pack" | "convert" | "sunshine" | "energy" | "level" | "ability";
+/** `xp`: only an ability step carries it (abilities.ts), the phone's XP for that ability. */
+export type SpendRequest = { kind: SpendKind; id: string; xp?: number };
 /** `pieces`: what the purchase adds; `full`: their prices added up; `cost`: what is charged, in `currency`. */
 export type Quote = { kind: SpendKind; id: string; pieces: string[]; full: number; cost: number; currency: Currency };
 /** What the player holds, as the quote needs it: owned item and pack ids, and whether a chapter (level_id) is cleared. */

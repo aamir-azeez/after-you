@@ -49,6 +49,8 @@ export function fruitsOn(env: ServerVars, reach: Reach): boolean { return shopOn
 export function fruitPacksOn(env: ServerVars, reach: Reach): boolean { return fruitsOn(env, reach) && bundlesOn(env) && PLAY_FRUIT_PACKS_READY; }
 /** Opening a level with Fruits (pollen/level-unlocks.ts) needs Fruits, which it spends. */
 export function levelUnlocksOn(env: ServerVars, reach: Reach): boolean { return fruitsOn(env, reach) && flags.levelUnlocks(env); }
+/** Abilities (pollen/abilities.ts) are bought in the shop, so they need it. */
+export function abilitiesOn(env: ServerVars): boolean { return shopOn(env) && flags.abilities(env); }
 /** Duel energy (pollen/energy.ts) needs duels, whose starts and joins spend it. Its Fruit refill also needs Fruits. */
 export function energyOn(env: ServerVars, reach: Reach): boolean { return gatedOn(env, FLAG_VARS.energy, reach) && flags.duels(env) && flags.leaderboards(env); }
 export function appStoreFruitPacksOn(env: ServerVars, reach: Reach): boolean { return fruitsOn(env, reach) && appStoreBundlesOn(env) && APP_STORE_FRUIT_PACKS_READY; }
