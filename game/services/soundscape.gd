@@ -63,7 +63,8 @@ const MUSIC_DB := -6.0
 const WORLD_CHECK_SECONDS := 0.25
 
 var sound_enabled := true
-## The Music setting. Music also follows sound_enabled, backgrounded and covered.
+## The Music setting. Music also follows sound_enabled and backgrounded, and
+## stays silent while a covering child plays music of its own (`music_covered`).
 var music_enabled := true
 var haptics_enabled := true
 var backgrounded := false
@@ -72,6 +73,13 @@ var backgrounded := false
 ## but a fixed cue (a button's tick, a confirmation) still plays, so a press
 ## that opens the child or a button on a child with no sound of its own ticks.
 var covered := false
+## The covering child has its own Soundscape and plays its own music, so this
+## one's music steps aside. Photo transfer and the like leave it false: the
+## music carries on under them.
+var music_covered := false
+## The place whose music is current: the last place seen (a turn's chapter or
+## the idle place), kept so a screen with no world plays where you came from.
+var _music_place := ""
 var ambience: AudioStreamPlayer
 var voices: Array[AudioStreamPlayer] = []
 var next_voice := 0
@@ -263,8 +271,10 @@ func set_backgrounded(value: bool) -> void:
 
 ## Covers or uncovers this screen (`covered`). Covering lets a one-shot cue
 ## already sounding finish (the tick of the press that opened the child).
-func set_covered(value: bool) -> void:
+## `own_music`: the child plays its own music, so this screen's goes quiet.
+func set_covered(value: bool, own_music := true) -> void:
 	covered = value
+	music_covered = value and own_music
 	if value:
 		_stop_effects(true)
 	_update_ambience()
@@ -817,25 +827,33 @@ static func track_of(place: String, chapter: Dictionary) -> String:
 	var set := str(chapter.get("music", ""))
 	return set if not set.is_empty() else "%s%s.ogg" % [MUSIC_DIR, place.get_slice("@", 0)]
 
+## The current place's track. A place with none on screen (a menu with no
+## world, a level still loading) keeps the last place's; before any, silence.
 func music_track() -> String:
-	return track_of(place(), SoundCues.Index.data(place()))
+	if not place().is_empty(): _music_place = place()
+	return track_of(_music_place, SoundCues.Index.data(_music_place))
+
+func _music_hushed() -> bool:
+	return backgrounded or music_covered
 
 func _load_music(path: String) -> AudioStream:
 	return load(path) as AudioStream if ResourceLoader.exists(path) else null
 
-## Plays the place's track once, then rests (nature sounds only) and plays it
-## again from the next section; crossfades when the track changes; silence
-## when sound or music is off, the app is in the background, a child covers
-## this screen, no world is on screen or the file is missing.
+## Plays the current place's track once, then rests (nature sounds only) and
+## plays it again from the next section; crossfades when the track changes.
+## It plays on every screen, menus, pause, waiting and screens with no world
+## included (Home's track on Home and its menus, the level's through a level);
+## silence only when sound or music is off, the app is in the background, a
+## child with its own music covers this screen or the file is missing.
 func _sync_music() -> void:
 	if music_voices.is_empty(): return
 	var path := ""
-	if sound_enabled and music_enabled and not _hushed() and is_instance_valid(_world):
+	if sound_enabled and music_enabled and not _music_hushed():
 		path = music_track()
 	var stream: AudioStream = music_loader.call(path) if not path.is_empty() else null
 	if stream == null: path = ""
 	if path == music_path: return
-	var instant := path.is_empty() and (not sound_enabled or not music_enabled or _hushed())
+	var instant := path.is_empty() and (not sound_enabled or not music_enabled or _music_hushed())
 	if instant:
 		# Sound or music went off, or the app is hushed: a voice still fading out goes too.
 		for voice in music_voices: _fade_music(voice, SILENT_DB, true, true)
