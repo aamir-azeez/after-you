@@ -302,12 +302,14 @@ const BRIDGE_CUES := {
 ## spirit's last one, and a gain in `gain` around `db`.
 const FOOTSTEPS := {"clips": [FOOTSTEP_1], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
 ## Footsteps by what the ground is made of (kit/surfaces.gd STEP_OF names each style's): four takes a
-## surface, taken round-robin, in the loudness of FOOTSTEPS (same detune and gain).
+## surface, taken round-robin, in the loudness of FOOTSTEPS (same detune and gain). `db` evens each
+## surface's weight above 300 Hz (what a phone or laptop speaker plays) with the original footstep's
+## and the stone's, measured with ffmpeg highpass 300 plus volumedetect; tests/test_grass_steps.gd guards it.
 const STEP_SURFACES := {
-	"wood": {"clips": [STEP_WOOD_1, STEP_WOOD_2, STEP_WOOD_3, STEP_WOOD_4], "db": -28.7},
+	"wood": {"clips": [STEP_WOOD_1, STEP_WOOD_2, STEP_WOOD_3, STEP_WOOD_4], "db": -26.3},
 	"stone": {"clips": [STEP_STONE_1, STEP_STONE_2, STEP_STONE_3, STEP_STONE_4], "db": -27.5},
-	"grass": {"clips": [STEP_GRASS_1, STEP_GRASS_2, STEP_GRASS_3, STEP_GRASS_4], "db": -26.9},
-	"sand": {"clips": [STEP_SAND_1, STEP_SAND_2, STEP_SAND_3, STEP_SAND_4], "db": -28.2},
+	"grass": {"clips": [STEP_GRASS_1, STEP_GRASS_2, STEP_GRASS_3, STEP_GRASS_4], "db": -26.1},
+	"sand": {"clips": [STEP_SAND_1, STEP_SAND_2, STEP_SAND_3, STEP_SAND_4], "db": -24.8},
 }
 ## A pip landing after a hop (soundscape play_hop), by the piece or ground it lands on: a stepping stone or
 ## log (kit/hop_row.gd kinds), or a hop onto a floor (a keepsake ride, an ending) by the floor's material.
