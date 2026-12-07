@@ -35,6 +35,9 @@ const ControlFeels = preload("res://presentation/control_feels.gd")
 const TICK_RATE := 30.0
 ## Hold to fast-forward plays up to this many ordinary ticks per physics tick.
 const FAST_FORWARD_TICKS := 4
+## Sleep: how long a doze lasts (seconds), from the tick it starts. It ends then,
+## or on a tap or Skip, whether or not the friend's replay is still playing.
+const SLEEP_SECONDS := 10.0
 ## Fast-forward stops stepping for this frame once this much time is spent
 ## (a heavy chapter on a slow phone), so the screen keeps drawing. Only how
 ## fast the wait goes by changes; the ticks are the same.
@@ -87,6 +90,8 @@ var _ended_early := false
 var _early_tick := -1
 ## Open turns: the pip dozes from the Sleep ability (sleep) and wakes to play on.
 var _sleeping := false
+## The tick a doze ends at (sleep): its start plus SLEEP_SECONDS.
+var _sleep_end := -1
 ## Carry-over turns (begin): the friend's replay beside this turn is the rest
 ## of their turn, and the stage ends the moment both pips are at the lit goal.
 ## A live pip there first (objective_done: its own part) dozes while the
@@ -152,6 +157,7 @@ func begin(role: String, prior_ticks: int, carried: bool = false) -> void:
 	skipping = false
 	_ended_early = false
 	_sleeping = false
+	_sleep_end = -1
 	_early_tick = -1
 	_feels.reset()
 	if is_instance_valid(soundscape) and soundscape.has_method("drop_held_cues"): soundscape.drop_held_cues()
@@ -210,7 +216,7 @@ static func skip_waits(settings: Dictionary) -> bool:
 ## True when Always skip waits should press Skip to end now: a wait is
 ## under way and no skip is. Still true after a pause or a resumed draft.
 func auto_skip_due() -> bool:
-	return auto_skip and _waiting and not skipping
+	return auto_skip and _waiting and not skipping and not _sleeping
 
 ## Open turns: the live pip ended its turn at `state` while the memory still
 ## plays. It dozes where it stands and the wait runs (Fast-forward, Skip to
@@ -232,15 +238,18 @@ func ended_early() -> bool:
 	return _ended_early
 
 ## Open turns, the Sleep ability: the live pip dozes at `state` where it
-## stands and the wait runs as for an early end, but the turn goes on: the pip
-## wakes when the memory is over or on wake_up, and plays on.
+## stands, at any moment of its turn (a friend's replay beside it or not), and
+## the wait runs as for an early end, but the turn goes on: the pip wakes
+## SLEEP_SECONDS later or on wake_up, whatever the friend's replay does, and
+## plays on.
 func sleep(state: Dictionary) -> void:
-	if _role != "b" or _waiting or state.is_empty(): return
+	if _waiting or state.is_empty(): return
 	_tick = int(state.get("tick", _tick))
 	_last_state = state
 	_find_keys(state)
-	if _tick >= _prior_end or bool(state.get("finished", false)): return
+	if bool(state.get("finished", false)) or bool(state.get("complete", false)): return
 	_sleeping = true
+	_sleep_end = _tick + int(SLEEP_SECONDS * TICK_RATE)
 	_early_tick = _tick
 	_waiting = true
 	_apply_wait()
@@ -258,22 +267,32 @@ func wake_up() -> void:
 	_wake()
 	_release_world()
 
+## A doze is over by itself (its time, or the stage closed under it): the pip wakes and plays on.
+func _end_sleep() -> void:
+	_sleeping = false
+	_wake()
+	if not _holding: _release_world()
+
 ## True while the live spirit is done and the memory still plays.
 func waiting() -> bool:
 	return _waiting
 
 ## Seconds of memory left, and how much of the wait is still ahead (1 to 0).
 func remaining_seconds() -> float:
-	return maxf(0.0, float(_prior_end - _tick)) / TICK_RATE if _waiting else 0.0
+	return maxf(0.0, float(_wait_end() - _tick)) / TICK_RATE if _waiting else 0.0
 
 func remaining_ratio() -> float:
 	if not _waiting: return 0.0
-	var span := _prior_end - (_early_tick if _ended_early or _sleeping else _objective_tick)
-	return clampf(float(_prior_end - _tick) / float(maxi(1, span)), 0.0, 1.0)
+	var span := _wait_end() - (_early_tick if _ended_early or _sleeping else _objective_tick)
+	return clampf(float(_wait_end() - _tick) / float(maxi(1, span)), 0.0, 1.0)
 
-## The last tick before the memory ends; a skip steps silently up to here.
+## The tick the wait ends at: a doze's own end (sleep), else the memory's.
+func _wait_end() -> int:
+	return _sleep_end if _sleeping else _prior_end
+
+## The last tick before the wait ends; a skip steps silently up to here.
 func last_waiting_tick() -> int:
-	return _replay_end - 1 if _replaying else _prior_end - 1
+	return _replay_end - 1 if _replaying else _wait_end() - 1
 
 func ring_pending() -> bool:
 	return _arrived and _holding
@@ -410,7 +429,13 @@ func _observe(state: Dictionary, sounds: Dictionary) -> PackedInt32Array:
 	if _watching:
 		_waiting = _tick < _prior_end and not bool(state.get("finished", false))
 		return hold
-	if _role != "b" or _prior_end <= 0: return hold
+	if _role != "b" or _prior_end <= 0:
+		# No memory to follow (a first turn, or nothing left of it): a doze runs its own time.
+		if _sleeping:
+			_waiting = _tick < _sleep_end and not bool(state.get("complete", false)) and not bool(state.get("finished", false))
+			if _waiting: _apply_wait()
+			else: _end_sleep()
+		return hold
 	var done := objective_done(state)
 	var complete := bool(state.get("complete", false))
 	if done and _objective_tick < 0:
@@ -421,12 +446,11 @@ func _observe(state: Dictionary, sounds: Dictionary) -> PackedInt32Array:
 			_holding = true
 			hold.append_array(_ring_indices(sounds))
 	var was_waiting := _waiting
-	_waiting = (done or _ended_early or _sleeping) and not complete and not bool(state.get("finished", false)) and _tick < _prior_end
+	var resting := _sleeping and _tick < _sleep_end
+	_waiting = ((done or _ended_early) and _tick < _prior_end or resting) and not complete and not bool(state.get("finished", false))
 	if _sleeping and not _waiting:
-		# Sleep: the memory is over (or the stage closed under the doze); the pip wakes and plays on.
-		_sleeping = false
-		_wake()
-		if not _holding: _release_world()
+		# Sleep: its time is up (or the stage closed under the doze); the pip wakes and plays on.
+		_end_sleep()
 	if (_holding or _ended_early) and complete and not _arrived:
 		# The memory ended: the spirit wakes, and this tick's cues (the bloom)
 		# follow the ring rather than sounding over the startle.

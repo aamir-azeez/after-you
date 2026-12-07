@@ -171,11 +171,18 @@ func _sleep() -> void:
 	var without := _export(awake)
 	_check(slept._actions == awake._actions and slept.tick == awake.tick and slept.complete == awake.complete, "Nor the turn's inputs, length or outcome: only its ability key differs")
 	_check(_replays(with_sleep, a).valid, "The turn with Sleep replays (%s)" % str(_replays(with_sleep, a).get("error", "")))
+	# Sleep is usable at any moment of the turn: also once the friend's replay is over, with nothing playing beside it.
+	var late := _sim(level, a)
+	_wear(late, Catalog.SLEEP, 1)
+	_until(late, late.replay_ticks() + 5)
+	_check(not late.can_end_early() and _use(late), "Sleep is taken after the friend's replay is over")
+	_check(_replays(_export(late), a).valid, "That turn replays too")
 	_doze()
 
 ## The doze (memory_wait.gd sleep): the wait runs and the pip plays on after.
 func _doze() -> void:
 	var MemoryWait: GDScript = load("res://presentation/memory_wait.gd")
+	var span := int(MemoryWait.SLEEP_SECONDS * MemoryWait.TICK_RATE)
 	var wait: RefCounted = MemoryWait.new()
 	wait.begin("b", 100)
 	wait.sleep({"tick": 10})
@@ -183,14 +190,34 @@ func _doze() -> void:
 	wait.step({"tick": 60}, {}, true)
 	_check(wait.sleeping() and wait.remaining_ratio() > 0.0, "It dozes on while the memory plays")
 	wait.step({"tick": 100}, {}, true)
-	_check(not wait.sleeping() and not wait.waiting(), "It wakes to play on when the memory is over")
+	_check(wait.sleeping() and wait.waiting(), "The friend's turn ending does not wake it")
+	wait.step({"tick": 10 + span - 1}, {}, true)
+	_check(wait.sleeping() and wait.last_waiting_tick() == 10 + span - 1, "It dozes to its last tick")
+	wait.step({"tick": 10 + span}, {}, true)
+	_check(not wait.sleeping() and not wait.waiting(), "It wakes to play on after its own time")
 	wait.begin("b", 100)
 	wait.sleep({"tick": 10})
 	wait.wake_up()
 	_check(not wait.sleeping() and not wait.waiting(), "A tap wakes it early")
+	# Any moment of the turn: after the memory is over, and in a first turn with no memory at all.
+	for role: Array in [["b", 100, 150], ["a", 0, 10]]:
+		wait.begin(role[0], role[1])
+		wait.sleep({"tick": role[2]})
+		_check(wait.sleeping() and wait.waiting(), "Sleep dozes in role %s at tick %d" % [role[0], role[2]])
+		wait.step({"tick": int(role[2]) + 40}, {}, true)
+		_check(wait.sleeping() and wait.remaining_ratio() > 0.0, "It dozes on with no friend's replay running")
+		wait.step({"tick": int(role[2]) + span}, {}, true)
+		_check(not wait.sleeping() and not wait.waiting(), "It wakes after its own time (role %s)" % role[0])
+	# By default no speed-up: Skip to end is not offered, so Always skip waits leaves it be.
+	wait.begin("a", 0)
+	wait.auto_skip = true
+	wait.sleep({"tick": 10})
+	_check(not wait.auto_skip_due(), "A Sleep doze is not skipped by Always skip waits")
+	# A stage that closes under the doze wakes it.
 	wait.begin("a", 0)
 	wait.sleep({"tick": 10})
-	_check(not wait.sleeping(), "A first turn has no wait to sleep through")
+	wait.step({"tick": 50, "complete": true}, {}, true)
+	_check(not wait.sleeping() and not wait.waiting(), "A closed stage wakes it")
 
 # --- Swap --------------------------------------------------------------------------
 

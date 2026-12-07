@@ -64,7 +64,7 @@ class ControlsStub extends CanvasLayer:
 	var waits: Array = []
 	var stick := Control.new()
 	func update_state(_title: String, _remaining: float, _state: Dictionary, _live: bool) -> void: pass
-	func show_memory_wait(text: String, ratio: float, _skipping: bool = false) -> void: waits.append([text, ratio])
+	func show_memory_wait(text: String, ratio: float, _skipping: bool = false, _skippable: bool = true) -> void: waits.append([text, ratio])
 	var playbacks := 0
 	func show_playback(_text: String, _ratio: float, _skipping: bool = false) -> void: playbacks += 1
 	func hide_memory_wait() -> void: pass
@@ -547,6 +547,13 @@ func _test_hud_strip() -> void:
 	button._gui_input(touch)
 	controls.hide_memory_wait()
 	_check(not controls.fast_forward_held() and not button.held(), "The end of the wait lets go of a held Fast-forward")
+	# A Sleep ability doze keeps Fast-forward but offers no Skip to end.
+	controls.show_memory_wait("Waiting for Sam", 0.5, false, false)
+	controls.update_state("High and Low", 9.0, state, true)
+	_check(controls.fast_forward_button.visible and not controls.skip_wait_button.visible, "A Sleep doze shows Fast-forward and no Skip to end")
+	controls.show_memory_wait("Waiting for Sam", 0.5)
+	controls.update_state("High and Low", 9.0, state, true)
+	_check(controls.fast_forward_button.visible and controls.skip_wait_button.visible, "A plain wait shows both again")
 	viewport.free()
 
 ## Carry-over turns: the playback before a hand-off steps its own recorded

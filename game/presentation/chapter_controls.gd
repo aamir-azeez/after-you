@@ -92,6 +92,8 @@ var fast_forward_badge: FastForwardBadge
 var ability_button: AbilityButton
 var throw_aim: ThrowAim
 var _memory_wait := false
+## Whether the wait shows Skip to end (a Sleep ability doze has Fast-forward only).
+var _skippable := true
 var _view_world: Node
 ## The room a control docked beside Finish takes (dock_beside_finish).
 var _docked_width := 0.0
@@ -134,7 +136,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	action_button.visible = interactive and not action_button.text.is_empty() and not _memory_wait
 	finish_button.visible = interactive and not _memory_wait
 	fast_forward_button.visible = interactive and _memory_wait
-	skip_wait_button.visible = interactive and _memory_wait
+	skip_wait_button.visible = interactive and _memory_wait and _skippable
 	_show_pair_chip(state, interactive)
 	_show_replay_mark(state)
 
@@ -226,7 +228,9 @@ func _place_pair_chip() -> void:
 ## and `ratio` is how much of the memory is left (1 to 0); `skipping` is true
 ## while Skip to end runs. Cheap to call every tick; nothing is rebuilt and
 ## unchanged values change nothing.
-func show_memory_wait(text: String, ratio: float, skipping: bool = false) -> void:
+func show_memory_wait(text: String, ratio: float, skipping: bool = false, skippable: bool = true) -> void:
+	_skippable = skippable
+	if not skippable: skip_wait_button.visible = false
 	fast_forward_badge.reduced_motion = bool(settings.get("reduced_motion", false))
 	fast_forward_badge.set_active(skipping or fast_forward_button.held())
 	if wait_label.text != text: wait_label.text = text
