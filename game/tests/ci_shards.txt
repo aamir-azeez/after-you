@@ -268,6 +268,7 @@ open_turns_rooms_7 3
 open_turns_rooms_8 1
 open_turns_rooms_9 2
 open_turns_solo_drafts 3
+opening_glance 1
 optional_photo_capture 1
 outfit 2
 owner_marks 3
@@ -475,7 +476,6 @@ unreadable_chapter_journal 2
 update_gate 2
 usernames 1
 wait_framing 1
-wait_hints 1
 wardrobe 3
 wardrobe_flow 1
 wardrobe_offline 1

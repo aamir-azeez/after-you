@@ -56,7 +56,7 @@ var _pulleys: Dictionary = {}
 var _cabled: Dictionary = {}
 var _hatches: Dictionary = {}
 var _upper_islands: Array[Node3D] = []
-## Where the live spirit's turn ends (descriptor "goal_beacon"), or null.
+## Where the live spirit's turn ends (the open turns guide), or null.
 var _goal_beacon: GoalBeacon
 var _glance_left := 0.0
 var _glance_target := Vector3.ZERO
@@ -250,12 +250,11 @@ func _descriptor() -> Dictionary:
 func _piece_style(slot: String, id: String) -> String:
 	return PieceStyles.style(slot, id, _descriptor(), dressing)
 
-## The descriptor's "goal_beacon" marks where each turn of the stage ends
-## (kit/goal_beacon.gd), built hidden: the screen shows it in live play. Every
-## open turns chapter gets it as a late guide (GoalBeacon.guide).
+## Marks where each turn of the stage ends (kit/goal_beacon.gd), built hidden:
+## the screen shows it in live play. Every open turns chapter gets it as a
+## late guide.
 func _build_goal_beacon(view: Dictionary) -> void:
-	var guide := OpenTurns.pinned(chapter_definition)
-	if not guide and not bool(_descriptor().get("goal_beacon", false)): return
+	if not OpenTurns.pinned(chapter_definition): return
 	var spots: Dictionary = {}
 	for role: String in ["a", "b"]:
 		var slot := str(view.first_player_slot) if role == "a" else ("p0" if str(view.first_player_slot) == "p1" else "p1")
@@ -274,7 +273,6 @@ func _build_goal_beacon(view: Dictionary) -> void:
 				if _goal_piece.style != "planter": spot["around_half"] = GoalPiece.base_extent(goal_radius, _goal_piece.style)
 			return spot)
 	_goal_beacon = GoalBeacon.new()
-	_goal_beacon.guide = guide
 	terrain.add_child(_goal_beacon)
 	_goal_beacon.build(spots, {"p0": GOLD, "p1": TEAL})
 	_goal_beacon.set_reduced_motion(reduced_motion)
@@ -282,14 +280,16 @@ func _build_goal_beacon(view: Dictionary) -> void:
 ## The screen shows the beacon only while a live turn plays; the open turns
 ## guide never shows in a hard run.
 func set_goal_beacon_live(on: bool, hard: bool = false) -> void:
-	if is_instance_valid(_goal_beacon): _goal_beacon.set_live(on and not (hard and _goal_beacon.guide))
+	if is_instance_valid(_goal_beacon): _goal_beacon.set_live(on and not hard)
 
 ## Starts the turn's opening glance when the goal is off screen: the follow
 ## camera eases to the nearest end spot, looks, and eases back, on this
-## world's clock (glancing()). Returns its length in seconds, or 0 when there
-## is nothing to glance at, the camera does not follow, or motion is reduced.
+## world's clock (glancing()). The guide is still hidden then, so the spot is
+## the beacon's own (glance_point), not a shown one. Returns its length in
+## seconds, or 0 when there is nothing to glance at, the camera does not
+## follow, or motion is reduced.
 func glance_at_goal() -> float:
-	if reduced_motion or not _uses_scrolling_camera() or not is_instance_valid(_goal_beacon) or not _goal_beacon.shown() or not is_instance_valid(camera) or not actors.has(_active_player): return 0.0
+	if reduced_motion or not _uses_scrolling_camera() or not is_instance_valid(_goal_beacon) or not is_instance_valid(camera) or not actors.has(_active_player): return 0.0
 	if _goal_beacon.on_screen(camera): return 0.0
 	_glance_target = to_local(_goal_beacon.glance_point(actors[_active_player].global_position))
 	_glance_left = GLANCE_TO + GLANCE_BACK

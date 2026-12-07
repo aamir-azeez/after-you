@@ -57,10 +57,7 @@ class CueLog extends "res://services/soundscape.gd":
 
 class WorldStub extends Node3D:
 	var presented: Array = []
-	## Whether wait hints are hushed under the fast-forward mark, as last told.
-	var hints_hushed := false
 	func present(state: Dictionary, _immediate: bool = false) -> void: presented.append(state)
-	func hush_wait_hints(hushed: bool) -> void: hints_hushed = hushed
 
 class ControlsStub extends CanvasLayer:
 	var held := false
@@ -1061,7 +1058,6 @@ func _test_fast_forward_badge(reduced: bool) -> void:
 	preview.memory_wait.skip_budget_usec = 1
 	preview._physics_process(1.0 / 30.0)
 	_check(badge.active() and badge.visible, "The mark shows as the skip starts" + label)
-	_check(run.world.hints_hushed, "Wait hints step aside while the mark shows" + label)
 	var ignored := badge.mouse_filter == Control.MOUSE_FILTER_IGNORE
 	for child: Node in badge.find_children("*", "Control", true, false): ignored = ignored and (child as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE
 	_check(ignored, "The mark never takes a touch" + label)
@@ -1083,7 +1079,6 @@ func _test_fast_forward_badge(reduced: bool) -> void:
 		steps += 1
 	_check(stayed, "The mark stays for the whole skip" + label)
 	_check(not badge.active() and preview.memory_wait.ring_pending(), "The mark lets go as the friend arrives, before the ring" + label)
-	_check(not run.world.hints_hushed, "and wait hints may show again" + label)
 	await create_timer(FastForwardBadge.FADE_OUT + 0.25).timeout
 	_check(not badge.visible and is_zero_approx(badge.modulate.a) and badge.scale == Vector2.ONE, "Then it has faded out" + label)
 	preview.controls = run.controls

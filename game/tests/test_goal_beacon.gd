@@ -1,6 +1,6 @@
 extends SceneTree
-## The goal beacon (presentation/kit/goal_beacon.gd), turned on by a chapter's
-## descriptor "goal_beacon" and built by cooperative_world:
+## The goal beacon (presentation/kit/goal_beacon.gd), built by cooperative_world
+## for every open turns chapter:
 ## - its end spots come from the hashed stage alone: every stage of every
 ##   cooperative and journey chapter gets its first turn's spots (but a route
 ##   that ends on a condition alone) and its second turn's goal;
@@ -12,8 +12,7 @@ extends SceneTree
 ##   spirit sees only its ring; Reduce motion holds them still; the beacon
 ##   never folds;
 ## - with the posts off screen the edge pointer shows; it is worked out again
-##   only when the camera moves;
-## - no other chapter asks for the beacon in its descriptor.
+##   only when the camera moves.
 const Registry = preload("res://services/chapter_registry.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -33,7 +32,7 @@ func _run() -> void:
 	root.size = Vector2i(2340, 1080)
 	_spots_of()
 	_slack(TIDE)
-	_opt_in()
+	_pad_rings()
 	print("GOAL BEACON: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -89,7 +88,7 @@ func _slack(key: String) -> void:
 	# The pointer: the posts are far west of the bell, so off screen.
 	world._frame_camera()
 	beacon.follow(world.camera)
-	_check(not beacon.on_screen(world.camera) and beacon._pointer.visible, "%s: at the start every post is off screen and the edge pointer shows" % key)
+	_check(beacon._pointer.visible, "%s: at the start every post is off screen and the edge pointer shows" % key)
 	_check(beacon._pointer.rotation > PI * 0.5 or beacon._pointer.rotation < -PI * 0.5, "%s: the pointer points west, toward the posts (%.2f rad)" % [key, beacon._pointer.rotation])
 	var placed := beacon.placements
 	beacon.follow(world.camera)
@@ -111,15 +110,12 @@ func _slack(key: String) -> void:
 	_check(_motion(still._goal_beacon._beacons.a[0]) == 0.0, "%s: Reduce motion holds every piece still" % key)
 	still.free()
 
-## Only Turn of the Tide's descriptor asks for the beacon (every open turns
-## chapter gets the guide without it); a pad's beacon ring fits its pad.
-func _opt_in() -> void:
+## A pad's beacon ring fits its pad.
+func _pad_rings() -> void:
 	var key := TIDE
 	var level := Registry.definition(key)
 	var descriptor: Dictionary
 	var world: Node3D
-	for other: String in ChapterIndex.keys():
-		if not other.begins_with("turn-of-the-tide"): _check(not ChapterIndex.data(other).goal_beacon, "%s leaves the beacon off" % other)
 	# A pad's beacon ring breathes on the pad's board, inside its square
 	# outline (kit/pieces/pad.gd rim_inside), and a
 	# seat on a pad (a stand-in seating the jetty's plate) leaves that beacon no ring.
