@@ -877,7 +877,7 @@ func _check_fixed_cues() -> void:
 	var main_like := SoundHost.new()
 	main_like.soundscape = owner
 	Soundscape.play_on(main_like, "ui_bought")
-	_check(owner.next_voice == 1 and owner.voices[0].playing and owner.voices[0].stream == SoundCues.BLOOM, "A host's soundscape plays the cue asked of it")
+	_check(owner.next_voice == 1 and owner.voices[0].playing and owner.voices[0].stream == SoundCues.PURCHASE, "A host's soundscape plays the cue asked of it")
 	# Two Pollen lines on one card: the same cue twice in a frame sounds once.
 	owner.play_fixed_cue("ui_pollen")
 	owner.play_fixed_cue("ui_pollen")
@@ -1319,7 +1319,7 @@ func _run() -> void:
 	_check(sound.step_voices[1].stream != first_step, "Overlapping contacts retain the alternating sound variants")
 	sound.play_footstep()
 	_check(sound.next_step == 3 and sound.step_voices.size() == 3 and sound.step_voices[2].playing and sound.step_voices[2].stream == first_step, "The third contact is not rate-limited or coalesced")
-	_check(absf(sound.step_voices[0].volume_db - Soundscape.STEP_DB) <= Soundscape.STEP_JITTER_DB + 0.001 and Soundscape.STEP_DB == -23.0 and sound.step_voices[0].stream.get_length() <= 0.3, "The original overlapping mix uses the short revised clips")
+	_check(absf(sound.step_voices[0].volume_db - Soundscape.STEP_DB) <= Soundscape.STEP_JITTER_DB + 0.001 and Soundscape.STEP_DB == -23.0 and sound.step_voices[0].stream.get_length() <= 0.11, "The original overlapping mix uses the short revised clips")
 	sound.consume_events(["seed_caught","island_bloomed"],true)
 	_check(sound.next_voice==2 and sound.pulses.is_empty(),"Disabling haptics leaves audible gameplay feedback enabled")
 	sound.haptic(22, 0.35)

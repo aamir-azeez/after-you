@@ -32,6 +32,8 @@ const BLOOM := preload("res://assets/audio/bloom.wav")
 const BELL := preload("res://assets/audio/bell.wav")
 const WELL_PLUNK := preload("res://assets/audio/well-plunk.wav")
 const WATER_SURGE := preload("res://assets/audio/water-surge.wav")
+const PURCHASE := preload("res://assets/audio/purchase.wav")
+const LIFTOFF := preload("res://assets/audio/liftoff.wav")
 const REEL := preload("res://assets/audio/reel.wav")
 const SPOUT := preload("res://assets/audio/spout.wav")
 const WATER_LAP := preload("res://assets/audio/water-lap.wav")
@@ -178,7 +180,7 @@ const CUES := {
 	"ui_tap": {"clip": TICK, "range": Vector2(0.0, 0.0), "db": -18.0, "fixed": true},
 	"ui_worn": {"clip": READY, "range": Vector2(5.0, 5.0), "db": -6.0, "fixed": true},
 	"ui_taken_off": {"clip": READY, "range": Vector2(0.0, 0.0), "db": -9.0, "fixed": true},
-	"ui_bought": {"clip": BLOOM, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	"ui_bought": {"clip": PURCHASE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	"ui_pollen": {"clip": SPARKLE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 	"ui_top_ten": {"clip": READY, "range": Vector2(2.0, 2.0), "db": -5.0, "fixed": true},
 	"ui_third": {"clip": CATCH, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
@@ -197,12 +199,12 @@ const CUES := {
 	"ending_stamp": {"clip": STAMP, "range": Vector2(-1.0, 1.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
 	# opening and shutting (its own creak, then a bolt), the engine catching
-	# (its own puff and hiss) and the liftoff (a long low surge of water, pitched down).
+	# (its own puff and hiss) and the liftoff (its own puffing climb with a low rumble under it).
 	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
 	"ending_hatch": {"clip": HATCH, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
 	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": -3.0, "fixed": true},
-	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-9.0, -7.0), "db": -1.0, "fixed": true},
+	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
 	"rope_creak": {"clip": ROPE_CREAK, "range": Vector2(-1.0, 1.0), "db": -8.0, "fixed": true},
 	"rope_twang": {"clip": ROPE_TWANG, "range": Vector2(-1.0, 1.0), "db": -4.0, "fixed": true},
