@@ -956,7 +956,15 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 			if not blocker.is_empty():
 				notes["way " + blocker] = int(notes.get("way " + blocker, 0)) + 1
 				continue
-		for aim: Vector3 in _aims(wanted, from, aims_of.call(from)):
+		var aims: Array = _aims(wanted, from, aims_of.call(from))
+		# Only the triangles near some aim's ray (and the leg's width beside it) can be hit or block the leg;
+		# the order is kept, so the nearest hit and the first blocker are the same as over every triangle.
+		var run := AABB(from, Vector3.ZERO)
+		for aim: Vector3 in aims:
+			run = run.expand(from + (aim - from).normalized() * (from.distance_to(aim) + 0.5))
+		run = run.grow(radius + 0.01)
+		var nearby: Array = others.filter(func(tri: Array) -> bool: return run.intersects(tri[8]))
+		for aim: Vector3 in aims:
 			var reach := from.distance_to(aim)
 			if reach < 0.001: continue
 			var dir := (aim - from) / reach
@@ -965,7 +973,7 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 			var span := AABB(low, from.max(far) - low).grow(0.002)
 			var best := INF
 			var hit: Array = []
-			for tri: Array in others:
+			for tri: Array in nearby:
 				if not span.intersects(tri[8]): continue
 				var t := LinkSockets.ray(from, dir, tri[0], tri[1], tri[2])
 				if t >= 0.0 and t < best:
@@ -986,7 +994,7 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 					continue
 				normal = -normal
 			var pos := from + dir * best
-			var blocker := _leg_blocker(others, from, pos, radius, id, "")
+			var blocker := _leg_blocker(nearby, from, pos, radius, id, "")
 			if not blocker.is_empty():
 				notes["leg " + blocker] = int(notes.get("leg " + blocker, 0)) + 1
 				continue
@@ -1026,6 +1034,12 @@ static func _aims(wanted: Array, from: Vector3, extra: Array) -> Array:
 	var nearest := from
 	var faces: Array = []
 	for tri: Array in wanted:
+		# A triangle whose box is farther than the nearest so far and than any aim reaches has nothing to give
+		# (a rope bridge's thousands of triangles would each pay the closest-point search).
+		var box: AABB = tri[8]
+		var gap := Vector3(maxf(maxf(box.position.x - from.x, from.x - box.end.x), 0.0), maxf(maxf(box.position.y - from.y, from.y - box.end.y), 0.0), maxf(maxf(box.position.z - from.z, from.z - box.end.z), 0.0))
+		var gap_squared := gap.length_squared()
+		if gap_squared >= near and gap_squared > AIM_REACH * AIM_REACH: continue
 		var p := LinkSockets.closest_on_triangle(from, tri[0], tri[1], tri[2])
 		var d := p.distance_squared_to(from)
 		if d < near:
