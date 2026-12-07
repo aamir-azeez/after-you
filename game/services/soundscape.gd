@@ -57,6 +57,8 @@ const MUSIC_DIR := "res://assets/audio/music/"
 ## A place's second track: MUSIC_DIR/<name>-2.ogg beside its first (partner_of).
 const SECOND_TRACK := "-2"
 const MUSIC_HOME := "home"
+## Where the records' music lives (content/cosmetics/records.gd "music").
+const RECORDS_DIR := "res://assets/audio/music/records/"
 const MUSIC_FADE := 1.0
 const MUSIC_DB := -6.0
 ## How often a listened world is checked for being on screen and moving.
@@ -163,6 +165,21 @@ var music_gap_picker: Callable = _pick_music_gap
 var music_loader: Callable = _load_music
 ## The place whose bed plays outside a recorded turn ("home" on Home).
 var idle_place := ""
+## Records (services/records.gd): where the chosen record plays in place of
+## Home's track. `record_source` () -> the chosen record's music file, "" for
+## none; `screen_is_home` () -> whether the Home island is the screen shown
+## (unset: it is); the two switches come from the settings (configure). The
+## track in `preview_path` plays over whatever is current until stop_preview.
+var record_source: Callable
+var screen_is_home: Callable
+var record_home := true
+var record_menus := true
+var preview_path := ""
+## The record file sounding now, "" for none (a pill names it): changed when it changes.
+signal record_changed
+## The preview started, stopped or ended by itself (the Wardrobe redraws).
+signal preview_changed
+var _record_shown := ""
 var _world_check: Timer
 ## The calls (SoundCues.CALLS) of the place on screen, the one voice they sing
 ## on, the timer to the next call, and the last call's variant and pitch.
@@ -258,6 +275,8 @@ static func _looping(clip: AudioStreamWAV) -> AudioStreamWAV:
 func configure(settings: Dictionary) -> void:
 	sound_enabled = bool(settings.get("sound", true))
 	music_enabled = bool(settings.get("music", true))
+	record_home = bool(settings.get("record_home", true))
+	record_menus = bool(settings.get("record_menus", true))
 	haptics_enabled = bool(settings.get("haptics", true))
 	if not sound_enabled:
 		_stop_effects()
@@ -831,7 +850,43 @@ static func track_of(place: String, chapter: Dictionary) -> String:
 ## world, a level still loading) keeps the last place's; before any, silence.
 func music_track() -> String:
 	if not place().is_empty(): _music_place = place()
-	return track_of(_music_place, SoundCues.Index.data(_music_place))
+	var track := track_of(_music_place, SoundCues.Index.data(_music_place))
+	return _record_for(track) if track == track_of(MUSIC_HOME, {}) else track
+
+## The chosen record's file in place of Home's track while its switch is on:
+## Home's switch on the Home island, Menus' on every other screen (a screen with
+## no world, or one covering Home). Anything else keeps `track`.
+func _record_for(track: String) -> String:
+	if not record_source.is_valid(): return track
+	var chosen := str(record_source.call())
+	if chosen.is_empty(): return track
+	var on_home: bool = not covered and (not screen_is_home.is_valid() or bool(screen_is_home.call()))
+	return chosen if (record_home if on_home else record_menus) else track
+
+## Plays the record at `path` over whatever is current, from its start, until
+## stop_preview (the Wardrobe's listen before buying; a tap, so it plays with
+## the Music setting off, but never with Sound off or the app in the background).
+## False when the file is missing.
+func play_preview(path: String) -> bool:
+	if path.is_empty() or music_loader.call(path) == null: return false
+	preview_path = path
+	# The chosen record already sounding starts again from its top.
+	if music_path == path: music_path = ""
+	_sync_music()
+	preview_changed.emit()
+	return true
+
+## Back to the current place's track (Home's chosen record included).
+func stop_preview() -> void:
+	if preview_path.is_empty(): return
+	preview_path = ""
+	_sync_music()
+	preview_changed.emit()
+
+## Brings the music in line with the screen and the chosen record (Main calls it when the
+## screen, the wardrobe's look or a switch changes).
+func refresh_music() -> void:
+	_sync_music()
 
 func _music_hushed() -> bool:
 	return backgrounded or music_covered
@@ -848,8 +903,10 @@ func _load_music(path: String) -> AudioStream:
 func _sync_music() -> void:
 	if music_voices.is_empty(): return
 	var path := ""
-	if sound_enabled and music_enabled and not _music_hushed():
-		path = music_track()
+	if sound_enabled and not _music_hushed():
+		# A record tried in the Wardrobe is the player's own tap, so it plays even with Music off.
+		if not preview_path.is_empty(): path = preview_path
+		elif music_enabled: path = music_track()
 	var stream: AudioStream = music_loader.call(path) if not path.is_empty() else null
 	if stream == null: path = ""
 	if path == music_path: return
@@ -862,6 +919,7 @@ func _sync_music() -> void:
 	_music_voice = null
 	_music_gap.stop()
 	if old != null: _fade_music(old, SILENT_DB, instant, true)
+	_note_record()
 	if path.is_empty(): return
 	# The place's track last heard resumes at its next section; a new place starts its first track at 0.
 	var file := path
@@ -871,7 +929,19 @@ func _sync_music() -> void:
 			file = _music_section_path
 			stream = second
 	elif _music_section_path != path: _music_sections.clear()
-	_start_music(file, stream, _next_section(file), old)
+	# A preview starts at the top of the record.
+	_start_music(file, stream, 0 if path == preview_path else _next_section(file), old)
+
+## Tells listeners (the pill) when the record sounding changed.
+func _note_record() -> void:
+	var now := music_path if music_path.begins_with(RECORDS_DIR) else ""
+	if now == _record_shown: return
+	_record_shown = now
+	record_changed.emit()
+
+## The record file sounding now ("" when none is).
+func record_playing() -> String:
+	return _record_shown
 
 ## A place's second track sits beside its first as <name>-2.ogg; each is the
 ## other's partner, and the two take turns after every rest.
@@ -908,6 +978,13 @@ func _start_music(path: String, stream: AudioStream, section: int, old: AudioStr
 ## The sounding track ended: rest for a while, then play again.
 func _on_music_finished(voice: AudioStreamPlayer) -> void:
 	if voice != _music_voice or music_path.is_empty(): return
+	# A preview plays once, then the place's own track comes back (the same record, if it is the chosen one: it rests as any track does).
+	var ended := preview_path
+	if not ended.is_empty() and music_path == ended:
+		preview_path = ""
+		_sync_music()
+		preview_changed.emit()
+		if music_path != ended: return
 	_music_gap.start(maxf(float(music_gap_picker.call()), 0.01))
 
 func _pick_music_gap() -> float:

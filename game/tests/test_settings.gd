@@ -268,7 +268,8 @@ func _rows_table(app: Node) -> void:
 		if row.kind == Rows.TOGGLE: _check(row.get("icon") is Texture2D,"Each on/off setting has its tile icon: "+str(row.id))
 	var saved: Dictionary = Storage.defaults().settings
 	for key: String in saved:
-		if key in ["turn_notifications","turn_request_notifications","unlimited_frame_rate"]: continue
+		# The record switches sit under the Wardrobe's Records chip, not in Settings (services/records.gd).
+		if key in ["turn_notifications","turn_request_notifications","unlimited_frame_rate","record_home","record_menus"]: continue
 		_check(rows.any(func(row: Dictionary) -> bool: return row.get("key")==key),"Every saved setting has a row: "+key)
 	_check(Rows.summary(Rows.category(categories,Flow.GRAPHICS),rows,func(row: Dictionary) -> Variant: return saved.get(row.get("key"))) == "Balanced · 60 fps","The Graphics summary is made from its rows")
 
