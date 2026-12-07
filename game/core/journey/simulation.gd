@@ -933,7 +933,7 @@ func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
 		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm): continue
-		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0))}
+		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0)), "rect": route.rect_cm}
 		else: return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
 	if ground.is_empty(): return {}
 	var spot := _free_along_arc(at, from, ground)

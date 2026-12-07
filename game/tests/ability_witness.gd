@@ -26,6 +26,9 @@ const Abilities = preload("res://core/physical/abilities.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
 const Level = preload("res://tests/carried_items_level.gd")
 const Fx = preload("res://presentation/kit/ability_fx.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
+const FirstSteps = preload("res://core/journey/first_steps_v2_catalog.gd")
+const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
 const RULES := OpenControls.PIECES_RULES_VERSION
 const STAGE := "hand-up"
 const POST := [-350, 60]
@@ -306,6 +309,50 @@ func _throw() -> void:
 	for degrees in range(0, 360):
 		table = table and absi(Abilities.sin_milli(degrees) - int(round(sin(deg_to_rad(degrees)) * 1000.0))) <= 1
 	_check(table, "The whole-number sine table matches sin to a thousandth")
+	_throw_on_crossings()
+
+## A throw that comes down on a crossing rests on it only while it stands open now: the witness
+## ferry gated open lands it, shut it is lost, and open water beside it is lost too; First Steps'
+## lift, standing at the shore, lands it on the lowered deck (the same live world a walking pip
+## reads, so replays agree).
+func _throw_on_crossings() -> void:
+	var open := level.duplicate(true)
+	for stage: Dictionary in open.stages:
+		if stage.id == STAGE: stage.gates.append({"route_id": "ferry"})
+	for case: Array in [[level, false, "shut ferry"], [open, true, "open ferry"]]:
+		var sim := _sim(case[0])
+		_wear(sim, Catalog.THROW, 1)
+		_hold(sim, [-250, 60])
+		_use(sim, [5, 90])
+		_still(sim, Abilities.throw_ticks(5) + 2)
+		var rest: Dictionary = sim._mechanisms.items.pipsport
+		_check(bool(case[1]) == (str(rest.surface_id) == "dock" and int(rest.z) == 160) and bool(case[1]) != sim.finished, "A throw onto the %s %s (%s)" % [case[2], "lands on it" if case[1] else "is lost", str(rest)])
+	var water := _sim(level)
+	_wear(water, Catalog.THROW, 1)
+	_hold(water, [-250, 60])
+	_use(water, [60, 90])
+	_still(water, Abilities.throw_ticks(60) + 2)
+	_check(water.finished and str(water._mechanisms.items.pipsport.holder).is_empty() and water.snapshot().drowned.get("thrown") == "pipsport", "A throw onto open water is lost")
+	var steps := FirstSteps.definition()
+	var lift := Simulation.new()
+	lift.simulation_version = int(steps.simulation_version)
+	lift.packed_recordings = true
+	lift._reset_trusted(steps, "a-place-to-grow", JourneyCatalog.initial_checkpoint(steps), {}, "a", [])
+	_wear(lift, Catalog.THROW, 1)
+	lift._players[lift.active_slot].x = -300
+	lift._players[lift.active_slot].z = 0
+	lift._mechanisms.items.seed = CarriedItems.held(str(lift.active_slot))
+	_use(lift, [50, 0])
+	_still(lift, Abilities.throw_ticks(50) + 2)
+	var seed_rest: Dictionary = lift._mechanisms.items.seed
+	_check(str(seed_rest.surface_id) == "lift-low" and int(seed_rest.height) == 0 and absi(int(seed_rest.x) + 20) <= 2 and int(seed_rest.z) == 0 and not lift.finished, "A throw onto the lowered lift lands on it (%s)" % str(seed_rest))
+
+## Puts the live pip at `at` holding the witness pipsport.
+func _hold(sim: RefCounted, at: Array) -> void:
+	var player: Dictionary = sim._players[sim.active_slot]
+	player.x = at[0]
+	player.z = at[1]
+	sim._mechanisms.items.pipsport = CarriedItems.held(str(sim.active_slot))
 
 ## The flight's look (presentation/kit/ability_fx.gd throw_bursts) from the recorded events alone:
 ## a thrown item starts a capped trail that follows its node, a landing ends it with a dust puff,
