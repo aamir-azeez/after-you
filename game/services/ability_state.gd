@@ -1,0 +1,261 @@
+extends RefCounted
+## What this player owns of the pip abilities, how far each has levelled, and
+## which one is worn on the pip's back (services/ability_catalog.gd lists them).
+## Kept per server and player (a scope) in one small file written whole with
+## AtomicFile, and fed the way the Fruits are (services/wallet_reply.gd): every
+## wallet read brings the server's `abilities` part ({rules, levels}) and every
+## "ability" spend receipt the step it bought.
+##
+## - The server holds the real ownership and levels; this copy only grows
+##   (a late read never takes a level back), and the rules (prices, XP, rarities)
+##   come from the server, so no price lives in the app (backend/src/pollen/abilities.ts).
+## - XP is counted here, on the phone, per ability: a finished stage gives the
+##   worn ability 1 XP (note_stage_finished). The server trusts the count an
+##   upgrade carries and keeps none, so a stage costs the server nothing.
+## - The worn ability is the phone's own: wear() takes an owned one, "" takes it
+##   off. equipped() is what the game reads: {id, level}, or {} for none.
+## Every value read from the file or a server reply is checked; anything that
+## fails is dropped, and a file that cannot be read reads as empty.
+const AtomicFile = preload("res://services/atomic_file.gd")
+const Typed = preload("res://services/typed_values.gd")
+const Catalog = preload("res://services/ability_catalog.gd")
+
+const PATH := "user://ability_state.json"
+const VERSION := 1
+const ID_PATTERN := "^[a-z]{1,16}$"
+## An ability's XP never grows past this (the server's MAX_XP, well past the last level's need).
+const MAX_XP := 1000000
+const MAX_PRICE := 100000000
+
+## What was kept for a scope changed (a read, a receipt, wearing, XP).
+signal changed(server: String, owner: String)
+
+static var _shared: RefCounted = null
+static var _id := RegEx.create_from_string(ID_PATTERN)
+
+var path := PATH
+var _scopes: Dictionary = {}
+## The scope key last read or worn: whose abilities equipped() answers for.
+var _active := ""
+
+static func shared() -> RefCounted:
+	if _shared == null: _shared = load("res://services/ability_state.gd").new()
+	return _shared
+
+## Installs a store as the shared one (tests), or clears it with null.
+static func use_shared(store: RefCounted) -> void:
+	_shared = store
+
+func _init(storage_path: String = PATH) -> void:
+	path = storage_path
+	_load()
+
+static func scope_key(server: String, owner: String) -> String:
+	return server + "|" + owner
+
+static func valid_id(value: Variant) -> bool:
+	return value is String and _id.search(value) != null
+
+# --- Server reads and receipts -----------------------------------------------
+
+## The server's rules as kept ({max_level, xp: {"2", "3"}, steps: {rarity: [{currency, price}]}, abilities: {id: rarity}}),
+## or {} when the part is off the contract.
+static func checked_rules(value: Variant) -> Dictionary:
+	if not value is Dictionary: return {}
+	var top: Variant = value.get("max_level")
+	if not Typed.whole_number(top) or int(top) < 1 or int(top) > Catalog.MAX_LEVEL: return {}
+	var xp_rows: Variant = value.get("xp")
+	var steps: Variant = value.get("steps")
+	var rarities: Variant = value.get("abilities")
+	if not xp_rows is Dictionary or not steps is Dictionary or not rarities is Dictionary: return {}
+	var kept := {"max_level": int(top), "xp": {}, "steps": {}, "abilities": {}}
+	for reach in range(2, int(top) + 1):
+		var need: Variant = xp_rows.get(str(reach))
+		if not Typed.whole_number(need) or float(need) < 0.0 or float(need) > float(MAX_XP): return {}
+		kept.xp[str(reach)] = int(need)
+	for rarity: Variant in steps:
+		var row: Variant = steps[rarity]
+		if not rarity is String or not row is Array or (row as Array).size() != int(top): return {}
+		var kept_row := []
+		for step: Variant in row:
+			if not step is Dictionary or not step.get("currency") in ["pollen", "fruits"] or not Typed.whole_number(step.get("price")) or float(step.price) <= 0.0 or float(step.price) > float(MAX_PRICE): return {}
+			kept_row.append({"currency": step.currency, "price": int(step.price)})
+		kept.steps[rarity] = kept_row
+	for id: Variant in rarities:
+		if valid_id(id) and rarities[id] is String and kept.steps.has(rarities[id]): kept.abilities[id] = rarities[id]
+	return kept if not (kept.abilities as Dictionary).is_empty() else {}
+
+static func _checked_levels(value: Variant, top: int) -> Dictionary:
+	var kept := {}
+	if not value is Dictionary: return kept
+	for id: Variant in value:
+		var reached: Variant = value[id]
+		if valid_id(id) and Typed.whole_number(reached) and int(reached) >= 1 and int(reached) <= top: kept[id] = int(reached)
+	return kept
+
+## A wallet answer (services/wallet_reply.gd only): keeps its `abilities` part. An answer without one says the
+## server does not sell abilities now, so they hide (what was bought stays kept).
+func note_view(server: String, owner: String, value: Variant) -> bool:
+	if not value is Dictionary: return false
+	var part: Variant = value.get("abilities")
+	var told := checked_rules((part as Dictionary).get("rules")) if part is Dictionary else {}
+	var scope := _scope(server, owner, not told.is_empty())
+	if scope.is_empty(): return false
+	if told.is_empty():
+		if not bool(scope.on): return false
+		scope.on = false
+		_save()
+		changed.emit(server, owner)
+		return false
+	var owned := _checked_levels((part as Dictionary).get("levels"), int(told.max_level))
+	var moved: bool = not bool(scope.on) or scope.rules != told
+	scope.on = true
+	scope.rules = told
+	for id: String in owned:
+		if int(owned[id]) > int(scope.levels.get(id, 0)):
+			scope.levels[id] = int(owned[id])
+			moved = true
+	if _active.is_empty(): _active = scope_key(server, owner)
+	if moved:
+		_save()
+		changed.emit(server, owner)
+	return true
+
+## A spend receipt (services/wallet_reply.gd note_spend): the ability step an "ability" spend bought.
+func note_spend(server: String, owner: String, receipt: Variant) -> bool:
+	var scope := _scope(server, owner)
+	if scope.is_empty() or not receipt is Dictionary or receipt.get("kind") != "ability": return false
+	var parts := str(receipt.get("id", "")).split(":")
+	if parts.size() != 2 or not valid_id(parts[0]) or not parts[1].is_valid_int(): return false
+	var bought := int(parts[1])
+	if bought < 1 or bought > Catalog.MAX_LEVEL or bought <= int(scope.levels.get(parts[0], 0)): return false
+	scope.levels[parts[0]] = bought
+	_save()
+	changed.emit(server, owner)
+	return true
+
+# --- Reading -----------------------------------------------------------------
+
+## Whether the server sells abilities to this player now (its last read had the part).
+func on(server: String, owner: String) -> bool:
+	return bool(_scope(server, owner).get("on", false))
+
+func rules(server: String, owner: String) -> Dictionary:
+	return (_scope(server, owner).get("rules", {}) as Dictionary).duplicate(true)
+
+## The level owned of `id`, 0 for none.
+func level(server: String, owner: String, id: String) -> int:
+	return int(_scope(server, owner).get("levels", {}).get(id, 0))
+
+## The XP counted for `id` on this phone.
+func xp(server: String, owner: String, id: String) -> int:
+	return int(_scope(server, owner).get("xp", {}).get(id, 0))
+
+## The next step of `id`: {level, currency, price, xp_needed, xp, ready}, where `ready` says the
+## XP is enough (a first buy needs none), or {} at the top level or for an ability the server does not sell.
+func next_step(server: String, owner: String, id: String) -> Dictionary:
+	var scope := _scope(server, owner)
+	var kept: Dictionary = scope.get("rules", {})
+	if kept.is_empty() or not (kept.abilities as Dictionary).has(id): return {}
+	var next := int(scope.levels.get(id, 0)) + 1
+	if next > int(kept.max_level): return {}
+	var row: Dictionary = kept.steps[kept.abilities[id]][next - 1]
+	var need: int = int(kept.xp.get(str(next), 0))
+	var have := int(scope.xp.get(id, 0))
+	return {"level": next, "currency": row.currency, "price": int(row.price), "xp_needed": need, "xp": have, "ready": have >= need}
+
+## The ids the server sells, in the catalog's order.
+func sold_ids(server: String, owner: String) -> Array[String]:
+	var kept := rules(server, owner)
+	var out: Array[String] = []
+	if kept.is_empty(): return out
+	for id in Catalog.ids():
+		if (kept.abilities as Dictionary).has(id): out.append(id)
+	return out
+
+## What the game reads: the ability worn on the pip's back, {id, level}, or {} for none (or one not owned).
+func equipped() -> Dictionary:
+	var scope: Dictionary = _scopes.get(_active, {})
+	var wearing := str(scope.get("worn", ""))
+	var owned := int(scope.get("levels", {}).get(wearing, 0)) if not scope.is_empty() else 0
+	if not bool(scope.get("on", false)) or wearing.is_empty() or owned < 1: return {}
+	return {"id": wearing, "level": owned}
+
+## The id worn by this player ("" for none).
+func worn(server: String, owner: String) -> String:
+	return str(_scope(server, owner).get("worn", ""))
+
+## Wears an owned ability, or takes it off with "". False for one not owned.
+func wear(server: String, owner: String, id: String) -> bool:
+	var scope := _scope(server, owner)
+	if scope.is_empty() or (not id.is_empty() and (not Catalog.has(id) or int(scope.levels.get(id, 0)) < 1)): return false
+	_active = scope_key(server, owner)
+	if str(scope.worn) != id:
+		scope.worn = id
+		_save()
+	changed.emit(server, owner)
+	return true
+
+# --- XP ----------------------------------------------------------------------
+
+## A finished stage: `amount` XP to the worn ability. The ability that earned it, or "" when none is worn
+## or it is at its top level (nothing more to gain).
+func note_stage_finished(amount: int = 1) -> String:
+	var scope: Dictionary = _scopes.get(_active, {})
+	var id := str(scope.get("worn", ""))
+	if scope.is_empty() or id.is_empty() or amount <= 0 or int(scope.levels.get(id, 0)) < 1: return ""
+	var kept: Dictionary = scope.get("rules", {})
+	if kept.is_empty() or int(scope.levels.get(id, 0)) >= int(kept.max_level): return ""
+	var top := 0
+	for need: Variant in (kept.xp as Dictionary).values(): top = maxi(top, int(need))
+	var have := int(scope.xp.get(id, 0))
+	scope.xp[id] = mini(have + amount, top)
+	if int(scope.xp[id]) == have: return ""
+	_save()
+	var server := _active.get_slice("|", 0)
+	var owner := _active.get_slice("|", 1)
+	changed.emit(server, owner)
+	return id
+
+# --- File --------------------------------------------------------------------
+
+## Forgets everything kept for a player on every server (account deletion).
+## False when the file, or a damaged copy of it kept aside, could not be changed (services/deleted_identity_stores.gd tries again).
+func clear_owner(owner: String) -> bool:
+	for key: String in _scopes.keys():
+		if key.get_slice("|", 1) == owner: _scopes.erase(key)
+	if _active.get_slice("|", 1) == owner: _active = ""
+	var saved := _save()
+	return AtomicFile.remove_unreadable(path) and saved
+
+func _scope(server: String, owner: String, create: bool = false) -> Dictionary:
+	if owner.is_empty() or server.strip_edges().is_empty(): return {}
+	var key := scope_key(server, owner)
+	if not _scopes.has(key):
+		if not create: return {}
+		_scopes[key] = {"on": false, "rules": {}, "levels": {}, "xp": {}, "worn": ""}
+	return _scopes[key]
+
+func _load() -> void:
+	_scopes = {}
+	_active = ""
+	var parsed: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool:
+		return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("scopes") is Dictionary)
+	if not parsed is Dictionary or not parsed.get("scopes") is Dictionary: return
+	for key: Variant in parsed.scopes:
+		var value: Variant = parsed.scopes[key]
+		if not key is String or not key.contains("|") or not value is Dictionary: continue
+		var rules_kept := checked_rules(value.get("rules"))
+		var top := int(rules_kept.get("max_level", Catalog.MAX_LEVEL))
+		var scope := {"on": bool(value.get("on")) and not rules_kept.is_empty(), "rules": rules_kept, "levels": _checked_levels(value.get("levels"), top), "xp": {}, "worn": ""}
+		var counted: Variant = value.get("xp")
+		if counted is Dictionary:
+			for id: Variant in counted:
+				if valid_id(id) and Typed.whole_number(counted[id]) and float(counted[id]) >= 0.0 and float(counted[id]) <= float(MAX_XP): scope.xp[id] = int(counted[id])
+		if valid_id(value.get("worn")): scope.worn = value.worn
+		_scopes[key] = scope
+	var active: Variant = parsed.get("active")
+	if active is String and _scopes.has(active): _active = active
+
+func _save() -> bool:
+	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes}))

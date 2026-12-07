@@ -403,6 +403,25 @@ const WARDROBE_ERRORS := {
 	"busy": "One moment, the last change is still saving.",
 }
 const WARDROBE_ERROR := "That didn't go through. Try again."
+## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
+const ABILITIES_TAB := "Abilities"
+const ABILITIES_BACK := "Back to the shop"
+const ABILITIES_NOTE := "Wear one on your back. Finish stages with it on to level it up."
+const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver"}
+const ABILITY_LEVEL := "Level %d"
+const ABILITY_XP := "%s / %s XP"
+const ABILITY_XP_MORE := "%s more XP to level up"
+const ABILITY_TOP := "Top level"
+const ABILITY_LEVEL_UP_FOR := "Level up for"
+const ABILITY_BOUGHT := "%s is yours."
+const ABILITY_LEVELLED := "%s is now level %d."
+const ABILITY_ERRORS := {
+	"ability_xp_short": "Finish a few more stages with it on first.",
+	"ability_step_locked": "Get the level before that first.",
+	"abilities_disabled": "Abilities aren't on right now.",
+	"fruits_short": "You need more Fruits for this.",
+	"fruits_blocked": "Spending Fruits is paused while they are below zero.",
+}
 ## Board 5b: the pip switch, the drag hint, the shop line, the Buy button's
 ## words before its grain, and the Earned items' chip.
 const WARDROBE_YOUR_PIP := "Your pip"
