@@ -1465,7 +1465,7 @@ func _note_partner_look(partner: String, look: Variant) -> void:
 
 ## This player's own accepted turn keeps the look it was played in, for its replays.
 func _note_own_turn_look(recording_hash: String) -> void:
-	TurnLooks.shared().note_turn(recording_hash, OwnLook.outfit())
+	TurnLooks.shared().note_turn(recording_hash, OwnLook.wardrobe())
 
 ## The server has the wardrobe open: owned and earned items, and wearing them (services/wardrobe.gd).
 ## A server from before the split sends only the shop's version, which meant the wardrobe too.

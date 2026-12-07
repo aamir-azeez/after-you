@@ -11,6 +11,9 @@ extends SceneTree
 const TurnLooks = preload("res://services/turn_looks.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
+const OwnLook = preload("res://services/own_look.gd")
+const AbilityEquip = preload("res://services/ability_equip.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
@@ -94,6 +97,15 @@ func _slots() -> void:
 	_check(SlotLooks.replay([{"player_slot": "p0", "recording_hash": _hash(99)}], store) == {"p0": {}}, "A turn this phone never heard a look for plays in the default")
 	_check(SlotLooks.live({}, [], store).is_empty(), "A room this phone cannot read yet dresses nothing from it")
 	_check(SlotLooks.solo() == {"p0": {"hat": "straw_hat"}, "p1": {"hat": "straw_hat"}}, "Solo play: both pips are the player's, in their look")
+	# The ability back item is no wardrobe slot: it rides in the recording's ability header.
+	var header := {"code": AbilityCatalog.code(AbilityCatalog.SWAP), "level": 2, "uses": ""}
+	var swapper := {"player_slot": "p0", "recording_hash": _hash(10), "ability": header}
+	_check(SlotLooks.replay([swapper], store) == {"p0": {"hat": "daisy", "back": "swap:2"}}, "A recorded turn with the swap ability at level 2 draws its pip with back swap:2")
+	_check(SlotLooks.live(room, [swapper], store).p0 == {"hat": "daisy", "back": "swap:2"} and SlotLooks.replay([ghost], store) == {"p0": {"hat": "daisy"}}, "Live beside you the same, and a turn with no ability header wears none")
+	AbilityEquip.use_source(func() -> Dictionary: return {"id": "sleep", "level": 2})
+	_check(OwnLook.outfit() == {"hat": "straw_hat", "back": "sleep:2"} and OwnLook.wardrobe() == {"hat": "straw_hat"}, "The own pip wears the equipped ability, the wardrobe look never holds it")
+	_check(store.note_turn(_hash(12), OwnLook.wardrobe()) and store.look(_hash(12)) == {"hat": "straw_hat"}, "With an ability equipped the own turn's look is still stored")
+	AbilityEquip.use_source(Callable())
 	# A solo chapter is its own scene: Main, the scope source's object, is freed
 	# while it runs, and the player is still signed in and still wears their look.
 	var stand_in_script := GDScript.new()

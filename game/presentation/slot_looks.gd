@@ -19,6 +19,9 @@ extends RefCounted
 ## Rooms name the viewer's slot in `player_slot` (p0 hosts, p1 joined).
 const OwnLook = preload("res://services/own_look.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
+const Outfit = preload("res://services/outfit.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
 const SLOTS: Array[String] = ["p0", "p1"]
 
 static func live(room: Dictionary, recordings: Array = [], looks: RefCounted = null) -> Dictionary:
@@ -49,5 +52,17 @@ static func replay(recordings: Array, looks: RefCounted = null, unsent: Array = 
 		var slot := str(recording.get("player_slot", ""))
 		var recording_hash := str(recording.get("recording_hash", ""))
 		if not slot in SLOTS or not TurnLooks.valid_hash(recording_hash): continue
-		result[slot] = OwnLook.outfit() if recording_hash in unsent and not store.has(recording_hash) else store.look(recording_hash)
+		var look: Dictionary = OwnLook.wardrobe() if recording_hash in unsent and not store.has(recording_hash) else store.look(recording_hash)
+		result[slot] = with_back(look, recording)
+	return result
+
+## `look` with the back item of the ability `recording` names in its ability
+## header (core/physical/abilities.gd RECORD_KEY), so a pip drawn from any
+## recording wears what its turn wore. No ability in the header, none worn.
+static func with_back(look: Dictionary, recording: Dictionary) -> Dictionary:
+	var result := look.duplicate()
+	var header: Variant = recording.get(Abilities.RECORD_KEY)
+	if not header is Dictionary: return result
+	var back := Outfit.back_of(AbilityCatalog.of_code(int(header.get("code", 0))), int(header.get("level", 0)))
+	if not back.is_empty(): result[Outfit.BACK] = back
 	return result

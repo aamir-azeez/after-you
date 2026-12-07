@@ -14,11 +14,19 @@ const AbilityEquip = preload("res://services/ability_equip.gd")
 static func color() -> Color:
 	return Look.PEACH
 
-## What the player's own pip wears (services/outfit.gd): their look and, with the
-## abilities on, the back item of the ability they wear (services/ability_equip.gd),
-## so every pip view and room slot shows it from this one place.
+## The player's wardrobe look alone, cleaned (services/outfit.gd): what is stored
+## and sent (turn looks, equip, leaderboard and duel looks). The ability back item
+## is not a wardrobe slot, so it never goes in here; it travels in each recording's
+## ability header (presentation/slot_looks.gd puts it back on when a pip is drawn).
+static func wardrobe() -> Dictionary:
+	return Outfit.from(Wardrobe.shared().active_look())
+
+## What the player's own pip wears on this phone (services/outfit.gd): wardrobe()
+## and, with the abilities on, the back item of the ability they wear
+## (services/ability_equip.gd), so every pip view and room slot shows it from this
+## one place. Never stored or sent: use wardrobe() for that.
 static func outfit() -> Dictionary:
-	var look := Outfit.from(Wardrobe.shared().active_look())
+	var look := wardrobe()
 	var worn := AbilityEquip.equipped()
 	if not worn.is_empty(): look[Outfit.BACK] = Outfit.back_of(str(worn.id), int(worn.level))
 	return look
