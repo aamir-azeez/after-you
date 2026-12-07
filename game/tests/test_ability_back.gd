@@ -34,7 +34,7 @@ const PIECES := {
 ## Behind the torso's back (back frame z; a round piece may press a centimetre into it), and no
 ## higher than this (back frame y: the torso's top, a little over).
 const MOST_FORWARD := 0.012
-const MOST_UP := 0.2
+const MOST_UP := 0.24
 
 var checks := 0
 var failures := 0
@@ -125,7 +125,7 @@ func _worn() -> void:
 			spirit.wear({"back": Outfit.back_of(id, level)})
 			var held := spirit.upper_body.get_node_or_null(Art.NODE_NAME) as Node3D
 			_check(held != null and held.get_child_count() >= 1, "%s level %d is on the back" % [id, level])
-			if held != null: _check(held.position.is_equal_approx(Art.ANCHOR), "%s level %d sits on the torso's back" % [id, level])
+			if held != null: _check(held.position.is_equal_approx(Art.ANCHOR) and is_equal_approx(held.scale.x, Art.SCALE), "%s level %d sits high on the back" % [id, level])
 	spirit.wear({"hat": "daisy", "back": "swap:2"})
 	_check(spirit.upper_body.get_node_or_null(Art.NODE_NAME) != null, "a hat and a back item go together")
 	spirit.wear({})
@@ -144,9 +144,9 @@ func _sleeping() -> void:
 	var plug_rest := plug.position
 	spirit.set_pose(Idle.DOZE, {}, true)
 	for _i in range(30): spirit.advance_motion(Vector3.ZERO, 0.1, false)
-	_check(mask.position.distance_to(Art.FACE) < 0.02 and mask.scale.x > 2.0, "a dozing pip wears the mask over its eyes: %s" % [mask.position])
-	_check(plug.position.distance_to(Vector3(-Art.EAR, Art.EAR_AT.y, Art.EAR_AT.z)) < 0.02, "a dozing pip has the plug in its ear: %s" % [plug.position])
-	_check(pillow.position.distance_to(Art.PILLOW_AT) < 0.02, "a dozing pip rests on its pillow: %s" % [pillow.position])
+	_check(mask.position.distance_to(Art.to_holder(Art.FACE)) < 0.02 and mask.scale.x > 1.5, "a dozing pip wears the mask over its eyes: %s" % [mask.position])
+	_check(plug.position.distance_to(Art.to_holder(Vector3(-Art.EAR, Art.EAR_AT.y, Art.EAR_AT.z))) < 0.02, "a dozing pip has the plug in its ear: %s" % [plug.position])
+	_check(pillow.position.distance_to(Art.to_holder(Art.PILLOW_AT)) < 0.02, "a dozing pip rests on its pillow: %s" % [pillow.position])
 	spirit.set_pose(Idle.REST, {}, true)
 	for _i in range(30): spirit.advance_motion(Vector3.ZERO, 0.1, false)
 	_check(mask.position.distance_to(mask_rest) < 0.001 and pillow.position.distance_to(pillow_rest) < 0.001 and plug.position.distance_to(plug_rest) < 0.001, "awake, the pieces hang again")
