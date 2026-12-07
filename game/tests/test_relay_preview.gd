@@ -281,7 +281,6 @@ func _to_play(app: Node3D) -> void:
 	while app.mode == "watch" and guard < 6000:
 		app._physics_process(1.0 / 30.0)
 		guard += 1
-	if app._glancing: app._end_glance()
 	_check(app.mode == "play" and app.running, "The hand-off gives the live pip its controls")
 
 

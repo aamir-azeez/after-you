@@ -151,7 +151,6 @@ func _play(preview: Preview, name: String) -> void:
 	while preview.mode == "watch" and guard < 6000:
 		preview._physics_process(1.0 / 30.0)
 		guard += 1
-	if preview._glancing: preview._end_glance()
 	var sim: RefCounted = preview.sim
 	var frames: Array = sim.get_script().expand_recording_inputs(fixtures[name])
 	guard = 0

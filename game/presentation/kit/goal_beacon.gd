@@ -1,10 +1,9 @@
 extends Node3D
-## World kit: where the live spirit's turn ends. A chapter turns it on with its
-## descriptor's "goal_beacon" (content/chapters/index.gd); cooperative_world
-## builds it for each stage and feeds it the snapshot and the camera.
+## World kit: where the live spirit's turn ends. cooperative_world builds it
+## for each stage and feeds it the snapshot and the camera.
 ##
-## On open turns (core/physical/open_turns.gd) every chapter gets it as a guide
-## (`guide`): it shows only once the live turn has played GUIDE_AFTER_TICKS
+## Every open turns chapter (core/physical/open_turns.gd) gets it as a guide:
+## it shows only once the live turn has played GUIDE_AFTER_TICKS
 ## without the live spirit coming near one of its end spots, so a pip that
 ## finds its way never sees it, and a spot found first keeps it hidden for the
 ## rest of that try. Only a finished stage hides it again, so it never says a
@@ -19,8 +18,7 @@ extends Node3D
 ## so the beacon also says which spot is ready. Within NEAR_CM of a beacon the
 ## live spirit sees only its ring, so the mast never tangles with the spirit.
 ## While every spot is off screen, a pin at the screen's edge points the way
-## to the nearest. The world can glance the camera at the nearest spot when a
-## turn starts (glance_point).
+## to the nearest.
 ##
 ## Presentation only: it reads the hashed stage and the snapshot, and nothing
 ## here feeds back into the simulation, a recording or a checkpoint.
@@ -73,8 +71,6 @@ const GUIDE_AFTER_TICKS := 900
 ## or showing.
 enum {WAITING, FOUND, GUIDING}
 
-## Whether this beacon is the open turns guide (set before build()).
-var guide := false
 var _guide := WAITING
 
 ## The spots by role: {"a": [{"at": Vector3, "surface": String, "slot": String}], "b": [...]};
@@ -208,15 +204,15 @@ func set_reduced_motion(on: bool) -> void:
 	_shown_key = ""
 	if not _last_state.is_empty(): present(_last_state)
 
-## The snapshot's role and open floors light the right beacons. A turn that is
-## ready (or done) hides them; the open turns guide hides only when the stage
-## is complete, and shows only once it is due (_follow_guide).
+## The snapshot's role and open floors light the right beacons. The guide
+## hides only when the stage is complete, and shows only once it is due
+## (_follow_guide).
 func present(state: Dictionary) -> void:
 	var role := str(state.get("role", ""))
-	if guide: _follow_guide(state, role)
+	_follow_guide(state, role)
 	_last_state = state
-	var done := (bool(state.get("finished", false)) if guide else bool(state.get("can_commit", false))) or bool(state.get("complete", false))
-	var shown: bool = _live and not done and (not guide or _guide == GUIDING) and _beacons.has(role) and not _beacons[role].is_empty()
+	var done := bool(state.get("finished", false)) or bool(state.get("complete", false))
+	var shown: bool = _live and not done and _guide == GUIDING and _beacons.has(role) and not _beacons[role].is_empty()
 	var open: Array[bool] = []
 	var near: Array[bool] = []
 	if shown:
@@ -290,25 +286,6 @@ func follow(camera: Camera3D) -> void:
 	_pointer.pivot_offset = _pointer.size * 0.5
 	_pointer.rotation = direction.angle()
 	_pointer.visible = true
-
-## Whether any shown spot is on screen for `camera`.
-func on_screen(camera: Camera3D) -> bool:
-	var view := camera.get_viewport().get_visible_rect().grow(-ON_SCREEN_MARGIN)
-	for point: Vector3 in _lamps():
-		if view.has_point(camera.unproject_position(point)): return true
-	return false
-
-## The shown spot nearest `from` (a global point), or `from` when none is shown.
-func glance_point(from: Vector3) -> Vector3:
-	var best := from
-	var best_distance := INF
-	for beacon: Dictionary in _beacons.get(_shown_role, []):
-		var at: Vector3 = beacon.root.global_position
-		var distance := Vector2(at.x - from.x, at.z - from.z).length()
-		if distance < best_distance:
-			best_distance = distance
-			best = at
-	return best
 
 func shown() -> bool:
 	return not _shown_role.is_empty()

@@ -34,7 +34,6 @@ class CueLog extends "res://services/soundscape.gd":
 class WorldStub extends Node3D:
 	var presented: Array = []
 	func present(state: Dictionary, _immediate: bool = false) -> void: presented.append(state)
-	func hush_wait_hints(_hushed: bool) -> void: pass
 	func present_stage(_stage: Dictionary) -> void: pass
 	func present_history(_checkpoint: Dictionary) -> void: pass
 

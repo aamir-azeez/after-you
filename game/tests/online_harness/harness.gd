@@ -403,7 +403,6 @@ func _watch_friend(child: Node) -> void:
 	while child.mode == "watch" and guard < 6000:
 		child._physics_process(FRAME)
 		guard += 1
-	if child._glancing: child._end_glance()
 
 ## Feeds the turn's inputs up to tick `stop`. A pip dozing at the goal keeps the recorded
 ## inputs too, so the turn stays the fixture's own while the friend's turn plays on.

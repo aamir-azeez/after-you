@@ -88,9 +88,8 @@ extends SceneTree
 ##     them by default (project.godot canvas_textures/default_texture_filter), so
 ##     an icon drawn far smaller than its source stays whole; no control sets its
 ##     own mipmap filter.
-## (w) turn guides: on open turns nothing says a turn's part is done. The ready line
-##     (PlayerCopy.MAIN_1AAC5BE95E22) has one reader, relay_preview.gd, which skips it
-##     on open turns; no script reads a "part_done" key; and only cooperative_world
+## (w) turn guides: on open turns nothing says a turn's part is done. No script
+##     reads a "part_done" key, and only cooperative_world
 ##     builds presentation/kit/goal_beacon.gd, the late guide every open turns chapter
 ##     gets with no code of its own. test_open_hints.gd, which must stay in CI, checks
 ##     them on every open turns chapter.
@@ -519,9 +518,7 @@ const PLAYBACK_PARTS := {
 	"the controls' show_playback (the wait row, Fast-forward and Skip)": "\\.show_playback\\(",
 	"the Skip button's skip_wait_requested": "\\.skip_wait_requested\\.connect\\(",
 }
-## (w) The one reader of the ready line, and the one builder of the goal beacon.
-const READY_LINE := "MAIN_1AAC5BE95E22"
-const READY_LINE_READER := "res://relay_preview.gd"
+## (w) The one builder of the goal beacon.
 const GOAL_BEACON := "res://presentation/kit/goal_beacon.gd"
 const GOAL_BEACON_BUILDER := "res://presentation/cooperative_world.gd"
 ## (z) The contact shadow kit, its look, and the piece kits that make no shadow, with why.
@@ -1215,15 +1212,11 @@ func _ui_icons() -> void:
 # (w) Turn guides -------------------------------------------------------------
 
 func _turn_guides() -> void:
-	var readers := []
 	for path: String in _sources:
 		var source: String = _sources[path]
-		if path != PLAYER_COPY and _found("\\b" + READY_LINE + "\\b", source) > 0: readers.append(path)
 		_check(_found("[\"']part_done[\"']|\\.part_done\\b", source) == 0, "%s reads a part_done key: on open turns nothing says a turn's part is done" % path)
 		var beacon := _alias(source, GOAL_BEACON)
 		_check(path in [GOAL_BEACON, GOAL_BEACON_BUILDER] or beacon.is_empty() or _found("\\b" + beacon + "\\.new\\(", source) == 0, "%s builds the goal beacon itself: cooperative_world builds it for every chapter that has one" % path)
-	_check(readers == [READY_LINE_READER], "Only %s shows the ready line: %s" % [READY_LINE_READER, readers])
-	_check(_found("\\bOpenTurns\\.pinned\\(", str(_sources.get(READY_LINE_READER, ""))) > 0, "%s skips the ready line on open turns (OpenTurns.pinned)" % READY_LINE_READER)
 	_check(_found("\\bOpenTurns\\.pinned\\(", str(_sources.get(GOAL_BEACON_BUILDER, ""))) > 0, "%s builds the guide for every open turns chapter (OpenTurns.pinned)" % GOAL_BEACON_BUILDER)
 
 # (x) Space backdrop ------------------------------------------------------------

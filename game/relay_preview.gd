@@ -57,7 +57,6 @@ const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
-const WaitHints = preload("res://presentation/wait_hints.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
 const EndingBadge = preload("res://presentation/ending_badge.gd")
 const CREAM := Color("eceddb")
@@ -189,8 +188,6 @@ var _live_tries := 0
 ## A start whose try is still to be counted, at its first tick (see _begin).
 var _try_due := false
 var _try_slot := ""
-## Whether the turn waits on its opening glance at its goal (_glance_at_goal).
-var _glancing := false
 ## Whether the stick was off centre last tick (a fresh move ends the drift follow).
 var _stick_was_down := false
 var _shown_pill := ""
@@ -720,7 +717,6 @@ func _plain_card(title: String, body: String) -> VBoxContainer:
 ## What every card does to the room page first: the live world and its
 ## panel stop, and the turn's state is let go.
 func _leave_room_page() -> void:
-	_end_glance()
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(false)
 	_restore_ready_world()
 	_close_room_options()
@@ -1989,7 +1985,6 @@ func _begin() -> void:
 func _open_turn() -> void:
 	if _start_watch(): return
 	_start_play()
-	_glance_at_goal()
 
 ## Carry-over turns (services/open_turn_store.gd playback): the live turn
 ## waiting at its hand-off while its first try watches the friend's turn, and
@@ -2075,7 +2070,6 @@ func _hand_off() -> void:
 	_begin_run_reactions(true, {}, journey.prior_recording())
 	_wait().show(sim.snapshot(), stage_changed)
 	_start_play()
-	_glance_at_goal()
 
 ## A finished room's closing turn has played back: its ending, then the card.
 func _closing_watched() -> void:
@@ -2278,22 +2272,6 @@ func _hide_race_ghost() -> void:
 	_race_ghost = null
 
 
-## A turn's first try glances at its goal when the goal starts off screen
-## (the world's goal beacon, presentation/kit/goal_beacon.gd): the camera eases
-## there and back on the world's clock while the turn waits, so no tick passes
-## and the recording, the timer and any memory start as they would without it.
-## Any touch, stick or key skips it, and that input still counts; Reduce
-## motion never shows it. Only _begin starts one, so a resumed draft and a
-## replay never do, and any card ends it.
-func _glance_at_goal() -> void:
-	_glancing = false
-	if _live_tries != 1 or bool(settings.get("reduced_motion", false)) or not world.has_method("glance_at_goal"): return
-	_glancing = float(world.glance_at_goal()) > 0.0
-
-func _end_glance() -> void:
-	_glancing = false
-	if is_instance_valid(world) and world.has_method("end_glance"): world.end_glance()
-
 ## Any fresh touch, click or key, or a stick that starts moving, hands the
 ## camera back from an item it follows drifting (world.follow_drift) at once;
 ## the turn goes on untouched, the timer included, and the input still counts.
@@ -2301,7 +2279,6 @@ func _end_glance() -> void:
 ## cancels it, and a stick or finger still held from then does not either.
 func _input(event: InputEvent) -> void:
 	var pressed: bool = (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey) and event.is_pressed() and not (event is InputEventKey and event.is_echo())
-	if _glancing and pressed: _end_glance()
 	if pressed: _end_drift_follow()
 
 ## Each tick: a stick that has just moved off centre ends the drift follow.
@@ -2342,9 +2319,6 @@ func _physics_process(_delta: float) -> void:
 	if not running or backgrounded:
 		return
 	_note_stick()
-	if _glancing:
-		if world.glancing() and stick.value == Vector2.ZERO and not action_pressed: return
-		_end_glance()
 	if mode == "watch":
 		_step_watch()
 		return
@@ -2550,9 +2524,7 @@ func _wait() -> RefCounted:
 	return memory_wait
 
 ## The simulation is back at tick zero for `turn_role`, following `prior`.
-## live: a turn being played, not a replay. A journey world's wait hints
-## follow WaitHints.wanted (a second turn played beside a memory, online or
-## solo, never a replay); they know when the memory ends.
+## live: a turn being played, not a replay.
 func _begin_memory_wait(turn_role: String, prior_recording: Variant, live: bool = false) -> void:
 	_refusals.begin(chapter_key, definition, sim.snapshot(), prior_recording)
 	var chain: Array = _replay_chain
@@ -2565,9 +2537,6 @@ func _begin_memory_wait(turn_role: String, prior_recording: Variant, live: bool 
 	# Carry-over turns: the memory is the rest of the friend's turn after the hand-off.
 	var ticks := OpenTurnStore.replay_ticks(prior_recording, chain)
 	memory_wait.begin(turn_role, ticks, OpenTurnStore.carried(prior_recording))
-	if is_instance_valid(world) and world.has_method("set_wait_hints"):
-		# A memory with no length is unknown (-1): its end is never assumed.
-		world.set_wait_hints(WaitHints.wanted(live, turn_role == "b"), ticks if ticks > 0 else -1)
 	_memory_wait_text = ""
 	_update_memory_wait_hud()
 
@@ -2581,8 +2550,6 @@ func _update_memory_wait_hud() -> void:
 	if mode == "replay" and controls.has_method("show_playback"): controls.show_playback(PlayerCopy.REPLAY_WATCHING, memory_wait.replay_ratio(), memory_wait.skipping)
 	elif mode == "replay" and controls.has_method("show_watching"): controls.show_watching(float(replay_cursor) / maxf(1.0, replay_frames.size()))
 	elif mode != "watch" and controls.has_method("hide_watching"): controls.hide_watching()
-	# Wait hints step aside for the fast-forward mark.
-	if is_instance_valid(world) and world.has_method("hush_wait_hints"): world.hush_wait_hints(controls.has_method("fast_forwarding") and controls.fast_forwarding())
 
 ## "Waiting for Sam": the friend by this player's nickname for them, or "a
 ## friend"; a solo turn waits for the player's own earlier memory.
@@ -2672,10 +2639,6 @@ func _update_hud(state: Dictionary) -> void:
 			title = "%s · %d / %d · %s" % [presentation.title, index+1, definition.stages.size(), turn]
 			display = state.duplicate()
 			display.message = presentation["hint_"+displayed_role]
-	# Open turns never say a turn is ready: the pips find that out themselves (owner, 2026-11-16).
-	if mode == "play" and Registry.is_cooperative(chapter_key) and role == "a" and state.get("can_commit",false) and not OpenTurns.pinned(definition):
-		display = state.duplicate()
-		display.message = PlayerCopy.MAIN_1AAC5BE95E22
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)

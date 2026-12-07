@@ -292,7 +292,6 @@ func _start_turn(preview: Node) -> void:
 	while preview.mode=="watch" and guard<6000:
 		preview._physics_process(1.0/30.0)
 		guard+=1
-	if preview._glancing: preview._end_glance()
 
 ## The guest, who starts the second stage, plays its first turn again after a redo.
 func _guest_plays_again(api: FakeApi) -> void:
