@@ -94,8 +94,8 @@
 			"height_cm": 0,
 			"id": "relay-landing",
 			"position_cm": [
-				130,
-				0
+				190,
+				-35
 			],
 			"radius_cm": 66,
 			"surface_id": "relay"
@@ -182,7 +182,7 @@
 					"height_cm": 0,
 					"id": "west-plate",
 					"position_cm": [
-						-318,
+						-362,
 						-30
 					],
 					"radius_cm": 32,
@@ -192,8 +192,8 @@
 					"height_cm": 0,
 					"id": "relay-plate",
 					"position_cm": [
-						-12,
-						-40
+						40,
+						-30
 					],
 					"radius_cm": 32,
 					"surface_id": "relay"

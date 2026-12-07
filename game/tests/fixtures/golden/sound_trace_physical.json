@@ -66,10 +66,10 @@
 		"rolling-home@2": [
 			{
 				"a": [
-					"28 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle"
+					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle"
 				],
 				"b": [
-					"28 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
+					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
 					"95 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
 					"95 lever_pulled lever:middle-lever|lever:middle-lever"
 				],

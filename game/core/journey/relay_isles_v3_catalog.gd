@@ -55,7 +55,7 @@ static func source() -> Dictionary:
 		"item_spots": [
 			{"id": "seed-pedestal", "surface_id": "west", "position_cm": [-620, 40], "height_cm": 0, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}},
 			{"id": "relay-socket", "surface_id": "relay", "position_cm": [202, 110], "height_cm": 0, "radius_cm": 30, "solid": {"radius_cm": 22, "reach_cm": 20}},
-			{"id": "relay-landing", "surface_id": "relay", "position_cm": [130, 0], "height_cm": 0, "radius_cm": 66},
+			{"id": "relay-landing", "surface_id": "relay", "position_cm": [190, -35], "height_cm": 0, "radius_cm": 66},
 			{"id": "garden", "surface_id": "east", "position_cm": [764, 120], "height_cm": 0, "radius_cm": 55},
 			{"id": "garden-landing", "surface_id": "east", "position_cm": [620, 0], "height_cm": 0, "radius_cm": 66}],
 		"islands": [{"id": "west", "rect_cm": [-720, -220, -260, 220], "height_cm": 0},
@@ -72,8 +72,8 @@ static func _relay() -> Dictionary:
 	var stage := _stage("relay", "p0", BELL)
 	stage.throws = [{"id": "relay-throw", "mark": {"position_cm": [-360, 110], "surface_id": "west", "height_cm": 0, "radius_cm": 30}, "to": "relay-landing", "flight_ticks": 90, "catch_cm": 100}]
 	stage.blocks = [
-		{"block": "hold_door", "pad": _plate("west-plate", [-318, -30], "west"), "routes": ["west-relay"]},
-		{"block": "hold_door", "pad": _plate("relay-plate", [-12, -40], "relay"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("west-plate", [-362, -30], "west"), "routes": ["west-relay"]},
+		{"block": "hold_door", "pad": _plate("relay-plate", [40, -30], "relay"), "routes": ["west-relay"]},
 		{"block": "ring_bell", "id": "relay-bell", "at": BELL, "surface": "relay", "owner": "p1", "height": 0, "radius": 60, "plate": true, "style": "bell",
 			"when": {"item_id": "seed", "spot_id": "relay-socket"}}]
 	return stage

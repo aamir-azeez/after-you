@@ -34,7 +34,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"weight-of-a-friend": 10, "bring-it-home": 10}
-const SHORE_STEP := {"id": "shore-step", "position_cm": [-298, -30], "surface_id": "shore", "radius_cm": 32}
+const SHORE_STEP := {"id": "shore-step", "position_cm": [-362, -20], "surface_id": "shore", "radius_cm": 32}
 const HEAVY_PAD := {"snap": true, "id": "heavy-pad", "position_cm": [-24, 0], "surface_id": "middle", "radius_cm": 36, "prop_id": "round-ball"}
 const FAR_STEP := {"id": "far-step", "position_cm": [902, -30], "surface_id": "far-bank", "radius_cm": 32}
 ## Where the final island's bell stands: clear of the cradle's bed, the pad and the island's edge.

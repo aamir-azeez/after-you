@@ -18,6 +18,9 @@ const DATA := {
 	"dressing": "res://content/dressing/rolling_home.gd",
 	# The ball rolled home.
 	"sound_cues": {"prop_fitted": "ball_home"},
+	# A rope bridge has end posts, so the shore plate plugs into one by a short link; the
+	# home bridge, which the shore one matched, takes the same look.
+	"piece_styles": {"shore-middle": "rope", "far-home": "rope"},
 	"keepsakes": [
 		{"stage_id": "weight-of-a-friend", "title": "Weight of a Friend"},
 		{"stage_id": "bring-it-home", "title": "Bring It Home"},
