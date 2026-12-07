@@ -249,7 +249,7 @@ export function stallForfeits(duel: Duel): number[] {
  */
 export function publicWaitingSlot(duel: Duel, side: Side): number {
   const host = side.room?.host ?? null;
-  if (!duel.public || duel.status !== "running" || side.turn !== null || side.steps === 0 || side.finished_ms !== null || side.left || host === null) return -1;
+  if (!duel.public || duel.status !== "running" || side.turn !== null || side.last_ms === null || side.finished_ms !== null || side.left || host === null) return -1;
   const slot = side.members.indexOf(host);
   return slot < 0 ? -1 : 1 - slot;
 }
@@ -299,12 +299,13 @@ export function publicView(duel: Duel): { posted_ms: number; open_until_ms: numb
  * filter, and never reach a phone (rowFor). Null once the duel is off the list.
  */
 export type ListingSeat = { id: string | null; open: boolean; label: string | null; look?: Look };
-export type Listing = { duel_id: string; board: string; posted_ms: number; open_until_ms: number; steps: number; seats_open: number; sides: { steps: number; seats: ListingSeat[] }[] };
+/** A side's `played`: it has played a turn (steps count whole stages, so they stay 0 through its first turns). */
+export type Listing = { duel_id: string; board: string; posted_ms: number; open_until_ms: number; steps: number; seats_open: number; sides: { steps: number; played?: true; seats: ListingSeat[] }[] };
 export function listingOf(duel: Duel, now: number): Listing | null {
   if (!listed(duel, now)) return null;
   const state = duel.public!, open = openSeats(duel);
   return { duel_id: duel.duel_id, board: duel.board, posted_ms: state.posted_ms, open_until_ms: state.open_until_ms, steps: duel.steps, seats_open: open.filter(Boolean).length,
-    sides: duel.sides.map((side, index) => ({ steps: side!.steps, seats: [0, 1].map(slot => {
+    sides: duel.sides.map((side, index) => ({ steps: side!.steps, ...(side!.last_ms !== null ? { played: true as const } : {}), seats: [0, 1].map(slot => {
       const seat = index * 2 + slot, id = side!.members[slot], look = side!.looks?.[slot];
       return { id, open: open[seat], label: id === null ? null : state.seats[seat].label, ...(id !== null && look && Object.keys(look).length ? { look } : {}) };
     }) })) };
@@ -312,11 +313,11 @@ export function listingOf(duel: Duel, now: number): Listing | null {
 
 /** A list row as one reader's phone gets it: no ids, `mine` when they are in it, `you` on their seat. */
 export type ListRow = { duel_id: string; board: string; posted_ms: number; open_until_ms: number; steps: number; mine: boolean;
-  sides: { steps: number; seats: { open: boolean; label: string | null; you?: true; look?: Look }[] }[] };
+  sides: { steps: number; played?: true; seats: { open: boolean; label: string | null; you?: true; look?: Look }[] }[] };
 export function rowFor(listing: Listing, reader: string, looks: boolean): ListRow {
   const ids = listing.sides.flatMap(side => side.seats.map(seat => seat.id));
   return { duel_id: listing.duel_id, board: listing.board, posted_ms: listing.posted_ms, open_until_ms: listing.open_until_ms, steps: listing.steps, mine: ids.includes(reader),
-    sides: listing.sides.map(side => ({ steps: side.steps, seats: side.seats.map(seat => ({ open: seat.open, label: servedLabel(seat.label),
+    sides: listing.sides.map(side => ({ steps: side.steps, ...(side.played ? { played: true as const } : {}), seats: side.seats.map(seat => ({ open: seat.open, label: servedLabel(seat.label),
       ...(seat.id !== null && seat.id === reader ? { you: true as const } : {}), ...(looks && seat.look ? { look: servedLook(seat.look) } : {}) })) })) };
 }
 

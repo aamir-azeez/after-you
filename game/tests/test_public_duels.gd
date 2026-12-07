@@ -193,6 +193,9 @@ func _names() -> void:
 	_check(ListPage.status_line(_row([false, true, true, true], [1, 0])) == "Kite has played 1 step", "One named player's progress")
 	_check(ListPage.status_line(_row([false, false, false, true], [2, 2], ["", "", "Juniper", ""])) == "Both pairs have played 2 steps", "Both pairs level")
 	_check(ListPage.status_line(_row([false, false, true, true], [5, 0], ["Pebble", "", "", ""])) == "5 of 12 steps", "A pair with an unnamed player")
+	var started := _row([false, true, true, true], [0, 0])
+	started.sides[0].played = true
+	_check(ListPage.status_line(started) == "0 of 12 steps" and ListPage.status_line(_row([false, true, true, true], [0, 0])) == PlayerCopy.PUBLIC_NO_STEPS, "A pair that played turns but closed no stage yet has played")
 	_check(ListPage.posted_text(0, 4 * 60_000) == "Posted 4 min ago" and ListPage.posted_text(0, 3 * 3_600_000) == "Posted 3 h ago", "Posted times read as drawn")
 	_check(ListPage.reason_text(Spots.PARTNER_OFF, "Maya", 10) == "Maya has public duels off" and ListPage.reason_text(Spots.LIMIT, "", 10) == "You have 10 duels going", "Greyed lines name the reason")
 

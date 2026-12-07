@@ -766,7 +766,7 @@
 					"height_cm": 0,
 					"id": "return-shutter",
 					"position_cm": [
-						440,
+						448,
 						56
 					],
 					"radius_cm": 28,
@@ -776,7 +776,7 @@
 					"height_cm": 0,
 					"id": "court-shutter",
 					"position_cm": [
-						-215,
+						-255,
 						56
 					],
 					"radius_cm": 28,

@@ -241,6 +241,15 @@ func _build(world: Node3D, definition: Dictionary, stage_id: String) -> void:
 ## Folds the built terrain as a chapter screen would (island_world's own
 ## options), a slice an idle frame.
 func _start_fold() -> void:
+	# The links and their sockets are laid at a chapter's first present and fold
+	# with the scenery, so they are laid before it here too.
+	# Laying reads the meshes that draw, so the world shows (to its hidden view,
+	# which never draws) for that one call.
+	var links: Variant = _world.get("control_links")
+	if links != null:
+		_world.visible = true
+		links.lay()
+		_world.visible = false
 	var terrain: Variant = _world.get("terrain")
 	if bool(ChapterIndex.data(_key).get("fold_static", false)) and is_instance_valid(terrain) and (terrain as Node3D).is_inside_tree():
 		_fold = StaticBatch.start(terrain, [_world], _world._fold_options())

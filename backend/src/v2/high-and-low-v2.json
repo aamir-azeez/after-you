@@ -239,8 +239,8 @@
 				{
 					"id": "loft-lever",
 					"position_cm": [
-						176,
-						10
+						196,
+						8
 					],
 					"radius_cm": 28,
 					"solid": {

@@ -1,13 +1,13 @@
 {
 	"chapters": {
 		"a-house-for-two@2": {
-			"definition_digest": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
-			"definition_typed_digest": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+			"definition_digest": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
+			"definition_typed_digest": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The shutters are open.",
-				"definition_hash": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+				"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 				"ending": "",
 				"key": "a-house-for-two@2",
 				"level_id": "a-house-for-two",
@@ -20,8 +20,8 @@
 				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
 				"title": "A House for Two"
 			},
-			"initial_checkpoint_hash": "2f383f5573cd60bcc923700994156fe38cebee3a6a8bc6c39f9ebcda73dfa63b",
-			"initial_checkpoint_typed_digest": "688c418a6b7e6dd98901af01784e984e434128f8abc0091fb45d2bc7d02aa393",
+			"initial_checkpoint_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
+			"initial_checkpoint_typed_digest": "12eaf3d791501bcad8eb6dabcb180ecbdf818a4d05a494d4ba412a7153860a5e",
 			"is_cooperative": true,
 			"is_journey": false,
 			"keepsake_local_path": "user://a-house-for-two-journey-v2.json",
@@ -41,21 +41,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "688c418a6b7e6dd98901af01784e984e434128f8abc0091fb45d2bc7d02aa393",
+				"both_fields": "12eaf3d791501bcad8eb6dabcb180ecbdf818a4d05a494d4ba412a7153860a5e",
 				"final": {
 					"fixture": "cooperative/a-house-for-two-v2-final-checkpoint.json",
-					"fixture_hash": "c13730b3e6d030760d6560b1d0eafd6d492182e8893362521e008c00c34fbf40",
-					"previous_hash": "91edbdcd02b2053e59b41910cfaaf3f290a133d7dd273c1387320b06879a7289",
+					"fixture_hash": "c2ff0c8b12362fa4e7e8b9000a7554069cd1121be6159e8351f8873b9589a65e",
+					"previous_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "c8185d792e23b23d90e82de8b1b03eb3c6f6177abdafaec4b04dbd8ad3e7f492"
+					"previous_typed_digest": "e10b1f9e6a5b9d97b8cadebddbfbff148a2efc067489b35146b85ce9f7d9d15c"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/a-house-for-two-v2-open-the-house-checkpoint.json",
-					"fixture_hash": "91edbdcd02b2053e59b41910cfaaf3f290a133d7dd273c1387320b06879a7289",
-					"previous_hash": "2f383f5573cd60bcc923700994156fe38cebee3a6a8bc6c39f9ebcda73dfa63b",
+					"fixture_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+					"previous_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "24a9e2351805a64034ca5284e498d1f52f6987eea1c0413a2a27651dbc1b5788"
+					"previous_typed_digest": "0d464d09aaa642d78d4a32a287b5b71029193a483adbc21423043f1d3ce5473d"
 				},
 				"no_proof": {}
 			},
@@ -64,7 +64,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "31a1389aaf163cf11b1e80cf99465c02a073317aed0af62c42f21be73a5080ee"
+					"state_hash": "d36aebae4e148772cc9847aabb39d1d76bc16b01c17de15d3abbec76fb25e114"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -76,7 +76,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "31a1389aaf163cf11b1e80cf99465c02a073317aed0af62c42f21be73a5080ee"
+					"state_hash": "d36aebae4e148772cc9847aabb39d1d76bc16b01c17de15d3abbec76fb25e114"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -115,7 +115,7 @@
 					"hint_b": "Go to the bell in the loft.",
 					"is_authored_stage": true,
 					"title": "Open the House",
-					"typed_digest": "5bd108e7a4d58839876673ce03a387b41b46cb0e2c06e19b436b5535f03b7f9c"
+					"typed_digest": "7f0fb38f6fa498116cc2eb6e4d3ec62ce8d95e0cd68c54db209a38e1cc0c0264"
 				},
 				"the-room-below": {
 					"hint_a": "Look for a way down and retrieve the ball.",
@@ -139,13 +139,13 @@
 			"world_script": "res://presentation/house_world.gd"
 		},
 		"conservatory@2": {
-			"definition_digest": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
-			"definition_typed_digest": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+			"definition_digest": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
+			"definition_typed_digest": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Both lights are able to reach the garden.",
-				"definition_hash": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+				"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 				"ending": "",
 				"key": "conservatory@2",
 				"level_id": "conservatory",
@@ -158,8 +158,8 @@
 				"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 				"title": "Conservatory"
 			},
-			"initial_checkpoint_hash": "0fb5b1a3546b5dc9b7096f8adb2f78258d22b52d28037b32c6177be77792a332",
-			"initial_checkpoint_typed_digest": "edb5e235e2d77b10960b800883d72c83e26175bdc03d88a4e5f08843566866f9",
+			"initial_checkpoint_hash": "f3ac0370fbdfc01f2dc60b10da48866b7f6e85abd76b494eab9c8cb1b4f2053f",
+			"initial_checkpoint_typed_digest": "95b56f1812cc1acd088c6cd02287146ec1d172ce6b3127b54d8ad74fbff82a77",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://conservatory-journey-v2.json",
@@ -179,21 +179,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "edb5e235e2d77b10960b800883d72c83e26175bdc03d88a4e5f08843566866f9",
+				"both_fields": "95b56f1812cc1acd088c6cd02287146ec1d172ce6b3127b54d8ad74fbff82a77",
 				"final": {
 					"fixture": "journey/conservatory-v2-final-checkpoint.json",
-					"fixture_hash": "f751513790b5fca073cc5a973f18d7aeedfc71f747187ddaf8d68dabbd06d653",
-					"previous_hash": "723a274c2c3cea7eca10940baf06d10fd7018b06a7d425dfc9130afff0468b46",
+					"fixture_hash": "3835bb77346cc00b08177d1c5cff0db40641d810f539076ac37ae141fc5e9de7",
+					"previous_hash": "abf99eaaefa54f6f98ef70c1dca3cd31c4d9803414e1912de875e24fdd1498fd",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "8a19c6eaf1ea5bff99c3171ddf9d4654fb17a7c3a4ee9a64b5a7322a0cd02acb"
+					"previous_typed_digest": "d65cfd0056336fc97bff31e61997e710a5e272b66ffa61fd79a26b90f05c6522"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/conservatory-v2-a-light-above-checkpoint.json",
-					"fixture_hash": "723a274c2c3cea7eca10940baf06d10fd7018b06a7d425dfc9130afff0468b46",
-					"previous_hash": "0fb5b1a3546b5dc9b7096f8adb2f78258d22b52d28037b32c6177be77792a332",
+					"fixture_hash": "abf99eaaefa54f6f98ef70c1dca3cd31c4d9803414e1912de875e24fdd1498fd",
+					"previous_hash": "f3ac0370fbdfc01f2dc60b10da48866b7f6e85abd76b494eab9c8cb1b4f2053f",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "8219978f75fc86718ebb32cbd6751d3511f7b8860d1fda0a0017277b15ff1286"
+					"previous_typed_digest": "61cb35dc5bf0426dc7ad47cb35408e5bb50e8eb21b53a74ef95d431609ee36bd"
 				},
 				"no_proof": {}
 			},
@@ -202,7 +202,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 18,
-					"state_hash": "a7380cbe2839b979a2604e36f01788190b5611297d9534d3dfdced399d6bb777"
+					"state_hash": "3fb4ccb355ec2dc95707bf7a7d39f8dcd960fb2e6f63496a6e7bcb32d7096700"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -214,7 +214,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 18,
-					"state_hash": "a7380cbe2839b979a2604e36f01788190b5611297d9534d3dfdced399d6bb777"
+					"state_hash": "3fb4ccb355ec2dc95707bf7a7d39f8dcd960fb2e6f63496a6e7bcb32d7096700"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -409,13 +409,13 @@
 			"world_script": "res://presentation/journey_world.gd"
 		},
 		"high-and-low@2": {
-			"definition_digest": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
-			"definition_typed_digest": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+			"definition_digest": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
+			"definition_typed_digest": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Your progress is saved.",
-				"definition_hash": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+				"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 				"ending": "",
 				"key": "high-and-low@2",
 				"level_id": "high-and-low",
@@ -428,8 +428,8 @@
 				"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 				"title": "High and Low"
 			},
-			"initial_checkpoint_hash": "ee0f2335e17cdb5215f0eabc471f79ddfe47170152ca2b6a189d013509278f04",
-			"initial_checkpoint_typed_digest": "cbab815dabd631d793e6579c1e48ab8976f75fbad3a6135354781a08bbf4eca4",
+			"initial_checkpoint_hash": "b1a719ee9b63765509fc6e4654c691aabf1e135e376049f7b96e1b1cc6a4bf24",
+			"initial_checkpoint_typed_digest": "c968acbbad7ab06140b3e06eafa37fe903eac4ecedda2c7e73f6173773695a3d",
 			"is_cooperative": true,
 			"is_journey": false,
 			"keepsake_local_path": "user://high-and-low-journey-v2.json",
@@ -443,21 +443,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "cbab815dabd631d793e6579c1e48ab8976f75fbad3a6135354781a08bbf4eca4",
+				"both_fields": "c968acbbad7ab06140b3e06eafa37fe903eac4ecedda2c7e73f6173773695a3d",
 				"final": {
 					"fixture": "cooperative/high-and-low-v2-final-checkpoint.json",
-					"fixture_hash": "fcab7b0a006c3307c30503f20ecebb445a8dee4b7307790554e1251540b4e5e7",
-					"previous_hash": "1a05b13178b25b75bf537200edd987528c2b8bd324e2782cddd086347ebfb014",
+					"fixture_hash": "12ee88b3a9bf62a0e22df190d99f7abc8b91a5a5119529ff193fe2c10b5dc0f0",
+					"previous_hash": "9b7b51cfb60b8c7a6621c358376350feba17d2fb577e45e217fee61c47783292",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "6d72141417896194657dd5152a6ba0cf789c2353ed3b6cdb8017c9abe54f717e"
+					"previous_typed_digest": "d2276f651b96d419745409d78ee73ee602c5e9557d932f1e335b3062d143b59b"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/high-and-low-v2-upper-path-checkpoint.json",
-					"fixture_hash": "1a05b13178b25b75bf537200edd987528c2b8bd324e2782cddd086347ebfb014",
-					"previous_hash": "ee0f2335e17cdb5215f0eabc471f79ddfe47170152ca2b6a189d013509278f04",
+					"fixture_hash": "9b7b51cfb60b8c7a6621c358376350feba17d2fb577e45e217fee61c47783292",
+					"previous_hash": "b1a719ee9b63765509fc6e4654c691aabf1e135e376049f7b96e1b1cc6a4bf24",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "d4671b9f024a45adb0de707f829d3af0c0061e320afeb53013de2213ff6a9606"
+					"previous_typed_digest": "9e09c8c42511f1e0c454e586cac0c096452700c9eeacd146f2452c9e59caaa98"
 				},
 				"no_proof": {}
 			},
@@ -466,7 +466,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 18,
-					"state_hash": "f4040502dd20e0dab06afcd32b5c39c5954d31379229effb1ab5dbf4142be2dc"
+					"state_hash": "48e506276311b1fbec9b0184dee58c4fcd15f8b1d7c477c2b2edde321b8cf834"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -478,7 +478,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 18,
-					"state_hash": "f4040502dd20e0dab06afcd32b5c39c5954d31379229effb1ab5dbf4142be2dc"
+					"state_hash": "48e506276311b1fbec9b0184dee58c4fcd15f8b1d7c477c2b2edde321b8cf834"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -517,7 +517,7 @@
 					"hint_b": "Reach the garden bell.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "1b31f90110d42320ea6d7ff1e416143cbee8372018f2c3797adcaa612f20cc3d"
+					"typed_digest": "f7724011854316ac6786c3689d3577d67eded6685abf2c9822c59031bbfa23e4"
 				},
 				"upper-path": {
 					"hint_a": "Help your partner reach the loft.",
@@ -541,13 +541,13 @@
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
 		"long-way-home@3": {
-			"definition_digest": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
-			"definition_typed_digest": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+			"definition_digest": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
+			"definition_typed_digest": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both at home.",
-				"definition_hash": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+				"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 				"ending": "",
 				"key": "long-way-home@3",
 				"level_id": "long-way-home",
@@ -560,8 +560,8 @@
 				"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 				"title": "Long Way Home"
 			},
-			"initial_checkpoint_hash": "015e10ee5bca4b655f46317ba84c540e5afb9a3b0de0636b547fac418cb71258",
-			"initial_checkpoint_typed_digest": "923ad66275eea4f7cbcf3cdcf1573a14f409b418e66c83eb5ffb23dd7f225181",
+			"initial_checkpoint_hash": "71d7f70abc0f0afd6972d32e89ccefa03b5a52d22a65aaa3d9232dfc3a2bd7ba",
+			"initial_checkpoint_typed_digest": "3e667b9b7227bbb1bce6b75fb33a84a5d12b99689641aa02db5cf122560ad03e",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://long-way-home-journey-v3.json",
@@ -581,21 +581,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "923ad66275eea4f7cbcf3cdcf1573a14f409b418e66c83eb5ffb23dd7f225181",
+				"both_fields": "3e667b9b7227bbb1bce6b75fb33a84a5d12b99689641aa02db5cf122560ad03e",
 				"final": {
 					"fixture": "journey/long-way-home-v3-final-checkpoint.json",
-					"fixture_hash": "bb0261e5a9b5924433ed226ba4656e30fb89ac1aac91fa357de4d2a868a04293",
-					"previous_hash": "2a2d5e836f5ae90c5b2db9abc36a9508fc80df261a220d2b5e400462d3c50166",
+					"fixture_hash": "4fff5c4d6ffbc2135ff8f2c267ec31dfabd459785303617174f649cc9fd02b64",
+					"previous_hash": "0249a03693854958572b1f08a00628f60a5f1c105973de410050555ad1d1274f",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "b7de3c2a92d240e25a91c2dd4f827524df24b9270b152e9af7df8bfb3684dcd5"
+					"previous_typed_digest": "af7e06bc091a056c080a4f34a34a9a522b65bd9b8ccf0f3564aae86dafe55f64"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/long-way-home-v3-the-path-you-leave-checkpoint.json",
-					"fixture_hash": "2a2d5e836f5ae90c5b2db9abc36a9508fc80df261a220d2b5e400462d3c50166",
-					"previous_hash": "015e10ee5bca4b655f46317ba84c540e5afb9a3b0de0636b547fac418cb71258",
+					"fixture_hash": "0249a03693854958572b1f08a00628f60a5f1c105973de410050555ad1d1274f",
+					"previous_hash": "71d7f70abc0f0afd6972d32e89ccefa03b5a52d22a65aaa3d9232dfc3a2bd7ba",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "387edf762a2400df2988355667d8051e7f57e278f15e338e59111b1b07753165"
+					"previous_typed_digest": "26ef2a68c40b3e18d94f839f6776460ef7fb9387d0cf98a180c97a9bfb05fe0d"
 				},
 				"no_proof": {}
 			},
@@ -604,7 +604,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "95f9ce7fc02e545faab7579abe59db88c49f19089e63eb0b6e5e2f09e1e1d7f2"
+					"state_hash": "5a5983e8fd89b61192d6fe53eca0d5a42dfc8de0e9f3129537d2d188604bd304"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -616,7 +616,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "95f9ce7fc02e545faab7579abe59db88c49f19089e63eb0b6e5e2f09e1e1d7f2"
+					"state_hash": "5a5983e8fd89b61192d6fe53eca0d5a42dfc8de0e9f3129537d2d188604bd304"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -679,13 +679,13 @@
 			"world_script": "res://presentation/long_way_home_world.gd"
 		},
 		"relay-isles@3": {
-			"definition_digest": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
-			"definition_typed_digest": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+			"definition_digest": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
+			"definition_typed_digest": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Three islands are awake and the garden is growing.",
-				"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+				"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 				"ending": "",
 				"key": "relay-isles@3",
 				"level_id": "relay-isles",
@@ -698,8 +698,8 @@
 				"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 				"title": "The Relay Isles"
 			},
-			"initial_checkpoint_hash": "ca03df837d571163c39f5c17dece74dc470d0b0049883e56fe7e2ff163ad1d79",
-			"initial_checkpoint_typed_digest": "e595c179c3410f2bdfe6d98b620f59b54153ec8e61861177807be0804431144c",
+			"initial_checkpoint_hash": "c5fcd3e5ff02c1a53d5cf03334b8a58b04afa606aa70a1527010ef60642883af",
+			"initial_checkpoint_typed_digest": "a0a7a9f714f82b2d4b1950c4dd93bbbd37fb596e907362c1c30ec2419f000da8",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://relay-isles-journey-v3.json",
@@ -713,21 +713,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "e595c179c3410f2bdfe6d98b620f59b54153ec8e61861177807be0804431144c",
+				"both_fields": "a0a7a9f714f82b2d4b1950c4dd93bbbd37fb596e907362c1c30ec2419f000da8",
 				"final": {
 					"fixture": "journey/relay-isles-v3-final-checkpoint.json",
-					"fixture_hash": "ba5072d65038a9e778366e11ffbb35fa5cdd53dfa1d498caed18ab22f11617f5",
-					"previous_hash": "27f4e75aa24864ae6e197906a569c9298a560dbd3cb0048e63aa694d61d698c0",
+					"fixture_hash": "b431470398c0e112b78f4b69e7cdd73ce90e59d0aec60df5922010e1c21b7fec",
+					"previous_hash": "85fe4288b74be8b1d4a14d23843dfda87016fb760f2d2f45c5febb907109437b",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "da9f905ea988344c6f83bd1c92d089e6d062c9981f34d9a8a169eeb8cab7f850"
+					"previous_typed_digest": "b69b8274cae900d5f472642242810aa49a662a546d35c9914eec1ae9f6aef4c5"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/relay-isles-v3-relay-checkpoint.json",
-					"fixture_hash": "27f4e75aa24864ae6e197906a569c9298a560dbd3cb0048e63aa694d61d698c0",
-					"previous_hash": "ca03df837d571163c39f5c17dece74dc470d0b0049883e56fe7e2ff163ad1d79",
+					"fixture_hash": "85fe4288b74be8b1d4a14d23843dfda87016fb760f2d2f45c5febb907109437b",
+					"previous_hash": "c5fcd3e5ff02c1a53d5cf03334b8a58b04afa606aa70a1527010ef60642883af",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "0acad6ec94f47102ba5f8ba1c750e9588c147ec552cf358c103b2a5ac0dfb8dc"
+					"previous_typed_digest": "e6c2be28269b5149b36957bc2afa12da0d5c6e20fb45e9a08866b03619a9d8bf"
 				},
 				"no_proof": {}
 			},
@@ -736,7 +736,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "c61c1ca53b71d0f064d33fc77a41bbae63998a7bd522d768f0a26e99a7a38d74"
+					"state_hash": "3e24e1697fcfbf613acd11b92d9128fa06d820cf32ae2398bb600ebf1f38b869"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -748,7 +748,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "c61c1ca53b71d0f064d33fc77a41bbae63998a7bd522d768f0a26e99a7a38d74"
+					"state_hash": "3e24e1697fcfbf613acd11b92d9128fa06d820cf32ae2398bb600ebf1f38b869"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -811,13 +811,13 @@
 			"world_script": "res://presentation/journey_world.gd"
 		},
 		"rolling-home@2": {
-			"definition_digest": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
-			"definition_typed_digest": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+			"definition_digest": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
+			"definition_typed_digest": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "Your progress is saved.",
-				"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+				"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 				"ending": "",
 				"key": "rolling-home@2",
 				"level_id": "rolling-home",
@@ -830,8 +830,8 @@
 				"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 				"title": "Rolling Home"
 			},
-			"initial_checkpoint_hash": "794a2cfc90336296b66334eb6e0878885ebe86f3df42f9515f597600dce6e614",
-			"initial_checkpoint_typed_digest": "3e809127400a6d001d6d6526bbf8a9e058fc49f5712dba213966224324882218",
+			"initial_checkpoint_hash": "1268af8d4ff86a3501c8f1c3dac413e1f44130569fa9be5bd3c2f7021d0197ac",
+			"initial_checkpoint_typed_digest": "fd4765afecb93066f29a651170150713a77d518a32bf2fc945bac8b7fe2b4327",
 			"is_cooperative": true,
 			"is_journey": false,
 			"keepsake_local_path": "user://rolling-home-journey-v2.json",
@@ -851,21 +851,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "3e809127400a6d001d6d6526bbf8a9e058fc49f5712dba213966224324882218",
+				"both_fields": "fd4765afecb93066f29a651170150713a77d518a32bf2fc945bac8b7fe2b4327",
 				"final": {
 					"fixture": "cooperative/rolling-home-v2-final-checkpoint.json",
-					"fixture_hash": "1c1b1fb36ce35d70fb0b69154d66a30e777fb650fdbb419ef104d98d869a6aec",
-					"previous_hash": "c26c5b5ff1e9dfc5d8d22e06e658f1b58dd9325aa79ddaba6fe340ded87ddc80",
+					"fixture_hash": "12c4713baee0607d0a16f461a5040cf75d375595481f76eb338a0cd860614b94",
+					"previous_hash": "0d2d7eef901161e2315cdbcc227ae8e7ee51cf62166d43c632bb8381778e2439",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "ef881dcc775bdd245c75159798a1e1f9165faaadbbae1e49e0586ddd27637479"
+					"previous_typed_digest": "d91ec11c43b5c9137e20db794b4bcf67e5d055caec2aea69d7244b5ddd138078"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json",
-					"fixture_hash": "c26c5b5ff1e9dfc5d8d22e06e658f1b58dd9325aa79ddaba6fe340ded87ddc80",
-					"previous_hash": "794a2cfc90336296b66334eb6e0878885ebe86f3df42f9515f597600dce6e614",
+					"fixture_hash": "0d2d7eef901161e2315cdbcc227ae8e7ee51cf62166d43c632bb8381778e2439",
+					"previous_hash": "1268af8d4ff86a3501c8f1c3dac413e1f44130569fa9be5bd3c2f7021d0197ac",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "5cb251929114025332992e875b77ca56f8d2074dbb543e030a234185924c7e98"
+					"previous_typed_digest": "716db800d192aa952f2a7c7f034d9d7ca9a3c5555f101437aadf9aaa601d6230"
 				},
 				"no_proof": {}
 			},
@@ -874,7 +874,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "74e02295b00b48683b85f13d50fb945af0e2bc1aae44dd072f729c7bdab5928b"
+					"state_hash": "3ee1d640e3f83f5d51fba8f4106b566bb3ee2a3141167215cb40d457f0605c2b"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -886,7 +886,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 21,
-					"state_hash": "74e02295b00b48683b85f13d50fb945af0e2bc1aae44dd072f729c7bdab5928b"
+					"state_hash": "3ee1d640e3f83f5d51fba8f4106b566bb3ee2a3141167215cb40d457f0605c2b"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -932,7 +932,7 @@
 					"hint_b": "Find what keeps both crossings open.",
 					"is_authored_stage": true,
 					"title": null,
-					"typed_digest": "f44d56324342d15280bb36bb6f9d373f24e4e2c763433cb40532b543755802c9"
+					"typed_digest": "488b18b590898c14a0cc20f72960f47d22de288715867875942c1f2f646523f9"
 				}
 			},
 			"supported_rules": [
@@ -949,13 +949,13 @@
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
 		"sleeping-lighthouse@3": {
-			"definition_digest": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
-			"definition_typed_digest": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+			"definition_digest": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
+			"definition_typed_digest": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "The lighthouse is on.",
-				"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+				"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 				"ending": "sleeping_lighthouse",
 				"key": "sleeping-lighthouse@3",
 				"level_id": "sleeping-lighthouse",
@@ -968,8 +968,8 @@
 				"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 				"title": "Sleeping Lighthouse"
 			},
-			"initial_checkpoint_hash": "aa3b59d732cd3d7ac5792d2467183331dfbc1d583e76c1c0088b428437d17918",
-			"initial_checkpoint_typed_digest": "d8362baa1c930e20edab5146a3ee12cd70ea17b70e8b98aca352aae2e859c9bb",
+			"initial_checkpoint_hash": "1247c975142d71bcd7893d48312014b968eb5e37ea28a222f5344c2a86764209",
+			"initial_checkpoint_typed_digest": "bf31a7f59948ca89867f0d471de640df04d6e4b12250de79adec8b63060efb32",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://sleeping-lighthouse-journey-v3.json",
@@ -993,21 +993,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "d8362baa1c930e20edab5146a3ee12cd70ea17b70e8b98aca352aae2e859c9bb",
+				"both_fields": "bf31a7f59948ca89867f0d471de640df04d6e4b12250de79adec8b63060efb32",
 				"final": {
 					"fixture": "journey/sleeping-lighthouse-v3-final-checkpoint.json",
-					"fixture_hash": "482eace3d7027bad3cd1aef42be0dce8c77b6ebee396585a57f70c955b144113",
-					"previous_hash": "8e0686987fe6759064f7a58b0105b30e096012e02294ec6af1144acae98c3c72",
+					"fixture_hash": "123e63405b4b7a4607af4cd9a8d8911df33f9dfb486bb633145bee4afe6eee58",
+					"previous_hash": "83a76550f91187cb8b9a4de479575a75a5de6bf1f15802ed63ac6c75f7ac4cab",
 					"previous_stage_index": "f:5.000000",
-					"previous_typed_digest": "73c981de001f8714567dab58afb738ea3d91a4b7f4a6f1a0823732e47f720cc9"
+					"previous_typed_digest": "877218613154578df5489bf57165d5fdfc3ae5f2cedafd1ec4d3566be5a9ab14"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/sleeping-lighthouse-v3-borrowed-light-checkpoint.json",
-					"fixture_hash": "e5f3bc0e23a19a65cbe70c099dcb71f62b402c0c47492532593897966c9f64ba",
-					"previous_hash": "aa3b59d732cd3d7ac5792d2467183331dfbc1d583e76c1c0088b428437d17918",
+					"fixture_hash": "2ebcfa4d5719ab46287a961123c906ee31e9a371a5fa1664bf0b74efc9d9ab49",
+					"previous_hash": "1247c975142d71bcd7893d48312014b968eb5e37ea28a222f5344c2a86764209",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "4344c19fc9b6103a2405999a8584231666caa51baca7bd82f78619f9aa3ca1c2"
+					"previous_typed_digest": "bb4b749fcb65a9684df37266538961b6635278f583a67d2a55dbbf7c94d5e28b"
 				},
 				"no_proof": {}
 			},
@@ -1016,7 +1016,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "089a8f581f283243dd768ab748fcf09b416153d54ee71e6c793bbdea6a762d90"
+					"state_hash": "993880cb5e1a856518f4eb7b11d683a9f7e12a46b172c011c48b4c0768f6e8c9"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1028,7 +1028,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "089a8f581f283243dd768ab748fcf09b416153d54ee71e6c793bbdea6a762d90"
+					"state_hash": "993880cb5e1a856518f4eb7b11d683a9f7e12a46b172c011c48b4c0768f6e8c9"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1417,7 +1417,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 						"ending": "",
 						"key": "relay-isles@3",
 						"level_id": "relay-isles",
@@ -1434,7 +1434,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -1451,7 +1451,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -1468,7 +1468,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -1485,7 +1485,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 						"ending": "",
 						"key": "conservatory@2",
 						"level_id": "conservatory",
@@ -1519,7 +1519,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -1536,7 +1536,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+						"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 						"ending": "sleeping_lighthouse",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -1669,7 +1669,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 						"ending": "",
 						"key": "relay-isles@3",
 						"level_id": "relay-isles",
@@ -1719,7 +1719,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 						"ending": "",
 						"key": "relay-isles@3",
 						"level_id": "relay-isles",
@@ -1736,7 +1736,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -1753,7 +1753,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -1770,7 +1770,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -1787,7 +1787,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 						"ending": "",
 						"key": "conservatory@2",
 						"level_id": "conservatory",
@@ -1821,7 +1821,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -1838,7 +1838,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+						"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 						"ending": "sleeping_lighthouse",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -1900,7 +1900,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 						"ending": "",
 						"key": "relay-isles@3",
 						"level_id": "relay-isles",
@@ -1917,7 +1917,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -1934,7 +1934,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -1951,7 +1951,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -1968,7 +1968,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 						"ending": "",
 						"key": "conservatory@2",
 						"level_id": "conservatory",
@@ -2002,7 +2002,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2019,7 +2019,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+						"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 						"ending": "sleeping_lighthouse",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2106,7 +2106,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 						"ending": "",
 						"key": "relay-isles@3",
 						"level_id": "relay-isles",
@@ -2123,7 +2123,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -2140,7 +2140,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -2157,7 +2157,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -2174,7 +2174,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 						"ending": "",
 						"key": "conservatory@2",
 						"level_id": "conservatory",
@@ -2208,7 +2208,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2225,7 +2225,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+						"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 						"ending": "sleeping_lighthouse",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",
@@ -2302,7 +2302,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "5c719f1578a96e1576a7fe916636a79cb33afe607a8b88c03cf510c76a47c1a1",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 						"ending": "",
 						"key": "relay-isles@3",
 						"level_id": "relay-isles",
@@ -2319,7 +2319,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "8fb78c172d4e30680dc63c86b8c8885d326eb3604c17ea49423d9230afc7b0d7",
+						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 						"ending": "",
 						"key": "high-and-low@2",
 						"level_id": "high-and-low",
@@ -2336,7 +2336,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Your progress is saved.",
-						"definition_hash": "dfacebc0adba501c14cbf9d57dce0ce2846637c716b7dfa423d64b5a1e621047",
+						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 						"ending": "",
 						"key": "rolling-home@2",
 						"level_id": "rolling-home",
@@ -2353,7 +2353,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The shutters are open.",
-						"definition_hash": "51f189672f93faaadbf3186a5c61387b69f5a49b1110f29a3bc20cb76de468c3",
+						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 						"ending": "",
 						"key": "a-house-for-two@2",
 						"level_id": "a-house-for-two",
@@ -2370,7 +2370,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "fb71f9fa0c011a1a13d8201d53fd0445e21d34b303c3dbb7ee68c4ae0e35c1ca",
+						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
 						"ending": "",
 						"key": "conservatory@2",
 						"level_id": "conservatory",
@@ -2404,7 +2404,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both at home.",
-						"definition_hash": "7c126bb3bc79c900eb53b76bf4695c0b62e1358307c51419615de28dcb766aaa",
+						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
 						"level_id": "long-way-home",
@@ -2421,7 +2421,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "The lighthouse is on.",
-						"definition_hash": "de9dc03c5c25b27d199d1c96da3bea5a5feb86db4c5b1e5a97913dd5625550a8",
+						"definition_hash": "269cc95fe0f8faf5ca88c3b06cc0b9df1aa3c0b10573cf66875d55bbb2a9cc0e",
 						"ending": "sleeping_lighthouse",
 						"key": "sleeping-lighthouse@3",
 						"level_id": "sleeping-lighthouse",

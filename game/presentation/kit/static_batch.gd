@@ -42,9 +42,10 @@ extends RefCounted
 ## hitch; every batch replaces its leaves in one go, so a half-folded world
 ## draws the same pixels too.
 const FOLDED_META := "static_batch_folded"
-## On a batch: [transform in the batch's space, mesh box, colour] per folded
-## leaf, for code that measures scenery piece by piece (part_boxes()); the
-## colour is the leaf's own look's, which a palette batch draws.
+## On a batch: [transform in the batch's space, mesh box, colour, mesh] per
+## folded leaf, for code that measures scenery piece by piece (part_boxes(),
+## FloorSpots.drawn); the colour is the leaf's own look's, which a palette
+## batch draws.
 const PARTS_META := "static_batch_parts"
 const PRIMITIVES := ["BoxMesh", "SphereMesh", "CylinderMesh", "TorusMesh", "QuadMesh", "PlaneMesh", "PrismMesh", "CapsuleMesh"]
 ## On a one-surface mesh resource (kit/models.gd's slot meshes): it folds like
@@ -281,7 +282,7 @@ static func _build(job: Dictionary) -> void:
 	var mesh: ArrayMesh = reused if reused != null else _commit(tool, group, palette)
 	if mesh == null: return
 	var parts: Array = []
-	for entry: Array in group: parts.append([entry[1], (entry[0] as MeshInstance3D).get_aabb(), entry[2]])
+	for entry: Array in group: parts.append([entry[1], (entry[0] as MeshInstance3D).get_aabb(), entry[2], (entry[0] as MeshInstance3D).mesh])
 	var batch := MeshInstance3D.new()
 	batch.name = "StaticBatch%d" % job.batches
 	batch.mesh = mesh if reused != null else _keep_batch(signature, mesh)

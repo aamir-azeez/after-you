@@ -122,10 +122,7 @@ func _world() -> void:
 	await world.show_stage(level.stages[0])
 	world.set_process(false)
 	var cables: Array = world._lamp_cables.get("harbour-lamp", [])
-	_check(not cables.is_empty(), "A cable runs from the light pad to its lamp")
-	var lit := _sim("pad", {"p0": _at(60, 340)}, {"quay-mirror": "slash"})
-	world.present(lit.snapshot(), true)
-	_check(cables.all(func(cable: MeshInstance3D) -> bool: return _glows(cable)), "It glows while the lamp shines")
+	_check(cables.is_empty(), "A pad further from its lamp than a cable is drawn gets none, never a long run")
 	await world.show_stage(level.stages[1])
 	_check(world._mirror_nodes.has("steer") and world._cradles.has("cradle"), "The steered mirror and the lens's cradle are drawn")
 	_check(world._item_pieces.has("lens") and world._item_pieces.lens.style == "lens", "The lens comes in its own look")
@@ -136,10 +133,6 @@ func _world() -> void:
 	world.present(south.snapshot(), true)
 	_check(is_equal_approx(world._mirror_nodes.steer.rotation.y, -PI / 4.0), "And south")
 	world.queue_free()
-
-static func _glows(node: MeshInstance3D) -> bool:
-	var material := node.material_override as StandardMaterial3D
-	return material != null and material.emission_enabled and material.emission_energy_multiplier > 0.0
 
 # ---------------------------------------------------------------- helpers
 

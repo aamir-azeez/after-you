@@ -74,7 +74,7 @@ const SHIFT := {"near-porch": [64, 0], "service-landing": [64, 0], "home-room": 
 ## [x, y] or [x, y, the floor it moves to]. The walk gate stands at the garden door's arch, which is
 ## its own gate, and the hall lamp stands in the garden at the foot of the garden arch it lights
 ## (2026-12-05), so each control is joined to the crossing it works.
-const MOVED := {"walk-gate": [1236, 548], "near-window": [704, 176, "garden"], "hall-lamp": [520, 262, "garden"]}
+const MOVED := {"walk-gate": [1236, 548], "near-window": [688, 176, "garden"], "hall-lamp": [520, 262, "garden"]}
 ## The partner's walk, one leg at a time through the new crossings.
 const ROUTES := {
 	"the-path-you-leave": [[-176, 848], [-232, 760], [-304, 600], [-304, 400], [-112, 400], [-56, 344], [48, 344], [80, 400], [300, 400], [300, 240], [640, 224]],

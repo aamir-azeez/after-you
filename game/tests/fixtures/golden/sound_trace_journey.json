@@ -14,7 +14,8 @@
 					"108 switch_set selector:high-return|selector:high-return",
 					"220 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
 					"220 switch_set selector:garden-return|selector:garden-return",
-					"229 seed_landed b|drop"
+					"229 seed_landed b|drop",
+					"338 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "a-light-above"
 			},
@@ -27,7 +28,9 @@
 					"70 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
 					"70 switch_set selector:crossing-return|selector:crossing-return",
 					"72 bridge_opened bridge_opened:room-return|bridge_opened:room-return",
-					"320 bridge_closed closing:room-return|closing:room-return"
+					"72 pad_pressed pad:return-shutter|pad:return-shutter",
+					"321 bridge_closed closing:room-return|closing:room-return",
+					"321 pad_released pad:return-shutter|pad:return-shutter"
 				],
 				"stage_id": "the-way-light-returns"
 			}
@@ -45,7 +48,8 @@
 					"30 bridge_closed bridge_opened:bank-rest|bridge_closed",
 					"998 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
 					"998 switch_set selector:home-swing|selector:home-swing",
-					"998 bridge_closed bridge_opened:home-shortcut|bridge_closed"
+					"998 bridge_closed bridge_opened:home-shortcut|bridge_closed",
+					"1377 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "the-path-you-leave"
 			},
@@ -53,16 +57,19 @@
 				"a": [
 					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
 					"21 switch_set selector:hall-lamp|selector:hall-lamp",
-					"46 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing"
+					"47 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"47 pad_pressed pad:near-window|pad:near-window"
 				],
 				"b": [
 					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
 					"21 switch_set selector:hall-lamp|selector:hall-lamp",
-					"46 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"47 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"47 pad_pressed pad:near-window|pad:near-window",
 					"225 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
 					"225 switch_set selector:walk-gate|selector:walk-gate",
 					"375 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",
-					"375 switch_set selector:porch-shutter|selector:porch-shutter"
+					"375 switch_set selector:porch-shutter|selector:porch-shutter",
+					"472 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "a-place-beside-you"
 			}
@@ -82,7 +89,8 @@
 					"169 valve_turned selector:tide|selector:tide",
 					"169 water_rise water:tide|water",
 					"325 winch_wound lever:gangway|lever:gangway",
-					"348 bridge_opened_water bridge_opened:jetty-3|bridge_opened:jetty-3"
+					"348 bridge_opened_water bridge_opened:jetty-3|bridge_opened:jetty-3",
+					"348 pad_pressed pad:jetty-pad|pad:jetty-pad"
 				],
 				"b": [
 					"167 bridge_closed_water closing:sand-1|closing:sand-1",
@@ -98,7 +106,9 @@
 					"169 water_rise water:tide|water",
 					"325 winch_wound lever:gangway|lever:gangway",
 					"348 bridge_opened_water bridge_opened:jetty-3|bridge_opened:jetty-3",
-					"565 bolt_shot lever:stone-bar|lever:stone-bar"
+					"348 pad_pressed pad:jetty-pad|pad:jetty-pad",
+					"565 bolt_shot lever:stone-bar|lever:stone-bar",
+					"647 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "set-the-tide"
 			},
@@ -118,7 +128,8 @@
 					"676 valve_turned selector:basin|selector:basin",
 					"676 water_rise water:basin|water",
 					"734 bridge_opened_water bridge_opened:sea-gate-in|bridge_opened:sea-gate-in",
-					"734 bolt_shot lever:gate-bar|lever:gate-bar"
+					"734 bolt_shot lever:gate-bar|lever:gate-bar",
+					"772 pad_pressed pad:boom-post-pad|pad:boom-post-pad"
 				],
 				"b": [
 					"137 switch_set selector:lock|selector:lock",
@@ -146,10 +157,12 @@
 					"676 water_rise water:basin|water",
 					"734 bolt_shot lever:gate-bar|lever:gate-bar",
 					"772 bridge_opened_water bridge_opened:boom-jetty|bridge_opened:boom-jetty",
+					"772 pad_pressed pad:boom-post-pad|pad:boom-post-pad",
 					"837 bridge_opened_water bridge_opened:mole-steps|bridge_opened:mole-steps",
 					"837 lever_pulled lever:boom-pin|lever:boom-pin",
 					"915 bridge_opened_water bridge_opened:sea-gate-out|bridge_opened:sea-gate-out",
-					"915 lever_pulled lever:sea-key|lever:sea-key"
+					"915 lever_pulled lever:sea-key|lever:sea-key",
+					"940 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "slack-water"
 			}

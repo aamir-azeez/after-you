@@ -91,14 +91,6 @@ const OPTIONAL := {
 	## own res://assets/audio/music/<key before the @>.ogg, and silence when
 	## that file does not exist (Soundscape.music_track).
 	"music": "",
-	## Why a crossing the live spirit has done its part for is still shut,
-	## waiting on the memory (presentation/wait_hints.gd has the rules):
-	## {"reasons": {mechanism id: phrase, or for a "water_levels" control
-	## {"too_low": phrase, "too_high": phrase}}, "fallback": phrase, "never":
-	## the phrase when the memory ends without its part, "crossings": {route
-	## id: its name}}. Phrases are PlayerCopy constants; {crossing} names the
-	## crossing. {} gives no hints.
-	"wait_hints": {},
 	## {selector control id: {value: name}}: what a selector's bubble calls a
 	## value, shown upper-cased, where it differs from the catalog's own value.
 	## Names are PlayerCopy constants; the catalog value never changes.
@@ -114,11 +106,6 @@ const OPTIONAL := {
 	## {pressure pad id: a kit/props.gd spec without "at"}: a seat on the pad,
 	## and whoever holds the pad sits on it while still.
 	"seats": {},
-	## true marks where each turn ends for the live spirit
-	## (presentation/kit/goal_beacon.gd): a beacon on each end spot, a pointer
-	## at the screen's edge while they are all off screen, and a glance at the
-	## nearest when a turn's first try starts with it off screen.
-	"goal_beacon": false,
 	## false when the world draws every closed stair itself (folding, or under
 	## water), so no stair gets the route barriers' chain and a push into a
 	## closed stair never rattles (presentation/kit/route_barriers.gd). Owner

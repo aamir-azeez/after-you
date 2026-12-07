@@ -1918,20 +1918,6 @@ func _open_crossing(id: String, open: bool, immediate: bool) -> void:
 	crossing_pieces[id].reduced_motion = reduced_motion
 	crossing_pieces[id].set_open(open, immediate)
 
-## The seed an island family throws (seed_visual.gd, glowing warm; its flight
-## is _present_seed's) and the ring where it lands (SocketKit.landing), named
-## `landing_name`, both under the terrain.
-func _build_seed_throw(landing_name: String) -> void:
-	seed = SeedVisual.create(self, 0.13, Color("ffda83"), Vector3.ZERO, terrain)
-	var glow := seed.material_override as StandardMaterial3D
-	glow.emission_enabled = true
-	glow.emission = Color("e6b767")
-	glow.emission_energy_multiplier = 1.2
-	landing_marker = Node3D.new()
-	landing_marker.name = landing_name
-	terrain.add_child(landing_marker)
-	SocketKit.landing(landing_marker)
-
 ## Each floor in the dressing's ground style (kit/surfaces.gd), else as this
 ## world's plain floor (_plain_floor), under its floor root (_floor_root),
 ## which is kept as its surface when it is not the terrain itself: dressing

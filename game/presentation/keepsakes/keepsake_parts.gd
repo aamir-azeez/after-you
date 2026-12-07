@@ -51,6 +51,7 @@ const PLINTH_TOP := 0.24
 
 static var _tori: Dictionary = {}
 static var _outlines: Dictionary = {}
+static var _trimmed: Dictionary = {}
 static var _ghost: StandardMaterial3D
 
 # --- looks ---------------------------------------------------------------------
@@ -76,10 +77,20 @@ static func ghost() -> StandardMaterial3D:
 		SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
 	return _ghost
 
-## Lets go of the cached tori, outlines and the veil (SessionRelease calls this).
+## The Lighthouse's stone mesh without its gallery landing, by source mesh.
+static func trimmed(source: Mesh) -> Mesh:
+	return _trimmed.get(source)
+
+static func remember_trimmed(source: Mesh, mesh: Mesh) -> void:
+	if _trimmed.is_empty():
+		SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
+	_trimmed[source] = mesh
+
+## Lets go of the cached tori, outlines, trimmed stone and the veil (SessionRelease calls this).
 static func release_cached() -> void:
 	_tori.clear()
 	_outlines.clear()
+	_trimmed.clear()
 	_ghost = null
 
 # --- shapes ----------------------------------------------------------------------

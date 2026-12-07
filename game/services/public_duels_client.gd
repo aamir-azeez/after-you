@@ -132,7 +132,7 @@ static func valid_row(value: Variant) -> Dictionary:
 			var kept := valid_seat(seat)
 			if kept.is_empty(): return {}
 			seats.append(kept)
-		sides.append({"steps": int(side.steps), "seats": seats})
+		sides.append({"steps": int(side.steps), "played": side.get("played") == true or int(side.steps) > 0, "seats": seats})
 	return {"duel_id": value.duel_id, "board": value.board, "chapter": value.board, "posted_ms": int(value.posted_ms), "open_until_ms": int(value.open_until_ms),
 		"steps": int(value.steps), "mine": value.get("mine") == true, "sides": sides}
 

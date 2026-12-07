@@ -15,7 +15,9 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const CAPS := {"{{STAGE_1}}": 10, "{{STAGE_2}}": 10}
 
 static func definition() -> Dictionary:
-	return OpenTurns.pin(_level(), CAPS)
+	var level := _level()
+	_spread(level)
+	return OpenTurns.pin(level, CAPS)
 
 static func _level() -> Dictionary:
 	return {"schema_version":7,"simulation_version":9,"id":"{{ID}}","version":1,"premium":{{PREMIUM}},"turn_limits":{{DEV_TURN_LIMITS}},
@@ -37,6 +39,50 @@ static func _level() -> Dictionary:
 			_bridge("garden-door",[1120,320,1184,384],"garden-walk","home-room","p0")],
 		"drops":[{"id":"garden-descent","rect_cm":[536,-264,584,-216],"surface_id":"upper-lane","destination_surface":"drop-landing","height_cm":0}],
 		"stages":[_first(),_second()]}
+
+## The floors and crossings spread out as in Long Way Home (2026-11-28): a plank
+## bridge that a gate holds shut hangs slack, and the old 64 to 128 cm gaps left
+## it too short to read, so every gated crossing spans at least 192 cm. New rects
+## of what moved, then the shift of everything placed on a moved floor (points:
+## the surface they stand on). The garden walk is also wider: 224 cm deep.
+const ISLANDS := {
+	"partner-bank": [-640, 352, -256, 672], "selector-landing": [-64, -64, 128, 448], "near-porch": [960, 160, 1088, 288],
+	"service-landing": [928, -128, 1088, 64],
+	"garden": [384, -32, 768, 320], "drop-landing": [480, -352, 640, -224], "home-room": [1280, -96, 1664, 320], "garden-walk": [704, 512, 1344, 736],
+}
+const CROSSINGS := {
+	"friend-crossing": [-256, 352, -64, 448], "near-crossing": [768, 176, 960, 272], "porch-door": [1088, 176, 1280, 272],
+	"garden-arch": [704, 320, 768, 512], "garden-door": [1280, 320, 1344, 512],
+	"service-up": [768, -32, 928, 64], "service-down": [1088, -32, 1280, 64],
+	"home-shortcut": [128, 32, 384, 128], "drop-garden": [528, -224, 624, -32],
+}
+const SHIFT := {"partner-bank": [0, 128], "near-porch": [64, 0], "service-landing": [64, 0], "home-room": [160, 0], "garden-walk": [0, 176]}
+## The selectors stand at the crossings' mouths they turn.
+const MOVED := {"path-selector": [32, 48], "return-selector": [-48, 336]}
+## The partner's walk, one leg at a time through the spread crossings.
+const ROUTES := {
+	"{{STAGE_1}}": [[-416, 432], [-16, 432], [32, 304], [112, 200], [112, 80], [512, 80], [640, 224]],
+	"{{STAGE_2}}": [[736, 32], [736, 288], [736, 624], [800, 624], [1312, 624], [1312, 272], [1568, 272], [1568, 96]],
+}
+
+static func _spread(level: Dictionary) -> void:
+	for island: Dictionary in level.islands:
+		if ISLANDS.has(island.id): island.rect_cm = ISLANDS[island.id].duplicate()
+	for route: Dictionary in level.bridges + level.stairs:
+		if CROSSINGS.has(route.id): route.rect_cm = CROSSINGS[route.id].duplicate()
+	for start: Dictionary in level.starts.values(): _shift(start)
+	for stage: Dictionary in level.stages:
+		for field: String in ["controls", "levers", "pressure_pads", "ball_pads"]:
+			for spot: Dictionary in stage.get(field, []):
+				_shift(spot)
+				if MOVED.has(spot.id): spot.position_cm = MOVED[spot.id].duplicate()
+		_shift(stage.goal)
+		_shift(stage.source_policy.get("endpoint", {}))
+		stage.receiver_route_cm = ROUTES[stage.id].duplicate(true)
+
+static func _shift(spot: Dictionary) -> void:
+	if not SHIFT.has(spot.get("surface_id", "")): return
+	spot.position_cm = [int(spot.position_cm[0]) + int(SHIFT[spot.surface_id][0]), int(spot.position_cm[1]) + int(SHIFT[spot.surface_id][1])]
 
 static func _first() -> Dictionary:
 	return {"id":"{{STAGE_1}}","version":1,"first_player_slot":"p0","kind":"route_endpoint","levers":[],"pressure_pads":[],"ball_pads":[],

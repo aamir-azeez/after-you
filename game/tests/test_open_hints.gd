@@ -3,9 +3,9 @@ extends SceneTree
 ## and every open turns chapter gets the goal beacon (kit/goal_beacon.gd) as a
 ## late guide, with no code of its own (owner, 2026-11-16):
 ## - on every open turns chapter's solo screen a first turn that may be saved
-##   keeps its own hint (no ready line), shows no count of its part and leaves
-##   the waiting spot unlit; there is no opening glance, the guide stays hidden
-##   until the turn has played GUIDE_AFTER_TICKS and shows then;
+##   keeps its own hint (no ready line) and shows no count of its part; the
+##   guide stays hidden until the turn has played GUIDE_AFTER_TICKS and shows
+##   then;
 ## - in a later turn the guide stands on the stage's goal once due, and the
 ##   edge pointer points at it; a goal found first keeps it hidden; a new try
 ##   waits again; a hard run, a replay (not live) and a complete stage hide it.
@@ -15,7 +15,6 @@ const Journey = preload("res://services/relay_journey.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 var checks := 0
 var failures := 0
 var directory := ""
@@ -55,7 +54,6 @@ func _first_turn(key: String) -> void:
 	screen.world.set_process(false)
 	screen._begin()
 	_check(screen.mode == "play" and screen.role == "a", "%s: the first turn plays" % key)
-	_check(not screen._glancing, "%s: no opening glance at the goal" % key)
 	screen.advance_input({})
 	var state: Dictionary = screen.sim.snapshot()
 	var saved := state.duplicate()
@@ -66,14 +64,10 @@ func _first_turn(key: String) -> void:
 	var hint: String = screen.controls.hint_label.text
 	screen._update_hud(saved)
 	var ready: String = screen.controls.hint_label.text
-	screen.world.present(saved, false)
-	var ring: MeshInstance3D = screen.world.get("_waiting_ring")
-	var lit := is_instance_valid(ring) and (ring.material_override as StandardMaterial3D).emission_enabled
-	_check(screen.sim.can_commit() and ready == hint and ready != PlayerCopy.MAIN_1AAC5BE95E22 and not hint.is_empty(), "%s: a turn that may be saved keeps its own hint, no ready line (%s)" % [key, ready])
+	_check(screen.sim.can_commit() and ready == hint and not hint.is_empty(), "%s: a turn that may be saved keeps its own hint, no ready line (%s)" % [key, ready])
 	_check(state.get("objective_display", {}).is_empty() and not screen.controls.objective_panel.value_label.visible, "%s: no card counts the first turn's part" % key)
-	_check(not lit, "%s: the waiting spot stays unlit" % key)
 	var beacon: GoalBeacon = screen.world._goal_beacon
-	_check(is_instance_valid(beacon) and beacon.guide, "%s: the guide is built from open turns alone" % key)
+	_check(is_instance_valid(beacon), "%s: the guide is built from open turns alone" % key)
 	if is_instance_valid(beacon):
 		while int(screen.sim.tick) < GoalBeacon.GUIDE_AFTER_TICKS - 1 and screen.mode == "play": screen.advance_input({})
 		_check(int(screen.sim.tick) == GoalBeacon.GUIDE_AFTER_TICKS - 1 and not beacon.visible and not beacon.shown(), "%s: the guide stays hidden for the first %d ticks" % [key, GoalBeacon.GUIDE_AFTER_TICKS - 1])

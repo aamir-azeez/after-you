@@ -2,6 +2,8 @@ import { canonicalJson, fail, ok, type Outcome } from "../protocol";
 import { bytesDigest, encodeBlob } from "../blob-codec";
 import { DUEL_RUN_TABLES } from "../storage-schema";
 import type { CheckpointV2 } from "../v2/protocol";
+import type { EncodedProof } from "../leaderboards/proofs";
+import { MAX_ROW_BYTES } from "../v2/row-bound";
 import { duelLink, recordDuelLink } from "./room-link";
 import { STALL_MS } from "./rules";
 
@@ -36,8 +38,11 @@ export const THEIR_RUN_KEEP_MS = 365 * 86_400_000;
 /** A duel ends at most STALL_MS after its last turn, so a copy this old is past its duel's end plus the keep in every case. */
 export const THEIR_RUN_FALLBACK_MS = THEIR_RUN_KEEP_MS + STALL_MS;
 
-/** `raw`: the canonical bytes sit unencoded in `body` until encodeTheirRun runs. */
-type Row = { duel_id: string; finished_ms: number; pending: string[]; digest: string | null; byte_length: number | null; raw: boolean };
+/**
+ * `raw`: the canonical bytes sit unencoded in `body` until encodeTheirRun runs. `branch`: an open turns run's branch
+ * while its copy waits, with no body, for the run a phone posts (fillTheirRun).
+ */
+type Row = { duel_id: string; finished_ms: number; pending: string[]; digest: string | null; byte_length: number | null; raw: boolean; branch?: number };
 export type TheirRun = { duel_id: string; digest: string; byte_length: number; body: Uint8Array };
 
 const [TABLE] = DUEL_RUN_TABLES;
@@ -59,18 +64,40 @@ function remove(storage: DurableObjectStorage): void {
 
 /**
  * In the commit that first finishes a friend duel's run (before markDuelDone): copies the final
- * checkpoint for the other pair. True when a copy was made, so the caller encodes it after the commit.
+ * checkpoint for the other pair. True when a raw copy was made, so the caller encodes it after the commit.
+ * An open turns room's checkpoint nests nothing (`checkpoint` null): its copy is made empty, for the run
+ * finished on `branch`, and waits for that run as a member's phone posts it (fillTheirRun); until then a
+ * download answers their_run_unavailable.
  */
-export function keepTheirRun(storage: DurableObjectStorage, checkpoint: CheckpointV2, now: number): boolean {
+export function keepTheirRun(storage: DurableObjectStorage, checkpoint: CheckpointV2 | null, now: number, branch: number): boolean {
   const link = duelLink(storage);
   // A public duel's other pair may still be filling: its room keeps the copy, and its board names the viewers once the run is done (setTheirRunViewers).
   if (!link || link.kind !== "friend" || link.done || !link.others?.length && !link.public || read(storage)) return false;
   // Never fails the turn: a copy that cannot be made is simply not there (the other pair reads it as gone).
   try {
     storage.sql.exec(TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
-    write(storage, { duel_id: link.duel_id, finished_ms: now, pending: [...(link.others ?? [])], digest: null, byte_length: null, raw: true }, new TextEncoder().encode(canonicalJson(checkpoint)));
-    return true;
+    const row: Row = { duel_id: link.duel_id, finished_ms: now, pending: [...(link.others ?? [])], digest: null, byte_length: null, raw: checkpoint !== null };
+    if (checkpoint) write(storage, row, new TextEncoder().encode(canonicalJson(checkpoint)));
+    else write(storage, { ...row, branch }, null);
+    return checkpoint !== null;
   } catch { return false; }
+}
+
+/**
+ * An open turns room's run as a member's phone posted it and the room checked it (v2/room.ts postedRun), already
+ * encoded (leaderboards/proofs.ts encodeProof: the same blob format and digest): it fills the empty copy kept for the
+ * run finished on `branch`. A copy already filled, or kept for another branch, stays as it is. Never throws.
+ */
+export function fillTheirRun(storage: DurableObjectStorage, branch: number, proof: EncodedProof): void {
+  try {
+    if (proof.body.byteLength > MAX_ROW_BYTES) return;
+    storage.transactionSync(() => {
+      const held = read(storage);
+      if (!held || held.row.raw || held.body || held.row.branch !== branch) return;
+      const { branch: _branch, ...row } = held.row; void _branch;
+      write(storage, { ...row, digest: proof.proof_hash, byte_length: proof.byte_length }, proof.body);
+    });
+  } catch { /* The next post fills it. */ }
 }
 
 /** Encodes a raw copy into the blob format; a no-op once encoded or gone. Never throws. */

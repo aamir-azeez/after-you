@@ -1,5 +1,5 @@
 {
-	"digest": "65b46e68fbc09769adbeda1f06252fac032caffef630c546eb18bcdeac6751e5",
+	"digest": "9812a2be280b6b2bb46dab1e11b87d790a4b8b76d4602f07b02bea3651256a68",
 	"links": [
 		{
 			"control": "crossing-light",
@@ -14,16 +14,15 @@
 			"walls": []
 		},
 		{
-			"apart": true,
 			"control": "court-shutter",
 			"gate": "court-return",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "exgAwJqZmT0pXA8/Ctfjv5qZmT0pXA8/",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "uLsZwJqZmT3u4RI/FK4HwJqZmT2gmRk/cmjGv5qZmT399Rg/",
+			"reason": "the line would bend more than once",
 			"row": "court>mirror-room",
 			"style": "glow",
-			"under": "00",
+			"under": "000",
 			"walls": []
 		},
 		{
@@ -32,7 +31,7 @@
 			"gate": "room-return",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "CgyIQJqZmT0pXA8/16OAQJqZmT0pXA8/",
+			"pts": "uPWAQJqZmT0pXA8/16OAQJqZmT0pXA8/",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "mirror-room>lower-room",
 			"style": "glow",

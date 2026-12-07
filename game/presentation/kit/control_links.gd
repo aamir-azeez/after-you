@@ -409,6 +409,12 @@ func prepare(view: Dictionary, bake_file := "") -> void:
 	_view = view
 	_bake_file = bake_file
 
+## Lays the stage's pipes (and the sockets they ask for) now instead of at the first
+## present: the world's warm-up does this before its fold, so its batches are the
+## ones the first view makes.
+func lay() -> void:
+	_ensure_built()
+
 func _ensure_built() -> void:
 	if _view.is_empty(): return
 	var view := _view
@@ -950,7 +956,15 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 			if not blocker.is_empty():
 				notes["way " + blocker] = int(notes.get("way " + blocker, 0)) + 1
 				continue
-		for aim: Vector3 in _aims(wanted, from, aims_of.call(from)):
+		var aims: Array = _aims(wanted, from, aims_of.call(from))
+		# Only the triangles near some aim's ray (and the leg's width beside it) can be hit or block the leg;
+		# the order is kept, so the nearest hit and the first blocker are the same as over every triangle.
+		var run := AABB(from, Vector3.ZERO)
+		for aim: Vector3 in aims:
+			run = run.expand(from + (aim - from).normalized() * (from.distance_to(aim) + 0.5))
+		run = run.grow(radius + 0.01)
+		var nearby: Array = others.filter(func(tri: Array) -> bool: return run.intersects(tri[8]))
+		for aim: Vector3 in aims:
 			var reach := from.distance_to(aim)
 			if reach < 0.001: continue
 			var dir := (aim - from) / reach
@@ -959,7 +973,7 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 			var span := AABB(low, from.max(far) - low).grow(0.002)
 			var best := INF
 			var hit: Array = []
-			for tri: Array in others:
+			for tri: Array in nearby:
 				if not span.intersects(tri[8]): continue
 				var t := LinkSockets.ray(from, dir, tri[0], tri[1], tri[2])
 				if t >= 0.0 and t < best:
@@ -980,7 +994,7 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 					continue
 				normal = -normal
 			var pos := from + dir * best
-			var blocker := _leg_blocker(others, from, pos, radius, id, "")
+			var blocker := _leg_blocker(nearby, from, pos, radius, id, "")
 			if not blocker.is_empty():
 				notes["leg " + blocker] = int(notes.get("leg " + blocker, 0)) + 1
 				continue
@@ -1020,6 +1034,12 @@ static func _aims(wanted: Array, from: Vector3, extra: Array) -> Array:
 	var nearest := from
 	var faces: Array = []
 	for tri: Array in wanted:
+		# A triangle whose box is farther than the nearest so far and than any aim reaches has nothing to give
+		# (a rope bridge's thousands of triangles would each pay the closest-point search).
+		var box: AABB = tri[8]
+		var gap := Vector3(maxf(maxf(box.position.x - from.x, from.x - box.end.x), 0.0), maxf(maxf(box.position.y - from.y, from.y - box.end.y), 0.0), maxf(maxf(box.position.z - from.z, from.z - box.end.z), 0.0))
+		var gap_squared := gap.length_squared()
+		if gap_squared >= near and gap_squared > AIM_REACH * AIM_REACH: continue
 		var p := LinkSockets.closest_on_triangle(from, tri[0], tri[1], tri[2])
 		var d := p.distance_squared_to(from)
 		if d < near:
@@ -1048,7 +1068,7 @@ static func _owns(model: Variant, id: String) -> bool:
 	return named == id or ("|" in named and id in named.split("|"))
 
 static func _tail(node: Variant) -> String:
-	if not (node is Node) or not is_instance_valid(node): return "?"
+	if not is_instance_valid(node) or not (node is Node): return "?"
 	var n: Node = node
 	return "%s/%s" % [n.get_parent().name if n.get_parent() != null else "", n.name]
 
@@ -1785,7 +1805,30 @@ func _digest(view: Dictionary, skips: Array, shown: Array = []) -> String:
 	if not swept.is_empty(): shape.append(swept)
 	if not shown.is_empty(): shape.append(shown)
 	if waters != null and not (waters.water as Dictionary).is_empty(): shape.append([waters.water, waters.water_levels()])
-	return JSON.stringify(shape, "", true).sha256_text()
+	return JSON.stringify(_fixed(shape), "", true).sha256_text()
+
+## `value` for the digest with every float a whole count of tenths of a
+## millimetre (as WaterLocks.plan_digest rounds its walls), vectors, rects and
+## colours too. JSON.stringify prints a float to 15 digits through the C
+## library, whose last digit rounds differently on Windows and Linux (a varied
+## prop's size 0.36851484954357150 prints ...572 on one and ...571 on the
+## other), so the same stage would digest two ways.
+static func _fixed(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key: Variant in value: out[key] = _fixed(value[key])
+		return out
+	if value is Array or (typeof(value) >= TYPE_PACKED_BYTE_ARRAY and typeof(value) <= TYPE_PACKED_VECTOR4_ARRAY):
+		var out := []
+		for item: Variant in value: out.append(_fixed(item))
+		return out
+	match typeof(value):
+		TYPE_FLOAT: return roundi(float(value) * 10000.0) if is_finite(value) else str(value)
+		TYPE_VECTOR2: return [_fixed(value.x), _fixed(value.y)]
+		TYPE_VECTOR3: return [_fixed(value.x), _fixed(value.y), _fixed(value.z)]
+		TYPE_COLOR: return [_fixed(value.r), _fixed(value.g), _fixed(value.b), _fixed(value.a)]
+		TYPE_RECT2, TYPE_AABB: return [_fixed(value.position), _fixed(value.size)]
+	return value
 
 ## The numbers of a bake are the exact floats the router made (base64 of their
 ## bytes), so a stage opened from its bake draws what the router would.
@@ -1856,6 +1899,9 @@ func reload(from: String) -> bool:
 		_links = before
 		_skipped = gaps
 		return false
+	# The earlier build's socket posts come down, as the new docking stands its own: left up
+	# they would be in the way of the second link of a crossing.
+	for link: Dictionary in before: _drop_post(link)
 	_attach(_built_view, _built_pairs)
 	# The drawn strips and following legs stay those already built.
 	for index in range(mini(before.size(), _links.size())):

@@ -25,7 +25,7 @@ import { blankSide, newGhostRace, type Duel } from "../src/duels/model";
 import { OWNER_ALIAS } from "../src/owner";
 import { relayIslesV3 } from "../src/v2/protocol-journey";
 import { timelineShares } from "../src/v2/open-turns";
-import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES, nest, unassistedRelay } from "./relay-chain";
 
 // No board has a developers' best yet, so every run waits for a person. These tests set the relay board's best to the
 // played run's time (beforeEach), and a test that needs the "no best yet" path clears it; afterEach puts the real values back.
@@ -66,29 +66,6 @@ async function submit(room: RoomSnapshotV2, account: Account, body: unknown, var
 }
 
 type Any = Record<string, unknown>;
-async function rerecord(input: Any): Promise<Any> { const body = { ...input }; delete body.recording_hash; return { ...input, recording_hash: await digest(canonicalJson(body)) }; }
-async function rehash(input: Any): Promise<Any> { const body = { ...input }; delete body.checkpoint_hash; delete body.proof; return { ...input, checkpoint_hash: await digest(canonicalJson(body)) }; }
-/**
- * The Relay Isles chain with catch assistance off, every hash and link redone. The server checks structure and hashes,
- * not physics, so it accepts them; only the offline replay (the Godot job) would find they no longer replay.
- */
-async function unassistedRelay() {
-  const stages: { a: Any; b: Any; checkpoint: Any }[] = [];
-  let previous = RELAY_STAGES[0].a.checkpoint_hash as string;
-  for (const stage of RELAY_STAGES) {
-    const a = await rerecord({ ...stage.a, catch_assistance: false, checkpoint_hash: previous });
-    const b = await rerecord({ ...stage.b, catch_assistance: false, checkpoint_hash: previous, source_recording_hash: a.recording_hash });
-    const checkpoint = await rehash({ ...stage.checkpoint, previous_checkpoint_hash: previous, turn_hashes: [a.recording_hash, b.recording_hash] });
-    stages.push({ a, b, checkpoint }); previous = checkpoint.checkpoint_hash as string;
-  }
-  return stages;
-}
-/** A phone's own copy of a finished run: each stage's turns nested again under the room's flat checkpoint (WIRE.md section 10). */
-function nest(initial: unknown, stages: readonly { a: unknown; b: unknown; checkpoint: unknown }[]): Any {
-  let nested = initial as Any;
-  for (const stage of stages) nested = { ...(stage.checkpoint as Any), proof: { checkpoint: nested, turns: [stage.a, stage.b] } };
-  return nested;
-}
 /**
  * A Relay Isles room played up to its final turn (catch assistance off unless `assisted`). `close` sends the final turn,
  * `post` is a member's phone posting the finished run from its own copy, and `last` does both.
@@ -1174,7 +1151,7 @@ describe("Our run", () => {
   const partner = (letter: string): [string, string] => [OWNER, letter.repeat(22)];
   const ourRows = () => runInDurableObject(board(), async (_, ctx) => ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM lb_our_run").one().n);
   // The race the Worker hands the board: it races the run the board keeps, whatever ghost the request names.
-  const ghostRace = (duelId = "d".repeat(32)) => board().duelCreate(newGhostRace({ duel_id: duelId, board: RELAY_BOARD, chapter: { ...RELAY_KEY }, steps: 4, starter: "x".repeat(22),
+  const ghostRace = (duelId = "d".repeat(32)) => board().duelCreate(newGhostRace({ duel_id: duelId, board: RELAY_BOARD, chapter: { ...RELAY_KEY }, steps: 2, starter: "x".repeat(22),
     a: blankSide(["x".repeat(22), "y".repeat(22)], "k".repeat(64)), ghost: { source: "developer", entry_id: null, rank: null, ticks: 0, names: null } }, Date.now()));
   // The owner's first run is Our run whatever its time.
   const T = 400;
@@ -1241,7 +1218,9 @@ describe("Our run", () => {
     const verdicts = entries.map(entry => ({ board: entry.board, entry_id: entry.entry_id, proof_hash: entry.proof_hash, valid: true, measured_ticks: entry.ticks, reason: "" }));
     expect((await operator("verdicts", { schema_version: 1, verdicts }, await deriveJobToken(OPERATOR), owned)).status).toBe(200);
     expect((await view(RELAY_BOARD, owned)).our_run).toMatchObject({ entry_id: entries[0].entry_id, ticks: RELAY_TICKS });
-    expect(((await ghostRace()) as Duel).ghost!.splits).toEqual(RELAY_SHARES.map((_, index) => RELAY_SHARES.slice(0, index + 1).reduce((sum, share) => sum + share, 0)));
+    // One split per finished stage: each stage's turns counted once on its own timeline.
+    const stageTimes = RELAY_STAGES.map(stage => timelineShares([stage.a.duration_ticks, stage.b.duration_ticks]).reduce((sum, share) => sum + share, 0));
+    expect(((await ghostRace()) as Duel).ghost!.splits).toEqual(stageTimes.map((_, index) => stageTimes.slice(0, index + 1).reduce((sum, time) => sum + time, 0)));
   });
 
   it("shows the pair's looks, and their names only while both show them on boards, on the board, its replay and the race", async () => {

@@ -145,7 +145,7 @@ static func _source() -> Dictionary:
 static func _borrowed_light() -> Dictionary:
 	var stage := _stage("borrowed-light", "p0", [90, -60])
 	stage.blocks = [
-		_pad("harbour-pad", [-800, 120], "harbour"),
+		_pad("harbour-pad", [-690, -90], "harbour"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("harbour-lamp", [-690, -150], "east", {"pad_id": "harbour-pad"}), _lamp("court-lamp", [100, 95], "west")],
 			"mirrors": [_mirror("harbour-mirror", [-500, -150], "harbour", "slash"), _mirror("court-mirror", [-230, 95], "court", "slash")],
@@ -159,7 +159,7 @@ static func _missing_piece() -> Dictionary:
 	var stage := _stage("missing-piece", "p1", [-190, -50])
 	stage.item_starts = {LENS: "north-shelf"}
 	stage.blocks = [
-		_pad("court-pad", [110, 90], "court"),
+		_pad("court-pad", [100, 60], "court"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("court-lamp", [100, 0], "west", {"pad_id": "court-pad"}), _lamp("cradle-lamp", [-150, 116], "west", _in("court-cradle"))],
 			"mirrors": [_mirror("north-mirror", [-50, 0], "court", "slash")],
@@ -173,7 +173,7 @@ static func _missing_piece() -> Dictionary:
 static func _two_promises() -> Dictionary:
 	var stage := _stage("two-promises", "p0", [60, -60])
 	stage.blocks = [
-		_pad("north-pad", [100, -450], "north"),
+		_pad("north-pad", [-50, -440], "north"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("lens-west", [-150, 116], "west", _in("court-cradle")), _lamp("lens-south", [-94, 60], "south", _in("court-cradle")),
 				_lamp("north-lamp", [-50, -360], "south", {"pad_id": "north-pad"})],
@@ -189,7 +189,7 @@ static func _two_promises() -> Dictionary:
 static func _after_the_first_bell() -> Dictionary:
 	var stage := _stage("after-the-first-bell", "p1", [700, 100])
 	stage.blocks = [
-		_pad("path-pad", [-200, 450], "south"),
+		_pad("path-pad", [-200, 400], "south"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("path-lamp", [-200, 350], "east", {"pad_id": "path-pad"}), _lamp("rest-lamp", [320, -80], "west"), _lamp("beacon-lamp", [800, -120], "west")],
 			"fixed_mirrors": [{"id": "path-mirror", "at": [56, 350], "orientation": "slash"}, {"id": "second-turn", "at": [56, 30], "orientation": "slash"}, {"id": "first-turn", "at": [56, -20], "orientation": "slash"}],
@@ -208,7 +208,7 @@ static func _what_carried_you() -> Dictionary:
 	# From the court's edge to Rest Rock's perch: caught there, or it lands in it.
 	stage.throws = [{"id": "lens-throw", "mark": {"position_cm": [110, -90], "surface_id": "court", "height_cm": 0, "radius_cm": 30}, "to": "rest-perch", "flight_ticks": 60, "catch_cm": 60}]
 	stage.blocks = [
-		_pad("tower-pad", [800, 150], "tower"),
+		_pad("tower-pad", [790, 0], "tower"),
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("cradle-lamp", [-94, 60], "east", _in("court-cradle")), _lamp("perch-lamp", [320, -60], "west", _in("rest-perch")),
 				_lamp("tower-lamp", [790, -60], "west", {"pad_id": "tower-pad"}), _lamp("projector-lamp", [610, 30], "west", _in("tower-projector"))],

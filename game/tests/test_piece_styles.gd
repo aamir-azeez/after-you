@@ -20,6 +20,7 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const Pulley = preload("res://presentation/kit/pieces/pulley.gd")
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
+const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const BridgeTops = preload("res://tests/bridge_tops.gd")
 const IslandWorld = preload("res://presentation/island_world.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
@@ -69,6 +70,7 @@ func _run() -> void:
 	_check_swings(holder)
 	_check_swing_span(holder)
 	_check_taut(holder)
+	_check_roped_decks(holder)
 	_check_taut_gate(holder)
 	_check_taut_sway(holder)
 	_check_taut_waterline(holder)
@@ -321,6 +323,39 @@ func _check_arrivals(holder: Node3D) -> void:
 		pad.set_held(false)
 		pad.set_held(true, true)
 		_check(not pad.moving(), "A %s pad held at once never dips" % style)
+
+## Every roped deck style (deck.gd ROPED: "rope" and the pale "plank_walk") is laid the same way, along either axis:
+## planks over the open gap, one hand and foot rope rig the deck bends, four end posts from rope_ends, and the
+## taut bridge hangs it slack while shut, its middle under its ends.
+func _check_roped_decks(holder: Node3D) -> void:
+	_check(Deck.ROPED.all(func(style: String) -> bool: return Deck.STYLES.has(style)), "Every roped deck style is a deck style")
+	for style: String in Deck.ROPED:
+		for across_x: bool in [true, false]:
+			var where := "%s along %s" % [style, "x" if across_x else "z"]
+			var deck := Node3D.new()
+			holder.add_child(deck)
+			Deck.lay(style, deck, 1.0 if across_x else 4.0, 4.0 if across_x else 1.0, across_x, -2.0, 2.0)
+			var rig := deck.find_children("RopeRig", "MeshInstance3D", false, false)
+			_check(rig.size() == 1 and rig[0].has_meta("rope_rig"), "A %s deck has one rope rig" % where)
+			_check(_meshes(deck) >= 6, "A %s deck lays its planks (%d meshes)" % [where, _meshes(deck)])
+			var ends := Deck.rope_ends(holder, Vector3.ZERO, 1.0 if across_x else 4.0, 4.0 if across_x else 1.0, across_x, -2.0, 2.0)
+			_check(ends.get_child_count() == 4, "A %s deck stands on four end posts (%d)" % [where, ends.get_child_count()])
+			var piece: RefCounted = TautBridge.build(deck, across_x, -2.0, 2.0)
+			piece.set_open(false, true)
+			_check(piece.slack() > 0.2 and piece.moving_parts().size() > 0, "A %s deck hangs slack while shut" % where)
+			ends.free()
+			# Posts set in from an end (a deck whose ends have no ground past them) stand on the deck, inside it.
+			var inset := Deck.rope_ends(holder, Vector3.ZERO, 1.0 if across_x else 4.0, 4.0 if across_x else 1.0, across_x, -2.0, 2.0, Vector2(Deck.POST_OUT, -0.3))
+			var set_in := inset.get_children().filter(func(post: Node) -> bool: return absf(((post as Node3D).position.x if across_x else (post as Node3D).position.z) - 1.7) < 0.001)
+			_check(set_in.size() == 2, "A %s deck can set its high end's posts 0.3 m in from the end (%d)" % [where, set_in.size()])
+			inset.free()
+			deck.free()
+	var walk := Node3D.new()
+	holder.add_child(walk)
+	Deck.lay("plank_walk", walk, 4.0, 1.0, true, -2.0, 2.0)
+	var pale := walk.find_children("*", "MeshInstance3D", false, false).filter(func(mesh: Node) -> bool: return (mesh as MeshInstance3D).mesh is BoxMesh)
+	_check(pale.size() >= 16, "The plank walk is pale boards a quarter metre along the walk and two lit edge strips (%d)" % pale.size())
+	walk.free()
 
 ## A held crossing's deck is pulled taut (kit/pieces/taut_bridge.gd), along
 ## either axis: shut, it hangs slack, its middle plank its slack() under the

@@ -18,7 +18,7 @@ export const ROOM_INBOX_CLOSED_HEADER = "X-AfterYou-Room-Inbox";
 export const ROOM_INBOX_LEAVE_HEADER = "X-AfterYou-Room-Leave";
 /** Clients that show redo requests on Home send this ("1"); with X-AfterYou-Redo-Extras: 1 start over requests too; a room in play with a current request then carries `redo`. */
 export const ROOM_INBOX_REDO_HEADER = "X-AfterYou-Room-Redo";
-/** Clients that draw an open turns room's turn dots on the room list send this ("1"); such a room in play then carries `open_turns`. */
+/** Clients that draw an open turns room's turn line on the room list send this ("1"); such a room in play then carries `open_turns`. */
 export const ROOM_INBOX_OPEN_TURNS_HEADER = "X-AfterYou-Open-Turns";
 /** 0 (no redo), 1, or 2 with X-AfterYou-Redo-Extras: 1 (start over requests too). */
 export function redoInboxVersion(header: string | null, extras: string | null): number { return header !== "1" ? 0 : extras === "1" ? 2 : 1; }

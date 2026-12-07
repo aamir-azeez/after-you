@@ -4,7 +4,7 @@ import type { CheckpointV2 } from "../v2/protocol";
 import type { ReplayWork } from "../leaderboards/board";
 import { REVIEW_REASONS } from "../leaderboards/rules";
 import type { ChapterKey } from "../v2/chapter-types";
-import { accept, awaitsCheck, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, keepPlaying, leave, milestone, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type SideRoom } from "./model";
+import { accept, awaitsCheck, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, keepPlaying, leave, milestone, missingProof, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelNews } from "./news";
 import { MAX_BOARD_DUELS, MAX_BOARD_PUBLIC, MAX_DUEL_PROOFS, MAX_DUEL_PROOF_CHARS, MAX_SETTLED_ON_FULL, STALL_MS } from "./rules";
 import { claimSeats, enterSeat, hide, listed, listingOf, relabel, type Listing, type PublicClaim } from "./public";
@@ -190,18 +190,25 @@ export class DuelStore {
   }
 
   /**
-   * A turn accepted in a duel room. On the turn that finishes a run that
-   * waits for the replay check (model.ts awaitsCheck), its final checkpoint
-   * waits here for the replay job. Answers the duel. `actor`: the player whose
+   * A turn accepted in a duel room. A run that waits for the replay check
+   * (model.ts awaitsCheck) waits here with its final checkpoint for the replay
+   * job: brought by the turn that finishes it (a published rules room), or
+   * after it by the same run as a member's phone posted it and the room checked
+   * it (an open turns room, whose checkpoints nest nothing: v2/room.ts
+   * postedRun), while that run still waits with no proof held. Until a proof
+   * comes, the run waits, and one whose proof never comes within PROOF_WAIT_MS
+   * fails its check (model.ts missingProof). A proof that came but cannot be
+   * kept ends the run unchecked. Answers the duel. `actor`: the player whose
    * turn it was, left out of the news, as is `covered` (their partner, told by the room's own hint).
    */
   async progress(duelId: string, note: ProgressNote, now: number, proof?: FinishProof, actor: string | null = null, covered: string | null = null): Promise<Outcome<Duel>> {
     if (!this.present()) return fail(404, "duel_not_found");
     const checks = this.checks();
-    // Kept only on the side's first finish of a run the check will want; a raw one is encoded before the transaction (compression is async).
-    const held = checks && proof && note.complete ? this.duel(duelId) : null;
-    const first = held?.sides.find(side => side?.room?.room_id === note.room_id)?.finished_ms === null;
-    const encoded = held && first && awaitsCheck(held, note.ticks, checks) ? proof!.proof ?? await encodeProof(proof!.checkpoint!) : null;
+    // Only a proof the check will want is encoded, a raw one before the transaction (compression is async).
+    const held = checks && proof && note.complete && note.entry_id ? this.duel(duelId) : null;
+    const mine = held?.sides.find(side => side?.room?.room_id === note.room_id);
+    const wanted = held && mine ? mine.finished_ms === null ? awaitsCheck(held, note.ticks, checks) : this.awaitsProof(mine, note.entry_id!) : false;
+    const encoded = wanted ? proof!.proof ?? await encodeProof(proof!.checkpoint!) : null;
     const kept = encoded && encoded.byte_length <= MAX_DUEL_PROOF_CHARS ? encoded : null;
     return this.tell(actor, () => this.storage.transactionSync(() => {
       const duel = this.duel(duelId);
@@ -209,9 +216,10 @@ export class DuelStore {
       const before = JSON.stringify(duel);
       this.waive(duel, now, checks);
       const answer = progress(duel, note, now, checks);
-      const side = answer.ok && answer.value.finished && note.entry_id ? duel.sides.find(item => item?.entry_id === note.entry_id && item.check === "waiting") : undefined;
-      if (side && kept) this.keepProof(duel, note.entry_id!, kept, side.ticks, proof!.simulation_version, now);
-      else if (side) { side.check = "error"; decide(duel, now); }
+      const side = answer.ok && note.entry_id ? duel.sides.find(item => item?.room?.room_id === note.room_id && this.awaitsProof(item, note.entry_id!)) : undefined;
+      if (side && kept) { this.keepProof(duel, note.entry_id!, kept, side.ticks - (side.penalty_ticks ?? 0), proof!.simulation_version, now); delete side.proof_due_ms; }
+      else if (side && wanted) { side.check = "error"; delete side.proof_due_ms; decide(duel, now); }
+      else if (side) missingProof(side, now);
       if (JSON.stringify(duel) !== before) this.save(duel);
       return answer.ok ? ok(duel) : answer;
     }), covered);
@@ -296,6 +304,11 @@ export class DuelStore {
     }));
   }
 
+  /** Whether `side`'s finished run `entryId` still waits for the replay check with no proof held for it. */
+  private awaitsProof(side: Side | null, entryId: string): boolean {
+    return side?.check === "waiting" && side.finished_ms !== null && side.entry_id === entryId &&
+      this.storage.sql.exec("SELECT 1 FROM duel_proofs WHERE entry_id=?", entryId).toArray().length === 0;
+  }
   private keepProof(duel: Duel, entryId: string, kept: EncodedProof, ticks: number, simulationVersion: number, now: number): void {
     const held = this.storage.sql.exec<{ entry_id: string; duel_id: string }>("SELECT entry_id,duel_id FROM duel_proofs ORDER BY at").toArray();
     if (held.length >= MAX_DUEL_PROOFS) {

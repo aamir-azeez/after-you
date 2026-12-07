@@ -742,9 +742,11 @@ func _show_home() -> void:
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
 	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
 	home_menu_view = menu
-	# Playing with a friend and Duels need the server: greyed while offline, back on their own.
-	OfflineHold.hold(menu.play_button)
-	OfflineHold.hold(menu.duels_button)
+	# Playing with a friend and Duels need the server: greyed while offline or while the platform rule asks
+	# for a sign-in, back on their own. Friends opens offline, so only the platform rule greys it.
+	OfflineHold.hold_online(menu.play_button)
+	OfflineHold.hold_online(menu.duels_button)
+	OfflineHold.hold_platform(menu.friends_button)
 	# A tap on the player's own pip opens the Wardrobe too (presentation/home_stage.gd own_pip_tapped).
 	home_stage.own_pip_tapped = _open_wardrobe_from_pip
 	menu.set_play_icon(FriendPlayIcon.new())

@@ -3,10 +3,8 @@ extends "res://presentation/cooperative_world.gd"
 ## Lighthouse optical geometry remain shared; this file adds no game state.
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
-const WaitHints = preload("res://presentation/wait_hints.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const GoalNeeds = preload("res://presentation/kit/goal_needs.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CurrentKit = preload("res://presentation/kit/pieces/current.gd")
@@ -14,8 +12,6 @@ const HandsSigns = preload("res://presentation/kit/hands_signs.gd")
 const ItemParts = preload("res://presentation/kit/pieces/parts.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const LightPieces = preload("res://core/physical/light_pieces.gd")
-## The soft honey dashes round a crossing a wait hint names.
-const HINT_DASH := Color("f2d39b")
 ## A selector's bubble body stands as if its tail ended here, just over the
 ## lever's knob; the tail's tip itself lands on the knob's top (_knob_top).
 const LEVER_TOP := Vector3(0,0.80,0)
@@ -87,19 +83,8 @@ var _journey_handles: Dictionary = {}
 var _placement_due := true
 ## Placement passes run so far (tests and profiling read it).
 var placement_passes := 0
-var _waiting_ring: MeshInstance3D
 var _remembered: Node3D
-## Wait hints (wait_hints.gd): off until the screen turns them on for a turn
-## played beside a memory (set_wait_hints, WaitHints.wanted).
-var _wait_hints := WaitHints.new()
-var _wait_hints_on := false
-## Hidden while the screen's fast-forward mark is over the world (hush_wait_hints).
-var _wait_hints_hushed := false
-## Per crossing the stage can hint about, built hidden with the stage and
-## then only shown, hidden or reworded:
-## route id -> {"bubble": LabelBubble, "dashes": MeshInstance3D, "anchor"}.
-var _wait_marks: Dictionary = {}
-## The stage on show, for the hints' anchors, and whether its build is done.
+## The stage on show, and whether its build is done.
 var _shown_stage: Dictionary = {}
 var _stage_built := false
 ## Step seats (descriptor "seats"): [{"pad", "params"}], params being the
@@ -142,8 +127,6 @@ func show_stage(stage: Dictionary) -> void:
 	_bubbles.clear()
 	_sceneries.clear()
 	_journey_handles.clear()
-	_waiting_ring = null
-	_wait_marks.clear()
 	_seats.clear()
 	_seat_last.clear()
 	for piece: RefCounted in _item_pieces.values():
@@ -161,22 +144,18 @@ func show_stage(stage: Dictionary) -> void:
 	_keep_heading = ""
 	_shown_stage = stage
 	_stage_built = false
-	# Before the build awaits: a present meanwhile reads this stage's crossings.
-	_wait_hints.setup(stage, _descriptor(), PlayerCopy.WAIT_HINT_CROSSING)
 	await super.show_stage(stage)
 	_build_seats(stage)
 	await _build_step()
 	await _build_items(stage)
 	_build_light(stage)
 	_stage_built = true
-	_build_wait_marks()
 	_sort_bubbles()
 	_placement_due = true
 	var endpoint: Dictionary = stage.get("source_policy", {}).get("endpoint", {})
 	if not endpoint.is_empty():
 		var at := _at(endpoint)
-		_waiting_ring = ring(float(endpoint.radius_cm)/100.0,CREAM,at+Vector3(0,0.018,0),terrain)
-		_waiting_ring.name = "SourceWaitingRegion"
+		ring(float(endpoint.radius_cm)/100.0,CREAM,at+Vector3(0,0.018,0),terrain).name = "SourceWaitingRegion"
 
 ## Lowest on screen first: see _lift_bubbles.
 func _sort_bubbles() -> void:
@@ -261,9 +240,6 @@ func _follow_knobs() -> void:
 	for id: String in _journey_switches:
 		var bubble: LabelBubble = _journey_switches[id].bubble
 		if is_instance_valid(bubble) and _physical_levers.has(id): bubble.set_anchor(_knob_top(id))
-	for route: String in _wait_marks:
-		var mark: Dictionary = _wait_marks[route]
-		if (mark.bubble as LabelBubble).visible and _physical_levers.has(mark.anchor): (mark.bubble as LabelBubble).set_anchor(_knob_top(mark.anchor))
 
 ## The top of a selector lever's knob (terrain space), as the lever now tilts:
 ## where its bubble's tail lands.
@@ -616,7 +592,6 @@ func _shares_floor(a: Vector3, b: Vector3) -> bool:
 func present_history(checkpoint: Dictionary) -> void:
 	super.present_history(checkpoint)
 	_placement_due = true
-	_wait_hints.set_start(checkpoint)
 	if is_instance_valid(_remembered):
 		_remembered.get_parent().remove_child(_remembered)
 		_remembered.queue_free()
@@ -653,14 +628,11 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		_lever_pieces[id].set_value(chosen, immediate or reduced_motion)
 		(switch.bubble as LabelBubble).highlight(_lit(id,switch,state.get("controls",{})))
 	_follow_knobs()
-	# Open turns never light the spot when a turn is ready (owner, 2026-11-16).
-	if is_instance_valid(_waiting_ring): _glow(_waiting_ring,CREAM,0.6 if state.get("can_commit",false) and not OpenTurns.pinned(chapter_definition) else 0.0)
 	_present_seats(state, immediate)
 	_present_items(state, immediate)
 	_note_drifts(state, immediate)
 	hands_signs.present(state)
 	_present_light(state, immediate)
-	if _wait_hints_on and _wait_hints.update(state): _show_wait_marks()
 	# What a world sets after this (its own levers and wheels) is read by the
 	# next pass, not by the one an immediate present already ran.
 	_placement_due = true
@@ -678,125 +650,11 @@ func _camera_center() -> Vector3:
 	target.y = 0.45
 	return target
 
-# --- Wait hints ---
-
-## Turns wait hints on for the live spirit's turn beside a memory, with the
-## memory's length in ticks (MemoryWait.prior_ticks), or off.
-func set_wait_hints(on: bool, memory_ticks: int = -1) -> void:
-	_wait_hints_on = on
-	_wait_hints.set_memory_ticks(memory_ticks if on else -1)
-	# Turned on for a stage already built (the turn starts on the stage the
-	# ready card showed): its marks are built now, before any play, and the
-	# scenery the bubbles clear is gathered again with them.
-	if on and _stage_built and _wait_marks.is_empty() and _wait_hints.has_candidates():
-		_build_wait_marks()
-		_sort_bubbles()
-		_sceneries.clear()
-		_placement_due = true
-	if not on:
-		_wait_hints.shown = []
-		_show_wait_marks()
-
-## The hints on screen now: [{"route", "anchor", "text"}].
-func wait_hints() -> Array:
-	return _wait_hints.shown if _wait_hints_on and not _wait_hints_hushed else []
-
-## Hides the hint marks while the screen shows its fast-forward mark (a
-## skipped or fast-forwarded wait), so the two never overlap, and shows the
-## current ones again after. They keep being worked out meanwhile.
-func hush_wait_hints(hushed: bool) -> void:
-	if hushed == _wait_hints_hushed: return
-	_wait_hints_hushed = hushed
-	_show_wait_marks()
-
-## How many times the hints were worked out.
-func wait_hint_evaluations() -> int:
-	return _wait_hints.evaluations
-
-## With hints on, every crossing the stage can hint about gets its bubble
-## (over the live spirit's lever or selector) and dashes, hidden, so the
-## bubble is placed and cleared like every other and nothing is built
-## mid-play. Solo play and replays build none.
-func _build_wait_marks() -> void:
-	if not _wait_hints_on or not _wait_marks.is_empty(): return
-	for candidate: Dictionary in _wait_hints.candidates():
-		var bubble := LabelBubble.new()
-		bubble.build_sentence(terrain, _hint_anchor(str(candidate.anchor)), str(_descriptor().get("wait_hints", {}).get("fallback", "")))
-		if not reduced_motion: bubble.set_bob(true)
-		_bubbles.append(bubble)
-		var dashes := _wait_dashes(str(candidate.route))
-		_wait_marks[candidate.route] = {"bubble": bubble, "dashes": dashes, "anchor": str(candidate.anchor)}
-		_show_mark(_wait_marks[candidate.route], false)
-
-## Shows each hinted crossing's mark with its words; hides the rest. The
-## next placement pass (_place_bubbles) places what changed.
-func _show_wait_marks() -> void:
-	var live: Dictionary = {}
-	for hint: Dictionary in wait_hints():
-		var mark: Dictionary = _wait_marks.get(hint.route, {})
-		if mark.is_empty(): continue
-		live[hint.route] = true
-		(mark.bubble as LabelBubble).set_sentence(str(hint.text))
-		_show_mark(mark, true)
-	for route: String in _wait_marks:
-		if not live.has(route): _show_mark(_wait_marks[route], false)
-	_placement_due = true
-
-## A hidden bubble also stops refitting itself every frame.
-func _show_mark(mark: Dictionary, shown: bool) -> void:
-	var bubble: LabelBubble = mark.bubble
-	bubble.visible = shown
-	bubble.set_process(shown)
-	(mark.dashes as Node3D).visible = shown
-	if shown: bubble.set_anchor(_hint_anchor(str(mark.anchor)))
-
-## Where a hint's tail points: the top of its lever's knob, as the lever now
-## tilts, else just over the stage's control or lever.
-func _hint_anchor(id: String) -> Vector3:
-	if _physical_levers.has(id): return _knob_top(id)
-	for key: String in ["controls", "levers"]:
-		for item: Dictionary in _shown_stage.get(key, []):
-			if str(item.id) == id: return _at(item)+LEVER_TOP
-	return Vector3.ZERO
-
-## The dashes show and hide with their hints: never folded (_static_keep).
 func _static_keep() -> Array:
 	var keep := super._static_keep()
-	for mark: Dictionary in _wait_marks.values(): keep.append(mark.dashes)
 	for piece: RefCounted in _item_pieces.values(): keep.append_array(piece.moving_parts())
 	if _current_piece != null: keep.append_array(_current_piece.moving_parts())
 	return keep
-
-## Soft dashes along a crossing's edges at its deck height: one mesh, shown or
-## hidden with its hint.
-func _wait_dashes(route_id: String) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.name = "WaitDashes_"+route_id
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	terrain.add_child(node)
-	var route: Dictionary = {}
-	for candidate: Dictionary in chapter_definition.get("bridges", []) + chapter_definition.get("stairs", []):
-		if str(candidate.id) == route_id: route = candidate
-	if route.is_empty(): return node
-	var r: Array = route.rect_cm
-	var y := float(route.get("height_cm", route.get("from_height_cm", 0)))/100.0+0.02
-	var low := Vector2(float(r[0]), float(r[1]))/100.0+Vector2.ONE*0.04
-	var high := Vector2(float(r[2]), float(r[3]))/100.0-Vector2.ONE*0.04
-	var along_x := Primitives.shared_mesh("box", 0.11, 0.02, 0.045)
-	var along_z := Primitives.shared_mesh("box", 0.045, 0.02, 0.11)
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for edge: Array in [[low, Vector2(high.x, low.y)], [Vector2(low.x, high.y), high], [low, Vector2(low.x, high.y)], [Vector2(high.x, low.y), high]]:
-		var a: Vector2 = edge[0]
-		var b: Vector2 = edge[1]
-		var count := int(a.distance_to(b)/0.20)
-		for index in range(count):
-			var at := a.lerp(b, (float(index)+0.5)/float(count))
-			tool.append_from(along_x if absf(b.x-a.x) > 0.01 else along_z, 0, Transform3D(Basis.IDENTITY, Vector3(at.x, y, at.y)))
-	node.mesh = tool.commit()
-	# An opaque shaded kit material: no shader variant the stage lacks.
-	node.material_override = Primitives.shared_material(HINT_DASH)
-	return node
 
 # --- Step seats ---
 
@@ -893,6 +751,7 @@ func _build_light(stage: Dictionary) -> void:
 		pivot.rotation.y = PI / 4.0 if set.get(str(mirror.id), "") == "slash" else -PI / 4.0
 		_mirror_nodes[str(mirror.id)] = pivot
 	var lit: Dictionary = stage.get("lit_when", {})
+	var powered: Array = []
 	for id: String in lit:
 		var lamp: Dictionary = {}
 		for emitter: Dictionary in field.get("emitters", []):
@@ -916,16 +775,22 @@ func _build_light(stage: Dictionary) -> void:
 				if ring is MeshInstance3D: _cradles[str(spot.id)] = ring
 			if at == Vector3.INF: continue
 			var start := at + Vector3(0, LIGHT_LINK_LIFT, 0)
-			var elbow := Vector3(foot.x, start.y, start.z)
-			if not _shares_floor(start, elbow) or not _shares_floor(elbow, foot): continue
-			for leg: Array in [[start, elbow], [elbow, foot]]:
-				if (leg[0] as Vector3).distance_to(leg[1]) > 0.01: cables.append(_floor_cable(leg[0], leg[1], 0.025, LIGHT_LINK))
+			# One short straight run, never an L round the props. Lamps standing together on
+			# one source (the lens's three) share the first one's cable.
+			var end := Vector3(foot.x, start.y, foot.z)
+			if not _shares_floor(start, end) or start.distance_to(end) > LIGHT_LINK_MAX: continue
+			if powered.any(func(taken: Array) -> bool: return (taken[0] as Vector3).distance_to(start) < 0.01 and (taken[1] as Vector3).distance_to(end) < LIGHT_LINK_SHARE): continue
+			powered.append([start, end])
+			if start.distance_to(end) > 0.01: cables.append(_floor_cable(start, end, 0.025, LIGHT_LINK))
 		_lamp_cables[id] = cables
 
 ## A cable's lift off its floor (clear of a throw landing's ticks it may
 ## cross, kit/pieces/socket.gd landing()), and its colour while its lamp is
 ## dark (m).
 const LIGHT_LINK_LIFT := 0.04
+## The longest cable (m) and how close (m) two lamps' feet on one source share one.
+const LIGHT_LINK_MAX := 1.5
+const LIGHT_LINK_SHARE := 0.3
 const LIGHT_LINK := Color("8a8f86")
 
 ## What powers a lamp in its lit_when: each light pad ({"pad_id"}) and each
@@ -1032,7 +897,7 @@ func _build_items(stage: Dictionary) -> void:
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []):
 		# A rope bridge's slats and hand ropes, and a plank leap's laid ladder, are the deck's own
 		# look; rungs that stay would draw over its gap while it is shut. Stepping stones have no rungs.
-		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and new_pieces.deck_style(str(route.id)) in ["rope", "ladder"]
+		var rope: bool = new_pieces != null and view.get("bridges", []).has(route) and (new_pieces.roped(str(route.id)) or new_pieces.deck_style(str(route.id)) == "ladder")
 		# A wheel ride's bucket is its own look: no rungs over it.
 		var wheel: bool = new_pieces != null and new_pieces.is_wheel_stop(str(route.id))
 		# A two way stair that needs both hands is the ladder piece (kit/pieces/ladder.gd), rungs and all.
@@ -1087,7 +952,7 @@ func hands_crossing(id: String) -> String:
 	for route: Dictionary in chapter_definition.get("bridges", []):
 		if str(route.id) == id and route.has("hop"): return "stones"
 	if new_pieces != null and new_pieces.is_wheel_stop(id): return "wheel"
-	if new_pieces != null and chapter_definition.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == id) and new_pieces.deck_style(id) == "rope": return "rope_bridge"
+	if new_pieces != null and chapter_definition.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == id) and new_pieces.roped(id): return "rope_bridge"
 	return "ladder"
 
 ## The node drawing item `id` (over its carrier's head or where it rests), or

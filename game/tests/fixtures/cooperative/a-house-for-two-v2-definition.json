@@ -240,8 +240,8 @@
 				{
 					"id": "stair-top-lever",
 					"position_cm": [
-						522,
-						-168
+						544,
+						-118
 					],
 					"radius_cm": 28,
 					"solid": {

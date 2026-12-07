@@ -25,7 +25,7 @@ const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"open-the-house": 10, "the-room-below": 10}
 const WORKSHOP_STEP := {"id": "workshop-step", "position_cm": [140, -50], "surface_id": "workshop", "radius_cm": 32}
-const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [394, -168], "surface_id": "loft", "radius_cm": 28}
+const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [416, -118], "surface_id": "loft", "radius_cm": 28}
 const HALL_STEP := {"id": "hall-step", "position_cm": [442, 50], "surface_id": "lower-hall", "radius_cm": 32}
 
 static func definition() -> Dictionary:

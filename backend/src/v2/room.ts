@@ -22,10 +22,11 @@ import { compressRows, parseRoom, parseRow, storedRoom, storedRow, storedTurn, t
 import { MAX_TURN_BODY_BYTES, decodeTurnBody, encodeReply, exactTurnFields, type RoomReply, type TurnBody } from "./turn-wire";
 import { requireOwnedFaces } from "./face-packs";
 import { isTester } from "../test-codes";
-import { finishedRun, openRoomRun, roomRun, type LeaderboardRun } from "../leaderboards/run";
+import { finishedRun, openRoomRun, roomRun, stageShares, type LeaderboardRun } from "../leaderboards/run";
+import { runProgress, stageProgress, type RunProgress } from "../duels/ticks";
 import { encodeProof, type EncodedProof } from "../leaderboards/proofs";
-import { roomNote, type DuelNote } from "../duels/turn-hook";
-import { clearTurnTries, parseTries, recordTries, turnTriesView, type TurnTriesView } from "./turn-tries";
+import { ownProof, roomNote, type DuelNote } from "../duels/turn-hook";
+import { clearTurnTries, parseTries, recordTries, retriesOf, turnTriesView, type TurnTriesView } from "./turn-tries";
 import { acknowledgeCopies, askCopies, clearTurnCopies, dropDeliveredCopies, keepCopies, parseAsked, parseSent, wantedBy } from "./turn-copies";
 import { clearEndReactions, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
 import { clearRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack, recordRunReactions, runReactionsView, withinTurn, type RunReactionsView } from "./run-reactions";
@@ -66,7 +67,7 @@ import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, du
 import { admitSeat } from "../duels/public-rooms";
 import { setTheirRunViewers } from "../duels/their-run";
 import { unmaskRedo, type DuelMasks } from "../duels/public-mask";
-import { acknowledgeTheirRun, dropTheirRun, encodeTheirRun, keepTheirRun, serveTheirRun, type TheirRun } from "../duels/their-run";
+import { acknowledgeTheirRun, dropTheirRun, encodeTheirRun, fillTheirRun, keepTheirRun, serveTheirRun, type TheirRun } from "../duels/their-run";
 import { errorCode as logCode, logWarning } from "../log";
 import { armable, armReplayExpiry, clearReplayExpiry, finishedRoom, REPLAY_KEEP_MS, replayExpiryDue, runReplayExpiry } from "./replay-expiry";
 
@@ -125,10 +126,10 @@ export type MutationV2 = { receipt: ReceiptV2; room: RoomSnapshotV2 } & BesideFi
 /**
  * A standalone turn committed with a PollenMember also returns its frozen facts; the Worker takes them out before replying (pollen/routes.ts).
  * A standalone turn that finishes the room while looks are on returns both members' looks for its leaderboard post (leaderboards/run-looks.ts), also taken out.
- * A duel room's turn also returns its duel (duels/room-link.ts), which the Worker takes out likewise (duels/turn-hook.ts).
+ * A duel room's turn also returns its duel (duels/room-link.ts) and its time (`duel_progress`, RoomV2 duelProgress), which the Worker takes out likewise (duels/turn-hook.ts).
  */
 /** `duel_partner_hint` (server only, like `duel_link`): a duel room's turn still in play holds its partner's live hint for the route to send with the duel's (duels/news.ts sendTurnHints). */
-export type CommittedV2 = MutationV2 & { pollen_facts?: TurnFacts; board_looks?: PairLooks; duel_link?: DuelLink; duel_looks?: PairLooks; duel_partner_hint?: PartnerHint };
+export type CommittedV2 = MutationV2 & { pollen_facts?: TurnFacts; board_looks?: PairLooks; duel_link?: DuelLink; duel_progress?: RunProgress | null; duel_looks?: PairLooks; duel_partner_hint?: PartnerHint };
 /**
  * What a standalone member's read or turn reply carries beside the room, each
  * only when the member asked for it (names and looks also while their flags are on): the room's end reactions
@@ -474,9 +475,12 @@ export class RoomV2 extends DurableObject<Env> {
    * holding `{ schema_version: 1, checkpoint }`, the final checkpoint with every stage's turns nested again. It is a run
    * only when it is exactly this room's: each stage's checkpoint is its pair row's, each turn hashes to that checkpoint's
    * turn_hashes (every turn checked whole), and the chain ends at the chapter's start (leaderboards/run.ts openRoomRun).
-   * Null when it is not a run a board takes. Reads the lineage's pair rows; writes nothing.
+   * Null when it is not a run a board takes. Reads the lineage's pair rows.
+   * A duel room's run is also its duel's (duels/turn-hook.ts roomNote): the checked run fills the other pair's empty
+   * copy (duels/their-run.ts fillTheirRun), and with `duel` (the route's DUEL_RUN_CHECKS) the answer carries the duel's
+   * note at the room as it is, with this run as its proof for the replay check, for the route to send to the board.
    */
-  async postedRun(player: string, body: TurnBody, looks: boolean): Promise<Outcome<{ run: LeaderboardRun | null }>> {
+  async postedRun(player: string, body: TurnBody, looks: boolean, duel = false): Promise<Outcome<{ run: LeaderboardRun | null; duel?: { link: DuelLink; made: DuelNote } }>> {
     try {
       const state = this.read();
       if (!state || !this.member(state, player)) return this.unavailable(player);
@@ -488,7 +492,14 @@ export class RoomV2 extends DurableObject<Env> {
       const lineage = state.completed_pair_ids.map(id => this.pairCheckpoint(id));
       const nested = await openRoomRun(input.checkpoint, lineage, initialCheckpoint(state), value => recordingV2(value, state));
       if (!nested) return fail(422, "run_mismatch");
-      return ok({ run: await roomRun({ ...this.view(state, player, false), checkpoint: nested }, looks ? pairLooks(this.ctx.storage, state.host_id, state.guest_id) : undefined, encodeProof, true) });
+      // Encoded once, for the board and the duel alike.
+      const proof = await encodeProof(nested), room = this.view(state, player, false);
+      const run = await roomRun({ ...room, checkpoint: nested }, looks ? pairLooks(this.ctx.storage, state.host_id, state.guest_id) : undefined, async () => proof, true);
+      const link = duelLink(this.ctx.storage);
+      if (!link) return ok({ run });
+      fillTheirRun(this.ctx.storage, state.branch, proof);
+      const made = duel ? await roomNote(room, link, this.duelProgress(state), undefined, async () => ({ proof })) : null;
+      return ok({ run, ...(made?.proof ? { duel: { link, made } } : {}) });
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /** Closing turns this instance already knows are fingerprints (`<turn id>:<hash>`): a fingerprint never turns full again, so polls skip the row. */
@@ -528,6 +539,40 @@ export class RoomV2 extends DurableObject<Env> {
     const row = this.ctx.storage.sql.exec<{ data: RowData }>("SELECT data FROM pairs WHERE pair_id=?", pairId).toArray()[0];
     if (!row || isStub(row.data)) throw new ApiError(500, "checkpoint_chain_broken");
     return parseRow<PairV2>(row.data).checkpoint;
+  }
+  /** Each finished stage's time this instance already worked out, by pair id: a lineage pair's row and turns never change. */
+  private readonly stageTimes = new Map<string, { time: number; extras: number } | null>();
+  /**
+   * A duel room's time at `room` (duels/ticks.ts), from the room alone. A published rules checkpoint nests its turns,
+   * so it is walked as a board run is. An open turns room's checkpoints nest nothing: each finished stage's time comes
+   * from its stored turn headers (fingerprints keep duration, catch assistance and hand-off tick), each turn found by
+   * its id and matched to the hash its pair's checkpoint names, timed by the board's own rule (leaderboards/run.ts
+   * stageShares), so the time is the one the board gives the same run. Reads each stage's turn rows once per instance,
+   * and nothing for a stage it already timed. Null when a row is missing or a turn is assisted.
+   */
+  private duelProgress(room: Pick<RoomStateV2, "level_id" | "level_version" | "definition_hash" | "checkpoint" | "completed_pair_ids">): RunProgress | null {
+    try {
+      const selected = chapter(room);
+      if (!selected.open_turns) return runProgress(room.checkpoint, selected.stages.length);
+      const times: number[] = [], extras: number[] = [];
+      for (const [index, pairId] of room.completed_pair_ids.entries()) {
+        let stage = this.stageTimes.get(pairId);
+        if (stage === undefined) { stage = this.stageTime(pairId, index); this.stageTimes.set(pairId, stage); }
+        if (stage === null) return null;
+        times.push(stage.time); extras.push(stage.extras);
+      }
+      return stageProgress(times, selected.stages.length, extras);
+    } catch { return null; }
+  }
+  /** One finished open turns stage's time and its extras (retries and extra turns, duels/ticks.ts stageProgress), or null when its turns are not the ones its pair names or one is assisted. */
+  private stageTime(pairId: string, index: number): { time: number; extras: number } | null {
+    const [branch, stage] = pairId.slice(1).split("-").map(Number), hashes = this.pairCheckpoint(pairId).turn_hashes ?? [];
+    if (stage !== index || !hashes.length) return null;
+    const turns = hashes.map((_hash, at) => this.turn(turnId(branch, stage, at + 1))).filter((turn, at) => turn.recording_hash === hashes[at]);
+    if (turns.length !== hashes.length || turns.some(turn => turn.catch_assistance !== false || !Number.isSafeInteger(turn.duration_ticks) || turn.duration_ticks < 1)) return null;
+    // A second each (duels/rules.ts RETRY_PENALTY_TICKS) for every turn after the stage's second (a clean stage has two) and every retry the phones told.
+    const ids = hashes.map((_hash, at) => turnId(branch, stage, at + 1));
+    return { time: stageShares(turns).reduce((sum, share) => sum + share, 0), extras: Math.max(0, turns.length - 2) + retriesOf(this.ctx.storage, ids) };
   }
   redo(player: string, value?: unknown, deviceHash?: string): Promise<Outcome<RedoState>> { return this.redoInternal(player, value, deviceHash); }
   /**
@@ -758,8 +803,6 @@ export class RoomV2 extends DurableObject<Env> {
     if (existing && existing.simulation_version !== simulationVersion) return fail(409, "idempotency_simulation_mismatch");
     if (existing && (this.hard.run(this.ctx.storage) !== null) !== (mode === "hard")) return fail(409, "idempotency_mode_mismatch");
     if (duel && (mode === "hard" || !duel.members.includes(host))) return fail(422, "invalid_duel_room");
-    // Open turns (open-turns.ts) play in friend and hard rooms; duels compare turns, so not in duels.
-    if (selected.open_turns && duel) return fail(422, "open_turns_friend_rooms_only");
     if (existing && !sameDuelLink(duelLink(this.ctx.storage), duel)) return fail(409, "idempotency_duel_mismatch");
     if (existing && (existing.host_id !== host || !equalHash(existing.invite_code, invite))) return fail(409, "room_exists");
     // A host who left reads the room as gone, even through their own create retry.
@@ -1116,7 +1159,7 @@ export class RoomV2 extends DurableObject<Env> {
     const extra = { ...(facts?.player_id === player ? { pollen_facts: facts } : {}),
       ...(held ? { duel_partner_hint: held as PartnerHint } : {}),
       ...(look !== undefined && finished.active_role === "complete" ? { board_looks: pairLooks(this.ctx.storage, finished.host_id, finished.guest_id) } : {}),
-      ...(link ? { duel_link: link } : {}),
+      ...(link ? { duel_link: link, duel_progress: this.duelProgress(finished) } : {}),
       // A duel room's turn while looks are on: both members' looks now, host first, for the duel's side (duels/model.ts).
       ...(link && look !== undefined ? { duel_looks: pairLooks(this.ctx.storage, finished.host_id, finished.guest_id) } : {}) };
     if (!(beside.faces || beside.names || beside.tracks || beside.looks || beside.packed)) return Object.keys(extra).length ? ok<CommittedV2>({ ...outcome.value, ...extra }) : outcome;
@@ -1157,14 +1200,15 @@ export class RoomV2 extends DurableObject<Env> {
       }
       const committed = await this.commit(player, input, undefined, ask.beside, ask.name, ask.pollen, ask.look);
       if (!committed.ok) return committed;
-      const { pollen_facts, board_looks, duel_link, duel_looks, duel_partner_hint, ...reply } = committed.value;
-      const hooks = await this.turnHooks(ask, reply, duel_link ?? null, board_looks, duel_looks);
+      const { pollen_facts, board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...reply } = committed.value;
+      const hooks = await this.turnHooks(ask, reply, duel_link ?? null, board_looks, duel_looks, duel_progress);
       return ok({ reply: await encodeReply(reply, player, ask.compressed),
         hooks: { ...hooks, ...(pollen_facts ? { pollen_facts } : {}), ...(duel_partner_hint ? { duel_partner_hint } : {}) } });
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /** What the route passes on after a turn: the finished run for its board and the duel's note, each with its checkpoint already encoded, never thrown. */
-  private async turnHooks(ask: TurnAsk, mutation: MutationV2, link: DuelLink | null, boardLooks?: PairLooks, duelLooks?: PairLooks): Promise<TurnHooks> {
+  /** `progress`: the duel room's time at `mutation`, when its commit already worked it out. */
+  private async turnHooks(ask: TurnAsk, mutation: MutationV2, link: DuelLink | null, boardLooks?: PairLooks, duelLooks?: PairLooks, progress?: RunProgress | null): Promise<TurnHooks> {
     const members = { host_id: mutation.room.host_id, guest_id: mutation.room.guest_id };
     let run: LeaderboardRun | null = null, duel: TurnHooks["duel"], encoded: Promise<EncodedProof> | null = null;
     // The final checkpoint is encoded once, here, for the board and the duel alike.
@@ -1173,7 +1217,10 @@ export class RoomV2 extends DurableObject<Env> {
       try { run = await finishedRun(mutation, undefined, boardLooks, encode); } catch (error) { logWarning("leaderboard_post_failed", { code: logCode(error) }); }
     }
     if (link && ask.note_duel) {
-      try { duel = { link, room_id: mutation.room.room_id, made: await roomNote(mutation.room, link, duelLooks, encode) }; } catch (error) { logWarning("duel_note_failed", { code: logCode(error) }); }
+      try {
+        const made = await roomNote(mutation.room, link, progress === undefined ? this.duelProgress(mutation.room) : progress, duelLooks, ownProof(mutation.room, encode));
+        duel = { link, room_id: mutation.room.room_id, made };
+      } catch (error) { logWarning("duel_note_failed", { code: logCode(error) }); }
     }
     return { members, ...(run ? { run } : {}), ...(duel ? { duel } : {}) };
   }
@@ -1329,7 +1376,8 @@ export class RoomV2 extends DurableObject<Env> {
         }
         // A duel room's run is over for the duel once it first finishes (duels/room-link.ts).
         if (recording.role === "b" && !pass && state.stage_index >= chapter(state).stages.length) {
-          theirRun = keepTheirRun(this.ctx.storage, state.checkpoint, Date.now());
+          // Open turns: the checkpoint nests nothing, so the copy waits for the run a phone posts (postedRun).
+          theirRun = keepTheirRun(this.ctx.storage, open ? null : state.checkpoint, Date.now(), turnBranch);
           markDuelDone(this.ctx.storage);
         }
         const receipt: ReceiptV2 = { schema_version: 2, room_id: state.room_id, idempotency_key: key, request_hash: hash, operation: "turns",
@@ -1391,6 +1439,8 @@ export class RoomV2 extends DurableObject<Env> {
         }
         if (state.revision !== revision || state.branch !== branch) return fail(409, "stale_revision");
         if (anyDeparture(this.ctx.storage)) return fail(409, "room_member_left");
+        // A duel run counts as it first finished: going back would leave nothing the members could post as its proof.
+        if (duelLink(this.ctx.storage)?.done) return fail(409, "nothing_to_fork");
         // A hard room goes back only through its own reset.
         if (this.hard.run(this.ctx.storage)) return fail(409, "hard_run_no_redo");
         // A start over's friend agrees by forking to the first stage (redo-control.ts startOverConsent); the run goes (wipeRun).
@@ -1673,6 +1723,20 @@ export class RoomV2 extends DurableObject<Env> {
    */
   /** The duel this room plays for, or null (duels/room-link.ts); a retried premium turn's hook asks it. */
   duelLinkOf(): DuelLink | null { return duelLink(this.ctx.storage); }
+  /**
+   * A duel room's note for its duel at the room as it is now (duels/turn-hook.ts roomNote), for one of its members:
+   * a turn's retry (v2/routes.ts) and a phone's sync (duels/routes.ts) note the room in this one request. Null for a
+   * room with no duel or a reader who is not a member; `made` null when the room's time cannot be read.
+   */
+  async duelNote(player: string): Promise<{ link: DuelLink; made: DuelNote | null } | null> {
+    const link = duelLink(this.ctx.storage), state = link ? this.read() : null;
+    if (!link || !state || !this.member(state, player)) return null;
+    const room = this.view(state, player, false);
+    try { return { link, made: await roomNote(room, link, this.duelProgress(state), undefined, ownProof(room, encodeProof)) }; } catch (error) {
+      logWarning("duel_note_failed", { code: logCode(error) });
+      return { link, made: null };
+    }
+  }
   /** A public duel's other pair, from its board once this room's run finished: who may watch the run (duels/their-run.ts). */
   duelTheirRunViewers(ids: string[]): boolean { return setTheirRunViewers(this.ctx.storage, ids); }
   /** Binding only: a friend duel's run for one of the other pair (duels/their-run.ts), in the blob format. */

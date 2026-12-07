@@ -90,6 +90,8 @@ func _chapter(key: String) -> void:
 				if piece.style == "tiller":
 					_tiller_pills(world, level, stage, id, switch, index, view)
 					continue
+				# The lens crank is a flat hand wheel turning about up: it leans no way.
+				if piece.style == "lens_crank": continue
 				if switch.values.size() > 2 and piece.style not in ["valve", "rope_wheel"] and index not in [0, switch.values.size() - 1]: continue
 				var lean := _lean(piece, piece.style, view)
 				var here := _x(switch.bubble.labels[index].global_position, view)

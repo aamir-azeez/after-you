@@ -113,7 +113,7 @@ func show_board(rows: Array, mine_by_id: Dictionary, full: bool, limit: int, dev
 		var race := Callable() if full or pending else func(control: Control): race_requested.emit("board", row.entry_id, control)
 		var cell := Rows.race_cell(race, compact, pending)
 		if not pending: _cost(cell)
-		if race.is_valid(): OfflineHold.hold(cell)
+		if race.is_valid(): OfflineHold.hold_online(cell)
 		_list.add_child(Rows.ranked(row, mine_by_id.has(row.entry_id), compact, [cell]))
 	if not rows.is_empty(): _fit(rows.size() * ROW_HEIGHT + (rows.size() - 1) * ROW_GAP, full)
 	modal.refresh_focus_order()
@@ -145,7 +145,7 @@ func _our_run(ticks: int, full: bool) -> Button:
 		DashedBox.grey(button)
 	else:
 		button.pressed.connect(func(): race_requested.emit("developer", null, button))
-		OfflineHold.hold(button)
+		OfflineHold.hold_online(button)
 	_cost(button)
 	return button
 

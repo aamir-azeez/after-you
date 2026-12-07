@@ -46,7 +46,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/fog_marsh.gd",
 		"island": "brook",
-		"slot": [-1.0, 1.8],
+		"slot": [0.0, 2.3],
 		"yaw": 0.0,
 		"copy": {
 			"name": PlayerCopy.FOG_MARSH_KEEPSAKE_NAME,

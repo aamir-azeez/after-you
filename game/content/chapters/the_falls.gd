@@ -51,7 +51,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/the_falls.gd",
 		"island": "brook",
-		"slot": [0.3, -2.4],
+		"slot": [0.5, -2.5],
 		"yaw": 0.0,
 		"copy": {
 			"name": PlayerCopy.THE_FALLS_KEEPSAKE_NAME,

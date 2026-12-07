@@ -121,7 +121,8 @@ func _loading_layout(app: Node, viewport: SubViewport, key: String) -> void:
 		app.replays_flow.show_shared_replay_room(key)
 		app._apply_safe_area(Rect2(0,18,size.x,size.y-36))
 		for frame in range(4): await process_frame
-		var scrolls: Array[Node]=app.overlay.find_children("*","ScrollContainer",true,false)
+		# The wide Replays page scrolls its preview card in a scroller of its own (replays_flow.gd PreviewScroll); the list is the one counted.
+		var scrolls: Array[Node]=app.overlay.find_children("*","ScrollContainer",true,false).filter(func(n: Node) -> bool: return n.name!=&"PreviewScroll")
 		_check(scrolls.size()==1,"The loading replay view uses one bounded scroller at %s" % size)
 		if scrolls.size()!=1: continue
 		var scroll := scrolls[0] as ScrollContainer

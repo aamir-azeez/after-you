@@ -85,7 +85,7 @@ func _model() -> void:
 	_check(DuelModel.pair_title(view, 1, _name_of) == "Finn + Finn's friend", "a player the server did not name reads as Finn's friend: " + DuelModel.pair_title(view, 1, _name_of))
 	_check(DuelModel.turn_line(view, 0, _name_of) == PlayerCopy.DUEL_YOUR_TURN and DuelModel.turn_line(view, 1, _name_of) == PlayerCopy.DUEL_WAITING_FOR % PlayerCopy.DUEL_PARTNER, "whose turn each pair shows")
 	_check(DuelModel.action(view, ME) == "play" and DuelModel.action(view, MAYA) == "open", "Play for the player whose turn it is, Open for the partner")
-	var level := Client.valid_view(_wire("running", {"sides": [_wire().sides[0].merged({"steps": 4, "ticks": 3000}, true), _wire().sides[1].merged({"steps": 4, "ticks": 3360}, true)]}))
+	var level := Client.valid_view(_wire("running", {"sides": [_wire().sides[0].merged({"steps": 2, "ticks": 3000}, true), _wire().sides[1].merged({"steps": 2, "ticks": 3360}, true)]}))
 	_check(DuelModel.ahead_line(level) == PlayerCopy.DUEL_AHEAD % ["0:12.0", 2], "ahead once both pairs finished the same stage: " + DuelModel.ahead_line(level))
 	_check(DuelModel.ahead_line(view) == "", "no ahead line mid stage")
 	_check(DuelModel.margin_text(720) == PlayerCopy.DUEL_MARGIN_SECONDS % 24 and DuelModel.margin_text(2) == PlayerCopy.DUEL_MARGIN_HUNDREDTHS % (2.0 / 30.0), "the gap reads seconds, or hundredths under a tenth")
@@ -142,8 +142,8 @@ func _model() -> void:
 func _compared() -> void:
 	var ahead_wire := _wire("running", {"sides": [_wire().sides[0].merged({"splits": [600, 1500, 3240]}, true), _wire().sides[1].merged({"splits": [1200, 2760]}, true)]})
 	var ahead := Client.valid_view(ahead_wire)
-	_check(DuelModel.lane(ahead, 0) == {"ticks": 1500, "counted": 2, "played": 3, "total": 12, "compared": true}, "the pair ahead shows its time after the other pair's 2 steps: %s" % DuelModel.lane(ahead, 0))
-	_check(DuelModel.lane(ahead, 1) == {"ticks": 2760, "counted": 2, "played": 2, "total": 12, "compared": false}, "the pair behind shows its whole time: %s" % DuelModel.lane(ahead, 1))
+	_check(DuelModel.lane(ahead, 0) == {"ticks": 1500, "counted": 2, "played": 3, "total": 12, "compared": true, "penalty": 0}, "the pair ahead shows its time after the other pair's 2 steps: %s" % DuelModel.lane(ahead, 0))
+	_check(DuelModel.lane(ahead, 1) == {"ticks": 2760, "counted": 2, "played": 2, "total": 12, "compared": false, "penalty": 0}, "the pair behind shows its whole time: %s" % DuelModel.lane(ahead, 1))
 	var plain := Client.valid_view(_wire())
 	_check(not DuelModel.lane(plain, 0).compared and DuelModel.lane(plain, 0).ticks == 3240 and DuelModel.lane(plain, 0).counted == 3, "without splits (an older server) a lane shows its whole time, as before")
 	for wrong: Variant in [[600, 1500, 3000], [1500, 600, 3240], [600, 3240], [600, 600, 3240], [0, 1500, 3240], [600, 1500.5, 3240], "600,1500,3240", {}]:
@@ -155,7 +155,7 @@ func _compared() -> void:
 	_check(not DuelModel.lane(left, 0).compared and DuelModel.lane(left, 0).ticks == 3240, "a pair still playing after the other pair left shows its whole time")
 	var ours := {"source": "developer", "ticks": 3000, "rank": null, "names": null, "splits": [27, 100, 300, 450, 700, 900, 1200, 1500, 1800, 2200, 2600, 3000]}
 	var race := Client.valid_view(_wire("running", {"kind": "ghost", "ghost": ours, "sides": [_wire().sides[0], null]}))
-	_check(DuelModel.lane(race, 1) == {"ticks": 300, "counted": 3, "played": 12, "total": 12, "compared": true}, "a race sets the recorded run's time after 3 turns beside yours: %s" % DuelModel.lane(race, 1))
+	_check(DuelModel.lane(race, 1) == {"ticks": 300, "counted": 3, "played": 12, "total": 12, "compared": true, "penalty": 0}, "a race sets the recorded run's time after 3 turns beside yours: %s" % DuelModel.lane(race, 1))
 	_check(not DuelModel.lane(race, 0).compared and DuelModel.lane(race, 0).ticks == 3240, "and your own whole time so far")
 	var first_turn := Client.valid_view(_wire("running", {"kind": "ghost", "ghost": ours, "sides": [_wire().sides[0].merged({"steps": 1, "ticks": 27, "splits": [27]}, true), null]}))
 	_check(DuelModel.lane(first_turn, 1).ticks == 27 and DuelModel.lane(first_turn, 1).counted == 1, "after your first turn the recorded run's first turn sits beside it")
@@ -393,7 +393,7 @@ func _pages() -> void:
 	lobby.open_overlay(page)
 	await process_frame
 	_check(page.find_child("DuelTime0", true, false).text == "1:48.0" and page.find_child("DuelTime1", true, false).text == "1:32.0", "the duel page shows both times so far")
-	_check(_has_text(page, PlayerCopy.DUEL_STEPS % [3, 12]) and _has_text(page, PlayerCopy.DUEL_WAITING_NO_TIME) and page.find_child("DuelPlay", true, false).text == PlayerCopy.DUEL_PLAY_TURN, "steps, the waiting note and Play your turn")
+	_check(_has_text(page, PlayerCopy.DUEL_STEPS % [3, 12]) and not _has_text(page, "Waiting does not add time") and page.find_child("DuelPlay", true, false).text == PlayerCopy.DUEL_PLAY_TURN, "steps, no waiting line and Play your turn")
 	var waiting := Client.valid_view(_wire("running", {"sides": [_wire().sides[0].merged({"turn": 1}, true), _wire().sides[1]]}))
 	page.show_duel(waiting)
 	_check(page.find_child("DuelPlay", true, false).text == PlayerCopy.DUEL_VIEW_TURNS and _has_text(page, PlayerCopy.DUEL_WAITING_TITLE % "Maya"), "while your partner plays: View turns")

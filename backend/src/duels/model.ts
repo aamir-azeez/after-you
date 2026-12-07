@@ -1,11 +1,11 @@
 import { fail, ok, type Outcome } from "../protocol";
 import type { ChapterKey } from "../v2/chapter-types";
-import { CHALLENGE_TTL_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "./rules";
+import { CHALLENGE_TTL_MS, PROOF_WAIT_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "./rules";
 import { enterSeat, forfeitSide, giveUpMode, openSeats, publicDeadlines, publicForget, publicKnown, publicLeave, publicSeatsView, publicView, publicWaitingSlot, stallForfeits, type PublicState } from "./public";
 import { keptLook, servedLook } from "../leaderboards/run-looks";
 import type { Look } from "../pollen/catalog";
 import type { PayoutReceipt } from "./payout-receipt";
-import { validSplits } from "./ticks";
+import { validPenalty, validSplits } from "./ticks";
 
 /**
  * The duel state machine. Pure: every function takes the duel and the clock,
@@ -77,6 +77,10 @@ export type Side = {
   revision: number; steps: number; ticks: number;
   /** The time after each of those steps (duels/ticks.ts RunProgress); absent on a note from before it was sent. */
   splits?: number[];
+  /** The part of `ticks` that is retries and extra turns, a second each (rules.ts RETRY_PENALTY_TICKS); absent when none. Never in the replay check's time (store.ts keepProof). */
+  penalty_ticks?: number;
+  /** The same after each step (ticks.ts validPenalty), so a lane that shows an earlier step shows that step's part. */
+  penalty_splits?: number[];
   /** Whose turn it is in the side's room, or null. */
   turn: string | null;
   finished_ms: number | null;
@@ -98,6 +102,8 @@ export type Side = {
   give_up?: { by: string; at: number };
   /** The side ended by both its pips agreeing to give up: their party rows count it (routes.ts). */
   gave_up?: true;
+  /** A finished run waiting for the replay check with no proof yet (an open turns room): when it fails for want of one (missingProof). Never in a view. */
+  proof_due_ms?: number;
 };
 /** `looks`: a board run's pair looks as its row showed them when the race began (leaderboards/run-looks.ts). */
 /** `replay_hash`: a board run's replay as its row named it when the race began (absent on races made before it was kept). */
@@ -115,7 +121,7 @@ export type DuelResult = { winner: 0 | 1 | null; reason: ResultReason; decided_m
 export type Modifier = { kind: string };
 export type Duel = {
   schema_version: 1; duel_id: string; kind: DuelKind; board: string; chapter: ChapterKey;
-  /** Turns in a whole run: two per stage. */
+  /** Steps in a whole run: its stages. A step is a finished stage, however many turns it took (ticks.ts). */
   steps: number;
   status: DuelStatus; created_ms: number; accepted_ms: number | null; updated_ms: number;
   /** The player who sent the challenge or started the race. */
@@ -144,7 +150,8 @@ export type Duel = {
 };
 /** `looks`: the room's members' looks by player id, while looks are on (v2/room.ts commit `duel_looks`). */
 /** `splits`: the time after each step (duels/ticks.ts); a note without them (an older Worker) leaves the side without any. */
-export type ProgressNote = { room_id: string; revision: number; steps: number; ticks: number; turn: string | null; complete: boolean; at_ms: number; entry_id: string | null; looks?: Record<string, Look>; splits?: number[] };
+/** `penalty_ticks`, `penalty_splits`: how much of `ticks` is retries and extra turns, in all and after each step (ticks.ts stageProgress); absent when none, or from an older Worker. */
+export type ProgressNote = { room_id: string; revision: number; steps: number; ticks: number; turn: string | null; complete: boolean; at_ms: number; entry_id: string | null; looks?: Record<string, Look>; splits?: number[]; penalty_ticks?: number; penalty_splits?: number[] };
 
 /** `looks`: what the members wear, in `members` order, when known (while looks are on). */
 export function blankSide(members: [string, string], pairKey: string, looks?: readonly (Look | undefined)[], accountKey?: string): Side {
@@ -206,7 +213,7 @@ export function awaitsCheck(duel: Duel, ticks: number, checks: boolean): boolean
   return checks && (duel.kind === "friend" || (duel.ghost?.source === "developer" && ticks < duel.ghost.ticks));
 }
 
-/** A side's score: its raw ticks. The one place a card layer's modifiers would apply; boards never read it. */
+/** A side's score: its ticks, retries and extra turns included (penalty_ticks). The one place a card layer's modifiers would apply; boards never read it. */
 export function score(duel: Duel, index: 0 | 1): number {
   if (index === 1 && duel.kind === "ghost") return duel.ghost!.ticks;
   return duel.sides[index]!.ticks;
@@ -236,11 +243,25 @@ export function endsAt(duel: Duel): number | null {
 
 /** Applies the time rules. Returns whether the duel changed. */
 export function settle(duel: Duel, now: number): boolean {
-  if (duel.status === "running" && decide(duel, now)) return true;
+  if (duel.status === "running" && (overdueProofs(duel, now) || decide(duel, now))) return true;
   const due = deadlines(duel).find(item => now >= item.at);
   if (!due) return false;
   if (due.ends === "expired") { duel.status = "expired"; duel.updated_ms = now; return true; }
   return conclude(duel, null, due.ends, now, null);
+}
+
+/** Starts the wait for a finished run's proof (PROOF_WAIT_MS); one already started keeps its moment. */
+export function missingProof(side: Side, now: number): void {
+  if (side.check === "waiting" && side.proof_due_ms === undefined) side.proof_due_ms = now + PROOF_WAIT_MS;
+}
+/** A waiting run whose proof never came by its moment fails its check, and the duel is decided if it can be. */
+function overdueProofs(duel: Duel, now: number): boolean {
+  let changed = false;
+  for (const side of duel.sides) if (side?.check === "waiting" && side.proof_due_ms !== undefined && now >= side.proof_due_ms) { side.check = "failed"; changed = true; }
+  if (!changed) return false;
+  duel.updated_ms = now;
+  decide(duel, now);
+  return true;
 }
 
 export function lastActivity(duel: Duel): number {
@@ -365,6 +386,7 @@ export function progress(duel: Duel, note: ProgressNote, now: number, checks: bo
   if (duel.status !== "running" || side.left || side.finished_ms !== null || note.revision <= side.revision) return ok({ finished: false });
   Object.assign(side, { revision: note.revision, steps: Math.min(note.steps, duel.steps), ticks: note.ticks, turn: note.complete ? null : note.turn, last_ms: note.at_ms });
   if (validSplits(note.splits, side.steps, side.ticks)) side.splits = [...note.splits]; else delete side.splits;
+  if (validPenalty(note.penalty_splits, note.penalty_ticks, side.steps, side.ticks)) { side.penalty_ticks = note.penalty_ticks; side.penalty_splits = [...note.penalty_splits]; } else { delete side.penalty_ticks; delete side.penalty_splits; }
   // A public seat whose player the room names is in the room, whatever became of the room's own word (public.ts).
   if (duel.public && side.turn !== null) enterSeat(duel, index as 0 | 1, side.turn, now);
   // The pair's looks as their room holds them at this turn; a member the note leaves out keeps theirs.
@@ -558,6 +580,8 @@ export function newsRecipients(before: Milestone | null, duel: Duel, actor: stri
 /** What one player's phone sees of a duel. Ids on the other pair show only where a friendship was checked. */
 export type SideView = {
   members: (string | null)[]; you: boolean; steps: number; ticks: number;
+  /** Whether the side has played a turn: a step is a whole stage, so steps stay 0 through its first turns. */
+  played: boolean;
   /** Index into `members` of whose turn it is, or null. */
   turn: number | null;
   finished: boolean; left: boolean; check: RunCheck;
@@ -569,6 +593,8 @@ export type SideView = {
   seats?: SeatView[];
   /** The time after each step played, when the side's notes brought them (Side.splits). */
   splits?: number[];
+  /** The part of `ticks` that is retries and extra turns, a second each, in all and after each step (Side.penalty_ticks); absent when none. */
+  penalty_ticks?: number; penalty_splits?: number[];
   /**
    * Own side of a running duel only: what Give up does (GiveUpMode), the slot of the pip who asked and their ask's
    * `at` (an answer names it), or nulls. `again_in_ms`: while the pair is at its give up cap, how long until it may
@@ -602,11 +628,12 @@ export function viewFor(duel: Duel, viewer: string, looks = false, now?: number)
     const members = side.members.map(id => id !== null && (duel.public ? publicKnown(duel, viewer, id) : own || known.has(knownKey(viewer, id))) ? id : null);
     const turn = side.turn === null ? publicWaitingSlot(duel, side) : side.members.indexOf(side.turn);
     // A run that counted without its check (waived) shows none, so no phone says it waits for one.
-    return { members, you: own, steps: side.steps, ticks: side.ticks, turn: turn < 0 ? null : turn, finished: side.finished_ms !== null, left: side.left, check: side.waived ? "none" : side.check,
+    return { members, you: own, steps: side.steps, ticks: side.ticks, played: side.last_ms !== null, turn: turn < 0 ? null : turn, finished: side.finished_ms !== null, left: side.left, check: side.waived ? "none" : side.check,
       ...(own ? { room_id: side.room?.room_id ?? null, invite_code: side.room?.invite_code ?? null, hosting: side.room?.host === viewer } : {}),
       ...(looks ? { looks: pairShown(side.looks) } : {}), ...(duel.public ? { seats: publicSeatsView(duel, index, viewer) } : {}),
       // Only splits that still fit the side's steps and time (a side last noted by older code may hold stale ones).
       ...(validSplits(side.splits, side.steps, side.ticks) ? { splits: [...side.splits] } : {}),
+      ...(validPenalty(side.penalty_splits, side.penalty_ticks, side.steps, side.ticks) ? { penalty_ticks: side.penalty_ticks, penalty_splits: [...side.penalty_splits] } : {}),
       ...(own && duel.status === "running" ? { give_up: giveUpView(duel, side, index, viewer) } : {}) };
   };
   const ends = now === undefined ? null : endsAt(duel);

@@ -170,22 +170,22 @@ func _tide(level: Dictionary) -> void:
 ## A stepping stone in the harbour: its middle (terrain metres) and its
 ## radius, or NaN.
 func _stone(world: Node3D) -> Vector3:
-	for node: Node in world.terrain.find_children("SteppingStone*", "MeshInstance3D", true, false):
-		var stone := node as MeshInstance3D
-		if not stone.is_visible_in_tree() and not stone.visible: continue
+	# A hop row's landing is a holder (kit/pieces/deck.gd "stones") scaled to the stone's width and depth, its top at the holder.
+	for node: Node in world.terrain.find_children("HopStone*", "Node3D", true, false):
+		var stone := node as Node3D
+		if not stone.is_visible_in_tree(): continue
 		var at: Vector3 = world.terrain.to_local(stone.global_position)
 		if world.waters.body_of([int(at.x * 100.0) - 1, int(at.z * 100.0) - 1, int(at.x * 100.0) + 1, int(at.z * 100.0) + 1]) != "harbour": continue
-		var size := (stone.mesh as BoxMesh).size
-		return Vector3(at.x, at.z, minf(size.x, size.z) * 0.5)
+		return Vector3(at.x, at.z, minf(stone.scale.x, stone.scale.z) * 0.5)
 	return Vector3(NAN, NAN, NAN)
 
 ## The top (terrain metres) of the stepping stone _stone() finds, or NaN.
 func _stone_top(world: Node3D) -> float:
 	var found := _stone(world)
-	for node: Node in world.terrain.find_children("SteppingStone*", "MeshInstance3D", true, false):
-		var stone := node as MeshInstance3D
+	for node: Node in world.terrain.find_children("HopStone*", "Node3D", true, false):
+		var stone := node as Node3D
 		var at: Vector3 = world.terrain.to_local(stone.global_position)
-		if Vector2(at.x, at.z).distance_to(Vector2(found.x, found.y)) < 0.01: return at.y + (stone.mesh as BoxMesh).size.y * 0.5
+		if Vector2(at.x, at.z).distance_to(Vector2(found.x, found.y)) < 0.01: return at.y
 	return NAN
 
 ## A floor or crossing's walking height (metres) in the definition.

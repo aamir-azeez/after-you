@@ -53,8 +53,8 @@ static func top_turns_before(week: int, tier: String) -> int:
 	return turns
 
 ## The shelf for `week`: up to 6 entries {id, tier, top}, the top slot first,
-## then Commons, then Uncommons. A line too narrow for all of them leaves out
-## the last ones (kit/one_row.gd), so the top slot always shows. `by_tier`: tier name -> item ids on sale.
+## then Commons, then Uncommons. All of them show on one line, smaller as the
+## line narrows (kit/tile_grid.gd). `by_tier`: tier name -> item ids on sale.
 ## `featured`: the server's pick for the top slot, used only when `by_tier`
 ## sells it ("" for the built-in pick).
 static func shelf(week: int, by_tier: Dictionary, featured: String = "") -> Array:

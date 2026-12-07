@@ -142,7 +142,7 @@ async function post(env: Env, reach: Reach, player: string, input: unknown, now:
   if (held) { const [duel] = await duelsAt(env, held.board).read([duelId], player); if (duel) return { schema_version: 1, duel: viewFor(duel, player, looksOn(env), now) }; }
   await underLimit(env, team.players, team.rows, player, now);
   const labels = await Promise.all(team.players.map((id, index) => labelOf(env, id, team.rows[index].member)));
-  const duel = newPublicDuel({ duel_id: duelId, board, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length * 2, players: team.players, labels,
+  const duel = newPublicDuel({ duel_id: duelId, board, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, players: team.players, labels,
     looks: looksOn(env) ? team.looks : undefined, known: team.players.length === 2 ? [knownKey(team.players[0], team.players[1])] : [] }, now);
   // Each poster pays 1 energy while ENERGY is on, given back if the board refuses (energy-charge.ts).
   const { value: made, energy } = await withEnergy(env, reach, player, team.players, duelId, async () => { const made = await duelsAt(env, board).create(duel); if (!made) throw new ApiError(503, "public_list_full"); return made; });

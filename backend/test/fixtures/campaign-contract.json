@@ -9,14 +9,14 @@
       {
         "level_id": "high-and-low",
         "level_version": 2,
-        "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+        "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
         "simulation_version": 18,
         "premium": false
       },
       {
         "level_id": "rolling-home",
         "level_version": 2,
-        "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+        "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
         "simulation_version": 21,
         "premium": true
       }
@@ -26,7 +26,7 @@
       "story_version": 1,
       "content_hash": "744895efad517804bc39a7ff3912d893b8b519ec9e1313f093fa4fe7cfda9b4b"
     },
-    "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+    "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
   },
   "active_view": {
     "schema_version": 1,
@@ -35,7 +35,7 @@
     "campaign_key": {
       "campaign_id": "fixture-two-chapter",
       "campaign_version": 1,
-      "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+      "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
     },
     "revision": 1,
     "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -48,7 +48,7 @@
         "chapter": {
           "level_id": "high-and-low",
           "level_version": 2,
-          "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+          "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
           "simulation_version": 18,
           "premium": false
         },
@@ -59,7 +59,7 @@
         "chapter": {
           "level_id": "rolling-home",
           "level_version": 2,
-          "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+          "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
           "simulation_version": 21,
           "premium": true
         },
@@ -73,11 +73,11 @@
   },
   "continue_body": {
     "schema_version": 1,
-    "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
+    "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
     "campaign_key": {
       "campaign_id": "fixture-two-chapter",
       "campaign_version": 1,
-      "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+      "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
     },
     "expected_revision": 1,
     "from_index": 0,
@@ -85,7 +85,7 @@
       "room_id": "6678208f2a339f44fb6f94",
       "revision": 5,
       "branch": 0,
-      "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+      "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
     }
   },
   "idempotency_key_preimage": {
@@ -95,7 +95,7 @@
     "campaign_key": {
       "campaign_id": "fixture-two-chapter",
       "campaign_version": 1,
-      "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+      "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
     },
     "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
     "origin": {
@@ -105,22 +105,22 @@
         "room_id": "6678208f2a339f44fb6f94",
         "revision": 5,
         "branch": 0,
-        "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+        "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
       }
     }
   },
-  "idempotency_key_canonical_json": "{\"campaign_key\":{\"campaign_id\":\"fixture-two-chapter\",\"campaign_version\":1,\"definition_hash\":\"f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa\"},\"campaign_room_id\":\"6678208f2a339f44fb6f94\",\"operation\":\"campaign_continue\",\"origin\":{\"expected_revision\":1,\"from_index\":0,\"source\":{\"branch\":0,\"checkpoint_hash\":\"ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648\",\"revision\":5,\"room_id\":\"6678208f2a339f44fb6f94\"}},\"player_id\":\"HHHHHHHHHHHHHHHHHHHHHH\",\"schema_version\":1}",
+  "idempotency_key_canonical_json": "{\"campaign_key\":{\"campaign_id\":\"fixture-two-chapter\",\"campaign_version\":1,\"definition_hash\":\"85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328\"},\"campaign_room_id\":\"6678208f2a339f44fb6f94\",\"operation\":\"campaign_continue\",\"origin\":{\"expected_revision\":1,\"from_index\":0,\"source\":{\"branch\":0,\"checkpoint_hash\":\"cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2\",\"revision\":5,\"room_id\":\"6678208f2a339f44fb6f94\"}},\"player_id\":\"HHHHHHHHHHHHHHHHHHHHHH\",\"schema_version\":1}",
   "request_hash_preimage": {
     "operation": "campaign_continue",
     "campaign_room_id": "6678208f2a339f44fb6f94",
     "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
     "body": {
       "schema_version": 1,
-      "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
+      "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "expected_revision": 1,
       "from_index": 0,
@@ -128,19 +128,19 @@
         "room_id": "6678208f2a339f44fb6f94",
         "revision": 5,
         "branch": 0,
-        "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+        "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
       }
     }
   },
-  "request_hash_canonical_json": "{\"body\":{\"campaign_key\":{\"campaign_id\":\"fixture-two-chapter\",\"campaign_version\":1,\"definition_hash\":\"f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa\"},\"expected_revision\":1,\"from_index\":0,\"idempotency_key\":\"93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f\",\"schema_version\":1,\"source\":{\"branch\":0,\"checkpoint_hash\":\"ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648\",\"revision\":5,\"room_id\":\"6678208f2a339f44fb6f94\"}},\"campaign_room_id\":\"6678208f2a339f44fb6f94\",\"operation\":\"campaign_continue\",\"player_id\":\"HHHHHHHHHHHHHHHHHHHHHH\"}",
-  "expected_request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+  "request_hash_canonical_json": "{\"body\":{\"campaign_key\":{\"campaign_id\":\"fixture-two-chapter\",\"campaign_version\":1,\"definition_hash\":\"85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328\"},\"expected_revision\":1,\"from_index\":0,\"idempotency_key\":\"af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207\",\"schema_version\":1,\"source\":{\"branch\":0,\"checkpoint_hash\":\"cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2\",\"revision\":5,\"room_id\":\"6678208f2a339f44fb6f94\"}},\"campaign_room_id\":\"6678208f2a339f44fb6f94\",\"operation\":\"campaign_continue\",\"player_id\":\"HHHHHHHHHHHHHHHHHHHHHH\"}",
+  "expected_request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
   "pending_result": {
     "schema_version": 1,
     "operation": "campaign_continue",
     "status": "pending",
     "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-    "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-    "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+    "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+    "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
     "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "campaign": {
       "schema_version": 1,
@@ -149,7 +149,7 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "revision": 2,
       "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -162,7 +162,7 @@
           "chapter": {
             "level_id": "high-and-low",
             "level_version": 2,
-            "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+            "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
             "simulation_version": 18,
             "premium": false
           },
@@ -173,7 +173,7 @@
           "chapter": {
             "level_id": "rolling-home",
             "level_version": 2,
-            "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+            "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
             "simulation_version": 21,
             "premium": true
           },
@@ -191,7 +191,7 @@
             "room_id": "6678208f2a339f44fb6f94",
             "revision": 5,
             "branch": 0,
-            "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+            "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
           }
         }
       },
@@ -210,11 +210,11 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-      "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+      "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+      "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
       "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "origin": {
         "expected_revision": 1,
@@ -223,7 +223,7 @@
           "room_id": "6678208f2a339f44fb6f94",
           "revision": 5,
           "branch": 0,
-          "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+          "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
         }
       },
       "accepted_revision": 3,
@@ -238,7 +238,7 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "revision": 3,
       "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -251,7 +251,7 @@
           "chapter": {
             "level_id": "high-and-low",
             "level_version": 2,
-            "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+            "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
             "simulation_version": 18,
             "premium": false
           },
@@ -259,7 +259,7 @@
           "completion": {
             "source_revision": 5,
             "source_branch": 0,
-            "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648",
+            "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2",
             "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
             "from_campaign_revision": 1,
             "accepted_campaign_revision": 3
@@ -269,7 +269,7 @@
           "chapter": {
             "level_id": "rolling-home",
             "level_version": 2,
-            "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+            "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
             "simulation_version": 21,
             "premium": true
           },
@@ -292,7 +292,7 @@
         "campaign_key": {
           "campaign_id": "fixture-two-chapter",
           "campaign_version": 1,
-          "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+          "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
         },
         "revision": 2,
         "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -305,7 +305,7 @@
             "chapter": {
               "level_id": "high-and-low",
               "level_version": 2,
-              "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+              "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
               "simulation_version": 18,
               "premium": false
             },
@@ -316,7 +316,7 @@
             "chapter": {
               "level_id": "rolling-home",
               "level_version": 2,
-              "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+              "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
               "simulation_version": 21,
               "premium": true
             },
@@ -334,7 +334,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           }
         },
@@ -351,7 +351,7 @@
         "campaign_key": {
           "campaign_id": "fixture-two-chapter",
           "campaign_version": 1,
-          "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+          "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
         },
         "revision": 4,
         "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -364,7 +364,7 @@
             "chapter": {
               "level_id": "high-and-low",
               "level_version": 2,
-              "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+              "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
               "simulation_version": 18,
               "premium": false
             },
@@ -372,7 +372,7 @@
             "completion": {
               "source_revision": 5,
               "source_branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648",
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2",
               "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
               "from_campaign_revision": 1,
               "accepted_campaign_revision": 3
@@ -382,7 +382,7 @@
             "chapter": {
               "level_id": "rolling-home",
               "level_version": 2,
-              "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+              "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
               "simulation_version": 21,
               "premium": true
             },
@@ -417,7 +417,7 @@
         "campaign_key": {
           "campaign_id": "fixture-two-chapter",
           "campaign_version": 1,
-          "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+          "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
         },
         "revision": 1,
         "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -430,7 +430,7 @@
             "chapter": {
               "level_id": "high-and-low",
               "level_version": 2,
-              "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+              "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
               "simulation_version": 18,
               "premium": false
             },
@@ -441,7 +441,7 @@
             "chapter": {
               "level_id": "rolling-home",
               "level_version": 2,
-              "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+              "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
               "simulation_version": 21,
               "premium": true
             },
@@ -466,11 +466,11 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-      "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+      "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+      "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
       "origin": {
         "expected_revision": 1,
         "from_index": 0,
@@ -478,7 +478,7 @@
           "room_id": "6678208f2a339f44fb6f94",
           "revision": 5,
           "branch": 0,
-          "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+          "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
         }
       },
       "reason": "source_forked",
@@ -491,7 +491,7 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "revision": 5,
       "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -504,7 +504,7 @@
           "chapter": {
             "level_id": "high-and-low",
             "level_version": 2,
-            "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+            "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
             "simulation_version": 18,
             "premium": false
           },
@@ -515,7 +515,7 @@
           "chapter": {
             "level_id": "rolling-home",
             "level_version": 2,
-            "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+            "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
             "simulation_version": 21,
             "premium": true
           },
@@ -539,11 +539,11 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-      "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+      "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+      "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
       "origin": {
         "expected_revision": 1,
         "from_index": 0,
@@ -551,7 +551,7 @@
           "room_id": "6678208f2a339f44fb6f94",
           "revision": 5,
           "branch": 0,
-          "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+          "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
         }
       },
       "reason": "source_forked",
@@ -564,7 +564,7 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "revision": 7,
       "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -577,7 +577,7 @@
           "chapter": {
             "level_id": "high-and-low",
             "level_version": 2,
-            "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+            "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
             "simulation_version": 18,
             "premium": false
           },
@@ -585,7 +585,7 @@
           "completion": {
             "source_revision": 7,
             "source_branch": 1,
-            "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648",
+            "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2",
             "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
             "from_campaign_revision": 5,
             "accepted_campaign_revision": 7
@@ -595,7 +595,7 @@
           "chapter": {
             "level_id": "rolling-home",
             "level_version": 2,
-            "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+            "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
             "simulation_version": 21,
             "premium": true
           },
@@ -622,11 +622,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -634,7 +634,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "conflict",
@@ -647,7 +647,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -660,7 +660,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -671,7 +671,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -698,11 +698,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -710,7 +710,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -723,7 +723,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -736,7 +736,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -747,7 +747,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -774,11 +774,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -786,7 +786,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -799,7 +799,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -812,7 +812,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -823,7 +823,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -850,11 +850,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -862,7 +862,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -875,7 +875,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -888,7 +888,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -899,7 +899,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -926,10 +926,10 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
           "request_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
           "origin": {
             "expected_revision": 1,
@@ -938,7 +938,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -951,7 +951,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -964,7 +964,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -975,7 +975,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1002,11 +1002,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "GGGGGGGGGGGGGGGGGGGGGG",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1014,7 +1014,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -1027,7 +1027,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1040,7 +1040,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -1051,7 +1051,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1078,11 +1078,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1090,7 +1090,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -1103,7 +1103,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 0,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1116,7 +1116,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -1127,7 +1127,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1154,11 +1154,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1166,7 +1166,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -1179,7 +1179,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 3,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1192,7 +1192,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -1200,7 +1200,7 @@
               "completion": {
                 "source_revision": 5,
                 "source_branch": 0,
-                "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648",
+                "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2",
                 "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
                 "from_campaign_revision": 1,
                 "accepted_campaign_revision": 3
@@ -1210,7 +1210,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1237,11 +1237,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1249,7 +1249,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -1262,7 +1262,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 2,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1275,7 +1275,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -1286,7 +1286,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1304,7 +1304,7 @@
                 "room_id": "6678208f2a339f44fb6f94",
                 "revision": 5,
                 "branch": 0,
-                "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+                "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
               }
             }
           },
@@ -1326,11 +1326,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1338,7 +1338,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -1351,7 +1351,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 7,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1364,7 +1364,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -1372,7 +1372,7 @@
               "completion": {
                 "source_revision": 5,
                 "source_branch": 1,
-                "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648",
+                "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2",
                 "transition_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
                 "from_campaign_revision": 5,
                 "accepted_campaign_revision": 7
@@ -1382,7 +1382,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1409,11 +1409,11 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-          "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-          "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+          "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+          "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
           "origin": {
             "expected_revision": 1,
             "from_index": 0,
@@ -1421,7 +1421,7 @@
               "room_id": "6678208f2a339f44fb6f94",
               "revision": 5,
               "branch": 0,
-              "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+              "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
             }
           },
           "reason": "source_forked",
@@ -1434,7 +1434,7 @@
           "campaign_key": {
             "campaign_id": "fixture-two-chapter",
             "campaign_version": 1,
-            "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+            "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
           },
           "revision": 5,
           "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1447,7 +1447,7 @@
               "chapter": {
                 "level_id": "high-and-low",
                 "level_version": 2,
-                "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+                "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
                 "simulation_version": 18,
                 "premium": false
               },
@@ -1458,7 +1458,7 @@
               "chapter": {
                 "level_id": "rolling-home",
                 "level_version": 2,
-                "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+                "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
                 "simulation_version": 21,
                 "premium": true
               },
@@ -1484,11 +1484,11 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "player_id": "HHHHHHHHHHHHHHHHHHHHHH",
-      "idempotency_key": "93114fab5f276df829a00b4c0251ddec684e00426e374932e316b713a9d5460f",
-      "request_hash": "9b89bb932160cadb7d8dc9aed7def8530ea35f6a4eddb83e02fd5f9aaadcf363",
+      "idempotency_key": "af2a70aaeedb7392b30067ac1f8f9532e2d4e5fcbc1811397196057f0efda207",
+      "request_hash": "c6cc899c6091c3c10c03579d2e921801dc360a259a5ee4ccb9e75e9c7ecbab23",
       "origin": {
         "expected_revision": 1,
         "from_index": 0,
@@ -1496,7 +1496,7 @@
           "room_id": "6678208f2a339f44fb6f94",
           "revision": 5,
           "branch": 0,
-          "checkpoint_hash": "ea8468f97a9db0adbdb2852a4f05222e1762038ee7ed76d991e6596921fc3648"
+          "checkpoint_hash": "cc608bd5e1b18394c87642bb3938d8364925dd05398f912951e5d7c8db585ab2"
         }
       },
       "reason": "source_forked",
@@ -1509,7 +1509,7 @@
       "campaign_key": {
         "campaign_id": "fixture-two-chapter",
         "campaign_version": 1,
-        "definition_hash": "f8699c62fd7edd431aa4a687a10bc808ef299f245d0dfd51fa628c51483ff9fa"
+        "definition_hash": "85cbfed463f47d11b0213348d89b548887e2e0e88fd93915dd65c6560fb40328"
       },
       "revision": 1,
       "host_id": "HHHHHHHHHHHHHHHHHHHHHH",
@@ -1522,7 +1522,7 @@
           "chapter": {
             "level_id": "high-and-low",
             "level_version": 2,
-            "definition_hash": "71942af5e74b1a733b3b2955f15a6e15f38c1b6373b146e719f0e118c9301215",
+            "definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
             "simulation_version": 18,
             "premium": false
           },
@@ -1533,7 +1533,7 @@
           "chapter": {
             "level_id": "rolling-home",
             "level_version": 2,
-            "definition_hash": "dc0f4b8873c74548c5158692f9cbf5b87db906036c5f4d7f9179e683a204f4b8",
+            "definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
             "simulation_version": 21,
             "premium": true
           },

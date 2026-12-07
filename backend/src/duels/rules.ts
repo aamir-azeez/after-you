@@ -33,6 +33,12 @@ export const MAX_GIVE_UPS = 3;
 export const GIVE_UP_WINDOW_MS = CHALLENGE_TTL_MS;
 /** A running duel with no turn from anyone for this long ends unfinished: no win and no loss. Any turn starts it again. */
 export const STALL_MS = 30 * 86_400_000;
+/**
+ * An open turns run waiting for the replay check has no proof until a member's phone posts it (duels/store.ts progress,
+ * v2/room.ts postedRun); its phones post at the end card. A run still with no proof this long after it finished fails
+ * its check, so a pair cannot hold a duel it lost open by never posting (owner decision pending, 2026-12-06).
+ */
+export const PROOF_WAIT_MS = 3 * 86_400_000;
 /** A side's room claim whose room never appeared may be taken over by the partner after this long. */
 export const ROOM_CLAIM_TAKEOVER_MS = 120_000;
 /** A party invite fades after this long. */
@@ -61,6 +67,12 @@ export const MAX_BOARD_DUELS = 512;
 export const MAX_DUEL_PROOF_CHARS = 1_900_000;
 /** Ticks per second, as every recording's tick_rate. */
 export const TICK_RATE = 30;
+/**
+ * Added to a pair's duel time for every retry (a turn's tries after the first, as the phone sends them with the turn:
+ * v2/turn-tries.ts) and for every extra turn (each turn of a stage after its second, so a clean stage costs nothing): one second (owner, 2026-12-06).
+ * Lifesaver saves are not retries. game/services/duel_penalty.gd mirrors it for the phone's chips.
+ */
+export const RETRY_PENALTY_TICKS = TICK_RATE;
 /**
  * A ghost race whose pair never opened its room (no claim) ends unfinished this long after it started. The phone
  * opens the race's page with Play the moment it starts (presentation/duels/duels_flow.gd _race), and its first tap
