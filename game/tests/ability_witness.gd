@@ -25,6 +25,7 @@ const OpenControls = preload("res://core/physical/open_controls.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
 const Level = preload("res://tests/carried_items_level.gd")
+const Fx = preload("res://presentation/kit/ability_fx.gd")
 const RULES := OpenControls.PIECES_RULES_VERSION
 const STAGE := "hand-up"
 const POST := [-350, 60]
@@ -254,11 +255,15 @@ func _throw() -> void:
 	_check(target.distance_to(Vector2i(int(desk.position_cm[0]), int(desk.position_cm[1]))) < 40, "The aim comes down by the desk (%s)" % str(target))
 	var thrown_at := int(sim.tick)
 	_check(_use(sim, [power, dir]) and "item_thrown:pipsport" in sim.snapshot().events, "The pipsport is thrown")
+	var thrown_events: Array = sim.snapshot().events.duplicate()
 	_check(sim.snapshot().players.p0.carrying == "" and not sim.ability_ready(), "It leaves the pip's hands and Throw rests")
 	var landed := -1
+	var landing: Array = []
 	for _step in range(Abilities.throw_ticks(power) + 2):
 		var state: Dictionary = sim.step({})
-		if "item_landed:pipsport" in state.events: landed = int(sim.tick)
+		if "item_landed:pipsport" in state.events:
+			landed = int(sim.tick)
+			landing = state.events.duplicate()
 	# The use's own tick is the arc's first.
 	_check(landed - thrown_at == Abilities.throw_ticks(power) and str(sim._mechanisms.items.pipsport.spot) == "desk", "It flies %d ticks and lands in the desk (%s)" % [Abilities.throw_ticks(power), str(sim._mechanisms.items.pipsport)])
 	_still(sim, 10)
@@ -283,8 +288,13 @@ func _throw() -> void:
 	_fetch(lost)
 	_go(lost, [-150, 60])
 	_use(lost, [50, 270])
-	_still(lost, Abilities.throw_ticks(50) + 2)
+	var loss: Array = []
+	for _step in range(Abilities.throw_ticks(50) + 2):
+		if lost.finished: break
+		var tick_events: Array = lost.step({}).events
+		if "item_lost:pipsport" in tick_events: loss = tick_events.duplicate()
 	var shown: Dictionary = lost.snapshot()
+	_throw_fx(thrown_events, landing, loss)
 	_check(lost.finished and shown.drowned.get("thrown") == "pipsport" and shown.drowned.slot == "p0" and not lost.keeps_draft(), "Thrown off the map, it is lost and the turn ends (%s)" % str(shown.drowned))
 	_check(shown.commit_reason == Runtime.THROWN % "pipsport", "The card says the throw lost it")
 	var lost_record := _export(lost)
@@ -296,6 +306,36 @@ func _throw() -> void:
 	for degrees in range(0, 360):
 		table = table and absi(Abilities.sin_milli(degrees) - int(round(sin(deg_to_rad(degrees)) * 1000.0))) <= 1
 	_check(table, "The whole-number sine table matches sin to a thousandth")
+
+## The flight's look (presentation/kit/ability_fx.gd throw_bursts) from the recorded events alone:
+## a thrown item starts a capped trail that follows its node, a landing ends it with a dust puff,
+## a loss with the shared splash, and an id nothing was thrown for draws nothing.
+func _throw_fx(thrown: Array, landing: Array, loss: Array) -> void:
+	var scene := Node3D.new()
+	root.add_child(scene)
+	var item := Node3D.new()
+	scene.add_child(item)
+	var of := func(_id: String) -> Node3D: return item
+	for reduced: bool in [false, true]:
+		var trails := {}
+		var started := Fx.throw_bursts(thrown, trails, of, reduced)
+		var flight: RefCounted = trails.get("pipsport")
+		_check(started.size() == 1 and flight != null and flight.root.get_child_count() == (Fx.TRAIL_STARS_STILL if reduced else Fx.TRAIL_STARS), "A thrown item starts one capped trail (reduced %s)" % reduced)
+		var shown := 0
+		for step in range(30):
+			item.position = Vector3(0.05 * step, 0.4, 0.0)
+			flight.advance(1.0 / 60.0)
+			shown = maxi(shown, flight.root.get_children().filter(func(star: Node) -> bool: return (star as Node3D).visible).size())
+		_check(shown > 1 and shown <= Fx.TRAIL_STARS and flight.spot().is_equal_approx(item.position), "The trail leaves stars along the arc and follows the item (%d showing)" % shown)
+		var puff := Fx.throw_bursts(landing, trails, of, reduced)
+		_check(puff.size() == 1 and puff[0].root.get_child_count() == (Fx.PUFFS_STILL if reduced else Fx.PUFFS) and puff[0].root.get_child(0).name == "DustPuff" and trails.is_empty(), "A landing ends the trail with a dust puff (reduced %s)" % reduced)
+		var again := Fx.throw_bursts(thrown, trails, of, reduced)
+		var splash := Fx.throw_bursts(loss, trails, of, reduced)
+		_check(again.size() == 1 and splash.size() == 1 and splash[0].get_script().resource_path.ends_with("splash_burst.gd") and trails.is_empty(), "A lost item ends it with the shared splash (reduced %s)" % reduced)
+		_check(Fx.throw_bursts(landing, trails, of, reduced).is_empty(), "A landing no throw began draws nothing")
+		for burst: RefCounted in started + again + puff + splash:
+			for _frame in range(200): burst.advance(1.0 / 60.0)
+	scene.free()
 
 # --- Lifesaver ---------------------------------------------------------------------
 

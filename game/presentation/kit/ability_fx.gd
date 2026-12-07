@@ -1,5 +1,5 @@
 extends RefCounted
-## World kit: the two short moments an ability's back item makes, each one burst
+## World kit: the short moments an ability's back item makes, each one burst
 ## under a parent node at a spot (like kit/splash_burst.gd; call `start`, then
 ## advance() each frame while it lasts):
 ##   SWAP: Teleport swap's sparkle, where a pip leaves and where it arrives:
@@ -7,17 +7,26 @@ extends RefCounted
 ##         out and up from the spot, each swelling and shrinking away;
 ##   POP:  the Lifesaver's pop-back when it saves a pip: a soft ring of the
 ##         swim ring's red and cream pushing out round the pip, and a dozen
-##         dots thrown up and out, falling back.
+##         dots thrown up and out, falling back;
+##   TRAIL: the Throw's flight: a soft trail of little stars left along the item's
+##         arc (a few pooled stars, each swelling and shrinking where it was left),
+##         which follows the item node until `release`;
+##   DUST: where a throw comes down on ground: a small cream puff of soft dots
+##         drifting out and fading. Where it is lost in water the shared
+##         SplashBurst (kit/splash_burst.gd) is the splash instead.
 ## Everything follows the golden angle, so a burst is the same every time and
 ## draws with no randomness. Reduce motion draws the stars still, fading, and
 ## the ring alone. Visual only; the scene's clock never waits for it.
 const Motion = preload("res://presentation/kit/motion.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
+const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 
 const SWAP := &"swap"
 const POP := &"pop"
-## How long each lasts, in seconds.
-const LIFE := {SWAP: 0.85, POP: 0.7}
+const TRAIL := &"trail"
+const DUST := &"dust"
+## How long each lasts, in seconds (a trail lasts until released, then its last star's life).
+const LIFE := {SWAP: 0.85, POP: 0.7, DUST: 0.5}
 ## The swap's star colours (the pips' peach and mint, and cream) and the pop's (the ring's red and cream).
 const SWAP_COLORS: Array[Color] = [Color("f4c38d"), Color("91d6c6"), Color("fff3dc")]
 const POP_COLORS: Array[Color] = [Color("e5584a"), Color("fff3e2")]
@@ -37,6 +46,25 @@ const DOT_SIZE := 0.07
 const RING_FROM := 0.55
 const RING_TO := 1.9
 const RING_ALPHA := 0.55
+## The trail: stars kept (a phone's cap), seconds between two, each one's life, the longest a trail may
+## follow, how far a star rises and strays (times the size), and its size (times STAR_SIZE).
+const TRAIL_STARS := 8
+const TRAIL_STARS_STILL := 4
+const TRAIL_GAP := 0.045
+const TRAIL_LIFE := 0.4
+const TRAIL_MAX_AGE := 8.0
+const TRAIL_RISE := 0.12
+const TRAIL_STRAY := 0.08
+const TRAIL_SCALE := 0.8
+const TRAIL_COLORS: Array[Color] = [Color("fff3dc"), Color("ffd98a"), Color("f4c38d")]
+## The dust puff: soft dots (a phone's cap), the cream they are, how far they drift out and rise, their size and strength.
+const PUFFS := 7
+const PUFFS_STILL := 3
+const DUST_COLOR := Color("efe3cc")
+const DUST_OUT := 0.5
+const DUST_RISE := 0.12
+const DUST_SIZE := 0.16
+const DUST_ALPHA := 0.7
 
 var root: Node3D
 var _kind: StringName = SWAP
@@ -45,6 +73,12 @@ var _size := 0.5
 var _reduced := false
 var _bits: Array[MeshInstance3D] = []
 var _ring: MeshInstance3D
+## The trail's item node, where it was last seen, when its next star is due, the star after this one, and whether it let go.
+var _target: Node3D
+var _last := Vector3.ZERO
+var _since := TRAIL_GAP
+var _next := 0
+var _released := false
 
 ## Starts a burst of `kind` under `parent` at `at` (parent's space), for a pip
 ## `size` m across. Returns it; its advance() says while it lasts.
@@ -53,13 +87,62 @@ static func start(kind: StringName, parent: Node3D, at: Vector3, size: float, re
 	burst._build(kind, parent, at, maxf(size, 0.1), reduced)
 	return burst
 
+## The Throw's trail under `parent`, following `item` (a node of `parent`) until
+## release(); its stars are `size` m across at most.
+static func trail(parent: Node3D, item: Node3D, size: float, reduced: bool) -> RefCounted:
+	var burst := new()
+	burst._build(TRAIL, parent, Vector3.ZERO, maxf(size, 0.1), reduced)
+	burst._target = item
+	burst.advance(0.0)
+	return burst
+
+## What a tick's `events` ask of the Throw's flight: a thrown item starts its trail
+## (kept in `trails`, item id to trail), a landing ends it with a dust puff where it
+## came down, a lost item with the shared splash. `item_of` gives an item id's node
+## (or null). Returns the new bursts to advance. Only ids a trail was started for
+## land or are lost, so a stage's own throws and catches draw nothing here.
+static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, reduced: bool) -> Array:
+	var made := []
+	for event: Variant in events:
+		var tag := str(event)
+		var id := tag.get_slice(":", 1)
+		var item: Node3D = null
+		if tag.begins_with("item_"): item = item_of.call(id) as Node3D
+		if tag.begins_with("item_thrown:"):
+			if item == null or not item.is_inside_tree() or item.get_parent() == null: continue
+			var flight := trail(item.get_parent() as Node3D, item, 0.5, reduced)
+			trails[id] = flight
+			made.append(flight)
+		elif (tag.begins_with("item_landed:") or tag.begins_with("item_lost:")) and trails.has(id):
+			var flight: RefCounted = trails[id]
+			trails.erase(id)
+			var lost := tag.begins_with("item_lost:")
+			var parent := flight.root.get_parent() as Node3D if is_instance_valid(flight.root) else null
+			var at: Vector3 = flight.spot()
+			if not lost and item != null and item.is_inside_tree() and item.get_parent() == parent:
+				at = parent.to_local(item.global_position)
+			flight.release()
+			if parent != null:
+				made.append(SplashBurst.start(parent, at, 0.5, reduced) if lost else start(DUST, parent, at, 0.5, reduced))
+	return made
+
+## Where the trail's item was last seen (its parent's space).
+func spot() -> Vector3:
+	return _last
+
+## Stops following: the stars already left fade out on their own.
+func release() -> void:
+	_released = true
+
 ## One frame of `delta` seconds. True while any of it is still showing.
 func advance(delta: float) -> bool:
 	_age += maxf(delta, 0.0)
+	if _kind == TRAIL: return _trail(delta)
 	var life := _age / float(LIFE[_kind])
 	var live := life < 1.0
 	if live:
 		if _kind == SWAP: _swirl(life)
+		elif _kind == DUST: _puff(life)
 		else: _pop(life)
 	elif is_instance_valid(root):
 		root.queue_free()
@@ -86,6 +169,42 @@ func _pop(life: float) -> void:
 		bit.position = (bit.get_meta("from") as Vector3) + Vector3(velocity.x * _age, height, velocity.z * _age)
 		bit.scale = Vector3.ONE * (_size * DOT_SIZE * float(bit.get_meta("vary")) * clampf(2.0 - 2.0 * life, 0.0, 1.0))
 
+## One frame of the dust puff: dots drifting out and up, swelling a little and fading together.
+func _puff(life: float) -> void:
+	var grown: float = 0.6 if _reduced else Motion.ease("out", life)
+	(_bits[0].material_override as StandardMaterial3D).albedo_color.a = DUST_ALPHA * (1.0 - life) * (1.0 - life)
+	for bit in _bits:
+		var turn: float = bit.get_meta("angle")
+		var out := _size * DUST_OUT * float(bit.get_meta("reach")) * grown
+		bit.position = Vector3(cos(turn) * out, _size * DUST_RISE * grown, sin(turn) * out)
+		bit.scale = Vector3.ONE * (_size * DUST_SIZE * float(bit.get_meta("vary")) * lerpf(0.7, 1.2, grown))
+
+## One frame of the trail: a star dropped at the item when one is due, every star
+## swelling and shrinking where it was left. True while it follows or any star shows.
+func _trail(delta: float) -> bool:
+	if not _released and (_age > TRAIL_MAX_AGE or not is_instance_valid(_target) or not _target.is_inside_tree()): _released = true
+	if not _released:
+		_last = (root.get_parent() as Node3D).to_local(_target.global_position)
+		_since += maxf(delta, 0.0)
+		if _since >= TRAIL_GAP:
+			_since = 0.0
+			var bit := _bits[_next % _bits.size()]
+			var turn := float(_next) * 2.399963
+			bit.set_meta("born", _age)
+			bit.set_meta("from", _last + Vector3(cos(turn), 0.0, sin(turn)) * _size * TRAIL_STRAY)
+			_next += 1
+	var live := not _released
+	for bit in _bits:
+		var life := (_age - float(bit.get_meta("born"))) / TRAIL_LIFE
+		bit.visible = life >= 0.0 and life < 1.0
+		if not bit.visible: continue
+		live = true
+		var rise := 0.0 if _reduced else _size * TRAIL_RISE * Motion.ease("out", life)
+		bit.position = (bit.get_meta("from") as Vector3) + Vector3(0.0, rise, 0.0)
+		bit.scale = Vector3.ONE * (_size * STAR_SIZE * TRAIL_SCALE * float(bit.get_meta("vary")) * sin(PI * life))
+	if not live and is_instance_valid(root): root.queue_free()
+	return live
+
 func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced: bool) -> void:
 	_kind = kind
 	_size = size
@@ -107,6 +226,38 @@ func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced:
 			star.set_meta("vary", vary)
 			root.add_child(star)
 			_bits.append(star)
+	elif kind == TRAIL:
+		for index in range(TRAIL_STARS_STILL if reduced else TRAIL_STARS):
+			var star := MeshInstance3D.new()
+			star.name = "ThrowStar"
+			star.mesh = SparkleStar.star()
+			star.material_override = SparkleStar.look(TRAIL_COLORS[index % TRAIL_COLORS.size()])
+			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			star.set_meta("born", -10.0)
+			star.set_meta("from", Vector3.ZERO)
+			star.set_meta("vary", 0.7 + 0.3 * fposmod(float(index) * 0.618034, 1.0))
+			star.visible = false
+			root.add_child(star)
+			_bits.append(star)
+		return
+	elif kind == DUST:
+		var dot := SphereMesh.new()
+		dot.radius = 0.5
+		dot.height = 1.0
+		dot.radial_segments = 6
+		dot.rings = 3
+		var look := _flat(DUST_COLOR, true)
+		for index in range(PUFFS_STILL if reduced else PUFFS):
+			var puff := MeshInstance3D.new()
+			puff.name = "DustPuff"
+			puff.mesh = dot
+			puff.material_override = look
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			puff.set_meta("angle", float(index) * 2.399963)
+			puff.set_meta("reach", 0.5 + 0.5 * fposmod(float(index) * 0.381966, 1.0))
+			puff.set_meta("vary", 0.7 + 0.3 * fposmod(float(index) * 0.618034, 1.0))
+			root.add_child(puff)
+			_bits.append(puff)
 	else:
 		_ring = MeshInstance3D.new()
 		_ring.name = "PopRing"
