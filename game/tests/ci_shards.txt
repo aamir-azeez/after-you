@@ -273,6 +273,7 @@ outfit 2
 owner_marks 3
 paid_level_thumbnails 1
 paid_replay_after_background 1
+pair_tag_heights 1
 pair_tags 1
 part_verify_worker 2
 periodic_room_save 3
