@@ -23,7 +23,7 @@ extends RefCounted
 ##            SHIPPED in tests/test_cosmetic_catalog.gd, whose lines never
 ##            change. Blocks so far: 1 to 99 the first catalogue (1 to 18,
 ##            in ITEMS order), 200 to 299 the hats batch, 300 to 399 the
-##            skins batch, 400 to 499 the faces (content/cosmetics/faces.gd). A new item ships "released": false here and in the
+##            skins batch, 400 to 499 the faces (content/cosmetics/faces.gd), 500 to 599 the records (content/cosmetics/records.gd). A new item ships "released": false here and in the
 ##            server's catalog.json, which gives it the same code, and the
 ##            server releases it by listing the code in CONFIG.
 ##   "slot":  a row of SLOTS, a row of UNWORN_SLOTS (owned, never worn on a
@@ -83,6 +83,10 @@ const OPTIONAL := {
 	## A Bell sound item: the fixed cue (services/sound_cues.gd CUES) the
 	## player's result screen plays once, or "".
 	"sound": "",
+	## A record: the music file the Soundscape plays, and the sleeve picture on
+	## its card (content/cosmetics/records.gd).
+	"music": "",
+	"sleeve": "",
 }
 const REQUIRED := ["id", "code", "slot", "tier", "name", "art"]
 ## The highest item code (backend/src/config.ts COSMETIC_CODE_MAX).
@@ -97,10 +101,12 @@ const RETIRED_CODES := {413: "smitten", 416: "heart_eyes"}
 ## The little extras: "carry" (a small thing held at the side), "foot_ring" (a
 ## ring under the feet on room and result screens) and "bell_sound" (a result
 ## screen sound). "rest_face": the face the pip wears at rest (content/cosmetics/faces.gd).
-const SLOTS: Array[String] = ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face"]
+## "record": a music record, kept in the look like the rest but never drawn on the
+## pip (content/cosmetics/records.gd, services/records.gd).
+const SLOTS: Array[String] = ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face", "record"]
 ## Slots the Wardrobe lists under one chip: slot -> chip. A slot left out is
 ## its own chip.
-const SLOT_CHIPS := {"carry": "extras", "foot_ring": "extras", "bell_sound": "extras"}
+const SLOT_CHIPS := {"carry": "extras", "foot_ring": "extras", "bell_sound": "extras", "record": "records"}
 ## The kinds of item that are owned but never worn on a pip: the reaction faces
 ## and the reaction slots (content/cosmetics/faces.gd). The server's
 ## catalog.json lists the same ("unworn_slots").
@@ -119,6 +125,10 @@ const TIER_PRICES := {
 	"fruit_small": 50,
 	"fruit_hat": 100,
 	"fruit_body": 200,
+	# The records (content/cosmetics/records.gd): 100 and 200 use the Hat and Body tiers, 80 the plain-track tier.
+	"fruit_big": 300,
+	# Records with no layer under the track.
+	"fruit_plain": 80,
 	# The reaction faces' own ladder, and a reaction slot.
 	"face_common": 1000,
 	"face_uncommon": 1500,
@@ -129,7 +139,7 @@ const TIER_PRICES := {
 ## The currency each tier is sold in, for the tiers not sold with Pollen: a
 ## tier left out of this list is "pollen". The server's catalogue names the
 ## same currencies, so a price is always read in the currency it was set in.
-const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits"}
+const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}
 
 const ITEMS := [
 	preload("res://content/cosmetics/daisy.gd"),
@@ -186,6 +196,7 @@ const ITEMS := [
 ## Tables of items after ITEMS, each a script with `const ROWS := [descriptor, ...]`.
 const TABLES := [
 	preload("res://content/cosmetics/faces.gd"),
+	preload("res://content/cosmetics/records.gd"),
 ]
 
 ## Worked out once when this file loads, then only read.

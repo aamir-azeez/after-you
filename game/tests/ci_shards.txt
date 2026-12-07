@@ -336,6 +336,7 @@ recent_rooms 2
 recorded_routes 3
 recording_codec 1
 recording_codec_runs 2
+records 1
 recovery_copy 2
 recovery_details 2
 recovery_discard 3

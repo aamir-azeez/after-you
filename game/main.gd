@@ -43,6 +43,7 @@ const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
+const Records = preload("res://services/records.gd")
 const PollenStoreFlow = preload("res://presentation/pollen_store_flow.gd")
 const MenuBack = preload("res://presentation/menu_back.gd")
 const BundleClaims = preload("res://services/bundle_claims.gd")
@@ -205,7 +206,10 @@ var mode := "home":
 	set(value):
 		if mode==ReplaysFlow.MODE_COLLECTION and value!=ReplaysFlow.MODE_COLLECTION:
 			replays_flow.cancel_solo_collection_scan()
+		var changed := mode!=value
 		mode=value
+		# Home's chosen record plays on Home and in menus by its two switches (services/records.gd).
+		if changed and is_instance_valid(soundscape) and soundscape.has_method("refresh_music"): soundscape.refresh_music()
 var _retry_cancel: Callable
 var identity_request := ""
 var recovery_read_request := ""
@@ -346,6 +350,8 @@ func _ready() -> void:
 		soundscape=Soundscape.new()
 	# Configure before entering the tree: saved mute must also mute startup.
 	soundscape.configure(saves.data.settings)
+	soundscape.record_source=Records.equipped_music
+	soundscape.screen_is_home=func() -> bool: return mode=="home"
 	add_child(soundscape)
 	# Every button in the app ticks on a press, from one hook that outlives scene changes.
 	ButtonTicks.install(get_tree())
@@ -382,6 +388,7 @@ func _ready() -> void:
 	HardMode.record_observer=TesterSwitches.shared().note_hard
 	# Home's Wardrobe row and Pollen chip follow the server's wardrobe capability and the player's look.
 	Wardrobe.shared().changed.connect(_refresh_home_wardrobe)
+	Wardrobe.shared().changed.connect(soundscape.refresh_music)
 	# Bundle purchases whose claim got no answer go again with each flush (services/bundle_claims.gd).
 	BundleClaims.shared().connect_to(api,_names_scope)
 	pollen_client.bundle_claims=BundleClaims.shared()

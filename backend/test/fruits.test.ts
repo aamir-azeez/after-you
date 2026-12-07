@@ -5,7 +5,7 @@ import worker from "../src/index";
 import fruitsJson from "../src/pollen/fruits.json";
 import { FRUIT_RULES, checkedFruitRules, fruitInstalment, goalOf, ladderAmount } from "../src/pollen/fruits";
 import { BUNDLES, firstGift, keysOf, storeReady } from "../src/pollen/bundles";
-import { CATALOG, FRUITS_OFFERED_TAG, OFFERED_TAG, itemCurrency, offeredItems, sold } from "../src/pollen/catalog";
+import { CATALOG, FRUITS_OFFERED_TAG, OFFERED_TAG, checkedCatalog, itemCurrency, offeredItems, sold, validLook } from "../src/pollen/catalog";
 import { quote, setCost } from "../src/pollen/spend";
 import { RATES } from "../src/pollen/rates";
 import { droppable } from "../src/pollen/item-blooms";
@@ -90,7 +90,8 @@ describe("the Fruit rules", () => {
   });
   it("prices the Orchard in Fruits (Sprig 20, small 50, hat 100, body 200, the set 295), sold only while Fruits are on, never from a bloom", () => {
     expect(Object.fromEntries(Object.keys(CATALOG.items).filter(id => itemCurrency(id) === "fruits").map(id => [id, CATALOG.tier_prices[CATALOG.items[id].tier]])))
-      .toEqual({ apple_hood: 100, blueberry_hood: 100, blossom_crown: 100, orchard_skin: 200, apple_leaf: 50, sprig_coral: 20, sprig_plum: 20, sprig_sun: 20, sprig_sky: 20 });
+      .toEqual({ apple_hood: 100, blueberry_hood: 100, blossom_crown: 100, orchard_skin: 200, apple_leaf: 50, sprig_coral: 20, sprig_plum: 20, sprig_sun: 20, sprig_sky: 20,
+        rain_on_the_roof: 100, lantern_walk: 80, low_tide: 200, night_porch: 300, morning_kettle: 100, picnic_hill: 100, snow_day: 200, firefly_garden: 80, sleepy_train: 300, autumn_leaves: 100, little_boat: 200, stargazing: 300 });
     expect(sold("apple_hood")).toBe(false);
     expect(sold("apple_hood", CATALOG, true)).toBe(true);
     const owned = { owned: new Set<string>(), cleared: () => false };
@@ -106,6 +107,29 @@ describe("the Fruit rules", () => {
     expect(offeredItems()).not.toContain("apple_hood");
     expect(offeredItems(CATALOG, true)).toContain("apple_hood");
     expect(FRUITS_OFFERED_TAG).not.toBe(OFFERED_TAG);
+  });
+  it("sells the twelve records for Fruits only once released and only while Fruits are on, and lets an owned one be worn in the record slot", () => {
+    const records = { rain_on_the_roof: 100, lantern_walk: 80, low_tide: 200, night_porch: 300, morning_kettle: 100, picnic_hill: 100, snow_day: 200, firefly_garden: 80, sleepy_train: 300, autumn_leaves: 100, little_boat: 200, stargazing: 300 };
+    expect(CATALOG.slots).toContain("record");
+    // A record is kept in the look's record slot like any item, beside what the pip wears, and only in that slot.
+    expect(validLook({ record: "low_tide" })).toBe(true);
+    expect(validLook({ hat: "daisy", record: "night_porch" })).toBe(true);
+    expect(validLook({ hat: "low_tide" })).toBe(false);
+    expect(validLook({ record: "daisy" })).toBe(false);
+    const owned = { owned: new Set<string>(), cleared: () => false };
+    for (const [id, price] of Object.entries(records)) {
+      expect(CATALOG.items[id], id).toMatchObject({ slot: "record", released: false });
+      expect(itemCurrency(id), id).toBe("fruits");
+      // Unreleased: not sold, not offered, whatever Fruits do; the owner releases it by code (CONFIG cosmetics_released).
+      expect(sold(id, CATALOG, true), id).toBe(false);
+      expect(offeredItems(CATALOG, true), id).not.toContain(id);
+      const released = checkedCatalog({ ...structuredClone(CATALOG), items: { ...structuredClone(CATALOG.items), [id]: { ...CATALOG.items[id], released: true } } });
+      expect(sold(id, released, false), id).toBe(false);
+      expect(sold(id, released, true), id).toBe(true);
+      expect(quote({ kind: "item", id }, owned, released, true), id).toMatchObject({ ok: true, value: { cost: price, currency: "fruits" } });
+      expect(quote({ kind: "item", id }, owned, released, false), id).toMatchObject({ ok: false });
+      for (const step of RATES.item_blooms.tiers) expect(droppable(step.tier), id).not.toContain(id);
+    }
   });
   it("turns on only with the shop, and sells packs only where that store's bundles sell and its Fruit products are set up", () => {
     const vars = (features: string[]) => withConfig({ POLLEN_SECRET: SECRET, features });

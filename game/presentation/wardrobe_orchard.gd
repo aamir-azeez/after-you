@@ -195,7 +195,7 @@ func render(model: Dictionary, line: String) -> void:
 	_model = model
 	_status.text = line
 	_status.visible = not line.is_empty()
-	var entries: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return entry.get("currency") == FRUITS)
+	var entries: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return entry.get("currency") == FRUITS and entry.get("slot") != "record")
 	var cards: Array = entries.filter(func(entry: Dictionary) -> bool: return not is_sprig(entry))
 	var sprigs: Array = entries.filter(is_sprig)
 	var sets: Array = model.get("sets", [])
