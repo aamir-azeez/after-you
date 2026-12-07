@@ -196,7 +196,7 @@ func _build(node_name: String, friend: String, first: bool, title: String, line:
 	for state: String in ["normal", "focus", "hover", "pressed", "hover_pressed"]: play.add_theme_color_override("icon_%s_color" % state, ControlTheme.INK)
 	row.add_child(play)
 	# Its tap needs the server: greyed while offline, back on its own.
-	OfflineHold.hold(play)
+	OfflineHold.hold_online(play)
 	card.refresh_focus_order()
 	_side(card)
 	# The card goes with Home: any other page (a push opened, a menu tap) closes it.

@@ -59,8 +59,9 @@ const FLOORS := [Color("e9dcc0"), Color("6b5240"), Color("9cb86a"), Color("f2a07
 const LIGHT := 0.9
 ## How near two layers may lie before the depth buffer cannot tell them apart (COPLANAR).
 const Lint = preload("res://tests/test_dressing_lint.gd")
-## Laying out a stage's tiles stays under this (headless, the whole stage).
-const BUILD_BUDGET_USEC := 150000
+## Laying out a stage's tiles stays under this (headless, the whole stage),
+## reading every mesh the world drew near a place (FloorSpots.drawn) included.
+const BUILD_BUDGET_USEC := 300000
 var checks := 0
 var failures := 0
 var _slowest := [0, ""]

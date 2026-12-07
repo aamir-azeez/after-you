@@ -159,7 +159,12 @@ static func covers(tris: Array, pos: Vector3, into: Vector3, rim: float) -> bool
 		var angle := TAU * float(k) / 8.0
 		var from := pos + (side * cos(angle) + up * sin(angle)) * rim - d * RIM_BACK
 		var hit := false
+		# Only a triangle whose box meets the ray's short run can be hit (a rope bridge has thousands of them).
+		var reach := from + d * (RIM_BACK + RIM_DEPTH)
+		var low := from.min(reach)
+		var run := AABB(low, from.max(reach) - low).grow(0.002)
 		for tri: Array in tris:
+			if tri.size() > 8 and not run.intersects(tri[8]): continue
 			var t := ray(from, d, tri[0], tri[1], tri[2])
 			if t >= 0.0 and t <= RIM_BACK + RIM_DEPTH:
 				hit = true

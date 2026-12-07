@@ -57,36 +57,49 @@
 				"a": [
 					"22 item_taken a|item_taken:seed",
 					"60 seed_thrown a|seed_thrown",
-					"75 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay"
+					"75 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
+					"75 pad_pressed pad:west-plate|pad:west-plate"
 				],
 				"b": [
 					"16 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
-					"22 item_taken:seed b|item_taken:seed",
+					"16 pad_pressed pad:west-plate|pad:west-plate",
+					"22 item_taken b|item_taken:seed",
 					"23 bridge_closed closing:west-relay|closing:west-relay",
+					"23 pad_released pad:west-plate|pad:west-plate",
 					"60 seed_thrown a|seed_thrown",
 					"64 bridge_opened bridge_opened:west-relay|bridge_opened:west-relay",
+					"64 pad_pressed pad:west-plate|pad:west-plate",
 					"67 bridge_closed closing:west-relay|closing:west-relay",
+					"67 pad_released pad:west-plate|pad:west-plate",
+					"75 pad_pressed pad:west-plate|pad:west-plate",
+					"115 pad_pressed pad:relay-plate|pad:relay-plate",
+					"117 pad_released pad:relay-plate|pad:relay-plate",
 					"134 seed_caught b|seed_caught",
 					"166 item_put b|item_put:seed",
-					"203 pad_pressed pad:relay-plate|pad:relay-plate",
-					"423 pad_released pad:relay-plate|pad:relay-plate",
-					"441 goal_lit goal:lit|goal_lit"
+					"195 pad_pressed pad:relay-plate|pad:relay-plate",
+					"415 pad_released pad:relay-plate|pad:relay-plate",
+					"433 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "relay"
 			},
 			{
 				"a": [
-					"23 item_taken:seed a|item_taken:seed",
-					"60 seed_thrown a|seed_thrown",
-					"70 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east"
-				],
-				"b": [
-					"23 item_taken:seed b|item_taken:seed",
+					"23 item_taken a|item_taken:seed",
 					"60 seed_thrown a|seed_thrown",
 					"70 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
+					"70 pad_pressed pad:relay-crank|pad:relay-crank"
+				],
+				"b": [
+					"23 item_taken b|item_taken:seed",
+					"60 seed_thrown a|seed_thrown",
+					"70 bridge_opened bridge_opened:relay-east|bridge_opened:relay-east",
+					"70 pad_pressed pad:relay-crank|pad:relay-crank",
 					"179 seed_landed a|seed_landed",
-					"224 item_taken:seed b|item_taken:seed",
-					"259 item_put:seed b|item_put:seed"
+					"224 item_taken b|item_taken:seed",
+					"259 item_put b|item_put:seed",
+					"318 pad_pressed pad:garden-crank|pad:garden-crank",
+					"567 pad_released pad:garden-crank|pad:garden-crank",
+					"624 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "garden"
 			}

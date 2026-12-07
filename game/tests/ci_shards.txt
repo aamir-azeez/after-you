@@ -230,6 +230,7 @@ objective_panel 2
 old_story_replays 2
 old_story_saves 2
 online_camera_photo 3
+online_gate 1
 online_history 3
 online_history_more 1
 online_live 2
@@ -274,11 +275,13 @@ open_turns_rooms_7 3
 open_turns_rooms_8 1
 open_turns_rooms_9 2
 open_turns_solo_drafts 3
+opening_glance 1
 optional_photo_capture 1
 outfit 2
 owner_marks 3
 paid_level_thumbnails 1
 paid_replay_after_background 1
+pair_tag_heights 1
 pair_tags 1
 part_verify_worker 2
 periodic_room_save 3
@@ -480,7 +483,6 @@ unreadable_chapter_journal 2
 update_gate 2
 usernames 1
 wait_framing 1
-wait_hints 1
 wardrobe 3
 wardrobe_flow 1
 wardrobe_offline 1

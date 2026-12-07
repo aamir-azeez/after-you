@@ -7,7 +7,6 @@ from pathlib import Path
 import math
 import struct
 import wave
-from generate_footsteps import render as render_footstep
 
 RATE = 22050
 OUT = Path(__file__).resolve().parents[1] / "game" / "assets" / "audio"
@@ -42,9 +41,6 @@ def main():
     write("bloom", 1.35, lambda t: sum(note(t - i * 0.13, f, 0.85, 0.19)
                                       for i, f in enumerate([261.626, 329.628, 391.995, 523.251])))
     write("ready", 0.55, lambda t: note(t, 392, 0.4, 0.18) + note(t - 0.10, 523.251, 0.4, 0.15))
-    # One recipe owns the softened contacts in both asset-generation commands.
-    for variant in (1, 2):
-        (OUT / f"footstep-{variant}.wav").write_bytes(render_footstep(variant))
     # Integral periods and a smooth edge fade prevent clicks when this calm bed loops.
     def ambience(t):
         edge = min(1.0, t / 1.8, (16.0 - t) / 1.8)

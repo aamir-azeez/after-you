@@ -65,7 +65,7 @@ func header_action() -> Control:
 		else: send_requested.emit(_friend, _chapter, _send))
 	if energy_cost: EnergyChip.on_button(_send, 20)
 	# Sending needs the server: greyed while the phone is offline (set_enabled below keeps the hold).
-	OfflineHold.hold(_send)
+	OfflineHold.hold_online(_send)
 	return _send
 
 func tap(control: Control, run: Callable) -> void:

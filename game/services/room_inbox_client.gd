@@ -352,8 +352,8 @@ func _normalize_room(value: Dictionary) -> Dictionary:
 
 ## An open turns room in play (to clients that send X-AfterYou-Open-Turns): its
 ## turn and cap, and the slot that played turn 1, worked out from whose turn
-## it is now, so the room list draws the same turn dots as the room
-## (presentation/kit/turn_dots.gd). {} for any other room.
+## it is now, so the room list draws the same turn line as the room
+## (presentation/kit/turn_line.gd). {} for any other room.
 static func _open_turns(value: Dictionary) -> Dictionary:
 	var open: Variant = value.get("open_turns")
 	if not valid_open_turns(open) or value.get("status") not in ["your_turn","waiting_for_their_turn"] or not value.get("membership") is Dictionary: return {}

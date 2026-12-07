@@ -393,7 +393,6 @@ turn_tries_replays 14
 unreadable_chapter_journal 5
 update_gate 11
 wait_framing 0
-wait_hints 26
 wardrobe 5
 wardrobe_flow 17
 wardrobe_offline 8

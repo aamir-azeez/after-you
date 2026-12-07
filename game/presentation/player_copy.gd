@@ -190,15 +190,17 @@ const SHARED_REPLAY_DELETE_CONFIRM := "Delete this replay from Shared Replays on
 # Try counts (services/turn_tries.gd, presentation/try_pill.gd): the pill in
 # play from the second try on, and one turn's count on a Replays row.
 const TRY_PILL := "Try %d"
-## Open turns (core/physical/open_turns.gd): the coral pill under the turn dots on the turn that must finish the stage.
+## Open turns (core/physical/open_turns.gd): the turn line chip (kit/turn_line.gd). Coral on the turn that must finish the stage.
 const OPEN_TURNS_LAST_TURN := "Last turn"
+const OPEN_TURNS_YOUR_TURN := "Your turn"
+## After the number: "2 turns left", "1 turn left".
+const OPEN_TURNS_LEFT := "turns left"
+const OPEN_TURNS_LEFT_ONE := "turn left"
 ## The card when the stage's last turn ends with the stage not finished (presentation/turn_endings.gd).
 ## Draft line, waiting for the owner's words.
 const OPEN_TURNS_OUT_OF_TURNS := "That was the last turn! Try again?"
-## The room page's line under its heading while the friend plays: "Maya's turn", with the turn dots under it.
+## The friend's turn on the turn line chip, the room page's heading and the room list: "Maya's turn".
 const OPEN_TURNS_PARTNER_TURN := "%s's turn"
-## The room list's chip beside the turn dots while the friend plays.
-const OPEN_TURNS_THEIR_TURN := "Their turn"
 const TRY_COUNT := "%s · %d tries"
 ## A Replays turn played on its first try (the retry count concept's chip).
 const TRY_FIRST := "%s · First try"
@@ -335,10 +337,7 @@ const WARDROBE_TITLE := "Wardrobe"
 const WARDROBE_BACK := "Back"
 ## The Home square beside Back on the menu screens (presentation/kit/home_square.gd).
 const MENU_HOME := "Home"
-## Under the picked item's name: its slot and tier ("Hat, Common").
-const WARDROBE_FACTS := "%s, %s"
 const WARDROBE_NOTE := "Customize your little pip!"
-const WARDROBE_BALANCE := "%s Pollen"
 const WARDROBE_FEATURED := "Featured this week"
 const WARDROBE_ALL := "All items"
 const WARDROBE_OWNED := "Owned"
@@ -356,7 +355,6 @@ const WARDROBE_CANCEL_SLOT := "Cancel"
 ## Screen reader names: an empty place and a locked one.
 const WARDROBE_EMPTY_SLOT := "Empty reaction slot"
 const WARDROBE_LOCKED_SLOT := "Locked reaction slot"
-const WARDROBE_PRICE := "%s Pollen"
 const WARDROBE_BUY := "Buy for %s"
 const WARDROBE_WEAR := "Wear"
 const WARDROBE_TAKE_OFF := "Take off"
@@ -364,7 +362,6 @@ const WARDROBE_WEARING := "Wearing"
 const WARDROBE_OWNED_TAG := "Yours"
 const WARDROBE_LOCKED := "Opens in the shop after you clear %s."
 const WARDROBE_SET := "%s set"
-const WARDROBE_SET_PRICE := "The pieces you're missing, together: %s Pollen"
 const WARDROBE_NOTHING_OWNED := "Things you buy or earn show here."
 ## The same on a build without the shop (services/pollen_surfaces.gd).
 const WARDROBE_NOTHING_EARNED := "Things you earn show here."
@@ -387,9 +384,7 @@ const WARDROBE_LEFT := "You'll have left"
 const WARDROBE_MINUS := "−%s"
 const WARDROBE_SHORT_TITLE := "Not enough Pollen yet"
 const WARDROBE_SHORT_NOTE := "%s costs %s Pollen. You have %s."
-const WARDROBE_SHORT_NEED := "You need %s more."
 const WARDROBE_SHORT_EARN := "Keep playing with friends to earn more."
-const WARDROBE_CLOSE := "Close"
 const WARDROBE_BOUGHT := "%s is yours."
 const WARDROBE_ERRORS := {
 	"offline": OFFLINE_NEEDS_CONNECTION,
@@ -802,8 +797,6 @@ const FULL_JOURNEY_TO_CHAPTERS := "Go to your chapters"
 # A join refused because the room's chapter is past this player's. %s is the
 # chapter they can play next, which the friend can host for them.
 const CHAPTER_JOIN_NOT_REACHED := "This room is for a chapter you haven't reached yet. Ask your friend to host %s so you can play it together."
-# Home, beside the keepsake count.
-const HARD_COUNT := "Hard · %d / %d"
 # The ready card of a hard run, and the pill under the stage line in play.
 const HARD_READY_NOTE := "Hard run. No retries, so take your time."
 const HARD_IN_PLAY := "Hard · Stage %d of %d"
@@ -1173,7 +1166,6 @@ const DUELS_PARTY := "Party"
 const DUELS_OPEN := "Open duels"
 const DUELS_RACE_RECORDED := "Race a recorded run"
 const DUELS_RACE_RECORDED_NOTE := "Pick a time on the leaderboard."
-const DUELS_RECORDING_READY := "A recording is always ready."
 ## The empty Open duels column's line, under its letter (empty_state.gd open_a).
 const DUELS_NO_OPEN := "Your friends' challenges arrive here."
 const DUELS_NO_DUELS := "Your duels show here once one starts."
@@ -1563,6 +1555,9 @@ const PLATFORM_GAMES_SIGN_IN_BODY := "Online play needs your %s account. Solo pl
 const PLATFORM_GAMES_REQUIRED := "Sign in to Play Games to play online."
 const PLATFORM_GAMES_REQUIRED_IOS := "Sign in to Game Center to play online."
 const PLATFORM_GAMES_STORE_ONLINE := "Get After You from Google Play to play online. Solo play works here."
+## The card for a tap on a greyed online button in the GitHub APK (platform_games_flow.gd _store_card).
+const PLATFORM_GAMES_STORE_TITLE := "Online play is on Google Play"
+const PLATFORM_GAMES_STORE_OK := "OK"
 const PLATFORM_GAMES_KEEP_THIS_TITLE := "Keep this phone's friend code?"
 ## %s: Play Games or Game Center.
 const PLATFORM_GAMES_KEEP_THIS_WARNING := "%s then opens this one. The other friend code, with its Pollen, Fruits and friends, comes back only with its own recovery code."
@@ -1663,7 +1658,6 @@ const HOUSE_COMPLETION := "The shutters are open."
 
 # Reviewed intact in late-chapter-copy-approved.json before definition pinning.
 const CONSERVATORY_TITLE := "Conservatory"
-const CONSERVATORY_SUMMARY := "Somebody was meant to water the ferns this week, and I'm sure it was you. You're just as sure it was me. It's warm under the glass, and the hanging baskets drip on whoever stands underneath, which today was me. My hat is soaked. Let's water them together and never talk about it again."
 # conservatory@2 (open turns) has its own line.
 const CONSERVATORY_V2_SUMMARY := "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake."
 const CONSERVATORY_COMPLETION := "Both lights are able to reach the garden."
@@ -1694,7 +1688,6 @@ const RELAY_ISLES_GARDEN_TITLE := "The Garden"
 const RELAY_ISLES_GARDEN_HINT_A := "The rope bridge needs both hands. Throw the seed over from the mark."
 const RELAY_ISLES_GARDEN_HINT_B := "Plant the seed and meet by the garden lamp."
 const LONG_WAY_HOME_TITLE := "Long Way Home"
-const LONG_WAY_HOME_SUMMARY := "You went out this morning and you still aren't back. I've been standing at the door since the fireflies came out. Just getting some air, in case you ask. The kettle's been boiled twice and gone cold twice. Come home whichever way you like, just don't take all night."
 # long-way-home@3 (open turns) has its own line.
 const LONG_WAY_HOME_V3_SUMMARY := "It's getting dark on the wooden path, and you say you know a shortcut. You *knew* a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then."
 const LONG_WAY_HOME_COMPLETION := "You're both at home."
@@ -1702,8 +1695,6 @@ const LONG_WAY_HOME_PATH_TITLE := "The Path You Leave"
 const LONG_WAY_HOME_PATH_HINT_A := "Leave a trail for your friend and then go to the garden on your own."
 const LONG_WAY_HOME_PATH_HINT_B := "Reach the garden."
 const LONG_WAY_HOME_PLACE_TITLE := "A Place Beside You"
-const LONG_WAY_HOME_PLACE_HINT_A := "Pick a window to greet your friend when they come home."
-const LONG_WAY_HOME_PLACE_HINT_B := "Follow the open path and light the second window."
 const LONG_WAY_HOME_V2_PLACE_HINT_A := "Wait at the porch window or light the hall lamp and wait at the garden window."
 const LONG_WAY_HOME_V2_PLACE_HINT_B := "Follow the trail they left behind. Match the gate to the lamp and light the second window."
 # The Wishing Well. Session Desk Level 1 output, accepted verbatim before definition pinning.
@@ -1718,7 +1709,6 @@ const WISHING_WELL_BACK_HINT_A := "They're still holding on. Bring the ladder do
 const WISHING_WELL_BACK_HINT_B := "Get out of the well and sound the bell."
 
 const TURN_OF_THE_TIDE_TITLE := "Turn of the Tide"
-const TURN_OF_THE_TIDE_SUMMARY := "The boats came in hours ago and we're still down on the sand, counting crabs in the rock pools. I make it eleven. You make it nine, and you say I counted the same crab twice. That one was a different crab, it was waving. The sky's going pink and my feet are cold, but I want a recount."
 # turn-of-the-tide@3 (open turns) has its own line.
 const TURN_OF_THE_TIDE_V3_SUMMARY := "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side."
 const TURN_OF_THE_TIDE_COMPLETION := "The harbour lantern is alight."
@@ -1769,22 +1759,9 @@ const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # "stowed" and "slip"; the chapter descriptor's "selector_names" maps them.
 const TURN_OF_THE_TIDE_WINCH_STOWED := "Raised"
 const TURN_OF_THE_TIDE_WINCH_SLIP := "Lowered"
-# Wait hints (presentation/wait_hints.gd): why a crossing the player has done
-# their part for is still shut, waiting on the friend's memory. {crossing} is
-# the crossing's name from the chapter descriptor, or WAIT_HINT_CROSSING.
-const WAIT_HINT_CROSSING := "crossing"
-const TURN_OF_THE_TIDE_CROSSING_JETTY := "jetty"
 # The action button at Slack Water's chain winches and bar bolts (descriptor "lever_actions").
 const TURN_OF_THE_TIDE_PULL_CHAIN := "Pull chain"
 const TURN_OF_THE_TIDE_PULL_BAR := "Pull bar"
-const TURN_OF_THE_TIDE_WAIT_BOLLARD_STEP := "This {crossing} won't budge till someone's holding the bollard step…"
-const TURN_OF_THE_TIDE_WAIT_TIDE_LOW := "Hmm, the water's not high enough for this {crossing} yet…"
-const TURN_OF_THE_TIDE_WAIT_BAR := "The gate's not barred yet, so it won't swing…"
-const TURN_OF_THE_TIDE_WAIT_BOOM_CHAIN := "The boom's still loose, so it won't hold…"
-const TURN_OF_THE_TIDE_WAIT_PUNT_CHAIN := "The boat's still loose, so it would drift…"
-const TURN_OF_THE_TIDE_WAIT_SEA := "Hmm, the sea's not at the right level here…"
-const TURN_OF_THE_TIDE_WAIT_NOT_YET := "Not quite yet…"
-const TURN_OF_THE_TIDE_WAIT_STAYS_SHUT := "Looks like this {crossing} stays shut this turn…"
 
 # Default hints a level built from puzzle blocks shows until its own words are
 # written (content/blocks/defaults.gd): the first turn's from its first block
@@ -1804,28 +1781,16 @@ const LIGHTHOUSE_PREVIEW_DA74C3A728FC := "Checking saved progress…"
 const LIGHTHOUSE_PREVIEW_E51024E31751 := "The chapter is not available at this time. Your saved progress is unchanged."
 # Lighthouse chapter — process
 const LIGHTHOUSE_PREVIEW_28D04CCA22A1 := "Going back to the journey screen"
-# Lighthouse chapter — process
-const LIGHTHOUSE_PREVIEW_9D2B754AAC3E := "Checking your saved light"
-# Lighthouse chapter — process
-const LIGHTHOUSE_PREVIEW_E338F8CB8B4F := "This chapter can only be opened after verifying your Full Journey access."
 # Lighthouse chapter — check tester access
 const LIGHTHOUSE_PREVIEW_95BCA9EBB0C2 := "Opening your Full Journey"
 # Lighthouse chapter — check tester access
 const LIGHTHOUSE_PREVIEW_F16A117F0B10 := "Checking the access saved on this device. Your saved light stays here."
-# Lighthouse chapter — check purchase access
-const LIGHTHOUSE_PREVIEW_0F9E017C15F7 := "Checking your purchase. Your saved light stays on this device."
-# Lighthouse chapter — access completed
-const LIGHTHOUSE_PREVIEW_96528A1A27D4 := "The Sleeping Lighthouse is part of Full Journey. Go back to the journey to unlock it or restore your purchase."
 # Lighthouse chapter — access failed
 const LIGHTHOUSE_PREVIEW_2485A17DBAB1 := "Couldn't verify your purchase. Check it again, or go back on the journey. Your progress is still saved."
 # Lighthouse chapter — access changed
 const LIGHTHOUSE_PREVIEW_1453A93A9BD0 := "Full Journey is no longer on. Your rehearsal is retained. Return to the journey and recheck access again or use Restore purchases."
-# Lighthouse chapter — show access hold
-const LIGHTHOUSE_PREVIEW_EDEB09A271C8 := "Your saved light is kept"
 # Lighthouse chapter — require access
 const LIGHTHOUSE_PREVIEW_8215C097B885 := "Check your Full Journey purchase to continue. Your saved progress is kept."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_D440E74DF0F5 := "A dark lighthouse stands across the water."
 # sleeping-lighthouse@2's chapter line (About this chapter).
 const LIGHTHOUSE_SUMMARY := "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam."
 # Chapter letters (About this chapter, presentation/letter/letter_view.gd): each
@@ -1857,144 +1822,37 @@ const LETTER_LONG_WAY_ROUND := "The Long Way Round"
 const LETTER_LONG_WAY_ROUND_LINE := "Across the Meadow"
 const LETTER_NEW_HOUSE := "The New House"
 const LETTER_NEW_HOUSE_LINE := "Top Shelf"
-const LETTER_GLASSHOUSE := "The Glasshouse"
-const LETTER_GLASSHOUSE_LINE := "Under the Drippy Basket"
 const LETTER_NEW_DECK := "The New Deck"
 const LETTER_NEW_DECK_LINE := "Among the Baskets"
-const LETTER_FRONT_DOOR := "The Front Door"
-const LETTER_FRONT_DOOR_LINE := "Still Waiting"
 const LETTER_WOODEN_PATH := "The Wooden Path"
 const LETTER_WOODEN_PATH_LINE := "Getting Dark"
 const LETTER_OLD_WELL := "The Old Well"
 const LETTER_OLD_WELL_LINE := "Under the Cliff Houses"
-const LETTER_ROCK_POOLS := "The Rock Pools"
-const LETTER_ROCK_POOLS_LINE := "by the Harbour"
 const LETTER_OLD_BOAT := "The Old Boat"
 const LETTER_OLD_BOAT_LINE := "Up the Beach"
 const LETTER_LIGHTHOUSE := "The Striped Lighthouse"
 const LETTER_LIGHTHOUSE_LINE := "Across the Water"
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_CE1F31A96F44 := "A lens is missing."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_2AE14AF079B6 := "There are two lights to work with."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_C185D90B91A1 := "The tower is still out of reach."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_612A0AE45618 := "The lens has another place to go."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_074801ACE153 := "The lighthouse awaits its light."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_E0D798FAD321 := "Explore the lighthouse."
-# Lighthouse chapter — show ready
-const LIGHTHOUSE_PREVIEW_ECE405F055AB := "\n\nSolo chapter preview · saved on this device. Play both parts at your own speed."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_DE83BF374773 := "The sequence went dark · rehearse again"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_8BD43A5CB9A6 := "No path is lit yet."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_06D97CF8BBB0 := "Keep the path lit"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_6EB851761E97 := "First light: ready."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_B7D36B943CC3 := "Sequence incomplete. Repeat this turn."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_5BDAA3E15024 := "Follow the first light"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_4499AA040CB9 := "Wait for the first light"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_88C07E403BF7 := "First path missed · rehearse this turn"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_D7AE1ED2893C := "The next path is illuminated."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_C2AC8F270DB6 := "The next path is not illuminated."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_C1D7295EFDDA := "The crossing continues."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_E4B624E028B0 := "Cross to the tower"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_4D47D03902BF := "Tower reached · ring the bell"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_E1B989F40743 := "The lens is not available to your friend yet."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_384D841A26F0 := "Your friend still holds the lens"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_36FD8BD84EAF := "Lens shared · ready to finish"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_D92D80808C6B := "Your friend does not have enough time to get to the lens."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_916B79F531D4 := "Your friend has left the lens for you."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_632EBC193BA2 := "The same light, in its new home"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_A8E0D7FD415B := "The lens is not yet in its new home."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_B5589046FF13 := "A welcome, left on."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_287401669977 := "Your light is held · ready to finish"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_A9FFB8248733 := "Upper light · turn not ready"
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_88274E656354 := "Both lights are ready."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_810A63400300 := "One or both lights are not ready."
-# Lighthouse chapter — update hud
-const LIGHTHOUSE_PREVIEW_ADDFE326F53E := "Leave the light on"
-# Lighthouse chapter — show review
-const LIGHTHOUSE_PREVIEW_1DCB9397C29B := "Preview your turn and then save it. Previous checkpoints remain the same."
-# Lighthouse chapter — show review
-const LIGHTHOUSE_PREVIEW_C4ECAD3A922E := "Complete this turn before saving your turn."
-# Lighthouse chapter — show review
-const LIGHTHOUSE_PREVIEW_55F78D8AD9A5 := "Review your turn"
-# Lighthouse chapter — accept
-const LIGHTHOUSE_PREVIEW_6CF2C14A314C := "Both turns are saved. You can view your replays or proceed.\n\nYou can close the app and come back later."
-# Lighthouse chapter — play collection pair
-const LIGHTHOUSE_PREVIEW_A6E5944101F6 := "The saved stage is not available. Its recordings have been kept."
 # Lighthouse chapter — show collection
 const LIGHTHOUSE_PREVIEW_7F3B08F42FED := "The lighthouse is on."
 # Lighthouse chapter — show collection
-const LIGHTHOUSE_PREVIEW_6814210D664E := "Your progress is saved."
-# Lighthouse chapter — show collection
 const LIGHTHOUSE_PREVIEW_E569853CE1C8 := "Replay both parts of your saved stages."
-# Lighthouse chapter — show collection; Incomplete saved collection. Placeholders = saved stage count and total stage count.
-const LIGHTHOUSE_PREVIEW_F30B72C714F1 := "Saved stages: %d/%d. Review your saved stages."
-# Lighthouse chapter — choose checkpoint
-const LIGHTHOUSE_PREVIEW_F87CE3CA6999 := "Where shall we begin again?"
-# Lighthouse chapter — choose checkpoint
-const LIGHTHOUSE_PREVIEW_8C7F45D78BE8 := "Your current attempt will be kept if you record this checkpoint again."
 # Lighthouse chapter — confirm checkpoint
 const LIGHTHOUSE_PREVIEW_E1352BA6D9BA := "Record another route?"
-# Lighthouse chapter — confirm checkpoint
-const LIGHTHOUSE_PREVIEW_64EA954F32D2 := "The previous checkpoints remain the same. All recordings made from this checkpoint will be saved as a previous attempt on this device. This checkpoint will be repeated."
-# Lighthouse chapter — confirm checkpoint
-const LIGHTHOUSE_PREVIEW_D06E66B5EA98 := "The current journey is saved."
-# Lighthouse chapter — show paused
-const LIGHTHOUSE_PREVIEW_175EB75F4213 := "Your rehearsal and checkpoint stay on this device."
 # Lighthouse chapter — show error
 const LIGHTHOUSE_PREVIEW_CE5202BED332 := "Your saved journey is kept."
 # Lighthouse chapter — show save problem
 const LIGHTHOUSE_PREVIEW_DC7EDE5D9A53 := "This moment is still here."
-# Lighthouse chapter — show save problem
-const LIGHTHOUSE_PREVIEW_2750E557B7DE := "\n\nThis is the most recent interval that is still on this screen. Try to save again before leaving to retain it."
-# Lighthouse chapter — show save problem
-const LIGHTHOUSE_PREVIEW_2C7C82DE5758 := "Your rehearsal has been saved. Check your Full Journey purchase to continue."
 # Home menu — heading / label
 # Home menu — body text
 const MAIN_6A7ECC3FD1B9 := "Catch something your friend\nthrew yesterday."
 # Home menu — heading / label
 const MAIN_73EBEC98C7F5 := "Made for people who live apart but love close together in heart."
-# Chapter selection — heading / label
-const MAIN_1DB48306B203 := "Start with some assistance."
-# Chapter selection — body text
-const MAIN_F88B3CEBD7BA := "Provide lift power, then pass a seed to make the garden come alive."
 # Lighthouse preview — toast / status or error
 const MAIN_FCB8424B7F88 := "Complete loading/recovering of your account before opening Full Journey."
 # Chapter preview — toast / status or error
 const MAIN_A776CD47C8D9 := "Do not start another rehearsal until the current online action has concluded."
 # Chapter preview — toast / status or error
 const MAIN_EB8856600899 := "The chapter could not be opened. Your saved journey is kept."
-# React — toast / status or error
-# Collection — body text
-const MAIN_43ADB38D37BC := "Complete your first island to keep a replay of both contributions here."
 # Shared replays — body text
 const MAIN_1E12325B0B49 := "Open your saved account to find the moments you made with a friend. Solo replays remain distinct."
 # Shared replay room list — body text
@@ -2030,18 +1888,10 @@ const MAIN_0A022EF54291 := "Open-source tools and typefaces to help make After Y
 const MAIN_FC1F8BAE026C := "This build does not allow for purchases. First Steps and Relay Isles are still free."
 # Full Journey store — body text
 const MAIN_DD823B20A782 := "Loading the current offer in the store…"
-# Full Journey offer — heading / label
-const MAIN_F28F6ED35157 := "Wake the Sleeping Lighthouse."
-# Full Journey offer — body text
-const MAIN_772330A32E7D := "Six connected solo stages. Guide beams, carry a lost lens and leave a light for someone coming home."
 # Full Journey offer — body text
 const MAIN_FAD34E850ED9 := "Solo play is unlocked through test purchases. To host premium islands for a friend, redeem your tester access code in Settings."
 # Full Journey purchase offer — body text
 const MAIN_38EAC523F08C := "RevenueCat Test Store · Test checkout; no real money is charged."
-# Full Journey unlocked — body text
-const MAIN_C5FDBA9BA79B := "Your Lighthouse chapter and five previous islands are prepared. Your existing progress stays right where you left it."
-# Full Journey unlocked — body text
-const MAIN_4A6B2C83E605 := "Your test purchase unlocks solo play. Premium online hosting requires tester access from Settings."
 # Buy full journey — toast / status or error
 const MAIN_5FE98B59E6BA := "Finish loading or recovering your account before making a purchase."
 # Buy full journey — body text
@@ -2060,18 +1910,12 @@ const MAIN_B3B03D36065F := "An identity recovery is saved. Complete it in Settin
 const MAIN_3A4A78824AC3 := "Same island. Your own time."
 # Online rooms menu — body text
 const MAIN_C372E9DBD93A := "This build does not have online rooms connected. Your solo recordings are stored on your local machine."
-# Online rooms menu — body text
-const MAIN_F87B75B52317 := "Invite a friend using a room code. Both of you install After You; neither needs to wait online."
 # Relay available — toast / status or error
 const MAIN_8184DEB41266 := "Wait until the current island request has been checked before opening another online chapter."
 # Relay rooms — toast / status or error
 const MAIN_ED8E80825350 := "A compatible app is required for that chapter."
 # Relay rooms — message
 const MAIN_07713E9CC81E := "Checking online chapter availability…"
-# Online chapter lobby — body text; Body suffix appended to the selected chapter summary.
-const MAIN_796084F78EB4 := " Your friend returns later. Both individuals need to install the app."
-# Online chapter lobby — body text
-const MAIN_6DC16645A479 := "Checking the service. Saved rooms and drafts stay on this device."
 # Online chapter lobby — body text
 const MAIN_73FEF220EAF1 := "This service has not enabled new rooms for this chapter. You can still view saved rooms or practice alone."
 # Relay lobby action — message
@@ -2092,8 +1936,6 @@ const MAIN_3E8E7DA4CEE6 := "Online identity storage requires the Android app."
 const MAIN_F0A53024D858 := "Your saved identity could not be checked. Use Settings → Account & recovery to retry or recover it. No replacement has been made."
 # Ensure identity — toast / status or error
 const MAIN_71B742112D9F := "This device could not secure the online identity, so online play has not started."
-# Legacy shared room — body text; Room status: %d is island number; %s is one of the turn-status strings.
-const MAIN_1AAC5BE95E22 := "Your turn is ready."
 # Account and recovery — message
 const MAIN_EC79109D7607 := "This device still has to complete local cleanup."
 # Account and recovery — body text
@@ -2115,8 +1957,6 @@ const MAIN_F64C9883094A := "Before checking hosting access, create or recover yo
 const MAIN_65352AE6EE21 := "Checking this identity’s Full Journey purchase with the server."
 # Hosting access result — body text
 const MAIN_632FFB4BA5D4 := "All eight islands can be hosted. Your invited friend can join your hosted islands without purchasing."
-# Hosting access result — body text
-const MAIN_0EB3B5C7BEFC := "Introductory islands are available. Solo play is unlocked via test purchases. Premium islands are only available for hosting with a tester access code that can be redeemed in Settings."
 # Hosting access result — body text
 const MAIN_5DCCD071AE03 := "No Full Journey unlock found for this identity. The three introductory islands can be hosted. If you have just bought or restored, wait a while and check again."
 # Hosting access result — heading / label
@@ -2212,12 +2052,8 @@ const MAIN_32A0D82E6871 := "Photos and encrypted credentials were cleared. Attem
 const MAIN_5367370EB8BE := "Your online identity is deleted."
 # Clear deleted identity — body text
 const MAIN_DB7ADD49F62D := "Your solo progress remains here. Close and reopen the app before making another online identity."
-# Saved online rooms — body text
-const MAIN_1AF3E273600E := "Create an island room or join a friend's invitation to begin."
 # Setup turn notifications — toast / status or error
 const MAIN_6FE6B224FD24 := "A shared room notification is prepared. Your current rehearsal is kept."
-# Turn notification settings — heading / label
-const MAIN_7EE625C6EC26 := "Your friend can leave a nudge."
 # Turn notification settings — body text
 const MAIN_EF43E19393E4 := "Decide if you want to receive Android notifications when your friend leaves a turn. Tap on a notification to go back to your shared room. Your current turn will not be interrupted."
 # Add notification offer — button
@@ -2263,14 +2099,6 @@ const MAIN_85B232C00485 := "Couldn't save or confirm tester access. Check your c
 # Relay chapter — ready
 const RELAY_PREVIEW_7D6EECC5B2C3 := "This is a chapter that requires a compatible app. Its recordings have been kept."
 # Relay chapter — show ready
-const RELAY_PREVIEW_2B224F3B19B0 := "Three islands. Two keepers. One seed that carries the memory of the way.\n\n"
-# Relay chapter — show ready
-const RELAY_PREVIEW_5BED71BD3E00 := "The relay kept your seed safe. The receiver is now in the lead and the other keeper follows both bridges.\n\n"
-# Relay chapter — show ready
-const RELAY_PREVIEW_9A01DAC077E3 := "Leave the lift powered for your friend to ride when they return. The seed remains on the upper level.\n\n"
-# Relay chapter — show ready
-const RELAY_PREVIEW_4238BDD23E08 := "The loft is open. Swap roles. Send its seed down, open a space for it to grow.\n\n"
-# Relay chapter — show ready
 const RELAY_PREVIEW_441E8D9C7D61 := "\n\nYour friend returns later. Rehearsals remain on this device until a contribution is saved to the room."
 # Relay chapter — show ready
 const RELAY_PREVIEW_DC436BB6F967 := "\n\nSolo chapter preview · progress is saved on this device."
@@ -2282,8 +2110,6 @@ const RELAY_PREVIEW_53416F9C53E3 := "Your exact contribution is saved on this de
 const RELAY_PREVIEW_17179ABFBE5C := "The room could not be loaded. Your local rehearsal is retained."
 # Relay chapter — show online waiting
 const RELAY_PREVIEW_F8EBEB9FEF49 := "\n\nNew submissions are currently suspended, but existing receipts can be checked."
-# Relay chapter — show online waiting
-const RELAY_PREVIEW_F429902DFA23 := "A common space, at your own speed."
 # Relay chapter — show online waiting; Button label
 const RELAY_PREVIEW_D4FF2D8D4CDF := "Keep rehearsal"
 const SHARED_TURN_HELD_HINT := "This turn was not accepted by the room. This recording is still on this phone. You can leave it as a rehearsal and recheck the room."
@@ -2371,8 +2197,6 @@ const BEAM_FIELD_040A3B136A0E := "Active overrides must be a bounded object."
 const BEAM_FIELD_9D3F80045721 := "Overrides must be based on existing optical IDs."
 # Additional source scan; review surrounding UI flow
 const BEAM_FIELD_2BA97C2AA40E := "Unsupported active property of this optical entity."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_88FACE52603B := "Actions are taken after a turn is completed."
 # Shared action buttons — record action; tooltip
 const ACTION_BUTTONS_720AD17C8CC7 := "Begin making a recording of this turn."
 # Shared action buttons — resume action; tooltip
@@ -2404,10 +2228,6 @@ const ACTION_BUTTONS_6ABB187E5B3A := "Play back saved stages."
 const ACTION_BUTTONS_2EA711DFB723 := "Check this turn before saving."
 # Shared action buttons — cancel action; tooltip
 const ACTION_BUTTONS_D425C3411671 := "Maintain current progress."
-# Home island view — ready
-const HOME_STAGE_360B988C0D93 := "Pinch to look closer"
-# Home island view — ready
-const HOME_STAGE_FAF983FE0030 := "Scroll to look closer"
 # Home island view — touch camera controls
 const HOME_STAGE_88876AC2DD42 := "Pinch to zoom. Use two fingers to pan around."
 # Home island view — desktop camera controls
@@ -2515,18 +2335,6 @@ const SHARED_REPLAY_VIEW_B81950FA86BB := "Your saved replay is kept"
 const CHAPTER_REGISTRY_49A82D1B1B0C := "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going."
 # Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
 const CHAPTER_REGISTRY_F78F85CE3DE5 := "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits."
-# Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
-const CHAPTER_REGISTRY_6C521D717CA5 := "A way up, safely kept."
-# Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
-const CHAPTER_REGISTRY_94722E207A11 := "A little light, well stored."
-# Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
-const CHAPTER_REGISTRY_DA6530899780 := "The lift has a memory of the way up. Your " + CREATURES + " remain in the same place.\n\nNext: switch roles, drop the seed down, then open the garden."
-# Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
-const CHAPTER_REGISTRY_2ED96CFB54FE := "The relay will remember your seed and the first bridge will remain open. You may leave here and come back later.\n\nNext: swap " + CREATURES + " and bring the light to the far island."
-# Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
-const CHAPTER_REGISTRY_6DF48F693FD6 := "The loft is open and the garden is growing. Your two saved stages can be played as a single memory."
-# Chapter selection, checkpoint and completion copy — Chapter description or verification message (descriptor)
-const CHAPTER_REGISTRY_E73948E6FDBC := "Three islands are awake. You can now play your two saved stages together as one memory."
 # Chapter selection, checkpoint and completion copy — Chapter description or verification message (supported capabilities)
 const CHAPTER_REGISTRY_F13B5AC3829B := "This service has an unsupported online chapter protocol. Saved rooms are kept."
 # Chapter selection, checkpoint and completion copy — Chapter description or verification message (supported capabilities)
@@ -2551,8 +2359,6 @@ const LIGHTHOUSE_JOURNEY_44A358EB95E9 := "Recovered chapter data is readable, bu
 const LIGHTHOUSE_JOURNEY_02EA99BBE9D2 := "Recovered verified chapter progress. The damaged generations were saved in separate files next to the save."
 # Lighthouse chapter progress and save errors — Status or error (draft); followed by a dynamic detail
 const LIGHTHOUSE_JOURNEY_BA7ED957F6B2 := "The saved rehearsal could not be verified: "
-# Lighthouse chapter progress and save errors — Status or error (save draft)
-const LIGHTHOUSE_JOURNEY_81D432A610F3 := "No further stage is available in this build. Your recordings have been kept."
 # Lighthouse chapter progress and save errors — Status or error (create live simulation)
 const LIGHTHOUSE_JOURNEY_A50E1C712793 := "This chapter can't begin another live rehearsal."
 # Lighthouse chapter progress and save errors — Status or error (save live draft)
@@ -2567,8 +2373,6 @@ const LIGHTHOUSE_JOURNEY_E16BEB3ABB12 := "This rehearsal has not completed the r
 const LIGHTHOUSE_JOURNEY_1E2666F7F555 := "This recording is for a different role or stage."
 # Lighthouse chapter progress and save errors — Status or error (fork from stage)
 const LIGHTHOUSE_JOURNEY_66C3BEF32753 := "That checkpoint is not available in this journey."
-# Lighthouse chapter progress and save errors — Status or error (fork from stage)
-const LIGHTHOUSE_JOURNEY_2AAC2AD4BB93 := "This checkpoint is already prepared for a new turn."
 # Lighthouse chapter progress and save errors — Status or error (archive current attempt)
 const LIGHTHOUSE_JOURNEY_35FB35AD71CE := "This is a previous attempt that is too big to be safely preserved. It has not been replaced yet."
 # Lighthouse chapter progress and save errors — Status or error (archive current attempt)
@@ -2582,15 +2386,11 @@ const LIGHTHOUSE_JOURNEY_F9F9CF94573D := "Not enough writable storage to save th
 # Lighthouse chapter progress and save errors — Status or error (archive current attempt)
 const LIGHTHOUSE_JOURNEY_5FB9D060E51B := "The previous attempt was not completely written. Your journey is unchanged."
 # Lighthouse chapter progress and save errors — Status or error (archive current attempt)
-const LIGHTHOUSE_JOURNEY_E47B298B77E2 := "A duplicate attempt was found while saving. Your current journey is unchanged."
-# Lighthouse chapter progress and save errors — Status or error (archive current attempt)
 const LIGHTHOUSE_JOURNEY_550B2AF9D241 := "The last attempt failed to be safely archived. Your journey is unchanged."
 # Lighthouse chapter progress and save errors — Status or error (validate state)
 const LIGHTHOUSE_JOURNEY_E45D0DDEDD2F := "Unrecognized chapter state fields."
 # Lighthouse chapter progress and save errors — Status or error (validate state)
 const LIGHTHOUSE_JOURNEY_3277AC1A21BD := "Unsupported chapter or simulation version."
-# Lighthouse chapter progress and save errors — Status or error (validate state)
-const LIGHTHOUSE_JOURNEY_D30A68DD22C9 := "A turn may not be placed on an unavailable stage in a chapter."
 # Lighthouse chapter progress and save errors — Status or error (validate state)
 const LIGHTHOUSE_JOURNEY_1393CFB1623B := "The previous contribution is not verifiable."
 # Lighthouse chapter progress and save errors — Status or error (validate state)
@@ -2783,8 +2583,6 @@ const RELAY_ROOM_COORDINATOR_CFE2D14056BD := "No saved contribution exists at th
 const RELAY_ROOM_COORDINATOR_A65FC7EDAE81 := "Currently, the status of saved submissions cannot be checked."
 # Shared chapter rehearsal, room and save errors — Status or error (archive held submission)
 const RELAY_ROOM_COORDINATOR_327B5AC5686B := "A submission can only be archived once it is definitely on hold. Look at the uncertain receipts first."
-# Shared chapter rehearsal, room and save errors — Status or error (archive held submission)
-const RELAY_ROOM_COORDINATOR_FAB1AD642186 := "You have reached the maximum number of items in your held rehearsal collection. No recordings were deleted."
 # Shared chapter rehearsal, room and save errors — Status or error (fetch pair)
 const RELAY_ROOM_COORDINATOR_C3C090053E04 := "The memory identifier is not valid."
 # Shared chapter rehearsal, room and save errors — Status or error (fetch pair)
@@ -2809,8 +2607,6 @@ const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "The room has an unsupported format
 const OPEN_TURNS_MISSING := "Getting your earlier turns back from your friend's phone."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
 const RELAY_ROOM_COORDINATOR_FE7E854E465F := "An older room response was rejected."
-# Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
-const RELAY_ROOM_COORDINATOR_AE7565BFF4DD := "The local collection of held rehearsals has no room for another one. Your old rehearsal is retained."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
 const RELAY_ROOM_COORDINATOR_98C0DD025DA0 := "The request was not completed. Your actual submission and rehearsal are saved."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
@@ -3026,78 +2822,6 @@ const TURN_PHOTO_CONTROLLER_AE5752E9DE40 := "The photo service was not available
 const TURN_PHOTO_CONTROLLER_73EB9E586D0B := "This picture was sent to the original phones. Get its temporary photo transfer (if one was made) on this phone."
 # Reaction photo request and storage errors — Status or error (fail)
 const TURN_PHOTO_CONTROLLER_B32D65DAE5AF := "The image is not available. Try again or pass it up; it doesn't affect your game contribution."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_2CF4E6F7E5E5 := "Unsupported chapter definition or version."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_D25439F75F03 := "Unrecognized role or out-of-date chapter checkpoint."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_25877EDFE987 := "A first contribution cannot depend on another first turn."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_2FF9A2F1A1D9 := "A verified viable earlier contribution is required."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_A09C0D915904 := "No stage is loaded."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_B83D3803E173 := "Ride to the top bell and ring it."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_1B83F3A11A21 := "Catch the thrown seed and plant it in the opened garden."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_74E02FD5DC83 := "The power pad was released. Repeat and hold until Finish."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_02F515A42F01 := "Arrive at the power pad with more time left in the recording, allowing your friend time to ride and respond."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_BAF2F1758F38 := "Make it to the power pad with extra time remaining in the recording for your friend to finish the ride."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_1FDD3AD574B2 := "Stay on the power pad and keep it on until Finish."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_437305DD3F4C := "Take the seed from its upstairs pedestal."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_A59358ABB196 := "Throw from the marked edge earlier to give your friend time to catch and plant."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_C440D6936B64 := "Open the garden sooner, giving your friend at least two seconds to respond."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_7D43C574809B := "Open the garden with the other upstairs pad before you're done."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_90AC50A8FD85 := "Stand on power pad"
-# Additional source scan; review surrounding UI flow
-const SIMULATION_318F07A83ABA := "Stand on garden pad"
-# Additional source scan; review surrounding UI flow
-const SIMULATION_BE77C2247381 := "The previous recording this turn is based on changed."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_A8BC77003BC1 := "The previous contribution is not usable."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_9179578531E6 := "Unexpected earlier recording on A."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_A67E5027F988 := "Recording does not match deterministic replay."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_4776AA2609E9 := "The recording has missing or unknown fields."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_121F2E09E2CF := "This recording is for another definition or checkpoint."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_4AE548F3FB8A := "Unknown stage or role."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_4CE2B3141FDF := "Recording changes the physical player slot."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_6AC6061A8508 := "Excessive action ticks."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_9C0F9227F64E := "Invalid replay integrity checks."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_6F52934C1B37 := "Invalid replay integrity check."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_66BC3C3B61BA := "Content hash of the recording does not match."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_F3206ED9E156 := "Unsupported level definition or version."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_05B80A2AF3FA := "Initial checkpoint was changed."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_AD0A36241E3B := "There are no verified source pairs for Checkpoint."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_BA1505271203 := "The order of the sources in the checkpoints has been altered."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_CEEAFF7EBFB9 := "The state of the Checkpoint is different from the verified replay."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_02DA845B9116 := "A checkpoint must have an ordered pair A, B."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_B38183442A75 := "A verified pair has not completed the stage."
 # First Steps chapter catalog — initial display; hint a
 const STAGE_CATALOG_2C27C6D030C4 := "Place your feet on the power pad. Maintain the glow and complete your recording."
 # First Steps chapter catalog — initial display; hint b
@@ -3106,114 +2830,6 @@ const STAGE_CATALOG_9C41FEF5E8F3 := "Step on the low lift. Ride up, walk to the 
 const STAGE_CATALOG_E2903051E240 := "Take the seed on the upper level. Throw it from the marked edge and open the garden with the other pad."
 # First Steps chapter catalog — initial display; hint b
 const STAGE_CATALOG_3B8B09C9B607 := "Catch the thrown seed at the bottom ring. Take it to the garden and plant it when the leaves open."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_260BC0F15FBB := "The next Lighthouse stage is not available yet."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_E3C9A7238FE6 := "The first turn must be independent of the previous turn."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_0E95426A655D := "A verified turn with a steady light is required."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_2832B432AC98 := "The Court bell has rung. Preview your turn, then save it."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_E1925BD75BF7 := "The lens is in place. Preview your turn, then save it."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_5DD11F2AA3B6 := "The optical field is not valid."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_F724AC9B58BC := "Both promises are lit. The entire previous recording will be completed before review."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_C6F10C14E14B := "Follow the light to its receiver."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_7BAC5AD02493 := "The selector marks the time at which each path is illuminated."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_B6CE0953EF37 := "The Court is lit. The entire previous recording will be completed before review."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_1FDB60D0AE85 := "Both crossings are kept. The entire previous recording will be completed before review."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_5FCA9929F99A := "A welcome, left on. The entire previous recording will be completed before review."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_C2032291E051 := "Return the lens to its corresponding lens cradle."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_612209B6657F := "Leave the lens where your partner can reach it."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_13086E53C08C := "Bring the lens to the tower."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_1DA118866EEF := "From this moment on, your partner can take the lens."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_DDEA9DFE5842 := "The cradle is complete. The entire previous recording will be completed before review."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_D9CB635673D0 := "The lens is not available to your partner yet."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_EF30C7801632 := "Your partner does not have enough time to get to the lens."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_261E1E1579C8 := "The light sequence was broken. Try another turn."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_99ABEE69466E := "The first path is not illuminated."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_7EE2CC277F92 := "Your partner requires additional light for the first crossing."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_BD25BF01CD59 := "The second path is not illuminated."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_C32947723A33 := "Your partner needs more light for the second crossing."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_0F44509EEEEB := "The light was cut off. Try another turn."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_26B9B7BD2E4E := "The light was cut off. Try another turn."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_A6789290B4A2 := "Your partner should have a light to follow."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_45E3CCB01EFE := "Your partner should have a light to follow."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_846C2C892A05 := "Your partner requires additional time in the light."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_F8310F973530 := "Your partner requires additional time in the light."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_32C4278DBA4E := "The light is not yet ready to save."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_16211D28B4F9 := "The light is not yet ready to save."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_3AD474700A8F := "The turn does not start at this verified chapter checkpoint."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_8EF1147A5A39 := "The previous pair of player turns has changed."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_03E7D6249490 := "The earlier turn has been altered."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_CC16462A8E1E := "The previous light turn is not feasible."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_7060A14D7457 := "An unexpected source is attached to a first turn."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_FFD7E124C94E := "The input is after the completed turn."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_67D81269CE77 := "The recording differs from its deterministic replay."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_F0C0300A50CD := "The chapter evidence is more than the number of authored stages."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_B0ADE0F6FC91 := "Here only a pair of chapter recordings A followed by B is valid."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_017D16428727 := "The roles of the chapter pair are reversed or missing."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_2C7A475C42AB := "A chapter checkpoint is based on a verified completed pair."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_67F01359AB6A := "The previous verified pair should have fitted the lens before this stage."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_7A134C5A8ED8 := "The previous verified pair must have finished the receiver lock before this stage."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_DFAFEEF948B7 := "The previous verified pair should have finished the remembered crossings before this stage."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_AE45E86F1562 := "To get a stage result, an ordered A/B pair is required."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_E831FE338CC6 := "The pair has not finished their Lighthouse stage."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_4392D8F9BCE1 := "The durations and versions must be integers."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_2C4BF19E0C48 := "The recording is from another authored stage."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_863F1FE8B289 := "The turn role or outcome is invalid."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_1DA82F54D009 := "Bad duration or state hashes."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_C4669E6E3E4F := "Replay duration or replay integrity checks are invalid."
-# Additional source scan; review surrounding UI flow
-const BORROWED_LIGHT_AED4B33F5C33 := "Malformed replay integrity check."
 # Lighthouse chapter catalog — borrowed light; hint a
 const STAGE_CATALOG_5CB0F8C748CE := "Leave a light on for your friend."
 # Lighthouse chapter catalog — borrowed light; hint b
@@ -3270,36 +2886,6 @@ const STAGE_CATALOG_0CC2BDA77E68 := "Leave your light shining."
 const STAGE_CATALOG_C838C3A12944 := "Wake the lighthouse."
 # Lighthouse chapter catalog — a welcome left on; completion message
 const STAGE_CATALOG_E5568B4B09C7 := "The lighthouse is on. Preview your turn, then save it."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_617CB48AE30C := "Unrecognized role or out-of-date stage checkpoint."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_64571A65DFB3 := "A first turn cannot rely on another first turn."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_05B907B69C50 := "There must be a verified and viable previous contribution."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_87EBE45E5BD8 := "Throw earlier so your partner has time to catch and deliver the seed."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_84DF368FE16B := "Before saving your checkpoint, use Preview to view this handoff."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_FFA467E3927C := "Do this step next to the previous recording."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_ABF73B9B6F17 := "After throwing the seed, you stepped off the plate. Repeat and remain on the plate until you select Finish."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_C1889C994468 := "Hold the plate and throw the seed."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_FFF7C2F8EE90 := "Hold the plate until you have completed this contribution."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_A427064622DD := "The plate was released. Try this turn again and keep it held after throwing."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_E96566BC6A9B := "Hold this crossing open, then preview your contribution."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_69BE9089DF03 := "The seed faded. Your previous contribution is still safe."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_A71902F09E69 := "Carry the seed to the relay socket and tap Place."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_D5946D2A5927 := "Take the seed to the garden and hit Plant."
-# Additional source scan; review surrounding UI flow
-const SIMULATION_V2_D060E0FA6A85 := "Your part is ready. Wait for the previous contribution to complete."
 # V2 chapter catalog — relay isles; hint a
 const STAGE_CATALOG_9607D8DF8300 := "Hold the west plate and throw to the middle island."
 # V2 chapter catalog — relay isles; hint b
@@ -3309,17 +2895,9 @@ const STAGE_CATALOG_A4E97D8E7D9E := "Remove the seed from the relay. Stand on th
 # V2 chapter catalog — relay isles; hint b
 const STAGE_CATALOG_D433013BE215 := "Follow both bridges, collect the seed and plant it."
 
-# Compact objective caption or numeric display.
-const LIGHTHOUSE_PREVIEW_D286213698F0 := "Beams together"
 
-# Compact objective caption or numeric display.
-const LIGHTHOUSE_PREVIEW_7D9E3287C90C := "Hold the light"
 
-# Compact objective caption or numeric display.
-const LIGHTHOUSE_PREVIEW_3FEAADB6698F := "%s path"
 
-# Compact objective caption or numeric display.
-const LIGHTHOUSE_PREVIEW_5968E7393343 := "Two lights"
 
 # Compact objective caption or numeric display.
 const OBJECTIVE_PANEL_0D1AB3F4B1AF := "%.1f / %.1f s"
@@ -3327,8 +2905,6 @@ const OBJECTIVE_PANEL_0D1AB3F4B1AF := "%.1f / %.1f s"
 # Compact objective caption or numeric display.
 const OBJECTIVE_PANEL_E08FF54FB4F9 := "%d / %d"
 
-# Compact objective readiness label.
-const LIGHTHOUSE_PREVIEW_DDC41A9DE09F := "Ready to finish"
 
 const COOPERATIVE_HIGH_SUMMARY := "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit."
 const COOPERATIVE_ROLLING_SUMMARY := "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge."
@@ -3482,88 +3058,27 @@ const TEXT := {
 	"snapshot.friend_7": SNAPSHOT_FRIEND_7,
 	"snapshot.friend_8": SNAPSHOT_FRIEND_8,
 	"snapshot.friend_9": SNAPSHOT_FRIEND_9,
-	"lighthouse_preview.ddc41a9de09f": LIGHTHOUSE_PREVIEW_DDC41A9DE09F,
 	"objective_panel.e08ff54fb4f9": OBJECTIVE_PANEL_E08FF54FB4F9,
 	"objective_panel.0d1ab3f4b1af": OBJECTIVE_PANEL_0D1AB3F4B1AF,
-	"lighthouse_preview.5968e7393343": LIGHTHOUSE_PREVIEW_5968E7393343,
-	"lighthouse_preview.3feaadb6698f": LIGHTHOUSE_PREVIEW_3FEAADB6698F,
-	"lighthouse_preview.7d9e3287c90c": LIGHTHOUSE_PREVIEW_7D9E3287C90C,
-	"lighthouse_preview.d286213698f0": LIGHTHOUSE_PREVIEW_D286213698F0,
 	"lighthouse_preview.e52c132c24be": LIGHTHOUSE_PREVIEW_E52C132C24BE,
 	"lighthouse_preview.da74c3a728fc": LIGHTHOUSE_PREVIEW_DA74C3A728FC,
 	"lighthouse_preview.e51024e31751": LIGHTHOUSE_PREVIEW_E51024E31751,
 	"lighthouse_preview.28d04cca22a1": LIGHTHOUSE_PREVIEW_28D04CCA22A1,
-	"lighthouse_preview.9d2b754aac3e": LIGHTHOUSE_PREVIEW_9D2B754AAC3E,
-	"lighthouse_preview.e338f8cb8b4f": LIGHTHOUSE_PREVIEW_E338F8CB8B4F,
 	"lighthouse_preview.95bca9ebb0c2": LIGHTHOUSE_PREVIEW_95BCA9EBB0C2,
 	"lighthouse_preview.f16a117f0b10": LIGHTHOUSE_PREVIEW_F16A117F0B10,
-	"lighthouse_preview.0f9e017c15f7": LIGHTHOUSE_PREVIEW_0F9E017C15F7,
-	"lighthouse_preview.96528a1a27d4": LIGHTHOUSE_PREVIEW_96528A1A27D4,
 	"lighthouse_preview.2485a17dbab1": LIGHTHOUSE_PREVIEW_2485A17DBAB1,
 	"lighthouse_preview.1453a93a9bd0": LIGHTHOUSE_PREVIEW_1453A93A9BD0,
-	"lighthouse_preview.edeb09a271c8": LIGHTHOUSE_PREVIEW_EDEB09A271C8,
 	"lighthouse_preview.8215c097b885": LIGHTHOUSE_PREVIEW_8215C097B885,
-	"lighthouse_preview.d440e74df0f5": LIGHTHOUSE_PREVIEW_D440E74DF0F5,
-	"lighthouse_preview.ce1f31a96f44": LIGHTHOUSE_PREVIEW_CE1F31A96F44,
-	"lighthouse_preview.2ae14af079b6": LIGHTHOUSE_PREVIEW_2AE14AF079B6,
-	"lighthouse_preview.c185d90b91a1": LIGHTHOUSE_PREVIEW_C185D90B91A1,
-	"lighthouse_preview.612a0ae45618": LIGHTHOUSE_PREVIEW_612A0AE45618,
-	"lighthouse_preview.074801ace153": LIGHTHOUSE_PREVIEW_074801ACE153,
-	"lighthouse_preview.e0d798fad321": LIGHTHOUSE_PREVIEW_E0D798FAD321,
-	"lighthouse_preview.ece405f055ab": LIGHTHOUSE_PREVIEW_ECE405F055AB,
-	"lighthouse_preview.de83bf374773": LIGHTHOUSE_PREVIEW_DE83BF374773,
-	"lighthouse_preview.8bd43a5cb9a6": LIGHTHOUSE_PREVIEW_8BD43A5CB9A6,
-	"lighthouse_preview.06d97cf8bbb0": LIGHTHOUSE_PREVIEW_06D97CF8BBB0,
-	"lighthouse_preview.6eb851761e97": LIGHTHOUSE_PREVIEW_6EB851761E97,
-	"lighthouse_preview.b7d36b943cc3": LIGHTHOUSE_PREVIEW_B7D36B943CC3,
-	"lighthouse_preview.5bdaa3e15024": LIGHTHOUSE_PREVIEW_5BDAA3E15024,
-	"lighthouse_preview.4499aa040cb9": LIGHTHOUSE_PREVIEW_4499AA040CB9,
-	"lighthouse_preview.88c07e403bf7": LIGHTHOUSE_PREVIEW_88C07E403BF7,
-	"lighthouse_preview.d7ae1ed2893c": LIGHTHOUSE_PREVIEW_D7AE1ED2893C,
-	"lighthouse_preview.c2ac8f270db6": LIGHTHOUSE_PREVIEW_C2AC8F270DB6,
-	"lighthouse_preview.c1d7295efdda": LIGHTHOUSE_PREVIEW_C1D7295EFDDA,
-	"lighthouse_preview.e4b624e028b0": LIGHTHOUSE_PREVIEW_E4B624E028B0,
-	"lighthouse_preview.4d47d03902bf": LIGHTHOUSE_PREVIEW_4D47D03902BF,
-	"lighthouse_preview.e1b989f40743": LIGHTHOUSE_PREVIEW_E1B989F40743,
-	"lighthouse_preview.384d841a26f0": LIGHTHOUSE_PREVIEW_384D841A26F0,
-	"lighthouse_preview.36fd8bd84eaf": LIGHTHOUSE_PREVIEW_36FD8BD84EAF,
-	"lighthouse_preview.d92d80808c6b": LIGHTHOUSE_PREVIEW_D92D80808C6B,
-	"lighthouse_preview.916b79f531d4": LIGHTHOUSE_PREVIEW_916B79F531D4,
-	"lighthouse_preview.632ebc193ba2": LIGHTHOUSE_PREVIEW_632EBC193BA2,
-	"lighthouse_preview.a8e0d7fd415b": LIGHTHOUSE_PREVIEW_A8E0D7FD415B,
-	"lighthouse_preview.b5589046ff13": LIGHTHOUSE_PREVIEW_B5589046FF13,
-	"lighthouse_preview.287401669977": LIGHTHOUSE_PREVIEW_287401669977,
-	"lighthouse_preview.a9ffb8248733": LIGHTHOUSE_PREVIEW_A9FFB8248733,
-	"lighthouse_preview.88274e656354": LIGHTHOUSE_PREVIEW_88274E656354,
-	"lighthouse_preview.810a63400300": LIGHTHOUSE_PREVIEW_810A63400300,
-	"lighthouse_preview.addfe326f53e": LIGHTHOUSE_PREVIEW_ADDFE326F53E,
-	"lighthouse_preview.1dcb9397c29b": LIGHTHOUSE_PREVIEW_1DCB9397C29B,
-	"lighthouse_preview.c4ecad3a922e": LIGHTHOUSE_PREVIEW_C4ECAD3A922E,
-	"lighthouse_preview.55f78d8ad9a5": LIGHTHOUSE_PREVIEW_55F78D8AD9A5,
-	"lighthouse_preview.6cf2c14a314c": LIGHTHOUSE_PREVIEW_6CF2C14A314C,
-	"lighthouse_preview.a6e5944101f6": LIGHTHOUSE_PREVIEW_A6E5944101F6,
 	"lighthouse_preview.7f3b08f42fed": LIGHTHOUSE_PREVIEW_7F3B08F42FED,
-	"lighthouse_preview.6814210d664e": LIGHTHOUSE_PREVIEW_6814210D664E,
 	"lighthouse_preview.e569853ce1c8": LIGHTHOUSE_PREVIEW_E569853CE1C8,
-	"lighthouse_preview.f30b72c714f1": LIGHTHOUSE_PREVIEW_F30B72C714F1,
-	"lighthouse_preview.f87ce3ca6999": LIGHTHOUSE_PREVIEW_F87CE3CA6999,
-	"lighthouse_preview.8c7f45d78be8": LIGHTHOUSE_PREVIEW_8C7F45D78BE8,
 	"lighthouse_preview.e1352ba6d9ba": LIGHTHOUSE_PREVIEW_E1352BA6D9BA,
-	"lighthouse_preview.64ea954f32d2": LIGHTHOUSE_PREVIEW_64EA954F32D2,
-	"lighthouse_preview.d06e66b5ea98": LIGHTHOUSE_PREVIEW_D06E66B5EA98,
-	"lighthouse_preview.175eb75f4213": LIGHTHOUSE_PREVIEW_175EB75F4213,
 	"lighthouse_preview.ce5202bed332": LIGHTHOUSE_PREVIEW_CE5202BED332,
 	"lighthouse_preview.dc7ede5d9a53": LIGHTHOUSE_PREVIEW_DC7EDE5D9A53,
-	"lighthouse_preview.2750e557b7de": LIGHTHOUSE_PREVIEW_2750E557B7DE,
-	"lighthouse_preview.2c7c82de5758": LIGHTHOUSE_PREVIEW_2C7C82DE5758,
 	"main.6a7ecc3fd1b9": MAIN_6A7ECC3FD1B9,
 	"main.73ebec98c7f5": MAIN_73EBEC98C7F5,
-	"main.1db48306b203": MAIN_1DB48306B203,
-	"main.f88b3cebd7ba": MAIN_F88B3CEBD7BA,
 	"main.fcb8424b7f88": MAIN_FCB8424B7F88,
 	"main.a776cd47c8d9": MAIN_A776CD47C8D9,
 	"main.eb8856600899": MAIN_EB8856600899,
-	"main.43adb38d37bc": MAIN_43ADB38D37BC,
 	"main.1e12325b0b49": MAIN_1E12325B0B49,
 	"main.529cfae68df1": MAIN_529CFAE68DF1,
 	"main.2cedb8f94036": MAIN_2CEDB8F94036,
@@ -3581,12 +3096,8 @@ const TEXT := {
 	"main.0a022ef54291": MAIN_0A022EF54291,
 	"main.fc1f8bae026c": MAIN_FC1F8BAE026C,
 	"main.dd823b20a782": MAIN_DD823B20A782,
-	"main.f28f6ed35157": MAIN_F28F6ED35157,
-	"main.772330a32e7d": MAIN_772330A32E7D,
 	"main.fad34e850ed9": MAIN_FAD34E850ED9,
 	"main.38eac523f08c": MAIN_38EAC523F08C,
-	"main.c5fdba9ba79b": MAIN_C5FDBA9BA79B,
-	"main.4a6b2c83e605": MAIN_4A6B2C83E605,
 	"main.5fe98b59e6ba": MAIN_5FE98B59E6BA,
 	"main.8a2ff5596f1c": MAIN_8A2FF5596F1C,
 	"main.a986d201176a": MAIN_A986D201176A,
@@ -3596,12 +3107,9 @@ const TEXT := {
 	"main.b3b03d36065f": MAIN_B3B03D36065F,
 	"main.3a4a78824ac3": MAIN_3A4A78824AC3,
 	"main.c372e9dbd93a": MAIN_C372E9DBD93A,
-	"main.f87b75b52317": MAIN_F87B75B52317,
 	"main.8184deb41266": MAIN_8184DEB41266,
 	"main.ed8e80825350": MAIN_ED8E80825350,
 	"main.07713e9cc81e": MAIN_07713E9CC81E,
-	"main.796084f78eb4": MAIN_796084F78EB4,
-	"main.6dc16645a479": MAIN_6DC16645A479,
 	"main.73fef220eaf1": MAIN_73FEF220EAF1,
 	"main.6734074e99d4": MAIN_6734074E99D4,
 	"main.a9ad59f7e952": MAIN_A9AD59F7E952,
@@ -3612,7 +3120,6 @@ const TEXT := {
 	"main.3e8e7da4cee6": MAIN_3E8E7DA4CEE6,
 	"main.f0a53024d858": MAIN_F0A53024D858,
 	"main.71b742112d9f": MAIN_71B742112D9F,
-	"main.1aac5be95e22": MAIN_1AAC5BE95E22,
 	"main.ec79109d7607": MAIN_EC79109D7607,
 	"main.f890477c65de": MAIN_F890477C65DE,
 	"main.93bf3a28c6f9": MAIN_93BF3A28C6F9,
@@ -3622,7 +3129,6 @@ const TEXT := {
 	"main.f64c9883094a": MAIN_F64C9883094A,
 	"main.65352ae6ee21": MAIN_65352AE6EE21,
 	"main.632ffb4ba5d4": MAIN_632FFB4BA5D4,
-	"main.0eb3b5c7befc": MAIN_0EB3B5C7BEFC,
 	"main.5dccd071ae03": MAIN_5DCCD071AE03,
 	"main.618916283742": MAIN_618916283742,
 	"main.aa2b015d5d95": MAIN_AA2B015D5D95,
@@ -3662,9 +3168,7 @@ const TEXT := {
 	"main.32a0d82e6871": MAIN_32A0D82E6871,
 	"main.5367370eb8be": MAIN_5367370EB8BE,
 	"main.db7add49f62d": MAIN_DB7ADD49F62D,
-	"main.1af3e273600e": MAIN_1AF3E273600E,
 	"main.6fe6b224fd24": MAIN_6FE6B224FD24,
-	"main.7ee625c6ec26": MAIN_7EE625C6EC26,
 	"main.ef43e19393e4": MAIN_EF43E19393E4,
 	"main.c4b947aaae59": MAIN_C4B947AAAE59,
 	"main.55e41b8a33f9": MAIN_55E41B8A33F9,
@@ -3682,17 +3186,12 @@ const TEXT := {
 	"main.b7c7e85171cd": MAIN_B7C7E85171CD,
 	"main.85b232c00485": MAIN_85B232C00485,
 	"relay_preview.7d6eecc5b2c3": RELAY_PREVIEW_7D6EECC5B2C3,
-	"relay_preview.2b224f3b19b0": RELAY_PREVIEW_2B224F3B19B0,
-	"relay_preview.5bed71bd3e00": RELAY_PREVIEW_5BED71BD3E00,
-	"relay_preview.9a01dac077e3": RELAY_PREVIEW_9A01DAC077E3,
-	"relay_preview.4238bdd23e08": RELAY_PREVIEW_4238BDD23E08,
 	"relay_preview.441e8d9c7d61": RELAY_PREVIEW_441E8D9C7D61,
 	"relay_preview.dc436bb6f967": RELAY_PREVIEW_DC436BB6F967,
 	"relay_preview.06fe980c1040": RELAY_PREVIEW_06FE980C1040,
 	"relay_preview.53416f9c53e3": RELAY_PREVIEW_53416F9C53E3,
 	"relay_preview.17179abfbe5c": RELAY_PREVIEW_17179ABFBE5C,
 	"relay_preview.f8ebeb9fef49": RELAY_PREVIEW_F8EBEB9FEF49,
-	"relay_preview.f429902dfa23": RELAY_PREVIEW_F429902DFA23,
 	"relay_preview.d4ff2d8d4cdf": RELAY_PREVIEW_D4FF2D8D4CDF,
 	"relay_preview.6d5192f38dbe": RELAY_PREVIEW_6D5192F38DBE,
 	"relay_preview.87ab91e6f763": RELAY_PREVIEW_87AB91E6F763,
@@ -3734,7 +3233,6 @@ const TEXT := {
 	"beam_field.040a3b136a0e": BEAM_FIELD_040A3B136A0E,
 	"beam_field.9d3f80045721": BEAM_FIELD_9D3F80045721,
 	"beam_field.2ba97c2aa40e": BEAM_FIELD_2BA97C2AA40E,
-	"simulation.88face52603b": SIMULATION_88FACE52603B,
 	"action_buttons.720ad17c8cc7": ACTION_BUTTONS_720AD17C8CC7,
 	"action_buttons.b35f6908bd12": ACTION_BUTTONS_B35F6908BD12,
 	"action_buttons.e434ab682f32": ACTION_BUTTONS_E434AB682F32,
@@ -3750,8 +3248,6 @@ const TEXT := {
 	"action_buttons.6abb187e5b3a": ACTION_BUTTONS_6ABB187E5B3A,
 	"action_buttons.2ea711dfb723": ACTION_BUTTONS_2EA711DFB723,
 	"action_buttons.d425c3411671": ACTION_BUTTONS_D425C3411671,
-	"home_stage.360b988c0d93": HOME_STAGE_360B988C0D93,
-	"home_stage.faf983fe0030": HOME_STAGE_FAF983FE0030,
 	"home_stage.88876ac2dd42": HOME_STAGE_88876AC2DD42,
 	"home_stage.ca9aefeb7961": HOME_STAGE_CA9AEFEB7961,
 	"photo_transfer_screen.7f9839ef5adf": PHOTO_TRANSFER_SCREEN_7F9839EF5ADF,
@@ -3805,12 +3301,6 @@ const TEXT := {
 	"shared_replay_view.b81950fa86bb": SHARED_REPLAY_VIEW_B81950FA86BB,
 	"chapter_registry.49a82d1b1b0c": CHAPTER_REGISTRY_49A82D1B1B0C,
 	"chapter_registry.f78f85ce3de5": CHAPTER_REGISTRY_F78F85CE3DE5,
-	"chapter_registry.6c521d717ca5": CHAPTER_REGISTRY_6C521D717CA5,
-	"chapter_registry.94722e207a11": CHAPTER_REGISTRY_94722E207A11,
-	"chapter_registry.da6530899780": CHAPTER_REGISTRY_DA6530899780,
-	"chapter_registry.2ed96cfb54fe": CHAPTER_REGISTRY_2ED96CFB54FE,
-	"chapter_registry.6df48f693fd6": CHAPTER_REGISTRY_6DF48F693FD6,
-	"chapter_registry.e73948e6fdbc": CHAPTER_REGISTRY_E73948E6FDBC,
 	"chapter_registry.f13b5ac3829b": CHAPTER_REGISTRY_F13B5AC3829B,
 	"chapter_registry.11371699affa": CHAPTER_REGISTRY_11371699AFFA,
 	"chapter_registry.6fd55be1e08f": CHAPTER_REGISTRY_6FD55BE1E08F,
@@ -3823,7 +3313,6 @@ const TEXT := {
 	"lighthouse_journey.44a358eb95e9": LIGHTHOUSE_JOURNEY_44A358EB95E9,
 	"lighthouse_journey.02ea99bbe9d2": LIGHTHOUSE_JOURNEY_02EA99BBE9D2,
 	"lighthouse_journey.ba7ed957f6b2": LIGHTHOUSE_JOURNEY_BA7ED957F6B2,
-	"lighthouse_journey.81d432a610f3": LIGHTHOUSE_JOURNEY_81D432A610F3,
 	"lighthouse_journey.a50e1c712793": LIGHTHOUSE_JOURNEY_A50E1C712793,
 	"lighthouse_journey.39cf13fecd8c": LIGHTHOUSE_JOURNEY_39CF13FECD8C,
 	"lighthouse_journey.a3f995624f41": LIGHTHOUSE_JOURNEY_A3F995624F41,
@@ -3831,18 +3320,15 @@ const TEXT := {
 	"lighthouse_journey.e16beb3abb12": LIGHTHOUSE_JOURNEY_E16BEB3ABB12,
 	"lighthouse_journey.1e2666f7f555": LIGHTHOUSE_JOURNEY_1E2666F7F555,
 	"lighthouse_journey.66c3bef32753": LIGHTHOUSE_JOURNEY_66C3BEF32753,
-	"lighthouse_journey.2aac2ad4bb93": LIGHTHOUSE_JOURNEY_2AAC2AD4BB93,
 	"lighthouse_journey.35fb35ad71ce": LIGHTHOUSE_JOURNEY_35FB35AD71CE,
 	"lighthouse_journey.c0b7631108d8": LIGHTHOUSE_JOURNEY_C0B7631108D8,
 	"lighthouse_journey.b8c082157f62": LIGHTHOUSE_JOURNEY_B8C082157F62,
 	"lighthouse_journey.28364b9e3abb": LIGHTHOUSE_JOURNEY_28364B9E3ABB,
 	"lighthouse_journey.f9f9cf94573d": LIGHTHOUSE_JOURNEY_F9F9CF94573D,
 	"lighthouse_journey.5fb9d060e51b": LIGHTHOUSE_JOURNEY_5FB9D060E51B,
-	"lighthouse_journey.e47b298b77e2": LIGHTHOUSE_JOURNEY_E47B298B77E2,
 	"lighthouse_journey.550b2af9d241": LIGHTHOUSE_JOURNEY_550B2AF9D241,
 	"lighthouse_journey.e45d0ddedd2f": LIGHTHOUSE_JOURNEY_E45D0DDEDD2F,
 	"lighthouse_journey.3277ac1a21bd": LIGHTHOUSE_JOURNEY_3277AC1A21BD,
-	"lighthouse_journey.d30a68dd22c9": LIGHTHOUSE_JOURNEY_D30A68DD22C9,
 	"lighthouse_journey.1393cfb1623b": LIGHTHOUSE_JOURNEY_1393CFB1623B,
 	"lighthouse_journey.2a6c3206c0fc": LIGHTHOUSE_JOURNEY_2A6C3206C0FC,
 	"lighthouse_journey.3e836b83d99b": LIGHTHOUSE_JOURNEY_3E836B83D99B,
@@ -3936,7 +3422,6 @@ const TEXT := {
 	"relay_room_coordinator.cfe2d14056bd": RELAY_ROOM_COORDINATOR_CFE2D14056BD,
 	"relay_room_coordinator.a65fc7edae81": RELAY_ROOM_COORDINATOR_A65FC7EDAE81,
 	"relay_room_coordinator.327b5ac5686b": RELAY_ROOM_COORDINATOR_327B5AC5686B,
-	"relay_room_coordinator.fab1ad642186": RELAY_ROOM_COORDINATOR_FAB1AD642186,
 	"relay_room_coordinator.c3c090053e04": RELAY_ROOM_COORDINATOR_C3C090053E04,
 	"relay_room_coordinator.e6c7811105b3": RELAY_ROOM_COORDINATOR_E6C7811105B3,
 	"relay_room_coordinator.806ea219bfec": RELAY_ROOM_COORDINATOR_806EA219BFEC,
@@ -3948,7 +3433,6 @@ const TEXT := {
 	"relay_room_coordinator.666cd1f2c6f9": RELAY_ROOM_COORDINATOR_666CD1F2C6F9,
 	"relay_room_coordinator.97b931d8dee0": RELAY_ROOM_COORDINATOR_97B931D8DEE0,
 	"relay_room_coordinator.fe7e854e465f": RELAY_ROOM_COORDINATOR_FE7E854E465F,
-	"relay_room_coordinator.ae7565bff4dd": RELAY_ROOM_COORDINATOR_AE7565BFF4DD,
 	"relay_room_coordinator.98c0dd025da0": RELAY_ROOM_COORDINATOR_98C0DD025DA0,
 	"relay_room_coordinator.f33051125010": RELAY_ROOM_COORDINATOR_F33051125010,
 	"relay_room_coordinator.6b85bee93d9c": RELAY_ROOM_COORDINATOR_6B85BEE93D9C,
@@ -4055,100 +3539,10 @@ const TEXT := {
 	"turn_photo_controller.ae5752e9de40": TURN_PHOTO_CONTROLLER_AE5752E9DE40,
 	"turn_photo_controller.73eb9e586d0b": TURN_PHOTO_CONTROLLER_73EB9E586D0B,
 	"turn_photo_controller.b32d65dae5af": TURN_PHOTO_CONTROLLER_B32D65DAE5AF,
-	"simulation.2cf4e6f7e5e5": SIMULATION_2CF4E6F7E5E5,
-	"simulation.d25439f75f03": SIMULATION_D25439F75F03,
-	"simulation.25877edfe987": SIMULATION_25877EDFE987,
-	"simulation.2ff9a2f1a1d9": SIMULATION_2FF9A2F1A1D9,
-	"simulation.a09c0d915904": SIMULATION_A09C0D915904,
-	"simulation.b83d3803e173": SIMULATION_B83D3803E173,
-	"simulation.1b83f3a11a21": SIMULATION_1B83F3A11A21,
-	"simulation.74e02fd5dc83": SIMULATION_74E02FD5DC83,
-	"simulation.02f515a42f01": SIMULATION_02F515A42F01,
-	"simulation.baf2f1758f38": SIMULATION_BAF2F1758F38,
-	"simulation.1fdd3ad574b2": SIMULATION_1FDD3AD574B2,
-	"simulation.437305dd3f4c": SIMULATION_437305DD3F4C,
-	"simulation.a59358abb196": SIMULATION_A59358ABB196,
-	"simulation.c440d6936b64": SIMULATION_C440D6936B64,
-	"simulation.7d43c574809b": SIMULATION_7D43C574809B,
-	"simulation.90ac50a8fd85": SIMULATION_90AC50A8FD85,
-	"simulation.318f07a83aba": SIMULATION_318F07A83ABA,
-	"simulation.be77c2247381": SIMULATION_BE77C2247381,
-	"simulation.a8bc77003bc1": SIMULATION_A8BC77003BC1,
-	"simulation.9179578531e6": SIMULATION_9179578531E6,
-	"simulation.a67e5027f988": SIMULATION_A67E5027F988,
-	"simulation.4776aa2609e9": SIMULATION_4776AA2609E9,
-	"simulation.121f2e09e2cf": SIMULATION_121F2E09E2CF,
-	"simulation.4ae548f3fb8a": SIMULATION_4AE548F3FB8A,
-	"simulation.4ce2b3141fdf": SIMULATION_4CE2B3141FDF,
-	"simulation.6ac6061a8508": SIMULATION_6AC6061A8508,
-	"simulation.9c0f9227f64e": SIMULATION_9C0F9227F64E,
-	"simulation.6f52934c1b37": SIMULATION_6F52934C1B37,
-	"simulation.66bc3c3b61ba": SIMULATION_66BC3C3B61BA,
-	"simulation.f3206ed9e156": SIMULATION_F3206ED9E156,
-	"simulation.05b80a2af3fa": SIMULATION_05B80A2AF3FA,
-	"simulation.ad0a36241e3b": SIMULATION_AD0A36241E3B,
-	"simulation.ba1505271203": SIMULATION_BA1505271203,
-	"simulation.ceeaff7ebfb9": SIMULATION_CEEAFF7EBFB9,
-	"simulation.02da845b9116": SIMULATION_02DA845B9116,
-	"simulation.b38183442a75": SIMULATION_B38183442A75,
 	"stage_catalog.2c27c6d030c4": STAGE_CATALOG_2C27C6D030C4,
 	"stage_catalog.9c41fef5e8f3": STAGE_CATALOG_9C41FEF5E8F3,
 	"stage_catalog.e2903051e240": STAGE_CATALOG_E2903051E240,
 	"stage_catalog.3b8b09c9b607": STAGE_CATALOG_3B8B09C9B607,
-	"borrowed_light.260bc0f15fbb": BORROWED_LIGHT_260BC0F15FBB,
-	"borrowed_light.e3c9a7238fe6": BORROWED_LIGHT_E3C9A7238FE6,
-	"borrowed_light.0e95426a655d": BORROWED_LIGHT_0E95426A655D,
-	"borrowed_light.2832b432ac98": BORROWED_LIGHT_2832B432AC98,
-	"borrowed_light.e1925bd75bf7": BORROWED_LIGHT_E1925BD75BF7,
-	"borrowed_light.5dd11f2aa3b6": BORROWED_LIGHT_5DD11F2AA3B6,
-	"borrowed_light.f724ac9b58bc": BORROWED_LIGHT_F724AC9B58BC,
-	"borrowed_light.c6f10c14e14b": BORROWED_LIGHT_C6F10C14E14B,
-	"borrowed_light.7bac5ad02493": BORROWED_LIGHT_7BAC5AD02493,
-	"borrowed_light.b6ce0953ef37": BORROWED_LIGHT_B6CE0953EF37,
-	"borrowed_light.1fdb60d0ae85": BORROWED_LIGHT_1FDB60D0AE85,
-	"borrowed_light.5fca9929f99a": BORROWED_LIGHT_5FCA9929F99A,
-	"borrowed_light.c2032291e051": BORROWED_LIGHT_C2032291E051,
-	"borrowed_light.612209b6657f": BORROWED_LIGHT_612209B6657F,
-	"borrowed_light.13086e53c08c": BORROWED_LIGHT_13086E53C08C,
-	"borrowed_light.1da118866eef": BORROWED_LIGHT_1DA118866EEF,
-	"borrowed_light.ddea9dfe5842": BORROWED_LIGHT_DDEA9DFE5842,
-	"borrowed_light.d9cb635673d0": BORROWED_LIGHT_D9CB635673D0,
-	"borrowed_light.ef30c7801632": BORROWED_LIGHT_EF30C7801632,
-	"borrowed_light.261e1e1579c8": BORROWED_LIGHT_261E1E1579C8,
-	"borrowed_light.99abee69466e": BORROWED_LIGHT_99ABEE69466E,
-	"borrowed_light.7ee2cc277f92": BORROWED_LIGHT_7EE2CC277F92,
-	"borrowed_light.bd25bf01cd59": BORROWED_LIGHT_BD25BF01CD59,
-	"borrowed_light.c32947723a33": BORROWED_LIGHT_C32947723A33,
-	"borrowed_light.0f44509eeeeb": BORROWED_LIGHT_0F44509EEEEB,
-	"borrowed_light.26b9b7bd2e4e": BORROWED_LIGHT_26B9B7BD2E4E,
-	"borrowed_light.a6789290b4a2": BORROWED_LIGHT_A6789290B4A2,
-	"borrowed_light.45e3ccb01efe": BORROWED_LIGHT_45E3CCB01EFE,
-	"borrowed_light.846c2c892a05": BORROWED_LIGHT_846C2C892A05,
-	"borrowed_light.f8310f973530": BORROWED_LIGHT_F8310F973530,
-	"borrowed_light.32c4278dba4e": BORROWED_LIGHT_32C4278DBA4E,
-	"borrowed_light.16211d28b4f9": BORROWED_LIGHT_16211D28B4F9,
-	"borrowed_light.3ad474700a8f": BORROWED_LIGHT_3AD474700A8F,
-	"borrowed_light.8ef1147a5a39": BORROWED_LIGHT_8EF1147A5A39,
-	"borrowed_light.03e7d6249490": BORROWED_LIGHT_03E7D6249490,
-	"borrowed_light.cc16462a8e1e": BORROWED_LIGHT_CC16462A8E1E,
-	"borrowed_light.7060a14d7457": BORROWED_LIGHT_7060A14D7457,
-	"borrowed_light.ffd7e124c94e": BORROWED_LIGHT_FFD7E124C94E,
-	"borrowed_light.67d81269ce77": BORROWED_LIGHT_67D81269CE77,
-	"borrowed_light.f0c0300a50cd": BORROWED_LIGHT_F0C0300A50CD,
-	"borrowed_light.b0ade0f6fc91": BORROWED_LIGHT_B0ADE0F6FC91,
-	"borrowed_light.017d16428727": BORROWED_LIGHT_017D16428727,
-	"borrowed_light.2c7a475c42ab": BORROWED_LIGHT_2C7A475C42AB,
-	"borrowed_light.67f01359ab6a": BORROWED_LIGHT_67F01359AB6A,
-	"borrowed_light.7a134c5a8ed8": BORROWED_LIGHT_7A134C5A8ED8,
-	"borrowed_light.dfafeef948b7": BORROWED_LIGHT_DFAFEEF948B7,
-	"borrowed_light.ae45e86f1562": BORROWED_LIGHT_AE45E86F1562,
-	"borrowed_light.e831fe338cc6": BORROWED_LIGHT_E831FE338CC6,
-	"borrowed_light.4392d8f9bce1": BORROWED_LIGHT_4392D8F9BCE1,
-	"borrowed_light.2c4bf19e0c48": BORROWED_LIGHT_2C4BF19E0C48,
-	"borrowed_light.863f1fe8b289": BORROWED_LIGHT_863F1FE8B289,
-	"borrowed_light.1da82f54d009": BORROWED_LIGHT_1DA82F54D009,
-	"borrowed_light.c4669e6e3e4f": BORROWED_LIGHT_C4669E6E3E4F,
-	"borrowed_light.aed4b33f5c33": BORROWED_LIGHT_AED4B33F5C33,
 	"stage_catalog.5cb0f8c748ce": STAGE_CATALOG_5CB0F8C748CE,
 	"stage_catalog.2d249b804408": STAGE_CATALOG_2D249B804408,
 	"stage_catalog.3ac21dfe1370": STAGE_CATALOG_3AC21DFE1370,
@@ -4177,21 +3571,6 @@ const TEXT := {
 	"stage_catalog.0cc2bda77e68": STAGE_CATALOG_0CC2BDA77E68,
 	"stage_catalog.c838c3a12944": STAGE_CATALOG_C838C3A12944,
 	"stage_catalog.e5568b4b09c7": STAGE_CATALOG_E5568B4B09C7,
-	"simulation_v2.617cb48ae30c": SIMULATION_V2_617CB48AE30C,
-	"simulation_v2.64571a65dfb3": SIMULATION_V2_64571A65DFB3,
-	"simulation_v2.05b907b69c50": SIMULATION_V2_05B907B69C50,
-	"simulation_v2.87ebe45e5bd8": SIMULATION_V2_87EBE45E5BD8,
-	"simulation_v2.84df368fe16b": SIMULATION_V2_84DF368FE16B,
-	"simulation_v2.ffa467e3927c": SIMULATION_V2_FFA467E3927C,
-	"simulation_v2.abf73b9b6f17": SIMULATION_V2_ABF73B9B6F17,
-	"simulation_v2.c1889c994468": SIMULATION_V2_C1889C994468,
-	"simulation_v2.fff7c2f8ee90": SIMULATION_V2_FFF7C2F8EE90,
-	"simulation_v2.a427064622dd": SIMULATION_V2_A427064622DD,
-	"simulation_v2.e96566bc6a9b": SIMULATION_V2_E96566BC6A9B,
-	"simulation_v2.69be9089df03": SIMULATION_V2_69BE9089DF03,
-	"simulation_v2.a71902f09e69": SIMULATION_V2_A71902F09E69,
-	"simulation_v2.d5946d2a5927": SIMULATION_V2_D5946D2A5927,
-	"simulation_v2.d060e0fa6a85": SIMULATION_V2_D060E0FA6A85,
 	"stage_catalog.9607d8df8300": STAGE_CATALOG_9607D8DF8300,
 	"stage_catalog.24e735096121": STAGE_CATALOG_24E735096121,
 	"stage_catalog.a4e97d8e7d9e": STAGE_CATALOG_A4E97D8E7D9E,
@@ -4341,8 +3720,6 @@ const FORMAT_TOKENS := {
 	"subscription.yearly": ["%s"],
 	"objective_panel.e08ff54fb4f9": ["%d", "%d"],
 	"objective_panel.0d1ab3f4b1af": ["%.1f", "%.1f"],
-	"lighthouse_preview.3feaadb6698f": ["%s"],
-	"lighthouse_preview.f30b72c714f1": ["%d", "%d"],
 	"relay_preview.ef61644814da": ["%d"],
 	"photo_transfer_screen.7ba87a5c7e5d": ["%d"],
 	"photo_transfer_client.ad42010c79b5": ["%d"],

@@ -13,7 +13,6 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Models = preload("res://presentation/kit/models.gd")
-const SessionRelease = preload("res://presentation/kit/session_release.gd")
 ## One full turn of the beam, in seconds, once it is on.
 const SWEEP := 10.0
 const KEEP := "res://assets/models/lighthouse_keep.glb"
@@ -56,11 +55,11 @@ static func _lens_y(state: Dictionary) -> float:
 	return _y0(state) + LENS_Y * KEEP_SCALE
 
 ## The keep's stone without the gallery landing (the triangles reaching past
-## LANDING_X, model metres), made once and kept until the session ends.
-static var _trimmed := {}
-
+## LANDING_X, model metres), made once and kept until the session ends (the
+## cache lives in keepsake_parts.gd: a subclass script keeps no static var).
 static func _without_landing(source: Mesh) -> Mesh:
-	if _trimmed.has(source): return _trimmed[source]
+	var cached := P.trimmed(source)
+	if cached != null: return cached
 	var arrays := source.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -83,12 +82,8 @@ static func _without_landing(source: Mesh) -> Mesh:
 	if not kept_colors.is_empty(): kept[Mesh.ARRAY_COLOR] = kept_colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kept)
-	if _trimmed.is_empty(): SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/lighthouse.gd"), "release_cached"))
-	_trimmed[source] = mesh
+	P.remember_trimmed(source, mesh)
 	return mesh
-
-static func release_cached() -> void:
-	_trimmed.clear()
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)

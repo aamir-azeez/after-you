@@ -13,6 +13,7 @@ extends VBoxContainer
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
+const TileGrid = preload("res://presentation/kit/tile_grid.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
@@ -38,7 +39,7 @@ signal slot_chosen(index: int)
 
 var _row_panel: PanelContainer
 var _row: HFlowContainer
-var _grid: HFlowContainer
+var _grid: TileGrid
 var _key := ""
 
 func _init() -> void:
@@ -56,10 +57,10 @@ func _init() -> void:
 	_row.add_theme_constant_override("h_separation", 10)
 	_row.add_theme_constant_override("v_separation", 10)
 	column.add_child(_row)
-	_grid = HFlowContainer.new()
+	_grid = TileGrid.new()
 	_grid.name = "ReactionFaces"
-	_grid.add_theme_constant_override("h_separation", 10)
-	_grid.add_theme_constant_override("v_separation", 10)
+	_grid.tile = CARD_SIZE
+	_grid.separation = 10
 	add_child(_grid)
 
 ## Draws `state`: {slots (SLOT_COUNT ids, "" empty), open (places open),

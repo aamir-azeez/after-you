@@ -136,7 +136,8 @@ func _seed_solo() -> Dictionary:
 
 func _solo_scan(app: Node, paths: Dictionary) -> void:
 	Solo._verified.clear()
-	app.replays_flow.solo_replays = Solo.new(paths, "")
+	var held_scan := HeldSolo.new(paths, "")   # the Relay check waits at the gate until the partial state has been seen
+	app.replays_flow.solo_replays = held_scan
 	app.replays_flow._solo_collection_started = false
 	app.replays_flow.show_collection()
 	var bar: Control = app.replays_flow._solo_scan_bar
@@ -165,9 +166,11 @@ func _solo_scan(app: Node, paths: Dictionary) -> void:
 				await _frames(2)
 				_check(is_instance_valid(app.replays_flow._solo_scan_bar) and app.replays_flow._solo_scan_bar.is_visible_in_tree(), "Partial results keep the loading bar beside the rows")
 				_check(_chapter_rows(app).all(func(button: Button) -> bool: return button.text.begins_with("First Steps")), "Only fully checked chapters are listed while others are still checked")
+				for _source in range(8): held_scan.gate.post()
 		_check(app.mode == "collection" and not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "No empty state appears at any point of the scan")
 		guard += 1
 		await process_frame
+	for _source in range(8): held_scan.gate.post()
 	_check(partial_seen and progress_moved, "Some found: rows appear with a moving determinate bar before the scan ends (%s, %s)" % [partial_seen, progress_moved])
 	_check(redraws <= 4, "Arrivals redraw a bounded number of times (%d)" % redraws)
 	# Finished: the open screen fills in by itself, without navigation.
@@ -412,7 +415,8 @@ func _replay_relay_on_main(paths: Dictionary) -> bool:
 func _leave_mid_scan(viewport: SubViewport, app: Node, paths: Dictionary) -> void:
 	Solo._verified.clear()
 	app._show_home()
-	app.replays_flow.solo_replays = Solo.new(paths, "")
+	var held_scan := HeldSolo.new(paths, "")   # the verifier waits at the gate, so "still running" is exact, not a race
+	app.replays_flow.solo_replays = held_scan
 	app.replays_flow._solo_collection_started = false
 	app.replays_flow.show_collection()
 	var guard := 0
@@ -431,6 +435,7 @@ func _leave_mid_scan(viewport: SubViewport, app: Node, paths: Dictionary) -> voi
 	# Still started: the freeing frame did not join it; the reaper holds it.
 	_check(worker.is_started() and Reaper.holds(worker), "Freeing Main mid-scan does not wait for the verifier in that frame")
 	print("Leaving Main mid-scan took %.1f ms" % freed_msec)
+	for _source in range(8): held_scan.gate.post()
 	guard = 0
 	var deadline := Time.get_ticks_msec() + 30000
 	while worker.is_started() and Time.get_ticks_msec() < deadline:

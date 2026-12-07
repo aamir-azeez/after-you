@@ -68,7 +68,7 @@ func _run() -> void:
 	relay_room.chapter = {"id":"high-and-low","version":2}
 	var relay_view: Dictionary = client._normalize_room(relay_room)
 	check(relay_view.chapter_key == "high-and-low@2" and relay_view.chapter_title == "High and Low","chapter rooms map id and version to the registry key and title")
-	# Open turns: the room list's turn dots read the turn and cap, and turn 1's pip from whose turn it is now.
+	# Open turns: the room list's turn line reads the turn and cap, and turn 1's pip from whose turn it is now.
 	var open_room := relay_room.duplicate(true)
 	open_room.open_turns = {"turn":4,"cap":10}
 	open_room.status = "waiting_for_their_turn"

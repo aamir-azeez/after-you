@@ -81,7 +81,7 @@ const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const Abilities = preload("res://presentation/wardrobe_abilities.gd")
-const OneRow = preload("res://presentation/kit/one_row.gd")
+const TileGrid = preload("res://presentation/kit/tile_grid.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 
 const CREAM := ShopKit.CREAM
@@ -152,9 +152,10 @@ var _views := {}
 ## never wider than the screen.
 var _kinds: HFlowContainer
 var _shelf: PanelContainer
-## The shelf's cards stay on one line (kit/one_row.gd): a little smaller, then fewer.
-var _featured: OneRow
-var _grid: HFlowContainer
+## The shelf's cards stay on one line, all of them, smaller as the line narrows
+## (kit/tile_grid.gd); the item grid's cards widen to fill each row.
+var _featured: TileGrid
+var _grid: TileGrid
 ## The Reactions chip's slot row and faces, shown in the cards' place.
 var _reactions: Reactions
 ## The scroll's list, and the empty list's drawing in it while there is one.
@@ -368,10 +369,11 @@ func _shop_panel() -> Control:
 	_kinds.add_theme_constant_override("h_separation", 8)
 	_kinds.add_theme_constant_override("v_separation", 8)
 	_list.add_child(_kinds)
-	_grid = HFlowContainer.new()
+	_grid = TileGrid.new()
 	_grid.name = "WardrobeItems"
-	_grid.add_theme_constant_override("h_separation", 12)
-	_grid.add_theme_constant_override("v_separation", 12)
+	_grid.tile = CARD_SIZE
+	_grid.separation = 12
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_child(_grid)
 	_reactions = Reactions.new()
 	_reactions.visible = false
@@ -396,8 +398,9 @@ func _shelf_panel() -> Control:
 	title.add_child(spark)
 	title.add_child(ShopKit.text(PlayerCopy.WARDROBE_FEATURED, 17, INK, ShopKit.bold_font()))
 	column.add_child(title)
-	_featured = OneRow.new()
+	_featured = TileGrid.new()
 	_featured.name = "WardrobeFeatured"
+	_featured.single_row = true
 	_featured.tile = SHELF_CARD_SIZE
 	column.add_child(_featured)
 	return _shelf
@@ -655,10 +658,16 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 		card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, picked or state in ["pressed", "hover_pressed"]))
 	card.pressed.connect(func() -> void: item_chosen.emit(str(entry.id)))
 	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 8 if small else CARD_PAD)
 	card.add_child(margin)
+	if small:
+		# A shelf card's face keeps the full card size and shrinks with the card (kit/tile_grid.gd FACE).
+		margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		margin.size = SHELF_CARD_SIZE
+		card.set_meta(TileGrid.FACE, margin)
+	else:
+		margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 2)

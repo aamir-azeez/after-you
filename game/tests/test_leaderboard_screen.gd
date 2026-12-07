@@ -76,9 +76,9 @@ func _ids_and_times() -> void:
 	_check(Runs.board_key(Registry.RELAY) == "relay-isles-%s@3" % relay_hash.left(8) and Runs.chapter_of(Runs.board_key(Registry.RELAY)) == Registry.RELAY and Runs.chapter_of("relay-isles@3").is_empty(), "a changed chapter's board names its definition, and the board it opened on is no chapter's")
 	Runs._opened = {}
 	var relay: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-final-checkpoint.json"))
-	_check(Runs.run_time(Registry.RELAY, relay) == {"ticks": 1065, "assisted": true}, "a run's time counts each stage once on its shared timeline, and catch assistance marks it")
+	_check(Runs.run_time(Registry.RELAY, relay) == {"ticks": 1057, "assisted": true}, "a run's time counts each stage once on its shared timeline, and catch assistance marks it")
 	var unassisted := _without_catches(relay)
-	_check(Runs.run_time(Registry.RELAY, unassisted) == {"ticks": 1065, "assisted": false}, "a run played with every turn's catches off is not assisted")
+	_check(Runs.run_time(Registry.RELAY, unassisted) == {"ticks": 1057, "assisted": false}, "a run played with every turn's catches off is not assisted")
 	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
 	_check(Runs.run_time(Registry.LIGHTHOUSE, chain) == {"ticks": 5279, "assisted": true}, "a Lighthouse run is timed like any other")
 	_check(Runs.run_time(Registry.LIGHTHOUSE, chain.proof.checkpoint).is_empty(), "an unfinished run has no time")

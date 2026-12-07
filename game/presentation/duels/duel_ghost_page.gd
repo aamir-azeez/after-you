@@ -110,5 +110,5 @@ func _option(key: String, label: String, ticks: int, source: String, entry_id: V
 	button.custom_minimum_size.x = 190
 	button.pressed.connect(func(): race_requested.emit(key, source, entry_id, button))
 	if energy_cost: EnergyChip.on_button(button, 18)
-	OfflineHold.hold(button)
+	OfflineHold.hold_online(button)
 	return button
