@@ -86,6 +86,15 @@ extends Node
 ## (fruit_packs_visible) and asks for the store (fruits_store_requested).
 ## show_orchard() opens the Wardrobe on the Orchard (the Fruits page's "Open the Orchard").
 ##
+## Records (services/records.gd, content/cosmetics/records.gd): the Records chip
+## sells music for Fruits like the Orchard's items (the same sale and Fruits gate),
+## but lists on All items and Owned, never in the Orchard. Tapping a record's card
+## plays it over the current music (the Soundscape's play_preview, before buying
+## too) with a little record player beside the pip; the main button is Stop while
+## it plays. An owned record is chosen or put away through the usual equip, and the
+## Home and Menus switches (kept in the settings save) say where it plays. The
+## preview stops with Stop, a change of chip or tab, or the page going.
+##
 ## The main button goes through a BusyTapGate (presentation/busy_tap_gate.gd):
 ## a tap while the wardrobe is still being read waits for that read instead of
 ## being dropped, so the first tap always registers.
@@ -98,6 +107,7 @@ const Catalog = preload("res://services/cosmetic_catalog.gd")
 ## Its confirmations sound on the host's soundscape (play_on).
 const Soundscape = preload("res://services/soundscape.gd")
 const Outfit = preload("res://services/outfit.gd")
+const Records = preload("res://services/records.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
@@ -201,7 +211,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	host.mode = MODE_WARDROBE
 	host._clear_overlay()
 	var reduced: bool = bool(host.saves.data.settings.get("reduced_motion", false)) if host.get("saves") != null else false
-	_page = Page.new(reduced)
+	_page = Page.new(reduced, _soundscape())
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.tab_chosen.connect(set_tab)
 	_page.kind_chosen.connect(set_kind)
@@ -212,6 +222,9 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.slot_chosen.connect(choose_slot)
 	# However the page goes (Back, the store, a mode change), changed slots go once.
 	_page.tree_exiting.connect(_save_slots)
+	# A record being tried goes quiet with the page.
+	_page.tree_exiting.connect(_page_leaving)
+	_page.record_switch_chosen.connect(set_record_switch)
 	_page.retry_pressed.connect(refresh)
 	_page.plus_pressed.connect(func() -> void: if bundles(): store_requested.emit())
 	_page.pollen_pressed.connect(func() -> void: pollen_requested.emit())
@@ -227,6 +240,9 @@ func show_wardrobe(from: String = "settings") -> void:
 	_kind = ""
 	_swapping = false
 	_view_mode = "you"
+	_stop_preview()
+	var sound := _soundscape()
+	if sound != null and sound.has_signal("preview_changed") and not sound.preview_changed.is_connected(_redraw): sound.preview_changed.connect(_redraw)
 	_status = PlayerCopy.WARDROBE_LOADING if _view().is_empty() else ""
 	_retry = false
 	_redraw()
@@ -296,6 +312,7 @@ func refresh() -> void:
 	_redraw()
 
 func set_tab(tab: String) -> void:
+	_stop_preview()
 	var shown := model()
 	if tab == "orchard" and str(shown.tab) != "orchard": _shop_tab = str(shown.tab)
 	_tab = _allowed_tab(tab if tab in ["all", "owned", "orchard"] else "all", bool(shown.all_items), bool(shown.orchard))
@@ -323,6 +340,7 @@ static func _buyable_slots(items: Array) -> Array:
 ## A slot chip: Hat, Body, Leaf, Trails or Extras. From the Orchard it goes back to the tab the
 ## player came from (All items unless they came from Owned).
 func set_kind(kind: String) -> void:
+	if kind != Catalog.chip(Records.SLOT): _stop_preview()
 	var shown := model()
 	_keep_tab(shown)
 	if _tab == "orchard":
@@ -367,6 +385,45 @@ func select(id: String) -> void:
 	_swapping = false
 	# A Bell sound item is heard, not seen: picking it plays it once.
 	if not Catalog.sound(_selected).is_empty(): Soundscape.play_on(host, Catalog.sound(_selected))
+	# A record is heard before it is bought: its card plays it over the current music.
+	if Records.is_record(_selected): _play_preview(_selected)
+	else: _stop_preview()
+	_redraw()
+
+## The soundscape of the host while it has one, else null.
+func _soundscape() -> Node:
+	var sound: Variant = host.get("soundscape") if host != null else null
+	return sound if sound is Node and is_instance_valid(sound) and (sound as Node).has_method("play_preview") else null
+
+## Plays record `id` over the current music; one already playing is left to play.
+func _play_preview(id: String) -> void:
+	var sound := _soundscape()
+	if sound == null or sound.preview_path == Catalog.music(id): return
+	sound.play_preview(Catalog.music(id))
+
+## The record being tried, or "": the one whose music the soundscape previews.
+func previewing() -> String:
+	var sound := _soundscape()
+	return Records.id_of_music(str(sound.preview_path)) if sound != null else ""
+
+## The page is going: the preview stops without drawing the page on its way out.
+func _page_leaving() -> void:
+	_leaving = true
+	_stop_preview()
+	_leaving = false
+
+var _leaving := false
+
+func _stop_preview() -> void:
+	var sound := _soundscape()
+	if sound != null: sound.stop_preview()
+
+## A Home or Menus switch (Records.HOME_KEY or MENUS_KEY): kept on this device in
+## the settings save, and the music follows at once (Main's _apply_settings).
+func set_record_switch(key: String, on: bool) -> void:
+	if not key in [Records.HOME_KEY, Records.MENUS_KEY]: return
+	var settings_flow: Variant = host.get("settings_flow") if host != null else null
+	if settings_flow != null and is_instance_valid(settings_flow) and settings_flow.has_method("save_setting"): settings_flow.save_setting(key, on)
 	_redraw()
 
 ## A tap on reaction slot `index`: while a face is being put in, the open place
@@ -405,6 +462,11 @@ func _save_slots() -> void:
 func act(id: String) -> void:
 	var entry := _entry(id)
 	if entry.is_empty() or _client().busy(): return
+	# The button is Stop while this record plays.
+	if previewing() == id:
+		_stop_preview()
+		_redraw()
+		return
 	if bool(entry.get("face", false)) and bool(entry.owned):
 		# Put in a slot, or Cancel while the row waits for a place.
 		_swapping = not _swapping
@@ -521,6 +583,8 @@ func _wear(entry: Dictionary) -> void:
 	if not answer.get("ok", false): _toast(_error_line(str(answer.get("code", ""))))
 	else: Soundscape.play_on(host, "ui_taken_off" if bool(entry.worn) else "ui_worn")
 	_after_sync(answer)
+	var sound := _soundscape()
+	if sound != null: sound.refresh_music()
 	_redraw()
 
 ## Wears one owned item in its slot, over the rest of the look: the results
@@ -564,6 +628,7 @@ func model() -> Dictionary:
 	var look := _look()
 	var unlocked: Array = view.get("unlocked", [])
 	var offered: Array = view.get("offered", [])
+	var playing := previewing()
 	var items: Array = []
 	var by_tier := {}
 	for id: String in Catalog.shop_order():
@@ -578,7 +643,7 @@ func model() -> Dictionary:
 		if Catalog.slot(id).is_empty(): continue
 		var unlock := Catalog.unlock(id)
 		var entry := {"id": id, "name": Catalog.display_name(id), "tier": Catalog.tier(id), "slot": Catalog.slot(id), "price": int(sale.get("price", 0)), "currency": FRUITS if fruit else POLLEN,
-			"owned": mine, "worn": look.get(Catalog.slot(id)) == id, "sold": sold, "locked": not mine and not unlock.is_empty() and not id in unlocked,
+			"owned": mine, "worn": look.get(Catalog.slot(id)) == id, "playing": id == playing, "sold": sold, "locked": not mine and not unlock.is_empty() and not id in unlocked,
 			"unlock_name": _chapter_name(unlock), "earn": Catalog.earn(id)}
 		# Classic heads the resting faces: everyone's, worn while none is.
 		if entry.slot == "rest_face" and _entry_in(items, CLASSIC).is_empty():
@@ -626,7 +691,10 @@ func model() -> Dictionary:
 	var face: StringName = ReactionCatalog.spirit_expression(selected) if reacting and ReactionCatalog.is_face(selected) else SpiritLook.NORMAL
 	# Owned ends with Get more on every slot while the shop has anything the player does not own (show_more picks where it leads).
 	var more := selling and tab == "owned" and not _buyable_slots(items).is_empty()
-	return {"balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "kind": kind, "kinds": kinds,
+	var settings: Dictionary = host.saves.data.settings if host != null and host.get("saves") != null else {}
+	var records := {"playing": playing, "switches": items.any(func(entry: Dictionary) -> bool: return entry.slot == Records.SLOT and bool(entry.owned)),
+		"home": Records.switch_on(settings, true), "menus": Records.switch_on(settings, false)}
+	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "kind": kind, "kinds": kinds,
 		"buy_offline": selling and offline, "note": PlayerCopy.WARDROBE_OFFLINE_NOTE if offline and not view.is_empty() else "",
 		"orchard": fruits_on, "sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
@@ -667,7 +735,7 @@ static func _default_pick(items: Array, look: Dictionary, featured: Array) -> St
 	return str(items[0].id) if not items.is_empty() else ""
 
 func _redraw() -> void:
-	if is_open(): _page.render(model())
+	if is_open() and not _leaving: _page.render(model())
 
 ## The client's kept Fruits changed (a read, a spend, a pack): the Orchard and
 ## the chip follow, once at the end of the frame, so a wallet read that changes

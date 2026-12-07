@@ -78,6 +78,8 @@ const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const OneRow = preload("res://presentation/kit/one_row.gd")
+const RecordPill = preload("res://presentation/kit/record_pill.gd")
+const Records = preload("res://services/records.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 
 const CREAM := ShopKit.CREAM
@@ -118,6 +120,8 @@ signal action_pressed(id: String)
 ## A place in the reaction slot row (Reactions chip).
 signal slot_chosen(index: int)
 signal retry_pressed
+## A Home or Menus switch of the chosen record (services/records.gd HOME_KEY or MENUS_KEY, on).
+signal record_switch_chosen(key: String, on: bool)
 signal plus_pressed
 ## The balance on the chip: the Pollen page.
 signal pollen_pressed
@@ -149,6 +153,10 @@ var _featured: OneRow
 var _grid: HFlowContainer
 ## The Reactions chip's slot row and faces, shown in the cards' place.
 var _reactions: Reactions
+## Records: the Home and Menus switches under the pip, by settings key.
+var _record_row: Control
+var _record_switches := {}
+var _soundscape: Node
 ## The scroll's list, and the empty list's drawing in it while there is one.
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -165,8 +173,9 @@ var _model: Dictionary = {}
 ## What the cards were last built from; a redraw that changes only the pick restyles them instead.
 var _cards_key := ""
 
-func _init(reduced: bool = false) -> void:
+func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	_reduced = reduced
+	_soundscape = soundscape
 	name = "WardrobePage"
 	theme = ShopKit.page_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -215,6 +224,10 @@ func _header() -> Control:
 	titles.add_child(ShopKit.text(PlayerCopy.WARDROBE_TITLE, 40, CREAM, ShopKit.heading_font()))
 	titles.add_child(ShopKit.text(PlayerCopy.WARDROBE_NOTE, 16, MUTED))
 	header.add_child(titles)
+	# Names the record playing, while one does (the one pill Home uses too).
+	var pill := RecordPill.new(_soundscape)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(pill)
 	_chip_box = HBoxContainer.new()
 	_chip_box.name = "WardrobeBalance"
 	_chip_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -252,6 +265,8 @@ func _pip_panel() -> Control:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.custom_minimum_size.x = 280
 	column.add_child(_note)
+	_record_row = _record_switch_row()
+	column.add_child(_record_row)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	column.add_child(gap)
@@ -260,6 +275,23 @@ func _pip_panel() -> Control:
 	action_button.pressed.connect(func() -> void: if not str(_model.get("selected", "")).is_empty(): action_pressed.emit(str(_model.selected)))
 	column.add_child(action_button)
 	return panel
+
+## The Records chip's two switches under the pip: Home and Menus, each a toggle.
+func _record_switch_row() -> Control:
+	var row := VBoxContainer.new()
+	row.name = "WardrobeRecordSwitches"
+	row.add_theme_constant_override("separation", 6)
+	row.visible = false
+	for entry: Array in [[Records.HOME_KEY, PlayerCopy.RECORD_SWITCH_HOME], [Records.MENUS_KEY, PlayerCopy.RECORD_SWITCH_MENUS]]:
+		var toggle := CheckButton.new()
+		toggle.name = "WardrobeRecordSwitch_" + str(entry[0])
+		toggle.text = str(entry[1])
+		toggle.add_theme_font_size_override("font_size", 18)
+		toggle.custom_minimum_size = Vector2(0, 44)
+		toggle.toggled.connect(func(on: bool) -> void: record_switch_chosen.emit(str(entry[0]), on))
+		row.add_child(toggle)
+		_record_switches[entry[0]] = toggle
+	return row
 
 ## "Your pip" / "As your friend sees you": a small two-part switch.
 func _view_switch() -> Control:
@@ -447,14 +479,26 @@ func render(model: Dictionary) -> void:
 	_show_selected(by_id.get(str(model.get("selected", "")), {}), shop, bool(model.get("buy_offline", false)), bool(model.get("fruits_blocked", false)))
 	if preview.has_method("wear"): preview.wear(model.get("preview", {}))
 	if preview.has_method("show_face"): preview.show_face(model.get("preview_face", SpiritLook.NORMAL))
+	# Records: the player stands beside the pip while one plays; the two switches show on the chip once one is owned.
+	var records: Dictionary = model.get("records", {})
+	var playing := not str(records.get("playing", "")).is_empty()
+	if preview.has_method("show_record_player"): preview.show_record_player(playing, playing)
+	_record_row.visible = bool(records.get("switches", false)) and kind == Catalog.chip(Records.SLOT) and not orchard
+	for switch_key: String in _record_switches:
+		var toggle: CheckButton = _record_switches[switch_key]
+		var on := bool(records.get("home" if switch_key == Records.HOME_KEY else "menus", true))
+		if toggle.button_pressed != on: toggle.set_pressed_no_signal(on)
 
-## Whether `entry` lists in `tab`: the Orchard lists what is sold for Fruits,
-## Owned what is owned (either currency), All items the rest (Pollen and earned).
+## Whether `entry` lists in `tab`: the Orchard lists what is sold for Fruits
+## (the records aside), Owned what is owned (either currency), All items the rest
+## (Pollen, earned and the records).
 static func in_tab(entry: Dictionary, tab: String) -> bool:
 	var fruit: bool = entry.get("currency", "pollen") == "fruits"
-	if tab == "orchard": return fruit
+	# A record sells for Fruits but lists on its own chip: All items and Owned, never in the Orchard.
+	var record: bool = entry.get("slot", "") == Records.SLOT
+	if tab == "orchard": return fruit and not record
 	if tab == "owned": return bool(entry.get("owned", false))
-	return not fruit
+	return not fruit or record
 
 ## The empty list's drawing with `line` under it, or none when `line` is empty.
 func _show_empty(line: String) -> void:
@@ -488,7 +532,8 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	_name.text = str(entry.get("name", ""))
 	_hint.visible = true
 	var fruit: bool = entry.get("currency", "") == "fruits"
-	var word := Orchard.tier_word(str(entry.get("tier", ""))) if fruit else ""
+	var record: bool = entry.get("slot", "") == Records.SLOT
+	var word := Orchard.tier_word(str(entry.get("tier", ""))) if fruit and not record else ""
 	_hint.text = PlayerCopy.ORCHARD_HINT % word.to_lower() if not word.is_empty() else PlayerCopy.WARDROBE_DRAG
 	_note.text = ""
 	_note.visible = false
@@ -497,6 +542,12 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	# Wear and Take off sound their own chime; a press toward Buy ticks.
 	ButtonTicks.quiet(action_button, bool(entry.owned))
 	var label := ""
+	if record and bool(entry.get("playing", false)):
+		# The button is Stop while the record plays.
+		ShopKit.set_button_content(action_button, ShopKit.text(PlayerCopy.RECORD_STOP, 22, OrchardSurface.TEXT, ShopKit.bold_font()))
+		action_button.accessibility_name = PlayerCopy.RECORD_STOP
+		OrchardSurface.plum_button(action_button)
+		return
 	if bool(entry.get("face", false)) and bool(entry.owned):
 		# A face: Put in a slot (a slotted one moves to another place), Cancel while the row waits.
 		var swapping := bool((_model.get("reactions", {}) as Dictionary).get("swapping", false))
@@ -516,6 +567,7 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 		return
 	if bool(entry.owned):
 		label = PlayerCopy.WARDROBE_TAKE_OFF if bool(entry.worn) else PlayerCopy.WARDROBE_WEAR
+		if record: label = PlayerCopy.RECORD_PUT_AWAY if bool(entry.worn) else PlayerCopy.RECORD_CHOOSE
 	elif not bool(entry.sold) or not shop:
 		action_button.visible = false
 		if entry.tier == "earned" and not str(entry.get("earn", "")).is_empty(): _set_note(str(entry.earn))
@@ -573,20 +625,26 @@ func _fill_kinds(kinds: Array, picked: String, orchard: bool = false) -> void:
 		_kinds.remove_child(child)
 		child.queue_free()
 	_kinds.visible = kinds.size() + (1 if orchard else 0) > 1
+	# The Records chip comes after the Orchard's (the owner's board).
+	var records_chip := Catalog.chip(Records.SLOT)
 	for kind: Variant in kinds:
-		var button := Button.new()
-		button.name = "WardrobeKind_" + str(kind)
-		button.text = str(PlayerCopy.WARDROBE_SLOTS.get(kind, kind))
-		button.custom_minimum_size = Vector2(76, 40)
-		button.add_theme_font_size_override("font_size", 15)
-		var chosen: bool = kind == picked
-		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-			var fill := INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
-			button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), 14, 6))
-			button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
-		button.pressed.connect(func() -> void: kind_chosen.emit(str(kind)))
-		_kinds.add_child(button)
+		if str(kind) != records_chip: _kinds.add_child(_kind_button(kind, picked))
 	if orchard: _kinds.add_child(_orchard_chip())
+	if records_chip in kinds: _kinds.add_child(_kind_button(records_chip, picked))
+
+func _kind_button(kind: Variant, picked: String) -> Button:
+	var button := Button.new()
+	button.name = "WardrobeKind_" + str(kind)
+	button.text = str(PlayerCopy.WARDROBE_SLOTS.get(kind, kind))
+	button.custom_minimum_size = Vector2(76, 40)
+	button.add_theme_font_size_override("font_size", 15)
+	var chosen: bool = kind == picked
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var fill := INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
+		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), 14, 6))
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
+	button.pressed.connect(func() -> void: kind_chosen.emit(str(kind)))
+	return button
 
 ## The slot chips' last one while Fruits show: the Fruit and "Orchard", opening the Orchard.
 func _orchard_chip() -> Button:
@@ -632,7 +690,19 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	picture.add_theme_stylebox_override("panel", ThemeRules.rounded(PICTURE, 12))
 	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE
 	column.add_child(picture)
-	if entry.slot == "rest_face":
+	var record: bool = entry.slot == Records.SLOT
+	if record:
+		# A record: its sleeve, whole, on the card (content/cosmetics/records.gd).
+		var sleeve := TextureRect.new()
+		sleeve.name = "RecordSleeve"
+		sleeve.texture = load(Catalog.sleeve(str(entry.id))) as Texture2D if ResourceLoader.exists(Catalog.sleeve(str(entry.id))) else null
+		sleeve.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sleeve.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sleeve.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sleeve.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sleeve.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		picture.add_child(sleeve)
+	elif entry.slot == "rest_face":
 		# A resting face: the head front on, as faces board 4 crops it, so Button, Bean and Round read apart.
 		# Drawn flat on a shelf card too: no still pip to wait for, so it never sits blank.
 		var head := RestFace.new()
@@ -659,7 +729,8 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_row.add_child(title)
 	# An Orchard item (in Owned) has its Orchard word; the Pollen tiers their mark and word.
-	if not small and entry.get("currency", "") == "fruits": title_row.add_child(ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font()))
+	if record: pass
+	elif not small and entry.get("currency", "") == "fruits": title_row.add_child(ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font()))
 	elif not small: title_row.add_child(TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font()))
 	var bottom := HBoxContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -671,7 +742,12 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tier == "earned" and shop and not small: bottom.add_child(spacer)
-		bottom.add_child(_tag(PlayerCopy.WARDROBE_WEARING if bool(entry.worn) else PlayerCopy.WARDROBE_OWNED_TAG))
+		var tag := PlayerCopy.WARDROBE_WEARING if bool(entry.worn) else PlayerCopy.WARDROBE_OWNED_TAG
+		if record and bool(entry.worn): tag = PlayerCopy.RECORD_ON
+		if record and bool(entry.get("playing", false)): tag = PlayerCopy.RECORD_PLAYING
+		bottom.add_child(_tag(tag))
+	elif record and bool(entry.get("playing", false)):
+		bottom.add_child(_tag(PlayerCopy.RECORD_PLAYING))
 	elif bool(entry.sold) and shop:
 		bottom.add_child(ShopKit.amount(int(entry.price), ShopKit.tile_text(13 if small else 15), INK, "", "", str(entry.get("currency", ""))))
 	return card

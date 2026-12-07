@@ -47,6 +47,11 @@ extends SceneTree
 ##   twig, clear of the title, the chips and the cards; the confirm and short cards in Fruits; Get Fruits only while Fruit
 ##   packs sell; a Fruit balance below 0 blocks buying; fruits_short and
 ##   fruits_disabled land on their cards.
+## - the records (Records chip): sold in Fruits like the Orchard, listed on All items and
+##   Owned and never in the Orchard, hidden with Fruits off; a card plays its record over
+##   the music with the record player beside the pip and the button as Stop; Stop, another
+##   chip or leaving stops it; an owned one is chosen or put away through the usual equip,
+##   and the Home and Menus switches are kept in the settings.
 const Flow = preload("res://presentation/wardrobe_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
@@ -65,11 +70,14 @@ const FruitWallet = preload("res://services/fruit_wallet.gd")
 const FruitMark = preload("res://presentation/kit/fruit_mark.gd")
 const Orchard = preload("res://presentation/wardrobe_orchard.gd")
 const Connectivity = preload("res://services/connectivity.gd")
+const Soundscape = preload("res://services/soundscape.gd")
 
 # Synthetic ids only.
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
 const SERVER := "https://wardrobe-flow.example.test"
 const SOLD := ["daisy", "seashell", "straw_hat", "tide", "lantern", "lighthouse_lamp"]
+## The records as the server sells them (catalog.json), Fruit prices by id.
+const RECORDS := {"rain_on_the_roof": 100, "lantern_walk": 100, "low_tide": 200, "night_porch": 300}
 ## The Orchard as the server sells it (catalog.json), Fruit prices by id.
 const ORCHARD := ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"]
 const FRUIT_PRICES := {"apple_hood": 100, "blueberry_hood": 100, "blossom_crown": 100, "orchard_skin": 200, "apple_leaf": 50, "sprig_coral": 20, "sprig_plum": 20, "sprig_sun": 20, "sprig_sky": 20}
@@ -108,6 +116,9 @@ class Host extends Node:
 	var running := true
 	var overlay: Control
 	var ui: Control
+	var soundscape: Node
+	var saves: Object
+	var settings_flow: Object
 	var toasts: Array = []
 	var scope := {}
 	## The screens the Wardrobe said it opened over (Main's back history, menu_opened).
@@ -117,6 +128,13 @@ class Host extends Node:
 	func _clear_overlay() -> void:
 		for child: Node in overlay.get_children(): child.queue_free()
 	func _toast(text: String) -> void: toasts.append(text)
+
+## Main's settings save, as far as the Wardrobe's record switches reach it.
+class SettingsStub extends Object:
+	var data := {"settings": {}}
+	func save_setting(key: String, value: Variant) -> bool:
+		data.settings[key] = value
+		return true
 
 class Fake extends RefCounted:
 	var tree: SceneTree
@@ -216,6 +234,9 @@ func _run() -> void:
 	await _orchard_confirm()
 	await _orchard_short()
 	await _orchard_blocked_and_refused()
+	await _records_listing()
+	await _records_listen()
+	await _records_choose()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
@@ -1341,4 +1362,157 @@ func _orchard_blocked_and_refused() -> void:
 	await d.flow.confirm_buy("apple_hood", 100)
 	_check(PlayerCopy.ORCHARD_ERRORS.fruits_disabled in d.host.toasts and d.flow.model().tab == "all" and not d.flow.model().orchard, "fruits_disabled: the player is told and the Orchard closes")
 	d.host.queue_free()
+	await _frames(2)
+
+# Records ---------------------------------------------------------------------
+
+## A Wardrobe whose server sells the records for Fruits (`on`: Fruits on for the player), with a
+## soundscape that has every record file and the settings save a switch lands in.
+func _records_setup(items: Array, look: Dictionary, on: bool = true) -> Dictionary:
+	var t := _setup(true, false)
+	preload("res://services/cosmetic_catalog.gd").set_offered(SOLD + RECORDS.keys() + ORCHARD)
+	if on: t.fruits.set_enabled(SERVER, ME, true, false)
+	var answer := _orchard_answer(items, look, 24000, 900)
+	var part: Dictionary = answer.data.wardrobe
+	part.offered = (part.offered as Array) + RECORDS.keys()
+	var prices: Dictionary = part.fruit_prices
+	for id: String in RECORDS: prices[id] = float(RECORDS[id])
+	t.fake.replies = [answer]
+	var sound := Soundscape.new()
+	var clip := AudioStreamWAV.new()
+	# A long clip (an hour at one sample a second), so no preview ends on its own while the test waits.
+	clip.mix_rate = 1
+	clip.data = PackedByteArray(PackedByteArray([0]).duplicate())
+	clip.data.resize(3600)
+	sound.music_loader = func(_path: String) -> AudioStream: return clip
+	t.host.add_child(sound)
+	t.host.soundscape = sound
+	var stub := SettingsStub.new()
+	t.host.saves = stub
+	t.host.settings_flow = stub
+	t.flow.show_wardrobe()
+	await _frames()
+	t["sound"] = sound
+	t["settings"] = stub
+	return t
+
+func _records_listing() -> void:
+	var t := await _records_setup([], {})
+	var model: Dictionary = t.flow.model()
+	var entries: Array = model.items.filter(func(entry: Dictionary) -> bool: return entry.slot == "record")
+	_check(entries.size() == 4 and entries.all(func(entry: Dictionary) -> bool: return entry.currency == "fruits" and entry.sold and entry.price == RECORDS[entry.id]), "Fruits on: the four records are sold in Fruits at 100, 100, 200 and 300")
+	_check("records" in model.kinds and not model.records.switches, "The Records chip shows, with no switches before one is owned")
+	_check(entries.all(func(entry: Dictionary) -> bool: return Page.in_tab(entry, "all") and not Page.in_tab(entry, "orchard")), "A record lists on All items, never in the Orchard")
+	_check(not model.featured.any(func(id: String) -> bool: return id in RECORDS), "No record is on the shelf of the week")
+	var overlay: Node = t.host.overlay
+	var chips: Array = overlay.find_child("WardrobeKinds", true, false).get_children().map(func(chip: Node) -> String: return str(chip.name))
+	_check(chips.back() == "WardrobeKind_records" and chips[-2] == "WardrobeKind_orchard", "The Records chip follows the Orchard chip: %s" % [chips])
+	t.flow.set_kind("records")
+	await _frames()
+	var cards: Array = overlay.find_child("WardrobeItems", true, false).get_children().map(func(card: Node) -> String: return str(card.name))
+	_check(cards == ["WardrobeCard_rain_on_the_roof", "WardrobeCard_lantern_walk", "WardrobeCard_low_tide", "WardrobeCard_night_porch"], "The Records chip lists the four records in order: %s" % [cards])
+	_check(overlay.find_child("WardrobeCard_low_tide", true, false).find_child("RecordSleeve", true, false) != null, "A record card shows its sleeve")
+	t.flow.set_tab("orchard")
+	await _frames()
+	_check(not _texts(overlay).has("Low Tide"), "The Orchard lists no record")
+	t.host.queue_free()
+	await _frames(2)
+	# Fruits hidden: nothing of the records for a player who does not own one.
+	var off := await _records_setup([], {}, false)
+	var hidden: Dictionary = off.flow.model()
+	_check(not hidden.items.any(func(entry: Dictionary) -> bool: return entry.slot == "record") and not "records" in hidden.kinds, "Fruits off: no record and no Records chip")
+	off.host.queue_free()
+	await _frames(2)
+	# Owned records stay under Owned, with the switches.
+	var mine := await _records_setup(["low_tide"], {})
+	mine.flow.set_tab("owned")
+	mine.flow.set_kind("records")
+	await _frames()
+	_check(mine.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.slot == "record" and entry.owned).map(func(entry: Dictionary) -> String: return entry.id) == ["low_tide"], "An owned record shows under Owned")
+	_check(mine.flow.model().records.switches and (mine.host.overlay.find_child("WardrobeRecordSwitches", true, false) as Control).visible, "Once one is owned the Home and Menus switches show on the Records chip")
+	mine.flow.set_tab("all")
+	mine.flow.set_kind("hat")
+	await _frames()
+	_check(not (mine.host.overlay.find_child("WardrobeRecordSwitches", true, false) as Control).visible, "The switches show only on the Records chip")
+	mine.host.queue_free()
+	await _frames(2)
+
+func _records_listen() -> void:
+	var t := await _records_setup([], {})
+	var sound: Soundscape = t.sound
+	var overlay: Node = t.host.overlay
+	t.flow.set_kind("records")
+	t.flow.select("lantern_walk")
+	await _frames()
+	_check(sound.preview_path == Catalog.music("lantern_walk") and t.flow.previewing() == "lantern_walk", "Tapping a record before buying plays it")
+	var pip: Node = overlay.find_child("WardrobePip", true, false)
+	_check(pip.record_player_shown() and pip.record_player_playing(), "The record player stands beside the pip while it plays")
+	_check(_texts(overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.RECORD_STOP], "The main button turns to Stop")
+	_check(PlayerCopy.RECORD_PLAYING in _texts(overlay.find_child("WardrobeCard_lantern_walk", true, false)) and not PlayerCopy.RECORD_PLAYING in _texts(overlay.find_child("WardrobeCard_low_tide", true, false)), "Only the playing card says Playing")
+	_check((overlay.find_child("RecordPill", true, false) as Control).visible and "Lantern Walk" in _texts(overlay.find_child("WardrobeHeader", true, false)), "The header's pill names the record")
+	t.flow.select("low_tide")
+	await _frames()
+	_check(sound.preview_path == Catalog.music("low_tide") and t.flow.model().records.playing == "low_tide", "Another record takes over")
+	await t.flow.tap_action("low_tide")
+	await _frames()
+	_check(sound.preview_path.is_empty() and not pip.record_player_shown(), "Stop ends it and the player goes")
+	_check(_texts(overlay.find_child("WardrobeAction", true, false)).size() == 2 and t.fake.sent.size() == 1, "The button is Buy again, and Stop sent nothing")
+	t.flow.set_kind("records")
+	t.flow.select("low_tide")
+	t.flow.set_kind("hat")
+	_check(sound.preview_path.is_empty(), "Another chip stops it")
+	t.flow.set_kind("records")
+	t.flow.select("night_porch")
+	_check(not sound.preview_path.is_empty(), "Playing again")
+	t.host.overlay.get_child(0).free()
+	await _frames(2)
+	_check(sound.preview_path.is_empty(), "Leaving the Wardrobe stops it")
+	t.host.queue_free()
+	await _frames(2)
+	# Offline a record still plays (it needs no server), and Buy sends nothing.
+	var o := await _records_setup([], {})
+	var offline: RefCounted = Connectivity.new()
+	while offline.online(): offline.note_unreached()
+	o.flow.client.connectivity = offline
+	o.flow.set_kind("records")
+	o.flow.select("night_porch")
+	await o.flow.act("night_porch")
+	var sent: int = o.fake.sent.size()
+	o.flow.select("night_porch")
+	_check(o.sound.preview_path == Catalog.music("night_porch") and o.fake.sent.size() == sent and o.host.ui.get_child_count() == 0, "Offline a record plays and nothing is bought")
+	o.host.queue_free()
+	await _frames(2)
+
+func _records_choose() -> void:
+	var t := await _records_setup(["low_tide", "night_porch"], {})
+	var overlay: Node = t.host.overlay
+	t.flow.set_tab("owned")
+	t.flow.set_kind("records")
+	t.flow.select("low_tide")
+	await _frames()
+	t.sound.stop_preview()
+	await _frames()
+	_check(_texts(overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.RECORD_CHOOSE], "An owned record offers Choose")
+	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"record": "low_tide"}, "revision": 9.0e12}}]
+	var before: int = t.fake.sent.size()
+	await t.flow.act("low_tide")
+	_check(t.fake.sent.size() == before + 1 and t.fake.sent[-1].path == "/v1/pollen/equip" and t.fake.sent[-1].body.look == {"record": "low_tide"}, "Choose equips it in the record slot through the usual equip")
+	_check(t.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.worn).map(func(entry: Dictionary) -> String: return entry.id) == ["low_tide"], "It shows as chosen")
+	_check(_texts(overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.RECORD_PUT_AWAY] and PlayerCopy.RECORD_ON in _texts(overlay.find_child("WardrobeCard_low_tide", true, false)), "The chosen record says On and offers Put away")
+	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {}, "revision": 9.0e12 + 1}}]
+	await t.flow.act("low_tide")
+	_check(t.fake.sent[-1].body.look == {} and t.flow.model().items.all(func(entry: Dictionary) -> bool: return not entry.worn), "Put away sends the look without it")
+	# The two switches live in the settings save, on until turned off.
+	_check(t.flow.model().records.home and t.flow.model().records.menus, "Both switches start on")
+	var home: CheckButton = overlay.find_child("WardrobeRecordSwitch_record_home", true, false)
+	home.button_pressed = false
+	await _frames()
+	_check(t.settings.data.settings.get("record_home", true) == false and not t.flow.model().records.home and t.flow.model().records.menus, "The Home switch is kept in the settings")
+	var menus: CheckButton = overlay.find_child("WardrobeRecordSwitch_record_menus", true, false)
+	menus.button_pressed = false
+	await _frames()
+	_check(t.settings.data.settings.get("record_menus", true) == false and not t.flow.model().records.menus, "The Menus switch is kept in the settings")
+	t.flow.set_record_switch("sound", false)
+	_check(not t.settings.data.settings.has("sound"), "Only the two record switches can be set here")
+	t.host.queue_free()
 	await _frames(2)
