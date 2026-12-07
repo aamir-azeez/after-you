@@ -38,7 +38,7 @@ extends RefCounted
 ##   6 a-welcome-left-on: the climax, two jobs at once. The bellows at the
 ##     tower's foot feed the lamp while a pip stands on them, and the lamp lights
 ##     the gallery ladder; up on the gallery the lens crank turns the big lens
-##     until the beam lands on the harbour. Both pips on the keeper's step round
+##     until the beam lands on the harbour. Both pips on the keeper's step beside
 ##     the bellows, the beam home, ends the stage.
 ## Neither pip can do any stage alone (claude-20261011\lighthouse-open\
 ## solver_lighthouse.py; tests/test_level_checker.gd).
@@ -222,18 +222,22 @@ static func _what_carried_you() -> Dictionary:
 ## bellows at the tower's foot, trodden by a pip, keep the keeper's lamp fed (it burns
 ## only while a pip stands on them) and the lamp lights the gallery ladder; up on the
 ## gallery the lens crank turns the big lens south, west or north, and only west lands
-## the beam on the harbour. The goal is the keeper's step round the bellows: both pips
-## stand there once the lens is set, the bellows trodden and the beam home (the
+## the beam on the harbour. The goal is the keeper's step beside the bellows: both pips
+## stand there once the lens is set and the beam is home (the
 ## finale's ending starts from there, content/endings/sleeping_lighthouse.gd). The
 ## ladder leans from the floor's back edge, west of the door, to the gallery deck, 200 cm up.
+## The bellows only feed the keeper's lamp, so the ladder stays lit while a pip treads
+## them; the lens burns by itself, so once it is set west the beam stays home and both
+## pips can stand on the step together (the bellows can't sit on the step: the checker keeps
+## a pad and a goal from drawing into each other, and their reaches barely meet).
+## The lens's three beams stand 40 apart in a row, the west one first so its beam leaves clear.
 static func _a_welcome_left_on() -> Dictionary:
 	var stage := _stage("a-welcome-left-on", "p1", [798, -90])
 	stage.blocks = [
 		{"block": "pad", "id": "bellows", "at": [802, -158], "surface": "tower", "owner": "p0", "radius": 60, "style": "bellows"},
 		{"block": "light", "bounds": BOUNDS,
 			"lamps": [_lamp("keeper-lamp", [700, -172], "west", {"pad_id": "bellows"}),
-				_lamp("lens-south", [760, -125], "south", {"pad_id": "bellows"}), _lamp("lens-west", [749, -125], "west", {"pad_id": "bellows"}),
-				_lamp("lens-north", [771, -125], "north", {"pad_id": "bellows"})],
+				_lamp("lens-west", [640, -125], "west"), _lamp("lens-north", [680, -125], "north"), _lamp("lens-south", [720, -125], "south")],
 			"selectors": [{"id": "lens-crank", "at": [672, -330], "surface": "gallery", "height": 200, "owner": "p0",
 				"values": ["south", "west", "north"], "initial": "south",
 				"optics": {"south": _lens_beams("south"), "west": _lens_beams("west"), "north": _lens_beams("north")}}],
