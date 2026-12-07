@@ -149,6 +149,7 @@ func label(text: String, size: int = 19, parent: Node = null) -> Label:
 	(parent if parent != null else content).add_child(value)
 	return value
 
+## An empty cancel_label makes a one-button card: no Cancel button, the primary fills the row.
 func add_actions(primary_label: String, primary: Callable, cancel_label: String = "Cancel", destructive: bool = false) -> Button:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
@@ -157,14 +158,15 @@ func add_actions(primary_label: String, primary: Callable, cancel_label: String 
 	footer.vertical = _panel.custom_minimum_size.x < 360.0
 	footer.add_theme_constant_override("separation",14)
 	content.add_child(footer)
-	var cancel := Button.new()
-	cancel.name = "ModalCancel"
-	cancel.text = cancel_label
-	cancel.custom_minimum_size.y = 54
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cancel.pressed.connect(func(): close())
-	if not destructive: ThemeRules.danger(cancel)
-	footer.add_child(cancel)
+	if not cancel_label.is_empty():
+		var cancel := Button.new()
+		cancel.name = "ModalCancel"
+		cancel.text = cancel_label
+		cancel.custom_minimum_size.y = 54
+		cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cancel.pressed.connect(func(): close())
+		if not destructive: ThemeRules.danger(cancel)
+		footer.add_child(cancel)
 	var confirm := Button.new()
 	confirm.name = "ModalConfirm"
 	confirm.text = primary_label
