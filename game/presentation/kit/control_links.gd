@@ -1785,7 +1785,30 @@ func _digest(view: Dictionary, skips: Array, shown: Array = []) -> String:
 	if not swept.is_empty(): shape.append(swept)
 	if not shown.is_empty(): shape.append(shown)
 	if waters != null and not (waters.water as Dictionary).is_empty(): shape.append([waters.water, waters.water_levels()])
-	return JSON.stringify(shape, "", true).sha256_text()
+	return JSON.stringify(_fixed(shape), "", true).sha256_text()
+
+## `value` for the digest with every float a whole count of tenths of a
+## millimetre (as WaterLocks.plan_digest rounds its walls), vectors, rects and
+## colours too. JSON.stringify prints a float to 15 digits through the C
+## library, whose last digit rounds differently on Windows and Linux (a varied
+## prop's size 0.36851484954357150 prints ...572 on one and ...571 on the
+## other), so the same stage would digest two ways.
+static func _fixed(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key: Variant in value: out[key] = _fixed(value[key])
+		return out
+	if value is Array or (typeof(value) >= TYPE_PACKED_BYTE_ARRAY and typeof(value) <= TYPE_PACKED_VECTOR4_ARRAY):
+		var out := []
+		for item: Variant in value: out.append(_fixed(item))
+		return out
+	match typeof(value):
+		TYPE_FLOAT: return roundi(float(value) * 10000.0) if is_finite(value) else str(value)
+		TYPE_VECTOR2: return [_fixed(value.x), _fixed(value.y)]
+		TYPE_VECTOR3: return [_fixed(value.x), _fixed(value.y), _fixed(value.z)]
+		TYPE_COLOR: return [_fixed(value.r), _fixed(value.g), _fixed(value.b), _fixed(value.a)]
+		TYPE_RECT2, TYPE_AABB: return [_fixed(value.position), _fixed(value.size)]
+	return value
 
 ## The numbers of a bake are the exact floats the router made (base64 of their
 ## bytes), so a stage opened from its bake draws what the router would.
