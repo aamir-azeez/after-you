@@ -1544,6 +1544,9 @@ const PLATFORM_GAMES_SIGN_IN_BODY := "Online play needs your %s account. Solo pl
 const PLATFORM_GAMES_REQUIRED := "Sign in to Play Games to play online."
 const PLATFORM_GAMES_REQUIRED_IOS := "Sign in to Game Center to play online."
 const PLATFORM_GAMES_STORE_ONLINE := "Get After You from Google Play to play online. Solo play works here."
+## The card for a tap on a greyed online button in the GitHub APK (platform_games_flow.gd _store_card).
+const PLATFORM_GAMES_STORE_TITLE := "Online play is on Google Play"
+const PLATFORM_GAMES_STORE_OK := "OK"
 const PLATFORM_GAMES_KEEP_THIS_TITLE := "Keep this phone's friend code?"
 ## %s: Play Games or Game Center.
 const PLATFORM_GAMES_KEEP_THIS_WARNING := "%s then opens this one. The other friend code, with its Pollen, Fruits and friends, comes back only with its own recovery code."

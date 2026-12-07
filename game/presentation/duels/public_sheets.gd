@@ -89,7 +89,7 @@ static func join(root: Control, row: Dictionary, seat: int, joining: String, nam
 		modal.close(false)
 		confirm.call(), PlayerCopy.DUELS_NOT_NOW)
 	go.name = "PublicJoinConfirm"
-	OfflineHold.hold(go)
+	OfflineHold.hold_online(go)
 	if bool(names.get("energy_cost", false)): EnergyChip.on_button(go, 18)
 	go.grab_focus()
 	return modal
@@ -114,7 +114,7 @@ static func first_time(root: Control, show_name: bool, confirm: Callable, action
 		modal.close(false)
 		confirm.call(named), PlayerCopy.DUELS_NOT_NOW)
 	go.name = "PublicTurnOn"
-	OfflineHold.hold(go)
+	OfflineHold.hold_online(go)
 	go.grab_focus()
 	return modal
 
@@ -128,7 +128,7 @@ static func rules_entry(root: Control, look: Variant, read: Callable, accept: Ca
 	RulesCard.rules(modal.content)
 	modal.content.add_child(RulesCard.actions([[PlayerCopy.PUBLIC_RULES_READ, read, false, "PublicRulesRead"], [PlayerCopy.PUBLIC_ACCEPT_JOIN, accept, true, "PublicRulesAccept"]]))
 	var go := modal.find_child("PublicRulesAccept", true, false) as Button
-	OfflineHold.hold(go)
+	OfflineHold.hold_online(go)
 	modal.refresh_focus_order()
 	return modal
 
@@ -159,7 +159,7 @@ static func stranger(root: Control, who: Dictionary, _settings: Dictionary, acti
 		button.pressed.connect(func() -> void:
 			modal.close(false)
 			(run as Callable).call())
-		OfflineHold.hold(button)
+		OfflineHold.hold_online(button)
 		buttons.add_child(button)
 	add.call("PublicReport", PlayerCopy.PUBLIC_REPORT, "report")
 	add.call("PublicBlock", PlayerCopy.PUBLIC_BLOCK, "block")
@@ -182,7 +182,7 @@ static func block(root: Control, name: String, partner: bool, confirm: Callable)
 		modal.close(false)
 		confirm.call(), PlayerCopy.DUELS_NOT_NOW)
 	go.name = "PublicBlockConfirm"
-	OfflineHold.hold(go)
+	OfflineHold.hold_online(go)
 	return modal
 
 ## The report reasons for `name`; confirm(reason) runs after the card closes.

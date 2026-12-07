@@ -317,7 +317,7 @@ func _button(value: String, action: Callable, enabled: bool = true, parent: Node
 
 ## A button that needs the server: greyed while offline, its reason in the pop-up (presentation/offline_hold.gd).
 func _online(button: Button) -> Button:
-	OfflineHold.hold(button,func(text: String) -> void: _say(text))
+	OfflineHold.hold_online(button,func(text: String) -> void: _say(text))
 	return button
 
 func _secondary(button: Button, quiet: bool = false) -> void:

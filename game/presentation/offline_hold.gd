@@ -1,20 +1,25 @@
 extends Node
-## Greys out a button that needs the server while the phone is offline
-## (services/connectivity.gd), and gives it back the moment the phone is online
-## again, with no screen built again.
+## The one greyed look for a button that needs the server. It greys while the phone is offline
+## (services/connectivity.gd) and, for an online play button, while the server wants a Play
+## Games or Game Center account (services/online_gate.gd), and gives the button back the moment
+## that is over, with no screen built again (a sign-in lights the buttons up, no restart).
 ##
 ## One per button, an internal child of it: OfflineHold.hold(button, say).
+## hold_online: also greyed by the platform rule (play with a friend, rooms, duels). hold_platform:
+## only that rule (Friends opens offline, so offline alone does not grey it).
 ## Without its own `say`, the reason goes to `say_default` (Main's toast).
-## While offline the button takes its own disabled look (each style already
-## draws one) and stays where it is; a tap on it says why through `say` (the
+## While held the button takes its own disabled look (each style already
+## draws one) and stays where it is; a tap on it offline says why through `say` (the
 ## screen's toast or notice) and asks the server once (Connectivity.check_now),
-## so a connection that came back re-enables everything at once. Only a button
+## so a connection that came back re-enables everything at once; a tap on a platform
+## hold opens the card (OnlineGate.tap, platform_games_flow.gd show_card). Only a button
 ## this hold disabled is enabled again: one its screen disabled for its own
 ## reason (busy, nothing typed) stays as the screen left it; a screen that
 ## changes a held button later goes through set_enabled. A screen that makes
 ## its buttons again on each draw holds each new one.
 const Connectivity = preload("res://services/connectivity.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const OnlineGate = preload("res://services/online_gate.gd")
 const PATH := "res://presentation/offline_hold.gd"
 const NAME := "OfflineHold"
 ## Mouse emulation sends a touch twice; one reason per tap.
@@ -29,6 +34,9 @@ static var say_default: Callable
 
 var _button: BaseButton
 var _say: Callable
+## Which reasons grey this button: being offline, the platform rule.
+var _offline := true
+var _platform := false
 var _held := false
 var _faded := false
 var _last_tap := -TAP_GAP_MS
@@ -36,18 +44,31 @@ var _pressed_at := Vector2.INF
 
 ## Holds `button` while offline; `say(text)` shows the reason on a tap. Holding
 ## the same button again only changes where the reason goes.
-static func hold(button: BaseButton, say: Callable = Callable()) -> Node:
+static func hold(button: BaseButton, say: Callable = Callable(), platform: bool = false, offline: bool = true) -> Node:
 	if button == null: return null
 	var existing := button.get_node_or_null(NodePath(NAME))
 	if existing != null:
 		existing._say = say
+		existing._platform = existing._platform or platform
+		existing._offline = existing._offline or offline
+		existing._apply()
 		return existing
 	var made: Node = load(PATH).new()
 	made.name = NAME
 	made._button = button
 	made._say = say
+	made._platform = platform
+	made._offline = offline
 	button.add_child(made, false, Node.INTERNAL_MODE_BACK)
 	return made
+
+## An online play button: greyed offline and while the platform rule asks for an account.
+static func hold_online(button: BaseButton, say: Callable = Callable()) -> Node:
+	return hold(button, say, true)
+
+## A button that works offline but not under the platform rule (Home's Friends row).
+static func hold_platform(button: BaseButton, say: Callable = Callable()) -> Node:
+	return hold(button, say, true, false)
 
 ## A screen enables or disables a button that may be held: while offline a
 ## held button stays greyed and comes back enabled with the connection; one
@@ -58,7 +79,7 @@ static func set_enabled(button: BaseButton, enabled: bool) -> void:
 	if existing == null or not existing.is_inside_tree():
 		button.disabled = not enabled
 		return
-	existing._held = enabled and not Connectivity.shared().online()
+	existing._held = enabled and existing._blocked()
 	button.disabled = not enabled or existing._held
 	existing._dim()
 
@@ -80,19 +101,29 @@ static func held(button: BaseButton) -> bool:
 func _enter_tree() -> void:
 	var state: RefCounted = Connectivity.shared()
 	if not state.changed.is_connected(_apply): state.changed.connect(_apply)
+	var gate: RefCounted = OnlineGate.shared()
+	if not gate.changed.is_connected(_apply): gate.changed.connect(_apply)
 	if not _button.gui_input.is_connected(_on_input): _button.gui_input.connect(_on_input)
-	_apply(state.online())
+	_apply()
 
 func _exit_tree() -> void:
 	var state: RefCounted = Connectivity.shared()
 	if state.changed.is_connected(_apply): state.changed.disconnect(_apply)
+	var gate: RefCounted = OnlineGate.shared()
+	if gate.changed.is_connected(_apply): gate.changed.disconnect(_apply)
 
-func _apply(online: bool) -> void:
+## Whether a reason this button greys for holds now.
+func _blocked() -> bool:
+	if _offline and not Connectivity.shared().online(): return true
+	return _platform and OnlineGate.shared().platform_reason() != OnlineGate.OPEN
+
+func _apply(_open: bool = true) -> void:
 	if not is_instance_valid(_button): return
-	if not online and not _button.disabled:
+	var blocked := _blocked()
+	if blocked and not _button.disabled:
 		_button.disabled = true
 		_held = true
-	elif online and _held:
+	elif not blocked and _held:
 		_held = false
 		_button.disabled = false
 	_dim()
@@ -122,4 +153,5 @@ func _on_input(event: InputEvent) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_tap < TAP_GAP_MS: return
 	_last_tap = now
-	refuse(_say)
+	if _offline and not Connectivity.shared().online(): refuse(_say)
+	else: OnlineGate.shared().tap(OnlineGate.shared().platform_reason())

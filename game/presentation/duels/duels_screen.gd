@@ -93,7 +93,7 @@ func header_action() -> Control:
 	# The chip in the arrow's place, as the board draws it.
 	if energy_cost: EnergyChip.on_button(start, 22)
 	# Starting needs the server: greyed while the phone is offline.
-	OfflineHold.hold(start)
+	OfflineHold.hold_online(start)
 	return start
 
 func header_beside() -> Control:
@@ -362,7 +362,7 @@ func _challenge_card(view: Dictionary) -> Control:
 			_notes.erase(view.duel_id)
 			duel_action.emit(view, "accept", accept))
 		if energy_cost: EnergyChip.on_button(accept, 18)
-		OfflineHold.hold(accept)
+		OfflineHold.hold_online(accept)
 		buttons.add_child(accept)
 		var later := Kit.button(PlayerCopy.DUELS_NOT_NOW, Callable(), false, 46)
 		later.name = "NotNow"
@@ -501,7 +501,7 @@ func _render_public() -> void:
 	if not is_instance_valid(_public_row): return
 	_public_row.visible = public_shown
 	# It reads the list from the server: greyed while the phone is offline.
-	OfflineHold.hold(_public_row)
+	OfflineHold.hold_online(_public_row)
 	var on: bool = _lobby.get("public", {}).get("on", public_on)
 	_public_note.text = PlayerCopy.PUBLIC_DUELS_ROW_NOTE if on else PlayerCopy.PUBLIC_DUELS_ROW_OFF
 

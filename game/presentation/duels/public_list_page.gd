@@ -75,7 +75,7 @@ func header_action() -> Control:
 	post.custom_minimum_size.x = 220
 	Kit.icon_on(post, PLUS_ICON, false, 22)
 	post.pressed.connect(func() -> void: post_requested.emit(post))
-	OfflineHold.hold(post)
+	OfflineHold.hold_online(post)
 	# Posting costs energy, as Start a duel does: the chip in the plus's place.
 	if energy_cost: EnergyChip.on_button(post, 20)
 	return post
@@ -228,7 +228,7 @@ func _render_list() -> void:
 		more.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		more.custom_minimum_size.x = 220
 		more.pressed.connect(func() -> void: more_requested.emit(more))
-		OfflineHold.hold(more)
+		OfflineHold.hold_online(more)
 		_list.add_child(more)
 
 ## Why `row` is greyed for the current Joining as, or "" (Spots.greyed with what the phone knows).
@@ -280,7 +280,7 @@ func _row(row: Dictionary) -> Control:
 	join.pressed.connect(func() -> void: join_requested.emit(row, -1, join))
 	if energy_cost: EnergyChip.on_button(join, 18)
 	right.add_child(join)
-	if not greyed: OfflineHold.hold(join)
+	if not greyed: OfflineHold.hold_online(join)
 	var under := str(_notes.get(row.duel_id, "")) if not _notes.get(row.duel_id, "").is_empty() else reason_text(reason, partner_name, limit)
 	if not under.is_empty():
 		var note := Kit.wrapped(under, 13, UiTokens.MUTED)
