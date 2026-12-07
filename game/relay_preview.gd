@@ -2698,6 +2698,7 @@ func _request_ability() -> void:
 		_update_hud(sim.snapshot())
 		return
 	if memory_wait.waiting() or _ability_press != null or not sim.has_method("ability_ready") or not sim.ability_ready(): return
+	if _refuse_without_item(): return
 	var slot := str(sim.get("active_slot"))
 	match str(sim.ability_view().get(slot, {}).get("id", "")):
 		AbilityCatalog.SLEEP:
@@ -2709,6 +2710,15 @@ func _request_ability() -> void:
 			var actors: Variant = world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
 			controls.throw_aim.start(world, world.camera, actors[slot], int(round(rad_to_deg(_facing_move.angle()))))
+
+## An ability that takes an item, tapped with empty hands: the locked cue and the button's
+## item hint, and nothing else (no aim, no charge, no recorded use). True when it did.
+func _refuse_without_item() -> bool:
+	var slot := str(sim.get("active_slot"))
+	if not AbilityCatalog.needs_item(str(sim.ability_view().get(slot, {}).get("id", ""))) or not sim.has_method("holds_item") or sim.holds_item(slot): return false
+	if is_instance_valid(soundscape): soundscape.play_fixed_cue("control_locked")
+	controls.hint_item(bool(settings.get("reduced_motion", false)))
+	return true
 
 ## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
 func _throw_aim_sounded(cue: String, lift: int) -> void:
