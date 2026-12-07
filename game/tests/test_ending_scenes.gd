@@ -23,6 +23,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const Backdrop = preload("res://presentation/kit/space_backdrop.gd")
@@ -73,6 +74,7 @@ func _run() -> void:
 	_walk_ride(setup)
 	_marsh_paths()
 	_kit(setup)
+	_float_foam(setup)
 	_screen(setup)
 	_camera(setup)
 	_walk()
@@ -576,6 +578,41 @@ func _kit(setup: Dictionary) -> void:
 	_check(((solid_player._props.rock as Node3D).get_child(0) as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "a solid prop stays opaque beside a restore branch, so the water tints it")
 	_check((solid_player._props.foam as MeshInstance3D).material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "a see-through prop still draws see-through")
 	_done(setup, solid_player)
+
+## A floating prop's hull foam shows only while it floats and no pip carries it, lies on the surface it settles at (not where it
+## started), and its rings spread from the middle of its hull.
+func _float_foam(setup: Dictionary) -> void:
+	var data := {"cast": {"fallback": "p0"},
+		"props": {"drop": {"shape": "item", "style": "pipsport", "at": [0, 1.2, 0], "floats": "flat"},
+			"held": {"shape": "item", "style": "pipsport", "at": [1, 0.1, 0], "floats": "flat", "afloat": true},
+			"hull": {"shape": "model", "model": "res://tests/fixtures/models/kit_sample.glb", "part": "sample_rim", "colors": {"wood": "8a6b4e", "metal": "4f5458"}, "at": [2, 0.1, 0], "floats": "flat", "afloat": true}},
+		"steps": [{"do": "prop", "id": "held", "follow": "carrier"}, {"do": "prop", "id": "drop", "to": [0, 0.2, 0], "time": 0.5, "ease": "in"}, {"do": "wait", "time": 0.5},
+			{"do": "prop", "id": "drop", "afloat": true}, {"do": "wait", "time": 1.0}]}
+	_check(EndingScene.check(data).is_empty(), "a floating scene checks: %s" % EndingScene.check(data))
+	var player := _player(setup, data, true)
+	var drop_foam: RefCounted = player._hull_foam.get("drop")
+	var held_foam: RefCounted = player._hull_foam.get("held")
+	var hull_foam: RefCounted = player._hull_foam.get("hull")
+	_check(drop_foam != null and held_foam != null and hull_foam != null, "every floating prop has its hull foam")
+	if drop_foam != null and held_foam != null and hull_foam != null:
+		player.advance(0.25)
+		_check(is_zero_approx(drop_foam.shown[0]), "a prop in the air, not yet afloat, shows no foam")
+		_check(is_zero_approx(held_foam.shown[0]), "a prop a pip carries shows no foam, though it floats once put down")
+		_check(is_equal_approx(hull_foam.shown[0], 1.0), "a prop afloat and carried by none shows its foam")
+		player.advance(1.25)
+		var node: Node3D = player._props.drop
+		var origin: Vector3 = player.compiled.origin_point
+		var surface := origin.y + 0.2 + 0.03 + WaterlineFoam.FOAM_LIFT
+		_check(is_equal_approx(drop_foam.shown[0], 1.0) and absf(node.position.y + drop_foam.at[0].y * node.scale.y - surface) < 0.002, "a dropped prop's foam lies on the surface it settled at, not where it started (%.3f)" % (node.position.y + drop_foam.at[0].y * node.scale.y - surface))
+		# The rings spread from the middle of the hull, its box's centre, never the prop's origin.
+		var waters: Variant = setup.world.get("waters")
+		var mesh := (player._props.hull as Node3D).get_child(0) as MeshInstance3D
+		var found := false
+		if waters != null:
+			for source: Array in waters.look._sources:
+				if source[0] == player._props.hull: found = (source[4] as Vector3).is_equal_approx(mesh.transform * mesh.get_aabb().get_center())
+		_check(found, "a float's rings are asked from its hull's middle")
+	_done(setup, player)
 
 ## A tracking camera, a framed one and a shake.
 ## A walk takes the pip from wherever it stands to the point at its own pace,

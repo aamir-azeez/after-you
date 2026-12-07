@@ -146,14 +146,16 @@ func start(block: Dictionary) -> void:
 ## stage: the one hook boats and floats register with.
 ## Only what moves (boats, floats, carried items, pips) is a source; a still
 ## prop in the water never is.
-func ripple_from(node: Node3D, strength: float = 1.0, height: float = Looks.FLOAT_HEIGHT) -> void:
-	_add_source(node, strength, height, false)
+## `centre` is where its hull's middle is in the node's own space, for a model whose origin is a corner: the rings
+## spread from there, never from the origin.
+func ripple_from(node: Node3D, strength: float = 1.0, height: float = Looks.FLOAT_HEIGHT, centre: Vector3 = Vector3.ZERO) -> void:
+	_add_source(node, strength, height, false, centre)
 
-func _add_source(node: Node3D, strength: float, height: float, pip: bool) -> void:
+func _add_source(node: Node3D, strength: float, height: float, pip: bool, centre: Vector3 = Vector3.ZERO) -> void:
 	if not is_instance_valid(node): return
 	for source: Array in _sources:
 		if source[0] == node: return
-	_sources.append([node, strength, height, pip])
+	_sources.append([node, strength, height, pip, centre])
 
 ## One body's surface: its material, and its seabed sheet when it shows one:
 ## over the body's rectangles, less `holes` (the basins standing in it).
@@ -390,7 +392,7 @@ func _add_spot(source: Array, key: int, cap: int) -> void:
 	if not is_instance_valid(held): return
 	var node: Node3D = held
 	if not node.visible or not node.is_inside_tree(): return
-	var at: Vector3 = host.terrain.to_local(node.global_position)
+	var at: Vector3 = host.terrain.to_local(node.to_global(source[4]) if source.size() > 4 else node.global_position)
 	var plan := Vector2(snappedf(at.x, 0.05), snappedf(at.z, 0.05))
 	if not (_pip_in_water(at) if source[3] else _at_water(plan, at.y, float(source[2]))): return
 	for index in range(_spot_count):

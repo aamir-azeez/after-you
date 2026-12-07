@@ -627,8 +627,8 @@ func ride(body: String, follow: Callable, sways: bool = false, floats: Node3D = 
 
 ## Rings spread from `node` while it stands at the water (a float, a pip):
 ## the one way anything asks for rings (WaterLook.ripple_from).
-func ripple_from(node: Node3D, strength: float = 1.0) -> void:
-	look.ripple_from(node, strength)
+func ripple_from(node: Node3D, strength: float = 1.0, centre: Vector3 = Vector3.ZERO) -> void:
+	look.ripple_from(node, strength, WaterLook.Looks.FLOAT_HEIGHT, centre)
 
 ## Calls every swaying rider with its body's shown level.
 func bob() -> void:
