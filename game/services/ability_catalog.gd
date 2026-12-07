@@ -81,6 +81,10 @@ static func of_code(value: int) -> String:
 static func valid_level(level: int) -> bool:
 	return level >= 1 and level <= MAX_LEVEL
 
+## Whether a use of `id` takes the item in the pip's hands (a press with empty hands is turned down on screen).
+static func needs_item(id: String) -> bool:
+	return id == THROW
+
 ## UNIT_SECONDS or UNIT_TURNS, or "" for an unknown id.
 static func cooldown_unit(id: String) -> String:
 	return String(row(id).get("cooldown", {}).get("unit", ""))

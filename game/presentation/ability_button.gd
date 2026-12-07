@@ -9,12 +9,19 @@ const SIDE := 72.0
 const KNOB := Color("dce8cb")
 const BACK := Color(0.06, 0.14, 0.15, 0.55)
 const REST := Color(0.02, 0.06, 0.07, 0.6)
+const HINT_SECONDS := 0.9
+const NUDGE := 5.0
+const BADGE := 8.0
 
 var ability_id := ""
 ## 0 ready, up to 1 just used.
 var resting := 0.0
 ## Lit while the pip dozes from Sleep: a tap wakes it.
 var dozing := false
+## 1 just after a tap with no item to throw, down to 0 (hint_item).
+var hint := 0.0
+var _hint_tween: Tween
+var _hint_reduced := false
 
 func _init() -> void:
 	name = "Ability"
@@ -34,7 +41,38 @@ func show_ability(id: String, rest: float, usable: bool, doze: bool = false) -> 
 	visible = Catalog.has(id)
 	if changed: queue_redraw()
 
+## A tap that needs an item and holds none: the whole button nudges side to side and a small
+## item badge pulses once on its corner, then both fade (1 just tapped, down to 0). The rule
+## and the cue are the screen's (relay_preview.gd _refuse_without_item); this is only the look.
+func hint_item(reduced: bool) -> void:
+	if _hint_tween != null: _hint_tween.kill()
+	_hint_reduced = reduced
+	_hint_tween = create_tween()
+	_hint_tween.tween_method(_set_hint, 1.0, 0.0, HINT_SECONDS)
+
+func _set_hint(value: float) -> void:
+	hint = value
+	queue_redraw()
+
 func _draw() -> void:
+	var nudge := 0.0 if hint <= 0.0 or _hint_reduced else sin(hint * TAU * 3.0) * NUDGE * hint
+	draw_set_transform(Vector2(nudge, 0.0))
+	_draw_button()
+	draw_set_transform(Vector2.ZERO)
+	if hint > 0.0: _draw_item_badge()
+
+## A small ball on the button's top corner, swelling once as it fades in and out.
+func _draw_item_badge() -> void:
+	var at := size * 0.5 + Vector2(1.0, -1.0) * (minf(size.x, size.y) * 0.5 - 4.0) * 0.78
+	var swell := 1.0 if _hint_reduced else 1.0 + 0.45 * sin((1.0 - hint) * PI)
+	var fade := minf(1.0, hint * 4.0)
+	var r := BADGE * swell
+	draw_circle(at, r + 3.0, Color(BACK, 0.9 * fade))
+	draw_arc(at, r + 3.0, 0.0, TAU, 24, Color(KNOB, fade), 2.0, true)
+	draw_circle(at, r, Color(KNOB, fade))
+	draw_circle(at + Vector2(-r * 0.3, -r * 0.3), r * 0.3, Color(1, 1, 1, 0.7 * fade))
+
+func _draw_button() -> void:
 	var center := size * 0.5
 	var radius := minf(size.x, size.y) * 0.5 - 2.0
 	draw_circle(center, radius, BACK)

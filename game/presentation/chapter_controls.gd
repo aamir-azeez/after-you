@@ -148,6 +148,10 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false) -> void:
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing)
 
+## An ability tapped with empty hands: the button nudges and a small item pulses once.
+func hint_item(reduced: bool) -> void:
+	ability_button.hint_item(reduced)
+
 ## Open turns: where the friend's replay ends in this turn (the snapshot's
 ## replay_ticks, M) as a notch on the timer in the friend's pip colour, filled
 ## once it has gone by, so a friend standing still still shows when their

@@ -866,6 +866,10 @@ func _advance_flights() -> void:
 
 # --- Open turns: the abilities' items (core/physical/abilities.gd) ---
 
+## Whether `slot`'s pip holds an item now (the ability button's item check).
+func holds_item(slot: String) -> bool:
+	return _carrying and not CarriedItems.held_by(_mechanisms.items, slot).is_empty()
+
 ## Throw: `slot`'s pip throws what it holds, `power` 0 to 100 toward whole
 ## degrees `dir`; it comes down Abilities.throw_target away after
 ## Abilities.throw_ticks, wherever the world then lets it (_throw_rest).

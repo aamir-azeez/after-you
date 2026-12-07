@@ -25,6 +25,8 @@ const OpenControls = preload("res://core/physical/open_controls.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
 const Level = preload("res://tests/carried_items_level.gd")
+const Preview = preload("res://relay_preview.gd")
+const AbilityButton = preload("res://presentation/ability_button.gd")
 const Fx = preload("res://presentation/kit/ability_fx.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const FirstSteps = preload("res://core/journey/first_steps_v2_catalog.gd")
@@ -236,7 +238,54 @@ func _swap() -> void:
 
 # --- Throw -------------------------------------------------------------------------
 
+## The screen's ability button (relay_preview.gd _request_ability) with empty hands: the locked cue
+## and the item hint, no aim, no use queued, so nothing reaches the record; with an item it does not refuse.
+func _throw_hint() -> void:
+	var sim := _sim(level)
+	_wear(sim, Catalog.THROW, 1)
+	var stub := GDScript.new()
+	stub.source_code = "extends CanvasLayer\nvar hints := []\nfunc hint_item(reduced: bool) -> void: hints.append(reduced)\n"
+	stub.reload()
+	var sound := GDScript.new()
+	sound.source_code = "extends Node\nvar cues := []\nfunc play_fixed_cue(key: String, _variant: int = 0, _lift: int = 0) -> void: cues.append(key)\n"
+	sound.reload()
+	var app := Preview.new()
+	app.sim = sim
+	app.running = true
+	app.mode = "play"
+	app.controls = stub.new()
+	app.soundscape = sound.new()
+	_check(Catalog.needs_item(Catalog.THROW) and not Catalog.needs_item(Catalog.SLEEP) and not Catalog.needs_item(Catalog.SWAP), "Only Throw needs an item")
+	_check(sim.ability_ready() and not sim.holds_item("p0"), "Throw is ready and the hands are empty")
+	app._request_ability()
+	_check(app.soundscape.cues == ["control_locked"], "An empty press plays the locked cue (%s)" % str(app.soundscape.cues))
+	_check(app.controls.hints == [false], "It shows the item hint on the button")
+	_check(app._ability_press == null, "It queues no use and starts no aim (the stub has no aim to start)")
+	var before := int(sim.tick)
+	var state: Dictionary = sim.step({})
+	_check(not state.events.any(func(event: String) -> bool: return event.begins_with("ability:") or event.begins_with("item_thrown")), "The press is no use in the rules")
+	var kept: Variant = _export(sim).get(Abilities.RECORD_KEY, {})
+	_check(kept is Dictionary and str(kept.get("uses", "?")).is_empty() and int(sim.tick) == before + 1, "No throw is recorded (%s)" % str(kept))
+	app.settings = {"reduced_motion": true}
+	app._request_ability()
+	_check(app.controls.hints == [false, true], "Reduce motion reaches the hint")
+	var held := _sim(level)
+	_wear(held, Catalog.THROW, 1)
+	_fetch(held)
+	app.sim = held
+	_check(held.holds_item("p0") and not app._refuse_without_item() and app.soundscape.cues.size() == 2, "With an item in hand there is no refusal")
+	var button := AbilityButton.new()
+	root.add_child(button)
+	button.hint_item(false)
+	button._set_hint(0.5)
+	_check(button.hint == 0.5, "The button's hint plays")
+	button.queue_free()
+	app.controls.free()
+	app.soundscape.free()
+	app.free()
+
 func _throw() -> void:
+	_throw_hint()
 	var empty := _sim(level)
 	_wear(empty, Catalog.THROW, 1)
 	_check(not _use(empty, [50, 0]), "Holding nothing, a throw takes no use")
