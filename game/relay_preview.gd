@@ -636,6 +636,7 @@ func _build_ui() -> void:
 	controls.skip_wait_requested.connect(_skip_memory_wait)
 	controls.ability_requested.connect(_request_ability)
 	controls.throw_aim.aimed.connect(_throw_aimed)
+	controls.throw_aim.sounded.connect(_throw_aim_sounded)
 	run_reactions = RunReactions.new()
 	run_reactions.settings = settings
 	run_reactions.visible = false
@@ -2686,6 +2687,10 @@ func _request_ability() -> void:
 			var actors: Variant = world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
 			controls.throw_aim.start(world, world.camera, actors[slot], int(round(rad_to_deg(_facing_move.angle()))))
+
+## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
+func _throw_aim_sounded(cue: String, lift: int) -> void:
+	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
 
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]

@@ -131,6 +131,11 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event.begins_with("fell:"): cue = "well_plunk" if not str(chapter.get("water", "")).is_empty() else "spirit_fell_away"
 		# The pieces rules: a carrier on a crossing needing both hands lets its item go, which lands with a thud.
 		elif event.begins_with("dropped:"): cue = "seed_landed"
+		# The abilities: a Sleep doze, a Swap's sparkle, a Lifesaver's pop, a thrown item lost.
+		elif event.begins_with("ability:sleep:"): cue = "ability_sleep"
+		elif event == "swapped": cue = "swap_sparkle"
+		elif event.begins_with("lifesaved:"): cue = "lifesaver_pop"
+		elif event.begins_with("item_lost:"): cue = "item_lost"
 		elif event.begins_with("item_put:"): cue = _put_cue(state, event.get_slice(":", 1))
 		elif event.contains(":") and WORLD_EVENTS.has(event.get_slice(":", 0)): cue = WORLD_EVENTS[event.get_slice(":", 0)]
 		# A swing (core/physical/swings.gd) creaks on its rope as it draws back

@@ -20,7 +20,7 @@ const GOLDEN := "sound_map.json"
 ## prefixed forms, plus an unknown name. Events seen in the replay golden are
 ## added at run time, so a real event can never be missing from the table.
 const EVENTS := ["bell", "bridge_opened", "bridge_opened:probe-route", "drop", "handoff_claim", "handoff_offer", "item_caught:probe-item",
-	"item_given:probe-item", "item_landed:probe-item", "item_put:probe-item", "item_taken:probe-item", "item_thrown:probe-item", "knocked:probe-swing", "rode:probe-platform", "sank:probe-stone", "stepped_back:p0", "tipping:probe-wheel", "lever", "selector:probe-selector", "stage_complete", "turn_finished", "unknown-probe-event"]
+	"item_given:probe-item", "item_landed:probe-item", "item_lost:probe-item", "ability:sleep:p0", "swapped", "lifesaved:p0", "item_put:probe-item", "item_taken:probe-item", "item_thrown:probe-item", "knocked:probe-swing", "rode:probe-platform", "sank:probe-stone", "stepped_back:p0", "tipping:probe-wheel", "lever", "selector:probe-selector", "stage_complete", "turn_finished", "unknown-probe-event"]
 ## Places whose world shows water, and the beds that sound like it.
 const WATER_PLACES := ["turn-of-the-tide@3", "sleeping-lighthouse@3", "the-wishing-well@2"]
 const WATER_BEDS := ["water_near", "water_far", "shore", "well_drips"]
@@ -179,7 +179,8 @@ func _check_world_moments() -> void:
 	_check(rung.cues == ["bell_rung"], "A bell rung on the tick the goal lights is the one sound: " + str(rung))
 	var items := {"key": {"holder": "", "spot": "", "x": 0, "z": 0, "height": 0, "surface_id": "shore"}}
 	var moments := {"item_taken:key": "item_taken", "item_put:key": "item_put", "item_given:key": "item_given", "rode:lift": "platform_rode", "sank:stone": "stone_sank",
-		"knocked:swing": "spirit_knocked", "tipping:wheel": "spirit_teeter", "stepped_back:p0": "spirit_teeter"}
+		"knocked:swing": "spirit_knocked", "tipping:wheel": "spirit_teeter", "stepped_back:p0": "spirit_teeter",
+		"ability:sleep:p0": "ability_sleep", "swapped": "swap_sparkle", "lifesaved:p0": "lifesaver_pop", "item_lost:key": "item_lost"}
 	for event: String in moments:
 		var heard := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": [event]})
 		_check(heard.cues == [moments[event]] and heard.sources.size() == 1, "%s sounds %s once: %s" % [event, moments[event], heard])
@@ -191,6 +192,13 @@ func _check_world_moments() -> void:
 	_check(quiet.cues.is_empty(), "A tick with no event and no change is silent")
 	for cue: String in ["pad_pressed", "pad_released", "item_taken", "item_put", "item_placed", "item_given", "goal_lit", "platform_rode", "stone_sank", "spirit_knocked"]:
 		_check(int(SoundCues.CUES[cue].get("db", 0.0)) <= 0 and not SoundCues.is_fixed(cue), cue + " is no louder than the lever's click")
+	# The abilities' sounds are named by what moved, so live, replay and memory share one pitch.
+	for event: String in ["ability:sleep:p0", "swapped", "lifesaved:p0", "item_lost:key"]:
+		for role: String in ["a", "b"]:
+			var named := ChapterSoundMap.cues(key, {"role": role, "events": [event]})
+			_check(named.sources == [event + "|" + event], "%s is named by the event alone for role %s: %s" % [event, role, named.sources])
+	for cue: String in ["throw_charge", "throw_aim", "ui_ability_equip", "ui_ability_up_2", "ui_ability_up_3"]:
+		_check(SoundCues.is_fixed(cue) and SoundCues.CUES[cue].range.x == SoundCues.CUES[cue].range.y, cue + " is a fixed cue at one pitch")
 	_check(SoundCues.is_fixed("spirit_woke") and SoundCues.CUES.spirit_woke.db <= -8.0, "A pip's wake is a quiet fixed cue")
 
 ## The same look cue under the same identity sounds the same stream, pitch and

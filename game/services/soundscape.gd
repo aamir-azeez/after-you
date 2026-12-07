@@ -325,7 +325,7 @@ func in_turn() -> bool:
 static func event_source(event: String, live_role: String) -> String:
 	# Named by what moved, whoever played it: the same crossing, spirit or control
 	# sounds the same live, in memory, on retry and in replay.
-	if event.begins_with("bridge_open") or event.begins_with("selector:") or event.begins_with("closing:") or event.begins_with("drowned:") or event.begins_with("fell:") or event.begins_with("dropped:"): return event + "|" + event
+	if event.begins_with("bridge_open") or event.begins_with("selector:") or event.begins_with("closing:") or event.begins_with("drowned:") or event.begins_with("fell:") or event.begins_with("dropped:") or event.begins_with("lifesaved:") or event.begins_with("ability:sleep:") or event.begins_with("item_lost:") or event == "swapped": return event + "|" + event
 	if event in FIRST_SPIRIT_EVENTS: return "a|" + event
 	if event in SECOND_SPIRIT_EVENTS: return "b|" + event
 	return live_role + "|" + event
@@ -650,14 +650,16 @@ func play_reaction(identity: Array) -> void:
 ## toggle). The same cue and variant sound the same on every tap, and it never
 ## advances a turn's cue identities.
 ## The same cue and variant twice in one rendered frame (two Pollen lines on one
-## card) sounds once, as a crowded tick merges its repeats.
-func play_fixed_cue(key: String, variant: int = 0) -> void:
+## card) sounds once, as a crowded tick merges its repeats. `lift` raises it that many
+## semitones (the Throw's charge climbing with its power), a whole number so a
+## repeat of the same step still merges.
+func play_fixed_cue(key: String, variant: int = 0, lift: int = 0) -> void:
 	if not CLIPS.has(key) or not sound_enabled or backgrounded or voices.is_empty(): return
 	_roll_frame()
-	var heard := "%s|%d" % [key, variant]
+	var heard := "%s|%d|%d" % [key, variant, lift]
 	if _frame_fixed.has(heard) or not _frame_allows_cue(): return
 	_frame_fixed[heard] = true
-	_voice_cue(key, fixed_pitch(key, variant), 0.0)
+	_voice_cue(key, fixed_pitch(key, variant) + float(lift), 0.0)
 
 ## Plays `key` on `host`'s soundscape when it has one (a flow's host contract).
 static func play_on(host: Object, key: String) -> void:

@@ -13,6 +13,13 @@ const AIM_SWEEP := 1.3
 ## What the world shows a little higher than the ground (metres).
 const LIFT := 0.06
 
+## A sound the aim makes, for the screen's soundscape: a cue name and the semitones it is lifted.
+signal sounded(cue: String, lift: int)
+## The power sweep's blips: one every this much of the 0 to 100 power, rising up to
+## CHARGE_LIFT semitones across the band.
+const CHARGE_STEP := 12
+const CHARGE_LIFT := 7
+
 signal aimed(power: int, dir: int)
 
 var _world: Node3D
@@ -23,6 +30,9 @@ var _phase := ""
 var _clock := 0.0
 var _power := 0
 var _offset := 0
+## The blip step the power sweep last sounded, and the aim sweep's last turn-round.
+var _step := -1
+var _turns := 0
 
 func _init() -> void:
 	name = "ThrowAim"
@@ -40,6 +50,8 @@ func start(world: Node3D, camera: Camera3D, pip: Node3D, facing: int) -> void:
 	_clock = 0.0
 	_power = 0
 	_offset = 0
+	_step = -1
+	_turns = 0
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = true
 	queue_redraw()
@@ -69,8 +81,18 @@ func _process(delta: float) -> void:
 		cancel()
 		return
 	_clock += delta
-	if _phase == "power": _power = sweep_power(_clock)
-	else: _offset = sweep_offset(_clock)
+	if _phase == "power":
+		_power = sweep_power(_clock)
+		var step := _power / CHARGE_STEP
+		if step != _step:
+			_step = step
+			sounded.emit("throw_charge", int(round(float(_power) / 100.0 * CHARGE_LIFT)))
+	else:
+		_offset = sweep_offset(_clock)
+		var turns := int(floor(_clock / AIM_SWEEP))
+		if turns != _turns:
+			_turns = turns
+			sounded.emit("throw_aim", 0)
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
@@ -81,6 +103,7 @@ func _gui_input(event: InputEvent) -> void:
 	if _phase == "power":
 		_phase = "aim"
 		_clock = AIM_SWEEP * 0.5
+		_turns = int(floor(_clock / AIM_SWEEP))
 		_offset = 0
 		return
 	var power := _power

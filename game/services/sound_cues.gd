@@ -78,6 +78,15 @@ const ROPE_CREAK := preload("res://assets/audio/rope-creak.wav")
 const GATE_RATTLE := preload("res://assets/audio/gate-rattle.wav")
 const LOCKED := preload("res://assets/audio/locked.wav")
 const TEETER := preload("res://assets/audio/teeter.wav")
+## The abilities' sounds (scripts/generate_cues.py): Sleep, Swap, Throw, Lifesaver, the wardrobe.
+const ABILITY_DOZE := preload("res://assets/audio/ability-doze.wav")
+const SWAP_SPARKLE := preload("res://assets/audio/swap-sparkle.wav")
+const THROW_CHARGE := preload("res://assets/audio/throw-charge.wav")
+const THROW_AIM := preload("res://assets/audio/throw-aim.wav")
+const LIFESAVER_POP := preload("res://assets/audio/lifesaver-pop.wav")
+const ABILITY_EQUIP := preload("res://assets/audio/ability-equip.wav")
+const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
+const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
 
 ## The level every cue plays at (dB), and how far its gain wanders unless its
 ## entry sets "gain".
@@ -167,6 +176,13 @@ const CUES := {
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
 	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
+	# Abilities (core/physical/abilities.gd events): a pip dozing off by Sleep (waking is
+	# spirit_woke), a Swap's leave and arrive in one sparkle, a Lifesaver's pop-back, and a
+	# thrown item lost in water or off the world (the shared splash; its landing is seed_landed).
+	"ability_sleep": {"clip": ABILITY_DOZE, "range": Vector2(-1.0, 1.0), "db": -4.0, "priority": 2},
+	"swap_sparkle": {"clip": SWAP_SPARKLE, "range": Vector2(-1.0, 2.0), "db": -4.0, "priority": 3},
+	"lifesaver_pop": {"clip": LIFESAVER_POP, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 3},
+	"item_lost": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	# Fixed cues (soundscape play_fixed_cue): one pitch from the cue's name and
 	# a variant, never an engine event's, so a keepsake or a screen sounds the
 	# same every time and no turn's pitches move. No engine event has these names.
@@ -210,6 +226,15 @@ const CUES := {
 	"rope_twang": {"clip": ROPE_TWANG, "range": Vector2(-1.0, 1.0), "db": -4.0, "fixed": true},
 	# A pip waking from its doze by the goal (presentation/memory_wait.gd).
 	"spirit_woke": {"clip": WAKE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
+	# The Throw's aim (presentation/throw_aim.gd), heard only by the thrower: a tiny blip at
+	# each eighth of the power sweep (play_fixed_cue's `lift`, higher as the power
+	# climbs) and a very soft swish each time the aim marker turns round.
+	"throw_charge": {"clip": THROW_CHARGE, "range": Vector2(0.0, 0.0), "db": -16.0, "fixed": true},
+	"throw_aim": {"clip": THROW_AIM, "range": Vector2(0.0, 0.0), "db": -20.0, "fixed": true},
+	# The wardrobe's abilities: one put on, and a level 2 or 3 bought (a level 1 buy is ui_bought).
+	"ui_ability_equip": {"clip": ABILITY_EQUIP, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	"ui_ability_up_2": {"clip": ABILITY_UP_2, "range": Vector2(0.0, 0.0), "db": -5.0, "fixed": true},
+	"ui_ability_up_3": {"clip": ABILITY_UP_3, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/

@@ -711,7 +711,7 @@ func confirm_ability(id: String, level: int, price: int) -> void:
 	var answer: Dictionary = await _client().buy_ability(id, level, price)
 	var code := str(answer.get("code", ""))
 	if answer.get("ok", false):
-		Soundscape.play_on(host, "ui_bought")
+		Soundscape.play_on(host, "ui_bought" if level == 1 else "ui_ability_up_%d" % mini(level, 3))
 		_toast(PlayerCopy.ABILITY_BOUGHT % named if level == 1 else PlayerCopy.ABILITY_LEVELLED % [named, level])
 	else:
 		_toast(str(PlayerCopy.ABILITY_ERRORS.get(code, _error_line(code))))
@@ -724,7 +724,7 @@ func wear_ability(id: String) -> void:
 	var state: RefCounted = _client().abilities
 	var taking_off: bool = state.worn(str(scope.server), str(scope.owner)) == id
 	if state.wear(str(scope.server), str(scope.owner), "" if taking_off else id):
-		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_worn")
+		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")
 	_redraw()
 
 ## The Orchard's sets as the page lists them: each set the server sells for

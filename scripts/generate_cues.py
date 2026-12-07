@@ -298,6 +298,75 @@ def bird_call(phrase: int) -> list[float]:
 # Loudness match to the clip each one replaced, fitted to the chosen prepped renders.
 G_PAD_DOWN, G_PAD_UP, G_PURCHASE, G_PLACED = 0.867976, 0.416726, 0.218323, 0.245039
 
+# ---- ability cues (Sleep, Swap, Throw, Lifesaver, wardrobe) --------------------
+def arp(freqs, gap: float, decay: float, tail: float, harm=(1.0, 0.12, 0.04), gains=None, cutoff: float = 5500.0) -> list[float]:
+    """Soft notes one after another (gap seconds apart), each ringing for its decay; the last rings `tail` longer."""
+    total = gap * (len(freqs) - 1) + decay * 4 + tail
+    out = silence(total)
+    for n, f in enumerate(freqs):
+        g = gains[n] if gains else 1.0 - 0.06 * n
+        overlay(out, note(f, decay * (1.4 if n == len(freqs) - 1 else 1.0), total, harm), n * gap, g)
+    return mellow(fade_out(out, min(0.2, total / 3)), cutoff)
+
+
+def ability_doze() -> list[float]:
+    """Sleep: a pip nodding off, three soft notes drifting down G E C."""
+    return one_shot(arp((783.99, 659.25, 523.25), 0.16, 0.1, 0.08, (1.0, 0.1), (1.0, 0.85, 0.7), 4500.0))
+
+
+def swap_sparkle() -> list[float]:
+    """Swap: glints rising where the pip leaves, then a softer, falling answer where it arrives."""
+    out = silence(0.66)
+    for n, f in enumerate((1046.5, 1318.51, 1567.98)):
+        overlay(out, note(f, 0.07, 0.4, (1.0, 0.0, 0.12)), n * 0.045, 0.9 - 0.1 * n)
+    for n, f in enumerate((1567.98, 1318.51, 1046.5)):
+        overlay(out, note(f, 0.09, 0.45, (1.0, 0.0, 0.1)), 0.25 + n * 0.05, 0.7 - 0.08 * n)
+    return one_shot(mellow(fade_out(out, 0.15), 5500.0))
+
+
+def throw_charge() -> list[float]:
+    """Throw: one soft blip of the power's rise; the game plays it higher as the power climbs."""
+    return one_shot(mellow(note(587.33, 0.028, 0.14, (1.0, 0.15, 0.0)), 4500.0), 3.0)
+
+
+def throw_aim() -> list[float]:
+    """Throw: a quiet airy swish as the aim marker turns round at the cone's edge."""
+    src, bp, lp = noise(0.2, 913), Biquad("bp", 700, 1.2), Biquad("lp", 1800)
+    out = []
+    for i, x in enumerate(src):
+        u = i / len(src)
+        bp.set(600 + 700 * math.sin(math.pi * u))
+        out.append(math.sin(math.pi * u) ** 2 * (bp(x) + 0.5 * lp(x)))
+    return one_shot(out, 8.0)
+
+
+def lifesaver_pop() -> list[float]:
+    """Lifesaver: a bouncy boing up and a second, smaller one, then three glints: saved."""
+    out = silence(0.58)
+    overlay(out, droplet(330.0, 880.0, 0.11, 0.07, (1.0, 0.18)), 0.0, 1.0)
+    overlay(out, droplet(440.0, 1100.0, 0.09, 0.06, (1.0, 0.15)), 0.12, 0.75)
+    for n, f in enumerate((1046.5, 1318.51, 1567.98)):
+        overlay(out, note(f, 0.08, 0.4, (1.0, 0.0, 0.1)), 0.24 + n * 0.05, 0.6 - 0.08 * n)
+    return one_shot(mellow(fade_out(out, 0.2), 5500.0))
+
+
+def ability_equip() -> list[float]:
+    """Wardrobe: an ability put on, two quick rising notes G C."""
+    return one_shot(arp((783.99, 1046.5), 0.06, 0.085, 0.06))
+
+
+def ability_up_2() -> list[float]:
+    """Wardrobe: level 2, a brighter run up E G C."""
+    return one_shot(arp((659.25, 783.99, 1046.5), 0.05, 0.09, 0.1))
+
+
+def ability_up_3() -> list[float]:
+    """Wardrobe: level 3, the same run a step higher with a fourth note and a glint on top."""
+    out = arp((783.99, 987.77, 1318.51, 1567.98), 0.05, 0.1, 0.2, gains=(0.9, 0.95, 1.0, 1.0))
+    overlay(out, note(2093.0, 0.09, 0.4, (1.0, 0.0, 0.08)), 0.17, 0.35)
+    return one_shot(mellow(fade_out(out, 0.2), 6000.0))
+
+
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
 MATCHED = ("pad-down", "pad-up", "purchase", "placed")
 
@@ -316,6 +385,14 @@ CUES = {
     "pad-up": lambda: louder(pad_press(False), G_PAD_UP),
     "purchase": lambda: louder(purchase(), G_PURCHASE),
     "placed": lambda: louder(placed(), G_PLACED),
+    "ability-doze": ability_doze,
+    "swap-sparkle": swap_sparkle,
+    "throw-charge": throw_charge,
+    "throw-aim": throw_aim,
+    "lifesaver-pop": lifesaver_pop,
+    "ability-equip": ability_equip,
+    "ability-up-2": ability_up_2,
+    "ability-up-3": ability_up_3,
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
@@ -331,6 +408,14 @@ APPROVED = {
     "pad-up": "0526b0b214d442d7d3ddfa0fcf89cc3c5202d5fcf1f210a25d728f9f06defa36",
     "purchase": "d8fd633c0c4a1146b025b3e8d2a143a1564c54ba3a052be908f6ddf87f62ef14",
     "placed": "bb1826b2d46a75c888f9669edb12925f1c1481d7a628271f5ef11560963f6819",
+    "ability-doze": "8af905d4358997d2741ca85475c570c768d4202b64077e6051612d4feaa28ef3",
+    "swap-sparkle": "20905c39f4a30784b8e8adea4202a86648eec94c7b311847578f971b4c6a2726",
+    "throw-charge": "af1f842e88ba44b6fb0a626c89c0b9e7ff67baa0fb88e906dae5c1f627db5289",
+    "throw-aim": "96ea1cf7ed60a2fc38f98f2f8ea6c8d72374d7271b249909f96824ca8d0bc628",
+    "lifesaver-pop": "b6ecfc908e198ee1428501f04c13faecb777e8b92796468ad5c3a02beb7aeb8b",
+    "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
+    "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
+    "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
 }
 
 
