@@ -296,9 +296,7 @@ func _store_card() -> void:
 	_store_modal = InGameModal.open(host.ui, "PlatformStoreModal", PlayerCopy.PLATFORM_GAMES_STORE_TITLE)
 	_store_modal.label(PlayerCopy.PLATFORM_GAMES_STORE_ONLINE)
 	var modal := _store_modal
-	_store_modal.add_actions(PlayerCopy.PLATFORM_GAMES_STORE_OK, func() -> void: modal.close())
-	var cancel := _store_modal.find_child("ModalCancel", true, false)
-	if cancel != null: cancel.visible = false
+	_store_modal.add_actions(PlayerCopy.PLATFORM_GAMES_STORE_OK, func() -> void: modal.close(), "")
 
 var _store_modal: Control
 

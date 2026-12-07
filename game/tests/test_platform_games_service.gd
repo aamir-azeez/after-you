@@ -161,6 +161,18 @@ func _prompt_flow() -> void:
 		host.queue_free()
 		await process_frame
 
+## The store card is one button: an OK and no Cancel, so the one-button mode is what it shows.
+func _store_card_one_button() -> void:
+	var host := FakeHost.new()
+	root.add_child(host)
+	var flow: Node = Flow.new(host)
+	host.add_child(flow)
+	flow._store_card()
+	var modal: Node = host.ui.get_node_or_null("PlatformStoreModal")
+	_check(modal != null and modal.find_child("ModalCancel", true, false) == null and modal.find_child("ModalConfirm", true, false) is Button, "A one-button card has no Cancel button")
+	host.queue_free()
+	await process_frame
+
 ## "Keep this phone's" says plainly what happens to the other friend code and changes nothing until confirmed.
 func _keep_this_confirm() -> void:
 	var host := FakeHost.new()
@@ -524,6 +536,7 @@ func _run() -> void:
 
 	await _prompt_flow()
 	await _keep_this_confirm()
+	await _store_card_one_button()
 	await _platform_rule()
 
 	await process_frame
