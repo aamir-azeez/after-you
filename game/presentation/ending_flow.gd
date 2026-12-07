@@ -78,6 +78,8 @@ func play(then: Callable) -> bool:
 	player.skippable = seen.seen(level())
 	player.reduced_motion = bool(host.settings.get("reduced_motion", false))
 	player.soundscape = host.soundscape
+	# The level's track sounds through the scene, even when it was resting between plays.
+	if is_instance_valid(host.soundscape) and host.soundscape.has_method("start_scene_music"): host.soundscape.start_scene_music(str(host.chapter_key))
 	if is_instance_valid(host.controls) and host.controls.get("title_font") is Font: player.caption_font = host.controls.title_font
 	host.add_child(player)
 	for child: Node in host.overlay.get_children():

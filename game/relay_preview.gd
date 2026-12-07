@@ -406,15 +406,16 @@ func _ready() -> void:
 	add_child(world)
 	GraphicsPolicy.apply(world, settings)
 	world.footstep.connect(func(spirit: String):
-		if running and mode in ["play", "replay", "watch"]: soundscape.play_footstep(spirit))
+		if _pips_heard(): soundscape.play_footstep(spirit))
 	world.hopped.connect(func(spirit: String, kind: String):
-		if running and mode in ["play", "replay", "watch"]: soundscape.play_hop(spirit, kind))
+		if _pips_heard(): soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func():
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_reunion())
 	# A big change buzzes only in the player's own turn (theirs or their memory's).
 	world.big_change_haptic = func(duration_ms: int, amplitude: float) -> void:
 		if running and mode == "play": soundscape.haptic(duration_ms, amplitude)
-	soundscape.listen_to(world)
+	# The level is this screen's place from the start, so a chapter reopened finished (its card, its ending) has its track and bed too.
+	soundscape.listen_to(world, chapter_key)
 	world.reduced_motion = bool(settings.get("reduced_motion", false))
 	world.big_change_shake = bool(settings.get("haptics", true))
 	# Solo pips are built in the player's look, so the ready card shows it too.
@@ -2207,6 +2208,11 @@ func _turn_tap(action: String) -> void:
 func _run_turn_tap(action: String) -> void:
 	if action == "resume": _after_visible_wait(_resume_draft)
 	else: _begin()
+
+## Whether the pips' steps and hops sound: in a turn being played, replayed or
+## watched, and through an ending scene, whose pips walk and hop on their own.
+func _pips_heard() -> bool:
+	return mode == EndingFlow.MODE or (running and mode in ["play", "replay", "watch"])
 
 func _turn_key() -> String:
 	var room: Dictionary = journey.snapshot() if online_session != null else {}

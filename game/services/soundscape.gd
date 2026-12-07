@@ -890,6 +890,18 @@ func stop_preview() -> void:
 func refresh_music() -> void:
 	_sync_music()
 
+## An ending scene starts: its level's track sounds through it. A screen with no
+## place yet takes the scene's chapter as its place, and a track resting between
+## plays comes back in now, at its next section, rather than leaving the scene silent.
+func start_scene_music(chapter: String) -> void:
+	if place().is_empty() and not chapter.is_empty():
+		idle_place = chapter
+		_sync_loops()
+	_sync_music()
+	if music_path.is_empty() or _music_gap == null or _music_gap.is_stopped(): return
+	_music_gap.stop()
+	_on_music_gap_due()
+
 func _music_hushed() -> bool:
 	return backgrounded or music_covered
 
