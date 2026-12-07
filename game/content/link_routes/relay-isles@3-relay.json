@@ -1,15 +1,15 @@
 {
-	"digest": "a4bd2a81dee3ec8c65da80df4f4b4e0d7884970a06c1f7eb6492f6ad5861d2dd",
+	"digest": "2c9bfdd41a22ad8f2ed4dd492ca52b5e1e446296cc4fd5471fe58d9e3506cad6",
 	"links": [
 		{
 			"control": "west-plate",
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "rptIwJqZmT3OA6O+FK5HwJqZmT0A16O+PV0jwJqZmT2Svpu+",
-			"reason": "the line would be longer than a link is drawn",
+			"pts": "FAhdwJqZmT3oAZ2+FK5HwJqZmT0A16O+PV0jwJqZmT2Svpu+",
+			"reason": "",
 			"row": "west>relay",
-			"style": "glow",
+			"style": "pipe",
 			"under": "000",
 			"walls": []
 		},
@@ -18,10 +18,10 @@
 			"gate": "west-relay",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "qR7fvZqZmT18q6a+gML1vZqZmT0A16O+Hzk6v5qZmT2Svpu+",
-			"reason": "the line would bend more than once",
+			"pts": "iCtvPpqZmT2h4Jy+gML1vZqZmT0A16O+Hzk6v5qZmT2Svpu+",
+			"reason": "",
 			"row": "west>relay",
-			"style": "glow",
+			"style": "pipe",
 			"under": "000",
 			"walls": []
 		}

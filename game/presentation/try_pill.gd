@@ -14,6 +14,7 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const SunMark = preload("res://presentation/kit/sun_mark.gd")
+const DuelPenalty = preload("res://services/duel_penalty.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const ICON := preload("res://assets/ui/retry.svg")
@@ -112,6 +113,20 @@ func show_turn(who: String, tries: int) -> void:
 	var short := DisplayNames.short(who, MAX_NAME)
 	if tries == 1: _first_try(short)
 	else: label.text = PlayerCopy.TRY_COUNT % [short, tries]
+
+## The duel penalty chip (services/duel_penalty.gd): coral, the retry mark and
+## "+3 s". Hidden for no seconds. Used beside a duel pair's time, in the Try again
+## button of a duel's retry card and beside the turn timer.
+func show_penalty(seconds: int) -> void:
+	visible = seconds > 0
+	if not visible: return
+	var radius := int(float(_font_size) * 0.95)
+	add_theme_stylebox_override("panel", ControlTheme.padded(ControlTheme.rounded(ControlTheme.CORAL, radius, Color(ControlTheme.INK, 0.25)), float(_font_size) * 0.55, float(_font_size) * 0.2))
+	label.text = DuelPenalty.chip_text(seconds)
+	label.add_theme_color_override("font_color", ControlTheme.INK)
+	label.add_theme_font_override("font", _bold())
+	_icon.visible = true
+	_icon.modulate = ControlTheme.INK
 
 ## Whether this pill is the First try chip.
 func first_try() -> bool:

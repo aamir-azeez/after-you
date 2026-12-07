@@ -893,6 +893,7 @@ func _build_light(stage: Dictionary) -> void:
 		pivot.rotation.y = PI / 4.0 if set.get(str(mirror.id), "") == "slash" else -PI / 4.0
 		_mirror_nodes[str(mirror.id)] = pivot
 	var lit: Dictionary = stage.get("lit_when", {})
+	var powered: Array = []
 	for id: String in lit:
 		var lamp: Dictionary = {}
 		for emitter: Dictionary in field.get("emitters", []):
@@ -916,16 +917,22 @@ func _build_light(stage: Dictionary) -> void:
 				if ring is MeshInstance3D: _cradles[str(spot.id)] = ring
 			if at == Vector3.INF: continue
 			var start := at + Vector3(0, LIGHT_LINK_LIFT, 0)
-			var elbow := Vector3(foot.x, start.y, start.z)
-			if not _shares_floor(start, elbow) or not _shares_floor(elbow, foot): continue
-			for leg: Array in [[start, elbow], [elbow, foot]]:
-				if (leg[0] as Vector3).distance_to(leg[1]) > 0.01: cables.append(_floor_cable(leg[0], leg[1], 0.025, LIGHT_LINK))
+			# One short straight run, never an L round the props. Lamps standing together on
+			# one source (the lens's three) share the first one's cable.
+			var end := Vector3(foot.x, start.y, foot.z)
+			if not _shares_floor(start, end) or start.distance_to(end) > LIGHT_LINK_MAX: continue
+			if powered.any(func(taken: Array) -> bool: return (taken[0] as Vector3).distance_to(start) < 0.01 and (taken[1] as Vector3).distance_to(end) < LIGHT_LINK_SHARE): continue
+			powered.append([start, end])
+			if start.distance_to(end) > 0.01: cables.append(_floor_cable(start, end, 0.025, LIGHT_LINK))
 		_lamp_cables[id] = cables
 
 ## A cable's lift off its floor (clear of a throw landing's ticks it may
 ## cross, kit/pieces/socket.gd landing()), and its colour while its lamp is
 ## dark (m).
 const LIGHT_LINK_LIFT := 0.04
+## The longest cable (m) and how close (m) two lamps' feet on one source share one.
+const LIGHT_LINK_MAX := 1.5
+const LIGHT_LINK_SHARE := 0.3
 const LIGHT_LINK := Color("8a8f86")
 
 ## What powers a lamp in its lit_when: each light pad ({"pad_id"}) and each

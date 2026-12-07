@@ -110,6 +110,7 @@ class ScreenControls extends CanvasLayer:
 	func fast_forward_held() -> bool: return held
 	func dim_stick(_dim: bool) -> void: pass
 	func show_tries(_tries: int) -> void: pass
+	func show_penalty(_seconds: int) -> void: pass
 
 ## The parts each open turns suite runs, every part in exactly one.
 const SUITES := {

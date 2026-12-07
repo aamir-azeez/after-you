@@ -248,6 +248,7 @@ func show_playback(text: String, ratio: float, skipping: bool = false) -> void:
 	if _playback: return
 	_playback = true
 	turn_progress.visible = false
+	_sync_penalty()
 
 ## Watching (a friend's turn before the hand-off, a stage's closing turn, a
 ## replay): the stick's spot shows the camera in a ring that fills toward the
@@ -279,6 +280,7 @@ func hide_memory_wait() -> void:
 	if _playback:
 		_playback = false
 		turn_progress.visible = true
+		_sync_penalty()
 		hide_watching()
 	if not _memory_wait and not wait_row.visible: return
 	_memory_wait = false
@@ -326,6 +328,31 @@ func show_turns(view: Dictionary, own_color: Color) -> void:
 func show_tries(tries: int, text: String = "") -> void:
 	try_pill.show_try(tries, text)
 	_place_wait_row.call_deferred()
+
+## A duel turn's retries so far (services/duel_penalty.gd): the coral "+N s" chip beside the turn timer, hidden for none
+## and while the timer is (a friend's turn playing back).
+var penalty_pill: TryPill
+var _penalty_seconds := 0
+func show_penalty(seconds: int) -> void:
+	_penalty_seconds = seconds
+	_sync_penalty()
+
+## A chip inside `button`, at its right end, for one more retry's seconds: a duel's Try again says what it costs.
+static func attach_penalty(button: Button, seconds: int, font_size: int = 15) -> TryPill:
+	var chip := TryPill.new(font_size)
+	chip.name = "PenaltyChip"
+	chip.show_penalty(seconds)
+	button.add_child(chip)
+	chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	return chip
+
+func _sync_penalty() -> void:
+	if not is_instance_valid(penalty_pill): return
+	penalty_pill.show_penalty(_penalty_seconds)
+	penalty_pill.visible = _penalty_seconds > 0 and turn_progress.visible
+	if not penalty_pill.visible: return
+	var size := penalty_pill.get_combined_minimum_size()
+	_anchor_rect(penalty_pill, Control.PRESET_CENTER_TOP, Rect2(168.0, 28.0, size.x, size.y))
 
 ## The redo chip: `text` with `icon` (null for none); a chip that only
 ## reports (Asked, kept) takes no tap. Empty `text` hides it.
@@ -436,6 +463,10 @@ func _build_ui() -> void:
 	hud.add_child(turn_progress)
 	_anchor_rect(turn_progress, Control.PRESET_CENTER_TOP, Rect2(-160, 24, 320, SeedTimerBar.MIN_SIZE.y))
 	timer_label = turn_progress.label
+	penalty_pill = TryPill.new(15)
+	penalty_pill.name = "PenaltyPill"
+	penalty_pill.visible = false
+	hud.add_child(penalty_pill)
 	turn_dots = TurnDots.new()
 	turn_dots.centered = true
 	turn_dots.visible = false

@@ -32,6 +32,8 @@ const BLOOM := preload("res://assets/audio/bloom.wav")
 const BELL := preload("res://assets/audio/bell.wav")
 const WELL_PLUNK := preload("res://assets/audio/well-plunk.wav")
 const WATER_SURGE := preload("res://assets/audio/water-surge.wav")
+const PURCHASE := preload("res://assets/audio/purchase.wav")
+const LIFTOFF := preload("res://assets/audio/liftoff.wav")
 const REEL := preload("res://assets/audio/reel.wav")
 const SPOUT := preload("res://assets/audio/spout.wav")
 const WATER_LAP := preload("res://assets/audio/water-lap.wav")
@@ -65,6 +67,17 @@ const LIFT := preload("res://assets/audio/lift.wav")
 const SINK := preload("res://assets/audio/sink.wav")
 const BONK := preload("res://assets/audio/bonk.wav")
 const WAKE := preload("res://assets/audio/wake.wav")
+const LEVER := preload("res://assets/audio/lever.wav")
+const SWITCH := preload("res://assets/audio/switch.wav")
+const SPLASH := preload("res://assets/audio/splash.wav")
+const STAMP := preload("res://assets/audio/stamp.wav")
+const HATCH := preload("res://assets/audio/hatch.wav")
+const IGNITE := preload("res://assets/audio/ignite.wav")
+const ROPE_TWANG := preload("res://assets/audio/rope-twang.wav")
+const ROPE_CREAK := preload("res://assets/audio/rope-creak.wav")
+const GATE_RATTLE := preload("res://assets/audio/gate-rattle.wav")
+const LOCKED := preload("res://assets/audio/locked.wav")
+const TEETER := preload("res://assets/audio/teeter.wav")
 
 ## The level every cue plays at (dB), and how far its gain wanders unless its
 ## entry sets "gain".
@@ -108,8 +121,8 @@ const CUES := {
 	"seed_caught": {"clip": CATCH, "range": Vector2(0.0, 5.0), "haptic_ms": 35, "priority": 2},
 	"island_bloomed": {"clip": BLOOM, "range": Vector2(0.0, 7.0), "haptic_ms": 85, "priority": 3},
 	"bell_rung": {"clip": BELL, "range": Vector2(0.0, 4.0), "voice": "long", "priority": 3},
-	"lever_pulled": {"clip": CATCH, "range": Vector2(-5.0, -2.0), "priority": 2},
-	"switch_set": {"clip": CATCH, "range": Vector2(2.0, 5.0), "priority": 2},
+	"lever_pulled": {"clip": LEVER, "range": Vector2(-1.0, 1.0), "priority": 2},
+	"switch_set": {"clip": SWITCH, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"handoff_offered": {"clip": THROW, "range": Vector2(-2.0, 2.0), "priority": 2},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3},
@@ -135,13 +148,11 @@ const CUES := {
 	"lantern_lit": {"clip": SLOSH, "range": Vector2(-0.5, 1.5), "db": -2.0, "priority": 2},
 	"lantern_out": {"clip": SLOSH, "range": Vector2(-4.0, -2.0), "db": -3.0, "priority": 2},
 	# A pip pushing into a barrier it may not pass (presentation/barrier_refusals.gd):
-	# the gate's soft rattle, the winch's pawl high and quiet; and a control it
-	# may not work: a dull clunk, the bolt low and muffled.
-	"barrier_rattle": {"clip": WINCH, "range": Vector2(3.0, 6.0), "db": -9.0},
-	"control_locked": {"clip": BOLT, "range": Vector2(-8.0, -6.0), "db": -5.0},
-	# A pip teetering at a drop (water, a gap, the edge): the reaction pop, high
-	# and quiet, a little "whoa".
-	"spirit_teeter": {"clip": POP, "range": Vector2(5.0, 8.0), "db": -9.0},
+	# the gate's soft rattle, quiet; and a control it may not work: a dull clunk.
+	"barrier_rattle": {"clip": GATE_RATTLE, "range": Vector2(-1.0, 1.0), "db": -9.0},
+	"control_locked": {"clip": LOCKED, "range": Vector2(-1.0, 1.0), "db": -5.0},
+	# A pip teetering at a drop (water, a gap, the edge): a quiet little "whoa".
+	"spirit_teeter": {"clip": TEETER, "range": Vector2(-1.0, 1.0), "db": -9.0},
 	# World moments (chapter_sound_map.gd), none louder than the lever's click: a
 	# pressure pad pressed and let go, an item taken, put down, set on a goal's
 	# pedestal or handed over, the goal lit, a platform setting off with a rider,
@@ -169,7 +180,7 @@ const CUES := {
 	"ui_tap": {"clip": TICK, "range": Vector2(0.0, 0.0), "db": -18.0, "fixed": true},
 	"ui_worn": {"clip": READY, "range": Vector2(5.0, 5.0), "db": -6.0, "fixed": true},
 	"ui_taken_off": {"clip": READY, "range": Vector2(0.0, 0.0), "db": -9.0, "fixed": true},
-	"ui_bought": {"clip": BLOOM, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	"ui_bought": {"clip": PURCHASE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	"ui_pollen": {"clip": SPARKLE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 	"ui_top_ten": {"clip": READY, "range": Vector2(2.0, 2.0), "db": -5.0, "fixed": true},
 	"ui_third": {"clip": CATCH, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
@@ -180,23 +191,23 @@ const CUES := {
 	# chapter (relay_preview.gd _ring_bell_sound), so each finish rings a little
 	# differently and the same finish always rings the same.
 	"bell_wood_chime": {"clip": WOOD_CHIME, "range": Vector2(0.0, 3.0), "db": -9.0, "fixed": true},
-	# Ending scenes (services/ending_scene.gd): a pip's splash into a pool, low
-	# and full, and a stamp's thunk on a desk, the bolt low and dull. A scene's
+	# Ending scenes (services/ending_scene.gd): a pip's splash into a pool
+	# and a stamp's thunk on a desk. A scene's
 	# repeats of one cue walk its span (each repeat is the next variant), so a
 	# run of splashes never sounds the same twice and a rewatch sounds the same.
-	"ending_splash": {"clip": WELL_PLUNK, "range": Vector2(-7.5, -4.5), "db": -1.0, "fixed": true},
-	"ending_stamp": {"clip": BOLT, "range": Vector2(-6.0, -4.0), "db": -2.0, "fixed": true},
+	"ending_splash": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
+	"ending_stamp": {"clip": STAMP, "range": Vector2(-1.0, 1.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
-	# opening and shutting (the bridge's creak, then a bolt), the engine catching
-	# (a valve's hiss) and the liftoff (a long low surge of water, pitched down).
+	# opening and shutting (its own creak, then a bolt), the engine catching
+	# (its own puff and hiss) and the liftoff (its own puffing climb with a low rumble under it).
 	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
-	"ending_hatch": {"clip": BRIDGE, "range": Vector2(-4.0, -2.0), "db": -6.0, "fixed": true},
+	"ending_hatch": {"clip": HATCH, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
-	"ending_ignite": {"clip": VALVE, "range": Vector2(-5.0, -3.0), "db": -3.0, "fixed": true},
-	"ending_liftoff": {"clip": WATER_SURGE, "range": Vector2(-9.0, -7.0), "db": -1.0, "fixed": true},
+	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": -3.0, "fixed": true},
+	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
-	"rope_creak": {"clip": WINCH, "range": Vector2(4.0, 6.5), "db": -8.0, "fixed": true},
-	"rope_twang": {"clip": BOLT, "range": Vector2(5.0, 7.0), "db": -4.0, "fixed": true},
+	"rope_creak": {"clip": ROPE_CREAK, "range": Vector2(-1.0, 1.0), "db": -8.0, "fixed": true},
+	"rope_twang": {"clip": ROPE_TWANG, "range": Vector2(-1.0, 1.0), "db": -4.0, "fixed": true},
 	# A pip waking from its doze by the goal (presentation/memory_wait.gd).
 	"spirit_woke": {"clip": WAKE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 }

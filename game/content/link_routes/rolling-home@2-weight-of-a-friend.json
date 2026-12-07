@@ -1,5 +1,5 @@
 {
-	"digest": "979de3b38fff12421187f2226997b12c99499aa082bae7709752492fd9026be6",
+	"digest": "5092f9c563358b069f0cc843f16b38e6303c52e72388e9b297a073df94ecd6f2",
 	"links": [
 		{
 			"apart": true,
@@ -40,16 +40,15 @@
 			"walls": []
 		},
 		{
-			"apart": true,
 			"control": "shore-step",
 			"gate": "shore-middle",
 			"group": "pressure_pads",
 			"kind": "pad",
-			"pts": "U6AlwJqZmT2AZsK7uR4lwJqZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
+			"pts": "FARdwJqZmT3KzEy+SOE6wJqZmT3AzEy+3H4WwJqZmT3KYUC+",
+			"reason": "",
 			"row": "shore>middle",
-			"style": "glow",
-			"under": "00",
+			"style": "pipe",
+			"under": "000",
 			"walls": []
 		}
 	],

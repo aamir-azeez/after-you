@@ -1,9 +1,9 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "7357c34d697ebe66ada018b9f7ebd9db9bb49cc6a42040804b4c857e9d744fb7",
+	"checkpoint_hash": "c5fcd3e5ff02c1a53d5cf03334b8a58b04afa606aa70a1527010ef60642883af",
 	"completed_stage_id": "",
-	"definition_hash": "84221ed8ad87fb66513acc1f15564ea19525c6eb4903028f480105b56baebbac",
+	"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 	"level_id": "relay-isles",
 	"level_version": 3,
 	"mechanisms": {

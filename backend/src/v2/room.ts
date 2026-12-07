@@ -26,7 +26,7 @@ import { finishedRun, openRoomRun, roomRun, stageShares, type LeaderboardRun } f
 import { runProgress, stageProgress, type RunProgress } from "../duels/ticks";
 import { encodeProof, type EncodedProof } from "../leaderboards/proofs";
 import { ownProof, roomNote, type DuelNote } from "../duels/turn-hook";
-import { clearTurnTries, parseTries, recordTries, turnTriesView, type TurnTriesView } from "./turn-tries";
+import { clearTurnTries, parseTries, recordTries, retriesOf, turnTriesView, type TurnTriesView } from "./turn-tries";
 import { acknowledgeCopies, askCopies, clearTurnCopies, dropDeliveredCopies, keepCopies, parseAsked, parseSent, wantedBy } from "./turn-copies";
 import { clearEndReactions, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
 import { clearRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack, recordRunReactions, runReactionsView, withinTurn, type RunReactionsView } from "./run-reactions";
@@ -541,7 +541,7 @@ export class RoomV2 extends DurableObject<Env> {
     return parseRow<PairV2>(row.data).checkpoint;
   }
   /** Each finished stage's time this instance already worked out, by pair id: a lineage pair's row and turns never change. */
-  private readonly stageTimes = new Map<string, number | null>();
+  private readonly stageTimes = new Map<string, { time: number; extras: number } | null>();
   /**
    * A duel room's time at `room` (duels/ticks.ts), from the room alone. A published rules checkpoint nests its turns,
    * so it is walked as a board run is. An open turns room's checkpoints nest nothing: each finished stage's time comes
@@ -554,23 +554,25 @@ export class RoomV2 extends DurableObject<Env> {
     try {
       const selected = chapter(room);
       if (!selected.open_turns) return runProgress(room.checkpoint, selected.stages.length);
-      const times: number[] = [];
+      const times: number[] = [], extras: number[] = [];
       for (const [index, pairId] of room.completed_pair_ids.entries()) {
-        let time = this.stageTimes.get(pairId);
-        if (time === undefined) { time = this.stageTime(pairId, index); this.stageTimes.set(pairId, time); }
-        if (time === null) return null;
-        times.push(time);
+        let stage = this.stageTimes.get(pairId);
+        if (stage === undefined) { stage = this.stageTime(pairId, index); this.stageTimes.set(pairId, stage); }
+        if (stage === null) return null;
+        times.push(stage.time); extras.push(stage.extras);
       }
-      return stageProgress(times, selected.stages.length);
+      return stageProgress(times, selected.stages.length, extras);
     } catch { return null; }
   }
-  /** One finished open turns stage's time (duelProgress), or null when its turns are not the ones its pair names or one is assisted. */
-  private stageTime(pairId: string, index: number): number | null {
+  /** One finished open turns stage's time and its extras (retries and extra turns, duels/ticks.ts stageProgress), or null when its turns are not the ones its pair names or one is assisted. */
+  private stageTime(pairId: string, index: number): { time: number; extras: number } | null {
     const [branch, stage] = pairId.slice(1).split("-").map(Number), hashes = this.pairCheckpoint(pairId).turn_hashes ?? [];
     if (stage !== index || !hashes.length) return null;
     const turns = hashes.map((_hash, at) => this.turn(turnId(branch, stage, at + 1))).filter((turn, at) => turn.recording_hash === hashes[at]);
     if (turns.length !== hashes.length || turns.some(turn => turn.catch_assistance !== false || !Number.isSafeInteger(turn.duration_ticks) || turn.duration_ticks < 1)) return null;
-    return stageShares(turns).reduce((sum, share) => sum + share, 0);
+    // A second each (duels/rules.ts RETRY_PENALTY_TICKS) for every turn after the stage's second (a clean stage has two) and every retry the phones told.
+    const ids = hashes.map((_hash, at) => turnId(branch, stage, at + 1));
+    return { time: stageShares(turns).reduce((sum, share) => sum + share, 0), extras: Math.max(0, turns.length - 2) + retriesOf(this.ctx.storage, ids) };
   }
   redo(player: string, value?: unknown, deviceHash?: string): Promise<Outcome<RedoState>> { return this.redoInternal(player, value, deviceHash); }
   /**

@@ -189,8 +189,8 @@
 				{
 					"id": "shore-step",
 					"position_cm": [
-						-298,
-						-30
+						-362,
+						-20
 					],
 					"radius_cm": 32,
 					"surface_id": "shore"

@@ -89,6 +89,7 @@ duel_energy 3
 duel_give_up 2
 duel_looks 1
 duel_page_layout 3
+duel_penalty 2
 duel_play_order 3
 duel_room 2
 duels 3

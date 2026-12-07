@@ -54,6 +54,7 @@ class ControlsStub extends CanvasLayer:
 	func dim_stick(_dim: bool) -> void: pass
 	func card_home(_action: Callable) -> Button: return null
 	func show_tries(_tries: int) -> void: pass
+	func show_penalty(_seconds: int) -> void: pass
 
 ## The chapter screen with its card, save and ending left out.
 class Preview extends "res://relay_preview.gd":

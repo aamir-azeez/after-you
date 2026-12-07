@@ -68,6 +68,12 @@ export const MAX_DUEL_PROOF_CHARS = 1_900_000;
 /** Ticks per second, as every recording's tick_rate. */
 export const TICK_RATE = 30;
 /**
+ * Added to a pair's duel time for every retry (a turn's tries after the first, as the phone sends them with the turn:
+ * v2/turn-tries.ts) and for every extra turn (each turn of a stage after its second, so a clean stage costs nothing): one second (owner, 2026-12-06).
+ * Lifesaver saves are not retries. game/services/duel_penalty.gd mirrors it for the phone's chips.
+ */
+export const RETRY_PENALTY_TICKS = TICK_RATE;
+/**
  * A ghost race whose pair never opened its room (no claim) ends unfinished this long after it started. The phone
  * opens the race's page with Play the moment it starts (presentation/duels/duels_flow.gd _race), and its first tap
  * on Play claims the room, so a race nobody claimed in two days was never going to be played.

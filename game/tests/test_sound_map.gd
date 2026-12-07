@@ -59,6 +59,7 @@ class ControlsStub extends CanvasLayer:
 	func update_state(_title: String, _remaining: float, _state: Dictionary, _live: bool) -> void:
 		updates += 1
 	func show_tries(_tries: int) -> void: pass
+	func show_penalty(_seconds: int) -> void: pass
 
 func _initialize() -> void:
 	_run.call_deferred()
