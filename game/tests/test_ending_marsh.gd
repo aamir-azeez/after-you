@@ -7,6 +7,7 @@ extends SceneTree
 ## - nothing is made visible mid-scene: the rocket and its landing are there
 ##   from the first frame, and a pip fades into the rocket before it goes;
 ## - the hatch shuts to exactly 0 (a turn is an angle, not a spin's drift);
+## - the rocket shrinks into the sky whole, every part and its flame with it;
 ## - the pips walk, no hops, in the walk to the rocket;
 ## - the gangway meets the office deck and the landing flush;
 ## - the Falls' Jump prompt (the one shared prompt of every tap moment) is one big
@@ -37,6 +38,7 @@ func _run() -> void:
 	_items(setup, data)
 	_flush(setup, data)
 	_shadows(setup, data)
+	_climb_view(setup, data)
 	await _prompt(setup)
 	_facing(setup)
 	setup.world.free()
@@ -93,6 +95,27 @@ func _scene_rules(data: Dictionary) -> void:
 	for step: Dictionary in data.steps:
 		if str(step.get("do", "")) == "prop" and str(step.get("id", "")) == "door" and is_zero_approx(float(step.get("turn", 1.0))): shut_after = 0.0
 	_check(shut_after == 0.0, "the hatch is shut by a turn back to 0, not a spin")
+	# The rocket shrinks into the sky whole: its fins, hatch, windows, beacon and gauge keep their built share of its size all the way
+	# (a rider that kept its own size drew a small hull inside huge fins under a giant glowing beacon), and its flame shrinks with it.
+	var riders: Array = []
+	for id: String in data.props:
+		if str(data.props[id].get("ride", "")) == "rocket": riders.append(id)
+	_check(riders.size() >= 6, "the rocket's parts ride it: %s" % [riders])
+	var off_size: Array = []
+	var flame_grew := false
+	t = 0.0
+	while t <= float(compiled.duration):
+		var now := EndingScene.state(compiled, t)
+		var share := float(now.props.rocket.scale) / float(data.props.rocket.scale)
+		for id: String in riders:
+			if str(data.props[id].shape) != "model": continue
+			var expected := float(data.props[id].scale) * share
+			if absf(float(now.props[id].scale) - expected) > 0.001 and off_size.size() < 4: off_size.append("%s %.3f, not %.3f, at %.2f s" % [id, now.props[id].scale, expected, t])
+		if share < 0.5 and float(now.props.flame_out.alpha) > 0.0 and float(now.props.flame_out.scale) > 1.2 * 1.15 * share: flame_grew = true
+		t += 0.02
+	_check(float(EndingScene.state(compiled, float(compiled.duration)).props.rocket.scale) < 0.5 * float(data.props.rocket.scale), "the rocket shrinks into the sky")
+	_check(off_size.is_empty(), "every part of the rocket keeps its share of the rocket's size: %s" % [off_size])
+	_check(not flame_grew, "the flame shrinks with the rocket as it flies off")
 	# The pips walk to the rocket and in: no walk of the scene hops.
 	for step: Dictionary in data.steps:
 		if str(step.get("do", "")) == "walk": _check(not step.has("hop") and not step.has("stride"), "a walk of the marsh ending is a plain walk: %s" % [step])
@@ -137,6 +160,27 @@ func _player(setup: Dictionary, data: Dictionary) -> Node:
 
 func _finish(setup: Dictionary, player: Node) -> void:
 	player.free()
+
+## From liftoff to the last frame the rocket, foot to beacon, stays on the screen between the letterbox bars: the closing caption
+## shows it small in the sky, never an empty view with the rocket gone under the top bar.
+func _climb_view(setup: Dictionary, data: Dictionary) -> void:
+	var player := _player(setup, data)
+	var liftoff := -1.0
+	for event: Dictionary in player.compiled.events:
+		if event.kind == "sound" and event.cue == "ending_liftoff": liftoff = float(event.at)
+	_check(liftoff > 0.0, "the rocket lifts off")
+	var camera: Camera3D = setup.world.camera
+	var size := Vector2(root.size)
+	var band := Rect2(0.0, size.y * EndingPlayer.BAR_SHARE, size.x, size.y * (1.0 - 2.0 * EndingPlayer.BAR_SHARE))
+	var out: Array = []
+	while player.playing and player.t < liftoff: player.advance(0.5)
+	while player.playing:
+		for id: String in ["rocket", "beacon"]:
+			var at := camera.unproject_position((player._props[id] as Node3D).global_position)
+			if not band.has_point(at) and out.size() < 4: out.append("%s at %s, %.2f s" % [id, at, player.t])
+		player.advance(0.1)
+	_check(out.is_empty(), "the climbing rocket stays between the bars to the end: %s" % [out])
+	_finish(setup, player)
 
 ## Every bridge on the route is pulled taut before a pip moves.
 func _bridges(setup: Dictionary, data: Dictionary) -> void:

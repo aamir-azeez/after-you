@@ -139,8 +139,9 @@ func _poses() -> void:
 	var data := {"cast": {"holds": "pipsport", "fallback": "p0"}, "origin": "pips", "props": {
 		"a": {"shape": "box", "size": [1, 1, 1], "at": [0, 0, 0]},
 		"b": {"shape": "box", "size": [1, 1, 1], "at": [0, 2, 0], "ride": "a"},
-		"c": {"shape": "box", "size": [1, 1, 1], "at": [3, 0, 0]}},
-		"steps": [{"do": "prop", "id": "a", "tilt": [0, 30], "squash": 0.5, "turn": 90.0, "time": 1.0, "ease": "linear"},
+		"c": {"shape": "box", "size": [1, 1, 1], "at": [3, 0, 0]},
+		"d": {"shape": "box", "size": [1, 1, 1], "scale": 0.8, "at": [0, 3, 0], "ride": "b"}},
+		"steps": [{"do": "prop", "id": "a", "tilt": [0, 30], "squash": 0.5, "turn": 90.0, "scale": 0.25, "time": 1.0, "ease": "linear"},
 			{"do": "prop", "id": "c", "to": [3, 0, 4], "bend": [2, 0, 0], "time": 1.0, "ease": "linear"},
 			{"do": "pose", "who": "carrier", "sparkle": true}, {"do": "wait", "time": 1.0}]}
 	_check(EndingScene.check(data).is_empty(), "tilt, squash, bend and sparkle are valid")
@@ -149,6 +150,9 @@ func _poses() -> void:
 	_check(now.props.a.posed and now.props.b.posed and not now.props.c.posed, "a tilted prop and its rider are posed")
 	_check(is_equal_approx((now.props.a.stretch as Vector3).y, 0.5) and is_equal_approx((now.props.b.stretch as Vector3).y, 0.5), "a squash presses the rider too")
 	_check((now.props.b.position as Vector3).distance_to((now.props.a.position as Vector3)) < 2.0, "the squashed, leaning rider sits nearer its parent")
+	# A prop that shrinks as it flies off (the Fog Marsh rocket) takes what rides it along at the same share of its size, through a chain.
+	_check(is_equal_approx(float(now.props.b.scale), 0.25) and is_equal_approx(float(now.props.d.scale), 0.2), "a rider shrinks with its parent, a rider's rider too: %.3f, %.3f" % [float(now.props.b.scale), float(now.props.d.scale)])
+	_check((now.props.d.position as Vector3).distance_to((now.props.b.position as Vector3)) < 0.5, "and sits as near it as it shrank")
 	var mid := EndingScene.state(compiled, 0.5)
 	_check(absf((mid.props.c.position as Vector3).x - 3.0 - 2.0) < 0.01, "a bend bulges the path sideways at its middle")
 	_check(EndingScene.state(compiled, 0.5) == mid, "a pose is the same each time it is worked out")
@@ -314,6 +318,7 @@ func _walk_ride(setup: Dictionary) -> void:
 	_check(not EndingScene.state(compiled, walk * 0.5).actors.carrier.hidden and EndingScene.state(compiled, walk + 0.5).actors.carrier.hidden, "a pip is hidden from its step on")
 	var end := EndingScene.state(compiled, float(compiled.duration))
 	_check(end.props.b.position.is_equal_approx(Vector3(0, 7, 0.25)) and is_equal_approx(float(end.props.a.scale), 2.0), "a rider keeps its offset and a prop's scale eases")
+	_check(is_equal_approx(float(end.props.b.scale), 2.0) and is_equal_approx(float(EndingScene.state(compiled, walk + 0.5).props.b.scale), float(EndingScene.state(compiled, walk + 0.5).props.a.scale)), "a rider grows with the prop it rides, all the way: %.3f" % float(end.props.b.scale))
 	var player := _player(setup, data, false)
 	player.advance(0.5)
 	_check(player._props.b.visible and player._props.b.get_child_count() == 4 and setup.world.actors[player.slots.carrier].visible, "a cloud is one prop of its puffs, drawn while it has alpha")
