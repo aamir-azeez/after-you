@@ -902,6 +902,13 @@ func start_scene_music(chapter: String) -> void:
 	_music_gap.stop()
 	_on_music_gap_due()
 
+## An ending scene starts: the pips' steps and hops count from its start, so
+## every rewatch sounds the same.
+func restart_steps() -> void:
+	for key: String in _ordinals.keys():
+		if key.ends_with("|footstep") or key.contains("|hop:"): _ordinals.erase(key)
+	_step_detunes.clear()
+
 func _music_hushed() -> bool:
 	return backgrounded or music_covered
 
