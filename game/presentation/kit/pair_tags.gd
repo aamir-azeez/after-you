@@ -62,8 +62,6 @@ const FloorSpots = preload("res://presentation/kit/floor_spots.gd")
 ## The game's own light rule, to find the mirrors that light a receiver.
 const BeamField = preload("res://core/beam_field.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
-## What a floor draws on its walking surface, which a tile lies over.
-const Surfaces = preload("res://presentation/kit/surfaces.gd")
 ## The camera's angle, which a plaque faces.
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const SHADER := preload("res://presentation/kit/pair_tags.gdshader")
@@ -77,7 +75,7 @@ const CLUSTER := 0.34
 ## trims, Surfaces.RELIEF_TOP) by more than the depth buffer tells apart, and
 ## under a spirit's ground shadow (24 mm). The layers write no depth and draw
 ## in order, so they share the height.
-const LIFT := Surfaces.RELIEF_TOP + 0.004
+const LIFT := FloorSpots.LIFT
 ## The token: its coloured face is FACE of the tile across, a rounded square
 ## set a little up in its frame, whose darker edge shows EDGE below it so the
 ## frame looks raised. The letter is LETTER_SHARE of the face tall.
@@ -780,7 +778,12 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			for side: StringName in place.sides[index]: _join(into, index, side, "")
 			for gate: String in place.gates[index]: _join(into, index, GATE, gate)
 		into.surfaces.append_array(place.surfaces)
-	var avoid := _avoid(view)
+	# Only what lies within reach of a place can meet a row found from it (FloorSpots.find).
+	var near: Array = []
+	for place: Dictionary in places:
+		var reach := _width(place.pairs.size()) + STEP * float(RINGS) + 1.0
+		for end: Vector3 in place.ends: near.append(Rect2(_flat(end) - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
+	var avoid := _avoid(view, FloorSpots.merged(near))
 	for row: Dictionary in merged: row.pairs.sort()
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
 	var done := _place_rows(merged, floors, avoid)
@@ -821,10 +824,12 @@ func _place(row: Dictionary, floors: Array, avoid: Array, done: Array[Dictionary
 	row.squeezed = not (spot.clash as Array).is_empty()
 
 ## What a tile keeps clear of: stairs, obstacles, drops, every control's
-## disc, the goal, the handoff, every ownership mark and every floor or deck
-## over its own (FloorSpots.tops), so it lies on top of what a pip stands on.
-func _avoid(view: Dictionary) -> Array:
-	var found := FloorSpots.scenery(view, _world, OwnerMark.reach_of("p1")) + FloorSpots.tops(view)
+## disc, the goal, the handoff, every ownership mark, every floor or deck
+## over its own (FloorSpots.tops), so it lies on top of what a pip stands on,
+## and every solid mesh the world drew on its floor (FloorSpots.drawn), so
+## nothing lies over the tile.
+func _avoid(view: Dictionary, near: Array) -> Array:
+	var found := FloorSpots.scenery(view, _world, OwnerMark.reach_of("p1")) + FloorSpots.tops(view) + FloorSpots.drawn(_world, FloorSpots.floors_of(view), near)
 	var marks: Variant = _world.get("owner_marks")
 	if marks != null: found.append_array(marks.discs())
 	return found
