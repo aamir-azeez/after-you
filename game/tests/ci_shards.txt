@@ -151,6 +151,7 @@ gone_room_release 1
 gorge_faces 1
 graphics_policy 3
 graphics_settings 3
+grass_steps 2
 hand_reach 3
 hands_full 1
 hard_mode 1
