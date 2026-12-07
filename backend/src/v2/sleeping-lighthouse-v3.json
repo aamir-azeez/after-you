@@ -2635,15 +2635,6 @@
 			"lit_when": {
 				"keeper-lamp": {
 					"pad_id": "bellows"
-				},
-				"lens-north": {
-					"pad_id": "bellows"
-				},
-				"lens-south": {
-					"pad_id": "bellows"
-				},
-				"lens-west": {
-					"pad_id": "bellows"
 				}
 			},
 			"optical_field": {
@@ -2665,20 +2656,11 @@
 						]
 					},
 					{
-						"direction": "south",
-						"enabled": true,
-						"id": "lens-south",
-						"position_cm": [
-							1818,
-							-225
-						]
-					},
-					{
 						"direction": "west",
 						"enabled": true,
 						"id": "lens-west",
 						"position_cm": [
-							1798,
+							1602,
 							-225
 						]
 					},
@@ -2687,7 +2669,16 @@
 						"enabled": true,
 						"id": "lens-north",
 						"position_cm": [
-							1838,
+							1674,
+							-225
+						]
+					},
+					{
+						"direction": "south",
+						"enabled": true,
+						"id": "lens-south",
+						"position_cm": [
+							1746,
 							-225
 						]
 					}
