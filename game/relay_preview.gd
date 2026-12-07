@@ -209,6 +209,8 @@ var action_pressed := false
 var _ability_press: Variant = null
 ## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
 var _ability_bursts: Array = []
+## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
+var _throw_trails: Dictionary = {}
 var _sleep_due := false
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
@@ -2716,6 +2718,9 @@ func _ability_effects(state: Dictionary, before: Dictionary) -> void:
 			if actors.has(slot) and is_instance_valid(actors[slot]):
 				var pip := actors[slot] as Node3D
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
+
+	if sim.has_method("wears_abilities") and sim.wears_abilities() and world.has_method("item_node"):
+		_ability_bursts.append_array(AbilityFx.throw_bursts(state.get("events", []), _throw_trails, Callable(world, "item_node"), reduced))
 
 func _advance_ability_bursts(delta: float) -> void:
 	for index in range(_ability_bursts.size() - 1, -1, -1):
