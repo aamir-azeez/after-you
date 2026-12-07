@@ -2617,7 +2617,7 @@ func _turn_line_name(room: Dictionary) -> String:
 ## The "Waiting for Sam" row, Fast-forward and Skip, shown only in a live wait.
 func _update_memory_wait_hud() -> void:
 	if not is_instance_valid(controls) or not controls.has_method("show_memory_wait"): return
-	if mode == "play" and memory_wait.waiting(): controls.show_memory_wait(_memory_wait_label(), memory_wait.remaining_ratio(), memory_wait.skipping)
+	if mode == "play" and memory_wait.waiting(): controls.show_memory_wait(_memory_wait_label(), memory_wait.remaining_ratio(), memory_wait.skipping, not memory_wait.sleeping())
 	elif mode == "watch" and controls.has_method("show_playback"): controls.show_playback(_memory_wait_label(), memory_wait.remaining_ratio(), memory_wait.skipping)
 	elif mode != "replay": controls.hide_memory_wait()
 	# A replay is watched too, with Fast-forward and Skip as in a wait; the stick's spot fills toward its end.
@@ -2656,8 +2656,8 @@ func _fast_forward_wait() -> bool:
 			if done.get("drowned", {}).is_empty(): _finish()
 			else: _begin_drown_beat()
 		return true
-	# A Sleep doze fast-forwards by itself.
-	var holding: bool = mode == "play" and memory_wait.waiting() and (controls.fast_forward_held() or memory_wait.sleeping())
+	# A Sleep doze runs at normal speed; the player speeds it up with Fast-forward.
+	var holding: bool = mode == "play" and memory_wait.waiting() and controls.fast_forward_held()
 	controls.dim_stick(holding or _standing_still())
 	if holding: _wait().fast_forward_tick(advance_input, _playing_turn)
 	return holding
@@ -2701,7 +2701,6 @@ func _request_ability() -> void:
 	var slot := str(sim.get("active_slot"))
 	match str(sim.ability_view().get(slot, {}).get("id", "")):
 		AbilityCatalog.SLEEP:
-			if not sim.can_end_early(): return
 			_ability_press = []
 			_sleep_due = true
 		AbilityCatalog.SWAP:
@@ -2771,7 +2770,7 @@ func _show_ability(state: Dictionary) -> void:
 		return
 	var dozing: bool = memory_wait.sleeping()
 	var id := str(view.get("id", ""))
-	var usable: bool = dozing or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER and (id != AbilityCatalog.SLEEP or sim.can_end_early()))
+	var usable: bool = dozing or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER)
 	controls.show_ability(view, usable, dozing)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
@@ -2796,6 +2795,8 @@ func _skip_memory_wait() -> void:
 	if not running or backgrounded or mode not in ["play", "watch", "replay"]: return
 	if mode == "replay" and not memory_wait.replaying(): return
 	if mode != "replay" and not memory_wait.waiting(): return
+	# A Sleep doze has no Skip to end; the player wakes it with a tap or speeds it with Fast-forward.
+	if memory_wait.sleeping(): return
 	if _room_context_lost: return
 	# The playback before a hand-off has no draft yet.
 	if mode == "play" and not _persist_draft(): return
