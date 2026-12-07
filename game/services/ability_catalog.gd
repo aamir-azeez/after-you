@@ -1,0 +1,100 @@
+extends RefCounted
+## Every pip ability, in one place: what each is, how rare, how long it rests
+## after use at each level, and the back item a pip wears for it. Pure data
+## plus readers: no saves, no server, no nodes. What a player owns and wears
+## is the shop's AbilityState; what the sim does with an ability is
+## core/abilities/ (read through services/ability_equip.gd).
+##
+## Fields of a row:
+##   "id":       lower case, never changes once released (wardrobes, rooms
+##               and recordings store it)
+##   "code":     permanent whole number, 1 to CODE_MAX, one per ability; the
+##               turn recording stores it, so it is never reused
+##   "rarity":   a row of RARITIES
+##   "cooldown": "unit" (a row of UNITS) and "levels", one rest per level,
+##               level 1 first. "seconds": the sim time before it can be used
+##               again. "turns": usable once every N of the player's turns
+##               (3 = every 3rd turn, 1 = every turn)
+##   "models":   the back item's model path per level, level 1 first; the
+##               looks helper makes the files (a missing file draws nothing)
+
+const MAX_LEVEL := 3
+const CODE_MAX := 255
+const RARITIES: Array[String] = ["common", "special", "epic"]
+const UNIT_SECONDS := "seconds"
+const UNIT_TURNS := "turns"
+const UNITS: Array[String] = [UNIT_SECONDS, UNIT_TURNS]
+
+const SLEEP := "sleep"
+const SWAP := "swap"
+const THROW := "throw"
+const LIFESAVER := "lifesaver"
+
+const ROWS: Array[Dictionary] = [
+	{"id": SLEEP, "code": 1, "rarity": "common",
+		"cooldown": {"unit": UNIT_SECONDS, "levels": [30, 20, 12]},
+		"models": ["res://assets/models/ability_sleep_1.glb", "res://assets/models/ability_sleep_2.glb", "res://assets/models/ability_sleep_3.glb"]},
+	{"id": SWAP, "code": 2, "rarity": "epic",
+		"cooldown": {"unit": UNIT_TURNS, "levels": [3, 2, 1]},
+		"models": ["res://assets/models/ability_swap_1.glb", "res://assets/models/ability_swap_2.glb", "res://assets/models/ability_swap_3.glb"]},
+	{"id": THROW, "code": 3, "rarity": "special",
+		"cooldown": {"unit": UNIT_SECONDS, "levels": [150, 110, 75]},
+		"models": ["res://assets/models/ability_throw_1.glb", "res://assets/models/ability_throw_2.glb", "res://assets/models/ability_throw_3.glb"]},
+	{"id": LIFESAVER, "code": 4, "rarity": "epic",
+		"cooldown": {"unit": UNIT_TURNS, "levels": [3, 2, 1]},
+		"models": ["res://assets/models/ability_lifesaver_1.glb", "res://assets/models/ability_lifesaver_2.glb", "res://assets/models/ability_lifesaver_3.glb"]},
+]
+
+## Every ability id, in catalog order.
+static func ids() -> Array[String]:
+	var out: Array[String] = []
+	for row in ROWS:
+		out.append(String(row["id"]))
+	return out
+
+static func has(id: String) -> bool:
+	return not row(id).is_empty()
+
+## The ability's row, or {}. Read-only.
+static func row(id: String) -> Dictionary:
+	for each in ROWS:
+		if each["id"] == id:
+			return each
+	return {}
+
+static func rarity(id: String) -> String:
+	return String(row(id).get("rarity", ""))
+
+## The permanent code the recording stores, or 0 for an unknown id.
+static func code(id: String) -> int:
+	return int(row(id).get("code", 0))
+
+## The id with this code, or "".
+static func of_code(value: int) -> String:
+	for each in ROWS:
+		if int(each["code"]) == value:
+			return String(each["id"])
+	return ""
+
+## Whether a level is a whole number from 1 to MAX_LEVEL.
+static func valid_level(level: int) -> bool:
+	return level >= 1 and level <= MAX_LEVEL
+
+## UNIT_SECONDS or UNIT_TURNS, or "" for an unknown id.
+static func cooldown_unit(id: String) -> String:
+	return String(row(id).get("cooldown", {}).get("unit", ""))
+
+## The rest after a use at this level: seconds or turns (cooldown_unit), or 0
+## for an unknown id or level.
+static func cooldown(id: String, level: int) -> int:
+	if not valid_level(level):
+		return 0
+	var levels: Array = row(id).get("cooldown", {}).get("levels", [])
+	return int(levels[level - 1]) if levels.size() >= level else 0
+
+## The back item's model path at this level, or "".
+static func model_path(id: String, level: int) -> String:
+	if not valid_level(level):
+		return ""
+	var models: Array = row(id).get("models", [])
+	return String(models[level - 1]) if models.size() >= level else ""
