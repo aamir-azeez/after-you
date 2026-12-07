@@ -28,7 +28,7 @@ const BackupLimit = preload("res://services/backup_limit.gd")
 const RecoveryDetails = preload("res://services/recovery_details.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Typed = preload("res://services/typed_values.gd")
-const ClientIdentity = preload("res://services/client_identity.gd")
+const OnlineGate = preload("res://services/online_gate.gd")
 
 const PENDING_SECRET := "platform_restore_pending"
 const WEB_CLIENT_ID := "^[0-9]{6,20}-[a-z0-9]{8,64}\\.apps\\.googleusercontent\\.com$"
@@ -62,6 +62,8 @@ func attach() -> void:
 	if platform == null: return
 	if _account == null: _account = Account.new(self)
 	platform.attach(_account)
+	# Online buttons grey by the platform rule and open this flow's card on a tap (OnlineGate).
+	OnlineGate.shared().bind(platform, show_card)
 	if not platform.changed.is_connected(_on_changed): platform.changed.connect(_on_changed)
 	if not platform.notice.is_connected(_on_notice): platform.notice.connect(_on_notice)
 	if host.settings_flow.has_signal("closed") and not host.settings_flow.closed.is_connected(note_progress): host.settings_flow.closed.connect(note_progress)
@@ -74,6 +76,7 @@ func detach() -> void:
 	var platform := games()
 	if platform == null or _account == null: return
 	platform.detach(_account)
+	OnlineGate.shared().unbind()
 	if platform.changed.is_connected(_on_changed): platform.changed.disconnect(_on_changed)
 	if platform.notice.is_connected(_on_notice): platform.notice.disconnect(_on_notice)
 
@@ -265,25 +268,55 @@ static func _set_items(detail: VBoxContainer, items: Array) -> void:
 	for item: Control in items: detail.add_child(item)
 	detail.visible = not items.is_empty()
 
-## The server refused a write for want of a platform account: the next tap checks afresh.
+## The server refused a write for want of a platform account: the next tap checks afresh, and the
+## same card as a tap on a greyed button opens (any write, any screen).
 func server_refused() -> void:
 	var platform := games()
-	if platform != null: platform.server_refused()
+	if platform == null: return
+	platform.server_refused()
+	if OnlineGate.shared().store_only():
+		_store_card()
+		return
+	if _refusing: return
+	_refusing = true
+	await require_platform()
+	_refusing = false
+
+var _refusing := false
+
+## The card for a tap on a greyed online button (OnlineGate.tap): SIGN_IN asks to sign in with
+## the real platform sign-in, STORE says online play needs the Google Play version.
+func show_card(reason: String) -> void:
+	if reason == OnlineGate.STORE: _store_card()
+	elif reason == OnlineGate.SIGN_IN: await require_platform()
+
+## "Online play needs the Google Play version": one card, an OK to close it.
+func _store_card() -> void:
+	if is_instance_valid(_store_modal) and not _store_modal.is_queued_for_deletion(): return
+	_store_modal = InGameModal.open(host.ui, "PlatformStoreModal", PlayerCopy.PLATFORM_GAMES_STORE_TITLE)
+	_store_modal.label(PlayerCopy.PLATFORM_GAMES_STORE_ONLINE)
+	var modal := _store_modal
+	_store_modal.add_actions(PlayerCopy.PLATFORM_GAMES_STORE_OK, func() -> void: modal.close())
+	var cancel := _store_modal.find_child("ModalCancel", true, false)
+	if cancel != null: cancel.visible = false
+
+var _store_modal: Control
 
 ## The server's platform rule in front of an online tap (Main._ensure_identity): true to go on.
 ## Not signed in, it asks once with Sign in and Not now; a build that cannot sign in (the GitHub
-## APK) points to the store version; solo play never comes here.
+## APK) shows the store card; solo play never comes here.
 func require_platform(report: Callable = Callable()) -> bool:
 	var platform := games()
 	if platform == null: return true
 	# The GitHub APK's signing key is not one Play Games knows: it points to the store version at once.
-	if ClientIdentity.channel() == ClientIdentity.GITHUB and platform.platform_required():
-		host._report(report, PlayerCopy.PLATFORM_GAMES_STORE_ONLINE)
+	if OnlineGate.shared().store_only() and platform.platform_required():
+		_store_card()
 		return false
 	match await platform.platform_gate():
 		"pass": return true
 		"unavailable":
-			host._report(report, PlayerCopy.PLATFORM_GAMES_STORE_ONLINE if ClientIdentity.channel() == ClientIdentity.GITHUB else PlayerCopy.PLATFORM_GAMES_UNAVAILABLE)
+			if OnlineGate.shared().store_only(): _store_card()
+			else: host._report(report, PlayerCopy.PLATFORM_GAMES_UNAVAILABLE)
 			return false
 		"choose":
 			host._report(report, PlayerCopy.PLATFORM_GAMES_CONFLICT_NOTICE % platform.display_name())

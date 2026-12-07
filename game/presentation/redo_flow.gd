@@ -146,7 +146,7 @@ func live_hint() -> void:
 
 ## Every redo button needs the server: greyed while offline, back on its own.
 static func hold(button: BaseButton) -> void:
-	if is_instance_valid(button): OfflineHold.hold(button)
+	if is_instance_valid(button): OfflineHold.hold_online(button)
 
 ## Ask for a redo, from the chip, the turn card or the nudge.
 func ask(control: Control = null) -> void:

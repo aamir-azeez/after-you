@@ -223,6 +223,7 @@ objective_panel 2
 old_story_replays 2
 old_story_saves 2
 online_camera_photo 3
+online_gate 1
 online_history 3
 online_history_more 1
 online_live 2
