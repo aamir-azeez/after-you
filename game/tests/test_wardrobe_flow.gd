@@ -1170,7 +1170,10 @@ func _shelf_one_line(page: Control, featured: Array, label: String) -> void:
 	var full: Vector2 = Page.SHELF_CARD_SIZE
 	var line := row.get_global_rect().grow(0.5)
 	_check(not cards.is_empty() and cards.all(func(card: Control) -> bool: return is_equal_approx(card.global_position.y, (cards[0] as Control).global_position.y)), "%s: the shelf is one line: %s" % [label, cards.map(func(card: Control) -> Vector2: return card.global_position)])
-	_check(cards.all(func(card: Control) -> bool: return card.size.x >= floorf(full.x * TileGrid.MIN_SCALE) and card.size.x <= full.x and line.encloses(card.get_global_rect())), "%s: shelf cards keep a usable size and stay in the row %s: %s" % [label, line, cards.map(func(card: Control) -> Rect2: return card.get_global_rect())])
+	_check(cards.all(func(card: Control) -> bool: return card.size.x >= floorf(full.x * TileGrid.MIN_SCALE) and card.size.x <= full.x * TileGrid.MAX_WIDEN and card.size.y <= full.y and line.encloses(card.get_global_rect())), "%s: shelf cards keep a usable size and stay in the row %s: %s" % [label, line, cards.map(func(card: Control) -> Rect2: return card.get_global_rect())])
+	var last: Control = cards.back()
+	var capped: bool = last.size.x >= full.x * TileGrid.MAX_WIDEN - 0.5
+	_check(capped or row.get_global_rect().end.x - last.get_global_rect().end.x <= float(row.separation) + 0.5, "%s: the shelf fills its row, %.1f empty at the right" % [label, row.get_global_rect().end.x - last.get_global_rect().end.x])
 	_check(ids == featured, "%s: every featured card shows, in order: %s of %s" % [label, ids, featured])
 	var most := 1 + FeaturedShelf.COMMON_SLOTS + FeaturedShelf.UNCOMMON_SLOTS
 	var probe := TileGrid.new()
@@ -1181,7 +1184,8 @@ func _shelf_one_line(page: Control, featured: Array, label: String) -> void:
 	for i in range(most): probe.add_child(Control.new())
 	probe.notification(Container.NOTIFICATION_SORT_CHILDREN)
 	var kids := probe.get_children()
-	var inside := kids.all(func(kid: Control) -> bool: return kid.position.x >= 0.0 and kid.position.x + kid.size.x <= row.size.x + 0.5 and is_equal_approx(kid.position.y, 0.0) and kid.size.x >= floorf(full.x * TileGrid.MIN_SCALE))
+	var tail: float = row.size.x - ((kids.back() as Control).position.x + (kids.back() as Control).size.x)
+	var inside := tail <= float(row.separation) + 0.5 and kids.all(func(kid: Control) -> bool: return kid.position.x >= 0.0 and kid.position.x + kid.size.x <= row.size.x + 0.5 and is_equal_approx(kid.position.y, 0.0) and kid.size.x >= floorf(full.x * TileGrid.MIN_SCALE))
 	_check(inside, "%s: the largest shelf (%d) fits one row %.0f wide: %s" % [label, most, row.size.x, kids.map(func(kid: Control) -> Rect2: return Rect2(kid.position, kid.size))])
 	probe.free()
 
@@ -1207,7 +1211,8 @@ func _tile_grid_rule() -> void:
 	var grid := TileGrid.plan(1000.0, 200.0, 10.0, 7, false)
 	_check(grid.columns == 4 and is_equal_approx(float(grid.width) * 4.0 + 30.0, 1000.0), "A 1000 wide grid of 200 tiles: 4 columns sharing the row: " + str(grid))
 	_check(TileGrid.plan(150.0, 200.0, 10.0, 3, false).columns == 1, "A line narrower than one tile still has one column")
-	_check(TileGrid.plan(1000.0, 100.0, 10.0, 6, true) == {"columns": 6, "width": 100.0}, "Six 100 px tiles fit 1000 px at full size")
+	_check(TileGrid.plan(1000.0, 100.0, 10.0, 6, true) == {"columns": 6, "width": 950.0 / 6.0}, "Six 100 px tiles share 1000 px, a little wider")
+	_check(is_equal_approx(float(TileGrid.plan(3000.0, 100.0, 10.0, 4, true).width), 100.0 * TileGrid.MAX_WIDEN), "A single row's tiles widen only so far")
 	var shrunk := TileGrid.plan(600.0, 100.0, 10.0, 6, true)
 	_check(shrunk.columns == 6 and is_equal_approx(float(shrunk.width), 550.0 / 6.0), "Six tiles in 600 px share the line, smaller: " + str(shrunk))
 	_check(is_equal_approx(float(TileGrid.plan(10.0, 100.0, 10.0, 6, true).width), 100.0 * TileGrid.MIN_SCALE), "A single row never goes below MIN_SCALE")

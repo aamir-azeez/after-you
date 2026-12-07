@@ -5,14 +5,16 @@ extends Container
 ##   tiles widen to share the row exactly, so nothing is left empty at the right;
 ##   a last partial row starts at the left at the same width.
 ## - A single row (the shelf): every tile on one line, never wrapping, never
-##   dropped. They shrink with the width, in whole units, to MIN_SCALE of their
-##   size at least (tap targets stay usable); a tile's face (the child named by
-##   the FACE meta, laid out at the full tile size) shrinks with it, text and
-##   price too, and long names end in dots (the card's own label).
+##   dropped, sharing the line exactly: wider than the tile up to MAX_WIDEN times
+##   its width, narrower down to MIN_SCALE of it at least (tap targets stay
+##   usable). A tile is as tall as its face needs (the child named by the FACE
+##   meta); where it is narrower than the tile the face shrinks with it, text
+##   and price too, and long names end in dots (the card's own label).
 ## The Orchard's scrolling cards (wardrobe_orchard.gd ShareRow) are a different
 ## thing: a row that scrolls sideways with a peek of the next card.
 const FACE := &"tile_face"
 const MIN_SCALE := 0.4
+const MAX_WIDEN := 2.0
 
 ## A tile's full size.
 var tile := Vector2.ZERO:
@@ -36,7 +38,7 @@ static func plan(width: float, tile_width: float, gap: float, count: int, one_ro
 	if tile_width <= 0.0: return {"columns": 1, "width": 0.0}
 	if one_row:
 		var each := (width - gap * (maxi(count, 1) - 1)) / float(maxi(count, 1))
-		return {"columns": maxi(count, 1), "width": clampf(each, tile_width * MIN_SCALE, tile_width)}
+		return {"columns": maxi(count, 1), "width": clampf(each, tile_width * MIN_SCALE, tile_width * MAX_WIDEN)}
 	var columns := maxi(1, floori((width + gap) / (tile_width + gap)))
 	return {"columns": columns, "width": maxf(tile_width, (width - gap * (columns - 1)) / columns)}
 
@@ -51,16 +53,23 @@ func _notification(what: int) -> void:
 	var columns: int = made.columns
 	var each := Vector2(float(made.width), tile.y)
 	var factor := 1.0
+	var content := tile.y
 	if single_row:
+		# As tall as the faces need, never above the tile.
+		var needed := 0.0
+		for item: Control in items:
+			if item.has_meta(FACE): needed = maxf(needed, (item.get_meta(FACE) as Control).get_combined_minimum_size().y)
+		if needed > 0.0: content = minf(tile.y, needed)
 		each.x = floorf(each.x)
-		factor = each.x / tile.x
-		each.y = floorf(tile.y * factor)
+		factor = minf(1.0, each.x / tile.x)
+		each.y = floorf(content * factor)
 	for index in range(items.size()):
 		var item: Control = items[index]
 		if single_row and item.custom_minimum_size != each: item.custom_minimum_size = each
 		if single_row and item.has_meta(FACE):
 			var face: Control = item.get_meta(FACE)
-			if face.size != tile: face.size = tile
+			var laid := Vector2(each.x / factor, content)
+			if face.size != laid: face.size = laid
 			face.pivot_offset = Vector2.ZERO
 			face.scale = Vector2.ONE * factor
 		fit_child_in_rect(item, Rect2(Vector2((each.x + separation) * (index % columns), (each.y + separation) * (index / columns)), each))
