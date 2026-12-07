@@ -97,10 +97,13 @@
 		"rolling-home@2": [
 			{
 				"a": [
-					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle"
+					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
+					"18 pad_pressed pad:shore-step|pad:shore-step"
 				],
 				"b": [
 					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
+					"18 pad_pressed pad:shore-step|pad:shore-step",
+					"73 pad_pressed pad:heavy-pad|pad:heavy-pad",
 					"95 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
 					"95 lever_pulled lever:middle-lever|lever:middle-lever",
 					"242 goal_lit goal:lit|goal_lit"
