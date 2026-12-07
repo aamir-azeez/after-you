@@ -18,7 +18,7 @@ extends RefCounted
 ##             box, [radius, height] for the others, "color", "at", "shown"
 ##             (true), "alpha" (1), "glow" (0), "rot": degrees [x, y, z],
 ##             "scale" (1), "ride": a prop id it rides on (it keeps its "at"
-##             offset from that prop wherever that prop goes, the offset growing with its scale), "flicker":
+##             offset from that prop wherever that prop goes, and grows and shrinks with its scale, offset and size), "flicker":
 ##             {"amp", "rate"} makes its size breathe}}:
 ##             props built when the scene starts and freed when it ends, for
 ##             what the world does not stand itself. "shape": "item" with a
@@ -647,11 +647,17 @@ static func prop_position(compiled: Dictionary, id: String, t: float) -> Vector3
 	var prop: Dictionary = compiled.props[id]
 	if str(prop.ride).is_empty(): return own_position(compiled, id, t) + _shiver(prop, t)
 	var parent: Dictionary = compiled.props[str(prop.ride)]
-	var grown := float(_track(parent.scales, parent.start_scale, t)) / maxf(float(parent.start_scale), 0.0001)
-	var offset: Vector3 = prop.ride_offset * grown
+	var offset: Vector3 = prop.ride_offset * grown(compiled, str(prop.ride), t)
 	# A parent that tilts, turns or squashes carries its riders round its origin.
 	if bool(parent.get("posed", false)): offset = orientation(compiled, str(prop.ride), t) * (stretch(compiled, str(prop.ride), t) * offset)
 	return prop_position(compiled, str(prop.ride), t) + offset
+
+## How much prop `id` has grown at `t` from the size it starts at, with whatever it rides (through any chain): a rider grows and shrinks
+## with its parent, in size as in its offset, so a rocket's fins, door and flame shrink with it as it flies off.
+static func grown(compiled: Dictionary, id: String, t: float) -> float:
+	var prop: Dictionary = compiled.props[id]
+	var own := float(_track(prop.scales, prop.start_scale, t)) / maxf(float(prop.start_scale), 0.0001)
+	return own if str(prop.ride).is_empty() else own * grown(compiled, str(prop.ride), t)
 
 ## A prop's shake at `t`: round and round on the spot, growing for most of its time and easing away.
 static func _shiver(prop: Dictionary, t: float) -> Vector3:
@@ -784,7 +790,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			floated = bool(change[1])
 		if floated: afloat_age = t - since
 		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin, "afloat_age": afloat_age,
-			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe, "posed": bool(prop.posed),
+			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe * (1.0 if str(prop.ride).is_empty() else grown(compiled, str(prop.ride), t)), "posed": bool(prop.posed),
 			"basis": orientation(compiled, id, t) if prop.posed else Basis.IDENTITY, "stretch": stretch(compiled, id, t) if prop.posed else Vector3.ONE, "carried_by": carried.role, "carried_since": carried.since}
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text
