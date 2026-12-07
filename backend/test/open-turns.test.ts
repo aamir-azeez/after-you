@@ -17,7 +17,7 @@ import carrySetEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-s
 import carrySlackA from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-a.json";
 import carrySlackB from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-b.json";
 import carrySlackEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-checkpoint.json";
-import { turnLimits } from "../src/v2/protocol-physical-recording";
+import { ABILITY_KEY, abilityHeader, turnLimits } from "../src/v2/protocol-physical-recording";
 import { withConfig } from "./config";
 import { grantFullJourney } from "./full-journey";
 import { decodeBlob } from "../src/blob-codec";
@@ -917,5 +917,19 @@ describe("carry-over turns", () => {
     await expect(adapter.recording({ ...t2, handoff_tick: 1 })).rejects.toMatchObject({ code: "recording_hash_mismatch" });
     const { handoff_tick: _h, start_hash: _s, handoff_hash: _o, ...older } = t2; void _h; void _s; void _o;
     await expect(adapter.recording(await hashed(older))).rejects.toBeTruthy();
+  });
+
+  it("takes a worn ability's header under the turn's hash and in its fingerprint, and bounds its shape", async () => {
+    const start = initialCheckpoint(CARRY) as unknown as Rec, t1 = await carryTurn(setA as Rec, start, "p0", [], 626);
+    const worn = await hashed({ ...t1, [ABILITY_KEY]: { code: 3, level: 2, uses: "0,40:98:2" } });
+    expect(await adapter.recording(worn)).toBeTruthy();
+    expect(await adapter.recording(print(worn), true)).toMatchObject({ [ABILITY_KEY]: { code: 3, level: 2, uses: "0,40:98:2" } });
+    await expect(adapter.recording({ ...worn, [ABILITY_KEY]: { code: 3, level: 2, uses: "0" } })).rejects.toMatchObject({ code: "recording_hash_mismatch" });
+    const duration = t1.duration_ticks as number;
+    expect(() => abilityHeader({ code: 1, level: 3, uses: "" }, duration)).not.toThrow();
+    for (const bad of [{ code: 0, level: 1, uses: "" }, { code: 1, level: 4, uses: "" }, { code: 1, level: 1 }, { code: 1, level: 1, uses: "", x: 1 },
+      { code: 3, level: 1, uses: "9,9" }, { code: 3, level: 1, uses: `${duration}` }, { code: 3, level: 1, uses: "5:101:0" }, { code: 3, level: 1, uses: "5:1:360" },
+      { code: 3, level: 1, uses: "05" }, { code: 3, level: 1, uses: "5:1" }, { code: 1, level: 1, uses: 4 }])
+      expect(() => abilityHeader(bad, duration), JSON.stringify(bad)).toThrow();
   });
 });

@@ -81,11 +81,11 @@ static func slipped(tries: int) -> bool:
 ## Why a finished turn ends the run, from its verified check ({valid,
 ## snapshot, ready}) and its recording: "drowned" (a fall too), "dropped" (an
 ## item let go on a crossing needing both hands), "failed_turn" (an item a current
-## floated away, or it cannot be kept, so the only way on would be a retry), or "" when the turn can be kept
+## floated away or a throw lost, or it cannot be kept, so the only way on would be a retry), or "" when the turn can be kept
 ## (OpenTurns.keepable: under open turns a pass is kept too).
 static func failure(verified: Dictionary, recording: Dictionary = {}) -> String:
 	var snapshot: Variant = verified.get("snapshot", {})
-	if snapshot is Dictionary and snapshot.get("drowned") is Dictionary and not snapshot.drowned.is_empty(): return "failed_turn" if snapshot.drowned.has("floated") else "dropped" if snapshot.drowned.has("dropped") else "drowned"
+	if snapshot is Dictionary and snapshot.get("drowned") is Dictionary and not snapshot.drowned.is_empty(): return "failed_turn" if snapshot.drowned.has("floated") or snapshot.drowned.has("thrown") else "dropped" if snapshot.drowned.has("dropped") else "drowned"
 	if not OpenTurns.keepable(verified, recording): return "failed_turn"
 	return ""
 

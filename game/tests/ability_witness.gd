@@ -1,0 +1,399 @@
+extends SceneTree
+## The pip abilities (core/physical/abilities.gd, services/ability_catalog.gd)
+## played on the carried items witness level (tests/carried_items_level.gd),
+## one part per suite (test_ability_<part>.gd names its own):
+## - sleep: a use rests it by its level in world ticks and changes nothing
+##   else (the same turn without it plays the same world on every tick, and
+##   records the same inputs); the doze (presentation/memory_wait.gd sleep)
+##   runs the wait and wakes to play on, at the memory's end or on a tap;
+## - swap: armed in the first pip's turn, it fires at the next turn's hand-off
+##   (tick M, the first pip's replay over): both pips put down what they hold
+##   and trade places, the turn after starts from there, and a turns rest
+##   counts own turns;
+## - throw: the item flies Abilities.throw_target away and lands in a free item
+##   spot whose ring it comes down in, on ground, or is lost (the "thrown" card);
+##   nothing held or nothing worn takes no use; it rests 150 s at level 1;
+## - lifesaver: a pip whose crossing shuts under it pops back on the last
+##   ground it stood on and plays on, and the same turn without it falls;
+## - record: the record's one "ability" key (header, parse, errors, frames),
+##   inputs checked, every turn above replayed through the proof equal to the
+##   live turn, a changed use refused, the equip seam and the "thrown" card.
+const Simulation = preload("res://core/journey/simulation.gd")
+const Runtime = preload("res://core/physical/runtime.gd")
+const Proof = preload("res://core/physical/two_pair_proof.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
+const Catalog = preload("res://services/ability_catalog.gd")
+const Level = preload("res://tests/carried_items_level.gd")
+const RULES := OpenControls.PIECES_RULES_VERSION
+const STAGE := "hand-up"
+const POST := [-350, 60]
+
+var checks := 0
+var failures := 0
+var level: Dictionary
+var start: Dictionary
+var proof: RefCounted
+
+func _initialize() -> void: _run.call_deferred()
+
+## The part this suite runs.
+func _suite() -> String:
+	return ""
+
+func _run() -> void:
+	level = Level.definition()
+	start = Level.initial_checkpoint(level)
+	proof = Proof.new(Level, Simulation, RULES, Simulation.CURRENT_SIMULATION_VERSION)
+	call("_" + _suite())
+	print("ABILITY %s: %d checks, %d failures" % [_suite().to_upper(), checks, failures])
+	quit(1 if failures else 0)
+
+# --- Helpers -----------------------------------------------------------------------
+
+func _sim(definition: Dictionary, prior: Dictionary = {}, chain: Array = []) -> RefCounted:
+	var sim := Simulation.new()
+	sim.simulation_version = int(definition.simulation_version)
+	sim.packed_recordings = true
+	sim._reset_trusted(definition, STAGE, Level.initial_checkpoint(definition), prior, "a" if prior.is_empty() else "b", chain)
+	return sim
+
+## The turn's first tick, wearing `id` at `at_level` ({} when `id` is empty).
+func _wear(sim: RefCounted, id: String, at_level: int = 1) -> void:
+	sim.step({} if id.is_empty() else {Abilities.WORN: {"id": id, "level": at_level}})
+
+## A use of the live pip's ability with `args`; true when the rules took it.
+func _use(sim: RefCounted, args: Array = []) -> bool:
+	var slot := str(sim.active_slot)
+	var state: Dictionary = sim.step({Abilities.USE: args})
+	return state.events.any(func(event: String) -> bool: return event.begins_with("ability:") and event.ends_with(":" + slot))
+
+## Walks the live pip to `target`, x first then z; stops when it stops moving.
+func _go(sim: RefCounted, target: Array) -> void:
+	for axis: String in ["x", "z"]:
+		var stuck := 0
+		for _step in range(400):
+			if sim.finished: return
+			var player: Dictionary = sim._players[sim.active_slot]
+			var distance := int(target[0 if axis == "x" else 1]) - int(player[axis])
+			if absi(distance) <= 1: break
+			var before := Vector2i(int(player.x), int(player.z))
+			sim.step({"move_" + axis: clampf(float(distance) / 8.0, -1.0, 1.0)})
+			var after: Dictionary = sim._players[sim.active_slot]
+			stuck = stuck + 1 if Vector2i(int(after.x), int(after.z)) == before else 0
+			if stuck >= 3: break
+
+## A press: a still tick, then the button.
+func _tap(sim: RefCounted) -> void:
+	sim.step({})
+	sim.step({"interact": true})
+
+func _still(sim: RefCounted, count: int) -> void:
+	for _step in range(count):
+		if sim.finished: return
+		sim.step({})
+
+func _until(sim: RefCounted, at: int) -> void:
+	while int(sim.tick) < at and not sim.finished: sim.step({})
+
+## The live pip fetches the pipsport from the post box.
+func _fetch(sim: RefCounted) -> void:
+	_go(sim, POST)
+	_tap(sim)
+	_check(sim.snapshot().players[sim.active_slot].carrying == "pipsport", "The live pip picks up the pipsport")
+
+func _export(sim: RefCounted) -> Dictionary:
+	return _json(sim.export_recording())
+
+## `record` replayed through the proof (core/physical/two_pair_proof.gd).
+func _replays(record: Dictionary, prior: Dictionary = {}, chain: Array = []) -> Dictionary:
+	return proof._verify_raw(level, record, start, prior, chain)
+
+## Where both pips stand and every item rests, as the world shows them.
+func _scene(sim: RefCounted) -> Dictionary:
+	var state: Dictionary = sim.snapshot()
+	return {"players": state.players, "items": sim._mechanisms.items}
+
+## `record` with its hash made again, as a tampered upload would carry.
+func _rehashed(record: Dictionary) -> Dictionary:
+	record.erase("recording_hash")
+	record["recording_hash"] = Runtime.recording_hash(record)
+	return record
+
+func _json(value: Variant) -> Variant:
+	return JSON.parse_string(JSON.stringify(value))
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+		print("FAIL: " + message)
+
+# --- Sleep -------------------------------------------------------------------------
+
+func _sleep() -> void:
+	# A first turn: the use rests 12 s at level 3, counted in world ticks.
+	var one := _sim(level)
+	_wear(one, Catalog.SLEEP, 3)
+	_check(one.ability_ready() and one.ability_view().p0.resting == 0.0, "Worn, Sleep starts ready")
+	_check(_use(one), "Sleep is taken")
+	var rest := Catalog.cooldown(Catalog.SLEEP, 3) * Abilities.TICK_RATE
+	_check(not one.ability_ready() and is_equal_approx(one.ability_view().p0.resting, 1.0), "Just used, it rests")
+	_check(not _use(one), "A resting Sleep takes no use")
+	# The refused use above was the rest's first tick.
+	_still(one, rest - 2)
+	_check(not one.ability_ready(), "It still rests a tick before its %d ticks are up" % rest)
+	_still(one, 1)
+	_check(one.ability_ready(), "It is ready again %d ticks after the use" % rest)
+	# The first pip then fetches the pipsport, so its replay changes the world.
+	_fetch(one)
+	_still(one, 20)
+	var a := _export(one)
+	_check(a.get(Abilities.RECORD_KEY) == _json({"code": Catalog.code(Catalog.SLEEP), "level": 3, "uses": "1"}), "The record keeps the one use the rules took (%s)" % str(a.get(Abilities.RECORD_KEY)))
+	# Turn 2: the second pip sleeps through turn 1's replay; the world is the one a still pip sees.
+	var slept := _sim(level, a)
+	var awake := _sim(level, a)
+	_wear(slept, Catalog.SLEEP, 1)
+	_wear(awake, Catalog.SLEEP, 1)
+	_check(slept.can_end_early() and _use(slept), "The second pip sleeps while turn 1 replays")
+	awake.step({})
+	var same := true
+	while not slept.finished and int(slept.tick) < slept.replay_ticks() + 20:
+		slept.step({})
+		awake.step({})
+		same = same and _scene(slept) == _scene(awake)
+	_check(same, "Sleep changes no replay: both pips and every item match the turn without it on every tick")
+	if slept.can_pass(): slept.pass_turn()
+	if awake.can_pass(): awake.pass_turn()
+	var with_sleep := _export(slept)
+	var without := _export(awake)
+	_check(slept._actions == awake._actions and slept.tick == awake.tick and slept.complete == awake.complete, "Nor the turn's inputs, length or outcome: only its ability key differs")
+	_check(_replays(with_sleep, a).valid, "The turn with Sleep replays (%s)" % str(_replays(with_sleep, a).get("error", "")))
+	_doze()
+
+## The doze (memory_wait.gd sleep): the wait runs and the pip plays on after.
+func _doze() -> void:
+	var MemoryWait: GDScript = load("res://presentation/memory_wait.gd")
+	var wait: RefCounted = MemoryWait.new()
+	wait.begin("b", 100)
+	wait.sleep({"tick": 10})
+	_check(wait.sleeping() and wait.waiting() and not wait.ended_early(), "Sleep dozes and waits, and the turn is not ended")
+	wait.step({"tick": 60}, {}, true)
+	_check(wait.sleeping() and wait.remaining_ratio() > 0.0, "It dozes on while the memory plays")
+	wait.step({"tick": 100}, {}, true)
+	_check(not wait.sleeping() and not wait.waiting(), "It wakes to play on when the memory is over")
+	wait.begin("b", 100)
+	wait.sleep({"tick": 10})
+	wait.wake_up()
+	_check(not wait.sleeping() and not wait.waiting(), "A tap wakes it early")
+	wait.begin("a", 0)
+	wait.sleep({"tick": 10})
+	_check(not wait.sleeping(), "A first turn has no wait to sleep through")
+
+# --- Swap --------------------------------------------------------------------------
+
+func _swap() -> void:
+	var one := _sim(level)
+	_wear(one, Catalog.SWAP, 3)
+	_fetch(one)
+	_check(_use(one) and one.ability_view().p0.armed, "Swap is armed in the first pip's turn")
+	_check("swapped" not in one.snapshot().events and not _use(one), "Nothing swaps in the turn itself, and an armed swap takes no use")
+	_still(one, 20)
+	var a := _export(one)
+	_check(_replays(a).valid, "The first turn replays (%s)" % str(_replays(a).get("error", "")))
+	var two := _sim(level, a)
+	_wear(two, "")
+	var length := int(a.duration_ticks)
+	_until(two, length - 1)
+	var before := _scene(two)
+	_check("swapped" not in two.snapshot().events and before.players.p0.carrying == "pipsport", "Up to the hand-off the first pip's replay still holds the pipsport")
+	var state: Dictionary = two.step({})
+	var after := _scene(two)
+	_check("swapped" in state.events and int(two.tick) == two.replay_ticks(), "The swap fires at the hand-off, tick M (%d)" % two.replay_ticks())
+	var p0_was: Dictionary = before.players.p0
+	var p1_was: Dictionary = before.players.p1
+	_check(int(after.players.p0.x) == int(p1_was.x) and int(after.players.p0.z) == int(p1_was.z) and int(after.players.p1.x) == int(p0_was.x) and int(after.players.p1.z) == int(p0_was.z), "The two pips trade places")
+	var item: Dictionary = after.items.pipsport
+	_check(str(item.holder).is_empty() and str(item.surface_id) == "dock" and absi(int(item.x) - int(p0_was.x)) <= 30 and after.players.p1.carrying == "" and after.players.p0.carrying == "", "The pipsport is put down where the first pip stood, before the swap (%s)" % str(item))
+	_still(two, 10)
+	if two.can_pass(): two.pass_turn()
+	var b := _export(two)
+	var checked := _replays(b, a)
+	_check(checked.valid and checked.snapshot.players.p0.x == two.snapshot().players.p0.x, "The turn replays to the swap (%s)" % str(checked.get("error", "")))
+	# Turn 3: the first pip takes over in the world turn 2 handed off, on the loft.
+	var three := _sim(level, b, [a])
+	_check(str(three._players.p0.surface_id) == "loft", "The next turn starts with the first pip where the swap put it")
+	_wear(three, Catalog.SWAP, 3)
+	_check(three.ability_ready(), "At level 3 the first pip may swap again on its next own turn")
+	var spent := Abilities.fresh(Catalog.SWAP, 1, {})
+	Abilities.spend(spent, 1)
+	_check(not Abilities.ready(spent, 3) and not Abilities.ready(spent, 5) and Abilities.ready(spent, 7), "At level 1 it waits until every third own turn")
+
+# --- Throw -------------------------------------------------------------------------
+
+func _throw() -> void:
+	var empty := _sim(level)
+	_wear(empty, Catalog.THROW, 1)
+	_check(not _use(empty, [50, 0]), "Holding nothing, a throw takes no use")
+	var bare := _sim(level)
+	_wear(bare, "")
+	_fetch(bare)
+	_check(not _use(bare, [50, 0]), "Wearing nothing, nothing is thrown")
+	var desk: Dictionary = {}
+	for spot: Dictionary in level.item_spots:
+		if spot.id == "desk": desk = spot
+	# Onto the loft's desk from the dock's edge.
+	var sim := _sim(level)
+	_wear(sim, Catalog.THROW, 1)
+	_fetch(sim)
+	_go(sim, [-150, 60])
+	var power := 98
+	var dir := 2
+	var target := Abilities.throw_target(int(sim._players.p0.x), int(sim._players.p0.z), power, dir)
+	_check(target.distance_to(Vector2i(int(desk.position_cm[0]), int(desk.position_cm[1]))) < 40, "The aim comes down by the desk (%s)" % str(target))
+	var thrown_at := int(sim.tick)
+	_check(_use(sim, [power, dir]) and "item_thrown:pipsport" in sim.snapshot().events, "The pipsport is thrown")
+	_check(sim.snapshot().players.p0.carrying == "" and not sim.ability_ready(), "It leaves the pip's hands and Throw rests")
+	var landed := -1
+	for _step in range(Abilities.throw_ticks(power) + 2):
+		var state: Dictionary = sim.step({})
+		if "item_landed:pipsport" in state.events: landed = int(sim.tick)
+	# The use's own tick is the arc's first.
+	_check(landed - thrown_at == Abilities.throw_ticks(power) and str(sim._mechanisms.items.pipsport.spot) == "desk", "It flies %d ticks and lands in the desk (%s)" % [Abilities.throw_ticks(power), str(sim._mechanisms.items.pipsport)])
+	_still(sim, 10)
+	var record := _export(sim)
+	_check(record.get(Abilities.RECORD_KEY) == _json({"code": Catalog.code(Catalog.THROW), "level": 1, "uses": "%d:%d:%d" % [thrown_at, power, dir]}), "The record keeps the throw's tick, power and aim (%s)" % str(record.get(Abilities.RECORD_KEY)))
+	var checked := _replays(record)
+	_check(checked.valid and str(checked.snapshot.mechanisms.items.pipsport.spot) == "desk", "The throw replays into the desk (%s)" % str(checked.get("error", "")))
+	_check(Catalog.cooldown(Catalog.THROW, 1) == 150 and int(sim._abilities.p0.cool) == 150 * Abilities.TICK_RATE - (int(sim.tick) - thrown_at - 1), "Throw rests 150 s at level 1, counted in world ticks")
+	# Short, onto the dock.
+	var ground := _sim(level)
+	_wear(ground, Catalog.THROW, 2)
+	_fetch(ground)
+	_go(ground, [-150, 60])
+	var from := int(ground._players.p0.x)
+	_use(ground, [0, 180])
+	_still(ground, Abilities.throw_ticks(0) + 2)
+	var rest: Dictionary = ground._mechanisms.items.pipsport
+	_check(str(rest.surface_id) == "dock" and int(rest.x) == from - Abilities.THROW_MIN_CM and str(rest.spot).is_empty() and not ground.finished, "Short, it lands on the dock and the turn goes on (%s)" % str(rest))
+	# Off the map: lost, and the turn ends with the thrown card.
+	var lost := _sim(level)
+	_wear(lost, Catalog.THROW, 3)
+	_fetch(lost)
+	_go(lost, [-150, 60])
+	_use(lost, [50, 270])
+	_still(lost, Abilities.throw_ticks(50) + 2)
+	var shown: Dictionary = lost.snapshot()
+	_check(lost.finished and shown.drowned.get("thrown") == "pipsport" and shown.drowned.slot == "p0" and not lost.keeps_draft(), "Thrown off the map, it is lost and the turn ends (%s)" % str(shown.drowned))
+	_check(shown.commit_reason == Runtime.THROWN % "pipsport", "The card says the throw lost it")
+	var lost_record := _export(lost)
+	var replayed := _replays(lost_record)
+	_check(replayed.get("snapshot", {}).get("drowned", {}) == shown.drowned, "The lost throw replays to the same loss")
+	var math := Abilities.throw_target(0, 0, 100, 90)
+	_check(math == Vector2i(0, Abilities.THROW_MAX_CM) and Abilities.throw_target(0, 0, 0, 0) == Vector2i(Abilities.THROW_MIN_CM, 0), "Power 0 to 100 reaches %d to %d cm; 90 degrees is +z" % [Abilities.THROW_MIN_CM, Abilities.THROW_MAX_CM])
+	var table := true
+	for degrees in range(0, 360):
+		table = table and absi(Abilities.sin_milli(degrees) - int(round(sin(deg_to_rad(degrees)) * 1000.0))) <= 1
+	_check(table, "The whole-number sine table matches sin to a thousandth")
+
+# --- Lifesaver ---------------------------------------------------------------------
+
+## The witness level with its ferry shut once the pipsport leaves the post box.
+func _ferry_level() -> Dictionary:
+	var variant := level.duplicate(true)
+	for stage: Dictionary in variant.stages:
+		if stage.id == STAGE: stage.gates.append({"route_id": "ferry", "when": {"item_id": "pipsport", "spot_id": "post"}})
+	return variant
+
+## Turn 2 over a turn 1 that fetches the pipsport late: the second pip stands on
+## the ferry when it shuts. Returns the turn 2 simulation, stepped to its end.
+func _ferry_fall(definition: Dictionary, a: Dictionary, wear: String) -> RefCounted:
+	var two := _sim(definition, a)
+	_wear(two, wear, 1)
+	_go(two, [-200, 0])
+	_check(str(two._players.p1.surface_id) == "dock", "The second pip climbs down to the dock")
+	_go(two, [-250, 160])
+	_check(str(two._players.p1.surface_id) == "ferry" and two._mechanisms.items.pipsport.spot == "post", "It waits on the ferry before turn 1's replay fetches the pipsport (%s)" % str(two._players.p1))
+	for _step in range(int(a.duration_ticks) + 10):
+		if two.finished or "lifesaved:p1" in two.snapshot().events: break
+		two.step({})
+	return two
+
+func _lifesaver() -> void:
+	var definition := _ferry_level()
+	var one := _sim(definition)
+	_wear(one, "")
+	_still(one, 300)
+	_fetch(one)
+	_still(one, 10)
+	var a := _export(one)
+	var fell := _ferry_fall(definition, a, "")
+	_check(fell.finished and str(fell.snapshot().drowned.get("slot", "")) == "p1", "Without a lifesaver the second pip falls with the ferry (%s)" % str(fell.snapshot().drowned))
+	var saved := _ferry_fall(definition, a, Catalog.LIFESAVER)
+	var state: Dictionary = saved.snapshot()
+	_check(not saved.finished and state.drowned.is_empty() and "lifesaved:p1" in state.events, "With one it pops back and the turn goes on")
+	_check(str(saved._players.p1.surface_id) == "dock" and int(saved._players.p1.z) <= 120, "On the last ground it stood on (%s)" % str(saved._players.p1))
+	_check(not state.events.any(func(event: String) -> bool: return event.begins_with("fell:") or event.begins_with("drowned:")), "Its fall is not shown")
+	_check(not saved.ability_ready() and not Abilities.ready(saved._abilities.p1, 4) and Abilities.ready(saved._abilities.p1, 8), "At level 1 it saves once every third own turn")
+	# The same turn replayed: its inputs play it again, pop and all.
+	_still(saved, 20)
+	if saved.can_pass(): saved.pass_turn()
+	var b := _export(saved)
+	var again := _sim(definition, a)
+	for input: Dictionary in proof.expand_recording_inputs(b): again.step(input)
+	_check(again.world_hash() == saved.world_hash() and _scene(again) == _scene(saved), "Replayed from its record, the turn ends in the same world")
+	_check(Abilities.safe_spot(level, {"x": 0, "z": 0, "surface_id": "ferry"}).is_empty() and not Abilities.safe_spot(level, {"x": 0, "z": 0, "surface_id": "dock"}).is_empty() and Abilities.safe_spot(level, {"x": 0, "z": 0, "surface_id": "dock", "hop": {}}).is_empty(), "Safe ground is an island, never a crossing or a hop")
+
+# --- The record --------------------------------------------------------------------
+
+func _record() -> void:
+	var header := Abilities.header({"id": Catalog.THROW, "level": 2}, [[40], [900, 80, 135]])
+	_check(header == {"code": Catalog.code(Catalog.THROW), "level": 2, "uses": "40,900:80:135"}, "The header is the code, the level and the uses as one string")
+	_check(Abilities.parse_uses(header.uses) == [[40], [900, 80, 135]] and Abilities.parse_uses("") == [] and Abilities.parse_uses("01") == [] and Abilities.parse_uses("4,") == [] and Abilities.parse_uses("+4") == [], "Uses parse only in their one exact form")
+	_check(Abilities.header_error(header, 1000).is_empty() and Abilities.header_error({"code": 1, "level": 1, "uses": ""}, 10).is_empty(), "A good header passes")
+	var bad := [
+		{"code": 99, "level": 1, "uses": ""}, {"code": 1, "level": 4, "uses": ""}, {"code": 1, "level": 1}, {"code": 1, "level": 1, "uses": "", "x": 1},
+		{"code": 3, "level": 1, "uses": "9,9"}, {"code": 3, "level": 1, "uses": "1000"}, {"code": 3, "level": 1, "uses": "5:101:0"}, {"code": 3, "level": 1, "uses": "5:1:360"},
+		{"code": 3, "level": 1, "uses": "05"}, {"code": 1.5, "level": 1, "uses": ""}, {"code": 1, "level": 1, "uses": 4},
+	]
+	_check(bad.all(func(value: Dictionary) -> bool: return Abilities.header_error(value, 1000) == "Invalid ability."), "Unknown codes, bad levels, missing or extra keys, repeated or late ticks, args out of range and other spellings are refused")
+	var frames := Abilities.expand_frames({Abilities.RECORD_KEY: header}, range(1000).map(func(_each: Variant) -> Dictionary: return {}))
+	_check(frames[0][Abilities.WORN] == {"id": Catalog.THROW, "level": 2} and frames[40][Abilities.USE] == [] and frames[900][Abilities.USE] == [80, 135] and not frames[41].has(Abilities.USE), "The header goes back onto the frames: worn on tick 0, each use on its tick")
+	var Primitives: GDScript = load("res://core/physical/recording_primitives.gd")
+	_check(Primitives.valid_input({Abilities.WORN: {"id": "sleep", "level": 3}, Abilities.USE: [10, 20]}) and not Primitives.valid_input({Abilities.WORN: {"id": "sleep", "level": 4}}) and not Primitives.valid_input({Abilities.USE: [101, 0]}) and not Primitives.valid_input({Abilities.WORN: {"id": "fly", "level": 1}}), "Inputs carry a worn ability and a use, checked")
+	# A turn wearing nothing records no ability key, and its pip keeps nothing on.
+	var plain := _sim(level)
+	_wear(plain, "")
+	_still(plain, 30)
+	var plain_record := _export(plain)
+	_check(not plain_record.has(Abilities.RECORD_KEY) and plain.ability_view().is_empty() and not plain.snapshot().has("abilities"), "A turn wearing nothing records and shows no ability")
+	# A use changed in the record is refused.
+	var sim := _sim(level)
+	_wear(sim, Catalog.THROW, 1)
+	_fetch(sim)
+	_go(sim, [-150, 60])
+	_use(sim, [98, 2])
+	_still(sim, 40)
+	var record := _export(sim)
+	_check(_replays(record).valid, "The throw turn replays (%s)" % str(_replays(record).get("error", "")))
+	var changed: Dictionary = record.duplicate(true)
+	changed[Abilities.RECORD_KEY].uses = str(changed[Abilities.RECORD_KEY].uses).replace(":98:", ":40:")
+	_check(not _replays(_rehashed(changed)).valid, "A use changed in the record does not replay")
+	var malformed: Dictionary = record.duplicate(true)
+	malformed[Abilities.RECORD_KEY].level = 9
+	_check(_replays(_rehashed(malformed)).get("error", "") == "Invalid ability.", "A malformed ability key is refused")
+	# The equip seam (services/ability_equip.gd).
+	var Equip: GDScript = load("res://services/ability_equip.gd")
+	Equip.use_source(func() -> Variant: return {"id": Catalog.SLEEP, "level": 2.0})
+	_check(Equip.equipped() == {"id": Catalog.SLEEP, "level": 2}, "Equipped reads the store's answer")
+	Equip.use_source(func() -> Variant: return {"id": "fly", "level": 1})
+	_check(Equip.equipped().is_empty(), "An unknown ability is worn as nothing")
+	Equip.use_source(func() -> Variant: return {"id": Catalog.SWAP, "level": 7})
+	_check(Equip.equipped().is_empty(), "A level out of range is worn as nothing")
+	Equip.use_source(Callable())
+	_check(Equip.equipped() is Dictionary, "Without a test answer it asks the shop's store")
+	# The thrown card (presentation/turn_endings.gd).
+	var Endings: GDScript = load("res://presentation/turn_endings.gd")
+	var ending: Dictionary = Endings.of({"drowned": {"slot": "p0", "route": "", "tick": 4, "thrown": "pipsport"}, "active_slot": "p0"}, false)
+	_check(ending.kind == "thrown" and str(ending.line).contains("lost") and ending.rows == [["try_again"], ["preview", "redo"]], "A lost throw shows its own retry card (%s)" % str(ending))

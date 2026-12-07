@@ -3,26 +3,34 @@ extends RefCounted
 ## its replay frames and the hash and shape checks every recording and proof reader uses.
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
 const RECORD_KEYS := ["schema_version", "simulation_version", "level_id", "level_version", "definition_hash", "stage_id", "stage_version", "checkpoint_hash", "role", "player_slot", "tick_rate", "duration_ticks", "catch_assistance", "actions", "replay_checks", "final_state_hash", "completed", "outcome", "source_recording_hash", "recording_hash"]
 
+## One input a tick, with the ability worn and used put back on (abilities.gd).
 static func expand_recording_inputs(recording: Dictionary) -> Array:
 	var frames: Array = []
 	for run: Dictionary in RecordingCodec.actions(recording):
 		for _index in range(int(run.ticks)):
 			frames.append({"move_x": float(run.x) / 100.0, "move_z": float(run.z) / 100.0, "interact": bool(run.action)})
-	return frames
+	return Abilities.expand_frames(recording, frames)
 
 static func recording_hash(recording: Dictionary) -> String:
 	var body := recording.duplicate(true)
 	body.erase("recording_hash")
 	return Canonical.digest(body)
 
+## The quantised frame; an ability worn or used (abilities.gd) rides along.
 static func quantize_input(input: Dictionary) -> Dictionary:
-	return {"x": roundi(clampf(float(input.get("move_x", 0.0)), -1.0, 1.0) * 100.0), "z": roundi(clampf(float(input.get("move_z", 0.0)), -1.0, 1.0) * 100.0), "action": bool(input.get("interact", false))}
+	var frame := {"x": roundi(clampf(float(input.get("move_x", 0.0)), -1.0, 1.0) * 100.0), "z": roundi(clampf(float(input.get("move_z", 0.0)), -1.0, 1.0) * 100.0), "action": bool(input.get("interact", false))}
+	if input.has(Abilities.WORN): frame[Abilities.WORN] = input[Abilities.WORN]
+	if input.has(Abilities.USE): frame[Abilities.USE] = input[Abilities.USE]
+	return frame
 
 static func valid_input(input: Dictionary) -> bool:
 	for key: Variant in input:
-		if key not in ["move_x", "move_z", "interact"]: return false
+		if key not in ["move_x", "move_z", "interact", Abilities.WORN, Abilities.USE]: return false
+	if input.has(Abilities.WORN) and not Abilities.valid_worn(input[Abilities.WORN]): return false
+	if input.has(Abilities.USE) and not Abilities.valid_use(input[Abilities.USE]): return false
 	for key: String in ["move_x", "move_z"]:
 		var value: Variant = input.get(key, 0.0)
 		if typeof(value) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(value)) or absf(float(value)) > 1.0: return false

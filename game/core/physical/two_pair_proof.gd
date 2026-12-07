@@ -8,6 +8,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
 const COMFORT_VERSION := 8
@@ -142,7 +143,9 @@ func _replayed_turn(definition: Dictionary, record: Dictionary, checkpoint: Dict
 func recording_error(definition: Dictionary, record: Dictionary, checkpoint: Dictionary) -> String:
 	# Open turns: every turn also names its hand-off (open_turns.gd RECORD_FIELDS).
 	var open := OpenTurns.rules(_version)
-	if not _exact_keys(record, RecordingCodec.keys_for(record, RECORD_KEYS + OpenTurns.RECORD_FIELDS if open else RECORD_KEYS)): return "Malformed recording."
+	# Open turns: a turn whose pip wore an ability also names it (abilities.gd RECORD_KEY).
+	var worn := open and record.has(Abilities.RECORD_KEY)
+	if not _exact_keys(record, RecordingCodec.keys_for(record, (RECORD_KEYS + OpenTurns.RECORD_FIELDS + ([Abilities.RECORD_KEY] if worn else [])) if open else RECORD_KEYS)): return "Malformed recording."
 	for key: String in ["schema_version", "simulation_version", "level_version", "stage_version"]:
 		var expected := _version if key == "simulation_version" else _schema if key == "schema_version" else _level_version(definition) if key == "level_version" else 1
 		if not _integer(record[key]) or int(record[key]) != expected: return "Unsupported recording version."
@@ -154,6 +157,7 @@ func recording_error(definition: Dictionary, record: Dictionary, checkpoint: Dic
 	if record.player_slot != (selected.first_player_slot if record.role == "a" else _other(selected.first_player_slot)) and not (open and record.player_slot in ["p0", "p1"]): return "Incorrect player identity."
 	var limit: int = Runtime.turn_ticks(definition, _version, "b" if open else str(record.role))
 	if not _integer(record.tick_rate) or int(record.tick_rate) != TICK_RATE or not _integer(record.duration_ticks) or int(record.duration_ticks) < 1 or int(record.duration_ticks) > limit: return "Invalid recording duration."
+	if worn and not Abilities.header_error(record[Abilities.RECORD_KEY], int(record.duration_ticks)).is_empty(): return "Invalid ability."
 	if not record.catch_assistance is bool or not record.completed is bool or not record.outcome is Dictionary or not _exact_keys(record.outcome, OUTCOME_KEYS): return "Invalid recording outcome."
 	for key: String in OUTCOME_KEYS:
 		if not record.outcome[key] is bool: return "Invalid recording outcome."

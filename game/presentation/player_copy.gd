@@ -1737,6 +1737,8 @@ const JOURNEY_DROPPED_MEMORY := "Your memory dropped the %s. It's hard to hold o
 # A turn that ends with a current carrying its item off for good (owner-approved
 # 2026-12-01); the item's name fills the line, the same for every pip.
 const JOURNEY_FLOATED := "The %s floated away in the current."
+## Waits for the owner's text pass (Throw ability).
+const JOURNEY_THROWN := "The %s flew too far and was lost."
 # Carried items by id, as the dropped line names them (an id not listed shows
 # as itself, dashes as spaces).
 const CARRIED_ITEM_NAMES := {"pipsport": "pipsport", "seed": "seed", "handle": "handle"}
@@ -3413,6 +3415,7 @@ const TEXT := {
 	"journey.fell_friend": JOURNEY_FELL_FRIEND,
 	"journey.fell_friend" + SOLO: JOURNEY_FELL_MEMORY,
 	"journey.floated": JOURNEY_FLOATED,
+	"journey.thrown": JOURNEY_THROWN,
 	"journey.dropped_you": JOURNEY_DROPPED_YOU,
 	"journey.dropped_friend": JOURNEY_DROPPED_FRIEND,
 	"journey.dropped_friend" + SOLO: JOURNEY_DROPPED_MEMORY,
@@ -4291,6 +4294,10 @@ static func dropped_line(yours: bool, solo: bool, item: String, crossing: String
 static func floated_line(item: String) -> String:
 	return text("journey.floated") % str(CARRIED_ITEM_NAMES.get(item, item.replace("-", " ")))
 
+## The line a turn ended by a throw losing `item` (water, off the map) says.
+static func thrown_line(item: String) -> String:
+	return text("journey.thrown") % str(CARRIED_ITEM_NAMES.get(item, item.replace("-", " ")))
+
 static func from_canonical(value: String, solo: bool = false) -> String:
 	var key: String = CANONICAL_KEYS.get(value, "")
 	if key.is_empty(): return str(_solo_lines().get(value, value)) if solo else value
@@ -4308,6 +4315,7 @@ static func _solo_lines() -> Dictionary:
 # Ordered formatting tokens are part of the call-site contract.
 const FORMAT_TOKENS := {
 	"journey.floated": ["%s"],
+	"journey.thrown": ["%s"],
 	"journey.dropped_you": ["%s", "%s"],
 	"journey.dropped_friend": ["%s", "%s"],
 	"journey.dropped_friend" + SOLO: ["%s", "%s"],

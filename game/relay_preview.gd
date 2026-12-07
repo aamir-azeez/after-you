@@ -55,6 +55,9 @@ const PartnerFriends = preload("res://services/partner_friends.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
+const AbilityEquip = preload("res://services/ability_equip.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const AbilityRules = preload("res://core/physical/abilities.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const WaitHints = preload("res://presentation/wait_hints.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
@@ -197,6 +200,12 @@ var _solo_replay_context_error := false
 var running := false
 var mode := "ready"
 var action_pressed := false
+## Open turns: an ability use for the next live tick (_with_ability), null for
+## none; a Sleep taken this tick dozes once the rules took it (_begin_sleep);
+## the way the pip last walked, where the Throw's aim opens.
+var _ability_press: Variant = null
+var _sleep_due := false
+var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
 var checkpoint: Dictionary = {}
 var prior: Dictionary = {}
@@ -618,6 +627,8 @@ func _build_ui() -> void:
 	controls.action_requested.connect(_request_action)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
+	controls.ability_requested.connect(_request_ability)
+	controls.throw_aim.aimed.connect(_throw_aimed)
 	run_reactions = RunReactions.new()
 	run_reactions.settings = settings
 	run_reactions.visible = false
@@ -2235,6 +2246,8 @@ func _start_play() -> void:
 	if _room_context_lost: return
 	_restore_ready_world()
 	mode = "play"
+	_ability_press = null
+	_sleep_due = false
 	overlay.visible = false
 	hud.visible = true
 	running = true
@@ -2365,9 +2378,11 @@ func _physics_process(_delta: float) -> void:
 		var right: Vector3 = world.camera.global_basis.x
 		var forward: Vector3 = world.camera.global_basis.z
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
-		input = {"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}
+		if direction.length() > 0.2: _facing_move = Vector2(direction.x, direction.z)
+		input = _with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed})
 		action_pressed = false
 	advance_input(input)
+	if _sleep_due: _begin_sleep()
 
 
 ## One physics tick of a replay (the Preview of a turn, a saved turn): Skip to
@@ -2610,7 +2625,8 @@ func _fast_forward_wait() -> bool:
 			if done.get("drowned", {}).is_empty(): _finish()
 			else: _begin_drown_beat()
 		return true
-	var holding: bool = mode == "play" and memory_wait.waiting() and controls.fast_forward_held()
+	# A Sleep doze fast-forwards by itself.
+	var holding: bool = mode == "play" and memory_wait.waiting() and (controls.fast_forward_held() or memory_wait.sleeping())
 	controls.dim_stick(holding or _standing_still())
 	if holding: _wait().fast_forward_tick(advance_input, _playing_turn)
 	return holding
@@ -2620,7 +2636,66 @@ func _fast_forward_wait() -> bool:
 ## (a tide crossing closing under a pip). On a turn that must finish the stage
 ## the pip has its controls back once the memory is over.
 func _standing_still() -> bool:
-	return mode == "play" and memory_wait.ended_early() and (memory_wait.waiting() or sim.get("pass_allowed") == true)
+	return mode == "play" and (memory_wait.sleeping() or memory_wait.ended_early() and (memory_wait.waiting() or sim.get("pass_allowed") == true))
+
+# --- Open turns: the worn ability (core/physical/abilities.gd) ---
+
+## The live pip's worn ability (services/ability_equip.gd) on its turn's first
+## tick, and a use the ability button or the Throw's aim made, on `input`.
+func _with_ability(input: Dictionary) -> Dictionary:
+	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return input
+	var worn: Dictionary = AbilityEquip.equipped() if Journey.tick_of(sim) == 0 else {}
+	if worn.is_empty() and _ability_press == null: return input
+	if not worn.is_empty(): input[AbilityRules.WORN] = worn
+	if _ability_press != null: input[AbilityRules.USE] = _ability_press
+	_ability_press = null
+	return input
+
+## The ability button: Sleep dozes through the friend's replay (and a tap
+## while dozing wakes), Swap is armed for the hand-over, Throw opens its aim.
+## A lifesaver is never tapped.
+func _request_ability() -> void:
+	if not running or backgrounded or mode != "play" or _room_context_lost: return
+	if memory_wait.sleeping():
+		memory_wait.wake_up()
+		_update_hud(sim.snapshot())
+		return
+	if memory_wait.waiting() or _ability_press != null or not sim.has_method("ability_ready") or not sim.ability_ready(): return
+	var slot := str(sim.get("active_slot"))
+	match str(sim.ability_view().get(slot, {}).get("id", "")):
+		AbilityCatalog.SLEEP:
+			if not sim.can_end_early(): return
+			_ability_press = []
+			_sleep_due = true
+		AbilityCatalog.SWAP:
+			_ability_press = []
+		AbilityCatalog.THROW:
+			var actors: Variant = world.get("actors")
+			if not actors is Dictionary or not actors.has(slot): return
+			controls.throw_aim.start(world, world.camera, actors[slot], int(round(rad_to_deg(_facing_move.angle()))))
+
+func _throw_aimed(power: int, dir: int) -> void:
+	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
+
+## The tick that took a Sleep: the pip dozes once the rules took it.
+func _begin_sleep() -> void:
+	_sleep_due = false
+	var state: Dictionary = sim.snapshot()
+	if not ("ability:%s:%s" % [AbilityCatalog.SLEEP, str(state.get("active_slot", ""))]) in state.get("events", []): return
+	memory_wait.sleep(state)
+	_update_hud(state)
+
+## The ability button for `state`: the live pip's worn ability while it plays.
+func _show_ability(state: Dictionary) -> void:
+	if not controls.has_method("show_ability"): return
+	var view: Dictionary = state.get("abilities", {}).get(str(state.get("active_slot", "")), {}) if mode == "play" and running else {}
+	if view.is_empty():
+		controls.show_ability({}, false)
+		return
+	var dozing: bool = memory_wait.sleeping()
+	var id := str(view.get("id", ""))
+	var usable: bool = dozing or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER and (id != AbilityCatalog.SLEEP or sim.can_end_early()))
+	controls.show_ability(view, usable, dozing)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
@@ -2679,6 +2754,7 @@ func _update_hud(state: Dictionary) -> void:
 	if controls.has_method("show_turns"): controls.show_turns(open, _own_room_color())
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
+	_show_ability(state)
 	_update_run_pill(int(state.tick))
 
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the

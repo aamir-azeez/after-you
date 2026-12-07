@@ -660,7 +660,8 @@ func _state_body() -> Dictionary:
 	elif not _closing.is_empty(): value["closing"]=_closing.duplicate()
 	# The pieces rules: a stage with throws hashes what is in flight, and one
 	# with a deck on its way hashes the deck.
-	if not _throws.is_empty(): value["flights"]=_flights.duplicate(true)
+	# An ability throw (abilities.gd) hashes its flight on any stage, only while it flies.
+	if not _throws.is_empty() or not _flights.is_empty(): value["flights"]=_flights.duplicate(true)
 	# The pieces rules: a stage with swings hashes each beat counter.
 	if not _swing_plan.is_empty(): value["swings"]=_swing_counts.duplicate()
 	if not _decks.is_empty(): value["decks"]=_decks.duplicate(true)
@@ -840,6 +841,9 @@ func _advance_flights() -> void:
 	for id: String in _item_order:
 		if not _flights.has(id): continue
 		var flight: Dictionary = _flights[id]
+		if flight.has("to"):
+			_advance_ability_throw(id, flight)
+			continue
 		var thrown: Dictionary = _throws[flight.throw]
 		var landing := CarriedItems.spot(level, str(thrown.to))
 		var duration := int(thrown.flight_ticks)
@@ -859,6 +863,111 @@ func _advance_flights() -> void:
 			_mechanisms.items[id] = CarriedItems.at_spot(landing)
 			_flights.erase(id)
 			_events.append("item_landed:" + id)
+
+# --- Open turns: the abilities' items (core/physical/abilities.gd) ---
+
+## Throw: `slot`'s pip throws what it holds, `power` 0 to 100 toward whole
+## degrees `dir`; it comes down Abilities.throw_target away after
+## Abilities.throw_ticks, wherever the world then lets it (_throw_rest).
+func _ability_throw(slot: String, power: int, dir: int) -> bool:
+	if not _carrying: return false
+	var id := CarriedItems.held_by(_mechanisms.items, slot)
+	if id.is_empty(): return false
+	var player: Dictionary = _players[slot]
+	var at := Abilities.throw_target(int(player.x), int(player.z), power, dir)
+	var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
+	# Drawn toward where it would rest now; where it rests is decided as it lands.
+	var rest := _throw_rest(at)
+	var to := {"x": at.x, "z": at.y, "height": int(player.height)} if rest.is_empty() else {"x": int(rest.x), "z": int(rest.z), "height": int(rest.height)}
+	var ticks := Abilities.throw_ticks(power)
+	_flights[id] = {"by": slot, "at": [at.x, at.y], "from": from, "to": to, "ticks": ticks, "left": ticks}
+	_mechanisms.items[id] = CarriedItems.flying(from, from, 0, 1)
+	_legs_taken.erase(id)
+	_events.append("item_thrown:" + id)
+	return true
+
+## Throw: an ability throw a tick along its arc; at its end it rests where it
+## comes down, or is lost (water, or off the world) and the turn ends with the
+## thrower's retry card ("thrown" on the drowned record).
+func _advance_ability_throw(id: String, flight: Dictionary) -> void:
+	flight.left = int(flight.left) - 1
+	var duration := int(flight.ticks)
+	_mechanisms.items[id] = CarriedItems.flying(flight.from, flight.to, duration - int(flight.left), duration)
+	if int(flight.left) > 0: return
+	_flights.erase(id)
+	var rest := _throw_rest(Vector2i(int(flight.at[0]), int(flight.at[1])))
+	if not rest.is_empty():
+		_mechanisms.items[id] = rest
+		_events.append("item_landed:" + id)
+		return
+	_mechanisms.items[id] = CarriedItems.away()
+	_events.append("item_lost:" + id)
+	if not _drowned.is_empty(): return
+	_drowned = {"slot": str(flight.by), "route": "", "tick": tick, "thrown": id}
+	finished = true
+
+## Where a thrown item coming down at `at` rests now, or {} when it is lost: in
+## a free item spot (a holder or a goal's pedestal) whose ring it comes down in,
+## the nearest, with Abilities.THROW_SPOT_SLACK_CM to spare; else on the
+## highest island there, or a platform at its stop; else on an open crossing,
+## at its nearest end (CarriedItems.dropped_at); else nowhere.
+func _throw_rest(at: Vector2i) -> Dictionary:
+	var stops := _standing_stops()
+	var gone := _carriers_away()
+	var best: Dictionary = {}
+	var best_away := 0
+	for found: Dictionary in level.get("item_spots", []):
+		var surface := str(found.get("surface_id", ""))
+		if gone.has(str(found.id)) or not (_island(surface) or stops.has(surface)) or _spot_taken(str(found.id)): continue
+		var reach := int(found.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) + Abilities.THROW_SPOT_SLACK_CM
+		var away := at.distance_squared_to(Vector2i(int(found.position_cm[0]), int(found.position_cm[1])))
+		if away > reach * reach or (not best.is_empty() and away >= best_away): continue
+		best = found
+		best_away = away
+	if not best.is_empty(): return CarriedItems.at_spot(best)
+	var ground: Dictionary = {}
+	for island: Dictionary in level.get("islands", []):
+		if Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm)}
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		var id := str(route.id)
+		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm): continue
+		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0))}
+		else: return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
+	if ground.is_empty(): return {}
+	return {"holder": "", "spot": "", "x": at.x, "z": at.y, "height": int(ground.height), "surface_id": str(ground.surface_id)}
+
+func _island(surface: String) -> bool:
+	return level.get("islands", []).any(func(island: Dictionary) -> bool: return str(island.id) == surface)
+
+## Whether an item rests in item spot `spot_id` now.
+func _spot_taken(spot_id: String) -> bool:
+	for id: String in _item_order:
+		var state: Dictionary = _mechanisms.items[id]
+		if str(state.holder).is_empty() and str(state.spot) == spot_id: return true
+	return false
+
+## Swap: each pip puts down what it holds where it stands, as a put would,
+## or at its crossing's nearest end on a crossing.
+func _drop_for_swap() -> void:
+	if not _carrying: return
+	for slot: String in SLOTS:
+		var id := CarriedItems.held_by(_mechanisms.items, slot)
+		if id.is_empty(): continue
+		var rest := _lay(_players[slot])
+		if rest.is_empty(): rest = CarriedItems.dropped_at(level, str(_players[slot].surface_id), _players[slot], "")
+		_mechanisms.items[id] = rest
+		_legs_taken.erase(id)
+		_events.append("item_put:" + id)
+
+## Swap: a pip left high on a stone (tide rules) is the other slot now.
+func _swap_extra() -> void:
+	var high: Dictionary = {}
+	for slot: String in _high: high[_other(slot)] = _high[slot]
+	_high = high
+
+## Lifesaver: a saved pip is no longer left high on a stone.
+func _after_lifesaved(slot: String) -> void:
+	_high.erase(slot)
 
 ## Puts item `id` down where `at` (a player) stands; false off an island or
 ## a platform's standing stop.

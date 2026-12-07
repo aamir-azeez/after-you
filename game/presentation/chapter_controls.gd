@@ -8,6 +8,8 @@ signal action_requested
 signal finish_requested
 ## Skip to end, while the live spirit waits for its friend's memory.
 signal skip_wait_requested
+## The ability button was tapped (presentation/ability_button.gd).
+signal ability_requested
 
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -26,6 +28,8 @@ const Icons = preload("res://presentation/kit/icons.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const HomeSquare = preload("res://presentation/kit/home_square.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
+const AbilityButton = preload("res://presentation/ability_button.gd")
+const ThrowAim = preload("res://presentation/throw_aim.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ENVELOPE_ICON = preload("res://assets/ui/envelope.svg")
@@ -85,6 +89,9 @@ var fast_forward_button: HoldButton
 var skip_wait_button: Button
 ## Over the world while the wait goes by faster (skipped or held).
 var fast_forward_badge: FastForwardBadge
+## Open turns: the worn ability, over the action button, and the Throw's aim over the world.
+var ability_button: AbilityButton
+var throw_aim: ThrowAim
 var _memory_wait := false
 var _view_world: Node
 ## The room a control docked beside Finish takes (dock_beside_finish).
@@ -131,6 +138,16 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	skip_wait_button.visible = interactive and _memory_wait
 	_show_pair_chip(state, interactive)
 	_show_replay_mark(state)
+
+## Open turns: the live pip's worn ability (its entry in the snapshot's
+## "abilities" view: id, resting) and whether a tap does something now
+## (`dozing`: a tap wakes a Sleep); {} hides the button and any aim.
+func show_ability(view: Dictionary, usable: bool, dozing: bool = false) -> void:
+	if view.is_empty():
+		ability_button.visible = false
+		if throw_aim.aiming(): throw_aim.cancel()
+		return
+	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing)
 
 ## Open turns: where the friend's replay ends in this turn (the snapshot's
 ## replay_ticks, M) as a notch on the timer in the friend's pip colour, filled
@@ -503,6 +520,11 @@ func _build_ui() -> void:
 	skip_wait_button.size = Vector2(210, 54)
 	skip_wait_button.visible = false
 	hud.add_child(skip_wait_button)
+	ability_button = AbilityButton.new()
+	ability_button.pressed.connect(func() -> void: ability_requested.emit())
+	ButtonTicks.quiet(ability_button)
+	hud.add_child(ability_button)
+	_anchor_rect(ability_button, Control.PRESET_BOTTOM_RIGHT, Rect2(-30.0 - AbilityButton.SIDE, -270, AbilityButton.SIDE, AbilityButton.SIDE))
 	fast_forward_badge = FastForwardBadge.new()
 	hud.add_child(fast_forward_badge)
 	var badge := FastForwardBadge.SIZE
@@ -514,6 +536,9 @@ func _build_ui() -> void:
 		_anchor_rect(finish_button, Control.PRESET_BOTTOM_LEFT, Rect2(28, -100, 210, 54))
 		_anchor_rect(fast_forward_button, Control.PRESET_BOTTOM_LEFT, Rect2(28, -178, 210, 64))
 		_anchor_rect(skip_wait_button, Control.PRESET_BOTTOM_LEFT, Rect2(28, -100, 210, 54))
+		_anchor_rect(ability_button, Control.PRESET_BOTTOM_LEFT, Rect2(28, -270, AbilityButton.SIDE, AbilityButton.SIDE))
+	throw_aim = ThrowAim.new()
+	hud.add_child(throw_aim)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(overlay)

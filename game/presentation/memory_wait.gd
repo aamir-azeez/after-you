@@ -85,6 +85,8 @@ var rings_released := 0
 ## (end_early), at `_early_tick`. It waits as a pip early to its goal does.
 var _ended_early := false
 var _early_tick := -1
+## Open turns: the pip dozes from the Sleep ability (sleep) and wakes to play on.
+var _sleeping := false
 ## Carry-over turns (begin): the friend's replay beside this turn is the rest
 ## of their turn, and the stage ends the moment both pips are at the lit goal.
 ## A live pip there first (objective_done: its own part) dozes while the
@@ -149,6 +151,7 @@ func begin(role: String, prior_ticks: int, carried: bool = false) -> void:
 	rings_released = 0
 	skipping = false
 	_ended_early = false
+	_sleeping = false
 	_early_tick = -1
 	_feels.reset()
 	if is_instance_valid(soundscape) and soundscape.has_method("drop_held_cues"): soundscape.drop_held_cues()
@@ -228,6 +231,33 @@ func end_early(state: Dictionary) -> void:
 func ended_early() -> bool:
 	return _ended_early
 
+## Open turns, the Sleep ability: the live pip dozes at `state` where it
+## stands and the wait runs as for an early end, but the turn goes on: the pip
+## wakes when the memory is over or on wake_up, and plays on.
+func sleep(state: Dictionary) -> void:
+	if _role != "b" or _waiting or state.is_empty(): return
+	_tick = int(state.get("tick", _tick))
+	_last_state = state
+	_find_keys(state)
+	if _tick >= _prior_end or bool(state.get("finished", false)): return
+	_sleeping = true
+	_early_tick = _tick
+	_waiting = true
+	_apply_wait()
+
+## Whether the pip dozes from Sleep (sleep) now.
+func sleeping() -> bool:
+	return _sleeping
+
+## Ends a Sleep doze before the memory is over: the pip wakes and plays on.
+func wake_up() -> void:
+	if not _sleeping: return
+	_sleeping = false
+	_waiting = false
+	skipping = false
+	_wake()
+	_release_world()
+
 ## True while the live spirit is done and the memory still plays.
 func waiting() -> bool:
 	return _waiting
@@ -238,7 +268,7 @@ func remaining_seconds() -> float:
 
 func remaining_ratio() -> float:
 	if not _waiting: return 0.0
-	var span := _prior_end - (_early_tick if _ended_early else _objective_tick)
+	var span := _prior_end - (_early_tick if _ended_early or _sleeping else _objective_tick)
 	return clampf(float(_prior_end - _tick) / float(maxi(1, span)), 0.0, 1.0)
 
 ## The last tick before the memory ends; a skip steps silently up to here.
@@ -391,7 +421,12 @@ func _observe(state: Dictionary, sounds: Dictionary) -> PackedInt32Array:
 			_holding = true
 			hold.append_array(_ring_indices(sounds))
 	var was_waiting := _waiting
-	_waiting = (done or _ended_early) and not complete and not bool(state.get("finished", false)) and _tick < _prior_end
+	_waiting = (done or _ended_early or _sleeping) and not complete and not bool(state.get("finished", false)) and _tick < _prior_end
+	if _sleeping and not _waiting:
+		# Sleep: the memory is over (or the stage closed under the doze); the pip wakes and plays on.
+		_sleeping = false
+		_wake()
+		if not _holding: _release_world()
 	if (_holding or _ended_early) and complete and not _arrived:
 		# The memory ended: the spirit wakes, and this tick's cues (the bloom)
 		# follow the ring rather than sounding over the startle.

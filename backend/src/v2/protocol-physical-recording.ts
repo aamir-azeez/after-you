@@ -12,6 +12,27 @@ const OPEN_KEYS = { record: [...RECORD_KEYS, ...CARRY_RECORD_KEYS], packed: [...
 const OUTCOMES = ["source_ready", "objective_complete"];
 const MAX_TICKS = 900, MAX_REPLAY_CHECKS = 31;
 function need(value: unknown, code: string): asserts value { if (!value) throw new ApiError(422, code); }
+
+/** Open turns: a turn whose pip wore an ability names it in one more header key (game core/physical/abilities.gd
+ * RECORD_KEY): {code: the ability catalog's code, level 1 to 3, uses: one string, each use its tick or
+ * "tick:power:dir" (power 0-100, dir 0-359), joined by ",", plain decimals, ticks rising inside the turn ("" for none)}.
+ * One string, so a long turn of uses stays one value. The client replays the uses; the server only bounds the shape. */
+export const ABILITY_KEY = "ability";
+const ABILITY_CODE_MAX = 255;
+const ABILITY_USE = String.raw`(?:0|[1-9]\d{0,5})(?::(?:0|[1-9]\d{0,2}):(?:0|[1-9]\d{0,2}))?`;
+const ABILITY_USES = new RegExp(`^${ABILITY_USE}(?:,${ABILITY_USE})*$`);
+export function abilityHeader(value: unknown, duration: number): void {
+  const header = object(value); exact(header, ["code", "level", "uses"]);
+  integer(header.code, 1, ABILITY_CODE_MAX); integer(header.level, 1, 3);
+  need(typeof header.uses === "string" && (header.uses === "" || ABILITY_USES.test(header.uses)), "invalid_ability");
+  const uses = header.uses === "" ? [] : (header.uses as string).split(",").map(use => use.split(":").map(Number));
+  need(uses.length <= duration, "invalid_ability");
+  let last = -1;
+  for (const [tick, power, dir] of uses) {
+    need(tick > last && tick < duration && (power === undefined || (power <= 100 && dir <= 359)), "invalid_ability");
+    last = tick;
+  }
+}
 function bool(value: unknown): void { if (typeof value !== "boolean") throw new ApiError(400, "invalid_boolean"); }
 
 /** Turn lengths a pinned definition declares for itself (rules 9 and later, as
@@ -98,7 +119,8 @@ function physicalRecording(definition: { stages: readonly { id: string; first_pl
     const comfort = value !== null && typeof value === "object" && "simulation_version" in value && comfortRules(value.simulation_version) && supported.includes(value.simulation_version as number);
     boundedValue(value, comfort ? limits?.recording_bytes ?? 65_536 : MAX_RECORDING_BYTES, comfort ? limits?.recording_values : undefined);
     // A packed record (v2/recording-codec.ts) carries its runs and checks as one string; whether the room may take it is the room's call.
-    const r = object(value), packed = isPacked(r), print = open && stored && isFingerprint(r); exact(r, print ? OPEN_KEYS.print : packed ? (open ? OPEN_KEYS.packed : PACKED_KEYS) : open ? OPEN_KEYS.record : RECORD_KEYS); need(r.level_id === key.level_id && r.level_version === key.level_version && r.definition_hash === key.definition_hash, "unsupported_chapter");
+    const r = object(value), packed = isPacked(r), print = open && stored && isFingerprint(r), worn = open && ABILITY_KEY in r;
+    exact(r, [...(print ? OPEN_KEYS.print : packed ? (open ? OPEN_KEYS.packed : PACKED_KEYS) : open ? OPEN_KEYS.record : RECORD_KEYS), ...(worn ? [ABILITY_KEY] : [])]); need(r.level_id === key.level_id && r.level_version === key.level_version && r.definition_hash === key.definition_hash, "unsupported_chapter");
     need(r.schema_version === version && supported.includes(r.simulation_version as number) && r.stage_version === 1 && r.tick_rate === 30, "unsupported_simulation_version");
     const stage = definition.stages.find(stage => stage.id === r.stage_id); need(stage, "unknown_stage");
     need(r.role === "a" || r.role === "b", "invalid_role");
@@ -109,6 +131,7 @@ function physicalRecording(definition: { stages: readonly { id: string; first_pl
     const published = comfortRules(r.simulation_version) && role === "b" ? 1200 : MAX_TICKS;
     const limit = Math.min(turns ? (role === "b" ? turns.b_ticks : turns.a_ticks) : published, maxTicks);
     const duration = integer(r.duration_ticks, 1, limit); bool(r.catch_assistance); bool(r.completed);
+    if (worn) abilityHeader(r[ABILITY_KEY], duration);
     for (const name of ["checkpoint_hash", "final_state_hash", "recording_hash", ...(open ? ["start_hash"] : [])]) text(r[name], HASH_PATTERN);
     // A turn that closes its stage before the friend's replay is over hands nothing off (an empty handoff_hash).
     if (open && !(r.completed === true && r.handoff_hash === "")) text(r.handoff_hash, HASH_PATTERN);

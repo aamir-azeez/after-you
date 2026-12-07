@@ -146,7 +146,7 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 		return
 	var drowning := str(drowned.slot)
 	_world.camera_focus = drowning
-	if drowned.has("dropped") or drowned.has("floated"):
+	if drowned.has("dropped") or drowned.has("floated") or drowned.has("thrown"):
 		_show_dropped(drowning)
 		return
 	# A world with no water to go into shows any loss as a fall away.

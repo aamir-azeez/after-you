@@ -14,6 +14,8 @@ const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
 const MOVE_PER_TICK := 8
@@ -98,6 +100,9 @@ const DROPPED_FRIEND := "Your friend dropped the %s. It's hard to hold onto it o
 ## core/journey/simulation.gd _after_interact): the item's id fills the line,
 ## whoever's turn it was.
 const FLOATED := "The %s floated away in the current."
+## A throw (abilities.gd) that came down in water or off the world lost its
+## item ("thrown" on the drowned record: the item's id), whoever threw it.
+const THROWN := "The %s flew too far and was lost."
 const RECORD_KEYS := RecordingPrimitives.RECORD_KEYS
 const OUTCOME_KEYS := ["source_ready", "objective_complete"]
 const CHECKPOINT_KEYS := ["schema_version", "level_id", "level_version", "definition_hash", "stage_index", "completed_stage_id", "next_stage_id", "players", "mechanisms", "previous_checkpoint_hash", "a_recording_hash", "b_recording_hash", "checkpoint_hash", "proof"]
@@ -116,7 +121,8 @@ var complete := false
 ## "fell": true when it fell instead, and "sky": true when that fall was into
 ## the sky; "dropped": the item's id when a carrier dropped it on a crossing
 ## needing both hands, or "floated": the item's id when a current leg carried
-## it away (the slot is then the live pip's). {} while nobody has; a turn with one is never kept
+## it away (the slot is then the live pip's), or "thrown": the item's id when
+## an ability throw lost it (abilities.gd; the slot is the thrower's). {} while nobody has; a turn with one is never kept
 ## (keeps_draft).
 var _drowned: Dictionary = {}
 var error := ""
@@ -192,6 +198,12 @@ var _hop_ready := false
 ## (core/solid_footprint.gd), set at reset: a pip walks round them. [] on a
 ## definition without one.
 var _solids: Array = []
+## Open turns: each pip's ability state by slot (core/physical/abilities.gd),
+## world state; {} while nobody wears one. The live pip's worn ability and its
+## uses this turn ([tick, args...]) are the record's (Abilities.RECORD_KEY).
+var _abilities: Dictionary = {}
+var _ability_worn: Dictionary = {}
+var _ability_uses: Array = []
 
 ## `chain`: open turns only, the stage's turns before `prior_a` (the friend's
 ## latest turn), oldest first. The turn starts from prior_a's hand-off world
@@ -276,6 +288,9 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_live_moved = false
 	_friend_world = null
 	_move_floor = {}
+	_abilities = {}
+	_ability_worn = {}
+	_ability_uses = []
 	tick = 0
 	finished = false
 	complete = false
@@ -299,7 +314,9 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 			return
 		load_world(start.world, int(start.handoff_tick))
 	_start_hash = world_hash()
-	if replay_ticks() == 0: _keep_handoff()
+	if replay_ticks() == 0:
+		_fire_swap()
+		_keep_handoff()
 
 func step(input: Dictionary = {}) -> Dictionary:
 	_tick(input)
@@ -332,6 +349,7 @@ func _tick(input: Dictionary = {}) -> void:
 		if _routes[route_id] and not bool(previous_routes.get(route_id, false)): _events.append("bridge_opened:" + route_id)
 	if _open_turns(): _keep_footing(previous_routes)
 	_check_hazards()
+	if not _abilities.is_empty(): _ability_hazards(previous_routes)
 	if role == "a": _update_source_readiness()
 	if _shared_ball(): _settle_balls()
 	if (role == "b" or _shared_ball()) and stage.goal_policy.kind == "ball_home": _check_ball_home()
@@ -351,7 +369,9 @@ func _tick(input: Dictionary = {}) -> void:
 	if tick >= duration_limit():
 		finished = true
 		_events.append("turn_finished")
-	if _open_turns() and tick == replay_ticks(): _keep_handoff()
+	if _open_turns() and tick == replay_ticks():
+		_fire_swap()
+		_keep_handoff()
 	if (tick % TICK_RATE == 0 or finished) and not _plays_friend_world: _checks.append({"tick":tick,"state_hash":state_hash()})
 
 const SLOTS := ["p0", "p1"]
@@ -364,6 +384,7 @@ const STILL := {"x": 0, "z": 0, "action": false}
 ## the friend's turn only by what the live pip does differently.
 func _play_both(frame: Dictionary) -> void:
 	var frames := {active_slot: frame, memory_slot: _friend_frame()}
+	_ready_abilities(frames)
 	_before_moves()
 	_refresh_routes()
 	if _plays_friend_world: _move_floor = {"routes": _routes.duplicate(), "levers": _mechanisms.levers.duplicate()}
@@ -373,10 +394,142 @@ func _play_both(frame: Dictionary) -> void:
 	var held := {active_slot: _held, memory_slot: _friend_held}
 	for slot: String in SLOTS:
 		if bool(frames[slot].action) and not bool(held[slot]) and _drowned.is_empty(): _interact(slot)
+	for slot: String in SLOTS:
+		if frames[slot].has(Abilities.USE): _use_ability(slot, frames[slot][Abilities.USE])
 	_after_interact()
 	_held = bool(frame.action)
 	_friend_held = bool(frames[memory_slot].action)
 	_refresh_routes()
+
+# --- Open turns: abilities (core/physical/abilities.gd) ---
+
+## Before the pips move: every seconds rest a tick shorter; at tick 0 a pip
+## puts on the ability its frame wears (the live pip's, and in a second turn
+## the friend's, whose replay starts at its own tick 0); the live pip's worn
+## goes on its record.
+func _ready_abilities(frames: Dictionary) -> void:
+	for slot: String in _abilities:
+		if int(_abilities[slot].cool) > 0: _abilities[slot].cool = int(_abilities[slot].cool) - 1
+	if tick != 0: return
+	for slot: String in SLOTS:
+		var worn: Variant = frames[slot].get(Abilities.WORN)
+		if worn is Dictionary:
+			_abilities[slot] = Abilities.wear(_abilities.get(slot, {}), str(worn.id), int(worn.level), _players[slot])
+			if slot == active_slot: _ability_worn = {"id": str(worn.id), "level": int(worn.level)}
+		# A live pip wearing nothing this turn takes its ability off.
+		elif slot == active_slot: _abilities.erase(slot)
+
+## The pip's own turn number: this turn for the live pip, the turn before for
+## the friend's replay (it plays the friend's own turn), so a rest by turns
+## counts the same live and replayed.
+func _own_turn(slot: String) -> int:
+	return turn_number if slot == active_slot else turn_number - 1
+
+## `slot`'s pip uses its ability with `args` (Abilities.valid_use), if it is
+## ready: sleep only rests (the doze is the screen's), swap waits for the
+## hand-over (_fire_swap), throw throws what it holds (_ability_throw), and
+## lifesaver is never used by hand (_ability_hazards).
+## The live pip's accepted uses go on its record, and only while it wears its
+## ability this turn.
+func _use_ability(slot: String, args: Array) -> void:
+	var state: Dictionary = _abilities.get(slot, {})
+	var own := _own_turn(slot)
+	if not _drowned.is_empty() or not Abilities.ready(state, own) or (slot == active_slot and _ability_worn.is_empty()): return
+	var id := str(state.id)
+	match id:
+		AbilityCatalog.SLEEP, AbilityCatalog.SWAP:
+			if not args.is_empty(): return
+			if id == AbilityCatalog.SWAP: state.armed = true
+		AbilityCatalog.THROW:
+			if args.size() != 2 or not _ability_throw(slot, int(args[0]), int(args[1])): return
+		_: return
+	Abilities.spend(state, own)
+	_events.append("ability:%s:%s" % [id, slot])
+	if slot == active_slot:
+		_ability_uses.append([tick] + Abilities.use_args(args))
+		# Sleep changes nothing in the world, so the two worlds stay one.
+		if id != AbilityCatalog.SLEEP: _live_moved = true
+
+## Open turns, at the hand-over (tick M, when the friend's replay is over, so
+## both pips' parts of the friend's turn are done): a swap the friend armed in
+## that turn swaps the two pips, each first putting down what it holds
+## (_drop_for_swap), before the world is kept for the next turn.
+func _fire_swap() -> void:
+	var state: Dictionary = _abilities.get(memory_slot, {})
+	if state.is_empty() or not bool(state.armed): return
+	state.armed = false
+	_drop_for_swap()
+	var first: Dictionary = _players.p0
+	_players.p0 = _players.p1
+	_players.p1 = first
+	_swap_extra()
+	_events.append("swapped")
+
+## After the hazards: a pip that fell or drowned with a ready lifesaver pops
+## back on the last safe ground it stood on, still holding its item, and the
+## turn goes on (a dropped, floated or lost item still ends it); then each
+## lifesaver wearer standing on safe ground keeps it as its spot.
+func _ability_hazards(previous_routes: Dictionary) -> void:
+	for _again in range(2):
+		if _drowned.is_empty() or not _lifesaver_saves(): break
+		_keep_footing(previous_routes)
+	if not _drowned.is_empty(): return
+	for slot: String in _abilities:
+		var state: Dictionary = _abilities[slot]
+		if str(state.id) != AbilityCatalog.LIFESAVER: continue
+		var spot := Abilities.safe_spot(level, _players[slot])
+		if not spot.is_empty(): state.safe = spot
+
+func _lifesaver_saves() -> bool:
+	var slot := str(_drowned.get("slot", ""))
+	var state: Dictionary = _abilities.get(slot, {})
+	if state.is_empty() or str(state.id) != AbilityCatalog.LIFESAVER or state.safe.is_empty(): return false
+	for kind: String in ["dropped", "floated", "thrown"]:
+		if _drowned.has(kind): return false
+	var own := _own_turn(slot)
+	if not Abilities.ready(state, own): return false
+	Abilities.spend(state, own)
+	_players[slot] = state.safe.duplicate(true)
+	_drowned = {}
+	finished = false
+	_events = _events.filter(func(event: String) -> bool: return not ((event.begins_with("fell:") or event.begins_with("drowned:")) and event.ends_with(":" + slot)))
+	_events.append("lifesaved:" + slot)
+	_after_lifesaved(slot)
+	return true
+
+## A facade's throw of the item `slot` holds, `power` 0 to 100 toward whole
+## degrees `dir` (core/physical/abilities.gd); false when it has none.
+func _ability_throw(_slot: String, _power: int, _dir: int) -> bool:
+	return false
+
+## A facade puts down what each pip holds before a swap.
+func _drop_for_swap() -> void:
+	pass
+
+## A facade swaps its own per-slot values with the pips.
+func _swap_extra() -> void:
+	pass
+
+## A facade forgets its own hazard state for a pip a lifesaver saved.
+func _after_lifesaved(_slot: String) -> void:
+	pass
+
+## Open turns: each pip's ability as the screen shows it, by slot: {"id",
+## "level", "resting" (0 ready to 1 just used), "armed"}.
+func ability_view() -> Dictionary:
+	var view: Dictionary = {}
+	for slot: String in _abilities:
+		var state: Dictionary = _abilities[slot]
+		view[slot] = {"id": str(state.id), "level": int(state.level), "resting": Abilities.resting(state, _own_turn(slot)), "armed": bool(state.armed)}
+	return view
+
+## Whether this turn's live pip may wear an ability (open turns only).
+func wears_abilities() -> bool:
+	return _open_turns()
+
+## Whether the live pip's worn ability would take a use now (the screen's button).
+func ability_ready() -> bool:
+	return _drowned.is_empty() and not finished and not _ability_worn.is_empty() and Abilities.ready(_abilities.get(active_slot, {}), _own_turn(active_slot))
 
 ## Open turns: the friend's input this tick, its turn's from H on, then standing still.
 func _friend_frame() -> Dictionary:
@@ -422,6 +575,8 @@ func save_world() -> Dictionary:
 	var world := {"players": _players.duplicate(true), "mechanisms": _mechanisms.duplicate(true), "routes": _routes.duplicate(),
 		"held": {active_slot: _held, memory_slot: _friend_held}, "entered_routes": entries}
 	if not _drowned.is_empty(): world["drowned"] = _drowned.duplicate()
+	# Only once someone wears an ability, so every other world hashes as before.
+	if not _abilities.is_empty(): world["abilities"] = _abilities.duplicate(true)
 	_save_extra(world)
 	return world
 
@@ -440,6 +595,7 @@ func load_world(world: Dictionary, handoff: int) -> void:
 	_comfort_entries = {}
 	for id: Variant in world.entered_routes: _comfort_entries[str(id)] = true
 	_drowned = world.get("drowned", {}).duplicate()
+	_abilities = world.get("abilities", {}).duplicate(true)
 	_load_extra(world)
 	# The friend's own world starts here too, until the live pip does anything.
 	_start_world = world
@@ -956,6 +1112,7 @@ func _lost_reason() -> String:
 	if _drowned.is_empty(): return ""
 	var yours := str(_drowned.get("slot", "")) == active_slot
 	if _drowned.has("floated"): return FLOATED % str(_drowned.floated)
+	if _drowned.has("thrown"): return THROWN % str(_drowned.thrown)
 	if _drowned.has("dropped"):
 		var kind := "rope bridge" if level.get("bridges", []).any(func(route: Dictionary) -> bool: return str(route.id) == str(_drowned.route)) else "ladder"
 		return (DROPPED_YOU if yours else DROPPED_FRIEND) % [str(_drowned.dropped), kind]
@@ -1002,6 +1159,7 @@ func snapshot() -> Dictionary:
 		"outcome":_outcome(),"events":_events.duplicate(),"context_action":context_action(),"objective_display":_objective_display(),"optics":{"segments":[],"signals":{}},"beacon":_objective}
 	# Open turns only, so a published chapter's snapshot stays byte for byte as it was.
 	if _open_turns(): state.merge({"drowned":_drowned.duplicate(),"turn_number":turn_number,"can_pass":can_pass(),"can_end_early":can_end_early(),"passed":passed,"must_finish":not pass_allowed,"handoff_tick":handoff_tick,"replay_ticks":replay_ticks()})
+	if not _abilities.is_empty(): state["abilities"] = ability_view()
 	return state
 
 func _objective_display() -> Dictionary:
@@ -1039,6 +1197,8 @@ func export_recording() -> Dictionary:
 		"completed":complete,"outcome":_outcome(),"source_recording_hash":str(_prior.get("recording_hash", "")) if role == "b" else ""}
 	# Open turns: H, the world at the start and at tick M (the next turn's start; "" before then).
 	if _open_turns(): record.merge({OpenTurns.HANDOFF_TICK: handoff_tick, OpenTurns.START_HASH: _start_hash, OpenTurns.HANDOFF_HASH: _handoff_hash})
+	# Open turns: the live pip's ability and its uses, only when it wore one.
+	if _open_turns() and not _ability_worn.is_empty(): record[Abilities.RECORD_KEY] = Abilities.header(_ability_worn, _ability_uses)
 	if packed_recordings or _open_turns(): record = RecordingCodec.packed_form(record)
 	record["recording_hash"] = recording_hash(record)
 	return record
@@ -1062,6 +1222,8 @@ func _state_body() -> Dictionary:
 	if _open_turns(): value["friend_held"] = _friend_held
 	# Only once someone drowned or fell, so every other hash stays as it was.
 	if not _drowned.is_empty(): value["drowned"] = _drowned.duplicate()
+	# Only once someone wears an ability, likewise.
+	if not _abilities.is_empty(): value["abilities"] = _abilities.duplicate(true)
 	if _comfort_rules():
 		var entries := _comfort_entries.keys()
 		entries.sort()
