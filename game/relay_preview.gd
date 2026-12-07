@@ -59,6 +59,7 @@ const MemoryWait = preload("res://presentation/memory_wait.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
+const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const WaitHints = preload("res://presentation/wait_hints.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
@@ -205,6 +206,8 @@ var action_pressed := false
 ## none; a Sleep taken this tick dozes once the rules took it (_begin_sleep);
 ## the way the pip last walked, where the Throw's aim opens.
 var _ability_press: Variant = null
+## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
+var _ability_bursts: Array = []
 var _sleep_due := false
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
@@ -2425,6 +2428,7 @@ func advance_input(input: Dictionary) -> void:
 		if not _replay_ready() or replay_cursor >= replay_frames.size(): return
 		input = replay_frames[replay_cursor]
 	# Both touch/keyboard input and input-driven QA use this single tick path.
+	var before := _actor_spots()
 	var state: Dictionary = sim.step(input)
 	if mode == "replay": replay_cursor += 1
 	if is_instance_valid(_race_ghost):
@@ -2437,6 +2441,7 @@ func advance_input(input: Dictionary) -> void:
 	_wait().step(state, _sounds_of(state), mode == "play")
 	_run_player().step(int(state.tick))
 	_update_hud(state)
+	_ability_effects(state, before)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2678,6 +2683,39 @@ func _request_ability() -> void:
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
 
+## Where each pip stands now ({slot: position}), only while the rules wear abilities.
+func _actor_spots() -> Dictionary:
+	var spots := {}
+	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
+	if not actors is Dictionary or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return spots
+	for slot: Variant in actors:
+		if is_instance_valid(actors[slot]): spots[slot] = (actors[slot] as Node3D).position
+	return spots
+
+## The tick's ability moments (kit/ability_fx.gd): the swap's sparkle where each pip
+## left and where it arrived, the lifesaver's pop round the pip it saved. Shown in every
+## mode the event happens in (live, a friend's replay, the memory), never part of the rules.
+func _ability_effects(state: Dictionary, before: Dictionary) -> void:
+	if before.is_empty(): return
+	var actors: Dictionary = world.get("actors")
+	var reduced := bool(settings.get("reduced_motion", false))
+	for event: Variant in state.get("events", []):
+		var tag := str(event)
+		if tag == "swapped":
+			for slot: Variant in before:
+				var pip := actors[slot] as Node3D
+				for at: Vector3 in [before[slot], pip.position]:
+					_ability_bursts.append(AbilityFx.start(AbilityFx.SWAP, pip.get_parent(), at, 0.5, reduced))
+		elif tag.begins_with("lifesaved:"):
+			var slot := tag.get_slice(":", 1)
+			if actors.has(slot) and is_instance_valid(actors[slot]):
+				var pip := actors[slot] as Node3D
+				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
+
+func _advance_ability_bursts(delta: float) -> void:
+	for index in range(_ability_bursts.size() - 1, -1, -1):
+		if not _ability_bursts[index].advance(delta): _ability_bursts.remove_at(index)
+
 ## The tick that took a Sleep: the pip dozes once the rules took it.
 func _begin_sleep() -> void:
 	_sleep_due = false
@@ -2811,7 +2849,7 @@ func _finish() -> void:
 		return
 	_hide_race_ghost()
 	# A stage finished on this turn gives the worn ability 1 XP (services/ability_state.gd): counted here, never sent.
-	if mode == "play" and bool(sim.get("finished")): AbilityState.shared().note_stage_finished()
+	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished()
 	# Open turns: a later turn the stage has not closed ends as a pass, once its memory is over.
 	if not sim.snapshot().get("complete", false) and sim.has_method("can_pass") and sim.can_pass(): sim.pass_turn()
 	_take_review()
@@ -3939,6 +3977,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_advance_ability_bursts(delta)
 	if _controls_due: _finish_ready_due()
 	_service_world_cover()
 	_poll_prefetch()

@@ -877,7 +877,7 @@ func _ability_throw(slot: String, power: int, dir: int) -> bool:
 	var at := Abilities.throw_target(int(player.x), int(player.z), power, dir)
 	var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
 	# Drawn toward where it would rest now; where it rests is decided as it lands.
-	var rest := _throw_rest(at)
+	var rest := _throw_rest(at, Vector2i(int(player.x), int(player.z)))
 	var to := {"x": at.x, "z": at.y, "height": int(player.height)} if rest.is_empty() else {"x": int(rest.x), "z": int(rest.z), "height": int(rest.height)}
 	var ticks := Abilities.throw_ticks(power)
 	_flights[id] = {"by": slot, "at": [at.x, at.y], "from": from, "to": to, "ticks": ticks, "left": ticks}
@@ -895,7 +895,7 @@ func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 	_mechanisms.items[id] = CarriedItems.flying(flight.from, flight.to, duration - int(flight.left), duration)
 	if int(flight.left) > 0: return
 	_flights.erase(id)
-	var rest := _throw_rest(Vector2i(int(flight.at[0]), int(flight.at[1])))
+	var rest := _throw_rest(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z)))
 	if not rest.is_empty():
 		_mechanisms.items[id] = rest
 		_events.append("item_landed:" + id)
@@ -910,8 +910,10 @@ func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 ## a free item spot (a holder or a goal's pedestal) whose ring it comes down in,
 ## the nearest, with Abilities.THROW_SPOT_SLACK_CM to spare; else on the
 ## highest island there, or a platform at its stop; else on an open crossing,
-## at its nearest end (CarriedItems.dropped_at); else nowhere.
-func _throw_rest(at: Vector2i) -> Dictionary:
+## at its nearest end (CarriedItems.dropped_at); else nowhere. On open ground it
+## never rests inside a solid prop: it settles on the nearest free floor spot
+## along its arc, stepping back from `at` toward `from` (the throw's start).
+func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
 	var stops := _standing_stops()
 	var gone := _carriers_away()
 	var best: Dictionary = {}
@@ -927,14 +929,25 @@ func _throw_rest(at: Vector2i) -> Dictionary:
 	if not best.is_empty(): return CarriedItems.at_spot(best)
 	var ground: Dictionary = {}
 	for island: Dictionary in level.get("islands", []):
-		if Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm)}
+		if Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm), "rect": island.rect_cm}
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
 		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm): continue
 		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0))}
 		else: return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
 	if ground.is_empty(): return {}
-	return {"holder": "", "spot": "", "x": at.x, "z": at.y, "height": int(ground.height), "surface_id": str(ground.surface_id)}
+	var spot := _free_along_arc(at, from, ground)
+	return {"holder": "", "spot": "", "x": spot.x, "z": spot.y, "height": int(ground.height), "surface_id": str(ground.surface_id)}
+
+## The nearest point to `at` on the line back to `from`, on `ground` (its island's
+## rect) and off every solid. Whole-centimetre steps, so it is the same every time;
+## `at` itself when the whole line is blocked.
+func _free_along_arc(at: Vector2i, from: Vector2i, ground: Dictionary) -> Vector2i:
+	var steps := maxi(absi(from.x - at.x), absi(from.y - at.y))
+	for step in range(steps + 1):
+		var point := at if steps == 0 else Vector2i(at.x + (from.x - at.x) * step / steps, at.y + (from.y - at.y) * step / steps)
+		if Navigation.inside(point, ground.rect) and not _in_solid({"x": point.x, "z": point.y, "surface_id": str(ground.surface_id)}): return point
+	return at
 
 func _island(surface: String) -> bool:
 	return level.get("islands", []).any(func(island: Dictionary) -> bool: return str(island.id) == surface)

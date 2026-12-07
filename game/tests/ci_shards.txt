@@ -6,13 +6,13 @@
 # python3 scripts/ci_shards.py refresh rebalances them by ci_suite_times.txt.
 a_house_for_two_v2 2
 a_house_for_two_v2_world 3
+ability_back 1
 ability_lifesaver 1
 ability_record 2
 ability_sleep 3
+ability_state 2
 ability_swap 1
 ability_throw 2
-ability_state 2
-ability_back 1
 action_buttons 2
 android_back 1
 app_state 3

@@ -8,11 +8,17 @@ extends RefCounted
 const Look = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
+const AbilityEquip = preload("res://services/ability_equip.gd")
 
 ## The colour the player's own pip is drawn in outside a room.
 static func color() -> Color:
 	return Look.PEACH
 
-## What the player's own pip wears (services/outfit.gd).
+## What the player's own pip wears (services/outfit.gd): their look and, with the
+## abilities on, the back item of the ability they wear (services/ability_equip.gd),
+## so every pip view and room slot shows it from this one place.
 static func outfit() -> Dictionary:
-	return Outfit.from(Wardrobe.shared().active_look())
+	var look := Outfit.from(Wardrobe.shared().active_look())
+	var worn := AbilityEquip.equipped()
+	if not worn.is_empty(): look[Outfit.BACK] = Outfit.back_of(str(worn.id), int(worn.level))
+	return look

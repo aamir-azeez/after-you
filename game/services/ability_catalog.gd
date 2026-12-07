@@ -2,7 +2,8 @@ extends RefCounted
 ## Every pip ability, in one place: what each is, how rare, how long it rests
 ## after use at each level, and the back item a pip wears for it. Pure data
 ## plus readers: no saves, no server, no nodes. What a player owns and wears
-## is the shop's store, read through services/ability_equip.gd; what the sim
+## is the shop's store (services/ability_state.gd, read through
+## services/ability_equip.gd); what the sim
 ## does with an ability is core/physical/abilities.gd.
 ##
 ## Fields of a row:
