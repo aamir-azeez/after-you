@@ -485,7 +485,7 @@ func playback() -> Dictionary:
 
 ## Open turns: the room's turn count view ({} before open turns): turn, cap,
 ## must_finish, the viewer's player_slot and the stage_index. Cheap enough for
-## every tick of the turn HUD (kit/turn_dots.gd): it copies none of the room's turns.
+## every tick of the turn HUD (kit/turn_line.gd): it copies none of the room's turns.
 func open_turns() -> Dictionary:
 	if not _guard() or _state.auth_required: return {}
 	var room: Dictionary = _room_now()

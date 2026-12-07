@@ -13,7 +13,7 @@ extends SceneTree
 ##   before the hand-off (playback()): from turn 3 the turn before, up to the
 ##   hand-off tick of the shared timeline, and before a later stage's first
 ##   turn the stage before's closing turn whole; nothing for turns recorded
-##   before carry-over turns. The turn dots' first pip is the stage's.
+##   before carry-over turns. The turn line first pip is the stage's.
 ## - A periodic save that failed never strands the turn: the next save writes,
 ##   and the chapter screen plays on without the save problem card.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -135,7 +135,7 @@ func _check_playback(journey: Journey, played: Array, closed: Array, label: Stri
 		_check(shown.get("turns", []).size() == watched.size() and shown.turns[-1].recording_hash == watched[-1].recording_hash and int(shown.ticks) == ticks, label + ": watches the friend's turn up to the hand-off (%d ticks)" % ticks)
 	var open := journey.open_turns()
 	var first := OpenTurnStore.first_slot(journey._level.stages[int(open.get("stage_index", 0))], journey.checkpoint())
-	_check(str(open.get("player_slot", "")) == OpenTurns.slot(first, int(open.get("turn", 0))), label + ": the turn dots follow the stage's first pip (%s)" % first)
+	_check(str(open.get("player_slot", "")) == OpenTurns.slot(first, int(open.get("turn", 0))), label + ": the turn line follows the stage's first pip (%s)" % first)
 
 ## A periodic write that failed (a full disk, a lost worker) is reported once
 ## and the next save writes the whole turn; nothing stays stuck.

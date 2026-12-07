@@ -20,7 +20,7 @@ const MemoryWaitBar = preload("res://presentation/memory_wait_bar.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
 const TryPill = preload("res://presentation/try_pill.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
-const TurnDots = preload("res://presentation/kit/turn_dots.gd")
+const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const PairChip = preload("res://presentation/kit/pair_chip.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -56,10 +56,9 @@ var hint_label: Label
 var progress_label: Label
 var objective_panel: PanelContainer
 var turn_progress: SeedTimerBar
-## Open turns (core/physical/open_turns.gd): the stage's turns as dots under the timer,
-## and on the turn that must finish the stage the coral Last turn pill under them.
-var turn_dots: TurnDots
-var last_turn_pill: TryPill
+## Open turns (core/physical/open_turns.gd): the turn line chip under the timer
+## (kit/turn_line.gd): whose turn it is and how many turns are left.
+var turn_line: TurnLine
 var title_font: Font
 var modal_shade: ColorRect
 var modal_scroll: ScrollContainer
@@ -92,13 +91,13 @@ var _docked_width := 0.0
 var _docked: Control
 ## A docked control keeps this far from the buttons.
 const DOCK_GAP := 20.0
-## The turn dots' row under the timer: its top and height, the width its dots
-## take (the timer's track) unless a long stage needs DOTS_MIN_STEP a turn.
-const DOTS_TOP := 94.0
-const DOTS_HEIGHT := 30.0
-const DOTS_WIDTH := 284.0
-const DOTS_MIN_STEP := 18.0
-## Reset view's top with no turn dots.
+## The turn line chip under the timer: its top (higher while the timer is hidden
+## for a friend's turn playing back), height and the row it centres in.
+const TURN_LINE_TOP := 94.0
+const TURN_LINE_TOP_NO_TIMER := 30.0
+const TURN_LINE_HEIGHT := 36.0
+const TURN_LINE_WIDTH := 420.0
+## Reset view's top with no turn line.
 const RESET_VIEW_TOP := 92.0
 
 func _ready() -> void:
@@ -232,6 +231,7 @@ func show_playback(text: String, ratio: float, skipping: bool = false) -> void:
 	_playback = true
 	turn_progress.visible = false
 	_sync_penalty()
+	_place_turn_line()
 
 ## Watching (a friend's turn before the hand-off, a stage's closing turn, a
 ## replay): the stick's spot shows the camera in a ring that fills toward the
@@ -264,6 +264,7 @@ func hide_memory_wait() -> void:
 		_playback = false
 		turn_progress.visible = true
 		_sync_penalty()
+		_place_turn_line()
 		hide_watching()
 	if not _memory_wait and not wait_row.visible: return
 	_memory_wait = false
@@ -284,26 +285,29 @@ func dim_stick(dim: bool) -> void:
 func fast_forward_held() -> bool:
 	return _memory_wait and fast_forward_button.held()
 
-## Open turns: `view` (kit/turn_dots.gd view(), {} for none) under the timer,
-## and the Last turn pill with the player's pip in `own_color` while `view` says
-## this turn must finish the stage. Cheap to call every tick: an unchanged view
-## changes nothing. Reset view moves below them.
-func show_turns(view: Dictionary, own_color: Color) -> void:
-	if not turn_dots.show_turns(view): return
+## Open turns: `view` (kit/turn_line.gd view(), {} for none) as the turn line
+## chip under the timer, naming the friend `who` (id `friend_id`) on their turn.
+## Cheap to call every tick: an unchanged view changes nothing. Reset view moves
+## below the chip, and the chip moves up while the timer is hidden.
+func show_turns(view: Dictionary, who: String = "", friend_id: String = "") -> void:
+	turn_line.friend_id = friend_id
+	turn_line.reduced = bool(settings.get("reduced_motion", false))
+	turn_line.show_line(view, who)
+	_place_turn_line()
+
+var _turn_line_top := -1.0
+## Anchors the chip under the timer (or at the timer's place while it is hidden)
+## and Reset view under the chip. Only moves when the spot changes.
+func _place_turn_line() -> void:
+	var shown := turn_line.visible
+	var top := TURN_LINE_TOP if turn_progress.visible else TURN_LINE_TOP_NO_TIMER
+	var spot := top if shown else -top
+	if is_equal_approx(spot, _turn_line_top): return
+	_turn_line_top = spot
 	var bottom := RESET_VIEW_TOP
-	last_turn_pill.visible = false
-	if not view.is_empty():
-		var cap := int(view.cap)
-		turn_dots.max_step = clampf(DOTS_WIDTH / float(cap), DOTS_MIN_STEP, DOTS_WIDTH / 10.0)
-		var width := turn_dots.natural_width()
-		_anchor_rect(turn_dots, Control.PRESET_CENTER_TOP, Rect2(-width * 0.5, DOTS_TOP, width, DOTS_HEIGHT))
-		bottom = DOTS_TOP + DOTS_HEIGHT + 8.0
-		last_turn_pill.show_last_turn(bool(view.get("edge", false)), own_color)
-		if last_turn_pill.visible:
-			var pill := last_turn_pill.get_combined_minimum_size()
-			# Under the dots' end, where the ringed dot is.
-			_anchor_rect(last_turn_pill, Control.PRESET_CENTER_TOP, Rect2(width * 0.5 - pill.x, bottom - 2.0, pill.x, pill.y))
-			bottom += pill.y + 6.0
+	if shown:
+		_anchor_rect(turn_line, Control.PRESET_CENTER_TOP, Rect2(-TURN_LINE_WIDTH * 0.5, top, TURN_LINE_WIDTH, TURN_LINE_HEIGHT))
+		bottom = top + TURN_LINE_HEIGHT + 6.0
 	_anchor_rect(reset_view_button, Control.PRESET_CENTER_TOP, Rect2(-58, bottom, 116, 36))
 
 ## The turn's try count; the pill shows from the second try on.
@@ -450,14 +454,8 @@ func _build_ui() -> void:
 	penalty_pill.name = "PenaltyPill"
 	penalty_pill.visible = false
 	hud.add_child(penalty_pill)
-	turn_dots = TurnDots.new()
-	turn_dots.centered = true
-	turn_dots.visible = false
-	hud.add_child(turn_dots)
-	last_turn_pill = TryPill.new(16)
-	last_turn_pill.name = "LastTurnPill"
-	last_turn_pill.visible = false
-	hud.add_child(last_turn_pill)
+	turn_line = TurnLine.new(16, bool(settings.get("reduced_motion", false)))
+	hud.add_child(turn_line)
 	objective_panel = ObjectivePanel.new()
 	hud.add_child(objective_panel)
 	_anchor_rect(objective_panel, Control.PRESET_TOP_RIGHT, Rect2(-248, 124, 224, 0))

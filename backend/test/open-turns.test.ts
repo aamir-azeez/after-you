@@ -341,7 +341,7 @@ describe("open turns: a friend room", () => {
     await send(one.room, second, turns[1]);
     expect([await status(first), await status(second)]).toEqual(["your_turn", "waiting_for_their_turn"]);
   });
-  it("gives the room list the turn and the cap only to apps that draw the turn dots", async () => {
+  it("gives the room list the turn and the cap only to apps that draw the turn line", async () => {
     const { room: joined, first, second } = await room();
     const { turns } = await chain(0, initial(), 2);
     type Row = { room_id: string; open_turns?: { turn: number; cap: number } };

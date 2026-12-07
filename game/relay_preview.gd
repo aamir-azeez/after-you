@@ -71,7 +71,7 @@ const RunReactions = preload("res://presentation/run_reactions.gd")
 const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
-const TurnDots = preload("res://presentation/kit/turn_dots.gd")
+const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
@@ -1242,32 +1242,33 @@ func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> Pane
 ## The friend-nickname store; tests pass one with its own file. Left empty, the
 ## device's saved nicknames are read when the waiting card is drawn.
 var nickname_store: RefCounted = null
-## Open turns (core/physical/open_turns.gd): the stage's turn as the turn dots
-## draw it (kit/turn_dots.gd view()), read from the room's coordinator or the
-## Solo journal (open_turns()); {} in a replay or on a chapter without open turns.
-func _open_turns_view() -> Dictionary:
+## Open turns (core/physical/open_turns.gd): the stage's turn as the turn line
+## chip draws it (kit/turn_line.gd view()), read from the room's coordinator or
+## the Solo journal (open_turns()); {} in a replay or on a chapter without open
+## turns. `friend` and `offset` are view()'s: the HUD plays the friend's turn
+## back as the one before the current turn.
+func _open_turns_view(friend: bool = false, offset: int = 0) -> Dictionary:
 	if mode == "replay" or not journey.has_method("open_turns"): return {}
 	var open: Dictionary = journey.open_turns()
 	var index := int(open.get("stage_index", -1))
 	if open.is_empty() or index < 0 or index >= definition.stages.size(): return {}
 	# Carry-over turns: a later stage starts with the pip its checkpoint names.
-	return TurnDots.view(open, OpenTurnStore.first_slot(definition.stages[index], checkpoint))
+	return TurnLine.view(open, OpenTurnStore.first_slot(definition.stages[index], checkpoint), friend, offset)
 
-## The player's pip colour in this room: the host's slot is peach, the guest's
-## mint. In Solo, the pip this turn steers.
-func _own_room_color() -> Color:
-	return SpiritLook.MINT if journey.has_method("open_turns") and str(journey.open_turns().get("player_slot", "p0")) == "p1" else SpiritLook.PEACH
-
-## The turn dots under the room page's line that names whose turn it is (WaitingPartnerLine).
-func _add_turn_dots(card: Control) -> void:
-	var open := _open_turns_view()
+## The turn line chip in place of the room page's line that names whose turn it
+## is (WaitingPartnerLine): the friend's turn and the turns left.
+func _add_turn_line(card: Control) -> void:
+	var open := _open_turns_view(true)
 	var line := card.find_child("WaitingPartnerLine", true, false) as Control
 	if open.is_empty() or line == null: return
-	var dots := TurnDots.new(30.0, false)
-	dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dots.show_turns(open)
-	line.get_parent().add_child(dots)
-	line.get_parent().move_child(dots, line.get_index() + 1)
+	var room: Dictionary = journey.snapshot()
+	var chip := TurnLine.new(24, bool(settings.get("reduced_motion", false)))
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	chip.friend_id = _partner_id(room)
+	chip.show_line(open, _turn_line_name(room))
+	line.visible = false
+	line.get_parent().add_child(chip)
+	line.get_parent().move_child(chip, line.get_index() + 1)
 
 func _waiting_partner_name(room: Dictionary) -> String:
 	# The viewer's slot is p0 when they host and p1 when they joined, so the
@@ -1460,7 +1461,7 @@ func _show_online_waiting() -> void:
 	var saved: bool = not pending.is_empty() or _viewer_saved_turn(room)
 	var partner := _waiting_partner_name(room)
 	var whose := WAITING_FOR_PARTNER_TURN % (partner if not partner.is_empty() else "your friend")
-	# Open turns: "Maya's turn", with the stage's turn dots under it (_add_turn_dots).
+	# Open turns: "Maya's turn", which the turn line chip replaces with the turns left (_add_turn_line).
 	if not _open_turns_view().is_empty(): whose = PlayerCopy.OPEN_TURNS_PARTNER_TURN % FriendNicknames.sentence_start(partner if not partner.is_empty() else "your friend")
 	var heading := WAITING_TURN_SAVED if saved else whose if partner_present else WAITING_FOR_FRIEND
 	var subline := whose if saved and partner_present else "" if room.is_empty() else PlayerCopy.RELAY_PREVIEW_06FE980C1040
@@ -1492,7 +1493,7 @@ func _show_online_waiting() -> void:
 	var chip: PanelContainer = _add_room_status_chip(card, chip_text) if joined or not chip_text.is_empty() else null
 	if chip != null: card.move_child(chip, 0)
 	RoomPageBuilder.waiting_lines(card, subline, whose, notices)
-	_add_turn_dots(card)
+	_add_turn_line(card)
 	if saved: _add_pollen_line(card)
 	_set_room_state("waiting_card")
 	var facts := _room_facts()
@@ -1520,7 +1521,7 @@ func _show_waiting_panel(room: Dictionary, heading: String, subline: String, who
 		if heading == whose: title.name = "WaitingPartnerLine"
 		top.add_child(title)
 	RoomPageBuilder.waiting_lines(top, subline if partner_present or not saved else "", whose, notices)
-	_add_turn_dots(top)
+	_add_turn_line(top)
 	if saved: _add_pollen_line(top)
 	_add_room_actions(top, _room_state, "status", facts)
 	_add_room_panel_actions(card, facts)
@@ -2566,7 +2567,22 @@ func _begin_memory_wait(turn_role: String, prior_recording: Variant, live: bool 
 	var ticks := OpenTurnStore.replay_ticks(prior_recording, chain)
 	memory_wait.begin(turn_role, ticks, OpenTurnStore.carried(prior_recording))
 	_memory_wait_text = ""
+	_turn_line_friend = {}
 	_update_memory_wait_hud()
+
+## The friend the turn line names: {name, id}, read once per memory (not every tick).
+var _turn_line_friend: Dictionary = {}
+func _turn_line_friend_of() -> Dictionary:
+	if _turn_line_friend.is_empty():
+		var room: Dictionary = journey.snapshot()
+		_turn_line_friend = {"name": _turn_line_name(room), "id": _partner_id(room)}
+	return _turn_line_friend
+
+## The friend as the turn line's chip says it: their nickname, "A friend" when
+## they have none, "" before anyone joined.
+func _turn_line_name(room: Dictionary) -> String:
+	var friend := _waiting_partner_name(room)
+	return FriendNicknames.sentence_start(friend) if not friend.is_empty() else ""
 
 ## The "Waiting for Sam" row, Fast-forward and Skip, shown only in a live wait.
 func _update_memory_wait_hud() -> void:
@@ -2655,7 +2671,7 @@ func _update_hud(state: Dictionary) -> void:
 	_show_tries()
 	var index := int(checkpoint.stage_index)
 	var turn := "Replay" if mode=="replay" else "Your first turn" if role=="a" else "Alongside a ghost"
-	# Open turns: the dots under the timer say which turn this is, so the line drops it once turns pass back and forth.
+	# Open turns: the turn line under the timer says which turn this is, so the line drops it once turns pass back and forth.
 	var open := _open_turns_view()
 	if not open.is_empty() and int(open.turn) >= 2: turn = ""
 	var title := "%s · %d / %d · %s" % [chapter.title, index+1, definition.stages.size(), turn]
@@ -2672,7 +2688,11 @@ func _update_hud(state: Dictionary) -> void:
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
 	if turn.is_empty(): title = title.trim_suffix(" · ")
-	if controls.has_method("show_turns"): controls.show_turns(open, _own_room_color())
+	if controls.has_method("show_turns"):
+		# A friend's turn plays back as the turn before this one.
+		var playback := mode == "watch" and online_session != null
+		var friend := _turn_line_friend_of() if playback else {}
+		controls.show_turns(_open_turns_view(playback, 1 if playback else 0), str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	_update_run_pill(int(state.tick))
