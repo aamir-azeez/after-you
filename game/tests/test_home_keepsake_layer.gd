@@ -299,8 +299,10 @@ func _check_isles() -> void:
 		var turned: Node3D = world.bridge_cranks[id].winch.moving_parts()[0]
 		layer.wind_cranks(0.0)
 		_check(turned.rotation.x < 0.01, "The %s winch has not turned before the ropes wind in" % id)
+		_check(layer.bridge_motion() == 1, "The %s reel sounds while the ropes wind in" % id)
 		piece.advance(1.0)
 		layer.wind_cranks(0.0)
+		_check(piece.moving() and layer.bridge_motion() == 0, "The %s reel stops with the pull, not the little bounce after it" % id)
 		_check(absf(turned.rotation.x - 1.5 * TAU) < 0.01, "The %s winch has turned fully once the bridge is taut" % id)
 		layer.update_bridges(Vector3(middle.x, 0, middle.y))
 		_check(piece.is_open() and not plate.held(), "The %s bridge stays taut once the pip steps off its plate" % id)

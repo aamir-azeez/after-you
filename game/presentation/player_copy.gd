@@ -73,6 +73,19 @@ const COSMETIC_LITTLE_TUNE := "Little tune"
 const COSMETIC_POCKET_PEBBLE := "Pocket pebble"
 const COSMETIC_SOFT_RING := "Soft ring"
 const COSMETIC_WOOD_CHIME := "Wood chime"
+# Records (content/cosmetics/records.gd): music bought with Fruits, played on Home and in menus.
+const COSMETIC_RECORD_RAIN_ON_THE_ROOF := "Rain on the Roof"
+const COSMETIC_RECORD_LANTERN_WALK := "Lantern Walk"
+const COSMETIC_RECORD_LOW_TIDE := "Low Tide"
+const COSMETIC_RECORD_NIGHT_PORCH := "Night Porch"
+const COSMETIC_RECORD_MORNING_KETTLE := "Morning Kettle"
+const COSMETIC_RECORD_PICNIC_HILL := "Picnic Hill"
+const COSMETIC_RECORD_SNOW_DAY := "Snow Day"
+const COSMETIC_RECORD_FIREFLY_GARDEN := "Firefly Garden"
+const COSMETIC_RECORD_SLEEPY_TRAIN := "Sleepy Train"
+const COSMETIC_RECORD_AUTUMN_LEAVES := "Autumn Leaves"
+const COSMETIC_RECORD_LITTLE_BOAT := "Little Boat"
+const COSMETIC_RECORD_STARGAZING := "Stargazing"
 # End of skins, trails and extras.
 
 # Display names (services/display_names.gd, presentation/display_name_prompt.gd).
@@ -345,7 +358,7 @@ const WARDROBE_OWNED := "Owned"
 const WARDROBE_GET_MORE := "Get more"
 const WARDROBE_TIERS := {"common": "Common", "uncommon": "Uncommon", "rare": "Rare", "epic": "Epic", "special": "Special", "earned": "Earned", "free": "Free"}
 ## The Wardrobe's chips: a slot, or a group of slots (content/cosmetics/index.gd SLOT_CHIPS).
-const WARDROBE_SLOTS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trails", "extras": "Extras", "rest_face": "Face", "reactions": "Reactions"}
+const WARDROBE_SLOTS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trails", "extras": "Extras", "rest_face": "Face", "reactions": "Reactions", "records": "Records"}
 ## The Reactions chip (presentation/wardrobe_reactions.gd): the slot row, a
 ## face's tag, and the main button while a face goes in a slot.
 const WARDROBE_YOUR_REACTIONS := "Your reactions"
@@ -422,6 +435,17 @@ const ABILITY_ERRORS := {
 const WARDROBE_YOUR_PIP := "Your pip"
 const WARDROBE_FRIEND_VIEW := "As your friend sees you"
 const WARDROBE_DRAG := "Drag to turn your pip."
+## Records (presentation/wardrobe_page.gd, kit/record_pill.gd): the main button while one plays, the
+## card's tag while it plays, the pick button for an owned one, its tag while it is the one chosen,
+## the two switches that say where it plays, and the player's own words for the pill's reader.
+const RECORD_STOP := "Stop"
+const RECORD_PLAYING := "Playing"
+const RECORD_CHOOSE := "Choose"
+const RECORD_PUT_AWAY := "Put away"
+const RECORD_ON := "On"
+const RECORD_SWITCH_HOME := "Home"
+const RECORD_SWITCH_MENUS := "Menus"
+const RECORD_PILL := "Playing: %s"
 const WARDROBE_STAYS := "Every item stays in the shop"
 const WARDROBE_BUY_FOR := "Buy for"
 const WARDROBE_NOT_FOR_SALE := "Not for sale"
@@ -547,7 +571,7 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 const ORCHARD_TAB := "Orchard"
 const ORCHARD_TITLE := "The Orchard"
 ## Each Orchard tier's word: the card's tag (in capitals) and the big pip's line.
-const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig"}
+const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
 ## Under the big pip while an Orchard item is picked ("Orchard hat · drag to turn your pip").
 const ORCHARD_HINT := "Orchard %s · drag to turn your pip"
 ## The sprig row's title, and the price they share ("· 20 each").
@@ -1713,7 +1737,7 @@ const TURN_OF_THE_TIDE_TITLE := "Turn of the Tide"
 const TURN_OF_THE_TIDE_V3_SUMMARY := "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side."
 const TURN_OF_THE_TIDE_COMPLETION := "The harbour lantern is alight."
 const TURN_OF_THE_TIDE_SET_TITLE := "Set the Tide"
-const TURN_OF_THE_TIDE_SET_HINT_A := "Turn the tide for your friend and wait on a step by the wheel."
+const TURN_OF_THE_TIDE_SET_HINT_A := "Turn the tide for your friend, then hold a plate by the crossing."
 const TURN_OF_THE_TIDE_SET_HINT_B := "Cross when the tide is right and ring the harbour bell."
 const TURN_OF_THE_TIDE_SLACK_TITLE := "Slack Water"
 const TURN_OF_THE_TIDE_SLACK_HINT_A := "Pull what you can reach while the sea is shut. Then open it, pull the rest and turn the sea wheel to your post's level."
@@ -3737,7 +3761,7 @@ const THE_FALLS_LETTER_PLACE_LINE := "Under the Falls"
 const THE_FALLS_LETTER_POSTMARK := "Brook Post"
 const THE_FALLS_STAGE_1_TITLE := "Foot of the Falls"
 const THE_FALLS_STAGE_1_HINT_A := "Turn the mill wheel and watch what the pool does."
-const THE_FALLS_STAGE_1_HINT_B := "Something heavy on the far pan lowers the footbridge. The bucket rises while someone stands at its crank."
+const THE_FALLS_STAGE_1_HINT_B := "Weigh down the far pan to lower the footbridge. Stand by the crank to lift the bucket."
 const THE_FALLS_STAGE_2_TITLE := "The Old Mill"
 const THE_FALLS_STAGE_2_HINT_A := "Stand on the gate board and the big wheel turns. Watch where the water goes."
 const THE_FALLS_STAGE_2_HINT_B := "The sack lift only rises while a board is held. The attic ladder is bolted from above."

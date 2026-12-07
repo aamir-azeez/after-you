@@ -23,6 +23,8 @@ const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const IslandWorld = preload("res://presentation/island_world.gd")
 const DragTurn = preload("res://presentation/kit/drag_turn.gd")
 const Look = preload("res://presentation/spirit_look.gd")
+const RecordPlayer = preload("res://presentation/kit/record_player.gd")
+const RecordNotes = preload("res://presentation/kit/record_notes.gd")
 ## The owner's rate for a resting spirit on a card.
 const IDLE_HZ := IslandWorld.IDLE_CARD_HZ
 const PEACH := Color("f4c38d")
@@ -30,6 +32,10 @@ const PEACH := Color("f4c38d")
 const RENDER_SCALE := 2.0
 ## A three-quarter view: the facing a turn starts from and returns to.
 const REST_YAW := deg_to_rad(28.0)
+## Where the record player stands in the pip's own frame (metres, +x its right,
+## +z its front), so it turns with the pip, and the turn that shows it to the camera.
+const RECORD_AT := Vector3(0.40, 0.0, 0.30)
+const RECORD_YAW := deg_to_rad(-24.0)
 ## The usual size: at least 54x75 takes the drag, past the 48 px target. A
 ## small preview beside a label (the Friends name chip) may ask for less.
 const MIN_SIZE := Vector2(72, 100)
@@ -57,6 +63,13 @@ var _held := false
 var _face_due := false
 ## The face it rests in while no finger holds it (show_face).
 var _rest_face: StringName = Look.NORMAL
+## The record player beside the pip (show_record_player), its floating notes, and
+## whether it still moves (the disc turns, the arm swings): then every frame is drawn.
+var _record_player: Node3D
+var _record_notes: Control
+var _record_wanted := false
+var _record_playing := false
+var _record_busy := false
 
 func _init(reduced: bool = false, color: Color = PEACH, size_at_least: Vector2 = MIN_SIZE) -> void:
 	name = "SpiritPreview"
@@ -83,6 +96,7 @@ func _ready() -> void:
 	_face()
 	_camera = Stage.build(_view, _spirit, outfit)
 	texture = _view.get_texture()
+	_apply_record_player(true)
 	_step(0.0)
 
 ## Dresses the pip in `worn` and draws it once.
@@ -90,8 +104,53 @@ func wear(worn: Dictionary) -> void:
 	outfit = worn.duplicate()
 	if _spirit == null: return
 	_spirit.wear(outfit)
-	Stage.frame(_camera, outfit, place)
+	Stage.frame(_camera, outfit, place, _record_player != null)
 	_step(0.0)
+
+## Stands the little record player beside the pip (`on`), its disc turning and arm on
+## the record while `playing`, with notes floating up; off removes it. It turns with the pip.
+func show_record_player(on: bool, playing: bool = false) -> void:
+	if on == _record_wanted and playing == _record_playing: return
+	var was := _record_wanted
+	_record_wanted = on
+	_record_playing = on and playing
+	if _spirit == null: return
+	_apply_record_player(on != was)
+	set_process(true)
+
+## Whether the record player stands beside the pip, and whether its record plays.
+func record_player_shown() -> bool:
+	return _record_player != null
+
+func record_player_playing() -> bool:
+	return _record_player != null and _record_playing
+
+func _apply_record_player(reframe: bool) -> void:
+	if _record_wanted and _record_player == null:
+		_record_player = RecordPlayer.new()
+		_record_player.position = RECORD_AT
+		_record_player.rotation.y = RECORD_YAW
+		_spirit.facing.add_child(_record_player)
+		_record_notes = RecordNotes.new()
+		_record_notes.reduced = _reduced
+		add_child(_record_notes)
+		# Over the player's side of the picture: notes rise from its lower edge.
+		_record_notes.anchor_left = 0.6
+		_record_notes.anchor_right = 0.98
+		_record_notes.anchor_top = 0.12
+		_record_notes.anchor_bottom = 0.66
+	elif not _record_wanted and _record_player != null:
+		_spirit.facing.remove_child(_record_player)
+		_record_player.free()
+		_record_player = null
+		_record_notes.queue_free()
+		_record_notes = null
+	if _record_player != null:
+		_record_player.set_playing(_record_playing, _reduced or reframe)
+		_record_notes.active = _record_playing
+		_record_notes.reduced = _reduced
+	if reframe and _camera != null: Stage.frame(_camera, outfit, place, _record_player != null)
+	_record_busy = _record_player != null
 
 func set_reduced(reduced: bool) -> void:
 	if reduced == _reduced: return
@@ -137,6 +196,8 @@ func _let_go() -> void:
 
 func _process(delta: float) -> void:
 	var turned := turn.advance(delta)
+	# The record player moving draws every frame, as a finger turning the pip does.
+	turned = turned or _record_busy
 	if _settled and not turned and not _face_due:
 		if not turn.busy(): set_process(false)
 		return
@@ -179,6 +240,7 @@ func _step(delta: float) -> void:
 	_face()
 	# advance_motion ignores a zero step; the first frame poses it at rest.
 	_spirit.advance_motion(Vector3.ZERO, maxf(delta, 0.001), _reduced)
+	if _record_player != null: _record_busy = _record_player.advance(delta, _reduced)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	drawn += 1
 	_settled = _reduced

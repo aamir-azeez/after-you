@@ -1284,11 +1284,14 @@ func _contact_shadows() -> void:
 
 ## The one script that owns the music voices, the Music bus and the track folder.
 const MUSIC_OWNER := "res://services/soundscape.gd"
+## The records' table names each record's file as data; only the Soundscape plays them
+## (play_preview, record_source), and a test pins every file to services/soundscape.gd RECORDS_DIR.
+const MUSIC_DATA := "res://content/cosmetics/records.gd"
 
 func _music() -> void:
 	var touches := RegEx.create_from_string("assets/audio/music|MUSIC_BUS|\\.bus\\s*=\\s*\"Music\"|AudioServer\\.add_bus")
 	for path: String in _sources:
-		if path == MUSIC_OWNER: continue
+		if path == MUSIC_OWNER or path == MUSIC_DATA: continue
 		_rule("music:" + path, touches.search(_sources[path]) == null, "%s plays music or builds the Music bus itself: only services/soundscape.gd has the music voices (its track comes from a chapter's \"music\" or MUSIC_DIR)" % path)
 	var owner: String = _sources.get(MUSIC_OWNER, "")
 	_check(owner.contains("MUSIC_BUS") and owner.contains("_sync_music"), "The soundscape owns the music voices")

@@ -136,6 +136,8 @@ func release() -> void:
 
 ## One frame of `delta` seconds. True while any of it is still showing.
 func advance(delta: float) -> bool:
+	# The world (the root's parent) can be freed mid-effect, taking the stars with it.
+	if not is_instance_valid(root): return false
 	_age += maxf(delta, 0.0)
 	if _kind == TRAIL: return _trail(delta)
 	var life := _age / float(LIFE[_kind])

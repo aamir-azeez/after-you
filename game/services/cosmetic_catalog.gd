@@ -170,6 +170,14 @@ static func shows_in(id: String, place: StringName) -> bool:
 static func sound(id: String) -> String:
 	return str(Index.data(id).get("sound", ""))
 
+## A record's music file (res://assets/audio/music/records/), or "".
+static func music(id: String) -> String:
+	return str(Index.data(id).get("music", ""))
+
+## A record's sleeve picture (res://assets/ui/records/), or "".
+static func sleeve(id: String) -> String:
+	return str(Index.data(id).get("sleeve", ""))
+
 ## Whether a leaf this hat raises stands on a stem.
 static func leaf_stem(id: String) -> bool:
 	return bool(Index.data(id).get("leaf_stem", true))

@@ -15,6 +15,7 @@ const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const Joystick = preload("res://presentation/joystick.gd")
+const RecordPill = preload("res://presentation/kit/record_pill.gd")
 ## Explore mode: the gold spirit walks the islands with the joystick and the
 ## camera follows it, closer in. Presentation only; nothing is saved.
 const EXPLORE_SIZE := 9.5
@@ -161,6 +162,8 @@ var _tap: Dictionary = {}
 var own_pip_tapped: Callable
 var _exploring := false
 var _explore_button: Button
+## Names the record playing, under the Explore row while one does (kit/record_pill.gd).
+var _record_pill: Control
 var _explore_back: Button
 var _stick: Control
 var _explore_focus := Vector3.ZERO
@@ -287,6 +290,8 @@ func _ready() -> void:
 	_create_keepsake_box()
 	_create_explore_controls()
 	_create_reactions()
+	_record_pill = RecordPill.new(soundscape)
+	add_child(_record_pill)
 	_create_keepsake_display()
 	# The island's static geometry draws as a few batches (kit/static_batch.gd);
 	# everything the world, this stage or Main moves, hides or recolours stays
@@ -369,6 +374,9 @@ func _layout() -> void:
 				cursor = lead.position.x
 			pill.position = Vector2(cursor, row.position.y + (row.size.y - pill.size.y) * 0.5)
 			cursor += pill.size.x + PILL_GAP
+		if is_instance_valid(_record_pill):
+			_record_pill.reset_size()
+			_record_pill.position = Vector2(lead.position.x, row.end.y + PILL_GAP * 0.6)
 	for action: Control in _header_actions:
 		if not is_instance_valid(action) or not action.is_visible_in_tree(): continue
 		var header := action.get_global_rect()

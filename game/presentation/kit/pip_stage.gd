@@ -34,6 +34,10 @@ const LOW_DROP := 0.12
 ## raised leaf's top stays in frame and the feet stay where they were.
 const RISE_PULL := 1.05
 const RISE_LIFT := 0.5
+## With the record player beside the pip (kit/record_player.gd): how much farther
+## the camera stands, and how far it moves toward the player's side.
+const PLAYER_PULL := 1.22
+const PLAYER_PAN := 0.17
 
 ## Lights `view` and adds `pip` and a camera framed for `outfit`; returns the
 ## camera.
@@ -76,7 +80,7 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 ## pip's outline or a wide one, or one
 ## with a low item drawn in `place` (as the
 ## pip wears it: cleaned, so an item it can't wear never moves the camera).
-static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO) -> void:
+static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false) -> void:
 	var worn := Outfit.from(outfit)
 	var wide := Outfit.wide(worn)
 	var reaching := false
@@ -84,11 +88,14 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 		if WearFit.reach(id) > REACH_MIN: reaching = true
 	var low := Outfit.low(worn, place)
 	var rise := WearFit.lift_for(str(worn.hat)) if worn.has("hat") else 0.0
-	if not wide and not reaching and not low and rise <= 0.0:
+	if not wide and not reaching and not low and rise <= 0.0 and not record_player:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
 		return
 	var target := LOOK_AT + Vector3(WIDE_PAN if wide else 0.0, REACH_LIFT if wide or reaching else 0.0, 0)
 	var pull := WIDE_PULL if wide else (REACH_PULL if reaching else 1.0)
+	if record_player:
+		target.x += PLAYER_PAN
+		pull = maxf(pull, PLAYER_PULL)
 	target.y += rise * RISE_LIFT
 	pull += rise * RISE_PULL
 	if low:

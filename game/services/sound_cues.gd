@@ -43,7 +43,6 @@ const BIRDS_3 := preload("res://assets/audio/birds-3.wav")
 const BIRDS_FAR := preload("res://assets/audio/birds-far.wav")
 const AMBIENCE := preload("res://assets/audio/ambience.wav")
 const FOOTSTEP_1 := preload("res://assets/audio/footstep-1.wav")
-const FOOTSTEP_2 := preload("res://assets/audio/footstep-2.wav")
 const STEP_WOOD_1 := preload("res://assets/audio/step-wood-1.wav")
 const STEP_WOOD_2 := preload("res://assets/audio/step-wood-2.wav")
 const STEP_WOOD_3 := preload("res://assets/audio/step-wood-3.wav")
@@ -284,11 +283,10 @@ const BRIDGE_CUES := {
 	"water": ["bridge_opened_water", "bridge_closed_water"],
 }
 
-## A spirit's foot contacts: each spirit takes the clips in turn; the step's
-## identity picks a detune in `detune` (semitones) at least `min_move` from the
-## spirit's last one, and a gain in `gain` around `db`. A step on no known
-## ground plays these original two; a ground's own set is in STEP_SURFACES.
-const FOOTSTEPS := {"clips": [FOOTSTEP_1, FOOTSTEP_2], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
+## A spirit's foot contacts: one clip for every foot on no known ground (a ground's own set is in
+## STEP_SURFACES); the step's identity picks a detune in `detune` (semitones) at least `min_move` from the
+## spirit's last one, and a gain in `gain` around `db`.
+const FOOTSTEPS := {"clips": [FOOTSTEP_1], "db": -23.0, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-1.0, 1.0), "min_move": 0.3}
 ## Footsteps by what the ground is made of (kit/surfaces.gd STEP_OF names each style's): four takes a
 ## surface, taken round-robin, in the loudness of FOOTSTEPS (same detune and gain).
 const STEP_SURFACES := {

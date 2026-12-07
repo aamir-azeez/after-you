@@ -113,7 +113,7 @@ func _check_footsteps() -> void:
 	var previous_stream: AudioStream = null
 	var separated := true
 	var bounded := true
-	var alternating := true
+	var same_clip := true
 	for i in range(240):
 		probe.play_footstep()
 		var voice := _last_step(probe)
@@ -122,12 +122,12 @@ func _check_footsteps() -> void:
 		bounded = bounded and absf(detune) <= Soundscape.STEP_DETUNE + 0.001 and absf(voice.volume_db - Soundscape.STEP_DB) <= Soundscape.STEP_JITTER_DB + 0.001
 		if i > 0:
 			separated = separated and absf(detune - previous) >= Soundscape.STEP_MIN_MOVE - 0.001
-			alternating = alternating and voice.stream != previous_stream
+			same_clip = same_clip and voice.stream == previous_stream
 		previous = detune
 		previous_stream = voice.stream
 	_check(separated, "Consecutive footsteps never share a pitch")
 	_check(bounded, "Footstep detune and gain stay within a subtle range around the original mix")
-	_check(alternating and probe.next_step == 240, "Footsteps still alternate both contact samples without throttling")
+	_check(same_clip and probe.next_step == 240, "Every footstep is the same ground sound, without throttling")
 	_check(distinct.size() >= 40, "Footsteps spread across many distinct pitches")
 	probe.queue_free()
 
@@ -1169,6 +1169,91 @@ func _check(condition: bool, message: String) -> void:
 		failures+=1
 		push_error(message)
 
+## Records: the chosen record plays in place of Home's track by the Home and Menus
+## switches, levels keep their own music, and a preview plays over whatever is current.
+func _check_records() -> void:
+	var probe := _tuned(93)
+	var clip := AudioStreamWAV.new()
+	clip.data = PackedByteArray([0, 0, 0, 0])
+	var dir := Soundscape.MUSIC_DIR
+	var rec := Soundscape.RECORDS_DIR + "low_tide.ogg"
+	var other := Soundscape.RECORDS_DIR + "night_porch.ogg"
+	var have := {dir + "home.ogg": true, dir + "a-walk.ogg": true, rec: true, other: true}
+	probe.music_loader = func(path: String) -> AudioStream: return clip if have.has(path) else null
+	var chosen := [""]
+	var on_home := [true]
+	probe.record_source = func() -> String: return chosen[0]
+	probe.screen_is_home = func() -> bool: return on_home[0]
+	var world := FakeWorld.new()
+	root.add_child(world)
+	var changes := [0]
+	probe.record_changed.connect(func() -> void: changes[0] += 1)
+	probe.listen_to(world, "home")
+	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "With no record chosen Home plays home.ogg")
+	chosen[0] = rec
+	probe.refresh_music()
+	_check(probe.music_path == rec and probe.record_playing() == rec and changes[0] == 1, "A chosen record plays in place of Home's track on Home, and says so")
+	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": false})
+	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "The Home switch off puts Home's own track back on Home")
+	on_home[0] = false
+	probe.refresh_music()
+	_check(probe.music_path == rec, "In menus the Menus switch (on) plays the record while Home's is off")
+	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": false})
+	_check(probe.music_path == dir + "home.ogg", "The Menus switch off keeps Home's track in menus")
+	on_home[0] = true
+	probe.refresh_music()
+	_check(probe.music_path == rec, "Home's switch still plays it on Home with Menus off")
+	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": true})
+	probe.set_covered(true, false)
+	probe.listen_to(null, "")
+	_check(probe.music_path == rec, "A cover with no music of its own over Home plays the record under the Menus switch")
+	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": false})
+	_check(probe.music_path == dir + "home.ogg", "A cover over Home with Menus off keeps Home's track")
+	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": true})
+	probe.set_covered(false)
+	probe.listen_to(world, "home")
+	probe.begin_turn("a-walk@2", "s")
+	_check(probe.music_path == dir + "a-walk.ogg" and probe.record_playing().is_empty(), "A level keeps its own music with a record chosen")
+	probe.clear_turn()
+	_check(probe.music_path == rec, "Leaving the level brings the record back")
+	probe.configure({"sound": true, "music": false, "haptics": false})
+	_check(probe.music_path.is_empty() and probe.record_playing().is_empty(), "The Music setting silences the record too")
+	probe.configure({"sound": true, "music": true, "haptics": false})
+	var shown := [0]
+	probe.preview_changed.connect(func() -> void: shown[0] += 1)
+	_check(not probe.play_preview(Soundscape.RECORDS_DIR + "missing.ogg") and probe.preview_path.is_empty(), "A record with no file does not preview")
+	_check(probe.play_preview(other) and probe.music_path == other and probe.preview_path == other and probe.record_playing() == other and shown[0] == 1, "A preview plays the record over the current music")
+	_check(probe._music_section == 0, "A preview starts at the top")
+	probe.stop_preview()
+	_check(probe.preview_path.is_empty() and probe.music_path == rec and shown[0] == 2, "Stop returns to the track that was current")
+	chosen[0] = ""
+	probe.refresh_music()
+	probe.play_preview(other)
+	probe.stop_preview()
+	_check(probe.music_path == dir + "home.ogg", "With no record chosen a preview stops back to Home's track")
+	probe.stop_preview()
+	_check(shown[0] == 4, "Stopping with no preview changes nothing")
+	probe.play_preview(other)
+	probe._on_music_finished(probe._music_voice)
+	_check(probe.preview_path.is_empty() and probe.music_path == dir + "home.ogg", "A preview plays once, then the place's track comes back")
+	probe.configure({"sound": true, "music": false, "haptics": false})
+	_check(probe.play_preview(other) and probe.music_path == other, "A preview is a tap, so it plays with Music off")
+	probe.stop_preview()
+	_check(probe.music_path.is_empty(), "Stopped with Music off it is silent again")
+	probe.configure({"sound": false, "music": true, "haptics": false})
+	probe.play_preview(other)
+	_check(probe.music_path.is_empty(), "Sound off silences a preview")
+	probe.stop_preview()
+	probe.configure({"sound": true, "music": true, "haptics": false})
+	chosen[0] = rec
+	probe.refresh_music()
+	probe.play_preview(rec)
+	var again: AudioStreamPlayer = probe._music_voice
+	_check(probe.music_path == rec and again.playing, "Trying the chosen record plays it again from its top")
+	probe.stop_preview()
+	_check(probe.music_path == rec, "Stop leaves the chosen record playing")
+	world.queue_free()
+
 ## Music: the track a place gets, silence for a missing file, and every way it
 ## goes quiet. The loader hands out a tiny silent clip for the paths in `have`.
 func _check_music() -> void:
@@ -1347,7 +1432,7 @@ func _run() -> void:
 	var first_step: AudioStream = sound.step_voices[0].stream
 	sound.play_footstep()
 	_check(sound.next_step == 2 and sound.step_voices[0].playing and sound.step_voices[1].playing, "Simultaneous player and ghost contacts remain independently audible")
-	_check(sound.step_voices[1].stream != first_step, "Overlapping contacts retain the alternating sound variants")
+	_check(sound.step_voices[1].stream == first_step, "Overlapping contacts keep one ground sound")
 	sound.play_footstep()
 	_check(sound.next_step == 3 and sound.step_voices.size() == 3 and sound.step_voices[2].playing and sound.step_voices[2].stream == first_step, "The third contact is not rate-limited or coalesced")
 	_check(absf(sound.step_voices[0].volume_db - Soundscape.STEP_DB) <= Soundscape.STEP_JITTER_DB + 0.001 and Soundscape.STEP_DB == -23.0 and sound.step_voices[0].stream.get_length() <= 0.11, "The original overlapping mix uses the short revised clips")
@@ -1405,6 +1490,7 @@ func _run() -> void:
 	await _check_covered()
 	await _check_directional()
 	_check_music()
+	_check_records()
 	sound.queue_free()
 	await process_frame
 	# Let the audio thread consume its queued stop commands before shutting down.

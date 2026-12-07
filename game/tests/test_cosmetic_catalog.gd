@@ -75,12 +75,13 @@ func _descriptors() -> void:
 		else: _check(str(data.earn).is_empty() and Catalog.earn(id).is_empty(), "%s (sold) has no earn line" % id)
 		_check(data.is_read_only(), "%s's descriptor is read only" % id)
 	_check(Index.data("nothing").is_empty() and not Catalog.has("nothing"), "An unknown id has no descriptor")
-	_check(Index.SLOTS == ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face"] and Index.UNWORN_SLOTS == ["reaction", "reaction_slot"], "The slots are the hat, the body, the leaf, the trail, the three little extras and the resting face; reaction faces and slots are owned, never worn")
+	_check(Index.SLOTS == ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face", "record"] and Index.UNWORN_SLOTS == ["reaction", "reaction_slot"], "The slots are the hat, the body, the leaf, the trail, the three little extras, the resting face and the record; reaction faces and slots are owned, never worn")
+	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "extras", "rest_face", "records"] and Catalog.chip("record") == "records", "A record has its own Records chip")
 
 func _prices() -> void:
-	_check(Index.TIER_PRICES == {"common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 20, "fruit_small": 50, "fruit_hat": 100, "fruit_body": 200,
+	_check(Index.TIER_PRICES == {"common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 20, "fruit_small": 50, "fruit_hat": 100, "fruit_body": 200, "fruit_big": 300, "fruit_plain": 80,
 		"face_common": 1000, "face_uncommon": 1500, "face_rare": 3000, "face_epic": 6000, "reaction_slot": 2500}, "Tier prices follow the ramp, the faces have their own ladder, earned costs nothing because it is never sold, and the Orchard tiers are priced in Fruits")
-	_check(Index.TIER_CURRENCY == {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits"}, "Only the Orchard tiers are sold in Fruits; every other tier is Pollen")
+	_check(Index.TIER_CURRENCY == {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}, "Only the Orchard and record tiers are sold in Fruits; every other tier is Pollen")
 	for tier: String in Index.TIER_CURRENCY: _check(Index.TIER_PRICES.has(tier), "The Fruit tier %s has a price" % tier)
 	for id: String in Catalog.ids():
 		var tier := str(Catalog.item(id).tier)
@@ -115,16 +116,26 @@ func _rules() -> void:
 		"crying": ["reaction", "face_uncommon"], "dizzy": ["reaction", "face_uncommon"],
 		"rest_button": ["rest_face", "common"], "rest_bean": ["rest_face", "common"], "rest_round": ["rest_face", "uncommon"], "rest_wide": ["rest_face", "uncommon"], "rest_sprout": ["rest_face", "uncommon"],
 		"reaction_slot_5": ["reaction_slot", "reaction_slot"], "reaction_slot_6": ["reaction_slot", "reaction_slot"],
+		# The records (owner board "Records for the Wardrobe"): 100, 200 and 300 Fruits by tier.
+		"rain_on_the_roof": ["record", "fruit_hat"], "lantern_walk": ["record", "fruit_plain"], "low_tide": ["record", "fruit_body"], "night_porch": ["record", "fruit_big"],
+		"morning_kettle": ["record", "fruit_hat"], "picnic_hill": ["record", "fruit_hat"], "snow_day": ["record", "fruit_body"], "firefly_garden": ["record", "fruit_plain"], "sleepy_train": ["record", "fruit_big"], "autumn_leaves": ["record", "fruit_hat"], "little_boat": ["record", "fruit_body"], "stargazing": ["record", "fruit_big"],
 	}
 	_check(Array(Catalog.ids()) == expect.keys(), "The approved items, in shop order: %s" % [Catalog.ids()])
 	for id: String in expect:
 		_check(str(Catalog.item(id).slot) == expect[id][0] and str(Catalog.item(id).tier) == expect[id][1], "%s is a %s %s" % [id, expect[id][1], expect[id][0]])
+	var prices := {"rain_on_the_roof": 100, "lantern_walk": 80, "low_tide": 200, "night_porch": 300, "morning_kettle": 100, "picnic_hill": 100, "snow_day": 200, "firefly_garden": 80, "sleepy_train": 300, "autumn_leaves": 100, "little_boat": 200, "stargazing": 300}
+	for id: String in prices:
+		_check(Catalog.price(id) == prices[id] and Catalog.currency(id) == "fruits" and not Catalog.released(id), "%s costs %d Fruits and ships unreleased" % [id, prices[id]])
+		_check(Catalog.music(id) == "res://assets/audio/music/records/%s.ogg" % id and ResourceLoader.exists(Catalog.music(id)), "%s has its music file" % id)
+		_check(Catalog.sleeve(id) == "res://assets/ui/records/%s.png" % id and ResourceLoader.exists(Catalog.sleeve(id)), "%s has its sleeve" % id)
+		_check(Catalog.music(id) != "" and not Catalog.display_name(id).is_empty(), "%s has a name" % id)
+	_check(Catalog.music("daisy").is_empty() and Catalog.sleeve("daisy").is_empty(), "No other item has music or a sleeve")
 	_check(Catalog.item("lighthouse_lamp").unlock == "sleeping-lighthouse", "The Lighthouse lamp opens after Sleeping Lighthouse")
 	_check(Catalog.wide("lantern") and not Catalog.wide("daisy") and not Catalog.wide("nothing"), "Only the Lantern, hanging on the far side, pulls the view back further")
 	_check(is_equal_approx(Catalog.leaf_lift("straw_hat"), 0.075), "The Straw hat lifts the leaf 7.5 cm through its brim")
 	for id: String in Catalog.ids():
 		# A face item draws from the face shader's recipe (content/cosmetics/faces.gd), not an art script.
-		var face_item: bool = Catalog.item(id).slot in Index.UNWORN_SLOTS or Catalog.slot(id) == "rest_face"
+		var face_item: bool = Catalog.item(id).slot in Index.UNWORN_SLOTS or Catalog.slot(id) in ["rest_face", "record"]
 		if face_item: _check(Catalog.art(id).is_empty(), "%s is drawn by the face shader, with no art script" % id)
 		else: _check(not Catalog.art(id).is_empty() and not Catalog.slot(id).is_empty(), "%s has its art and its slot" % id)
 	var orchard: Array[String] = []

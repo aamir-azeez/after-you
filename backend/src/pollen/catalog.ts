@@ -22,7 +22,7 @@ import { faceSinglesOn } from "./features";
  *   sold only while FACE_SINGLES is on (catalogFor), whatever CONFIG releases.
  * - code: the item's permanent number (1 to COSMETIC_CODE_MAX, one per item). It never changes and is never
  *   given to another item, even once an item is retired; CONFIG names items by it.
- * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small, fruit_hat, fruit_body); every other
+ * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small, fruit_hat, fruit_body; the records: fruit_hat, fruit_body, fruit_big, fruit_plain); every other
  *   tier is Pollen. An Orchard item is sold, offered and drawn only while Fruits are on (the `fruits` argument below),
  *   and never drops from an item bloom (item-blooms.ts takes Pollen tiers only).
  * - sets: an item's `set` names the set it belongs to; buying a set's missing pieces together

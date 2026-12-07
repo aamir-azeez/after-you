@@ -48,10 +48,10 @@ func _chapter(key: String) -> void:
 	_contacts(screen, false)
 	_check(sound.next_step == 2 and sound.step_slots[0].playing and sound.step_slots[1].playing, "Two actual visible spirits stepping together retain both overlapping contacts: " + key)
 	var first_clips: Array = [sound.step_slots[0].stream, sound.step_slots[1].stream]
-	_check(first_clips[0] != first_clips[1], "Two spirits stepping together use both contact samples: " + key)
+	_check(first_clips[0] == first_clips[1], "Two spirits stepping together sound the same ground: " + key)
 	var pitches: Array[float] = [sound.step_slots[0].pitch_scale, sound.step_slots[1].pitch_scale]
 	_contacts(screen, true)
-	_check(sound.next_step == 4 and sound.step_slots[2].stream != first_clips[0] and sound.step_slots[0].stream != first_clips[1], "Reduced motion retains each spirit's alternating contacts without throttling: " + key)
+	_check(sound.next_step == 4 and sound.step_slots[2].stream == first_clips[0] and sound.step_slots[0].stream == first_clips[1], "Reduced motion retains each spirit's contacts without throttling: " + key)
 	pitches.append_array([sound.step_slots[2].pitch_scale, sound.step_slots[0].pitch_scale])
 	var varied := true
 	for i in range(1, pitches.size()):

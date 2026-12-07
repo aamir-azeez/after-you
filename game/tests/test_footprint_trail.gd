@@ -107,6 +107,13 @@ func _check_pip(world: Node3D, trail: Node3D) -> void:
 	pip.position = Vector3(2, 0, 2)
 	var before: int = trail.live()
 	_check(trail.step(pip) and trail.step(pip) and trail.live() == before + 2, "A pip's steps print")
+	# One print per foot, each under its own foot: the two sides are a foot spread either side of the pip.
+	var xs: Array[float] = []
+	for phase: float in [PI, 0.01]:
+		pip.step_phase = phase
+		var printed: bool = trail.step(pip)
+		xs.append(trail.last_spot.x - 2.0 if printed else 99.0)
+	_check(is_equal_approx(xs[0], -FootprintTrail.SIDE) and is_equal_approx(xs[1], FootprintTrail.SIDE), "Left and right feet print a foot's spread either side of the pip: %s" % [xs])
 	pip.position = Vector3(6, 0, 2)
 	_check(not trail.step(pip), "A pip off the floor prints nothing")
 	pip.position = Vector3(2, 0, 2)
