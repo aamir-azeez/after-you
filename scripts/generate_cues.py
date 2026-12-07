@@ -377,14 +377,13 @@ def shaped_noise(seconds: float, seed: int, cutoff: float, attack: float, decay:
 
 
 def step(surface: str, take: int) -> list[float]:
-    """One small pitched blip a foot: higher on stone, lower on sand, a little different each take;
-    grass and sand add a faint puff of noise."""
-    f = {"wood": 250.0, "stone": 760.0, "grass": 330.0, "sand": 210.0}[surface] * (1.0, 1.12, 0.93, 1.06)[take]
+    """A soft low thump a foot: lower on sand than stone, a little different each take;
+    grass and sand add a faint puff of noise, stone and wood only a whisper of it."""
+    f = {"wood": 160.0, "stone": 300.0, "grass": 110.0, "sand": 90.0}[surface] * (1.0, 1.1, 0.92, 1.05)[take]
     out = silence(0.1)
-    overlay(out, droplet(f * 1.15, f, 0.06, 0.02, (1.0, 0.1)), 0.0, 1.0)
-    if surface in ("grass", "sand"):
-        overlay(out, shaped_noise(0.08, 500 + take, 1300.0, 0.015, 0.025), 0.0, 0.5)
-    return one_shot(mellow(out, 3200.0), 6.0)
+    overlay(out, thunk(f, 0.08, 0.022), 0.0, 1.0)
+    overlay(out, shaped_noise(0.09, 600 + take, 900.0, 0.02, 0.03), 0.0, 0.4 if surface in ("grass", "sand") else 0.15)
+    return one_shot(mellow(out, 1800.0), 8.0)
 
 
 # Surface -> takes. A step on no known ground keeps the original footstep-1 and -2 clips. The hop
@@ -447,22 +446,22 @@ APPROVED = {
     "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
     "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
     "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
-    "step-wood-1": "497d44958ce105d885239faecd17147d55ffe32893b6400e9116060d1f9e1897",
-    "step-wood-2": "10e36a6c73c7bb726d93d1ac4561b54ca4d85adc872cfa490005f0a326034753",
-    "step-wood-3": "caf448f1afcc35797b0b494afb0474a5e0369b1c9f23dbd5cee993785b4dc639",
-    "step-wood-4": "25a3695d057c47f1a37c0d15bfa367919b39a318c1cf82a8366602a055b7b477",
-    "step-stone-1": "3ab57d9f815660ff0a2a9b9dbed00df7b31af354ac067b57f5ce184bbc0df0d9",
-    "step-stone-2": "343f9f1cfc577e126f7f0299c0f77c0daf4a577665cd3362d7630cc0699ce707",
-    "step-stone-3": "887f78ff35d527dbf12fbdf467c76f3db03bc739d876db7c5037a820ab3cbd3f",
-    "step-stone-4": "329befbfd89ffe7d430f8bedc65e42a6a68b199d5e539ca67d720d5ebedbe62c",
-    "step-grass-1": "3c62c0b662bcb24ea9a80b5db827c83a7c302ab5a2a653d6cc0bb607beb3759c",
-    "step-grass-2": "cee6b7da57d50ef7dc8b5f3a534a7a851403b41d83e7d07c199aa7b90ccb5470",
-    "step-grass-3": "fd22a21562e116f6fe8295db93f3257fce4ad692626ce5a00c9d16acf5838123",
-    "step-grass-4": "cc1d4da31feba6dc1e637ca1a48b9fecbd039e71f20da6f3ca817aa87d7e2dc7",
-    "step-sand-1": "4c723e3093a2a237c6e0c8166ba0d476e275b69c71fba85d8e7c68fa6cb82b73",
-    "step-sand-2": "974a78075feefb86d58d8903cbdc0786dd09eb187bd12bfc386995ce86145f09",
-    "step-sand-3": "4f1a17d4dff8875d8bf94a7267db4dba41e71c3aae7448f6ce27d376ae8b2bb7",
-    "step-sand-4": "d07132a8d10a9d5b6c4703d424d1fb24f320059b286e3833ef889ed759d4ade6",
+    "step-wood-1": "ab1bb27761f7d1b5d2fa93183a3049cbb40f3c955faea3d4ec046e042991cef6",
+    "step-wood-2": "a1d13be98d4f847f351382a982abcfa68c270feae5f9185e8a5760e23d4fd108",
+    "step-wood-3": "9f9e61fbb4f46c49dd3cdb8d18ec320c6baa3d44782c5479eb351cbacca33e81",
+    "step-wood-4": "ca07083c7694f7207396d45d824bf83dd1594b8e879d33f1eb2eca3b303e2638",
+    "step-stone-1": "56cc373ffa3984e653240c53bb42ecc019e91406a77f3500b9469ad1bc2cc443",
+    "step-stone-2": "f4609fa5ff742bb2e55ccdd03682b1b2aef29ad15216d351c44a18167ff142bc",
+    "step-stone-3": "db9d6e830635a2411a9854725e90c9d38f8425b4b00176ce8c3e88d57c05751b",
+    "step-stone-4": "f29e8d79918100c9a978e7bf0a05689d780a6647fdcea965668dfa00fa6074b1",
+    "step-grass-1": "a6d1fedd82489bc97d1ee08de98cef613ff4e4c11f6dc2eb0dabfedefb8012da",
+    "step-grass-2": "1f3e3b18826d2e5ebd9dbc6d538422acf9a9639969a074df2a209b093d8e1baa",
+    "step-grass-3": "3c8d79d800e877df35724d12313d38c95487afc1bc34d9e7b18715af28ec7bfb",
+    "step-grass-4": "4f2c5999da6009aab7653283baafb18381160f626727d877af86a61679e1ad00",
+    "step-sand-1": "af8dc66cbf35ccd7f05d70f8cb7a5e3139b7c326be762a6b6b52534c3e3a72f5",
+    "step-sand-2": "e41408272e102670cb4320b7db10965c1d93b2de2760ea2f84a85c239ed27ede",
+    "step-sand-3": "eeefed3a373a388f9a2b60168996232757708f602347b55bc173870c10e0d7f1",
+    "step-sand-4": "ce3e5777764ea412deadaff4115dc6d48fd2290bbc9fe87462cb36a68826e862",
 }
 
 
