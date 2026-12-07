@@ -350,7 +350,7 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			e.pupil = Vector4(0.070, 0.078, p.x, p.y)
 			e.pupil_wave = Vector4(0.02, 0.015, 0, 0)
 			e.pupil_phase = calm_phase
-			var cheek: Vector2 = at.call(0.052, -0.090)
+			var cheek: Vector2 = at.call(0.078, -0.092)
 			e.blush = Vector4(0.054, 0.034, cheek.x, cheek.y)
 		SHY:
 			# Lids a little low, both pupils down and toward the viewer's
