@@ -45,7 +45,10 @@ const MASK_SCALE := Vector3(1.65, 1.4, 0.7)
 const EAR := 0.375
 const EAR_AT := Vector3(EAR, 0.58, 0.0)
 const PILLOW_AT := Vector3(0.0, 0.34, -0.27)
-const PILLOW_SCALE := 0.85
+## The pillow is worn small (a charm); asleep it grows to PILLOW_SCALE times that, with a soft
+## overshoot (POP, a fraction of the size) on the way, and shrinks back onto the back on waking.
+const PILLOW_SCALE := 1.7
+const POP := 0.2
 const ARC_MASK := 0.3
 const ARC_PLUG := 0.25
 
@@ -77,18 +80,18 @@ static func _sleep(look: RefCounted, _seconds: float, parts: Dictionary, rest: D
 	var weight := 0.0
 	if look.spirit.has_method("doze_weight"): weight = look.spirit.call("doze_weight")
 	var u := Motion.ease("inout", clampf(weight, 0.0, 1.0))
-	_place(parts, rest, "pillow", to_holder(PILLOW_AT), 0.0, Vector3.ONE * PILLOW_SCALE, u, 0.0)
+	_place(parts, rest, "pillow", to_holder(PILLOW_AT), 0.0, Vector3.ONE * PILLOW_SCALE, u, 0.0, POP)
 	_place(parts, rest, "eye_mask", to_holder(FACE), 0.0, MASK_SCALE, u, ARC_MASK / SCALE)
 	_place(parts, rest, "earplug_left", to_holder(Vector3(-EAR, EAR_AT.y, EAR_AT.z)), -90.0, Vector3.ONE, u, ARC_PLUG / SCALE)
 	_place(parts, rest, "earplug_right", to_holder(EAR_AT), 90.0, Vector3.ONE, u, ARC_PLUG / SCALE)
 
 ## One piece `u` of the way from where it hangs to `target` (turned `turn`
 ## degrees about z there, scaled), arcing `arc` metres out beside the head on the way.
-static func _place(parts: Dictionary, rest: Dictionary, part: String, target: Vector3, turn: float, scale: Vector3, u: float, arc: float) -> void:
+static func _place(parts: Dictionary, rest: Dictionary, part: String, target: Vector3, turn: float, scale: Vector3, u: float, arc: float, pop := 0.0) -> void:
 	if not parts.has(part): return
 	var node: Node3D = parts[part]
 	var from: Transform3D = rest[part]
 	var bulge := sin(PI * u)
 	var side := signf(from.origin.x) if absf(from.origin.x) > 0.001 else 1.0
 	var at := from.origin.lerp(target, u) + Vector3(side * arc * bulge, arc * 0.4 * bulge, -arc * bulge * (1.0 if part.begins_with("earplug") else 0.0))
-	node.transform = Transform3D(from.basis * Basis.from_euler(Vector3(0.0, 0.0, deg_to_rad(turn) * u)) * Basis.from_scale(Vector3.ONE.lerp(scale, u)), at)
+	node.transform = Transform3D(from.basis * Basis.from_euler(Vector3(0.0, 0.0, deg_to_rad(turn) * u)) * Basis.from_scale(Vector3.ONE.lerp(scale, u) * (1.0 + pop * bulge)), at)
