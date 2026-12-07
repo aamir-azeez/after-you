@@ -1,6 +1,7 @@
-"""Generate After You's synthesised world cues: bell, pop, water, bird calls and the
-quiet UI confirmations (a toggle's tick, Pollen's sparkle). The other sounds are
-ElevenLabs takes shipped as WAV files (ASSETS-LICENSE.md).
+"""Generate After You's synthesised world cues: bell, pop, bird calls and the
+quiet UI confirmations (a toggle's tick, Pollen's sparkle, a purchase), the pad
+press and release and the placed click. The other sounds are ElevenLabs takes
+shipped as WAV files (ASSETS-LICENSE.md).
 
 Run with Python 3.11+, standard library only. No recordings, samples or network:
     python scripts/generate_cues.py            # rebuild every cue, refuse any drift
@@ -9,7 +10,7 @@ Each cue is one render function plus its pinned SHA-256 in APPROVED. To change a
 sound, edit its recipe, run with --accept, listen, then paste the printed hash
 into APPROVED; scripts/test_cues.py fails while the shipped file, the recipe and
 the pin disagree. Levels, pitch ranges and which event plays which cue live in
-game/services/sound_cues.gd, not here; every file is peak-normalised.
+game/services/sound_cues.gd, not here; every file is peak-normalised except the loudness-matched ones (G_*).
 """
 from __future__ import annotations
 
@@ -105,18 +106,6 @@ def one_shot(samples: list[float], fade_ms: float = 4.0) -> list[float]:
     return normalise(samples)
 
 
-def seamless(render, seconds: float, overlap: float) -> list[float]:
-    """Render seconds + overlap, then fold the overlap into the head so the
-    last sample runs straight into the first."""
-    raw = render(seconds + overlap)
-    length, cross = int(seconds * RATE), int(overlap * RATE)
-    out = raw[:length]
-    for i in range(cross):
-        w = i / cross
-        out[i] = raw[i] * w + raw[length + i] * (1.0 - w)
-    return normalise(out)
-
-
 def normalise(samples: list[float]) -> list[float]:
     peak = max(abs(s) for s in samples) or 1.0
     gain = 10 ** (PEAK_DBFS / 20) / peak
@@ -152,32 +141,6 @@ def pop() -> list[float]:
     overlay(out, tone(lambda t: 640.0 * (1.0 + 0.8 * min(t / 0.05, 1.0) ** 1.4), 0.15,
                       lambda t: soft_onset(t, 0.003) * math.exp(-t / 0.028), (1.0, 0.18)), 0.006, 1.0)
     return one_shot(out)
-
-
-def water_lap() -> list[float]:
-    """Harbour water against stone: a low wash with slow seeded laps."""
-    def render(seconds: float) -> list[float]:
-        rng = random.Random(61)
-        lp, lp2 = Biquad("lp", 550), Biquad("lp", 380)
-        laps = sorted((rng.uniform(0, seconds), rng.uniform(0.5, 1.1)) for _ in range(int(seconds * 0.9)))
-        brown, out = 0.0, []
-        for i in range(int(seconds * RATE)):
-            t = i / RATE
-            brown = 0.995 * brown + 0.06 * rng.uniform(-1, 1)
-            swell = 0.55 + 0.25 * math.sin(2 * math.pi * t / 6.0) + 0.2 * math.sin(2 * math.pi * t / 2.4 + 1.0)
-            for at, dur in laps:
-                if at <= t < at + dur:
-                    swell += 0.9 * math.sin(math.pi * (t - at) / dur) ** 2
-            out.append(lp2(lp(brown)) * swell)
-        splash, bp = noise(seconds, 62), Biquad("bp", 900, 0.9)
-        for at, dur in laps:
-            start = int((at + dur * 0.45) * RATE)
-            for k in range(int(0.22 * RATE)):
-                if start + k < len(out):
-                    out[start + k] += 0.05 * bp(splash[start + k]) * math.sin(math.pi * k / (0.22 * RATE))
-        return out
-
-    return seamless(render, 12.0, 1.0)
 
 
 def water_surge() -> list[float]:
@@ -222,6 +185,68 @@ def sparkle() -> list[float]:
         overlay(out, tone(lambda t, f=f: f, 0.42, lambda t: soft_onset(t, 0.003) * math.exp(-t / 0.085), (1.0, 0.0, 0.12)),
                 n * 0.07, 0.8 - 0.12 * n)
     return one_shot(mellow(out, 6000.0))
+
+
+def note(f: float, decay: float, dur: float, harm=(1.0, 0.18, 0.05)) -> list[float]:
+    """One steady, soft-onset note with an exponential decay."""
+    return tone(lambda t: f, dur, lambda t: soft_onset(t, 0.003) * math.exp(-t / decay), harm)
+
+
+def droplet(f0: float, f1: float, dur: float, decay: float, harm=(1.0, 0.1)) -> list[float]:
+    """A rounded blip whose pitch glides f0 to f1: the water drop, as a note."""
+    return tone(lambda t: f0 + (f1 - f0) * min(t / dur, 1.0), dur,
+                lambda t: soft_onset(t, 0.004) * math.exp(-t / decay), harm)
+
+
+def fade_out(samples: list[float], seconds: float) -> list[float]:
+    """A smooth cosine tail to exact silence over the last seconds."""
+    n = int(seconds * RATE)
+    for i in range(min(n, len(samples))):
+        samples[-1 - i] *= math.sin(i / n * math.pi / 2) ** 2
+    return samples
+
+
+def louder(samples: list[float], gain: float) -> list[float]:
+    """The loudness match against the clip each recipe replaced (set when it was chosen)."""
+    return [s * gain for s in samples]
+
+
+def pad_press(down: bool) -> list[float]:
+    """A soft springy press (down) and its quieter, rising release (up)."""
+    out = silence(0.3)
+
+    def freq(t: float) -> float:
+        wobble = 1 + 0.06 * math.sin(2 * math.pi * 22 * t) * math.exp(-t / 0.08)
+        glide = (1 - 0.30 * (1 - math.exp(-t / 0.03))) if down else (0.8 * (1 + 0.22 * (1 - math.exp(-t / 0.03))))
+        return 330.0 * glide * wobble
+
+    decay = 0.07 if down else 0.055
+    overlay(out, tone(freq, 0.29, lambda t: soft_onset(t, 0.004) * math.exp(-t / decay), (1.0, 0.22)), 0.0, 1.0)
+    if down:
+        overlay(out, tone(lambda t: 165.0, 0.06, lambda t: soft_onset(t, 0.004) * math.exp(-t / 0.03)), 0.0, 0.4)
+    return one_shot(mellow(out, 4500.0), 4.0)
+
+
+def purchase() -> list[float]:
+    """A happy four-note arpeggio, C E G C, the last note ringing out."""
+    out = silence(1.4)
+    for n, (f, d) in enumerate(((523.25, 0.14), (659.25, 0.14), (783.99, 0.16), (1046.5, 0.28))):
+        overlay(out, note(f, d * 1.5 if n == 3 else d, 1.25), n * 0.055, 0.8 + 0.07 * n)
+    return fade_out(mellow(out, 5000.0), 0.3)
+
+
+def placed() -> list[float]:
+    """A satisfying soft click into place, then a small water-drop glow."""
+    lead = 0.006                                 # a little true silence first, so no device or trim clips the click
+    out = silence(0.6)
+    knock = tone(lambda t: 330.0 * (1.0 - 0.15 * min(t / 0.06, 1.0)), 0.06,
+                 lambda t: soft_onset(t, 0.0012) * math.exp(-t / 0.014), (1.0, 0.3))
+    overlay(out, knock, lead, 1.1)
+    overlay(out, droplet(600.0, 900.0, 0.07, 0.16), lead + 0.045, 0.7)
+    overlay(out, note(1046.5, 0.2, 0.4, (1.0, 0.0, 0.1)), lead + 0.06, 0.35)
+    click, bp = noise(0.008, 311), Biquad("bp", 1800, 2.0)
+    overlay(out, [bp(x) * math.exp(-i / RATE / 0.0012) for i, x in enumerate(click)], lead, 0.3)
+    return mellow(fade_out(out, 0.15), 5000.0)
 
 
 def bird_phrases() -> list[list[tuple]]:
@@ -270,11 +295,16 @@ def bird_call(phrase: int) -> list[float]:
     return one_shot(wet, 12.0)
 
 
+# Loudness match to the clip each one replaced, fitted to the chosen prepped renders.
+G_PAD_DOWN, G_PAD_UP, G_PURCHASE, G_PLACED = 0.867976, 0.416726, 0.218323, 0.245039
+
+# Recipes whose level was matched to the clip they replaced, so not peak-normalised.
+MATCHED = ("pad-down", "pad-up", "purchase", "placed")
+
 # File name (in game/assets/audio) -> recipe. Keep in step with sound_cues.gd.
 CUES = {
     "bell": bell,
     "pop": pop,
-    "water-lap": water_lap,
     "water-surge": water_surge,
     "birds-1": lambda: bird_call(0),
     "birds-2": lambda: bird_call(1),
@@ -282,13 +312,14 @@ CUES = {
     "birds-far": lambda: bird_call(3),
     "tick": tick,
     "sparkle": sparkle,
+    "pad-down": lambda: louder(pad_press(True), G_PAD_DOWN),
+    "pad-up": lambda: louder(pad_press(False), G_PAD_UP),
+    "purchase": lambda: louder(purchase(), G_PURCHASE),
+    "placed": lambda: louder(placed(), G_PLACED),
 }
-# Files that loop; scripts/test_cues.py checks their seams.
-LOOPS = ("water-lap",)
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
     "pop": "739a5feaed982e9c3ab5e94ce5f85d311197e8ed7dfdfcd3aa107d957c0bb502",
-    "water-lap": "6df818f8b9fd6ed0649932e6e8e8320e2bb025a07fd59c32a6e348a7b5c37cef",
     "water-surge": "285300afaef13c4f5b5c0fea874894f09db4beee577c897007fb95de6ad18138",
     "birds-1": "81d1f24f084dd1790968eed93f0abd911b8556d6427ec6c1f77b9dc9fde6d143",
     "birds-2": "5ef55ebcc385d8cd192de5ca1a96c31ac1f690300fbdf5575e629f23044ca512",
@@ -296,6 +327,10 @@ APPROVED = {
     "birds-far": "89632db35b3ff1dd685912bbd7c47ae8c8d39af44a3437abeef4ea1f1014f44b",
     "tick": "349de2096de8ce965ac139effddc5e90430af17e51e017bc7b0fcb8686d7ffa1",
     "sparkle": "b87bbf727ea49ea4b309b1f7ca0f01d8aff2edc2c52d4a8b5628c48d765b9b01",
+    "pad-down": "8a34fc5f9ca89086bc9078912fa7c231e603e76db6a8bd94c714c64d67bacba0",
+    "pad-up": "0526b0b214d442d7d3ddfa0fcf89cc3c5202d5fcf1f210a25d728f9f06defa36",
+    "purchase": "d8fd633c0c4a1146b025b3e8d2a143a1564c54ba3a052be908f6ddf87f62ef14",
+    "placed": "bb1826b2d46a75c888f9669edb12925f1c1481d7a628271f5ef11560963f6819",
 }
 
 

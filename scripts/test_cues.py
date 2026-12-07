@@ -1,6 +1,6 @@
 """Checks the synthesised world cues: each shipped WAV is the approved one
 (pinned hash), its recipe still makes it (to within one PCM step), and every
-clip is clean (no clipping, no edge clicks, loops without a seam).
+clip is clean (no clipping, no edge clicks).
 Measurements only; listening is still the owner's.
 Run: python3 scripts/test_cues.py
 """
@@ -34,10 +34,6 @@ def samples(data: bytes) -> tuple[int, list[float]]:
     return rate, [s / 32768.0 for s in struct.unpack(f"<{len(pcm)//2}h", pcm)]
 
 
-def rms(values: list[float]) -> float:
-    return math.sqrt(sum(v * v for v in values) / max(1, len(values)))
-
-
 class CuesTest(unittest.TestCase):
     def test_every_cue_is_pinned_and_shipped(self) -> None:
         self.assertEqual(set(generate_cues.APPROVED), set(generate_cues.CUES))
@@ -65,18 +61,12 @@ class CuesTest(unittest.TestCase):
                 rate, values = samples(rendered(name))
                 self.assertEqual(rate, generate_cues.RATE)
                 peak = max(abs(v) for v in values)
-                self.assertLessEqual(20 * math.log10(peak), -9.5, "leaves headroom like the other assets")
-                self.assertGreater(20 * math.log10(peak), -10.5)
-                if name in generate_cues.LOOPS:
-                    # The last sample must run into the first like any other neighbour.
-                    steps = [abs(values[i] - values[i - 1]) for i in range(1, len(values))]
-                    self.assertLessEqual(abs(values[0] - values[-1]), max(steps) + 1e-9, "loop seam clicks")
-                    window = rate // 20
-                    head, tail = rms(values[:window]), rms(values[-window:])
-                    if max(head, tail) > 1e-3:
-                        self.assertLess(abs(20 * math.log10(max(head, 1e-6) / max(tail, 1e-6))), 6.0, "loop seam jumps in level")
+                if name in generate_cues.MATCHED:
+                    self.assertLessEqual(20 * math.log10(peak), -3.0, "leaves headroom")
                 else:
-                    self.assertLess(abs(values[0]) + abs(values[-1]), 2e-4, "one-shot starts and ends at zero")
+                    self.assertLessEqual(20 * math.log10(peak), -9.5, "leaves headroom like the other assets")
+                    self.assertGreater(20 * math.log10(peak), -10.5)
+                self.assertLess(abs(values[0]) + abs(values[-1]), 2e-4, "one-shot starts and ends at zero")
 
 
 if __name__ == "__main__":
