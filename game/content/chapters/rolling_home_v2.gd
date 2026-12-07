@@ -16,6 +16,7 @@ const DATA := {
 		"postmark": PlayerCopy.LETTER_POST_MEADOW, "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
 	"thumbnail": "res://assets/paid_levels/rolling-home.png",
 	"dressing": "res://content/dressing/rolling_home.gd",
+	"beds": ["layer_rolling_home"],
 	# The ball rolled home.
 	"sound_cues": {"prop_fitted": "ball_home"},
 	# A rope bridge has end posts, so the shore plate plugs into one by a short link; the

@@ -29,6 +29,7 @@ const DATA := {
 	},
 	"thumbnail": "res://assets/paid_levels/long-way-home.png",
 	"dressing": "res://content/dressing/long_way_home_v3.gd",
+	"beds": ["layer_long_way_home"],
 	# The window inside the house stands in a short plaster wall; the finale's
 	# selectors are the hall lamp's post, the walk's gate arch and the porch
 	# shutter beside their levers.

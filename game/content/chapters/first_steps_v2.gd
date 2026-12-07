@@ -27,6 +27,7 @@ const DATA := {
 	},
 	"thumbnail": "res://assets/chapter_thumbnails/first-steps.png",
 	"dressing": "res://content/dressing/first_steps.gd",
+	"beds": ["layer_first_steps"],
 	# The loft spot is a crank with its own rope to the lift's tower; the loft bell keeps its bell, the garden's lamp is a low crest beside the
 	# planter, the seed is the seed every world draws, resting on its stone
 	# pedestal or in the garden planter (kit/pieces/socket.gd).

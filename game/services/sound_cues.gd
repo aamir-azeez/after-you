@@ -37,6 +37,17 @@ const LIFTOFF := preload("res://assets/audio/liftoff.wav")
 const REEL := preload("res://assets/audio/reel.wav")
 const SPOUT := preload("res://assets/audio/spout.wav")
 const WATER_LAP := preload("res://assets/audio/water-lap.wav")
+## One quiet background layer per level (ElevenLabs sound effects, assets/audio/layers/), the
+## level's own idea under both its tracks.
+const LAYER_FIRST_STEPS := preload("res://assets/audio/layers/first-steps.wav")
+const LAYER_RELAY_ISLES := preload("res://assets/audio/layers/relay-isles.wav")
+const LAYER_HIGH_AND_LOW := preload("res://assets/audio/layers/high-and-low.wav")
+const LAYER_A_HOUSE_FOR_TWO := preload("res://assets/audio/layers/a-house-for-two.wav")
+const LAYER_THE_FALLS := preload("res://assets/audio/layers/the-falls.wav")
+const LAYER_FOG_MARSH := preload("res://assets/audio/layers/fog-marsh.wav")
+const LAYER_ROLLING_HOME := preload("res://assets/audio/layers/rolling-home.wav")
+const LAYER_LONG_WAY_HOME := preload("res://assets/audio/layers/long-way-home.wav")
+const LAYER_CONSERVATORY := preload("res://assets/audio/layers/conservatory.wav")
 const BIRDS_1 := preload("res://assets/audio/birds-1.wav")
 const BIRDS_2 := preload("res://assets/audio/birds-2.wav")
 const BIRDS_3 := preload("res://assets/audio/birds-3.wav")
@@ -334,6 +345,17 @@ const LOOPS := {
 	"spout": {"clip": SPOUT, "db": -24.0},
 	"water_near": {"clip": WATER_LAP, "db": -30.0},
 	"water_far": {"clip": WATER_LAP, "db": -36.0},
+	# Level layers: each clip sits at its level's music loudness, so `db` is the music's -6 dB
+	# (Soundscape.MUSIC_DB) less the layer's step under it, plus the clip's own headroom.
+	"layer_first_steps": {"clip": LAYER_FIRST_STEPS, "db": -27.1},  # 24 dB under the level's music
+	"layer_relay_isles": {"clip": LAYER_RELAY_ISLES, "db": -25.3},  # 24 dB under the level's music
+	"layer_high_and_low": {"clip": LAYER_HIGH_AND_LOW, "db": -21.6},  # 24 dB under the level's music
+	"layer_a_house_for_two": {"clip": LAYER_A_HOUSE_FOR_TWO, "db": -19.7},  # 27 dB under the level's music
+	"layer_the_falls": {"clip": LAYER_THE_FALLS, "db": -21.7},  # 27 dB under the level's music
+	"layer_fog_marsh": {"clip": LAYER_FOG_MARSH, "db": -25.6},  # 27 dB under the level's music
+	"layer_rolling_home": {"clip": LAYER_ROLLING_HOME, "db": -17.7},  # 27 dB under the level's music
+	"layer_long_way_home": {"clip": LAYER_LONG_WAY_HOME, "db": -19.8},  # 27 dB under the level's music
+	"layer_conservatory": {"clip": LAYER_CONSERVATORY, "db": -20.1},  # 27 dB under the level's music
 }
 
 ## Sparse calls over a place's bed: one-shots on the one call voice, never a

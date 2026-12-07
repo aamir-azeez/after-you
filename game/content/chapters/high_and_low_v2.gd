@@ -16,6 +16,7 @@ const DATA := {
 		"postmark": PlayerCopy.LETTER_POST_MEADOW, "signoff": PlayerCopy.LETTER_WRITE_BACK_SOON},
 	"thumbnail": "res://assets/chapter_thumbnails/high-and-low.png",
 	"dressing": "res://content/dressing/high_and_low_v2.gd",
+	"beds": ["layer_high_and_low"],
 	"keepsakes": [
 		{"stage_id": "upper-path", "title": "Upper Path"},
 		{"stage_id": "down-and-around", "title": "Down and Around"},
