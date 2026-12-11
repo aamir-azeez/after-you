@@ -307,7 +307,8 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	Solo._verified.clear()
 	app._show_home()
 	app.replays_flow.solo_replay_index = Index.new(index_path)
-	app.replays_flow.solo_replays = Solo.new(paths, verified)
+	var leaving_scan := HeldSolo.new(paths, verified)   # Relay waits at the gate, so leaving while it is still checked is exact, not a race
+	app.replays_flow.solo_replays = leaving_scan
 	app.replays_flow._solo_collection_started = false
 	app.replays_flow._selected_solo_attempt = {}
 	app.replays_flow.show_collection()
@@ -319,6 +320,7 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	_check(app.replays_flow.solo_replays.scan_pending(), "The first chapter settles while others are still being checked")
 	var settled: Array = app.replays_flow.solo_replays.settled_items()
 	app._show_home()
+	for _source in range(8): leaving_scan.gate.post()   # the released verifier finishes and is joined
 	var kept := Index.new(index_path).rows()
 	_check(not settled.is_empty() and kept.size() == settled.size() and FileAccess.file_exists(verified), "Leaving mid-scan keeps the checked chapters in the snapshot as well as their recorded checks")
 	# Relaunch: the kept chapters are listed in the first frame.
