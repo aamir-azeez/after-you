@@ -53,9 +53,12 @@ const CASES := [
 const FRAME := 1.0 / 30.0
 const GUARD := 20000
 
-## Which of CASES a wrapper suite (test_ending_play_<n>.gd) plays, and whether it plays the room.
+## Which of CASES a wrapper suite (test_ending_play_<n>.gd) plays, whether it
+## plays the room, and which part of it: the closing turn on both phones, or
+## (room_again) the finished room opened again.
 var solo_cases: Array = []
 var with_room := false
+var room_again := false
 var checks := 0
 var failures := 0
 var directory := ""
@@ -257,7 +260,9 @@ func _settle(screen: Node) -> void:
 # A room ----------------------------------------------------------------------
 
 func _room() -> void:
+	var started := Time.get_ticks_msec()
 	var played := Witness.play(FOG, Witness.routes(FOG))
+	var witnessed := Time.get_ticks_msec() - started
 	if not _check(str(played.error).is_empty(), "room: the level plays through (%s)" % played.error): return
 	var stages: Array = played.pairs.map(func(pair: Dictionary) -> Array: return pair.turns)
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
@@ -275,9 +280,22 @@ func _room() -> void:
 			if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(recorded), "room: stage %d turn %d is taken (%s)" % [stage + 1, turn + 1, mover.last_code]): return
 	var closer: String = HOST if closing.player_slot == "p0" else GUEST
 	var friend: String = GUEST if closer == HOST else HOST
-	for player: String in [HOST, GUEST]: await sessions[player].coordinator.refresh()
-	var playing := await _open_screen(FOG, null, sessions[closer], "room-closer")
-	var waiting := await _open_screen(FOG, null, sessions[friend], "room-friend")
+	if room_again:
+		var mover: RefCounted = sessions[closer].coordinator
+		if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(closing), "room: the closing turn is taken (%s)" % mover.last_code): return
+		await sessions[friend].coordinator.refresh()
+		await _room_again(sessions[friend])
+	else: await _room_closing(sessions[closer], sessions[friend], closing)
+	# The witness is most of a room's time (Fog Marsh's three stages, played turn by turn).
+	print("room: %d ms (witness %d ms)" % [Time.get_ticks_msec() - started, witnessed])
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+
+## The closer's phone plays the closing turn and its ending; the friend's phone,
+## waiting in the room, plays it back, then the same ending and card.
+func _room_closing(closer: RefCounted, friend: RefCounted, closing: Dictionary) -> void:
+	for session: RefCounted in [closer, friend]: await session.coordinator.refresh()
+	var playing := await _open_screen(FOG, null, closer, "room-closer")
+	var waiting := await _open_screen(FOG, null, friend, "room-friend")
 	_check(playing.mode == "ready" and waiting.mode == "online_waiting", "room: the closer is on its ready card, the friend waits (%s, %s)" % [playing.mode, waiting.mode])
 	await _play_closing(playing, closing, {"end": "play", "last": ""}, "room closer")
 	if not _check(playing.mode == "review", "room closer: the closing turn reaches its review (%s)" % playing.mode): return
@@ -297,13 +315,16 @@ func _room() -> void:
 	_check(Canonical.same(waiting.sim.snapshot().get("players", {}), playing.sim.snapshot().get("players", {})), "room: both phones end on the same world")
 	await _watch_again_and_leave(waiting, "room friend")
 	await _watch_again_and_leave(playing, "room closer")
-	# Opened again later, and its replays watched: the ending waits for its button.
-	var again := await _open_screen(FOG, null, sessions[friend], "room-again")
+
+## The finished room opened again later, and its replays watched: the ending
+## waits for its button.
+func _room_again(session: RefCounted) -> void:
+	var again := await _open_screen(FOG, null, session, "room-again")
 	await _settle(again)
 	_check(again.mode == "complete" and again.ending_flow.plays == 0, "room: the finished room opened again shows its card with no ending (%s)" % again.mode)
 	again.replay_pair_index = again._pairs().size() - 1
 	again._play_collection_pair()
-	guard = 0
+	var guard := 0
 	while again.mode in ["replay", "bloom", "turn_wait"] and guard < GUARD:
 		again._physics_process(FRAME)
 		again._process(FRAME)
@@ -312,7 +333,6 @@ func _room() -> void:
 	await _settle(again)
 	_check(again.mode == "complete" and again.ending_flow.plays == 0, "room: its last stage replayed ends on the card, no ending by itself (%s, %d)" % [again.mode, again.ending_flow.plays])
 	await _close(again)
-	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 
 
 func _session(server: RefCounted, player: String) -> RefCounted:
