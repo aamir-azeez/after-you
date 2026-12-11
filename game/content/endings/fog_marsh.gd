@@ -11,7 +11,7 @@ extends RefCounted
 ## the marsh with its rocket (models/marsh_rocket_v3b.py), clouds for the fog, the
 ## smoke and the flame, and the real pipsport in place of the world's. The rocket is fuelled from a tank on its landing: two green hoses
 ## run to its side, a green gauge glows on its hull, and the hoses pop off and drop with a puff as it lifts. The launch builds (a rumble
-## and a squat on the pad), then it climbs in a curve, rolling and rocking, leaving a trail, and shrinks into the sky.
+## and a squat on the pad), then it climbs straight up at its own size, rolling and rocking, leaving a trail, out of the top of the frame.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const MODEL := "res://assets/models/marsh_rocket.glb"
@@ -35,12 +35,12 @@ const HOSE_A := [RX + 2.269 * S, -0.3 + 1.3 * S, -5.2 + 2.0905 * S]
 const HOSE_B := [RX + 2.0101 * S, -0.3 + 1.9 * S, -5.2 + 2.3406 * S]
 const COLLAR_A := [RX + 0.94 * S, -0.3 + 1.5 * S, -5.2 + 1.11 * S]
 const COLLAR_B := [RX + 0.77 * S, -0.3 + 2.3 * S, -5.2 + 1.14 * S]
-## The climb: where the rocket ends up, how far its path bulges sideways on the way, and how long it takes. It ends low enough that
-## the climb's view (LIFT_VIEW) still holds it under the letterbox bar while the last caption shows.
+## The climb: the rocket rises straight up at its built size, out of the top of the frame, in CLIMB seconds. The view stays as close as
+## it was at the launch (same size) and only tilts up to follow it, so the beacon leaves the top at about half the climb and the foot last.
 const CLIMB := 5.2
-const SKY := [RX + 2.4, 11.0, -5.2]
-const LIFT_VIEW := [RX + 1.0, 7.0, -5.2]
-const BEND := -1.1
+const SKY := [RX, 16.0, -5.2]
+const LIFT_VIEW := [RX, 8.0, -5.2]
+const LIFT_SIZE := 8.5
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
@@ -242,7 +242,7 @@ const DATA := {
 		# view shakes harder each time.
 		{"do": "sound", "cue": "ending_hatch"},
 		{"do": "prop", "id": "door", "turn": 0.0, "time": 0.9},
-		{"do": "camera", "at": [RX, 2.6, -5.2], "size": 8.5, "time": 2.0},
+		{"do": "camera", "at": [RX, 2.6, -5.2], "size": LIFT_SIZE, "time": 2.0},
 		{"do": "wait", "time": 0.9},
 		{"do": "sound", "cue": "ending_latch"},
 		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.04, "rate": 13.0, "for": 1.4}, "sway": {"amp": 0.5, "rate": 6.0, "for": 1.4}},
@@ -281,17 +281,15 @@ const DATA := {
 		{"do": "prop", "id": "rocket", "squash": 0.9, "time": 0.9, "ease": "inout"},
 		{"do": "wait", "time": 1.0},
 		# Liftoff: the squash springs up long, the hoses tear off at the hull and fall away with a green puff, the shake peaks, and it goes.
-		# It climbs in a curve, rolling and rocking, leaning into the bend, leaving a trail of puffs, and shrinks into the sky.
+		# It climbs straight up at its own size, rolling and rocking, leaving a trail of puffs, and leaves out of the top of the frame.
 		{"do": "sound", "cue": "ending_liftoff"},
 		{"do": "shake", "amount": 4.0, "for": 1.5},
 		{"do": "prop", "id": "rocket", "squash": 1.1, "time": 0.15, "ease": "out"},
-		{"do": "prop", "id": "rocket", "to": SKY, "bend": [BEND, 0.0, 0.0], "time": CLIMB, "ease": "in"},
-		{"do": "prop", "id": "rocket", "scale": 0.14, "time": CLIMB, "ease": "inout"},
+		{"do": "prop", "id": "rocket", "to": SKY, "time": CLIMB, "ease": "in"},
 		{"do": "prop", "id": "rocket", "turn": 65.0, "time": CLIMB, "ease": "inout"},
-		{"do": "prop", "id": "rocket", "tilt": [0.0, 7.0], "time": 1.4, "ease": "inout"},
 		{"do": "prop", "id": "rocket", "sway": {"amp": 4.0, "rate": 1.1, "for": CLIMB, "peak": 0.12}},
 		{"do": "prop", "id": "flame_out", "scale": 1.2, "time": 1.0},
-		{"do": "camera", "at": LIFT_VIEW, "size": 14.0, "time": CLIMB},
+		{"do": "camera", "at": LIFT_VIEW, "size": LIFT_SIZE, "time": CLIMB},
 		{"do": "sound", "cue": "ending_latch"},
 		{"do": "prop", "id": "hose_a", "tilt": [0.0, 56.0], "time": 0.9, "ease": "bounce"},
 		{"do": "prop", "id": "hose_b", "tilt": [0.0, 62.0], "time": 1.0, "ease": "bounce"},
@@ -303,29 +301,28 @@ const DATA := {
 		{"do": "prop", "id": "rocket", "squash": 1.0, "time": 0.6, "ease": "inout"},
 		{"do": "prop", "id": "puff_a", "alpha": 0.0, "scale": 2.4, "time": 1.0},
 		{"do": "prop", "id": "puff_b", "alpha": 0.0, "scale": 2.4, "time": 1.0},
-		{"do": "prop", "id": "rocket", "tilt": [0.0, -9.0], "time": 1.8, "ease": "inout"},
 		{"do": "wait", "time": 0.99},
-		{"do": "prop", "id": "trail_1", "to": [RX + -0.64, 0.47, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_1", "to": [RX, 0.08, -5.2], "time": 0.0},
 		{"do": "prop", "id": "trail_1", "alpha": 0.7, "scale": 0.8, "time": 0.2},
 		{"do": "prop", "id": "trail_1", "alpha": 0.0, "scale": 2.4, "time": 1.6},
 		{"do": "wait", "time": 0.62},
-		{"do": "prop", "id": "trail_2", "to": [RX + -0.71, 1.23, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_2", "to": [RX, 1.17, -5.2], "time": 0.0},
 		{"do": "prop", "id": "trail_2", "alpha": 0.7, "scale": 0.8, "time": 0.2},
 		{"do": "prop", "id": "trail_2", "alpha": 0.0, "scale": 2.4, "time": 1.6},
 		{"do": "wait", "time": 0.62},
-		{"do": "prop", "id": "trail_3", "to": [RX + -0.59, 2.31, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_3", "to": [RX, 2.72, -5.2], "time": 0.0},
 		{"do": "prop", "id": "trail_3", "alpha": 0.7, "scale": 0.8, "time": 0.2},
 		{"do": "prop", "id": "trail_3", "alpha": 0.0, "scale": 2.4, "time": 1.6},
 		{"do": "wait", "time": 0.62},
-		{"do": "prop", "id": "trail_4", "to": [RX + -0.26, 3.73, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_4", "to": [RX, 4.73, -5.2], "time": 0.0},
 		{"do": "prop", "id": "trail_4", "alpha": 0.7, "scale": 0.8, "time": 0.2},
 		{"do": "prop", "id": "trail_4", "alpha": 0.0, "scale": 2.4, "time": 1.6},
 		{"do": "wait", "time": 0.62},
-		{"do": "prop", "id": "trail_5", "to": [RX + 0.25, 5.46, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_5", "to": [RX, 7.2, -5.2], "time": 0.0},
 		{"do": "prop", "id": "trail_5", "alpha": 0.7, "scale": 0.8, "time": 0.2},
 		{"do": "prop", "id": "trail_5", "alpha": 0.0, "scale": 2.4, "time": 1.6},
 		{"do": "wait", "time": 0.62},
-		{"do": "prop", "id": "trail_6", "to": [RX + 0.96, 7.52, -5.2], "time": 0.0},
+		{"do": "prop", "id": "trail_6", "to": [RX, 10.1, -5.2], "time": 0.0},
 		{"do": "prop", "id": "trail_6", "alpha": 0.7, "scale": 0.8, "time": 0.2},
 		{"do": "prop", "id": "trail_6", "alpha": 0.0, "scale": 2.4, "time": 1.6},
 		{"do": "wait", "time": 1.24},
