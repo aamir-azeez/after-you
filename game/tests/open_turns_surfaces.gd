@@ -3,8 +3,10 @@ extends SceneTree
 ## witness route under carry-over turns, then opened again through every
 ## surface that reads a finished stage's turns. Each level is played once and
 ## its finished journal reused. A suite runs every SHARDS-th level from SHARD
-## and one half of the surfaces (PART): test_open_turns_replays_<n>.gd the
-## replay screens, test_open_turns_rooms_<n>.gd the rest, so each fits the CI time.
+## and one third of the surfaces (PART): test_open_turns_replays_<n>.gd the
+## solo replay screens, test_open_turns_rooms_<n>.gd start over, hard runs,
+## journal, records, saves and online, test_open_turns_turns_<n>.gd the last
+## turn, reactions, bumps and completion, so each fits the CI time.
 ## - Solo: each stage's replay and the whole level ("Watch all parts") through
 ##   the real launch path (scan, context, hand-off file, chapter screen) to
 ##   their end with no error card; try again, resume a saved draft mid-stage
@@ -110,8 +112,8 @@ class Phone:
 func _initialize() -> void:
 	_run.call_deferred()
 
-## [SHARD, SHARDS, PART] from the suite: its levels, and which half of the
-## surfaces it opens ("replays": every replay screen; "rooms": the rest).
+## [SHARD, SHARDS, PART] from the suite: its levels, and which third of the
+## surfaces it opens ("replays", "rooms" or "turns", as above).
 func _shard() -> Array:
 	var constants: Dictionary = get_script().get_script_constant_map()
 	return [int(constants.get("SHARD", 0)), int(constants.get("SHARDS", 1)), str(constants.get("PART", ""))]
@@ -126,7 +128,9 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	var shard := _shard()
 	var chapters := open_chapters()
-	_check(chapters.size() >= shard[1], "the registry has an open level for every shard (%d)" % chapters.size())
+	# One level a suite: a level sharing a suite doubles its time past the CI limit,
+	# so a new open level needs its own rooms, turns and replays suites (SHARDS bumped in every one).
+	_check(chapters.size() == shard[1], "every open level has its own suite (%d levels, %d suites)" % [chapters.size(), shard[1]])
 	for index in range(chapters.size()):
 		if index % int(shard[1]) != int(shard[0]): continue
 		var chapter: String = chapters[index]
@@ -137,13 +141,14 @@ func _run() -> void:
 		var part := str(shard[2])
 		if part in ["", "replays"]:
 			await _timed(times, "replays", _solo_replays.bind(level))
+		if part in ["", "rooms"]:
 			await _timed(times, "start over", _start_over.bind(level))
 			await _timed(times, "hard runs", _hard_runs.bind(level))
-		if part in ["", "rooms"]:
 			await _timed(times, "journal", _journal_flows.bind(level))
 			await _timed(times, "records", _records.bind(level))
 			await _timed(times, "saves", _saves.bind(level))
 			await _timed(times, "online", _online.bind(level))
+		if part in ["", "turns"]:
 			await _timed(times, "last turn", _last_turn.bind(level, index / int(shard[1]) == 0))
 			await _timed(times, "reactions", _reactions.bind(level))
 			await _timed(times, "bumps", _bumps.bind(level))
