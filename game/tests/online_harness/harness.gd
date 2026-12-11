@@ -529,7 +529,11 @@ func play_out(room: String) -> void:
 			await step(device.label + " opens the room", func(): open_room_card(device, room))
 		else:
 			await step(device.label + " notices", func(): nudge(device))
-		await step(device.label + " takes a turn", func(): await take_turn(device))
+		# A walk may leave the player on the photo offer or checkpoint card of an earlier
+		# turn, still open when their turn comes round again: they move past it first.
+		await step(device.label + " takes a turn", func():
+			await continue_after_turn(device)
+			await take_turn(device))
 	check(server.room_state(room) == "complete", "the room is finished on the server")
 
 ## Both phones end at their hubs and tidy up the way a player would: a room
