@@ -51,14 +51,22 @@ func _placed(world: Node3D) -> Array:
 func _frames(count: int) -> void:
 	for i in range(count): await process_frame
 
+## [part, parts]: this suite places every parts-th journey chapter from part, so
+## each half fits the CI time (test_bubble_placement_2.gd places the other half).
+func _part() -> Array:
+	return [0, 2]
+
 func _run() -> void:
 	# The twin places on every frame, before any node processes.
 	process_frame.connect(func() -> void:
 		for world: Node3D in _always:
 			if is_instance_valid(world): world._placement_due = true)
 	var tested := 0
+	var journey := -1
 	for key: String in Registry.offered_keys():
 		if not Registry.is_journey(key): continue
+		journey += 1
+		if journey % int(_part()[1]) != int(_part()[0]): continue
 		var stages := _chain(key)
 		if stages.is_empty(): continue
 		var level := Registry.definition(key)
@@ -118,6 +126,6 @@ func _run() -> void:
 		shipped.queue_free()
 		always.queue_free()
 		await _frames(2)
-	_check(tested >= 4, "Every journey chapter's stages were placed (%d stages)" % tested)
+	_check(tested >= 2,"Every journey chapter's stages were placed (%d stages)" % tested)
 	print("BUBBLE PLACEMENT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

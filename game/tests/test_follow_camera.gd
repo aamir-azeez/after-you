@@ -17,8 +17,17 @@ var failures := 0
 
 func _initialize() -> void: _run.call_deferred()
 
+## [part, parts]: this suite replays every parts-th followed chapter from part
+## (and part 0 the plain one), so each half fits the CI time
+## (test_follow_camera_2.gd replays the other half).
+func _part() -> Array:
+	return [0, 2]
+
 func _run() -> void:
+	var part := int(_part()[0])
+	var parts := int(_part()[1])
 	var followed := 0
+	var mine := 0
 	var plain := 0
 	for key: String in Registry.keys():
 		var probe: Node3D = Registry.world_script(key).new()
@@ -27,12 +36,14 @@ func _run() -> void:
 		if not scrolls: continue
 		var data: Dictionary = _follow_data(key)
 		if data.is_empty():
-			if plain == 0: await _plain(key)
+			if plain == 0 and part == 0: await _plain(key)
 			plain += 1
 			continue
 		followed += 1
+		if (followed - 1) % parts != part: continue
+		mine += 1
 		await _replay(key, data)
-	_check(followed > 0 and plain > 0, "There are chapters with and without follow data to check (%d, %d)" % [followed, plain])
+	_check(mine > 0 and plain > 0, "There are chapters with and without follow data to check (%d of %d, %d)" % [mine, followed, plain])
 	print("FOLLOW CAMERA: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

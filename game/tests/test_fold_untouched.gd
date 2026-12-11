@@ -101,10 +101,20 @@ func _same(was: Array, now: Array) -> bool:
 		else: tone_same = tone_same and a == b
 	return (was[1] as Transform3D).is_equal_approx(now[1]) and was[2] == now[2] and was[3] == now[3] and tone_same and was[5] == now[5]
 
+## [part, parts]: this suite plays every parts-th folding chapter from part, so
+## each half fits the CI time (test_fold_untouched_2.gd plays the other half).
+func _part() -> Array:
+	return [0, 2]
+
 func _run() -> void:
 	var tested := 0
+	var folding := -1
+	var mine := 0
 	for key: String in Registry.offered_keys():
 		if key not in IslandWorld.STATIC_FOLD_CHAPTERS: continue
+		folding += 1
+		if folding % int(_part()[1]) != int(_part()[0]): continue
+		mine += 1
 		var stages := _chain(key)
 		_check(not stages.is_empty(), key + ": fixture stages found")
 		var level := Registry.definition(key)
@@ -184,6 +194,6 @@ func _run() -> void:
 			world.free()
 			checkpoint = files[2]
 		print("fold_untouched %s: %d ms" % [key, Time.get_ticks_msec() - started])
-	_check(tested >= 10, "Every folding chapter's stages were played (%d)" % tested)
+	_check(mine >= 4 and tested >= mine, "Every folding chapter's stages were played (%d chapters, %d stages)" % [mine, tested])
 	print("FOLD UNTOUCHED: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
