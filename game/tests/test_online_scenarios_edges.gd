@@ -7,8 +7,9 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 
+## Half the edges; test_online_scenarios_edges_2 runs the rest.
 func scenarios() -> Array[Callable]:
-	return [_background_at_awkward_moments, _notification_for_gone_room, _friend_on_060, _resend_backs_off, _waiting_polls_answer_small, _tap_while_hub_reads, _host_after_twenty_finished_rooms, _hosting_notes_in_room]
+	return [_background_at_awkward_moments, _notification_for_gone_room, _friend_on_060, _hosting_notes_in_room]
 
 func suite_name() -> String:
 	return "Online scenarios (edges)"

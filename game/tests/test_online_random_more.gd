@@ -1,8 +1,8 @@
 extends "res://tests/test_online_random.gd"
-## Two more fixed seeds for the random Play with a friend walks.
+## One more fixed seed for the random Play with a friend walks (a long walk, so alone).
 
 func seeds() -> Array:
-	return [37, 41]
+	return [37]
 
 func suite_name() -> String:
 	return "Online random walks (more)"

@@ -40,17 +40,22 @@ func _run() -> void:
 	h = Harness.new()
 	h.trace = true
 	root.add_child(h)
-	for how: String in [MEMORY, RESTARTED]:
-		for photographer: String in ["host", "guest"]:
-			await _camera_round_trip(photographer, how)
-	for how: String in [LATER, OFFLINE, TAPPED, CARD, CARD_FIRST, CARD_SOLO, CARD_BOARD]:
-		await _camera_round_trip("host", how)
+	for trip: Array in trips():
+		await _camera_round_trip(trip[0], trip[1])
 	h.print_slowest()
 	h.end()
 	await process_frame
 	files.cleanup()
-	print("Online camera photo: %d checks, %d failures" % [h.checks, h.failures])
+	print("%s: %d checks, %d failures" % [suite_name(), h.checks, h.failures])
 	quit(1 if h.failures else 0)
+
+## This suite's round trips ([photographer, how]); test_online_camera_photo_cards
+## runs the Home card ones (each suite stays well inside CI's per-suite limit).
+func trips() -> Array:
+	return [["host", MEMORY], ["guest", MEMORY], ["host", RESTARTED], ["guest", RESTARTED], ["host", LATER], ["host", OFFLINE]]
+
+func suite_name() -> String:
+	return "Online camera photo"
 
 func _camera_round_trip(who: String, how: String) -> void:
 	await h.begin("%s photo, %s" % [who, how])

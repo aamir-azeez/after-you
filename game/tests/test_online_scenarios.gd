@@ -26,10 +26,10 @@ func _run() -> void:
 	print("%s: %d checks, %d failures" % [suite_name(), h.checks, h.failures])
 	quit(1 if h.failures else 0)
 
-## This suite's half of the scenarios; test_online_scenarios_more runs the rest
-## (each suite stays well inside CI's per-suite limit).
+## This suite's share of the scenarios; test_online_scenarios_leaves, _more and
+## _restarts run the rest (each suite stays well inside CI's per-suite limit).
 func scenarios() -> Array[Callable]:
-	return [_happy_path, _host_leaves_before_join, _leave_mid_turn, _leave_at_stage_boundary, _guest_leaves_and_rejoins, _expired_and_closed_invites]
+	return [_happy_path, _host_leaves_before_join, _leave_mid_turn]
 
 func suite_name() -> String:
 	return "Online scenarios"
