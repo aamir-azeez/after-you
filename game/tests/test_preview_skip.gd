@@ -44,7 +44,7 @@ class ControlsStub extends CanvasLayer:
 	var memory_waits := 0
 	var stick := Control.new()
 	func update_state(_title: String, _remaining: float, _state: Dictionary, _live: bool) -> void: pass
-	func show_memory_wait(_text: String, _ratio: float, _skipping: bool = false) -> void: memory_waits += 1
+	func show_memory_wait(_text: String, _ratio: float, _skipping: bool = false, _skippable: bool = true) -> void: memory_waits += 1
 	func show_playback(_text: String, _ratio: float, skipping: bool = false) -> void:
 		playbacks += 1
 		shown_skipping = skipping
