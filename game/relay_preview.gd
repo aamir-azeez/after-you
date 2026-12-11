@@ -2783,9 +2783,11 @@ func _note_throw_wind(state: Dictionary) -> void:
 		if not friend.is_empty(): _throw_winds[str(sim.get("memory_slot"))] = friend
 
 func _advance_throw_rings(delta: float) -> void:
-	if _throw_rings.is_empty() and _throw_winds.is_empty() and not controls.throw_aim.aiming(): return
+	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
+	var aiming: bool = is_instance_valid(controls) and controls.throw_aim.aiming()
+	if _throw_rings.is_empty() and _throw_winds.is_empty() and not aiming: return
 	var winds := _throw_winds.duplicate()
-	if running and mode == "play" and controls.throw_aim.aiming(): winds[str(sim.get("active_slot"))] = controls.throw_aim.wind()
+	if running and mode == "play" and aiming: winds[str(sim.get("active_slot"))] = controls.throw_aim.wind()
 	if not running: winds = {}
 	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
 	if not actors is Dictionary: return
