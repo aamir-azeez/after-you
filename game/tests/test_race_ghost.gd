@@ -48,16 +48,25 @@ class FakeApi extends Node:
 class FakeWorld extends Node3D:
 	var actors: Dictionary = {}
 
+## [part, parts]: this suite builds the tracks of every parts-th whole run from
+## part, to stay inside CI's 120 s limit (test_race_ghost_2.gd runs the rest).
+## The service and view checks run once, in part 0.
+func _part() -> Array:
+	return [0, 2]
+
 func _run() -> void:
 	_clear()
+	var part := int(_part()[0])
+	var parts := int(_part()[1])
 	var ghosts: Array = WholeRuns.rows()
 	_check(ghosts.size() >= 12, "the whole runs load: %d" % ghosts.size())
-	for row: Dictionary in ghosts: _tracks(row)
-	var relay: Dictionary = ghosts.filter(func(row: Dictionary) -> bool: return row.board == "relay-isles@3")[0]
-	await _service(relay)
-	await _view()
+	for index in range(part, ghosts.size(), parts): _tracks(ghosts[index])
+	if part == 0:
+		var relay: Dictionary = ghosts.filter(func(row: Dictionary) -> bool: return row.board == "relay-isles@3")[0]
+		await _service(relay)
+		await _view()
 	_clear()
-	print("AFTER YOU RACE GHOST: %d checks, %d failures" % [checks, failures])
+	print("AFTER YOU RACE GHOST %d/%d: %d checks, %d failures" % [part + 1, parts, checks, failures])
 	quit(1 if failures else 0)
 
 ## Every stage and role of a whole run has a track that walks its turn: as long

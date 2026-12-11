@@ -121,8 +121,9 @@ fold_present 78.3
 fold_present_tide 78
 fold_untouched 42.9
 fold_untouched_2 42.9
-follow_camera 54.4
-follow_camera_2 54.4
+follow_camera 55
+follow_camera_2 42
+follow_camera_3 36
 footing 63
 footprint_trail 3
 frame_policy 15.3
@@ -352,7 +353,8 @@ purchase_recovery 11.3
 purchase_session 12.7
 purchase_session_startup 9
 purchase_store_boundary 1
-race_ghost 91
+race_ghost 56
+race_ghost_2 45
 reaction_photos 8.3
 recent_rooms 7.3
 recorded_routes 17.3

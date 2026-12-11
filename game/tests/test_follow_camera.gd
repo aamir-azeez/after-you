@@ -18,10 +18,10 @@ var failures := 0
 func _initialize() -> void: _run.call_deferred()
 
 ## [part, parts]: this suite replays every parts-th followed chapter from part
-## (and part 0 the plain one), so each half fits the CI time
-## (test_follow_camera_2.gd replays the other half).
+## (and part 0 the plain one), so each part fits the CI time: one followed
+## chapter's replay is 30 to 45 s (test_follow_camera_2.gd and _3 replay the others).
 func _part() -> Array:
-	return [0, 2]
+	return [0, 3]
 
 func _run() -> void:
 	var part := int(_part()[0])
@@ -36,13 +36,18 @@ func _run() -> void:
 		if not scrolls: continue
 		var data: Dictionary = _follow_data(key)
 		if data.is_empty():
-			if plain == 0 and part == 0: await _plain(key)
+			if plain == 0 and part == 0:
+				var plain_started := Time.get_ticks_msec()
+				await _plain(key)
+				print("follow camera plain %s %d ms" % [key, Time.get_ticks_msec() - plain_started])
 			plain += 1
 			continue
 		followed += 1
 		if (followed - 1) % parts != part: continue
 		mine += 1
+		var started := Time.get_ticks_msec()
 		await _replay(key, data)
+		print("follow camera %s %d ms" % [key, Time.get_ticks_msec() - started])
 	_check(mine > 0 and plain > 0, "There are chapters with and without follow data to check (%d of %d, %d)" % [mine, followed, plain])
 	print("FOLLOW CAMERA: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

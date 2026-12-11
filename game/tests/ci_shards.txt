@@ -125,6 +125,7 @@ fold_untouched 2
 fold_untouched_2 3
 follow_camera 1
 follow_camera_2 3
+follow_camera_3 2
 footing 1
 footprint_trail 1
 frame_policy 1
@@ -355,6 +356,7 @@ purchase_session 1
 purchase_session_startup 3
 purchase_store_boundary 1
 race_ghost 1
+race_ghost_2 1
 reaction_photos 3
 recent_rooms 2
 recorded_routes 3
