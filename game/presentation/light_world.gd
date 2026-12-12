@@ -727,10 +727,15 @@ func _present_props(state: Dictionary, immediate: bool=false) -> void:
 				fitted = true
 		_glow(_socket_nodes[id], LIGHT_COLOR, 1.0 if fitted else 0.0)
 
-## The piece type of the hop row `surface_id` is (its "hop"), or stone.
-func _hop_kind(surface_id: String) -> String:
+## The piece type of the hop row `player` hops over (its "hop"), or stone. By where the pip is, not its
+## surface: the first hop leaves a bank, whose surface is not the row's.
+func _hop_kind(player: Dictionary) -> String:
+	var x := int(player.x)
+	var z := int(player.z)
 	for bridge: Dictionary in current_level.get("bridges", []):
-		if str(bridge.id) == surface_id: return str(bridge.get(HopRow.KIND, "stone"))
+		if not bridge.has(HopRow.KIND): continue
+		var rect: Array = bridge.rect_cm
+		if x >= int(rect[0]) and z >= int(rect[1]) and x <= int(rect[2]) and z <= int(rect[3]): return str(bridge[HopRow.KIND])
 	return "stone"
 
 func present(state: Dictionary, immediate: bool = false) -> void:
@@ -742,7 +747,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		actors[slot].visible = true
 		actor_targets[slot] = Vector3(float(player.x) / 100.0, float(player.get("height", 0)) / 100.0, float(player.z) / 100.0)
 		# The simulation's hop, drawn over the ticks it takes (kit/stone_hops.gd).
-		stone_hops.fly(slot, player, _hop_kind(str(player.get("surface_id", ""))) if player.has("hop") else "", immediate)
+		stone_hops.fly(slot, player, _hop_kind(player) if player.has("hop") else "", immediate)
 		if immediate:
 			actors[slot].position = actor_targets[slot]
 			actors[slot].reset_motion()

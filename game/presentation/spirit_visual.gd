@@ -146,6 +146,9 @@ var hop_crouch := 0.0
 var hop_squat := false
 var hop_kind := ""
 signal hop_landed(kind: String)
+## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
+## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
+var hop_busy := false
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
 const HOP_REDUCED := 0.3
 ## How high its feet tuck in the air (m); its squat and landing squash are kit/stone_hops.gd FEEL.
@@ -377,6 +380,7 @@ func reset_motion() -> void:
 	hop_lift=0.0
 	hop_crouch=0.0
 	hop_squat=false
+	hop_busy=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -606,7 +610,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		_drop=0.0
 		_apply_pose(0.0)
 		# Reduced motion changes the pose, not the player's sound preference.
-		if contacts>0 or landed:
+		if (contacts>0 and not hop_busy) or landed:
 			step_landed=landed
 			stepped.emit()
 		return
@@ -627,7 +631,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_apply_pose(motion_blend)
 	_apply_reunion_sparkles()
 	# A stalled render frame must not release a burst of queued sounds.
-	if contacts>0 or landed:
+	if (contacts>0 and not hop_busy) or landed:
 		step_landed=landed
 		stepped.emit()
 
