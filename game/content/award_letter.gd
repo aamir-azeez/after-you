@@ -8,13 +8,13 @@ static var enabled := true
 ## The player save's flag, set once the letter has been opened and closed.
 const SAVE_KEY := "award_letter_seen"
 ## The envelope card's heading above the letter.
-const TITLE := "After You won an award!"
+const TITLE := "Psst, the pips have news."
 ## The same keys as Registry.letter: greeting (left empty here, so none is
 ## written), body, signoff, postmark, stamp (presentation/letter/stamp_art.gd).
 const LETTER := {
 	"greeting": "",
-	"body": "Hi, I'm Aamir. I made After You as a college student, between classes and late nights, hoping two friends would find each other's footsteps in it. It won 3rd place in the NextGen category at RevenueCat's Shipaton, the world's largest mobile hackathon. That happened because people like you played, waited for a friend's turn, and came back. Thank you for playing.",
-	"signoff": "Love, Aamir",
+	"body": "The game in your hands won 3rd place at the Shipaton, the world's largest mobile hackathon. It was made by one college student who really hoped you'd have a cosy time here. Thanks for keeping the pips company.",
+	"signoff": "",
 	"postmark": "Shipaton",
 	"stamp": "laurel",
 }
