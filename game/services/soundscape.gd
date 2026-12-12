@@ -969,6 +969,11 @@ func _note_record() -> void:
 func record_playing() -> String:
 	return _record_shown
 
+## Whether music is sounding right now: false in the rest between plays and while no track is chosen
+## (the pill's disc turns only while it is).
+func music_sounding() -> bool:
+	return not music_path.is_empty() and is_instance_valid(_music_voice) and _music_voice.playing and (_music_gap == null or _music_gap.is_stopped())
+
 ## A place's second track sits beside its first as <name>-2.ogg; each is the
 ## other's partner, and the two take turns after every rest.
 static func partner_of(path: String) -> String:

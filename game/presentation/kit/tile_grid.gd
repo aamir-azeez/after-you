@@ -31,6 +31,13 @@ var single_row := false:
 		single_row = value
 		update_minimum_size()
 		queue_sort()
+## Tiles as tall as their content needs (a row as tall as its tallest tile) instead of a fixed height: `tile.y`
+## is then only the least. The Abilities cards, which hold wrapped lines.
+var fit_height := false:
+	set(value):
+		fit_height = value
+		update_minimum_size()
+		queue_sort()
 var _height := -1.0
 
 ## The columns and each tile's width for `count` tiles `tile_width` wide on a line `width` wide with `gap` between them.
@@ -63,6 +70,17 @@ func _notification(what: int) -> void:
 		each.x = floorf(each.x)
 		factor = minf(1.0, each.x / tile.x)
 		each.y = floorf(content * factor)
+	# One height per row: the tile's, or with fit_height the tallest content in that row.
+	var heights: Array[float] = []
+	for index in range(items.size()):
+		var row := index / columns
+		if heights.size() <= row: heights.append(0.0 if fit_height else each.y)
+		if fit_height: heights[row] = maxf(heights[row], need_height(items[index], tile.y))
+	var top := 0.0
+	var row_top: Array[float] = []
+	for row_height: float in heights:
+		row_top.append(top)
+		top += row_height + separation
 	for index in range(items.size()):
 		var item: Control = items[index]
 		if single_row and item.custom_minimum_size != each: item.custom_minimum_size = each
@@ -72,9 +90,13 @@ func _notification(what: int) -> void:
 			if face.size != laid: face.size = laid
 			face.pivot_offset = Vector2.ZERO
 			face.scale = Vector2.ONE * factor
-		fit_child_in_rect(item, Rect2(Vector2((each.x + separation) * (index % columns), (each.y + separation) * (index / columns)), each))
-	var rows := ceili(float(items.size()) / float(columns))
-	var height := 0.0 if rows == 0 else rows * each.y + (rows - 1) * separation
+		var row := index / columns
+		fit_child_in_rect(item, Rect2(Vector2((each.x + separation) * (index % columns), row_top[row]), Vector2(each.x, heights[row])))
+	var height := 0.0 if heights.is_empty() else top - separation
 	if height != _height:
 		_height = height
 		update_minimum_size()
+
+## What `item` needs to be tall at its current width, never below `least`.
+static func need_height(item: Control, least: float) -> float:
+	return maxf(least, ceilf(item.get_combined_minimum_size().y))
