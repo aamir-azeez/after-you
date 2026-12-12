@@ -39,6 +39,8 @@ func _run() -> void:
 	_flush(setup, data)
 	_shadows(setup, data)
 	_climb_view(setup, data)
+	_fuel_timing(data)
+	_fuel_motes(setup, data)
 	await _prompt(setup)
 	_facing(setup)
 	setup.world.free()
@@ -177,6 +179,83 @@ func _player(setup: Dictionary, data: Dictionary) -> Node:
 	return player
 
 func _finish(setup: Dictionary, player: Node) -> void:
+	player.free()
+
+## The fuelling (the tank's pump, rattle and flow), from the timeline alone: it starts as the fog lifts and the tank is full when the happy
+## beat begins; the sight glass drains while the hull's strip fills; the tank shakes a little; the streams show only while it pumps.
+func _fuel_timing(data: Dictionary) -> void:
+	var compiled := EndingScene.compile(data, _start_at())
+	var on := float(compiled.marks.pump_on)
+	var off := float(compiled.marks.pump_off)
+	_check(absf((off - on) - float(load("res://content/endings/fog_marsh.gd").PUMP_FOR)) < 0.05, "the pump runs PUMP_FOR seconds (%.2f)" % (off - on))
+	var level := func(id: String, t: float) -> float: return float(EndingScene.state(compiled, t).props[id].level)
+	_check(is_equal_approx(level.call("tank_fluid", on), 1.0) and level.call("tank_fluid", off) < 0.15, "the sight glass starts full and is nearly drained at the end")
+	_check(level.call("gauge", on) < 0.1 and level.call("gauge", off) > 0.97, "the hull's strip starts nearly empty and is full at the end")
+	_check(level.call("gauge", on + 3.0) < level.call("gauge", on + 6.0) and level.call("tank_fluid", on + 3.0) > level.call("tank_fluid", on + 6.0), "the strip fills and the glass drains steadily")
+	var alpha := func(id: String, t: float) -> float: return float(EndingScene.state(compiled, t).props[id].alpha)
+	for id: String in ["flow_a", "flow_b", "tank_bubbles"]:
+		_check(alpha.call(id, on - 1.0) == 0.0 and alpha.call(id, on + 3.0) > 0.8 and alpha.call(id, off + 1.0) == 0.0, "%s shows only while it pumps" % id)
+	_check(alpha.call("tank_burp", on + 3.0) == 0.0 and alpha.call("tank_burp", off + 0.2) > 0.5 and alpha.call("tank_burp", off + 2.0) == 0.0, "the happy burp pops once, when the rocket is full")
+	# A small, cute rattle: the tank moves, but never more than a few centimetres while pumping.
+	var rest: Vector3 = EndingScene.state(compiled, on - 1.0).props.tank.position
+	var most := 0.0
+	var t := on
+	while t < off:
+		most = maxf(most, (EndingScene.state(compiled, t).props.tank.position as Vector3).distance_to(rest))
+		t += 0.02
+	_check(most > 0.01 and most < 0.06, "the tank rattles a little (%.3f m at most)" % most)
+	# What the tank carries shakes with it.
+	var moved := (EndingScene.state(compiled, on + 1.0).props.tank_cap.position as Vector3) - (EndingScene.state(compiled, on + 1.0).props.tank.position as Vector3)
+	var still := (EndingScene.state(compiled, on - 1.0).props.tank_cap.position as Vector3) - rest
+	_check(moved.distance_to(still) < 0.001, "the lid rides the tank, shaking with it")
+	_check(absf(float(EndingScene.state(compiled, on + 1.0).props.valve.spin) - float(EndingScene.state(compiled, on + 2.0).props.valve.spin)) > 1.0, "the valve wheel spins while it pumps")
+	_check(is_equal_approx(float(EndingScene.state(compiled, off + 1.0).props.valve.spin), float(EndingScene.state(compiled, off + 3.0).props.valve.spin)), "the valve wheel stops when the rocket is full")
+
+## The fluid's colour is the level's own glow; the blobs follow the real hoses and end at their couplings; motes are a pure function of
+## the clock (same moment, same place); the player draws them from it and a drained glass keeps bubbles low.
+func _fuel_motes(setup: Dictionary, data: Dictionary) -> void:
+	var Motes := load("res://presentation/kit/motes.gd")
+	var HoseRun := load("res://presentation/kit/hose_run.gd")
+	var scene := load("res://content/endings/fog_marsh.gd")
+	_check(data.props.tank_fluid.glow_color == HoseRun.FLUID_HEX and data.props.tank.colors.fuel == HoseRun.FLUID_HEX, "the fuel is the marsh's glowing fluid, not a colour of its own")
+	var look: ShaderMaterial = HoseRun.fx_look(null)
+	_check((look.get_shader_parameter("glow_color") as Color).is_equal_approx(HoseRun.FLUID), "the pipes glow in that same fluid colour")
+	for pair: Array in [["flow_a", scene.COLLAR_A, scene.HOSE_A], ["flow_b", scene.COLLAR_B, scene.HOSE_B]]:
+		var spec: Dictionary = data.props[pair[0]]
+		var prepared: Dictionary = Motes.prepare(spec)
+		var last: Vector3 = (prepared.points as PackedVector3Array)[(prepared.points as PackedVector3Array).size() - 1]
+		var yaw := Basis(Vector3.UP, deg_to_rad(float(spec.rot[1])))
+		var end := Vector3(pair[2][0], pair[2][1], pair[2][2]) + yaw * (last * float(spec.scale))
+		var collar := Vector3(pair[1][0], pair[1][1], pair[1][2])
+		_check(end.distance_to(collar) < 0.15, "%s ends at its brass coupling (%.3f m off)" % [pair[0], end.distance_to(collar)])
+		var first: Dictionary = Motes.place(prepared, 0, 0.0)
+		_check(is_zero_approx(float(first.size)), "a blob is born from the nozzle at no size")
+		var again: Dictionary = Motes.place(prepared, 0, 3.7)
+		_check(again.offset == Motes.place(prepared, 0, 3.7).offset and again.size == Motes.place(prepared, 0, 3.7).size, "a mote is a pure function of the clock")
+		var along := 0.0
+		for index in range(int(prepared.count)):
+			var mote: Dictionary = Motes.place(prepared, index, 1.3)
+			along = maxf(along, float((mote.offset as Vector3).x * -1.0))
+		_check(along <= absf(float(spec.path[spec.path.size() - 1][0])) + 0.05, "blobs stay on the hose's run")
+	var bubbles: Dictionary = Motes.prepare(data.props.tank_bubbles)
+	var top := 0.0
+	for index in range(int(bubbles.count)):
+		for step in range(40):
+			top = maxf(top, float((Motes.place(bubbles, index, float(step) * 0.05, 0.3).offset as Vector3).y))
+	_check(top <= float(bubbles.height) * 0.3 + 0.001, "bubbles in a drained glass rise only to the fluid")
+	_check(is_zero_approx(float(Motes.place(bubbles, 0, 1.0, 0.0).size)), "no fluid, no bubbles")
+	_check(Motes.problem({"mode": "path", "size": [0.1], "path": [[0, 0, 0]]}) != "", "a path of one point is refused")
+	# The player draws them: sprites appear while it pumps and none before.
+	var player := _player(setup, data)
+	_check((player._props.flow_a as Node3D).get_child_count() == 4 and (player._props.tank_bubbles as Node3D).get_child_count() == 7, "a motes prop is one sprite a mote")
+	var on := float(player.compiled.marks.pump_on)
+	while player.playing and player.t < on + 4.0: player.advance(0.5)
+	var shown := 0
+	for sprite: Node3D in (player._props.flow_a as Node3D).get_children():
+		if sprite.visible: shown += 1
+	_check(shown > 0 and (player._props.flow_a as Node3D).visible, "blobs are drawn along the hose while it pumps")
+	var gauge := player._props.gauge as Node3D
+	_check(gauge.scale.y < gauge.scale.x * 0.99 or player.t < on + 0.5, "the hull's strip is drawn lower than full part-way through")
 	player.free()
 
 ## The rocket rises straight up at its own size and leaves the frame through the top bar, not before the last third of the climb:

@@ -116,7 +116,9 @@ extends RefCounted
 ##              widest (0.8)} rocks it on the spot, "squash": the height factor to
 ##              press or stretch it to (1 as built; the width gives back, so the volume
 ##              stays), "bend": [x, y, z] metres a move bulges sideways at its middle, so
-##              the path is a curve. A prop that tilts, sways or squashes takes its
+##              the path is a curve, "level": 0 to 1, the share of its height a model prop stands
+##              at, from its own origin up (fluid in a glass drains to its floor, a gauge fills
+##              from its floor; the width is kept, unlike a squash). A prop that tilts, sways or squashes takes its
 ##              riders with it (they lean, turn and squash round its origin)}
 ##     caption: {"text": a PlayerCopy line, "for"}
 ##     splash:  {"at": a point, "size": metres across the thing that fell in}: the burst
@@ -151,6 +153,11 @@ extends RefCounted
 ## "color" (additive when it has a "glow", for a flame). One prop: alpha, scale
 ## and moves take the whole cloud, so a patch of fog lifts off a hill, smoke
 ## billows out of a pad and a flame flickers under a rocket from data alone.
+## Shape "motes" (kit/motes.gd has every key): a few soft sprites that loop as a pure function of the
+## scene's clock, no steps needed: bubbles climbing in a sight glass, puffs of smoke rising off a lid, blobs
+## of fluid sliding along a hose to the coupling. The prop's alpha is the gate, so a prop step fades a
+## stream or a fizz in and out; "level" (from the spec or a prop step) is how high a rising mote climbs;
+## "color", "glow" (additive) and "ride" are a cloud's.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
@@ -163,9 +170,10 @@ const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const Motes = preload("res://presentation/kit/motes.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock", "motes"]
 const EASES := Motion.EASES
 const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail"]
 ## The default letterbox bars (see the format above): the slide-in and the slide-out.
@@ -211,6 +219,9 @@ static func check(data: Dictionary) -> String:
 			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
 		elif prop.shape == "rope":
 			if not _point(prop.get("from")) is Vector3 or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
+		elif prop.shape == "motes":
+			var bad := Motes.problem(prop)
+			if not bad.is_empty(): return "prop %s: %s" % [id, bad]
 		elif prop.shape in ["ring", "cloud"]:
 			if not prop.get("size") is Array or (prop.size as Array).is_empty(): return "%s prop %s needs a size" % [prop.shape, id]
 			if prop.shape == "cloud" and (int(prop.get("count", 1)) < 1 or not (prop.get("spread", [0, 0, 0]) is Array and (prop.get("spread", [0, 0, 0]) as Array).size() == 3)): return "cloud prop %s needs a count and a spread" % id
@@ -290,6 +301,7 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if step.has("bend") and not _point(step.bend) is Vector3: return "a prop's bend is a point"
 			if step.has("tilt") and not (step.tilt is Array and (step.tilt as Array).size() == 2): return "a prop's tilt is [x, z] degrees"
 			if step.has("squash") and float(step.squash) <= 0.0: return "a prop's squash is above zero"
+			if step.has("level") and (float(step.level) < 0.0 or float(step.level) > 1.0): return "a prop's level is from 0 to 1"
 			for kind: String in ["shiver", "sway"]:
 				if step.has(kind) and not step[kind] is Dictionary: return "a prop's %s is a dictionary" % kind
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
@@ -360,7 +372,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		var spec: Dictionary = data.props[id]
 		var flicker: Dictionary = spec.get("flicker", {})
 		props[id] = {"start": origin + _point(spec.get("at", [0, 0, 0])), "moves": [], "start_alpha": float(spec.get("alpha", 1.0)), "alphas": [],
-			"shows": [[-1.0, bool(spec.get("shown", true))]], "posed": false, "rot": _euler(spec.get("rot", [0, 0, 0])), "spins": [], "turns": [], "tilts": [], "sways": [], "squashes": [], "start_scale": float(spec.get("scale", 1.0)), "scales": [],
+			"shows": [[-1.0, bool(spec.get("shown", true))]], "posed": false, "rot": _euler(spec.get("rot", [0, 0, 0])), "spins": [], "turns": [], "tilts": [], "sways": [], "squashes": [], "levels": [], "start_level": float(spec.get("level", 1.0)), "start_scale": float(spec.get("scale", 1.0)), "scales": [],
 			"ride": str(spec.get("ride", "")), "shivers": [], "afloats": [[-1.0, bool(spec.get("afloat", false))]], "flicker": Vector2(float(flicker.get("amp", 0.0)), float(flicker.get("rate", 1.0)))}
 	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
 		"marks": {}, "holds": [], "fails": [], "stop": -1.0}
@@ -466,6 +478,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("spin"): prop.spins.append([cursor, float(step.spin)])
 				if step.has("turn"): _append(prop.turns, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.turn)}, _track(prop.turns, 0.0, cursor))
 				if step.has("tilt"): _append(prop.tilts, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": Vector3(float(step.tilt[0]), 0.0, float(step.tilt[1]))}, _track(prop.tilts, Vector3.ZERO, cursor))
+				if step.has("level"): _append(prop.levels, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.level)}, _track(prop.levels, prop.start_level, cursor))
 				if step.has("squash"): _append(prop.squashes, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.squash)}, _track(prop.squashes, 1.0, cursor))
 				for kind: String in ["shiver", "sway"]:
 					if not step.has(kind): continue
@@ -554,6 +567,7 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 		_append(prop.turns, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.turns, 0.0, at))}, _track(prop.turns, 0.0, now))
 		_append(prop.tilts, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(prop.tilts, Vector3.ZERO, at)}, _track(prop.tilts, Vector3.ZERO, now))
 		_append(prop.squashes, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.squashes, 1.0, at))}, _track(prop.squashes, 1.0, now))
+		_append(prop.levels, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": float(_track(prop.levels, prop.start_level, at))}, _track(prop.levels, prop.start_level, now))
 		_append(prop.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": own_position(compiled, id, at)}, own_position(compiled, id, now))
 
 static func _append(segments: Array, segment: Dictionary, from: Variant) -> void:
@@ -741,7 +755,7 @@ static func _wave(items: Array, t: float) -> float:
 ## Everything at `t` (clamped to the scene): per role its "position",
 ## "carried" (moved without walking), "face" (&"" for none), "rest", "lean"
 ## (Vector3 for set_ride_pose), "facing" (radians, or null to follow its walk);
-## the camera's "center", "size", "orbit" and "shake" (shake_at); per prop "position", "shown", "alpha",
+## the camera's "center", "size", "orbit" and "shake" (shake_at); per prop "position", "shown", "alpha", "level",
 ## "spin" (radians about y), "afloat_age" (seconds afloat, -1 while not); and the "caption" ("" for none).
 static func state(compiled: Dictionary, t: float) -> Dictionary:
 	t = clampf(t, 0.0, float(compiled.duration))
@@ -789,7 +803,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			if bool(change[1]) and not floated: since = maxf(float(change[0]), 0.0)
 			floated = bool(change[1])
 		if floated: afloat_age = t - since
-		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "spin": spin, "afloat_age": afloat_age,
+		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "level": float(_track(prop.levels, prop.start_level, t)), "spin": spin, "afloat_age": afloat_age,
 			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe * (1.0 if str(prop.ride).is_empty() else grown(compiled, str(prop.ride), t)), "posed": bool(prop.posed),
 			"basis": orientation(compiled, id, t) if prop.posed else Basis.IDENTITY, "stretch": stretch(compiled, id, t) if prop.posed else Vector3.ONE, "carried_by": carried.role, "carried_since": carried.since}
 	for caption: Dictionary in compiled.captions:

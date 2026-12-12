@@ -74,6 +74,9 @@ const SLIME := Color("2b3a2b")
 const IRON := Color("25292b")
 const RUST := Color("6b3a24")
 const GLASS := Color("3d7a6e")
+## The marsh's glowing fluid, the one green every glow of its pipes draws in and the Fog Marsh ending's fuel (tank, hoses, gauge) takes too.
+const FLUID_HEX := "9edb7a"
+const FLUID := Color(FLUID_HEX)
 ## The clock a held world (Reduce motion) shows.
 const REST_CLOCK := 2.3
 ## Steam drift (m) and thickness are packed into 8-bit vertex colour: drift from -DRIFT_MIN over DRIFT_SPAN, thickness up to STEAM_MAX.
@@ -199,6 +202,7 @@ static func _shared(looks: Dictionary, shader: Shader, order: Variant) -> Shader
 		var look := ShaderMaterial.new()
 		look.shader = shader
 		look.render_priority = priority
+		if shader == FX_SHADER: look.set_shader_parameter("glow_color", FLUID)
 		SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
 		looks[priority] = look
 	return looks[priority]

@@ -120,6 +120,8 @@ const SWAP_SPARKLE := preload("res://assets/audio/swap-sparkle.wav")
 const THROW_CHARGE := preload("res://assets/audio/throw-charge.wav")
 const THROW_AIM := preload("res://assets/audio/throw-aim.wav")
 const LIFESAVER_POP := preload("res://assets/audio/lifesaver-pop.wav")
+const FUEL_GLUG := preload("res://assets/audio/fuel-glug.wav")
+const FUEL_PUFF := preload("res://assets/audio/fuel-puff.wav")
 const ABILITY_EQUIP := preload("res://assets/audio/ability-equip.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
@@ -259,6 +261,10 @@ const CUES := {
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
 	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": -3.0, "fixed": true},
 	"ending_fizz": {"clip": FIZZ, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
+	# The Fog Marsh rocket's fuelling: the tank's soft burble, a tiny puff off its lid, and the happy burp when it is full (a soft bubble pop).
+	"ending_glug": {"clip": FUEL_GLUG, "range": Vector2(-1.0, 1.0), "db": -7.0, "fixed": true},
+	"ending_puff": {"clip": FUEL_PUFF, "range": Vector2(-1.0, 2.0), "db": -8.0, "fixed": true},
+	"ending_burp": {"clip": POP, "range": Vector2(-3.0, -1.0), "db": -6.0, "fixed": true},
 	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
 	"rope_creak": {"clip": ROPE_CREAK, "range": Vector2(-1.0, 1.0), "db": -8.0, "fixed": true},

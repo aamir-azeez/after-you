@@ -456,6 +456,25 @@ def surface_cues() -> dict:
         for surface in HOP_SURFACES for take in range(2)}
 
 
+# ---- the Fog Marsh fuelling (content/endings/fog_marsh.gd) -------------------------
+def fuel_glug() -> list[float]:
+    """A soft burble: six round blips that glide up a little, close together and none alike, like bubbles
+    rising through thick fluid. Low and rounded, nothing sharp."""
+    out = silence(1.05)
+    for at, f0, f1, dur in ((0.0, 260.0, 420.0, 0.11), (0.16, 300.0, 480.0, 0.10), (0.34, 240.0, 380.0, 0.12),
+                            (0.50, 330.0, 520.0, 0.09), (0.66, 280.0, 440.0, 0.11), (0.86, 250.0, 400.0, 0.10)):
+        overlay(out, droplet(f0, f1, dur, dur * 0.55), at, 0.7)
+    return one_shot(mellow(out, 3500.0))
+
+
+def fuel_puff() -> list[float]:
+    """A tiny soft puff off a lid: a muffled breath of noise over a small low pat."""
+    out = silence(0.16)
+    overlay(out, pat(220.0, 170.0, 0.05, 0.016), 0.0, 0.5)
+    overlay(out, breath(0.14, 1301, 250.0, 1100.0, 0.012, 0.035), 0.0, 1.0)
+    return soft_finish(out, 1800.0)
+
+
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
 MATCHED = ("pad-down", "pad-up", "purchase", "placed")
 
@@ -482,6 +501,8 @@ CUES = {
     "ability-equip": ability_equip,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
+    "fuel-glug": fuel_glug,
+    "fuel-puff": fuel_puff,
     **surface_cues(),
 }
 APPROVED = {
@@ -510,6 +531,8 @@ APPROVED = {
     "hop-grass-2": "a83a94b9ece5ab717272c7bc128a8d992f558fc15c71e587fab8d51466ad8f75",
     "hop-sand-1": "f874e085e9f87280c7ec9aa4f2a80db5d96aaa9b033d6488bd8a3032b216fd5c",
     "hop-sand-2": "f1abbffb172170eda2f02b884acf6674398bbc4cb6e7aaf7ed3ecbae1da5d0f3",
+    "fuel-glug": "ccd555f164ffccc1fcb43f49ec6be2c04d9be7addd7d1cef2e74a88d149b7a22",
+    "fuel-puff": "62003357de97f0c6d190bcd1ed61eb012b9bb7726c63bcd6f4b82bd4b88581b9",
     "step-wood-1": "1e97cad1c749ec3e2f94db73f104636efe333c308ab8a3b291b79b22cc033a95",
     "step-wood-2": "bf700146818ac38c9242433a3fd281064ab2487b4210ea1261d6d8c138df78a1",
     "step-wood-3": "69dad873f43b62c20bee5df2149efb79c1406888ff65370a70285d0abbcaba9a",

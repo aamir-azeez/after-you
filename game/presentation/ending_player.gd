@@ -46,6 +46,10 @@ const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const EndingCrossings = preload("res://presentation/ending_crossings.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
+const Motes = preload("res://presentation/kit/motes.gd")
+
+## The clock a held scene (Reduce motion) draws its motes at: one still moment of the loop.
+const MOTES_REST := 2.3
 
 ## Every ending starts by fading the world's own fog to clear over this long
 ## (seconds on the scene's clock, so a replay and "Watch the ending" match).
@@ -437,6 +441,8 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		if prop.posed and kind not in ["ring", "rope", "outline", "item"]:
 			# A prop that tilts, sways or squashes (and what rides it) is set whole: its turn and lean (its own "rot" in them), then its stretch.
 			node.basis = (prop.basis as Basis) * Basis.from_scale((prop.stretch as Vector3) * float(prop.scale))
+		if kind == "model" and not is_equal_approx(float(prop.level), 1.0): node.scale.y *= float(prop.level)
+		if kind == "motes": _place_motes(node, float(prop.level))
 		if carried.has(id):
 			var hold: Dictionary = carried[id]
 			node.position = hold.position
@@ -506,6 +512,9 @@ func _build_props(specs: Dictionary) -> void:
 			continue
 		if str(spec.shape) == "cloud":
 			_props[id] = _cloud_prop(id, spec)
+			continue
+		if str(spec.shape) == "motes":
+			_props[id] = _motes_prop(id, spec)
 			continue
 		if str(spec.shape) == "ring":
 			var ring := Parts.ring(float((spec.size as Array)[0]), Parts.CREAM, Vector3.ZERO, _root)
@@ -699,6 +708,50 @@ func _cloud_prop(id: String, spec: Dictionary) -> Node3D:
 		node.add_child(puff)
 	return node
 
+## A motes prop (EndingScene: shape "motes", kit/motes.gd): `count` camera-facing sprites on one shared material (so the prop's alpha is
+## the whole gate), each placed every frame from the scene's clock alone.
+func _motes_prop(id: String, spec: Dictionary) -> Node3D:
+	var node := Node3D.new()
+	node.name = id
+	node.set_meta("ending_prop", id)
+	node.set_meta("yaw", deg_to_rad(float((spec.get("rot", [0, 0, 0]) as Array)[1])))
+	var prepared := Motes.prepare(spec)
+	node.set_meta("motes", prepared)
+	_root.add_child(node)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.albedo_texture = _soft_texture()
+	material.albedo_color = Color(str(spec.get("color", "ffffff")))
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.disable_receive_shadows = true
+	if float(spec.get("glow", 0.0)) > 0.0:
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		material.albedo_color = material.albedo_color * float(spec.glow)
+	_materials[id] = material
+	var quad := QuadMesh.new()
+	for index in range(int(prepared.count)):
+		var sprite := MeshInstance3D.new()
+		sprite.mesh = quad
+		sprite.material_override = material
+		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(sprite)
+	return node
+
+## Every sprite of a motes prop where the clock puts it (a still moment of the loop under Reduce motion).
+func _place_motes(node: Node3D, level: float) -> void:
+	var prepared: Dictionary = node.get_meta("motes")
+	var clock := MOTES_REST if reduced_motion else t
+	var index := 0
+	for sprite: Node3D in node.get_children():
+		var mote := Motes.place(prepared, index, clock, level)
+		sprite.position = mote.offset
+		sprite.scale = Vector3.ONE * float(mote.size)
+		sprite.visible = float(mote.size) > 0.001
+		index += 1
+
 ## A model prop (EndingScene: shape "model"): the part as one painted mesh,
 ## its own see-through copy of the palette look when it fades.
 func _model_prop(id: String, spec: Dictionary) -> Node3D:
@@ -732,10 +785,11 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 ## stands on its own base casts the shared soft contact shadow (kit/contact_shadows.gd, a live one: it moves, scales and lifts off,
 ## fading as it rises); one standing on piles down into water has the shared waterline foam (kit/waterline_foam.gd) round each pile
 ## and no shadow (nothing under it to fall on). What rides a carried thing, glows or floats has neither here; what rides another model
-## prop (a rocket's fins) is part of it standing there, so its own base casts too.
+## prop (a rocket's fins) is part of it standing there, so its own base casts too. A part that sits on its parent well above the ground
+## (a tank's lid and valve) says "shadow": false.
 func _ground_prop(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> void:
 	var rides_carried := spec.has("ride") and str((compiled_specs.get(str(spec.ride), {}) as Dictionary).get("shape", "")) != "model"
-	if rides_carried or spec.has("floats") or float(spec.get("glow", 0.0)) > 0.0: return
+	if rides_carried or spec.has("floats") or float(spec.get("glow", 0.0)) > 0.0 or not bool(spec.get("shadow", true)): return
 	var low := mesh.get_aabb().position.y * float(spec.get("scale", 1.0))
 	if low < -STILT_DEPTH:
 		_pile_foam(holder, mesh, spec)
@@ -849,7 +903,7 @@ static func _spec_point(value: Variant) -> Vector3:
 ## restore branch gives every prop a segment that holds its alpha, so a segment
 ## counts only when it leaves whole.
 func _fades(id: String, spec: Dictionary) -> bool:
-	if float(spec.get("alpha", 1.0)) < 1.0 or str(spec.shape) == "cloud": return true
+	if float(spec.get("alpha", 1.0)) < 1.0 or str(spec.shape) in ["cloud", "motes"]: return true
 	return (compiled.props[id].alphas as Array).any(func(segment: Dictionary) -> bool: return not is_equal_approx(float(segment.to), 1.0))
 
 func _build_layer(overlay: Control) -> void:
