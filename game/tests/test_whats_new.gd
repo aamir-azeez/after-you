@@ -8,6 +8,7 @@ extends SceneTree
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Changelog = preload("res://services/changelog.gd")
+const AwardLetter = preload("res://content/award_letter.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
@@ -38,6 +39,8 @@ func _process(_delta: float) -> bool:
 
 func _run() -> void:
 	var original_touch := Input.emulate_touch_from_mouse
+	# The one-time award letter would cover Home here (tests/test_award_letter.gd covers it).
+	AwardLetter.enabled = false
 	Input.emulate_touch_from_mouse = true
 	var current := Changelog.current_version()
 	await _fresh_install(current)

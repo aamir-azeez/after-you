@@ -247,7 +247,7 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 12)
 	sheet.add_child(lines)
-	lines.add_child(_pen_label(str(letter.get("greeting", "")), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
+	if not str(letter.get("greeting", "")).is_empty(): lines.add_child(_pen_label(str(letter.greeting), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
 	body = LetterText.new()
 	body.name = "LetterBody"
 	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, RULE)
