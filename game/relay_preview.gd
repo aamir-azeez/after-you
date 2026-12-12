@@ -829,8 +829,6 @@ func _show_ready() -> void:
 		if online_session != null: _add_friend_strip(panel, joined)
 		_add_news(RoomPageBuilder.group(panel, 4), news)
 		_add_room_panel_actions(panel, facts)
-		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
-		if envelope != null: _room_ready_panel.add_letter(envelope)
 	else:
 		var card := _plain_card(title,body)
 		_add_news(card, news, true)
@@ -840,8 +838,7 @@ func _show_ready() -> void:
 		if invited: _add_friend_status(card, joined)
 		_add_room_actions(card, "ready_card", "invite", facts)
 		_add_room_actions(card, "ready_card", "turn", facts)
-		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
-		if envelope != null: card.add_child(envelope)
+		_add_chapter_letter(card)
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
 	if online_session != null:
@@ -1176,7 +1173,15 @@ func _ordinary_room_card(title: String, hint: String) -> VBoxContainer:
 	_room_camera = {"transform":camera.transform,"size":camera.size,"keep_aspect":camera.keep_aspect,"h_offset":camera.h_offset,"v_offset":camera.v_offset}
 	world.set_process(false)
 	_frame_ready_world.call_deferred()
+	# The envelope sits on every room page (ready, waiting, finished), here once.
+	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
+	if envelope != null: _room_ready_panel.add_letter(envelope)
 	return card
+
+## The chapter's envelope at the foot of a narrow card (the wide pages get it in _ordinary_room_card).
+func _add_chapter_letter(card: VBoxContainer) -> void:
+	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
+	if envelope != null: card.add_child(envelope)
 
 ## Frames the scene beside the room panel: the whole chapter, then eased in
 ## closer on the spirits (WaitFraming) while waiting or before recording.
@@ -1408,10 +1413,18 @@ func _letter_readable() -> bool:
 ## The envelope on the level page: the chapter's letter over the dimmed world,
 ## whose Back returns to the level page (ChapterControls.show_letter).
 func _show_chapter_letter() -> void:
-	if mode != "ready" or not _letter_readable(): return
+	if mode not in ["ready", "online_waiting", "complete"] or not _letter_readable(): return
+	# Back returns to the page the letter was opened from.
+	var from_mode := mode
+	var back := func() -> void:
+		mode = from_mode
+		match from_mode:
+			"complete": _draw_completed(false)
+			"online_waiting": _show_online_waiting()
+			_: _show_ready()
 	_leave_room_page()
 	mode = "room_details"
-	controls.show_letter(str(chapter.title), chapter_key, _show_ready, _letter_names())
+	controls.show_letter(str(chapter.title), chapter_key, back, _letter_names())
 	modal_shade = controls.modal_shade
 
 
@@ -1523,6 +1536,7 @@ func _show_online_waiting() -> void:
 	_add_room_actions(card, "waiting_card", "turn", facts)
 	refresh_flow.add_sync_status(card)
 	_add_room_actions(card, "waiting_card", "more", facts)
+	_add_chapter_letter(card)
 
 ## Concept 04 and 05: the friend strip, then what happened and whose turn is
 ## next, then the panel's actions.
@@ -3714,6 +3728,7 @@ func _draw_completed(finished_now: bool) -> void:
 		return
 	_set_room_state("complete")
 	_add_room_actions(card, "complete", "turn", _room_facts())
+	_add_chapter_letter(card)
 
 ## The finished chapter's Watch the ending: its scene again, then the card.
 func _watch_ending() -> void:

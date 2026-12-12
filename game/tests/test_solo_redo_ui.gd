@@ -141,6 +141,7 @@ func _finished_chapter() -> void:
 	app._show_ready()
 	_check(app.mode == "complete" and _panel(app) != null and _heading(app) == PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF and _card_text(app).contains(str(app.chapter.completion_text)), "The chapter end heads the panel with its own lines")
 	_check(_texts(app) == [AGAIN, "Replays", OVER], "Play my turn again, Replays, then Start over last: " + str(_texts(app)))
+	_check(Registry.letter(app.chapter_key).is_empty() or app.overlay.find_child("ChapterLetter", true, false) != null, "The finished chapter's page keeps the envelope, as every room page does")
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "b" and app.stage.id == "garden" and not app.journey.chapter_complete() and _heading(app) == PlayerCopy.REDO_AGAIN_NOTE, "Play my turn again reopens the last stage at its last turn")
 	await _tap(app, KEEP)
