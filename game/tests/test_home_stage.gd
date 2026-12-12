@@ -50,6 +50,8 @@ func _run() -> void:
 	Stage._retained_view.clear()
 	await _test_tall_screen()
 	Stage._retained_view.clear()
+	await _test_record_chip_gap()
+	Stage._retained_view.clear()
 	await _test_own_look()
 	Stage._retained_view.clear()
 	await _test_rapid_reactions()
@@ -948,6 +950,33 @@ func _test_tall_screen() -> void:
 	await process_frame
 	stage._frame_camera()
 	_check(is_equal_approx(world.camera.size,stage.zoom_size),"A side inset at 16:9 keeps Home's authored camera size")
+	viewport.free()
+
+## The record chip sits one button gap under Explore while Reset view is hidden,
+## and one gap under Reset view once it shows (Reset view hides at Home's base view).
+func _test_record_chip_gap() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280,720)
+	root.add_child(viewport)
+	var world := World.new()
+	viewport.add_child(world)
+	world.set_process(false)
+	world.load_level(HomeLayout.LEVEL)
+	var stage := Stage.new()
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.configure(world,func() -> bool: return true)
+	viewport.add_child(stage)
+	stage.set_process(false)
+	await process_frame
+	await process_frame
+	var explore_bottom: float = stage._explore_button.position.y + stage._explore_button.size.y
+	stage._reset_view()
+	stage._layout()
+	_check(not stage._reset.visible and is_equal_approx(stage._record_pill.position.y, explore_bottom + Stage.PILL_GAP),"With Reset view hidden the record chip sits one gap under Explore")
+	stage.zoom_target = Stage.DEFAULT_SIZE * 0.5
+	stage._layout()
+	var reset_bottom: float = stage._reset.position.y + stage._reset.size.y
+	_check(stage._reset.visible and is_equal_approx(stage._record_pill.position.y, reset_bottom + Stage.PILL_GAP),"With Reset view shown the record chip sits one gap under Reset view")
 	viewport.free()
 
 ## Both Home pips wear the player's look, as in a solo chapter: from the

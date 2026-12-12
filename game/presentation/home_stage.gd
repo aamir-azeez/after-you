@@ -361,6 +361,7 @@ static func _fit_pill(button: Button) -> void:
 func _layout() -> void:
 	if not is_instance_valid(_reset): return
 	var rect := _stage_rect()
+	_reset.visible = not is_equal_approx(zoom_target,_base_size()) or not _view().pan.is_zero_approx()
 	# Explore sits at the island's top left, just right of the menu panel, with
 	# Reset view beside it (beside Back while exploring).
 	var top_left := Vector2(UiTokens.HOME_PANEL_WIDTH + UiTokens.HOME_STAGE_GAP, UiTokens.HOME_TOP)
@@ -377,7 +378,8 @@ func _layout() -> void:
 		var cursor := lead.position.x + lead.size.x + PILL_GAP
 		var row := Rect2(lead.position, lead.size)
 		for pill: Control in [_react, _reset]:
-			if not is_instance_valid(pill): continue
+			# A hidden pill takes no room: the next pill and the record chip move up into its place.
+			if not is_instance_valid(pill) or not pill.visible: continue
 			if cursor + pill.size.x > _top_bar_end(row) and cursor > lead.position.x:
 				row = Rect2(Vector2(lead.position.x, row.end.y + PILL_GAP), pill.size)
 				cursor = lead.position.x
@@ -385,7 +387,7 @@ func _layout() -> void:
 			cursor += pill.size.x + PILL_GAP
 		if is_instance_valid(_record_pill):
 			_record_pill.reset_size()
-			_record_pill.position = Vector2(lead.position.x, row.end.y + PILL_GAP * 0.6)
+			_record_pill.position = Vector2(lead.position.x, row.end.y + PILL_GAP)
 	for action: Control in _header_actions:
 		if not is_instance_valid(action) or not action.is_visible_in_tree(): continue
 		var header := action.get_global_rect()
@@ -400,7 +402,6 @@ func _layout() -> void:
 		_hint_width = {_hint.text: _hint.get_theme_font("font").get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _hint.get_theme_font_size("font_size")).x}
 	var words: float = _hint_width[_hint.text]
 	_hint_icon.position = Vector2(size.x-30-words-10-HINT_ICON_SIZE, size.y-18-_hint.get_line_height()*0.5-HINT_ICON_SIZE*0.5)
-	_reset.visible = not is_equal_approx(zoom_target,_base_size()) or not _view().pan.is_zero_approx()
 	_hint.visible = not _exploring
 	# The icon goes with a one-line hint; a wrapped one shows the words alone.
 	_hint_icon.visible = _hint.visible and words + 10 + HINT_ICON_SIZE <= _hint.size.x
