@@ -116,6 +116,7 @@ func apply(actor: Object, at: Vector2, slot: String = "", delta: float = 1.0 / 6
 	var now := _sample(at) if slot.is_empty() and not rows.is_empty() else Vector3.ZERO
 	var was: float = actor.hop_lift
 	actor.hop_squat = false
+	actor.hop_busy = now.x > 0.0 or was > 0.0
 	actor.hop_lift = now.x
 	actor.hop_crouch = now.y if now.x <= 0.0 else 0.0
 	if now.x > 0.0: actor.hop_kind = str(rows[int(now.z)].kind)
@@ -128,6 +129,7 @@ func _apply_flight(actor: Object, slot: String, delta: float) -> void:
 	flight.shown = lerpf(float(flight.was), float(flight.done), clampf(float(flight.since) / float(flight.every), 0.0, 1.0))
 	var done := float(flight.shown)
 	var was: float = actor.hop_lift
+	actor.hop_busy = true
 	actor.hop_kind = str(flight.kind)
 	# Squatting on the rim the body sinks as the ticks ask; in the air it follows the arc.
 	actor.hop_crouch = lerpf(float(actor.hop_crouch), float(flight.squat), CROUCH_FOLLOW)

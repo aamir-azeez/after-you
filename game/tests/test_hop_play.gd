@@ -173,6 +173,14 @@ func _cross(key: String, app: Node, row: Dictionary, run: Dictionary) -> void:
 	var hops := 0
 	var risen_walking := 0
 	var since_hop := 99
+	# What the player hears: a hop sound for each landing (by the piece's kind), and no footstep between the first
+	# take-off and the last landing (owner, 2026-12-11: logs only made footsteps).
+	var heard: Array = []
+	var on_row := [false]
+	var hear_hop := func(who: String, kind: String) -> void: heard.append(["hop", kind, who])
+	var hear_step := func(who: String, _surface: String) -> void: heard.append(["step", "row" if on_row[0] else "bank", who])
+	app.world.hopped.connect(hear_hop)
+	app.world.footstep.connect(hear_step)
 	while ticks < 1200 and app.running and app.mode == "play":
 		var player: Dictionary = sim._players[slot]
 		var along := int(player.x if axis == 0 else player.z)
@@ -196,6 +204,7 @@ func _cross(key: String, app: Node, row: Dictionary, run: Dictionary) -> void:
 		player = sim._players[slot]
 		along = int(player.x if axis == 0 else player.z)
 		var hop: Variant = player.get("hop")
+		on_row[0] = hop != null
 		var over_water: bool = not HopPath.row_at([row], int(player.x), int(player.z)).is_empty() and str(player.surface_id) in row.ids and not HopPath.on_stone(row, along)
 		if hop == null and over_water: walked += 1
 		if hop != null:
@@ -210,6 +219,15 @@ func _cross(key: String, app: Node, row: Dictionary, run: Dictionary) -> void:
 			# Off a hop (its drawn tail eases out within a few frames) the body stays on the ground.
 			if since_hop > 8 and actor.hop_lift > 0.0: risen_walking += 1
 	app.stick.value = Vector2.ZERO
+	app.world.hopped.disconnect(hear_hop)
+	app.world.footstep.disconnect(hear_step)
+	var kind := str(_route(app.definition, str(row.ids[0])).get("hop", "stone"))
+	var landings: Array = heard.filter(func(h: Array) -> bool: return h[0] == "hop")
+	var wrong: Array = landings.filter(func(h: Array) -> bool: return h[1] != kind)
+	var stepped_mid: Array = heard.filter(func(h: Array) -> bool: return h[0] == "step" and h[1] == "row")
+	_check(landings.size() == hops, "%s: one hop sound for each landing (%d heard, %d hops)" % [label, landings.size(), hops])
+	_check(wrong.is_empty(), "%s: every landing sounds as a %s (%s)" % [label, kind, wrong])
+	_check(stepped_mid.is_empty(), "%s: no footstep while hopping (%d)" % [label, stepped_mid.size()])
 	_check(walked == 0, "%s: never over the water without hopping (%d ticks walked over it)" % [label, walked])
 	_check(arrived, "%s: gets across (%d ticks, at %s)" % [label, ticks, [sim._players[slot].x, sim._players[slot].z, sim._players[slot].surface_id]])
 	_check(hops >= row.stones.size() and hops <= row.stones.size() + 2, "%s: hops stone to stone (%d hops, %d stones)" % [label, hops, row.stones.size()])
