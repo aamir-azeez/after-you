@@ -1165,6 +1165,10 @@ func _step_levelups(delta: float) -> void:
 	for moment: RefCounted in _levelups.duplicate():
 		if not moment.advance(delta): _levelups.erase(moment)
 
+## True while a level-up moment is due or playing, so a card waits for it.
+func moment_running() -> bool:
+	return _levelup_due or not _levelups.is_empty()
+
 func _end_levelups() -> void:
 	for moment: RefCounted in _levelups: moment.finish()
 	_levelups.clear()

@@ -91,6 +91,8 @@ const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 ## Meta on the control that leaves a screen (see _mark_screen_back).
 const SCREEN_BACK := &"screen_back"
 const Changelog = preload("res://services/changelog.gd")
+const AwardLetter = preload("res://content/award_letter.gd")
+const LetterView = preload("res://presentation/letter/letter_view.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
@@ -129,6 +131,8 @@ const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 ## What's new: this version's notes have not been opened since an update.
 var _whats_new_unseen := false
 var _whats_new_card: Control
+## The one-time award letter over Home while it is open (_service_award_letter).
+var _award_letter: Control
 var _whats_new_card_mode := ""
 ## Home looks once more for a monthly Pollen card to show (presentation/pollen_grant_card.gd).
 ## Set by tests; the app itself looks whenever the grant store's revision moves.
@@ -2282,7 +2286,7 @@ func _service_update_gate() -> void:
 func _home_free_for_card() -> bool:
 	if mode != "home" or application_backgrounded or is_instance_valid(relay_child) or is_instance_valid(_chapter_opening) or friends_flow.is_open() or room_hub_flow.is_open(): return false
 	if is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or is_instance_valid(safety_screen): return false
-	if is_instance_valid(_whats_new_card) or _top_modal() != null or TouchInput.press_held(overlay): return false
+	if is_instance_valid(_whats_new_card) or is_instance_valid(_award_letter) or _top_modal() != null or TouchInput.press_held(overlay): return false
 	return not (is_instance_valid(home_stage_view) and home_stage_view.is_exploring())
 
 ## The username prompt over Home, once a run, after a capabilities read says
@@ -2313,6 +2317,25 @@ func _service_grant_card() -> void:
 	grant.mark_shown(str(scope.server),str(scope.owner),str(card.key))
 	PollenGrantCard.open(ui,card,world.actors.values() if is_instance_valid(world) else [],_open_wardrobe_from_home if wardrobe_flow.available() else Callable(),null,_grant_card_fruits(scope,card))
 	soundscape.play_fixed_cue("ui_pollen")
+
+## The one-time thank-you letter (content/award_letter.gd), on Home only, once per
+## player: after the Pollen card, a level-up moment and a leaderboard celebration have had
+## their turn, and never while Home is busy (_home_free_for_card). The flag is saved when it
+## opens, so a restart never brings it back; a save that cannot be written never shows it.
+func _service_award_letter() -> void:
+	if not AwardLetter.due(saves.data) or saves.read_only or mode != "home": return
+	if _update_gate_active() or _home_settling() or not _home_free_for_card(): return
+	if is_instance_valid(home_stage_view) and home_stage_view.moment_running(): return
+	if api != null and LeaderboardPlacings.shared().has_pending(str(api.player_id)): return
+	var scope := _names_scope()
+	if not scope.is_empty() and _grant_card_allowed() and not PollenGrant.shared().pending(str(scope.server), str(scope.owner)).is_empty(): return
+	if not saves.update_values({AwardLetter.SAVE_KEY: true}): return
+	_award_letter = LetterView.new()
+	_award_letter.name = "AwardLetter"
+	ui.add_child(_award_letter)
+	_award_letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var letter := _award_letter
+	_award_letter.configure(AwardLetter.TITLE, AwardLetter.LETTER, title_font, bool(saves.data.settings.get("reduced_motion", false)), ActionButtons.create("back", func() -> void: letter.queue_free()))
 
 ## The Fruits the monthly card names beside the Pollen (presentation/pollen_grant_card.gd open):
 ## {} while Fruits do not show or this instalment brought none, else what it
@@ -2405,6 +2428,7 @@ func _process(delta: float) -> void:
 	_service_whats_new()
 	_service_update_gate()
 	_service_grant_card()
+	_service_award_letter()
 	fruit_unlock_toasts.service()
 	_service_leaderboard_celebration()
 	board_feedback.service_home()
