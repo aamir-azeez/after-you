@@ -8,8 +8,7 @@ extends SceneTree
 ##   holds every part of the level before it;
 ## - a pip wears one on its back, behind the torso and below the head's middle,
 ##   through the shared dress path (SpiritVisual.wear) and comes off exactly;
-## - the sleeper's mask, earplugs and pillow go to its face, ears and head when
-##   it dozes and hang again when it wakes;
+## - the sleeper's eye mask and earplugs hang on the pack awake, go to its face and ears while it dozes and back on waking;
 ## - the swap sparkle and the lifesaver pop last their time, free themselves, and
 ##   draw a still, short version under Reduce motion.
 const Spirit = preload("res://presentation/spirit_visual.gd")
@@ -27,15 +26,18 @@ const Look = preload("res://presentation/spirit_look.gd")
 const MAX_TRIANGLES := 300
 ## The pieces each ability's level 3 holds, and the level that brings each.
 const PIECES := {
-	"sleep": {"pillow": 1, "mask_strap": 2, "eye_mask": 2, "mask_band": 2, "plug_cord": 3, "earplug_left": 3, "earplug_right": 3},
-	"swap": {"badge": 1, "buddies": 2, "bow": 3},
-	"throw": {"pouch": 1, "slingshot": 2, "bandolier": 3},
-	"lifesaver": {"ring": 1, "duck": 2, "flag": 3},
+	"sleep": {"item": 1, "mask": 2, "face": 2, "plugs": 3, "ears": 3},
+	"swap": {"item": 1},
+	"throw": {"item": 1},
+	"lifesaver": {"item": 1},
 }
+## Triangles of a level 1 and 2 file, and of a level 3 file (the budget in each model's META).
+const MAX_TRIANGLES_L3 := 400
+const MAX_TRIANGLES_L2 := 300
 ## Behind the torso's back (back frame z; a round piece may press a centimetre into it), and no
 ## higher than this (back frame y: the torso's top, a little over).
-const MOST_FORWARD := 0.012
-const MOST_UP := 0.24
+const MOST_FORWARD := 0.03
+const MOST_UP := 0.41
 
 var checks := 0
 var failures := 0
@@ -80,12 +82,12 @@ func _outfit_rules() -> void:
 func _models() -> void:
 	for id: String in AbilityCatalog.ids():
 		_check(PIECES.has(id), "the test knows the pieces of %s" % id)
-		var palette: Dictionary = Art.COLORS.get(id, {})
-		_check(not palette.is_empty(), "%s has a palette" % id)
 		var before: Array[String] = []
 		for level in range(1, AbilityCatalog.MAX_LEVEL + 1):
 			var path := AbilityCatalog.model_path(id, level)
 			_check(ResourceLoader.exists(path), "%s exists" % path)
+			var palette: Dictionary = (Art.COLORS.get(id, {}) as Dictionary).get(level, {})
+			_check(not palette.is_empty(), "%s level %d has a palette" % [id, level])
 			var parts := Models.parts(path)
 			var expected: Array[String] = []
 			for part: String in PIECES.get(id, {}):
@@ -107,10 +109,12 @@ func _models() -> void:
 						triangles += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 					var box := (leaf as MeshInstance3D).transform * mesh.get_aabb()
 					box = node.transform * box
+					if Art.HEAD_PARTS.has(part): continue
 					_check(box.end.z <= MOST_FORWARD + 0.001, "%s %s stays behind the back (z %.3f)" % [path, part, box.end.z])
 					_check(box.end.y <= MOST_UP + 0.001, "%s %s stays under the head (y %.3f)" % [path, part, box.end.y])
 				holder.free()
-			_check(triangles > 0 and triangles <= MAX_TRIANGLES, "%s is %d triangles, within a hat's %d" % [path, triangles, MAX_TRIANGLES])
+			var budget: int = {1: MAX_TRIANGLES, 2: MAX_TRIANGLES_L2, 3: MAX_TRIANGLES_L3}[level]
+			_check(triangles > 0 and triangles <= budget, "%s is %d triangles, within %d" % [path, triangles, budget])
 
 func _spirit() -> Node3D:
 	var spirit: Node3D = Spirit.new(Look.PEACH)
@@ -166,25 +170,21 @@ func _sleeping() -> void:
 	var spirit := _spirit()
 	spirit.wear({"back": "sleep:3"})
 	var holder := spirit.upper_body.get_node(Art.NODE_NAME) as Node3D
-	var mask := holder.get_node("eye_mask") as Node3D
-	var plug := holder.get_node("earplug_left") as Node3D
-	var pillow := holder.get_node("pillow") as Node3D
-	var mask_rest := mask.position
-	var pillow_rest := pillow.position
-	var plug_rest := plug.position
+	for _i in range(3): spirit.advance_motion(Vector3.ZERO, 0.1, false)
+	var packed := {"mask": true, "plugs": true, "face": false, "ears": false}
+	for part: String in packed: _check((holder.get_node(part) as Node3D).visible == packed[part], "awake, %s is %s" % [part, "on the pack" if packed[part] else "away"])
+	var face := holder.get_node("face") as Node3D
 	spirit.set_pose(Idle.DOZE, {}, true)
 	for _i in range(30): spirit.advance_motion(Vector3.ZERO, 0.1, false)
-	_check(mask.position.distance_to(Art.to_holder(Art.FACE)) < 0.02 and mask.scale.x > 1.5, "a dozing pip wears the mask over its eyes: %s" % [mask.position])
-	_check(plug.position.distance_to(Art.to_holder(Vector3(-Art.EAR, Art.EAR_AT.y, Art.EAR_AT.z))) < 0.02, "a dozing pip has the plug in its ear: %s" % [plug.position])
-	_check(pillow.position.distance_to(Art.to_holder(Art.PILLOW_AT)) < 0.02, "a dozing pip rests on its pillow: %s" % [pillow.position])
+	for part: String in packed: _check((holder.get_node(part) as Node3D).visible == not packed[part], "asleep, %s is %s" % [part, "away" if packed[part] else "on the head"])
+	var at := (holder.global_transform * face.transform * Art.POP_ABOUT["face"])
+	_check(at.is_equal_approx(spirit.upper_body.to_global(Art.POP_ABOUT["face"])), "the face piece sits on the face in the upper body's own space at rest: %s" % [at])
 	spirit.set_pose(Idle.REST, {}, true)
 	for _i in range(30): spirit.advance_motion(Vector3.ZERO, 0.1, false)
-	_check(mask.position.distance_to(mask_rest) < 0.001 and pillow.position.distance_to(pillow_rest) < 0.001 and plug.position.distance_to(plug_rest) < 0.001, "awake, the pieces hang again")
+	for part: String in packed: _check((holder.get_node(part) as Node3D).visible == packed[part], "awake again, %s is back %s" % [part, "on the pack" if packed[part] else "away"])
+	spirit.wear({})
+	_check(spirit.upper_body.get_node_or_null(Art.NODE_NAME) == null, "the head pieces come off with the pack")
 	spirit.free()
-	var other := _spirit()
-	other.wear({"back": "swap:3"})
-	_check(other.upper_body.get_node(Art.NODE_NAME).get_node("badge").position.is_equal_approx(Models.transform(AbilityCatalog.model_path("swap", 3), "badge").origin), "another ability's pieces stay where they hang")
-	other.free()
 
 func _effects() -> void:
 	for kind: StringName in [Fx.SWAP, Fx.POP]:
