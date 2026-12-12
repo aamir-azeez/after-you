@@ -27,6 +27,7 @@ const Catalog = preload("res://services/ability_catalog.gd")
 const Level = preload("res://tests/carried_items_level.gd")
 const Preview = preload("res://relay_preview.gd")
 const AbilityButton = preload("res://presentation/ability_button.gd")
+const Solid = preload("res://core/solid_footprint.gd")
 const Fx = preload("res://presentation/kit/ability_fx.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const FirstSteps = preload("res://core/journey/first_steps_v2_catalog.gd")
@@ -386,6 +387,7 @@ func _throw() -> void:
 		table = table and absi(Abilities.sin_milli(degrees) - int(round(sin(deg_to_rad(degrees)) * 1000.0))) <= 1
 	_check(table, "The whole-number sine table matches sin to a thousandth")
 	_throw_on_crossings()
+	_throw_blocked()
 
 ## A throw that comes down on a crossing rests on it only while it stands open now: the witness
 ## ferry gated open lands it, shut it is lost, and open water beside it is lost too; First Steps'
@@ -422,6 +424,51 @@ func _throw_on_crossings() -> void:
 	_still(lift, Abilities.throw_ticks(50) + 2)
 	var seed_rest: Dictionary = lift._mechanisms.items.seed
 	_check(str(seed_rest.surface_id) == "lift-low" and int(seed_rest.height) == 0 and absi(int(seed_rest.x) + 20) <= 2 and int(seed_rest.z) == 0 and not lift.finished, "A throw onto the lowered lift lands on it (%s)" % str(seed_rest))
+
+## A throw meets only what its arc really meets: a tall crate in its way stops the item at the
+## crate's foot on the thrower's side (a bonk), a low fern the arc clears does not, and the aim's
+## marker (throw_landing) is the very spot the item then rests at, from a high deck down to a
+## lower floor too; an item never rests at an island's edge, against its fence.
+func _throw_blocked() -> void:
+	var dressed := func(kind: String) -> Dictionary:
+		var made := level.duplicate(true)
+		for stage: Dictionary in made.stages:
+			if stage.id == STAGE: stage["scenery"] = Solid.scenery([{"kind": kind, "at": [-300, 0], "surface": "dock", "solid": [[0, 0, 20]]}])
+		return made
+	for case: Array in [["crate", true], ["fern", false]]:
+		var sim := _sim(dressed.call(case[0]))
+		_wear(sim, Catalog.THROW, 1)
+		_hold(sim, [-380, 0])
+		var marker: Dictionary = sim.throw_landing("p0", 40, 0)
+		_use(sim, [40, 0])
+		var events: Array = sim.snapshot().events.duplicate()
+		for _step in range(Abilities.throw_ticks(40) + 2):
+			events.append_array(sim.step({}).events)
+		var rest: Dictionary = sim._mechanisms.items.pipsport
+		var bonked := "item_bonked:pipsport" in events
+		_check(bonked == case[1] and not sim.finished, "A %s %s the throw (%s)" % [case[0], "stops" if case[1] else "does not stop", str(rest)])
+		_check(str(rest.surface_id) == "dock" and (int(rest.x) >= -345 and int(rest.x) <= -330 if case[1] else absi(int(rest.x) + 140) <= 1) and int(rest.z) == 0, "It rests %s (%s)" % ["in front of the crate, on the thrower's side" if case[1] else "at the aim", str(rest)])
+		_check(int(marker.x) == int(rest.x) and int(marker.z) == int(rest.z) and int(marker.height) == int(rest.height) and not bool(marker.lost), "The marker is the landing (%s, %s)" % [str(marker), str(rest)])
+	# From the loft (48 cm up) down to the dock: the marker is on the dock's floor, where it lands.
+	var deck := _sim(level)
+	_wear(deck, Catalog.THROW, 1)
+	_hold(deck, [20, 0])
+	deck._players.p0.surface_id = "loft"
+	deck._players.p0.height = 48
+	var down: Dictionary = deck.throw_landing("p0", 50, 180)
+	_use(deck, [50, 180])
+	_still(deck, Abilities.throw_ticks(50) + 2)
+	var low: Dictionary = deck._mechanisms.items.pipsport
+	_check(str(low.surface_id) == "dock" and int(low.height) == 0 and int(down.height) == 0 and int(down.x) == int(low.x) and int(down.z) == int(low.z), "Thrown down from the loft, the marker is where it lands on the dock (%s, %s)" % [str(down), str(low)])
+	# Aimed at the very edge: it comes to rest clear of the fence line, never on the edge.
+	var edge := _sim(level)
+	_wear(edge, Catalog.THROW, 1)
+	_hold(edge, [-300, 0])
+	var near: Dictionary = edge.throw_landing("p0", 5, 180)
+	_use(edge, [5, 180])
+	_still(edge, Abilities.throw_ticks(5) + 2)
+	var fenced: Dictionary = edge._mechanisms.items.pipsport
+	_check(int(fenced.x) == -400 + Simulation.THROW_EDGE_CM and int(near.x) == int(fenced.x) and not edge.finished, "Aimed at the edge it rests clear of it (%s)" % str(fenced))
 
 ## Puts the live pip at `at` holding the witness pipsport.
 func _hold(sim: RefCounted, at: Array) -> void:

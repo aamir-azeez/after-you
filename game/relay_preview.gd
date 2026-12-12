@@ -2739,6 +2739,7 @@ func _request_ability() -> void:
 		AbilityCatalog.THROW:
 			var actors: Variant = world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
+			controls.throw_aim.landing_of = _throw_landing_offset.bind(slot)
 			controls.throw_aim.start(world, world.camera, actors[slot], int(round(rad_to_deg(_facing_move.angle()))))
 
 ## An ability that takes an item, tapped with empty hands: the locked cue and the button's
@@ -2753,6 +2754,12 @@ func _refuse_without_item() -> bool:
 ## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
 func _throw_aim_sounded(cue: String, lift: int) -> void:
 	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
+
+## Where `slot`'s throw would come down, from its feet (cm), for the aim's marker.
+func _throw_landing_offset(power: int, dir: int, slot: String) -> Dictionary:
+	var player: Dictionary = sim.get("_players")[slot]
+	var rest: Dictionary = sim.throw_landing(slot, power, dir)
+	return {"dx": int(rest.x) - int(player.x), "dz": int(rest.z) - int(player.z), "dh": int(rest.height) - int(player.height)}
 
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]

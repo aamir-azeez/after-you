@@ -116,6 +116,16 @@ static func scenery(props: Array) -> Array:
 			index += 1
 	return found
 
+## How tall (cm above its floor) a solid scenery circle stands, for what flies over it
+## (a thrown item, core/journey/simulation.gd). By the prop kind named in its id
+## ("scenery-<kind>-..."); an unknown kind is tall. Worked out here, never stored
+## in the definition, so no level's fingerprint moves.
+const TOPS := {"fern": 40, "pot": 50, "lobster_pot": 45, "net_rack": 70, "barrel": 110, "boat": 60, "crate": 200}
+const TALL_CM := 200
+static func top_cm(entity: Dictionary) -> int:
+	var parts := str(entity.get("id", "")).split("-")
+	return int(TOPS.get(parts[1], TALL_CM)) if parts.size() > 1 and parts[0] == "scenery" else 0
+
 ## Floor id -> floor, of `level`'s islands, bridges and stairs.
 static func _floors(level: Dictionary) -> Dictionary:
 	var floors: Dictionary = {}
