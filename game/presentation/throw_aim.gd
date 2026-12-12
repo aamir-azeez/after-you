@@ -22,6 +22,10 @@ const CHARGE_LIFT := 7
 
 signal aimed(power: int, dir: int)
 
+## Where a throw of (power, dir) comes down, from the simulation: a Callable giving
+## {"dx", "dz", "dh"} in cm from the pip's feet. The marker is drawn there, on the floor it
+## lands on, never on the pip's own height.
+var landing_of := Callable()
 var _world: Node3D
 var _camera: Camera3D
 var _pip: Node3D
@@ -119,6 +123,13 @@ func _gui_input(event: InputEvent) -> void:
 	cancel()
 	aimed.emit(power, dir)
 
+## Where the throw of the current power and aim comes down, on screen, at its real height.
+func landing_point(power: int, degrees: int) -> Vector2:
+	if not landing_of.is_valid(): return _point(degrees, float(Abilities.throw_reach(power)))
+	var rest: Dictionary = landing_of.call(power, degrees)
+	var along := Vector3(float(rest.dx), float(rest.dh), float(rest.dz)) / 100.0
+	return _camera.unproject_position(_pip.global_position + _world.global_basis * along + Vector3(0, LIFT, 0))
+
 func _point(degrees: int, reach_cm: float) -> Vector2:
 	var along := Vector3(cos(deg_to_rad(float(degrees))), 0.0, sin(deg_to_rad(float(degrees)))) * reach_cm / 100.0
 	var at := _pip.global_position + _world.global_basis * along + Vector3(0, LIFT, 0)
@@ -138,7 +149,7 @@ func _draw() -> void:
 	var reach := float(Abilities.throw_reach(_power))
 	_band(reach, Color(KNOB, 0.9), 6.0 if _phase == "power" else 3.0)
 	if _phase == "aim":
-		var to := _point(_facing + _offset, reach)
+		var to := landing_point(_power, posmod(_facing + _offset, 360))
 		for index in range(1, 8): draw_circle(origin.lerp(to, float(index) / 8.0), 2.5, Color(KNOB, 0.8))
 		draw_circle(to, 9.0, Color(KNOB, 0.9), false, 3.0, true)
 		draw_circle(to, 3.0, KNOB)
