@@ -762,6 +762,7 @@ func _switches() -> void:
 	var board: String = _sources.get("res://presentation/board_feedback_flow.gd", "")
 	var rows: String = _sources.get("res://presentation/settings_rows.gd", "")
 	_rule("home_switches", duels.contains("ServerSwitches") and board.contains("ServerSwitches") and (rows.contains("_leaderboards_offered") or rows.contains("ServerSwitches")), "Home's Duels row, board watch and leaderboard name row follow the switches kept from launch (services/server_switches.gd)")
+	_rule("home_teeter", str(_sources.get("res://presentation/home_stage.gd", "")).contains("EdgeTeeter") and str(_sources.get("res://presentation/barrier_refusals.gd", "")).contains("EdgeTeeter.REPEAT_SECONDS"), "Home's explorer and the levels' pips teeter at a drop by one rule (presentation/kit/edge_teeter.gd)")
 
 static func _capability_read() -> String:
 	return "capabilities(?:\\.get\\(|\\[|\\.(?!is_empty\\(|duplicate\\(|clear\\(|is_valid\\(|call\\()\\w)"

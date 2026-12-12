@@ -82,6 +82,7 @@ func _run() -> void:
 	await _check_arch_walks()
 	for key: String in KNOWN_SQUEEZES: _check(room_keys.has(key), "%s is listed as a known squeeze but no check reaches it: take it off KNOWN_SQUEEZES" % key)
 	await _check_door()
+	await _check_teeter()
 	print("EXPLORE ROOM: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -380,6 +381,57 @@ func _check_slide() -> void:
 		never_in = never_in and not layer.blocks(spirit.position, Layer.WALK_CLEARANCE - 0.005)
 	stage._stick.value = Vector2.ZERO
 	_check(never_in and spirit.position.distance_to(start) > 0.3, "Pushed at a slant into the round tide pool, the pip runs round it: %.2f" % spirit.position.distance_to(start))
+	stage._explore_back.pressed.emit()
+	await _close(home)
+
+## The pip pushed at the island's edge teeters like a level's (kit/edge_teeter.gd);
+## in the middle, or sliding along the edge, it does not.
+func _check_teeter() -> void:
+	var home := await _home(false, {})
+	var stage: Control = home.stage
+	var layer: Node3D = home.layer
+	var spirit: Node3D = home.world.actors.a
+	stage._explore_button.pressed.emit()
+	var floor_rect: Rect2 = layer.island_floor(layer.island_ids()[0])
+	for id: String in layer.island_ids():
+		if layer.island_floor(id).get_center().distance_to(Vector2.ZERO) < floor_rect.get_center().distance_to(Vector2.ZERO): floor_rect = layer.island_floor(id)
+	# A bare spot near the island's front edge, clear of keepsakes and bridges.
+	var edge := Vector3.ZERO
+	var out := Vector3(0, 0, 1)
+	var found := false
+	for step in range(1, 60):
+		var along := floor_rect.position.x + floor_rect.size.x * step / 60.0
+		for side: Array in [[floor_rect.end.y, Vector3(0, 0, 1)], [floor_rect.position.y, Vector3(0, 0, -1)]]:
+			var at := Vector3(along, 0, float(side[0]) - float(side[1].z) * 0.1)
+			if layer.walkable(at) and layer.walkable(at - side[1] * 0.4) and not layer.walkable(at + side[1] * 0.3) and not layer.blocks(at, 0.6):
+				edge = at
+				out = side[1]
+				found = true
+				break
+		if found: break
+	_check(found, "Home has an island edge with open ground to test the teeter on")
+	spirit.position = edge
+	stage._explore_last = edge
+	var before: float = spirit.teeter_pose().length()
+	stage._stick.value = _push_toward(out)
+	var teetered := false
+	for frame in range(60):
+		_frames(stage, 1)
+		teetered = teetered or spirit.teeter_pose().length() > 0.05
+	stage._stick.value = Vector2.ZERO
+	_check(before == 0.0 and teetered, "A pip pushed at the island's edge teeters over it")
+	# In the middle of open ground, walking, it never teeters.
+	var middle := edge - out * 0.4
+	spirit.position = middle
+	stage._explore_last = middle
+	for _wait in range(60): _frames(stage, 1)
+	stage._stick.value = _push_toward(-out)
+	var calm := true
+	for frame in range(8):
+		_frames(stage, 1)
+		calm = calm and spirit.teeter_pose() == Vector3.ZERO
+	stage._stick.value = Vector2.ZERO
+	_check(calm, "A pip walking in the middle of an island never teeters")
 	stage._explore_back.pressed.emit()
 	await _close(home)
 

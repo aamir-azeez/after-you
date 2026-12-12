@@ -1,6 +1,7 @@
 extends Control
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
+const EdgeTeeter = preload("res://presentation/kit/edge_teeter.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 ## Home-only presentation. No simulation, recordings, persistence or account I/O.
@@ -177,6 +178,7 @@ var _explore_recheck := false
 var _pan_goal: Variant = null
 ## Where the explorer stood last frame: any change since is a step.
 var _explore_last := Vector3.ZERO
+var _edge_teeter := EdgeTeeter.new()
 var _greeting_left := 0.0
 ## The island's fold while it runs over frames ({} once done).
 var _fold_job: Dictionary = {}
@@ -1050,6 +1052,11 @@ func _walk(actor: Node3D, step: float) -> void:
 		var move := (across * push.x - away * push.y) * EXPLORE_SPEED * step
 		# Straight on, else sliding along whatever is in the way.
 		actor.position = _keepsake_layer.step(actor.position, move)
+		# A step cut at the island's edge teeters like a level's (kit/edge_teeter.gd).
+		var asked := Vector2(move.x, move.z)
+		var drop: bool = _keepsake_layer.drop_ahead(from, move.normalized())
+		_teeter_at_drop(actor, "a", step, asked, Vector2(actor.position.x - from.x, actor.position.z - from.z), drop)
+	else: _teeter_at_drop(actor, "a", step, Vector2.ZERO, Vector2.ZERO, false)
 	var moved := actor.position != from
 	if moved:
 		_keepsake_layer.walked(from, actor.position, actor)
@@ -1064,6 +1071,13 @@ func _walk(actor: Node3D, step: float) -> void:
 		if not near.is_empty() and near != str(_keepsake_layer.selected_item().get("id", "")): select_keepsake(near)
 		else: _update_explore_action()
 	_follow_explorer(actor, step)
+
+## The explorer's wobble at a drop, the shared rule (kit/edge_teeter.gd).
+func _teeter_at_drop(actor: Node3D, slot: String, step: float, asked: Vector2, got: Vector2, drop: bool) -> void:
+	var toward := _edge_teeter.check(slot, step, asked, got, drop)
+	if toward == Vector2.ZERO: return
+	actor.play_teeter(toward, _world.reduced_motion)
+	_world.teetered.emit(slot)
 
 func _follow_explorer(actor: Node3D, step: float) -> void:
 	_explore_focus = actor.position if _world.reduced_motion else _explore_focus.lerp(actor.position, 1.0 - exp(-8.0 * step))

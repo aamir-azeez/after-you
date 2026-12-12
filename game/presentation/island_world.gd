@@ -5,6 +5,8 @@ signal footstep(spirit: String, surface: String)
 ## A pip's feet came down on a stone or log after a hop (kit/stone_hops.gd): its slot and the piece kind.
 signal hopped(spirit: String, kind: String)
 signal reunion
+## A pip teetered at Home's edge (home_stage.gd); levels sound theirs from the sound map.
+signal teetered(spirit: String)
 ## A mechanism started moving (direction 1 up or out, -1 down or in) or
 ## stopped (0); sent on changes only. The soundscape plays its loop
 ## (services/sound_cues.gd MOTION). Reduce motion snaps instead of moving.
