@@ -1,6 +1,6 @@
 """Generate After You's synthesised world cues: bell, pop, bird calls and the
 quiet UI confirmations (a toggle's tick, Pollen's sparkle, a purchase), the pad
-press and release and the placed click. The other sounds, including the hop landings and the ability sounds, are ElevenLabs takes
+press and release and the placed click. The other sounds, including the hop landings and most ability sounds, are ElevenLabs takes
 shipped as WAV files (ASSETS-LICENSE.md).
 
 Run with Python 3.11+, standard library only. No recordings, samples or network:
@@ -298,6 +298,45 @@ def bird_call(phrase: int) -> list[float]:
 # Loudness match to the clip each one replaced, fitted to the chosen prepped renders.
 G_PAD_DOWN, G_PAD_UP, G_PURCHASE, G_PLACED = 0.867976, 0.416726, 0.218323, 0.245039
 
+# ---- ability cues (Sleep, Throw aim, wardrobe levels) -------------------------
+def arp(freqs, gap: float, decay: float, tail: float, harm=(1.0, 0.12, 0.04), gains=None, cutoff: float = 5500.0) -> list[float]:
+    """Soft notes one after another (gap seconds apart), each ringing for its decay; the last rings `tail` longer."""
+    total = gap * (len(freqs) - 1) + decay * 4 + tail
+    out = silence(total)
+    for n, f in enumerate(freqs):
+        g = gains[n] if gains else 1.0 - 0.06 * n
+        overlay(out, note(f, decay * (1.4 if n == len(freqs) - 1 else 1.0), total, harm), n * gap, g)
+    return mellow(fade_out(out, min(0.2, total / 3)), cutoff)
+
+
+def ability_doze() -> list[float]:
+    """Sleep: a pip nodding off, three soft notes drifting down G E C."""
+    return one_shot(arp((783.99, 659.25, 523.25), 0.16, 0.1, 0.08, (1.0, 0.1), (1.0, 0.85, 0.7), 4500.0))
+
+
+def throw_aim() -> list[float]:
+    """Throw: a quiet airy swish as the aim marker turns round at the cone's edge."""
+    src, bp, lp = noise(0.2, 913), Biquad("bp", 700, 1.2), Biquad("lp", 1800)
+    out = []
+    for i, x in enumerate(src):
+        u = i / len(src)
+        bp.set(600 + 700 * math.sin(math.pi * u))
+        out.append(math.sin(math.pi * u) ** 2 * (bp(x) + 0.5 * lp(x)))
+    return one_shot(out, 8.0)
+
+
+def ability_up_2() -> list[float]:
+    """Wardrobe: level 2, a brighter run up E G C."""
+    return one_shot(arp((659.25, 783.99, 1046.5), 0.05, 0.09, 0.1))
+
+
+def ability_up_3() -> list[float]:
+    """Wardrobe: level 3, the same run a step higher with a fourth note and a glint on top."""
+    out = arp((783.99, 987.77, 1318.51, 1567.98), 0.05, 0.1, 0.2, gains=(0.9, 0.95, 1.0, 1.0))
+    overlay(out, note(2093.0, 0.09, 0.4, (1.0, 0.0, 0.08)), 0.17, 0.35)
+    return one_shot(mellow(fade_out(out, 0.2), 6000.0))
+
+
 # ---- footsteps and hops by surface --------------------------------------------
 # One foot contact or one hop landing per take, a few takes a surface so a walk
 # never repeats one sound. Cute and soft: rounded knocks and puffs, nothing sharp.
@@ -405,6 +444,10 @@ CUES = {
     "pad-up": lambda: louder(pad_press(False), G_PAD_UP),
     "purchase": lambda: louder(purchase(), G_PURCHASE),
     "placed": lambda: louder(placed(), G_PLACED),
+    "ability-doze": ability_doze,
+    "throw-aim": throw_aim,
+    "ability-up-2": ability_up_2,
+    "ability-up-3": ability_up_3,
     **surface_cues(),
 }
 APPROVED = {
@@ -421,6 +464,10 @@ APPROVED = {
     "pad-up": "0526b0b214d442d7d3ddfa0fcf89cc3c5202d5fcf1f210a25d728f9f06defa36",
     "purchase": "d8fd633c0c4a1146b025b3e8d2a143a1564c54ba3a052be908f6ddf87f62ef14",
     "placed": "bb1826b2d46a75c888f9669edb12925f1c1481d7a628271f5ef11560963f6819",
+    "ability-doze": "8af905d4358997d2741ca85475c570c768d4202b64077e6051612d4feaa28ef3",
+    "throw-aim": "96ea1cf7ed60a2fc38f98f2f8ea6c8d72374d7271b249909f96824ca8d0bc628",
+    "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
+    "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
     "hop-grass-1": "caeedddc31dfa497d6c50d6f7d4a01220c46a3de85e7eaf56ff1bd6dede8e419",
     "hop-grass-2": "a83a94b9ece5ab717272c7bc128a8d992f558fc15c71e587fab8d51466ad8f75",
     "hop-sand-1": "f874e085e9f87280c7ec9aa4f2a80db5d96aaa9b033d6488bd8a3032b216fd5c",
