@@ -48,8 +48,8 @@ extends Control
 ## `sets` holds the Orchard's sets, picked like an item. `fruits_blocked`: the
 ## Fruit balance is below 0, so a Fruit Buy greys and says why.
 ## Abilities: while the server sells them (model `abilities_on`) the slot chips end
-## with the Abilities chip, which asks for the "abilities" tab; on it the right
-## panel is presentation/wardrobe_abilities.gd, drawn from `abilities_view`.
+## with the Abilities chip, which asks for the "abilities" tab; on it the shop's list shows
+## presentation/wardrobe_abilities.gd (drawn from `abilities_view`) under the same chip row.
 ## Faces (faces board 4): the Face chip lists the resting faces as item cards,
 ## Classic first; the Reactions chip shows presentation/wardrobe_reactions.gd
 ## (the slot row and every face) in the cards' place, from the model's
@@ -160,6 +160,7 @@ var _views := {}
 ## The slot chips flow onto more rows where the panel is narrow, so the page is
 ## never wider than the screen.
 var _kinds: HFlowContainer
+var _tabs_key := ""
 var _shelf: PanelContainer
 ## The shelf's cards stay on one line, all of them, smaller as the line narrows
 ## (kit/tile_grid.gd); the item grid's cards widen to fill each row.
@@ -182,7 +183,7 @@ var _shown_kind := ""
 ## The cream shop panel, and the Orchard shown in its place on the Orchard tab.
 var _shop: Control
 var _orchard: Orchard
-## The Abilities tab (presentation/wardrobe_abilities.gd), in the cream shop's place while picked.
+## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
 var _empty: Control
 var _pip_box: CenterContainer
@@ -223,14 +224,6 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	_orchard.kind_chosen.connect(func(kind: String) -> void: kind_chosen.emit(kind))
 	_orchard.tab_chosen.connect(func(tab: String) -> void: tab_chosen.emit(tab))
 	body.add_child(_orchard)
-	_abilities = Abilities.new()
-	_abilities.visible = false
-	_abilities.buy_pressed.connect(func(id: String) -> void: ability_buy.emit(id))
-	_abilities.upgrade_pressed.connect(func(id: String) -> void: ability_upgrade.emit(id))
-	_abilities.wear_pressed.connect(func(id: String) -> void: ability_wear.emit(id))
-	_abilities.pick_pressed.connect(func(id: String) -> void: ability_pick.emit(id))
-	_abilities.back_pressed.connect(func() -> void: kind_chosen.emit(""))
-	body.add_child(_abilities)
 
 func _header() -> Control:
 	var header := HBoxContainer.new()
@@ -253,7 +246,7 @@ func _header() -> Control:
 	titles.add_child(ShopKit.text(PlayerCopy.WARDROBE_NOTE, 16, MUTED))
 	header.add_child(titles)
 	# Names the record playing, while one does (the one pill Home uses too).
-	var pill := RecordPill.new(_soundscape)
+	var pill := RecordPill.new(_soundscape, _reduced)
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(pill)
 	_chip_box = HBoxContainer.new()
@@ -435,6 +428,13 @@ func _shop_panel() -> Control:
 	_reactions.face_chosen.connect(func(id: String) -> void: item_chosen.emit(id))
 	_reactions.slot_chosen.connect(func(index: int) -> void: slot_chosen.emit(index))
 	_list.add_child(_reactions)
+	_abilities = Abilities.new()
+	_abilities.visible = false
+	_abilities.buy_pressed.connect(func(id: String) -> void: ability_buy.emit(id))
+	_abilities.upgrade_pressed.connect(func(id: String) -> void: ability_upgrade.emit(id))
+	_abilities.wear_pressed.connect(func(id: String) -> void: ability_wear.emit(id))
+	_abilities.pick_pressed.connect(func(id: String) -> void: ability_pick.emit(id))
+	_list.add_child(_abilities)
 	return panel
 
 ## "Featured this week" in its own tinted panel: the title, then one line of cards.
@@ -485,7 +485,7 @@ func render(model: Dictionary) -> void:
 	for entry: Dictionary in model.get("items", []) + model.get("sets", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
 	var orchard := tab == "orchard"
 	var ability_tab := tab == "abilities"
-	_shop.visible = not orchard and not ability_tab
+	_shop.visible = not orchard
 	_orchard.visible = orchard
 	_abilities.visible = ability_tab
 	if orchard: _orchard.render(_model, line)
@@ -506,7 +506,17 @@ func render(model: Dictionary) -> void:
 	if kind != _shown_kind:
 		_shown_kind = kind
 		_scroll.scroll_vertical = 0
-	if key != _cards_key and not orchard and not ability_tab:
+	if ability_tab:
+		# The shop's own list under the shared tab row: only the tab row and the ability cards show.
+		_cards_key = ""
+		var tabs_key := var_to_str([model.get("kinds", []), bool(model.get("orchard", false)), bool(model.get("abilities_on", false))])
+		if tabs_key != _tabs_key:
+			_tabs_key = tabs_key
+			_fill_kinds(model.get("kinds", []), "", bool(model.get("orchard", false)), true, true)
+		_grid.visible = false
+		if is_instance_valid(_empty): _empty.visible = false
+	elif key != _cards_key and not orchard:
+		_tabs_key = ""
 		_cards_key = key
 		_fill(_featured, featured, true)
 		_fill_kinds(model.get("kinds", []), kind, bool(model.get("orchard", false)), bool(model.get("abilities_on", false)))
@@ -532,7 +542,8 @@ func render(model: Dictionary) -> void:
 	var records: Dictionary = model.get("records", {})
 	var playing := not str(records.get("playing", "")).is_empty()
 	if preview.has_method("show_record_player"): preview.show_record_player(playing, playing)
-	_record_row.visible = bool(records.get("switches", false)) and kind == Catalog.chip(Records.SLOT) and not orchard
+	# The switches follow the picked item (a record), never the open tab: a skin picked from Featured on Records has none.
+	_record_row.visible = bool(records.get("switches", false)) and by_id.get(str(model.get("selected", "")), {}).get("slot", "") == Records.SLOT and not orchard
 	for switch_key: String in _record_switches:
 		var toggle: CheckButton = _record_switches[switch_key]
 		var on := bool(records.get("home" if switch_key == Records.HOME_KEY else "menus", true))
@@ -673,7 +684,7 @@ func _restyle(box: Container) -> void:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, on or state in ["pressed", "hover_pressed"]))
 
-func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities: bool = false) -> void:
+func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities: bool = false, abilities_picked: bool = false) -> void:
 	for child: Node in _kinds.get_children():
 		_kinds.remove_child(child)
 		child.queue_free()
@@ -683,7 +694,7 @@ func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities:
 	for tab: String in tabs:
 		match tab:
 			Tabs.ORCHARD: _kinds.add_child(_orchard_chip())
-			Tabs.ABILITIES: _kinds.add_child(_abilities_chip())
+			Tabs.ABILITIES: _kinds.add_child(_abilities_chip(abilities_picked))
 			_: _kinds.add_child(_kind_button(tab, picked))
 
 func _kind_button(kind: Variant, picked: String) -> Button:
@@ -716,16 +727,16 @@ func _orchard_chip() -> Button:
 	return button
 
 ## The slot chips' last one while abilities show: "Abilities", opening that tab.
-func _abilities_chip() -> Button:
+func _abilities_chip(chosen: bool = false) -> Button:
 	var button := Button.new()
 	button.name = "WardrobeKind_abilities"
 	button.text = PlayerCopy.ABILITIES_TAB
 	button.custom_minimum_size = Vector2(76, 40)
 	button.add_theme_font_size_override("font_size", 15)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill := CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06)
+		var fill := INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
 		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), 14, 6))
-		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, INK)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
 	button.pressed.connect(func() -> void: tab_chosen.emit("abilities"))
 	return button
 

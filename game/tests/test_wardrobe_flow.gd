@@ -1180,7 +1180,7 @@ func _fits_every_screen() -> void:
 			var outside: Array = []
 			_outside(page, Rect2(Vector2.ZERO, screen).grow(0.5), outside)
 			_check(outside.is_empty(), "%s: every control is on screen: %s" % [label, outside.slice(0, 6)])
-			var right := {"orchard": "WardrobeOrchard", "abilities": "WardrobeAbilities"}.get(view[0], "WardrobeShopPanel") as String
+			var right := {"orchard": "WardrobeOrchard"}.get(view[0], "WardrobeShopPanel") as String
 			var blocks: Array = ["WardrobeHeader", "WardrobePipPanel", right].map(func(id: String) -> Control: return page.find_child(id, true, false))
 			var covered := false
 			for a in range(blocks.size()):
@@ -1498,6 +1498,14 @@ func _records_listing() -> void:
 	mine.flow.set_kind("hat")
 	await _frames()
 	_check(not (mine.host.overlay.find_child("WardrobeRecordSwitches", true, false) as Control).visible, "The switches show only on the Records chip")
+	# The left controls follow the picked item's own kind, never the open tab.
+	mine.flow.set_kind("records")
+	mine.flow.select("tide")
+	await _frames()
+	_check(not (mine.host.overlay.find_child("WardrobeRecordSwitches", true, false) as Control).visible and not (mine.host.overlay.find_child("WardrobeRecordPlay", true, false) as Control).visible, "A skin picked while Records is open has no record switches or play button")
+	mine.flow.select("low_tide")
+	await _frames()
+	_check((mine.host.overlay.find_child("WardrobeRecordSwitches", true, false) as Control).visible and (mine.host.overlay.find_child("WardrobeRecordPlay", true, false) as Control).visible, "A picked record shows its play button and switches")
 	mine.host.queue_free()
 	await _frames(2)
 
@@ -1520,14 +1528,27 @@ func _abilities_tab() -> void:
 	var filled := 0.0
 	for card: Control in row: filled += card.size.x
 	_check(is_equal_approx(filled + grid.separation * (row.size() - 1), grid.size.x) and (row[0] as Control).size.x >= grid.tile.x, "The cards share the row exactly, none left empty at the right")
-	var back: Button = overlay.find_child("AbilitiesBack", true, false)
-	_check(back.get_theme_stylebox("normal").content_margin_left >= 14.0 and back.get_theme_stylebox("hover").content_margin_right >= 14.0, "Back to the shop keeps the wardrobe's button padding")
+	_check(overlay.find_child("AbilitiesBack", true, false) == null, "The Abilities tab has no Back button of its own")
+	var kinds: Control = overlay.find_child("WardrobeKinds", true, false)
+	_check(kinds.find_child("WardrobeKind_abilities", true, false) != null, "The shared tab row shows on the Abilities tab")
+	t.flow.set_kind("hat")
+	await _frames(3)
+	_check(not (overlay.find_child("WardrobeAbilities", true, false) as Control).visible and overlay.find_child("WardrobeItems", true, false).is_visible_in_tree(), "A slot chip leaves the Abilities tab for the shop")
+	t.flow.set_tab("abilities")
+	await _frames(3)
 	var said := func(id: String, node_name: String) -> String:
 		var label: Label = overlay.find_child("AbilityCard_" + id, true, false).find_child(node_name, true, false)
 		return label.text if label != null and label.visible else ""
-	_check(said.call("sleep", "AbilityGives") == "Rests 30 s before you can use it again" and said.call("sleep", "AbilityNextGives") == "Level 2: Rests 20 s before you can use it again", "An owned level and the next one say what they give: Sleep")
-	_check(said.call("swap", "AbilityGives") == "Ready every 2nd turn" and said.call("swap", "AbilityNextGives") == "Level 3: Ready every turn", "in turns: Swap")
-	_check(said.call("throw", "AbilityGives") == "" and said.call("throw", "AbilityNextGives") == "Level 1: Rests 150 s before you can use it again" and said.call("lifesaver", "AbilityNextGives") == "Level 1: Ready every 3rd turn", "A card to buy says what level 1 gives")
+	_check(said.call("sleep", "AbilityLevel_1") == "Level 1: Rests 30 s before you can use it again" and said.call("sleep", "AbilityLevel_2") == "Level 2: Rests 20 s before you can use it again" and said.call("sleep", "AbilityLevel_3") != "", "Every card lists its three levels: Sleep")
+	_check(said.call("swap", "AbilityLevel_2") == "Level 2: Ready every 2nd turn" and said.call("swap", "AbilityLevel_3") == "Level 3: Ready every turn", "in turns: Swap")
+	_check(said.call("throw", "AbilityLevel_1") == "Level 1: Rests 150 s before you can use it again" and said.call("lifesaver", "AbilityLevel_1") == "Level 1: Ready every 3rd turn", "A card to buy lists them too")
+	var sleep_card: Control = overlay.find_child("AbilityCard_sleep", true, false)
+	var rows: Array = [1, 2, 3].map(func(n: int) -> Label: return sleep_card.find_child("AbilityLevel_%d" % n, true, false))
+	_check(rows[0].modulate.a == 1.0 and rows[1].modulate.a < 1.0 and rows[2].modulate.a < 1.0, "Levels still to come are dimmed, the reached one is not")
+	_check(sleep_card.find_child("AbilityXp", true, false) != null and sleep_card.find_child("AbilityXp", true, false).get_index() == rows[1].get_index() + 1, "The XP so far sits under the next locked level")
+	var tallest := 0.0
+	for card: Node in (overlay.find_child("AbilityCards", true, false) as Control).get_children(): tallest = maxf(tallest, (card as Control).size.y)
+	_check(tallest > 0.0 and tallest < 520.0, "The cards are as tall as their content: %s" % tallest)
 	for id: String in AbilityCatalog.ids():
 		for level in range(1, AbilityCatalog.MAX_LEVEL + 1):
 			var line: String = AbilityLines.level_line(id, level)

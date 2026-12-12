@@ -413,13 +413,11 @@ const WARDROBE_ERRORS := {
 const WARDROBE_ERROR := "That didn't go through. Try again."
 ## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
 const ABILITIES_TAB := "Abilities"
-const ABILITIES_BACK := "Back to the shop"
 const ABILITIES_NOTE := "Wear one on your back. Finish stages with it on to level it up."
 const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver"}
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_XP_MORE := "%s more XP to level up"
-const ABILITY_TOP := "Top level"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
 ## how often in turns (every turn, every 2nd, every 3rd).
 const ABILITY_REST_SECONDS := "Rests %d s before you can use it again"

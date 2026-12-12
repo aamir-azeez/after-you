@@ -290,7 +290,7 @@ func _ready() -> void:
 	_create_keepsake_box()
 	_create_explore_controls()
 	_create_reactions()
-	_record_pill = RecordPill.new(soundscape)
+	_record_pill = RecordPill.new(soundscape, _world.reduced_motion)
 	add_child(_record_pill)
 	_create_keepsake_display()
 	# The island's static geometry draws as a few batches (kit/static_batch.gd);
