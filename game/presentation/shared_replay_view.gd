@@ -197,9 +197,9 @@ func _prepare_replay() -> void:
 	world.camera_exploration.frame_applied.connect(_position_replay_photos)
 	soundscape = Soundscape.new()
 	soundscape.configure(settings)
-	# The pause card holds the world still: its water and calls hush meanwhile.
-	soundscape.quiet_while = func() -> bool: return mode == "paused"
 	add_child(soundscape)
+	# A card or menu over the replay muffles its world.
+	soundscape.muffle_under(controls)
 	world.footstep.connect(func(spirit: String, surface: String): if running: soundscape.play_footstep(spirit, surface))
 	world.hopped.connect(func(spirit: String, kind: String): if running: soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func(): if running: soundscape.play_reunion())

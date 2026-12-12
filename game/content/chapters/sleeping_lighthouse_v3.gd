@@ -48,6 +48,7 @@ const DATA := {
 	"thumbnail": "res://assets/paid_levels/sleeping-lighthouse.png",
 	"dressing": "res://content/dressing/sleeping_lighthouse_v3.gd",
 	"beds": ["water_far", "shore"],
+	"reverb": "room",
 	# The court and tower bells keep their bells, the crests where the light
 	# ends are low crests, the lens is the Lighthouse's lens, resting on a stone
 	# pedestal on the north isle and in a cradle wherever it lights a lamp.

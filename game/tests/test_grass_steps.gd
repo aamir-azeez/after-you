@@ -101,7 +101,7 @@ func _walk() -> void:
 	for actor: Node3D in screen.world.actors.values():
 		if actor.visible: actor.advance_motion(Vector3(0.42, 0, 0), 0.175, false)
 	_check(heard == ["grass", "grass"], "Both pips on First Steps' meadow step on grass: %s" % [heard])
-	_check(sound.step_slots[0].playing and grass.has(sound.step_slots[0].stream) and grass.has(sound.step_slots[1].stream), "The soundscape plays grass takes for them")
+	_check(sound.step_voices[0].playing and grass.has(sound.step_voices[0].stream) and grass.has(sound.step_voices[1].stream), "The soundscape plays grass takes for them")
 	# A step on no registered ground (a bridge or planks) is a wood step, never the louder generic footstep.
 	heard.clear()
 	for actor: Node3D in screen.world.actors.values():
@@ -115,7 +115,7 @@ func _walk() -> void:
 		for actor: Node3D in screen.world.actors.values():
 			if actor.visible:
 				actor.hop_landed.emit(kind)
-				var slot: Node =sound.step_slots[(sound.next_step - 1) % sound.step_slots.size()]
+				var slot: Node =sound.step_voices[(sound.next_step - 1) % sound.step_voices.size()]
 				_check(slot.playing and SoundCues.HOPS[kind].clips.has(slot.stream), "A %s hop landing plays its own take" % kind)
 	_check(sound.next_step > before, "Hopping fires hop cues")
 	var wood := Node3D.new()

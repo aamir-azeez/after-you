@@ -259,10 +259,10 @@ func _rows_table(app: Node) -> void:
 		_check(not ids.has(row.id),"Row ids are unique: "+str(row.id))
 		ids[row.id]=true
 		_check(row.category in category_ids,"Each row's category is in the rail: "+str(row.id))
-		_check(row.kind in [Rows.TOGGLE,Rows.CHOICE,Rows.LINK,Rows.ACTION,Rows.INFO],"Each row has a known kind: "+str(row.id))
+		_check(row.kind in [Rows.TOGGLE,Rows.CHOICE,Rows.SLIDER,Rows.LINK,Rows.ACTION,Rows.INFO],"Each row has a known kind: "+str(row.id))
 		_check(row.has("label"),"Each row has a label: "+str(row.id))
 		match str(row.kind):
-			Rows.TOGGLE, Rows.CHOICE: _check(row.has("key") or (row.has("get") and row.has("set")),"A setting row saves somewhere: "+str(row.id))
+			Rows.TOGGLE, Rows.CHOICE, Rows.SLIDER: _check(row.has("key") or (row.has("get") and row.has("set")),"A setting row saves somewhere: "+str(row.id))
 			Rows.LINK: _check(row.get("open") is Callable,"A link opens something: "+str(row.id))
 			Rows.ACTION: _check(row.get("run") is Callable or row.get("inline") is Callable,"An action does something: "+str(row.id))
 		if row.kind == Rows.TOGGLE: _check(row.get("icon") is Texture2D,"Each on/off setting has its tile icon: "+str(row.id))

@@ -1105,6 +1105,12 @@ const SETTINGS_COMMUNITY_NOTE := "Community rules and privacy."
 # The rows' labels: the older Settings, Notifications and Account wording, unchanged.
 const SETTINGS_SOUND := "Sound"
 const SETTINGS_MUSIC := "Music"
+## The volume sliders under the Sound and Music tiles.
+const SETTINGS_MUSIC_VOLUME := "Music volume"
+const SETTINGS_SOUND_VOLUME := "Sound volume"
+const SETTINGS_SOUND_VOLUME_NOTE := "Steps, puzzles and buttons."
+const SETTINGS_AMBIENCE_VOLUME := "Background sounds"
+const SETTINGS_AMBIENCE_VOLUME_NOTE := "Water, wind and birds."
 const SETTINGS_SKIP_WAITS := "Always skip waits"
 const SETTINGS_REDUCED_MOTION := "Reduce motion"
 const SETTINGS_ASSISTANCE := "Forgiving catches"

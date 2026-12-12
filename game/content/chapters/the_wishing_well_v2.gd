@@ -41,6 +41,7 @@ const DATA := {
 	"sound_cues": {"drop": "well_plunk"},
 	# Drops falling down the shaft while the well is on screen.
 	"beds": ["well_drips"],
+	"reverb": "well",
 	"keepsakes": [
 		{"stage_id": "go-on-ahead", "title": "Go On Ahead"},
 		{"stage_id": "back-for-you", "title": "Back for You"},
