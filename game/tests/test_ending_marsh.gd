@@ -338,8 +338,8 @@ func _flush(setup: Dictionary, data: Dictionary) -> void:
 	var anchor: Vector3 = world.ending_anchor("stamp_desk")
 	var landing: float = data.props.pad.at[1]
 	var lane := -2.85
-	var edge := 3.4
-	var foot := 4.46
+	var edge := 3.3
+	var foot := 4.8
 	var boards := BridgeTops.tops(player._root, [])
 	var floors := BridgeTops.tops(world.terrain, [])
 	var deck := _height(floors, world, anchor, edge - 0.1, lane, 0.1)
@@ -347,8 +347,8 @@ func _flush(setup: Dictionary, data: Dictionary) -> void:
 	var worst := 0.0
 	var gaps := 0
 	var x := edge - 0.1
-	while x <= foot:
-		var top := _height(boards, world, anchor, x, lane, 0.1)
+	while x <= foot - 0.1:
+		var top := _plank_top(boards, world, anchor, x, lane)
 		if is_nan(top):
 			gaps += 1
 		else:
@@ -356,11 +356,19 @@ func _flush(setup: Dictionary, data: Dictionary) -> void:
 		x += 0.05
 	_check(gaps == 0, "the gangway has boards from the deck's edge to the landing, no gap (%d gaps)" % gaps)
 	_check(worst <= 0.012, "the pips' walk runs on the boards: at most %.3f m off" % worst)
-	var at_edge := _height(boards, world, anchor, edge + 0.02, lane, 0.1)
-	_check(not is_nan(at_edge) and absf(at_edge - deck) <= 0.012, "the gangway leaves the deck's edge level with it: %.3f m over" % (at_edge - deck))
-	var at_foot := _height(boards, world, anchor, foot, lane, 0.1)
+	var at_edge := _plank_top(boards, world, anchor, edge + 0.02, lane)
+	_check(not is_nan(at_edge) and absf(at_edge - deck - 0.04) <= 0.012, "the gangway's flat boards lie on the deck, one board thick (4 cm): %.3f m over" % (at_edge - deck))
+	var at_foot := _plank_top(boards, world, anchor, foot, lane)
 	_check(not is_nan(at_foot) and absf(at_foot - landing) <= 0.012, "the gangway reaches the landing level with it: %.3f m over" % (at_foot - landing))
 	_finish(setup, player)
+
+## The planks lie 2 cm apart: the top at x is the highest of the samples a plank gap's width either side.
+func _plank_top(tops: Array, world: Node3D, anchor: Vector3, x: float, z: float) -> float:
+	var best := NAN
+	for dx: float in [-0.012, 0.0, 0.012]:
+		var y := _height(tops, world, anchor, x + dx, z, 0.1)
+		if not is_nan(y) and (is_nan(best) or y > best): best = y
+	return best
 
 ## Where the marsh ending's walk stands at metres `x` along the gangway (the carrier's via points).
 func _walk_height(data: Dictionary, x: float) -> float:
