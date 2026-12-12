@@ -16,6 +16,9 @@ const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const Joystick = preload("res://presentation/joystick.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
+const AbilityLevelUp = preload("res://presentation/kit/ability_levelup.gd")
+const AbilityState = preload("res://services/ability_state.gd")
+const Soundscape = preload("res://services/soundscape.gd")
 ## Explore mode: the gold spirit walks the islands with the joystick and the
 ## camera follows it, closer in. Presentation only; nothing is saved.
 const EXPLORE_SIZE := 9.5
@@ -122,6 +125,10 @@ var play_haptic: Callable
 var soundscape: Node
 ## Explore's action button: the nearby keepsake's own words.
 var _explore_action: Button
+## The level-up moments playing now, one per pip wearing the pack (kit/ability_levelup.gd).
+var _levelups: Array = []
+## The pip's pack reached a level not shown yet: Home plays the moment once it is in view.
+var _levelup_due := true
 ## The React pill (presentation/run_reactions.gd): the player's own pip reacts.
 var _react: Button
 ## The chapters' reaction player (presentation/run_reaction_player.gd): one
@@ -654,6 +661,8 @@ func _allowed(point: Vector2) -> bool:
 	return _stage_rect().has_point(point) and not (is_instance_valid(_reset) and _reset.visible and _reset.get_global_rect().has_point(point))
 
 func _input(event: InputEvent) -> void:
+	# Any press ends a level-up moment at once; the press itself goes on to whatever it was for.
+	if not _levelups.is_empty() and ((event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)): _end_levelups()
 	if not _is_active() or (input_blocked.is_valid() and input_blocked.call()):
 		_cancel_gesture()
 		return
@@ -813,7 +822,10 @@ func _process(delta: float) -> void:
 	if not _fold_job.is_empty() and StaticBatch.step(_fold_job, FOLD_SLICE_USEC): _fold_job = {}
 	if not _is_active():
 		_cancel_gesture()
+		# Leaving Home ends a moment at once, so the pack is never left hidden.
+		_end_levelups()
 		return
+	_step_levelups(delta)
 	var step := clampf(delta,0.0,0.05)
 	_step_reactions(step)
 	# Same clock as the spirits' own greeting, so the debounce ends with it.
@@ -1124,7 +1136,26 @@ func _notification(what: int) -> void:
 		# The system Back leaves Explore like the Back button.
 		set_exploring(false)
 
+## Plays the ability level-up moment due (services/ability_state.gd take_levelup: once per level reached, kept
+## across restarts) on each Home pip that wears the pack, then keeps every moment running by `delta`.
+func _step_levelups(delta: float) -> void:
+	if _levelup_due and not folding():
+		_levelup_due = false
+		var due: Dictionary = AbilityState.shared().take_levelup()
+		if not due.is_empty():
+			for role: String in _actors:
+				var moment: RefCounted = AbilityLevelUp.start(_actors[role], str(due.id), int(due.from), int(due.level), _world.reduced_motion)
+				if moment != null: _levelups.append(moment)
+			if not _levelups.is_empty(): Soundscape.play_on(self, "ui_ability_up_%d" % mini(int(due.level), 3))
+	for moment: RefCounted in _levelups.duplicate():
+		if not moment.advance(delta): _levelups.erase(moment)
+
+func _end_levelups() -> void:
+	for moment: RefCounted in _levelups: moment.finish()
+	_levelups.clear()
+
 func _exit_tree() -> void:
+	_end_levelups()
 	# The island is marked folded from the start: a fold still running ends
 	# here, so the island never stays half folded once this stage has gone.
 	if not _fold_job.is_empty():

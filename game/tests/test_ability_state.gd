@@ -62,6 +62,7 @@ func _run() -> void:
 	_wearing()
 	_locking()
 	_xp()
+	_levelups()
 	await _spend()
 	Connectivity.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
@@ -196,6 +197,34 @@ func _xp() -> void:
 	_check(state.next_step(SERVER, ME, "sleep").is_empty() and state.note_stage_finished() == "", "At the top level there is no next step and no more XP")
 	var buy: Dictionary = state.next_step(SERVER, ME, "swap")
 	_check(buy.level == 1 and buy.currency == "fruits" and buy.price == 100 and buy.xp_needed == 0 and buy.ready, "A first buy needs no XP: Swap costs Fruits")
+
+# --- Level-up moments ---------------------------------------------------------------------
+
+func _levelups() -> void:
+	var state := _state("levelups")
+	state.note_view(SERVER, ME, part({"sleep": 1.0, "swap": 2.0}))
+	state.wear(SERVER, ME, "sleep")
+	_check(state.levelup_due().is_empty() and state.take_levelup().is_empty(), "Levels owned when first heard of are not news")
+	state.note_spend(SERVER, ME, {"kind": "ability", "id": "sleep:2"})
+	_check(state.levelup_due() == {"id": "sleep", "from": 1, "level": 2}, "A level reached queues the moment, from the level before")
+	_check(state.levelup_due() == state.levelup_due(), "Asking does not take it")
+	_check(state.take_levelup() == {"id": "sleep", "from": 1, "level": 2} and state.take_levelup().is_empty(), "The moment is taken once")
+	_check(AbilityState.new(state.path).take_levelup().is_empty(), "It does not play again after a restart")
+	state.note_spend(SERVER, ME, {"kind": "ability", "id": "sleep:3"})
+	var again := AbilityState.new(state.path)
+	_check(again.levelup_due() == {"id": "sleep", "from": 2, "level": 3}, "A level reached and not yet shown survives a restart")
+	again.take_levelup()
+	_check(AbilityState.new(state.path).levelup_due().is_empty(), "A shown level stays shown after a restart")
+	state.take_levelup()
+	state.note_spend(SERVER, ME, {"kind": "ability", "id": "swap:3"})
+	_check(state.levelup_due().is_empty() and state.take_levelup().is_empty(), "A level of an ability that is not worn plays no moment, and is not kept for later")
+	state.wear(SERVER, ME, "swap")
+	_check(state.levelup_due().is_empty(), "Wearing it later does not replay that level")
+	var first := _state("levelups-first")
+	first.note_view(SERVER, ME, part({}))
+	first.note_spend(SERVER, ME, {"kind": "ability", "id": "throw:1"})
+	first.wear(SERVER, ME, "throw")
+	_check(first.levelup_due().is_empty() and first.take_levelup().is_empty(), "A first buy is not a level-up moment")
 
 # --- The spend -------------------------------------------------------------------------
 

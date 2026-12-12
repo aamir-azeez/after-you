@@ -59,20 +59,29 @@ static func to_holder(point: Vector3) -> Vector3:
 static func wear(look: RefCounted) -> void:
 	var back := str(look.outfit.get(Outfit.BACK, ""))
 	var id := Outfit.back_ability(back)
-	var path := AbilityCatalog.model_path(id, Outfit.back_level(back))
-	if id.is_empty() or path.is_empty() or not ResourceLoader.exists(path): return
-	var holder := Node3D.new()
-	holder.name = NODE_NAME
-	holder.position = ANCHOR
-	holder.scale = Vector3.ONE * SCALE
+	var made := make(id, Outfit.back_level(back))
+	if made.is_empty(): return
+	var holder: Node3D = made.holder
 	look.attach(look.upper_body(), holder)
-	var parts: Dictionary = {}
-	for part: String in Models.parts(path):
-		parts[part] = Models.still(path, part, COLORS[id], holder)
+	var parts: Dictionary = made.parts
 	if id == AbilityCatalog.SLEEP and parts.has("pillow"):
 		var rest: Dictionary = {}
 		for part: String in parts: rest[part] = (parts[part] as Node3D).transform
 		look.animate(_sleep.bind(parts, rest))
+
+## The pack for `id` at `level`: {holder, parts}, not yet in the tree, or {} when its model file is not there.
+## wear() and the level-up moment (presentation/kit/ability_levelup.gd, which shows the old level's pack) build it.
+static func make(id: String, level: int) -> Dictionary:
+	var path := AbilityCatalog.model_path(id, level)
+	if id.is_empty() or path.is_empty() or not ResourceLoader.exists(path): return {}
+	var holder := Node3D.new()
+	holder.name = NODE_NAME
+	holder.position = ANCHOR
+	holder.scale = Vector3.ONE * SCALE
+	var parts: Dictionary = {}
+	for part: String in Models.parts(path):
+		parts[part] = Models.still(path, part, COLORS[id], holder)
+	return {"holder": holder, "parts": parts}
 
 ## How far into its sleeping place each piece is, as the pip dozes: one step at
 ## the idle card rate.
