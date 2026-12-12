@@ -463,6 +463,8 @@ func _ready() -> void:
 	_sync_world_processing()
 	world.footstep.connect(func(spirit: String, surface: String):
 		if mode=="home": soundscape.play_footstep(spirit, surface))
+	world.hopped.connect(func(spirit: String, kind: String):
+		if mode=="home": soundscape.play_hop(spirit, kind))
 	world.reunion.connect(func():
 		if mode=="home": soundscape.play_reunion())
 	soundscape.listen_to(world,"home")

@@ -390,14 +390,32 @@ def step(surface: str, take: int) -> list[float]:
     return one_shot(mellow(out, top), 8.0)
 
 
-# Surface -> takes. A step on no known ground keeps the original footstep-1 and -2 clips. The hop
-# landings are ElevenLabs recordings shipped as WAV files (hop-<kind>-1/2.wav), not recipes.
+def hop(surface: str, take: int) -> list[float]:
+    """A hop landing on grass or sand: a rounder, longer thump than a step with a two-beat patter of
+    leaves or dust after it (the landing, then the settle), loud enough above 300 Hz to be heard on a
+    phone's or a laptop's small speaker. The two takes differ a little in pitch and patter."""
+    # thump pitch, puff cutoff, puff level, puff decay, output low-pass
+    f, cut, level, decay, top = {"grass": (230.0, 3600.0, 1.5, 0.04, 4800.0), "sand": (200.0, 2600.0, 1.4, 0.05, 3600.0)}[surface]
+    f *= (1.0, 1.08)[take]
+    out = silence(0.15)
+    overlay(out, thunk(f, 0.1, 0.03), 0.0, 1.0)
+    overlay(out, shaped_noise(0.1, 700 + take, cut, 0.02, decay), 0.0, level)
+    overlay(out, shaped_noise(0.07, 710 + take, cut, 0.01, decay * 0.7), 0.055 + 0.01 * take, level * 0.6)
+    return one_shot(mellow(out, top), 8.0)
+
+
+# Surface -> takes. A step on no known ground keeps the original footstep-1 and -2 clips. The stone, log
+# and wood hop landings are ElevenLabs recordings shipped as WAV files (hop-<kind>-1/2.wav); the grass
+# and sand ones are these recipes, because the recordings kept their weight under 300 Hz.
 STEP_SURFACES = ("wood", "stone", "grass", "sand")
+HOP_SURFACES = ("grass", "sand")
 
 
 def surface_cues() -> dict:
     return {f"step-{surface}-{take + 1}": (lambda sf=surface, t=take: step(sf, t))
-            for surface in STEP_SURFACES for take in range(4)}
+            for surface in STEP_SURFACES for take in range(4)} | {
+        f"hop-{surface}-{take + 1}": (lambda sf=surface, t=take: hop(sf, t))
+        for surface in HOP_SURFACES for take in range(2)}
 
 
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
@@ -450,6 +468,10 @@ APPROVED = {
     "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
     "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
     "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
+    "hop-grass-1": "764a126e365758fdb598fb8df89d5f9d061cfdb623897940580e434eb2b737e0",
+    "hop-grass-2": "950d006cec6acb4a6d150ab17213be10341e32c84b79268cc5efc2964a0309fd",
+    "hop-sand-1": "cfaa18340f04818efdff88d6d6727a6c3869674e5fe467ac21a9fabc2464b173",
+    "hop-sand-2": "1861953229711b8fa4e8c1acf44129af63a7178014aec29b05fa697831004103",
     "step-wood-1": "1e97cad1c749ec3e2f94db73f104636efe333c308ab8a3b291b79b22cc033a95",
     "step-wood-2": "bf700146818ac38c9242433a3fd281064ab2487b4210ea1261d6d8c138df78a1",
     "step-wood-3": "69dad873f43b62c20bee5df2149efb79c1406888ff65370a70285d0abbcaba9a",

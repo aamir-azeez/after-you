@@ -313,13 +313,15 @@ const STEP_SURFACES := {
 }
 ## A pip landing after a hop (soundscape play_hop), by the piece or ground it lands on: a stepping stone or
 ## log (kit/hop_row.gd kinds), or a hop onto a floor (a keepsake ride, an ending) by the floor's material.
-## Two takes a kind, the pitch and gain from the hop's identity like a footstep's.
+## Two takes a kind, the pitch and gain from the hop's identity like a footstep's. `db` puts each kind's weight
+## above 300 Hz (what a small speaker plays) about 2.5 dB over the footsteps' (-52 to -53), measured with ffmpeg
+## highpass 300 plus volumedetect; tests/test_grass_steps.gd guards it.
 const HOPS := {
-	"stone": {"clips": [HOP_STONE_1, HOP_STONE_2], "db": -18.1, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
-	"log": {"clips": [HOP_LOG_1, HOP_LOG_2], "db": -20.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
-	"wood": {"clips": [HOP_WOOD_1, HOP_WOOD_2], "db": -18.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
-	"grass": {"clips": [HOP_GRASS_1, HOP_GRASS_2], "db": -21.9, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
-	"sand": {"clips": [HOP_SAND_1, HOP_SAND_2], "db": -22.8, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"stone": {"clips": [HOP_STONE_1, HOP_STONE_2], "db": -22.3, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"log": {"clips": [HOP_LOG_1, HOP_LOG_2], "db": -22.7, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"wood": {"clips": [HOP_WOOD_1, HOP_WOOD_2], "db": -22.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"grass": {"clips": [HOP_GRASS_1, HOP_GRASS_2], "db": -22.9, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"sand": {"clips": [HOP_SAND_1, HOP_SAND_2], "db": -22.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 }
 ## Two spirits meeting: one greeting, each meetup at least `min_move`
 ## semitones from the last inside `range` (random on Home, fixed in a turn).
