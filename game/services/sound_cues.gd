@@ -129,6 +129,7 @@ const ENVELOPE_SEAL := preload("res://assets/audio/envelope-seal.wav")
 const ENVELOPE_FLAP := preload("res://assets/audio/envelope-flap.wav")
 const ENVELOPE_SLIDE := preload("res://assets/audio/envelope-slide.wav")
 const ENVELOPE_UNFOLD := preload("res://assets/audio/envelope-unfold.wav")
+const AWARD_JINGLE := preload("res://assets/audio/award-jingle.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
 
@@ -293,6 +294,7 @@ const CUES := {
 	"ui_letter_flap": {"clip": ENVELOPE_FLAP, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 	"ui_letter_slide": {"clip": ENVELOPE_SLIDE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 	"ui_letter_unfold": {"clip": ENVELOPE_UNFOLD, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
+	"ui_award": {"clip": AWARD_JINGLE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/
