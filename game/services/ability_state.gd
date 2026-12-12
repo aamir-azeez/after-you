@@ -103,6 +103,7 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 	if not value is Dictionary: return false
 	var part: Variant = value.get("abilities")
 	var told := checked_rules((part as Dictionary).get("rules")) if part is Dictionary else {}
+	var fresh := not told.is_empty() and not _scopes.has(scope_key(server, owner))
 	var scope := _scope(server, owner, not told.is_empty())
 	if scope.is_empty(): return false
 	if told.is_empty():
@@ -119,6 +120,8 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 		if int(owned[id]) > int(scope.levels.get(id, 0)):
 			scope.levels[id] = int(owned[id])
 			moved = true
+	# Levels owned before this phone first heard of them (a new phone, a restore) are not news.
+	if fresh: scope.seen = (scope.levels as Dictionary).duplicate()
 	if _active.is_empty(): _active = scope_key(server, owner)
 	if moved:
 		_save()
@@ -224,6 +227,29 @@ func level_worn(key: String, progress: int, fresh: Dictionary) -> Dictionary:
 static func _worn_of(lock: Dictionary) -> Dictionary:
 	return {} if str(lock.id).is_empty() else {"id": str(lock.id), "level": int(lock.level)}
 
+# --- Level-up moments ----------------------------------------------------------
+
+## The level-up moment due for the worn ability (presentation/kit/ability_levelup.gd), or {}: {id, from, level},
+## when it has reached a level this phone has not shown yet and it already had an earlier one. Asking changes nothing.
+func levelup_due() -> Dictionary:
+	var scope: Dictionary = _scopes.get(_active, {})
+	var worn_id := str(scope.get("worn", ""))
+	if scope.is_empty() or worn_id.is_empty() or not bool(scope.on): return {}
+	var now := int(scope.levels.get(worn_id, 0))
+	var before := int(scope.seen.get(worn_id, 0))
+	if before < 1 or now <= before: return {}
+	return {"id": worn_id, "from": before, "level": now}
+
+## Takes the moment due (levelup_due()) and marks every level owned as shown, so it plays once per level, also after a
+## restart. A first buy or a level of an ability that is not worn is marked without a moment. {} when none is due.
+func take_levelup() -> Dictionary:
+	var scope: Dictionary = _scopes.get(_active, {})
+	if scope.is_empty() or scope.seen == scope.levels: return {}
+	var due := levelup_due()
+	scope.seen = (scope.levels as Dictionary).duplicate()
+	_save()
+	return due
+
 # --- XP ----------------------------------------------------------------------
 
 ## A finished stage: `amount` XP to the worn ability. The ability that earned it, or "" when none is worn
@@ -263,7 +289,7 @@ func _scope(server: String, owner: String, create: bool = false) -> Dictionary:
 	var key := scope_key(server, owner)
 	if not _scopes.has(key):
 		if not create: return {}
-		_scopes[key] = {"on": false, "rules": {}, "levels": {}, "xp": {}, "worn": ""}
+		_scopes[key] = {"on": false, "rules": {}, "levels": {}, "xp": {}, "worn": "", "seen": {}}
 	return _scopes[key]
 
 func _load() -> void:
@@ -284,6 +310,8 @@ func _load() -> void:
 			for id: Variant in counted:
 				if valid_id(id) and Typed.whole_number(counted[id]) and float(counted[id]) >= 0.0 and float(counted[id]) <= float(MAX_XP): scope.xp[id] = int(counted[id])
 		if valid_id(value.get("worn")): scope.worn = value.worn
+		# A file from before level-up moments has no `seen`: what it owns is not news.
+		scope.seen = (scope.levels as Dictionary).duplicate() if not value.get("seen") is Dictionary else _checked_levels(value.get("seen"), top)
 		_scopes[key] = scope
 	var active: Variant = parsed.get("active")
 	if active is String and _scopes.has(active): _active = active
