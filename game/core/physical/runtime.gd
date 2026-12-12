@@ -48,7 +48,7 @@ const OPEN_RULES_VERSION := OpenControls.OPEN_RULES_VERSION
 ## friend's replay by its inputs as the live pip by the stick, p0 first on a
 ## tick both push; a ball a pip cannot move stops that pip. There is no offer
 ## or claim: a ball is free until it reaches its stage's cradle (a ball home
-## goal), in any turn, where it snaps in and stays. A ball home stage ends when
+## goal), in any turn, where it snaps in, and a pip can push it out again. A ball home stage ends when
 ## the ball is in its cradle and both pips stand on the cradle's floor (_at_goal).
 const SHARED_BALL_RULES := OpenControls.SHARED_BALL_RULES
 ## Open turns: a pip keeps its footing. When a crossing under it stops being
@@ -351,7 +351,9 @@ func _tick(input: Dictionary = {}) -> void:
 	_check_hazards()
 	if not _abilities.is_empty(): _ability_hazards(previous_routes)
 	if role == "a": _update_source_readiness()
-	if _shared_ball(): _settle_balls()
+	if _shared_ball():
+		_release_ball()
+		_settle_balls()
 	if (role == "b" or _shared_ball()) and stage.goal_policy.kind == "ball_home": _check_ball_home()
 	# Open turns: the goal holds while both pips stand at it (open_turns.gd), a ball home goal with its ball in.
 	if role == "b" and _open_turns(): _objective = _at_goal(active_slot) and _at_goal(memory_slot) and _goal_filled()
@@ -818,8 +820,8 @@ func _in_solid(position: Dictionary, from: Dictionary = {}) -> bool:
 	return Solid.blocks_step(here, Vector2i(int(from.x), int(from.z)), to, PLAYER_RADIUS)
 
 func _can_push(ball: Dictionary) -> bool:
+	if _shared_ball(): return ball.status != "offered"
 	if ball.status == "fitted" or ball.status == "offered": return false
-	if _shared_ball(): return true
 	if role == "a": return ball.status == "free"
 	return _claimed and ball.status == "claimed" and ball.holder_slot == active_slot
 
@@ -1058,7 +1060,7 @@ func _settle_balls() -> void:
 		var id := str(pad.get("prop_id", ""))
 		if not bool(pad.get("snap", false)) or _pushed_now.has(id) or not _mechanisms.props.has(id): continue
 		var ball: Dictionary = _mechanisms.props[id]
-		if str(ball.status) != "free" or str(ball.surface_id) != str(pad.surface_id): continue
+		if not str(ball.status) in ["free", "fitted"] or str(ball.surface_id) != str(pad.surface_id): continue
 		var centre := Vector2i(int(pad.position_cm[0]), int(pad.position_cm[1]))
 		var here := Vector2i(int(ball.x), int(ball.z))
 		var gap := centre - here
@@ -1074,6 +1076,17 @@ func _settle_balls() -> void:
 		var moved := Navigation.at(level, _routes, _mechanisms.levers, ball, to.x, to.y, active_slot, radius, false, _navigation_cells())
 		if moved.is_empty(): continue
 		ball.merge(moved, true)
+
+## A ball fitted in its cradle that a pip has pushed out of the cradle's ring is free again
+## (the cradle is a ball pad: it snaps the ball in and a pip can still push it off).
+func _release_ball() -> void:
+	if stage.goal_policy.kind != "ball_home": return
+	var id := str(stage.goal_policy.prop_id)
+	if not _mechanisms.props.has(id): return
+	var ball: Dictionary = _mechanisms.props[id]
+	if str(ball.status) != "fitted" or _ball_at(stage.goal, id): return
+	ball.status = "free"
+	ball.socket_id = ""
 
 func _snap_ball(target: Dictionary, prop_id: String) -> bool:
 	# Only the explicit current handoff/finale target can snap. Check every cm

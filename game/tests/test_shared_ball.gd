@@ -35,6 +35,8 @@ func _run() -> void:
 	_carried_over()
 	_same_tick()
 	_ball_home()
+	_pad_snap_and_push_off()
+	_cradle_snap_and_push_off()
 	_kept_under_the_ball()
 	_kept_or_played()
 	print("SHARED BALL: %d checks, %d failures" % [checks, failures])
@@ -134,8 +136,8 @@ func _ball_home() -> void:
 	var bell_x := int(bell.position_cm[0])
 	var bell_z := int(bell.position_cm[1])
 	var near := _placed({"p0": [at - 100, 0, "home"], "p1": [bell_x + 16, bell_z, "home"]}, [at - 60, 0, "home"], 1)
-	# p0 rolls the ball in, then walks back west and north onto its half of the plate.
-	var to_bell := _repeat(EAST, 10) + _repeat({"move_x": -1.0, "move_z": 0.0}, ceili(float(at - 20 - bell_x) / 8.0)) + _repeat({"move_x": 0.0, "move_z": 1.0}, bell_z / 8)
+	# p0 rolls the ball in (4 ticks: it snaps to the centre at once, and pushing on would push it off), then walks back west and north onto its half of the plate.
+	var to_bell := _repeat(EAST, 4) + _repeat({"move_x": -1.0, "move_z": 0.0}, ceili(float(at - 68 - bell_x) / 8.0)) + _repeat({"move_x": 0.0, "move_z": 1.0}, bell_z / 8)
 	var first := _turn(near, to_bell)
 	_check(str(first.path[-1][2]) == "fitted" and int(first.path[-1][0]) == at and not first.sim._objective and not first.sim.complete, "A first turn rolls the ball into its cradle, where it snaps in, and cannot end the stage")
 	var second := _turn(near, _repeat(IDLE, to_bell.size() + 2), first.record)
@@ -143,9 +145,41 @@ func _ball_home() -> void:
 	var away := near.duplicate(true)
 	away.players.p1 = {"x": 900, "z": 160, "height": 0, "surface_id": "far-bank"}
 	away.checkpoint_hash = Catalog.checkpoint_hash(away)
-	var lone := _turn(away, _repeat(EAST, 10))
+	var lone := _turn(away, _repeat(EAST, 4))
 	var waiting := _turn(away, _repeat(IDLE, 12), lone.record)
 	_check(str(waiting.path[-1][2]) == "fitted" and not waiting.sim.complete, "With one pip off the cradle's floor the ball home does not end the stage")
+
+## A ball pad (a "snap" pad) settles a ball rolled onto it to its centre, and the pad counts
+## as pressed; a pip can then push the ball off again, and the pad lets go.
+func _pad_snap_and_push_off() -> void:
+	var level := Registry.definition(KEY)
+	var pad: Dictionary = level.stages[0].ball_pads[0]
+	var centre := Vector2i(int(pad.position_cm[0]), int(pad.position_cm[1]))
+	var north := {"move_x": 0.0, "move_z": 1.0}
+	# The ball starts 20 cm off the centre with nobody near: it settles to the centre.
+	var opening := _placed({"p0": [-540, 0, "shore"], "p1": [-528, 160, "shore"]}, [centre.x, centre.y + 20, "middle"])
+	var rest := _turn(opening, _repeat(IDLE, 10))
+	_check(Vector2i(int(rest.path[-1][0]), int(rest.path[-1][1])) == centre and rest.sim._ball_at(pad, BALL), "A ball left on a ball pad settles to its centre and the pad is pressed (%s)" % [rest.path[-1]])
+	# A pip walks into the settled ball from the south and keeps pushing north: the ball leaves the pad.
+	var pushed := _placed({"p0": [centre.x, centre.y - 70, "middle"], "p1": [-528, 160, "shore"]}, [centre.x, centre.y, "middle"])
+	var off := _turn(pushed, _repeat(north, 30))
+	var gone: Array = off.path[-1]
+	_check(Vector2i(int(gone[0]), int(gone[1])).distance_to(centre) > float(pad.radius_cm) and not off.sim._ball_at(pad, BALL), "A pip pushes a settled ball off its pad and the pad releases (%s)" % [gone])
+	# A pip that stops pushing before the ball is clear lets it settle back.
+	var back := _turn(pushed, _repeat(north, 8) + _repeat({"move_x": 0.0, "move_z": -1.0}, 8) + _repeat(IDLE, 20))
+	_check(Vector2i(int(back.path[-1][0]), int(back.path[-1][1])) == centre, "A ball pushed only partway off settles back on the pad (%s)" % [back.path[-1]])
+
+## The same for the cradle, a ball pad too: the ball snaps in (fitted) and a pip pushes it out again.
+func _cradle_snap_and_push_off() -> void:
+	var level := Registry.definition(KEY)
+	var cradle: Dictionary = level.stages[1].goal
+	var at := Vector2i(int(cradle.position_cm[0]), int(cradle.position_cm[1]))
+	var north := {"move_x": 0.0, "move_z": 1.0}
+	var start := _placed({"p0": [at.x, at.y - 70, "home"], "p1": [at.x + 100, 150, "home"]}, [at.x + 20, at.y, "home"], 1)
+	var in_it := _turn(start, _repeat(IDLE, 3))
+	_check(str(in_it.path[-1][2]) == "fitted" and Vector2i(int(in_it.path[-1][0]), int(in_it.path[-1][1])) == at, "A ball rolled onto the cradle snaps to its centre (%s)" % [in_it.path[-1]])
+	var out := _turn(start, _repeat(IDLE, 3) + _repeat(north, 30))
+	_check(str(out.path[-1][2]) == "free" and not out.sim._ball_at(cradle, BALL) and out.sim._mechanisms.props[BALL].socket_id == "", "A pip pushes the snapped ball out of the cradle: it is free and the cradle empty (%s)" % [out.path[-1]])
 
 ## A stage's end keeps a crossing the ball rests on, though nothing holds it
 ## any more, so the next stage never opens with the ball on a crossing that is
