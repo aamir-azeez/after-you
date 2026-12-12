@@ -34,7 +34,8 @@ const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ENVELOPE_ICON = preload("res://assets/ui/envelope.svg")
 ## The lobby envelope's side, as tall as the card Home square beside it.
-const LETTER_BUTTON_SIDE := 52.0
+const LETTER_BUTTON_SIDE := 56.0
+const LETTER_ICON_SIDE := 30.0
 ## A card's Home square: as tall as the card's rows, so its touch target stays.
 const CARD_HOME_SIDE := 54.0
 const CREAM := Color("eceddb")
@@ -746,7 +747,13 @@ func letter_button(chapter_key: String, open: Callable, readable: bool) -> Butto
 	envelope.icon = ENVELOPE_ICON
 	envelope.expand_icon = true
 	envelope.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	envelope.add_theme_constant_override("icon_max_width", 28)
+	envelope.add_theme_constant_override("icon_max_width", int(LETTER_ICON_SIDE))
+	# The secondary style's padding is for words; the envelope gets the square's room (as the back arrow).
+	var room := (LETTER_BUTTON_SIDE - LETTER_ICON_SIDE) / 2.0
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		if envelope.has_theme_stylebox_override(state):
+			var style := envelope.get_theme_stylebox(state).duplicate() as StyleBox
+			envelope.add_theme_stylebox_override(state, ControlTheme.padded(style, room, room))
 	if readable: envelope.pressed.connect(open)
 	else:
 		envelope.disabled = true
