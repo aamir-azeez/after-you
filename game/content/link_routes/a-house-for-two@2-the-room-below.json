@@ -1,5 +1,5 @@
 {
-	"digest": "5617e1a5c16c69a55886d978d0361ad685c58bfc3163d835a95f642353d20562",
+	"digest": "441bf34f72f27862dc877c0a39c8a074f413db6ec838d606ca5eadd50ed79cdd",
 	"links": [
 		{
 			"control": "hall-step",
@@ -12,20 +12,13 @@
 			"style": "glow",
 			"under": "000",
 			"walls": []
-		},
-		{
-			"apart": true,
-			"control": "sunroom-weight",
-			"gate": "sunroom-entry",
-			"group": "ball_pads",
-			"kind": "pad",
-			"pts": "XHcAQZqZmT3NzBo+cD0CQZqZmT0AAAAA",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "lower-hall>sunroom",
-			"style": "glow",
-			"under": "00",
-			"walls": []
 		}
 	],
-	"skipped": []
+	"skipped": [
+		{
+			"control": "sunroom-weight",
+			"gate": "sunroom-entry",
+			"reason": "the control and its crossing touch"
+		}
+	]
 }
