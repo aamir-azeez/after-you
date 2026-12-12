@@ -96,6 +96,21 @@ class CuesTest(unittest.TestCase):
                 # Soft attack: the first millisecond carries almost nothing.
                 self.assertLess(max(abs(v) for v in values[: int(0.001 * rate)]), 0.05)
 
+    def test_envelope_cues_fit_their_tween_steps(self) -> None:
+        # The ElevenLabs clips for the chapter letter opening (presentation/letter/letter_view.gd open()),
+        # each no longer than its tween step: the flip 0.32 s, the seal pop 0.18 s, the flap 0.24 s,
+        # the slide 0.46 s (0.08 s delay + 0.4 s rise less a hair), the one unfold of an instant open.
+        bounds = {"envelope-flip": (0.18, 0.32), "envelope-seal": (0.14, 0.19), "envelope-flap": (0.2, 0.25),
+                  "envelope-slide": (0.42, 0.48), "envelope-unfold": (0.36, 0.45)}
+        for name, (low, high) in bounds.items():
+            with self.subTest(name=name):
+                rate, values = samples((generate_cues.OUT / f"{name}.wav").read_bytes())
+                self.assertEqual(rate, generate_cues.RATE)
+                self.assertGreaterEqual(len(values) / rate, low)
+                self.assertLessEqual(len(values) / rate, high)
+                self.assertLessEqual(20 * math.log10(max(abs(v) for v in values)), -3.0, "leaves headroom")
+                self.assertLess(abs(values[0]) + abs(values[-1]), 2e-3, "starts and ends at zero")
+
 
 if __name__ == "__main__":
     unittest.main()
