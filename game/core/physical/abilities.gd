@@ -33,6 +33,8 @@ const WORN := "worn"
 const USE := "ability"
 const STATE_KEYS := ["id", "level", "cool", "ready", "armed", "safe"]
 const TICK_RATE := 30
+## How long a Sleep doze lasts, in seconds (presentation/memory_wait.gd), unless a tap wakes it first.
+const SLEEP_SECONDS := 10.0
 ## Throw: how far (cm) the item flies at power 0 and at power 100, and the
 ## half width (degrees) of the aim cone either side of the pip's facing.
 const THROW_MIN_CM := 80
@@ -141,6 +143,28 @@ static func wind_at(frames: Array, next_tick: int) -> Dictionary:
 		var charged := float(total - 1 - ahead) / float(WIND_CHARGE_TICKS - 1)
 		return {"phase": "charge", "power": power, "dir": dir, "fill": charged * float(power) / 100.0}
 	return {}
+
+## Whether a pip that plays `frames` dozes from its Sleep when `played` frames of
+## them are done (the tick a screen shows): its worn ability (frame 0) is Sleep, a
+## use was taken on an earlier frame no more than SLEEP_SECONDS ago, and no input
+## has woken it since (a woken pip plays on, so its next recorded input is not
+## still). The same doze the live pip showed, read from the recording, so a
+## replay, a watched turn and the friend's pip beside a live turn show it alike.
+## Presentation only: reads the recorded frames, never changes them.
+static func dozing_at(frames: Array, played: int) -> bool:
+	if frames.is_empty() or played < 1 or played > frames.size(): return false
+	var worn: Variant = frames[0].get(WORN)
+	if not worn is Dictionary or str(worn.get("id", "")) != Catalog.SLEEP: return false
+	var last := played - 1
+	for index in range(last, maxi(last - int(SLEEP_SECONDS * TICK_RATE), -1), -1):
+		var frame: Dictionary = frames[index]
+		if frame.get(USE) is Array: return true
+		if not is_still(frame): return false
+	return false
+
+## Whether a recorded input asks nothing of the pip (no stick, no interact, no use).
+static func is_still(frame: Dictionary) -> bool:
+	return is_zero_approx(float(frame.get("move_x", 0.0))) and is_zero_approx(float(frame.get("move_z", 0.0))) and not bool(frame.get("interact", false)) and not frame.get(USE) is Array
 
 ## sin of whole degrees, in thousandths.
 static func sin_milli(degrees: int) -> int:

@@ -542,6 +542,10 @@ func _friend_frame() -> Dictionary:
 func friend_wind() -> Dictionary:
 	return Abilities.wind_at(_prior_frames, handoff_tick + tick) if role == "b" and _open_turns() else {}
 
+## Open turns: whether the friend's pip dozes from its Sleep now (Abilities.dozing_at), read from its recorded turn.
+func friend_dozing() -> bool:
+	return Abilities.dozing_at(_prior_frames, handoff_tick + tick) if role == "b" and _open_turns() else false
+
 ## Open turns: M, how long the friend's replay plays beside this turn: the
 ## rest of the friend's turn after the hand-off (0 for a first turn).
 func replay_ticks() -> int:

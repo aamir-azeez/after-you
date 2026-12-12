@@ -32,12 +32,13 @@ const LEAN_REACH := 1.6
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 ## The live pip's own presses buzz the phone lightly (control_feels.gd).
 const ControlFeels = preload("res://presentation/control_feels.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
 const TICK_RATE := 30.0
 ## Hold to fast-forward plays up to this many ordinary ticks per physics tick.
 const FAST_FORWARD_TICKS := 4
 ## Sleep: how long a doze lasts (seconds), from the tick it starts. It ends then,
 ## or on a tap or Skip, whether or not the friend's replay is still playing.
-const SLEEP_SECONDS := 10.0
+const SLEEP_SECONDS := Abilities.SLEEP_SECONDS
 ## Fast-forward stops stepping for this frame once this much time is spent
 ## (a heavy chapter on a slow phone), so the screen keeps drawing. Only how
 ## fast the wait goes by changes; the ticks are the same.

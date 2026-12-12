@@ -213,6 +213,8 @@ var _throw_trails: Dictionary = {}
 ## The Throw's ground cues (kit/throw_ring.gd), slot to cue, and the recorded wind-ups the last tick showed, slot to wind.
 var _throw_rings: Dictionary = {}
 var _throw_winds: Dictionary = {}
+## The slots whose pip dozes from a recorded Sleep right now (_note_sleep), by slot.
+var _recorded_dozes: Dictionary = {}
 var _sleep_due := false
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
@@ -2076,10 +2078,13 @@ func _step_watch() -> void:
 ## One tick of the friend's turn, by its recorded input.
 func _advance_watch(_input: Dictionary) -> void:
 	if mode != "watch" or bool(sim.get("finished")) or not memory_wait.waiting(): return
+	var before := _actor_spots()
 	var state: Dictionary = sim.step(memory_wait.playback_input())
 	_watch_state = _wait().step(state, _sounds_of(state), false)
 	_run_player().step(int(state.tick))
+	_ability_effects(state, before)
 	_note_throw_wind(state)
+	_note_sleep(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
@@ -2464,6 +2469,7 @@ func advance_input(input: Dictionary) -> void:
 	_update_hud(state)
 	_ability_effects(state, before)
 	_note_throw_wind(state)
+	_note_sleep(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2781,6 +2787,33 @@ func _note_throw_wind(state: Dictionary) -> void:
 	if sim.has_method("friend_wind") and not state.get("finished", false):
 		var friend: Dictionary = sim.friend_wind()
 		if not friend.is_empty(): _throw_winds[str(sim.get("memory_slot"))] = friend
+
+## The Sleep doze of a pip playing a recording, read from its recorded frames
+## (Abilities.dozing_at): a pip playing a recording (a friend's turn watched, a replay) and the
+## friend's pip beside a live turn doze as the live pip does (the doze pose with its Zzz, and the
+## mask and earplugs on the face, which follow the pose), and wake with the same start and cue.
+## The live pip's own doze is memory_wait.gd's.
+func _note_sleep(state: Dictionary) -> void:
+	var now: Dictionary = {}
+	if sim.has_method("wears_abilities") and sim.wears_abilities() and not state.get("finished", false) and not state.get("complete", false):
+		if mode in ["watch", "replay"]:
+			now[str(state.get("active_slot", ""))] = AbilityRules.dozing_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
+		elif sim.has_method("friend_dozing"):
+			now[str(sim.get("memory_slot"))] = sim.friend_dozing()
+	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
+	if not actors is Dictionary: return
+	var reduced := bool(settings.get("reduced_motion", false))
+	for slot: String in _recorded_dozes.keys() + now.keys():
+		var actor: Variant = actors.get(slot)
+		var asleep: bool = bool(now.get(slot, false))
+		if asleep:
+			_recorded_dozes[slot] = true
+			if is_instance_valid(actor) and actor.has_method("set_pose") and actor.pose() != &"doze": actor.set_pose(&"doze")
+		elif _recorded_dozes.has(slot):
+			_recorded_dozes.erase(slot)
+			if is_instance_valid(actor) and actor.has_method("play_wake") and actor.pose() == &"doze":
+				actor.play_wake(reduced)
+				if is_instance_valid(soundscape) and not memory_wait.skipping: soundscape.play_fixed_cue("spirit_woke")
 
 func _advance_throw_rings(delta: float) -> void:
 	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
