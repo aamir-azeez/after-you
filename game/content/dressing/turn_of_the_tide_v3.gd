@@ -24,6 +24,7 @@ const DATA := {
 	"lever": "brass",
 	"selector": "brass",
 	"pad": "board",
+	"ball_pad": "woven_mat",
 	"goal": "bell",
 	"lift": "plain",
 	"deck": "plank",

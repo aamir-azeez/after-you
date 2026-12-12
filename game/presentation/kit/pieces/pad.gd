@@ -32,9 +32,12 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## immediate (a seek, a retry, reduced motion). A board's top stays above the
 ## floor at the bottom of its dip, so a pad never vanishes under a pip.
 ##
-## A ball pad (heavy) is a gold board with a round cream ring at its centre: no
-## spirit stands on it. The world lights the pad's `rim` while it is held
-## (the snapshot's hold_pads, the simulation's own rule).
+## A ball pad (heavy) is a low floor-level model from assets/models/ball_pads.glb,
+## in the style the "ball_pad" slot picks (content/dressing/prop_styles.gd): a
+## "stone_ring", a "woven_mat" (the fallback) or a "tile_dish". Its lip stays under
+## BALL_LIP, so the push-ball can still be pushed up and off, and it never sinks.
+## No spirit stands on it. The world lights the pad's `rim`, a thin ring on the
+## lip, while it is held (the snapshot's hold_pads, the simulation's own rule).
 ##
 ## Cost: the board's planks fold into one batch under the part that sinks
 ## (kit/static_batch.gd), so a board draws its planks and its rim.
@@ -55,6 +58,12 @@ const BELLOWS_ROD_TILT := -0.09
 ## The bellows' treadle top over its floor and the bellows' reach north of the pad's centre (m).
 const BELLOWS_TOP := 0.133
 const DEFAULT_STYLE := "board"
+## A ball pad's styles (the "ball_pad" slot), its model and slot colours, and the lit ring
+## each lays on its lip: {radius, height of its middle, tube} (m).
+const BALL_STYLES := ["woven_mat", "stone_ring", "tile_dish"]
+const BALL_MODEL := "res://assets/models/ball_pads.glb"
+const BALL_COLORS := {"stone": Color("a8a79b"), "brass": Color("d5b876"), "wood": Color("8a6a4a"), "rope": Color("d1b98c"), "bowl": Color("c9a76f"), "moss": Color("7fa878")}
+const BALL_RIMS := {"stone_ring": [0.28, 0.04, 0.01], "woven_mat": [0.245, 0.034, 0.01], "tile_dish": [0.245, 0.032, 0.01]}
 ## A "crank" pad's stand: how far from the pad's centre it stands (m), just
 ## off the board's edge.
 const CRANK_OFFSET := 0.54
@@ -166,7 +175,8 @@ static func covers(spot: Vector3, radius_m: float, half: Vector2, point: Vector3
 static func build(pad_style: String, at: Vector3, radius_m: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = load("res://presentation/kit/pieces/pad.gd").new()
 	var heavy := bool(options.get("heavy", false))
-	piece._make(DEFAULT_STYLE if heavy or pad_style not in STYLES else pad_style, at, radius_m, parent, options, heavy)
+	var made := pad_style if pad_style in BALL_STYLES else "woven_mat"
+	piece._make(made if heavy else (pad_style if pad_style in STYLES else DEFAULT_STYLE), at, radius_m, parent, options, heavy)
 	return piece
 
 func set_held(on: bool, immediate: bool = false) -> void:
@@ -175,14 +185,14 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	_held = on
 	if _arriving(): _dip(0.0)
 	_stop_arrival()
-	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on else 0.0
+	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on and style not in BALL_STYLES else 0.0
 	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
 	elif _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
 	if _bellows != null:
 		_bellows.scale.y = BELLOWS_SQUASH if on else 1.0
 		_rod.rotation.x = BELLOWS_ROD_TILT if on else 0.0
 	_dip_rest = _dish.position.y
-	if pressed and not immediate: _arrive(-DIP)
+	if pressed and not immediate and style not in BALL_STYLES: _arrive(-DIP)
 
 ## Turns a driven crank board's drum to `share` (0 to 1) of its way round.
 func wind(share: float) -> void:
@@ -201,7 +211,7 @@ func rest_rim() -> Vector3:
 ## of its board or dish, sunk with it while held, so it never sinks into the
 ## pad.
 func top() -> float:
-	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BELLOWS_TOP if style == "bellows" else BOARD_TOP)
+	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BELLOWS_TOP if style == "bellows" else 0.0 if style in BALL_STYLES else BOARD_TOP)
 
 ## A "crank" pad's stand turns to face `to` (parent space): its rope leaves
 ## the drum towards it.
@@ -246,14 +256,15 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	radius = radius_m
 	var color := Parts.GOLD if heavy else Parts.owner_color(str(options.get("owner", "p0")))
 	# A board lies flat on the floor and sinks into it: no contact shadow.
-	if pad_style != "board" and bool(options.get("shadow", true)): _root("Pad_" + pad_style, at_point, parent)
+	if pad_style != "board" and pad_style not in BALL_STYLES and bool(options.get("shadow", true)): _root("Pad_" + pad_style, at_point, parent)
 	else: _root("Pad_" + pad_style, at_point, parent, false)
 	anchor = root
 	_driven = bool(options.get("driven", false))
-	if pad_style == "pan": _make_pan(radius_m, color)
+	if pad_style in BALL_STYLES: _make_ball_pad(pad_style, color)
+	elif pad_style == "pan": _make_pan(radius_m, color)
 	elif pad_style == "bellows": _make_bellows(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	elif options.has("squircle"): _make_squircle_board(options.squircle, color)
-	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color, heavy)
+	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	_rim_rest = rim.position.y
 	# The planks (or the dish) draw as one batch under the part that sinks.
 	StaticBatch.fold(_dish, [self])
@@ -300,12 +311,20 @@ func _make_pan(radius_m: float, color: Color) -> void:
 	Parts.disc(radius_m * 0.8, DISH_THICK, Parts.BRASS, Vector3(0, DISH_Y, 0), _dish, radius_m * 0.86)
 	rim = Parts.ring(radius_m, color, Vector3(0, PAN_RIM, 0), _dish)
 
+## A ball pad: its model part (ball_pads.glb, the pad's radius is the model's own 0.36 m)
+## and a thin ring laid on its lip that the world lights while the ball is on it.
+func _make_ball_pad(ball_style: String, color: Color) -> void:
+	_dish = Node3D.new()
+	root.add_child(_dish)
+	Models.still(BALL_MODEL, ball_style, BALL_COLORS, _dish)
+	var lit: Array = BALL_RIMS[ball_style]
+	rim = Parts.torus(float(lit[0]), float(lit[2]), color, Vector3(0, float(lit[1]), 0), _dish, 24, 6)
+
 ## A timber board `size` across (x, z), four thick planks standing on the
 ## floor that sink into it as one while held, its square-cornered rim (one
-## frame mesh, Primitives.frame_mesh) lit while held (a ball pad's with a
-## round cream ring at its centre); a crank board adds a windlass on a frame
+## frame mesh, Primitives.frame_mesh) lit while held; a crank board adds a windlass on a frame
 ## at its north edge.
-func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
+func _make_board(size: Vector2, color: Color) -> void:
 	half_size = size * 0.5
 	_dish = Node3D.new()
 	root.add_child(_dish)
@@ -313,7 +332,6 @@ func _make_board(size: Vector2, color: Color, heavy: bool) -> void:
 		Parts.box(Vector3(size.x, BOARD_TOP, size.y / 4.0 - 0.012), Parts.TIMBER_LIGHT.darkened(0.06 * float(index % 2)), Vector3(0, BOARD_TOP * 0.5, -size.y * 0.5 + (float(index) + 0.5) * size.y / 4.0), _dish)
 	var frame := (half_size - Vector2.ONE * RIM_EDGE) * 2.0
 	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh(frame, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(color), Vector3(0, BOARD_RIM, 0), _dish)
-	if heavy: Parts.ring(0.16, Parts.CREAM, Vector3(0, BOARD_RIM - 0.005, 0), _dish)
 	if style == "crank":
 		_driven = true
 		var winch := Parts.hand_winch(Vector3(0, 0, CRANK_OFFSET), Vector3(0, 0, 1), root)

@@ -17,6 +17,7 @@ const DATA := {
 	"lever": "plain",
 	"selector": "plain",
 	"pad": "board",
+	"ball_pad": "tile_dish",
 	"goal": "bell",
 	"lift": "plain",
 	"deck": "plank",
