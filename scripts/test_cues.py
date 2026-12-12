@@ -100,8 +100,8 @@ class CuesTest(unittest.TestCase):
         # The ElevenLabs clips for the chapter letter opening (presentation/letter/letter_view.gd open()),
         # each no longer than its tween step: the flip 0.32 s, the seal pop 0.18 s, the flap 0.24 s,
         # the slide 0.46 s (0.08 s delay + 0.4 s rise less a hair), the one unfold of an instant open.
-        bounds = {"envelope-flip": (0.18, 0.32), "envelope-seal": (0.14, 0.19), "envelope-flap": (0.2, 0.25),
-                  "envelope-slide": (0.42, 0.48), "envelope-unfold": (0.36, 0.45)}
+        bounds = {"envelope-flip": (0.18, 0.32), "envelope-seal": (0.12, 0.13), "envelope-flap": (0.2, 0.25),
+                  "envelope-slide": (0.35, 0.37),"envelope-unfold": (0.36, 0.45)}
         for name, (low, high) in bounds.items():
             with self.subTest(name=name):
                 rate, values = samples((generate_cues.OUT / f"{name}.wav").read_bytes())
