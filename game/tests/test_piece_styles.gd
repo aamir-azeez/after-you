@@ -124,7 +124,21 @@ func _check_every_style(holder: Node3D) -> void:
 		_check(piece.style == style and piece.rim is MeshInstance3D and piece.moving_parts().has(piece.rim), "Pad %s keeps the rim its world lights" % style)
 		_check(PadChecks.outline_fits(piece) and piece.at == AT and is_equal_approx(piece.radius, 0.32), "Pad %s's outline is drawn at its radius: a board's square, a pan's round" % style)
 	_check(Styles.DEFAULT_PICKS.pad == Pad.DEFAULT_STYLE and Pad.DEFAULT_STYLE == "board", "Every pad is the board that presses down unless a block names a crank board or a pan")
-	_check(Pad.build("pan", AT, 0.36, holder, {"heavy": true}).style == "board", "A ball pad is always a board")
+	_check(Pad.build("pan", AT, 0.36, holder, {"heavy": true}).style == "woven_mat" and Styles.DEFAULT_PICKS.ball_pad == "woven_mat", "A ball pad that is not given a ball style is the woven mat")
+	for style: String in Styles.SLOTS.ball_pad:
+		var ball_pad: RefCounted = Pad.build(style, AT, 0.36, holder, {"heavy": true, "id": "weight"})
+		var top := 0.0
+		var reach := 0.0
+		for leaf: Node in ball_pad._dish.find_children("*", "MeshInstance3D", true, false):
+			if leaf == ball_pad.rim: continue
+			var box: AABB = (leaf as MeshInstance3D).mesh.get_aabb()
+			top = maxf(top, box.end.y)
+			reach = maxf(reach, maxf(maxf(absf(box.position.x), box.end.x), maxf(absf(box.position.z), box.end.z)))
+		_check(ball_pad.style == style and style in Pad.BALL_STYLES and Pad.build(style, AT, 0.36, holder, {"id": "plate"}).style == "board", "Ball pad %s is a ball pad's style only" % style)
+		_check(top > 0.01 and top <= 0.05 + 1e-4 and reach <= 0.36 + 1e-4, "Ball pad %s keeps its lip at 5 cm and its foot inside the 36 cm radius" % style)
+		_check(ball_pad.rim is MeshInstance3D and ball_pad.moving_parts().has(ball_pad.rim) and ball_pad.rim.mesh.get_aabb().end.y + ball_pad.rim.position.y <= 0.05 + 1e-4, "Ball pad %s keeps a low lit rim on its lip" % style)
+		ball_pad.set_held(true, true)
+		_check(is_zero_approx(ball_pad._dish.position.y), "Ball pad %s does not sink under the ball" % style)
 	# The board's top never sinks to the floor, even at the bottom of a press's
 	# dip, so a pad never vanishes under a pip (owner, 2026-11-21).
 	_check(Pad.BOARD_TOP - Pad.BOARD_SINK - Pad.DIP * 1.05 > 0.0, "A pressed board's top stays above the floor")

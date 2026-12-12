@@ -688,10 +688,10 @@ func _is_pad(view: Dictionary, entity: Dictionary) -> bool:
 func _seated(_pad_id: String) -> bool:
 	return false
 
-## A pressure pad or a ball pad (heavy, always a gold board) in its style
+## A pressure pad ("pad" slot) or a ball pad (heavy, "ball_pad" slot) in its style
 ## (kit/pieces/pad.gd), in pad_pieces (island_world's).
 func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
-	var style := PadPiece.DEFAULT_STYLE if heavy else _piece_style("pad", str(pad.id))
+	var style := _piece_style("ball_pad" if heavy else "pad", str(pad.id))
 	var piece: RefCounted = PadPiece.build(style, _at(pad), float(pad.radius_cm) / 100.0, terrain, {"owner": str(pad.get("owner_slot", "")), "heavy": heavy, "id": str(pad.id)})
 	pad_pieces[pad.id] = piece
 	_physical_pads[pad.id] = piece.rim

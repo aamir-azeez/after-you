@@ -8,6 +8,8 @@ const DATA := {
 	"ground": {"*": "grass"},
 	"bridges": "timber",
 	"cables": "floor",
+	# The shared ball rolls onto a stone ring (kit/pieces/pad.gd).
+	"ball_pad": "stone_ring",
 	"obstacles": "flowerbed",
 	"props": {"*": [
 		# Shore.
