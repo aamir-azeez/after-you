@@ -53,7 +53,7 @@ const COLORS := {
 const HEAD_PARTS := {"face": "mask", "ears": "plugs"}
 const POP := 0.2
 ## What each head part pops about, in the upper body's space: the face's middle, the head's middle.
-const POP_ABOUT := {"face": Vector3(0.0, 0.55, 0.3), "ears": Vector3(0.0, 0.57, 0.0)}
+const POP_ABOUT := {"face": Vector3(0.0, 0.575, 0.28), "ears": Vector3(0.0, 0.57, 0.0)}
 
 static func wear(look: RefCounted) -> void:
 	var back := str(look.outfit.get(Outfit.BACK, ""))
