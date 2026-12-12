@@ -123,6 +123,12 @@ const LIFESAVER_POP := preload("res://assets/audio/lifesaver-pop.wav")
 const FUEL_GLUG := preload("res://assets/audio/fuel-glug.wav")
 const FUEL_PUFF := preload("res://assets/audio/fuel-puff.wav")
 const ABILITY_EQUIP := preload("res://assets/audio/ability-equip.wav")
+## The chapter letter opening (presentation/letter/letter_view.gd): ElevenLabs sound effects, each as long as its tween step.
+const ENVELOPE_FLIP := preload("res://assets/audio/envelope-flip.wav")
+const ENVELOPE_SEAL := preload("res://assets/audio/envelope-seal.wav")
+const ENVELOPE_FLAP := preload("res://assets/audio/envelope-flap.wav")
+const ENVELOPE_SLIDE := preload("res://assets/audio/envelope-slide.wav")
+const ENVELOPE_UNFOLD := preload("res://assets/audio/envelope-unfold.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
 
@@ -280,6 +286,13 @@ const CUES := {
 	"ui_ability_equip": {"clip": ABILITY_EQUIP, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	"ui_ability_up_2": {"clip": ABILITY_UP_2, "range": Vector2(0.0, 0.0), "db": -5.0, "fixed": true},
 	"ui_ability_up_3": {"clip": ABILITY_UP_3, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
+	# The chapter letter opening, one fixed pitch each, timed to its tween step: turned over, the seal pops,
+	# the flap lifts, the letter slides out; one soft unfold when reduced motion shows it at once.
+	"ui_letter_flip": {"clip": ENVELOPE_FLIP, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
+	"ui_letter_seal": {"clip": ENVELOPE_SEAL, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	"ui_letter_flap": {"clip": ENVELOPE_FLAP, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
+	"ui_letter_slide": {"clip": ENVELOPE_SLIDE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
+	"ui_letter_unfold": {"clip": ENVELOPE_UNFOLD, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/

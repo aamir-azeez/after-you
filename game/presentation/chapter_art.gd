@@ -6,6 +6,7 @@ extends RefCounted
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const CREAM := Color("eceddb")
 const MINT := Color("a6d9c4")
 const GOLD := Color("f1c48a")
@@ -16,9 +17,16 @@ const LOCKED_PICTURE_SATURATION := 0.3
 ## A locked chapter's small controls (its letter) are greyed and faded with the picture's tint.
 const LOCKED_FADE := 0.6
 
-## Greys and fades a locked chapter's control (its letter envelope).
-static func fade_locked(control: CanvasItem) -> void:
+## Greys and fades a locked chapter's control (its letter envelope). A tap on it
+## (the control is disabled, so only its raw click) plays the soft locked cue.
+static func fade_locked(control: Control) -> void:
 	control.modulate = Color(LOCKED_PICTURE_TINT, LOCKED_FADE)
+	control.gui_input.connect(_locked_tap.bind(control))
+
+static func _locked_tap(event: InputEvent, control: Control) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT): return
+	var sound := ButtonTicks.soundscape_for(control.get_parent())
+	if sound != null: sound.play_fixed_cue("control_locked")
 const CHOOSER_ICON = preload("res://assets/ui/social/chevron-right.svg")
 
 static var _thumb_masks: Dictionary = {}
