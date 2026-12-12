@@ -465,6 +465,8 @@ func _ready() -> void:
 		if mode=="home": soundscape.play_footstep(spirit, surface))
 	world.hopped.connect(func(spirit: String, kind: String):
 		if mode=="home": soundscape.play_hop(spirit, kind))
+	world.teetered.connect(func(_spirit: String):
+		if mode=="home": soundscape.play_fixed_cue("spirit_teeter"))
 	world.reunion.connect(func():
 		if mode=="home": soundscape.play_reunion())
 	soundscape.listen_to(world,"home")

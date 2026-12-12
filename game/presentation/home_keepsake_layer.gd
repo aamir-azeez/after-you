@@ -834,6 +834,11 @@ func walkable(point: Vector3) -> bool:
 func approach_ground(id: String, point: Vector3) -> bool:
 	return not blocks(point, WALK_CLEARANCE, id) and _ground(point)
 
+## Whether what stops a pip at `from` heading `toward` (flat unit vector) is a
+## drop: no ground (island, bridge, walkway) just beyond it, not a keepsake.
+func drop_ahead(from: Vector3, toward: Vector3) -> bool:
+	return not _ground(from + toward * WALK_CLEARANCE * 1.5)
+
 ## An Explore step: onto ground, and never deeper into a keepsake.
 func can_step(from: Vector3, to: Vector3) -> bool:
 	return _ground(to) and not blocks_step(from, to, WALK_CLEARANCE)

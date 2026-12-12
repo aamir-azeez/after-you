@@ -42,6 +42,7 @@ extends RefCounted
 ## here feeds the simulation, a recording or a checkpoint.
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
+const EdgeTeeter = preload("res://presentation/kit/edge_teeter.gd")
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
@@ -53,7 +54,7 @@ const REPEAT_TICKS := 30
 const RELEASE_TICKS := 6
 ## A spirit held at a drop teeters again only after this many ticks (2 s), so
 ## leaning on the stick at the water wobbles now and then, not all the time.
-const TEETER_REPEAT_TICKS := 60
+const TEETER_REPEAT_TICKS := int(EdgeTeeter.REPEAT_SECONDS * Runtime.TICK_RATE)
 const STILL := {"x": 0, "z": 0, "action": false}
 
 var _definition: Dictionary = {}
