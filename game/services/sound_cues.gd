@@ -97,6 +97,48 @@ const PAD_UP := preload("res://assets/audio/pad-up.wav")
 const PICKUP := preload("res://assets/audio/pickup.wav")
 const PUTDOWN := preload("res://assets/audio/putdown.wav")
 const PLACED := preload("res://assets/audio/placed.wav")
+# Item pick-up and put-down foley (ElevenLabs, 2026-12-12): two takes a material and direction (item_up_<material>_<n>,
+# item_down_<material>_<n>), chosen by chapter_sound_map.gd from the item's material (prop_styles.gd).
+const ITEM_UP_WOOD_1 := preload("res://assets/audio/item-up-wood-1.wav")
+const ITEM_UP_WOOD_2 := preload("res://assets/audio/item-up-wood-2.wav")
+const ITEM_DOWN_WOOD_1 := preload("res://assets/audio/item-down-wood-1.wav")
+const ITEM_DOWN_WOOD_2 := preload("res://assets/audio/item-down-wood-2.wav")
+const ITEM_UP_STONE_1 := preload("res://assets/audio/item-up-stone-1.wav")
+const ITEM_UP_STONE_2 := preload("res://assets/audio/item-up-stone-2.wav")
+const ITEM_DOWN_STONE_1 := preload("res://assets/audio/item-down-stone-1.wav")
+const ITEM_DOWN_STONE_2 := preload("res://assets/audio/item-down-stone-2.wav")
+const ITEM_UP_METAL_1 := preload("res://assets/audio/item-up-metal-1.wav")
+const ITEM_UP_METAL_2 := preload("res://assets/audio/item-up-metal-2.wav")
+const ITEM_DOWN_METAL_1 := preload("res://assets/audio/item-down-metal-1.wav")
+const ITEM_DOWN_METAL_2 := preload("res://assets/audio/item-down-metal-2.wav")
+const ITEM_UP_GLASS_1 := preload("res://assets/audio/item-up-glass-1.wav")
+const ITEM_UP_GLASS_2 := preload("res://assets/audio/item-up-glass-2.wav")
+const ITEM_DOWN_GLASS_1 := preload("res://assets/audio/item-down-glass-1.wav")
+const ITEM_DOWN_GLASS_2 := preload("res://assets/audio/item-down-glass-2.wav")
+const ITEM_UP_CLOTH_1 := preload("res://assets/audio/item-up-cloth-1.wav")
+const ITEM_UP_CLOTH_2 := preload("res://assets/audio/item-up-cloth-2.wav")
+const ITEM_DOWN_CLOTH_1 := preload("res://assets/audio/item-down-cloth-1.wav")
+const ITEM_DOWN_CLOTH_2 := preload("res://assets/audio/item-down-cloth-2.wav")
+const ITEM_UP_FRUIT_SEED_1 := preload("res://assets/audio/item-up-fruit-seed-1.wav")
+const ITEM_UP_FRUIT_SEED_2 := preload("res://assets/audio/item-up-fruit-seed-2.wav")
+const ITEM_DOWN_FRUIT_SEED_1 := preload("res://assets/audio/item-down-fruit-seed-1.wav")
+const ITEM_DOWN_FRUIT_SEED_2 := preload("res://assets/audio/item-down-fruit-seed-2.wav")
+const ITEM_UP_SHELL_1 := preload("res://assets/audio/item-up-shell-1.wav")
+const ITEM_UP_SHELL_2 := preload("res://assets/audio/item-up-shell-2.wav")
+const ITEM_DOWN_SHELL_1 := preload("res://assets/audio/item-down-shell-1.wav")
+const ITEM_DOWN_SHELL_2 := preload("res://assets/audio/item-down-shell-2.wav")
+const ITEM_UP_PAPER_1 := preload("res://assets/audio/item-up-paper-1.wav")
+const ITEM_UP_PAPER_2 := preload("res://assets/audio/item-up-paper-2.wav")
+const ITEM_DOWN_PAPER_1 := preload("res://assets/audio/item-down-paper-1.wav")
+const ITEM_DOWN_PAPER_2 := preload("res://assets/audio/item-down-paper-2.wav")
+const ITEM_UP_TECH_1 := preload("res://assets/audio/item-up-tech-1.wav")
+const ITEM_UP_TECH_2 := preload("res://assets/audio/item-up-tech-2.wav")
+const ITEM_DOWN_TECH_1 := preload("res://assets/audio/item-down-tech-1.wav")
+const ITEM_DOWN_TECH_2 := preload("res://assets/audio/item-down-tech-2.wav")
+const ITEM_UP_CRYSTAL_1 := preload("res://assets/audio/item-up-crystal-1.wav")
+const ITEM_UP_CRYSTAL_2 := preload("res://assets/audio/item-up-crystal-2.wav")
+const ITEM_DOWN_CRYSTAL_1 := preload("res://assets/audio/item-down-crystal-1.wav")
+const ITEM_DOWN_CRYSTAL_2 := preload("res://assets/audio/item-down-crystal-2.wav")
 const GOAL_LIT := preload("res://assets/audio/goal-lit.wav")
 const LIFT := preload("res://assets/audio/lift.wav")
 const SINK := preload("res://assets/audio/sink.wav")
@@ -209,6 +251,47 @@ const CUES := {
 	"item_taken": {"clip": PICKUP, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
 	"item_put": {"clip": PUTDOWN, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_placed": {"clip": PLACED, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 2},
+	# An item taken or put down sounds by what it is made of (ITEM_SOUNDS, item_cue): two takes each, one pitch range.
+	"item_up_wood_1": {"clip": ITEM_UP_WOOD_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_wood_2": {"clip": ITEM_UP_WOOD_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_wood_1": {"clip": ITEM_DOWN_WOOD_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_wood_2": {"clip": ITEM_DOWN_WOOD_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_stone_1": {"clip": ITEM_UP_STONE_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_stone_2": {"clip": ITEM_UP_STONE_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_stone_1": {"clip": ITEM_DOWN_STONE_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_stone_2": {"clip": ITEM_DOWN_STONE_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_metal_1": {"clip": ITEM_UP_METAL_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_metal_2": {"clip": ITEM_UP_METAL_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_metal_1": {"clip": ITEM_DOWN_METAL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_metal_2": {"clip": ITEM_DOWN_METAL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_glass_1": {"clip": ITEM_UP_GLASS_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_glass_2": {"clip": ITEM_UP_GLASS_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_glass_1": {"clip": ITEM_DOWN_GLASS_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_glass_2": {"clip": ITEM_DOWN_GLASS_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_cloth_1": {"clip": ITEM_UP_CLOTH_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_cloth_2": {"clip": ITEM_UP_CLOTH_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_cloth_1": {"clip": ITEM_DOWN_CLOTH_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_cloth_2": {"clip": ITEM_DOWN_CLOTH_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_fruit_seed_1": {"clip": ITEM_UP_FRUIT_SEED_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_fruit_seed_2": {"clip": ITEM_UP_FRUIT_SEED_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_fruit_seed_1": {"clip": ITEM_DOWN_FRUIT_SEED_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_fruit_seed_2": {"clip": ITEM_DOWN_FRUIT_SEED_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_shell_1": {"clip": ITEM_UP_SHELL_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_shell_2": {"clip": ITEM_UP_SHELL_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_shell_1": {"clip": ITEM_DOWN_SHELL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_shell_2": {"clip": ITEM_DOWN_SHELL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_paper_1": {"clip": ITEM_UP_PAPER_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_paper_2": {"clip": ITEM_UP_PAPER_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_paper_1": {"clip": ITEM_DOWN_PAPER_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_paper_2": {"clip": ITEM_DOWN_PAPER_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_tech_1": {"clip": ITEM_UP_TECH_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_tech_2": {"clip": ITEM_UP_TECH_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_tech_1": {"clip": ITEM_DOWN_TECH_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_tech_2": {"clip": ITEM_DOWN_TECH_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_crystal_1": {"clip": ITEM_UP_CRYSTAL_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_crystal_2": {"clip": ITEM_UP_CRYSTAL_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_crystal_1": {"clip": ITEM_DOWN_CRYSTAL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_crystal_2": {"clip": ITEM_DOWN_CRYSTAL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
 	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3},
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
@@ -455,6 +538,18 @@ static func priority(key: String) -> int:
 static func look_cue(look: String, fallback: String, released: bool = false) -> String:
 	if not LOOK_CUES.has(look): return fallback
 	return str(LOOK_CUES[look][1 if released else 0])
+
+## The materials an item sounds as (item_cue): each has two takes of a pick-up and of a put-down. A
+## style's "material" (content/dressing/prop_styles.gd) picks one; "sound" overrides it with another set
+## named here. ITEM_DEFAULT_SOUND plays for a style with neither.
+const ITEM_SOUNDS := ["wood", "stone", "metal", "glass", "cloth", "fruit_seed", "shell", "paper", "tech", "crystal"]
+const ITEM_TAKES := 2
+const ITEM_DEFAULT_SOUND := "wood"
+
+## The cue of an item sounding as `sound` taken (`up`) or put down; `take` rotates through its takes.
+static func item_cue(sound: String, up: bool, take: int) -> String:
+	if not ITEM_SOUNDS.has(sound): sound = ITEM_DEFAULT_SOUND
+	return "item_%s_%s_%d" % ["up" if up else "down", sound, 1 + posmod(take, ITEM_TAKES)]
 
 ## The cue of a crossing of sound set `set` (BRIDGE_CUES); `slack`: let go.
 static func bridge_cue(set: String, slack: bool = false) -> String:
