@@ -24,18 +24,18 @@ const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const SLOTS: Array[String] = ["p0", "p1"]
 
-static func live(room: Dictionary, recordings: Array = [], looks: RefCounted = null) -> Dictionary:
+static func live(room: Dictionary, recordings: Array = [], looks: RefCounted = null, kept: Variant = null) -> Dictionary:
 	var store: RefCounted = looks if looks != null else TurnLooks.shared()
 	var mine := str(room.get("player_slot", ""))
 	if not mine in SLOTS: return replay(recordings, store)
 	var partner_slot := "p1" if mine == "p0" else "p0"
 	var partner: Variant = room.get("guest_id") if mine == "p0" else room.get("host_id")
-	var result := {mine: OwnLook.outfit(), partner_slot: store.member(str(partner)) if partner is String else {}}
+	var result := {mine: OwnLook.outfit(kept), partner_slot: store.member(str(partner)) if partner is String else {}}
 	result.merge(replay(recordings, store), true)
 	return result
 
-static func solo() -> Dictionary:
-	var own := OwnLook.outfit()
+static func solo(kept: Variant = null) -> Dictionary:
+	var own := OwnLook.outfit(kept)
 	var result := {}
 	for slot: String in SLOTS: result[slot] = own.duplicate()
 	return result

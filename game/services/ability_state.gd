@@ -122,7 +122,9 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 			moved = true
 	# Levels owned before this phone first heard of them (a new phone, a restore) are not news.
 	if fresh: scope.seen = (scope.levels as Dictionary).duplicate()
-	if _active.is_empty(): _active = scope_key(server, owner)
+	# The scope the shop reads (its cards' Wear and Take off, wear()) is the one the game's pips and buttons read
+	# (equipped()): a read for the signed-in player makes it the active one, never leaving them on an older scope.
+	_active = scope_key(server, owner)
 	if moved:
 		_save()
 		changed.emit(server, owner)
@@ -208,12 +210,12 @@ func wear(server: String, owner: String, id: String) -> bool:
 ## What the live pip wears for the whole of level `key` (the chapter and room or solo run), every stage and turn of
 ## it: {id, level}, or {} for none. The first ask of a level keeps `fresh` (what is worn now, equipped()), and every
 ## later ask answers that, whatever wear() does in between; wearing another one counts from the next level.
-## `progress` is how many turns the level has saved (its pairs): a level that goes back below what was seen (a
-## start over) is a new level and keeps `fresh` again. Kept with the rest of this file, so a resumed level keeps it too.
+## `progress` is how many turns the level has saved (its pairs): a level with none saved yet is just starting (a new run,
+## a start over, a return before the first turn was saved) and takes `fresh` every time; one that goes back below what was seen is a new level too. Kept with the rest of this file, so a resumed level keeps it too.
 func level_worn(key: String, progress: int, fresh: Dictionary) -> Dictionary:
 	var full := _active + "#" + key
 	var held: Dictionary = _locks.get(full, {})
-	if not held.is_empty() and progress >= int(held.progress):
+	if not held.is_empty() and progress > 0 and progress >= int(held.progress):
 		if progress != int(held.progress):
 			held.progress = progress
 			_save()

@@ -21,6 +21,10 @@ const LevelUp = preload("res://presentation/kit/ability_levelup.gd")
 const Fx = preload("res://presentation/kit/ability_fx.gd")
 const Idle = preload("res://presentation/spirit_idle.gd")
 const Look = preload("res://presentation/spirit_look.gd")
+const SlotLooks = preload("res://presentation/slot_looks.gd")
+const AbilityState = preload("res://services/ability_state.gd")
+const AbilityEquip = preload("res://services/ability_equip.gd")
+const AbilityStateTest = preload("res://tests/test_ability_state.gd")
 
 ## A hat's added triangles (tests/test_pip_outfit.gd HAT_TRIANGLES).
 const MAX_TRIANGLES := 300
@@ -56,6 +60,7 @@ func _run() -> void:
 	_outfit_rules()
 	_models()
 	_worn()
+	_swap_worn()
 	_sleeping()
 	_levelup()
 	await _effects()
@@ -137,6 +142,48 @@ func _worn() -> void:
 	spirit.wear({})
 	_check(spirit.upper_body.get_child_count() == bare and spirit.upper_body.get_node_or_null(Art.NODE_NAME) == null, "taking it off leaves nothing")
 	spirit.free()
+
+## Wear A, then B, again and again (no waits): the state and the pip's nodes agree that only B is worn, however
+## the swaps go, through the shared path every pip view reads (AbilityEquip.equipped, then SpiritVisual.wear).
+func _swap_worn() -> void:
+	var path := "user://test-ability-wear-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var state: RefCounted = AbilityState.new(path)
+	state.note_view("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", AbilityStateTest.part({"sleep": 2.0, "swap": 3.0, "throw": 1.0}))
+	AbilityState.use_shared(state)
+	var spirit := _spirit()
+	var order := ["sleep", "swap", "swap", "throw", "sleep", "throw", "swap", "sleep", "swap"]
+	for id: String in order:
+		state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", id)
+		var worn := AbilityEquip.equipped()
+		var back := Outfit.back_of(str(worn.get("id", "")), int(worn.get("level", 0)))
+		spirit.wear({"back": back})
+		var packs: Array = spirit.upper_body.get_children().filter(func(node: Node) -> bool: return node.name == Art.NODE_NAME)
+		_check(worn.get("id") == id and spirit.outfit().get("back") == back and packs.size() == 1, "wearing %s leaves only %s on the pip: %d packs" % [id, back, packs.size()])
+		_check(state.worn("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa") == id and state.equipped().get("id") == id, "and %s is the one the state keeps" % id)
+	# Wear A, start a level: the button's ability (the kept one, AbilityEquip.in_level) and the pips' pack are A.
+	var key := "regression|solo"
+	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "sleep")
+	var kept: Dictionary = AbilityEquip.in_level(key, 0)
+	_check(kept.get("id") == "sleep" and SlotLooks.solo(kept).p0.get("back") == "sleep:2" and SlotLooks.solo(kept).p1.get("back") == "sleep:2", "A level started wearing sleep: its button and both pips' packs are sleep")
+	# Wear B in the wardrobe mid-level (a turn saved): the level keeps A for the button and the pack, the shop and Home read B.
+	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "swap")
+	kept = AbilityEquip.in_level(key, 1)
+	_check(kept.get("id") == "sleep" and SlotLooks.solo(kept).p0.get("back") == "sleep:2", "wearing swap mid-level leaves the level's button and pack on sleep")
+	_check(AbilityEquip.equipped().get("id") == "swap" and SlotLooks.solo().p0.get("back") == "swap:3" and state.worn("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa") == "swap", "while the shop, Home and the live state read swap")
+	# Restart the level (none saved): it picks up swap, for the button and the pack.
+	kept = AbilityEquip.in_level(key, 0)
+	_check(kept.get("id") == "swap" and SlotLooks.solo(kept).p0.get("back") == "swap:3", "restarted, the level's button and pack are swap")
+	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "throw")
+	_check(AbilityEquip.in_level("regression|other", 0).get("id") == "throw", "the next level takes the ability worn then")
+	# A read for another player makes that scope the active one: the game reads the scope the shop reads.
+	state.note_view("https://wear.example.test", "bbbbbbbbbbbbbbbbbbbbbb", AbilityStateTest.part({"swap": 1.0}))
+	_check(state.equipped().is_empty() and state.worn("https://wear.example.test", "bbbbbbbbbbbbbbbbbbbbbb").is_empty(), "the active scope follows the last read")
+	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "")
+	spirit.wear({"back": Outfit.back_of(str(AbilityEquip.equipped().get("id", "")), 1)})
+	_check(AbilityEquip.equipped().is_empty() and spirit.upper_body.get_node_or_null(Art.NODE_NAME) == null, "taking it off leaves no pack")
+	spirit.free()
+	AbilityState.use_shared(null)
+	DirAccess.remove_absolute(path)
 
 func _levelup() -> void:
 	var spirit := _spirit()
