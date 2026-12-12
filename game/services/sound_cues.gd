@@ -304,24 +304,26 @@ const FOOTSTEPS := {"clips": [FOOTSTEP_1], "db": -23.0, "gain": Vector2(-1.5, 1.
 ## Footsteps by what the ground is made of (kit/surfaces.gd STEP_OF names each style's): four takes a
 ## surface, taken round-robin, in the loudness of FOOTSTEPS (same detune and gain). `db` evens each
 ## surface's weight above 300 Hz (what a phone or laptop speaker plays) with the original footstep's
-## and the stone's, measured with ffmpeg highpass 300 plus volumedetect; tests/test_grass_steps.gd guards it.
+## and the stone's, measured with ffmpeg highpass 300 plus volumedetect; tests/test_grass_steps.gd guards it. Grass and sand
+## sit about 2 dB under wood and stone on purpose: they are dark and soft, and read loud at the same weight.
 const STEP_SURFACES := {
 	"wood": {"clips": [STEP_WOOD_1, STEP_WOOD_2, STEP_WOOD_3, STEP_WOOD_4], "db": -26.3},
 	"stone": {"clips": [STEP_STONE_1, STEP_STONE_2, STEP_STONE_3, STEP_STONE_4], "db": -27.5},
-	"grass": {"clips": [STEP_GRASS_1, STEP_GRASS_2, STEP_GRASS_3, STEP_GRASS_4], "db": -26.1},
-	"sand": {"clips": [STEP_SAND_1, STEP_SAND_2, STEP_SAND_3, STEP_SAND_4], "db": -24.8},
+	"grass": {"clips": [STEP_GRASS_1, STEP_GRASS_2, STEP_GRASS_3, STEP_GRASS_4], "db": -28.6},
+	"sand": {"clips": [STEP_SAND_1, STEP_SAND_2, STEP_SAND_3, STEP_SAND_4], "db": -28.0},
 }
 ## A pip landing after a hop (soundscape play_hop), by the piece or ground it lands on: a stepping stone or
 ## log (kit/hop_row.gd kinds), or a hop onto a floor (a keepsake ride, an ending) by the floor's material.
 ## Two takes a kind, the pitch and gain from the hop's identity like a footstep's. `db` puts each kind's weight
 ## above 300 Hz (what a small speaker plays) about 2.5 dB over the footsteps' (-52 to -53), measured with ffmpeg
-## highpass 300 plus volumedetect; tests/test_grass_steps.gd guards it.
+## highpass 300 plus volumedetect; tests/test_grass_steps.gd guards it. Grass and sand hops sit about 2.5 dB under the
+## wood hops, a little over their own steps.
 const HOPS := {
 	"stone": {"clips": [HOP_STONE_1, HOP_STONE_2], "db": -22.3, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 	"log": {"clips": [HOP_LOG_1, HOP_LOG_2], "db": -22.7, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 	"wood": {"clips": [HOP_WOOD_1, HOP_WOOD_2], "db": -22.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
-	"grass": {"clips": [HOP_GRASS_1, HOP_GRASS_2], "db": -22.9, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
-	"sand": {"clips": [HOP_SAND_1, HOP_SAND_2], "db": -22.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"grass": {"clips": [HOP_GRASS_1, HOP_GRASS_2], "db": -24.9, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	"sand": {"clips": [HOP_SAND_1, HOP_SAND_2], "db": -24.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 }
 ## Two spirits meeting: one greeting, each meetup at least `min_move`
 ## semitones from the last inside `range` (random on Home, fixed in a turn).

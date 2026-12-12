@@ -376,37 +376,75 @@ def shaped_noise(seconds: float, seed: int, cutoff: float, attack: float, decay:
     return [lp(x) * soft_onset(i / RATE, attack) * math.exp(-i / RATE / decay) for i, x in enumerate(noise(seconds, seed))]
 
 
+def cascade(samples: list[float], *stages: tuple[str, float]) -> list[float]:
+    """Runs the samples through filters in turn, e.g. cascade(x, ("lp", 1000), ("lp", 1000)) for a steeper low-pass."""
+    filters = [Biquad(kind, freq) for kind, freq in stages]
+    out = []
+    for x in samples:
+        for f in filters:
+            x = f(x)
+        out.append(x)
+    return out
+
+
+def pat(f0: float, f1: float, seconds: float, decay: float, onset: float = 0.003, harmonics=(1.0,)) -> list[float]:
+    """A soft rounded knock: a sine gliding f0 to f1, a slow onset, a short decay."""
+    return tone(lambda t: f0 + (f1 - f0) * min(t / seconds, 1.0), seconds,
+                lambda t: soft_onset(t, onset) * math.exp(-t / decay), harmonics)
+
+
+def breath(seconds: float, seed: int, low: float, high: float, attack: float, decay: float) -> list[float]:
+    """A muffled puff of noise: high-passed at `low`, low-passed twice at `high` so nothing hisses."""
+    return [x * soft_onset(i / RATE, attack) * math.exp(-i / RATE / decay)
+            for i, x in enumerate(cascade(noise(seconds, seed), ("lp", high), ("lp", high), ("hp", low)))]
+
+
+def soft_finish(samples: list[float], top: float) -> list[float]:
+    return one_shot(cascade(samples, ("lp", top), ("lp", top)), 8.0)
+
+
 def step(surface: str, take: int) -> list[float]:
-    """A soft low thump a foot, a little different each take; stone and wood add only a whisper of
-    noise, grass a leafy rustle and sand a dusty one, high enough to be heard on a phone's or a
-    laptop's small speaker (a thump under 200 Hz alone is not)."""
-    # thump pitch, puff cutoff, puff level, puff decay, output low-pass
-    f, cut, level, decay, top = {"wood": (260.0, 2400.0, 0.5, 0.025, 3200.0), "stone": (300.0, 900.0, 0.15, 0.03, 1800.0),
-                                 "grass": (220.0, 3600.0, 1.3, 0.035, 4800.0), "sand": (180.0, 2600.0, 1.2, 0.04, 3600.0)}[surface]
-    f *= (1.0, 1.1, 0.92, 1.05)[take]
+    """One foot. Wood and stone: a soft low thump with a whisper of noise. Grass: a plush pat, a round
+    330 Hz knock with a faint low leaf, like a paw on a cushion. Sand: a muffled puff with a small pat
+    under it. Nothing above 2 kHz on grass or sand (hiss reads loud and harsh), no low box thump."""
+    f = (1.0, 1.1, 0.92, 1.05)[take]
     out = silence(0.1)
-    overlay(out, thunk(f, 0.08, 0.022), 0.0, 1.0)
+    if surface in ("grass", "sand"):
+        f = (1.0, 1.06, 0.97, 1.03)[take]   # takes close in pitch, so close in weight above 300 Hz
+    if surface == "grass":
+        overlay(out, pat(330.0 * f, 264.0 * f, 0.05, 0.016, 0.003, (1.0, 0.12)), 0.0, 1.0)
+        overlay(out, breath(0.08, 600 + take, 250.0, 1000.0, 0.012, 0.02), 0.0, 0.1)
+        return soft_finish(out, 2000.0)
+    if surface == "sand":
+        overlay(out, pat(300.0 * f, 240.0 * f, 0.04, 0.012), 0.0, 0.5)
+        overlay(out, breath(0.09, 856 + take, 200.0, 1300.0, 0.014, 0.03), 0.0, 1.0)
+        return soft_finish(out, 1700.0)
+    # thump pitch, puff cutoff, puff level, puff decay, output low-pass
+    pitch, cut, level, decay, top = {"wood": (260.0, 2400.0, 0.5, 0.025, 3200.0), "stone": (300.0, 900.0, 0.15, 0.03, 1800.0)}[surface]
+    overlay(out, thunk(pitch * f, 0.08, 0.022), 0.0, 1.0)
     overlay(out, shaped_noise(0.09, 600 + take, cut, 0.02, decay), 0.0, level)
     return one_shot(mellow(out, top), 8.0)
 
 
 def hop(surface: str, take: int) -> list[float]:
-    """A hop landing on grass or sand: a rounder, longer thump than a step with a two-beat patter of
-    leaves or dust after it (the landing, then the settle), loud enough above 300 Hz to be heard on a
-    phone's or a laptop's small speaker. The two takes differ a little in pitch and patter."""
-    # thump pitch, puff cutoff, puff level, puff decay, output low-pass
-    f, cut, level, decay, top = {"grass": (230.0, 3600.0, 1.5, 0.04, 4800.0), "sand": (200.0, 2600.0, 1.4, 0.05, 3600.0)}[surface]
-    f *= (1.0, 1.08)[take]
+    """A hop landing on grass or sand: the step's own pat a touch heavier and longer, then a small settle
+    pat. The two takes differ a little in pitch."""
+    f = (1.0, 1.08)[take]
     out = silence(0.15)
-    overlay(out, thunk(f, 0.1, 0.03), 0.0, 1.0)
-    overlay(out, shaped_noise(0.1, 700 + take, cut, 0.02, decay), 0.0, level)
-    overlay(out, shaped_noise(0.07, 710 + take, cut, 0.01, decay * 0.7), 0.055 + 0.01 * take, level * 0.6)
-    return one_shot(mellow(out, top), 8.0)
+    if surface == "grass":
+        overlay(out, pat(270.0 * f, 202.5 * f, 0.07, 0.026, 0.004, (1.0, 0.1)), 0.0, 1.0)
+        overlay(out, pat(337.5 * f, 270.0 * f, 0.04, 0.012), 0.06, 0.4)
+        overlay(out, breath(0.1, 700 + take, 250.0, 1000.0, 0.014, 0.03), 0.0, 0.1)
+        return soft_finish(out, 2000.0)
+    overlay(out, pat(230.0 * f, 172.5 * f, 0.06, 0.018, 0.004), 0.0, 0.5)
+    overlay(out, breath(0.1, 900 + take, 200.0, 1300.0, 0.016, 0.04), 0.0, 1.0)
+    overlay(out, breath(0.07, 910 + take, 200.0, 1100.0, 0.01, 0.025), 0.06, 0.5)
+    return soft_finish(out, 1700.0)
 
 
 # Surface -> takes. A step on no known ground keeps the original footstep-1 and -2 clips. The stone, log
 # and wood hop landings are ElevenLabs recordings shipped as WAV files (hop-<kind>-1/2.wav); the grass
-# and sand ones are these recipes, because the recordings kept their weight under 300 Hz.
+# and sand ones are these recipes, soft and dark (see step and hop).
 STEP_SURFACES = ("wood", "stone", "grass", "sand")
 HOP_SURFACES = ("grass", "sand")
 
@@ -468,10 +506,10 @@ APPROVED = {
     "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
     "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
     "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
-    "hop-grass-1": "764a126e365758fdb598fb8df89d5f9d061cfdb623897940580e434eb2b737e0",
-    "hop-grass-2": "950d006cec6acb4a6d150ab17213be10341e32c84b79268cc5efc2964a0309fd",
-    "hop-sand-1": "cfaa18340f04818efdff88d6d6727a6c3869674e5fe467ac21a9fabc2464b173",
-    "hop-sand-2": "1861953229711b8fa4e8c1acf44129af63a7178014aec29b05fa697831004103",
+    "hop-grass-1": "caeedddc31dfa497d6c50d6f7d4a01220c46a3de85e7eaf56ff1bd6dede8e419",
+    "hop-grass-2": "a83a94b9ece5ab717272c7bc128a8d992f558fc15c71e587fab8d51466ad8f75",
+    "hop-sand-1": "f874e085e9f87280c7ec9aa4f2a80db5d96aaa9b033d6488bd8a3032b216fd5c",
+    "hop-sand-2": "f1abbffb172170eda2f02b884acf6674398bbc4cb6e7aaf7ed3ecbae1da5d0f3",
     "step-wood-1": "1e97cad1c749ec3e2f94db73f104636efe333c308ab8a3b291b79b22cc033a95",
     "step-wood-2": "bf700146818ac38c9242433a3fd281064ab2487b4210ea1261d6d8c138df78a1",
     "step-wood-3": "69dad873f43b62c20bee5df2149efb79c1406888ff65370a70285d0abbcaba9a",
@@ -480,14 +518,14 @@ APPROVED = {
     "step-stone-2": "f4609fa5ff742bb2e55ccdd03682b1b2aef29ad15216d351c44a18167ff142bc",
     "step-stone-3": "db9d6e830635a2411a9854725e90c9d38f8425b4b00176ce8c3e88d57c05751b",
     "step-stone-4": "f29e8d79918100c9a978e7bf0a05689d780a6647fdcea965668dfa00fa6074b1",
-    "step-grass-1": "b772deedff0bcc8c01ffa3379e7e6cba92fd2403cd6a661942cf0170e5160bb7",
-    "step-grass-2": "4f59485bac7376baf204f999da5b83df643fe9562a32438b4d7900f777174e8a",
-    "step-grass-3": "a2876b59dfc1aa58417920aa7c604bcb57d6597f072ea2a3b405b8f5a6630532",
-    "step-grass-4": "cd860b952323b62f3222a8e79ec86bc6b3bce185f0e29eb1db6df6bc8a03bab2",
-    "step-sand-1": "9931cf169155ee65774bce02938c291f9750c6a92e66834069689dd9c8e6e656",
-    "step-sand-2": "97fcaaa7ceb98fe110eb1ebab07ab0ed5f817d0f9170d7e9d2c0f8ae8d3c08c3",
-    "step-sand-3": "3c7393f4b9c1359110e1d5590cb8b334a6810624799044cad31148ffb01d0e39",
-    "step-sand-4": "5c29f7d3f9894e27b35790c7a2e4a5a0137e61638c1eadf3b5aea6d04eb4bc59",
+    "step-grass-1": "52ee90819da8dbfd751a5f8da08f626ee4529ca9435cf0e7af4fd6a5f5226109",
+    "step-grass-2": "3aa18175ebbf18839000f238cc59d8a884abe9c52a0c0f888fe33e91cd9d9084",
+    "step-grass-3": "81e2598ecf626340b32001bc009500c5688a9ea0e04ca331293aa6cce239b874",
+    "step-grass-4": "604381ba01f48e8751f8fa370e95a006a226efbbc819546b2a18d0b65b6ec29b",
+    "step-sand-1": "dc6ee00050bda16ef88c2564e76f121173598f2c43c600a1f272319972a7bf3a",
+    "step-sand-2": "0b1fc9b9eefd94f3d3b24642c1032bafcaba779e1a640f4f803c59617b99d8f8",
+    "step-sand-3": "10cb382a305c92cbdeb7f09962ac5b22ff36c86f501c86f31a038ba7d505e458",
+    "step-sand-4": "febb0619c9690081cc88b6f6b2bcd65eb2c9c4978748e3cb1f8a0c83ade69269",
 }
 
 
