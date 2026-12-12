@@ -61,6 +61,7 @@ func _snap(name: String, definition: Dictionary) -> int:
 		var inner := 0 if solid.is_empty() else int(solid.radius_cm) + Solid.BODY_CM
 		var outer: int = int(spot.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) if solid.is_empty() else inner + int(solid.get("reach_cm", 0))
 		var wrong := 0
+		var stuck := 0
 		for angle in range(0, 360, 10):
 			for step in range(0, 5):
 				var radius := inner + (outer - inner) * step / 4
@@ -68,8 +69,11 @@ func _snap(name: String, definition: Dictionary) -> int:
 				# Rounding to whole cm may step a hair past either edge: keep inside.
 				var away := Vector2i(player.x, player.z).distance_to(centre)
 				if away > float(outer) or away < float(inner): continue
-				if CarriedItems.lay(definition, player) != CarriedItems.at_spot(spot): wrong += 1
+				var rest := CarriedItems.lay(definition, player)
+				if rest != CarriedItems.at_spot(spot): wrong += 1
+				elif not CarriedItems.can_pick(player, rest, definition): stuck += 1
 		_check(wrong == 0, "%s takes a put down from every side and every distance in its ring (%d missed)" % [label, wrong])
+		_check(stuck == 0, "%s gives the item back to a pip standing wherever it was put down (%d stuck)" % [label, stuck])
 	return swept
 
 ## Two spots whose rings overlap: the nearer one takes it.
@@ -97,6 +101,20 @@ func _hand_over() -> void:
 	sim.step({"interact": true})
 	var rested: Dictionary = sim._mechanisms.items.pipsport
 	_check(rested == CarriedItems.at_spot(desk), "The item rests exactly in the desk spot: %s" % [rested])
+	# Snapped, not stuck: from where it was put down the item is picked up again, carried, and put down elsewhere it stays there.
+	_check(sim.context_action().id == "take", "A snapped item can be picked up again from where it was put down (%s)" % str(sim.context_action()))
+	sim.step({})
+	sim.step({"interact": true})
+	_check(sim._mechanisms.items.pipsport == CarriedItems.held(str(sim.active_slot)), "Picked up again, it is carried")
+	var elsewhere := Vector2i(11110, 620)
+	sim._players[sim.active_slot].x = elsewhere.x
+	sim._players[sim.active_slot].z = elsewhere.y
+	sim._players[sim._other(sim.active_slot)].x = 11110
+	sim._players[sim._other(sim.active_slot)].z = 450
+	sim.step({})
+	sim.step({"interact": true})
+	var loose: Dictionary = sim._mechanisms.items.pipsport
+	_check(str(loose.spot).is_empty() and str(loose.holder).is_empty() and loose.x == elsewhere.x and loose.z == elsewhere.y, "Put down away from every spot, it stays where it was put: %s" % [loose])
 	var away := _start(definition, checkpoint, Vector2i(11110, 620), Vector2i(11110, 590))
 	_check(away.context_action().id == "give", "Off every spot, with the partner near, it is still a hand over (%s)" % str(away.context_action()))
 

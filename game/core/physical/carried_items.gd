@@ -310,18 +310,13 @@ static func _by(player: Dictionary, point: Dictionary, reach: int) -> bool:
 	return _level(player, point) and Vector2i(int(player.x), int(player.z)).distance_squared_to(Vector2i(int(point.x), int(point.z))) <= reach * reach
 
 ## Whether `player` can pick up an item resting as `state`: on its floor, at
-## its height, within reach; at a solid spot of `level`, within its reach.
+## its height, within reach; at a spot of `level`, from anywhere in the ring that
+## puts an item there (lay()), so what snaps in can always be taken out again.
 static func can_pick(player: Dictionary, state: Dictionary, level: Dictionary = {}) -> bool:
 	if not str(state.holder).is_empty() or str(state.surface_id).is_empty() or str(player.surface_id) != str(state.surface_id): return false
-	var solid := _solid_spot(level, str(state.spot))
-	if not solid.is_empty(): return _level(player, state) and Solid.within_reach(solid, Vector2i(int(player.x), int(player.z)), BODY_CM)
-	return _by(player, state, PICK_REACH_CM)
-
-## Item spot `id` of `level` when it is solid, else {}.
-static func _solid_spot(level: Dictionary, id: String) -> Dictionary:
-	if id.is_empty(): return {}
-	var found := spot(level, id)
-	return found if not Solid.of(found).is_empty() else {}
+	var found := spot(level, str(state.spot)) if not str(state.spot).is_empty() else {}
+	if not Solid.of(found).is_empty(): return _level(player, state) and Solid.within_reach(found, Vector2i(int(player.x), int(player.z)), BODY_CM)
+	return _by(player, state, PICK_REACH_CM if found.is_empty() else maxi(PICK_REACH_CM, int(found.get("radius_cm", SPOT_RADIUS_CM))))
 
 ## Whether `giver` can hand an item to `taker`: on one floor within reach, or
 ## at the two ends of one "hands" crossing, neither standing on it.
