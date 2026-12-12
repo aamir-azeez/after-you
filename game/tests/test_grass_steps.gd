@@ -102,6 +102,13 @@ func _walk() -> void:
 		if actor.visible: actor.advance_motion(Vector3(0.42, 0, 0), 0.175, false)
 	_check(heard == ["grass", "grass"], "Both pips on First Steps' meadow step on grass: %s" % [heard])
 	_check(sound.step_slots[0].playing and grass.has(sound.step_slots[0].stream) and grass.has(sound.step_slots[1].stream), "The soundscape plays grass takes for them")
+	# A step on no registered ground (a bridge or planks) is a wood step, never the louder generic footstep.
+	heard.clear()
+	for actor: Node3D in screen.world.actors.values():
+		if actor.visible:
+			actor.global_position = Vector3(500, 40, 500)
+			actor.advance_motion(Vector3(0.42, 0, 0), 0.175, false)
+	_check(not heard.is_empty() and heard.all(func(surface: String) -> bool: return surface == "wood"), "A step on a crossing is heard as wood: %s" % [heard])
 	# A hop landing (each kind, as the stone hops and an ending's floors name them) plays one of its takes.
 	var before: int = sound.next_step
 	for kind: String in SoundCues.HOPS:

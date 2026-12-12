@@ -708,8 +708,11 @@ func _create_spirit(color: Color, slot_id: String = "") -> Node3D:
 		if spirit.visible:
 			var who := "" if slot == null else str(slot)
 			var surface := Surfaces.step_at(get_tree().get_nodes_in_group(ContactShadows.GROUND_GROUP), spirit.global_position) if spirit.is_inside_tree() else ""
+			# No registered ground under the foot is a crossing (a bridge, planks): wood. Left "" it played the generic
+			# footstep, about 7 dB louder than a grass step at the peak (measured 2026-12-11).
+			if surface.is_empty(): surface = "wood"
 			# A hop's landing (a keepsake ride, an ending) is a hop sound on that floor; a stride is a footstep.
-			if spirit.step_landed: hopped.emit(who, surface if not surface.is_empty() else "wood")
+			if spirit.step_landed: hopped.emit(who, surface)
 			else: footstep.emit(who, surface)
 		if is_instance_valid(footprints): footprints.step(spirit))
 	spirit.hop_landed.connect(func(kind: String):

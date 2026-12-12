@@ -60,7 +60,10 @@ const MUSIC_HOME := "home"
 ## Where the records' music lives (content/cosmetics/records.gd "music").
 const RECORDS_DIR := "res://assets/audio/music/records/"
 const MUSIC_FADE := 1.0
-const MUSIC_DB := -6.0
+## Every track, record and preview plays at this level. Set so the music bed's mean above 300 Hz (what a laptop
+## or phone speaker plays) sits about 8 to 10 dB under the footsteps' and hops' peaks (measured with ffmpeg,
+## 2026-12-11); the level layers (SoundCues.LOOPS) keep their step under it.
+const MUSIC_DB := -22.0
 ## How often a listened world is checked for being on screen and moving.
 const WORLD_CHECK_SECONDS := 0.25
 
