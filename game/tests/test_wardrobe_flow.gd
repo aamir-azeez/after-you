@@ -243,6 +243,7 @@ func _run() -> void:
 	await _records_listing()
 	await _records_listen()
 	await _abilities_tab()
+	await _ability_max_level()
 	await _tab_rows()
 	await _records_choose()
 	for path: String in _paths:
@@ -1565,6 +1566,39 @@ func _abilities_tab() -> void:
 	_check(state.worn(SERVER, ME) == "sleep" and t.flow.model().preview.get("back", "") == "sleep:1", "Wearing one shows it too")
 	t.flow.set_tab("all")
 	_check(t.flow.model().preview.get("back", "") == "", "Away from the tab the preview is the cosmetics' again")
+	t.host.queue_free()
+	await _frames(2)
+
+## At the top level the level-up button stays in its place, greyed and saying Max level, the size of the one it replaces.
+func _ability_max_level() -> void:
+	var t := _setup(true, false)
+	var state: RefCounted = AbilityState.new(_path("abilities-max"))
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 2.0, "swap": 3.0}))
+	t.flow.client.abilities = state
+	t.flow.show_wardrobe()
+	await _frames()
+	t.flow.set_tab("abilities")
+	await _frames(3)
+	var overlay: Node = t.host.overlay
+	var top: Button = overlay.find_child("AbilityCard_swap", true, false).find_child("AbilityUpgrade", true, false)
+	var below: Button = overlay.find_child("AbilityCard_sleep", true, false).find_child("AbilityUpgrade", true, false)
+	_check(top != null and top.is_visible_in_tree() and top.disabled and PlayerCopy.ABILITY_MAX_LEVEL in _texts(top), "A top level ability keeps its button, greyed, saying Max level")
+	_check(below != null and top != null and is_equal_approx(top.size.y, below.size.y), "It is the size of the level-up button")
+	# Wear A then B: exactly one card (B) says Take off, and it is the one the pips read.
+	var taking_off := func() -> Array:
+		return overlay.find_children("AbilityWear", "Button", true, false).filter(func(button: Button) -> bool: return PlayerCopy.WARDROBE_TAKE_OFF in _texts(button)).map(func(button: Button) -> String: return button.get_parent().get_parent().name)
+	t.flow.wear_ability("sleep")
+	t.flow.wear_ability("swap")
+	await _frames(3)
+	_check(taking_off.call() == ["AbilityCard_swap"] and state.equipped().get("id") == "swap", "After sleep then swap only swap says Take off: %s" % [taking_off.call()])
+	t.flow.wear_ability("sleep")
+	t.flow.wear_ability("sleep")
+	t.flow.wear_ability("swap")
+	await _frames(3)
+	_check(taking_off.call() == ["AbilityCard_swap"] and state.worn(SERVER, ME) == "swap", "Quick taps leave one card on Take off")
+	var tagged: Array = overlay.find_children("WardrobeTag", "Control", true, false).map(func(tag: Node) -> String: return tag.get_parent().get_parent().get_parent().name)
+	_check(tagged == ["AbilityCard_swap"] and _texts(overlay.find_child("AbilitiesNote", true, false)) == [PlayerCopy.ABILITIES_NOTE] and PlayerCopy.ABILITIES_NOTE == "Takes effect on a new level.", "Only the worn card has the Wearing tag, and the line above says it takes effect on a new level: %s" % [tagged])
+	_check(not "Wearing" in _texts(overlay.find_child("AbilityCard_swap", true, false).find_child("AbilityLevels", true, false)), "The level lines no longer say Wearing")
 	t.host.queue_free()
 	await _frames(2)
 

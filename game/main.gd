@@ -78,6 +78,7 @@ const RoomSharing = preload("res://services/room_sharing.gd")
 const LiveConnection = preload("res://services/live_connection.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const ConnectivityProbe = preload("res://services/connectivity_probe.gd")
+const AbilityState = preload("res://services/ability_state.gd")
 const CapabilitiesRefresh = preload("res://services/capabilities_refresh.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
@@ -388,6 +389,8 @@ func _ready() -> void:
 	HardMode.record_observer=TesterSwitches.shared().note_hard
 	# Home's Wardrobe row and Pollen chip follow the server's wardrobe capability and the player's look.
 	Wardrobe.shared().changed.connect(_refresh_home_wardrobe)
+	# Wearing or taking off an ability changes the back item the same pips show (services/own_look.gd), so it refreshes them too.
+	AbilityState.shared().changed.connect(func(_server: String, _owner: String) -> void: _refresh_home_wardrobe())
 	Wardrobe.shared().changed.connect(soundscape.refresh_music)
 	# Bundle purchases whose claim got no answer go again with each flush (services/bundle_claims.gd).
 	BundleClaims.shared().connect_to(api,_names_scope)

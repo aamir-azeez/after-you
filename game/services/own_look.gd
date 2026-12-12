@@ -24,9 +24,10 @@ static func wardrobe() -> Dictionary:
 ## What the player's own pip wears on this phone (services/outfit.gd): wardrobe()
 ## and, with the abilities on, the back item of the ability they wear
 ## (services/ability_equip.gd), so every pip view and room slot shows it from this
-## one place. Never stored or sent: use wardrobe() for that.
-static func outfit() -> Dictionary:
+## one place. `kept` is the ability a level in play keeps (AbilityEquip.in_level), so its pips wear what its button
+## and rules use; null reads what is worn now. Never stored or sent: use wardrobe() for that.
+static func outfit(kept: Variant = null) -> Dictionary:
 	var look := wardrobe()
-	var worn := AbilityEquip.equipped()
+	var worn: Dictionary = AbilityEquip.equipped() if kept == null else AbilityEquip.clean(kept)
 	if not worn.is_empty(): look[Outfit.BACK] = Outfit.back_of(str(worn.id), int(worn.level))
 	return look

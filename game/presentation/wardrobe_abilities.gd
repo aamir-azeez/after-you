@@ -4,10 +4,10 @@ extends VBoxContainer
 ## presentation/wardrobe_tabs.gd list): one card
 ## per ability the server sells, in its rarity's frame (kit/tier_frame.gd), with
 ## its name and rarity word, a row for each level (the one reached bold, the
-## ones to come dimmed, the XP so far under the next) and then
+## ones to come dimmed, the XP so far under the next; a worn one wears the wardrobe cards' Wearing tag) and then
 ## - not owned: Buy for [price];
 ## - owned: Wear or Take off, and Level up for [price] once the XP is reached
-##   (else the XP still missing, greyed); at the top level no price.
+##   (else the XP still missing, greyed); at the top level a greyed Max level button in its place.
 ## Prices come in the model in each step's own currency (Pollen or Fruits).
 ##
 ## A view only: render(model) redraws from the Wardrobe's model
@@ -102,6 +102,8 @@ func _card(entry: Dictionary) -> Control:
 	named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(named)
 	title.add_child(TierFrame.label(rarity, ShopKit.tile_text(12), ShopKit.bold_font()))
+	# Worn: the wardrobe cards' Wearing tag (ShopKit.tag), once; the Take off button says the rest.
+	if bool(entry.worn): title.add_child(ShopKit.tag(PlayerCopy.WARDROBE_WEARING))
 	column.add_child(title)
 	var art := _art(str(entry.id))
 	if art != null: column.add_child(art)
@@ -114,6 +116,7 @@ func _card(entry: Dictionary) -> Control:
 	if level > 0:
 		column.add_child(_wear_button(entry))
 		if not step.is_empty(): column.add_child(_step_button(entry, PlayerCopy.ABILITY_LEVEL_UP_FOR, "AbilityUpgrade", upgrade_pressed))
+		elif level >= int(entry.max_level): column.add_child(_max_button())
 	elif not step.is_empty():
 		column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
 	return card
@@ -131,7 +134,6 @@ func _levels(entry: Dictionary) -> Control:
 		var words := Lines.level_text(id, number)
 		if words.is_empty(): words = PlayerCopy.ABILITY_LEVEL % number
 		var current := number == level
-		if current and bool(entry.worn): words += "  ·  " + PlayerCopy.WARDROBE_WEARING
 		var row := ShopKit.text(words, 14, INK if current else INK_SOFT, ShopKit.bold_font() if current else null)
 		row.name = "AbilityLevel_%d" % number
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -201,6 +203,15 @@ func _step_button(entry: Dictionary, words: String, button_name: String, pressed
 		var need := int(step.xp_needed) - int(step.xp)
 		button.tooltip_text = PlayerCopy.ABILITY_XP_MORE % PollenMoney.grouped(need)
 	button.pressed.connect(func() -> void: pressed.emit(str(entry.id)))
+	return button
+
+## At the top level the level-up button stays where it was, greyed and saying so (the same size as the level-up one).
+func _max_button() -> Button:
+	var button := ShopKit.content_button(ShopKit.text(PlayerCopy.ABILITY_MAX_LEVEL, 19, INK, ShopKit.bold_font()), 46)
+	button.name = "AbilityUpgrade"
+	button.accessibility_name = PlayerCopy.ABILITY_MAX_LEVEL
+	_style(button, Color("f4f1e2"))
+	button.disabled = true
 	return button
 
 static func _style(button: Button, fill: Color) -> void:

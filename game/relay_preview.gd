@@ -1363,10 +1363,10 @@ func _pollen_noted(_server: String, _owner: String, room_id: String, _recording_
 func _dress(recordings: Array, replay: bool = false) -> void:
 	if not is_instance_valid(world) or not world.has_method("wear_slots"): return
 	if online_session == null:
-		world.wear_slots(SlotLooks.solo())
+		world.wear_slots(SlotLooks.solo(_kept_ability()))
 		return
 	var room: Dictionary = journey.snapshot() if journey != null and journey.has_method("snapshot") else {}
-	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings))
+	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings, null, _kept_ability()))
 
 ## The turns this phone holds that the room has not accepted yet: the one in
 ## review and the one sent and waiting. They are the viewer's own, played now.
@@ -2700,12 +2700,17 @@ func _standing_still() -> bool:
 ## tick, and a use the ability button or the Throw's aim made, on `input`.
 func _with_ability(input: Dictionary) -> Dictionary:
 	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return input
-	var worn: Dictionary = AbilityEquip.in_level(_ability_level_key(), _pairs().size()) if Journey.tick_of(sim) == 0 else {}
+	var worn: Dictionary = _kept_ability() if Journey.tick_of(sim) == 0 else {}
 	if worn.is_empty() and _ability_press == null: return input
 	if not worn.is_empty(): input[AbilityRules.WORN] = worn
 	if _ability_press != null: input[AbilityRules.USE] = _ability_press
 	_ability_press = null
 	return input
+
+## The ability this level keeps (AbilityEquip.in_level), the one the rules, the ability button and the pip's back item all use.
+func _kept_ability() -> Variant:
+	if sim == null or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return null
+	return AbilityEquip.in_level(_ability_level_key(), _pairs().size())
 
 ## The level the worn ability is kept for (AbilityEquip.in_level): this chapter in its room, or its solo
 ## run (the hard run is its own).
