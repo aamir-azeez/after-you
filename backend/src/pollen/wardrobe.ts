@@ -37,9 +37,10 @@ export type OpKey = { key: string; hash: string };
  * A level unlock's terms for this spend (level-unlocks.ts): `fullJourney` the player has Full Journey now, `prices` the
  * price table (tests pass their own). Absent while LEVEL_UNLOCKS is off for the app, so kind "level" is refused.
  */
-export type LevelTerms = { fullJourney: boolean; prices?: Readonly<Record<string, number>> };
+/** `player_level`: the level the gates check (PLAYER_LEVELS); absent, nothing is gated (flag off, or a tester). */
+export type LevelTerms = { fullJourney: boolean; prices?: Readonly<Record<string, number>>; player_level?: number };
 /** An ability step's terms (abilities.ts): `rules` the table (tests pass their own). Absent while ABILITIES_ENABLED is off, so kind "ability" is refused. */
-export type AbilityTerms = { rules?: AbilityRules };
+export type AbilityTerms = { rules?: AbilityRules; player_level?: number };
 /**
  * `balance` is always the Pollen balance. `currency`: what the spend cost, "fruits" for an Orchard item, a conversion or
  * Sunshine (absent on receipts kept before Fruits, read as Pollen), with `fruit_balance` after it; `pollen`: what a
@@ -198,7 +199,7 @@ function abilitySpend(storage: DurableObjectStorage, op: OpKey, request: SpendRe
   if (!abilities) return fail(503, "abilities_disabled");
   if (!ABILITY_SPEND_ID.test(request.id) || request.xp !== undefined && !(Number.isSafeInteger(request.xp) && request.xp >= 0 && request.xp <= MAX_XP)) return fail(400, "invalid_pollen_spend");
   const [ability, level] = request.id.split(":");
-  const done = spendAbility(storage, ability, Number(level), request.xp ?? 0, expected, now, fruits, abilities.rules ?? ABILITY_RULES);
+  const done = spendAbility(storage, ability, Number(level), request.xp ?? 0, expected, now, fruits, abilities.rules ?? ABILITY_RULES, abilities.player_level);
   if (!done.ok) return done;
   const receipt: SpendReceipt = { schema_version: 1, op: "spend", kind: "ability", id: request.id, pieces: [], cost: done.value.cost, balance: done.value.balance, currency: done.value.currency,
     ...(done.value.fruit_balance !== undefined ? { fruit_balance: done.value.fruit_balance } : {}) };
@@ -217,7 +218,7 @@ function fruitSpend(storage: DurableObjectStorage, op: OpKey, request: SpendRequ
   let receipt: SpendReceipt;
   if (request.kind === "level") {
     if (!levels) return fail(503, "level_unlocks_disabled");
-    const done = unlockLevel(storage, request.id, expected, now, levels.fullJourney, levels.prices ?? LEVEL_PRICES);
+    const done = unlockLevel(storage, request.id, expected, now, levels.fullJourney, levels.prices ?? LEVEL_PRICES, levels.player_level);
     if (!done.ok) return done;
     receipt = { ...base, cost: done.value.cost, balance: walletBalance(storage, now), fruit_balance: done.value.fruit_balance };
   } else if (request.kind === "convert") {
