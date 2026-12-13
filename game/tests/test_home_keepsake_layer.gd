@@ -67,6 +67,7 @@ func _run() -> void:
 	await _check_tap()
 	await _check_play()
 	await _check_explore()
+	await _check_base_walk()
 	_check_ride_route()
 	await _check_explore_rides()
 	await _check_rail_dip()
@@ -920,6 +921,41 @@ func _check_explore() -> void:
 		stage._explore_back.pressed.emit()
 		_check(not stage.is_exploring() and menu.visible and spirit.position == start and not action.visible, "Back returns to the normal Home" + context)
 		await _close(home)
+
+## A pip walking straight at a keepsake's middle, from every side, stops
+## outside its model's base: the wall outlines of its real still meshes
+## (Reach.bases, door steps left out), so a solid
+## smaller than the model (the lighthouse's) cannot let the pip stand in a wall.
+func _check_base_walk() -> void:
+	var home := await _home(Vector2i(1560, 720), _everything(), _all_hard())
+	var layer: Node3D = home.layer
+	await _settle(layer)
+	for id: String in layer.shown_ids():
+		var builder: RefCounted = layer._builders[id]
+		var placed: Transform3D = layer.slot_transform(id)
+		var bases: Array[PackedVector2Array] = []
+		var bounds := Rect2()
+		for hull: PackedVector2Array in Reach.bases(layer, builder, layer.current_props()[id].state):
+			var outline := PackedVector2Array()
+			for corner: Vector2 in hull:
+				var at := placed * Vector3(corner.x, 0, corner.y)
+				outline.append(Vector2(at.x, at.z))
+			bases.append(outline)
+			bounds = _polygon_rect(outline) if bases.size() == 1 else bounds.merge(_polygon_rect(outline))
+		if bases.is_empty(): continue
+		var middle := bounds.get_center()
+		var inside := ""
+		for angle in range(8):
+			var way := Vector2.from_angle(angle * TAU / 8.0)
+			var at := Vector3(middle.x, 0, middle.y) + Vector3(way.x, 0, way.y) * (bounds.size.length() * 0.5 + 1.0)
+			for step in range(600):
+				var next := at + Vector3(-way.x, 0, -way.y) * 0.02
+				if layer.blocks_step(at, next, Layer.WALK_CLEARANCE): break
+				at = next
+			for outline: PackedVector2Array in bases:
+				if Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), outline): inside = "%s stopped at %s inside its base %s" % [id, at, _polygon_rect(outline)]
+		_check(inside.is_empty(), "A pip walking at %s's middle stops outside its model's base: %s" % [id, inside])
+	await _close(home)
 
 ## The rides that carry the pip, and how each is checked: its Explore action,
 ## how high the ride takes the pip, and its far side in its own frame, where the
