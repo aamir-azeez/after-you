@@ -38,6 +38,8 @@ const FriendsFlow = preload("res://presentation/friends_flow.gd")
 const DuelsFlow = preload("res://presentation/duels/duels_flow.gd")
 const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
 const SettingsFlow = preload("res://presentation/settings_flow.gd")
+const ReportWarning = preload("res://services/report_warning.gd")
+const ReportWarningCard = preload("res://presentation/report_warning_card.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
@@ -503,6 +505,7 @@ func _ready() -> void:
 	if secrets.is_available():
 		_load_saved_identity()
 	platform_games_flow.attach()
+	ReportWarning.listener = func(owner: String, warned_at: int) -> void: ReportWarningCard.show_over(ui, owner, warned_at)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			capture_path=arg.trim_prefix("--capture=")

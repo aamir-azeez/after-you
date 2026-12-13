@@ -3,7 +3,7 @@ import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { CHAPTERS, paid } from "../src/v2/chapters";
-import { RELAY_FLAG, RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY } from "./relay-chain";
 import { boardKey, boardKeys } from "../src/leaderboards/boards";
 import { deriveJobToken } from "../src/leaderboards/job-token";
 import { roomMasks } from "../src/v2/public-room";
@@ -679,4 +679,46 @@ describe("the match queue", () => {
     expect(calls, calls.join(" ")).toContain("LEADERBOARD_BOARDS.duelCreate");
     expect(calls.length).toBeLessThanOrEqual(40);
   }, 60_000);
+
+  describe("pauses from reports", () => {
+    const memberState = (account: Account) => runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(account.player_id), async (_, ctx) =>
+      JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").one().data) as { public_reports?: { from: string }[]; public_warned_at?: number; public_strikes?: { n: number } });
+    const setPause = (account: Account, until: number) => runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(account.player_id), async (_, ctx) => {
+      const row = JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0]?.data ?? "{}") as Record<string, unknown>;
+      ctx.storage.sql.exec("INSERT OR REPLACE INTO lb_member VALUES (1,?)", JSON.stringify({ schema_version: 1, show_name: false, boards: [], revision: 0, ...row, public_paused: true, public_until: until }));
+    });
+    const report = (reporter: Account, roomId: string) => call("/v1/safety/report", "POST", reporter, { schema_version: 1, room_family: "relay", room_id: roomId, idempotency_key: crypto.randomUUID(), reason: "harassment", photo: null });
+
+    it("refuses a paused player's join in both stranger modes with public_paused, and lets them in once the pause ends", async () => {
+      const a = await player();
+      await setPause(a, Date.now() + DAY);
+      expect(await codeOf(join(a, "friend"))).toBe("403 public_paused");
+      expect(await codeOf(join(a, "duel"))).toBe("403 public_paused");
+      expect(await energyOf(a)).toBe(5);
+      await setPause(a, Date.now() - 1000);
+      expect((await ok(join(a, "friend"))).entries[0].state).toBe("waiting");
+    });
+
+    it("counts a report from a stranger-matched room toward the pause, three different reporters in all", async () => {
+      const target = await player();
+      for (let n = 0; n < 3; n++) {
+        const reporter = await player();
+        await ok(join(reporter, "friend"));
+        const room = (await ok(join(target, "friend"))).entries.find(entry => entry.state === "matched")!.match!.room_id;
+        expect((await report(reporter, room)).status).toBe(200);
+      }
+      // The first three reporters are a warning (the first step of the ladder).
+      const state = await memberState(target);
+      expect(state.public_strikes?.n).toBe(1);
+      expect(state.public_warned_at).toBeGreaterThan(0);
+    });
+
+    it("does not count a report from a room between friends", async () => {
+      const target = await player(), reporter = await player();
+      const room = await ok<{ room_id: string; invite_code: string }>(call("/v2/rooms", "POST", target, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY }));
+      await ok(call("/v2/rooms/join", "POST", reporter, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }));
+      expect((await report(reporter, room.room_id)).status).toBe(200);
+      expect((await memberState(target)).public_reports).toBeUndefined();
+    });
+  });
 });

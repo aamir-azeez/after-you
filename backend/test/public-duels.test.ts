@@ -161,13 +161,13 @@ describe("public duels", () => {
     const page = async (path: string, vars: Record<string, unknown>) => (await call(path, "GET", undefined, undefined, vars)).text();
     for (const path of ["/privacy", "/community-rules"]) expect(await page(path, OFF), path).not.toMatch(/public duel/i);
     const rules = await page("/community-rules", ON), privacy = await page("/privacy", ON);
-    expect(rules).toContain(`Version ${PUBLIC_TERMS_VERSION}. After You connects two invited players, and in public duels it connects players who don't know each other.`);
-    expect(rules).toContain("before uploading shared photos or playing a public duel.");
+    expect(rules).toContain(`Version ${PUBLIC_TERMS_VERSION}. After You is for playing with friends. In public duels you can also play people you don't know yet.`);
+    expect(rules).toContain("You agree to these rules before your first public duel.");
     expect(rules).toContain("Public duels are on unless you turn them off in Settings, for example on a child's phone.");
     expect(rules).not.toMatch(/turn them on|turning on public duels/);
     expect(privacy).toContain("Public duels let you duel players you don't know. They are on unless you turn them off in Settings, for example on a child's phone.");
     expect(privacy).toContain("In a public duel, players you don't know see your name only if you turn on Show my name");
-    expect(privacy).toContain("room/photo-reference metadata (for a public duel, the duel and seat)");
+    expect(privacy).toContain("room reference metadata (for a public duel, the duel and seat)");
     // Today's page otherwise: everything else on it is unchanged.
     expect(privacy.replace(/<p>Public duels let you[^]*?<\/p>| In a public duel, players[^"<]*?there\.| \(for a public duel, the duel and seat\)/g, "")).toBe(await page("/privacy", OFF));
   });
@@ -310,15 +310,130 @@ describe("public duels", () => {
     expect((await ok<{ duel_blocks: unknown[] }>(call("/v1/safety/blocks", "GET", lone, undefined, ON, { [PUBLIC_DUELS_HEADER]: "1" }))).duel_blocks).toEqual([]);
   });
 
+  const memberRow = (account: Account) => runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(account.player_id), async (_, ctx) =>
+    ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0]?.data ?? null);
+  const DAY = 86_400_000;
+  type Member = { public_paused?: true; public_until?: number; public_held?: true; public_warned_at?: number; public_strikes: { n: number; at: number } };
+  /** Moves a player's pause end, last warning and strike clock back by `ms`, as if that much time had passed. */
+  const rewind = (account: Account, ms: number) => runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(account.player_id), async (_, ctx) => {
+    const row = JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").one().data);
+    if (row.public_until) row.public_until -= ms;
+    if (row.public_warned_at) row.public_warned_at -= ms;
+    if (row.public_strikes) row.public_strikes.at -= ms;
+    ctx.storage.sql.exec("UPDATE lb_member SET data=? WHERE id=1", JSON.stringify(row));
+  });
+  /** Three different reporters at the real clock, straight on the member (the routes' countReport does the same). */
+  const threeReports = async (account: Account) => {
+    let last: { state: Member } | null = null;
+    for (const from of ["a", "b", "c"]) last = { ...(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).publicReport(from + "-reporter", Date.now())) } as unknown as { state: Member };
+    return last!.state;
+  };
+  const stateOf = async (account: Account) => JSON.parse((await memberRow(account))!) as Member;
+
+  it("pause lengths climb a ladder: warning, 3, 7, 14, 30, 180, 365 days, then 365 for every further one", async () => {
+    const target = await player();
+    await ok(post(target));
+    const steps = [0, 3, 7, 14, 30, 180, 365, 365, 365];
+    for (const [index, days] of steps.entries()) {
+      const before = Date.now(), state = await threeReports(target);
+      expect(state.public_strikes.n, String(index)).toBe(index + 1);
+      if (days === 0) {
+        expect(state.public_paused).toBeUndefined();
+        expect(state.public_warned_at).toBeGreaterThanOrEqual(before);
+      } else {
+        expect(state.public_paused).toBe(true);
+        expect(state.public_until! - before).toBeGreaterThanOrEqual(days * DAY);
+        expect(state.public_until! - before).toBeLessThan(days * DAY + 60_000);
+        await rewind(target, days * DAY); // The pause is over; the strike's clean time is not (only just started).
+        expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public.paused).toBe(false);
+      }
+    }
+  });
+
+  it("a pause is still on before its end, ends on its own with the counted reports cleared, and takes three fresh reporters to start again", async () => {
+    const target = await player();
+    await ok(post(target));
+    await threeReports(target); // warning
+    await threeReports(target); // 3 days
+    await rewind(target, 3 * DAY - 60_000);
+    expect((await errorOf(post(target))).code).toBe("public_paused");
+    await rewind(target, 120_000);
+    expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public.paused).toBe(false);
+    await ok(post(target));
+    // Two reporters are not enough again: the old three were cleared.
+    for (const from of ["a-reporter", "b-reporter"]) await env.LEADERBOARD_MEMBERS.getByName(target.player_id).publicReport(from, Date.now());
+    expect((await stateOf(target)).public_paused).toBeUndefined();
+    expect((await env.LEADERBOARD_MEMBERS.getByName(target.player_id).publicReport("c-reporter", Date.now())).paused_now).toBe(true);
+    expect((await stateOf(target)).public_strikes.n).toBe(3);
+  });
+
+  it("strikes drop one after 6 clean months, reset after 12, and a new strike restarts the clock", async () => {
+    const [six, twelve, between] = await Promise.all([player(), player(), player()]);
+    for (const account of [six, twelve, between]) { await ok(post(account)); await threeReports(account); await threeReports(account); await rewind(account, 3 * DAY); }
+    // Two strikes each; the clock runs from the end of the last pause.
+    await rewind(six, 184 * DAY);
+    expect((await threeReports(six)).public_strikes.n).toBe(2); // 2 - 1 + 1: the third strike is only the 2nd step, a 3 day pause
+    expect((await stateOf(six)).public_until! - Date.now()).toBeLessThan(3 * DAY + 60_000);
+    await rewind(twelve, 366 * DAY);
+    expect((await threeReports(twelve)).public_strikes.n).toBe(1); // back to a warning
+    expect((await stateOf(twelve)).public_paused).toBeUndefined();
+    // Five months clean, then a new strike: its clock starts then, so five more months later nothing has dropped.
+    await rewind(between, 150 * DAY);
+    const struck = await threeReports(between); // 3rd strike, 7 days
+    expect(struck.public_strikes.n).toBe(3);
+    await rewind(between, 7 * DAY + 150 * DAY);
+    expect((await threeReports(between)).public_strikes.n).toBe(4);
+  });
+
+  it("an operator hold keeps a pause with no end, and a clear lifts it and takes the strike back", async () => {
+    const [target, held] = await Promise.all([player(), player()]);
+    const operator = (account: Account, body: Record<string, unknown>) =>
+      ok<Any>(call(`/operator/safety/players/${account.player_id}/public-unpause`, "POST", undefined, { schema_version: 1, ...body }, ON, { Authorization: "Bearer " + OPERATOR }));
+    for (const account of [target, held]) { await ok(post(account)); await threeReports(account); await threeReports(account); }
+    expect(await operator(held, { hold: true })).toMatchObject({ held: true });
+    await rewind(held, 400 * DAY);
+    expect(await stateOf(held)).toMatchObject({ public_paused: true, public_held: true });
+    expect((await errorOf(post(held))).code).toBe("public_paused");
+    expect((await ok<{ public: Any }>(call("/v1/duels", "GET", held))).public.paused).toBe(true);
+    await operator(held, {});
+    expect(await stateOf(held)).toMatchObject({ public_strikes: { n: 1 } });
+    expect((await stateOf(held)).public_paused).toBeUndefined();
+    // Clearing a timed pause takes its strike back too: one warning left, then a repeat is the 3 day step again.
+    await operator(target, {});
+    expect((await threeReports(target)).public_strikes.n).toBe(2);
+  });
+
+  it("a pause stored the old way, with no end, starts at the first read after the deploy", async () => {
+    const target = await player();
+    await ok(post(target));
+    await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(target.player_id), async (_, ctx) => {
+      ctx.storage.sql.exec("UPDATE lb_member SET data=json_set(data,'$.public_paused',json('true')) WHERE id=1");
+    });
+    expect((await errorOf(post(target))).code).toBe("public_paused");
+    const state = await stateOf(target);
+    expect(state.public_until! - Date.now()).toBeLessThan(3 * DAY + 60_000);
+    expect(state.public_until! - Date.now()).toBeGreaterThan(3 * DAY - 60_000);
+    await rewind(target, 3 * DAY + 1000);
+    expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public.paused).toBe(false);
+  });
+
   it("count reports from three different players in a week as a pause that takes the player's duels off the list", async () => {
     const [target, r1, r2, r3, reader] = await Promise.all([player(), player(), player(), player(), player()]);
     const posted = (await ok<{ duel: DuelView }>(post(target))).duel;
     for (const reporter of [r1, r2, r3]) await ok(join(reporter, posted));
     const second = (await ok<{ duel: DuelView }>(post(target))).duel;
-    for (const [reporter, again] of [[r1, false], [r1, true], [r2, false], [r3, false]] as [Account, boolean][]) {
-      const receipt = await ok<Any>(call(`/v1/duels/public/${RELAY}/${posted.duel_id}/report`, "POST", reporter, { schema_version: 1, idempotency_key: crypto.randomUUID(), seat: 0, reason: "harassment" }));
-      expect(receipt, String(again)).toMatchObject({ received: true });
-    }
+    const reportRound = async () => {
+      for (const [reporter, again] of [[r1, false], [r1, true], [r2, false], [r3, false]] as [Account, boolean][]) {
+        const receipt = await ok<Any>(call(`/v1/duels/public/${RELAY}/${posted.duel_id}/report`, "POST", reporter, { schema_version: 1, idempotency_key: crypto.randomUUID(), seat: 0, reason: "harassment" }));
+        expect(receipt, String(again)).toMatchObject({ received: true });
+      }
+    };
+    // The first three reporters are a warning: no pause, the counted reports clear, and the status says when.
+    await reportRound();
+    expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public).toMatchObject({ paused: false, warned_at: expect.any(Number) });
+    expect((await ok<{ public: Any }>(call("/v1/duels", "GET", r1))).public).not.toHaveProperty("warned_at");
+    expect(JSON.parse((await memberRow(target))!)).toMatchObject({ public_strikes: { n: 1 } });
+    await reportRound();
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public).toMatchObject({ paused: true });
     expect((await listFor(reader, rows => !rows.some(row => row.duel_id === second.duel_id))).rows.map(row => row.duel_id)).not.toContain(second.duel_id);
     expect((await errorOf(post(target))).code).toBe("public_paused");
