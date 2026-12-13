@@ -4,7 +4,7 @@
     {
       "version": "0.8.3",
       "date": "2026-11-16",
-      "highlights": [{"icon": "trophy", "text": "Give up a duel together, and see the time left"}, {"icon": "play", "text": "Play my turn again and Start over in solo too"}, {"icon": "leaf", "text": "The camera follows your pip in the Relay Isles"}, {"icon": "spark", "text": "Home reactions work like they do in play"}],
+      "highlights": [{"icon": "podium", "text": "Give up a duel together, and see the time left"}, {"icon": "play", "text": "Play my turn again and Start over in solo too"}, {"icon": "leaf", "text": "The camera follows your pip in the Relay Isles"}, {"icon": "spark", "text": "Home reactions work like they do in play"}],
       "paragraphs": [
         {"text": "Giving up a duel now takes both of you. Tap Give up and your friend gets the ask. Once they agree the duel ends, and until then you can take it back. You can give up three times a week. Your duels has Going and Finished tabs, every open duel shows how long it has left, and finished duels stay for a week, along with the ones that never started and why. Take a public seat beside someone who wants to give up and you can agree before you go in. Duel pages also stop scrolling around their own lists."},
         {"text": "Solo chapters now have Play my turn again and Start over, the same as rooms, in place of Redo my previous turn. Start over takes the chapter back to the first stage, and a copy of the attempt stays in Replays. On the card before you save, Retry now sits above Save turn."},
@@ -48,7 +48,7 @@
     {
       "version": "0.8.0",
       "date": "2026-11-03",
-      "highlights": [{"icon": "people", "text": "Race players you don't know in public duels"}, {"icon": "trophy", "text": "Pick any top 10 run to race, yours included"}, {"icon": "spark", "text": "The run you race plays beside you as a see-through pip"}, {"icon": "trophy", "text": "A trophy marks the leaderboards"}, {"icon": "people", "text": "Block a player straight from Friends"}, {"icon": "leaf", "text": "The Wardrobe opens on All items until you own something"}],
+      "highlights": [{"icon": "people", "text": "Race players you don't know in public duels"}, {"icon": "podium", "text": "Pick any top 10 run to race, yours included"}, {"icon": "spark", "text": "The run you race plays beside you as a see-through pip"}, {"icon": "podium", "text": "A trophy marks the leaderboards"}, {"icon": "people", "text": "Block a player straight from Friends"}, {"icon": "leaf", "text": "The Wardrobe opens on All items until you own something"}],
       "paragraphs": [
         {"text": "Public duels let your pair race players you don't know. Open Duels and tap Public duels, just above Race a recorded run, to join one alone or with your party partner. To post your own, pick Anyone in Start a duel. You and your partner each play your turns whenever you like, and waiting adds no time. Open spots close after 7 days if nobody joins, and nobody loses a duel that never filled."},
         {"text": "There's no chat in a public duel. The game's faces are the only thing you can send. Players you don't know see you as \"A player\" unless you turn on Show my name, and you see them the same way. Tap a player's pip on the duel page to report or block them, and undo a block in Settings under Reports & blocked players. You accept the community rules once, and your partner has to accept them too before the two of you post or join a duel together."},
@@ -78,7 +78,7 @@
     {
       "version": "0.7.8",
       "date": "2026-11-02",
-      "highlights": [{"icon": "leaf", "text": "Tap your Pollen balance to open the Pollen page"}, {"icon": "leaf", "text": "Short of Pollen? Buy the bundle you need on the spot", "paid": true}, {"icon": "trophy", "text": "Your leaderboard place shows as soon as you finish"}, {"icon": "people", "text": "Friends see each other's looks"}, {"icon": "bell", "text": "Duels update as they happen"}, {"icon": "home", "text": "More room to walk in Explore"}, {"icon": "sun", "text": "The Lighthouse stays lit until you rest the lamp", "paid": true}],
+      "highlights": [{"icon": "leaf", "text": "Tap your Pollen balance to open the Pollen page"}, {"icon": "leaf", "text": "Short of Pollen? Buy the bundle you need on the spot", "paid": true}, {"icon": "podium", "text": "Your leaderboard place shows as soon as you finish"}, {"icon": "people", "text": "Friends see each other's looks"}, {"icon": "bell", "text": "Duels update as they happen"}, {"icon": "home", "text": "More room to walk in Explore"}, {"icon": "sun", "text": "The Lighthouse stays lit until you rest the lamp", "paid": true}],
       "paragraphs": [
         {"text": "Tapping your Pollen balance on Home or in the Wardrobe opens the Pollen page, which used to be called Pollen from play. The Wardrobe button and your balance show up on Home every time, including right after the game starts and when you come back from a solo chapter. Friends see each other's looks too. A friend's pip used to show up plain when they wore something your phone hadn't seen yet. A look you put on after your last turn in a room reaches your friend after your next turn there."},
         {"text": "Pollen prices in the Wardrobe and on a name change no longer have a rough dollar amount beside them. On the Owned tab of the Wardrobe, Hat, Body and Leaf each end with a Get more card that opens All items, as long as the shop has something you don't own yet.", "paid": true},
@@ -93,7 +93,7 @@
     {
       "version": "0.7.7",
       "date": "2026-11-01",
-      "highlights": [{"icon": "people", "text": "Race another pair of friends in Duels"}, {"icon": "trophy", "text": "Race Our run or a top time from the leaderboard"}, {"icon": "leaf", "text": "100 Pollen the first time you beat Our run on a chapter"}, {"icon": "bell", "text": "A bell rings when your pair wins"}, {"icon": "play", "text": "Online rooms open without a pause"}],
+      "highlights": [{"icon": "people", "text": "Race another pair of friends in Duels"}, {"icon": "podium", "text": "Race Our run or a top time from the leaderboard"}, {"icon": "leaf", "text": "100 Pollen the first time you beat Our run on a chapter"}, {"icon": "bell", "text": "A bell rings when your pair wins"}, {"icon": "play", "text": "Online rooms open without a pause"}],
       "paragraphs": [
         {"text": "Duels are on Home, under Friends. You play every duel as a pair, so open Party first and ask a friend to be your duel partner. Then tap Start a duel, pick a friend's pair and a chapter you both have open, and send the challenge. Challenges from your friends show under Open duels, where you can accept them. Each pair plays the chapter in its own room, taking turns as usual, and the faster pair wins. Only time spent playing counts, so waiting for a turn adds nothing. Your pair can have 3 duels going at once."},
         {"text": "Turns in a friend duel earn extra Pollen. The duel result and the Pollen card after each turn list it as the duel bonus, with its percent. Both players in the winning pair also get a win bonus, for up to 3 wins a week and one a week against the same pair. After a friend duel, Watch their run plays the other pair's run."},
@@ -133,7 +133,7 @@
     {
       "version": "0.7.4",
       "date": "2026-10-30",
-      "highlights": [{"icon": "spark", "text": "Your look shows on your pips in solo chapters"}, {"icon": "home", "text": "Bigger keepsakes your pip sets off by walking past"}, {"icon": "tap", "text": "The Wardrobe has its own button on Home"}, {"icon": "leaf", "text": "A card after a turn shows the Pollen it earned"}, {"icon": "trophy", "text": "Leaderboard rows show what each pair wore"}, {"icon": "play", "text": "Replays marks a turn played on the first try"}],
+      "highlights": [{"icon": "spark", "text": "Your look shows on your pips in solo chapters"}, {"icon": "home", "text": "Bigger keepsakes your pip sets off by walking past"}, {"icon": "tap", "text": "The Wardrobe has its own button on Home"}, {"icon": "leaf", "text": "A card after a turn shows the Pollen it earned"}, {"icon": "podium", "text": "Leaderboard rows show what each pair wore"}, {"icon": "play", "text": "Replays marks a turn played on the first try"}],
       "paragraphs": [
         {"text": "In solo chapters both pips now wear your look, while you play and in solo replays. Home has a Wardrobe button with your pip on it, and your Pollen balance shows at the top right. Leaderboard rows show each pair in the looks they wore when they finished, and so does Your best."},
         {"text": "The keepsakes on Home are bigger, and each one does something different. In Explore your pip sets them off as it walks: under the Bell Arch to ring it, up the Giant Steps to climb and slide down, into the cup of the Rolling Rail for a ride, or through the door of the Little House to look inside. Some of them stand on three new isles: a tide isle and two isles behind Home. Tapping a keepsake still plays it.", "ios_text": "The keepsakes on Home are bigger, and each one does something different. In Explore your pip sets them off as it walks: under the Bell Arch to ring it, or up the Giant Steps to climb and slide down. A new tide isle holds the Giant Steps and the Tide Pool. Tapping a keepsake still plays it."},
@@ -145,7 +145,7 @@
     {
       "version": "0.7.3",
       "date": "2026-10-29",
-      "highlights": [{"icon": "leaf", "text": "Pollen after a turn shows once, on one line"}, {"icon": "people", "text": "A new friend's name shows as soon as you accept"}, {"icon": "trophy", "text": "The end card says where your time stands on the board"}, {"icon": "tap", "text": "Forgiving catches is off, and asks before it turns on"}],
+      "highlights": [{"icon": "leaf", "text": "Pollen after a turn shows once, on one line"}, {"icon": "people", "text": "A new friend's name shows as soon as you accept"}, {"icon": "podium", "text": "The end card says where your time stands on the board"}, {"icon": "tap", "text": "Forgiving catches is off, and asks before it turns on"}],
       "paragraphs": [
         {"text": "The Pollen a turn earns now shows on one line, once, for both of you, and on the end card too, including after a Hard run. When you accept a friend request, their name shows straight away."},
         {"text": "After a run together, the end card says where your time stands on the leaderboard: being checked, its place, or why it can't count. If Forgiving catches was on, the card has a button to turn it off. Home tells you while a time is being checked, and times are checked more often, so a place shows sooner. Under Your best, the board says why a time has no place, and its note explains which times can rank."},
