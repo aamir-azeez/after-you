@@ -30,6 +30,8 @@ const EndReactions = preload("res://presentation/end_reactions.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
+const QueueKit = preload("res://presentation/queue_kit.gd")
+const QueuePick = preload("res://presentation/queue_pick.gd")
 const WARM := Color("f4d77b")
 ## Rooms still in play; closing one ends it for both members.
 const ACTIVE_STATUSES := ["waiting_for_friend","your_turn","waiting_for_their_turn"]
@@ -64,6 +66,11 @@ signal add_friend_requested(room: Dictionary, partner: String)
 ## The room cards were rebuilt (a refresh landed); a tap still waiting moves its
 ## label onto the new copy of its control (room_action).
 signal cards_redrawn
+## The match queue (public Play with a friend, services/queue_client.gd): Queue with the picked levels,
+## a queue row's Levels (to change its levels) and its confirmed Leave.
+signal queue_join_requested(levels: Array, control: Control)
+signal queue_levels_requested(entry: Dictionary)
+signal queue_leave_requested(entry: Dictionary)
 
 var client: RefCounted
 var chapters: Array[Dictionary] = []
@@ -132,6 +139,21 @@ var _rooms_drawn := 0
 ## Each drawn room card's Open, Continue or Watch replay button, by room id.
 var _room_actions: Dictionary = {}
 var _rooms_waiting := false
+## The match queue for this mode, set by the flow: while the server has it (queue_friends) the panel gets its
+## Public / Host a room switch and the queue rows lead Your rooms; without it everything is as it was.
+var queue_on := false
+var queue_entries: Array = []
+var queue_limit := 5
+## Whether the energy cost chip shows on Queue (the server charges the sprout when it is joined).
+var queue_energy := false
+var _public_side := true
+var _host_group: VBoxContainer
+var _public_group: VBoxContainer
+var _switch_row: HBoxContainer
+var _switch_buttons: Dictionary = {}
+var _queue_picker: Control
+## The level keys a changed queue starts from, or [] for a new one.
+var _queue_changing: Dictionary = {}
 
 func _ready() -> void:
 	layer = 60
@@ -264,7 +286,38 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	title.text = "Start another journey"
 	title.add_theme_font_override("font",heading_font)
 	title.add_theme_font_size_override("font_size",28)
-	box.add_child(title)
+	# Play with a friend's switch: Public (the queue) or Host a room (today's panel, unchanged).
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation",10)
+	box.add_child(title_row)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title)
+	_switch_row = HBoxContainer.new()
+	_switch_row.name = "QueueSwitch"
+	_switch_row.visible = false
+	_switch_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_switch_row.add_theme_constant_override("separation",0)
+	title_row.add_child(_switch_row)
+	for side: String in ["Public","Host"]:
+		var tab := Button.new()
+		tab.name = "Switch_" + side
+		tab.text = PlayerCopy.QUEUE_PUBLIC if side == "Public" else PlayerCopy.QUEUE_HOST
+		tab.custom_minimum_size = Vector2(0,44)
+		tab.add_theme_font_size_override("font_size",18)
+		tab.pressed.connect(func(): set_public_side(side == "Public"))
+		_switch_row.add_child(tab)
+		_switch_buttons[side] = tab
+	_public_group = VBoxContainer.new()
+	_public_group.name = "PublicSide"
+	_public_group.add_theme_constant_override("separation",10)
+	_public_group.visible = false
+	box.add_child(_public_group)
+	# Everything under the title is today's host panel, in one group the switch can hide.
+	_host_group = VBoxContainer.new()
+	_host_group.name = "HostSide"
+	_host_group.add_theme_constant_override("separation",10)
+	box.add_child(_host_group)
+	box = _host_group
 	# The picker's square dark frame shows until the picture arrives. The
 	# picture inside sets the height, so _fit_hero can still shrink it.
 	var hero_frame := ChapterArt.picture_frame(Vector2.ZERO,0)
@@ -389,6 +442,77 @@ func _update_held() -> void:
 	var retry := _held_panel.find_child("RetryHeld",true,false) as Button
 	retry.text = "Retry saved create / join request" if _held == "lobby" else "Retry request"
 	retry.tooltip_text = retry.text
+
+## The match queue state from the flow: whether the server has it, this player's waiting and paused queues,
+## and whether Queue wears the sprout chip. Redraws the panel's side and the rows.
+func set_queue(on: bool, entries: Array, limit: int, energy: bool = false) -> void:
+	var changed := on != queue_on or entries != queue_entries or limit != queue_limit or energy != queue_energy
+	queue_on = on
+	queue_entries = entries
+	queue_limit = limit
+	queue_energy = energy
+	if not is_instance_valid(_switch_row): return
+	_switch_row.visible = on
+	if not changed: return
+	_apply_side()
+	_render()
+
+## Public (the queue) or Host a room (today's panel). Public is the default.
+func set_public_side(public: bool) -> void:
+	_public_side = public
+	_apply_side()
+
+func public_side() -> bool:
+	return queue_on and _public_side
+
+func _apply_side() -> void:
+	if not is_instance_valid(_host_group): return
+	var public := public_side()
+	_host_group.visible = not public
+	_public_group.visible = public
+	for side: String in _switch_buttons:
+		var picked: bool = (side == "Public") == public
+		var tab: Button = _switch_buttons[side]
+		ThemeRules.selected_tab(tab) if picked else ThemeRules.outlined_tab(tab)
+	if public: _fill_public()
+
+## The Public side: the level pick inline (every level, locked ones grey) and Queue with the sprout chip.
+func _fill_public() -> void:
+	if not is_instance_valid(_public_group): return
+	for child: Node in _public_group.get_children():
+		_public_group.remove_child(child)
+		child.queue_free()
+	_queue_picker = null
+	var offered: Array = []
+	var open: Array = []
+	for chapter: Dictionary in chapters:
+		offered.append(str(chapter.get("key","")))
+		if str(chapter.get("unlock_reason","")).is_empty(): open.append(str(chapter.get("key","")))
+	var items := QueuePick.entries(offered,open,func(key: String) -> String: return str(chapters[_chapter_index(key)].get("title",key)))
+	var setup := QueuePick.config(items,QueuePick.start_picked(offered,open,_queue_changing.get("levels",[])),func(keys: Array) -> void: queue_join_requested.emit(keys,_queue_picker.multi.queue_button),func() -> void: pass)
+	setup.title = PlayerCopy.QUEUE_PICK_FRIEND_TITLE
+	setup.note = PlayerCopy.QUEUE_PICK_FRIEND_NOTE
+	setup.inline = true
+	setup.android_back = false
+	setup.energy_cost = queue_energy
+	setup.button_text_override = PlayerCopy.QUEUE_SAVE if not _queue_changing.is_empty() else ""
+	_queue_picker = WorldPicker.new(setup)
+	_public_group.add_child(_queue_picker)
+
+## A queue row's Levels: the Public side opens with that queue's levels picked, and Save levels replaces it.
+func change_queue(entry: Dictionary) -> void:
+	_queue_changing = entry
+	set_public_side(true)
+	_fill_public()
+
+## The Public side's picker, or null.
+func queue_picker() -> Control:
+	return _queue_picker
+
+## The change is over (saved, or a join went): the side starts from every open level again.
+func finish_queue_change() -> void:
+	_queue_changing = {}
+	if public_side(): _fill_public()
 
 ## A message above the room list, kept until the hub closes, a new one
 ## replaces it or the next tap starts (room_hub_flow.gd _tap).
@@ -707,7 +831,7 @@ func _draw_room_cards(filtered: Array[Dictionary], list_status: String) -> void:
 		open.custom_minimum_size.y = 52
 		open.pressed.connect(func(): friends_requested.emit(open))
 		_rooms_list.add_child(open)
-	elif filtered.is_empty() and not (_tab == "Completed" and not _hidden_rooms().is_empty()):
+	elif filtered.is_empty() and not _queue_rows() and not (_tab == "Completed" and not _hidden_rooms().is_empty()):
 		# Hidden finished rooms mean something is finished: their section, added
 		# below, is the list then, without art saying there is nothing.
 		var completed := _tab == "Completed"
@@ -717,6 +841,7 @@ func _draw_room_cards(filtered: Array[Dictionary], list_status: String) -> void:
 		ThemeRules.empty_state(_rooms_list,"rooms_completed" if completed else "rooms",title,text)
 	else:
 		for room: Dictionary in filtered: _add_room_card(room)
+	if _queue_rows(): _add_queue_rows()
 	if _tab == "Completed": _add_hidden_section(_hidden_rooms())
 	cards_redrawn.emit()
 
@@ -726,7 +851,7 @@ func room_action(room_id: String) -> Button:
 	return found if is_instance_valid(found) else null
 
 func _room_cards_key(filtered: Array[Dictionary], list_status: String) -> int:
-	var parts: Array = [_tab, _removing, client == null, list_status]
+	var parts: Array = [_tab, _removing, client == null, list_status, queue_on, queue_entries]
 	for room: Dictionary in filtered:
 		var names: Array[String] = []
 		for member: Variant in room.get("member_ids",[]):
@@ -835,6 +960,17 @@ func _add_room_card(room: Dictionary) -> void:
 		return
 	var removal := _removal(room)
 	if removal.is_empty(): return
+	var remove := _trash_button(_removal_label(removal))
+	remove.disabled = _removing
+	remove.pressed.connect(func(): _ask_remove(room.duplicate(true),removal,remove))
+	row.add_child(remove)
+
+## Whether the queue rows lead Your rooms now.
+func _queue_rows() -> bool:
+	return queue_on and _tab == "Your rooms" and not queue_entries.is_empty()
+
+## The square trash button of a room row and a queue row: the secondary look with its icon kept large.
+func _trash_button(tooltip: String) -> Button:
 	var remove := Button.new()
 	remove.name = "RemoveRoom"
 	remove.icon = REMOVE_ICON
@@ -844,9 +980,8 @@ func _add_room_card(room: Dictionary) -> void:
 	remove.custom_minimum_size = Vector2(50,50)
 	remove.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	remove.mouse_filter = Control.MOUSE_FILTER_PASS
-	remove.tooltip_text = _removal_label(removal)
-	remove.accessibility_name = remove.tooltip_text
-	remove.disabled = _removing
+	remove.tooltip_text = tooltip
+	remove.accessibility_name = tooltip
 	_secondary(remove)
 	# Text padding would shrink the icon to a speck inside a 50px target.
 	for state: String in ["normal","hover","pressed","disabled","focus"]:
@@ -854,20 +989,99 @@ func _add_room_card(room: Dictionary) -> void:
 		var style := remove.get_theme_stylebox(state).duplicate() as StyleBox
 		for edge: String in ["left","top","right","bottom"]: style.set("content_margin_"+edge,12)
 		remove.add_theme_stylebox_override(state,style)
-	remove.pressed.connect(func(): _ask_remove(room.duplicate(true),removal,remove))
-	row.add_child(remove)
+	return remove
+
+## A queue in Your rooms, in the room rows' own shape: the levels' collage, "Waiting for a match" with its Public
+## tag, the levels chip and the shortest wait, then Levels (the pick again) and the trash (Leave, after a confirm).
+func _add_queue_rows() -> void:
+	var index := 0
+	for entry: Dictionary in queue_entries:
+		_rooms_list.move_child(_add_queue_row(entry),index)
+		index += 1
+
+func _add_queue_row(entry: Dictionary) -> PanelContainer:
+	var card := _panel()
+	card.name = "Queue_" + str(entry.entry_id).left(8)
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	_rooms_list.add_child(card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	card.add_child(row)
+	row.add_child(QueueKit.collage(entry.levels,Vector2(154,96),0))
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	details.add_theme_constant_override("separation",4)
+	row.add_child(details)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation",10)
+	details.add_child(title_row)
+	var heading := Label.new()
+	heading.name = "QueueTitle"
+	heading.text = PlayerCopy.QUEUE_WAITING
+	if _heading_font != null: heading.add_theme_font_override("font",_heading_font)
+	heading.add_theme_font_size_override("font_size",24)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(heading)
+	title_row.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation",8)
+	details.add_child(chips)
+	chips.add_child(_chip(QueueKit.levels_text(entry.levels.size()),true,"QueueLevels"))
+	chips.add_child(_chip(QueueKit.status_text(entry),false,"QueueWait"))
+	var levels := Button.new()
+	levels.name = "QueueLevelsButton"
+	levels.text = PlayerCopy.QUEUE_LEVELS_BUTTON
+	levels.custom_minimum_size = Vector2(132,50)
+	levels.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	levels.mouse_filter = Control.MOUSE_FILTER_PASS
+	_secondary(levels)
+	levels.pressed.connect(func(): queue_levels_requested.emit(entry))
+	row.add_child(levels)
+	var leave := _trash_button(PlayerCopy.QUEUE_LEAVE)
+	leave.name = "QueueLeave"
+	leave.pressed.connect(func(): _ask_queue_leave(entry,leave))
+	row.add_child(leave)
+	return card
+
+## Leave this queue? The same confirm card as closing a room.
+func _ask_queue_leave(entry: Dictionary, opener: Control) -> void:
+	if is_instance_valid(_modal): return
+	_modal = InGameModal.open(_root,"QueueLeaveModal",PlayerCopy.QUEUE_LEAVE_TITLE,"",opener)
+	_modal.label(PlayerCopy.QUEUE_LEAVE_NOTE)
+	var confirm: Button = _modal.add_actions(PlayerCopy.QUEUE_LEAVE_CONFIRM,func():
+		_modal.close(false)
+		queue_leave_requested.emit(entry))
+	confirm.grab_focus()
+
+## A small rounded chip: mint (`lit`) or glass.
+func _chip(text: String, lit: bool, node_name: String) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.name = node_name
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel",ThemeRules.padded(ThemeRules.rounded(Color("a6d9c4") if lit else Color("204d47"),9,Color.TRANSPARENT if lit else Color("54766a")),10.0,3.0))
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size",18)
+	label.add_theme_color_override("font_color",Color("193d39") if lit else CREAM)
+	chip.add_child(label)
+	return chip
 
 ## The small Duel tag on a duel's room card.
 func _duel_tag() -> PanelContainer:
+	return _tag(PlayerCopy.DUEL_TAG,"DuelTag")
+
+## A small outlined tag after a room card's title (Duel, Public).
+func _tag(text: String, node_name: String) -> PanelContainer:
 	var tag := PanelContainer.new()
-	tag.name = "DuelTag"
+	tag.name = node_name
 	var style := ThemeRules.rounded(Color("204d47"), 9, Color("54766a"))
 	ThemeRules.padded(style, 10.0, 2.0)
 	tag.add_theme_stylebox_override("panel", style)
 	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var label := Label.new()
-	label.text = PlayerCopy.DUEL_TAG
+	label.text = text
 	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_color", Color("eceddb"))
 	tag.add_child(label)

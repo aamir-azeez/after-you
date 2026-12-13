@@ -292,6 +292,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if path == "/v2/capabilities": headers.append("X-AfterYou-Leaderboards: 1")
 	# This build plays duels (presentation/duels/), so the server may say they are open.
 	if path == "/v2/capabilities": headers.append("X-AfterYou-Duels: 1")
+	# This build draws the match queue (services/queue_client.gd), so the server may say it is open.
+	if path == "/v2/capabilities": headers.append("X-AfterYou-Queue: 1")
 	# This build can export a run (services/run_export.gd), so the server may say the owner may.
 	if path == "/v2/capabilities": headers.append("X-AfterYou-Run-Export: 1")
 	# This build fetches and plays the owner's run as Our run (services/race_ghost.gd), the only Our run it is

@@ -32,6 +32,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const CoverArt = preload("res://presentation/kit/world_cover_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const WorldPickerMulti = preload("res://presentation/world_picker_multi.gd")
 
 const FLORA := "flora"
 const SPACE := "space"
@@ -139,7 +140,7 @@ func set_entries(items: Array[Dictionary]) -> void:
 	var open_key := str(entries[selected].key) if selected >= 0 and selected < entries.size() else ""
 	config.entries = items
 	entries = _arranged(items)
-	if not is_node_ready(): return
+	if not is_node_ready() or config.mode == WorldPickerConfig.QUEUE: return
 	_show(state)
 	if state == FLORA and _index_of(open_key) >= 0: select_chapter(_index_of(open_key))
 
@@ -147,6 +148,9 @@ func set_entries(items: Array[Dictionary]) -> void:
 var ground: ColorRect
 
 func _ready() -> void:
+	if config.mode == WorldPickerConfig.QUEUE:
+		_build_queue()
+		return
 	ground = ColorRect.new()
 	ground.color = PAGE
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,6 +198,21 @@ func _ready() -> void:
 	_show(state)
 	if not config.open_key.is_empty(): open_chapter(config.open_key)
 
+## The queue's level pick (world_picker_multi.gd): the levels as tiles, many picked at once.
+## Back, the dim and Android Back all leave through config.back.
+var multi: Control
+
+func _build_queue() -> void:
+	# The same order and one line per level as every flow.
+	config.entries = entries
+	multi = WorldPickerMulti.new(config)
+	multi.closed.connect(_go_back)
+	add_child(multi)
+
+## The levels picked in the QUEUE mode, or [].
+func picked_keys() -> Array[String]:
+	return multi.picked_keys() if is_instance_valid(multi) else ([] as Array[String])
+
 ## Runs `action` on the press, so a first tap registers, and on a pressed signal
 ## nothing pressed (Main's Android Back emits it), never twice for one tap.
 func _on_tap(button: Button, action: Callable) -> void:
@@ -213,7 +232,7 @@ func _notification(what: int) -> void:
 	# refuses while it is still delivering this notification.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and config.android_back and is_visible_in_tree():
 		_go_back.call_deferred()
-	if what == NOTIFICATION_RESIZED and is_node_ready() and state == "worlds" and _is_wide() != _wide:
+	if what == NOTIFICATION_RESIZED and is_node_ready() and config.mode != WorldPickerConfig.QUEUE and state == "worlds" and _is_wide() != _wide:
 		_wide = _is_wide()
 		_show.call_deferred(state)
 
@@ -893,6 +912,6 @@ func _leave() -> void:
 
 ## Escape, taken before Main's own Escape handling, which would otherwise go Home.
 func _input(event: InputEvent) -> void:
-	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+	if is_visible_in_tree() and not config.inline and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_go_back()
