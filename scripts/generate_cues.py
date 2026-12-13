@@ -133,16 +133,6 @@ def bell() -> list[float]:
     return one_shot(out)
 
 
-def pop() -> list[float]:
-    """A soft bubble pop for an end-of-run reaction: a little rounded thump and a
-    quick, gently rising plink, done in under a fifth of a second."""
-    out = silence(0.2)
-    overlay(out, tone(lambda t: 210.0, 0.05, lambda t: soft_onset(t, 0.004) * math.exp(-t / 0.012)), 0.0, 0.3)
-    overlay(out, tone(lambda t: 640.0 * (1.0 + 0.8 * min(t / 0.05, 1.0) ** 1.4), 0.15,
-                      lambda t: soft_onset(t, 0.003) * math.exp(-t / 0.028), (1.0, 0.18)), 0.006, 1.0)
-    return one_shot(out)
-
-
 def water_surge() -> list[float]:
     """Water rushing in as the tide turns: a filtered rush sweeping upward.
     Played lower, it reads as the water draining away."""
@@ -211,42 +201,12 @@ def louder(samples: list[float], gain: float) -> list[float]:
     return [s * gain for s in samples]
 
 
-def pad_press(down: bool) -> list[float]:
-    """A soft springy press (down) and its quieter, rising release (up)."""
-    out = silence(0.3)
-
-    def freq(t: float) -> float:
-        wobble = 1 + 0.06 * math.sin(2 * math.pi * 22 * t) * math.exp(-t / 0.08)
-        glide = (1 - 0.30 * (1 - math.exp(-t / 0.03))) if down else (0.8 * (1 + 0.22 * (1 - math.exp(-t / 0.03))))
-        return 330.0 * glide * wobble
-
-    decay = 0.07 if down else 0.055
-    overlay(out, tone(freq, 0.29, lambda t: soft_onset(t, 0.004) * math.exp(-t / decay), (1.0, 0.22)), 0.0, 1.0)
-    if down:
-        overlay(out, tone(lambda t: 165.0, 0.06, lambda t: soft_onset(t, 0.004) * math.exp(-t / 0.03)), 0.0, 0.4)
-    return one_shot(mellow(out, 4500.0), 4.0)
-
-
 def purchase() -> list[float]:
     """A happy four-note arpeggio, C E G C, the last note ringing out."""
     out = silence(1.4)
     for n, (f, d) in enumerate(((523.25, 0.14), (659.25, 0.14), (783.99, 0.16), (1046.5, 0.28))):
         overlay(out, note(f, d * 1.5 if n == 3 else d, 1.25), n * 0.055, 0.8 + 0.07 * n)
     return fade_out(mellow(out, 5000.0), 0.3)
-
-
-def placed() -> list[float]:
-    """A satisfying soft click into place, then a small water-drop glow."""
-    lead = 0.006                                 # a little true silence first, so no device or trim clips the click
-    out = silence(0.6)
-    knock = tone(lambda t: 330.0 * (1.0 - 0.15 * min(t / 0.06, 1.0)), 0.06,
-                 lambda t: soft_onset(t, 0.0012) * math.exp(-t / 0.014), (1.0, 0.3))
-    overlay(out, knock, lead, 1.1)
-    overlay(out, droplet(600.0, 900.0, 0.07, 0.16), lead + 0.045, 0.7)
-    overlay(out, note(1046.5, 0.2, 0.4, (1.0, 0.0, 0.1)), lead + 0.06, 0.35)
-    click, bp = noise(0.008, 311), Biquad("bp", 1800, 2.0)
-    overlay(out, [bp(x) * math.exp(-i / RATE / 0.0012) for i, x in enumerate(click)], lead, 0.3)
-    return mellow(fade_out(out, 0.15), 5000.0)
 
 
 def bird_phrases() -> list[list[tuple]]:
@@ -297,7 +257,7 @@ def bird_call(phrase: int) -> list[float]:
 
 # Loudness match to the clip each one replaced, fitted to the chosen prepped renders.
 G_AWARD = 1.265                                  # peak -8 dB, loudness of purchase.wav like the kalimba take picked
-G_PAD_DOWN, G_PAD_UP, G_PURCHASE, G_PLACED = 0.867976, 0.416726, 0.218323, 0.245039
+G_PURCHASE = 0.218323
 
 # ---- ability cues (Sleep, Swap, Throw, Lifesaver, wardrobe) --------------------
 def arp(freqs, gap: float, decay: float, tail: float, harm=(1.0, 0.12, 0.04), gains=None, cutoff: float = 5500.0) -> list[float]:
@@ -491,12 +451,11 @@ def award_jingle() -> list[float]:
 
 
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
-MATCHED = ("pad-down", "pad-up", "purchase", "placed", "award-jingle")
+MATCHED = ("purchase", "award-jingle")
 
 # File name (in game/assets/audio) -> recipe. Keep in step with sound_cues.gd.
 CUES = {
     "bell": bell,
-    "pop": pop,
     "water-surge": water_surge,
     "birds-1": lambda: bird_call(0),
     "birds-2": lambda: bird_call(1),
@@ -504,10 +463,7 @@ CUES = {
     "birds-far": lambda: bird_call(3),
     "tick": tick,
     "sparkle": sparkle,
-    "pad-down": lambda: louder(pad_press(True), G_PAD_DOWN),
-    "pad-up": lambda: louder(pad_press(False), G_PAD_UP),
     "purchase": lambda: louder(purchase(), G_PURCHASE),
-    "placed": lambda: louder(placed(), G_PLACED),
     "ability-doze": ability_doze,
     "swap-sparkle": swap_sparkle,
     "throw-charge": throw_charge,
@@ -523,7 +479,6 @@ CUES = {
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
-    "pop": "739a5feaed982e9c3ab5e94ce5f85d311197e8ed7dfdfcd3aa107d957c0bb502",
     "water-surge": "285300afaef13c4f5b5c0fea874894f09db4beee577c897007fb95de6ad18138",
     "birds-1": "81d1f24f084dd1790968eed93f0abd911b8556d6427ec6c1f77b9dc9fde6d143",
     "birds-2": "5ef55ebcc385d8cd192de5ca1a96c31ac1f690300fbdf5575e629f23044ca512",
@@ -531,10 +486,7 @@ APPROVED = {
     "birds-far": "89632db35b3ff1dd685912bbd7c47ae8c8d39af44a3437abeef4ea1f1014f44b",
     "tick": "349de2096de8ce965ac139effddc5e90430af17e51e017bc7b0fcb8686d7ffa1",
     "sparkle": "b87bbf727ea49ea4b309b1f7ca0f01d8aff2edc2c52d4a8b5628c48d765b9b01",
-    "pad-down": "8a34fc5f9ca89086bc9078912fa7c231e603e76db6a8bd94c714c64d67bacba0",
-    "pad-up": "0526b0b214d442d7d3ddfa0fcf89cc3c5202d5fcf1f210a25d728f9f06defa36",
     "purchase": "d8fd633c0c4a1146b025b3e8d2a143a1564c54ba3a052be908f6ddf87f62ef14",
-    "placed": "bb1826b2d46a75c888f9669edb12925f1c1481d7a628271f5ef11560963f6819",
     "ability-doze": "8af905d4358997d2741ca85475c570c768d4202b64077e6051612d4feaa28ef3",
     "swap-sparkle": "20905c39f4a30784b8e8adea4202a86648eec94c7b311847578f971b4c6a2726",
     "throw-charge": "af1f842e88ba44b6fb0a626c89c0b9e7ff67baa0fb88e906dae5c1f627db5289",

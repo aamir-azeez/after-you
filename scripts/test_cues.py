@@ -138,6 +138,12 @@ class CuesTest(unittest.TestCase):
                 self.assertLessEqual(20 * math.log10(max(abs(v) for v in values)), -2.5, "leaves headroom")
                 self.assertLess(abs(values[0]) + abs(values[-1]), 2e-3, "starts and ends at zero")
 
+    def test_goal_lit_fits_its_moment(self) -> None:
+        # The goal's ElevenLabs take is 0.8 s; tight bounds around that length.
+        rate, values = samples((generate_cues.OUT / "goal-lit.wav").read_bytes())
+        self.assertGreaterEqual(len(values) / rate, 0.78)
+        self.assertLessEqual(len(values) / rate, 0.82)
+
 
 if __name__ == "__main__":
     unittest.main()
