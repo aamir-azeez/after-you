@@ -6,8 +6,11 @@ import { FRIEND_ALIAS_HEADER, aliasShaped, friendAliasFor, resolveFriendAlias } 
 import { announceToFriends } from "./live";
 import { displayNamesShown, shownName } from "./display-names";
 import { limitCostly } from "./limits";
+import { outfitOf } from "./outfit";
 import { lookupUsername, shownUsername, usernameShaped, usernamesOn, usernamesShown } from "./usernames";
 
+/** Opt-in request header for the optional `outfit` field ({h, ids}) on the accepted rows of GET /v1/friends; older apps check exact row keys. */
+export const FRIEND_OUTFIT_HEADER = "X-AfterYou-Outfits";
 const exact = (v: Record<string, unknown>, keys: string[]) => {
   if (Object.keys(v).length !== keys.length || keys.some(k => !Object.hasOwn(v, k)) || v.schema_version !== 1) throw new ApiError(400, "invalid_friend_request");
 };
@@ -136,7 +139,7 @@ export async function routeFriends(request: Request, path: string, owner: string
   const hash = await bearerDigest(request), player = env.PLAYERS.getByName(owner);
   if (path === "/v1/friends" && request.method === "GET") {
     // Names ride on calls the list already makes: the friend's second edge read and the owner's recheck.
-    const names = displayNamesShown(request, env), usernames = usernamesShown(request, env);
+    const names = displayNamesShown(request, env), usernames = usernamesShown(request, env), outfits = request.headers.get(FRIEND_OUTFIT_HEADER) === "1";
     const social = unwrap(await player.friendList(owner, hash));
     const friends = (await Promise.all(social.links.map(async link => {
       const other = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner);
@@ -152,7 +155,7 @@ export async function routeFriends(request: Request, path: string, owner: string
       // Recorded turns can be joined while the host is away. Presence only
       // controls the online indicator; reciprocal consent and sharing grant access.
       const invite = accepted ? await sharedInvite(env, link.player_id, owner, other.shared_room) : null;
-      const latest = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner, names, usernames);
+      const latest = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner, names, usernames, outfits);
       if (!latest || !sameFriendLink(link, latest.link, owner) || await interactionBlocked(env, owner, link.player_id)) return null;
       const stillAccepted = link.accepted && latest.link.accepted;
       const remaining = stillAccepted ? Math.max(0, Math.min(90, Math.ceil((latest.presence_expires_at - Date.now()) / 1000))) : 0;
@@ -161,7 +164,9 @@ export async function routeFriends(request: Request, path: string, owner: string
         online: remaining > 0, expires_after_seconds: remaining, join_available: stillAccepted && stillShared,
         ...(names ? { display_name: stillAccepted ? shownName(latest.display_name) : null } : {}),
         // A username shows on every row, a request too, so a player always knows who asked or whom they asked.
-        ...(usernames ? { username: shownUsername(latest.username) } : {}) };
+        ...(usernames ? { username: shownUsername(latest.username) } : {}),
+        // The worn look of an accepted friend, only for phones that ask (the picture is drawn once per hash on the phone).
+        ...(outfits && stillAccepted && latest.look ? { outfit: await outfitOf(latest.look) } : {}) };
     }))).filter(x => x !== null);
     // One batched local recheck replaces twenty same-owner RPCs. It also
     // reauthorizes the device after all peer/room I/O and honors removals.

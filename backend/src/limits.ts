@@ -18,6 +18,8 @@ import { ApiError, digest } from "./protocol";
  *   the routes in COSTLY_ROUTES, each a scope of its own per player, which fan out to many objects, write rows
  *   or call RevenueCat. None of them is a timer on the phone; each is a tap, a purchase or a hosted room.
  * - PHOTO_ACK_LIMITER and PHOTO_TRANSFER_LIMITER, 60 a minute: photo and transfer routes, per player and room.
+ * - ROOM_HOST_LIMITER, 30 a minute per player: hosting a room (POST /v1/rooms). A hosted room costs no energy and
+ *   a tap makes one room, so this only stops a script from opening rooms in a loop.
  * - WAITLIST_ADDRESS_LIMITER, 1 a minute per inbox.
  */
 
@@ -60,6 +62,7 @@ async function check(limiter: RateLimit, key: string, code = "rate_limited"): Pr
 export async function limitPublic(request: Request, env: Env): Promise<void> { await check(env.PUBLIC_LIMITER, await addressKey(request)); }
 export async function limitAuth(request: Request, env: Env): Promise<void> { await check(env.AUTH_LIMITER, await addressKey(request)); }
 export function limitPlayer(env: Env, player: string): Promise<void> { return check(env.PLAYER_LIMITER, player); }
+export function limitRoomHost(env: Env, player: string): Promise<void> { return check(env.ROOM_HOST_LIMITER, player); }
 export async function limitBoardRead(request: Request, env: Env): Promise<void> { await check(env.PLAYER_LIMITER, "leaderboard:" + await addressKey(request)); }
 export async function limitWaitlist(request: Request, env: { PUBLIC_LIMITER: RateLimit }): Promise<void> { await check(env.PUBLIC_LIMITER, await addressKey(request, "waitlist:")); }
 /** `material`: the scope and the inbox key, hashed here. */

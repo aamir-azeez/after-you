@@ -42,6 +42,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const PlatformBoardButton = preload("res://presentation/platform_board_button.gd")
+const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const REFRESH_ICON = preload("res://assets/ui/social/arrows-clockwise.svg")
 const INFO_ICON = preload("res://assets/ui/social/info.svg")
@@ -64,6 +65,9 @@ var client: RefCounted
 var player_id := ""
 ## func(chapter_key) -> bool: whether the chapter is listed (the free-only build hides paid ones).
 var chapter_filter: Callable
+## func(chapter_key) -> bool: whether the player has not unlocked the chapter yet
+## (the level browser's check). Such a chapter stays listed, dimmed with a lock, and cannot be chosen.
+var chapter_locked: Callable
 ## The chapter to open on ("" for the first listed).
 var chapter_key := ""
 ## The player's Reduce motion setting, for celebrations.
@@ -107,7 +111,8 @@ var _replay_state := ""
 func _ready() -> void:
 	layer = 60
 	_keys = _listed_keys()
-	_selected = chapter_key if chapter_key in _keys else _keys[0] if not _keys.is_empty() else ""
+	var open_keys := _keys.filter(func(key: String) -> bool: return not _locked(key))
+	_selected = chapter_key if chapter_key in open_keys else open_keys[0] if not open_keys.is_empty() else ""
 	_root = Control.new()
 	_root.name = "LeaderboardScreen"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -171,6 +176,9 @@ func go_back() -> void:
 	if _showing(_celebration): _celebration.go_back()
 	elif _showing(_modal): _modal.go_back()
 	else: close()
+
+func _locked(key: String) -> bool:
+	return chapter_locked.is_valid() and bool(chapter_locked.call(key))
 
 func _listed_keys() -> Array[String]:
 	var result: Array[String] = []
@@ -286,6 +294,8 @@ func _chapter_card(key: String) -> Button:
 	button.custom_minimum_size = Vector2(230 if _stacked else 0, 64 if _stacked else 78 if _compact else 86)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(func(): _choose(key))
+	var locked := _locked(key)
+	button.disabled = locked
 	var line := HBoxContainer.new()
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	line.offset_left = 6
@@ -294,7 +304,11 @@ func _chapter_card(key: String) -> Button:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(line)
 	var picture := ChapterArt.picture_frame(Vector2(92, 52) if _stacked else Vector2(112, 63) if _compact else Vector2(128, 72), 10)
-	ThumbnailShelf.fill(picture.get_child(0) as TextureRect, Thumbnails.path(key))
+	var art := picture.get_child(0) as TextureRect
+	ThumbnailShelf.fill(art, Thumbnails.path(key))
+	# A locked chapter's picture is dimmed and mostly grey, as in the level browser.
+	if locked:
+		art.material = ChapterArt.locked_picture_material()
 	line.add_child(picture)
 	var label := _text(title, 18 if _compact else 21, UiTokens.CREAM, true)
 	label.name = "ChapterName"
@@ -303,6 +317,18 @@ func _chapter_card(key: String) -> Button:
 	label.max_lines_visible = 2
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.add_child(label)
+	if locked:
+		var lock := TextureRect.new()
+		lock.name = "ChapterLock"
+		lock.texture = LOCK_ICON
+		lock.custom_minimum_size = Vector2(20, 20)
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lock.self_modulate = ChapterArt.GOLD
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(lock)
+		ChapterArt.fade_locked(button)
 	return button
 
 ## Restyles the cards for the chosen chapter, in place: no picture loads again.
@@ -311,14 +337,14 @@ func _mark_chapters() -> void:
 		var button: Button = _chapter_cards[key]
 		var chosen := key == _selected
 		var fill := UiTokens.MINT if chosen else CHAPTER_FILL
-		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var lit := fill.lightened(0.06) if state in ["hover", "hover_pressed"] and not chosen else fill
 			button.add_theme_stylebox_override(state, ThemeRules.rounded(lit, 14, Color.TRANSPARENT if chosen else PANEL_EDGE))
 		button.add_theme_stylebox_override("focus", ThemeRules.rounded(Color.TRANSPARENT, 14, UiTokens.CREAM))
 		(button.find_child("ChapterName", true, false) as Label).add_theme_color_override("font_color", UiTokens.INK if chosen else UiTokens.CREAM)
 
 func _choose(key: String) -> void:
-	if key == _selected: return
+	if key == _selected or _locked(key): return
 	_selected = key
 	_mark_chapters()
 	_load(false)

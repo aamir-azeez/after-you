@@ -380,7 +380,7 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	var read := rules_card.find_child("PublicRulesRead", true, false) as Button
 	var go := rules_card.find_child("PublicRulesAccept", true, false) as Button
 	_check(read != null and go != null and read.text == PlayerCopy.PUBLIC_RULES_READ and go.text == PlayerCopy.PUBLIC_ACCEPT_JOIN and _inside(read, safe) and _inside(go, safe), "%s: the rules card's Read the rules and Accept and join show" % name)
-	_check(rules_card.title_label.text == PlayerCopy.PUBLIC_RULES_FIRST and _texts(rules_card).has(PlayerCopy.RULES_SHARE) and _texts(rules_card).has(PlayerCopy.RULES_NOT_ALLOWED), "%s: the rules card reads the rules inline" % name)
+	_check(rules_card.title_label.text == PlayerCopy.PUBLIC_RULES_FIRST and _texts(rules_card).has(PlayerCopy.RULES_KIND) and _texts(rules_card).has(PlayerCopy.RULES_REPORT), "%s: the rules card reads the rules inline" % name)
 	read.pressed.emit()
 	go.pressed.emit()
 	Sheets.rules_entry_hold(rules_card, true)
