@@ -1,6 +1,9 @@
 extends Node
 ## Ephemeral room-private presence, independent of gameplay transport and journals.
 signal changed
+## The first heartbeat of this foreground stay was accepted: this player's presence lease is live now, so a friend's open
+## Friends page can be told by this player's own friends list read (main.gd).
+signal lease_started
 const Api = preload("res://services/rooms_api.gd")
 const PollBackoff = preload("res://services/poll_backoff.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -30,6 +33,7 @@ var _next_heartbeat := 0
 var _next_read := 0
 var _busy := false
 var _lease_may_exist := false
+var _lease_announced := false
 var _offline_job: Dictionary = {}
 var _state := "checking"
 var _fresh_until := 0
@@ -126,6 +130,9 @@ func service() -> void:
 		var result := await _request(_identity, HTTPClient.METHOD_POST, "/v1/presence", {"schema_version": 1, "session_id": _session_id, "online": true})
 		if generation != _generation: return
 		_next_heartbeat = maxi(_next_heartbeat, int(clock_ms.call()) + retry_delay(result))
+		if result.get("ok", false) and not _lease_announced:
+			_lease_announced = true
+			lease_started.emit()
 		# A heartbeat acknowledgement never establishes the partner's status.
 		return
 	if not _room.is_empty() and now >= _next_read:
@@ -181,6 +188,7 @@ func _context_identity() -> Dictionary:
 	return _identity.duplicate(true)
 
 func _queue_offline() -> void:
+	_lease_announced = false
 	if _lease_may_exist and not _identity.is_empty():
 		_offline_job = {"identity": _identity.duplicate(true), "session_id": _session_id}
 		_lease_may_exist = false

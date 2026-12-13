@@ -8,7 +8,6 @@ import { SafetyProfile } from "../src/safety";
 import { digest, randomToken } from "../src/protocol";
 import { RELAY_KEY, JOIN_VERSIONS } from "./relay-chain";
 import type { RoomSnapshotV2 } from "../src/v2/room";
-import { PRESENCE_WATCH_MS, PresenceWatchers } from "../src/presence";
 import { LIVE_CAPABILITY_HEADER, LIVE_PATH, MAX_LIVE_SOCKETS } from "../src/live";
 import { CHAINS, fork, play, playA, playB } from "./history-chains";
 
@@ -399,121 +398,102 @@ const watch = async (who: Account): Promise<{ player_id: string; request_id: str
   const read = await call("/v1/friends", "GET", who); expect(read.status).toBe(200);
   return (await read.json<{ friends: { player_id: string; request_id: string }[] }>()).friends;
 };
-/** Moves every lease end of a Player (and its one alarm, which must not pass it) to `at`. */
-const leaseEnds = (who: Account, at: number) => runInDurableObject(env.PLAYERS.getByName(who.player_id), async (_instance, state) => {
-  state.storage.sql.exec("UPDATE presence_leases SET expires_at=?", at); state.storage.sql.exec("UPDATE presence_alarm SET due_at=?", at); await state.storage.setAlarm(at);
-});
 
 describe("friend online hint", () => {
-  it("reaches a friend whose list just read it, within the one presence call, and only that friend", async () => {
-    const a = await account(), watcher = await account(), idle = await account();
-    await befriend(a, watcher); await befriend(a, idle);
-    const watching = await connect(watcher), quiet = await connect(idle);
-    const row = (await watch(watcher)).find(x => x.player_id === a.player_id)!;
-    const hints = vi.spyOn(Player.prototype, "liveHint");
+  it("reaches a friend whose socket is open when a friend with a live lease reads the list, in that same read", async () => {
+    const a = await account(), b = await account(), idle = await account();
+    await befriend(a, b); await befriend(a, idle);
+    const socket = await connect(b);
     await goOnline(a);
-    await until(() => onlineEvents(watching).length === 1);
+    const hints = vi.spyOn(Player.prototype, "liveHint");
+    const row = (await watch(a)).find(x => x.player_id === b.player_id)!;
+    await until(() => onlineEvents(socket).length === 1);
     await settle();
-    expect(onlineEvents(watching)).toEqual([{ type: "friend_online", friend: a.player_id, request: row.request_id, seconds: 90 }]);
-    expect(onlineEvents(quiet)).toEqual([]);
-    expect(friendEvents(watching)).toEqual([]);
+    const mine = (await watch(b)).find(x => x.player_id === a.player_id)!;
+    expect(onlineEvents(socket)).toEqual([{ type: "friend_online", friend: a.player_id, request: mine.request_id, seconds: expect.any(Number) }]);
+    const seconds = (onlineEvents(socket)[0] as { seconds: number }).seconds;
+    expect(seconds).toBeGreaterThan(80); expect(seconds).toBeLessThanOrEqual(90);
+    expect(row.request_id).toBe(mine.request_id);
+    expect(friendEvents(socket)).toEqual([]);
+    // One local check on the friend that has a socket; the one without a socket is never asked to send anything.
     expect(hints).toHaveBeenCalledTimes(1);
   });
 
-  it("costs one hint RPC per current watcher: none, one or three", async () => {
-    const a = await account(), friends = [await account(), await account(), await account()];
-    for (const friend of friends) await befriend(a, friend);
-    for (const friend of friends) await connect(friend);
-    const hints = vi.spyOn(Player.prototype, "liveHint"), blocks = vi.spyOn(SafetyProfile.prototype, "hasBlocked");
-    await goOnline(a); await settle();
-    expect(hints).not.toHaveBeenCalled();
-    const offline = () => call("/v1/presence", "POST", a, { schema_version: 1, session_id: SESSION, online: false });
-    for (const count of [1, 3]) {
-      expect((await offline()).status).toBe(200);
-      for (const friend of friends.slice(0, count)) await watch(friend);
-      hints.mockClear(); blocks.mockClear();
-      await goOnline(a); await settle();
-      expect(hints).toHaveBeenCalledTimes(count);
-      // The watchers' own list reads just checked the pair, so the hint adds no block lookup.
-      expect(blocks).not.toHaveBeenCalled();
-    }
+  it("sends nothing when the reader has no live lease, or the friend has no socket open", async () => {
+    const a = await account(), b = await account(), c = await account();
+    await befriend(a, b); await befriend(a, c);
+    const socket = await connect(b);
+    const hints = vi.spyOn(Player.prototype, "liveHint");
+    await watch(a); await settle();
+    expect(onlineEvents(socket)).toEqual([]);
+    await goOnline(a);
+    hints.mockClear();
+    await watch(a); await settle();
+    // c has no socket: its object never even tried a hint.
+    expect(hints).toHaveBeenCalledTimes(1);
+    expect(onlineEvents(socket)).toHaveLength(1);
   });
 
-  it("is not sent to a blocked pair, whichever side blocked after the read", async () => {
+  it("costs no block lookup when the friend's memo holds the pair, and asks when it does not", async () => {
+    const a = await account(), b = await account();
+    await befriend(a, b);
+    const socket = await connect(b);
+    await goOnline(a);
+    const blocks = vi.spyOn(SafetyProfile.prototype, "hasBlocked");
+    await watch(a);
+    await until(() => onlineEvents(socket).length === 1);
+    // b's own object has not read its list yet: a cold memo, so the pair is asked from each side (on top of the reader's own check).
+    expect(blocks.mock.calls.length).toBeGreaterThanOrEqual(2);
+    await watch(b);
+    await runInDurableObject(env.PLAYERS.getByName(b.player_id), (instance: Player) => { Reflect.get(instance, "onlinePushed").clear(); });
+    blocks.mockClear();
+    await watch(a);
+    await until(() => onlineEvents(socket).length === 2);
+    expect(blocks).not.toHaveBeenCalled();
+  });
+
+  it("is not sent to a blocked pair, whichever side blocked", async () => {
     const a = await account(), blockedByA = await account(), blockerOfA = await account(), fine = await account();
     for (const friend of [blockedByA, blockerOfA, fine]) await befriend(a, friend);
     const sockets = [await connect(blockedByA), await connect(blockerOfA), await connect(fine)];
     for (const friend of [blockedByA, blockerOfA, fine]) await watch(friend);
     await block(a, blockedByA); await block(blockerOfA, a);
-    // A block wipes the map (the safety token rotates), so every friend reads again; a blocked one may even be noted as a
-    // watcher again before its own list hides the row, and its recipient side still refuses.
-    for (const friend of [blockedByA, blockerOfA, fine]) await watch(friend);
     await goOnline(a);
+    await watch(a);
     await until(() => onlineEvents(sockets[2]).length === 1);
     await settle();
     expect(onlineEvents(sockets[0])).toEqual([]); expect(onlineEvents(sockets[1])).toEqual([]);
   });
 
-  it("is not sent by a block memo gone stale: a recipient that has not checked the pair asks for itself", async () => {
+  it("is not sent again for the same lease, only once it has run out, and sends nothing with the flag off", async () => {
     const a = await account(), b = await account();
     await befriend(a, b);
     const socket = await connect(b);
-    await watch(b);
-    // The block lands in the safety profile only, so neither Player rotated and the watcher is still on the map.
-    const blocks = vi.spyOn(SafetyProfile.prototype, "hasBlocked").mockResolvedValue(true);
-    await runInDurableObject(env.PLAYERS.getByName(b.player_id), (instance: Player) => { Reflect.get(instance, "friendBlocks").clear.clear(); });
-    await goOnline(a); await settle();
-    expect(blocks).toHaveBeenCalled();
-    expect(onlineEvents(socket)).toEqual([]);
-  });
-
-  it("is not sent again by a heartbeat or a second session, only when a lease begins after none was live", async () => {
-    const a = await account(), b = await account();
-    await befriend(a, b);
-    const socket = await connect(b);
-    await watch(b);
     await goOnline(a);
+    await watch(a);
     await until(() => onlineEvents(socket).length === 1);
-    await goOnline(a); await goOnline(a, "d".repeat(36)); await settle();
-    // Close to its end a heartbeat extends the lease and still says nothing.
-    await leaseEnds(a, Date.now() + 30_000);
-    await goOnline(a); await settle();
+    await watch(a); await watch(a); await settle();
     expect(onlineEvents(socket)).toHaveLength(1);
-    // Every lease ended and a new one begins: told again.
-    await leaseEnds(a, Date.now() - 1);
-    await goOnline(a, "e".repeat(36));
-    await until(() => onlineEvents(socket).length === 2);
-  });
-
-  it("forgets a watcher after PRESENCE_WATCH_MS and sends nothing with the flag off", async () => {
-    const a = await account(), b = await account();
-    await befriend(a, b);
-    const socket = await connect(b);
-    await watch(b);
-    await runInDurableObject(env.PLAYERS.getByName(a.player_id), (instance: Player) => {
-      const watchers = Reflect.get(instance, "presenceWatchers") as PresenceWatchers;
-      watchers.note(b.player_id, Date.now() - PRESENCE_WATCH_MS - 1);
+    await runInDurableObject(env.PLAYERS.getByName(b.player_id), (instance: Player) => {
+      const pushed = Reflect.get(instance, "onlinePushed") as Map<string, number>;
+      for (const key of pushed.keys()) pushed.set(key, Date.now() - 1);
     });
-    await goOnline(a); await settle();
-    expect(onlineEvents(socket)).toEqual([]);
+    await watch(a);
+    await until(() => onlineEvents(socket).length === 2);
+    await objectFlags(env.PLAYERS.getByName(b.player_id), { LIVE_CONNECTION_ENABLED: "false" });
+    await runInDurableObject(env.PLAYERS.getByName(b.player_id), (instance: Player) => { (Reflect.get(instance, "onlinePushed") as Map<string, number>).clear(); });
     const off = vi.spyOn(Player.prototype, "liveHint");
-    await objectFlags(env.PLAYERS.getByName(a.player_id), { LIVE_CONNECTION_ENABLED: "false" });
-    await watch(b);
-    await leaseEnds(a, Date.now() - 1);
-    await goOnline(a, "f".repeat(36)); await settle();
+    await watch(a); await settle();
     expect(off).not.toHaveBeenCalled();
   });
-});
 
-describe("presence watchers map", () => {
-  it("never holds more than its cap, drops the oldest, and prunes by age", () => {
-    const watchers = new PresenceWatchers(3);
-    for (let i = 0; i < 10; i++) watchers.note("p" + i, 1000 + i);
-    expect(watchers.size).toBe(3);
-    expect(watchers.recent(1010)).toEqual(["p7", "p8", "p9"]);
-    watchers.note("p7", 1011);
-    expect(watchers.recent(1011)).toEqual(["p8", "p9", "p7"]);
-    expect(watchers.recent(1010 + PRESENCE_WATCH_MS)).toEqual(["p7"]);
-    watchers.forget("p7"); expect(watchers.size).toBe(0);
+  it("keeps its memory of who was told to the friend count at most", async () => {
+    const b = await account();
+    await runInDurableObject(env.PLAYERS.getByName(b.player_id), (instance: Player) => {
+      const pushed = Reflect.get(instance, "onlinePushed") as Map<string, number>, announce = Reflect.get(instance, "announceReader") as (...a: unknown[]) => void;
+      const identity = Reflect.apply(Reflect.get(instance, "identity"), instance, []);
+      for (let i = 0; i < 120; i++) announce.call(instance, identity, "p" + i, "r" + i, Date.now() + 60_000);
+      expect(pushed.size).toBeLessThanOrEqual(50);
+    });
   });
 });

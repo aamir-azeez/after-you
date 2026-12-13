@@ -28,7 +28,7 @@ import { testerReceipt, validTesterGrant, type TesterGrant, type TesterAccess } 
 import { entitlementFresh, type EntitlementMemo } from "./entitlement";
 import { MemoryBudget } from "./limits";
 import { isTester, switchApplies } from "./test-codes";
-import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_HINT_SECONDS, PRESENCE_SESSION, PresenceWatchers, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
+import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
@@ -138,8 +138,8 @@ export class Player extends DurableObject<Env> {
     // A duel hint names only a duel this player is in (duels/news.ts); the duel reads check that again. Writes nothing.
     if (hint.kind === "duels") return sendLive(liveSockets(this.ctx, identity.device_hash), liveMessage(hint)) > 0;
     if (!this.acceptedFriend(identity, hint.from, hint.request_id)) return false;
-    // A presence hint goes only to a Friends page this player just read, so the list read's block memo almost always already
-    // holds the answer and the hint costs no lookup; a pair it has not checked, or found hidden, is asked like a friends hint.
+    // A presence hint follows this player's own list read of the pair, so the block memo almost always already holds the
+    // answer and the hint costs no lookup; a pair it has not checked, or found hidden, is asked like a friends hint.
     const memo = hint.kind === "presence" ? this.friendBlockState(hint.from) : "unknown";
     if (memo === "hidden" || (memo === "unknown" && await interactionBlocked(this.env, owner, hint.from))) return false;
     const current = this.identity();
@@ -551,7 +551,7 @@ export class Player extends DurableObject<Env> {
   private safetyToken = randomToken(16);
   /** Called by SafetyProfile after it stores a block that involves this player. */
   rotateSafetyToken(): void {
-    this.presenceWatchers.clear();
+    this.onlinePushed.clear();
     this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
     // A block changes this player's list (a name, dot and Join go away), so a cached page is stale: a content-free,
     // non-granting hint, to this player's own open sockets only. The phone reads the list on its own floor.
@@ -601,7 +601,7 @@ export class Player extends DurableObject<Env> {
    * `blocks` (the friends list read): `true` adds the block checks this instance already holds (`block_memo`); a memo the
    * read filled in is kept, unless a block came in between.
    */
-  friendList(owner: string, deviceHash: string, refresh = true, withName = false, withUsername = false, blocks?: true | FriendBlockMemo): Outcome<SocialState & { display_name?: string | null; username?: string | null; block_memo?: FriendBlockMemo }> {
+  friendList(owner: string, deviceHash: string, refresh = true, withName = false, withUsername = false, blocks?: true | FriendBlockMemo): Outcome<SocialState & { display_name?: string | null; username?: string | null; block_memo?: FriendBlockMemo; presence_until?: number }> {
     const identity = this.identity();
     if (!identity || identity.state !== "active" || !equalHash(identity.device_hash, deviceHash) || identity.player_id !== owner) return fail(401, "invalid_auth");
     const social = this.social(identity), now = Date.now();
@@ -614,16 +614,16 @@ export class Player extends DurableObject<Env> {
     social.links = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
     social.next_refresh_at = now + FRIEND_REFRESH_SECONDS * 1000;
     this.writeSocial(identity, social, false);
-    return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links) } : social);
+    return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links), presence_until: this.presenceExpiryForIdentity(identity) } : social);
   }
   /** Binding only; list callers must also check the opposite edge and blocks. */
-  /** `watch` (the friends list read only): `peer` looked at this player's presence now, so it is told when a lease begins (updatePresence). `withName`: also this player's display name; the friends list shows it only on an accepted row. `withUsername`: their username, shown on every row. */
-  friendEdge(owner: string, peer: string, withName = false, withUsername = false, watch = false): FriendEdge | null {
+  /** `readerLeaseEnd` (the friends list read only): when `peer`'s own presence lease ends, 0 if none. This read proves `peer` is online now, so a phone of this player with a socket open is told (announceReader). `withName`: also this player's display name; the friends list shows it only on an accepted row. `withUsername`: their username, shown on every row. */
+  friendEdge(owner: string, peer: string, withName = false, withUsername = false, readerLeaseEnd = 0): FriendEdge | null {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     const social = this.social(identity), link = social.links.find(x => x.player_id === peer);
     if (!link || !link.accepted && link.created_at + FRIEND_REQUEST_TTL_MS <= Date.now()) return null;
-    if (watch && link.accepted) this.presenceWatchers.note(peer, Date.now());
+    if (readerLeaseEnd > Date.now() && link.accepted && flags.liveConnection(this.env)) this.announceReader(identity, peer, link.request_id, readerLeaseEnd);
     return { link, shared_room: social.shared_room, presence_expires_at: link.accepted ? this.presenceExpiryForIdentity(identity) : 0,
       ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}) };
   }
@@ -811,7 +811,6 @@ export class Player extends DurableObject<Env> {
     const social = this.social(identity), gone = social.links.find(x => x.player_id === peer && x.request_id === requestId);
     if (!gone) return ok({ removed: true, changed: false });
     social.links = social.links.filter(x => x !== gone);
-    this.presenceWatchers.forget(peer);
     this.ctx.storage.sql.exec("DELETE FROM friend_room_subscriptions WHERE host_id=? AND json_extract(data,'$.request_id')=?", peer, requestId);
     this.writeSocial(identity, social);
     // A peer's removal (no device hash) reaches this player's open Friends page.
@@ -956,22 +955,21 @@ export class Player extends DurableObject<Env> {
     if (outcomes.length > 0 && outcomes.every(value => value.status === "cancelled")) return { status: "cancelled" };
     return { status: "done" };
   }
-  /** Accepted friends whose list read looked at this player's presence lately (friendEdge `watch`); memory only, wiped by a block, recovery or deletion. */
-  private readonly presenceWatchers = new PresenceWatchers(MAX_FRIENDS);
-  private clearPresenceState(): void { clearPresence(this.ctx.storage); this.presenceWatchers.clear(); }
+  /** Friends this player's socket was last told about, and the lease end it was told (memory only; a lost entry only repeats a hint). */
+  private readonly onlinePushed = new Map<string, number>();
   /**
-   * A presence lease began after none was live: one hint to each current watcher, no one else, nothing with none. Each
-   * recipient makes the friend hint's own checks (accepted link, blocks), so a blocked pair gets none. Best effort.
+   * `peer`'s list read just looked at this player's presence and `peer` has a live lease. If this player has a socket open
+   * (their Friends page is up) it is told once per lease, in this same call: no request, no row, no timer. Runs the friend
+   * hint's own checks (accepted link, blocks, memo first) on this player's side; nothing reaches a socket a list read would not show.
    */
-  private announceOnline(owner: string): Promise<unknown> {
-    if (!flags.liveConnection(this.env)) return Promise.resolve();
-    const identity = this.identity();
-    if (!identity || identity.state !== "active" || identity.player_id !== owner) return Promise.resolve();
-    const links = new Map(this.social(identity).links.filter(link => link.accepted).map(link => [link.player_id, link.request_id]));
-    return Promise.all(this.presenceWatchers.recent(Date.now()).flatMap(watcher => {
-      const requestId = links.get(watcher);
-      return requestId ? [this.env.PLAYERS.getByName(watcher).liveHint(watcher, { kind: "presence", from: owner, request_id: requestId, seconds: PRESENCE_HINT_SECONDS }).catch(() => false)] : [];
-    }));
+  private announceReader(identity: Identity, peer: string, requestId: string, leaseEnd: number): void {
+    const now = Date.now(), seconds = Math.min(90, Math.ceil((leaseEnd - now) / 1000));
+    if (seconds < 1 || (this.onlinePushed.get(peer) ?? 0) > now) return;
+    if (!liveSockets(this.ctx, identity.device_hash).length) return;
+    this.onlinePushed.delete(peer);
+    if (this.onlinePushed.size >= MAX_FRIENDS) this.onlinePushed.delete(this.onlinePushed.keys().next().value!);
+    this.onlinePushed.set(peer, now + seconds * 1000);
+    this.ctx.waitUntil(this.liveHint(identity.player_id, { kind: "presence", from: peer, request_id: requestId, seconds }).catch(() => false));
   }
   /** Lease rows added or removed lately (presence.ts PRESENCE_CHANGES_PER_MINUTE); memory only. */
   private readonly presenceChanges = presenceChangeBudget();
@@ -988,20 +986,16 @@ export class Player extends DurableObject<Env> {
       prunePresence(this.ctx.storage);
       const now = Date.now();
       const lease = this.ctx.storage.sql.exec<{ device_hash: string; expires_at: number }>("SELECT device_hash,expires_at FROM presence_leases WHERE session_id=?", session).toArray()[0];
-      let began = false;
       if (online) {
         if (lease && lease.device_hash === deviceHash && lease.expires_at - now > PRESENCE_EXTEND_WITHIN_MS) return ok(presencePolicy());
-        const held = lease ? 1 : this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM presence_leases").one().n;
-        if (!lease && held >= MAX_PRESENCE_SESSIONS) return fail(409, "presence_session_limit");
+        if (!lease && this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM presence_leases").one().n >= MAX_PRESENCE_SESSIONS) return fail(409, "presence_session_limit");
         if (!lease && !this.presenceChanges.take(now)) return ok(presencePolicy());
         this.ctx.storage.sql.exec("INSERT OR REPLACE INTO presence_leases VALUES (?,?,?)", session, deviceHash, now + PRESENCE_TTL_MS);
-        began = held === 0;
       } else {
         if (!lease || !this.presenceChanges.take(now)) return ok(presencePolicy());
         this.ctx.storage.sql.exec("DELETE FROM presence_leases WHERE session_id=?", session);
       }
       await this.scheduleAlarm();
-      if (began) this.ctx.waitUntil(this.announceOnline(owner));
       return ok(presencePolicy());
     });
   }
@@ -1187,7 +1181,7 @@ export class Player extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
       clearRegistrations(this.ctx.storage);
-      this.clearPresenceState();
+      clearPresence(this.ctx.storage);
     });
     closeLiveSockets(this.ctx);
     return ok({ player_id: identity.player_id, recovered: true });
@@ -1213,7 +1207,7 @@ export class Player extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
       clearRegistrations(this.ctx.storage);
-      this.clearPresenceState();
+      clearPresence(this.ctx.storage);
     });
     closeLiveSockets(this.ctx);
     return ok({ player_id: identity.player_id, restored: true });
@@ -1373,7 +1367,7 @@ export class Player extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
       clearRegistrations(this.ctx.storage);
-      this.clearPresenceState();
+      clearPresence(this.ctx.storage);
     });
     closeLiveSockets(this.ctx);
     // Above one deletion batch, hosted rooms still in play (waiting ones included) go first.
@@ -1475,7 +1469,7 @@ export class Player extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM friend_room_publication_ops");
       this.ctx.storage.sql.exec("DELETE FROM friend_room_subscriptions");
       clearRegistrations(this.ctx.storage);
-      this.clearPresenceState();
+      clearPresence(this.ctx.storage);
       dropRoomIndex(this.ctx.storage);
       dropWallet(this.ctx.storage);
       dropWardrobe(this.ctx.storage);

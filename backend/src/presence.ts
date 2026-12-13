@@ -22,31 +22,6 @@ export const PRESENCE_EXTEND_WITHIN_MS = 60_000;
  */
 export const PRESENCE_CHANGES_PER_MINUTE = 10;
 export const presenceChangeBudget = (): MemoryBudget => new MemoryBudget(PRESENCE_CHANGES_PER_MINUTE, 60_000);
-/**
- * Friends whose list read (friends-routes.ts, friendEdge with `watch`) looked at this player's presence lately are the ones
- * with a Friends screen open now. Past this a watcher is forgotten, and a come-online reaches only the rest.
- */
-export const PRESENCE_WATCH_MS = 180_000;
-/** The lease a presence hint tells a watcher to show: what every read shows at most (presencePolicy). */
-export const PRESENCE_HINT_SECONDS = 90;
-/** Who read this player's presence in the last PRESENCE_WATCH_MS, newest last; never more than `cap` (the friend count). Memory only. */
-export class PresenceWatchers {
-  private readonly seen = new Map<string, number>();
-  constructor(private readonly cap: number) {}
-  note(peer: string, now: number): void {
-    this.seen.delete(peer);
-    this.prune(now);
-    if (this.seen.size >= this.cap) this.seen.delete(this.seen.keys().next().value!);
-    this.seen.set(peer, now);
-  }
-  recent(now: number): string[] { this.prune(now); return [...this.seen.keys()]; }
-  forget(peer: string): void { this.seen.delete(peer); }
-  clear(): void { this.seen.clear(); }
-  get size(): number { return this.seen.size; }
-  private prune(now: number): void {
-    for (const [peer, at] of this.seen) { if (now - at < PRESENCE_WATCH_MS) break; this.seen.delete(peer); }
-  }
-}
 export const PRESENCE_TABLES = [
   { name: "presence_leases", schema: "CREATE TABLE presence_leases (session_id TEXT PRIMARY KEY, device_hash TEXT NOT NULL, expires_at INTEGER NOT NULL)" },
   { name: "presence_alarm", schema: "CREATE TABLE presence_alarm (id INTEGER PRIMARY KEY CHECK(id=1), due_at INTEGER NOT NULL)" }
