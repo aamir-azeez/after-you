@@ -99,7 +99,7 @@ func _duel(response: Dictionary) -> Dictionary:
 	return duels.duel_answer(response)
 
 static func _failure(response: Dictionary) -> Dictionary:
-	return {"ok": false, "code": str(response.get("code", "")), "status": int(response.get("status", 0))}
+	return {"ok": false, "code": str(response.get("code", "")), "status": int(response.get("status", 0)), "retry_after_ms": int(response.get("retry_after_ms", 0))}
 
 ## The row a `spot_taken` refusal carries, as checked, or {} (the duel is gone or closed).
 static func _taken_row(data: Variant) -> Dictionary:

@@ -255,7 +255,7 @@ func _fill(detail: VBoxContainer) -> void:
 		items.append(SettingsKit.detail_text(PlayerCopy.PLATFORM_GAMES_UNLINK_NOTE))
 		items.append(SettingsKit.detail_button(PlayerCopy.PLATFORM_GAMES_UNLINK, platform.unlink))
 	elif platform.link_state == PlatformGames.LINK_ERROR:
-		items.append(SettingsKit.detail_button(PlayerCopy.PLATFORM_GAMES_TRY_AGAIN, platform.retry))
+		if not platform.link_refused(): items.append(SettingsKit.detail_button(PlayerCopy.PLATFORM_GAMES_TRY_AGAIN, platform.retry))
 	elif platform.link_state == PlatformGames.LINK_NONE:
 		# Unlinked, or nothing found earlier: link this phone's friend code, or look for one again.
 		items.append(SettingsKit.detail_button(PlayerCopy.PLATFORM_GAMES_LINK if identity_state() == "ready" else PlayerCopy.PLATFORM_GAMES_TRY_AGAIN, platform.retry))

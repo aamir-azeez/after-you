@@ -581,7 +581,7 @@ func _steady_layout() -> void:
 		await view._act("join",client.view().friends[0])
 		for _i in 2: await process_frame
 		main = view.find_child("FriendsAndRoom",true,false)
-		check(heard.size() == 2 and heard.back() == ["Room unavailable",false] and main != null and is_equal_approx(main.get_global_rect().position.y,top),"An error is said plainly and the page stays put at %s" % size)
+		check(heard.size() == 2 and heard.back() == [PlayerCopy.ERR_LINES.friend_not_joinable,false] and main != null and is_equal_approx(main.get_global_rect().position.y,top),"An error is said plainly and the page stays put at %s" % size)
 		view.close()
 		viewport.queue_free()
 		await process_frame
@@ -599,7 +599,7 @@ func _cached_feedback_and_empty_room() -> void:
 	response = {"ok":false,"code":"friend_not_joinable"}
 	said.clear()
 	await screen._act("join",client.view().friends[0])
-	check(said == [["Room unavailable",false]] and find_label(screen,"Room unavailable") == null,"A fresh unavailable-room reply goes to the pop-up, not onto the page")
+	check(said == [[PlayerCopy.ERR_LINES.friend_not_joinable,false]] and find_label(screen,PlayerCopy.ERR_LINES.friend_not_joinable) == null,"A fresh unavailable-room reply goes to the pop-up, not onto the page")
 	var count := calls.size()
 	screen.close()
 	await process_frame
@@ -610,19 +610,19 @@ func _cached_feedback_and_empty_room() -> void:
 	root.add_child(screen)
 	await process_frame
 	check(said.is_empty() and calls.size() == count,"Reopening with a successful cached page does not say the old room error again or poll")
-	check(client.last_error == "Room unavailable","Clearing screen feedback leaves the client's action result intact")
+	check(client.last_error == PlayerCopy.ERR_LINES.friend_not_joinable,"Clearing screen feedback leaves the client's action result intact")
 	await screen._refresh()
 	check(said.is_empty() and calls.size() == count,"A successful cached refresh also keeps the stale action error quiet")
 	now += 60000
-	response = {"ok":false,"code":"offline"}
+	response = {"ok":false,"code":"connection_interrupted"}
 	await screen._refresh()
-	check(calls.size() == count + 1 and said == [["Friends unavailable",false]] and find_label(screen,"Friends unavailable") == null,"A fresh failed list request says its error once, off the page")
+	check(calls.size() == count + 1 and said == [[PlayerCopy.ERR_UNREACHED,false]] and find_label(screen,PlayerCopy.ERR_UNREACHED) == null,"A fresh failed list request says its error once, off the page")
 	now += 60000
 	await screen._refresh()
 	check(calls.size() == count + 2 and said.size() == 1,"An automatic refresh that fails the same way stays quiet")
 	now += 60000
 	await screen._refresh(true)
-	check(calls.size() == count + 3 and said.size() == 2 and _last_said() == "Friends unavailable","A manual refresh that fails says so again")
+	check(calls.size() == count + 3 and said.size() == 2 and _last_said() == PlayerCopy.ERR_UNREACHED,"A manual refresh that fails says so again")
 	var title := find_label(screen,"No current room")
 	var host := find_button(screen,"Host a room")
 	check(title != null and find_label(screen,"Host a room") == null and find_label(screen,"Choose a chapter to host, then share it with friends.") != null,"The empty room panel has an explicit state and explains how to start")

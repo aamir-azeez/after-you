@@ -160,7 +160,6 @@ const USERNAME_ERRORS := {
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
 	"username_locked": "You can't pick a new name right now. Try again in a few days.",
-	"username_limited": "You've changed your name a few times today. Try again tomorrow.",
 	"pollen_short": "You need more Pollen for this change.",
 	"name_change_price": "The price of a name change just changed. Check it and save again.",
 	"name_price_hidden": DISPLAY_NAME_PRICE_HIDDEN,
@@ -1235,7 +1234,7 @@ const DUELS_NOT_PLAYED_YOU_TOOK := "You took it back"
 const DUELS_NOT_PLAYED_TAKEN := "Taken back"
 const DUELS_NOT_PLAYED_SPLIT := "A pair split up"
 ## The limit lines take the number the lobby read reports (services/duels_client.gd limit()).
-const DUELS_LIMIT := "Your party has %d duels going. Finish one to start another."
+const DUELS_LIMIT := "Your party has %d duels going, or started a lot lately. Finish one or wait a few days."
 const DUELS_ACTION_FAILED := "That did not go through. Try again in a moment."
 const DUELS_ALREADY_OPEN := "You already have a duel with them on this chapter."
 const DUELS_CHAPTER_CLOSED := "You both need this chapter open to duel on it."
@@ -1553,6 +1552,8 @@ const PLATFORM_GAMES_SIGNED_OUT := "Not signed in."
 const PLATFORM_GAMES_SIGNED_IN := "Signed in."
 const PLATFORM_GAMES_OFFLINE := "Offline. Trying again later…"
 const PLATFORM_GAMES_TRY_LATER := "Couldn't connect. Trying again later…"
+## A link the server turned down for good (the sign in or recovery code was not accepted): trying later won't change it.
+const PLATFORM_GAMES_LINK_REFUSED := "That sign in wasn't accepted. Sign out of the games account, sign back in, then try again."
 const PLATFORM_GAMES_LINKED := "Linked to your friend code."
 const PLATFORM_GAMES_CONFLICT := "Linked to another friend code. Choose one to keep."
 const PLATFORM_GAMES_OTHER_ACCOUNT := "Your friend code is linked to a different account."
@@ -2692,8 +2693,6 @@ const ROOMS_API_A7ACF38988EE := "This room is not available or has been removed.
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_1E67482A5FA2 := "This room has been removed."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_5743C6A33E2A := "For the time being, requests are being capped. Wait a bit before attempting again."
-# Online room connection and request errors — Status or error (error message)
 const ROOMS_API_93CCDC2D04DB := "The room host needs Full Journey to continue to this island."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_5E389F16D75A := "The store was unable to confirm the unlock of the host. Try again later."
@@ -2721,12 +2720,8 @@ const ROOMS_API_C3BA080A81FF := "This room's retained history has reached its li
 const ROOMS_API_C35F1BDB3CB6 := "Recover or reload your identity before checking this room."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_B0F756999849 := "This service does not support this feature. Your saved progress is kept."
-# Online room connection and request errors — Status or error (error message)
-const ROOMS_API_1C556A121773 := "The connection was broken or the request is not available."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_E8DBB96C75E9 := "Your account changed. Open these controls from the room you are in."
-# Community, report and block errors — Status or error (fail)
-const SAFETY_CLIENT_D4DB530907F7 := "Another request is being completed. Wait for a while and then repeat."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_E5B7BFAD0236 := "Safety settings could not be saved or read. Retain this app's data and try again."
 # Community, report and block errors — Status or error (fail)
@@ -2740,15 +2735,91 @@ const SAFETY_CLIENT_1F309E690A7E := "You are not allowed to interact with this p
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_8C5AB045FF64 := "Before posting a new photo, read and agree to the community rules."
 # Community, report and block errors — Status or error (fail)
-const SAFETY_CLIENT_2C00A599AC6E := "Wait a bit before sending another request."
-# Community, report and block errors — Status or error (fail)
-const SAFETY_CLIENT_106225E15EA5 := "The daily report limit has been reached. Try again later."
-# Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_BF0E05CF44A2 := "Reports are not available at this time. Do not delete the saved report on this phone, and repeat the process later."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_7B9885626C58 := "This safety response could not be verified. Your existing settings are kept."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_C000D9B0CCAE := "The service was not reached by safety controls. Try again later; nothing has been silently accepted."
+
+# Server refusals, one map for every screen (RoomsApi.error_message reads it). A line that ends
+# with ROOM_TURN_KEPT is for a turn being sent, whose rehearsal stays on the phone.
+const ERR_UNREACHED := "Couldn't reach the server. Check your connection and try again."
+const ERR_SERVER_BUSY := "The server is busy right now. Try again in about a minute."
+const ERR_UNKNOWN := "Something went wrong on our side. Try again in a bit."
+const ERR_SLOW_DOWN := "That's a lot of taps at once."
+const ERR_WAIT_SOON := "Try again in a little while."
+const ERR_WAIT_SECONDS := "Try again in a few seconds."
+const ERR_WAIT_MINUTE := "Try again in about a minute."
+const ERR_WAIT_MINUTES := "Try again in about %d minutes."
+const ERR_WAIT_HOUR := "Try again in about an hour."
+const ERR_WAIT_HOURS := "Try again in about %d hours."
+const ERR_ROOM_FINISHED := "This room has just finished, so it was kept."
+## The first half of a wait line, by code. The wait itself follows (wait_line). Any code ending in
+## _rate_limited without its own entry gets ERR_SLOW_DOWN.
+const ERR_WAIT_PREFIX := {
+	"rate_limited": ERR_SLOW_DOWN,
+	"friends_refresh_limited": "You're checking friends a lot.",
+	"username_limited": "You've changed your name a few times lately.",
+	"display_name_limited": "You've changed your name a few times lately.",
+	"report_rate_limited": "You've sent as many reports as we can take today. That one wasn't sent.",
+}
+const ERR_LINES := {
+	"friend_list_full": "Your friends list is full. Remove a friend to make room, then try again.",
+	"friend_request_changed": "That request just changed. Your list is updating.",
+	"friend_subscription_limit": "You can get hosting alerts from only so many friends. Turn one off to add another.",
+	"friend_unavailable": "That friend isn't available right now. They may have taken back the request.",
+	"friend_not_found": "We couldn't find that friend code. Check the spelling and try again.",
+	"player_blocked": "You can't do that with this player.",
+	"friend_room_unavailable": "That friend's room isn't open right now.",
+	"friend_not_joinable": "That room can't be joined right now. Ask your friend to share it again.",
+	"room_member_left": "Your friend left this room, so this turn can't be sent. " + ROOM_TURN_KEPT,
+	"hard_run_over": "This run is over, so this turn can't be sent. " + ROOM_TURN_KEPT,
+	"history_offload_active": "This room is tidying up its memories. Try again in a minute. " + ROOM_TURN_KEPT,
+	"open_turns_only": "This room plays with open turns. Update the game, then try again. " + ROOM_TURN_KEPT,
+	"stale_replay_ack": "Your friend's turn changed while it played. Open the room again to see it. " + ROOM_TURN_KEPT,
+	"stale_replay_restore": "Your friend's turn changed while it played. Open the room again to see it. " + ROOM_TURN_KEPT,
+	"incomplete_first_turn": "That turn wasn't finished, so it wasn't sent. Play it through to the end.",
+	"incomplete_second_turn": "That turn wasn't finished, so it wasn't sent. Play it through to the end.",
+	"room_exists": "That room code is already taken. Make a new room and try again.",
+	"room_finished": ERR_ROOM_FINISHED,
+	"duels_disabled": "Duels are switched off for now. Check back soon.",
+	"duel_not_found": "That duel is no longer open.",
+	"duel_not_running": "That duel is no longer open.",
+	"duel_left": "That duel is no longer open.",
+	"duel_not_over": "That duel isn't over yet.",
+	"duel_finished_for_you": "You've already finished this duel.",
+	"give_up_alone": "You can't give up a duel you're playing alone.",
+	"party_friends_only": "Only friends can do this. Add them as a friend first.",
+	"duel_friends_only": "Only friends can do this. Add them as a friend first.",
+	"opponent_busy": "They have a lot of duels going. Try again later.",
+	"block_list_full": "Your block list is full. Unblock someone to block another.",
+	"provider_deletion_pending": "We're still clearing your account. Try again in a few minutes.",
+	"deletion_in_progress": "Your rooms are still being cleared. Try again in a few minutes.",
+	"deletion_not_ready": "Your account isn't ready to delete yet. Try again in a moment.",
+	"room_partner_required": "You can only do this with a friend who is in a room with you.",
+	"reported_photo_changed": "That photo changed. Open it again to report it.",
+	"invalid_safety_request": "That didn't go through. Open it again from the room.",
+	"request_busy": "Still working on your last tap. Give it a moment.",
+	"usernames_disabled": "Usernames are switched off for now. Check back soon.",
+	"service_unavailable": ERR_SERVER_BUSY,
+	"server_busy": ERR_SERVER_BUSY,
+}
+## Server codes where trying the same thing again can help, whatever the status says: a tap that
+## ran into another, or a wait that ends. Any other code helps only for no answer, 429 and 5xx,
+## and never for a code that ends in _disabled.
+const ERR_RETRY_HELPS := ["request_busy", "history_offload_active", "deletion_not_ready", "deletion_in_progress",
+	"provider_deletion_pending", "friend_request_changed", "opponent_busy", "duels_busy"]
+
+## "Try again in about N minutes." for a wait in milliseconds; the soft line when none is known.
+static func wait_line(ms: int) -> String:
+	if ms <= 0: return ERR_WAIT_SOON
+	var seconds := ceili(ms / 1000.0)
+	if seconds < 45: return ERR_WAIT_SECONDS
+	var minutes := ceili(seconds / 60.0)
+	if minutes <= 1: return ERR_WAIT_MINUTE
+	if minutes < 90: return ERR_WAIT_MINUTES % minutes
+	var hours := ceili(minutes / 60.0)
+	return ERR_WAIT_HOUR if hours <= 1 else ERR_WAIT_HOURS % hours
 # Shared replay collection labels and errors — Status or error (ready owner)
 const SHARED_REPLAY_COLLECTION_56EB8B13F662 := "Failed to read replay list. Nothing was replaced."
 # Shared replay collection labels and errors — Status or error (ready owner)
@@ -3496,7 +3567,6 @@ const TEXT := {
 	"rooms_api.57b8aa801916": ROOMS_API_57B8AA801916,
 	"rooms_api.a7acf38988ee": ROOMS_API_A7ACF38988EE,
 	"rooms_api.1e67482a5fa2": ROOMS_API_1E67482A5FA2,
-	"rooms_api.5743c6a33e2a": ROOMS_API_5743C6A33E2A,
 	"rooms_api.93ccdc2d04db": ROOMS_API_93CCDC2D04DB,
 	"rooms_api.5e389f16d75a": ROOMS_API_5E389F16D75A,
 	"rooms_api.0d1594f23669": ROOMS_API_0D1594F23669,
@@ -3511,17 +3581,13 @@ const TEXT := {
 	"rooms_api.c3ba080a81ff": ROOMS_API_C3BA080A81FF,
 	"rooms_api.c35f1bdb3cb6": ROOMS_API_C35F1BDB3CB6,
 	"rooms_api.b0f756999849": ROOMS_API_B0F756999849,
-	"rooms_api.1c556a121773": ROOMS_API_1C556A121773,
 	"safety_client.e8dbb96c75e9": SAFETY_CLIENT_E8DBB96C75E9,
-	"safety_client.d4db530907f7": SAFETY_CLIENT_D4DB530907F7,
 	"safety_client.e5b7bfad0236": SAFETY_CLIENT_E5B7BFAD0236,
 	"safety_client.aa344a075ef9": SAFETY_CLIENT_AA344A075EF9,
 	"safety_client.a6ded400422a": SAFETY_CLIENT_A6DED400422A,
 	"safety_client.c1e9bd8057c5": SAFETY_CLIENT_C1E9BD8057C5,
 	"safety_client.1f309e690a7e": SAFETY_CLIENT_1F309E690A7E,
 	"safety_client.8c5ab045ff64": SAFETY_CLIENT_8C5AB045FF64,
-	"safety_client.2c00a599ac6e": SAFETY_CLIENT_2C00A599AC6E,
-	"safety_client.106225e15ea5": SAFETY_CLIENT_106225E15EA5,
 	"safety_client.bf0e05cf44a2": SAFETY_CLIENT_BF0E05CF44A2,
 	"safety_client.7b9885626c58": SAFETY_CLIENT_7B9885626C58,
 	"safety_client.c000d9b0ccae": SAFETY_CLIENT_C000D9B0CCAE,

@@ -383,7 +383,7 @@ static func public_room(room_id: String) -> bool:
 func _duel_answer(response: Dictionary, detail: bool = false) -> Dictionary:
 	if not response.get("ok", false):
 		if str(response.get("code", "")) == "energy_empty": DuelEnergy.shared().note_empty(_server(), _owner)
-		return {"ok": false, "code": str(response.get("code", "")), "status": int(response.get("status", 0))}
+		return {"ok": false, "code": str(response.get("code", "")), "status": int(response.get("status", 0)), "retry_after_ms": int(response.get("retry_after_ms", 0))}
 	var data: Variant = response.get("data")
 	# A start or join carries this player's energy meter after its spend (only those routes send one).
 	WalletReply.note_duel(_server(), _owner, data, DuelEnergy.shared())

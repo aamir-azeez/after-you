@@ -45,7 +45,7 @@ func _run() -> void:
 	for route: Array in HUB_ROUTES + TURN_ROUTES:
 		var turn: bool = route in TURN_ROUTES
 		var name := "%s %s" % [METHOD_NAMES[route[0]], route[1]]
-		for case: Array in [["an unknown server error", unknown, PlayerCopy.ROOMS_API_1C556A121773], ["a broken connection", broken, PlayerCopy.ROOMS_API_1C556A121773], ["a request that never started", [], PlayerCopy.ROOMS_API_7795AD99E31E]]:
+		for case: Array in [["an unknown server error", unknown, PlayerCopy.ERR_UNKNOWN], ["a broken connection", broken, PlayerCopy.ERR_UNREACHED], ["a request that never started", [], PlayerCopy.ROOMS_API_7795AD99E31E]]:
 			api.reply = case[1]
 			var response: Dictionary = await api.request_json(route[0], route[1], {} if route[0] == HTTPClient.METHOD_GET else {"schema_version": 1})
 			_said(response, case[2], turn, "%s on %s" % [case[0], name])
@@ -56,14 +56,14 @@ func _run() -> void:
 	# Room attempts travel as bytes; their failures follow the same rule.
 	api.reply = unknown
 	var raw: Dictionary = await api.request_raw(HTTPClient.METHOD_GET, ROOM + "/history/0")
-	_said(raw, PlayerCopy.ROOMS_API_1C556A121773, false, "an unknown error on a room attempt read")
+	_said(raw, PlayerCopy.ERR_UNKNOWN, false, "an unknown error on a room attempt read")
 	# A server code with its own line keeps that line on every route.
 	api.reply = [HTTPRequest.RESULT_SUCCESS, 409, PackedStringArray(), JSON.stringify({"error": {"code": "room_full"}}).to_utf8_buffer()]
 	for route: Array in [[HTTPClient.METHOD_POST, "/v2/rooms/join"], TURN_ROUTES[0]]:
 		var full: Dictionary = await api.request_json(route[0], route[1], {"schema_version": 1})
 		_check(full.error == PlayerCopy.ROOMS_API_5CC5F70801E3, "A known code keeps its own line on " + str(route[1]))
 	# Callers that only know the code (the redo clients) get the line alone.
-	_check(api.error_message("something_new") == PlayerCopy.ROOMS_API_1C556A121773, "A code without a route gets the line without the rehearsal")
+	_check(api.error_message("something_new") == PlayerCopy.ERR_UNKNOWN, "A code without a route gets the line without the rehearsal")
 	api.queue_free()
 	print("Room error copy: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
