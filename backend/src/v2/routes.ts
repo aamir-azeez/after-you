@@ -122,9 +122,9 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   const player = env.PLAYERS.getByName(playerId);
   if (path === "/v2/capabilities" && request.method === "GET") return json({ api_version: 2,
     mutations_enabled: true, recording_version: 2, simulation_version: 2,
-    photo_uploads_enabled: flags.relayPhotos(env),
+    photo_uploads_enabled: flags.relayPhotos(env) && !flags.photoPurge(env),
     photos_setting_version: 1,
-    photo_transfer_enabled: flags.photoTransfer(env),
+    photo_transfer_enabled: flags.photoTransfer(env) && !flags.photoPurge(env),
     preset_reactions_enabled: true,
     photo_delivery_enabled: true,
     replay_transfer_version: 1,
@@ -375,7 +375,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     if (request.method === "POST" || request.method === "DELETE") {
       // Removing a photo remains possible while new gameplay/uploads are paused.
       if (request.method === "POST") {
-        if (!flags.relayPhotos(env)) throw new ApiError(503, "photo_uploads_disabled");
+        if (!flags.relayPhotos(env) || flags.photoPurge(env)) throw new ApiError(503, "photo_uploads_disabled");
         await requirePhotoTerms(env, playerId);
       }
       const input = await boundedJson(request, request.method === "DELETE" ? 4096 : 224 * 1024);
