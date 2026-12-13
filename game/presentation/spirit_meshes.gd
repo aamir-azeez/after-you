@@ -1,7 +1,7 @@
 extends RefCounted
 ## The spirit's body meshes, built once from spirit_look.gd's proportions and
 ## shared by every spirit: a rounded box head, a small bowl torso, a foot and
-## the leaf. Light enough for many spirits on a phone (about 2,400 triangles
+## the leaf. Light enough for many spirits on a phone (about 2,900 triangles
 ## for a whole spirit, fewer than the spheres it replaced), with smooth normals. Each mesh's origin is its part's
 ## pivot: the head's and torso's centres, the foot's centre, the leaf's stalk.
 
@@ -16,7 +16,7 @@ static func torso() -> ArrayMesh:
 	return _cached("torso", func() -> ArrayMesh: return _superellipsoid(Look.TORSO_HALF, Look.TORSO_POWER, 10, 20))
 
 static func foot() -> ArrayMesh:
-	return _cached("foot", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 6, 12))
+	return _cached("foot", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 10, 20))
 
 static func leaf() -> ArrayMesh:
 	return _cached("leaf", _leaf)

@@ -9,10 +9,13 @@ extends PanelContainer
 ## bars rest; while music sounds the disc turns slowly with the arm down and the
 ## bars bounce (Soundscape.music_sounding). Drawn in the chip only, IDLE_FPS
 ## times a second while visible, still under Reduce motion.
+## With `record` (a record's id) it names that record with the disc at rest instead,
+## following no Soundscape (a friend's profile: their record, not what this phone plays).
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const Records = preload("res://services/records.gd")
+const Catalog = preload("res://services/cosmetic_catalog.gd")
 
 const FILL := Color("0f302c")
 const EDGE := Color("2c5a52")
@@ -24,14 +27,16 @@ var _disc: Disc
 var _bars: Bars
 var _reduced := false
 var _since := 0.0
+var _record := ""
 
 const IDLE_FPS := 10.0
 
-func _init(soundscape: Node = null, reduced: bool = false) -> void:
+func _init(soundscape: Node = null, reduced: bool = false, record: String = "") -> void:
 	name = "RecordPill"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_soundscape = soundscape
 	_reduced = reduced
+	_record = record
 	add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(FILL, 18, EDGE), 12, 6))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,12 +53,12 @@ func _init(soundscape: Node = null, reduced: bool = false) -> void:
 	_bars.custom_minimum_size = Vector2(14, 14)
 	_bars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_bars)
-	if is_instance_valid(soundscape) and soundscape.has_signal("record_changed"): soundscape.record_changed.connect(refresh)
+	if _record.is_empty() and is_instance_valid(soundscape) and soundscape.has_signal("record_changed"): soundscape.record_changed.connect(refresh)
 	refresh()
 
 ## Shows the name of the record sounding now, or hides.
 func refresh() -> void:
-	var title := Records.name_of_music(str(_soundscape.record_playing())) if is_instance_valid(_soundscape) and _soundscape.has_method("record_playing") else ""
+	var title := Catalog.display_name(_record) if not _record.is_empty() else (Records.name_of_music(str(_soundscape.record_playing())) if is_instance_valid(_soundscape) and _soundscape.has_method("record_playing") else "")
 	_label.text = title
 	visible = not title.is_empty()
 	var on := _sounding()
@@ -62,7 +67,7 @@ func refresh() -> void:
 	accessibility_name = PlayerCopy.RECORD_PILL % title if not title.is_empty() else ""
 
 func _sounding() -> bool:
-	return is_instance_valid(_soundscape) and _soundscape.has_method("music_sounding") and _soundscape.music_sounding()
+	return _record.is_empty() and is_instance_valid(_soundscape) and _soundscape.has_method("music_sounding") and _soundscape.music_sounding()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_READY: set_process(is_visible_in_tree() and not _reduced)

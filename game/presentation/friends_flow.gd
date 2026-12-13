@@ -171,6 +171,7 @@ func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) ->
 	var page := ProfilePage.new()
 	page.client = _profile_client
 	page.ref = ref
+	page.soundscape = host.get("soundscape")
 	page.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
 	page.chapter_keys.assign(Registry.offered_keys().filter(func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))))
 	if ref == ProfileClient.ME:

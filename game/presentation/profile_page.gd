@@ -18,6 +18,7 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
+const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
@@ -101,12 +102,15 @@ var _meta: HBoxContainer
 var _actions: HBoxContainer
 var _stage: Control
 var _pip: PipAvatar
-var _badge: Control
+var _pill: Control
+## The host's soundscape: your own record's pill follows it as Home's does.
+var soundscape: Node
 var _panel: PanelContainer
 var _safe: HBoxContainer
 var _tab_buttons := {}
 var _modal: Control
 var _shown_outfit := ""
+var _shown_record := ""
 
 func _ready() -> void:
 	layer = 60
@@ -175,8 +179,6 @@ func _ready() -> void:
 	_pip = PipAvatar.new(reduced_motion, SpiritLook.PEACH, Vector2(150, 200))
 	_pip.name = "ProfilePip"
 	_stage.add_child(_pip)
-	_badge = _record_badge()
-	_stage.add_child(_badge)
 	_panel = PanelContainer.new()
 	_panel.name = "ProfilePanel"
 	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -401,17 +403,33 @@ func _block() -> void:
 
 # Stage ---------------------------------------------------------------------------------------------
 
-## The big pip in what the player wears, and the record badge while a record is chosen.
+## The big pip in what the player wears, and its record while one is chosen.
 func _dress() -> void:
 	if not is_instance_valid(_pip): return
 	var worn := _worn()
 	var key := JSON.stringify(worn)
-	_badge.visible = _state == "ready" and not str(worn.get("record", "")).is_empty()
+	var record := str(worn.get("record", "")) if _state == "ready" else ""
+	if record != _shown_record or _pill == null and not record.is_empty():
+		_shown_record = record
+		_show_record(record)
 	if key == _shown_outfit: return
 	_shown_outfit = key
 	_pip.wear(Outfit.from(worn))
 	var face := str(worn.get("rest_face", ""))
 	_pip.show_face(StringName(face) if not face.is_empty() and SpiritLook.has(StringName(face)) else SpiritLook.NORMAL)
+
+## The record pill (yours follows the Soundscape like Home's; a friend's names their record, at rest) and
+## the record player beside the pip, while a record is chosen.
+func _show_record(record: String) -> void:
+	if is_instance_valid(_pill): _pill.queue_free()
+	_pill = null
+	_pip.show_record_player(not record.is_empty(), false)
+	_place_pip()
+	if record.is_empty(): return
+	var own := bool(_profile.get("own", ref == "me"))
+	_pill = RecordPill.new(soundscape if own else null, reduced_motion, "" if own else record)
+	_pill.position = Vector2(0, 6)
+	_stage.add_child(_pill)
 
 ## What the player wears, {slot: id} with "back" for the ability pack. Your own page reads your wardrobe now.
 func _worn() -> Dictionary:
@@ -426,31 +444,13 @@ func _worn() -> Dictionary:
 func _place_pip() -> void:
 	if not is_instance_valid(_pip) or not is_instance_valid(_stage): return
 	var height := minf(_stage.size.y - 26.0, 420.0)
-	var width := minf(height * 0.78, _stage.size.x)
+	# Wider with the record player beside it, so the picture holds both.
+	var ratio := 1.1 if not _shown_record.is_empty() else 0.78
+	height = minf(height, _stage.size.x / ratio)
+	var width := height * ratio
 	_pip.custom_minimum_size = Vector2(width, height)
 	_pip.size = Vector2(width, height)
 	_pip.position = Vector2((_stage.size.x - width) * 0.5, _stage.size.y - height - 18.0)
-
-func _record_badge() -> Control:
-	var badge := PanelContainer.new()
-	badge.name = "ProfileRecordBadge"
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.position = Vector2(0, 6)
-	badge.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color(0.03, 0.12, 0.12, 0.7), 20, Color("3e6a60")), 10.0, 6.0))
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
-	badge.add_child(line)
-	var disc := TextureRect.new()
-	disc.texture = PLAY_ICON
-	disc.custom_minimum_size = Vector2(18, 18)
-	disc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	disc.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	disc.self_modulate = GOLD
-	disc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(disc)
-	line.add_child(_text(PlayerCopy.PROFILE_RECORD_PLAYING, 16, UiTokens.CREAM, true))
-	badge.visible = false
-	return badge
 
 # Tabs ----------------------------------------------------------------------------------------------
 

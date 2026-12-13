@@ -71,7 +71,10 @@ func _pill() -> void:
 	var lone: Control = Pill.new(null)
 	root.add_child(lone)
 	_check(not lone.visible, "With no soundscape it stays hidden")
-	for node: Node in [sound, pill, lone]: node.queue_free()
+	var named: Control = Pill.new(sound, false, "night_porch")
+	root.add_child(named)
+	_check(named.visible and "Night Porch" in _texts(named) and not named._sounding(), "A pill given a record names it at rest, whatever the Soundscape plays")
+	for node: Node in [sound, pill, lone, named]: node.queue_free()
 
 static func _texts(node: Node) -> Array:
 	var out: Array = []
