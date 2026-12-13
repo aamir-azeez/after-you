@@ -21,6 +21,7 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
+const HomeAvatar = preload("res://presentation/home_avatar.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 ## The Wardrobe row's icon: the player's own pip in its look, a still picture
@@ -52,6 +53,7 @@ const TIGHT := {"wordmark": 50, "subtitle": 16, "play": 60, "row": 48, "invite":
 const DENSITIES := {"regular": REGULAR, "compact": COMPACT, "tight": TIGHT}
 
 var play_button: Button
+var home_avatar: Control
 var play_icon_slot: Control
 var solo_button: Button
 var friends_button: Button
@@ -85,7 +87,7 @@ var _density := ""
 
 ## Builds the menu and adds Full Journey beside it in the same parent.
 ## `actions`: play (called with the Play button), solo, friends, replays,
-## invite, whats_new, settings, full_journey, and wardrobe and duels (optional).
+## invite, whats_new, settings, full_journey, and wardrobe, duels and profile (optional).
 func build(actions: Dictionary, heading_font: Font) -> void:
 	name = "HomeMenu"
 	_heading_font = heading_font
@@ -127,6 +129,16 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	_wordmark = _label("After\nYou", UiTokens.CREAM, _wordmark_box)
 	_wordmark.name = "HomeWordmark"
 	_wordmark.add_theme_font_override("font", heading_font)
+	# Your pip right of the title; the profile page connects to `actions.profile` later.
+	home_avatar = HomeAvatar.new()
+	home_avatar.anchor_left = 1.0
+	home_avatar.anchor_right = 1.0
+	home_avatar.offset_left = -HomeAvatar.DIAMETER
+	home_avatar.offset_top = 4.0
+	home_avatar.offset_right = 0.0
+	home_avatar.offset_bottom = 4.0 + HomeAvatar.DIAMETER
+	_wordmark_box.add_child(home_avatar)
+	if actions.get("profile", Callable()).is_valid(): home_avatar.pressed.connect(actions.profile)
 	_gaps.append(_gap(column))
 	_subtitle = _label(PlayerCopy.MAIN_6A7ECC3FD1B9, UiTokens.MUTED, column)
 	_subtitle.name = "HomeSubtitle"
@@ -243,6 +255,7 @@ func show_wardrobe(available: bool) -> void:
 
 ## The row's pip follows what the player wears (services/own_look.gd).
 func refresh_wardrobe_look() -> void:
+	if is_instance_valid(home_avatar): home_avatar.refresh()
 	if not is_instance_valid(wardrobe_button) or not wardrobe_button.visible: return
 	var look := Outfit.digest(OwnLook.outfit())
 	if is_instance_valid(_wardrobe_pip) and look == _wardrobe_look: return

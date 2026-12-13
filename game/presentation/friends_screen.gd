@@ -5,6 +5,7 @@ const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const PlayerAvatar = preload("res://presentation/player_avatar.gd")
+const OutfitPicture = preload("res://presentation/kit/outfit_picture.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const REFRESH_ICON = preload("res://assets/ui/social/arrows-clockwise.svg")
 const COPY_ICON = preload("res://assets/ui/social/copy.svg")
@@ -714,6 +715,10 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	card.add_child(row)
 	var avatar := TextureRect.new()
 	avatar.texture = PlayerAvatar.texture_for(str(peer.player_id))
+	# A row with the friend's worn look shows its saved picture (the mark until it is drawn).
+	if peer.has("outfit"):
+		var picture := OutfitPicture.request(peer.outfit,func(_hash: String, drawn: Texture2D) -> void: if is_instance_valid(avatar): avatar.texture = drawn)
+		if picture != null: avatar.texture = picture
 	avatar.custom_minimum_size = Vector2(48,48) if _compact else Vector2(64,64)
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
