@@ -67,6 +67,15 @@ static func page_theme() -> Theme:
 	ThemeRules.install_buttons(theme)
 	return theme
 
+## The little green tag on a card that is worn or owned (Wearing, Yours): the wardrobe's and the abilities' cards share it.
+static func tag(words: String) -> Control:
+	var pill := PanelContainer.new()
+	pill.name = "WardrobeTag"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color("d6eadf"), 10), 8, 2))
+	pill.add_child(text(words, 13, Color("2e5d4f"), bold_font()))
+	return pill
+
 ## A label that takes no input.
 static func text(value: String, font_size: int, color: Color, font: Font = null) -> Label:
 	var label := Label.new()

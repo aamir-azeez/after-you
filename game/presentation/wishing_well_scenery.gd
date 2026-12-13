@@ -20,6 +20,7 @@ const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
+const WellDressing = preload("res://content/dressing/the_wishing_well_v2.gd")
 const STONE := Color("9a8d76")
 const STONE_DARK := Color("6d6656")
 const STONE_LIGHT := Color("bcae90")
@@ -82,8 +83,10 @@ const CRANE_CLEAR := 0.4
 ## Dressing on the cliff face sinks this far (m) into the rock, so its back never
 ## shows and never lies on the face (the rock's courses use the same idea).
 const FACE_EMBED := 0.01
-## Hanging ivy stands this far (m) off the face.
-const IVY_OFF := 0.02
+## Hanging ivy lies right on the face (its stems stand a hair off it themselves).
+const IVY_OFF := 0.0
+## Ivy keeps this far (m) from a window's centre: the frame's half width plus the ivy's.
+const IVY_WINDOW_GAP := 0.56
 ## The world this draws into (an island world of the cooperative lineage).
 var w: Node3D
 var _bucket: Node3D
@@ -304,6 +307,12 @@ func _face_z(id: String) -> float:
 	for island: Dictionary in w.chapter_definition.get("islands", []):
 		if str(island.id) == id: return float(w.drawn_rect(island)[3]) / 100.0
 	return 0.0
+
+## Whether x (m) is too close to one of the level's window frames (the dressing's "frame" props).
+static func _near_window(x: float) -> bool:
+	for spec: Dictionary in WellDressing.DATA.props["*"]:
+		if str(spec.kind) == "frame" and absf(float(spec.at[0]) / 100.0 - x) < IVY_WINDOW_GAP: return true
+	return false
 
 ## The centre z (m) of a box `depth` deep that hangs on the face at `face`.
 static func _on_face(face: float, depth: float) -> float:
@@ -740,10 +749,11 @@ func _dress() -> void:
 	for index in range(15):
 		var x := -11.3 + float(index) * 1.55
 		if absf(x - steps_x) < 0.7 or absf(x - stair_x) < 0.7 or (x > 10.9 and x < 12.3): continue
-		if x - 0.2 < west or not _clear_of_cranes(x): continue
-		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3)}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
-	_kit_prop({"kind": "ivy", "length": 90}, Vector3(11.42, cliff - 0.22, -0.47), props)
-	_kit_prop({"kind": "ivy", "length": 60}, Vector3(11.80, cliff - 0.22, -0.47), props)
+		if x - 0.2 < west or not _clear_of_cranes(x) or _near_window(x): continue
+		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3), "variant": index}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
+	# Inside the shaft they lie flatter, so no leaf reaches out over the pad's floor.
+	for shaft: Array in [[90, 1, 11.42], [60, 0, 11.80]]:
+		_kit_prop({"kind": "ivy", "length": shaft[0], "variant": shaft[1]}, Vector3(shaft[2], cliff - 0.22, -0.47), props).scale.z = 0.35
 	await w._build_step()
 	# The notch rim keeps a lighter worn edge so the open mouth reads clearly.
 	# Its top stays between the hatch bars and a spirit's ground shadow

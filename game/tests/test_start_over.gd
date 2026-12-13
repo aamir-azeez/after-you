@@ -49,7 +49,7 @@ func _relay_card() -> void:
 	var app := RelayPreview.new()
 	app.chapter_key = chapter
 	app.journey = RelayJournal.new(path, null, chapter)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(app)
 	app.set_physics_process(false)
 	app.set_process(false)

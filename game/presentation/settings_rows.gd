@@ -50,6 +50,8 @@ const CHOICE := "choice"
 const LINK := "link"
 const ACTION := "action"
 const INFO := "info"
+## A level from 0 to 1 (a volume), saved when the finger lets go.
+const SLIDER := "slider"
 
 ## The rail, top to bottom. summary: a fixed line, or summary_rows: the rows
 ## whose values make it ("Balanced · 60 fps"). reset: rows the title row's
@@ -73,8 +75,10 @@ static func rows(host: Node) -> Array[Dictionary]:
 	var games: Node = host.platform_games_flow
 	var state := func(names: Array) -> Callable: return func() -> bool: return account.panel_state() in names
 	return [
-		{"id": "sound", "icon": preload("res://assets/ui/settings/sound.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_SOUND, "note": PlayerCopy.SETTINGS_SOUND_NOTE, "key": "sound"},
-		{"id": "music", "icon": preload("res://assets/ui/settings/sound.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_MUSIC, "key": "music"},
+		# The three levels; 0 is silent. Saved when the finger lets go.
+		{"id": "music_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_MUSIC_VOLUME, "note": PlayerCopy.SETTINGS_MUSIC_VOLUME_NOTE, "key": "music_volume"},
+		{"id": "sound_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_SOUND_VOLUME, "note": PlayerCopy.SETTINGS_SOUND_VOLUME_NOTE, "key": "sound_volume"},
+		{"id": "ambience_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_AMBIENCE_VOLUME, "note": PlayerCopy.SETTINGS_AMBIENCE_VOLUME_NOTE, "key": "ambience_volume"},
 		{"id": "haptics", "icon": preload("res://assets/ui/settings/haptics.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_HAPTICS, "note": PlayerCopy.SETTINGS_HAPTICS_NOTE, "key": "haptics"},
 		{"id": "skip_waits", "icon": preload("res://assets/ui/settings/skip.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_SKIP_WAITS, "note": PlayerCopy.SETTINGS_SKIP_WAITS_NOTE, "key": "skip_waits"},
 		{"id": "reduced_motion", "icon": preload("res://assets/ui/settings/calm.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_REDUCED_MOTION, "note": PlayerCopy.SETTINGS_REDUCED_MOTION_NOTE, "key": "reduced_motion"},
@@ -194,6 +198,7 @@ static func license_id(index: int) -> String:
 
 ## What a row's value reads as in a summary: On or Off, or the option's label.
 static func value_text(row: Dictionary, value: Variant) -> String:
+	if row.kind == SLIDER: return "%d%%" % roundi(float(value) * 100.0)
 	if row.kind == CHOICE:
 		for option: Array in row.options:
 			if str(option[0]) == str(value): return str(option[1])

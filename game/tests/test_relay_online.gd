@@ -363,7 +363,7 @@ func _waiting_viewers() -> void:
 		if opened:
 			var preview := Preview.new()
 			preview.online_session = session
-			preview.settings = {"sound":false,"haptics":false,"reduced_motion":true,"assistance":true}
+			preview.settings = {"haptics":false,"reduced_motion":true,"assistance":true}
 			root.add_child(preview)
 			preview.set_process(false)
 			preview.set_physics_process(false)

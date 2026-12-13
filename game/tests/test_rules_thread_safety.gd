@@ -225,7 +225,7 @@ func _start_view(entry: Dictionary) -> Node:
 	view.entry = entry.duplicate(true)
 	view.sequence = [view.entry]
 	view.identity = _identity
-	view.settings = {"sound": false, "haptics": false, "reduced_motion": true}
+	view.settings = {"haptics": false, "reduced_motion": true}
 	root.add_child(view)
 	_check(view._validation_worker != null, "Together viewer starts its proof check")
 	return view

@@ -121,7 +121,7 @@ func _staged_screen(covered: bool) -> Array:
 		card.start(self, "screen-frames-%d" % Time.get_ticks_usec())
 	Preview.request_staged_build(path)
 	var scene: Node = load(path).instantiate()
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	scene.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	root.add_child(scene)
 	return [scene, card]
 
@@ -159,7 +159,7 @@ func _staged_controls() -> void:
 
 func _back_home() -> void:
 	var scene: Node = load(Registry.solo_scene(Registry.FIRST_STEPS)).instantiate()
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	scene.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	root.add_child(scene)
 	current_scene = scene
 	var guard := 0

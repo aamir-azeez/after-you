@@ -413,7 +413,7 @@ const WARDROBE_ERRORS := {
 const WARDROBE_ERROR := "That didn't go through. Try again."
 ## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
 const ABILITIES_TAB := "Abilities"
-const ABILITIES_NOTE := "Wear one on your back. Finish stages with it on to level it up."
+const ABILITIES_NOTE := "Takes effect on a new level."
 const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver"}
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
@@ -428,6 +428,7 @@ const ABILITY_ORDINAL_OTHER := "%dth"
 ## The level a card shows beside what it gives: "Level 2: Rests 20 s ...".
 const ABILITY_LEVEL_GIVES := "Level %d: %s"
 const ABILITY_LEVEL_UP_FOR := "Level up for"
+const ABILITY_MAX_LEVEL := "Max level"
 const ABILITY_BOUGHT := "%s is yours."
 const ABILITY_LEVELLED := "%s is now level %d."
 const ABILITY_ERRORS := {
@@ -1071,7 +1072,6 @@ const SETTINGS_ACCOUNT_SUMMARY := "Codes, purchases & storage"
 const SETTINGS_ACCOUNT_SUMMARY_FREE := "Codes & storage"
 const SETTINGS_ABOUT := "About"
 const SETTINGS_ABOUT_SUMMARY := "Privacy, updates & licenses"
-const SETTINGS_SOUND_NOTE := "Game audio"
 ## Was "Gentle haptics" before 2026-10-18 (owner's rename).
 const SETTINGS_HAPTICS := "Haptics"
 const SETTINGS_HAPTICS_NOTE := "Little buzzes as you play."
@@ -1103,8 +1103,15 @@ const SETTINGS_REPORTS_NOTE := "People you reported or blocked."
 const SETTINGS_RECOVER_NOTE := "Use recovery details from another phone."
 const SETTINGS_COMMUNITY_NOTE := "Community rules and privacy."
 # The rows' labels: the older Settings, Notifications and Account wording, unchanged.
-const SETTINGS_SOUND := "Sound"
-const SETTINGS_MUSIC := "Music"
+## The three volume sliders (the Music bus plays Home, level and record songs).
+const SETTINGS_MUSIC_VOLUME := "Music volume"
+## What a slider reads at 0.
+const SETTINGS_LEVEL_OFF := "Off"
+const SETTINGS_MUSIC_VOLUME_NOTE := "Home and level songs, and records."
+const SETTINGS_SOUND_VOLUME := "Sound volume"
+const SETTINGS_SOUND_VOLUME_NOTE := "Steps, puzzles and buttons."
+const SETTINGS_AMBIENCE_VOLUME := "Background sounds"
+const SETTINGS_AMBIENCE_VOLUME_NOTE := "Water, wind and birds."
 const SETTINGS_SKIP_WAITS := "Always skip waits"
 const SETTINGS_REDUCED_MOTION := "Reduce motion"
 const SETTINGS_ASSISTANCE := "Forgiving catches"

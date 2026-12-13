@@ -378,7 +378,7 @@ func _screen() -> void:
 	var app := Preview.new()
 	app.journey = Journey.new(_path("journal"))
 	app.turn_tries = preload("res://services/turn_tries.gd").new(_path("tries"))
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(app)
 	app.set_physics_process(false)
 	app.set_process(false)

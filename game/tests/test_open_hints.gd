@@ -43,7 +43,7 @@ func _first_turn(key: String) -> void:
 	journal.load_data()
 	var screen: Node = load(Index.data(key).scene).instantiate()
 	screen.journey = journal
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": false, "assistance": true}
+	screen.settings = {"haptics": false, "reduced_motion": false, "assistance": true}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	await process_frame

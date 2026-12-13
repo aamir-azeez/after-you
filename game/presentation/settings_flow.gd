@@ -428,6 +428,16 @@ func _row_control(row: Dictionary, stacked: bool) -> Control:
 			for option: Button in Kit.options(holder.find_child(id, true, false)):
 				option.pressed.connect(_change.bind(row, str(option.get_meta("value"))))
 			return holder
+		Rows.SLIDER:
+			var holder := Kit.slider_row(shown_row, float(_value(row)), stacked)
+			var slider := holder.find_child(id, true, false) as HSlider
+			# Heard live while the finger moves; saved once it lets go (or at once from keys).
+			slider.drag_started.connect(func(): slider.set_meta(SLIDING, true))
+			slider.drag_ended.connect(func(_changed: bool):
+				slider.remove_meta(SLIDING)
+				_change(row, slider.value))
+			slider.value_changed.connect(func(value: float): _slide(row, value, slider.has_meta(SLIDING)))
+			return holder
 		Rows.LINK:
 			# A Pollen row shows the balance, after its mark (pollen board 1).
 			var pollen: int = int(row.pollen_value.call()) if row.has("pollen_value") else -1
@@ -453,6 +463,19 @@ func _row_control(row: Dictionary, stacked: bool) -> Control:
 			else: button.pressed.connect(row.run)
 			return block
 	return Kit.info_row(shown_row)
+
+## Set on a slider while a finger drags it.
+const SLIDING := "settings_sliding"
+
+## A slider moved: heard at once (the soundscape's levels, not saved), and saved
+## too unless a finger is still dragging it.
+func _slide(row: Dictionary, value: float, dragging: bool) -> void:
+	var heard: Dictionary = host.saves.data.settings.duplicate()
+	heard[row.key] = value
+	if is_instance_valid(host.soundscape):
+		host.soundscape.apply_volumes(heard)
+		host.soundscape.refresh_music()
+	if not dragging: _change(row, value)
 
 ## A row's current value: its saved setting, or its own getter.
 func _value(row: Dictionary) -> Variant:
@@ -528,6 +551,10 @@ func refresh() -> void:
 				for option: Button in Kit.options(target):
 					option.set_pressed_no_signal(str(option.get_meta("value")) == str(_value(row)))
 					option.disabled = not on
+			Rows.SLIDER:
+				var slider := target as HSlider
+				if not slider.has_meta(SLIDING): Kit.set_level(slider, float(_value(row)))
+				slider.editable = on
 			Rows.LINK, Rows.ACTION:
 				if target is BaseButton: OfflineHold.set_enabled(target as BaseButton, on)
 		if row.get("label") is Callable and str(row.kind) != Rows.INFO:

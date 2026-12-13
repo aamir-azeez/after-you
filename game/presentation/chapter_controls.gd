@@ -10,6 +10,9 @@ signal finish_requested
 signal skip_wait_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
+## A card, menu or letter started or stopped covering the level (covering()):
+## the soundscape muffles the world under it (Soundscape.muffle_under).
+signal cover_changed
 
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -34,7 +37,8 @@ const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ENVELOPE_ICON = preload("res://assets/ui/envelope.svg")
 ## The lobby envelope's side, as tall as the card Home square beside it.
-const LETTER_BUTTON_SIDE := 52.0
+const LETTER_BUTTON_SIDE := 56.0
+const LETTER_ICON_SIDE := 30.0
 ## A card's Home square: as tall as the card's rows, so its touch target stays.
 const CARD_HOME_SIDE := 54.0
 const CREAM := Color("eceddb")
@@ -65,6 +69,9 @@ var turn_progress: SeedTimerBar
 var turn_line: TurnLine
 var title_font: Font
 var modal_shade: ColorRect
+## What covering() last told cover_changed listeners, and a check already due.
+var _covered := false
+var _cover_due := false
 var modal_scroll: ScrollContainer
 var modal_stack: VBoxContainer
 var _card_title: Label
@@ -579,6 +586,10 @@ func _build_ui() -> void:
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(overlay)
+	overlay.visibility_changed.connect(_note_cover)
+	overlay.child_entered_tree.connect(_note_cover.unbind(1))
+	overlay.child_exiting_tree.connect(_note_cover.unbind(1))
+	visibility_changed.connect(_note_cover)
 
 
 ## Docks `control` (`size` big) on the bottom row beside Finish, toward the
@@ -746,7 +757,13 @@ func letter_button(chapter_key: String, open: Callable, readable: bool) -> Butto
 	envelope.icon = ENVELOPE_ICON
 	envelope.expand_icon = true
 	envelope.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	envelope.add_theme_constant_override("icon_max_width", 28)
+	envelope.add_theme_constant_override("icon_max_width", int(LETTER_ICON_SIDE))
+	# The secondary style's padding is for words; the envelope gets the square's room (as the back arrow).
+	var room := (LETTER_BUTTON_SIDE - LETTER_ICON_SIDE) / 2.0
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		if envelope.has_theme_stylebox_override(state):
+			var style := envelope.get_theme_stylebox(state).duplicate() as StyleBox
+			envelope.add_theme_stylebox_override(state, ControlTheme.padded(style, room, room))
 	if readable: envelope.pressed.connect(open)
 	else:
 		envelope.disabled = true
@@ -786,6 +803,23 @@ func show_card_layer(layer: Control) -> void:
 ## The panel look every card shares.
 func card_style() -> StyleBoxFlat:
 	return _style(Color("163c36"))
+
+## True while a card dims the world behind it (_open_overlay): the overlay shows
+## with its shade. An ending scene clears the shade from the overlay, so it never covers.
+func covering() -> bool:
+	return visible and is_instance_valid(overlay) and overlay.visible and is_instance_valid(modal_shade) and modal_shade.get_parent() == overlay and not modal_shade.is_queued_for_deletion()
+
+## The overlay changed: once this frame's changes settle, tell listeners if covering() did.
+func _note_cover() -> void:
+	if _cover_due: return
+	_cover_due = true
+	_settle_cover.call_deferred()
+
+func _settle_cover() -> void:
+	_cover_due = false
+	if covering() == _covered: return
+	_covered = not _covered
+	cover_changed.emit()
 
 ## Clears the overlay for a card: the HUD hides and the world dims behind it.
 func _open_overlay() -> void:

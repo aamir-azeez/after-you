@@ -50,7 +50,6 @@ func _run() -> void:
 	# Solo replays on Main with its verifier waiting for more sources.
 	var main := Main.new()
 	main.saves = Storage.new(directory + "/save.json")
-	main.saves.data.settings.sound = false
 	root.add_child(main)
 	await process_frame
 	main.replays_flow.solo_replays = Solo.new(_seed_relay(), "")
@@ -90,7 +89,7 @@ func _run() -> void:
 func _screen_setting_up(name: String) -> Node:
 	var app := Preview.new()
 	app.journey = Journey.new(directory + "/relay-" + name + ".json")
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(app)
 	app.set_physics_process(false)
 	await process_frame

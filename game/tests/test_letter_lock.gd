@@ -139,6 +139,9 @@ func _buttons(open_key: String, locked_key: String) -> void:
 	_check(unlocked != null and not unlocked.disabled, "An unlocked chapter offers its letter")
 	if unlocked != null:
 		_check(unlocked.modulate.is_equal_approx(Color.WHITE), "An unlocked chapter's envelope is not faded")
+		var style := unlocked.get_theme_stylebox("normal")
+		var room := unlocked.custom_minimum_size.x - style.content_margin_left - style.content_margin_right
+		_check(unlocked.has_theme_stylebox_override("normal") and room >= ChapterControls.LETTER_ICON_SIDE - 0.01 and unlocked.get_theme_constant("icon_max_width") == int(ChapterControls.LETTER_ICON_SIDE), "The envelope fills its square (icon room %.1f of %.1f), padded like the back arrow" % [room, unlocked.custom_minimum_size.x])
 		unlocked.pressed.emit()
 		_check(taps[0] == 1, "A tap on an unlocked chapter's envelope opens its letter")
 		unlocked.free()

@@ -22,7 +22,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const RADIUS := 12
 ## The chapters with hop rows, each played on its first stage.
 const KEYS := ["turn-of-the-tide@3", "the-falls@1", "fog-marsh@1"]
-const SETTINGS := {"sound": false, "haptics": false, "reduced_motion": false, "assistance": true, "photo_prompts": false, "left_handed": false}
+const SETTINGS := {"haptics": false, "reduced_motion": false, "assistance": true, "photo_prompts": false, "left_handed": false}
 var checks := 0
 var failures := 0
 

@@ -213,6 +213,8 @@ var _throw_trails: Dictionary = {}
 ## The Throw's ground cues (kit/throw_ring.gd), slot to cue, and the recorded wind-ups the last tick showed, slot to wind.
 var _throw_rings: Dictionary = {}
 var _throw_winds: Dictionary = {}
+## The slots whose pip dozes from a recorded Sleep right now (_note_sleep), by slot.
+var _recorded_dozes: Dictionary = {}
 var _sleep_due := false
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
@@ -401,8 +403,6 @@ func _ready() -> void:
 		if _journal_loader == null: journey.load_data()
 	soundscape = Soundscape.new()
 	soundscape.configure(settings)
-	# The pause card holds the world still: its water and calls hush meanwhile.
-	soundscape.quiet_while = func() -> bool: return mode == "paused"
 	add_child(soundscape)
 	world = Registry.world_script(chapter_key).new()
 	world.fold_over_frames = true
@@ -621,6 +621,8 @@ func _build_ui() -> void:
 	controls=Controls.new()
 	controls.settings=settings.duplicate(true)
 	add_child(controls)
+	# A card, menu or letter over the level muffles its world (sound included).
+	if soundscape != null: soundscape.muffle_under(controls)
 	ui=controls.ui
 	hud=controls.hud
 	overlay=controls.overlay
@@ -829,8 +831,6 @@ func _show_ready() -> void:
 		if online_session != null: _add_friend_strip(panel, joined)
 		_add_news(RoomPageBuilder.group(panel, 4), news)
 		_add_room_panel_actions(panel, facts)
-		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
-		if envelope != null: _room_ready_panel.add_letter(envelope)
 	else:
 		var card := _plain_card(title,body)
 		_add_news(card, news, true)
@@ -840,8 +840,7 @@ func _show_ready() -> void:
 		if invited: _add_friend_status(card, joined)
 		_add_room_actions(card, "ready_card", "invite", facts)
 		_add_room_actions(card, "ready_card", "turn", facts)
-		var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
-		if envelope != null: card.add_child(envelope)
+		_add_chapter_letter(card)
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
 	if online_session != null:
@@ -1176,7 +1175,15 @@ func _ordinary_room_card(title: String, hint: String) -> VBoxContainer:
 	_room_camera = {"transform":camera.transform,"size":camera.size,"keep_aspect":camera.keep_aspect,"h_offset":camera.h_offset,"v_offset":camera.v_offset}
 	world.set_process(false)
 	_frame_ready_world.call_deferred()
+	# The envelope sits on every room page (ready, waiting, finished), here once.
+	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
+	if envelope != null: _room_ready_panel.add_letter(envelope)
 	return card
+
+## The chapter's envelope at the foot of a narrow card (the wide pages get it in _ordinary_room_card).
+func _add_chapter_letter(card: VBoxContainer) -> void:
+	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
+	if envelope != null: card.add_child(envelope)
 
 ## Frames the scene beside the room panel: the whole chapter, then eased in
 ## closer on the spirits (WaitFraming) while waiting or before recording.
@@ -1356,10 +1363,10 @@ func _pollen_noted(_server: String, _owner: String, room_id: String, _recording_
 func _dress(recordings: Array, replay: bool = false) -> void:
 	if not is_instance_valid(world) or not world.has_method("wear_slots"): return
 	if online_session == null:
-		world.wear_slots(SlotLooks.solo())
+		world.wear_slots(SlotLooks.solo(_kept_ability()))
 		return
 	var room: Dictionary = journey.snapshot() if journey != null and journey.has_method("snapshot") else {}
-	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings))
+	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings, null, _kept_ability()))
 
 ## The turns this phone holds that the room has not accepted yet: the one in
 ## review and the one sent and waiting. They are the viewer's own, played now.
@@ -1408,11 +1415,20 @@ func _letter_readable() -> bool:
 ## The envelope on the level page: the chapter's letter over the dimmed world,
 ## whose Back returns to the level page (ChapterControls.show_letter).
 func _show_chapter_letter() -> void:
-	if mode != "ready" or not _letter_readable(): return
+	if mode not in ["ready", "online_waiting", "complete"] or not _letter_readable(): return
+	# Back returns to the page the letter was opened from.
+	var from_mode := mode
+	var back := func() -> void:
+		mode = from_mode
+		match from_mode:
+			"complete": _draw_completed(false)
+			"online_waiting": _show_online_waiting()
+			_: _show_ready()
 	_leave_room_page()
 	mode = "room_details"
-	controls.show_letter(str(chapter.title), chapter_key, _show_ready, _letter_names())
+	controls.show_letter(str(chapter.title), chapter_key, back, _letter_names())
 	modal_shade = controls.modal_shade
+	soundscape.duck(Soundscape.CARD_DUCK)
 
 
 ## A friends room's letter is from the friend: the player's own and the
@@ -1523,6 +1539,7 @@ func _show_online_waiting() -> void:
 	_add_room_actions(card, "waiting_card", "turn", facts)
 	refresh_flow.add_sync_status(card)
 	_add_room_actions(card, "waiting_card", "more", facts)
+	_add_chapter_letter(card)
 
 ## Concept 04 and 05: the friend strip, then what happened and whose turn is
 ## next, then the panel's actions.
@@ -2076,10 +2093,13 @@ func _step_watch() -> void:
 ## One tick of the friend's turn, by its recorded input.
 func _advance_watch(_input: Dictionary) -> void:
 	if mode != "watch" or bool(sim.get("finished")) or not memory_wait.waiting(): return
+	var before := _actor_spots()
 	var state: Dictionary = sim.step(memory_wait.playback_input())
 	_watch_state = _wait().step(state, _sounds_of(state), false)
 	_run_player().step(int(state.tick))
+	_ability_effects(state, before)
 	_note_throw_wind(state)
+	_note_sleep(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
@@ -2464,6 +2484,7 @@ func advance_input(input: Dictionary) -> void:
 	_update_hud(state)
 	_ability_effects(state, before)
 	_note_throw_wind(state)
+	_note_sleep(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2680,12 +2701,17 @@ func _standing_still() -> bool:
 ## tick, and a use the ability button or the Throw's aim made, on `input`.
 func _with_ability(input: Dictionary) -> Dictionary:
 	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return input
-	var worn: Dictionary = AbilityEquip.in_level(_ability_level_key(), _pairs().size()) if Journey.tick_of(sim) == 0 else {}
+	var worn: Dictionary = _kept_ability() if Journey.tick_of(sim) == 0 else {}
 	if worn.is_empty() and _ability_press == null: return input
 	if not worn.is_empty(): input[AbilityRules.WORN] = worn
 	if _ability_press != null: input[AbilityRules.USE] = _ability_press
 	_ability_press = null
 	return input
+
+## The ability this level keeps (AbilityEquip.in_level), the one the rules, the ability button and the pip's back item all use.
+func _kept_ability() -> Variant:
+	if sim == null or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return null
+	return AbilityEquip.in_level(_ability_level_key(), _pairs().size())
 
 ## The level the worn ability is kept for (AbilityEquip.in_level): this chapter in its room, or its solo
 ## run (the hard run is its own).
@@ -2714,6 +2740,7 @@ func _request_ability() -> void:
 		AbilityCatalog.THROW:
 			var actors: Variant = world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
+			controls.throw_aim.landing_of = _throw_landing_offset.bind(slot)
 			controls.throw_aim.start(world, world.camera, actors[slot], int(round(rad_to_deg(_facing_move.angle()))))
 
 ## An ability that takes an item, tapped with empty hands: the locked cue and the button's
@@ -2728,6 +2755,12 @@ func _refuse_without_item() -> bool:
 ## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
 func _throw_aim_sounded(cue: String, lift: int) -> void:
 	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
+
+## Where `slot`'s throw would come down, from its feet (cm), for the aim's marker.
+func _throw_landing_offset(power: int, dir: int, slot: String) -> Dictionary:
+	var player: Dictionary = sim.get("_players")[slot]
+	var rest: Dictionary = sim.throw_landing(slot, power, dir)
+	return {"dx": int(rest.x) - int(player.x), "dz": int(rest.z) - int(player.z), "dh": int(rest.height) - int(player.height)}
 
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
@@ -2781,6 +2814,33 @@ func _note_throw_wind(state: Dictionary) -> void:
 	if sim.has_method("friend_wind") and not state.get("finished", false):
 		var friend: Dictionary = sim.friend_wind()
 		if not friend.is_empty(): _throw_winds[str(sim.get("memory_slot"))] = friend
+
+## The Sleep doze of a pip playing a recording, read from its recorded frames
+## (Abilities.dozing_at): a pip playing a recording (a friend's turn watched, a replay) and the
+## friend's pip beside a live turn doze as the live pip does (the doze pose with its Zzz, and the
+## mask and earplugs on the face, which follow the pose), and wake with the same start and cue.
+## The live pip's own doze is memory_wait.gd's.
+func _note_sleep(state: Dictionary) -> void:
+	var now: Dictionary = {}
+	if sim.has_method("wears_abilities") and sim.wears_abilities() and not state.get("finished", false) and not state.get("complete", false):
+		if mode in ["watch", "replay"]:
+			now[str(state.get("active_slot", ""))] = AbilityRules.dozing_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
+		elif sim.has_method("friend_dozing"):
+			now[str(sim.get("memory_slot"))] = sim.friend_dozing()
+	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
+	if not actors is Dictionary: return
+	var reduced := bool(settings.get("reduced_motion", false))
+	for slot: String in _recorded_dozes.keys() + now.keys():
+		var actor: Variant = actors.get(slot)
+		var asleep: bool = bool(now.get(slot, false))
+		if asleep:
+			_recorded_dozes[slot] = true
+			if is_instance_valid(actor) and actor.has_method("set_pose") and actor.pose() != &"doze": actor.set_pose(&"doze")
+		elif _recorded_dozes.has(slot):
+			_recorded_dozes.erase(slot)
+			if is_instance_valid(actor) and actor.has_method("play_wake") and actor.pose() == &"doze":
+				actor.play_wake(reduced)
+				if is_instance_valid(soundscape) and not memory_wait.skipping: soundscape.play_fixed_cue("spirit_woke")
 
 func _advance_throw_rings(delta: float) -> void:
 	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
@@ -3254,6 +3314,7 @@ func _show_turn_saved() -> bool:
 	# A first turn leaves a path for the friend; a following one is played with them.
 	var card := _plain_card(PlayerCopy.POLLEN_TURN_SAVED, (PlayerCopy.POLLEN_TURN_SAVED_FOR if role == "a" else PlayerCopy.POLLEN_TURN_SAVED_WITH) % [str(chapter.title), int(receipt.get("stage_index", 0)) + 1, shown_partner])
 	card.add_child(line)
+	soundscape.duck(Soundscape.CARD_DUCK)
 	var actions := HBoxContainer.new()
 	actions.name = "TurnSavedActions"
 	actions.add_theme_constant_override("separation", 12)
@@ -3686,7 +3747,10 @@ func _show_completed() -> void:
 
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
-	if finished_now: _ring_bell_sound()
+	if finished_now:
+		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
+		_ring_bell_sound()
+		soundscape.duck(Soundscape.CARD_DUCK)
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
@@ -3714,6 +3778,7 @@ func _draw_completed(finished_now: bool) -> void:
 		return
 	_set_room_state("complete")
 	_add_room_actions(card, "complete", "turn", _room_facts())
+	_add_chapter_letter(card)
 
 ## The finished chapter's Watch the ending: its scene again, then the card.
 func _watch_ending() -> void:

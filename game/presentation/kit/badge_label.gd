@@ -2,7 +2,7 @@ extends Label3D
 ## One role badge (badges.gd make). Spirits that stand close would draw their
 ## badges on top of each other, so each badge counts the earlier badges in the
 ## same view that its text would cover on screen and rises one line per such
-## badge, easing up and back down as the spirits part. The one place that
+## badge at once, easing back down as the spirits part. The one place that
 ## keeps badges readable in every chapter, replay and duel view.
 const GROUP := &"role_badges"
 ## One line, in the label's own units (font pixels), and the screen space a
@@ -16,7 +16,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var target := _lift()
-	offset.y = target if is_equal_approx(offset.y, target) or delta <= 0.0 else lerpf(offset.y, target, 1.0 - exp(-EASE * delta))
+	# Rising is immediate, so a frame drawn the moment two pips meet (a turn
+	# ending at the goal freezes the world) never shows two tags on top of each
+	# other; only settling back down eases.
+	offset.y = target if target >= offset.y or is_equal_approx(offset.y, target) or delta <= 0.0 else lerpf(offset.y, target, 1.0 - exp(-EASE * delta))
 
 ## How far up this badge sits, in font pixels: LINE for each earlier badge whose
 ## text overlaps this one on screen.

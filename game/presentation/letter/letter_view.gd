@@ -10,6 +10,7 @@ const Emphasis = preload("res://presentation/emphasis.gd")
 const LetterText = preload("res://presentation/letter/letter_text.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PEN = preload("res://assets/fonts/pen-date.ttf")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
@@ -66,6 +67,7 @@ var _tween: Tween
 ## Back button, which this view wears as the tag. The letter may carry "to" (the
 ## envelope's address line) and "from" (a name written under the sign-off); the
 ## caller sets them where the letter is from a friend, so this view knows no mode.
+## It may also carry "cue", a fixed sound cue played once when the paper is out.
 func configure(title: String, letter: Dictionary, title_font: Font, reduced_motion: bool, back: Button) -> void:
 	_letter = letter
 	_reduced_motion = reduced_motion
@@ -127,7 +129,10 @@ func configure(title: String, letter: Dictionary, title_font: Font, reduced_moti
 	back_button.visible = false
 	_stage.add_child(back_button)
 	_layout()
-	if _reduced_motion: _show_open()
+	if _reduced_motion:
+		_show_open()
+		_cue("ui_letter_unfold")
+		_cue_reveal()
 
 ## Opens the envelope: turned over, the seal pops, the flap lifts and the
 ## letter slides out. Instant with reduced motion (or `instant`).
@@ -137,19 +142,35 @@ func open(instant: bool = false) -> void:
 	envelope.disabled = true
 	if instant or _reduced_motion:
 		_show_open()
+		_cue("ui_letter_unfold")
+		_cue_reveal()
 		return
 	if _tween != null: _tween.kill()
 	_tween = create_tween()
+	_tween.tween_callback(_cue.bind("ui_letter_flip"))
 	_tween.tween_property(envelope, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func() -> void: envelope.side_back = true)
 	_tween.tween_property(envelope, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_callback(_cue.bind("ui_letter_seal"))
 	_tween.tween_property(envelope, "seal", 1.25, 0.08)
 	_tween.tween_property(envelope, "seal", 0.0, 0.1)
+	_tween.tween_callback(_cue.bind("ui_letter_flap"))
 	_tween.tween_property(envelope, "flap", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
 	_tween.tween_callback(_start_slide)
 	_tween.tween_interval(0.0)
 
+## One of the opening's fixed cues (sound_cues.gd ui_letter_*) on the nearest screen's soundscape; silent when none has sound.
+func _cue(key: String) -> void:
+	var sound := ButtonTicks.soundscape_for(self)
+	if sound != null: sound.play_fixed_cue(key)
+
+## The letter's own "cue" (a sound_cues.gd fixed cue, e.g. the award letter's jingle), once the paper is out and readable; letters without one stay with the opening's sounds.
+func _cue_reveal() -> void:
+	var key: String = _letter.get("cue", "")
+	if key != "": _cue(key)
+
 func _start_slide() -> void:
+	_cue("ui_letter_slide")
 	# The envelope drops to its pocket place while the letter rises out of it.
 	envelope.front_flaps = false
 	pocket.visible = true
@@ -160,7 +181,9 @@ func _start_slide() -> void:
 	slide.tween_property(pocket, "position", rest, 0.3)
 	paper.position.y = _stage.size.y * 0.55
 	slide.tween_property(paper, "position:y", 0.0, 0.4).set_delay(0.08)
-	slide.chain().tween_callback(_show_open)
+	slide.chain().tween_callback(func() -> void:
+		_show_open()
+		_cue_reveal())
 
 ## The letter out and the tag on, with no motion.
 func _show_open() -> void:
@@ -247,13 +270,13 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 12)
 	sheet.add_child(lines)
-	lines.add_child(_pen_label(str(letter.get("greeting", "")), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
+	if not str(letter.get("greeting", "")).is_empty(): lines.add_child(_pen_label(str(letter.greeting), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
 	body = LetterText.new()
 	body.name = "LetterBody"
 	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
-	lines.add_child(_pen_label(str(letter.get("signoff", "")), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
+	if not str(letter.get("signoff", "")).is_empty(): lines.add_child(_pen_label(str(letter.signoff), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
 	var from := str(letter.get("from", ""))
 	if not from.is_empty():
 		var written := _pen_label(from, GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)

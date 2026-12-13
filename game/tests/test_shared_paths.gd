@@ -596,6 +596,7 @@ func _initialize() -> void:
 	_contact_shadows()
 	_fades()
 	_music()
+	_mix()
 	_thrown()
 	_stage_turns()
 	_playback_controls()
@@ -1292,10 +1293,23 @@ const MUSIC_DATA := "res://content/cosmetics/records.gd"
 func _music() -> void:
 	var touches := RegEx.create_from_string("assets/audio/music|MUSIC_BUS|\\.bus\\s*=\\s*\"Music\"|AudioServer\\.add_bus")
 	for path: String in _sources:
-		if path == MUSIC_OWNER or path == MUSIC_DATA: continue
+		if path == MUSIC_OWNER or path == MUSIC_DATA or path == MIX_OWNER: continue
 		_rule("music:" + path, touches.search(_sources[path]) == null, "%s plays music or builds the Music bus itself: only services/soundscape.gd has the music voices (its track comes from a chapter's \"music\" or MUSIC_DIR)" % path)
 	var owner: String = _sources.get(MUSIC_OWNER, "")
 	_check(owner.contains("MUSIC_BUS") and owner.contains("_sync_music"), "The soundscape owns the music voices")
+
+# (ae) The mix -----------------------------------------------------------------
+
+## The one script that builds the buses and their effects and eases them.
+const MIX_OWNER := "res://services/audio_mix.gd"
+
+func _mix() -> void:
+	var buses := RegEx.create_from_string("AudioServer\\.(?:add_bus|remove_bus|set_bus_send|add_bus_effect|set_bus_volume_db|set_bus_mute|set_bus_effect_enabled)\\b|AudioEffect[A-Za-z]+\\.new\\(")
+	var players := RegEx.create_from_string("AudioStreamPlayer(?:2D|3D)?\\.new\\(")
+	for path: String in _sources:
+		if path != MIX_OWNER: _rule("mix:" + path, buses.search(_sources[path]) == null, "%s builds or sets a bus itself: services/audio_mix.gd owns the buses (muffle, duck, hush, echo, volumes go through it)" % path)
+		if path != MUSIC_OWNER: _rule("players:" + path, players.search(_sources[path]) == null, "%s makes its own sound player: services/soundscape.gd plays every sound, each through its bus" % path)
+	_check(str(_sources.get(MUSIC_OWNER, "")).contains("AudioMix.ensure_buses()"), "The soundscape builds the mix's buses before its players take them")
 
 # (aa) Thrown things -----------------------------------------------------------
 

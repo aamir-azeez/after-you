@@ -30,11 +30,11 @@ const MAX_BYTES := 2_900_000
 const MAX_JSON_BYTES := 24_000_000
 ## Settings that follow a player between phones. Graphics, frame rate and notification
 ## switches belong to the device (and to its system permission), so they stay local.
-## Every key a copy may hold: older builds wrote "assistance" too, so a copy with it still reads.
+## Every key a copy may hold: older builds wrote "assistance" and the "sound" switch too, so a copy with them still reads.
 const SETTINGS_KEYS := ["sound", "haptics", "reduced_motion", "assistance", "left_handed", "photo_prompts", "skip_waits", "share_online_status"]
 ## The settings this build writes and takes. Forgiving catches stays on each
 ## phone: a choice on one phone never turns it on or off on another.
-const SYNCED_SETTINGS := ["sound", "haptics", "reduced_motion", "left_handed", "photo_prompts", "skip_waits", "share_online_status"]
+const SYNCED_SETTINGS := ["haptics", "reduced_motion", "left_handed", "photo_prompts", "skip_waits", "share_online_status"]
 const LEVEL_ID := "^[a-z0-9][a-z0-9_-]{0,63}$"
 const JOURNAL_NAME := "^[a-z0-9-]{1,64}-journey-v[0-9]{1,3}\\.json$"
 ## Keepsake places are "<chapter>/<stage>"; the catalog checks them when they are applied.

@@ -860,12 +860,7 @@ func _more_card(kind: String) -> Button:
 
 ## Yours or Wearing, in a small mint pill.
 func _tag(text: String) -> Control:
-	var pill := PanelContainer.new()
-	pill.name = "WardrobeTag"
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color("d6eadf"), 10), 8, 2))
-	pill.add_child(ShopKit.text(text, 13, Color("2e5d4f"), ShopKit.bold_font()))
-	return pill
+	return ShopKit.tag(text)
 
 ## The Earned items' "Not for sale" chip with its lock.
 func _lock_chip() -> Control:

@@ -63,7 +63,6 @@ func _run() -> void:
 	root.add_child(viewport)
 	app = OpenMain.new()
 	app.saves = Storage.new(_path("saves"))
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.data.settings.reduced_motion = true
 	app.saves.flush()

@@ -193,6 +193,10 @@ func _check_badge_separation() -> void:
 	near_b.position.x = 0.25
 	for _frame in range(90): await process_frame
 	_check(absf(memory.offset.y) < 1.0, "A hidden badge leaves no gap for the other")
+	you.visible = true
+	await process_frame
+	await process_frame
+	_check(memory.offset.y > line * 0.95, "Two tags that meet stack within a frame, never drawn on top of each other (%.1f)" % memory.offset.y)
 	camera.free()
 	near_a.free()
 	near_b.free()

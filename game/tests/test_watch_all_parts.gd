@@ -29,7 +29,7 @@ func _run() -> void:
 	# The chapter plays the parts in turn from the first.
 	_check(SoloReplayLaunch.write(context), "The hand-off is written")
 	var scene: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	scene.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	await _frames(2)
@@ -44,7 +44,7 @@ func _run() -> void:
 	await process_frame
 	_check(SoloReplayLaunch.write(single), "A one-part hand-off is written")
 	scene = load(Registry.solo_scene(Registry.RELAY)).instantiate()
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	scene.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	await _frames(2)

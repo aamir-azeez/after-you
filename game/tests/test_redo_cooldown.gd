@@ -12,7 +12,6 @@ func _run() -> void:
 	var app := Main.new()
 	var path := "user://redo-cooldown-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	app.saves=Save.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	_check(app.saves.flush(),"Use an isolated muted profile")
 	viewport.add_child(app)

@@ -173,7 +173,7 @@ func _chapter_cover() -> void:
 	var preview: Node = load("res://cooperative_preview.gd").new()
 	preview.chapter_key = key
 	preview.journey = load("res://services/relay_journey.gd").new(path, null, key)
-	preview.settings = {"sound": false, "haptics": false, "reduced_motion": true}
+	preview.settings = {"haptics": false, "reduced_motion": true}
 	viewport.add_child(preview)
 	await _frames(3)
 	_check(not viewport.disable_3d, "A chapter draws its world")

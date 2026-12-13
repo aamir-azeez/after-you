@@ -61,6 +61,36 @@ static func sweep(holder: Node, builder: RefCounted, state: Dictionary) -> Dicti
 	prop.free()
 	return result
 
+## The ground outlines (x, z) of a keepsake's still meshes that stand on the
+## ground and rise past what a pip steps over: the walls the pip may not stand
+## in. Each outline is the hull of the vertices above STEP_UP, so a low door
+## step or porch the pip walks up onto does not count as wall.
+const STEP_UP := 0.25
+const WALL_HEIGHT := 0.5
+static func bases(holder: Node, builder: RefCounted, state: Dictionary) -> Array[PackedVector2Array]:
+	var prop := Node3D.new()
+	holder.add_child(prop)
+	var parts: Dictionary = builder.build(prop, state)
+	var moving: Array = parts.values().filter(func(part: Variant) -> bool: return part is Node3D)
+	var result: Array[PackedVector2Array] = []
+	for mesh: MeshInstance3D in _meshes(prop):
+		if moving.any(func(part: Node3D) -> bool: return part.is_ancestor_of(mesh)): continue
+		var points := _points(prop, mesh)
+		var low := INF
+		var high := -INF
+		for point: Vector3 in points:
+			low = minf(low, point.y)
+			high = maxf(high, point.y)
+		if low >= 0.1 or high < WALL_HEIGHT: continue
+		var flat := PackedVector2Array()
+		for point: Vector3 in points:
+			if point.y >= STEP_UP: flat.append(Vector2(point.x, point.z))
+		var hull := Geometry2D.convex_hull(flat)
+		if hull.size() > 1: hull.remove_at(hull.size() - 1)
+		if hull.size() >= 3: result.append(hull)
+	prop.free()
+	return result
+
 ## Every shape in `reach`, still and moving.
 static func every_shape(reach: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []

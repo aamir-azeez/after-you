@@ -32,12 +32,13 @@ const LEAN_REACH := 1.6
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 ## The live pip's own presses buzz the phone lightly (control_feels.gd).
 const ControlFeels = preload("res://presentation/control_feels.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
 const TICK_RATE := 30.0
 ## Hold to fast-forward plays up to this many ordinary ticks per physics tick.
 const FAST_FORWARD_TICKS := 4
 ## Sleep: how long a doze lasts (seconds), from the tick it starts. It ends then,
 ## or on a tap or Skip, whether or not the friend's replay is still playing.
-const SLEEP_SECONDS := 10.0
+const SLEEP_SECONDS := Abilities.SLEEP_SECONDS
 ## Fast-forward stops stepping for this frame once this much time is spent
 ## (a heavy chapter on a slow phone), so the screen keeps drawing. Only how
 ## fast the wait goes by changes; the ticks are the same.
@@ -143,6 +144,7 @@ func begin(role: String, prior_ticks: int, carried: bool = false) -> void:
 	_replay_end = 0
 	_objective_tick = -1
 	_waiting = false
+	_doze(false)
 	_tick = 0
 	_arrived = false
 	_arrival_age = 0.0
@@ -297,6 +299,11 @@ func _wait_end() -> int:
 ## The last tick before the wait ends; a skip steps silently up to here.
 func last_waiting_tick() -> int:
 	return _replay_end - 1 if _replaying else _wait_end() - 1
+
+## The pip dozes or wakes: the world sounds gently dull while it sleeps
+## (Soundscape.set_dozing; stand-in soundscapes in tests may have none).
+func _doze(on: bool) -> void:
+	if is_instance_valid(soundscape) and soundscape.has_method("set_dozing"): soundscape.set_dozing(on)
 
 func ring_pending() -> bool:
 	return _arrived and _holding
@@ -544,6 +551,7 @@ func _find_keys(state: Dictionary) -> void:
 ## Doze by the goal and let the camera follow the memory. A playback before
 ## the hand-off has no wait: the pip it shows live is the friend, moving.
 func _apply_wait(immediate: bool = false) -> void:
+	_doze(_waiting and not _watching)
 	if not is_instance_valid(world) or not world.has_method("show_memory_wait"): return
 	if _waiting and not _watching: world.show_memory_wait(_live_key, _memory_key, immediate)
 	else: world.end_memory_wait(_live_key)
@@ -551,8 +559,10 @@ func _apply_wait(immediate: bool = false) -> void:
 ## The pip wakes from its doze (any wake, a skip's included, but never one
 ## stepped silently): its quiet fixed cue, then the world's start.
 func _wake() -> void:
+	_doze(false)
 	if not _silent and is_instance_valid(soundscape) and soundscape.has_method("play_fixed_cue"): soundscape.play_fixed_cue("spirit_woke")
 	if is_instance_valid(world) and world.has_method("wake_from_memory_wait"): world.wake_from_memory_wait(_live_key, reduced_motion)
 
 func _release_world() -> void:
+	_doze(false)
 	if is_instance_valid(world) and world.has_method("end_memory_wait"): world.end_memory_wait(_live_key)

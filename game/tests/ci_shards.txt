@@ -9,6 +9,7 @@ a_house_for_two_v2_world 3
 ability_back 1
 ability_lifesaver 1
 ability_record 2
+ability_replay 1
 ability_sleep 3
 ability_state 2
 ability_swap 1
@@ -20,6 +21,7 @@ archived_story_rooms 3
 atomic_file 1
 audio_integration 2
 auxiliary_room_context 2
+award_letter 1
 backup_plan 2
 ball_ownership 1
 beam_field 1

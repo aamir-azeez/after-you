@@ -29,7 +29,6 @@ func _open(size: Vector2i, paths: Dictionary) -> Array:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Storage.new(directory + "/save-%d.json" % size.x)
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	viewport.add_child(app)
 	app.set_process(false)
@@ -126,7 +125,6 @@ func _shared_card() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Storage.new(directory + "/save-shared.json")
-	app.saves.data.settings.sound = false
 	viewport.add_child(app)
 	app.set_process(false)
 	await _frames(1)

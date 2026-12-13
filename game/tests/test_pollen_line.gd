@@ -128,7 +128,7 @@ func _open(api: Online.FakeApi, store: Online.MemoryStore, owner: String) -> Pre
 	var preview := Preview.new()
 	preview.chapter_key = session.chapter_key()
 	preview.online_session = session
-	preview.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	preview.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	viewport.add_child(preview)
 	preview.set_process(false)
 	preview.set_physics_process(false)

@@ -78,6 +78,7 @@ const RoomSharing = preload("res://services/room_sharing.gd")
 const LiveConnection = preload("res://services/live_connection.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const ConnectivityProbe = preload("res://services/connectivity_probe.gd")
+const AbilityState = preload("res://services/ability_state.gd")
 const CapabilitiesRefresh = preload("res://services/capabilities_refresh.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
@@ -90,6 +91,8 @@ const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 ## Meta on the control that leaves a screen (see _mark_screen_back).
 const SCREEN_BACK := &"screen_back"
 const Changelog = preload("res://services/changelog.gd")
+const AwardLetter = preload("res://content/award_letter.gd")
+const LetterView = preload("res://presentation/letter/letter_view.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
@@ -128,6 +131,8 @@ const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 ## What's new: this version's notes have not been opened since an update.
 var _whats_new_unseen := false
 var _whats_new_card: Control
+## The one-time award letter over Home while it is open (_service_award_letter).
+var _award_letter: Control
 var _whats_new_card_mode := ""
 ## Home looks once more for a monthly Pollen card to show (presentation/pollen_grant_card.gd).
 ## Set by tests; the app itself looks whenever the grant store's revision moves.
@@ -385,9 +390,12 @@ func _ready() -> void:
 	# plays gameplay records, for a fresh view (services/tester_switches.gd).
 	TesterSwitches.shared().scope_source=_names_scope
 	HomeKeepsakes.award_observer=TesterSwitches.shared().note_award
+	HomeKeepsakes.unlock_observer=func(_ids: Array) -> void: soundscape.play_fixed_cue("flourish_keepsake")
 	HardMode.record_observer=TesterSwitches.shared().note_hard
 	# Home's Wardrobe row and Pollen chip follow the server's wardrobe capability and the player's look.
 	Wardrobe.shared().changed.connect(_refresh_home_wardrobe)
+	# Wearing or taking off an ability changes the back item the same pips show (services/own_look.gd), so it refreshes them too.
+	AbilityState.shared().changed.connect(func(_server: String, _owner: String) -> void: _refresh_home_wardrobe())
 	Wardrobe.shared().changed.connect(soundscape.refresh_music)
 	# Bundle purchases whose claim got no answer go again with each flush (services/bundle_claims.gd).
 	BundleClaims.shared().connect_to(api,_names_scope)
@@ -2279,7 +2287,7 @@ func _service_update_gate() -> void:
 func _home_free_for_card() -> bool:
 	if mode != "home" or application_backgrounded or is_instance_valid(relay_child) or is_instance_valid(_chapter_opening) or friends_flow.is_open() or room_hub_flow.is_open(): return false
 	if is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or is_instance_valid(safety_screen): return false
-	if is_instance_valid(_whats_new_card) or _top_modal() != null or TouchInput.press_held(overlay): return false
+	if is_instance_valid(_whats_new_card) or is_instance_valid(_award_letter) or _top_modal() != null or TouchInput.press_held(overlay): return false
 	return not (is_instance_valid(home_stage_view) and home_stage_view.is_exploring())
 
 ## The username prompt over Home, once a run, after a capabilities read says
@@ -2310,6 +2318,25 @@ func _service_grant_card() -> void:
 	grant.mark_shown(str(scope.server),str(scope.owner),str(card.key))
 	PollenGrantCard.open(ui,card,world.actors.values() if is_instance_valid(world) else [],_open_wardrobe_from_home if wardrobe_flow.available() else Callable(),null,_grant_card_fruits(scope,card))
 	soundscape.play_fixed_cue("ui_pollen")
+
+## The one-time thank-you letter (content/award_letter.gd), on Home only, once per
+## player: after the Pollen card, a level-up moment and a leaderboard celebration have had
+## their turn, and never while Home is busy (_home_free_for_card). The flag is saved when it
+## opens, so a restart never brings it back; a save that cannot be written never shows it.
+func _service_award_letter() -> void:
+	if not AwardLetter.due(saves.data) or saves.read_only or mode != "home": return
+	if _update_gate_active() or _home_settling() or not _home_free_for_card(): return
+	if is_instance_valid(home_stage_view) and home_stage_view.moment_running(): return
+	if api != null and LeaderboardPlacings.shared().has_pending(str(api.player_id)): return
+	var scope := _names_scope()
+	if not scope.is_empty() and _grant_card_allowed() and not PollenGrant.shared().pending(str(scope.server), str(scope.owner)).is_empty(): return
+	if not saves.update_values({AwardLetter.SAVE_KEY: true}): return
+	_award_letter = LetterView.new()
+	_award_letter.name = "AwardLetter"
+	ui.add_child(_award_letter)
+	_award_letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var letter := _award_letter
+	_award_letter.configure(AwardLetter.TITLE, AwardLetter.LETTER, title_font, bool(saves.data.settings.get("reduced_motion", false)), ActionButtons.create("back", func() -> void: letter.queue_free()))
 
 ## The Fruits the monthly card names beside the Pollen (presentation/pollen_grant_card.gd open):
 ## {} while Fruits do not show or this instalment brought none, else what it
@@ -2402,6 +2429,7 @@ func _process(delta: float) -> void:
 	_service_whats_new()
 	_service_update_gate()
 	_service_grant_card()
+	_service_award_letter()
 	fruit_unlock_toasts.service()
 	_service_leaderboard_celebration()
 	board_feedback.service_home()
@@ -2824,6 +2852,8 @@ func _exit_tree() -> void:
 	replays_flow.release_workers()
 	platform_games_flow.detach()
 	home_keepsakes.deactivate()
+	# A static Callable that captures this node would outlive it, and the engine frees the script after the servers stop.
+	HomeKeepsakes.unlock_observer = Callable()
 	# A waiting invite link outlives a scene change (a solo chapter); it never reaches disk.
 	InviteLinkBridge.hold(invite_link_pending, invite_link_expires_ms)
 	# The wardrobe keeps whoever is signed in as Main leaves (services/wardrobe.gd

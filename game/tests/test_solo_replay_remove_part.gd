@@ -109,7 +109,6 @@ func _narrow(paths: Dictionary) -> void:
 func _app(viewport: SubViewport, paths: Dictionary, name: String) -> Node:
 	var app := SpyMain.new()
 	app.saves = Storage.new(directory + "/save-%s.json" % name)
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	viewport.add_child(app)
 	app.set_process(false)
