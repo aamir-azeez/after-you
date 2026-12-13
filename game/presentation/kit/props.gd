@@ -291,7 +291,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"path": _path(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0)
 		"planter": _planter(root, float(spec.get("width", 120)) / 100.0, float(spec.get("depth", 40)) / 100.0, s)
 		"basket": _basket(root, s)
-		"ivy": _ivy(root, float(spec.get("length", 60)) / 100.0)
+		"ivy": _ivy(root, float(spec.get("length", 60)) / 100.0, int(spec.get("variant", int(_point(spec.get("at", [0, 0])).x))))
 		"boat": _boat(root, s, bool(spec.get("bob", false)))
 		"bollard": _bollard(root, s)
 		"barrel": _barrel(root, s)
@@ -544,10 +544,15 @@ static func _planter(root: Node3D, width: float, depth: float, s: float) -> void
 static func _basket(root: Node3D, s: float) -> void:
 	_model(root, "garden_pots", "hanging_basket", {"rope": ROPE, "basket": TIMBER_LIGHT, "leaf": LEAF, "leaf_dark": LEAF_DARK}, Vector3.ONE * s)
 
-static func _ivy(root: Node3D, length: float) -> void:
-	_box(Vector3(0.12, length, 0.015), LEAF_DARK, Vector3(0, -length * 0.5, 0), root)
-	for index in range(int(length / 0.18)):
-		_ball(0.07, LEAF if index % 2 == 0 else LEAF_LIGHT, Vector3(0.05 * (1 if index % 2 == 0 else -1), -0.1 - float(index) * 0.18, 0.012), root, Vector3(1.2, 0.8, 0.35))
+## Wall ivy (assets/models/wall_ivy.glb): stems hugging the wall, chunky leaves, hung from the
+## origin down -y with its back on the wall. The spec's length picks among the shapes (its
+## "variant", else where it stands, picks which) and scales the one it picks to that length.
+const IVY_MODEL := "wall_ivy"
+const IVY_SHAPES := [["ivy_short", 0.5], ["ivy_fork", 0.7], ["ivy_mid", 0.8], ["ivy_long", 1.05]]
+static func _ivy(root: Node3D, length: float, variant: int) -> void:
+	var pool: Array = [0, 1] if length < 0.65 else [1, 2] if length < 0.9 else [3, 2]
+	var shape: Array = IVY_SHAPES[pool[absi(variant) % 2]]
+	_model(root, IVY_MODEL, shape[0], {"stem": LEAF_DARK.darkened(0.25), "leaf": LEAF, "leaf_dark": LEAF_DARK, "leaf_light": LEAF_LIGHT}, Vector3.ONE * clampf(length / float(shape[1]), 0.8, 1.3))
 
 ## The rowboat (assets/models/rowboat.glb), in today's timber tones.
 const ROWBOAT := "res://assets/models/rowboat.glb"
