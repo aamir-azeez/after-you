@@ -41,6 +41,9 @@ signal friends_changed(early: bool)
 ## A duel this player is in moved on at `at_ms` (server time), or, with `duel_id`
 ## empty, their party or list of duels changed (presentation/duels/duels_flow.gd).
 signal duels_changed(duel_id: String, at_ms: int)
+## A friend came online: their row (`player_id`, `request_id`, both already on the list) shows online for `seconds`
+## (1 to 90). It opens no read and grants none (friends_client.gd note_online).
+signal friend_online(player_id: String, request_id: String, seconds: int)
 ## The socket reopened after one that was open dropped or was paused: hints sent
 ## since `since_ms` are lost, so each screen reads once unless a read it began
 ## after `since_ms` already covers them.
@@ -289,6 +292,9 @@ func _handle(packet: PackedByteArray) -> void:
 			friends_changed.emit(true)
 		"friend_requests_changed":
 			friends_changed.emit(false)
+		"friend_online":
+			var seconds := RoomsApi.json_int(value.get("seconds"))
+			if Presence.valid_id(value.get("friend")) and Presence.valid_id(value.get("request")) and seconds >= 1 and seconds <= 90: friend_online.emit(str(value.friend), str(value.request), seconds)
 		"duels_changed":
 			var duel: Variant = value.get("duel", "")
 			var at := RoomsApi.json_int(value.get("at"))

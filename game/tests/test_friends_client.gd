@@ -172,12 +172,54 @@ func _run() -> void:
 	await _live_hints()
 	await _live_schedule()
 	await _accept_opens_named_read()
+	await _presence_hint()
 	ready = false
 	check(client.view().is_empty(),"unavailable identity sees no friends")
 	api.queue_free()
 	await process_frame
 	print("Friends client: ",failures," failures")
 	quit(0 if failures == 0 else 1)
+## A presence hint lights one offline row until its lease ends, ignores rows and requests the page lacks and
+## out-of-order or shorter leases, and gives way to a list read that began after it.
+func _presence_hint() -> void:
+	client.invalidate()
+	client.live_health(true)
+	var offline := page()
+	offline.friends[0].online = false
+	offline.friends[0].expires_after_seconds = 0
+	response = {"ok":true,"data":offline}
+	check(await client.refresh(),"offline page")
+	check(not client.view().friends[0].online,"The friend starts offline")
+	check(not client.note_online("z".repeat(22),REQUEST,90),"A hint for a row the page lacks is ignored")
+	check(not client.note_online(PEER,"z".repeat(22),90),"A hint for another request is ignored")
+	check(not client.note_online(PEER,REQUEST,0) and not client.note_online(PEER,REQUEST,91),"A lease outside 1 to 90 s is ignored")
+	check(not client.view().friends[0].online,"Ignored hints light nothing")
+	check(client.note_online(PEER,REQUEST,30),"A hint for a row on the page lights it")
+	var row: Dictionary = client.view().friends[0]
+	check(row.online and row.expires_after_seconds > 0,"It shows the row online")
+	check(not client.note_online(PEER,REQUEST,20),"A hint ending no later than the dot is ignored")
+	now += 1000
+	check(client.note_online(PEER,REQUEST,90),"A later lease extends it")
+	check(client.view().friends[0].online and client.refresh_wait_ms() > 0,"The dot is lit and no read was asked for")
+	var hinted_at := now
+	now = hinted_at + 91000
+	check(client.view().friends[0].online,"Under a healthy socket the hinted dot is held past its lease like a read's")
+	now = hinted_at + Client.LIVE_DOT_HOLD_MS
+	check(not client.view().friends[0].online,"It goes out when the held dot's time is up")
+	now = hinted_at
+	client.live_health(false)
+	now = hinted_at + 91000
+	check(not client.view().friends[0].online,"Without the socket the dot ends with its lease")
+	client.live_health(true)
+	now = hinted_at + 5000
+	check(client.view().friends[0].online,"The dot is lit before the read")
+	now += Client.LIVE_REFRESH_MS
+	response = {"ok":true,"data":offline}
+	check(await client.refresh(true),"a later read")
+	check(not client.view().friends[0].online,"A list read that began after the hint is the truth again")
+	client.invalidate()
+	check(not client.note_online(PEER,REQUEST,30),"No page, no hint")
+
 ## Owner-reserved short names (friend-aamir): sent lowercased for the server to resolve.
 func _short_names() -> void:
 	var aliased := page()

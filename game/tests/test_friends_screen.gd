@@ -276,10 +276,48 @@ func _run() -> void:
 	await _short_name_code()
 	await _accept_names_new_friend()
 	await _decline_asks_and_blocks()
+	await _presence_push()
 	api.queue_free()
 	await process_frame
 	print("Friends screen: ",failures," failures")
 	quit(0 if failures == 0 else 1)
+
+## The stand-in for the phone's live socket: only the signals the screen listens to.
+class FakeLive extends Node:
+	signal friends_changed(early: bool)
+	signal missed_hints(since_ms: int)
+	signal friend_online(player_id: String, request_id: String, seconds: int)
+
+## An open page lights a row when the live socket says that friend came online, and ignores a hint for a row it lacks.
+func _presence_push() -> void:
+	var offline := page()
+	offline.friends[0].online = false
+	offline.friends[0].expires_after_seconds = 0
+	offline.friends[0].join_available = false
+	var friends: RefCounted = Client.new(api,identity,queued_request)
+	friends.clock_ms = func(): return now
+	friends.live_health(true)
+	replies = [{"ok":true,"data":offline}]
+	check(await friends.refresh(),"The offline page loads")
+	var view := Screen.new()
+	view.client = friends
+	var live := FakeLive.new()
+	view.live = live
+	root.add_child(live)
+	root.add_child(view)
+	await process_frame
+	await process_frame
+	var count := calls.size()
+	live.friend_online.emit("z".repeat(22),REQUEST,90)
+	check(not friends.view().friends[0].online,"A hint for a row the page lacks lights nothing")
+	live.friend_online.emit(PEER,REQUEST,90)
+	await process_frame
+	await process_frame
+	check(friends.view().friends[0].online and view._presence_signature == view._presence_key(friends.view()),"A presence hint lights the row and the page is drawn from it")
+	check(calls.size() == count,"It reads nothing")
+	view.close()
+	live.queue_free()
+	await process_frame
 
 ## Replies handed out in order by the transport of _accept_names_new_friend.
 var replies: Array = []

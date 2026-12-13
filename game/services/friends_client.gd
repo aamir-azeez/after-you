@@ -12,9 +12,9 @@ const LiveConnection = preload("res://services/live_connection.gd")
 const REFRESH_MS := 60000
 const MIN_REFRESH_MS := 30000
 ## While the live socket is healthy its friends hints bring every change to the
-## list, so the timed read only renews the online dots, at this multiple of the
-## socket's own safety poll (LiveConnection.interval_ms).
-const LIVE_REFRESH_MS := 2 * LiveConnection.SAFETY_POLL_MS
+## list and its presence hints light a friend who comes online, so the timed read only
+## renews the online dots, at this multiple of the socket's own safety poll (LiveConnection.interval_ms).
+const LIVE_REFRESH_MS := 5 * LiveConnection.SAFETY_POLL_MS
 ## An online dot from a read made while the socket was healthy stays lit until
 ## a little after the next timed read, but never longer than one poll after its
 ## own lease ends (a friend who just left goes dark soon); a lease alone shows 90 s at most.
@@ -46,6 +46,8 @@ var _next_refresh := 0
 ## Whether the live socket is healthy now (live_health), and has been ever since the kept page was read.
 var _live_healthy := false
 var _dots_held := false
+## Rows a presence hint lit, by player id: {request_id, at, seconds}. A list read that began after the hint replaces it.
+var _lit: Dictionary = {}
 var _next_manual_refresh := 0
 var _refresh_floor_ms := MIN_REFRESH_MS
 var _retry_until := 0
@@ -76,6 +78,7 @@ func invalidate() -> void:
 	_page = {}
 	_polled_at = 0
 	_dots_held = false
+	_lit = {}
 	_next_refresh = 0
 	_next_manual_refresh = 0
 	_refresh_floor_ms = MIN_REFRESH_MS
@@ -90,13 +93,47 @@ func invalidate() -> void:
 func view() -> Dictionary:
 	if context().is_empty() or context() != _binding: return {}
 	var result := _page.duplicate(true)
+	var now := int(clock_ms.call())
 	for row: Dictionary in result.get("friends",[]):
-		var until := _observed_at + int(row.expires_after_seconds) * 1000
-		if _dots_held and row.online == true: until = maxi(until, mini(_observed_at + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
-		if int(clock_ms.call()) >= until:
+		var until := _read_until(row)
+		var lit := _lit_until(row)
+		if lit > until and now < lit:
+			row.online = true
+			row.expires_after_seconds = maxi(1,ceili(float(lit - now) / 1000.0))
+		elif now >= until:
 			row.online = false
 			row.expires_after_seconds = 0
 	return result
+
+## When the kept page says this row's dot ends.
+func _read_until(row: Dictionary) -> int:
+	var until := _observed_at + int(row.expires_after_seconds) * 1000
+	if _dots_held and row.online == true: until = maxi(until, mini(_observed_at + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
+	return until
+
+## When a presence hint says this row's dot ends; 0 with none.
+func _lit_until(row: Dictionary) -> int:
+	var beat: Dictionary = _lit.get(row.player_id,{})
+	return 0 if beat.is_empty() or beat.request_id != row.request_id else _hint_until(beat)
+
+## A hint's dot is held past its lease like a read's dot while the socket is healthy.
+func _hint_until(beat: Dictionary) -> int:
+	var until := int(beat.at) + int(beat.seconds) * 1000
+	if _live_healthy: until = maxi(until, mini(int(beat.at) + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
+	return until
+
+## The live socket says a friend came online (a presence hint): this row's dot lights for `seconds`, as a list read would
+## show it. A row this page lacks, a request that is not the row's, or a lease that ends no later than the dot already
+## does (an out-of-order hint) is ignored. True when the page now shows something different.
+func note_online(player_id: String, request_id: String, seconds: int) -> bool:
+	if context().is_empty() or context() != _binding or seconds < 1 or seconds > 90: return false
+	for row: Dictionary in _page.get("friends",[]):
+		if row.player_id != player_id or row.request_id != request_id or row.status != "accepted": continue
+		var beat := {"request_id":request_id,"at":int(clock_ms.call()),"seconds":seconds}
+		if _hint_until(beat) <= maxi(_read_until(row),_lit_until(row)): return false
+		_lit[player_id] = beat
+		return true
+	return false
 
 ## The room this player shares with friends, or null.
 func shared_room() -> Variant:
@@ -149,6 +186,8 @@ func refresh(manual: bool = false) -> bool:
 		last_error = "Friends unavailable"
 		return false
 	_page = data.duplicate(true)
+	for id: String in _lit.keys():
+		if int(_lit[id].at) <= started: _lit.erase(id)
 	_shared = _page.shared_room
 	_observed_at = started
 	_refresh_floor_ms = int(data.refresh_after_seconds) * 1000
