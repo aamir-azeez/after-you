@@ -26,6 +26,7 @@ static const int AYMaxRooms = 128;
 @property(nonatomic) int64_t revision;
 @property(nonatomic, copy) NSString *epoch;
 @property(nonatomic, readonly) BOOL pollen;
+@property(nonatomic, readonly) BOOL match;
 @end
 
 @implementation AYStoredEvent
@@ -41,6 +42,13 @@ static const int AYMaxRooms = 128;
 		event.revision = [fields[@"amount"] longLongValue];
 		return event;
 	}
+	if (event.match) {
+		// The duel or room id and its mode, with no revision.
+		event.roomId = fields[@"target_id"];
+		event.family = fields[@"mode"];
+		event.revision = 0;
+		return event;
+	}
 	event.roomId = fields[@"room_id"];
 	event.family = fields[@"room_family"];
 	BOOL hosting = [event.kind isEqualToString:@"friend_room_available"];
@@ -52,10 +60,17 @@ static const int AYMaxRooms = 128;
 	return [self.kind isEqualToString:AYPollenKind];
 }
 
+- (BOOL)match {
+	return [self.kind isEqualToString:AYMatchKind];
+}
+
 - (NSDictionary<NSString *, NSString *> *)fields {
 	NSString *revision = [NSString stringWithFormat:@"%lld", self.revision];
 	if (self.pollen) {
 		return @{ @"schema_version" : @"1", @"event_id" : self.eventId, @"kind" : self.kind, @"amount" : revision, @"binding_epoch" : self.epoch };
+	}
+	if (self.match) {
+		return @{ @"schema_version" : @"1", @"event_id" : self.eventId, @"kind" : self.kind, @"mode" : self.family, @"target_id" : self.roomId, @"binding_epoch" : self.epoch };
 	}
 	if ([self.kind isEqualToString:@"friend_room_available"]) {
 		NSRange last = [self.eventId rangeOfString:@"_" options:NSBackwardsSearch];
@@ -297,7 +312,7 @@ static const int AYMaxRooms = 128;
 		}
 		// A Pollen amount is not a sequence (a catch-up pays more than the next month), so only its
 		// event id dedupes it; its watermark row still marks the newest one as latest.
-		NSArray *mark = event.pollen ? @[] : [self rows:@"SELECT revision FROM watermark WHERE kind=? AND room_id=? AND family=?" arguments:@[ event.kind, event.roomId, event.family ]];
+		NSArray *mark = (event.pollen || event.match) ? @[] : [self rows:@"SELECT revision FROM watermark WHERE kind=? AND room_id=? AND family=?" arguments:@[ event.kind, event.roomId, event.family ]];
 		if (mark.count > 0 && [mark[0][0] longLongValue] >= event.revision) {
 			return YES;
 		}

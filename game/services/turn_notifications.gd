@@ -14,6 +14,10 @@ const REGISTRATION_PATH := "/v1/notifications/registration"
 ## The monthly Full Journey Pollen the server just paid. It names no room, rides
 ## the main notifications switch (enabled()), and a tap on it only opens Home.
 const POLLEN_KIND := "pollen_monthly"
+## A queue just matched this player (backend notifications.ts MatchHint): `mode` is
+## "duel" or "friend", `target_id` the duel or room the match made. It names no room_id.
+const MATCH_KIND := "match_found"
+const MATCH_KEYS := ["schema_version","event_id","kind","mode","target_id","binding_epoch"]
 const POLLEN_KEYS := ["schema_version","event_id","kind","amount","binding_epoch"]
 const CATEGORIES_PATH := "/v1/notifications/categories"
 # A server without the categories endpoint answers 404; back off without touching turn status.
@@ -481,7 +485,7 @@ func accepts(route: Variant) -> bool:
 ## redo requests their sub-option, and a room ready the friend it names.
 func _kind_on(route: Dictionary) -> bool:
 	match route.kind:
-		"turn_ready", POLLEN_KIND: return enabled()
+		"turn_ready", POLLEN_KIND, MATCH_KIND: return enabled()
 		"redo_requested": return requests_enabled()
 	return hosting_enabled() and _hosting_ids().has(str(route.host_id))
 
@@ -515,6 +519,7 @@ static func valid_binding(value: Dictionary) -> bool:
 static func valid_route(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	if Typed.equal(value.get("kind"), POLLEN_KIND): return _valid_pollen(value)
+	if Typed.equal(value.get("kind"), MATCH_KIND): return _valid_match(value)
 	var hosting: bool = Typed.equal(value.get("kind"), "friend_room_available")
 	var keys: Array = ["schema_version","event_id","kind","room_id","room_family","binding_epoch","host_id","publication_epoch"] if hosting else ["schema_version","event_id","kind","room_id","room_family","revision","binding_epoch"]
 	if value.size() != keys.size(): return false
@@ -532,6 +537,14 @@ static func _valid_pollen(value: Dictionary) -> bool:
 		if not value.get(key) is String: return false
 	# \z, not $: $ also matches before a final line break.
 	return value.schema_version == "1" and Typed.valid_id(value.binding_epoch) and _matches(value.event_id,"^pollen_[a-f0-9]{32}\\z") and _matches(value.amount,"^[1-9][0-9]{0,6}\\z")
+
+## A found-match route: exactly its six string keys. A duel id is 32 hex, a room id the usual 22.
+static func _valid_match(value: Dictionary) -> bool:
+	if value.size() != MATCH_KEYS.size(): return false
+	for key: String in MATCH_KEYS:
+		if not value.get(key) is String: return false
+	var target_ok: bool = _matches(value.target_id, "^[a-f0-9]{32}\\z") if value.mode == "duel" else (value.mode == "friend" and _matches(value.target_id, "^[A-Za-z0-9_-]{22}\\z"))
+	return value.schema_version == "1" and Typed.valid_id(value.binding_epoch) and _matches(value.event_id, "^match_[a-f0-9]{32}\\z") and target_ok
 
 static func valid_token(value: Variant) -> bool:
 	return value is String and value.length() >= 16 and value.length() <= 4096 and _matches(value, "^[!-~]+$")

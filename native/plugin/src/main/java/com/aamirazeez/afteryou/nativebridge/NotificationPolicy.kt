@@ -5,14 +5,19 @@ internal object NotificationPolicy {
     private val keys = setOf("schema_version", "event_id", "kind", "room_id", "room_family", "revision", "binding_epoch")
     private val friendKeys = setOf("schema_version", "event_id", "kind", "host_id", "room_id", "room_family", "publication_epoch", "binding_epoch")
     private val pollenKeys = setOf("schema_version", "event_id", "kind", "amount", "binding_epoch")
+    private val matchKeys = setOf("schema_version", "event_id", "kind", "mode", "target_id", "binding_epoch")
     private val opaque = Regex("[A-Za-z0-9_-]{16,128}")
     private val redoEvent = Regex("redo_[a-f0-9]{64}")
     private val room = Regex("[A-Za-z0-9_-]{22}")
     private val integer = Regex("[1-9][0-9]{0,15}")
     private val pollenEvent = Regex("pollen_[a-f0-9]{32}")
     private val pollenAmount = Regex("[1-9][0-9]{0,6}")
+    private val matchEvent = Regex("match_[a-f0-9]{32}")
+    private val duelId = Regex("[a-f0-9]{32}")
     /** The monthly Full Journey Pollen the server just paid. It names no room. */
     const val POLLEN_KIND = "pollen_monthly"
+    /** A queue just matched this player: its mode is "duel" or "friend", its target the duel or room made. */
+    const val MATCH_KIND = "match_found"
     const val MAX_REVISION = 9_007_199_254_740_991L
     const val MAX_EVENTS = 256
     const val MAX_ROOMS = 128
@@ -26,6 +31,7 @@ internal object NotificationPolicy {
         if (data.values.sumOf { it.length } > 1024) return null
         // Its own exact key set, checked before any room key is read.
         if (data.keys == pollenKeys) return parsePollen(data)
+        if (data.keys == matchKeys) return parseMatch(data)
         if (data.keys != keys && data.keys != friendKeys) return null
         if (data["schema_version"] != "1") return null
         val event = data.getValue("event_id")
@@ -45,6 +51,17 @@ internal object NotificationPolicy {
         if (revision > MAX_REVISION) return null
         if (hosting && event != data.getValue("host_id") + "_" + rawRevision) return null
         return TurnNotification(event, kind, roomId, family, revision, epoch)
+    }
+
+    private fun parseMatch(data: Map<String, String>): TurnNotification? {
+        if (data["schema_version"] != "1" || data["kind"] != MATCH_KIND) return null
+        val event = data.getValue("event_id")
+        val mode = data.getValue("mode")
+        val target = data.getValue("target_id")
+        val epoch = data.getValue("binding_epoch")
+        if (!matchEvent.matches(event) || !validEpoch(epoch)) return null
+        if (!(if (mode == "duel") duelId.matches(target) else mode == "friend" && room.matches(target))) return null
+        return TurnNotification.match(event, mode, target, epoch)
     }
 
     private fun parsePollen(data: Map<String, String>): TurnNotification? {
@@ -73,13 +90,21 @@ internal data class TurnNotification(
     companion object {
         fun pollen(eventId: String, amount: Long, epoch: String) =
             TurnNotification(eventId, NotificationPolicy.POLLEN_KIND, "", "", amount, epoch)
+        /** A found match fills roomId with the duel or room id and family with its mode; it has no revision. */
+        fun match(eventId: String, mode: String, targetId: String, epoch: String) =
+            TurnNotification(eventId, NotificationPolicy.MATCH_KIND, targetId, mode, 0, epoch)
     }
     val isPollen: Boolean get() = kind == NotificationPolicy.POLLEN_KIND
+    val isMatch: Boolean get() = kind == NotificationPolicy.MATCH_KIND
+    /** "duel" or "friend", for a found match only. */
+    val mode: String get() = family
     /** The Pollen paid, for a monthly Pollen hint only. */
     val amount: Long get() = revision
 
     fun fields(): Map<String, String> = if (isPollen) mapOf(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "amount" to amount.toString(), "binding_epoch" to epoch
+    ) else if (isMatch) mapOf(
+        "schema_version" to "1", "event_id" to eventId, "kind" to kind, "mode" to mode, "target_id" to roomId, "binding_epoch" to epoch
     ) else if (kind == "friend_room_available") mapOf(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "host_id" to eventId.substringBeforeLast("_"),
         "room_id" to roomId, "room_family" to family, "publication_epoch" to revision.toString(), "binding_epoch" to epoch

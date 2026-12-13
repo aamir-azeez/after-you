@@ -499,6 +499,10 @@ func _play_match(found: Dictionary) -> void:
 	if view.status == "running": _play(view)
 	else: _open_duel(view)
 
+## A tapped Match found alert: the same Play as the card's, for the duel the push named.
+func play_match(duel_id: String) -> void:
+	await _play_match({"match": {"duel_id": duel_id}})
+
 func _kept_duel(duel_id: String) -> Dictionary:
 	for view: Dictionary in client().last_lobby().get("duels", []):
 		if str(view.duel_id) == duel_id: return view

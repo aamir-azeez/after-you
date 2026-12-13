@@ -71,7 +71,7 @@ func configure_service(service: Node, native: Node) -> void:
 	service.foreground_hint.connect(foreground_hint)
 	service.route_available.connect(func():
 		# A monthly Pollen tap only opens Home, so it has no room to announce.
-		if service.pending_route().get("kind") == TurnNotifications.POLLEN_KIND: return
+		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND]: return
 		# Only where Main's own screens show; a room or Friends says why on its own.
 		if is_instance_valid(host.toast) and is_instance_valid(host.ui) and host.ui.visible: host._toast(PlayerCopy.MAIN_6FE6B224FD24))
 
@@ -183,6 +183,9 @@ func foreground_hint(route: Dictionary) -> void:
 	# nothing to open. Home's own wallet reads bring the Pollen in
 	# (services/pollen_client.gd); a read just for this alert is not made.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return
+	# A found match with the app open: the queue screens read their own entries and
+	# show the Match found card (queue_client.gd announce), so there is nothing to add.
+	if route.get("kind") == TurnNotifications.MATCH_KIND: return
 	if route.get("kind") == "friend_room_available":
 		# Android shows no banner while the app is open, so say it here. A room
 		# keeps its own notes on its card; elsewhere the pop-up offers View.
@@ -207,6 +210,7 @@ func hosting_view_ready(_events: Array) -> void:
 func route_safe(route: Dictionary) -> bool:
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
+	if route.get("kind") == TurnNotifications.MATCH_KIND: return _can_leave(false) and host.turn_notifications.accepts(route)
 	if not _can_leave(route.get("kind") == "friend_room_available"): return false
 	return host.turn_notifications.accepts(route)
 
@@ -309,6 +313,15 @@ func service_route() -> void:
 	if route.get("kind") == TurnNotifications.POLLEN_KIND:
 		_service_pollen(route)
 		return
+	if route.get("kind") == TurnNotifications.MATCH_KIND:
+		if route_safe(route):
+			_route_busy = true
+			await _open_match(route)
+			_route_busy = false
+		elif not host.application_backgrounded and _deferred_event != route.event_id:
+			_deferred_event = route.event_id
+			host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
 	if not route_safe(route):
 		if not host.application_backgrounded and _deferred_event != route.event_id:
 			_deferred_event = route.event_id
@@ -333,6 +346,22 @@ func _service_pollen(route: Dictionary) -> void:
 		if host.mode != "home": host._show_home()
 	elif now < _pollen_until_ms: return
 	host.turn_notifications.acknowledge_route(str(route.event_id))
+
+## A tapped Match found alert opens the duel or the room the match made, from the
+## queue's own matched path (duels_flow.play_match, room_hub_flow.play_match).
+func _open_match(route: Dictionary) -> void:
+	var target := str(route.target_id)
+	if route.mode == "duel":
+		await host._show_duels()
+		if not host.duels_flow.is_open():
+			route_retry_ms = Time.get_ticks_msec() + 5000
+			return
+		host.turn_notifications.acknowledge_route(str(route.event_id))
+		await host.duels_flow.play_match(target)
+	else:
+		if not host.room_hub_flow.is_open(): host.room_hub_flow.open_hub("", false)
+		host.turn_notifications.acknowledge_route(str(route.event_id))
+		await host.room_hub_flow.play_match(target)
 
 func _open_route(route: Dictionary) -> void:
 	if not route_safe(route): return

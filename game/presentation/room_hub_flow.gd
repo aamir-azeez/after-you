@@ -664,6 +664,10 @@ func _play_match(hub: CanvasLayer, found: Dictionary) -> void:
 		return
 	_open_room(room)
 
+## A tapped Match found alert: the same Play as the card's, for the room the push named.
+func play_match(room_id: String) -> void:
+	if is_open(): await _play_match(screen, {"match": {"room_id": room_id}})
+
 func _room_named(room_id: String) -> Dictionary:
 	if inbox == null or room_id.is_empty(): return {}
 	for room: Variant in inbox.view().get("rooms", []):

@@ -74,6 +74,39 @@ class NotificationPolicyTest {
     private fun pollen() = mapOf("schema_version" to "1", "event_id" to "pollen_" + "0a".repeat(16),
         "kind" to "pollen_monthly", "amount" to "4500", "binding_epoch" to "a".repeat(22))
 
+    private fun match(mode: String = "duel") = mapOf("schema_version" to "1", "event_id" to "match_" + "0a".repeat(16),
+        "kind" to "match_found", "mode" to mode, "target_id" to (if (mode == "duel") "b1".repeat(16) else "r".repeat(22)),
+        "binding_epoch" to "a".repeat(22))
+
+    @Test fun foundMatchUsesItsOwnSixKeySchemaAndTheApprovedWords() {
+        for (mode in listOf("duel", "friend")) {
+            val parsed = NotificationPolicy.parse(match(mode))
+            assertNotNull(parsed)
+            assertTrue(parsed!!.isMatch)
+            assertEquals(mode, parsed.mode)
+            assertEquals(match(mode), parsed.fields())
+        }
+        assertEquals("Match found!", PlayerCopy.NOTIFICATIONDELIVERY_MATCH_TITLE)
+        assertEquals("Your duel is ready.", PlayerCopy.matchBody("duel"))
+        assertEquals("Your room is ready.", PlayerCopy.matchBody("friend"))
+        assertEquals(NotificationDelivery.TURN_CHANNEL, NotificationDelivery.channelFor("match_found"))
+        val first = NotificationPolicy.parse(match())!!
+        val other = NotificationPolicy.parse(match() + ("target_id" to "c2".repeat(16)))!!
+        assertTrue(NotificationDelivery.tag(first) != NotificationDelivery.tag(other))
+    }
+
+    @Test fun foundMatchRejectsBadShapesAndMixedKeys() {
+        for (key in match().keys) assertNull(NotificationPolicy.parse(match() - key))
+        assertNull(NotificationPolicy.parse(match() + ("url" to "x")))
+        assertNull(NotificationPolicy.parse(match() + ("mode" to "solo")))
+        assertNull(NotificationPolicy.parse(match() + ("target_id" to "r".repeat(22))))
+        assertNull(NotificationPolicy.parse(match("friend") + ("target_id" to "b1".repeat(16))))
+        assertNull(NotificationPolicy.parse(match() + ("event_id" to "match_" + "0A".repeat(16))))
+        assertNull(NotificationPolicy.parse(match() + ("event_id" to "pollen_" + "0a".repeat(16))))
+        assertNull(NotificationPolicy.parse(match() + ("binding_epoch" to "short")))
+        assertNull(NotificationPolicy.parse(valid() + ("kind" to "match_found")))
+    }
+
     @Test fun monthlyPollenUsesItsOwnExactFiveKeySchema() {
         val parsed = NotificationPolicy.parse(pollen())
         assertNotNull(parsed)

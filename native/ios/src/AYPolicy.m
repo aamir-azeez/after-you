@@ -11,6 +11,7 @@ static BOOL AYMatches(NSString *pattern, NSString *value) {
 }
 
 NSString *const AYPollenKind = @"pollen_monthly";
+NSString *const AYMatchKind = @"match_found";
 
 @implementation AYPolicy
 
@@ -143,6 +144,15 @@ NSString *const AYPollenKind = @"pollen_monthly";
 		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYPollenKind] &&
 				AYMatches(@"pollen_[a-f0-9]{32}", data[@"event_id"]) && [self validEventId:data[@"event_id"]] &&
 				AYMatches(@"[1-9][0-9]{0,6}", data[@"amount"]) && [self validEpoch:data[@"binding_epoch"]];
+		return valid ? [data copy] : nil;
+	}
+	// A found match has its own exact six keys too: a mode and the duel or room it made.
+	NSSet *matchKeys = [NSSet setWithArray:@[ @"schema_version", @"event_id", @"kind", @"mode", @"target_id", @"binding_epoch" ]];
+	if ([keys isEqualToSet:matchKeys]) {
+		BOOL isFriend = [data[@"mode"] isEqualToString:@"friend"];
+		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYMatchKind] &&
+				AYMatches(@"match_[a-f0-9]{32}", data[@"event_id"]) && [self validEpoch:data[@"binding_epoch"]] &&
+				(isFriend ? AYMatches(@"[A-Za-z0-9_-]{22}", data[@"target_id"]) : ([data[@"mode"] isEqualToString:@"duel"] && AYMatches(@"[a-f0-9]{32}", data[@"target_id"])));
 		return valid ? [data copy] : nil;
 	}
 	if (![keys isEqualToSet:turnKeys] && ![keys isEqualToSet:friendKeys]) {
