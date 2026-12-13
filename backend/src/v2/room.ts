@@ -63,7 +63,8 @@ import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMember
 import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
 import { CHAPTER_NOT_OPEN, chapterOpen } from "./chapter-unlocks";
-import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelMasks, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
+import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
+import { clearPublicRoom, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
 import { admitSeat } from "../duels/public-rooms";
 import { setTheirRunViewers } from "../duels/their-run";
 import { unmaskRedo, type DuelMasks } from "../duels/public-mask";
@@ -589,7 +590,7 @@ export class RoomV2 extends DurableObject<Env> {
       if (!observed || !this.member(observed, player)) return this.unavailable(player);
       if (!gated && await interactionBlocked(this.env, observed.host_id, observed.guest_id)) return fail(403, "player_blocked");
       // A public duel's phone names its partner by a stand-in (duels/public-mask.ts); the redo source holds the ids.
-      const shown = value === undefined || binding ? value : unmaskRedo(value, duelMasks(duelLink(this.ctx.storage), observed).duel_masks ?? null);
+      const shown = value === undefined || binding ? value : unmaskRedo(value, roomMasks(this.ctx.storage, observed).duel_masks ?? null);
       const input = value === undefined ? null : binding ? await campaignRedoInput(value, binding, false) : await parseRedoMutation(shown);
       const access = binding ? await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context) : null;
       if (deviceHash !== undefined && !await this.env.PLAYERS.getByName(player).authorize(deviceHash)) return fail(401, "invalid_auth");
@@ -607,7 +608,7 @@ export class RoomV2 extends DurableObject<Env> {
         const source = this.redoSource(state);
         // A public duel's redo reply carries its masks too, so the Worker shows the partner's stand-in in it.
         if (!input) return ok({ ...(version >= 2 && !binding ? redoStateV2(this.ctx.storage, source, this.position(state), this.replaceOpen(state, player, source)) as unknown as RedoState : redoState(this.ctx.storage, source)),
-          ...(binding ? {} : duelMasks(duelLink(this.ctx.storage), state)) });
+          ...(binding ? {} : roomMasks(this.ctx.storage, state)) });
         if (this.hard.run(this.ctx.storage)) return fail(409, "hard_run_no_redo");
         // A start over names the live checkpoint where a redo names the first turn (redo-control.ts startOverSource).
         const over = !binding && isStartOver(input.source, state.checkpoint);
@@ -618,7 +619,7 @@ export class RoomV2 extends DurableObject<Env> {
         const first = !binding && input.action === "request" && target !== null && before === null;
         const mutated = mutateRedo(this.ctx.storage, target, player, input);
         changed = mutated.ok && canonicalJson(mutated.value.request) !== canonicalJson(before);
-        const result = mutated.ok && !binding ? ok({ ...mutated.value, ...duelMasks(duelLink(this.ctx.storage), state) }) : mutated;
+        const result = mutated.ok && !binding ? ok({ ...mutated.value, ...roomMasks(this.ctx.storage, state) }) : mutated;
         if (first && result.ok && result.value.request?.status === "pending" && this.notificationsAvailable() &&
           queueRedoHint(this.ctx.storage, this.env, "relay", state, target.first_player_id, result.value.request.request_id)) await scheduleGameplayNotifications(this.ctx.storage);
         return result;
@@ -660,7 +661,7 @@ export class RoomV2 extends DurableObject<Env> {
     const latest = state.open_stage?.passes.at(-1) ?? (recordingA ? { turn_id: state.a_turn_id!, recording_hash: recordingA.recording_hash } : null);
     if (note && latest && player === active && !hard && !link) this.noteSeen(latest.turn_id, latest.recording_hash);
     return { ...safe, ...(player === state.host_id ? { invite_code } : {}), ...(hard ? { hard } : {}), ...(link ? { duel: true as const } : {}),
-      ...duelMasks(link, state), api_version: 2,
+      ...roomMasks(this.ctx.storage, state), api_version: 2,
       active_role: !stage ? "complete" : state.a_turn_id ? "b" : "a", first_player_id: first,
       active_player_id: active,
       player_slot: player === state.host_id ? "p0" : "p1", stage_id: stage?.id ?? "",
@@ -793,7 +794,7 @@ export class RoomV2 extends DurableObject<Env> {
    * `duel`: the duel this room is made for (duels/room-link.ts); a retry must name the same one.
    * `packedReader`: the host's phone reads packed recordings (v2/packed-rooms.ts).
    */
-  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false): Outcome<RoomSnapshotV2> {
+  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[]): Outcome<RoomSnapshotV2> {
     const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_initialize_required"); if (boundary) return boundary;
     let selected;
     try { selected = chapter(requestedChapter); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
@@ -804,6 +805,9 @@ export class RoomV2 extends DurableObject<Env> {
     if (existing && (this.hard.run(this.ctx.storage) !== null) !== (mode === "hard")) return fail(409, "idempotency_mode_mismatch");
     if (duel && (mode === "hard" || !duel.members.includes(host))) return fail(422, "invalid_duel_room");
     if (existing && !sameDuelLink(duelLink(this.ctx.storage), duel)) return fail(409, "idempotency_duel_mismatch");
+    // A match queue room (queue/routes.ts): its members may be strangers, so it keeps their stand-ins (v2/public-room.ts).
+    if (masks && (duel || mode === "hard")) return fail(422, "invalid_public_room");
+    if (existing && !samePublicRoom(this.ctx.storage, masks)) return fail(409, "idempotency_public_mismatch");
     if (existing && (existing.host_id !== host || !equalHash(existing.invite_code, invite))) return fail(409, "room_exists");
     // A host who left reads the room as gone, even through their own create retry.
     if (existing) return this.member(existing, host) ? ok(this.view(existing, host)) : fail(410, "room_deleted");
@@ -819,6 +823,7 @@ export class RoomV2 extends DurableObject<Env> {
       this.ctx.storage.sql.exec("INSERT INTO room VALUES (1,?)", storedRoom(state, this.compress()));
       if (mode === "hard") initializeHard(this.ctx.storage, this.hard);
       if (duel) recordDuelLink(this.ctx.storage, duel);
+      if (masks) recordPublicRoom(this.ctx.storage, masks);
       if (packedReader) noteReader(this.ctx.storage, "host");
       recordMemberName(this.ctx.storage, host, name);
       recordMember(this.ctx.storage, host, pollen);
@@ -897,7 +902,7 @@ export class RoomV2 extends DurableObject<Env> {
   safetyMembers(player: string, context?: CampaignRoomContext): Promise<Outcome<RoomPair>> {
     return this.project(player, context, () => {
       const state = this.memberView(player); if (!state) return fail(404, "room_not_found");
-      return ok({ host_id: state.host_id, guest_id: state.guest_id, ...(duelLink(this.ctx.storage)?.masks ? { public_duel: true as const } : {}) });
+      return ok({ host_id: state.host_id, guest_id: state.guest_id, ...(strangersRoom(this.ctx.storage) ? { public_duel: true as const } : {}) });
     });
   }
   /** Binding only; ordinary social invites cannot admit campaign members. */
@@ -1094,7 +1099,7 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /** A public duel room whose members may be strangers keeps its recordings here: their bytes name both players (duels/public-mask.ts). */
-  private strangersHistory(): Outcome<never> | null { return duelLink(this.ctx.storage)?.masks ? fail(409, "public_duel_history_off") : null; }
+  private strangersHistory(): Outcome<never> | null { return strangersRoom(this.ctx.storage) ? fail(409, "public_duel_history_off") : null; }
   async historyAttempt(player: string, position: number, support?: HistorySupport): Promise<Outcome<Uint8Array>> {
     const closed = this.strangersHistory(); if (closed) return closed;
     try {
@@ -1682,6 +1687,7 @@ export class RoomV2 extends DurableObject<Env> {
     clearPollenRoom(this.ctx.storage);
     clearLooks(this.ctx.storage);
     clearDuelLink(this.ctx.storage);
+    clearPublicRoom(this.ctx.storage);
     clearHard(this.ctx.storage, this.hard);
     resetRedo(this.ctx.storage);
     clearReplayExpiry(this.ctx.storage);
@@ -1723,6 +1729,17 @@ export class RoomV2 extends DurableObject<Env> {
    */
   /** The duel this room plays for, or null (duels/room-link.ts); a retried premium turn's hook asks it. */
   duelLinkOf(): DuelLink | null { return duelLink(this.ctx.storage); }
+  /**
+   * Binding only, for the match queue's 2-day check (queue/routes.ts): whether each member has played a turn here. The
+   * host's pip starts the first stage, so a turn waiting for its pair, an open stage, or any finished pair means the host played;
+   * the guest played once a pair finished or a pass of theirs is in. Null for a room that is gone.
+   */
+  queuePlayed(): { host_id: string; guest_id: string | null; host: boolean; guest: boolean } | null {
+    const state = this.read();
+    if (!state) return null;
+    const passes = state.open_stage?.passes.length ?? 0, paired = state.stage_index > 0 || state.completed_pair_ids.length > 0;
+    return { host_id: state.host_id, guest_id: state.guest_id, host: paired || state.open_stage !== undefined || state.a_turn_id !== null, guest: state.guest_id !== null && (paired || passes > 0) };
+  }
   /**
    * A duel room's note for its duel at the room as it is now (duels/turn-hook.ts roomNote), for one of its members:
    * a turn's retry (v2/routes.ts) and a phone's sync (duels/routes.ts) note the room in this one request. Null for a
@@ -1784,7 +1801,7 @@ answerWhileBlank(RoomV2, {
   operation: async () => roomNotFound(), collection: async () => roomNotFound(), pairRecording: async () => roomNotFound(), reactions: async () => roomNotFound(),
   reactionOperation: async () => roomNotFound(), photo: async () => roomNotFound(), photoOperation: async () => roomNotFound(), photoDelivery: async () => roomNotFound(),
   redo: async () => roomNotFound(), redoGated: async () => roomNotFound(), history: async () => roomNotFound(), tries: async () => roomNotFound(), endReactions: async () => roomNotFound(), interactionAllowed: async () => roomNotFound(), partnerPresence: async () => roomNotFound(),
-  hardReset: async () => roomNotFound(), hardFailures: async () => roomNotFound(), clearMemberName: () => false, duelLinkOf: () => null,
+  hardReset: async () => roomNotFound(), hardFailures: async () => roomNotFound(), clearMemberName: () => false, duelLinkOf: () => null, queuePlayed: () => null,
   // As a room with no duel answers them (duels/their-run.ts), without making tables first.
   theirRun: async () => fail(410, "their_run_gone"), acknowledgeTheirRun: () => fail(404, "their_run_not_found"), dropTheirRun: () => false,
   pollenTurnFacts: () => fail(404, "pollen_turn_not_found"), pollenClearFacts: () => fail(404, "pollen_clear_not_found"),

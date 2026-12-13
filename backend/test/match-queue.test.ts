@@ -1,0 +1,379 @@
+import { env } from "cloudflare:workers";
+import { reset, runInDurableObject } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import worker from "../src/index";
+import { CHAPTERS, paid } from "../src/v2/chapters";
+import { RELAY_FLAG, RELAY_KEY } from "./relay-chain";
+import { boardKeys } from "../src/leaderboards/boards";
+import { forgetViews } from "../src/leaderboards/view-cache";
+import { energyView } from "../src/pollen/energy";
+import { purse, setPurse } from "../src/pollen/currency";
+import { noteFullJourney } from "../src/pollen/wallet";
+import { LIVE_PATH } from "../src/live";
+import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
+import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
+import { sweepQueues } from "../src/queue/routes";
+import type { MatchQueue, QueueEntry } from "../src/queue/match-queue";
+import type { Duel } from "../src/duels/model";
+import { POLLEN_CLIENT, configJson } from "./config";
+import { countAllRequests, meterAllRows } from "./meter";
+
+// The match queue end to end through the Worker (queue/match-queue.ts, queue/routes.ts): the per-mode limit, a join's
+// sprout and its refunds, retries and taps in any order, parties, priority, pauses at a cap, the 2-day window and the
+// live hint. Synthetic identities only.
+type Account = { player_id: string; device_token: string };
+type Any = Record<string, unknown>;
+type Shown = { entry_id: string; state: string; refunded: boolean; levels: string[]; party: boolean; members: string[]; shortest_wait_s: number;
+  match?: { match_id: string; level: string; board: string; room_id: string; duel_id: string; members: string[]; expires_in_ms: number } };
+type Reply = { schema_version: 1; entries: Shown[]; limit: number; entry_id?: string; refunded?: boolean; energy?: { energy: number; max: number } };
+const SECRET = "synthetic-pollen-secret-for-tests-only-0007";
+const DAY = 86_400_000;
+const RELAY = "relay-isles@3";
+const FREE = CHAPTERS.filter(row => !paid(row.adapter)).map(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}`);
+const PAID = CHAPTERS.filter(row => paid(row.adapter)).map(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}`);
+const CHAPTER_FLAGS = CHAPTERS.flatMap(row => row.flag ? [row.flag] : []);
+const BASE = ["LEADERBOARDS", "DUELS", "POLLEN_EARN", "PUBLIC_DUELS", RELAY_FLAG, ...CHAPTER_FLAGS];
+const UNLIMITED = { limit: async () => ({ success: true }) };
+const vars = (features: string[]) => ({ CONFIG: configJson({ features: [...new Set(features)] }), POLLEN_SECRET: SECRET, TESTER_CODE_LIMITER: UNLIMITED });
+const ON = vars([...BASE, "ENERGY", "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS"]);
+const FREE_ENERGY = vars([...BASE, "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS"]);
+const OFF = vars([...BASE, "ENERGY"]);
+const LIVE = vars([...BASE, "ENERGY", "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS", "LIVE_CONNECTION_ENABLED"]);
+let address = 0;
+
+async function call(path: string, method = "GET", account?: Account, body?: unknown, config: Record<string, unknown> = ON, headers: Record<string, string> = {}): Promise<Response> {
+  return worker.fetch(new Request("https://queue.test" + path, { method,
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + (++address % 250), ...POLLEN_CLIENT,
+      ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body) }), Object.assign({ ...env }, config) as Env);
+}
+async function ok<T = Reply>(response: Promise<Response>, status = 200): Promise<T> {
+  const answer = await response, text = await answer.text();
+  expect(answer.status, text).toBe(status);
+  return JSON.parse(text) as T;
+}
+const codeOf = async (response: Promise<Response>) => { const answer = await response; return `${answer.status} ${((await answer.json<{ error?: { code: string } }>()).error?.code ?? "ok")}`; };
+async function create(): Promise<Account> { return ok<Account>(call("/v1/identity", "POST", undefined, {}), 201); }
+async function acceptRules(account: Account): Promise<void> {
+  const knows = { [PUBLIC_DUELS_HEADER]: "1" };
+  const { terms_version } = await ok<{ terms_version: string }>(call("/v1/safety/terms", "GET", account, undefined, ON, knows));
+  await ok(call("/v1/safety/terms", "POST", account, { schema_version: 1, terms_version }, ON, knows));
+}
+async function player(): Promise<Account> { const account = await create(); await acceptRules(account); return account; }
+async function partner(a: Account, b: Account): Promise<void> {
+  const { request_id } = await ok<{ request_id: string }>(call("/v1/friends/request", "POST", a, { schema_version: 1, friend_code: b.player_id }));
+  await ok(call("/v1/friends/accept", "POST", b, { schema_version: 1, player_id: a.player_id, request_id }));
+  await ok(call("/v1/duels/party/invite", "POST", a, { schema_version: 1, friend: b.player_id }));
+  await ok(call("/v1/duels/party/accept", "POST", b, { schema_version: 1, from: a.player_id }));
+}
+const join = (account: Account, mode: QueueMode, levels: string[] = [RELAY], key: string = crypto.randomUUID(), config: Record<string, unknown> = ON) =>
+  call(`/v1/queue/${mode}`, "POST", account, { schema_version: 1, idempotency_key: key, levels }, config);
+const me = (account: Account, mode: QueueMode, config: Record<string, unknown> = ON) => call(`/v1/queue/${mode}/me`, "GET", account, undefined, config);
+const leave = (account: Account, mode: QueueMode, entryId: string, config: Record<string, unknown> = ON) => call(`/v1/queue/${mode}/${entryId}`, "DELETE", account, undefined, config);
+const energyOf = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => energyView(state.storage, Date.now()).energy);
+/** The meter full again with the join's spend still on the books, as when it refilled by itself while the player waited. */
+const refill = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => { setPurse(state.storage, "energy", { balance: 0, earned: purse(state.storage, "energy").earned }); });
+const fullJourney = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => { noteFullJourney(state.storage, Date.now() + 30 * DAY, Date.now()); });
+const inQueue = <T>(mode: QueueMode, work: (queue: MatchQueue) => T | Promise<T>) => runInDurableObject(env.MATCH_QUEUE.getByName(queueName(mode)), async (instance: MatchQueue) => work(instance));
+const storedEntry = (mode: QueueMode, entryId: string) => runInDurableObject(env.MATCH_QUEUE.getByName(queueName(mode)), async (_, state) =>
+  JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM queue_entries WHERE entry_id=?", entryId).one().data) as QueueEntry);
+const sweep = (at: number, config: Record<string, unknown> = ON) => sweepQueues(Object.assign({ ...env }, config) as Env, at);
+/** Rows written by just these objects while `work` runs (a global meter would also count other files running beside this one). */
+async function rowsWrittenBy(stubs: DurableObjectStub<Rpc.DurableObjectBranded>[], work: () => Promise<unknown>): Promise<number> {
+  const cursors: { rowsWritten: number }[] = [], spies: { mockRestore(): void }[] = [];
+  for (const stub of stubs) await runInDurableObject(stub, (_, state) => {
+    const original = state.storage.sql.exec.bind(state.storage.sql);
+    spies.push(vi.spyOn(state.storage.sql, "exec").mockImplementation(((query: string, ...bindings: SqlStorageValue[]) => { const cursor = original(query, ...bindings); cursors.push(cursor); return cursor; }) as SqlStorage["exec"]));
+  });
+  try { await work(); return cursors.reduce((sum, cursor) => sum + cursor.rowsWritten, 0); } finally { for (const spy of spies) spy.mockRestore(); }
+}
+const links = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) =>
+  state.storage.sql.exec<{ room_id: string }>("SELECT room_id FROM rooms").toArray().map(row => row.room_id));
+
+const shared = env as unknown as Record<string, unknown>;
+beforeEach(async () => { shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); });
+afterEach(async () => { delete shared.POLLEN_SECRET; await reset(); });
+
+describe("the match queue", () => {
+  it("is absent while its flag is off, and the capability names only the modes that are on", async () => {
+    const a = await player();
+    expect(await codeOf(join(a, "duel", [RELAY], undefined, OFF))).toBe("404 not_found");
+    expect(await codeOf(me(a, "friend", OFF))).toBe("404 not_found");
+    const caps = (config: Record<string, unknown>, header = "1") => ok<Any>(call("/v2/capabilities", "GET", a, undefined, config, { "X-AfterYou-Queue": header }));
+    const off = await caps(OFF);
+    expect(off).not.toHaveProperty("queue_duels");
+    expect(off).not.toHaveProperty("queue_friends");
+    expect(await caps(ON)).toMatchObject({ queue_duels: 1, queue_friends: 1 });
+    expect(await caps(vars([...BASE, "MATCH_QUEUE_FRIENDS"]))).not.toHaveProperty("queue_duels");
+    expect(await caps(ON, "0")).not.toHaveProperty("queue_friends");
+  });
+
+  it("refuses bad joins: unknown or repeated levels, a paid level without Full Journey, a bad key", async () => {
+    const a = await player();
+    expect(await codeOf(join(a, "friend", ["nowhere@1"]))).toBe("422 unknown_queue_level");
+    expect(await codeOf(join(a, "friend", [RELAY, RELAY]))).toBe("400 invalid_queue_request");
+    expect(await codeOf(join(a, "friend", []))).toBe("400 invalid_queue_request");
+    expect(await codeOf(join(a, "friend", [RELAY], "short"))).toBe("400 invalid_queue_request");
+    expect(await codeOf(call("/v1/queue/friend", "POST", a, { schema_version: 1, idempotency_key: crypto.randomUUID(), levels: [RELAY], extra: 1 }))).toBe("400 invalid_queue_request");
+    expect(PAID.length).toBeGreaterThan(0);
+    expect(await codeOf(join(a, "friend", [PAID[0]]))).toBe("403 full_journey_required");
+    expect(await energyOf(a)).toBe(5);
+    await fullJourney(a);
+    expect((await ok(join(a, "friend", [PAID[0]]))).entries).toHaveLength(1);
+  });
+
+  it("holds 5 queues a player per mode, all levels of one join counting as one, never shared across modes", async () => {
+    const a = await player();
+    expect(FREE.length).toBeGreaterThanOrEqual(3);
+    const [x, y, z] = FREE;
+    for (const levels of [[x], [y], [z], [x, y], FREE]) await ok(join(a, "duel", levels, undefined, FREE_ENERGY));
+    expect(await codeOf(join(a, "duel", [y, z], undefined, FREE_ENERGY))).toBe("409 queue_limit_reached");
+    const listed = await ok(me(a, "duel", FREE_ENERGY));
+    expect(listed.limit).toBe(QUEUE_RULES.limit);
+    expect(listed.entries.map(entry => entry.state)).toEqual(["waiting", "waiting", "waiting", "waiting", "waiting"]);
+    expect(listed.entries.find(entry => entry.levels.length === FREE.length)?.levels).toEqual(FREE);
+    // The friend queue has its own 5.
+    for (const levels of [[x], [y], [z], [x, y], [y, z]]) await ok(join(a, "friend", levels, undefined, FREE_ENERGY));
+    expect(await codeOf(join(a, "friend", [x, z], undefined, FREE_ENERGY))).toBe("409 queue_limit_reached");
+    expect((await ok(me(a, "duel", FREE_ENERGY))).entries).toHaveLength(5);
+    // A leave makes room again.
+    await ok(leave(a, "duel", listed.entries[0].entry_id, FREE_ENERGY));
+    await ok(join(a, "duel", [y, z], undefined, FREE_ENERGY));
+  });
+
+  it("queues a party as one entry that counts against both and charges both", async () => {
+    const [a, b] = [await player(), await player()];
+    await partner(a, b);
+    const joined = await ok(join(a, "duel"));
+    expect(joined.entries).toEqual([expect.objectContaining({ party: true, members: [a.player_id, b.player_id], state: "waiting" })]);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([4, 4]);
+    expect((await ok(me(b, "duel"))).entries.map(entry => entry.entry_id)).toEqual([joined.entry_id]);
+    for (const level of FREE.slice(1, 5)) await ok(join(a, "duel", [level], undefined, FREE_ENERGY));
+    expect(await codeOf(join(b, "duel", [FREE[1], FREE[2]], undefined, FREE_ENERGY))).toBe("409 queue_limit_reached");
+    // A leave by either gives both their sprout back.
+    const left = await ok(leave(b, "duel", joined.entry_id!));
+    expect(left.refunded).toBe(true);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([5, 5]);
+  });
+
+  it("takes retries and taps in any order without paying twice or queueing again", async () => {
+    const a = await player(), key = crypto.randomUUID();
+    const first = await ok(join(a, "friend", [RELAY], key));
+    const again = await ok(join(a, "friend", [RELAY], key));
+    expect(again.entry_id).toBe(first.entry_id);
+    expect(await energyOf(a)).toBe(4);
+    // The same levels under a new key are the same queue, paid once.
+    expect((await ok(join(a, "friend", [RELAY]))).entry_id).toBe(first.entry_id);
+    expect(await energyOf(a)).toBe(4);
+    expect((await ok(me(a, "friend"))).entries).toHaveLength(1);
+    // A leave of an entry nobody has: 404, which the app takes as left.
+    expect(await codeOf(leave(a, "friend", "f".repeat(32)))).toBe("404 queue_entry_not_found");
+    const left = await ok(leave(a, "friend", first.entry_id!));
+    expect([left.refunded, left.entries.length, left.energy?.energy]).toEqual([true, 0, 5]);
+    // A second leave and a late retry of the join change nothing.
+    expect((await ok(leave(a, "friend", first.entry_id!))).refunded).toBe(false);
+    const late = await ok(join(a, "friend", [RELAY], key));
+    expect(late.entries).toEqual([]);
+    expect(await energyOf(a)).toBe(5);
+  });
+
+  it("gives the sprout back on a leave and on an expiry, never past 5, or 7 with Full Journey", async () => {
+    const [p5, p7] = [await player(), await player()];
+    await fullJourney(p7);
+    for (const [account, top] of [[p5, 5], [p7, 7]] as [Account, number][]) {
+      const held = await ok(join(account, "friend"));
+      expect(await energyOf(account)).toBe(top - 1);
+      await refill(account);
+      expect((await ok(leave(account, "friend", held.entry_id!))).refunded).toBe(true);
+      expect(await energyOf(account), "leave").toBe(top);
+      const waiting = await ok(join(account, "friend", [FREE.find(level => level !== RELAY)!]));
+      await refill(account);
+      await sweep(Date.now() + QUEUE_RULES.waiting_ms + 1000);
+      expect(await energyOf(account), "expiry").toBe(top);
+      const shown = (await ok(me(account, "friend"))).entries;
+      expect(shown).toEqual([expect.objectContaining({ entry_id: waiting.entry_id, state: "expired", refunded: true })]);
+    }
+    // An expiry with the meter below the top gives exactly one back.
+    const c = await player();
+    await ok(join(c, "friend"));
+    expect(await energyOf(c)).toBe(4);
+    await sweep(Date.now() + QUEUE_RULES.waiting_ms + 1000);
+    expect(await energyOf(c)).toBe(5);
+    await sweep(Date.now() + QUEUE_RULES.waiting_ms + 2000);
+    expect(await energyOf(c)).toBe(5);
+  });
+
+  it("makes a friend room for two strangers, masked, with the longer waiter hosting, and keeps the sprouts", async () => {
+    const [a, b] = [await player(), await player()];
+    await ok(join(a, "friend"));
+    const made = await ok(join(b, "friend"));
+    const mine = made.entries[0];
+    expect(mine.state).toBe("matched");
+    expect(mine.match).toMatchObject({ level: RELAY, duel_id: "", expires_in_ms: expect.any(Number) });
+    expect(mine.match!.room_id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    // Neither phone sees the other's id: the partner is the room's stand-in.
+    expect(mine.match!.members[0]).toBe(b.player_id);
+    expect(mine.match!.members).not.toContain(a.player_id);
+    const theirs = (await ok(me(a, "friend"))).entries[0];
+    expect(theirs.match!.room_id).toBe(mine.match!.room_id);
+    expect(theirs.match!.members).not.toContain(b.player_id);
+    expect(await links(a)).toContain(mine.match!.room_id);
+    expect(await links(b)).toContain(mine.match!.room_id);
+    const room = await runInDurableObject(env.ROOMS_V2.getByName(mine.match!.room_id), async (instance: { queuePlayed(): { host_id: string; guest_id: string | null } | null }) => instance.queuePlayed());
+    expect(room).toMatchObject({ host_id: a.player_id, guest_id: b.player_id });
+    expect([await energyOf(a), await energyOf(b)]).toEqual([4, 4]);
+    // A matched entry's leave only hides it; nothing comes back.
+    expect((await ok(leave(a, "friend", theirs.entry_id))).refunded).toBe(false);
+    expect((await ok(me(a, "friend"))).entries).toEqual([]);
+    expect(await energyOf(a)).toBe(4);
+  });
+
+  it("makes a full duel from a party and two players, the party on one side", async () => {
+    const [a, b, c, d] = [await player(), await player(), await player(), await player()];
+    await partner(a, b);
+    await ok(join(a, "duel"));
+    await ok(join(c, "duel"));
+    const made = await ok(join(d, "duel"));
+    const match = made.entries[0].match!;
+    expect(made.entries[0].state).toBe("matched");
+    expect(match.duel_id).toMatch(/^[a-f0-9]{32}$/);
+    const duel = await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, state) =>
+      JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE duel_id=?", match.duel_id).one().data) as Duel);
+    expect(duel.sides[0]!.members).toEqual([a.player_id, b.player_id]);
+    expect([...duel.sides[1]!.members].sort()).toEqual([c.player_id, d.player_id].sort());
+    expect(duel.public?.full_once).toBe(true);
+    expect((await ok(call(`/v1/duels/${RELAY}/${match.duel_id}`, "GET", c))).schema_version).toBe(1);
+    for (const account of [a, b, c, d]) expect(await energyOf(account)).toBe(4);
+  });
+
+  it("never mixes the modes: a duel queue and a friend queue on the same level never meet", async () => {
+    const [a, b] = [await player(), await player()];
+    await ok(join(a, "duel"));
+    expect((await ok(join(b, "friend"))).entries[0].state).toBe("waiting");
+    expect((await ok(me(a, "duel"))).entries[0].state).toBe("waiting");
+    expect((await ok(me(a, "friend"))).entries).toEqual([]);
+  });
+
+  it("puts Full Journey first by a few minutes, and never reads money", async () => {
+    const t0 = Date.UTC(2026, 11, 1);
+    const join = (id: string, players: string[], at: number, fj = false) => inQueue("friend", queue => queue.enter("friend",
+      { entry_id: id, players, levels: [RELAY], boards: [RELAY], fj, energy_key: "qf-" + id, charged: false }, at));
+    await join("e1", ["p1"], t0);
+    await join("e2", ["p2"], t0 + 60_000, true);
+    await join("e3", ["p3"], t0 + 120_000);
+    const claimed = await inQueue("friend", queue => queue.claim("friend", t0 + 180_000));
+    // p2 waited less than p1 but has the bonus; p1 hosts as the longer waiter.
+    expect(claimed?.players).toEqual(["p1", "p2"]);
+    // A join carries no money, only the Full Journey mark.
+    expect(Object.keys(await storedEntry("friend", "e3")).sort()).toEqual(["boards", "charged", "ended_at", "energy_key", "entry_id", "fj", "joined_at", "levels", "match_id",
+      "matched_at", "players", "refund_due", "refunded", "state", "waiting_since"]);
+  });
+
+  it("never groups a pair where one blocked the other", async () => {
+    const [a, b, c] = [await player(), await player(), await player()];
+    const { request_id } = await ok<{ request_id: string }>(call("/v1/friends/request", "POST", a, { schema_version: 1, friend_code: b.player_id }));
+    await ok(call("/v1/safety/blocks/" + a.player_id, "POST", b, { schema_version: 1, request_id }), 200);
+    await ok(join(a, "friend"));
+    expect((await ok(join(b, "friend"))).entries[0].state).toBe("waiting");
+    expect((await ok(me(a, "friend"))).entries[0].state).toBe("waiting");
+    expect((await ok(join(c, "friend"))).entries[0].state).toBe("matched");
+  });
+
+  it("pauses a player's queues at the games cap and wakes them when there is room again", async () => {
+    const [a, b] = [await player(), await player()];
+    // b hosts 20 rooms in play: the cap (room-limit.ts MAX_ACTIVE_ROOM_LINKS).
+    const hosted: string[] = [];
+    for (let n = 0; n < 20; n++) hosted.push((await ok<{ room_id: string }>(call("/v2/rooms", "POST", b, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY }))).room_id);
+    await ok(join(a, "friend"));
+    const paused = await ok(join(b, "friend"));
+    expect(paused.entries[0].state).toBe("paused");
+    expect((await ok(me(a, "friend"))).entries[0].state).toBe("waiting");
+    // Still capped: still paused.
+    expect((await ok(me(b, "friend"))).entries[0].state).toBe("paused");
+    await runInDurableObject(env.PLAYERS.getByName(b.player_id), async (_, state) => { state.storage.sql.exec("DELETE FROM rooms WHERE room_id=?", hosted[0]); });
+    expect((await ok(me(b, "friend"))).entries[0].state).toBe("matched");
+  });
+
+  it("settles a match after 2 days: the side that answered goes back first with its old place, the silent side ends with nothing back", async () => {
+    const [a, b, c] = [await player(), await player(), await player()];
+    const joinedA = await ok(join(a, "friend"));
+    const matched = (await ok(join(b, "friend"))).entries[0];
+    const joinedAt = (await storedEntry("friend", joinedA.entry_id!)).joined_at;
+    // c waits on its own until the settle.
+    expect((await ok(join(c, "friend"))).entries[0].state).toBe("waiting");
+    const later = Date.now() + QUEUE_RULES.match_ms + 1000;
+    expect(await inQueue("friend", queue => queue.settle(matched.match!.match_id, [a.player_id], later))).toBe(true);
+    const requeued = await storedEntry("friend", joinedA.entry_id!);
+    expect([requeued.state, requeued.joined_at]).toEqual(["waiting", joinedAt]);
+    expect(await storedEntry("friend", matched.entry_id)).toMatchObject({ state: "expired", refunded: false });
+    // The next read matches a with c, a hosting as the longer waiter.
+    const next = (await ok(me(c, "friend"))).entries[0];
+    expect(next.state).toBe("matched");
+    const room = await runInDurableObject(env.ROOMS_V2.getByName(next.match!.room_id), async (instance: { queuePlayed(): { host_id: string } | null }) => instance.queuePlayed());
+    expect(room?.host_id).toBe(a.player_id);
+    // b's queue shows as ended and gives nothing back.
+    expect((await ok(me(b, "friend"))).entries).toEqual([expect.objectContaining({ state: "expired", refunded: false })]);
+    expect(await energyOf(b)).toBe(4);
+  });
+
+  it("ends a match nobody played at the hourly sweep with nothing back", async () => {
+    const [a, b] = [await player(), await player()];
+    await ok(join(a, "friend"));
+    await ok(join(b, "friend"));
+    await sweep(Date.now() + QUEUE_RULES.match_ms + 1000);
+    for (const account of [a, b]) {
+      expect((await ok(me(account, "friend"))).entries).toEqual([expect.objectContaining({ state: "expired", refunded: false })]);
+      expect(await energyOf(account)).toBe(4);
+    }
+  });
+
+  it("tells both players over the live socket when a match is found", async () => {
+    const [a, b] = [await player(), await player()];
+    for (const account of [a, b]) await runInDurableObject(env.PLAYERS.getByName(account.player_id), instance => { (Reflect.get(instance, "env") as Record<string, unknown>).CONFIG = LIVE.CONFIG; });
+    const sockets = await Promise.all([a, b].map(async account => {
+      const answer = await call(LIVE_PATH, "GET", account, undefined, LIVE, { Upgrade: "websocket" });
+      expect(answer.status).toBe(101);
+      const ws = answer.webSocket!; ws.accept();
+      const messages: Any[] = [];
+      ws.addEventListener("message", event => { const text = String(event.data); if (text !== "pong") messages.push(JSON.parse(text) as Any); });
+      return messages;
+    }));
+    await ok(join(a, "friend", [RELAY], undefined, LIVE));
+    await ok(join(b, "friend", [RELAY], undefined, LIVE));
+    const end = Date.now() + 8000;
+    while (!sockets.every(messages => messages.some(message => message.type === "queue_changed"))) {
+      if (Date.now() > end) throw new Error("no queue hint");
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    for (const messages of sockets) expect(messages.filter(message => message.type === "queue_changed")).toEqual([{ type: "queue_changed", mode: "friend", at: expect.any(Number) }]);
+    for (const account of [a, b]) await runInDurableObject(env.PLAYERS.getByName(account.player_id), instance => { (Reflect.get(instance, "env") as Record<string, unknown>).CONFIG = ON.CONFIG; });
+  });
+
+  it("costs few requests and rows: an idle read is auth and the queue", async () => {
+    const [a, b, c, d, e, f] = [await player(), await player(), await player(), await player(), await player(), await player()];
+    await ok(me(a, "friend"));
+    const measure = async (work: () => Promise<unknown>) => {
+      const metered = await meterAllRows(() => countAllRequests(env, async () => work()));
+      return { calls: metered.value.calls.sort(), rows: metered.rows };
+    };
+    await ok(join(a, "friend"));
+    const idle = await measure(() => ok(me(a, "friend")));
+    // A second join once a's objects are warm: no tables to make, so it is the steady cost of a join.
+    const joinWarm = await measure(() => ok(join(a, "friend", [FREE.filter(level => level !== RELAY)[1]!])));
+    const joinMatch = await measure(() => ok(join(b, "friend")));
+    expect(joinMatch.calls).toContain("ROOMS_V2.initialize");
+    const held = await ok(join(c, "friend", [FREE.find(level => level !== RELAY)!]));
+    const leaveOne = await measure(() => ok(leave(c, "friend", held.entry_id!)));
+    await partner(d, e);
+    await ok(join(d, "duel"));
+    await ok(join(f, "duel"));
+    const g = await player();
+    const duelMatch = await measure(() => ok(join(g, "duel")));
+    expect(duelMatch.calls).toContain("LEADERBOARD_BOARDS.duelCreate");
+    expect(idle.calls).toEqual(["MATCH_QUEUE.view", "PLAYERS.authorize"]);
+    const quiet = await rowsWrittenBy([env.MATCH_QUEUE.getByName(queueName("friend")), env.PLAYERS.getByName(a.player_id)], () => ok(me(a, "friend")));
+    expect(quiet).toBe(0);
+    expect(joinWarm.calls).toEqual(["LEADERBOARD_MEMBERS.publicRead", "MATCH_QUEUE.claim", "MATCH_QUEUE.enter", "PLAYERS.authorizeNamed", "PLAYERS.spendEnergy", "SAFETY_PROFILES.publicGate"]);
+    expect(leaveOne.calls).toEqual(["MATCH_QUEUE.leave", "MATCH_QUEUE.refunded", "PLAYERS.authorize", "PLAYERS.refundEnergy"]);
+  }, 60_000);
+});

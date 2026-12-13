@@ -104,6 +104,8 @@ export const COSTLY_ROUTES = Object.freeze([
   { kind: "public-duel-join", method: "POST", path: /^\/v1\/duels\/public\/[a-z0-9-]{1,48}@[1-9][0-9]{0,3}\/[a-f0-9]{32}\/join$/ },
   { kind: "public-duel-seat", method: "POST", path: /^\/v1\/duels\/public\/[a-z0-9-]{1,48}@[1-9][0-9]{0,3}\/[a-f0-9]{32}\/(?:block|report|friend)$/ },
   { kind: "public-duel-switch", method: "PUT", path: /^\/v1\/duels\/public\/me$/ },
+  // A match queue join (queue/routes.ts): each spends a sprout and may make a game.
+  { kind: "queue-join", method: "POST", path: /^\/v1\/queue\/(?:duel|friend)$/ },
   { kind: "report", method: "POST", path: /^\/v1\/safety\/report$/ },
   // An open turns run a phone posts from its own copy (leaderboards/routes.ts): the room checks every turn, then the board.
   { kind: "leaderboard-post", method: "POST", path: /^\/v1\/leaderboards\/post\/[a-zA-Z0-9_-]{22}$/ },

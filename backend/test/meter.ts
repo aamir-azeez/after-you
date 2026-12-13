@@ -74,7 +74,7 @@ export async function meterAllRows<T>(work: () => Promise<T>): Promise<{ value: 
 /** Marks a binding countAllRequests wrapped, so a binding two env objects share is wrapped once, even after a run that never finished. */
 const WRAPPED = Symbol.for("after-you-meter-counted");
 const ALL_NAMESPACES = ["PLAYERS", "ROOMS", "ROOMS_V2", "SAFETY_PROFILES", "SAFETY_INBOX", "FRIEND_ROOM_EVENTS", "PHOTO_TRANSFERS", "PHOTO_TRANSFER_BUDGET",
-  "PLATFORM_LINKS", "LEADERBOARD_BOARDS", "LEADERBOARD_MEMBERS", "POLLEN_CLAIMS", "PUBLIC_DUEL_DIRECTORY"] as const;
+  "PLATFORM_LINKS", "LEADERBOARD_BOARDS", "LEADERBOARD_MEMBERS", "POLLEN_CLAIMS", "PUBLIC_DUEL_DIRECTORY", "MATCH_QUEUE"] as const;
 /**
  * Every Durable Object request while `work` runs, by `NAMESPACE.method`, the way the daily quota counts them: the
  * Worker's own (made through the `counted` env handed to `work`) and the ones objects make to each other (their shared

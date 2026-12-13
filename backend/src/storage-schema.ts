@@ -109,6 +109,13 @@ export const DUEL_ROOM_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "duel_link", schema: "CREATE TABLE duel_link (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 },
   { name: "duel_their_run", schema: "CREATE TABLE duel_their_run (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, body BLOB)", maxRows: 1 }
 ]);
+/**
+ * RoomV2: a room the match queue made for two players who may be strangers (v2/public-room.ts), one row
+ * written in the transaction that creates the room: the stand-ins each phone sees for the other member.
+ */
+export const PUBLIC_ROOM_TABLES: readonly LazyTable[] = Object.freeze([
+  { name: "public_room", schema: "CREATE TABLE public_room (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
+]);
 /** The other pair's copy alone (duels/their-run.ts). */
 export const DUEL_RUN_TABLES: readonly LazyTable[] = Object.freeze([DUEL_ROOM_TABLES[1]]);
 /** Whether a sqlite_master row is one of `tables` in its exact form. */

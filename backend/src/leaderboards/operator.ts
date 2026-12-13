@@ -1,4 +1,5 @@
 import { ApiError, boundedJson, isObject, text } from "../protocol";
+import { sweepQueues } from "../queue/routes";
 import { JSON_HEADERS, json } from "../http";
 import { flags } from "../flags";
 import { boardKeys, developerBest, knownBoard } from "./boards";
@@ -93,6 +94,8 @@ async function pending(env: Env): Promise<string[]> {
   }
   // One pass once every board's replay work is in hand: a delivery never costs the job its work.
   await deliverRewards(env, batches);
+  // The match queues' refunds and settles that no request took up (queue/routes.ts).
+  try { await sweepQueues(env, Date.now()); } catch (error) { logWarning("queue_sweep_failed", { code: errorCode(error) }); }
   return entries;
 }
 

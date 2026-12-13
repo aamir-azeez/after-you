@@ -135,6 +135,8 @@ export class Player extends DurableObject<Env> {
     }
     // A duel hint names only a duel this player is in (duels/news.ts); the duel reads check that again. Writes nothing.
     if (hint.kind === "duels") return sendLive(liveSockets(this.ctx, identity.device_hash), liveMessage(hint)) > 0;
+    // A queue hint names only the mode of one of this player's own queues (queue/routes.ts); the queue read checks it. Writes nothing.
+    if (hint.kind === "queue") return sendLive(liveSockets(this.ctx, identity.device_hash), liveMessage(hint)) > 0;
     if (!this.acceptedFriend(identity, hint.from, hint.request_id)) return false;
     if (await interactionBlocked(this.env, owner, hint.from)) return false;
     const current = this.identity();
@@ -142,7 +144,7 @@ export class Player extends DurableObject<Env> {
     this.grantFriendsRefresh(current);
     return sendLive(liveSockets(this.ctx, current.device_hash), liveMessage(hint)) > 0;
   }
-  /** Room and duel hints in one call, in order, each as liveHint sends it (a duel room's turn, duels/news.ts sendTurnHints). Friends hints never ride here. */
+  /** Room, duel and queue hints in one call, in order, each as liveHint sends it (a duel room's turn, duels/news.ts sendTurnHints; a queue match, queue/routes.ts). Friends hints never ride here. */
   async liveHints(owner: string, hints: LiveHint[]): Promise<boolean> {
     let sent = false;
     // Each on its own, so a failed room hint never drops the duel's.
