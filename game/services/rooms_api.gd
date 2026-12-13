@@ -38,6 +38,9 @@ const LOOKS_HEADER := "X-AfterYou-Looks: 1"
 const COMPRESSED_HEADER := "X-AfterYou-Compressed: 1"
 const BODY_LENGTH_HEADER := "x-afteryou-body-length"
 const BODY_DIGEST_HEADER := "x-afteryou-body-digest"
+## This build draws a friend's saved picture (presentation/kit/outfit_picture.gd): friends rows carry
+## each friend's worn look (`outfit`: {h, ids}) only when it asks (backend friends-routes.ts).
+const OUTFITS_HEADER := "X-AfterYou-Outfits: 1"
 const POLLEN_HEADER := "x-afteryou-pollen"
 ## The most JSON one compressed reply may hold once inflated.
 const MAX_COMPRESSED_REPLY_BYTES := 32 * 1024 * 1024
@@ -288,6 +291,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# The wardrobe's read and equip too: only then does the server send the face
 	# fields and a worn resting face (an older app's Wardrobe never sees one).
 	if (method == HTTPClient.METHOD_GET and path == "/v1/pollen") or (method == HTTPClient.METHOD_POST and path == "/v1/pollen/equip"): headers.append(FACE_PACKS_HEADER)
+	# The friends list's rows carry each friend's worn look, which the row's avatar and the profile page draw.
+	if method == HTTPClient.METHOD_GET and path == "/v1/friends": headers.append(OUTFITS_HEADER)
 	# This build shows leaderboards (presentation/leaderboard_screen.gd), so the server may say they are open.
 	if path == "/v2/capabilities": headers.append("X-AfterYou-Leaderboards: 1")
 	# This build plays duels (presentation/duels/), so the server may say they are open.

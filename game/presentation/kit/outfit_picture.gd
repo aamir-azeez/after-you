@@ -60,6 +60,12 @@ static func request(outfit: Variant, done: Callable) -> Texture2D:
 	Snapshots.request(SpiritPreview.PEACH, Outfit.from(outfit.ids), SIZE, SpiritPreview.REST_YAW, _drawn.bind(hash, done))
 	return null
 
+## The picture of a look this phone already holds ({slot: id}, from a duel's or a room's reads, which carry
+## no hash): kept and saved under a hash of the look, the same way. Null while it is drawn, then `done`.
+static func request_look(look: Variant, done: Callable) -> Texture2D:
+	var ids := Outfit.from(look)
+	return request({"h": Outfit.digest(ids).sha256_text().substr(0, 8), "ids": ids}, done)
+
 ## How many textures are kept in memory (tests).
 static func kept_count() -> int:
 	return _memory.size()

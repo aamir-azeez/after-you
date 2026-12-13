@@ -752,7 +752,7 @@ func _show_home() -> void:
 	var menu := HomeMenu.new()
 	overlay.add_child(menu)
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
-	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
+	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
 	home_menu_view = menu
 	# Playing with a friend and Duels need the server: greyed while offline or while the platform rule asks
 	# for a sign-in, back on their own. Friends opens offline, so only the platform rule greys it.
@@ -1933,6 +1933,7 @@ func _enter_online_relay() -> void:
 		relay_child.wear_item = wardrobe_flow.wear_item
 		relay_child.wear_available = wardrobe_flow.available
 	relay_child.board_line = board_feedback.line_for
+	relay_child.people_flow = friends_flow
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)
 	add_child(relay_child)
@@ -2373,6 +2374,23 @@ func _service_leaderboard_celebration() -> void:
 func _open_leaderboard_from_home() -> void:
 	await _show_friends()
 	if friends_flow.is_open(): friends_flow.open_leaderboards("", true)
+
+## Home's avatar: your profile over Friends, Back going straight Home. Nothing happens unless the server has profiles on.
+func _open_profile_from_home() -> void:
+	if mode != "home" or application_backgrounded or relay_session == null: return
+	if relay_session.capabilities.is_empty() and not await until_capabilities_read(): return
+	if relay_session == null or not relay_session.profiles_supported(): return
+	await _show_friends()
+	if friends_flow.is_open(): friends_flow.open_profile("me", true)
+
+## Change outfit on your own profile: the Wardrobe, with Friends and the profile gone behind it.
+func _change_outfit_from_profile() -> void:
+	if not wardrobe_flow.available(): return
+	# Friends closes without navigating once Main's mode is not Friends; the Wardrobe then sets its own.
+	mode = "home"
+	friends_flow.close()
+	ui.visible = true
+	wardrobe_flow.show_wardrobe("home")
 
 ## Shows Home's podium while the server has leaderboards on (and drops it if it stops).
 func _service_home_leaderboard() -> void:

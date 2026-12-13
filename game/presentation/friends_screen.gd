@@ -119,6 +119,10 @@ var _title: Label
 ## (friends_flow.gd, through services/safety_client.gd block_friend); "" when blocked,
 ## else the line to show. Without it the confirm card offers no Block.
 var block_player: Callable
+## (peer: Dictionary) -> void opens a friend's profile page, and () -> bool says whether the server has profiles on
+## (friends_flow.gd sets both; unset, a row's picture is only a picture).
+var view_profile: Callable
+var profiles_on: Callable
 ## () -> Control or null: the Display name chip for the header
 ## (display_name_flow.gd chip), asked again once a list read turns names on.
 var name_chip: Callable
@@ -717,7 +721,22 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(avatar)
+	# A friend's picture opens their profile once the server has profiles on (the flow sets both); until then it is only a picture.
+	if peer.status == "accepted" and view_profile.is_valid() and profiles_on.is_valid() and bool(profiles_on.call()):
+		var open := Button.new()
+		open.name = "FriendRowProfile"
+		open.flat = true
+		open.focus_mode = Control.FOCUS_NONE
+		open.accessibility_name = "Profile of %s" % _display_name(str(peer.player_id))
+		open.custom_minimum_size = avatar.custom_minimum_size
+		open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for state: String in ["normal","hover","pressed","hover_pressed","focus","disabled"]: open.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		open.add_child(avatar)
+		open.pressed.connect(func(): view_profile.call(peer))
+		row.add_child(open)
+	else:
+		row.add_child(avatar)
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
