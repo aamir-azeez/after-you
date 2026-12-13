@@ -33,9 +33,9 @@ const NAMESPACES = ["PLAYERS", "ROOMS", "ROOMS_V2", "SAFETY_PROFILES", "PLATFORM
  * A copy of `base` whose Durable Object stubs count every RPC the Worker makes, by method name.
  * Calls one object makes to another inside the runtime use the runtime's own bindings and are not counted.
  */
-export function countingEnv(base: Env): { env: Env; calls: string[] } {
+export function countingEnv(base: Env, also: readonly (typeof ALL_NAMESPACES[number])[] = []): { env: Env; calls: string[] } {
   const calls: string[] = [], counted: Env = { ...base };
-  for (const name of NAMESPACES) {
+  for (const name of [...NAMESPACES, ...also]) {
     const namespace = base[name] as unknown as DurableObjectNamespace;
     (counted as unknown as Record<string, unknown>)[name] = new Proxy(namespace, { get(target, key) {
       if (key !== "getByName") { const value = Reflect.get(target, key); return typeof value === "function" ? value.bind(target) : value; }

@@ -36,9 +36,12 @@ export type QueueEntry = {
 export type QueueMatch = {
   match_id: string; board: string; level: string; entries: string[]; players: string[];
   invite: string; masks: string[]; created_at: number; lease_until: number; tries: number;
+  /** Times it came back `exhausted`; each puts it behind the others for a lease, and past QUEUE_RULES.exhausted_looks it is let go. */
+  looks?: number;
   state: "proposed" | "matched"; matched_at?: number; room_id?: string; duel_id?: string;
 };
-export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean };
+/** `replayed`: the key's sprout was spent earlier (a ledger line outlives the entry), so a new entry under it is refused, never marked charged. */
+export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean; replayed?: boolean };
 export type JoinAnswer = { kind: "joined" | "held" | "merged" | "limit" | "full" | "ended" | "reused"; entry_id: string; view: QueueView };
 /** `exhausted`: a claim that ran out of tries, handed back for the Worker to look for the game it may have made (finish) or let go (release), never made again. */
 export type QueueProposal = { match_id: string; board: string; level: string; entries: { entry_id: string; players: string[] }[]; players: string[]; invite: string; masks: string[]; tries: number; exhausted?: true };
@@ -56,7 +59,9 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS queue_matches (match_id TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS queue_recent (player TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS queue_waits (board TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS queue_avoid (pair TEXT PRIMARY KEY, until_ms INTEGER NOT NULL) WITHOUT ROWID"
+  "CREATE TABLE IF NOT EXISTS queue_avoid (pair TEXT PRIMARY KEY, until_ms INTEGER NOT NULL) WITHOUT ROWID",
+  // The wake's newest-rows read and the sweep's deletes go by `at`, so they do not scan the table.
+  "CREATE INDEX IF NOT EXISTS queue_recent_at ON queue_recent (at)"
 ];
 const QUEUED: readonly QueueState[] = ["waiting", "paused", "proposed"];
 const ENDED: readonly QueueState[] = ["left", "expired", "done"];
@@ -200,6 +205,7 @@ export class MatchQueue extends DurableObject<Env> {
     for (const entry of this.entries.values()) {
       if (QUEUED.includes(entry.state) && [...entry.players].sort().join(",") === players && [...entry.boards].sort().join(",") === boards) return answer("merged", entry.entry_id);
     }
+    if (join.replayed) return answer("reused", join.entry_id);
     if (join.players.length < 1 || join.players.length > Math.min(2, seatsOf(mode) - 1)) return answer("full", join.entry_id);
     if (join.players.some(player => this.queuedCount(player) >= QUEUE_RULES.limit)) return answer("limit", join.entry_id);
     if (this.waitingCount() >= QUEUE_RULES.max_waiting) return answer("full", join.entry_id);
@@ -224,9 +230,10 @@ export class MatchQueue extends DurableObject<Env> {
   }
 
   /** The queue sweep's share (leaderboards/operator.ts): more refunds and settles than a request takes. */
-  sweep(now: number): { refunds: QueueRefund[]; settles: QueueSettle[]; dirty: boolean } {
+  sweep(now: number, share = 1): { refunds: QueueRefund[]; settles: QueueSettle[]; dirty: boolean } {
     this.tidy(now);
-    return { refunds: this.refundsDue(null, QUEUE_RULES.sweep_refunds), settles: this.settlesDue(now, QUEUE_RULES.sweep_settles), dirty: this.dirty(now) };
+    // `share`: modes swept in the same Worker request, each taking its part of the batches.
+    return { refunds: this.refundsDue(null, Math.ceil(QUEUE_RULES.sweep_refunds / share)), settles: this.settlesDue(now, Math.ceil(QUEUE_RULES.sweep_settles / share)), dirty: this.dirty(now) };
   }
 
   /** A leave: a queued entry ends with its sprout owed back; a matched one is no longer listed; anything ended answers gone. */
@@ -265,7 +272,13 @@ export class MatchQueue extends DurableObject<Env> {
     for (const match of this.matches.values()) {
       if (match.state !== "proposed" || match.lease_until > now) continue;
       // Out of tries: the Worker looks for the game it may have made and finishes the match, or lets it go (never refunded and made again).
-      if (match.tries >= QUEUE_RULES.tries) return { ...this.proposal(match), exhausted: true };
+      if (match.tries >= QUEUE_RULES.tries) {
+        // Bounded: each look backs it off by a lease (so it leaves the head of the line), and past the cap the group is let go.
+        if ((match.looks ?? 0) >= QUEUE_RULES.exhausted_looks) { this.abandon(match, now); continue; }
+        const looked = { ...match, lease_until: now + QUEUE_RULES.lease_ms, looks: (match.looks ?? 0) + 1 };
+        this.putMatch(looked);
+        return { ...this.proposal(looked), exhausted: true };
+      }
       const resumed = { ...match, lease_until: now + QUEUE_RULES.lease_ms, tries: match.tries + 1 };
       this.putMatch(resumed);
       return this.proposal(resumed);
@@ -301,6 +314,17 @@ export class MatchQueue extends DurableObject<Env> {
       return this.proposal(match);
     }
     return null;
+  }
+
+  /** A claim that stayed exhausted: its entries end like an expiry with no match, each sprout owed back, and the match goes. No game is made. */
+  private abandon(match: QueueMatch, now: number): void {
+    this.ctx.storage.transactionSync(() => {
+      for (const id of match.entries) {
+        const entry = this.entries.get(id);
+        if (entry?.state === "proposed") this.change(entry, { state: "expired", match_id: null, ended_at: now, refund_due: entry.charged ? [...entry.players] : [], refunded: false });
+      }
+      this.dropMatch(match.match_id);
+    });
   }
 
   /** The group's game is made: its entries are matched and their sprouts kept; partners and waits are noted. */

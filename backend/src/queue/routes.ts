@@ -110,8 +110,10 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
     energy_key: `q${mode[0]}-${entryId}`, charged: energyOn(env, reach) };
   let answer: JoinAnswer, energy: EnergyView | null = null;
   try {
-    ({ value: answer, energy } = await withEnergy(env, reach, player, team.players, asked.energy_key, async () => {
-      const answer = await q.enter(mode, asked, now) as JoinAnswer;
+    ({ value: answer, energy } = await withEnergy(env, reach, player, team.players, asked.energy_key, async spent => {
+      // A spend line already on the books under this key (it outlives the entry) is no new spend: such a key makes no new entry.
+      const replayed = spent.some(each => !each.fresh && !each.skipped);
+      const answer = await q.enter(mode, replayed ? { ...asked, replayed } : asked, now) as JoinAnswer;
       // Held: this key's own entry, which keeps the spend made under the same key (a retry spends nothing new).
       if (answer.kind !== "joined" && answer.kind !== "held") throw new NotNew(answer);
       return answer;
@@ -243,7 +245,13 @@ async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number
       if (made.note.pause?.length) queueEvent({ kind: "limit_hit", mode, players: made.note.pause.length });
       continue;
     }
-    await q.finish(proposal.match_id, made.made, now);
+    if (!await q.finish(proposal.match_id, made.made, now)) {
+      // The claim was let go while this try ran past its lease: its entries are free again, so the game just made is taken back (a room; a duel stays a lobby row) and nothing counts as matched.
+      logWarning("queue_finish_lost", { mode });
+      if (mode === "friend") await undoRoom(env, proposal).catch(() => undefined);
+      changed = true;
+      continue;
+    }
     changed = true;
     queueEvent({ kind: "matched", mode, players: proposal.players.length });
     if (flags.liveConnection(env)) {
@@ -265,12 +273,18 @@ async function existing(env: Env, mode: QueueMode, proposal: QueueProposal, now:
     await addPublicRefs(env, proposal.players, { duel_id: proposal.match_id, board: proposal.board, at: now, public: true }, now);
     return { kind: "made", made: { duel_id: proposal.match_id }, at: duel.updated_ms };
   }
-  const [host, guest] = proposal.players, roomId = await inviteRoomId(proposal.invite, 2), room = env.ROOMS_V2.getByName(roomId);
-  const played = await room.queuePlayed();
+  const [, guest] = proposal.players, roomId = await inviteRoomId(proposal.invite, 2);
+  const played = await env.ROOMS_V2.getByName(roomId).queuePlayed();
   if (played?.guest_id === guest) return { kind: "made", made: { room_id: roomId }, at: now };
-  if (played) await room.eraseForPlayer(host);
-  await Promise.all([env.PLAYERS.getByName(host).removeRoom(roomId, 2), env.PLAYERS.getByName(guest).removeRoom(roomId, 2)]);
+  await undoRoom(env, proposal);
   return { kind: "release", note: {} };
+}
+
+/** Takes back the room a claim made: the room itself and both players' links to it. */
+async function undoRoom(env: Env, proposal: QueueProposal): Promise<void> {
+  const [host, guest] = proposal.players, roomId = await inviteRoomId(proposal.invite, 2), room = env.ROOMS_V2.getByName(roomId);
+  if (await room.queuePlayed()) await room.eraseForPlayer(host);
+  await Promise.all([env.PLAYERS.getByName(host).removeRoom(roomId, 2), env.PLAYERS.getByName(guest).removeRoom(roomId, 2)]);
 }
 
 /**
@@ -343,7 +357,7 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
 export async function sweepQueues(env: Env, now: number, modes: readonly QueueMode[] = QUEUE_MODES): Promise<void> {
   for (const mode of modes) {
     try {
-      const due = await queueAt(env, mode).sweep(now);
+      const due = await queueAt(env, mode).sweep(now, modes.length);
       if (due.refunds.length) await payRefunds(env, mode, due.refunds, null);
       if (!queueOn(env, mode)) continue;
       for (const settle of due.settles) {

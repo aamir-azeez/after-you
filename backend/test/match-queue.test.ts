@@ -20,7 +20,7 @@ import { queueListeners, sweepQueues, type QueueEvent } from "../src/queue/route
 import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
 import type { Duel } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson } from "./config";
-import { countAllRequests, meterAllRows } from "./meter";
+import { countAllRequests, countingEnv, meterAllRows } from "./meter";
 
 // The match queue end to end through the Worker (queue/match-queue.ts, queue/routes.ts): the per-mode limit, a join's
 // sprout and its refunds, retries and taps in any order, parties, priority, pauses at a cap, the 2-day window and the
@@ -597,4 +597,86 @@ describe("the match queue", () => {
       expect(lookups).toBe(1);
     });
   });
+
+  it("bounds a claim that stays out of tries: it backs off behind other groups, then lets its group go with the sprouts owed", async () => {
+    const [a, b] = [await player(), await player()];
+    const t0 = Date.now();
+    await inQueue("friend", queue => {
+      const one = (id: string, board: string) => queue.enter("friend", { entry_id: "e" + id, players: [id], levels: [board], boards: [board], fj: false, energy_key: "k" + id, charged: true }, t0);
+      one(a.player_id, "stuck"); one(b.player_id, "stuck");
+      let now = t0;
+      for (let n = 0; n < QUEUE_RULES.tries; n++, now += 2 * QUEUE_RULES.lease_ms) expect(queue.claim("friend", now)?.exhausted).toBeUndefined();
+      // Out of tries: handed back once, then behind every other group while its lease backs off.
+      expect(queue.claim("friend", now)?.exhausted).toBe(true);
+      one("c" + a.player_id, "other"); one("d" + b.player_id, "other");
+      const other = queue.claim("friend", now)!;
+      expect(other.players.sort()).toEqual(["c" + a.player_id, "d" + b.player_id]);
+      queue.finish(other.match_id, { room_id: "elsewhere" }, now);
+      expect(queue.claim("friend", now)).toBeNull();
+      // Looked at the capped number of times, each a lease apart, it is let go: no more claims, each entry expired and owing its sprout.
+      for (let n = 1; n < QUEUE_RULES.exhausted_looks; n++) { now += 2 * QUEUE_RULES.lease_ms; expect(queue.claim("friend", now)?.exhausted).toBe(true); }
+      now += 2 * QUEUE_RULES.lease_ms;
+      expect(queue.claim("friend", now)).toBeNull();
+      const view = queue.view(a.player_id, now);
+      expect(view.entries).toEqual([expect.objectContaining({ state: "expired" })]);
+      expect(view.refunds.map(refund => refund.player).sort()).toEqual([a.player_id, b.player_id].sort());
+      expect((queue as unknown as Inner).matches.size).toBe(1);
+    });
+  });
+
+  it("refuses an old key's replay after its entry is forgotten, never marking a join charged without a spend", async () => {
+    const a = await player(), key = crypto.randomUUID();
+    const first = await ok(join(a, "friend", [RELAY], key));
+    // The entry is forgotten (kept_ms) while the spend line, kept longer, is still on the books.
+    await inQueue("friend", queue => (queue as unknown as { forget(id: string): void }).forget(first.entry_id!));
+    expect(await energyOf(a)).toBe(4);
+    expect(await codeOf(join(a, "friend", [RELAY], key))).toBe("409 idempotency_key_reused");
+    expect((await ok(me(a, "friend"))).entries).toEqual([]);
+    expect(await energyOf(a)).toBe(4);
+  });
+
+  it("takes back the room it made when its claim was let go before the finish landed", async () => {
+    const [a, b] = [await player(), await player()];
+    await ok(join(a, "friend"));
+    // The finish answers false, as when the claim was let go while this try ran past its lease.
+    const namespace = env.MATCH_QUEUE;
+    const lost = { MATCH_QUEUE: new Proxy(namespace, { get(target, key) {
+      if (key !== "getByName") return Reflect.get(target, key).bind?.(target) ?? Reflect.get(target, key);
+      return (name: string) => new Proxy(target.getByName(name), { get(stub, method) { return method === "finish" ? async () => false : Reflect.get(stub, method); } });
+    } }) };
+    await ok(join(b, "friend", [RELAY], crypto.randomUUID(), { ...ON, ...lost }));
+    expect(await links(a)).toEqual([]);
+    expect(await links(b)).toEqual([]);
+  });
+
+  it("indexes the recent partners by time, so a wake and the sweep do not scan the table", async () => {
+    await ok(me(await player(), "friend"));
+    const names = await inQueue("friend", queue => (queue as unknown as { ctx: DurableObjectState }).ctx.storage.sql.exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='queue_recent'").toArray().map(row => row.name));
+    expect(names).toContain("queue_recent_at");
+  });
+
+  it("keeps one sweep call well under the 50 subrequests of a Worker request, with every batch full", async () => {
+    const players = [await player(), await player(), await player(), await player()];
+    // The costliest game: a paid level, whose make also asks every seat for its Full Journey.
+    for (const account of players) await fullJourney(account);
+    const t = Date.now(), old = t - QUEUE_RULES.match_ms - 60_000;
+    await inQueue("duel", queue => {
+      const seat = (id: string, board: string, at: number, charged = false) => queue.enter("duel", { entry_id: "w" + id, players: [id], levels: [board], boards: [board], fj: false, energy_key: "k" + id, charged }, at);
+      // Matches past their window, each with its game missing: more settles than a sweep takes.
+      for (let m = 0; m < QUEUE_RULES.sweep_settles + 2; m++) {
+        for (let n = 0; n < 4; n++) seat(`ghost${m}x${n}`, "done" + m, old);
+        queue.finish(queue.claim("duel", old)!.match_id, { duel_id: "gone" + m }, old);
+      }
+      // Queues that ended with a sprout owed: more refunds than a sweep takes.
+      for (let n = 0; n < QUEUE_RULES.sweep_refunds + 4; n++) seat(`owed${n}`, "alone" + n, old, true);
+      // A claim whose request died, over the real players: the sweep makes its game.
+      const before = t - 2 * QUEUE_RULES.lease_ms;
+      for (const account of players) seat(account.player_id, PAID_BOARD, before);
+      expect(queue.claim("duel", before)?.players).toHaveLength(4);
+    });
+    const { env: counted, calls } = countingEnv(env, ["MATCH_QUEUE"]);
+    await sweepQueues(Object.assign({ ...counted }, LIVE) as Env, t, ["duel"]);
+    expect(calls, calls.join(" ")).toContain("LEADERBOARD_BOARDS.duelCreate");
+    expect(calls.length).toBeLessThanOrEqual(40);
+  }, 60_000);
 });

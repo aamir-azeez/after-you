@@ -41,6 +41,8 @@ export const QUEUE_RULES = Object.freeze({
   tries: 3,
   /** A claimed group not made into a game within this long is taken up again by the next request. */
   lease_ms: MINUTE,
+  /** Times a claim out of tries is looked at (each a lease apart) before its group is let go with the sprouts owed back. */
+  exhausted_looks: 3,
   /** Best candidates one anchor looks at for a group. */
   candidates: 16,
   /** Fresh entries one request looks at for a match. */
@@ -50,11 +52,11 @@ export const QUEUE_RULES = Object.freeze({
   /** A group let go with no cause named (a failed game, a full board) is not grouped again for this long, so one request after another does not claim it again. */
   retry_avoid_ms: 10 * MINUTE,
   max_avoid: 5_000,
-  /** Settles and refunds one request carries out; the queue sweep (one mode a call, leaderboards/operator.ts) takes the sweep sizes, small enough for one Worker request's 50 subrequests. */
+  /** Settles and refunds one request carries out; the queue sweep (one mode a call, leaderboards/operator.ts) takes the sweep sizes, small enough that one call, even with a duel made in it, stays at or under about 40 of one Worker request's 50 subrequests (a call naming both modes splits them). */
   settle_batch: 2,
   refund_batch: 8,
-  sweep_settles: 3,
-  sweep_refunds: 10,
+  sweep_settles: 2,
+  sweep_refunds: 6,
   /** Entries kept in all; past it the oldest ended ones go first. */
   max_entries: 10_000
 });
