@@ -402,6 +402,7 @@ replay_start_while_away 3
 replay_transfer 3
 replay_transfer_delivery 2
 replay_transfer_session 2
+report_warning 1
 request_queue 2
 resume_child_sound 3
 review_access 3
