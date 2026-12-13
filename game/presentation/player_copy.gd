@@ -3875,3 +3875,12 @@ const PROFILE_BLOCK_KEEP := "Keep"
 const PROFILE_BLOCKED := "Blocked."
 const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
 const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
+
+## The people strip under the duel result and Turn saved (presentation/kit/people_strip.gd).
+const PEOPLE_ADD := "Add friend"
+const PEOPLE_FRIENDS := "Friends"
+const PEOPLE_SENT := "Sent"
+const PEOPLE_VIEW := "View"
+const PEOPLE_PARTNER := "Your partner"
+const PEOPLE_OTHER_PAIR := "Other pair"
+const PEOPLE_FAILED := "That didn't work. Try again in a moment."

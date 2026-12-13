@@ -1933,6 +1933,7 @@ func _enter_online_relay() -> void:
 		relay_child.wear_item = wardrobe_flow.wear_item
 		relay_child.wear_available = wardrobe_flow.available
 	relay_child.board_line = board_feedback.line_for
+	relay_child.people_flow = friends_flow
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)
 	add_child(relay_child)

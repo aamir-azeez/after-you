@@ -240,6 +240,9 @@ var partner_friends: RefCounted
 ## func(item_id) -> bool, awaited: wears an item an item bloom just brought
 ## (presentation/wardrobe_flow.gd wear_item); and func() -> bool, whether the
 ## Wardrobe is on now. Main sets both; without them the card offers no Wear it.
+## Friends' flow (presentation/friends_flow.gd) for Turn saved's people strip: set by Main, null where there is none.
+var people_flow: Object = null
+var _asked_partner := false
 var wear_item: Callable
 var wear_available: Callable
 var _sharing_room := false
@@ -291,6 +294,8 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const PollenResultLine = preload("res://presentation/pollen_result_line.gd")
+const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
+const TurnLooks = preload("res://services/turn_looks.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
@@ -3348,7 +3353,30 @@ func _show_turn_saved() -> bool:
 	done.name = "TurnSavedDone"
 	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(done)
+	_add_partner_strip(card)
 	return true
+
+## Turn saved's people strip: your partner with Add friend (Friends once they are) and View, only while the server has
+## profiles on and the partner is a person of this room (a public duel's stand-in partner has no room to ask by).
+func _add_partner_strip(card: Container) -> void:
+	if people_flow == null or not people_flow.profiles_on(): return
+	var room: Dictionary = journey.snapshot()
+	var id := _partner_id(room)
+	var room_id := str(room.get("room_id", ""))
+	if id.is_empty() or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return
+	var seat := "room:%s:%s" % [room_id, "guest" if room.get("player_slot") == "p0" else "host"]
+	var person := {"name": _waiting_partner_name(room) if not _waiting_partner_name(room).is_empty() else FriendNicknames.FALLBACK,
+		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": _asked_partner}
+	var add := func(_who: Dictionary) -> bool:
+		var sent: bool = await people_flow.befriend(id)
+		_asked_partner = _asked_partner or sent
+		return sent
+	var view := func(_who: Dictionary) -> void:
+		people_flow.show_profile_over(self, id if people_flow.is_friend(id) else seat)
+	var strip := PeopleStrip.build([person], add, view, 0.0)
+	if strip == null: return
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(strip)
 
 ## Wear it: the new item goes on (once the server confirms it), then the room goes on.
 ## A wear that does not go through (offline, busy) says so on the card and
