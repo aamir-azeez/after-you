@@ -33,6 +33,8 @@ const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Safety = preload("res://services/safety_client.gd")
 ## A leaderboard celebration sounds on the host's soundscape (play_on).
@@ -92,7 +94,6 @@ func open(from_home: bool) -> void:
 	screen.host_requested.connect(_host)
 	screen.open_requested.connect(_return_to_room)
 	screen.join_requested.connect(_join)
-	screen.leaderboards_requested.connect(_open_leaderboards)
 	screen.block_player = _block_friend
 	host.add_child(screen)
 	_offer_leaderboards(screen)
@@ -106,24 +107,19 @@ func _block_friend(row: Dictionary) -> String:
 	if safety.last_code == "friend_unavailable": return "Friend unavailable"
 	return safety.last_error if safety.last_code in ["rate_limited", "request_busy", "identity_changed"] else "Friends unavailable"
 
-## Shows Friends' Leaderboards button once the server's capabilities say they
-## are open, reading them first when this session has not yet.
+## Reads the server's capabilities when this session has not yet, and syncs the name choice.
 func _offer_leaderboards(page: CanvasLayer) -> void:
 	host.ensure_relay_session()
 	var session: RefCounted = host.relay_session
 	if session.capabilities.is_empty(): await session.load_capabilities(func() -> bool: return is_instance_valid(page) and page == screen)
 	if not is_instance_valid(page) or page != screen: return
-	page.show_leaderboards(session.leaderboards_supported())
 	# The name choice as the server keeps it, so Settings shows it right after a reinstall.
 	if session.leaderboards_supported(): LeaderboardClient.shared(host.api, str(host.api.player_id)).sync()
 
-## Leaderboards, over Friends.
-func _open_leaderboards() -> void:
-	open_leaderboards("")
-
 ## Leaderboards over Friends, open on `chapter_key` ("" for the first chapter):
-## Friends' button, or a celebration's View board from Home.
-func open_leaderboards(chapter_key: String) -> void:
+## Home's podium (`from_home`: Back from the board goes straight Home), or a
+## celebration's View board.
+func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
 	var board := LeaderboardScreen.new()
 	board.chapter_key = chapter_key
@@ -133,9 +129,18 @@ func open_leaderboards(chapter_key: String) -> void:
 	board.client = LeaderboardClient.shared(host.api, str(host.api.player_id))
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
+	board.chapter_locked = _chapter_locked
 	board.notice.connect(host.notification_flow.friends_notice)
+	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	board.watch_requested.connect(func(parts: Array, chapter_key: String) -> void: _watch_replay(board, parts, chapter_key))
 	screen.open_overlay(board)
+
+## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
+func _chapter_locked(key: String) -> bool:
+	var item := ChapterArt.entry(key)
+	item.locked = item.premium and not host._full_journey_access()
+	ChapterUnlocks.lock_entry(item, host._chapter_unlocks())
+	return bool(item.locked)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
 ## plays one (presentation/shared_replay_launch.gd). Friends and the board hide

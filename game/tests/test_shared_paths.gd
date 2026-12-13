@@ -297,7 +297,7 @@ const LEADERBOARD_ICON_FILE := "trophy.svg"
 ## The star leaderboards wore before the owner picked the trophy (2026-11-03); What's new loads it by name only.
 const OLD_LEADERBOARD_ICON := "whats_new/star.svg"
 const LEADERBOARD_ICON_SURFACES := {
-	"res://presentation/friends_screen.gd": "the Leaderboards button in the Friends header",
+	"res://presentation/home_menu.gd": "the Leaderboards button left of the settings cog",
 	"res://presentation/settings_rows.gd": "the Show my name on leaderboards row",
 	"res://presentation/duels/duels_screen.gd": "the lobby's Race a recorded run row, which picks from the board",
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",
