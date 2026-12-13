@@ -21,7 +21,7 @@ static func empty(owner: String) -> Dictionary:
 	return {"schema_version": 1, "owner": owner, "blocked_players": [], "blocked_rooms": {}, "pending": {}, "receipt": {}}
 
 static func valid_report(body: Variant) -> bool:
-	if not body is Dictionary or body.size() != 6 or not body.has("photo") or not Typed.equal(body.get("schema_version"), 1) or body.get("room_family") not in ["legacy", "relay"] or not id(body.get("room_id")) or not matches(body.get("idempotency_key"), "^[A-Za-z0-9_-]{16,80}$") or body.get("reason") not in ["sexual_content", "child_safety", "harassment", "hate", "privacy", "other"]: return false
+	if not body is Dictionary or body.size() != 6 or not body.has("photo") or not Typed.equal(body.get("schema_version"), 1) or body.get("room_family") not in ["legacy", "relay", "friend"] or not id(body.get("room_id")) or not matches(body.get("idempotency_key"), "^[A-Za-z0-9_-]{16,80}$") or body.get("reason") not in ["sexual_content", "child_safety", "harassment", "hate", "privacy", "other"]: return false
 	if body.get("photo") == null: return true
 	var photo: Variant = body.photo
 	if body.room_family != "relay" or not photo is Dictionary or photo.size() != 3 or not matches(photo.get("turn_id"), RoomStages.TURN_ID) or not matches(photo.get("sha256"), "^[a-f0-9]{64}$"): return false
