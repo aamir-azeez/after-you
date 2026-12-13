@@ -18,9 +18,6 @@ const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
 const CREAM := Color("eceddb")
 const PenFont = preload("res://presentation/letter/pen_font.gd")
-const PAPER := Color("f7f3e6")
-const PAPER_EDGE := Color("e2dac6")
-const RULE := Color(0.82, 0.78, 0.69, 0.55)
 const ENVELOPE := Color("f0e9d8")
 const ENVELOPE_INSIDE := Color("e4dbc6")
 const ENVELOPE_FOLD := Color("d6cbb4")
@@ -44,8 +41,6 @@ const PAPER_TILT := 1.2
 const TAG_TILT := -4.0
 ## The share of the envelope left showing as the pocket under the open letter.
 const POCKET := 0.24
-## The paper's blank margin under the sign-off, which may sit in the pocket.
-const PAPER_FOOT := 34.0
 
 var envelope: Envelope
 var pocket: Pocket
@@ -54,8 +49,6 @@ var paper: PanelContainer
 var body: LetterText
 var back_button: Button
 var opened := false
-## The paper's look: "now" is the plain paper, or a name from LetterPaper.STYLES (concept board switch).
-var style := "now"
 
 var _panel: PanelContainer
 var _stage: Control
@@ -234,10 +227,10 @@ func _place() -> void:
 	var bar := scroll.get_v_scroll_bar().get_combined_minimum_size().x
 	_paper_holder.add_theme_constant_override("margin_left", int(side))
 	_paper_holder.add_theme_constant_override("margin_right", int(maxf(0.0, side - bar)))
-	_paper_holder.add_theme_constant_override("margin_top", 8 + int(LetterPaper.STYLES.get(style, {}).get("lift", 0)))
+	_paper_holder.add_theme_constant_override("margin_top", 8)
 	# The letter's last words clear the pocket; only the paper's blank foot
 	# tucks into it, so a letter that fits never shows a scroll bar.
-	_paper_holder.add_theme_constant_override("margin_bottom", int(maxf(0.0, envelope_size.y * POCKET - PAPER_FOOT)))
+	_paper_holder.add_theme_constant_override("margin_bottom", int(maxf(0.0, envelope_size.y * POCKET - LetterPaper.FOOT)))
 	back_button.position = Vector2(4.0, stage.y - back_button.get_combined_minimum_size().y - 10.0)
 
 ## The paper as wide as its frame and as tall as its words, the frame as tall
@@ -258,18 +251,7 @@ func _pocket_position() -> Vector2:
 func _build_paper(letter: Dictionary) -> PanelContainer:
 	var sheet := PanelContainer.new()
 	sheet.name = "LetterPaper"
-	var look := StyleBoxFlat.new()
-	look.bg_color = PAPER
-	look.border_color = PAPER_EDGE
-	look.set_border_width_all(2)
-	look.shadow_color = Color(0, 0, 0, 0.28)
-	look.shadow_size = 12
-	look.shadow_offset = Vector2(4, 8)
-	look.content_margin_left = 40
-	look.content_margin_right = 40
-	look.content_margin_top = 30
-	look.content_margin_bottom = PAPER_FOOT
-	sheet.add_theme_stylebox_override("panel", SoftEdges.box(look) if style == "now" else LetterPaper.make(style))
+	sheet.add_theme_stylebox_override("panel", LetterPaper.make())
 	sheet.rotation_degrees = PAPER_TILT
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 12)
@@ -277,9 +259,7 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	if not str(letter.get("greeting", "")).is_empty(): lines.add_child(_pen_label(str(letter.greeting), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
 	body = LetterText.new()
 	body.name = "LetterBody"
-	var worn: Dictionary = LetterPaper.STYLES.get(style, {})
-	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, worn.get("rule", RULE))
-	body.rule_dots = worn.get("rules", "line") == "dots"
+	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, LetterPaper.RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
 	if not str(letter.get("signoff", "")).is_empty(): lines.add_child(_pen_label(str(letter.signoff), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
