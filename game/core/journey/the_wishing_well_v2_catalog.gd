@@ -33,6 +33,10 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 ## Turns a stage may take.
 const CAPS := {"go-on-ahead": 10, "back-for-you": 10}
 const CLIFF := 160
+## How long the stairs keep their floor after the crank is let go (ticks; every other crossing keeps the
+## shared 25). A pip that cranks them down and lets go walks to their foot in more ticks than this
+## (tests/test_swing_piece.gd _stairs_solo), so the stairs are gone before it gets there.
+const GRACE_TICKS := 8
 ## The lookout bell, and the ladder step at the foot of the rope-walks'
 ## mouth, a metre and more east of it, so the step's board and the bell's
 ## frame stand clear of each other.
@@ -40,10 +44,16 @@ const LOOKOUT := [1040, -110]
 const LADDER_STEP := [1180, -85]
 const REUNION := [1786, 16]
 ## The garden plank over the stream, and the stretch of it the crane's bucket
-## sweeps: the bucket's own width either side of the crane's line, and a
-## pip's half width more.
+## sweeps: the bucket's own reach either side of the crane's line, half a metre
+## (its half width and a pip's), so it covers the plank's whole length and
+## 50 cm over each side, which leaves a pip little room to dodge beside it.
 const PLANK := [150, 188, 250, 252]
-const BUCKET_LANE := [167, 188, 233, 252]
+const BUCKET_LANE := [150, 170, 250, 270]
+## The bucket's beat (ticks): 1.5 s a swing, 1 s of it across the lane after
+## 0.27 s of creaking (it was 90, 30 and 30: a 3 s beat, 1 s across, 1 s of warning).
+## A pip alone has to set off across within about 0.45 s of each beat
+## (tests/test_swing_piece.gd _solo walks it); the brake parks the bucket for the other.
+const BUCKET_BEAT := {"period": 45, "sweep": 30, "warn": 8}
 
 static func definition() -> Dictionary:
 	return PiecesRules.pin(StageBlocks.expand(source()), CAPS)
@@ -51,7 +61,7 @@ static func definition() -> Dictionary:
 static func source() -> Dictionary:
 	return {"schema_version": 7, "simulation_version": 9, "id": "the-wishing-well", "version": 2, "premium": false, "closing_ticks": 30,
 		"turn_limits": {"a_ticks":1800,"b_ticks":1800},
-		"starts": {"p0": _at([-400, 200], "garden", 0), "p1": _at([-352, 236], "garden", 0)},
+		"starts": {"p0": _at([-430, 215], "garden", 0), "p1": _at([-400, 250], "garden", 0)},
 		"props": [],
 		"items": [{"id": "handle", "at": "well-bottom"}],
 		"item_spots": [
@@ -69,7 +79,7 @@ static func source() -> Dictionary:
 			{"id": "garden-plank", "rect_cm": PLANK, "from_surface": "garden", "to_surface": "garden-east", "height_cm": 0},
 			_rope("rope-walk", [1232, -176, 1664, -112], "cliff", "tower")],
 		"stairs": [
-			_stair("cliff-steps", [-528, -16, -464, 144], "z", "cliff", "garden", CLIFF, 0),
+			_stair("cliff-steps", [-528, -16, -464, 144], "z", "cliff", "garden", CLIFF, 0).merged({"grace_ticks": GRACE_TICKS}),
 			_stair("long-stair", [1000, -16, 1064, 144], "z", "cliff", "garden-east", CLIFF, 0),
 			# The rope bridge out of the well needs both hands.
 			_stair("well-ladder", [1200, -8, 1664, 40], "x", "well-floor", "tower", 0, CLIFF).merged({"hands": true})],
@@ -85,14 +95,15 @@ static func source() -> Dictionary:
 static func _go_on_ahead() -> Dictionary:
 	var stage := _stage("go-on-ahead", "p0", LOOKOUT)
 	stage.blocks = [
-		{"block": "hold_door", "pad": _step("gate-step", [-496, 205], "garden", 0, 32), "routes": ["cliff-steps"]},
+		# A hand crank on the lawn, further out from the steps' foot than a pip gets in the stairs' short grace (GRACE_TICKS), so the one cranking cannot also climb.
+		{"block": "hold_door", "pad": _step("gate-step", [-320, 190], "garden", 0, 32).merged({"style": "crank"}), "routes": ["cliff-steps"]},
 		# The whole well floor lies inside the rope's reach, wherever the pip stands.
 		{"block": "hold_door", "pad": _step("bucket-rope", [1160, 0], "well-floor", 0, 48), "routes": ["long-stair"]},
 		{"block": "hold_door", "pad": _step("ladder-step", LADDER_STEP, "cliff", CLIFF, 32), "routes": ["rope-walk"]},
 		{"block": "open_route", "routes": ["garden-plank", "well-ladder"]},
 		# The crane stands in the gap below the cliff edge, its bucket over the plank.
-		{"block": "swinging_bucket", "id": "well-crane", "pivot": [200, 40], "lane": {"surface": "garden-plank", "rect": BUCKET_LANE},
-			"brake": _step("brake-board", [200, -72], "cliff", CLIFF, 32)},
+		{"block": "swinging_bucket", "id": "well-crane", "pivot": [200, 40], "lane": {"surface": "garden-plank", "rect": BUCKET_LANE}, "period": BUCKET_BEAT.period, "sweep": BUCKET_BEAT.sweep, "warn": BUCKET_BEAT.warn,
+			"brake": _step("brake-board", [200, -100], "cliff", CLIFF, 32).merged({"style": "crank"})},
 		{"block": "ring_bell", "id": "lookout-bell", "at": LOOKOUT, "surface": "cliff", "owner": "p1", "height": CLIFF, "radius": 60, "plate": true}]
 	return stage
 

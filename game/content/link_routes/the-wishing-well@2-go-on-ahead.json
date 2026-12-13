@@ -1,19 +1,6 @@
 {
-	"digest": "068e5a4a97789fcc4772cc41dead101ae1009eb43791fc557333431c2f6005f9",
+	"digest": "a291d2e561c1629cb0000c65519721e417903bae4aca071d471ffd6dd72438d5",
 	"links": [
-		{
-			"apart": true,
-			"control": "gate-step",
-			"gate": "cliff-steps",
-			"group": "pressure_pads",
-			"kind": "pad",
-			"pts": "UriewJqZmT0pFPE/UriewJqZmT0+Ctc/",
-			"reason": "no clean end on the control's or the crossing's own model",
-			"row": "cliff>garden",
-			"style": "glow",
-			"under": "00",
-			"walls": []
-		},
 		{
 			"control": "ladder-step",
 			"gate": "rope-walk",
