@@ -86,6 +86,10 @@ func _build_bridge(definition: Dictionary) -> void:
 func _build_stair(stair: Dictionary) -> void:
 	well.build_stair(stair)
 
+## A crank's own rope to the stair it lowers is that pair's link (kit/control_links.gd).
+func shown_links() -> Array:
+	return well.shown_links()
+
 ## The rope-walks and the way out of the well draw their own rungs and hand ropes
 ## (wishing_well_scenery.gd), so no journey rungs lie across them.
 func _ladder_rungs(_route: Dictionary) -> void:

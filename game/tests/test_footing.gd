@@ -185,7 +185,7 @@ func _lone_crossings() -> void:
 					# the crossing shuts the grace after; a pip whose centre is then
 					# within its walk radius of the far floor steps back onto it.
 					var leave := int(pad.radius_cm) / Runtime.MOVE_PER_TICK + 1
-					var reach := Runtime.MOVE_PER_TICK * (leave + Runtime.CLOSING_GRACE_TICKS) + Runtime.PLAYER_RADIUS
+					var reach := Runtime.MOVE_PER_TICK * (leave + int(definition.get("grace_ticks", Runtime.CLOSING_GRACE_TICKS))) + Runtime.PLAYER_RADIUS
 					var slot := str(route.get("owner_slot", "p0"))
 					# A pad on its own step beside the crossing: the far side is the one
 					# its pip reaches last.

@@ -35,6 +35,10 @@ const GOLD := OwnerMark.GOLD
 const NOTCH := [1130, -38, 1190, -16]
 const SHAFT := [1120, -48, 1200, -16]
 const FOLD_RATE := 2.4
+## A crank's rope to the free end of the stair it lowers: its width and the brass eye it ties to (m).
+const CRANK_ROPE := 0.03
+const CRANK_EYE := 0.05
+const BRASS := Color("b8914f")
 ## A folded stair hangs this far (m) off the cliff face, its steps clear of the rock.
 const FOLD_OFF := 0.11
 ## Cliff face dressing keeps this far (m) from a stair's steps.
@@ -101,6 +105,8 @@ var _bucket_routes: Array[String] = []
 ## Simulated height (m) of each spirit standing in the bucket.
 var _riders: Dictionary = {}
 var _folds: Dictionary = {}
+## Each folding stair a "crank" pad lowers: {"bar" (the rope), "from" (its drum), "local" (the eye, in the stair's space)}.
+var _stair_ropes: Dictionary = {}
 ## The winch drum (found when first turned) and whether the handle is fitted in it.
 var _drum: Node3D
 var _winch_fitted := false
@@ -117,7 +123,7 @@ func _init(world: Node3D) -> void:
 ## them in a script variable, so its scenery fold (kit/static_batch.gd, which
 ## reads a world's variables) keeps them as they are.
 func held() -> Array:
-	return [_bucket, _bucket_rope, _windlass, _folds, _rope_rails, _drum]
+	return [_bucket, _bucket_rope, _windlass, _folds, _stair_ropes, _rope_rails, _drum]
 
 ## Marks keep clear of the notch rim and its hatch, which lie at their height.
 func keep_clear() -> void:
@@ -136,6 +142,7 @@ func apply_graphics_quality(quality: String) -> void:
 func reset(stage: Dictionary) -> void:
 	_shown_goal = stage.get("goal", {})
 	_folds.clear()
+	_stair_ropes.clear()
 	_stair_marks.clear()
 	_rope_rails.clear()
 	_drum = null
@@ -163,8 +170,50 @@ func build(stage: Dictionary) -> void:
 	_build_well()
 	if not _bucket_pad.is_empty(): w._model_note(_bucket_pad, rig)
 	_build_winch_house()
+	_tie_cranks(stage)
 	await w._build_step()
 	await _dress()
+
+## Every folding stair whose gate waits on a "crank" pad: the crank's winch turns to face the
+## stair's free end and one rope runs from its drum to a brass eye there. The eye rides on the
+## stair, so the rope is taut while the stair hangs folded and slackens to a short run as it
+## swings down onto the grass; whoever turns the crank is holding the stair's line.
+func _tie_cranks(stage: Dictionary) -> void:
+	for gate: Dictionary in stage.get("gates", []):
+		var id := str(gate.route_id)
+		if not _folds.has(id) or _stair_ropes.has(id): continue
+		for pad_id: String in _gate_pads(gate):
+			var pad: Variant = w.pad_pieces.get(pad_id)
+			if pad == null or pad.style != "crank": continue
+			var fold: Dictionary = _folds[id]
+			var pivot: Node3D = fold.pivot
+			# The eye sits on the end of the side bar nearer the crank.
+			var free: Vector3 = (fold.free as Vector3) + Vector3(float(fold.half) * signf(pad.at.x - pivot.position.x), 0, 0)
+			pad.face(pivot.transform * free)
+			w.sphere(CRANK_EYE, BRASS, free, pivot)
+			var bar: MeshInstance3D = w.box(Vector3(CRANK_ROPE, CRANK_ROPE, 1.0), ROPE, Vector3.ZERO, w.terrain)
+			bar.name = "CrankRope_" + id
+			_stair_ropes[id] = {"bar": bar, "from": pad.rope_point(), "local": free, "pad": pad_id}
+			_pose_rope(id)
+			break
+
+## The [pad, stair] pairs a crank's own rope shows (the world's shown_links): no link is drawn for them.
+func shown_links() -> Array:
+	var found: Array = []
+	for id: String in _stair_ropes: found.append([str(_stair_ropes[id].pad), id])
+	return found
+
+## The crank's rope from its drum to the stair's eye where the stair is now.
+func _pose_rope(id: String) -> void:
+	if not _stair_ropes.has(id): return
+	var rope: Dictionary = _stair_ropes[id]
+	var from: Vector3 = rope.from
+	var to: Vector3 = ((_folds[id].pivot as Node3D).transform * (rope.local as Vector3))
+	var along := to - from
+	var bar: Node3D = rope.bar
+	bar.position = (from + to) * 0.5
+	var up := Vector3.RIGHT if absf(along.normalized().y) > 0.99 else Vector3.UP
+	bar.basis = Basis.looking_at(along, up) * Basis.from_scale(Vector3(1.0, 1.0, along.length()))
 
 ## The pads a gate waits on: a cooperative gate's pad_id, or every pad in a
 ## journey gate's when.
@@ -549,7 +598,7 @@ func build_stair(stair: Dictionary) -> void:
 	for side: int in [-1, 1]:
 		w._bar_between(Vector3(side * (width * 0.5 + 0.02), 0.02, 0), Vector3(side * (width * 0.5 + 0.02), -top_y + 0.02, run), 0.04, TIMBER, pivot)
 	# Folded, it leans just off the face rather than through it.
-	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07, "z": top_z}
+	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07, "z": top_z, "free": Vector3(0, -top_y + 0.05, run), "half": width * 0.5 + 0.02}
 	pivot.rotation.x = _folds[stair.id].fold
 	pivot.position.z = top_z + FOLD_OFF
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
@@ -655,6 +704,7 @@ func _set_fold(id: String, amount: float) -> void:
 	(fold.pivot as Node3D).rotation.x = lerpf(float(fold.fold), 0.0, eased)
 	# Closed, the stair hangs this far off the face; opening, its hinge settles on the edge.
 	(fold.pivot as Node3D).position.z = lerpf(float(fold.z) + FOLD_OFF, float(fold.z), eased)
+	_pose_rope(id)
 
 ## The winch drum and the fitted handle at the turn the bridge's winding has reached.
 func _turn_winch() -> void:

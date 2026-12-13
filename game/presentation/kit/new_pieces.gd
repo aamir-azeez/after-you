@@ -50,6 +50,10 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+## A brake rope's colour, radius and the brass eye it ties on (m).
+const BRAKE_ROPE_COLOR := Color("c9b48a")
+const BRAKE_ROPE := 0.03
+const BRAKE_EYE := 0.05
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 ## The water in a filled pan.
 const PAN_WATER := Color("7fa7b0")
@@ -228,10 +232,40 @@ func build(lantern_spots: Dictionary) -> void:
 		var id := str(swing.id)
 		_swing_defs[id] = swing
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
+	for id: String in _swings: _tie_brake(_swing_defs[id], _swings[id])
+	_face_cranks()
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
 	var lanterns: Dictionary = {}
 	for id: String in lantern_spots: lanterns[id] = _world.terrain.to_global(lantern_spots[id])
 	cover = FogCover.build(str(_world.dressing.get("look", "")), _view.get("islands", []), lanterns, _world.terrain)
+
+## Every other "crank" pad (a lift's and a swing's turn their own) has its winch turned to face
+## the middle of the first crossing its gate wants it held for: its rope, which
+## kit/control_links.gd draws, runs off the drum that way.
+func _face_cranks() -> void:
+	var rects: Dictionary = {}
+	for kind: String in ["bridges", "stairs"]:
+		for route: Dictionary in _view.get(kind, []): rects[str(route.id)] = _rect(route.rect_cm)
+	for gate: Dictionary in _view.get("gates", []):
+		var found := {"pads": [], "levers": []}
+		_terms(gate.get("when", {}), found, false)
+		for id: String in found.pads:
+			var pad: Variant = _world.pad_pieces.get(id)
+			if pad == null or pad.style != "crank" or pad.faced or not rects.has(str(gate.route_id)): continue
+			var middle: Vector2 = (rects[str(gate.route_id)] as Rect2).get_center()
+			pad.face(Vector3(middle.x, pad.at.y, middle.y))
+
+## A swing braked by a "crank" pad: the pad's winch turns to face the crane and one
+## short rope runs from its drum to a brass eye on the crane's mast, so the one who
+## cranks visibly holds the crane's line.
+func _tie_brake(swing: Dictionary, piece: RefCounted) -> void:
+	var pad: Variant = _world.pad_pieces.get(str(swing.get("brake", {}).get("pad_id", "")))
+	if pad == null or pad.style != "crank": return
+	var tie: Vector3 = piece.rope_point()
+	pad.face(tie)
+	var from: Vector3 = pad.rope_point()
+	Parts.Primitives.bar_between(from, tie, BRAKE_ROPE, Parts.Primitives.shared_material(BRAKE_ROPE_COLOR), _world.terrain)
+	Parts.ball(BRAKE_EYE, Parts.BRASS, tie, _world.terrain)
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).

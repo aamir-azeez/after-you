@@ -350,6 +350,7 @@ func _winch(spot: Vector3, to: Vector3, parent: Node3D) -> void:
 ## then its rope runs from the pad's drum up to that wheel.
 func _crank(pad: RefCounted, to: Vector3, parent: Node3D) -> void:
 	pad.face(to)
+	pad.drive()
 	_bar(pad.rope_point(), to, DRIVE_ROPE, ROPE, parent)
 	_cranks.append(pad)
 

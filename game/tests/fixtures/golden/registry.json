@@ -1123,13 +1123,13 @@
 			"world_script": "res://presentation/journey_world.gd"
 		},
 		"the-wishing-well@2": {
-			"definition_digest": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
-			"definition_typed_digest": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+			"definition_digest": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
+			"definition_typed_digest": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "You're both out of the well.",
-				"definition_hash": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+				"definition_hash": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 				"ending": "",
 				"key": "the-wishing-well@2",
 				"level_id": "the-wishing-well",
@@ -1142,8 +1142,8 @@
 				"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 				"title": "The Wishing Well"
 			},
-			"initial_checkpoint_hash": "c4d6b5295bdf3ee409618cf9b1fc1f7d3b46ddc33dd5d5252bcdedc11c1b537c",
-			"initial_checkpoint_typed_digest": "fbb029fa499e6699cdd9f2efed72d57688cfc0549512d056001eea3c2949a24b",
+			"initial_checkpoint_hash": "e3e7a0cd0293530f3407bb94ca41b289d021e616b3768a50f94ff1eed845849a",
+			"initial_checkpoint_typed_digest": "b3d6c97d5df58b0743f0dde6fa722bd061092d354e21419eaf994c3dc040d0c3",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://the-wishing-well-journey-v2.json",
@@ -1157,21 +1157,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "fbb029fa499e6699cdd9f2efed72d57688cfc0549512d056001eea3c2949a24b",
+				"both_fields": "b3d6c97d5df58b0743f0dde6fa722bd061092d354e21419eaf994c3dc040d0c3",
 				"final": {
 					"fixture": "journey/the-wishing-well-v2-final-checkpoint.json",
-					"fixture_hash": "e682191d86dc6b96674e04dbb658e682ada94084fae80ef5b5ca094e543805dc",
-					"previous_hash": "8718c5fefd58191037298941de7b5f4c833a38ec286e3bac8940788a0db73072",
+					"fixture_hash": "c58720a4fc25514828b45e4be88594e7fa6b5fcefaa70439e7b90b80be504331",
+					"previous_hash": "1fcbf9ba349909274412173dcc1eeddfcacf6646adde201e25fe1ccd85663a86",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "57ca9f0fc3ac7e35d3d7fa6ce4de92fd594506e564836b3174f2dbaa37a6d516"
+					"previous_typed_digest": "9abc13a34ec2fc64af158bbaa69f1c4d1060ae1833c6b232aac1acd7633ab7b8"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/the-wishing-well-v2-go-on-ahead-checkpoint.json",
-					"fixture_hash": "8718c5fefd58191037298941de7b5f4c833a38ec286e3bac8940788a0db73072",
-					"previous_hash": "c4d6b5295bdf3ee409618cf9b1fc1f7d3b46ddc33dd5d5252bcdedc11c1b537c",
+					"fixture_hash": "1fcbf9ba349909274412173dcc1eeddfcacf6646adde201e25fe1ccd85663a86",
+					"previous_hash": "e3e7a0cd0293530f3407bb94ca41b289d021e616b3768a50f94ff1eed845849a",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "1d4a63729a97dc519cce24d664f4a8bbda54397264a80812a298b244d74bc7e8"
+					"previous_typed_digest": "6857a1873784ed690ea17505540891dbde72060d5377d35d942503369cba778e"
 				},
 				"no_proof": {}
 			},
@@ -1180,7 +1180,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "9855957d62f3bbbdf6dbf3a7f0cfccd0d3ec781329713b19b29cd7205725110e"
+					"state_hash": "58008e81505e55b42719f10f228eb2fc82a0694b6c023ae662d936f350a13c2b"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1192,7 +1192,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "9855957d62f3bbbdf6dbf3a7f0cfccd0d3ec781329713b19b29cd7205725110e"
+					"state_hash": "58008e81505e55b42719f10f228eb2fc82a0694b6c023ae662d936f350a13c2b"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1502,7 +1502,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+						"definition_hash": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -1804,7 +1804,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+						"definition_hash": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -1985,7 +1985,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+						"definition_hash": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -2191,7 +2191,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+						"definition_hash": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",
@@ -2387,7 +2387,7 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "You're both out of the well.",
-						"definition_hash": "a2ff6d3bb01575c92eddcd3aef09d3b6f4ae45e3e70ced133e5d6af180eb7138",
+						"definition_hash": "559ccceade1e022dc5e56094c30972c64e177b55b69ff1983b0be1d7b6f6e91b",
 						"ending": "",
 						"key": "the-wishing-well@2",
 						"level_id": "the-wishing-well",

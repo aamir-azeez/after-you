@@ -316,9 +316,12 @@ func _closes_slowly() -> bool:
 	return _tide_rules() or _open_turns()
 
 ## How long a closing crossing keeps its floor: under open turns the one
-## shared grace, else the definition's "closing_ticks".
+## shared grace (or the definition's "grace_ticks", for a level whose held
+## crossings must not outlast a pip's walk from their pad), else the
+## definition's "closing_ticks".
 func _grace_ticks() -> int:
-	return CLOSING_GRACE_TICKS if _open_turns() else int(level.get("closing_ticks", 0))
+	if _open_turns(): return int(level.get("grace_ticks", CLOSING_GRACE_TICKS))
+	return int(level.get("closing_ticks", 0))
 
 ## A crossing that was open and whose gate no longer holds keeps its floor
 ## until _grace_ticks() after the tick it started closing, then shuts; the
