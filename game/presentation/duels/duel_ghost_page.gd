@@ -1,7 +1,7 @@
 extends "res://presentation/duels/duel_page_base.gd"
 ## Race a recorded run: one row per chapter open to you, with Our run (the
 ## owner's own run, only where there is one) and the chapter's leaderboard button, the shared
-## trophy and "Top 10" (race-picker board 1B). The button opens the top 10
+## podium and "Top 10" (race-picker board 1B). The button opens the top 10
 ## picker (duel_race_picker.gd) through the flow (picker_requested), and is
 ## greyed while the board has no times ("No times yet"); /v1/duels/ghosts only
 ## says whether a board has any. A race starts a ghost race with your partner,
@@ -88,14 +88,14 @@ func _chapter_row(key: String, ghost: Dictionary) -> Control:
 	options.add_child(_top_button(key, not (ghost.get("top", []) as Array).is_empty()))
 	return card
 
-## The chapter's leaderboard button, beside Our run: the trophy and Top 10, or
+## The chapter's leaderboard button, beside Our run: the podium and Top 10, or
 ## greyed with "No times yet" while the board has none.
 func _top_button(key: String, has_times: bool) -> Button:
 	var button := Kit.button(PlayerCopy.RACE_PICK_TOP if has_times else PlayerCopy.RACE_PICK_NO_TIMES, Callable(), false, 48)
 	button.name = "RaceTop_" + key.replace("@", "_")
 	Kit.icon_on(button, Icons.LEADERBOARD, true, 22)
 	button.add_theme_constant_override("h_separation", 10)
-	# Wide enough for the trophy beside its words: an expanding icon gets only the room the words leave.
+	# Wide enough for the podium beside its words: an expanding icon gets only the room the words leave.
 	button.custom_minimum_size.x = 128 if has_times else 170
 	if has_times: button.pressed.connect(func(): picker_requested.emit(key, button))
 	else:

@@ -18,6 +18,7 @@ const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const Seats = preload("res://presentation/duels/public_seats.gd")
 const Backdrop = preload("res://presentation/duels/duel_result_backdrop.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
+const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
 
 signal watch_requested(view: Dictionary, control: Control)
 ## Watch their run: the other pair's run, after a friend duel (services/duel_their_run.gd).
@@ -39,6 +40,12 @@ var show_boost := true
 var show_pollen := true
 ## Whether Fruits show (presentation/fruit_spend_flow.gd visible), for the line a public win the goals did not count gets.
 var show_fruits := false
+## The people strip (presentation/kit/people_strip.gd), shown only while the server has profiles on (`people_on`):
+## `people_state`(person) -> {friend, sent}, `person_add`(person) -> bool (async), `person_view`(person).
+var people_on := false
+var people_state: Callable
+var person_add: Callable
+var person_view: Callable
 var _column: VBoxContainer
 var _backdrop: Control
 
@@ -92,7 +99,23 @@ func _render() -> void:
 		gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_column.add_child(gap)
 	var paid := DuelModel.pay_lines(pay, win_bonus, show_boost, view.kind == "ghost", held)
-	if show_pollen and not paid.lines.is_empty(): _column.add_child(_pollen(paid))
+	var strip := _people()
+	if show_pollen and not paid.lines.is_empty():
+		var card := _pollen(paid)
+		if strip == null:
+			_column.add_child(card)
+		else:
+			# The strip stands right of the Pollen card, as the board draws it.
+			var beside := HBoxContainer.new()
+			beside.name = "DuelPollenBeside"
+			beside.alignment = BoxContainer.ALIGNMENT_CENTER
+			beside.add_theme_constant_override("separation", 14)
+			beside.add_child(card)
+			strip.size_flags_vertical = Control.SIZE_SHRINK_END
+			beside.add_child(strip)
+			_column.add_child(beside)
+			strip = null
+	if strip != null: _column.add_child(strip)
 	if show_pollen and not str(paid.note).is_empty():
 		# Why the held duel extra was not paid, with its amount beside the Pollen mark.
 		var note := HBoxContainer.new()
@@ -129,6 +152,14 @@ func _render() -> void:
 	back.add_theme_font_size_override("font_size", 24)
 	buttons.add_child(back)
 	_column.add_child(buttons)
+
+## The strip of the people met in this duel, or null (profiles off, or nobody to list).
+func _people() -> Control:
+	if not people_on or not person_view.is_valid() or not person_add.is_valid(): return null
+	var people := DuelModel.people(view, me, name_of)
+	if people_state.is_valid():
+		for person: Dictionary in people: person.merge(people_state.call(person), true)
+	return PeopleStrip.build(people, person_add, person_view, 330.0 if compact else 400.0)
 
 ## The bundled chapter whose picture shows behind the result: the board's own version, as duels_flow.gd opens it.
 func _picture_key() -> String:

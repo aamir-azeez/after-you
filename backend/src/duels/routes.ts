@@ -552,7 +552,8 @@ async function duelDetail(env: Env, player: string, duel: Duel, now: number): Pr
   const side = duel.sides[sideOf(duel, player) as 0 | 1]!, room = side.room;
   let pay: DuelRoomPay | undefined, bonus: DuelWinAnswer | null = null, settledNow: PublicSettle | null = null, asked = false, final = false;
   if (earning) {
-    if (room) pay = await env.PLAYERS.getByName(player).duelRoomPay(room.room_id);
+    // The same call notes the ended duel in the player's stats (PLAYER_STATS, once per duel), loser or winner: a friend duel they played in a room.
+    if (room) pay = await env.PLAYERS.getByName(player).duelRoomPay(room.room_id, duel.kind === "friend" ? { duel_id: duel.duel_id, won: duel.status === "decided" && duel.result?.winner === sideOf(duel, player) } : undefined);
     if (duel.public) { settledNow = await settlePublic(env, player, duel, [], true); bonus = settledNow?.win ?? null; asked = true; final = settledNow?.final ?? false; }
     else ({ answer: bonus, asked, final } = await winBonus(env, player, duel, [], true));
   }
