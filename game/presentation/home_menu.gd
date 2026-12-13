@@ -189,7 +189,7 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	whats_new_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(whats_new_button)
 	bottom.add_child(_spacer(true))
-	leaderboard_button = _flat("", actions.leaderboard)
+	leaderboard_button = _flat("", actions.get("leaderboard", Callable()))
 	leaderboard_button.name = "HomeLeaderboard"
 	leaderboard_button.icon = Icons.LEADERBOARD
 	leaderboard_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
