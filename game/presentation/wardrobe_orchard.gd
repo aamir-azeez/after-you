@@ -24,6 +24,7 @@ const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
+const CardAction = preload("res://presentation/wardrobe_card_action.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
@@ -59,6 +60,8 @@ const TILE := 77.0
 const RADIUS := 22
 
 signal item_chosen(id: String)
+## The card button's Wear, Take off or Choose (wardrobe_card_action.gd).
+signal action_pressed(id: String)
 signal kind_chosen(kind: String)
 ## The Abilities tab of the row (the other tab that is not a slot chip).
 signal tab_chosen(tab: String)
@@ -279,7 +282,8 @@ func _pickable(id: String, accessible: String, minimum: Vector2) -> Button:
 	button.set_meta("item_id", id)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	button.pressed.connect(func() -> void: item_chosen.emit(id))
+	# Only the card's button takes a tap (wardrobe_card_action.gd); the card is a frame.
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return button
 
 ## The picked ring around `around` (a plinth or tile), shown by _restyle.
@@ -335,8 +339,14 @@ func _card(entry: Dictionary) -> Control:
 	tag.name = "OrchardTag"
 	title.add_child(tag)
 	column.add_child(_price(entry, ShopKit.tile_text(20)))
-	card.custom_minimum_size.y = CARD_SIZE.y + 64
+	_add_action(column, entry, false)
+	card.custom_minimum_size.y = CARD_SIZE.y + 64 + 44
 	return card
+
+## The card's one button (wardrobe_card_action.gd) at the end of `box`.
+func _add_action(box: Container, entry: Dictionary, small: bool) -> void:
+	var button := CardAction.make(entry, small, func(id: String) -> void: item_chosen.emit(id), func(id: String) -> void: action_pressed.emit(id))
+	if button != null: box.add_child(button)
 
 ## The price in Fruits, or Yours and Wearing once owned.
 static func _price(entry: Dictionary, font_size: int) -> Control:
@@ -367,6 +377,12 @@ func _tile(entry: Dictionary) -> Control:
 		mark.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		mark.offset_bottom = -3
 		tile.add_child(mark)
+	var holder := VBoxContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.alignment = BoxContainer.ALIGNMENT_END
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tile.add_child(holder)
+	_add_action(holder, entry, true)
 	return tile
 
 ## An Orchard set: its name and pieces, the full price struck and the set price.
@@ -409,6 +425,7 @@ func _set_card(entry: Dictionary) -> Control:
 	if not bool(entry.owned) and int(entry.full) > int(entry.price):
 		price.add_child(_struck(PollenMoney.grouped(int(entry.full)), 17))
 	price.add_child(_price(entry, 27))
+	_add_action(price, entry, true)
 	return card
 
 ## "Apple hood, Apple leaf and Orchard skin".

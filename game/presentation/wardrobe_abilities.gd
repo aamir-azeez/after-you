@@ -24,6 +24,7 @@ const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const CardAction = preload("res://presentation/wardrobe_card_action.gd")
 const Lines = preload("res://presentation/ability_lines.gd")
 
 const INK := ShopKit.INK
@@ -40,7 +41,7 @@ const ART_HEIGHT := 110.0
 signal buy_pressed(id: String)
 signal upgrade_pressed(id: String)
 signal wear_pressed(id: String)
-## A tap on the card itself: the big pip tries the ability on.
+## The Preview button on a card not owned: the big pip tries the ability on.
 signal pick_pressed(id: String)
 
 var _status: Label
@@ -92,8 +93,6 @@ func _card(entry: Dictionary) -> Control:
 	card.name = "AbilityCard_" + str(entry.id)
 	card.custom_minimum_size = Vector2(_cards.tile.x, 0.0)
 	card.add_theme_stylebox_override("panel", ThemeRules.padded(TierFrame.style(rarity, 16, bool(entry.get("picked", entry.worn))), 14, 12))
-	card.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: pick_pressed.emit(str(entry.id)))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
@@ -117,8 +116,11 @@ func _card(entry: Dictionary) -> Control:
 		column.add_child(_wear_button(entry))
 		if not step.is_empty(): column.add_child(_step_button(entry, PlayerCopy.ABILITY_LEVEL_UP_FOR, "AbilityUpgrade", upgrade_pressed))
 		elif level >= int(entry.max_level): column.add_child(_max_button())
-	elif not step.is_empty():
-		column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
+	else:
+		# One not owned: Preview puts it on the big pip (wardrobe_card_action.gd); an owned one has Wear.
+		var preview := CardAction.make({"id": entry.id, "name": entry.name, "owned": false}, false, func(id: String) -> void: pick_pressed.emit(id), Callable())
+		column.add_child(preview)
+		if not step.is_empty(): column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
 	return card
 
 ## One row per level: what it gives (ability_lines.gd). The level reached is bold (and says Wearing while worn),

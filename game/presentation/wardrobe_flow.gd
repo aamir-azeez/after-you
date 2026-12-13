@@ -363,11 +363,11 @@ func set_view(view: String) -> void:
 	_view_mode = view if view in ["you", "friend"] else "you"
 	_redraw()
 
-## The main button's tap: it waits for a wardrobe read or a purchase in flight
-## (the gate), then acts on the item that was picked when it was tapped.
+## A tap on Buy (the picked item) or a card's Wear, Take off or Choose: it waits for a wardrobe read or a
+## purchase in flight (the gate), then acts on the item it was tapped for.
 func tap_action(id: String) -> void:
 	if not is_open() or _gate == null: return
-	_gate.tap(_page.action_button, "", func() -> bool: return not _client().busy(), func() -> void: await act(id), func() -> bool: return is_open() and (_selected == id or _selected.is_empty()))
+	_gate.tap(_page.action_button, "", func() -> bool: return not _client().busy(), func() -> void: await act(id), func() -> bool: return is_open())
 
 ## The tab shown for the one asked for: Owned while All items does not show
 ## (`all_items`: the shop, or an earned item listed and not owned), and All

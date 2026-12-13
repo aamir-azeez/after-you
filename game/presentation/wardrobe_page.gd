@@ -72,6 +72,7 @@ const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const EmptyArt = preload("res://presentation/empty_state_art.gd")
 const Outfit = preload("res://services/outfit.gd")
+const CardAction = preload("res://presentation/wardrobe_card_action.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
@@ -222,6 +223,7 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	_orchard.reduced = _reduced
 	_orchard.visible = false
 	_orchard.item_chosen.connect(func(id: String) -> void: item_chosen.emit(id))
+	_orchard.action_pressed.connect(func(id: String) -> void: action_pressed.emit(id))
 	_orchard.kind_chosen.connect(func(kind: String) -> void: kind_chosen.emit(kind))
 	_orchard.tab_chosen.connect(func(tab: String) -> void: tab_chosen.emit(tab))
 	body.add_child(_orchard)
@@ -622,8 +624,9 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 		action_button.visible = false
 		return
 	if bool(entry.owned):
-		label = PlayerCopy.WARDROBE_TAKE_OFF if bool(entry.worn) else PlayerCopy.WARDROBE_WEAR
-		if record: label = PlayerCopy.RECORD_PUT_AWAY if bool(entry.worn) else PlayerCopy.RECORD_CHOOSE
+		# Wear, Take off and Choose are on the card (wardrobe_card_action.gd).
+		action_button.visible = false
+		return
 	elif not bool(entry.sold) or not shop:
 		action_button.visible = false
 		if entry.tier == "earned" and not str(entry.get("earn", "")).is_empty(): _set_note(str(entry.earn))
@@ -755,7 +758,8 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	card.set_meta("tier", tier)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, picked or state in ["pressed", "hover_pressed"]))
-	card.pressed.connect(func() -> void: item_chosen.emit(str(entry.id)))
+	# Only the card's button takes a tap (wardrobe_card_action.gd); the card is a frame.
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 8 if small else CARD_PAD)
@@ -836,6 +840,8 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 		bottom.add_child(_tag(PlayerCopy.RECORD_PLAYING))
 	elif bool(entry.sold) and shop:
 		bottom.add_child(ShopKit.amount(int(entry.price), ShopKit.tile_text(13 if small else 15), INK, "", "", str(entry.get("currency", ""))))
+	var action := CardAction.make(entry, small, func(id: String) -> void: item_chosen.emit(id), func(id: String) -> void: action_pressed.emit(id))
+	if action != null: column.add_child(action)
 	return card
 
 ## The Owned tab's Get more card for slot `kind`: an item card's size, the
