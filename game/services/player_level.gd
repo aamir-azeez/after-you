@@ -110,8 +110,10 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 		changed.emit(server, owner)
 		return false
 	var scope: Dictionary = _scopes.get(key, {"xp": 0})
-	var moved: bool = not scope.has("on") or not bool(scope.on) or scope.rules != rules or int(xp) > int(scope.xp)
+	var moved: bool = not scope.has("on") or not bool(scope.on) or scope.rules != rules or int(xp) > int(scope.xp) or ((part as Dictionary).get("gates_waived") == true) != bool(scope.get("waived", false))
 	scope.on = true
+	# A tester (the server's own check) has no gates: nothing locks for them.
+	scope.waived = (part as Dictionary).get("gates_waived") == true
 	scope.rules = rules
 	scope.xp = maxi(int(scope.xp), int(xp))
 	_scopes[key] = scope
@@ -146,6 +148,11 @@ static func checked_xp(value: Variant) -> Dictionary:
 func on(server: String, owner: String) -> bool:
 	return bool(_scopes.get(scope_key(server, owner), {}).get("on", false))
 
+## Whether the server waives the gates for this player (a tester): their level still shows, nothing is locked.
+func waived(server: String, owner: String) -> bool:
+	var scope: Dictionary = _scopes.get(scope_key(server, owner), {})
+	return bool(scope.get("on", false)) and bool(scope.get("waived", false))
+
 ## The rules as kept, or {} while off.
 func rules(server: String, owner: String) -> Dictionary:
 	var scope: Dictionary = _scopes.get(scope_key(server, owner), {})
@@ -170,13 +177,13 @@ func progress(server: String, owner: String) -> Dictionary:
 ## "Reach level N" the shop's card shows, and what the server refuses with `level_required`.
 func ability_lock(server: String, owner: String, id: String, step_level: int) -> int:
 	var told := rules(server, owner)
-	if told.is_empty(): return 0
+	if told.is_empty() or waived(server, owner): return 0
 	var need := ability_need(told, id, step_level)
 	return need if level_of(told, xp(server, owner)) < need else 0
 
 ## The player level a gate needs while it is not reached, else 0 (reached, or off): `world_space` and the like.
 func gate_lock(server: String, owner: String, gate: String) -> int:
 	var told := rules(server, owner)
-	if told.is_empty(): return 0
+	if told.is_empty() or waived(server, owner): return 0
 	var need := gate_of(told, gate)
 	return need if level_of(told, xp(server, owner)) < need else 0

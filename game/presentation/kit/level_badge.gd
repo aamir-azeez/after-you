@@ -1,20 +1,20 @@
 extends Control
-## The player level's badge, and the one place it is drawn: a flat mint flower (six petals round a heart) with the level
+## The player level's badge, and the one place it is drawn: a flat mint flower (eight petals round a heart) with the level
 ## number in its middle; the top level is gold. Flat shapes, no outline, redrawn only when the level changes.
 ## `make(level, side)` builds one; set `level` to change it. Its pivot is its middle, so a bounce scales from there.
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 
-const PETAL := Color("8fd6b0")
-const HEART := Color("5fb88e")
-const INK := Color("1f3d33")
-const GOLD_PETAL := Color("f0cf6d")
-const GOLD_HEART := Color("d9a93a")
-const GOLD_INK := Color("4a3410")
-const PETALS := 6
-## The petal circles' radius and their distance from the middle, as a share of the badge's half width.
-const PETAL_R := 0.4
-const PETAL_AT := 0.58
-const HEART_R := 0.56
+## The levels v3 board's flower: eight petals round a heart, all one flat mint, the number in dark green; the top level is the
+## Pollen's gold (kit/pollen_mark.gd BODY) with a thin dark ring inside.
+const PetalMark = preload("res://presentation/kit/pollen_mark.gd")
+const MINT := Color("a6d9c4")
+const INK := Color("123638")
+const PETALS := 8
+## The petal circles' radius and their distance from the middle, as a share of the badge's half width (the board's 19 and 30 of 50).
+const PETAL_R := 0.38
+const PETAL_AT := 0.6
+const HEART_R := 0.68
+const RING_R := 0.78
 
 var level := 1: set = set_level
 var top := false
@@ -40,13 +40,14 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	var middle := size / 2.0
 	var half := minf(size.x, size.y) / 2.0
-	var petal := GOLD_PETAL if top else PETAL
+	var petal: Color = PetalMark.BODY if top else MINT
 	for index in PETALS:
 		var angle := TAU * index / PETALS - PI / 2.0
 		draw_circle(middle + Vector2.from_angle(angle) * half * PETAL_AT, half * PETAL_R, petal)
-	draw_circle(middle, half * HEART_R, GOLD_HEART if top else HEART)
+	draw_circle(middle, half * HEART_R, petal)
+	if top: draw_arc(middle, half * RING_R, 0.0, TAU, 48, INK, maxf(1.5, half * 0.06), true)
 	var font := ShopKit.bold_font()
 	var text := str(level)
 	var font_size := int(half * (0.78 if text.length() < 2 else 0.64))
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string(font, Vector2(middle.x - width / 2.0, middle.y + font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, GOLD_INK if top else INK)
+	draw_string(font, Vector2(middle.x - width / 2.0, middle.y + font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)

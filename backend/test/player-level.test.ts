@@ -271,6 +271,10 @@ describe("through the Worker", () => {
     // The same level 1 player: the tester buys Throw (level 9), the other player is refused.
     expect((await call("/v1/pollen/spend", "POST", tester, spendBody("throw:1", 200), withTester)).status).toBe(200);
     expect(await errorOf(await call("/v1/pollen/spend", "POST", other, spendBody("throw:1", 200), withTester))).toEqual([409, "level_required"]);
+    // The wallet read tells the phone, so it locks nothing for a tester and everything below level for the other player.
+    type Part = { abilities?: { player_level?: { gates_waived?: boolean } } };
+    expect((await (await call("/v1/pollen", "GET", tester, undefined, withTester)).json<Part>()).abilities?.player_level?.gates_waived).toBe(true);
+    expect((await (await call("/v1/pollen", "GET", other, undefined, withTester)).json<Part>()).abilities?.player_level).not.toHaveProperty("gates_waived");
   });
   it("adds no row and no request to a credited call: the XP rides the one stats write", async () => {
     const account = await create();

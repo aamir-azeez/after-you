@@ -26,7 +26,7 @@ const BOUNCE := 0.45
 const CARD_STAY := 1.3
 const TUCK := 0.3
 const SPARKLE_LIFE := 0.7
-const GOLD := Color("ffc94a")
+const GOLD := Color("f1c48a")
 const CARD_FILL := Color("f4f1e2")
 ## The meta the row carries when its credit reached a new level, and the level.
 const LEVELED := "xp_leveled"

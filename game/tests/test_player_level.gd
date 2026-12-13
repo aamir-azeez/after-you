@@ -100,6 +100,12 @@ func _gates() -> void:
 		_check(store.ability_lock(SERVER, ME, entry[0], entry[1]) == entry[2], "%s step %d at level 1 needs level %d (got %d)" % [entry[0], entry[1], entry[2], store.ability_lock(SERVER, ME, entry[0], entry[1])])
 	_check(store.gate_lock(SERVER, ME, "world_space") == 12, "The Space world needs level 12")
 	_check(store.gate_lock(SERVER, ME, "no_such_gate") == 0, "A gate the rules do not list is always open")
+	var tester := answer(0.0)
+	tester.abilities.player_level.gates_waived = true
+	store.note_view(SERVER, ME, tester)
+	_check(store.waived(SERVER, ME) and store.level(SERVER, ME) == 1 and store.ability_lock(SERVER, ME, "throw", 1) == 0 and store.ability_lock(SERVER, ME, "sleep", 3) == 0 and store.gate_lock(SERVER, ME, "world_space") == 0, "A tester's gates are waived: the level shows, nothing locks")
+	store.note_view(SERVER, ME, answer(0.0))
+	_check(not store.waived(SERVER, ME) and store.ability_lock(SERVER, ME, "throw", 1) == 9, "and a later read without the field locks again")
 	store.note_view(SERVER, ME, answer(float(PlayerLevel.xp_for_level(_rules(), 9))))
 	_check(store.ability_lock(SERVER, ME, "throw", 1) == 0 and store.ability_lock(SERVER, ME, "throw", 2) == 0 and store.ability_lock(SERVER, ME, "throw", 3) == 10, "At level 9 Throw and its second step open, its third waits for 10")
 	_check(store.ability_lock(SERVER, ME, "sleep", 3) == 10 and store.gate_lock(SERVER, ME, "world_space") == 12, "while tier 3 and Space stay locked")
