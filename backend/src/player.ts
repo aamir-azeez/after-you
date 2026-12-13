@@ -545,7 +545,13 @@ export class Player extends DurableObject<Env> {
    */
   private safetyToken = randomToken(16);
   /** Called by SafetyProfile after it stores a block that involves this player. */
-  rotateSafetyToken(): void { this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() }; }
+  rotateSafetyToken(): void {
+    this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
+    // A block changes this player's list (a name, dot and Join go away), so a cached page is stale: a content-free,
+    // non-granting hint, to this player's own open sockets only. The phone reads the list on its own floor.
+    const identity = this.identity();
+    if (identity && identity.state === "active" && flags.liveConnection(this.env)) sendLive(liveSockets(this.ctx, identity.device_hash), { type: "friend_requests_changed" });
+  }
   /**
    * The friends list's block checks (friends-routes.ts) this instance already made: the friends neither of the pair has
    * blocked, and those one of them has, each with when it was checked. A new block involving this player always comes

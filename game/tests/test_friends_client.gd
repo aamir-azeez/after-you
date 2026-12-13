@@ -1,5 +1,6 @@
 extends SceneTree
 const Client = preload("res://services/friends_client.gd")
+const Roster = preload("res://services/friend_roster.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 var failures := 0
@@ -256,6 +257,17 @@ func _live_schedule() -> void:
 	check(client.view().friends[0].online,"A dot read under a healthy socket outlives its 90 s lease until the next read")
 	now = read_at + Client.LIVE_DOT_HOLD_MS
 	check(not client.view().friends[0].online,"It goes out a little after the next timed read was due")
+	var short := page()
+	short.friends[0].expires_after_seconds = 5
+	response = {"ok":true,"data":short}
+	now += 200000
+	check(await client.refresh(true),"short-lease read")
+	read_at = now
+	now = read_at + 4000
+	check(client.view().friends[0].online,"A short lease still shows its dot")
+	now = read_at + 5000 + Client.LIVE_REFRESH_MS
+	check(not client.view().friends[0].online,"A held dot ends one poll after its own lease, not at the flat hold")
+	response = {"ok":true,"data":page()}
 	now = read_at + 91000
 	client.hint(true)
 	check(client.refresh_due(),"A friends hint still reads at once")
@@ -282,6 +294,16 @@ func _live_schedule() -> void:
 	extra.request_id = "y".repeat(22)
 	many.friends.append(extra)
 	check(not Client.valid_page(many,OWNER),"A longer page is refused")
+	many.friends.pop_back()
+	var roster_path := "user://test_friend_roster_50.json"
+	var roster := Roster.new(roster_path)
+	roster.take_page("srv",OWNER,many)
+	var reloaded := Roster.new(roster_path)
+	var kept := 0
+	for row: Dictionary in many.friends:
+		if reloaded.status("srv",OWNER,row.player_id) == "accepted": kept += 1
+	check(kept == Client.MAX_FRIENDS and Roster.MAX_ENTRIES > Client.MAX_FRIENDS,"The roster keeps every row of a full friends list (%d)" % kept)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(roster_path))
 
 ## Accepting a request makes due the list read that names the new friend, a
 ## few seconds after the last read; an outgoing request or a friend who was

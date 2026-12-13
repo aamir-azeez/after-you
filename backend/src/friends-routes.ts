@@ -81,7 +81,6 @@ function friendBlocks(env: Env, owner: string, memo: FriendBlockMemo) {
     made: () => made
   };
 }
-const friendsLimitHit = (_env: Env, _owner: string): void => undefined;
 /** Never reserves a slot. The normal join route performs the authoritative join. */
 async function sharedInvite(env: Env, host: string, visitor: string, shared: SharedFriendRoom | null) {
   if (!shared) return null;
@@ -159,7 +158,7 @@ export async function routeFriends(request: Request, path: string, owner: string
     // One edge read per friend carries the link, presence, sharing and names; blocks the owner's Player already
     // checked under its current safety token are not asked again (player.ts friendBlocks).
     const names = displayNamesShown(request, env), usernames = usernamesShown(request, env);
-    const social = unwrap(await player.friendList(owner, hash, true, false, false, true)), memo = social.block_memo!;
+    const social = unwrap(await player.friendList(owner, hash, true, false, false, true)), memo = social.block_memo ?? { generation: "", clear: [], hidden: [] };
     const blocks = friendBlocks(env, owner, memo);
     const friends = (await Promise.all(social.links.map(async link => {
       if (blocks.hidden(link.player_id)) return null;
@@ -198,12 +197,7 @@ export async function routeFriends(request: Request, path: string, owner: string
   if (path === "/v1/friends/request" && request.method === "POST") {
     const input = object(await boundedJson(request, 1024)); exact(input, ["schema_version", "friend_code"]);
     const code = await friendCode(env, input.friend_code);
-    try {
-      return await requestFriend(env, owner, hash, code.id, undefined, code.username);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "friend_list_full") friendsLimitHit(env, owner);
-      throw error;
-    }
+    return await requestFriend(env, owner, hash, code.id, undefined, code.username);
   }
   if (path === "/v1/friends/accept" && request.method === "POST") {
     const input = object(await boundedJson(request, 1024)); exact(input, ["schema_version", "player_id", "request_id"]);

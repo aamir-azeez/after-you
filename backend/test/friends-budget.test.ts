@@ -64,11 +64,14 @@ afterEach(async () => { vi.restoreAllMocks(); await reset(); });
 
 /**
  * DO requests a friends list read may cost: auth and the owner's two list calls, one edge read per friend, and the
- * block checks a new Player instance makes once (its own list plus one per friend). Before this budget a read cost
- * 3 + 4 per friend every time (two edge reads and two block reads each).
+ * block checks a new Player instance makes once (its own list plus one per friend). While the Player stays in memory
+ * a repeat read costs 3 + N (8, 23 and 53 for 5, 20 and 50 friends); a Player that hibernated between 120 s polls
+ * pays the first-read price 4 + 2N again (14, 44 and 104). A friend sharing a room adds one Room DO request on top
+ * of either. Before this budget every read cost 3 + 4N (two edge reads and two block reads per friend).
  */
 const READ_BUDGET = (friends: number) => 3 + friends;
 const FIRST_READ_BUDGET = (friends: number) => 4 + 2 * friends;
+const OLD_READ_COST = (friends: number) => 3 + 4 * friends;
 
 describe("friends list request budget", () => {
   for (const size of [5, 50]) {
@@ -80,6 +83,8 @@ describe("friends list request budget", () => {
       expect(first.friends).toBe(size); expect(again.friends).toBe(size);
       expect(first.total).toBeLessThanOrEqual(FIRST_READ_BUDGET(size));
       expect(again.total).toBeLessThanOrEqual(READ_BUDGET(size));
+      // Even the cold price (a hibernated Player) stays under what every read used to cost.
+      expect(first.total).toBeLessThan(OLD_READ_COST(size));
       // The list stays whole once FRIEND_CAP_50 is off again.
       await openFloor(owner);
       expect((await (await call("/v1/friends", "GET", owner, undefined, { FRIEND_CAP_50: "false" })).json<List>()).friends).toHaveLength(size);

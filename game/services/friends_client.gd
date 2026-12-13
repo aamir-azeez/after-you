@@ -8,16 +8,19 @@ const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
+const LiveConnection = preload("res://services/live_connection.gd")
 const REFRESH_MS := 60000
 const MIN_REFRESH_MS := 30000
 ## While the live socket is healthy its friends hints bring every change to the
-## list, so the timed read only renews the online dots, this often.
-const LIVE_REFRESH_MS := 120000
+## list, so the timed read only renews the online dots, at this multiple of the
+## socket's own safety poll (LiveConnection.interval_ms).
+const LIVE_REFRESH_MS := 2 * LiveConnection.SAFETY_POLL_MS
 ## An online dot from a read made while the socket was healthy stays lit until
-## a little after the next timed read; a presence lease alone shows 90 s at most.
+## a little after the next timed read, but never longer than one poll after its
+## own lease ends (a friend who just left goes dark soon); a lease alone shows 90 s at most.
 const LIVE_DOT_HOLD_MS := LIVE_REFRESH_MS + 15000
 ## The most rows a list page may carry (the server's FRIEND_CAP_50 list).
-const MAX_FRIENDS := 50
+const MAX_FRIENDS := FriendRoster.MAX_FRIENDS
 const JOIN_COOLDOWN_MS := 3000
 ## A live hint's early read comes no sooner than this after the last read; the
 ## server grants the same early read when it sends the hint.
@@ -89,7 +92,7 @@ func view() -> Dictionary:
 	var result := _page.duplicate(true)
 	for row: Dictionary in result.get("friends",[]):
 		var until := _observed_at + int(row.expires_after_seconds) * 1000
-		if _dots_held and row.online == true: until = maxi(until, _observed_at + LIVE_DOT_HOLD_MS)
+		if _dots_held and row.online == true: until = maxi(until, mini(_observed_at + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
 		if int(clock_ms.call()) >= until:
 			row.online = false
 			row.expires_after_seconds = 0
@@ -202,7 +205,7 @@ func live_health(healthy: bool) -> void:
 	_next_refresh = mini(_next_refresh, _polled_at + maxi(REFRESH_MS,_refresh_floor_ms))
 
 func _poll_ms() -> int:
-	return LIVE_REFRESH_MS if _live_healthy else REFRESH_MS
+	return LiveConnection.interval_ms(_live_healthy, REFRESH_MS, LIVE_REFRESH_MS)
 
 ## The live socket says the list changed. `granted` (a friends hint) makes the
 ## next read due now, at least LIVE_FLOOR_MS after the last; otherwise (the
