@@ -440,7 +440,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
 async function standaloneTurn(request: Request, room: DurableObjectStub<RoomV2>, playerId: string, env: Env, safetyToken?: string, memberName?: string | null, pollen?: PollenMember, look?: Look, facePacks?: string[]): Promise<Response> {
   const body = await readTurnBody(request);
   const ask: TurnAsk = { safety_token: safetyToken, history: historySupport(request), beside: besideWanted(request, env, undefined), name: memberName, pollen, look, face_packs: facePacks,
-    device_hash: await bearerDigest(request), compressed: compressedAsked(request), post_run: flags.leaderboards(env), note_duel: duelsOn(env) };
+    device_hash: await bearerDigest(request), compressed: compressedAsked(request), post_run: flags.leaderboards(env), note_duel: duelsOn(env), run_ticks: flags.playerStats(env) };
   let answer = unwrap(await room.turnRequest(playerId, body, ask));
   if ("access" in answer) {
     const { host_id: host, age } = answer.access;
@@ -454,6 +454,6 @@ async function standaloneTurn(request: Request, room: DurableObjectStub<RoomV2>,
   // RPC loses the members tuple's length; the room built it as a LeaderboardRun.
   await postPreparedRun(env, hooks.run as LeaderboardRun | undefined);
   const noted = hooks.duel ? await sendDuelNote(env, hooks.duel.room_id, hooks.duel.link, hooks.duel.made, playerId, hooks.duel_partner_hint?.to) : null;
-  const [, credit] = await Promise.all([hooks.duel_partner_hint ? sendTurnHints(env, hooks.duel_partner_hint, noted) : null, creditTurn(request, env, playerId, hooks.pollen_facts, hooks.members)]);
+  const [, credit] = await Promise.all([hooks.duel_partner_hint ? sendTurnHints(env, hooks.duel_partner_hint, noted) : null, creditTurn(request, env, playerId, hooks.pollen_facts, hooks.members, hooks.run_ticks)]);
   return replyResponse(reply, credit);
 }

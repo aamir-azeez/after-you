@@ -40,6 +40,8 @@ export const FLAG_VARS = Object.freeze({
   displayNames: "DISPLAY_NAMES_ENABLED",
   /** Usernames (usernames.ts): picking a unique name, friend-<name> codes, names on every friends row and the capability. Needs DISPLAY_NAMES_ENABLED: off without it. */
   usernames: "USERNAMES_ENABLED",
+  /** Player stats (player-stats.ts): the Player's stats row, written by the turn, clear and duel credits that already run, with no extra Player request. Off, nothing is written or read. Set only through FEATURES. */
+  playerStats: "PLAYER_STATS",
   /** Pollen earned from accepted turns and first clears, the wallet routes and the turn reply field (pollen/). */
   pollenEarn: "POLLEN_EARN",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */

@@ -151,11 +151,11 @@ export type PairV2 = { pair_id: string; branch: number; stage_index: number; a: 
  * support and Beside; `name`, `pollen`, `look` and `face_packs` as commit and requireOwnedFaces take them; the digest of the
  * caller's bearer token, for the device check a premium turn admitted from the room's memory makes; and whether the
  * phone reads compressed replies. `access_checked`: the route has checked the host's access and the caller's device.
- * `post_run` and `note_duel`: the route's leaderboards and duels switches, so the room makes only the hooks the route will send.
+ * `post_run`, `note_duel` and `run_ticks`: the route's leaderboards, duels and PLAYER_STATS switches, so the room makes only the hooks the route will send.
  */
 export type TurnAsk = {
   safety_token?: string; history?: HistorySupport; beside: Beside; name?: string | null; pollen?: PollenMember; look?: Look; face_packs?: string[];
-  device_hash: string; compressed: boolean; access_checked?: boolean; post_run: boolean; note_duel: boolean;
+  device_hash: string; compressed: boolean; access_checked?: boolean; post_run: boolean; note_duel: boolean; run_ticks?: boolean;
 };
 /**
  * After a turn, what the route still does, in small facts: credit the frozen Pollen facts (pollen/routes.ts creditTurn)
@@ -164,6 +164,8 @@ export type TurnAsk = {
  */
 export type TurnHooks = {
   members: { host_id: string; guest_id: string | null }; pollen_facts?: TurnFacts; run?: LeaderboardRun;
+  /** The finished chapter's time as a board times it (stageShares, retries and extra turns not added), for the members' best times (player-stats.ts); only on the turn that finished a chapter together. */
+  run_ticks?: number;
   duel?: { link: DuelLink; room_id: string; made: DuelNote | null }; duel_partner_hint?: PartnerHint;
 };
 /** A turn's reply, already written, with its hooks; or, for a premium turn the room could not admit, the host the route must check (`age`: the room's memory of it). */
@@ -1203,8 +1205,14 @@ export class RoomV2 extends DurableObject<Env> {
       const { pollen_facts, board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...reply } = committed.value;
       const hooks = await this.turnHooks(ask, reply, duel_link ?? null, board_looks, duel_looks, duel_progress);
       return ok({ reply: await encodeReply(reply, player, ask.compressed),
-        hooks: { ...hooks, ...(pollen_facts ? { pollen_facts } : {}), ...(duel_partner_hint ? { duel_partner_hint } : {}) } });
+        hooks: { ...hooks, ...(pollen_facts ? { pollen_facts } : {}), ...(duel_partner_hint ? { duel_partner_hint } : {}), ...this.finishedTicks(ask, reply, pollen_facts) } });
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
+  }
+  /** `run_ticks` for a turn that finished a chapter together while the route asks (PLAYER_STATS): the run's time without the duel's penalties, or nothing for an assisted run. Never throws. */
+  private finishedTicks(ask: TurnAsk, mutation: MutationV2, facts?: TurnFacts): { run_ticks?: number } {
+    if (!ask.run_ticks || !facts?.complete || !facts.together) return {};
+    const progress = this.duelProgress(mutation.room);
+    return progress?.complete && progress.ticks > progress.penalty ? { run_ticks: progress.ticks - progress.penalty } : {};
   }
   /** What the route passes on after a turn: the finished run for its board and the duel's note, each with its checkpoint already encoded, never thrown. */
   /** `progress`: the duel room's time at `mutation`, when its commit already worked it out. */
