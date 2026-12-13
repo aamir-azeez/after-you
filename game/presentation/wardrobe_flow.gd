@@ -734,11 +734,10 @@ func abilities_model() -> Dictionary:
 	var state: RefCounted = _client().abilities
 	var entries: Array = []
 	var rules: Dictionary = state.rules(server, owner)
-	# Commonest first, rarest last: the price ladder (cosmetic_catalog.gd tier_rank), catalog order within a rarity.
-	var rarity_of := func(id: String) -> int: return Catalog.tier_rank(str(rules.abilities.get(id, AbilityCatalog.rarity(id))))
-	var sold: Array[String] = state.sold_ids(server, owner)
-	var catalog_order := sold.duplicate()
-	sold.sort_custom(func(a: String, b: String) -> bool: return rarity_of.call(a) < rarity_of.call(b) if rarity_of.call(a) != rarity_of.call(b) else catalog_order.find(a) < catalog_order.find(b))
+	# Commonest first, rarest last, catalog order within a rarity: the shared sort (cosmetic_catalog.gd sorted_by_tier).
+	var rarity_of := func(id: String) -> String: return str(rules.abilities.get(id, AbilityCatalog.rarity(id)))
+	var sold: Array[String] = []
+	sold.assign(Catalog.sorted_by_tier(state.sold_ids(server, owner), rarity_of))
 	for id: String in sold:
 		var level: int = state.level(server, owner, id)
 		entries.append({"id": id, "name": str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize())), "rarity": str(rules.abilities.get(id, AbilityCatalog.rarity(id))),
