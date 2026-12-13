@@ -277,6 +277,12 @@ func _buying() -> void:
 	_check(model.featured.size() == 4 and model.featured[0] == "lighthouse_lamp", "Week 3's shelf: the Special in the top slot, first, then the Commons and the Uncommon")
 	_check(model.selected == "lighthouse_lamp", "With nothing picked, the shelf's top slot is on the big pip")
 	_check(t.host.overlay.find_child("WardrobeCard_daisy", true, false) != null and t.host.overlay.find_child("WardrobeShelfCard_lighthouse_lamp", true, false) != null, "The items and the shelf are drawn")
+	var item_ranks: Array = []
+	for card: Node in (t.host.overlay.find_child("WardrobeItems", true, false) as Control).get_children():
+		if card.has_meta("tier"): item_ranks.append(Catalog.tier_rank(str(card.get_meta("tier"))))
+	var item_order := true
+	for i in range(1, item_ranks.size()): item_order = item_order and int(item_ranks[i - 1]) <= int(item_ranks[i])
+	_check(item_ranks.size() == 6 and item_order, "The All items tab lists commonest first: %s" % str(item_ranks))
 	_check("24,000" in _texts(t.host.overlay.find_child("WardrobeBalance", true, false)), "The chip shows the balance grouped")
 	_check(not _plus_shown(t.host.overlay), "No + on the chip while bundles do not sell")
 	t.flow.set_kind("body")
@@ -1541,6 +1547,8 @@ func _abilities_tab() -> void:
 	var grid: TileGrid = overlay.find_child("AbilityCards", true, false)
 	var cards: Array = grid.get_children()
 	_check(cards.size() == 4 and grid.size.x > 0.0, "Every ability the server sells has a card")
+	var shown_ids: Array = cards.map(func(card: Node) -> String: return str(card.name).trim_prefix("AbilityCard_"))
+	_check(shown_ids == ["sleep", "swap", "lifesaver", "throw"], "Abilities come commonest first (Sleep, then the two Epics in catalog order, then Special): %s" % str(shown_ids))
 	var row: Array = cards.filter(func(card: Control) -> bool: return is_equal_approx(card.position.y, (cards[0] as Control).position.y))
 	var filled := 0.0
 	for card: Control in row: filled += card.size.x
