@@ -5,6 +5,7 @@ const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const PlayerAvatar = preload("res://presentation/player_avatar.gd")
+const OutfitPicture = preload("res://presentation/kit/outfit_picture.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const REFRESH_ICON = preload("res://assets/ui/social/arrows-clockwise.svg")
 const COPY_ICON = preload("res://assets/ui/social/copy.svg")
@@ -12,8 +13,6 @@ const REMOVE_ICON = preload("res://assets/ui/social/minus-circle.svg")
 const SHARE_ICON = preload("res://assets/ui/social/share-network.svg")
 const ADD_ICON = preload("res://assets/ui/social/plus.svg")
 const USERS_ICON = preload("res://assets/ui/social/users.svg")
-## The leaderboard icon every screen shares (presentation/kit/icons.gd).
-const Icons = preload("res://presentation/kit/icons.gd")
 const PENCIL_ICON = preload("res://assets/ui/social/pencil-simple.svg")
 const CHECK_ICON = preload("res://assets/ui/check.svg")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
@@ -53,8 +52,6 @@ signal closed
 signal host_requested
 signal open_requested
 signal join_requested(descriptor: Dictionary)
-## Leaderboards was tapped (shown only while the server has them open).
-signal leaderboards_requested
 ## A short line for the app's pop-up (presentation/toast.gd): an error, a result
 ## or `news` (a friend request, a room made available). The page never draws
 ## it, so nothing on the page moves for one.
@@ -122,6 +119,10 @@ var _title: Label
 ## (friends_flow.gd, through services/safety_client.gd block_friend); "" when blocked,
 ## else the line to show. Without it the confirm card offers no Block.
 var block_player: Callable
+## (peer: Dictionary) -> void opens a friend's profile page, and () -> bool says whether the server has profiles on
+## (friends_flow.gd sets both; unset, a row's picture is only a picture).
+var view_profile: Callable
+var profiles_on: Callable
 ## () -> Control or null: the Display name chip for the header
 ## (display_name_flow.gd chip), asked again once a list read turns names on.
 var name_chip: Callable
@@ -135,7 +136,6 @@ var _notification_preferences: Dictionary = {}
 var _events_supported := false
 var _event_ack_pending := false
 var _modal: Control
-var _leaderboards_button: Button
 ## A page opened over this one (presentation/leaderboard_screen.gd); Back closes it first.
 var _overlay: CanvasLayer
 ## One validated invite-link friend ID waiting for confirmation; never sent without a tap.
@@ -191,8 +191,6 @@ func _ready() -> void:
 	show_name_chip()
 	_countdown = Label.new()
 	_countdown.add_theme_color_override("font_color",MUTED)
-	_leaderboards_button = _online(_icon_button(Icons.LEADERBOARD,PlayerCopy.LEADERBOARDS,_open_leaderboards,true,refresh_row))
-	_leaderboards_button.visible = false
 	_refresh_button = _online(_icon_button(REFRESH_ICON,"Refresh",func(): _refresh(true),true,refresh_row))
 	refresh_row.add_child(_countdown)
 	_scroll = ScrollContainer.new()
@@ -717,12 +715,31 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	card.add_child(row)
 	var avatar := TextureRect.new()
 	avatar.texture = PlayerAvatar.texture_for(str(peer.player_id))
+	# A row with the friend's worn look shows its saved picture (the mark until it is drawn).
+	if peer.has("outfit"):
+		var picture := OutfitPicture.request(peer.outfit,func(_hash: String, drawn: Texture2D) -> void: if is_instance_valid(avatar): avatar.texture = drawn)
+		if picture != null: avatar.texture = picture
 	avatar.custom_minimum_size = Vector2(48,48) if _compact else Vector2(64,64)
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(avatar)
+	# A friend's picture opens their profile once the server has profiles on (the flow sets both); until then it is only a picture.
+	if peer.status == "accepted" and view_profile.is_valid() and profiles_on.is_valid() and bool(profiles_on.call()):
+		var open := Button.new()
+		open.name = "FriendRowProfile"
+		open.flat = true
+		open.focus_mode = Control.FOCUS_NONE
+		open.accessibility_name = "Profile of %s" % _display_name(str(peer.player_id))
+		open.custom_minimum_size = avatar.custom_minimum_size
+		open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for state: String in ["normal","hover","pressed","hover_pressed","focus","disabled"]: open.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		open.add_child(avatar)
+		open.pressed.connect(func(): view_profile.call(peer))
+		row.add_child(open)
+	else:
+		row.add_child(avatar)
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1243,13 +1260,6 @@ func _act(action: String, peer: Dictionary = {}) -> void:
 		join_requested.emit(descriptor)
 		close()
 	else: _render()
-
-## Shows the Leaderboards button once the server says they are open.
-func show_leaderboards(available: bool) -> void:
-	if is_instance_valid(_leaderboards_button): _leaderboards_button.visible = available
-
-func _open_leaderboards() -> void:
-	if _current() and not is_instance_valid(_overlay): leaderboards_requested.emit()
 
 ## Opens a page over this one; it closes with this page, and Back reaches it first.
 func open_overlay(page: CanvasLayer) -> void:

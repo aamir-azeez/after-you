@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { openCostly, withConfig } from "./config";
 import { countingEnv, meterAllRows, meterRows } from "./meter";
-import { DEFAULT_FRIEND_CAP, MAX_INCOMING_REQUESTS } from "../src/friends";
+import { MAX_FRIENDS, MAX_INCOMING_REQUESTS } from "../src/friends";
 import { FRIEND_DECLINE_MS } from "../src/friend-declines";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
@@ -13,7 +13,7 @@ type List = { friends: Link[] };
 let address = 0;
 // Friend requests are in the costly class; these tests are about the lists, so its bucket always allows.
 const OPEN = openCostly(env);
-async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> | Record<string, string> = {}) {
+async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> = {}) {
   return worker.fetch(new Request("https://friend-guards.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.11." + (++address % 250), ...(a ? { "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...env, ...OPEN, ...overrides }));
@@ -48,14 +48,10 @@ describe("incoming requests never fill a list", () => {
 
   it("never pushes out a friend or an outgoing request: a list of those still answers friend_list_full", async () => {
     const owner = await create();
-    for (let i = 0; i < DEFAULT_FRIEND_CAP; i++) expect((await request(owner, await create())).status).toBe(200);
+    for (let i = 0; i < MAX_FRIENDS; i++) expect((await request(owner, await create())).status).toBe(200);
     const stranger = await create(), refused = await request(stranger, owner);
     expect(refused.status).toBe(409);
     expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full");
-    // FRIEND_CAP_50 raises the cap to MAX_FRIENDS, on both sides of a request.
-    const on = { FRIEND_CAP_50: "true" };
-    expect((await call("/v1/friends/request", "POST", stranger, { schema_version: 1, friend_code: owner.player_id }, on)).status).toBe(200);
-    expect((await call("/v1/friends/request", "POST", owner, { schema_version: 1, friend_code: (await create()).player_id }, on)).status).toBe(200);
   });
 });
 
@@ -63,13 +59,13 @@ describe("an Add into a full list", () => {
   it("takes the place of the oldest pending incoming request, so strangers never stop a player adding", async () => {
     const owner = await create(), strangers: Account[] = [];
     for (let i = 0; i < MAX_INCOMING_REQUESTS; i++) { const s = await create(); strangers.push(s); expect((await request(s, owner)).status).toBe(200); }
-    for (let i = 0; i < DEFAULT_FRIEND_CAP - MAX_INCOMING_REQUESTS; i++) expect((await request(owner, await create())).status).toBe(200);
+    for (let i = 0; i < MAX_FRIENDS - MAX_INCOMING_REQUESTS; i++) expect((await request(owner, await create())).status).toBe(200);
     expect((await request(owner, await create())).status).toBe(200);
     expect(await env.PLAYERS.getByName(owner.player_id).friendEdge(owner.player_id, strangers[0].player_id)).toBeNull();
     expect(await env.PLAYERS.getByName(strangers[0].player_id).friendEdge(strangers[0].player_id, owner.player_id)).toBeNull();
     // An Add the other side refuses (its own list full of friends and outgoing requests) loses nobody's request.
     const full = await create();
-    for (let i = 0; i < DEFAULT_FRIEND_CAP; i++) expect((await request(full, await create())).status).toBe(200);
+    for (let i = 0; i < MAX_FRIENDS; i++) expect((await request(full, await create())).status).toBe(200);
     const kept = strangers[1];
     expect((await request(owner, full)).status).toBe(409);
     expect(await env.PLAYERS.getByName(owner.player_id).friendEdge(owner.player_id, kept.player_id)).not.toBeNull();

@@ -7,6 +7,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
+const OutfitPicture = preload("res://presentation/kit/outfit_picture.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
 const LiveConnection = preload("res://services/live_connection.gd")
 const REFRESH_MS := 60000
@@ -19,7 +20,7 @@ const LIVE_REFRESH_MS := 2 * LiveConnection.SAFETY_POLL_MS
 ## a little after the next timed read, but never longer than one poll after its
 ## own lease ends (a friend who just left goes dark soon); a lease alone shows 90 s at most.
 const LIVE_DOT_HOLD_MS := LIVE_REFRESH_MS + 15000
-## The most rows a list page may carry (the server's FRIEND_CAP_50 list).
+## The most rows a list page may carry (the server's MAX_FRIENDS).
 const MAX_FRIENDS := FriendRoster.MAX_FRIENDS
 const JOIN_COOLDOWN_MS := 3000
 ## A live hint's early read comes no sooner than this after the last read; the
@@ -382,7 +383,7 @@ static func valid_page(value: Variant, owner: String) -> bool:
 	if value.get("shared_room") != null and not _room(value.shared_room): return false
 	var peers := {}
 	for row: Variant in value.friends:
-		if not row is Dictionary or row.size() != 6 + int(row.has("display_name")) + int(row.has("username")) or (row.has("display_name") and not _name_shape(row.display_name)) or (row.has("username") and not _name_shape(row.username)) or not _row(row) or row.player_id == owner or peers.has(row.player_id) or row.get("status") not in ["incoming","outgoing","accepted"] or not row.get("online") is bool or not row.get("join_available") is bool: return false
+		if not row is Dictionary or row.size() != 6 + int(row.has("display_name")) + int(row.has("username")) + int(row.has("outfit")) or (row.has("outfit") and not OutfitPicture.valid(row.outfit)) or (row.has("display_name") and not _name_shape(row.display_name)) or (row.has("username") and not _name_shape(row.username)) or not _row(row) or row.player_id == owner or peers.has(row.player_id) or row.get("status") not in ["incoming","outgoing","accepted"] or not row.get("online") is bool or not row.get("join_available") is bool: return false
 		var ttl: Variant = row.get("expires_after_seconds")
 		if not (ttl is int or ttl is float) or not is_finite(ttl) or ttl < 0 or ttl > 90 or ttl != floor(ttl): return false
 		if row.online != (ttl > 0) or ((row.online or row.join_available) and row.status != "accepted"): return false

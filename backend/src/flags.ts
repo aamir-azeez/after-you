@@ -30,8 +30,6 @@ export const FLAG_VARS = Object.freeze({
   appStoreEntitlements: "APP_STORE_ENTITLEMENTS_ENABLED",
   /** The live socket (GET /v1/live), its capability and the hints room and friend changes send to it. */
   liveConnection: "LIVE_CONNECTION_ENABLED",
-  /** Friends lists of up to 50 (friends.ts friendCap) in place of 20. Off, no list grows past 20; one already longer keeps its links. Flip it only once every supported app reads a 50-row list (game/services/friends_client.gd MAX_FRIENDS); older apps refuse a page of more than 20. Turning it on makes this version a rollback floor: older servers reject stored lists over 20. Hosting alerts stay capped at 20 (MAX_FRIEND_SUBSCRIPTIONS in friend-room-event-storage.ts) until their own change. */
-  friendCap50: "FRIEND_CAP_50",
   /** Play Games sign-in as a way back to a friend identity (link, unlink, restore) and its capability. */
   playGames: "PLAY_GAMES_ENABLED",
   /** Game Center identity verification for the same link, unlink and restore routes. */
@@ -42,6 +40,10 @@ export const FLAG_VARS = Object.freeze({
   displayNames: "DISPLAY_NAMES_ENABLED",
   /** Usernames (usernames.ts): picking a unique name, friend-<name> codes, names on every friends row and the capability. Needs DISPLAY_NAMES_ENABLED: off without it. */
   usernames: "USERNAMES_ENABLED",
+  /** Player stats (player-stats.ts): the Player's stats row, written by the turn, clear and duel credits that already run, with no extra Player request. Off, nothing is written or read. Set only through FEATURES. */
+  playerStats: "PLAYER_STATS",
+  /** Profiles (profile.ts): GET /v1/profile/<ref>, a player's stats, best times and look as the rules let the viewer see them. Off, the route answers 404. Reads the stats row, so it shows stats only while PLAYER_STATS is on. Set only through FEATURES. */
+  profiles: "PROFILES",
   /** Pollen earned from accepted turns and first clears, the wallet routes and the turn reply field (pollen/). */
   pollenEarn: "POLLEN_EARN",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */
@@ -118,6 +120,8 @@ export const FLAG_VARS = Object.freeze({
   relayIslesV3Chapter: "RELAY_ISLES_V3_CHAPTER_ENABLED",
   /** Creating Sleeping Lighthouse@3 rooms (sleeping-lighthouse@3, open turns with light pieces on the journey rules), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
   sleepingLighthouseV3Chapter: "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",
+  /** Internal balancing events (balance-events.ts): points written to the BALANCE Analytics Engine dataset, never read by the game. Off writes nothing. */
+  balanceEvents: "BALANCE_EVENTS",
 } as const);
 
 /**

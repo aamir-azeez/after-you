@@ -72,6 +72,10 @@ func _init(font_size: int = 16, reduce_motion: bool = false) -> void:
 	_old.visible = false
 	_roller.add_child(_num)
 	_roller.add_child(_old)
+	# A label only takes its font once it is in the tree, so a count set before
+	# the chip is shown was measured too small: the roller refits as they change.
+	_num.minimum_size_changed.connect(_fit)
+	_old.minimum_size_changed.connect(_fit)
 	_unit = _label("TurnLineUnit")
 	# The count and its unit sit close, as one phrase.
 	var count := HBoxContainer.new()
@@ -184,17 +188,19 @@ func _set_pip(value: Dictionary) -> void:
 ## while the new one rolls in from below.
 func _set_count(count: int, from: int) -> void:
 	_num.text = str(count)
-	var fit := _num.get_minimum_size()
-	if from >= 0:
-		_old.text = str(from)
-		fit = fit.max(_old.get_minimum_size())
-	_roller.custom_minimum_size = fit
-	_num.size = fit
-	_old.size = fit
+	_old.text = str(from) if from >= 0 else ""
+	_fit()
 	_num.position = Vector2.ZERO
 	_old.position = Vector2.ZERO
 	_old.visible = false
 	_num.modulate.a = 1.0
+
+## Sizes the roller to the widest of the numbers it holds.
+func _fit() -> void:
+	var fit := _num.get_minimum_size().max(_old.get_minimum_size())
+	_roller.custom_minimum_size = fit
+	_num.size = fit
+	_old.size = fit
 
 func _pop() -> void:
 	var rise := _roller.custom_minimum_size.y

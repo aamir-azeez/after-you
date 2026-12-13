@@ -15,3 +15,6 @@ declare module "node:buffer" {
     toString(encoding: "base64" | "utf8"): string;
   }
 }
+declare module "node:crypto" {
+  export function createHmac(algorithm: "sha256", key: string): { update(data: string): { digest(encoding: "hex"): string } };
+}

@@ -2,16 +2,15 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://coa7piso535g7"
-path="res://.godot/imported/trophy.svg-601f6d13101d3ada686b05dce98a10cf.ctex"
+path="res://.godot/imported/podium.svg-165570c6db6e438d5d093e490d3557b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/social/trophy.svg"
-dest_files=["res://.godot/imported/trophy.svg-601f6d13101d3ada686b05dce98a10cf.ctex"]
+source_file="res://assets/ui/social/podium.svg"
+dest_files=["res://.godot/imported/podium.svg-165570c6db6e438d5d093e490d3557b1.ctex"]
 
 [params]
 

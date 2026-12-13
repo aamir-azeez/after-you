@@ -55,6 +55,7 @@ func _run() -> void:
 	await _choice()
 	await _screen()
 	await _waiting_first()
+	await _locked_chapters()
 	Placings.use_shared(null)
 	TurnLooks.use_shared(null)
 	Outfit.show_unreleased = false
@@ -240,6 +241,33 @@ func _screen() -> void:
 ## will name the pair (their row on another board this phone read), and the
 ## first place it passes loses the leaf here. Its check failing takes the row
 ## away quietly and the leaf goes back.
+## Chapters the player has not unlocked stay listed, dimmed with a lock, and ignore taps.
+func _locked_chapters() -> void:
+	var api := FakeApi.new()
+	root.add_child(api)
+	var screen := Screen.new()
+	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.player_id = OWNER
+	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, Registry.LIGHTHOUSE]
+	screen.chapter_locked = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	root.add_child(screen)
+	for frame in range(6): await process_frame
+	var open_card: Button = screen.find_child("Chapter_" + Runs.board_key(Registry.RELAY).replace("@", "_"), true, false)
+	var locked_card: Button = screen.find_child("Chapter_" + Runs.board_key(Registry.LIGHTHOUSE).replace("@", "_"), true, false)
+	_check(open_card != null and locked_card != null, "a locked chapter stays listed")
+	if open_card == null or locked_card == null:
+		screen.free()
+		return
+	_check(not open_card.disabled and open_card.modulate == Color.WHITE and open_card.find_child("ChapterLock", true, false) == null, "an unlocked chapter draws as before")
+	_check(locked_card.disabled and locked_card.modulate.a < 1.0 and locked_card.find_child("ChapterLock", true, false) != null, "a locked chapter is dimmed, with a lock")
+	_check(screen._selected == Registry.RELAY, "a locked chapter is never the one the board opens on")
+	locked_card.pressed.emit()
+	_check(screen._selected == Registry.RELAY, "a tap on a locked chapter changes nothing")
+	screen._choose(Registry.LIGHTHOUSE)
+	_check(screen._selected == Registry.RELAY, "choosing a locked chapter is refused")
+	screen.free()
+	api.free()
+
 func _waiting_first() -> void:
 	var path := "user://leaderboard-runs-waiting-test.json"
 	var waiting := Runs.entry_id("WWWWWWWWWWWWWWWWWWWWWW", 1)

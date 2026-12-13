@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { openCostly, withConfig } from "./config";
 import { canonicalJson, digest, randomToken, type Outcome } from "../src/protocol";
-import { DEFAULT_FRIEND_CAP, FRIEND_REQUEST_TTL_MS, MAX_FRIENDS } from "../src/friends";
+import { FRIEND_REQUEST_TTL_MS, MAX_FRIENDS } from "../src/friends";
 import { RELAY_KEY } from "./relay-chain";
 import { JOIN_VERSIONS } from "./relay-chain-key";
 
@@ -283,11 +283,8 @@ describe("bounded friends by code", () => {
 
   it("bounds requests and expires unattended ones without a timer or alarm", async () => {
     const a = await create(), hash = await digest(a.device_token), stub = env.PLAYERS.getByName(a.player_id);
-    for (let i = 0; i < DEFAULT_FRIEND_CAP; i++) expect((await stub.friendPropose(a.player_id, hash, randomToken(16), randomToken(16))).ok).toBe(true);
+    for (let i = 0; i < MAX_FRIENDS; i++) expect((await stub.friendPropose(a.player_id, hash, randomToken(16), randomToken(16))).ok).toBe(true);
     expect(await stub.friendPropose(a.player_id, hash, randomToken(16), randomToken(16))).toMatchObject({ ok: false, code: "friend_list_full" });
-    // A larger cap than MAX_FRIENDS is held to it.
-    for (let i = DEFAULT_FRIEND_CAP; i < MAX_FRIENDS; i++) expect((await stub.friendPropose(a.player_id, hash, randomToken(16), randomToken(16), 999)).ok).toBe(true);
-    expect(await stub.friendPropose(a.player_id, hash, randomToken(16), randomToken(16), 999)).toMatchObject({ ok: false, code: "friend_list_full" });
     await runInDurableObject(stub, async (_, state) => expect(await state.storage.getAlarm()).toBeNull());
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + FRIEND_REQUEST_TTL_MS + 1);
     expect((await stub.friendPropose(a.player_id, hash, randomToken(16), randomToken(16))).ok).toBe(true);

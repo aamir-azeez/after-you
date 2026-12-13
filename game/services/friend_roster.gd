@@ -12,9 +12,9 @@ const DisplayNames = preload("res://services/display_names.gd")
 const PATH := "user://friend_roster.json"
 const VERSION := 1
 const STATUSES := ["accepted", "outgoing", "incoming"]
-## The most rows a friends list holds (the server's FRIEND_CAP_50 list); a few
+## The most rows a friends list holds (the server's MAX_FRIENDS); a few
 ## more entries leave room for requests sent from rooms before the next read.
-const MAX_FRIENDS := 50
+const MAX_FRIENDS := 20
 const MAX_ENTRIES := MAX_FRIENDS + 20
 
 static var _shared: RefCounted = null
