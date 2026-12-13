@@ -47,7 +47,8 @@ import { campaignRedoAccess, campaignRedoFork, campaignRedoInput, campaignRedoMu
 import { acceptedRedo, clearRedoRequests, consentToRedo, initializeRedo, isStartOver, mutateRedo, noteTurnSeen, parseRedoMutation, redoState, redoStateV2, resetRedo, startOverConsent, startOverRequest, startOverSource, turnSeen, type RedoSource, type RedoState, type RedoStateV2, type RoomPosition } from "../redo-control";
 import { campaignProductionEnabled } from "./campaign-production";
 import { acknowledgeReplay, captureReplay, checkedRestore, clearReplayTransfer, factsForArchive, matchingTransfer, parseTransferKey, prepareReplayTransfer, readReplayTransfer, restoreReplay, transferredRoom, type ReplayArchive, type ReplayTransfer, type TransferredRoom } from "./replay-transfer";
-import { clearRoomInboxActivity, initializeRoomInboxActivity, recordRemoteRoomActivity } from "../room-inbox-storage";
+import { clearRoomInboxActivity, initializeRoomInboxActivity, recordRemoteRoomActivity, remoteRoomActivity } from "../room-inbox-storage";
+import { balanceOn, noteRoomDead, noteStageTry, noteTurnGap } from "../balance-events";
 import { relayInboxProjection } from "../room-inbox";
 import { memberStateOf, type MemberRoomState } from "../room-leave";
 import { anyDeparture, clearDepartures, departed, isMember, recordDeparture } from "../room-departure";
@@ -58,7 +59,7 @@ import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { announceRoomChange, liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
 import { clearMemberNames, eraseMemberName, memberName, recordMemberName } from "../display-names";
-import { clearPollenRoom, completionFacts, recordMember, recordTurnFacts, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
+import { clearPollenRoom, completionFacts, memberUntil, recordMember, recordTurnFacts, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
 import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMemberLook, recordTurnLook, turnLooks } from "../pollen/room-looks";
 import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
@@ -1292,6 +1293,8 @@ export class RoomV2 extends DurableObject<Env> {
       const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
       // Set in the commit that first finishes a friend duel's run: its copy for the other pair is encoded after it (duels/their-run.ts).
       let theirRun = false;
+      // Balance events (balance-events.ts), set in the commit and written once it has gone through.
+      let balance: (() => void) | undefined;
       const outcome = this.indexed(await this.ctx.storage.transaction(async () => {
         const projectionGuard = campaignHttpAccessGuard(this.ctx.storage, access); if (projectionGuard) return projectionGuard;
         const state = this.read();
@@ -1383,6 +1386,15 @@ export class RoomV2 extends DurableObject<Env> {
         const receipt: ReceiptV2 = { schema_version: 2, room_id: state.room_id, idempotency_key: key, request_hash: hash, operation: "turns",
           accepted_revision: state.revision, branch: turnBranch, stage_index, stage_id, turn_id, recording_hash: recording.recording_hash, pair_id, checkpoint_hash: state.checkpoint.checkpoint_hash };
         const saved = this.saveReceipt(state, player, receipt);
+        if (context === undefined && balanceOn(this.env)) {
+          // The partner's last move reached this player at `at` (room_inbox_activity), so now is how long the reply took.
+          const at = remoteRoomActivity(this.ctx.storage, player).at, gap = at === null ? NaN : Date.now() - Date.parse(at), fj = pollen?.fj_until ?? 0, level = state.level_id;
+          balance = () => {
+            const paidNow = fj > Date.now();
+            if (Number.isFinite(gap) && gap >= 0) noteTurnGap(this.env, player, paidNow, level, gap);
+            if (tries !== undefined) noteStageTry(this.env, player, paidNow, level, stage_id, tries, false);
+          };
+        }
         recordRemoteRoomActivity(this.ctx.storage, player, state.host_id, state.guest_id);
         if (this.notificationsAvailable()) {
           queueTurnHint(this.ctx.storage, this.env, "relay", state, player);
@@ -1391,6 +1403,7 @@ export class RoomV2 extends DurableObject<Env> {
         return ok(saved);
       }), false, player, hold);
       if (theirRun && outcome.ok) this.ctx.waitUntil(encodeTheirRun(this.ctx.storage));
+      if (balance && outcome.ok) balance();
       return outcome;
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
@@ -1649,6 +1662,8 @@ export class RoomV2 extends DurableObject<Env> {
    */
   async eraseForPlayer(player: string, pendingCreation = false): Promise<Outcome<{ deleted: boolean }>> {
     let erased: { room_id: string; partner: string | null; hint: LiveHint | null } | null = null;
+    // Balance events: a room closed while still in play.
+    let dead: (() => void) | undefined;
     const result = await this.ctx.storage.transaction(async () => {
     const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_delete_required"); if (boundary) return boundary;
     const state = this.stored();
@@ -1657,11 +1672,16 @@ export class RoomV2 extends DurableObject<Env> {
     }
     if (!state || !this.member(state, player)) return fail(404, "room_not_found");
       erased = { room_id: state.room_id, partner: player === state.host_id ? state.guest_id : state.host_id, hint: this.liveHintFrom(state) };
+      if (balanceOn(this.env) && this.memberRoomState(player) === "in_play") {
+        const level = state.level_id, index = state.stage_index, stages = chapter(state).stages, stage = stages[index]?.id ?? "", fj = memberUntil(this.ctx.storage, player);
+        dead = () => { const paidNow = fj > Date.now(); noteRoomDead(this.env, player, paidNow, level, index, stages.length); noteStageTry(this.env, player, paidNow, level, stage, 0, true); };
+      }
     await this.eraseRoom();
     return ok({ deleted: true });
     });
     const done = erased as { room_id: string; partner: string | null; hint: LiveHint | null } | null;
     // The erase push always reaches the partner; a live hint rides on it.
+    if (result.ok && dead) dead();
     if (result.ok && done?.partner) pushRoomIndex(this.ctx, this.env, done.room_id, 2, [done.partner], member => this.projection(member), done.hint ? { to: done.partner, hint: done.hint } : undefined);
     return result;
   }

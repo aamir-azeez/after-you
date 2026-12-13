@@ -27,10 +27,12 @@ import { interactionBlocked } from "./safety";
 import { testerReceipt, validTesterGrant, type TesterGrant, type TesterAccess } from "./tester-access";
 import { entitlementFresh, type EntitlementMemo } from "./entitlement";
 import { MemoryBudget } from "./limits";
+import { balanceOn, noteEarn, noteLimitHit, notePurchase, noteSpend } from "./balance-events";
+import { purse } from "./pollen/currency";
 import { isTester, switchApplies } from "./test-codes";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, payFromWallet, purchaseLines, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
@@ -225,6 +227,33 @@ export class Player extends DurableObject<Env> {
     return identity ? { authorized: true, linked: true, platform: identity.platform_linked === true, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
       ...(token ? { safety_token: this.safetyToken } : {}) } : { authorized: false, linked: true };
   }
+  /** Balance events (balance-events.ts): whether this player counts as paid. Only called while the events are on. */
+  private readonly paidNow = (): boolean => {
+    try { return fullJourneyUntil(this.ctx.storage) > Date.now() || (purchaseLines(this.ctx.storage).spent_usd_cents ?? 0) > 0; } catch { return false; }
+  };
+  /** Binding only: paidNow for a router's balance event (room-limit.ts). Reads only. */
+  balancePaid(): boolean { return this.paidNow(); }
+  /**
+   * Balance events: reads both balances now and returns what notes the change since, as earnings (a rise) or spending
+   * (a fall) of that currency. Off, or if anything throws, it does nothing. Measuring the change keeps a retried credit or
+   * purchase, which answers its stored receipt, from being counted twice.
+   */
+  private markBalance(owner: string, source: string, what: { kind: string; id: string } | null): () => void {
+    if (!this.env.BALANCE || !balanceOn(this.env)) return () => undefined;
+    const read = () => ({ pollen: walletBalance(this.ctx.storage, Date.now()), fruits: purse(this.ctx.storage, "fruits").balance });
+    let before: { pollen: number; fruits: number };
+    try { before = read(); } catch { return () => undefined; }
+    return () => {
+      try {
+        const after = read();
+        for (const currency of ["pollen", "fruits"] as const) {
+          const change = after[currency] - before[currency];
+          if (change > 0) noteEarn(this.env, owner, this.paidNow, currency, source, change);
+          else if (change < 0) noteSpend(this.env, owner, this.paidNow, currency, what?.kind ?? source, what?.id ?? source, -change);
+        }
+      } catch { /* never worth a failed request */ }
+    };
+  }
   /** The Full Journey end a room copies for its boost: none while the tester switch has this player as without Full Journey. */
   private roomFullJourneyUntil(identity: Identity): number {
     return identity.full_journey_off === true && switchApplies(this.env, identity.player_id) ? 0 : fullJourneyUntil(this.ctx.storage);
@@ -338,6 +367,11 @@ export class Player extends DurableObject<Env> {
       else if (outcome.status === "settled" && outcome.lookup_failed) logWarning("pollen_bundle_lookup_failed", { reason: outcome.lookup_failed });
     } catch (error) { logWarning("pollen_bundle_check_failed", { reason: errorCode(error) }); }
   }
+  /** Balance events: the money each bundle this settling paid out (bundle-settle.ts BundleReply.credited, which lists only what this call credited). */
+  private noteBundles(owner: string, reply: BundleReply): void {
+    for (const credit of reply.credited) notePurchase(this.env, owner, credit.bundle, "pollen", credit.usd_cents, credit.pollen);
+    for (const credit of reply.fruit_credited ?? []) notePurchase(this.env, owner, credit.bundle, "fruits", credit.usd_cents, credit.fruits);
+  }
   /** `daily`: the refund check, which also looks up paid bundles a restore moved off this player's list. */
   private settleBundles(owner: string, daily = false) {
     const now = Date.now();
@@ -346,7 +380,7 @@ export class Player extends DurableObject<Env> {
       claim: purchases => claimBundlesFor(this.env, owner, purchases, now),
       fruits: fruitsOn(this.env, LEDGER),
       ...(daily ? { lookup: (asks: BundleAsk[]) => lookupBundles(asks, this.env) } : {})
-    });
+    }).then(outcome => { if (outcome.status === "settled") this.noteBundles(owner, outcome.reply); return outcome; });
   }
   /**
    * Binding only: credits the player's Play and App Store bundle purchases that RevenueCat lists, and takes back refunded
@@ -444,7 +478,10 @@ export class Player extends DurableObject<Env> {
     const now = Date.now();
     // A level unlock (pollen/level-unlocks.ts) is free with Full Journey, as a room counts it (a tester's switch included).
     const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now } : null;
-    return spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? {} : null);
+    const done = this.markBalance(owner, request.kind, { kind: request.kind, id: request.id });
+    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? {} : null);
+    done();
+    return outcome;
   }
   /** Binding only: spends 1 duel energy for a start or join (pollen/energy.ts), once per duel (duels/energy-charge.ts). `started`: only from a meter already used. */
   spendEnergy(owner: string, duelId: string, started = false): Outcome<EnergySpend> {
@@ -489,8 +526,9 @@ export class Player extends DurableObject<Env> {
    */
   creditTurn(owner: string, facts: unknown, drops = false, reach: Reach = null): Promise<Outcome<PollenReceipt>> {
     if (!this.pollenActive(owner)()) return Promise.resolve(fail(404, "identity_absent"));
+    const done = this.markBalance(owner, "turn", null);
     return creditTurn(this.ctx.storage, this.env, owner, facts, Date.now(), this.pollenActive(owner), RATES,
-      itemDropsOn(this.env, drops) ? { owned: ownedItemIds, give: addDroppedItem, catalog: catalogFor(this.env, reach) } : undefined, this.fruitHooks(reach));
+      itemDropsOn(this.env, drops) ? { owned: ownedItemIds, give: addDroppedItem, catalog: catalogFor(this.env, reach) } : undefined, this.fruitHooks(reach)).then(outcome => { done(); return outcome; });
   }
   /**
    * Binding only: a first clear made together, from the facts of the turn that finished the chapter.
@@ -498,22 +536,30 @@ export class Player extends DurableObject<Env> {
    * `roomId`: that room, so the partner's later clear claim from it answers what it paid (`paid_clears`).
    */
   creditTogetherClear(owner: string, levelId: string, hard: boolean, boost: number, roomId?: string, reach: Reach = null): Outcome<PollenReceipt> {
-    return creditClear(this.ctx.storage, { level_id: levelId, hard, boost_percent: boost, ...(roomId ? { room_id: roomId } : {}), together: true }, Date.now(), this.pollenActive(owner), RATES, this.fruitHooks(reach));
+    const done = this.markBalance(owner, "clear", null);
+    const outcome = creditClear(this.ctx.storage, { level_id: levelId, hard, boost_percent: boost, ...(roomId ? { room_id: roomId } : {}), together: true }, Date.now(), this.pollenActive(owner), RATES, this.fruitHooks(reach));
+    done(); return outcome;
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
    * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost.
    */
   creditSoloClear(owner: string, levelId: string, premium: boolean): Outcome<PollenReceipt> {
-    return creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
+    const done = this.markBalance(owner, "solo_clear", null);
+    const outcome = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
+    done(); return outcome;
   }
   /** Binding only: a friend duel's win bonus, once per duel (pollen/duel-pay.ts). */
   creditDuelWin(owner: string, win: DuelWin): Outcome<DuelWinAnswer> {
-    return creditDuelWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, this.fruitMoment({ duel_win: true }));
+    const done = this.markBalance(owner, "duel_win", null);
+    const outcome = creditDuelWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, this.fruitMoment({ duel_win: true }));
+    done(); return outcome;
   }
   /** Binding only: the first win over Our run on a board, once per board (pollen/duel-pay.ts). */
   creditGhostWin(owner: string, win: GhostWin): Outcome<DuelWinAnswer> {
-    return creditGhostWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, this.fruitMoment({}));
+    const done = this.markBalance(owner, "ghost_win", null);
+    const outcome = creditGhostWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, this.fruitMoment({}));
+    done(); return outcome;
   }
   /** Binding only: what the player's turns in a duel's room paid, for its result card. Reads only. */
   duelRoomPay(roomId: string): DuelRoomPay { return duelRoomPay(this.ctx.storage, roomId); }
@@ -522,10 +568,12 @@ export class Player extends DurableObject<Env> {
    * is given (pollen/duel-pay.ts). Each pays once; a repeat answers the same.
    */
   settlePublicDuel(owner: string, extra: DuelExtra, win?: DuelWin): { extra: Outcome<DuelExtraAnswer>; win?: Outcome<DuelWinAnswer> } {
-    const active = this.pollenActive(owner), now = Date.now();
+    const active = this.pollenActive(owner), now = Date.now(), done = this.markBalance(owner, "public_duel", null);
     // A public duel's win never counts as a friend duel win: it counts toward the public wins, and finishing one is its own goal.
-    return { extra: creditDuelExtra(this.ctx.storage, extra, now, active, RATES, this.fruitMoment({ public_duel: true })),
+    const answer = { extra: creditDuelExtra(this.ctx.storage, extra, now, active, RATES, this.fruitMoment({ public_duel: true })),
       ...(win ? { win: creditDuelWin(this.ctx.storage, win, now, active, RATES, { ...this.fruitMoment({ public_win: true }), public: true, trusted: isTester(this.env, owner) }) } : {}) };
+    done();
+    return answer;
   }
   /**
    * Story rooms are not linked one by one, and the Story drain releases a player's v3 links but keeps the
@@ -603,6 +651,7 @@ export class Player extends DurableObject<Env> {
     const renamed = changed && outcome.ok && name !== null && name !== (before.display_name ?? null);
     if (renamed && pricing) countNameSet(identity, before);
     if (renamed && cost > 0 && payFromWallet(this.ctx.storage, cost, now) === null) throw new Error("pollen_name_charge_failed");
+    if (renamed && cost > 0) noteSpend(this.env, identity.player_id, this.paidNow, "pollen", "name", "display_name", cost);
     if (changed) this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
     // A name that just went: the v2 rooms that may hold a copy, for the route to clear.
     if (changed && named && identity.display_name === undefined && outcome.ok) return { ...outcome, cleared_rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id) };
@@ -666,6 +715,7 @@ export class Player extends DurableObject<Env> {
       identity.display_name_rev = Math.max(identity.display_name_rev ?? 0, now);
       if ((identity.display_name_locked_until ?? Infinity) <= now) delete identity.display_name_locked_until;
       if (plan.cost > 0 && payFromWallet(this.ctx.storage, plan.cost, now) === null) throw new Error("pollen_name_charge_failed");
+      if (plan.cost > 0) noteSpend(this.env, identity.player_id, this.paidNow, "pollen", "name", "username", plan.cost);
       this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
       return ok({ schema_version: 1, username: name });
     });
@@ -702,7 +752,7 @@ export class Player extends DurableObject<Env> {
     // An existing link answers as it is: only expired requests dropped here are written, and the list's refresh floor stays.
     if (old) { if (social.links.length !== before) this.writeSocial(identity, social, false); return ok({ link: old, evicted: null }); }
     const evicted = social.links.length >= MAX_FRIENDS ? oldestIncoming(social.links) : null;
-    if (social.links.length >= MAX_FRIENDS && !evicted) return fail(409, "friend_list_full");
+    if (social.links.length >= MAX_FRIENDS && !evicted) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: owner, accepted: false, created_at: Date.now() };
     social.links.push(link); this.writeSocial(identity, social); return ok({ link, evicted });
@@ -724,7 +774,7 @@ export class Player extends DurableObject<Env> {
     if (old) return old.request_id === requestId && old.requested_by === peer ? ok({ link: old, evicted: null }) : fail(409, "friend_request_changed");
     const incoming = social.links.filter(link => !link.accepted && link.requested_by === link.player_id).length;
     const evicted = social.links.length >= MAX_FRIENDS || !consented && incoming >= MAX_INCOMING_REQUESTS ? oldestIncoming(social.links) : null;
-    if (social.links.length >= MAX_FRIENDS && !evicted) return fail(409, "friend_list_full");
+    if (social.links.length >= MAX_FRIENDS && !evicted) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: peer, accepted: false, created_at: createdAt };
     social.links.push(link); this.writeSocial(identity, social, consented); this.pushFriendsChanged(identity, false); return ok({ link, evicted });
