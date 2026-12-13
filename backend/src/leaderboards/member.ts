@@ -5,7 +5,7 @@ import { fail, type Outcome } from "../protocol";
 import { applyParty, blankParty, noteLook, parsedParty, prune, type DuelRef, type PartyAnswer, type PartyOp, type PartyState } from "../duels/party";
 import type { Look } from "../pollen/catalog";
 import { MemoryBudget } from "../limits";
-import { MAX_BLOCKED_BY, PUBLIC_REPORTS_TO_PAUSE, PUBLIC_REPORT_WINDOW_MS } from "../duels/rules";
+import { MAX_BLOCKED_BY, PUBLIC_PAUSE_LADDER_MS, PUBLIC_REPORTS_TO_PAUSE, PUBLIC_REPORT_WINDOW_MS, PUBLIC_STRIKE_DROP_MS, PUBLIC_STRIKE_RESET_MS } from "../duels/rules";
 import { termsCovered } from "../public-policy";
 
 /**
@@ -33,16 +33,26 @@ import { termsCovered } from "../public-policy";
  * byte for byte as before: `public_off` (the player turned the switch off; absent is the default, on, and only
  * publicDuelsChosen reads it), `blocked_by` (players who blocked
  * this one, so their duels never list for them), `public_reports` (reports from public duels, newest last, inside
- * PUBLIC_REPORT_WINDOW_MS) and `public_paused` (set at PUBLIC_REPORTS_TO_PAUSE different reporters; only an operator
- * clears it). `duel_blocks`: players this one blocked from a public duel without knowing their id; the phone sees
+ * PUBLIC_REPORT_WINDOW_MS) and `public_paused` (set at PUBLIC_REPORTS_TO_PAUSE different reporters; `public_until` ends it, by
+ * PUBLIC_PAUSE_LADDER_MS for the player's strike count `public_strikes`; `public_warned_at` is when a strike last
+ * ended as a warning (the first strike pauses nothing, the reports just clear); `public_held` is an operator's hold, no end; an
+ * operator's clear lifts either and takes the strike back). Expiry is read lazily in read(), never by an alarm. `duel_blocks`: players this one blocked from a public duel without knowing their id; the phone sees
  * each only by its handle and label (duels/public-routes.ts), the SafetyProfile holds the block itself.
  * `rules_version`: the public duel community rules this player last accepted, a copy of their SafetyProfile's
  * (noteRules), so the party read every lobby makes already says whether a partner may join a public duel.
  */
 export type PublicReport = { from: string; at: number };
+/** `n` counted pauses; `at` when the latest one ends (or ended): the count drops and resets with clean time after it (strikesAt). */
+export type PublicStrikes = { n: number; at: number };
+/** The strike count at `now`: one less after PUBLIC_STRIKE_DROP_MS clean, none after PUBLIC_STRIKE_RESET_MS. */
+export function strikesAt(strikes: PublicStrikes | undefined, now: number): number {
+  if (!strikes) return 0;
+  const clean = now - strikes.at;
+  return clean >= PUBLIC_STRIKE_RESET_MS ? 0 : clean >= PUBLIC_STRIKE_DROP_MS ? Math.max(0, strikes.n - 1) : strikes.n;
+}
 export type DuelBlock = { handle: string; id: string; label: string | null; at: number };
 export type MemberState = { schema_version: 1; show_name: boolean; boards: string[]; revision: number; erased?: true;
-  public_off?: true; blocked_by?: string[]; public_reports?: PublicReport[]; public_paused?: true; duel_blocks?: DuelBlock[];
+  public_off?: true; blocked_by?: string[]; public_reports?: PublicReport[]; public_paused?: true; public_until?: number; public_held?: true; public_strikes?: PublicStrikes; public_warned_at?: number; duel_blocks?: DuelBlock[];
   rules_version?: string };
 
 /**
@@ -70,7 +80,19 @@ export class LeaderboardMember extends DurableObject<Env> {
   }
   read(): MemberState {
     const row = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0];
-    return row ? { ...blank(), ...JSON.parse(row.data) as MemberState } : blank();
+    if (!row) return blank();
+    const state = { ...blank(), ...JSON.parse(row.data) as MemberState }, now = Date.now();
+    if (!state.public_paused || state.public_held) return state;
+    if (state.public_until === undefined) {
+      // A pause stored before expiry existed starts at the first read, as the first pause step; nothing is lost.
+      state.public_until = now + PUBLIC_PAUSE_LADDER_MS[1];
+      state.public_strikes = { n: 2, at: state.public_until };
+      this.write(state);
+    } else if (now >= state.public_until) {
+      // Over: the counted reports go with it, so three fresh reporters pause again. Kept in memory; the next change writes it.
+      delete state.public_paused; delete state.public_until; delete state.public_reports;
+    }
+    return state;
   }
   /** When a repeated choice last told the boards (memory only): at most once per MEMBER_REPEAT_GAP_MS. */
   private repeatedAt = 0;
@@ -165,7 +187,13 @@ export class LeaderboardMember extends DurableObject<Env> {
       const fresh = recent.some(item => item.from === from) ? recent : [...recent, { from, at: now }].slice(-PUBLIC_REPORTS_TO_PAUSE * 4);
       const changed = JSON.stringify(fresh) !== JSON.stringify(held.public_reports ?? []);
       if (fresh.length) held.public_reports = fresh; else delete held.public_reports;
-      if (!held.public_paused && new Set(fresh.map(item => item.from)).size >= PUBLIC_REPORTS_TO_PAUSE) { held.public_paused = true; pausedNow = true; return true; }
+      if (!held.public_paused && new Set(fresh.map(item => item.from)).size >= PUBLIC_REPORTS_TO_PAUSE) {
+        const n = strikesAt(held.public_strikes, now) + 1;
+        const length = PUBLIC_PAUSE_LADDER_MS[Math.min(n, PUBLIC_PAUSE_LADDER_MS.length) - 1], until = now + length;
+        if (length === 0) { held.public_strikes = { n, at: now }; held.public_warned_at = now; delete held.public_reports; return true; }
+        held.public_paused = true; held.public_until = until; held.public_strikes = { n, at: until }; delete held.public_held;
+        pausedNow = true; return true;
+      }
       return changed;
     });
     return { state, paused_now: pausedNow };
@@ -195,12 +223,23 @@ export class LeaderboardMember extends DurableObject<Env> {
   publicRead(now: number, look?: Look): { party: PartyState; member: MemberState } {
     return { party: this.partyRead(now, look), member: this.read() };
   }
-  /** The operator's clear of a pause; the reports that led to it go too. */
+  /** The operator's clear of a pause (they did not hold up): lifts a timed or held one, takes its strike back, and the reports go too. */
   clearPublicPause(): MemberState {
     return this.change(state => {
       if (!state.public_paused && !state.public_reports) return false;
-      delete state.public_paused;
+      if (state.public_paused && state.public_strikes) {
+        if (state.public_strikes.n > 1) state.public_strikes = { ...state.public_strikes, n: state.public_strikes.n - 1 }; else delete state.public_strikes;
+      }
+      delete state.public_paused; delete state.public_until; delete state.public_held;
       delete state.public_reports;
+      return true;
+    });
+  }
+  /** The operator's hold: a pause in force stays with no end until a clear. Does nothing when no pause is in force. */
+  holdPublicPause(): MemberState {
+    return this.change(state => {
+      if (!state.public_paused || state.public_held) return false;
+      state.public_held = true; delete state.public_until;
       return true;
     });
   }

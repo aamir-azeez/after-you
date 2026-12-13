@@ -279,7 +279,7 @@ export async function duelBlocks(env: Env, owner: string): Promise<{ ids: Set<st
 
 /**
  * Reports the player in a seat with one of the usual reasons (PLAN 8), into the same inbox, and counts it toward their
- * pause: PUBLIC_REPORTS_TO_PAUSE different reporters in a week take their duels off the list until an operator clears it.
+ * pause: PUBLIC_REPORTS_TO_PAUSE different reporters in a week take their duels off the list for PUBLIC_PAUSE_LADDER_MS, longer each repeat, unless an operator holds or clears it.
  */
 async function report(env: Env, request: Request, player: string, board: string, duelId: string, input: unknown, now: number): Promise<unknown> {
   const { seat, target, body } = await seatTarget(env, player, board, duelId, input, ["idempotency_key", "reason"]);
@@ -340,14 +340,19 @@ async function friend(env: Env, request: Request, player: string, board: string,
 const UNPAUSE_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/public-unpause$/;
 /**
  * POST /operator/safety/players/<id>/public-unpause, after requireOperator: clears a public duels pause and the reports
- * behind it, and puts the player's open public duels back on the list. Safe to repeat. Null for any other path.
+ * behind it (or, with hold: true, keeps it with no end), and puts the player's open public duels back on the list. Safe to repeat. Null for any other path.
  */
 export async function routePublicPauseOperator(request: Request, path: string, env: Env): Promise<unknown | null> {
   const match = UNPAUSE_PATH.exec(path);
   if (!match) return null;
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const body = await boundedJson(request, 1024);
-  if (!isObject(body) || Object.keys(body).length !== 1 || body.schema_version !== 1) throw new ApiError(400, "invalid_safety_request");
+  if (!isObject(body) || body.schema_version !== 1 || Object.keys(body).some(key => key !== "schema_version" && key !== "hold") || (body.hold !== undefined && body.hold !== true)) throw new ApiError(400, "invalid_safety_request");
+  // `hold: true` keeps the pause with no end instead of lifting it.
+  if (body.hold) {
+    const held = (await party(env, match[1]).holdPublicPause()) as unknown as MemberState;
+    return { schema_version: 1, held: !!held.public_held };
+  }
   const state = (await party(env, match[1]).clearPublicPause()) as unknown as MemberState;
   // A player who turned the switch off stays off the list.
   await hidePlayer(env, match[1], !publicOpenTo(state), Date.now());
@@ -368,7 +373,7 @@ async function setSwitch(env: Env, player: string, input: unknown, now: number):
   const state = (await party(env, player).setPublicDuels(body.on)) as unknown as MemberState;
   // Every on settles the marks again, so an on retried after a lost reply, or after a failed off, still lists them.
   if (body.on) await hidePlayer(env, player, !publicOpenTo(state), now);
-  return { schema_version: 1, on: publicDuelsChosen(state), show_name: state.show_name, paused: !!state.public_paused };
+  return { schema_version: 1, on: publicDuelsChosen(state), show_name: state.show_name, paused: !!state.public_paused, ...(state.public_warned_at ? { warned_at: state.public_warned_at } : {}) };
 }
 
 /**
@@ -428,7 +433,7 @@ export async function routePublicDuels(request: Request, path: string, player: s
 export function publicLobby(env: Env, player: string, members: readonly (MemberState | null)[] | undefined, intact: boolean, duels: readonly Duel[]): { public?: Record<string, unknown> } {
   if (!publicDuelsOn(env) || !members?.[0]) return {};
   const [mine, theirs] = [members[0], intact ? members[1] ?? null : null];
-  return { public: { version: 1, on: publicDuelsChosen(mine), show_name: mine.show_name, partner_on: theirs ? publicOpenTo(theirs) : null, paused: !!mine.public_paused,
+  return { public: { version: 1, on: publicDuelsChosen(mine), show_name: mine.show_name, partner_on: theirs ? publicOpenTo(theirs) : null, paused: !!mine.public_paused, ...(mine.public_warned_at ? { warned_at: mine.public_warned_at } : {}),
     running: openDuels(duels, [player]), rules: rulesNoted(env, mine), partner_rules: theirs ? rulesNoted(env, theirs) : null } };
 }
 
