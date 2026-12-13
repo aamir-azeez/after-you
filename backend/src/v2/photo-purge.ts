@@ -37,7 +37,7 @@ export async function retirePhotos(storage: DurableObjectStorage, room: Members)
     const body = { operation: "photo_delete" as const, turn_id: state.turn_id, idempotency_key: key, recording_hash: state.recording_hash, expected_photo_revision: state.photo_revision, expected_photo_hash: state.sha256 };
     const input: ParsedPhotoMutation = { operation: "photo_delete", turn_id: state.turn_id, key, recording_hash: state.recording_hash, expected_revision: state.photo_revision,
       expected_hash: state.sha256, image: null, request_hash: await digest(canonicalJson(body)) };
-    const outcome = storage.transactionSync(() => mutatePhoto(storage, room, state.owner_player_id, input));
+    const outcome = storage.transactionSync(() => mutatePhoto(storage, room, state.owner_player_id, input, false));
     if (outcome.ok) result.retired++; else { result.failed++; result.failures.push(outcome.code); }
   }
   return result;

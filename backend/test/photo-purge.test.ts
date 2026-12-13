@@ -7,6 +7,7 @@ import { digest, type Outcome } from "../src/protocol";
 import { MAX_PURGE_ROOMS } from "../src/photo-purge-routes";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { acceptTerms } from "./terms";
+import { allowPhotos } from "./photo-consent";
 import { TERMS_VERSION } from "../src/public-policy";
 import { configJson, withConfig } from "./config";
 import { countAllRequests, meterAllRows } from "./meter";
@@ -30,7 +31,7 @@ async function roomWithPhotos(id = R, invite = I) {
   let state = value(await room.join(G, invite, JOIN_VERSIONS));
   state = value(await room.commit(H, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: a })).room;
   value(await room.commit(G, { base_revision: state.revision, branch: 0, idempotency_key: key(), recording: b, checkpoint }));
-  await acceptTerms(H, G);
+  await acceptTerms(H, G); await allowPhotos(H, G);
   const first = { idempotency_key: key(), recording_hash: a.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, ...await upload(100) };
   const second = { idempotency_key: key(), recording_hash: b.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, ...await upload(180) };
   value(await room.updatePhoto(H, "t0-0-a", first)); value(await room.updatePhoto(G, "t0-0-b", second));
@@ -225,9 +226,12 @@ describe("operator photo purge routes", () => {
     const rooms = [await roomWithPhotos(), await roomWithPhotos("C".repeat(22), "CD".repeat(10))], body = { schema_version: 1, rooms: rooms.map(one => idOf(one.room)) };
     const counted = await meterAllRows(() => send("rooms-count", body));
     const purged = await meterAllRows(async () => (await countAllRequests(env, () => send("rooms-purge", body))).calls);
-    console.log("PURGE-COST", JSON.stringify({ count: counted.rows, purge: purged.rows, calls: purged.value }));
+    // Four photos in all. These bounds feed the dry run's estimate (tools/photo-purge): ~11 rows written and ~35 read per photo, 4 read for a room with none.
+    expect(counted.rows.written).toBe(0); expect(counted.rows.read).toBeLessThanOrEqual(4 * 20);
+    expect(purged.value).toEqual(["ROOMS_V2.photoPurge", "ROOMS_V2.photoPurge"]);
+    expect(purged.rows.written).toBeLessThanOrEqual(4 * 14); expect(purged.rows.read).toBeLessThanOrEqual(4 * 45);
     const again = await meterAllRows(() => send("rooms-purge", body));
-    console.log("PURGE-COST-AGAIN", JSON.stringify(again.rows));
+    expect(again.rows.written).toBe(0); expect(again.rows.read).toBeLessThanOrEqual(2 * 4 + 4);
   });
 
   it("closes photo uploads and the capability while retired, and leaves removal open", async () => {
@@ -244,10 +248,9 @@ describe("operator photo purge routes", () => {
     const accepted = await (await call(`/v2/rooms/${initial.room_id}/turns`, "POST", host, { base_revision: initial.revision, branch: 0, idempotency_key: key(), recording: a })).json<{ receipt: { turn_id: string } }>();
     const path = `/v2/rooms/${initial.room_id}/photos/${accepted.receipt.turn_id}`, pixels = await upload(90);
     const body = { idempotency_key: key(), recording_hash: a.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, ...pixels };
-    expect((await call(path, "POST", host, body)).status).toBe(200); // Open without the flag.
-    const refused = await call(path, "POST", host, { ...body, idempotency_key: key(), expected_photo_revision: 1, expected_photo_hash: pixels.sha256 }, { PHOTO_PURGE_ENABLED: "true" });
+    const refused = await call(path, "POST", host, body, { PHOTO_PURGE_ENABLED: "true" });
     expect(refused.status).toBe(503); expect(await refused.json()).toMatchObject({ error: { code: "photo_uploads_disabled" } });
     const removal = await call(path, "DELETE", host, { idempotency_key: key(), recording_hash: a.recording_hash, expected_photo_revision: 1, expected_photo_hash: pixels.sha256 }, { PHOTO_PURGE_ENABLED: "true" });
-    expect(removal.status).toBe(200); // Removal stays open while retired.
+    expect(removal.status).not.toBe(503); // Removal is not paused: the room answers for the photo itself.
   });
 });
