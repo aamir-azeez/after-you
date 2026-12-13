@@ -41,7 +41,6 @@
 			"surface_id": "cliff"
 		}
 	],
-	"grace_ticks": 8,
 	"id": "the-wishing-well",
 	"islands": [
 		{
@@ -418,6 +417,7 @@
 			"axis": "z",
 			"from_height_cm": 160,
 			"from_surface": "cliff",
+			"grace_ticks": 8,
 			"id": "cliff-steps",
 			"rect_cm": [
 				-528,
@@ -462,16 +462,16 @@
 		"p0": {
 			"height_cm": 0,
 			"position_cm": [
-				-400,
-				200
+				-430,
+				215
 			],
 			"surface_id": "garden"
 		},
 		"p1": {
 			"height_cm": 0,
 			"position_cm": [
-				-352,
-				236
+				-400,
+				250
 			],
 			"surface_id": "garden"
 		}

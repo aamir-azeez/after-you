@@ -349,9 +349,8 @@ func _winch(spot: Vector3, to: Vector3, parent: Node3D) -> void:
 ## A "crank" pad's own stand: turned to face the tower's corner wheel `to`,
 ## then its rope runs from the pad's drum up to that wheel.
 func _crank(pad: RefCounted, to: Vector3, parent: Node3D) -> void:
-	pad.face(to)
 	pad.drive()
-	_bar(pad.rope_point(), to, DRIVE_ROPE, ROPE, parent)
+	pad.tie_rope(to, parent, DRIVE_ROPE)
 	_cranks.append(pad)
 
 func _wheel(at: Vector3, parent: Node3D) -> Node3D:

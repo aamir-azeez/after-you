@@ -409,14 +409,16 @@ func _way_across(start: int) -> Array:
 ## solo run must not end on the cliff. (The shared LONE probe, test_footing, checks the whole climb.)
 const STAIRS_PAD := "gate-step"
 const STAIRS_ID := "cliff-steps"
-const STAIRS_MARGIN := 8
-## The best way: straight at the stairs' foot, then straight up them.
-const STAIRS_WAY := [Vector2(-496, 140), Vector2(-496, -30)]
+const STAIRS_MARGIN := 7
+## The best way: straight at the nearest point of the stairs' foot a pip's centre can step onto (their corner (-464, 144)
+## pulled in by the pip's radius), then straight up them.
+const STAIRS_WAY := [Vector2(-478, 142), Vector2(-478, -30)]
 
 func _stairs_solo() -> void:
 	var pad: Dictionary = level.stages[0].pressure_pads.filter(func(p: Dictionary) -> bool: return p.id == STAIRS_PAD)[0]
 	var at := {"x": int(pad.position_cm[0]), "z": int(pad.position_cm[1]), "height": 0, "surface_id": str(pad.surface_id)}
-	var grace := int(level.get("grace_ticks", Runtime.CLOSING_GRACE_TICKS))
+	var stairs: Dictionary = level.stairs.filter(func(s: Dictionary) -> bool: return s.id == STAIRS_ID)[0]
+	var grace := int(stairs.get("grace_ticks", Runtime.CLOSING_GRACE_TICKS))
 	var alone := _run_stairs(at, pad, false)
 	var helped := _run_stairs(at, pad, true)
 	var walk: int = int(helped.foot) - int(helped.left)
@@ -436,7 +438,7 @@ func _run_stairs(at: Dictionary, pad: Dictionary, held: bool) -> Dictionary:
 	for tick in range(1, 200):
 		var player: Dictionary = sim._players[sim.active_slot]
 		var here := Vector2(float(player.x), float(player.z))
-		if leg == 0 and here.distance_to(STAIRS_WAY[0]) < 12.0: leg = 1
+		if leg == 0 and here.x <= STAIRS_WAY[0].x + 1.0: leg = 1
 		var aim: Vector2 = (STAIRS_WAY[leg] - here).normalized()
 		if tick == 1 and not held: aim = Vector2.ZERO
 		sim.step({"move_x": aim.x, "move_z": aim.y, "interact": false})

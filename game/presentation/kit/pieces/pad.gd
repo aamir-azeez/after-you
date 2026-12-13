@@ -236,6 +236,36 @@ func rope_point() -> Vector3:
 	if _stand == null: return at + Vector3(0, 0.43, -half_size.y - 0.1)
 	return at + _stand.position + Vector3(0, Parts.WINCH_TOP, 0)
 
+## The one rope every "crank" pad ties to what it pulls (a lift's wheel, a folding
+## stair's eye, a crane's mast): its look and width (m), and the brass eye a
+## rope may end in.
+const ROPE_COLOR := Color("c9b48a")
+const ROPE_WIDTH := 0.03
+const ROPE_EYE := 0.05
+
+## A "crank" pad ties its rope to `to` (parent space): the stand turns to face
+## it and the rope runs from the drum to it, `width` thick, ending in a brass
+## eye when `eye`. The bar comes back for relay_rope, should `to` move.
+func tie_rope(to: Vector3, parent: Node3D, width: float = ROPE_WIDTH, eye: bool = false) -> MeshInstance3D:
+	face(to)
+	var from := rope_point()
+	var length := maxf(from.distance_to(to), 0.001)
+	var bar := Parts.Primitives.bar_between(from, from + Vector3(0, 0, length), width, Parts.Primitives.shared_material(ROPE_COLOR), parent)
+	bar.set_meta("rope_length", length)
+	relay_rope(bar, to)
+	if eye: Parts.ball(ROPE_EYE, Parts.BRASS, to, parent)
+	return bar
+
+## Lays a tie_rope bar from the drum to `to` again, longer or shorter as it now runs.
+func relay_rope(bar: MeshInstance3D, to: Vector3) -> void:
+	var from := rope_point()
+	var along := to - from
+	bar.position = (from + to) * 0.5
+	if along.length() < 0.001: return
+	# Basis.looking_at cannot face straight up.
+	var up := Vector3.RIGHT if absf(along.normalized().y) > 0.99 else Vector3.UP
+	bar.basis = Basis.looking_at(along, up) * Basis.from_scale(Vector3(1.0, 1.0, along.length() / float(bar.get_meta("rope_length"))))
+
 ## Turns a "crank" pad's drum to `angle` (radians), as the lift's own drum turns.
 func spin(angle: float) -> void:
 	if _drum != null: _drum.rotation.x = angle

@@ -19,6 +19,7 @@ const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const STONE := Color("9a8d76")
 const STONE_DARK := Color("6d6656")
 const STONE_LIGHT := Color("bcae90")
@@ -35,10 +36,6 @@ const GOLD := OwnerMark.GOLD
 const NOTCH := [1130, -38, 1190, -16]
 const SHAFT := [1120, -48, 1200, -16]
 const FOLD_RATE := 2.4
-## A crank's rope to the free end of the stair it lowers: its width and the brass eye it ties to (m).
-const CRANK_ROPE := 0.03
-const CRANK_EYE := 0.05
-const BRASS := Color("b8914f")
 ## A folded stair hangs this far (m) off the cliff face, its steps clear of the rock.
 const FOLD_OFF := 0.11
 ## Cliff face dressing keeps this far (m) from a stair's steps.
@@ -105,7 +102,7 @@ var _bucket_routes: Array[String] = []
 ## Simulated height (m) of each spirit standing in the bucket.
 var _riders: Dictionary = {}
 var _folds: Dictionary = {}
-## Each folding stair a "crank" pad lowers: {"bar" (the rope), "from" (its drum), "local" (the eye, in the stair's space)}.
+## Each folding stair a "crank" pad lowers: {"bar" (the rope), "pad_piece" (its crank, whose drum it leaves), "local" (the eye, in the stair's space)}.
 var _stair_ropes: Dictionary = {}
 ## The winch drum (found when first turned) and whether the handle is fitted in it.
 var _drum: Node3D
@@ -189,12 +186,10 @@ func _tie_cranks(stage: Dictionary) -> void:
 			var pivot: Node3D = fold.pivot
 			# The eye sits on the end of the side bar nearer the crank.
 			var free: Vector3 = (fold.free as Vector3) + Vector3(float(fold.half) * signf(pad.at.x - pivot.position.x), 0, 0)
-			pad.face(pivot.transform * free)
-			w.sphere(CRANK_EYE, BRASS, free, pivot)
-			var bar: MeshInstance3D = w.box(Vector3(CRANK_ROPE, CRANK_ROPE, 1.0), ROPE, Vector3.ZERO, w.terrain)
+			Parts.ball(pad.ROPE_EYE, Parts.BRASS, free, pivot)
+			var bar: MeshInstance3D = pad.tie_rope(pivot.transform * free, w.terrain)
 			bar.name = "CrankRope_" + id
-			_stair_ropes[id] = {"bar": bar, "from": pad.rope_point(), "local": free, "pad": pad_id}
-			_pose_rope(id)
+			_stair_ropes[id] = {"bar": bar, "pad_piece": pad, "local": free, "pad": pad_id}
 			break
 
 ## The [pad, stair] pairs a crank's own rope shows (the world's shown_links): no link is drawn for them.
@@ -207,13 +202,7 @@ func shown_links() -> Array:
 func _pose_rope(id: String) -> void:
 	if not _stair_ropes.has(id): return
 	var rope: Dictionary = _stair_ropes[id]
-	var from: Vector3 = rope.from
-	var to: Vector3 = ((_folds[id].pivot as Node3D).transform * (rope.local as Vector3))
-	var along := to - from
-	var bar: Node3D = rope.bar
-	bar.position = (from + to) * 0.5
-	var up := Vector3.RIGHT if absf(along.normalized().y) > 0.99 else Vector3.UP
-	bar.basis = Basis.looking_at(along, up) * Basis.from_scale(Vector3(1.0, 1.0, along.length()))
+	rope.pad_piece.relay_rope(rope.bar, (_folds[id].pivot as Node3D).transform * (rope.local as Vector3))
 
 ## The pads a gate waits on: a cooperative gate's pad_id, or every pad in a
 ## journey gate's when.
