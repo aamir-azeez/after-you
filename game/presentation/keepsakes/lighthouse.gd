@@ -43,6 +43,8 @@ const FOOT := 0.77
 ## Hard's square plinth, wide enough to carry the keep's round foot.
 const PLINTH := 1.56
 const PLINTH_HALF := PLINTH * 0.5
+## How far the round foot's solid reaches along an axis (round_solid's flats).
+const FOOT_REACH := FOOT * 0.924
 const POND := Vector3(1.25, 0, 0.95)
 const BEAM := Color("fff3b8")
 const BEAM_GOLD := Color("ffc93c")
@@ -224,10 +226,12 @@ func trigger() -> Dictionary:
 func walkways() -> Array[Rect2]:
 	return [Rect2(JETTY_END, -JETTY_HALF, -0.55 - JETTY_END, JETTY_HALF * 2.0)]
 
-## The round stone foot, or Hard's square plinth, and the mint boat's pond.
+## The round stone foot, or Hard's square plinth, and the mint boat's pond. The
+## plinth stops at the foot's reach on the jetty side, so the jetty's neck keeps
+## the room the pip needs to walk out along it.
 func solids(state: Dictionary) -> Array[Rect2]:
 	var result: Array[Rect2] = round_solid(Vector2.ZERO, FOOT)
-	if state.get("hard", false): result = [Rect2(-PLINTH_HALF, -PLINTH_HALF, PLINTH, PLINTH)]
+	if state.get("hard", false): result = [Rect2(-FOOT_REACH, -PLINTH_HALF, FOOT_REACH + PLINTH_HALF, PLINTH)]
 	if state.get("together", false): result.append_array(round_solid(Vector2(POND.x, POND.z), 0.56))
 	return result
 
