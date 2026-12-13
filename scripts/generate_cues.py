@@ -297,10 +297,11 @@ def kalimba(f: float, decay: float, dur: float) -> list[float]:
     return tone(lambda t: f, dur, lambda t: soft_onset(t, 0.012) * math.exp(-t / decay), (1.0,))
 
 
-def motif_notes(out: list[float], at: float = 0.0, gain: float = 1.0, last_decay: float = 0.55) -> None:
+def motif_notes(out: list[float], at: float = 0.0, gain: float = 1.0, last_decay: float = 0.55,
+                gap: float = MOTIF_GAP, octave: float = 1.0) -> None:
     for n, f in enumerate(MOTIF):
         last = n == len(MOTIF) - 1
-        overlay(out, kalimba(f, last_decay if last else 0.28, 1.6), at + n * MOTIF_GAP, gain * (0.9 + 0.1 * n))
+        overlay(out, kalimba(f * octave, last_decay if last else 0.28, 1.6), at + n * gap, gain * (0.9 + 0.1 * n))
 
 
 def flourish_finish(out: list[float], seconds: float) -> list[float]:
@@ -309,24 +310,20 @@ def flourish_finish(out: list[float], seconds: float) -> list[float]:
 
 
 def flourish_stage() -> list[float]:
-    """A stage finished: the motif, then a high G with the C under it, settling."""
-    out = silence(2.0)
-    motif_notes(out, last_decay=0.35)
-    overlay(out, kalimba(783.99, 0.6, 1.4), 0.72, 0.8)
-    overlay(out, kalimba(523.25, 0.7, 1.4), 0.72, 0.45)
-    return flourish_finish(out, 1.9)
+    """A stage finished: a quicker motif landing on a high C with the middle C under it."""
+    out = silence(1.6)
+    motif_notes(out, last_decay=0.3, gap=0.14)
+    overlay(out, kalimba(1046.5, 0.5, 1.4), 0.44, 0.7)
+    overlay(out, kalimba(523.25, 0.6, 1.4), 0.44, 0.35)
+    return flourish_finish(out, 1.4)
 
 
 def flourish_keepsake() -> list[float]:
-    """A keepsake earned: the motif, a small twinkle climbing C major, then C and G ringing together."""
-    out = silence(2.6)
-    motif_notes(out, last_decay=0.3)
-    for n, f in enumerate((783.99, 880.0, 1046.5)):
-        overlay(out, kalimba(f, 0.22, 0.9), 0.7 + 0.13 * n, 0.62)
-    overlay(out, kalimba(1046.5, 0.7, 1.6), 1.12, 0.7)
-    overlay(out, kalimba(783.99, 0.8, 1.6), 1.12, 0.5)
-    overlay(out, kalimba(523.25, 0.9, 1.6), 1.12, 0.45)
-    return flourish_finish(out, 2.4)
+    """A keepsake earned: the motif, then its echo an octave up, quicker and softer, left ringing."""
+    out = silence(2.4)
+    motif_notes(out, last_decay=0.35)
+    motif_notes(out, at=0.62, gain=0.55, last_decay=0.7, gap=0.15, octave=2.0)
+    return flourish_finish(out, 2.2)
 
 
 def flourish_chapter() -> list[float]:
@@ -554,8 +551,8 @@ APPROVED = {
     "hop-grass-2": "8dba0839cfdbe5b1344ca26acff256a959ef97de5eb41584b655e673f011c2e9",
     "hop-sand-1": "e72989ab335ef104baa0800100a47719358faba332b85e9d9049450c60c12b4c",
     "hop-sand-2": "d2842ef3405c527321c35cc828fe46ca0a3f7e12a6d3ef42f8c2b78c1203c9de",
-    "flourish-stage": "14c780ea40300ddfd15794689c0dd948519eb8fa3fd23078ce9284988c4b50d2",
-    "flourish-keepsake": "7aed68902b42e5948633898be7bcf4e2aec2aaa7ad87a90bb351fdb9083d2882",
+    "flourish-stage": "5d3a81f4bb493f42ac86f84a91f6b30a007d489ec82985dd3d4c5ff7e347fe61",
+    "flourish-keepsake": "c59ab578353c83c855e5c0bb4d125c2a128ddc2866e01b1e6b3f675e5284695e",
     "flourish-chapter": "490356bc7e7e30d82db29aa443376d69cf7fcf0097abcf38321319d2cf402cf2",
     "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
     "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
