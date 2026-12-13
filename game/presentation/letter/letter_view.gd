@@ -7,7 +7,9 @@ extends Control
 ## tag stays put. Reduced motion shows the letter at once.
 ## The words come from Registry.letter (services/chapter_registry.gd).
 const Emphasis = preload("res://presentation/emphasis.gd")
+const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const LetterText = preload("res://presentation/letter/letter_text.gd")
+const LetterPaper = preload("res://presentation/letter/letter_paper.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
@@ -16,9 +18,6 @@ const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
 const CREAM := Color("eceddb")
 const PenFont = preload("res://presentation/letter/pen_font.gd")
-const PAPER := Color("f7f3e6")
-const PAPER_EDGE := Color("e2dac6")
-const RULE := Color(0.82, 0.78, 0.69, 0.55)
 const ENVELOPE := Color("f0e9d8")
 const ENVELOPE_INSIDE := Color("e4dbc6")
 const ENVELOPE_FOLD := Color("d6cbb4")
@@ -42,8 +41,6 @@ const PAPER_TILT := 1.2
 const TAG_TILT := -4.0
 ## The share of the envelope left showing as the pocket under the open letter.
 const POCKET := 0.24
-## The paper's blank margin under the sign-off, which may sit in the pocket.
-const PAPER_FOOT := 34.0
 
 var envelope: Envelope
 var pocket: Pocket
@@ -233,7 +230,7 @@ func _place() -> void:
 	_paper_holder.add_theme_constant_override("margin_top", 8)
 	# The letter's last words clear the pocket; only the paper's blank foot
 	# tucks into it, so a letter that fits never shows a scroll bar.
-	_paper_holder.add_theme_constant_override("margin_bottom", int(maxf(0.0, envelope_size.y * POCKET - PAPER_FOOT)))
+	_paper_holder.add_theme_constant_override("margin_bottom", int(maxf(0.0, envelope_size.y * POCKET - LetterPaper.FOOT)))
 	back_button.position = Vector2(4.0, stage.y - back_button.get_combined_minimum_size().y - 10.0)
 
 ## The paper as wide as its frame and as tall as its words, the frame as tall
@@ -254,18 +251,7 @@ func _pocket_position() -> Vector2:
 func _build_paper(letter: Dictionary) -> PanelContainer:
 	var sheet := PanelContainer.new()
 	sheet.name = "LetterPaper"
-	var look := StyleBoxFlat.new()
-	look.bg_color = PAPER
-	look.border_color = PAPER_EDGE
-	look.set_border_width_all(2)
-	look.shadow_color = Color(0, 0, 0, 0.28)
-	look.shadow_size = 12
-	look.shadow_offset = Vector2(4, 8)
-	look.content_margin_left = 40
-	look.content_margin_right = 40
-	look.content_margin_top = 30
-	look.content_margin_bottom = PAPER_FOOT
-	sheet.add_theme_stylebox_override("panel", look)
+	sheet.add_theme_stylebox_override("panel", LetterPaper.make())
 	sheet.rotation_degrees = PAPER_TILT
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 12)
@@ -273,7 +259,7 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	if not str(letter.get("greeting", "")).is_empty(): lines.add_child(_pen_label(str(letter.greeting), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
 	body = LetterText.new()
 	body.name = "LetterBody"
-	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, RULE)
+	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, LetterPaper.RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
 	if not str(letter.get("signoff", "")).is_empty(): lines.add_child(_pen_label(str(letter.signoff), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
@@ -360,7 +346,7 @@ class Envelope extends Button:
 		if not side_back:
 			_draw_front(box)
 			return
-		draw_rect(box, ENVELOPE_INSIDE)
+		SoftEdges.fill(self, box, ENVELOPE_INSIDE)
 		var top := Vector2(size.x * 0.5, lerpf(size.y * 0.6, -size.y * 0.55, flap))
 		var flap_points := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), top])
 		if flap > 0.5: draw_colored_polygon(flap_points, FLAP)
@@ -375,11 +361,11 @@ class Envelope extends Button:
 			draw_arc(at, r, 0, TAU, 32, SEAL_RING, maxf(1.0, r * 0.12), true)
 			# A seal popped to nearly nothing leaves no leaf (a point has no shape to fill).
 			if r >= 1.0: draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 0.55), at + Vector2(r * 0.4, 0), at + Vector2(0, r * 0.55), at + Vector2(-r * 0.4, 0)]), SEAL_LEAF)
-		draw_rect(box, ENVELOPE_FOLD, false, 2.0)
+		SoftEdges.outline(self, box, ENVELOPE_FOLD)
 
 	func _draw_front(box: Rect2) -> void:
-		draw_rect(box, paper_colour)
-		draw_rect(box, ENVELOPE_FOLD, false, 2.0)
+		SoftEdges.fill(self, box, paper_colour)
+		SoftEdges.outline(self, box, ENVELOPE_FOLD)
 		var stamp_size := stamp.get_size() * minf(1.0, size.y * 0.3 / stamp.get_size().y)
 		var stamp_at := Vector2(size.x - stamp_size.x - size.x * 0.045, size.y * 0.07)
 		draw_texture_rect(stamp, Rect2(stamp_at, stamp_size), false)
@@ -437,4 +423,4 @@ class Pocket extends Control:
 		canvas.draw_colored_polygon(PackedVector2Array([Vector2(0, area.y), Vector2(area.x * 0.5, area.y * 0.46), Vector2(area.x, area.y)]), ENVELOPE.darkened(0.03))
 		canvas.draw_polyline(PackedVector2Array([Vector2.ZERO, middle, Vector2(area.x, 0)]), ENVELOPE_FOLD, 2.0, true)
 		canvas.draw_polyline(PackedVector2Array([Vector2(0, area.y), Vector2(area.x * 0.5, area.y * 0.46), Vector2(area.x, area.y)]), ENVELOPE_FOLD, 2.0, true)
-		canvas.draw_rect(Rect2(Vector2.ZERO, area), ENVELOPE_FOLD, false, 2.0)
+		SoftEdges.outline(canvas, Rect2(Vector2.ZERO, area), ENVELOPE_FOLD)

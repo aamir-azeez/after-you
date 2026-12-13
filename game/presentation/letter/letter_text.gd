@@ -91,7 +91,7 @@ func _draw() -> void:
 	if rule_color.a > 0.0:
 		for line in range(_lines):
 			var y := (line + 1) * _line_height() - font_size * 0.12
-			draw_line(Vector2(0, y), Vector2(size.x, y), rule_color, maxf(1.0, font_size * 0.04))
+			draw_line(Vector2(0, y), Vector2(size.x, y), rule_color, maxf(1.0, font_size * 0.04), true)
 	for item: Dictionary in _placed:
 		var used: Font = _italic if item.emphasis else font
 		used.draw_string(get_canvas_item(), item.at, item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
