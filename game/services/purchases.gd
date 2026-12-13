@@ -240,7 +240,7 @@ func _request(operation: String, arguments: Array, force: bool = false) -> Strin
 	return id
 
 func _store_disabled(id: String, operation: String) -> void:
-	_on_error(id, operation, "store_disabled", store_unavailable_text(_configuration, "Google Play"), false)
+	_on_error(id, operation, "store_disabled", store_unavailable_text(_configuration, PlayerCopy.PURCHASE_STORE_OFF), false)
 
 ## What a build that can't sell says about it. A free-chapters-only iOS build reuses its
 ## App Store wording, never the old free-chapter list; every other build says `elsewhere`.

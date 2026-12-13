@@ -489,6 +489,28 @@ const POLLEN_STORE_FOOT := "Google Play shows the price before you pay."
 const POLLEN_STORE_FOOT_IOS := "The App Store shows the price before you pay."
 const POLLEN_STORE_LOADING := "Opening the store…"
 const POLLEN_STORE_OFFLINE := "The store isn't reachable right now. Try again in a moment."
+const POLLEN_STORE_BUSY := "Hang on, your last purchase is still finishing."
+const POLLEN_STORE_PRICES := "The prices haven't loaded yet. Try again in a moment."
+## A paid Pollen or Fruits purchase the server could not add yet (presentation/pollen_store_flow.gd).
+const POLLEN_CLAIM_FAILED := "We couldn't add your Pollen yet. You were charged, so it isn't lost. Try again, or contact us and we'll add it."
+const FRUIT_CLAIM_FAILED := "We couldn't add your Fruits yet. You were charged, so they aren't lost. Try again, or contact us and we'll add them."
+## Contact us (services/contact_us.gd, presentation/kit/contact_button.gd).
+const CONTACT_BUTTON := "Contact us"
+const CONTACT_SUBJECT := "After You help"
+const CONTACT_BODY_NOTE := "Write your message above this line. Please keep what is below."
+const CONTACT_BODY_REFERENCE := "App version: %s\nPlatform: %s\nReference: %s"
+const CONTACT_NO_MAIL := "No mail app opened. Our address is copied. You can write to us from any mail app."
+## Why a store request failed (services/purchase_errors.gd).
+const PURCHASE_FAILED_PENDING := "Your payment is waiting for the store to confirm it. You'll get it as soon as it goes through, so there is no need to buy again."
+const PURCHASE_FAILED_OWNED := "You already have this. Tap Restore purchases to get it back."
+const PURCHASE_FAILED_NETWORK := "We couldn't reach the store. Check your connection and try again. If you were charged, tap Restore purchases."
+const PURCHASE_READ_NETWORK := "We couldn't reach the store. Check your connection and try again."
+const PURCHASE_FAILED_STORE := "The store can't take this purchase right now. You weren't charged. Try again later."
+const PURCHASE_FAILED_OTHER := "That didn't go through. If you were charged, tap Restore purchases, or contact us and we'll sort it out."
+const PURCHASE_READ_FAILED := "The store didn't answer. Try again in a moment."
+const PURCHASE_PAID_NOT_UNLOCKED := "Your payment went through, but Full Journey isn't unlocked yet. Tap Restore purchases in a minute, or contact us."
+const PURCHASE_STORE_OFF := "Purchases aren't turned on in this version of the game."
+const TESTER_RATE_LIMITED := "That's a lot of tries. Wait a few minutes, then try again."
 ## The confirm card ("Buy a Pouch?") with its plain sums.
 const POLLEN_STORE_CONFIRM_TITLE := "Buy a %s?"
 const POLLEN_STORE_CONFIRM_NOTE := "Charged by Google Play. Pollen arrives right after."
@@ -1941,7 +1963,7 @@ const MAIN_8A2FF5596F1C := "Complete or cancel your purchase in the store dialog
 # Purchase completed — toast / status or error
 const MAIN_A986D201176A := "There is no offer available at the moment from the store."
 # Purchase completed — toast / status or error
-const MAIN_FF5EB2A130CC := "Couldn't find an active Full Journey subscription or purchase."
+const MAIN_FF5EB2A130CC := "We couldn't find a Full Journey purchase on this account."
 # Purchase failed — toast / status or error
 const MAIN_B621C76A2638 := "Purchase cancelled. Nothing changed."
 # Retry saved identity — heading / label
@@ -2520,9 +2542,9 @@ const PHOTO_TRANSFER_CLIENT_A2C045C29B14 := "This phone was unable to save or re
 # Photo transfer progress and errors — Status or error (invalid receive)
 const PHOTO_TRANSFER_CLIENT_FFDC2731C383 := "The received photo batch differs from its inventory. This phone has not acknowledged any unverified photo to the server as safely saved on this phone."
 # Purchase and access status — Status or error (unavailable)
-const PURCHASES_49387E2DE82E := "Android build with the store configured is required for purchases."
+const PURCHASES_49387E2DE82E := "Purchases aren't available in this version of the game."
 # Purchase and access status — Status or error (on result)
-const PURCHASES_79A34D6B63D8 := "The answer from the store was not clear."
+const PURCHASES_79A34D6B63D8 := "We couldn't read the store's answer. If you were charged, tap Restore purchases, or contact us."
 # Purchase and access status — Status or error (on result)
 const PURCHASES_1A3E50F05727 := "Couldn't check your purchases. Please try again."
 # Additional source scan; review surrounding UI flow
@@ -2984,7 +3006,7 @@ const MAIN_F890477C65DE_IOS := "Your identity isn't linked to your name or email
 const MAIN_570EC629872D_IOS := "Creating or recovering an online identity requires two things: secure storage on this device and a connection to the service."
 const MAIN_EF43E19393E4_IOS := "Decide if you want to receive notifications when your friend leaves a turn. Tap on a notification to go back to your shared room. Your current turn will not be interrupted."
 const MAIN_B39BBA0B04B0_IOS := "You need an online identity first. Your existing saved data is kept."
-const PURCHASES_49387E2DE82E_IOS := "This build can't make App Store purchases."
+const PURCHASES_49387E2DE82E_IOS := "Purchases aren't available in this version of the game."
 const TURN_NOTIFICATIONS_6B57E7FA9822_IOS := "Checking notification permission…"
 const TURN_NOTIFICATIONS_5015371169FE_IOS := "Notifications are off for After You. Turn them on in Settings, then try again here. Gameplay is unaffected."
 const TURN_NOTIFICATIONS_3B300B883B57_IOS := "Notifications couldn't be set up. Trying again… You can keep playing."

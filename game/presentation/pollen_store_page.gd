@@ -28,12 +28,14 @@ extends Control
 ## tabs (bool), tab ("pollen" or "fruits"), first ({} or {currency, title,
 ## pair, caption, amount, gift}), bundles: Array of {id, currency, name,
 ## amount, bonus, percent, first, price, best, ribbon, per} in store order,
-## together and convert (bool: those buttons show).
+## together and convert (bool: those buttons show), contact (the Contact us
+## reference, "" while no help is needed).
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
+const ContactButton = preload("res://presentation/kit/contact_button.gd")
 const BundleArt = preload("res://presentation/kit/bundle_art.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Orchard = preload("res://presentation/kit/orchard_surface.gd")
@@ -99,6 +101,7 @@ var _tabs: HBoxContainer
 var _tab_buttons := {}
 var _status: Label
 var _retry: Button
+var _contact: ContactButton
 var _cards: HBoxContainer
 var _footer: HBoxContainer
 var _buttons := {}
@@ -133,6 +136,10 @@ func _init() -> void:
 	_retry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_retry.pressed.connect(func() -> void: retry_pressed.emit())
 	outer.add_child(_retry)
+	_contact = ContactButton.new()
+	_contact.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_contact.visible = false
+	outer.add_child(_contact)
 	_cards = HBoxContainer.new()
 	_cards.name = "PollenStoreBundles"
 	_cards.add_theme_constant_override("separation", GAP)
@@ -253,6 +260,9 @@ func render(model: Dictionary) -> void:
 	_status.text = status
 	_status.visible = not status.is_empty()
 	_retry.visible = bool(model.get("retry", false))
+	var contact := str(model.get("contact", ""))
+	_contact.visible = not contact.is_empty()
+	_contact.set_reference(contact)
 	# The cards and the footer are each made again only when what they show
 	# changed, so a redraw (prices landing) never replaces a button under a finger.
 	var first: Dictionary = model.get("first", {})

@@ -107,16 +107,16 @@ static func _run_once(ref: WeakRef) -> Callable:
 static func _expired(ref: WeakRef) -> Callable:
 	return func() -> void:
 		var buy: Variant = ref.get_ref()
-		if buy != null: buy._say(PlayerCopy.POLLEN_STORE_OFFLINE, true)
+		if buy != null: buy._say(buy.buyer.refusal_line(), true)
 
 func _buy() -> void:
 	if _out or not _card_up(): return
 	if buyer.price(bundle).is_empty():
-		_say(PlayerCopy.POLLEN_STORE_OFFLINE, true)
+		_say(buyer.refusal_line(), true)
 		return
 	var refused: String = buyer.buy(bundle, _ended)
 	if not refused.is_empty():
-		_say(PlayerCopy.POLLEN_STORE_OFFLINE, true)
+		_say(buyer.refusal_line(refused), true)
 		return
 	_out = true
 	button.disabled = true
@@ -129,6 +129,8 @@ func _ended(ended: Dictionary) -> void:
 			buyer.take_unseen()
 			if credited.is_valid(): credited.call()
 		"on_its_way": _say(PlayerCopy.POLLEN_STORE_ON_ITS_WAY)
+		# Paid, but the server gave up adding it: the Pollen store has the Try again and Contact us card.
+		"claim_failed": _say(PlayerCopy.POLLEN_CLAIM_FAILED, true)
 		_:
 			_out = false
 			if is_instance_valid(button): button.disabled = false
