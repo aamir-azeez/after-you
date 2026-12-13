@@ -147,6 +147,31 @@ static func partner_name(view: Dictionary, me: String, name_of: Callable) -> Str
 		if id != null and id != me and name_of.is_valid(): return str(name_of.call(id))
 	return PlayerCopy.DUEL_PARTNER
 
+## The people the end strip lists after a duel (presentation/kit/people_strip.gd), your partner first and then both
+## of the other pair (none on a ghost race): [{name, caption, look, id, ref, side, slot}]. `id` is the player id
+## of a friend this phone knows, "" for a stranger; `ref` is the duel seat a profile of anyone in it opens
+## ("duel:<board>:<duel>:<seat>", seats counted as the public routes do), "" when the view names none.
+static func people(view: Dictionary, me: String, name_of: Callable) -> Array:
+	var result: Array = []
+	if view.is_empty() or not view.has("sides"): return result
+	var mine: int = int(view.mine)
+	for index: int in [mine, 1 - mine]:
+		if index != mine and str(view.get("kind", "")) == "ghost": continue
+		var shown := looks(view, index)
+		for slot in range(2):
+			var id: Variant = view.sides[index].members[slot]
+			if is_public(view):
+				var held := seat(view, index, slot)
+				if held.is_empty() or held.get("open", false) or held.get("you", false): continue
+			elif id == null or str(id) == me: continue
+			var ref := ""
+			if view.has("board") and view.has("duel_id"): ref = "duel:%s:%s:%d" % [view.board, view.duel_id, index * 2 + slot]
+			var called := seat_name(view, index, slot, name_of) if is_public(view) else _name(id, true, name_of)
+			result.append({"name": called if not called.is_empty() else PlayerCopy.PUBLIC_A_PLAYER,
+				"caption": PlayerCopy.PEOPLE_PARTNER if index == mine else PlayerCopy.PEOPLE_OTHER_PAIR,
+				"look": shown[slot], "id": str(id) if id != null else "", "ref": ref, "side": index, "slot": slot})
+	return result
+
 ## A stranger's look as a pip shows it: as sent while STRANGER_LOOKS, else plain.
 static func stranger_look(look: Variant) -> Dictionary:
 	return (look as Dictionary) if STRANGER_LOOKS and look is Dictionary else {}

@@ -372,7 +372,7 @@ func _pages() -> void:
 	var boost: Node = lobby.find_child("DuelsBoost", true, false)
 	_check(boost != null and boost.find_child("PollenMark", true, false) != null, "the Pollen mark sits beside the boost")
 	_check(lobby.find_child("DuelsFullJourneyTag", true, false) != null and _has_text(lobby.find_child("DuelsFullJourneyTag", true, false), PlayerCopy.SETTINGS_FULL_JOURNEY), "Full Journey shows under your pip while it counts")
-	_check(Lobby.Icons.LEADERBOARD.resource_path.ends_with("trophy.svg"), "Race a recorded run has the leaderboard trophy")
+	_check(Lobby.Icons.LEADERBOARD.resource_path.ends_with("podium.svg"), "Race a recorded run has the leaderboard podium")
 	var pips: Array = lobby.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
 	_check(not pips.is_empty() and pips.all(func(pip: Node) -> bool: return pip.still), "the lobby draws still pips only")
 	var seen: Array = []
@@ -522,7 +522,7 @@ func _pages() -> void:
 	_check(_has_text(ghosts, PlayerCopy.DUELS_LOADING), "the ghost list loads")
 	ghosts.show_ghosts([{"board": BOARD, "developer": 1470, "top": [{"entry_id": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1", "ticks": 1400, "rank": 1, "names": null}]}])
 	var top: Button = ghosts.find_child("RaceTop_" + BOARD.replace("@", "_"), true, false)
-	_check(ghosts.find_child("Race_developer", true, false) != null and _has_text(ghosts, "0:49.0") and top != null and not top.disabled and top.text == PlayerCopy.RACE_PICK_TOP and top.icon == preload("res://presentation/kit/icons.gd").LEADERBOARD, "our run with its time, and the chapter's Top 10 with the leaderboard trophy")
+	_check(ghosts.find_child("Race_developer", true, false) != null and _has_text(ghosts, "0:49.0") and top != null and not top.disabled and top.text == PlayerCopy.RACE_PICK_TOP and top.icon == preload("res://presentation/kit/icons.gd").LEADERBOARD, "our run with its time, and the chapter's Top 10 with the leaderboard podium")
 	_check(ghosts.find_children("Race_board*", "", true, false).is_empty(), "the board's times are picked from the top 10, never listed here")
 	var picked: Array = []
 	ghosts.picker_requested.connect(func(chapter: String, _control: Control) -> void: picked.append(chapter))
@@ -595,7 +595,7 @@ func _home() -> void:
 	var menu := HomeMenu.new()
 	holder.add_child(menu)
 	var none := func() -> void: pass
-	menu.build({"play": func(_button: Button) -> void: pass, "solo": none, "friends": none, "duels": none, "replays": none, "wardrobe": none, "invite": none, "whats_new": none, "settings": none, "full_journey": none}, preload("res://assets/fonts/nunito.ttf"))
+	menu.build({"play": func(_button: Button) -> void: pass, "solo": none, "friends": none, "duels": none, "replays": none, "wardrobe": none, "invite": none, "whats_new": none, "leaderboard": none, "settings": none, "full_journey": none}, preload("res://assets/fonts/nunito.ttf"))
 	await process_frame
 	_check(not menu.duels_button.visible, "Home hides Duels until the server says they are on")
 	var index := menu.duels_button.get_index()

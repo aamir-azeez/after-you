@@ -41,6 +41,23 @@ func _run() -> void:
 	check(screen._nicknames.set_nickname(base_url,OWNER,PEER,"Sunny"),"A local nickname saves for the friend row")
 	screen._render()
 	check(find_label(screen,"Sunny") != null,"A nicknamed friend shows the local nickname")
+	# A friend's picture opens their profile only once the server has profiles on and the flow wired it.
+	check(screen.find_child("FriendRowProfile",true,false) == null,"With nothing wired a friend's picture is only a picture")
+	var profiles_open := [false]
+	var viewed: Array = []
+	screen.view_profile = func(peer: Dictionary) -> void: viewed.append(str(peer.player_id))
+	screen.profiles_on = func() -> bool: return profiles_open[0]
+	screen._render()
+	check(screen.find_child("FriendRowProfile",true,false) == null,"The picture stays a picture while the capability is off")
+	profiles_open[0] = true
+	screen._render()
+	var profile_tap: Button = screen.find_child("FriendRowProfile",true,false)
+	check(profile_tap != null and profile_tap.accessibility_name == "Profile of Sunny","With the capability on the picture is a button")
+	profile_tap.pressed.emit()
+	check(viewed == [PEER],"A press opens that friend's profile once")
+	screen.view_profile = Callable()
+	screen._render()
+	check(screen.find_child("FriendRowProfile",true,false) == null,"Without the flow's action there is no button")
 	var row_code: Button = screen.find_child("FriendRowCode",true,false)
 	check(row_code != null and row_code.text == "friend-" + PEER and row_code.flat and row_code.clip_text and row_code.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING,"The real friend code stays visible beneath a set nickname, typed like your own and clipped rather than trimmed")
 	check(row_code != null and row_code.tooltip_text == "Copy code" and row_code.accessibility_name == "Copy friend code for Sunny","The row code copies and is announced with the friend's name")

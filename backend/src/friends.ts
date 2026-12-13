@@ -1,15 +1,10 @@
 import { ID_PATTERN, fail, isObject, ok, type Outcome } from "./protocol";
 import { isMember } from "./room-departure";
-import { flags, type ServerVars } from "./flags";
+import type { Look } from "./pollen/catalog";
 
-/** The most links a stored list may hold, so a list grown while FRIEND_CAP_50 was on stays readable after it goes off. */
-export const MAX_FRIENDS = 50;
-/** How many links a list may grow to while FRIEND_CAP_50 is off. */
-export const DEFAULT_FRIEND_CAP = 20;
-/** How many links a list may grow to now: MAX_FRIENDS while FRIEND_CAP_50 is on. A list already longer keeps its links. */
-export const friendCap = (env: ServerVars): number => flags.friendCap50(env) ? MAX_FRIENDS : DEFAULT_FRIEND_CAP;
+export const MAX_FRIENDS = 20;
 /**
- * Pending incoming requests a player holds at most, inside the friend cap. A new request past it (or into a full
+ * Pending incoming requests a player holds at most, inside MAX_FRIENDS. A new request past it (or into a full
  * list) takes the place of the oldest pending incoming one; accepted friends and outgoing requests are never
  * pushed out, so strangers can never fill a list.
  */
@@ -29,7 +24,7 @@ export type SharedFriendRoom = { api_version: 1 | 2; room_id: string };
 export type FriendLink = { player_id: string; request_id: string; requested_by: string; accepted: boolean; created_at: number };
 export type SocialState = { schema_version: 1; links: FriendLink[]; shared_room: SharedFriendRoom | null; next_refresh_at: number };
 /** `display_name` and `username` only when the caller asked for them (display-names.ts, usernames.ts). */
-export type FriendEdge = { link: FriendLink; shared_room: SharedFriendRoom | null; presence_expires_at: number; display_name?: string | null; username?: string | null };
+export type FriendEdge = { link: FriendLink; shared_room: SharedFriendRoom | null; presence_expires_at: number; display_name?: string | null; username?: string | null; look?: Look };
 export type FriendRoomInvite = { room_id: string; invite_code: string };
 export const emptySocial = (): SocialState => ({ schema_version: 1, links: [], shared_room: null, next_refresh_at: 0 });
 const exact = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
