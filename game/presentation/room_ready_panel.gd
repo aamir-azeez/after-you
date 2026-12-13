@@ -87,10 +87,19 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	scroll.add_child(actions)
 	var fit := func():
 		if not is_inside_tree() or not is_instance_valid(scroll): return
-		# Keep the panel within the available row height. The scroll viewport
-		# owns overflow when invitation, presence, and action rows do not fit.
-		var available_row_height := maxf(0,get_viewport_rect().size.y-56-header.get_combined_minimum_size().y-24-2*padding)
-		scroll.custom_minimum_size.y = minf(actions.get_combined_minimum_size().y,available_row_height)
+		# Keep the panel within the available row height. A page a little too
+		# tall for it takes the short layout's gaps and padding first; the scroll
+		# viewport owns only the overflow left after that.
+		var row := get_viewport_rect().size.y-56-header.get_combined_minimum_size().y-24
+		var gaps := maxi(actions.get_children().filter(func(child: Node) -> bool: return child is Control and child.visible).size()-1,0)
+		var loose := actions.get_combined_minimum_size().y+(16-actions.get_theme_constant("separation"))*gaps
+		var tight := short_layout or loose > row-56
+		var pad := 20 if tight else 28
+		if actions.get_theme_constant("separation") != (12 if tight else 16):
+			actions.add_theme_constant_override("separation",12 if tight else 16)
+			for edge: String in ["left","right","top","bottom"]:
+				inset.add_theme_constant_override("margin_"+edge,pad)
+		scroll.custom_minimum_size.y = minf(actions.get_combined_minimum_size().y,maxf(0,row-2*pad))
 	actions.minimum_size_changed.connect(fit.call_deferred)
 	columns.resized.connect(fit.call_deferred)
 	fit.call_deferred()
