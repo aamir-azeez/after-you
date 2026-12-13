@@ -220,9 +220,13 @@ func _online_chooser() -> void:
 	await process_frame
 
 func _find_button(node: Node, label: String) -> Button:
+	# A hidden twin (the Public switch's Host a room tab) does not stand in for the visible button.
+	var found: Button = null
 	for child: Node in node.find_children("*","Button",true,false):
-		if child.text==label or child.tooltip_text==label: return child
-	return null
+		if child.text==label or child.tooltip_text==label:
+			if child.is_visible_in_tree(): return child
+			if found == null: found = child
+	return found
 
 func _hub_actions_fit() -> void:
 	# The hub must show Host a room and the invitation Join without scrolling on

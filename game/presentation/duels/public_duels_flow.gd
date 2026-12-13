@@ -476,10 +476,19 @@ func _block(page: CanvasLayer, view: Dictionary, seat: int) -> void:
 		if fresh.get("ok", false) and is_instance_valid(page): flow._show_duel(page, fresh.duel)
 
 func _befriend(view: Dictionary, seat: int) -> void:
-	if OfflineHold.refuse(host()._toast): return
+	await befriend_seat(view, seat)
+
+## Asks the stranger in `seat` to be a friend: true once the request went (also the end strip's Add friend).
+func befriend_seat(view: Dictionary, seat: int) -> bool:
+	if OfflineHold.refuse(host()._toast): return false
 	var answer: Dictionary = await client().befriend(str(view.board), str(view.duel_id), seat)
 	if answer.get("ok", false): _befriended["%s|%d" % [view.duel_id, seat]] = true
 	host()._toast(PlayerCopy.PUBLIC_FRIEND_SENT if answer.get("ok", false) else _failure_text(answer))
+	return bool(answer.get("ok", false))
+
+## Whether a request to the stranger in `seat` of this duel already went.
+func friend_sent(view: Dictionary, seat: int) -> bool:
+	return _befriended.has("%s|%d" % [view.duel_id, seat])
 
 ## Sends `request` with the key kept for `asked`, made on its first try, dropped once the server answers it.
 func _keyed(asked: String, request: Callable) -> Dictionary:
