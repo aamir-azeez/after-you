@@ -140,6 +140,8 @@ func _process(delta: float) -> void:
 		var step := _power / CHARGE_STEP
 		if step != _step:
 			_step = step
+			for key: int in _bands.keys():
+				if key != 0 and key != 100: _bands.erase(key)
 			sounded.emit("throw_charge", int(round(float(_power) / 100.0 * CHARGE_LIFT)))
 	else:
 		_offset = sweep_offset(_clock)
@@ -214,12 +216,12 @@ func _draw() -> void:
 
 ## The band a throw of `power` reaches across the cone, each point on the floor it
 ## crosses there (the cone and bands sit on the ground the marker does). Kept by power
-## for the aim's life, so the sweep asks the world once a frame at most.
+## for the aim's life, and while the power charges only the band in view is asked again, once per charge step, so a slow phone is not hit every frame.
 func _band_points(power: int) -> PackedVector2Array:
 	if _bands.has(power): return _bands[power]
 	var points := PackedVector2Array()
 	var cone := Abilities.THROW_CONE_DEG
 	var reach := float(Abilities.throw_reach(power))
 	for degrees in range(_facing - cone, _facing + cone + 1, 5): points.append(_point(degrees, reach, _drop_cm(power, posmod(degrees, 360))))
-	if power == 0 or power == 100 or _phase == "aim": _bands[power] = points
+	_bands[power] = points
 	return points

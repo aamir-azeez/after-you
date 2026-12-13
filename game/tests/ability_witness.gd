@@ -35,6 +35,7 @@ const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
 const WishingWell = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const ThrowAim = preload("res://presentation/throw_aim.gd")
 const Navigation = preload("res://core/cooperative/navigation.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const RULES := OpenControls.PIECES_RULES_VERSION
 const STAGE := "hand-up"
 const POST := [-350, 60]
@@ -735,6 +736,38 @@ func _throw_onto_crossing_ends() -> void:
 				var lies: bool = not under.is_empty() and int(under.height_cm) == int(item.height) and Navigation.inside(Vector2i(int(item.x), int(item.z)), under.rect_cm)
 				if not lies or Vector3i(int(shown.x), int(shown.height), int(shown.z)) != Vector3i(int(item.x), int(item.height), int(item.z)): wrong.append([foot, power, dir, shown, item])
 	_check(wrong.is_empty(), "From every crossing's foot, each landing lies on its floor at its height, as the marker shows (%s)" % str(wrong.slice(0, 4)))
+	_drop_on_every_crossing_end()
+
+## An item dropped on a crossing (a throw, or Swap going off, from = "") rests on the floor
+## that touches the end it lies at, whichever way the crossing runs (route_ends puts the
+## lower x or z first, so a crossing that starts on its higher end is reversed): in every
+## stage of every latest chapter, at each end that a floor it joins touches, the item is on
+## that floor and a pip there picks it up. (A platform or swing span resting off its floors
+## has no touching floor at that end, and is left out.)
+func _drop_on_every_crossing_end() -> void:
+	var wrong: Array = []
+	var seen := 0
+	for key: String in Registry.keys():
+		if Registry.latest_key(key) != key or not Registry.is_journey(key): continue
+		var whole := Registry.definition(key)
+		var stage_levels: Array = whole.get("stages", []).map(func(stage: Dictionary) -> Dictionary: return JourneyCatalog.stage_definition(whole, str(stage.id)))
+		if stage_levels.is_empty(): stage_levels = [whole]
+		for level: Dictionary in stage_levels:
+			var floors: Dictionary = {}
+			for island: Dictionary in level.get("islands", []): floors[str(island.id)] = island
+			for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+				var ends := CarriedItems.route_ends(route)
+				for index in range(2):
+					var end: Dictionary = ends[index]
+					var touching: Array = []
+					for id: String in [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]:
+						if floors.has(id) and not touching.has(id) and CarriedItems.gap(floors[id].rect_cm, end) <= 1.0: touching.append(id)
+					if touching.is_empty(): continue
+					seen += 1
+					var rest := CarriedItems.dropped_at(level, str(route.id), {"x": end.x, "z": end.z, "height": end.height, "surface_id": ""}, "")
+					var taker := {"surface_id": str(rest.surface_id), "x": int(rest.x), "z": int(rest.z), "height": int(rest.height)}
+					if not touching.has(str(rest.surface_id)) or not CarriedItems.can_pick(taker, rest, level): wrong.append("%s %s %s end %d -> %s (touching %s)" % [key, str(level.get("stage_id", "")), str(route.id), index, str(rest.surface_id), str(touching)])
+	_check(seen > 0 and wrong.is_empty(), "Dropped on either end of every crossing in every latest chapter, an item lies on the floor that touches that end and can be picked up (%d ends; %s)" % [seen, str(wrong.slice(0, 6))])
 
 ## A throw never rests inside a level obstacle (the rocks and the rope drum pips walk
 ## round) nor hangs over an open hole: at the rope drum and the standing stone it settles
