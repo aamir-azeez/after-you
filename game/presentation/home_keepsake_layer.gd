@@ -937,13 +937,15 @@ func _carries(crossing: Dictionary, point: Vector3) -> bool:
 ## winch turns with it) and sinks the plates it stands on; a bridge stays taut
 ## once pulled, until shut_bridges(). The first call after Explore starts finds a
 ## spirit already on a plate and sets that bridge taut at once, so standing there
-## never plays the crank again; called as the spirit walks.
+## never plays the crank again; called as the spirit walks. Stepping on or off a
+## plate plays the levels' pad press and release.
 func update_bridges(point: Vector3) -> void:
 	var settled := _bridges_seen
 	_bridges_seen = true
 	for crossing: Dictionary in _crossings:
 		var piece: RefCounted = crossing.piece
 		var on := _on_plate(crossing, point)
+		if settled and on != crossing.plate.held() and cue.is_valid(): cue.call("pad_pressed" if on else "pad_released", 0)
 		crossing.plate.set_held(on, not settled)
 		if on and not piece.is_open(): _pull(piece, true, not settled)
 

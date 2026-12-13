@@ -997,6 +997,8 @@ func _item_point(state: Dictionary) -> Vector3:
 	var at := _at({"position_cm": [int(state.x), int(state.z)], "surface_id": str(state.surface_id)})
 	# At a drawn item spot: on its pedestal, in its planter's soil or its nest.
 	var spot := str(state.get("spot", ""))
+	# Loose: at the height it rests at (a crossing's end, a thrown landing), the one the rules use to pick it up.
+	if spot.is_empty() and state.has("height"): at.y = float(state.height) / 100.0
 	var lift := 0.0 if spot.is_empty() else SocketKit.rest_height(_piece_style("item_spot", spot))
 	# Set down on a pad (a pan, a board, a floor button): on top of it, never in it.
 	return at + Vector3(0, maxf(lift, _pad_top(at)), 0)

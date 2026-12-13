@@ -105,15 +105,16 @@ class CuesTest(unittest.TestCase):
         self.assertGreater(limit, freq)
 
     def test_flourishes_are_short_and_start_on_the_motif(self) -> None:
-        # 1 to 2.5 s; each begins with the motif's first note (G4, 392 Hz) inside its first 0.05 s.
-        for name in ("flourish-stage", "flourish-keepsake", "flourish-chapter"):
+        # 1 to 2.5 s; each begins with the motif's first note (G4, 392 Hz) inside its first 0.05 s,
+        # the chapter one an octave down (G3), since its motif climbs low, middle, high.
+        for name, first in (("flourish-stage", 1.0), ("flourish-keepsake", 1.0), ("flourish-chapter", 0.5)):
             with self.subTest(name=name):
                 rate, values = samples(rendered(name))
                 self.assertGreaterEqual(len(values) / rate, 1.0)
                 self.assertLessEqual(len(values) / rate, 2.5)
                 head = values[: int(0.19 * rate)]
                 crossings = sum(1 for a, b in zip(head, head[1:]) if a < 0 <= b)
-                self.assertAlmostEqual(crossings / 0.19, generate_cues.MOTIF[0], delta=40.0, msg="starts on G4")
+                self.assertAlmostEqual(crossings / 0.19, generate_cues.MOTIF[0] * first, delta=40.0 * first, msg="starts on the motif's first note")
 
     def test_step_and_hop_cues_fit_their_moments(self) -> None:
         # A footstep stays at 0.11 s or less like the originals; a hop landing is a touch longer.

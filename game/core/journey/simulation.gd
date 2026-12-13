@@ -886,30 +886,33 @@ func _ability_throw(slot: String, power: int, dir: int) -> bool:
 	if id.is_empty(): return false
 	var player: Dictionary = _players[slot]
 	var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
-	var plan := _throw_plan(player, power, dir)
-	var at: Vector2i = plan.at
-	# Drawn toward where it would rest now; where it rests is decided as it lands.
-	var rest := _throw_rest(at, Vector2i(int(player.x), int(player.z)))
-	var to := {"x": at.x, "z": at.y, "height": int(player.height)} if rest.is_empty() else {"x": int(rest.x), "z": int(rest.z), "height": int(rest.height)}
+	# The landing the aim showed (_throw_outcome), fixed now: the arc flies there and the
+	# item rests there ("rest", {} when lost) unless its floor or holder goes meanwhile.
+	var outcome := _throw_outcome(player, power, dir)
+	var at: Vector2i = outcome.at
 	var ticks := Abilities.throw_ticks(power)
-	_flights[id] = {"by": slot, "at": [at.x, at.y], "from": from, "to": to, "ticks": ticks, "left": ticks, "bonk": bool(plan.bonk)}
+	_flights[id] = {"by": slot, "at": [at.x, at.y], "from": from, "to": {"x": int(outcome.x), "z": int(outcome.z), "height": int(outcome.height)}, "ticks": ticks, "left": ticks, "bonk": bool(outcome.bonk), "rest": (outcome.rest as Dictionary).duplicate()}
 	_mechanisms.items[id] = CarriedItems.flying(from, from, 0, 1)
 	_legs_taken.erase(id)
 	_events.append("item_thrown:" + id)
 	return true
 
-## Throw: an ability throw a tick along its arc; at its end it rests where it
-## comes down, or is lost (water, or off the world) and the turn ends with the
-## thrower's retry card ("thrown" on the drowned record).
+## Throw: an ability throw a tick along its arc; at its end it rests where the
+## throw was aimed to (the flight's "rest", the aim's marker), or is lost (water, or
+## off the world) and the turn ends with the thrower's retry card ("thrown" on the
+## drowned record). Only when what it was to rest on went while it flew (a deck left
+## its stop, a holder filled or rode off: _rest_holds) does it come down by the world
+## as it is then, as any item would.
 func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 	flight.left = int(flight.left) - 1
 	var duration := int(flight.ticks)
 	_mechanisms.items[id] = CarriedItems.flying(flight.from, flight.to, duration - int(flight.left), duration)
 	if int(flight.left) > 0: return
 	_flights.erase(id)
-	var rest := _throw_rest(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z)))
+	var rest: Dictionary = flight.get("rest", {})
+	if not flight.has("rest") or not _rest_holds(rest): rest = _throw_landing_at(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z))).rest
 	if not rest.is_empty():
-		_mechanisms.items[id] = rest
+		_mechanisms.items[id] = rest.duplicate()
 		_events.append("item_landed:" + id)
 		if bool(flight.get("bonk", false)): _events.append("item_bonked:" + id)
 		return
@@ -918,6 +921,16 @@ func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 	if not _drowned.is_empty(): return
 	_drowned = {"slot": str(flight.by), "route": "", "tick": tick, "thrown": id}
 	finished = true
+
+## Throw: whether item rest `rest` (a throw's, fixed as it was thrown) still holds as it
+## lands: a lost one ({}) always; a spot's while it is free and its carrier stands; a
+## platform stop's while its deck is there.
+func _rest_holds(rest: Dictionary) -> bool:
+	if rest.is_empty(): return true
+	var spot_id := str(rest.get("spot", ""))
+	if not spot_id.is_empty() and (_spot_taken(spot_id) or _carriers_away().has(spot_id)): return false
+	var surface := str(rest.get("surface_id", ""))
+	return not _stops.has(surface) or _standing_stops(true).has(surface)
 
 ## Throw: how far (cm) a thrown item stops short of a tall prop it meets, and the
 ## item's own radius.
@@ -940,7 +953,8 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 		props.append({"at": Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1])), "keep": int(prop.solid.radius_cm) + THROW_ITEM_CM, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
 	if props.is_empty(): return {"at": target, "bonk": false}
 	var from_height := int(player.height) + CarriedItems.THROW_LIFT_CM
-	var to_height := _ground_height(target, int(player.height))
+	# The arc ends where the throw would come down there (_throw_landing_at), as it flies.
+	var to_height := int(_throw_landing_at(target, start).height)
 	var steps := maxi(absi(target.x - start.x), absi(target.y - start.y))
 	for step in range(steps + 1):
 		var point := _along(start, target, step, steps)
@@ -963,32 +977,50 @@ func _floor_height(surface: String) -> int:
 			if str(floor.id) == surface: return int(floor.get("height_cm", 0))
 	return 0
 
-## The height of the highest island under `at`, else `fallback`.
-func _ground_height(at: Vector2i, fallback: int) -> int:
-	var found := -1
-	for island: Dictionary in level.get("islands", []):
-		if Navigation.inside(at, island.rect_cm): found = maxi(found, int(island.height_cm))
-	return fallback if found < 0 else found
-
 ## Where `slot`'s throw (power, dir) would come down now, as the aim shows it:
-## {"x", "z", "height" (cm, the floor it rests on), "lost" (water or off the world)}.
-## The same plan and rest the throw itself uses, so the marker is the landing.
+## {"x", "z", "height" (cm, the floor it rests on, or the water's face), "lost" (water
+## or off the world)}. It is _throw_outcome, the one landing the throw itself flies to
+## and lands by, so the marker is the landing and a lost throw shows as lost.
 func throw_landing(slot: String, power: int, dir: int) -> Dictionary:
-	var player: Dictionary = _players[slot]
-	var at: Vector2i = _throw_plan(player, power, dir).at
-	var rest := _throw_rest(at, Vector2i(int(player.x), int(player.z)))
-	if rest.is_empty(): return {"x": at.x, "z": at.y, "height": _ground_height(at, int(player.height)), "lost": true}
-	return {"x": int(rest.x), "z": int(rest.z), "height": int(rest.height), "lost": false}
+	var outcome := _throw_outcome(_players[slot], power, dir)
+	return {"x": int(outcome.x), "z": int(outcome.z), "height": int(outcome.height), "lost": bool(outcome.lost)}
+
+## Throw: the whole throw of `player` (power, dir) in the world as it stands now, the
+## one calculation the aim's marker (throw_landing), the flight (_ability_throw) and the
+## landing (_advance_ability_throw, through _throw_landing_at) share, live, replayed and
+## checked alike: _throw_plan's "at" and "bonk", and _throw_landing_at's landing there.
+func _throw_outcome(player: Dictionary, power: int, dir: int) -> Dictionary:
+	var plan := _throw_plan(player, power, dir)
+	var at: Vector2i = plan.at
+	return _throw_landing_at(at, Vector2i(int(player.x), int(player.z))).merged({"at": at, "bonk": bool(plan.bonk)})
+
+## Throw: where an item coming down at `at`, thrown from `from`, ends up now: {"rest" (its
+## item state, {} when lost), "x", "z", "height", "lost"}. A lost item comes down at `at`
+## on the water's face (_water_height), never at the thrower's own height, so the marker
+## and the flight end where the splash is.
+func _throw_landing_at(at: Vector2i, from: Vector2i) -> Dictionary:
+	var rest := _throw_rest(at, from)
+	if rest.is_empty(): return {"rest": rest, "x": at.x, "z": at.y, "height": _water_height(), "lost": true}
+	return {"rest": rest, "x": int(rest.x), "z": int(rest.z), "height": int(rest.height), "lost": false}
+
+## The height (cm) of the water round the level: its lowest floor, never above 0.
+func _water_height() -> int:
+	var low := 0
+	for island: Dictionary in level.get("islands", []): low = mini(low, int(island.height_cm))
+	return low
 
 ## Where a thrown item coming down at `at` rests now, or {} when it is lost: in
 ## a free item spot (a holder or a goal's pedestal) whose ring it comes down in,
 ## the nearest, with Abilities.THROW_SPOT_SLACK_CM to spare; else on the
 ## highest island there, or a platform at its stop; else on an open crossing,
-## at its nearest end (CarriedItems.dropped_at); else nowhere. On open ground it
-## never rests inside a solid prop: it settles on the nearest free floor spot
-## along its arc, stepping back from `at` toward `from` (the throw's start).
+## at its nearest end, on that end's floor (CarriedItems.dropped_at); else nowhere.
+## On open ground it never rests inside a solid prop or a level obstacle (the rocks
+## and beds pips walk round): it settles on the nearest free floor spot along its
+## arc, stepping back from `at` toward `from` (the throw's start). One that settles
+## in an open drop (a hole, like the well's mouth) falls through it to the floor
+## below, as a pip would (Navigation.at).
 func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
-	var stops := _standing_stops()
+	var stops := _standing_stops(true)
 	var gone := _carriers_away()
 	var best: Dictionary = {}
 	var best_away := 0
@@ -1008,19 +1040,37 @@ func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
 		var id := str(route.id)
 		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm): continue
 		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0)), "rect": route.rect_cm}
-		else: return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
+		# A stop whose deck is still on its way holds nothing yet: open air.
+		elif not _stops.has(id): return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
 	if ground.is_empty(): return {}
 	var spot := _free_along_arc(_inset(at, ground.rect), from, ground)
+	var below := _drop_under(spot, str(ground.surface_id))
+	if not below.is_empty(): ground = below
 	return {"holder": "", "spot": "", "x": spot.x, "z": spot.y, "height": int(ground.height), "surface_id": str(ground.surface_id)}
 
+## The floor an open drop on `surface` at `point` lets a thrown item fall to
+## ({surface_id, height}), as Navigation.at drops a pip; {} off every drop.
+func _drop_under(point: Vector2i, surface: String) -> Dictionary:
+	for drop: Dictionary in level.get("drops", []):
+		var open := str(drop.get("requires_lever", "")).is_empty() or bool(_mechanisms.levers.get(drop.requires_lever, false))
+		if open and str(drop.surface_id) == surface and Navigation.inside(point, drop.rect_cm): return {"surface_id": str(drop.destination_surface), "height": int(drop.height_cm)}
+	return {}
+
+## Whether a thrown item at `point` on `surface` would sit in one of the level's
+## obstacles (navigation.gd keeps pips out of them the same way).
+func _in_obstacle(point: Vector2i, surface: String) -> bool:
+	for obstacle: Dictionary in level.get("obstacles", []):
+		if str(obstacle.surface_id) == surface and Navigation._circle_rect(point, THROW_ITEM_CM, obstacle.rect_cm): return true
+	return false
+
 ## The nearest point to `at` on the line back to `from`, on `ground` (its island's
-## rect) and off every solid. Whole-centimetre steps, so it is the same every time;
+## rect) and off every solid and obstacle. Whole-centimetre steps, so it is the same every time;
 ## `at` itself when the whole line is blocked.
 func _free_along_arc(at: Vector2i, from: Vector2i, ground: Dictionary) -> Vector2i:
 	var steps := maxi(absi(from.x - at.x), absi(from.y - at.y))
 	for step in range(steps + 1):
 		var point := at if steps == 0 else Vector2i(at.x + (from.x - at.x) * step / steps, at.y + (from.y - at.y) * step / steps)
-		if Navigation.inside(point, ground.rect) and not _in_solid({"x": point.x, "z": point.y, "surface_id": str(ground.surface_id)}): return point
+		if Navigation.inside(point, ground.rect) and not _in_solid({"x": point.x, "z": point.y, "surface_id": str(ground.surface_id)}) and not _in_obstacle(point, str(ground.surface_id)): return point
 	return at
 
 ## `at` pulled THROW_EDGE_CM in from the edge of `rect` ([x0, z0, x1, z1]).
@@ -1109,10 +1159,16 @@ func _leg_may_go(leg: Dictionary) -> bool:
 	return not (leg.has("stop") and Seven.predicate(leg.stop, stage, _players, _mechanisms, _optics.signals, _open_controls()))
 
 ## The stops the stage's platforms stand at now, by id (an item may rest there).
-func _standing_stops() -> Dictionary:
+## `arrived`: only those whose deck has got there (_deck_meets), for a throw: the
+## stop a deck sets off for holds nothing thrown until the deck is under it.
+func _standing_stops(arrived: bool = false) -> Dictionary:
 	var standing: Dictionary = {}
 	for id: String in _stops:
-		if bool(_routes.get(id, false)): standing[id] = true
+		if not bool(_routes.get(id, false)): continue
+		if arrived:
+			var stop: Array = (_platforms[int(_stops[id])][1] as Array).filter(func(each: Dictionary) -> bool: return str(each.id) == id)
+			if not _deck_meets(id, int(stop[0].height_cm)): continue
+		standing[id] = true
 	return standing
 
 ## The current: an item resting at a leg's start moves along it while its
