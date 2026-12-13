@@ -77,7 +77,7 @@ static func open(page: CanvasLayer, chapter: String, partner: String, opener: Co
 func _build(sheet: Control, line: String) -> void:
 	modal = sheet
 	modal.widen(SHEET_WIDTH)
-	# The heading row as drawn: the trophy, the chapter, then the line beside it.
+	# The heading row as drawn: the podium, the chapter, then the line beside it.
 	modal.heading_line(Icons.LEADERBOARD, line).name = "RacePickerLine"
 	add_theme_constant_override("separation", 6)
 	modal.content.add_child(self)

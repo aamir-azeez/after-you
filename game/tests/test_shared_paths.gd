@@ -22,7 +22,7 @@ extends SceneTree
 ## (k) the recovery code: services/recovery_guard.gd alone copies it and works the screen
 ##     lock and private screen; each screen that reads it is in RECOVERY_SURFACES;
 ## (l) the leaderboard icon: presentation/kit/icons.gd LEADERBOARD alone names the
-##     trophy, and each screen that shows a leaderboard icon is in LEADERBOARD_ICON_SURFACES;
+##     podium, and each screen that shows a leaderboard icon is in LEADERBOARD_ICON_SURFACES;
 ## (m) duel times: services/duel_model.gd lane() alone gives a duel lane its time and dots (the
 ##     pair ahead set beside the pair behind after as many turns), and each screen that shows a
 ##     duel time is in DUEL_TIME_SURFACES;
@@ -294,8 +294,8 @@ const RECOVERY_SURFACES := {
 
 ## (l) The one leaderboard icon, and each screen that shows it with where.
 const ICONS := "res://presentation/kit/icons.gd"
-const LEADERBOARD_ICON_FILE := "trophy.svg"
-## The star leaderboards wore before the owner picked the trophy (2026-11-03); What's new loads it by name only.
+const LEADERBOARD_ICON_FILE := "podium.svg"
+## The star leaderboards wore before the owner picked the podium (2026-11-03); What's new loads it by name only.
 const OLD_LEADERBOARD_ICON := "whats_new/star.svg"
 const LEADERBOARD_ICON_SURFACES := {
 	"res://presentation/home_menu.gd": "the Leaderboards button left of the settings cog",
@@ -303,7 +303,7 @@ const LEADERBOARD_ICON_SURFACES := {
 	"res://presentation/duels/duels_screen.gd": "the lobby's Race a recorded run row, which picks from the board",
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's heading",
-	"res://presentation/whats_new_kit.gd": "What's new highlights about the board (icon trophy)",
+	"res://presentation/whats_new_kit.gd": "What's new highlights about the board (icon podium)",
 }
 
 ## (m) The one path to a duel lane's time and dots, and the screens that show one.
@@ -943,15 +943,15 @@ func _leaderboard_icon() -> void:
 	var seen := {}
 	for path: String in _sources:
 		var source: String = _sources[path]
-		if path != ICONS: _check(not source.contains(LEADERBOARD_ICON_FILE), "%s names the leaderboard trophy itself: use presentation/kit/icons.gd LEADERBOARD, so every screen shows the same icon" % path)
-		_check(not source.contains(OLD_LEADERBOARD_ICON), "%s loads the old leaderboard star: a leaderboard shows presentation/kit/icons.gd LEADERBOARD (the trophy)" % path)
+		if path != ICONS: _check(not source.contains(LEADERBOARD_ICON_FILE), "%s names the leaderboard podium itself: use presentation/kit/icons.gd LEADERBOARD, so every screen shows the same icon" % path)
+		_check(not source.contains(OLD_LEADERBOARD_ICON), "%s loads the old leaderboard star: a leaderboard shows presentation/kit/icons.gd LEADERBOARD (the podium)" % path)
 		var alias := _alias(source, ICONS)
 		if alias.is_empty() or _found("\\b" + alias + "\\.LEADERBOARD\\b", source) == 0: continue
 		seen[path] = true
 		_check(LEADERBOARD_ICON_SURFACES.has(path), "%s shows the leaderboard icon: add it to LEADERBOARD_ICON_SURFACES with where" % path)
 	for path: String in LEADERBOARD_ICON_SURFACES:
 		_check(seen.has(path), "LEADERBOARD_ICON_SURFACES names %s, which shows no leaderboard icon through presentation/kit/icons.gd now" % path)
-	_check(str(_sources.get(ICONS, "")).contains("const LEADERBOARD = preload(\"res://assets/ui/social/" + LEADERBOARD_ICON_FILE + "\")"), "presentation/kit/icons.gd LEADERBOARD is the Phosphor trophy")
+	_check(str(_sources.get(ICONS, "")).contains("const LEADERBOARD = preload(\"res://assets/ui/social/" + LEADERBOARD_ICON_FILE + "\")"), "presentation/kit/icons.gd LEADERBOARD is the podium")
 
 # (m) Duel times --------------------------------------------------------------
 
