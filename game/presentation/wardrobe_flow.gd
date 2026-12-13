@@ -725,7 +725,7 @@ func abilities_visible() -> bool:
 	return shop() and not scope.is_empty() and _client().abilities.on(str(scope.server), str(scope.owner))
 
 ## The Abilities tab's model (presentation/wardrobe_abilities.gd): each ability the server
-## sells, in catalog order, with the level owned, whether it is worn, and its next step.
+## sells, commonest rarity first, with the level owned, whether it is worn, and its next step.
 func abilities_model() -> Dictionary:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return {}
@@ -734,7 +734,12 @@ func abilities_model() -> Dictionary:
 	var state: RefCounted = _client().abilities
 	var entries: Array = []
 	var rules: Dictionary = state.rules(server, owner)
-	for id: String in state.sold_ids(server, owner):
+	# Commonest first, rarest last: the price ladder (cosmetic_catalog.gd tier_rank), catalog order within a rarity.
+	var rarity_of := func(id: String) -> int: return Catalog.tier_rank(str(rules.abilities.get(id, AbilityCatalog.rarity(id))))
+	var sold: Array[String] = state.sold_ids(server, owner)
+	var catalog_order := sold.duplicate()
+	sold.sort_custom(func(a: String, b: String) -> bool: return rarity_of.call(a) < rarity_of.call(b) if rarity_of.call(a) != rarity_of.call(b) else catalog_order.find(a) < catalog_order.find(b))
+	for id: String in sold:
 		var level: int = state.level(server, owner, id)
 		entries.append({"id": id, "name": str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize())), "rarity": str(rules.abilities.get(id, AbilityCatalog.rarity(id))),
 			"level": level, "max_level": int(rules.get("max_level", AbilityCatalog.MAX_LEVEL)), "worn": state.worn(server, owner) == id and level > 0,
