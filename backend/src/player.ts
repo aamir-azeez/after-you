@@ -850,7 +850,7 @@ export class Player extends DurableObject<Env> {
    * of nothing writes nothing, sends no hint and leaves the list's refresh floor alone, since any player id can be named.
    * `declined`: the link that went was a pending request from `peer` (the router then notes the decline, friend-declines.ts).
    */
-  friendForget(owner: string, peer: string, requestId: string, deviceHash?: string): Outcome<{ removed: true; changed: boolean; declined?: true }> {
+  friendForget(owner: string, peer: string, requestId: string, deviceHash?: string): Outcome<{ removed: true; changed: boolean; declined?: true; accepted?: true }> {
     const identity = this.identity();
     if (deviceHash !== undefined && (!this.authorize(deviceHash) || identity?.player_id !== owner)) return fail(401, "invalid_auth");
     if (!identity || identity.player_id !== owner) return ok({ removed: true, changed: false });
@@ -861,7 +861,7 @@ export class Player extends DurableObject<Env> {
     this.writeSocial(identity, social);
     // A peer's removal (no device hash) reaches this player's open Friends page.
     if (deviceHash === undefined && identity.state === "active") this.pushFriendsChanged(identity, false);
-    return ok({ removed: true, changed: true, ...(!gone.accepted && gone.requested_by === peer ? { declined: true as const } : {}) });
+    return ok({ removed: true, changed: true, ...(!gone.accepted && gone.requested_by === peer ? { declined: true as const } : {}), ...(gone.accepted ? { accepted: true as const } : {}) });
   }
   /** `quiet`: the change is past this hour's shareNews, so the router tells no friend (their next read and the events' own checks still see it). */
   friendShare(owner: string, deviceHash: string, room: SharedFriendRoom | null): Outcome<{ shared_room: SharedFriendRoom | null; quiet?: true }> {

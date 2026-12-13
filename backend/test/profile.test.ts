@@ -201,8 +201,8 @@ describe("the profiles capability", () => {
   it("advertises profiles_version 1 on /v2/capabilities only while PROFILES is on", async () => {
     const a = await create();
     const off = await (await call("/v2/capabilities", "GET", a, undefined, NO_PROFILES)).json<Any>();
-    expect(off).not.toHaveProperty("profiles_version");
+    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version");
     const on = await (await call("/v2/capabilities", "GET", a, undefined, ON)).json<Any>();
-    expect(on.profiles_version).toBe(1);
+    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1);
   });
 });
