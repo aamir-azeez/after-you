@@ -133,6 +133,19 @@ def bell() -> list[float]:
     return one_shot(out)
 
 
+def water_surge() -> list[float]:
+    """Water rushing in as the tide turns: a filtered rush sweeping upward.
+    Played lower, it reads as the water draining away."""
+    src, bp, lp = noise(0.95, 71), Biquad("bp", 400, 0.8), Biquad("lp", 220)
+    out = []
+    for i, x in enumerate(src):
+        u = i / len(src)
+        bp.set(300 + 1300 * u)
+        env = math.sin(math.pi * min(u / 0.35, 1.0) / 2) ** 2 * (1 - u) ** 1.3
+        out.append(env * (bp(x) + 1.4 * lp(x)))
+    return one_shot(out, 8.0)
+
+
 def thunk(freq: float, seconds: float, decay: float) -> list[float]:
     """A soft, rounded knock of timber or iron on timber."""
     return tone(lambda t: freq * (1.0 - 0.15 * min(t / seconds, 1.0)), seconds,
@@ -409,6 +422,7 @@ MATCHED = ("purchase",)
 # File name (in game/assets/audio) -> recipe. Keep in step with sound_cues.gd.
 CUES = {
     "bell": bell,
+    "water-surge": water_surge,
     "birds-1": lambda: bird_call(0),
     "birds-2": lambda: bird_call(1),
     "birds-3": lambda: bird_call(2),
@@ -428,6 +442,7 @@ CUES = {
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
+    "water-surge": "285300afaef13c4f5b5c0fea874894f09db4beee577c897007fb95de6ad18138",
     "birds-1": "81d1f24f084dd1790968eed93f0abd911b8556d6427ec6c1f77b9dc9fde6d143",
     "birds-2": "5ef55ebcc385d8cd192de5ca1a96c31ac1f690300fbdf5575e629f23044ca512",
     "birds-3": "f274b882c39be16a966323a42cb34e13b233f23a74758af78ab2d50120208b8e",

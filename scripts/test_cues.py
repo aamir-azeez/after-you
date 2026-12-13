@@ -96,6 +96,12 @@ class CuesTest(unittest.TestCase):
                 # Soft attack: the first millisecond carries almost nothing.
                 self.assertLess(max(abs(v) for v in values[: int(0.001 * rate)]), 0.05)
 
+    def test_goal_lit_fits_its_moment(self) -> None:
+        # The goal's ElevenLabs take is 0.8 s; tight bounds around that length.
+        rate, values = samples((generate_cues.OUT / "goal-lit.wav").read_bytes())
+        self.assertGreaterEqual(len(values) / rate, 0.78)
+        self.assertLessEqual(len(values) / rate, 0.82)
+
 
 if __name__ == "__main__":
     unittest.main()
