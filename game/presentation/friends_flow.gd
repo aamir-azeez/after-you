@@ -196,7 +196,7 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary) -> CanvasLayer:
 		var username := str(row.get("username", ""))
 		page.id_text = ShareCodes.display(ShareCodes.FRIEND, Usernames.key(username) if Usernames.valid_remote(row.get("username")) else friend)
 		page.block_player = func() -> String: return await _block_friend(row)
-		page.report_player = func() -> void: _report_player(page)
+		if can_report_friend(row): page.report_player = func() -> void: _report_friend(page, friend)
 	page.notice.connect(host.notification_flow.friends_notice)
 	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	_profile_page = page
@@ -231,13 +231,19 @@ func _share_my_id() -> void:
 	var alias: String = client.friend_alias() if client != null else ""
 	InviteShare.share(alias if not alias.is_empty() else str(host.api.player_id), host.invite_share_text, host.invite_clipboard_copy)
 
-## Report from a friend's profile: the safety page, where reports are made and kept; the profile waits behind it.
-func _report_player(page: CanvasLayer) -> void:
+## Whether Report shows on the profile of this Friends row: an accepted friend, and the server takes friend reports.
+func can_report_friend(row: Dictionary) -> bool:
+	return row.get("status") == "accepted" and host.relay_session != null and host.relay_session.friend_report_supported()
+
+## Report from a friend's profile: the safety page opens on the reasons, then confirms or says why not; the profile
+## waits behind it and Report stays usable after a failed send.
+func _report_friend(page: CanvasLayer, friend: String) -> void:
 	if not is_open() or is_instance_valid(_safety_page): return
 	page.visible = false
 	var back := func() -> void:
 		if is_instance_valid(page): page.visible = true
 	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity), {}, back, back)
+	_safety_page.friend_id = friend
 	screen.add_child(_safety_page)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays

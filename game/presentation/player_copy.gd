@@ -3875,6 +3875,7 @@ const PROFILE_BLOCK_BODY := "You won't be put together again, and they come off 
 const PROFILE_BLOCK_KEEP := "Keep"
 const PROFILE_BLOCKED := "Blocked."
 const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
+const PROFILE_REPORT_NOT_FRIENDS := "You're no longer friends, so this report can't be sent."
 const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
 
 ## The people strip under the duel result and Turn saved (presentation/kit/people_strip.gd).
