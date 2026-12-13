@@ -752,13 +752,15 @@ func _show_home() -> void:
 	var menu := HomeMenu.new()
 	overlay.add_child(menu)
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
-	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
+	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
 	home_menu_view = menu
 	# Playing with a friend and Duels need the server: greyed while offline or while the platform rule asks
 	# for a sign-in, back on their own. Friends opens offline, so only the platform rule greys it.
 	OfflineHold.hold_online(menu.play_button)
 	OfflineHold.hold_online(menu.duels_button)
 	OfflineHold.hold_platform(menu.friends_button)
+	OfflineHold.hold_online(menu.leaderboard_button)
+	menu.show_leaderboard(_leaderboards_offered())
 	# A tap on the player's own pip opens the Wardrobe too (presentation/home_stage.gd own_pip_tapped).
 	home_stage.own_pip_tapped = _open_wardrobe_from_pip
 	menu.set_play_icon(FriendPlayIcon.new())
@@ -2367,6 +2369,15 @@ func _service_leaderboard_celebration() -> void:
 		_home_celebration.view_board.connect(_view_leaderboard)
 		soundscape.play_fixed_cue(_home_celebration.cue())
 
+## Home's podium: the leaderboards over Friends, Back going straight Home.
+func _open_leaderboard_from_home() -> void:
+	await _show_friends()
+	if friends_flow.is_open(): friends_flow.open_leaderboards("", true)
+
+## Shows Home's podium while the server has leaderboards on (and drops it if it stops).
+func _service_home_leaderboard() -> void:
+	if mode == "home" and is_instance_valid(home_menu_view): home_menu_view.show_leaderboard(_leaderboards_offered())
+
 ## A celebration's View board on Home: Friends' leaderboards, on that board's chapter.
 func _view_leaderboard(board: String) -> void:
 	await _show_friends()
@@ -2432,6 +2443,7 @@ func _process(delta: float) -> void:
 	_service_award_letter()
 	fruit_unlock_toasts.service()
 	_service_leaderboard_celebration()
+	_service_home_leaderboard()
 	board_feedback.service_home()
 	_service_photo_resume()
 	if not capture_path.is_empty():

@@ -184,6 +184,7 @@ const PIP_MAKERS := {
 	"res://presentation/display_name_chip.gd": ["own", "the name chip's pip"],
 	"res://presentation/display_name_prompt.gd": ["own", "the name prompt's pip"],
 	"res://presentation/home_menu.gd": ["own", "the Wardrobe row's pip"],
+	"res://presentation/home_avatar.gd": ["own", "the Home avatar beside the title"],
 	"res://presentation/pollen_play_spare.gd": ["own", "the Pollen from play page's pip"],
 	"res://presentation/leaderboard_rows.gd": ["dressed", "the player's own pip and the partner's look from the run"],
 	"res://presentation/leaderboard_celebration.gd": ["dressed", "OwnLook beside the partner's TurnLooks"],
@@ -297,7 +298,7 @@ const LEADERBOARD_ICON_FILE := "trophy.svg"
 ## The star leaderboards wore before the owner picked the trophy (2026-11-03); What's new loads it by name only.
 const OLD_LEADERBOARD_ICON := "whats_new/star.svg"
 const LEADERBOARD_ICON_SURFACES := {
-	"res://presentation/friends_screen.gd": "the Leaderboards button in the Friends header",
+	"res://presentation/home_menu.gd": "the Leaderboards button left of the settings cog",
 	"res://presentation/settings_rows.gd": "the Show my name on leaderboards row",
 	"res://presentation/duels/duels_screen.gd": "the lobby's Race a recorded run row, which picks from the board",
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",

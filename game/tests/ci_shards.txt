@@ -305,6 +305,7 @@ open_turns_turns_9 3
 opening_glance 1
 optional_photo_capture 1
 outfit 2
+outfit_picture 1
 owner_marks 3
 paid_level_thumbnails 1
 paid_replay_after_background 1
