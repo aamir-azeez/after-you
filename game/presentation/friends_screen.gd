@@ -215,6 +215,9 @@ func _ready() -> void:
 	# shared client already knows rather than showing every friend as off.
 	if event_client != null and event_client.has_method("hosting_preferences"): _notification_preferences = event_client.hosting_preferences()
 	_render()
+	# Opening the page reads the list as soon as a manual refresh may: hints that
+	# came while it was closed, and the slow timed read, leave it older otherwise.
+	client.hint(false)
 	await _refresh()
 
 func _layout() -> void:

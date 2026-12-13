@@ -6,7 +6,7 @@ import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
 import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
 import { pruneCreationHistory, readCampaignCreation, reserveCampaignCreation, reserveCampaignGuestLink, reserveCampaignJoin, readCampaignJoin, readCampaignLink, cancelUnreservedCampaignJoin, cancelCampaignCreation, finalizeCampaignJoinCancellation } from "./v2/campaign-player";
 import { campaignIdentityDeletionScope, finalizeCampaignIdentityDeletion, campaignTerminalScope, finalizeCampaignTerminalLink, campaignTerminalAdmissionScope, finalizeCampaignTerminalAdmission } from "./v2/campaign-player";
-import { emptySocial, FRIEND_REFRESH_SECONDS, FRIEND_REQUEST_TTL_MS, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
+import { DEFAULT_FRIEND_CAP, emptySocial, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
 import { blankPlayerInventory, campaignPlayerAllocation, campaignPlayerInventory } from "./v2/campaign-drain";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
@@ -75,6 +75,8 @@ const REGISTRATION_REFRESH_MS = 86_400_000;
 function oldestIncoming(links: readonly FriendLink[]): FriendLink | null {
   return links.filter(link => !link.accepted && link.requested_by === link.player_id).reduce<FriendLink | null>((oldest, link) => oldest === null || link.created_at < oldest.created_at ? link : oldest, null);
 }
+/** The friend cap the router read from CONFIG (friends.ts friendCap), kept inside the bounds a stored list may have. */
+const listCap = (cap: unknown): number => typeof cap === "number" && Number.isSafeInteger(cap) ? Math.min(MAX_FRIENDS, Math.max(DEFAULT_FRIEND_CAP, cap)) : DEFAULT_FRIEND_CAP;
 /** Remembered finished pushes per Player instance; a few events times five phones. */
 const MAX_FINISHED_PUSHES = 64;
 export class Player extends DurableObject<Env> {
@@ -543,7 +545,30 @@ export class Player extends DurableObject<Env> {
    */
   private safetyToken = randomToken(16);
   /** Called by SafetyProfile after it stores a block that involves this player. */
-  rotateSafetyToken(): void { this.safetyToken = randomToken(16); }
+  rotateSafetyToken(): void { this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() }; }
+  /**
+   * The friends list's block checks (friends-routes.ts) this instance already made: the friends neither of the pair has
+   * blocked, and those one of them has, each with when it was checked. A new block involving this player always comes
+   * with rotateSafetyToken, which starts a new generation, so a clear pair stays clear until then (FRIEND_BLOCK_CLEAR_MS
+   * at most). An unblock rotates nothing, so a hidden pair is checked again after FRIEND_BLOCK_HIDDEN_MS, as ownBlocks
+   * does. Memory only: a new instance checks every friend once, under a new random generation, so a read that began on an
+   * evicted instance keeps nothing.
+   */
+  private friendBlocks: { generation: string; clear: Map<string, number>; hidden: Map<string, number> } = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
+  private friendBlocksKnown(links: readonly FriendLink[]): FriendBlockMemo {
+    const now = Date.now(), memo = this.friendBlocks, linked = links.map(link => link.player_id);
+    return { generation: memo.generation, clear: linked.filter(id => now - (memo.clear.get(id) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS),
+      hidden: linked.filter(id => now - (memo.hidden.get(id) ?? -Infinity) < FRIEND_BLOCK_HIDDEN_MS) };
+  }
+  /** Keeps checks made under `seen.generation` for friends still on the list; checks from before a rotation are dropped. */
+  private noteFriendBlocks(seen: FriendBlockMemo, links: readonly FriendLink[]): void {
+    const memo = this.friendBlocks;
+    if (seen.generation !== memo.generation) return;
+    const now = Date.now(), linked = new Set(links.map(link => link.player_id));
+    for (const map of [memo.clear, memo.hidden]) for (const id of map.keys()) if (!linked.has(id)) map.delete(id);
+    for (const id of seen.clear) if (linked.has(id)) { memo.hidden.delete(id); memo.clear.set(id, now); }
+    for (const id of seen.hidden) if (linked.has(id)) { memo.clear.delete(id); memo.hidden.set(id, now); }
+  }
   private social(identity: Identity): SocialState {
     if (identity.social !== undefined && !validSocial(identity.social, identity.player_id)) throw new Error("unsupported_friend_state");
     return identity.social ?? emptySocial();
@@ -553,17 +578,25 @@ export class Player extends DurableObject<Env> {
     identity.social = social;
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
   }
-  /** `withName`: the answer is a copy that also carries the owner's display name (never stored with the social state); `withUsername` the same for the username. */
-  friendList(owner: string, deviceHash: string, refresh = true, withName = false, withUsername = false): Outcome<SocialState & { display_name?: string | null; username?: string | null }> {
+  /**
+   * `withName`: the answer is a copy that also carries the owner's display name (never stored with the social state); `withUsername` the same for the username.
+   * `blocks` (the friends list read): `true` adds the block checks this instance already holds (`block_memo`); a memo the
+   * read filled in is kept, unless a block came in between.
+   */
+  friendList(owner: string, deviceHash: string, refresh = true, withName = false, withUsername = false, blocks?: true | FriendBlockMemo): Outcome<SocialState & { display_name?: string | null; username?: string | null; block_memo?: FriendBlockMemo }> {
     const identity = this.identity();
     if (!identity || identity.state !== "active" || !equalHash(identity.device_hash, deviceHash) || identity.player_id !== owner) return fail(401, "invalid_auth");
     const social = this.social(identity), now = Date.now();
-    if (!refresh) return ok(withName || withUsername ? { ...social, ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}) } : social);
+    if (!refresh) {
+      const memo = blocks !== undefined && blocks !== true && validFriendBlockMemo(blocks) ? blocks : null;
+      if (memo) this.noteFriendBlocks(memo, social.links);
+      return ok({ ...social, ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}), ...(memo ? { block_memo: this.friendBlocksKnown(social.links) } : {}) });
+    }
     if (social.next_refresh_at > now) return fail(429, "friends_refresh_limited");
     social.links = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
     social.next_refresh_at = now + FRIEND_REFRESH_SECONDS * 1000;
     this.writeSocial(identity, social, false);
-    return ok(social);
+    return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links) } : social);
   }
   /** Binding only; list callers must also check the opposite edge and blocks. */
   /** `withName`: also this player's display name; the friends list shows it only on an accepted row. `withUsername`: their username, shown on every row. */
@@ -693,7 +726,7 @@ export class Player extends DurableObject<Env> {
    * This player's Add. Into a full list it takes the place of the oldest pending incoming request, as a received one
    * does (`evicted`, for the router to clear on its sender's side), so strangers' requests never stop a player adding.
    */
-  friendPropose(owner: string, deviceHash: string, peer: string, requestId: string): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
+  friendPropose(owner: string, deviceHash: string, peer: string, requestId: string, cap = DEFAULT_FRIEND_CAP): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
     if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
     if (!ID_PATTERN.test(peer) || peer === owner || !ID_PATTERN.test(requestId)) return fail(400, "invalid_friend_request");
     const identity = this.identity()!, social = this.social(identity), before = social.links.length;
@@ -701,8 +734,8 @@ export class Player extends DurableObject<Env> {
     const old = social.links.find(x => x.player_id === peer);
     // An existing link answers as it is: only expired requests dropped here are written, and the list's refresh floor stays.
     if (old) { if (social.links.length !== before) this.writeSocial(identity, social, false); return ok({ link: old, evicted: null }); }
-    const evicted = social.links.length >= MAX_FRIENDS ? oldestIncoming(social.links) : null;
-    if (social.links.length >= MAX_FRIENDS && !evicted) return fail(409, "friend_list_full");
+    const full = social.links.length >= listCap(cap), evicted = full ? oldestIncoming(social.links) : null;
+    if (full && !evicted) return fail(409, "friend_list_full");
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: owner, accepted: false, created_at: Date.now() };
     social.links.push(link); this.writeSocial(identity, social); return ok({ link, evicted });
@@ -714,7 +747,7 @@ export class Player extends DurableObject<Env> {
    * sender's side); only a list full of friends and outgoing requests refuses it. A stranger's request leaves the
    * list's refresh floor alone, so it can never make an open Friends page read again; the next read shows it.
    */
-  friendReceive(owner: string, peer: string, requestId: string, createdAt: number, consented = false): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
+  friendReceive(owner: string, peer: string, requestId: string, createdAt: number, consented = false, cap = DEFAULT_FRIEND_CAP): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return fail(404, "friend_unavailable");
     if (!ID_PATTERN.test(peer) || peer === owner || !ID_PATTERN.test(requestId) || !Number.isSafeInteger(createdAt) || createdAt <= 0) return fail(400, "invalid_friend_request");
@@ -723,8 +756,8 @@ export class Player extends DurableObject<Env> {
     const old = social.links.find(x => x.player_id === peer);
     if (old) return old.request_id === requestId && old.requested_by === peer ? ok({ link: old, evicted: null }) : fail(409, "friend_request_changed");
     const incoming = social.links.filter(link => !link.accepted && link.requested_by === link.player_id).length;
-    const evicted = social.links.length >= MAX_FRIENDS || !consented && incoming >= MAX_INCOMING_REQUESTS ? oldestIncoming(social.links) : null;
-    if (social.links.length >= MAX_FRIENDS && !evicted) return fail(409, "friend_list_full");
+    const full = social.links.length >= listCap(cap), evicted = full || !consented && incoming >= MAX_INCOMING_REQUESTS ? oldestIncoming(social.links) : null;
+    if (full && !evicted) return fail(409, "friend_list_full");
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: peer, accepted: false, created_at: createdAt };
     social.links.push(link); this.writeSocial(identity, social, consented); this.pushFriendsChanged(identity, false); return ok({ link, evicted });

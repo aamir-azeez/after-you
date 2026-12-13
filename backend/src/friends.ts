@@ -1,14 +1,29 @@
 import { ID_PATTERN, fail, isObject, ok, type Outcome } from "./protocol";
 import { isMember } from "./room-departure";
+import { flags, type ServerVars } from "./flags";
 
-export const MAX_FRIENDS = 20;
+/** The most links a stored list may hold, so a list grown while FRIEND_CAP_50 was on stays readable after it goes off. */
+export const MAX_FRIENDS = 50;
+/** How many links a list may grow to while FRIEND_CAP_50 is off. */
+export const DEFAULT_FRIEND_CAP = 20;
+/** How many links a list may grow to now: MAX_FRIENDS while FRIEND_CAP_50 is on. A list already longer keeps its links. */
+export const friendCap = (env: ServerVars): number => flags.friendCap50(env) ? MAX_FRIENDS : DEFAULT_FRIEND_CAP;
 /**
- * Pending incoming requests a player holds at most, inside MAX_FRIENDS. A new request past it (or into a full
+ * Pending incoming requests a player holds at most, inside the friend cap. A new request past it (or into a full
  * list) takes the place of the oldest pending incoming one; accepted friends and outgoing requests are never
  * pushed out, so strangers can never fill a list.
  */
 export const MAX_INCOMING_REQUESTS = 10;
 export const FRIEND_REFRESH_SECONDS = 30;
+/** How long the friends list trusts a pair it found unblocked (player.ts friendBlocks); every new block ends it sooner. */
+export const FRIEND_BLOCK_CLEAR_MS = 15 * 60_000;
+/** How long the friends list keeps hiding a pair it found blocked without asking again, so an unblock shows within a minute (as safety.ts OWN_BLOCKS_MS). */
+export const FRIEND_BLOCK_HIDDEN_MS = 60_000;
+/** The block checks one friends list read started from or made (player.ts friendBlocks): friend ids, by what was found. */
+export type FriendBlockMemo = { generation: string; clear: string[]; hidden: string[] };
+export function validFriendBlockMemo(v: unknown): v is FriendBlockMemo {
+  return isObject(v) && typeof v.generation === "string" && v.generation.length <= 32 && [v.clear, v.hidden].every(ids => Array.isArray(ids) && ids.length <= MAX_FRIENDS && ids.every(id => typeof id === "string" && ID_PATTERN.test(id)));
+}
 export const FRIEND_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export type SharedFriendRoom = { api_version: 1 | 2; room_id: string };
 export type FriendLink = { player_id: string; request_id: string; requested_by: string; accepted: boolean; created_at: number };
