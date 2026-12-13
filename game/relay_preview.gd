@@ -206,6 +206,8 @@ var action_pressed := false
 ## none; a Sleep taken this tick dozes once the rules took it (_begin_sleep);
 ## the way the pip last walked, where the Throw's aim opens.
 var _ability_press: Variant = null
+## Whether this screen has asked yet whether its level is new (_kept_ability).
+var _ability_level_seen := false
 ## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
 var _ability_bursts: Array = []
 ## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
@@ -2711,7 +2713,21 @@ func _with_ability(input: Dictionary) -> Dictionary:
 ## The ability this level keeps (AbilityEquip.in_level), the one the rules, the ability button and the pip's back item all use.
 func _kept_ability() -> Variant:
 	if sim == null or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return null
-	return AbilityEquip.in_level(_ability_level_key(), _pairs().size())
+	var key := _ability_level_key()
+	if not _ability_level_seen:
+		_ability_level_seen = true
+		if _level_unbegun(): AbilityEquip.release_level(key)
+	return AbilityEquip.in_level(key)
+
+## A level this screen opens that nothing was played or saved in yet, or that is finished, is new: it takes the ability
+## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.
+func _level_unbegun() -> bool:
+	if journey.chapter_complete(): return true
+	return _pairs().is_empty() and (online_session != null or not journey.has_draft())
+
+## The solo chapter went back to its first stage (Start over): its next ability ask is a new level's.
+func _ability_level_restarted() -> void:
+	_ability_level_seen = false
 
 ## The level the worn ability is kept for (AbilityEquip.in_level): this chapter in its room, or its solo
 ## run (the hard run is its own).
@@ -4020,6 +4036,7 @@ func _start_over() -> void:
 	if not journey.start_over():
 		_show_error(journey.last_error)
 		return
+	_ability_level_restarted()
 	_show_ready()
 
 
