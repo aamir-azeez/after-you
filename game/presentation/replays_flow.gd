@@ -1567,8 +1567,9 @@ func _open_shared_options() -> void:
 	var rooms: Button = host._button("Find more rooms",func(): modal.close(); _refresh_shared_replay_rooms(),false)
 	rooms.disabled=busy
 	modal.content.add_child(rooms)
+	var photos: Button = null
 	if PlayerCopy.photos_shown:
-		var photos: Button = host._button("Sync photos",func(): modal.close(); _sync_shared_photos(),false)
+		photos = host._button("Sync photos",func(): modal.close(); _sync_shared_photos(),false)
 		photos.disabled=busy or host.shared_replays.local_entries(shared_replay_room).is_empty()
 		modal.content.add_child(photos)
 	if shared_replay_room.begins_with("chapter:"):
@@ -1577,7 +1578,8 @@ func _open_shared_options() -> void:
 		modal.content.add_child(offline)
 		OfflineHold.hold(offline)
 	# Each asks the server: greyed while offline (presentation/offline_hold.gd).
-	for button: Button in [refresh, rooms, photos]: OfflineHold.hold(button)
+	for button: Button in [refresh, rooms, photos]:
+		if button != null: OfflineHold.hold(button)
 
 func _add_replay_library_tabs(parent: VBoxContainer, selected: String) -> void:
 	var row := HBoxContainer.new()
