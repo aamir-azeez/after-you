@@ -320,6 +320,13 @@ func _closes_slowly() -> bool:
 func _grace_ticks() -> int:
 	return CLOSING_GRACE_TICKS if _open_turns() else int(level.get("closing_ticks", 0))
 
+## Crossing `id`'s grace: its own "grace_ticks" (a crossing whose floor must
+## not outlast a pip's walk from its pad), else _grace_ticks().
+func _grace_of(id: String) -> int:
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if str(route.id) == id and route.has("grace_ticks"): return int(route.grace_ticks)
+	return _grace_ticks()
+
 ## A crossing that was open and whose gate no longer holds keeps its floor
 ## until _grace_ticks() after the tick it started closing, then shuts; the
 ## worlds flash its edges meanwhile (kit/closing_warning.gd, from the
@@ -334,8 +341,8 @@ func _close_slowly(was: Dictionary) -> void:
 		elif _closing.has(id):
 			if tick < int(_closing[id]): _routes[id] = true
 			else: _closing.erase(id)
-		elif bool(was.get(id, false)) and _grace_ticks() > 0:
-			_closing[id] = tick + _grace_ticks()
+		elif bool(was.get(id, false)) and _grace_of(id) > 0:
+			_closing[id] = tick + _grace_of(id)
 			_routes[id] = true
 			_events.append("closing:" + id)
 

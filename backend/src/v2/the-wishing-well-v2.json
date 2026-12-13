@@ -232,8 +232,8 @@
 					"height_cm": 0,
 					"id": "gate-step",
 					"position_cm": [
-						-496,
-						205
+						-320,
+						190
 					],
 					"radius_cm": 32,
 					"surface_id": "garden"
@@ -263,7 +263,7 @@
 					"id": "brake-board",
 					"position_cm": [
 						200,
-						-72
+						-100
 					],
 					"radius_cm": 32,
 					"surface_id": "cliff"
@@ -288,22 +288,22 @@
 					"id": "well-crane",
 					"lane": {
 						"rect_cm": [
-							167,
-							188,
-							233,
-							252
+							150,
+							170,
+							250,
+							270
 						],
 						"surface_id": "garden-plank"
 					},
 					"offset_ticks": 0,
 					"outcome": "drowned",
-					"period_ticks": 90,
+					"period_ticks": 45,
 					"pivot_cm": [
 						200,
 						40
 					],
 					"sweep_ticks": 30,
-					"warn_ticks": 30
+					"warn_ticks": 8
 				}
 			],
 			"turn_cap": 10,
@@ -417,6 +417,7 @@
 			"axis": "z",
 			"from_height_cm": 160,
 			"from_surface": "cliff",
+			"grace_ticks": 8,
 			"id": "cliff-steps",
 			"rect_cm": [
 				-528,
@@ -461,16 +462,16 @@
 		"p0": {
 			"height_cm": 0,
 			"position_cm": [
-				-400,
-				200
+				-430,
+				215
 			],
 			"surface_id": "garden"
 		},
 		"p1": {
 			"height_cm": 0,
 			"position_cm": [
-				-352,
-				236
+				-400,
+				250
 			],
 			"surface_id": "garden"
 		}

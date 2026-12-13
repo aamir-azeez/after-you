@@ -140,7 +140,8 @@ static func styles(source: Dictionary) -> Dictionary:
 				if given is Dictionary and not given.has("id"): given = given.keys()
 				for piece: Variant in (given if given is Array else [given]):
 					var id := str(piece.id) if piece is Dictionary else str(piece) if piece != null else ""
-					if not id.is_empty() and not result.has(id): result[id] = str(looks[field])
+					# A piece that names its own look keeps it over the block's default.
+					if not id.is_empty() and not result.has(id): result[id] = str(piece.style) if piece is Dictionary and piece.has("style") else str(looks[field])
 	return result
 
 ## {selector id: its values in order} for selector blocks marked as water.

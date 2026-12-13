@@ -126,26 +126,34 @@
 		"the-wishing-well@2": [
 			{
 				"a": [
-					"9 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
-					"9 pad_pressed pad:gate-step|pad:gate-step",
-					"30 winch_unwound a|swing_creak:well-crane"
+					"7 winch_unwound a|swing_creak:well-crane",
+					"12 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
+					"12 pad_pressed pad:gate-step|pad:gate-step",
+					"15 seed_thrown a|swing:well-crane",
+					"52 winch_unwound a|swing_creak:well-crane"
 				],
 				"b": [
-					"9 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
-					"9 pad_pressed pad:gate-step|pad:gate-step",
-					"30 winch_unwound b|swing_creak:well-crane",
+					"7 winch_unwound b|swing_creak:well-crane",
+					"12 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
+					"12 pad_pressed pad:gate-step|pad:gate-step",
+					"15 seed_thrown b|swing:well-crane",
+					"52 winch_unwound b|swing_creak:well-crane",
 					"60 seed_thrown b|swing:well-crane",
-					"120 winch_unwound b|swing_creak:well-crane",
+					"97 winch_unwound b|swing_creak:well-crane",
+					"105 seed_thrown b|swing:well-crane",
+					"142 winch_unwound b|swing_creak:well-crane",
 					"150 seed_thrown b|swing:well-crane",
-					"150 pad_pressed pad:brake-board|pad:brake-board",
-					"377 winch_unwound b|swing_creak:well-crane",
-					"377 pad_released pad:brake-board|pad:brake-board",
-					"407 seed_thrown b|swing:well-crane",
-					"467 winch_unwound b|swing_creak:well-crane",
-					"496 well_plunk b|drop",
-					"496 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair",
-					"496 pad_pressed pad:bucket-rope|pad:bucket-rope",
-					"497 seed_thrown b|swing:well-crane"
+					"160 pad_pressed pad:brake-board|pad:brake-board",
+					"389 winch_unwound b|swing_creak:well-crane",
+					"389 pad_released pad:brake-board|pad:brake-board",
+					"397 seed_thrown b|swing:well-crane",
+					"434 winch_unwound b|swing_creak:well-crane",
+					"442 seed_thrown b|swing:well-crane",
+					"479 winch_unwound b|swing_creak:well-crane",
+					"487 seed_thrown b|swing:well-crane",
+					"512 well_plunk b|drop",
+					"512 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair",
+					"512 pad_pressed pad:bucket-rope|pad:bucket-rope"
 				],
 				"stage_id": "go-on-ahead"
 			},

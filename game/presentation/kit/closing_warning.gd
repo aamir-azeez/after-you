@@ -50,9 +50,12 @@ func show(closing: Dictionary) -> void:
 ## How faded (0 solid, FADED most) a crossing `ticks` from shutting is, its
 ## warning first seen `first` ticks from shutting: a smooth blink every
 ## BLINK * 2 ticks, solid as it shuts, eased in from solid at the start.
+## A crossing with less than two blinks of floor left (a short grace) plays one
+## whole blink across what it has, so it still reads as a flash.
 static func fade(ticks: int, first: int) -> float:
-	var blink := (1.0 - cos(PI * float(ticks) / float(BLINK))) * 0.5
-	return FADED * blink * clampf(float(first - ticks) / float(BLINK), 0.0, 1.0)
+	var beat := float(mini(BLINK, maxi(first / 2, 1)))
+	var blink := (1.0 - cos(PI * float(ticks) / beat)) * 0.5
+	return FADED * blink * clampf(float(first - ticks) / beat, 0.0, 1.0)
 
 ## Route `id`'s fade, made on its first warning (and again should a fold have swapped its meshes).
 func _fade_of(id: String) -> RefCounted:

@@ -59,6 +59,9 @@ const STRAIN_RAMP := 0.5
 const STRAIN_FIRST := 0.25
 const COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "metal": Color("4f5458"), "rope": Color("d1b98c"), "bucket_wood": Color("a07850")}
 
+## How far under the mast's top the brake rope ties on (m).
+const TIE_DROP := 0.2
+
 ## The swing's beat (ticks).
 var period := 90
 var sweep := 30
@@ -78,6 +81,8 @@ var _still_far := 0.0
 var _shown := 0.0
 var _target := 0.0
 var _held := false
+## Where a brake rope ties on the mast, in the root's space.
+var _mast_tie := Vector3.ZERO
 ## The bucket as a solid: its radius and half height (m) and its middle's
 ## height at rest (the hanger's space is the root's, up to its turn).
 var _bucket_radius := 0.25
@@ -117,7 +122,7 @@ func _make(swing_style: String, swing: Dictionary, ground: float, _lane_height: 
 	root.rotation.y = out * PI / 2.0 if across == 0 else (0.0 if out > 0.0 else PI)
 	_near = (float(ends[0]) - foot) * out / 100.0
 	_far = (float(ends[1]) - foot) * out / 100.0
-	Models.still(CRANE, "crane_mast", COLORS, root)
+	_mast_tie = _tie_on(Models.still(CRANE, "crane_mast", COLORS, root))
 	hanger = Node3D.new()
 	hanger.name = "SwingHanger"
 	hanger.transform = Models.transform(CRANE, "crane_bucket")
@@ -131,6 +136,21 @@ func _make(swing_style: String, swing: Dictionary, ground: float, _lane_height: 
 	_still_near = _near - reach
 	_still_far = _far + reach
 	_pose()
+
+## Where a brake's rope ties on: the mast's back face (away from the lane) just under its
+## top, in the root's space.
+func _tie_on(mast: Node3D) -> Vector3:
+	var box := AABB()
+	var first := true
+	for leaf: Node in mast.get_children():
+		var part: AABB = mast.transform * (leaf as MeshInstance3D).mesh.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	return Vector3(box.get_center().x, box.end.y - TIE_DROP, box.position.z)
+
+## Where a brake's rope ties on the crane's mast (the parent's space).
+func rope_point() -> Vector3:
+	return root.transform * _mast_tie
 
 ## The bucket's middle in the hanger's space: under the tip, half its depth
 ## along the jib over the bottom of what hangs.

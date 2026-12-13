@@ -14,7 +14,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       Parts.hand_winch): the rope up to what it pulls is a real one, drawn
 ##       by that piece (the lift, kit/pieces/lift.gd, turns the stand to face
 ##       its tower, runs the rope from rope_point() and spins the drum with the
-##       ride), so no pipe link is needed. Held, the pad dips like a board's.
+##       ride), so no pipe link is needed. Held, the pad dips like a board's and
+##       a drum no lift drives (drive()) turns a quarter.
 ##   "gate_board": the board with a little sluice gate at its north edge (a
 ##       board that opens the water gate): the blue plank slides up between
 ##       its two posts while held, and drops shut when it is let go.
@@ -105,6 +106,8 @@ var _dish: Node3D
 var _drum: Node3D
 ## A "crank" pad's winch frame, turned to face what it pulls (face).
 var _stand: Node3D
+## Whether the winch has been turned to face what it pulls.
+var faced := false
 ## A bellows pad's squashing bellows and tilting rod.
 var _bellows: Node3D
 var _rod: Node3D
@@ -194,6 +197,11 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	_dip_rest = _dish.position.y
 	if pressed and not immediate and style not in BALL_STYLES: _arrive(-DIP)
 
+## A lift's own winch drives this "crank" pad's drum (spin()) from then on; any other
+## crank turns a quarter while it is held.
+func drive() -> void:
+	_driven = true
+
 ## Turns a driven crank board's drum to `share` (0 to 1) of its way round.
 func wind(share: float) -> void:
 	if _drum != null and _driven: _drum.rotation.x = clampf(share, 0.0, 1.0) * CRANK_TURNS * TAU
@@ -217,6 +225,7 @@ func top() -> float:
 ## the drum towards it.
 func face(to: Vector3) -> void:
 	if _stand == null: return
+	faced = true
 	var toward := Vector3(to.x - at.x, 0, to.z - at.z).normalized()
 	_stand.position = toward * CRANK_OFFSET
 	_stand.rotation.y = atan2(toward.x, toward.z)
@@ -226,6 +235,36 @@ func rope_point() -> Vector3:
 	# A crank board's windlass sits at its north edge, its drum's top 0.43 m up.
 	if _stand == null: return at + Vector3(0, 0.43, -half_size.y - 0.1)
 	return at + _stand.position + Vector3(0, Parts.WINCH_TOP, 0)
+
+## The one rope every "crank" pad ties to what it pulls (a lift's wheel, a folding
+## stair's eye, a crane's mast): its look and width (m), and the brass eye a
+## rope may end in.
+const ROPE_COLOR := Color("c9b48a")
+const ROPE_WIDTH := 0.03
+const ROPE_EYE := 0.05
+
+## A "crank" pad ties its rope to `to` (parent space): the stand turns to face
+## it and the rope runs from the drum to it, `width` thick, ending in a brass
+## eye when `eye`. The bar comes back for relay_rope, should `to` move.
+func tie_rope(to: Vector3, parent: Node3D, width: float = ROPE_WIDTH, eye: bool = false) -> MeshInstance3D:
+	face(to)
+	var from := rope_point()
+	var length := maxf(from.distance_to(to), 0.001)
+	var bar := Parts.Primitives.bar_between(from, from + Vector3(0, 0, length), width, Parts.Primitives.shared_material(ROPE_COLOR), parent)
+	bar.set_meta("rope_length", length)
+	relay_rope(bar, to)
+	if eye: Parts.ball(ROPE_EYE, Parts.BRASS, to, parent)
+	return bar
+
+## Lays a tie_rope bar from the drum to `to` again, longer or shorter as it now runs.
+func relay_rope(bar: MeshInstance3D, to: Vector3) -> void:
+	var from := rope_point()
+	var along := to - from
+	bar.position = (from + to) * 0.5
+	if along.length() < 0.001: return
+	# Basis.looking_at cannot face straight up.
+	var up := Vector3.RIGHT if absf(along.normalized().y) > 0.99 else Vector3.UP
+	bar.basis = Basis.looking_at(along, up) * Basis.from_scale(Vector3(1.0, 1.0, along.length() / float(bar.get_meta("rope_length"))))
 
 ## Turns a "crank" pad's drum to `angle` (radians), as the lift's own drum turns.
 func spin(angle: float) -> void:
@@ -333,7 +372,6 @@ func _make_board(size: Vector2, color: Color) -> void:
 	var frame := (half_size - Vector2.ONE * RIM_EDGE) * 2.0
 	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh(frame, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(color), Vector3(0, BOARD_RIM, 0), _dish)
 	if style == "crank":
-		_driven = true
 		var winch := Parts.hand_winch(Vector3(0, 0, CRANK_OFFSET), Vector3(0, 0, 1), root)
 		_stand = winch.frame
 		_drum = winch.drum

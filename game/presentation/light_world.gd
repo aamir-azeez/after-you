@@ -428,7 +428,7 @@ func _build_source(control: Dictionary, emitter: Dictionary) -> void:
 func _build_mirror(control: Dictionary) -> void:
 	var at := point(control.position_cm)
 	var base_height := _control_base_height(control)
-	var held := MirrorKit.modelled(_piece_style("mirror", str(control.get("optical_id", control.id)))) and is_equal_approx(_beam_height(), MirrorKit.AXIS)
+	var held := MirrorKit.held(_piece_style("mirror", str(control.get("optical_id", control.id))), _beam_height())
 	# A modelled holder has its own foot.
 	if not held: cylinder(0.18, 0.07, Color("98a8ad"), at + Vector3(0, base_height + 0.035, 0), terrain)
 	ring(float(control.radius_cm) / 100.0, Color("8caab9"), at + Vector3(0, base_height + 0.04, 0), terrain)
@@ -476,7 +476,7 @@ func _source_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) 
 func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, id: String = "") -> Node3D:
 	var axis := _beam_height()
 	var look := _piece_style("mirror", id)
-	if not faded and MirrorKit.modelled(look) and is_equal_approx(axis, MirrorKit.AXIS): return MirrorKit.build(look, at, base_height, parent)
+	if not faded and MirrorKit.held(look, axis): return MirrorKit.build(look, at, base_height, parent)
 	cylinder(0.055, axis - base_height, _faded(Color("819199"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
 	var pivot := Node3D.new()
 	pivot.name = "MirrorOrientation"

@@ -194,12 +194,18 @@ func _build_mirror(control: Dictionary) -> void:
 	var at := _at(control)
 	var hand := Node3D.new()
 	hand.name = "MirrorHandControl_"+str(control.id)
-	hand.position = at+Vector3(0,0.54,0.10)
+	hand.position = at+MirrorKit.HAND_AT
 	terrain.add_child(hand)
 	var owner := str(control.get("owner_slot", ""))
-	var wheel := ring(0.14,CREAM if owner.is_empty() else GOLD if owner == "p0" else TEAL,Vector3.ZERO,hand)
-	wheel.rotation.x = PI/2.0
-	box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
+	var grip := CREAM if owner.is_empty() else GOLD if owner == "p0" else TEAL
+	var style := _piece_style("mirror",str(control.get("optical_id",control.id)))
+	if MirrorKit.held(style,_beam_height(),true):
+		# The modelled stand's own wheel, on its post's front.
+		MirrorKit.build_hand(style,grip,hand)
+	else:
+		var wheel := ring(0.14,grip,Vector3.ZERO,hand)
+		wheel.rotation.x = PI/2.0
+		box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
 	_journey_handles[control.id] = hand
 	_hand_controls[control.id] = control
 	mark_sound("control:%s" % control.id, hand)
@@ -763,6 +769,7 @@ func _build_light(stage: Dictionary) -> void:
 		_lamp_powers(lit[id], powers)
 		for power: Dictionary in powers:
 			var at := Vector3.INF
+			var built: Node3D = null
 			if power.has("pad_id"):
 				for pad: Dictionary in stage.get("pressure_pads", []):
 					if str(pad.id) == str(power.pad_id): at = _at(pad)
@@ -770,7 +777,7 @@ func _build_light(stage: Dictionary) -> void:
 				var spot := CarriedItems.spot(chapter_definition, str(power.spot_id))
 				if spot.is_empty(): continue
 				at = _at(spot)
-				var built := terrain.get_node_or_null("ItemSpot_" + str(spot.id))
+				built = terrain.get_node_or_null("ItemSpot_" + str(spot.id))
 				var ring: Node = built.find_child("CradleRing", false, false) if built != null else null
 				if ring is MeshInstance3D: _cradles[str(spot.id)] = ring
 			if at == Vector3.INF: continue
@@ -781,7 +788,10 @@ func _build_light(stage: Dictionary) -> void:
 			if not _shares_floor(start, end) or start.distance_to(end) > LIGHT_LINK_MAX: continue
 			if powered.any(func(taken: Array) -> bool: return (taken[0] as Vector3).distance_to(start) < 0.01 and (taken[1] as Vector3).distance_to(end) < LIGHT_LINK_SHARE): continue
 			powered.append([start, end])
-			if start.distance_to(end) > 0.01: cables.append(_floor_cable(start, end, 0.025, LIGHT_LINK))
+			if start.distance_to(end) > 0.01:
+				cables.append(_floor_cable(start, end, 0.025, LIGHT_LINK))
+				# A cradle's cable leaves its footing through an eye, not out of a bare wall.
+				if built != null: SocketKit.eye(built, _piece_style("item_spot", str(power.spot_id)), end - start)
 		_lamp_cables[id] = cables
 
 ## A cable's lift off its floor (clear of a throw landing's ticks it may
