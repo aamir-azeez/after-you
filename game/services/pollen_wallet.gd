@@ -28,6 +28,7 @@ extends RefCounted
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
 
 const PATH := "user://pollen_wallet.json"
 const VERSION := 1
@@ -158,6 +159,9 @@ static func checked_receipt(value: Variant) -> Dictionary:
 		if bloom.is_empty(): return {}
 		kept["item_bloom"] = bloom
 	_keep_fruit_parts(value, kept)
+	# The player XP this credit gave (services/player_level.gd), while the server counts levels.
+	var xp := PlayerLevel.checked_xp(value.get("xp"))
+	if not xp.is_empty(): kept["xp"] = xp
 	return kept
 
 ## The Fruits parts a receipt may carry while FRUITS is on, each left out on its
@@ -277,6 +281,7 @@ func note_receipt(server: String, owner: String, room_id: String, recording_hash
 	_save()
 	# Its Fruits, achievements paid and Sunshine turns left go to the Fruit store.
 	_fruits().note_receipt(server, owner, kept)
+	PlayerLevel.shared().note_receipt(server, owner, kept)
 	result_noted.emit(server, owner, room_id, recording_hash)
 	# An item bloom's item is owned now: the wardrobe shows it without asking again.
 	if kept.has("item_bloom") and kept.item_bloom.has("item_id"): item_dropped.emit(server, owner, str(kept.item_bloom.item_id))
@@ -404,7 +409,9 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 		var receipt := checked_receipt(answer.get("receipt"))
 		if not receipt.is_empty() and not (scope.wallet as Dictionary).is_empty(): scope.wallet.balance = receipt.balance
 		# A first clear may pay an achievement (its first chapter together): the Fruit store keeps it.
-		if not receipt.is_empty(): _fruits().note_receipt(server, owner, receipt)
+		if not receipt.is_empty():
+			_fruits().note_receipt(server, owner, receipt)
+			PlayerLevel.shared().note_receipt(server, owner, receipt)
 		# A room's first clear, for its end card: what this claim paid, or else what the
 		# room's finish paid already (a server from before `paid_clears` says nothing).
 		var lines: Array = receipt.get("clears", []) if not receipt.get("clears", []).is_empty() else receipt.get("paid_clears", [])

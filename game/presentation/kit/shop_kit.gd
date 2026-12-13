@@ -76,6 +76,15 @@ static func tag(words: String) -> Control:
 	pill.add_child(text(words, 13, Color("2e5d4f"), bold_font()))
 	return pill
 
+## The small grey tag on a card that needs a player level the player has not reached ("Reach level 6").
+static func lock_chip(words: String) -> Control:
+	var pill := PanelContainer.new()
+	pill.name = "LockChip"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color("e6e1cf"), 10, Color("c9c2a8")), 10, 3))
+	pill.add_child(text(words, 14, INK, bold_font()))
+	return pill
+
 ## A label that takes no input.
 static func text(value: String, font_size: int, color: Color, font: Font = null) -> Label:
 	var label := Label.new()

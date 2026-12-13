@@ -199,7 +199,7 @@ func _check_world_moments() -> void:
 		for role: String in ["a", "b"]:
 			var named := ChapterSoundMap.cues(key, {"role": role, "events": [event]})
 			_check(named.sources == [event + "|" + event], "%s is named by the event alone for role %s: %s" % [event, role, named.sources])
-	for cue: String in ["throw_charge", "throw_aim", "ui_ability_equip", "ui_ability_up_2", "ui_ability_up_3"]:
+	for cue: String in ["throw_charge", "throw_aim", "ui_ability_equip", "ui_ability_up_2", "ui_ability_up_3", "ui_level_up"]:
 		_check(SoundCues.is_fixed(cue) and SoundCues.CUES[cue].range.x == SoundCues.CUES[cue].range.y, cue + " is a fixed cue at one pitch")
 	_check(SoundCues.is_fixed("spirit_woke") and SoundCues.CUES.spirit_woke.db <= -8.0, "A pip's wake is a quiet fixed cue")
 

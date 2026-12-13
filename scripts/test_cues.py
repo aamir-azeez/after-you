@@ -77,14 +77,14 @@ class CuesTest(unittest.TestCase):
         # rewards land at once and are quick, the throw ticks are tiny.
         bounds = {"ability-doze": (0.6, 0.9), "swap-sparkle": (0.5, 0.75), "throw-charge": (0.08, 0.18),
                   "throw-aim": (0.12, 0.25), "lifesaver-pop": (0.45, 0.65), "ability-equip": (0.35, 0.55),
-                  "ability-up-2": (0.45, 0.65), "ability-up-3": (0.6, 0.85)}
+                  "ability-up-2": (0.45, 0.65), "ability-up-3": (0.6, 0.85), "level-up": (0.7, 1.1)}
         for name, (low, high) in bounds.items():
             with self.subTest(name=name):
                 rate, values = samples(ability_wav(name))
                 self.assertGreaterEqual(len(values) / rate, low)
                 self.assertLessEqual(len(values) / rate, high)
         # Rewards start at once: the first 15 ms already carry sound.
-        for name in ("lifesaver-pop", "ability-equip", "ability-up-2", "ability-up-3"):
+        for name in ("lifesaver-pop", "ability-equip", "ability-up-2", "ability-up-3", "level-up"):
             with self.subTest(name=name):
                 rate, values = samples(ability_wav(name))
                 self.assertGreater(max(abs(v) for v in values[: int(0.015 * rate)]), 0.05, "no lead-in")

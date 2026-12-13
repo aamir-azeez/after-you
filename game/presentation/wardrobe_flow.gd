@@ -736,9 +736,12 @@ func abilities_model() -> Dictionary:
 	var rules: Dictionary = state.rules(server, owner)
 	for id: String in state.sold_ids(server, owner):
 		var level: int = state.level(server, owner, id)
+		var step: Dictionary = state.next_step(server, owner, id)
 		entries.append({"id": id, "name": str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize())), "rarity": str(rules.abilities.get(id, AbilityCatalog.rarity(id))),
 			"level": level, "max_level": int(rules.get("max_level", AbilityCatalog.MAX_LEVEL)), "worn": state.worn(server, owner) == id and level > 0,
-			"picked": id == ability_picked(), "step": state.next_step(server, owner, id)})
+			"picked": id == ability_picked(), "step": step,
+			# The player level the next step needs while it is not reached (services/player_level.gd), else 0: the card shows locked.
+			"lock": 0 if step.is_empty() else _client().levels.ability_lock(server, owner, id, int(step.level))})
 	return {"status": _status, "entries": entries}
 
 ## The ability the Abilities tab shows on the big pip: the one tapped, else the one worn, "" for none.
@@ -773,6 +776,10 @@ func ability_step(id: String, upgrade: bool) -> void:
 	if not is_open() or scope.is_empty() or _client().busy() or not shop(): return
 	var step: Dictionary = _client().abilities.next_step(str(scope.server), str(scope.owner), id)
 	if step.is_empty() or (upgrade and not bool(step.ready)): return
+	var lock: int = _client().levels.ability_lock(str(scope.server), str(scope.owner), id, int(step.level))
+	if lock > 0:
+		_toast(PlayerCopy.LEVEL_NEEDS % lock)
+		return
 	if not _client().online():
 		_offline_reason()
 		return

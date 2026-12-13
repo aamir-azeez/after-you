@@ -738,16 +738,16 @@ func _wallet() -> void:
 			_check(_found("\\.note_spend\\(", source) == through, "%s keeps a spend receipt itself: go through services/wallet_reply.gd note_spend, which feeds the wardrobe and both balances" % path)
 			var duel_through := 0 if alias.is_empty() else _found("\\b" + alias + "\\.note_duel\\(", source)
 			_check(_found("\\.note_duel\\(", source) == duel_through, "%s keeps a duel reply's energy itself: go through services/wallet_reply.gd note_duel" % path)
-		# Every wallet reply and spend receipt names the Fruit store and the energy meter too (its last two
+		# Every wallet reply and spend receipt names the Fruit store, the energy meter and the level store too (its last
 		# arguments), so no read drops the Fruits or the energy part; a duel reply names the meter.
 		if not alias.is_empty():
 			for call: String in [alias + ".note(", alias + ".note_spend(", alias + ".note_duel("]:
 				var at := _call_at(source, call, 0)
-				var wanted := 9 if call.ends_with(".note(") else 8 if call.ends_with(".note_spend(") else 4
+				var wanted := 10 if call.ends_with(".note(") else 8 if call.ends_with(".note_spend(") else 4
 				while at >= 0:
 					var args := _arguments(source, at + call.length())
 					var stores_named: bool = args.size() == wanted and args.back() != "null" and (wanted == 4 or (args[wanted - 2] != "null" and args[wanted - 3] != "null"))
-					_check(stores_named, "%s calls %s without the Fruit store, the energy meter and the abilities store (services/fruit_wallet.gd, services/duel_energy.gd, services/ability_state.gd) as its last arguments: %s" % [path, call, args])
+					_check(stores_named, "%s calls %s without the Fruit store, the energy meter, the abilities store and the player level (services/fruit_wallet.gd, services/duel_energy.gd, services/ability_state.gd, services/player_level.gd) as its last arguments: %s" % [path, call, args])
 					at = _call_at(source, call, at + call.length())
 		if not source.contains("\"/v1/pollen\"") or path in WALLET_PATH_HEADERS_ONLY: continue
 		readers += 1

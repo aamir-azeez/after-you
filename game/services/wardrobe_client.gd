@@ -47,6 +47,7 @@ const Connectivity = preload("res://services/connectivity.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const AbilityState = preload("res://services/ability_state.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
 
 const WALLET_PATH := "/v1/pollen"
 const SPEND_PATH := "/v1/pollen/spend"
@@ -54,7 +55,7 @@ const EQUIP_PATH := "/v1/pollen/equip"
 ## Sends of one action that got no answer before it gives up (the next tap starts a new one).
 const MAX_SENDS := 3
 ## Answers after which the phone reads the wardrobe again, because what it showed was out of date.
-const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled"]
+const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled", "level_required"]
 ## The spend kinds that turn Fruits into Pollen, and that buy Sunshine (the server's spend route).
 const CONVERT := "convert"
 const SUNSHINE := "sunshine"
@@ -82,6 +83,8 @@ var fruits: RefCounted
 var energy: RefCounted
 ## The abilities kept from the same reads and spends (services/ability_state.gd).
 var abilities: RefCounted
+## The player level kept from the same reads (services/player_level.gd).
+var levels: RefCounted
 var _api: Node
 ## () -> {server, owner} of the signed-in player, or {} (Main's _names_scope).
 var _scope: Callable
@@ -101,6 +104,7 @@ func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), 
 	fruits = fruit_store if fruit_store != null else FruitWallet.shared()
 	energy = energy_store if energy_store != null else DuelEnergy.shared()
 	abilities = ability_store if ability_store != null else AbilityState.shared()
+	levels = PlayerLevel.shared()
 
 ## {server, owner} while the server has said the wardrobe is on, else {}.
 func scope() -> Dictionary:
@@ -295,7 +299,7 @@ func _note_wallet(context: Dictionary, response: Dictionary) -> Dictionary:
 	if not response.get("ok", false) or scope() != context: return {"ok": false, "code": str(response.get("code", "connection_interrupted"))}
 	var data: Variant = response.get("data")
 	# Every store the read feeds keeps its part, the grant's too (services/wallet_reply.gd).
-	var kept: Dictionary = WalletReply.note(context.server, context.owner, data, wallet, store, grant, fruits, energy, abilities)
+	var kept: Dictionary = WalletReply.note(context.server, context.owner, data, wallet, store, grant, fruits, energy, abilities, levels)
 	var noted: bool = kept.wallet and kept.wardrobe
 	if noted: changed.emit()
 	return {"ok": noted, "code": "" if noted else "invalid_response"}

@@ -14,7 +14,9 @@ extends VBoxContainer
 ## (presentation/wardrobe_flow.gd abilities_model); a tap asks through the
 ## signals. Cards are made again only when what they show changes. The model:
 ##   status (a line, "" for none), entries: Array of {id, name, rarity, level,
-##   max_level, worn, picked (the card the big pip wears, tapped or the worn one), step: {level, currency, price, xp_needed, xp, ready} or {}}.
+##   max_level, worn, picked (the card the big pip wears, tapped or the worn one), step: {level, currency, price, xp_needed, xp, ready} or {},
+##   lock (the player level its next step needs while not reached, else 0: the card stays in place, dimmed, price showing, with a
+##   "Reach level N" chip on its art and a line under the button; the button is greyed)}.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
@@ -36,6 +38,8 @@ static var CARD_SIZE: Vector2 = ShopKit.tile(Vector2(250, 0))
 ## Each ability's picture, <id>.png, 2:1 (baked by the art branch).
 const ART_DIR := "res://assets/ui/abilities/"
 const ART_HEIGHT := 110.0
+## A card that needs a level not yet reached stays in place, a little dimmed.
+const LOCKED_ALPHA := 0.78
 
 ## The player asks to buy, level up or wear (or take off, the worn one) ability `id`.
 signal buy_pressed(id: String)
@@ -105,6 +109,10 @@ func _card(entry: Dictionary) -> Control:
 	if bool(entry.worn): title.add_child(ShopKit.tag(PlayerCopy.WARDROBE_WEARING))
 	column.add_child(title)
 	var art := _art(str(entry.id))
+	var lock := int(entry.get("lock", 0))
+	if lock > 0:
+		art = _locked_art(art, lock)
+		card.modulate = Color(1, 1, 1, LOCKED_ALPHA)
 	if art != null: column.add_child(art)
 	column.add_child(_levels(entry))
 	var level := int(entry.level)
@@ -114,13 +122,17 @@ func _card(entry: Dictionary) -> Control:
 	column.add_child(spacer)
 	if level > 0:
 		column.add_child(_wear_button(entry))
-		if not step.is_empty(): column.add_child(_step_button(entry, PlayerCopy.ABILITY_LEVEL_UP_FOR, "AbilityUpgrade", upgrade_pressed))
+		if not step.is_empty():
+			column.add_child(_step_button(entry, PlayerCopy.ABILITY_LEVEL_UP_FOR, "AbilityUpgrade", upgrade_pressed))
+			if lock > 0: column.add_child(_need_line(lock))
 		elif level >= int(entry.max_level): column.add_child(_max_button())
 	else:
 		# One not owned: Preview puts it on the big pip (wardrobe_card_action.gd); an owned one has Wear.
 		var preview := CardAction.make({"id": entry.id, "name": entry.name, "owned": false}, false, func(id: String) -> void: pick_pressed.emit(id), Callable())
 		column.add_child(preview)
-		if not step.is_empty(): column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
+		if not step.is_empty():
+			column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
+			if lock > 0: column.add_child(_need_line(lock))
 	return card
 
 ## One row per level: what it gives (ability_lines.gd). The level reached is bold (and says Wearing while worn),
@@ -157,6 +169,27 @@ func _art(id: String) -> Control:
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return picture
+
+## The art with the "Reach level N" chip over its top left corner; the chip alone in the art's place while the file is not there.
+static func _locked_art(art: Control, need: int) -> Control:
+	var chip := ShopKit.lock_chip(PlayerCopy.LEVEL_REACH % need)
+	if art == null: return chip
+	var holder := Control.new()
+	holder.name = "AbilityArtLocked"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.custom_minimum_size = art.custom_minimum_size
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(art)
+	chip.position = Vector2(4, 4)
+	holder.add_child(chip)
+	return holder
+
+## The line under a locked card's button: what is missing.
+static func _need_line(need: int) -> Label:
+	var words := ShopKit.text(PlayerCopy.LEVEL_NEEDS % need, 14, INK_SOFT)
+	words.name = "AbilityNeed"
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return words
 
 static func art_path(id: String) -> String:
 	return ART_DIR + id + ".png"
@@ -200,8 +233,10 @@ func _step_button(entry: Dictionary, words: String, button_name: String, pressed
 	button.accessibility_name = "%s %s" % [words, PollenMoney.grouped(int(step.price))]
 	if fruit: OrchardSurface.plum_button(button)
 	else: _style(button, Color("f4f1e2"))
-	button.disabled = not ready
-	if not ready:
+	var locked := int(entry.get("lock", 0)) > 0
+	button.disabled = not ready or locked
+	if locked: button.tooltip_text = PlayerCopy.LEVEL_NEEDS % int(entry.lock)
+	elif not ready:
 		var need := int(step.xp_needed) - int(step.xp)
 		button.tooltip_text = PlayerCopy.ABILITY_XP_MORE % PollenMoney.grouped(need)
 	button.pressed.connect(func() -> void: pressed.emit(str(entry.id)))

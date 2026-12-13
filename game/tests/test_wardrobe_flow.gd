@@ -78,6 +78,8 @@ const AbilityLines = preload("res://presentation/ability_lines.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityState = preload("res://services/ability_state.gd")
 const AbilityStateTest = preload("res://tests/test_ability_state.gd")
+const PlayerLevelTest = preload("res://tests/test_player_level.gd")
+const PlayerLevelStore = preload("res://services/player_level.gd")
 
 # Synthetic ids only.
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
@@ -245,6 +247,7 @@ func _run() -> void:
 	await _records_listen()
 	await _abilities_tab()
 	await _ability_max_level()
+	await _ability_gates()
 	await _tab_rows()
 	await _records_choose()
 	for path: String in _paths:
@@ -1616,6 +1619,38 @@ func _ability_max_level() -> void:
 	var tagged: Array = overlay.find_children("WardrobeTag", "Control", true, false).map(func(tag: Node) -> String: return tag.get_parent().get_parent().get_parent().name)
 	_check(tagged == ["AbilityCard_swap"] and _texts(overlay.find_child("AbilitiesNote", true, false)) == [PlayerCopy.ABILITIES_NOTE] and PlayerCopy.ABILITIES_NOTE == "Takes effect on a new level.", "Only the worn card has the Wearing tag, and the line above says it takes effect on a new level: %s" % [tagged])
 	_check(not "Wearing" in _texts(overlay.find_child("AbilityCard_swap", true, false).find_child("AbilityLevels", true, false)), "The level lines no longer say Wearing")
+	t.host.queue_free()
+	await _frames(2)
+
+## Player level gates (services/player_level.gd): a card that needs a level not yet reached stays in place, locked with the level
+## it needs, its buy sends nothing and says what is missing; reaching the level opens it. A server that counts no levels gates nothing.
+func _ability_gates() -> void:
+	var t := _setup(true, false)
+	var state: RefCounted = AbilityState.new(_path("abilities-gates"))
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
+	t.flow.client.abilities = state
+	var levels: RefCounted = PlayerLevelStore.new()
+	t.flow.client.levels = levels
+	var entry := func(id: String) -> Dictionary:
+		for each: Dictionary in t.flow.abilities_model().entries:
+			if each.id == id: return each
+		return {}
+	_check(entry.call("swap").lock == 0 and entry.call("throw").lock == 0, "A server that counts no levels gates nothing")
+	levels.note_view(SERVER, ME, PlayerLevelTest.answer(0.0))
+	_check(entry.call("sleep").lock == 4 and entry.call("swap").lock == 3 and entry.call("lifesaver").lock == 6 and entry.call("throw").lock == 9, "At level 1 the model locks Swap at 3, Lifesaver at 6 and Throw at 9, and Sleep's level 2 at 4")
+	t.flow.show_wardrobe()
+	await _frames()
+	t.flow.set_tab("abilities")
+	await _frames(3)
+	var overlay: Node = t.host.overlay
+	var card: Control = overlay.find_child("AbilityCard_throw", true, false)
+	_check(card != null and card.find_child("LockChip", true, false) != null and card.find_child("AbilityBuy", true, false).disabled, "The Throw card stays in place, locked, its button greyed")
+	t.host.toasts.clear()
+	var sent_before: int = t.fake.sent.size()
+	await t.flow.ability_step("throw", false)
+	_check(t.host.toasts == [PlayerCopy.LEVEL_NEEDS % 9] and t.host.ui.get_child_count() == 0 and t.fake.sent.size() == sent_before, "Buying it opens no card, sends nothing and says what is missing: %s" % [t.host.toasts])
+	levels.note_view(SERVER, ME, PlayerLevelTest.answer(float(PlayerLevelStore.xp_for_level(PlayerLevelStore.checked_rules(PlayerLevelTest.rules_json()), 9))))
+	_check(entry.call("throw").lock == 0 and entry.call("swap").lock == 0 and entry.call("lifesaver").lock == 0, "At level 9 they open")
 	t.host.queue_free()
 	await _frames(2)
 
