@@ -298,7 +298,7 @@ def bird_call(phrase: int) -> list[float]:
 # Loudness match to the clip each one replaced, fitted to the chosen prepped renders.
 G_PAD_DOWN, G_PAD_UP, G_PURCHASE, G_PLACED = 0.867976, 0.416726, 0.218323, 0.245039
 
-# ---- ability cues (Sleep, Throw aim, wardrobe levels) -------------------------
+# ---- ability cues (Sleep, Throw aim, wardrobe equip and levels) -------------------------
 def arp(freqs, gap: float, decay: float, tail: float, harm=(1.0, 0.12, 0.04), gains=None, cutoff: float = 5500.0) -> list[float]:
     """Soft notes one after another (gap seconds apart), each ringing for its decay; the last rings `tail` longer."""
     total = gap * (len(freqs) - 1) + decay * 4 + tail
@@ -323,6 +323,11 @@ def throw_aim() -> list[float]:
         bp.set(600 + 700 * math.sin(math.pi * u))
         out.append(math.sin(math.pi * u) ** 2 * (bp(x) + 0.5 * lp(x)))
     return one_shot(out, 8.0)
+
+
+def ability_equip() -> list[float]:
+    """Wardrobe: an ability put on, two quick rising notes G C."""
+    return one_shot(arp((783.99, 1046.5), 0.06, 0.085, 0.06))
 
 
 def ability_up_2() -> list[float]:
@@ -446,6 +451,7 @@ CUES = {
     "placed": lambda: louder(placed(), G_PLACED),
     "ability-doze": ability_doze,
     "throw-aim": throw_aim,
+    "ability-equip": ability_equip,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
     **surface_cues(),
@@ -466,6 +472,7 @@ APPROVED = {
     "placed": "bb1826b2d46a75c888f9669edb12925f1c1481d7a628271f5ef11560963f6819",
     "ability-doze": "8af905d4358997d2741ca85475c570c768d4202b64077e6051612d4feaa28ef3",
     "throw-aim": "96ea1cf7ed60a2fc38f98f2f8ea6c8d72374d7271b249909f96824ca8d0bc628",
+    "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
     "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
     "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
     "hop-grass-1": "caeedddc31dfa497d6c50d6f7d4a01220c46a3de85e7eaf56ff1bd6dede8e419",
