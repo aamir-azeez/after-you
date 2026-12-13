@@ -16,6 +16,7 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const EmptyState = preload("res://presentation/empty_state.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Icons = preload("res://presentation/kit/icons.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenStoreFlow = preload("res://presentation/pollen_store_flow.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
@@ -276,16 +277,25 @@ func _test_actions(app: Node) -> void:
 	app.overlay.add_child(holder)
 	holder.add_child(probe)
 	var actions := {}
-	for key: String in ["solo", "friends", "replays", "invite", "whats_new", "settings", "full_journey"]:
+	for key: String in ["solo", "friends", "replays", "invite", "whats_new", "leaderboard", "settings", "full_journey"]:
 		actions[key] = func() -> void: calls.append(key)
 	actions["play"] = func(button: Button) -> void: calls.append("play:" + str(button.name))
 	probe.build(actions, HomeStage.heading_font())
-	for button: Button in [probe.play_button, probe.solo_button, probe.friends_button, probe.replays_button, probe.invite_button, probe.whats_new_button, probe.settings_button, probe.journey_offer]:
+	for button: Button in [probe.play_button, probe.solo_button, probe.friends_button, probe.replays_button, probe.invite_button, probe.whats_new_button, probe.leaderboard_button, probe.settings_button, probe.journey_offer]:
 		button.pressed.emit()
-	_check(calls == ["play:HomePlay", "solo", "friends", "replays", "invite", "whats_new", "settings", "full_journey"], "Every control calls its own action once: %s" % [calls])
+	_check(calls == ["play:HomePlay", "solo", "friends", "replays", "invite", "whats_new", "leaderboard", "settings", "full_journey"], "Every control calls its own action once: %s" % [calls])
 	_check(probe.journey_offer.get_parent() == holder, "Full Journey joins the menu's own parent")
-	_check(probe.header_actions() == [probe.journey_offer, probe.pollen_slot, probe.settings_button, probe.whats_new_button], "The stage leaves Full Journey, the Pollen chip, Settings and What's new to their own input")
+	_check(probe.header_actions() == [probe.journey_offer, probe.pollen_slot, probe.leaderboard_button, probe.settings_button, probe.whats_new_button], "The stage leaves Full Journey, the Pollen chip, the podium, Settings and What's new to their own input")
 	_check(probe.pollen_slot.get_parent() == holder and not probe.pollen_slot.visible, "The Pollen chip's slot joins the menu's parent, empty and hidden until a chip comes")
+	# The podium shows only while leaderboards are on, left of the thin line and the cog.
+	_check(not probe.leaderboard_button.visible and probe.leaderboard_button.name == "HomeLeaderboard", "The podium stays hidden until the server has leaderboards")
+	probe.show_leaderboard(true)
+	await _frames()
+	var podium := probe.leaderboard_button.get_global_rect()
+	var rule := probe._bottom_rule.get_global_rect()
+	var cog := probe.settings_button.get_global_rect()
+	_check(probe.leaderboard_button.is_visible_in_tree() and podium.end.x <= rule.position.x and rule.end.x <= cog.position.x, "The podium sits left of the thin line, which sits left of the cog")
+	_check(probe.leaderboard_button.icon == Icons.LEADERBOARD and probe.leaderboard_button.text.is_empty() and probe.settings_button.icon.resource_path.ends_with("gear.svg"), "The podium uses the shared leaderboard icon and the cog keeps its own")
 	holder.free()
 	_check(is_instance_valid(menu), "Home's own menu is untouched by the probe")
 
