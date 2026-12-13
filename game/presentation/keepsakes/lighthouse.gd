@@ -38,9 +38,11 @@ const FADES := [0.28, 0.14]
 ## A beam reaching out of the lamp starts this thin and short.
 const REACH_FROM := Vector3(0.02, 0.3, 0.3)
 const HARD_LIFT := P.PLINTH_TOP
-const FOOT := 0.62
+## The keep model's round stone base (radius in the keep's own frame, scaled), so the pip stops at its wall, not inside it.
+const FOOT := 0.77
 ## Hard's square plinth, wide enough to carry the keep's round foot.
 const PLINTH := 1.56
+const PLINTH_HALF := PLINTH * 0.5
 const POND := Vector3(1.25, 0, 0.95)
 const BEAM := Color("fff3b8")
 const BEAM_GOLD := Color("ffc93c")
@@ -225,7 +227,7 @@ func walkways() -> Array[Rect2]:
 ## The round stone foot, or Hard's square plinth, and the mint boat's pond.
 func solids(state: Dictionary) -> Array[Rect2]:
 	var result: Array[Rect2] = round_solid(Vector2.ZERO, FOOT)
-	if state.get("hard", false): result = [Rect2(-FOOT, -FOOT, FOOT * 2.0, FOOT * 2.0)]
+	if state.get("hard", false): result = [Rect2(-PLINTH_HALF, -PLINTH_HALF, PLINTH, PLINTH)]
 	if state.get("together", false): result.append_array(round_solid(Vector2(POND.x, POND.z), 0.56))
 	return result
 
