@@ -83,7 +83,8 @@
 		"ui_letter_seal",
 		"ui_letter_flap",
 		"ui_letter_slide",
-		"ui_letter_unfold"
+		"ui_letter_unfold",
+		"ui_award"
 	],
 	"chapters": {
 		"a-house-for-two@2": {

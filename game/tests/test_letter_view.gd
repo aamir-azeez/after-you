@@ -120,6 +120,45 @@ func _opening_sounds() -> void:
 	view.queue_free()
 	await process_frame
 	sound.cues.clear()
+	# A letter that names a "cue" plays it once when the paper is out (after the slide), and never otherwise.
+	var cued_letter: Dictionary = Registry.letter(SHORT_KEY).duplicate()
+	cued_letter["cue"] = "ui_award"
+	var cued := LetterView.new()
+	cued.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hall.add_child(cued)
+	cued.configure("Chapter", cued_letter, ThemeDB.fallback_font, false, Actions.create("back", func() -> void: pass))
+	await process_frame
+	await process_frame
+	cued.envelope.pressed.emit()
+	guard = 0
+	while not cued.back_button.visible and guard < 600:
+		await process_frame
+		guard += 1
+	await process_frame
+	_check(sound.cues == ["ui_letter_flip", "ui_letter_seal", "ui_letter_flap", "ui_letter_slide", "ui_award"], "A letter's cue plays once, after the slide: " + str(sound.cues))
+	cued.queue_free()
+	await process_frame
+	sound.cues.clear()
+	var cued_instant := LetterView.new()
+	cued_instant.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hall.add_child(cued_instant)
+	cued_instant.configure("Chapter", cued_letter, ThemeDB.fallback_font, false, Actions.create("back", func() -> void: pass))
+	await process_frame
+	cued_instant.open(true)
+	await process_frame
+	_check(sound.cues == ["ui_letter_unfold", "ui_award"], "An instant open plays the unfold, then the cue: " + str(sound.cues))
+	cued_instant.queue_free()
+	await process_frame
+	sound.cues.clear()
+	var cued_reduced := LetterView.new()
+	cued_reduced.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hall.add_child(cued_reduced)
+	cued_reduced.configure("Chapter", cued_letter, ThemeDB.fallback_font, true, Actions.create("back", func() -> void: pass))
+	await process_frame
+	_check(sound.cues == ["ui_letter_unfold", "ui_award"], "Reduced motion plays the unfold, then the cue: " + str(sound.cues))
+	cued_reduced.queue_free()
+	await process_frame
+	sound.cues.clear()
 	var instant := LetterView.new()
 	instant.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hall.add_child(instant)

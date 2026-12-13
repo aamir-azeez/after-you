@@ -67,6 +67,7 @@ var _tween: Tween
 ## Back button, which this view wears as the tag. The letter may carry "to" (the
 ## envelope's address line) and "from" (a name written under the sign-off); the
 ## caller sets them where the letter is from a friend, so this view knows no mode.
+## It may also carry "cue", a fixed sound cue played once when the paper is out.
 func configure(title: String, letter: Dictionary, title_font: Font, reduced_motion: bool, back: Button) -> void:
 	_letter = letter
 	_reduced_motion = reduced_motion
@@ -131,6 +132,7 @@ func configure(title: String, letter: Dictionary, title_font: Font, reduced_moti
 	if _reduced_motion:
 		_show_open()
 		_cue("ui_letter_unfold")
+		_cue_reveal()
 
 ## Opens the envelope: turned over, the seal pops, the flap lifts and the
 ## letter slides out. Instant with reduced motion (or `instant`).
@@ -141,6 +143,7 @@ func open(instant: bool = false) -> void:
 	if instant or _reduced_motion:
 		_show_open()
 		_cue("ui_letter_unfold")
+		_cue_reveal()
 		return
 	if _tween != null: _tween.kill()
 	_tween = create_tween()
@@ -161,6 +164,11 @@ func _cue(key: String) -> void:
 	var sound := ButtonTicks.soundscape_for(self)
 	if sound != null: sound.play_fixed_cue(key)
 
+## The letter's own "cue" (a sound_cues.gd fixed cue, e.g. the award letter's jingle), once the paper is out and readable; letters without one stay with the opening's sounds.
+func _cue_reveal() -> void:
+	var key: String = _letter.get("cue", "")
+	if key != "": _cue(key)
+
 func _start_slide() -> void:
 	_cue("ui_letter_slide")
 	# The envelope drops to its pocket place while the letter rises out of it.
@@ -173,7 +181,9 @@ func _start_slide() -> void:
 	slide.tween_property(pocket, "position", rest, 0.3)
 	paper.position.y = _stage.size.y * 0.55
 	slide.tween_property(paper, "position:y", 0.0, 0.4).set_delay(0.08)
-	slide.chain().tween_callback(_show_open)
+	slide.chain().tween_callback(func() -> void:
+		_show_open()
+		_cue_reveal())
 
 ## The letter out and the tag on, with no motion.
 func _show_open() -> void:

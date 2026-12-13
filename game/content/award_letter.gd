@@ -10,13 +10,15 @@ const SAVE_KEY := "award_letter_seen"
 ## The envelope card's heading above the letter.
 const TITLE := "Psst, the pips have news."
 ## The same keys as Registry.letter: greeting (left empty here, so none is
-## written), body, signoff, postmark, stamp (presentation/letter/stamp_art.gd).
+## written), body, signoff, postmark, stamp (presentation/letter/stamp_art.gd),
+## and an optional cue (sound_cues.gd) the letter view plays when the paper is out.
 const LETTER := {
 	"greeting": "",
 	"body": "The game in your hands won 3rd place at the Shipaton, the world's largest mobile hackathon. It was made by one college student who really hoped you'd have a cosy time here. Thanks for keeping the pips company.",
 	"signoff": "",
 	"postmark": "Shipaton",
 	"stamp": "laurel",
+	"cue": "ui_award",
 }
 
 ## Whether this save still owes the player the letter.
