@@ -86,6 +86,7 @@ const Abilities = preload("res://presentation/wardrobe_abilities.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const Records = preload("res://services/records.gd")
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
+const EvenRow = preload("res://presentation/kit/even_row.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 
@@ -161,7 +162,7 @@ var _stays: Label
 var _views := {}
 ## The slot chips flow onto more rows where the panel is narrow, so the page is
 ## never wider than the screen.
-var _kinds: HFlowContainer
+var _kinds: EvenRow
 var _tabs_key := ""
 var _shelf: PanelContainer
 ## The shelf's cards stay on one line, all of them, smaller as the line narrows
@@ -415,10 +416,9 @@ func _shop_panel() -> Control:
 	_list.add_theme_constant_override("separation", 12)
 	scroll.add_child(_list)
 	_list.add_child(_shelf_panel())
-	_kinds = HFlowContainer.new()
+	_kinds = EvenRow.new()
 	_kinds.name = "WardrobeKinds"
-	_kinds.add_theme_constant_override("h_separation", 8)
-	_kinds.add_theme_constant_override("v_separation", 8)
+	_kinds.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_child(_kinds)
 	_grid = TileGrid.new()
 	_grid.name = "WardrobeItems"

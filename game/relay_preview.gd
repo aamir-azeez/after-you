@@ -240,6 +240,9 @@ var partner_friends: RefCounted
 ## func(item_id) -> bool, awaited: wears an item an item bloom just brought
 ## (presentation/wardrobe_flow.gd wear_item); and func() -> bool, whether the
 ## Wardrobe is on now. Main sets both; without them the card offers no Wear it.
+## Friends' flow (presentation/friends_flow.gd) for Turn saved's people strip: set by Main, null where there is none.
+var people_flow: Object = null
+var _asked_partner := false
 var wear_item: Callable
 var wear_available: Callable
 var _sharing_room := false
@@ -291,6 +294,8 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const PollenResultLine = preload("res://presentation/pollen_result_line.gd")
+const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
+const TurnLooks = preload("res://services/turn_looks.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
@@ -2245,6 +2250,7 @@ func _turn_key() -> String:
 	return "%s:%s:%s" % [str(room.get("branch", "")), str(room.get("stage_index", "")), str(room.get("active_role", ""))]
 
 func _reset_live(resume_draft: bool = false) -> bool:
+	_close_throw_aim()
 	if _ordinary_redo_available() and online_session.redo_client().accept_pending():
 		_show_online_waiting()
 		return false
@@ -2295,6 +2301,8 @@ func _start_play() -> void:
 	overlay.visible = false
 	hud.visible = true
 	running = true
+	# Resumed from a pause: the same aim, sweeping on from where it stood.
+	if _throw_aiming(): controls.throw_aim.hold(false)
 	_update_hud(sim.snapshot())
 	_show_race_ghost()
 	redo_flow.update_hud()
@@ -2412,16 +2420,26 @@ func _physics_process(_delta: float) -> void:
 		_step_replay()
 		return
 	elif _fast_forward_wait():
+		_drop_throw_press()
 		return
 	elif _standing_still():
 		# Open turns: the pip ended its turn early and stands still while the memory plays out.
 		input = MemoryWait.STILL_INPUT
 		action_pressed = false
+		_drop_throw_press()
 	else:
 		var move: Vector2 = stick.value
+		var aiming := _throw_aiming()
 		var keyboard := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 		if keyboard.length() > 0:
 			move = keyboard.limit_length()
+		if aiming:
+			# The pip stands still while it aims (no walk, no press): the marker is the landing
+			# from where it stands. A started aim always throws: on the turn's last tick it throws
+			# along the aim as it stands, so the timer never takes the throw away.
+			move = Vector2.ZERO
+			action_pressed = false
+			if int(sim.tick) + 1 >= int(sim.duration_limit()): controls.throw_aim.release()
 		var right: Vector3 = world.camera.global_basis.x
 		var forward: Vector3 = world.camera.global_basis.z
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
@@ -2429,6 +2447,8 @@ func _physics_process(_delta: float) -> void:
 		input = _with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed})
 		action_pressed = false
 	advance_input(input)
+	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
+	if bool(sim.get("finished")): _close_throw_aim()
 	if _sleep_due: _begin_sleep()
 
 
@@ -2744,7 +2764,7 @@ func _request_ability() -> void:
 		memory_wait.wake_up()
 		_update_hud(sim.snapshot())
 		return
-	if memory_wait.waiting() or _ability_press != null or not sim.has_method("ability_ready") or not sim.ability_ready(): return
+	if memory_wait.waiting() or _ability_press != null or _throw_aiming() or not sim.has_method("ability_ready") or not sim.ability_ready(): return
 	if _refuse_without_item(): return
 	var slot := str(sim.get("active_slot"))
 	match str(sim.ability_view().get(slot, {}).get("id", "")):
@@ -2757,7 +2777,16 @@ func _request_ability() -> void:
 			var actors: Variant = world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
 			controls.throw_aim.landing_of = _throw_landing_offset.bind(slot)
-			controls.throw_aim.start(world, world.camera, actors[slot], int(round(rad_to_deg(_facing_move.angle()))))
+			controls.throw_aim.start(world, world.camera, actors[slot], _aim_facing(actors[slot]))
+			_update_hud(sim.snapshot())
+
+## Whole degrees (0 along +x, 90 along +z) the pip `actor` faces, where its aim's cone
+## opens: its own facing (spirit_visual.gd facing_target, a yaw from +z), so each pip's
+## cone follows that pip, never the last stick push; the stick's way for an actor without one.
+func _aim_facing(actor: Node) -> int:
+	var yaw: Variant = actor.get("facing_target")
+	if not yaw is float: return int(round(rad_to_deg(_facing_move.angle())))
+	return posmod(int(round(rad_to_deg(atan2(cos(yaw), sin(yaw))))), 360)
 
 ## An ability that takes an item, tapped with empty hands: the locked cue and the button's
 ## item hint, and nothing else (no aim, no charge, no recorded use). True when it did.
@@ -2772,11 +2801,17 @@ func _refuse_without_item() -> bool:
 func _throw_aim_sounded(cue: String, lift: int) -> void:
 	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
 
-## Where `slot`'s throw would come down, from its feet (cm), for the aim's marker.
+## Where `slot`'s throw would come down, from its feet (cm), and whether it is lost, for
+## the aim's marker: simulation.gd throw_landing, the landing the throw itself uses.
 func _throw_landing_offset(power: int, dir: int, slot: String) -> Dictionary:
 	var player: Dictionary = sim.get("_players")[slot]
 	var rest: Dictionary = sim.throw_landing(slot, power, dir)
-	return {"dx": int(rest.x) - int(player.x), "dz": int(rest.z) - int(player.z), "dh": int(rest.height) - int(player.height)}
+	return {"dx": int(rest.x) - int(player.x), "dz": int(rest.z) - int(player.z), "dh": int(rest.height) - int(player.height), "lost": bool(rest.lost)}
+
+## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
+## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.
+func _drop_throw_press() -> void:
+	if _ability_press is Array and (_ability_press as Array).size() == 2: _ability_press = null
 
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
@@ -2884,6 +2919,8 @@ func _show_ability(state: Dictionary) -> void:
 	if not controls.has_method("show_ability"): return
 	var view: Dictionary = state.get("abilities", {}).get(str(state.get("active_slot", "")), {}) if mode == "play" and running else {}
 	if view.is_empty():
+		# A pause keeps an open aim for the resume; a turn that is over ends it.
+		if mode != "paused": _close_throw_aim()
 		controls.show_ability({}, false)
 		return
 	var dozing: bool = memory_wait.sleeping()
@@ -2940,6 +2977,7 @@ func _update_hud(state: Dictionary) -> void:
 			display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
+	display = _hold_action_while_aiming(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
 	if turn.is_empty(): title = title.trim_suffix(" · ")
@@ -2976,8 +3014,30 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 	named.context_action.label = label
 	return named
 
+## The action button (Put down and the rest) and Finish grey out through their shared
+## state (context_action "enabled", and can_commit, can_pass and can_end_early) for the
+## whole of a throw's aim, and come back once it is thrown.
+func _hold_action_while_aiming(display: Dictionary) -> Dictionary:
+	if not _throw_aiming(): return display
+	var held := display.duplicate()
+	var action: Variant = display.get("context_action")
+	if action is Dictionary:
+		held.context_action = (action as Dictionary).duplicate()
+		held.context_action.enabled = false
+	for finish: String in ["can_commit", "can_pass", "can_end_early"]: held[finish] = false
+	return held
+
+func _throw_aiming() -> bool:
+	if not is_instance_valid(controls): return false
+	var aim: Variant = controls.get("throw_aim")
+	return is_instance_valid(aim) and (aim as Object).has_method("aiming") and bool(aim.aiming())
+
+## A turn that is over or begins again ends an open aim with no throw (never the player's choice).
+func _close_throw_aim() -> void:
+	if _throw_aiming(): controls.throw_aim.close()
+
 func _request_action() -> void:
-	if running and not backgrounded and mode=="play" and sim.context_action().get("enabled",false):
+	if running and not backgrounded and mode=="play" and not _throw_aiming() and sim.context_action().get("enabled",false):
 		action_pressed=true
 
 
@@ -3001,6 +3061,8 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 
 
 func _finish() -> void:
+	# Greyed while a throw is aimed: the aim always ends in its throw first.
+	if mode == "play" and _throw_aiming(): return
 	if mode == "play" and sim.has_method("can_end_early") and sim.can_end_early():
 		_end_turn_early()
 		return
@@ -3348,7 +3410,30 @@ func _show_turn_saved() -> bool:
 	done.name = "TurnSavedDone"
 	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(done)
+	_add_partner_strip(card)
 	return true
+
+## Turn saved's people strip: your partner with Add friend (Friends once they are) and View, only while the server has
+## profiles on and the partner is a person of this room (a public duel's stand-in partner has no room to ask by).
+func _add_partner_strip(card: Container) -> void:
+	if people_flow == null or not people_flow.profiles_on(): return
+	var room: Dictionary = journey.snapshot()
+	var id := _partner_id(room)
+	var room_id := str(room.get("room_id", ""))
+	if id.is_empty() or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return
+	var seat := "room:%s:%s" % [room_id, "guest" if room.get("player_slot") == "p0" else "host"]
+	var person := {"name": _waiting_partner_name(room) if not _waiting_partner_name(room).is_empty() else FriendNicknames.FALLBACK,
+		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": _asked_partner}
+	var add := func(_who: Dictionary) -> bool:
+		var sent: bool = await people_flow.befriend(id)
+		_asked_partner = _asked_partner or sent
+		return sent
+	var view := func(_who: Dictionary) -> void:
+		people_flow.show_profile_over(self, id if people_flow.is_friend(id) else seat)
+	var strip := PeopleStrip.build([person], add, view, 0.0)
+	if strip == null: return
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(strip)
 
 ## Wear it: the new item goes on (once the server confirms it), then the room goes on.
 ## A wear that does not go through (offline, busy) says so on the card and
@@ -3972,6 +4057,8 @@ func _pause() -> void:
 		return
 	var previous := mode
 	if is_instance_valid(reaction_strip): _safety_photos = reaction_strip.report_targets()
+	# An open throw aim waits under the pause, frozen, for Resume (_start_play).
+	if _throw_aiming(): controls.throw_aim.hold(true)
 	_show_paused(previous)
 
 

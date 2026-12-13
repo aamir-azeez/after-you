@@ -245,19 +245,45 @@ static func hands_routes(level: Dictionary) -> Dictionary:
 		if bool(route.get("hands", false)) or route.has("hop"): found[str(route.id)] = true
 	return found
 
-## Where an item dropped by `player` on "hands" crossing `route_id` lands:
-## loose (no holder, no spot) at the crossing's end nearest the pip, on floor
-## `from` (the floor the pip stepped on from; the crossing's from_surface when
-## "") at that end's height.
+## Where an item dropped by `player` on crossing `route_id` lands: loose (no
+## holder, no spot) at one of the crossing's ends, on that end's floor at that
+## end's height, so it can always be picked up again (can_pick). The end is the
+## one on floor `from` (the floor the pip stepped on from) when that is one of
+## the crossing's two floors, else the end nearest the pip.
 static func dropped_at(level: Dictionary, route_id: String, player: Dictionary, from: String) -> Dictionary:
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		if str(route.id) != route_id: continue
 		var ends := route_ends(route)
+		var floors := end_floors(level, route, ends)
 		var at := Vector2i(int(player.x), int(player.z))
-		var end: Dictionary = ends[0] if at.distance_squared_to(Vector2i(int(ends[0].x), int(ends[0].z))) <= at.distance_squared_to(Vector2i(int(ends[1].x), int(ends[1].z))) else ends[1]
-		if from.is_empty() or from == route_id: from = str(route.get("from_surface", ""))
-		return {"holder": "", "spot": "", "x": int(end.x), "z": int(end.z), "height": int(end.height), "surface_id": from}
+		var side := 0 if at.distance_squared_to(Vector2i(int(ends[0].x), int(ends[0].z))) <= at.distance_squared_to(Vector2i(int(ends[1].x), int(ends[1].z))) else 1
+		if not from.is_empty() and from != floors[side] and from == floors[1 - side]: side = 1 - side
+		var end: Dictionary = ends[side]
+		return {"holder": "", "spot": "", "x": int(end.x), "z": int(end.z), "height": int(end.height), "surface_id": floors[side]}
 	return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.get("height", 0)), "surface_id": str(player.surface_id)}
+
+## The floor id at each of `route`'s two `ends` (route_ends order): of its from_surface
+## and to_surface, the one whose floor touches that end. route_ends puts the lower x or z
+## first whichever floor the crossing starts from, so the index is not the floor's.
+static func end_floors(level: Dictionary, route: Dictionary, ends: Array) -> Array:
+	var from := str(route.get("from_surface", ""))
+	var to := str(route.get("to_surface", ""))
+	var rects: Dictionary = {}
+	for island: Dictionary in level.get("islands", []): rects[str(island.id)] = island.rect_cm
+	# A crossing that joins another crossing (not a floor) at one end: the floor takes the end it touches.
+	if rects.has(from) != rects.has(to):
+		var floor_id := from if rects.has(from) else to
+		var other := to if rects.has(from) else from
+		return [floor_id, other] if gap(rects[floor_id], ends[0]) <= gap(rects[floor_id], ends[1]) else [other, floor_id]
+	if not rects.has(from): return [from, to]
+	var straight := gap(rects[from], ends[0]) + gap(rects[to], ends[1])
+	var crossed := gap(rects[to], ends[0]) + gap(rects[from], ends[1])
+	return [from, to] if straight <= crossed else [to, from]
+
+## How far `end` ({x, z}) lies outside `rect` (0 inside), in cm.
+static func gap(rect: Array, end: Dictionary) -> float:
+	var near := Vector2(clampi(int(end.x), int(rect[0]), int(rect[2])), clampi(int(end.z), int(rect[1]), int(rect[3])))
+	return near.distance_to(Vector2(int(end.x), int(end.z)))
 
 ## A crossing's two ends as [{"x", "z", "height"}]: a stair's foot and head
 ## along its axis, a bridge's ends along its longer side.

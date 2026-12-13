@@ -327,16 +327,15 @@ def flourish_keepsake() -> list[float]:
 
 
 def flourish_chapter() -> list[float]:
-    """A level finished: the motif, a low C under a rolled C major chord, a last glint, then a long warm ring."""
-    out = silence(3.0)
-    motif_notes(out, last_decay=0.3)
-    overlay(out, kalimba(261.63, 1.1, 2.0), 0.7, 0.7)
-    for n, f in enumerate((523.25, 659.25, 783.99, 1046.5)):
-        overlay(out, kalimba(f, 0.9 if n < 3 else 1.1, 2.0), 0.7 + 0.07 * n, 0.55 + 0.05 * n)
-    overlay(out, kalimba(1318.5, 0.3, 1.0), 1.45, 0.4)
-    overlay(out, kalimba(1046.5, 0.9, 1.4), 1.6, 0.55)
-    overlay(out, kalimba(783.99, 1.0, 1.4), 1.6, 0.4)
-    return flourish_finish(out, 2.5)
+    """A level finished: the motif climbing low, middle and high, then a tiny twinkle on top (G C up to a high E)."""
+    out = silence(2.4)
+    motif_notes(out, gain=0.75, last_decay=0.2, gap=0.13, octave=0.5)
+    motif_notes(out, at=0.42, gain=0.8, last_decay=0.2, gap=0.13)
+    motif_notes(out, at=0.84, gain=0.6, last_decay=0.3, gap=0.13, octave=2.0)
+    for n, f in enumerate((1567.98, 2093.0)):
+        overlay(out, kalimba(f, 0.22, 0.9), 1.2 + 0.1 * n, 0.4)
+    overlay(out, kalimba(1318.51, 0.55, 1.6), 1.42, 0.45)
+    return flourish_finish(out, 2.1)
 
 
 # ---- ability cues (Sleep, Throw aim, wardrobe equip and levels) -------------------------
@@ -553,7 +552,7 @@ APPROVED = {
     "hop-sand-2": "d2842ef3405c527321c35cc828fe46ca0a3f7e12a6d3ef42f8c2b78c1203c9de",
     "flourish-stage": "5d3a81f4bb493f42ac86f84a91f6b30a007d489ec82985dd3d4c5ff7e347fe61",
     "flourish-keepsake": "c59ab578353c83c855e5c0bb4d125c2a128ddc2866e01b1e6b3f675e5284695e",
-    "flourish-chapter": "490356bc7e7e30d82db29aa443376d69cf7fcf0097abcf38321319d2cf402cf2",
+    "flourish-chapter": "0924eaf8be7eccbec84554e8df63b14cff933207bc9c3c3173d9fba268bc3eb7",
     "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
     "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
     "award-jingle": "0192f577a5e434f8784e4dfc0e5090ff682d8a98e411d0dc18b9da436bdbf5dd",

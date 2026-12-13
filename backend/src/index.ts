@@ -8,6 +8,7 @@ import { requireHostAccess } from "./v2/host-access";
 import { routeTesterAccess } from "./tester-access";
 import { PRESENCE_SESSION, roomPresence } from "./presence";
 import { routeFriends } from "./friends-routes";
+import { routeProfile } from "./profile";
 import { USERNAME_PATH, routeUsername } from "./usernames";
 import { friendNotifications, publishSocialRoom, socialInbox } from "./social-routes";
 import { ROOM_INBOX_CLOSED_HEADER, ROOM_INBOX_LEAVE_HEADER, ROOM_INBOX_OPEN_TURNS_HEADER, ROOM_INBOX_REDO_HEADER, redoInboxVersion } from "./room-inbox";
@@ -55,7 +56,7 @@ import { OPERATOR_PREFIX as LEADERBOARD_OPERATOR_PREFIX, routeLeaderboardOperato
 import { forgetLeaderboardPlayer, forgetLeaderboardPlayerIfKnown } from "./leaderboards/members";
 import { DUEL_INVITES_HEADER, inboxDuelInvites, routeDuels } from "./duels/routes";
 import { publicListRoute } from "./duels/public-routes";
-import { limitAuth, limitCostly, limitCostlyRoute, limitPlayer, limitPublic } from "./limits";
+import { limitAuth, limitCostly, limitCostlyRoute, limitPlayer, limitPublic, limitRoomHost } from "./limits";
 import { maskedResponse } from "./duels/public-mask";
 
 /**
@@ -171,6 +172,8 @@ export default {
       }
       if (path === DISPLAY_NAME_PATH) return json(await routeDisplayName(request, playerId, env));
       if (path === USERNAME_PATH) return json(await routeUsername(request, playerId, env));
+      // Absent unless CONFIG lists PROFILES: the path then answers as before.
+      const profile = await routeProfile(request, path, playerId, env); if (profile) return profile;
       if (pollenRoute(path, env)) return json(await routePollen(request, path, playerId, env, pollenView));
       const leaderboards = await routeLeaderboards(request, path, playerId, env); if (leaderboards !== null) return json(leaderboards);
       const duels = await routeDuels(request, path, playerId, env, memberLook, safetyToken); if (duels !== null) return json(duels);
@@ -246,6 +249,7 @@ export default {
         const page = await indexedLegacyRooms(playerId, env, pageOffset(request)); return withNext(json(page.body), page.next);
       }
       if (path === "/v1/rooms" && request.method === "POST") {
+        await limitRoomHost(env, playerId);
         const input = object(await boundedJson(request, 4096)); exactKeys(input, ["idempotency_key", "simulation_version"]);
         const key = text(input.idempotency_key, IDEMPOTENCY_PATTERN);
         const simulationVersion = legacySimulationVersion(input.simulation_version === undefined ? 1 : input.simulation_version);

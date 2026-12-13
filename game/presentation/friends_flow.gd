@@ -165,8 +165,15 @@ func profiles_on() -> bool:
 ## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Nothing
 ## opens unless the server has profiles on, and a second tap on the page already up changes nothing.
 func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> void:
-	if not is_open() or host.application_backgrounded or not profiles_on() or not ProfileClient.valid_ref(ref): return
-	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return
+	if not is_open(): return
+	var page := _profile_for(ref, from_home, row)
+	if page != null: screen.open_overlay(page)
+
+## The profile page for `ref`, ready to add, or null while nothing may open: Friends is not needed, but the server
+## must have profiles on, and a second ask for the page already up changes nothing.
+func _profile_for(ref: String, from_home: bool, row: Dictionary) -> CanvasLayer:
+	if host.application_backgrounded or not profiles_on() or not ProfileClient.valid_ref(ref): return null
+	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return null
 	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
 	var page := ProfilePage.new()
 	page.client = _profile_client
@@ -193,7 +200,30 @@ func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) ->
 	page.notice.connect(host.notification_flow.friends_notice)
 	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	_profile_page = page
-	screen.open_overlay(page)
+	return page
+
+## A profile page over an end page (a duel's result, Turn saved) that is not Friends: `ref` is a friend's id or a
+## seat ref, `over` the page it covers, and `layer_above` the layer it draws on. Nothing opens without profiles on.
+func show_profile_over(over: Node, ref: String, layer_above: int = 70) -> CanvasLayer:
+	var page := _profile_for(ref, false, {})
+	if page == null: return null
+	over.add_child(page)
+	page.layer = layer_above
+	return page
+
+## Whether `id` is an accepted friend on the list this phone last read.
+func is_friend(id: String) -> bool:
+	var client: RefCounted = host._friends_client(false)
+	if client == null or id.is_empty(): return false
+	for row: Dictionary in client.view().get("friends", []):
+		if row.player_id == id and row.get("status") == "accepted": return true
+	return false
+
+## Asks `id` to be a friend (the friend request every Add friend sends); true once it went.
+func befriend(id: String) -> bool:
+	var client: RefCounted = host._friends_client(true)
+	if id.is_empty() or client == null: return false
+	return await client.add_friend(id)
 
 ## Your own friend code, shared as Home's invite does (the share sheet, else copied).
 func _share_my_id() -> void:
