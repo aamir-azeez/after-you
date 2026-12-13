@@ -37,7 +37,7 @@ static var _id := RegEx.create_from_string(ID_PATTERN)
 
 var path := PATH
 var _scopes: Dictionary = {}
-## The ability each level in play keeps (level_worn()): "<scope>#<level key>" -> {id, level, progress}, oldest first.
+## The ability each level in play keeps (level_worn()): "<scope>#<level key>" -> {id, level}, oldest first.
 var _locks: Dictionary = {}
 ## The scope key last read or worn: whose abilities equipped() answers for.
 var _active := ""
@@ -209,22 +209,20 @@ func wear(server: String, owner: String, id: String) -> bool:
 
 ## What the live pip wears for the whole of level `key` (the chapter and room or solo run), every stage and turn of
 ## it: {id, level}, or {} for none. The first ask of a level keeps `fresh` (what is worn now, equipped()), and every
-## later ask answers that, whatever wear() does in between; wearing another one counts from the next level.
-## `progress` is how many turns the level has saved (its pairs): a level with none saved yet is just starting (a new run,
-## a start over, a return before the first turn was saved) and takes `fresh` every time; one that goes back below what was seen is a new level too. Kept with the rest of this file, so a resumed level keeps it too.
-func level_worn(key: String, progress: int, fresh: Dictionary) -> Dictionary:
+## later ask answers that, whatever wear() does in between (a retry, a taken-back turn, the next stage or turn, a
+## resume after the app closed: it is kept with the rest of this file); wearing another one counts from the next level.
+## A level only ends when release_level() says so.
+func level_worn(key: String, fresh: Dictionary) -> Dictionary:
 	var full := _active + "#" + key
-	var held: Dictionary = _locks.get(full, {})
-	if not held.is_empty() and progress > 0 and progress >= int(held.progress):
-		if progress != int(held.progress):
-			held.progress = progress
-			_save()
-		return _worn_of(held)
-	_locks.erase(full)
-	_locks[full] = {"id": str(fresh.get("id", "")), "level": int(fresh.get("level", 0)), "progress": progress}
-	while _locks.size() > MAX_LOCKS: _locks.erase(_locks.keys()[0])
-	_save()
+	if not _locks.has(full):
+		_locks[full] = {"id": str(fresh.get("id", "")), "level": int(fresh.get("level", 0))}
+		while _locks.size() > MAX_LOCKS: _locks.erase(_locks.keys()[0])
+		_save()
 	return _worn_of(_locks[full])
+
+## Level `key` is over or starting new (not begun, finished, or started over): its next ask takes what is worn then.
+func release_level(key: String) -> void:
+	if _locks.erase(_active + "#" + key): _save()
 
 static func _worn_of(lock: Dictionary) -> Dictionary:
 	return {} if str(lock.id).is_empty() else {"id": str(lock.id), "level": int(lock.level)}
@@ -325,8 +323,7 @@ func _load() -> void:
 			var id: Variant = lock.get("id")
 			if not id is String or not (id.is_empty() or valid_id(id)): continue
 			if not Typed.whole_number(lock.get("level")) or int(lock.level) < 0 or int(lock.level) > Catalog.MAX_LEVEL: continue
-			if not Typed.whole_number(lock.get("progress")) or int(lock.progress) < 0: continue
-			_locks[key] = {"id": id, "level": int(lock.level), "progress": int(lock.progress)}
+			_locks[key] = {"id": id, "level": int(lock.level)}
 
 func _save() -> bool:
 	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes, "locks": _locks}))

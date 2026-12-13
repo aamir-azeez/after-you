@@ -163,18 +163,25 @@ func _swap_worn() -> void:
 	# Wear A, start a level: the button's ability (the kept one, AbilityEquip.in_level) and the pips' pack are A.
 	var key := "regression|solo"
 	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "sleep")
-	var kept: Dictionary = AbilityEquip.in_level(key, 0)
+	var kept: Dictionary = AbilityEquip.in_level(key)
 	_check(kept.get("id") == "sleep" and SlotLooks.solo(kept).p0.get("back") == "sleep:2" and SlotLooks.solo(kept).p1.get("back") == "sleep:2", "A level started wearing sleep: its button and both pips' packs are sleep")
-	# Wear B in the wardrobe mid-level (a turn saved): the level keeps A for the button and the pack, the shop and Home read B.
+	# Wear B in the wardrobe mid-level, then play the last turn again (even the level's only, nothing saved) or resume
+	# after a restart: every ask is the one place, and answers A for the button, the rules and the pack.
 	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "swap")
-	kept = AbilityEquip.in_level(key, 1)
-	_check(kept.get("id") == "sleep" and SlotLooks.solo(kept).p0.get("back") == "sleep:2", "wearing swap mid-level leaves the level's button and pack on sleep")
+	var resumed := AbilityState.new(state.path)
+	resumed.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "swap")
+	for asker: RefCounted in [state, resumed]:
+		AbilityState.use_shared(asker)
+		kept = AbilityEquip.in_level(key)
+		_check(kept.get("id") == "sleep" and SlotLooks.solo(kept).p0.get("back") == "sleep:2", "wearing swap mid-level leaves the level's button and pack on sleep (retry, next turn, resume)")
+	AbilityState.use_shared(state)
 	_check(AbilityEquip.equipped().get("id") == "swap" and SlotLooks.solo().p0.get("back") == "swap:3" and state.worn("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa") == "swap", "while the shop, Home and the live state read swap")
-	# Restart the level (none saved): it picks up swap, for the button and the pack.
-	kept = AbilityEquip.in_level(key, 0)
+	# Restart the level (released): it picks up swap, for the button and the pack.
+	AbilityEquip.release_level(key)
+	kept = AbilityEquip.in_level(key)
 	_check(kept.get("id") == "swap" and SlotLooks.solo(kept).p0.get("back") == "swap:3", "restarted, the level's button and pack are swap")
 	state.wear("https://wear.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "throw")
-	_check(AbilityEquip.in_level("regression|other", 0).get("id") == "throw", "the next level takes the ability worn then")
+	_check(AbilityEquip.in_level("regression|other").get("id") == "throw", "the next level takes the ability worn then")
 	# A read for another player makes that scope the active one: the game reads the scope the shop reads.
 	state.note_view("https://wear.example.test", "bbbbbbbbbbbbbbbbbbbbbb", AbilityStateTest.part({"swap": 1.0}))
 	_check(state.equipped().is_empty() and state.worn("https://wear.example.test", "bbbbbbbbbbbbbbbbbbbbbb").is_empty(), "the active scope follows the last read")
