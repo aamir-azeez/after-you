@@ -1,5 +1,6 @@
 import { ID_PATTERN, fail, isObject, ok, type Outcome } from "./protocol";
 import { isMember } from "./room-departure";
+import type { Look } from "./pollen/catalog";
 
 export const MAX_FRIENDS = 20;
 /**
@@ -14,7 +15,7 @@ export type SharedFriendRoom = { api_version: 1 | 2; room_id: string };
 export type FriendLink = { player_id: string; request_id: string; requested_by: string; accepted: boolean; created_at: number };
 export type SocialState = { schema_version: 1; links: FriendLink[]; shared_room: SharedFriendRoom | null; next_refresh_at: number };
 /** `display_name` and `username` only when the caller asked for them (display-names.ts, usernames.ts). */
-export type FriendEdge = { link: FriendLink; shared_room: SharedFriendRoom | null; presence_expires_at: number; display_name?: string | null; username?: string | null };
+export type FriendEdge = { link: FriendLink; shared_room: SharedFriendRoom | null; presence_expires_at: number; display_name?: string | null; username?: string | null; look?: Look };
 export type FriendRoomInvite = { room_id: string; invite_code: string };
 export const emptySocial = (): SocialState => ({ schema_version: 1, links: [], shared_room: null, next_refresh_at: 0 });
 const exact = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));

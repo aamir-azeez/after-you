@@ -1052,7 +1052,7 @@ func _picker(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	_check(races.size() == 2 and races.all(func(button: Button) -> bool: return not button.disabled), "each top 10 row has its own Race: %d" % races.size())
 	var line: Label = picker.modal.find_child("RacePickerLine", true, false)
 	_check(line != null and line.text == PlayerCopy.RACE_PICK_WITH % "Maya", "the sheet names the partner you race with")
-	_check((picker.modal.find_child("ModalHeadingIcon", true, false) as TextureRect).texture == Icons.LEADERBOARD, "with the shared leaderboard trophy beside the chapter")
+	_check((picker.modal.find_child("ModalHeadingIcon", true, false) as TextureRect).texture == Icons.LEADERBOARD, "with the shared leaderboard podium beside the chapter")
 	# The second run left the board between the read and the tap.
 	api.replies["POST /v1/duels/ghost"] = {"ok": false, "status": 404, "code": "ghost_not_found"}
 	api.replies[board_path] = {"ok": true, "data": {"schema_version": 1, "board": BOARD, "top": [row.call(1, "a", 1400)], "checking": []}}

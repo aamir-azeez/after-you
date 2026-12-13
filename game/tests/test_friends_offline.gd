@@ -34,13 +34,12 @@ func _run() -> void:
 	root.add_child(screen)
 	await process_frame
 	await process_frame
-	screen.show_leaderboards(true)
 	state.force(false)
 	var greyed := _buttons_named(["Join","Accept","Host a room","Return to room",RoomActions.SHARE,RoomActions.STOP_SHARING])
 	for name: String in greyed:
 		var button: Button = greyed[name]
 		check(button.disabled and OfflineHold.held(button) and button.is_visible_in_tree(),"Offline Friends greys %s and keeps it on the page" % name)
-	for description: String in ["Decline","Remove friend",PlayerCopy.LEADERBOARDS]:
+	for description: String in ["Decline","Remove friend"]:
 		var icon := _icon(description)
 		check(icon != null and icon.disabled and OfflineHold.held(icon),"Offline Friends greys %s" % description)
 	for description: String in ["Back"]:
@@ -82,7 +81,7 @@ func _run() -> void:
 	for name: String in ["Join","Accept","Host a room","Return to room",RoomActions.SHARE,RoomActions.STOP_SHARING,"Add friend"]:
 		var button := find_button(screen,name)
 		check(button != null and not button.disabled,"Online again %s comes back by itself" % name)
-	check(not _icon("Decline").disabled and not _icon(PlayerCopy.LEADERBOARDS).disabled and not _icon("Refresh").disabled,"And the icon actions come back, Refresh too")
+	check(not _icon("Decline").disabled and not _icon("Refresh").disabled,"And the icon actions come back, Refresh too")
 	field.text = ""
 	field.text_changed.emit("")
 	check(find_button(screen,"Add friend").disabled,"Online an empty code still keeps Add friend off")

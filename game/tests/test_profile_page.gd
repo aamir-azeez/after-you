@@ -1,0 +1,337 @@
+extends SceneTree
+## The player profile page (presentation/profile_page.gd) and its client (services/profile_client.gd):
+## - the client cleans a reply to the fields the page shows, never keeps another player's id, and leaves a
+##   number out (never zero) while the server sends null;
+## - a read is kept ten minutes, an older answer is dropped when a newer read of the same ref replaced it,
+##   a 404 reads as "missing" and any other failure as a failure, and a change of player drops everything;
+## - the page shows your own tiles (Pollen and Fruits only when sent) or the four tiles of someone else,
+##   a row per offered level with a dash for no time, the seven outfit cards (no Extras), the level badge
+##   only with a level, a gentle line for a profile that is not available and Try again for one that failed;
+## - Add friend and Block send once however fast they are tapped, and Block asks first;
+## - the capability: profiles_supported reads `profiles_version` 1, and the request headers carry the outfit
+##   field on the friends list only.
+const ProfileClient = preload("res://services/profile_client.gd")
+const ProfilePage = preload("res://presentation/profile_page.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const Catalog = preload("res://services/cosmetic_catalog.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
+const FriendsFlow = preload("res://presentation/friends_flow.gd")
+
+const ME := "aaaaaaaaaaaaaaaaaaaaaa"
+const FRIEND := "bbbbbbbbbbbbbbbbbbbbbb"
+const OTHER := "cccccccccccccccccccccc"
+const SEAT := "duel:first-steps@1:0123456789abcdef0123456789abcdef:2"
+
+var checks := 0
+var failures := 0
+var now := 1000
+var identity_ready := true
+var player := ME
+var replies: Dictionary = {}
+var calls: Array = []
+var gates: Array = []
+var api: Node
+
+class Transport:
+	extends Node
+	var base_url := "https://example.test"
+	var player_id := "aaaaaaaaaaaaaaaaaaaaaa"
+	var device_token := "test-credential"
+
+## What the flow reads of Main for the capability.
+class FlowHost extends Node:
+	var relay_session: RefCounted
+	var application_backgrounded := false
+	func _init(session: RefCounted) -> void:
+		relay_session = session
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(value: bool, message: String) -> bool:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)
+	return value
+
+func _identity() -> Dictionary:
+	return {"ready": identity_ready, "player_id": player, "epoch": 1}
+
+## The server's answer for a path: held on a gate while `hold` is set so a test can finish answers out of order.
+func _request(_method: int, path: String, _body: Dictionary) -> Dictionary:
+	calls.append(path)
+	var gate: Array = []
+	gates.append(gate)
+	var wanted: Dictionary = replies.get(path, {"ok": false, "status": 404, "code": "profile_not_found"})
+	if wanted.get("hold", false):
+		while gate.is_empty(): await process_frame
+		wanted = gate[0]
+	return JSON.parse_string(JSON.stringify(wanted))
+
+func _client() -> RefCounted:
+	var made: RefCounted = ProfileClient.new(api, _identity, _request)
+	made.clock_ms = func() -> int: return now
+	return made
+
+## Two times, on the first two offered levels (the server keys them by level id).
+static func _best() -> Dictionary:
+	var keys: Array[String] = Registry.offered_keys()
+	return {Registry.descriptor(keys[0]).level_id: 30 * 102 + 9, Registry.descriptor(keys[1]).level_id: 30 * 138}
+
+static func _profile(own: bool, extra: Dictionary = {}) -> Dictionary:
+	var value := {"schema_version": 1, "own": own, "display_name": "Robin" if own else "Finn", "username": null, "level": 14, "time_ticks": 30 * 60 * (48 * 60 + 12), "duels": 63, "win_percent": 58,
+		"full_journey_since": "2026-03", "best": _best(), "favourite_level": "relay",
+		"outfit": {"h": "0a1b2c3d", "ids": {"hat": "daisy", "body": "tide", "leaf": "bud", "trail": "leaves", "rest_face": "rest_bean", "back": "sleep:1"}}, "record": "rain_on_the_roof"}
+	if own: value.merge({"games": 214, "solo_games": 131, "xp_into_level": 40, "pollen_earned": 12480, "fruits_earned": 36})
+	value.merge(extra, true)
+	return value
+
+func _run() -> void:
+	api = Transport.new()
+	root.add_child(api)
+	_cleaning()
+	await _reads()
+	await _pages()
+	Catalog.set_offered([])
+	_capability()
+	api.queue_free()
+	print("PROFILE PAGE: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+# The client's checks ----------------------------------------------------------------------------------
+
+func _cleaning() -> void:
+	var own := ProfileClient.clean(_profile(true))
+	_check(own.own and own.name == "Robin" and own.level == 14 and own.games == 214 and own.pollen == 12480 and own.fruits == 36 and own.xp == 40, "An own profile keeps its figures")
+	_check(own.since == "2026-03" and own.best.size() == 2 and own.favourite == "relay" and own.outfit.h == "0a1b2c3d" and own.outfit.ids.hat == "daisy" and own.record == "rain_on_the_roof", "And its month, times, favourite, look and record")
+	var other := ProfileClient.clean(_profile(false))
+	_check(not other.own and not other.has("games") and not other.has("pollen") and not other.has("fruits"), "Someone else's has none of the own-only figures")
+	var named := ProfileClient.clean(_profile(false, {"display_name": null, "username": "TheBlueBeanie"}))
+	_check(named.name == "TheBlueBeanie", "A username shows when there is no display name")
+	var blank := ProfileClient.clean(_profile(false, {"level": null, "time_ticks": null, "duels": null, "win_percent": null, "full_journey_since": null, "best": {}, "favourite_level": null, "outfit": null, "record": null}))
+	_check(not blank.is_empty() and not blank.has("level") and not blank.has("time_ticks") and not blank.has("duels") and not blank.has("win_percent") and blank.since == "" and blank.best.is_empty() and blank.outfit.is_empty() and blank.record == "", "A null is left out, never zero")
+	var tricky := ProfileClient.clean(_profile(false, {"player_id": OTHER, "best": {"relay": -4, "Bad Key": 9, "fog-marsh": 300}, "full_journey_since": "March", "win_percent": 140}))
+	_check(not tricky.has("player_id") and tricky.best == {"fog-marsh": 300} and tricky.since == "" and not tricky.has("win_percent"), "Only known fields and well formed values are kept, an id never")
+	for bad: Variant in [null, [], "x", {}, {"schema_version": 2, "own": false}, {"schema_version": 1}, {"schema_version": 1, "own": "yes"}]:
+		_check(ProfileClient.clean(bad).is_empty(), "Not a profile: %s" % str(bad))
+	for ref: String in ["me", FRIEND, SEAT, "room:" + OTHER + ":host", "room:" + OTHER + ":guest"]:
+		_check(ProfileClient.valid_ref(ref), "A ref the server takes: " + ref)
+	for ref: Variant in ["", "you", "friend-" + FRIEND, "duel:x:y:z", "room:" + OTHER + ":third", "../me", null, 4]:
+		_check(not ProfileClient.valid_ref(ref), "A ref it never asks for: %s" % str(ref))
+
+func _reads() -> void:
+	replies = {"/v1/profile/me": {"ok": true, "data": _profile(true)}, "/v1/profile/" + FRIEND: {"ok": true, "data": _profile(false)}}
+	var client := _client()
+	calls.clear()
+	var first: Dictionary = await client.read("me")
+	_check(first.ok and first.profile.name == "Robin" and calls == ["/v1/profile/me"], "A read asks the server once")
+	var again: Dictionary = await client.read("me")
+	_check(again.ok and again.get("kept", false) and calls.size() == 1, "A second read inside ten minutes answers from the kept copy")
+	now += ProfileClient.TTL_MS - 1
+	await client.read("me")
+	_check(calls.size() == 1, "Still kept just under ten minutes")
+	now += 2
+	await client.read("me")
+	_check(calls.size() == 2, "Read again past ten minutes")
+	await client.read("me", true)
+	_check(calls.size() == 3, "A forced read asks anyway")
+	var held: Dictionary = await client.read(OTHER)
+	_check(not held.ok and held.get("missing", false), "The server's 404 reads as missing")
+	replies["/v1/profile/" + OTHER] = {"ok": false, "status": 500, "code": "server_error"}
+	held = await client.read(OTHER)
+	_check(not held.ok and not held.get("missing", false), "Any other failure is a failure, not a missing profile")
+	replies["/v1/profile/" + OTHER] = {"ok": true, "data": {"schema_version": 1}}
+	held = await client.read(OTHER)
+	_check(not held.ok and not held.get("missing", false), "An answer that is not a profile is a failure")
+	_check(not (await client.read("nope")).ok, "A ref that is not valid never asks")
+	# Out of order: the first answer arrives after the second, and is dropped.
+	calls.clear()
+	gates.clear()
+	replies["/v1/profile/" + FRIEND] = {"ok": true, "hold": true}
+	var slow: Array = []
+	var fast: Array = []
+	var starter := func(into: Array) -> void: into.append(await client.read(FRIEND, true))
+	starter.call(slow)
+	await process_frame
+	starter.call(fast)
+	await process_frame
+	gates[1].append({"ok": true, "data": _profile(false, {"level": 22})})
+	await process_frame
+	await process_frame
+	gates[0].append({"ok": true, "data": _profile(false, {"level": 3})})
+	await process_frame
+	await process_frame
+	_check(fast.size() == 1 and fast[0].ok and fast[0].profile.level == 22, "The newest read answers")
+	_check(slow.size() == 1 and slow[0].get("stale", false), "The older answer that came late is dropped")
+	_check(client.kept(FRIEND).level == 22, "And the kept copy is the newest")
+	# Another player signs in: nothing kept answers for them.
+	player = OTHER
+	api.player_id = OTHER
+	replies["/v1/profile/me"] = {"ok": true, "data": _profile(true, {"display_name": "Sam"})}
+	calls.clear()
+	var changed: Dictionary = await client.read("me")
+	_check(changed.profile.name == "Sam" and calls.size() == 1 and client.kept(FRIEND).is_empty(), "A new player starts with nothing kept")
+	player = ME
+	api.player_id = ME
+	identity_ready = false
+	_check(not (await client.read("me")).ok, "No identity, no read")
+	identity_ready = true
+
+# The page's checks -------------------------------------------------------------------------------------
+
+## A page with `setup(page)` run before it enters the tree: the page reads when it enters, as in the app.
+func _page(client: RefCounted, ref: String, keys: Array[String], setup: Callable = Callable()) -> CanvasLayer:
+	var page: CanvasLayer = ProfilePage.new()
+	page.client = client
+	page.ref = ref
+	page.chapter_keys.assign(keys)
+	if setup.is_valid(): setup.call(page)
+	root.add_child(page)
+	return page
+
+func _settle() -> void:
+	for _i: int in 4: await process_frame
+
+func _text(node: Node, name: String) -> String:
+	var found := node.find_child(name, true, false)
+	return (found as Label).text if found is Label else ""
+
+func _pages() -> void:
+	var keys: Array[String] = []
+	keys.assign(Registry.offered_keys())
+	Catalog.set_offered(["daisy", "tide", "bud", "leaves", "rest_bean", "rain_on_the_roof"])
+	replies = {"/v1/profile/me": {"ok": true, "data": _profile(true)}, "/v1/profile/" + FRIEND: {"ok": true, "data": _profile(false)}}
+	var client := _client()
+	# Your own page.
+	var shared := [0]
+	var changes := [0]
+	var page := _page(client, "me", keys, func(made: CanvasLayer) -> void:
+		made.own_outfit = func() -> Dictionary: return {"hat": "daisy", "body": "tide", "leaf": "bud", "trail": "leaves", "rest_face": "rest_bean", "record": "rain_on_the_roof", "back": "sleep:1"}
+		made.id_text = "friend-" + ME
+		made.share_id = func() -> void: shared[0] += 1
+		made.change_outfit = func() -> void: changes[0] += 1)
+	await _settle()
+	_check(page.state() == "ready" and _text(page, "ProfileName") == "Robin", "Your page shows your name")
+	_check(page.find_child("ProfileLevel", true, false) != null and page.find_child("ProfileId", true, false) != null, "The level badge and the code show")
+	for tile: String in ["Time", "Games", "Duels", "Solo", "Won", "Pollen", "Fruits", "FullJourney"]:
+		_check(page.find_child("ProfileStat_" + tile, true, false) != null, "Your page has the %s tile" % tile)
+	_check(_text(page.find_child("ProfileStat_Time", true, false), "Value") == "48 h 12 m" and _text(page.find_child("ProfileStat_Pollen", true, false), "Value") == "12,480", "Time and Pollen read as players read them")
+	_check(_text(page.find_child("ProfileStat_FullJourney", true, false), "Value") == "since Mar 2026", "Full Journey shows the month")
+	var rows := page.find_child("ProfileBest", true, false)
+	_check(rows != null and rows.get_child_count() == keys.size() + 1, "One best time row per offered level")
+	var shown_times: Array[String] = []
+	for row: Node in rows.get_children().slice(1): shown_times.append(_text(row, "Time"))
+	_check("1:42.3" in shown_times and "2:18.0" in shown_times and "–" in shown_times, "A time shows, and a level without one shows a dash: %s" % str(shown_times))
+	_check(page.find_child("ProfileRecordBadge", true, false).visible, "The record badge shows while a record is chosen")
+	_check(page.find_child("ProfilePip", true, false)._rest_face == &"rest_bean", "The big pip rests in the face it wears")
+	_check(page.find_child("ProfileChangeOutfit", true, false) == null and page.find_child("ProfileShare", true, false) != null, "Change outfit waits for the Outfit tab")
+	page.find_child("ProfileShare", true, false).pressed.emit()
+	_check(shared[0] == 1, "Share my id calls the flow")
+	page.find_child("ProfileTab_outfit", true, false).pressed.emit()
+	await _settle()
+	for id: String in ["daisy", "tide", "bud", "leaves", "rest_bean", "rain_on_the_roof", "pack_sleep"]:
+		_check(page.find_child("WardrobeCard_" + id, true, false) != null, "It is the Wardrobe's own card for %s, not an empty place" % id)
+	_check(page.find_child("CardAction", true, false) == null, "A card on someone's profile has no Wear button")
+	_check(page.find_child("ProfileOutfit", true, false).get_child_count() == 2 and page.find_child("ProfileEmpty_extras", true, false) == null, "Seven cards in two rows, and no Extras while the wardrobe holds them back")
+	_check(page.find_child("ProfileChangeOutfit", true, false) != null, "Change outfit shows on the Outfit tab")
+	page.find_child("ProfileChangeOutfit", true, false).pressed.emit()
+	_check(changes[0] == 1, "Change outfit calls the flow")
+	page.own_outfit = func() -> Dictionary: return {"hat": "daisy"}
+	page._render()
+	await _settle()
+	_check(page.find_child("ProfileEmpty_body", true, false) != null and page.find_child("WardrobeCard_daisy", true, false) != null and page.find_child("WardrobeCard_tide", true, false) == null, "A slot with nothing worn still has its place")
+	var closed := [0]
+	page.closed.connect(func() -> void: closed[0] += 1)
+	page.go_back()
+	await _settle()
+	_check(closed[0] == 1, "Back closes the page")
+	# No level yet, no Pollen figure sent: the badge and the tiles go.
+	replies["/v1/profile/me"] = {"ok": true, "data": _profile(true, {"level": null, "fruits_earned": null})}
+	var plain_client := _client()
+	page = _page(plain_client, "me", keys)
+	await _settle()
+	_check(page.find_child("ProfileLevel", true, false) == null, "The level badge stays hidden until there is a level")
+	_check(page.find_child("ProfileStat_Fruits", true, false) == null and page.find_child("ProfileStat_Pollen", true, false) != null, "Fruits show only when the server sent them")
+	page.close()
+	# Someone else's page.
+	var added := [0]
+	var blocked := [0]
+	var friend := _page(client, FRIEND, keys, func(made: CanvasLayer) -> void:
+		made.name_for = func(given: String) -> String: return "Sunny" if given == "Finn" else given
+		made.add_friend = func() -> bool:
+			added[0] += 1
+			await process_frame
+			return true
+		made.block_player = func() -> String:
+			blocked[0] += 1
+			await process_frame
+			return ""
+		made.report_player = func() -> void: pass)
+	await _settle()
+	_check(_text(friend, "ProfileName") == "Sunny", "A friend shows under the name the player gave them")
+	for tile: String in ["Time", "Duels", "Won", "FullJourney"]:
+		_check(friend.find_child("ProfileStat_" + tile, true, false) != null, "Someone else's page has the %s tile" % tile)
+	for tile: String in ["Games", "Solo", "Pollen", "Fruits"]:
+		_check(friend.find_child("ProfileStat_" + tile, true, false) == null, "And not the %s tile" % tile)
+	_check(friend.find_child("ProfileShare", true, false) == null and friend.find_child("ProfileBlock", true, false) != null and friend.find_child("ProfileReport", true, false) != null, "Block and Report sit under it")
+	var add: Button = friend.find_child("ProfileAddFriend", true, false)
+	_check(add != null and friend.find_child("ProfileFriends", true, false) == null, "A player who is not a friend has Add friend")
+	add.pressed.emit()
+	add.pressed.emit()
+	await _settle()
+	_check(added[0] == 1 and friend.is_friend and friend.find_child("ProfileFriends", true, false) != null and friend.find_child("ProfileAddFriend", true, false) == null, "Add friend sends once, and the button turns into Friends")
+	friend.find_child("ProfileBlock", true, false).pressed.emit()
+	await _settle()
+	_check(blocked[0] == 0 and friend.find_child("ProfileBlockModal", true, false) != null, "Block asks first")
+	var modal: Control = friend.find_child("ProfileBlockModal", true, false)
+	var confirm: Button = _button(modal, PlayerCopy.PROFILE_BLOCK)
+	confirm.pressed.emit()
+	confirm.pressed.emit()
+	await _settle()
+	_check(blocked[0] == 1 and not is_instance_valid(friend), "Blocking sends once, and the page goes")
+	await _settle()
+	# A profile the server does not offer, and one that failed.
+	var missing := _page(client, OTHER, keys)
+	replies["/v1/profile/" + OTHER] = {"ok": false, "status": 404, "code": "profile_not_found"}
+	await _settle()
+	await missing._load(true)
+	_check(missing.state() == "missing" and _text(missing, "ProfileNote") == PlayerCopy.PROFILE_MISSING and missing.find_child("ProfileRetry", true, false) == null and not _text(missing, "ProfileNote").contains("404"), "A profile that is not available is a gentle line, with no code")
+	replies["/v1/profile/" + OTHER] = {"ok": false, "status": 500, "code": "server_error"}
+	await missing._load(true)
+	_check(missing.state() == "failed" and missing.find_child("ProfileRetry", true, false) != null, "A failed read offers Try again")
+	replies["/v1/profile/" + OTHER] = {"ok": true, "data": _profile(false, {"display_name": "Quinn"})}
+	missing.find_child("ProfileRetry", true, false).pressed.emit()
+	await _settle()
+	_check(missing.state() == "ready" and _text(missing, "ProfileName") == "Quinn", "Try again reads it again")
+	missing.close()
+
+func _button(node: Node, words: String) -> Button:
+	for child: Node in node.find_children("*", "Button", true, false):
+		if (child as Button).text == words: return child
+	return null
+
+# The capability and the request headers ------------------------------------------------------------------
+
+func _capability() -> void:
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	for item: Array in [[{}, false], [{"profiles_version": 1.0}, true], [{"profiles_version": 2.0}, false], [{"profiles_version": true}, false], [{"duels_version": 1.0}, false]]:
+		session.capabilities = item[0]
+		_check(session.profiles_supported() == item[1], "Capability %s: profiles %s" % [item[0], item[1]])
+	# With the capability absent the flow opens nothing: no page, no client.
+	var flow := FriendsFlow.new(FlowHost.new(session))
+	_check(not flow.profiles_on(), "No profiles capability: the flow says off")
+	flow.open_profile("me")
+	_check(flow._profile_page == null and flow._profile_client == null, "And opens nothing")
+	session.capabilities = {"profiles_version": 1.0}
+	_check(flow.profiles_on(), "The capability turns it on")
+	flow.host.free()
+	flow.free()
+	var friends := RoomsApi.capability_headers(HTTPClient.METHOD_GET, "/v1/friends")
+	_check(RoomsApi.OUTFITS_HEADER in friends, "The friends list asks for each friend's outfit")
+	_check(RoomsApi.OUTFITS_HEADER == "X-AfterYou-Outfits: 1", "The header is the one the server reads")
+
+	for path: String in ["/v2/capabilities", "/v1/pollen", "/v1/profile/me", "/v1/safety/blocks"]:
+		_check(not RoomsApi.OUTFITS_HEADER in RoomsApi.capability_headers(HTTPClient.METHOD_GET, path), "No other read asks for outfits: " + path)
+	_check(not RoomsApi.OUTFITS_HEADER in RoomsApi.capability_headers(HTTPClient.METHOD_POST, "/v1/friends"), "A friends write does not")
