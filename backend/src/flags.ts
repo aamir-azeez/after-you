@@ -42,6 +42,8 @@ export const FLAG_VARS = Object.freeze({
   usernames: "USERNAMES_ENABLED",
   /** Player stats (player-stats.ts): the Player's stats row, written by the turn, clear and duel credits that already run, with no extra Player request. Off, nothing is written or read. Set only through FEATURES. */
   playerStats: "PLAYER_STATS",
+  /** Profiles (profile.ts): GET /v1/profile/<ref>, a player's stats, best times and look as the rules let the viewer see them. Off, the route answers 404. Reads the stats row, so it shows stats only while PLAYER_STATS is on. Set only through FEATURES. */
+  profiles: "PROFILES",
   /** Pollen earned from accepted turns and first clears, the wallet routes and the turn reply field (pollen/). */
   pollenEarn: "POLLEN_EARN",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */
