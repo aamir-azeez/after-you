@@ -10,6 +10,8 @@ var font: Font
 var font_size := 34
 var color := Color.BLACK
 var rule_color := Color(0, 0, 0, 0)
+## Draw the ruled lines as a row of dots instead of a line.
+var rule_dots := false
 ## Line height as a share of the font size.
 var spacing := 1.42
 
@@ -91,7 +93,13 @@ func _draw() -> void:
 	if rule_color.a > 0.0:
 		for line in range(_lines):
 			var y := (line + 1) * _line_height() - font_size * 0.12
-			draw_line(Vector2(0, y), Vector2(size.x, y), rule_color, maxf(1.0, font_size * 0.04))
+			if rule_dots:
+				var x := 3.0
+				while x < size.x: 
+					draw_circle(Vector2(x, y), maxf(1.2, font_size * 0.04), rule_color)
+					x += 10.0
+			else:
+				draw_line(Vector2(0, y), Vector2(size.x, y), rule_color, maxf(1.0, font_size * 0.04), true)
 	for item: Dictionary in _placed:
 		var used: Font = _italic if item.emphasis else font
 		used.draw_string(get_canvas_item(), item.at, item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

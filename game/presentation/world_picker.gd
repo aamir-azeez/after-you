@@ -12,6 +12,7 @@ extends Control
 ## the screen hands it a WorldPickerConfig for its mode, chapters, progress, Play
 ## and Hard. Locked chapters carry a lock and say why; a done chapter shows a
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
+const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
@@ -387,7 +388,7 @@ func _cover(night: bool, pressable: bool = true) -> Button:
 		for i in range(shown.size()):
 			var frame := ChapterArt.picture_frame(Vector2(0, 110), 0)
 			frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.WHITE, 0, 3))
+			frame.add_theme_stylebox_override("panel", SoftEdges.box(_flat(Color("142e2d"), Color.WHITE, 0, 3)))
 			ThumbnailShelf.fill(frame.get_child(0) as TextureRect, Thumbnails.path(shown[i]))
 			frame.resized.connect(func() -> void:
 				frame.pivot_offset = frame.size * 0.5
