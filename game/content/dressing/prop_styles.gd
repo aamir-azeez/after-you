@@ -151,13 +151,12 @@ const SLOTS := {
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
-	# or a lens holder from the Lighthouse set (kit/pieces/socket.gd holder():
-	# a wooden stool with a brass ring, a stone bowl, an iron stool).
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "stool_ring": {}, "stone_bowl": {}, "iron_stool": {}, "keep_cradle": {}},
+	# or the Lighthouse keep's lens cradle (kit/pieces/socket.gd holder()).
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}},
 	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
-	# default), two posts and a hung frame, a stone pillar or a tripod. The
-	# mirror turns on its holder in every style.
-	"mirror": {"post": {}, "wood_frame": {}, "stone_pillar": {}, "tripod": {}, "keep_stand": {}},
+	# default) or the keep's timber stand. The mirror turns on its holder in
+	# every style.
+	"mirror": {"post": {}, "keep_stand": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
 	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}},
