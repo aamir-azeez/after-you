@@ -138,7 +138,7 @@ func _run() -> void:
 	if "memories" in parts: _memories()
 	if "round_trip" in parts: _round_trips()
 	if "long_turns" in parts: _long_turns()
-	if "dots" in parts: _dots()
+	if "dots" in parts: await _dots()
 	if "end_early" in parts: _end_early()
 	if "early_first" in parts: _early_first_turn()
 	print("OPEN TURNS (%s): %d checks, %d failures" % [_suite(), checks, failures])
@@ -846,6 +846,13 @@ func _dots() -> void:
 	still.show_line({}, "Maya")
 	_check(not still.visible and still.text().is_empty(), "No view hides the chip")
 	still.free()
+	# A chip given its count before it is shown (as the room page does) fits the number once its font applies.
+	var early := TurnLine.new(40, true)
+	early.show_line(TurnLine.view({"turn": 2, "cap": 10}, "p0"), "Maya")
+	root.add_child(early)
+	await process_frame
+	_check(early._num.text == "8" and early._roller.custom_minimum_size.x >= early._num.get_minimum_size().x and early._num.get_minimum_size().x > 16.0, "A count set before the chip is shown fits its number (%s in %s)" % [early._num.get_minimum_size(), early._roller.custom_minimum_size])
+	early.free()
 	# With motion: the number rolls and the chip pops; Last turn fades in.
 	var moving := TurnLine.new(16, false)
 	root.add_child(moving)
