@@ -194,12 +194,18 @@ func _build_mirror(control: Dictionary) -> void:
 	var at := _at(control)
 	var hand := Node3D.new()
 	hand.name = "MirrorHandControl_"+str(control.id)
-	hand.position = at+Vector3(0,0.54,0.10)
+	hand.position = at+MirrorKit.HAND_AT
 	terrain.add_child(hand)
 	var owner := str(control.get("owner_slot", ""))
-	var wheel := ring(0.14,CREAM if owner.is_empty() else GOLD if owner == "p0" else TEAL,Vector3.ZERO,hand)
-	wheel.rotation.x = PI/2.0
-	box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
+	var grip := CREAM if owner.is_empty() else GOLD if owner == "p0" else TEAL
+	var style := _piece_style("mirror",str(control.get("optical_id",control.id)))
+	if MirrorKit.has_hand(style) and is_equal_approx(_beam_height(),MirrorKit.AXIS):
+		# The modelled stand's own wheel, on its post's front.
+		MirrorKit.build_hand(style,grip,hand)
+	else:
+		var wheel := ring(0.14,grip,Vector3.ZERO,hand)
+		wheel.rotation.x = PI/2.0
+		box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
 	_journey_handles[control.id] = hand
 	_hand_controls[control.id] = control
 	mark_sound("control:%s" % control.id, hand)

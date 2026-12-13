@@ -105,13 +105,15 @@ const WINCH_REACH := 0.38
 const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "rope": Color("d1b98c"), "metal": Color("4f5458")}
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
-	"stool_ring": 0.36, "stone_bowl": 0.30, "iron_stool": 0.36}
+	"stool_ring": 0.36, "stone_bowl": 0.30, "iron_stool": 0.36, "keep_cradle": 0.30}
 ## The Lighthouse's lens holders (models/lighthouse_holders.py): each style's
 ## stand and cradle ring part, and how far it reaches from the spot (m). The
 ## ring is the node the world lights while a lens rests there ("CradleRing").
 const HOLDER_MODEL := "res://assets/models/lighthouse_holders.glb"
-const HOLDERS := {"stool_ring": ["a_stool", "a_ring", 0.3], "stone_bowl": ["b_bowl", "b_ring", 0.32], "iron_stool": ["c_stool", "c_ring", 0.3]}
-const HOLDER_COLORS := {"wood": Parts.TIMBER, "stone": Color("b3b9b0"), "brass": Parts.BRASS, "iron": Parts.IRON, "iron_light": Parts.IRON_LIGHT}
+const HOLDERS := {"stool_ring": ["a_stool", "a_ring", 0.3], "stone_bowl": ["b_bowl", "b_ring", 0.32], "iron_stool": ["c_stool", "c_ring", 0.3], "keep_cradle": ["cradle_stand", "cradle_ring", 0.32]}
+## The model of a holder style that is not in HOLDER_MODEL (models/lighthouse_stands.py: the keep's cradle).
+const HOLDER_MODELS := {"keep_cradle": "res://assets/models/lighthouse_stands.glb"}
+const HOLDER_COLORS := {"wood": Parts.TIMBER, "stone": Color("b3b9b0"), "stone_dark": Color("8f968f"), "brass": Parts.BRASS, "iron": Parts.IRON, "iron_light": Parts.IRON_LIGHT}
 ## A stamp desk's top (kit/props.gd _stamp_desk) and the ring's tube a pip
 ## stands on (m).
 const DESK_TOP := 0.69
@@ -129,7 +131,7 @@ const OUTLINE_GROW := 0.03
 ## boards), cream on the dark ones (a planter's soil, a cradle's slate).
 const OUTLINE_INK := Color("1f2a47")
 const OUTLINE_CREAM := Color("f4ecd8")
-const OUTLINE_LIGHT_STYLES := ["planter", "cradle", "stool_ring", "stone_bowl", "iron_stool"]
+const OUTLINE_LIGHT_STYLES := ["planter", "cradle", "stool_ring", "stone_bowl", "iron_stool", "keep_cradle"]
 ## It draws after the other see-through things (render priority) with the
 ## depth test on and no depth write: a pip or a prop in front hides it, nothing
 ## behind it ever does.
@@ -219,7 +221,7 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"winch": winch(root)
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
-		"stool_ring", "stone_bowl", "iron_stool": holder(root, style)
+		"stool_ring", "stone_bowl", "iron_stool", "keep_cradle": holder(root, style)
 	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
@@ -327,7 +329,7 @@ static func drawn_radius(style: String, spot: Dictionary) -> float:
 		"nest": return radius
 		"winch": return WINCH_REACH
 		"cradle": return maxf(CRADLE_DRUM, radius + 0.025)
-		"stool_ring", "stone_bowl", "iron_stool": return float(HOLDERS[style][2])
+		"stool_ring", "stone_bowl", "iron_stool", "keep_cradle": return float(HOLDERS[style][2])
 		"desk": return (float(int(Solid.of(spot).get("radius_cm", 0)) + Solid.BODY_CM) / 100.0 + reach(spot)) * 0.5 + RING_TUBE
 	return 0.0
 
@@ -366,8 +368,9 @@ static func cradle(root: Node3D, radius: float, ring_color: Color) -> MeshInstan
 static func holder(root: Node3D, style: String) -> MeshInstance3D:
 	ContactShadows.mark(root)
 	var parts: Array = HOLDERS[style]
-	Models.still(HOLDER_MODEL, parts[0], HOLDER_COLORS, root)
-	var ring_part := Models.still(HOLDER_MODEL, parts[1], HOLDER_COLORS, root)
+	var model: String = HOLDER_MODELS.get(style, HOLDER_MODEL)
+	Models.still(model, parts[0], HOLDER_COLORS, root)
+	var ring_part := Models.still(model, parts[1], HOLDER_COLORS, root)
 	var ring := ring_part.get_child(0) as MeshInstance3D
 	ring.name = "CradleRing"
 	ring.reparent(root, false)

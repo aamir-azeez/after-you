@@ -153,11 +153,11 @@ const SLOTS := {
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
 	# or a lens holder from the Lighthouse set (kit/pieces/socket.gd holder():
 	# a wooden stool with a brass ring, a stone bowl, an iron stool).
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "stool_ring": {}, "stone_bowl": {}, "iron_stool": {}},
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "stool_ring": {}, "stone_bowl": {}, "iron_stool": {}, "keep_cradle": {}},
 	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
 	# default), two posts and a hung frame, a stone pillar or a tripod. The
 	# mirror turns on its holder in every style.
-	"mirror": {"post": {}, "wood_frame": {}, "stone_pillar": {}, "tripod": {}},
+	"mirror": {"post": {}, "wood_frame": {}, "stone_pillar": {}, "tripod": {}, "keep_stand": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
 	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}},
