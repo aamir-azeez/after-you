@@ -133,7 +133,7 @@ func _watch(answer: Dictionary) -> void:
 	board.chapter_filter = func(key: String) -> bool: return key == Registry.RELAY
 	var notices: Array = []
 	board.notice.connect(func(text: String, _news: bool) -> void: notices.append(text))
-	# As friends_flow._open_leaderboards wires a board it opens.
+	# As friends_flow.open_leaderboards wires a board it opens.
 	board.watch_requested.connect(func(parts: Array, chapter_key: String) -> void: flow._watch_replay(board, parts, chapter_key))
 	friends.add_child(board)
 	for frame in range(10): await process_frame
