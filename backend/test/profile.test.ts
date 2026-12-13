@@ -196,3 +196,13 @@ describe("the outfit field on friends rows", () => {
     expect((await rows(a, { [FRIEND_OUTFIT_HEADER]: "1" }))[0].outfit).toEqual({ h: (await digest("{}")).slice(0, 8), ids: {} });
   });
 });
+
+describe("the profiles capability", () => {
+  it("advertises profiles_version 1 on /v2/capabilities only while PROFILES is on", async () => {
+    const a = await create();
+    const off = await (await call("/v2/capabilities", "GET", a, undefined, NO_PROFILES)).json<Any>();
+    expect(off).not.toHaveProperty("profiles_version");
+    const on = await (await call("/v2/capabilities", "GET", a, undefined, ON)).json<Any>();
+    expect(on.profiles_version).toBe(1);
+  });
+});

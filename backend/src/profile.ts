@@ -90,3 +90,8 @@ export async function routeProfile(request: Request, path: string, viewer: strin
   if (!source) throw notFound();
   return json(await profileView(source, id === viewer, fruitsFor(request, env), { names: flags.displayNames(env), usernames: usernamesOn(env) }));
 }
+
+/** `profiles_version: 1` on GET /v2/capabilities while PROFILES is on (the profile page and its entry points show only then). */
+export function profilesCapability(_request: Request, env: Env): { profiles_version?: number } {
+  return flags.profiles(env) ? { profiles_version: 1 } : {};
+}
