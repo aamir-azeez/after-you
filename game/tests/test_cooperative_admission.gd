@@ -36,7 +36,7 @@ func _free_entry() -> void:
 	var screen := Preview.new()
 	screen.chapter_key = FREE
 	screen.journey = journal
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true}
+	screen.settings = {"haptics": false, "reduced_motion": true}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	_check(screen._prepared and screen.admission == null and journal.loads == 1, "The free chapter opens through its normal journal without a purchase gate")
@@ -78,7 +78,7 @@ func _paid_preservation(key: String) -> void:
 	var screen: Node = load(Registry.solo_scene(key)).instantiate()
 	screen.chapter_key = key
 	screen.journey = journal
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true}
+	screen.settings = {"haptics": false, "reduced_motion": true}
 	screen.purchase_service_factory = func(): return store
 	root.add_child(screen)
 	screen.set_physics_process(false)

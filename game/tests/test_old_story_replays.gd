@@ -28,7 +28,6 @@ func _case(state: String) -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Save.new("user://old-story-replays-%d.json" % Time.get_ticks_usec())
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	_check(app.saves.flush(),state+": isolated save is ready")
 	viewport.add_child(app)

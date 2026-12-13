@@ -533,7 +533,6 @@ func _focus_elsewhere() -> void:
 func _home() -> void:
 	var path := "user://tap-reliability-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	_check(storage.flush(), "Prepare an isolated muted save")
 	var viewport := SubViewport.new()
@@ -604,7 +603,6 @@ func _home_after_replays() -> void:
 		var case := "at once" if delay_s == 0.0 else ("after a moment" if delay_s > 0.0 else "past the wait")
 		var path := "user://tap-replays-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 		var storage := Storage.new(path)
-		storage.data.settings.sound = false
 		storage.data.settings.haptics = false
 		_check(storage.flush(), "Prepare an isolated muted save")
 		var viewport := SubViewport.new()
@@ -679,7 +677,6 @@ func _home_after_replays() -> void:
 func _home_after_friends(slow: String) -> void:
 	var path := "user://tap-friends-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	_check(storage.flush(), "Prepare an isolated muted save")
 	var viewport := SubViewport.new()

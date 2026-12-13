@@ -217,7 +217,7 @@ func _resume_on_screen(chapter: String, state: Dictionary) -> void:
 	var screen := Preview.new()
 	screen.chapter_key = chapter
 	screen.journey = Journey.new(_write(chapter, state), null, chapter)
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(screen)
 	screen.set_physics_process(false)
 	await process_frame

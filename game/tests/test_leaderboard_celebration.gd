@@ -378,7 +378,6 @@ func _home() -> void:
 	Placings.use_shared(Placings.new(PLACINGS_PATH))
 	Placings.shared().learn(OWNER, BOARD, _view([_row(2, MINE, 6300)]))
 	var storage := Storage.new(SAVE_PATH)
-	storage.data.settings.sound = false
 	storage.data.settings.reduced_motion = true
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)

@@ -118,7 +118,7 @@ func _solo_preview(journal: String, counts: String) -> Node3D:
 	var app := Preview.new()
 	app.journey = Journey.new(journal)
 	app.turn_tries = TurnTries.new(counts)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(app)
 	app.set_physics_process(false)
 	app.set_process(false)

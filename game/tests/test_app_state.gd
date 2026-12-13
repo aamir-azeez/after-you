@@ -105,6 +105,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_save_generations()
 	_test_store_offers()
+	_test_mute_switch_migration()
 	await _test_identity_and_entitlement()
 	for path: String in paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -130,7 +131,7 @@ func _test_save_generations() -> void:
 	store.load_data()
 	_check(store.fresh and store.data.settings.assistance and not store.read_only and Storage.NEW_PLAYER_SETTINGS.assistance == false,"Missing save starts with complete defaults and is marked fresh for the new player settings")
 	var quiet: Dictionary = store.data.settings.duplicate(true)
-	quiet.sound=false
+	quiet.photo_prompts=false
 	_check(store.update_values({"settings":quiet}),"A settings change persisted")
 	var still: Dictionary = quiet.duplicate(true)
 	still.haptics=false
@@ -140,7 +141,7 @@ func _test_save_generations() -> void:
 	_check(not restored.data.settings.haptics and restored.data.generation==2,"Current save reloads settings and generation")
 	_write(path,"{ interrupted")
 	restored.load_data()
-	_check(restored.loaded_from==path+".backup" and not restored.data.settings.sound and restored.data.settings.haptics,"Corrupted primary recovers valid previous generation")
+	_check(restored.loaded_from==path+".backup" and not restored.data.settings.photo_prompts and restored.data.settings.haptics,"Corrupted primary recovers valid previous generation")
 	var good_backup := FileAccess.get_file_as_string(path+".backup")
 	_check(restored.flush(),"Recovered backup can become a new valid primary")
 	_check(FileAccess.get_file_as_string(path+".backup")==good_backup,"A flush over a corrupted primary never copies it over the good backup")
@@ -163,22 +164,57 @@ func _test_save_generations() -> void:
 	_check(restored.read_only and not restored.flush(),"Future save version cannot be downgraded")
 	_check(FileAccess.get_file_as_string(path)==JSON.stringify(future),"Future save bytes remain intact")
 	var old_path := _temporary_path()
-	_write(old_path,{"version":1,"settings":{"sound":false},"attempts":{},"completed":{},"room":{}})
+	_write(old_path,{"version":1,"settings":{"photo_prompts":false},"attempts":{},"completed":{},"room":{}})
 	var old := Storage.new(old_path)
 	old.load_data()
-	_check(not old.data.settings.sound and old.data.settings.assistance,"Older partial settings gain defaults without losing preferences")
+	_check(not old.data.settings.photo_prompts and old.data.settings.assistance,"Older partial settings gain defaults without losing preferences")
 	var unavailable := Storage.new("user://missing-test-parent-"+Crypto.new().generate_random_bytes(8).hex_encode()+"/journey.json")
 	_check(not unavailable.update_values({"settings":quiet}),"Unwritable save reports failure")
-	_check(unavailable.data.settings.sound,"Failed transaction rolls back in-memory commitment")
+	_check(unavailable.data.settings.photo_prompts,"Failed transaction rolls back in-memory commitment")
 	_test_failed_flush_leaves_no_tmp()
 	_test_save_field_types()
+
+## The old Sound and Music switches became sliders: a switch that was off leaves its sliders at 0,
+## the old keys are dropped, and the result is saved.
+func _test_mute_switch_migration() -> void:
+	var cases := {
+		"sound off": [{"sound": false}, [0.0, 0.0, 0.0]],
+		"music off": [{"music": false}, [0.0, 1.0, 1.0]],
+		"both off": [{"sound": false, "music": false}, [0.0, 0.0, 0.0]],
+		"sound on": [{"sound": true, "music": true}, [1.0, 1.0, 1.0]],
+		"sound off, levels kept elsewhere": [{"sound": true, "music": false, "sound_volume": 0.4}, [0.0, 0.4, 1.0]],
+	}
+	for name: String in cases:
+		var path := _temporary_path()
+		var settings: Dictionary = cases[name][0].duplicate()
+		_write(path,{"version":1,"settings_migration":1,"settings":settings,"attempts":{},"completed":{},"room":{}})
+		var store := Storage.new(path)
+		store.load_data()
+		_check(store.settle_settings(),"%s: the first start of this build folds the switches" % name)
+		var levels: Array = cases[name][1]
+		var got := [float(store.data.settings.music_volume),float(store.data.settings.sound_volume),float(store.data.settings.ambience_volume)]
+		_check(is_equal_approx(got[0],levels[0]) and is_equal_approx(got[1],levels[1]) and is_equal_approx(got[2],levels[2]),"%s: the sliders read %s" % [name,got])
+		_check(not store.data.settings.has("sound") and not store.data.settings.has("music") and store.data[Storage.SETTINGS_MIGRATION_KEY]==Storage.SETTINGS_MIGRATION,"%s: the old keys are gone and the save is marked" % name)
+		var again := Storage.new(path)
+		again.load_data()
+		_check(not again.data.settings.has("sound") and not again.data.settings.has("music") and is_equal_approx(float(again.data.settings.music_volume),levels[0]) and not again.settle_settings(),"%s: it was written once and does not run again" % name)
+	# An older save with no migration mark gets both changes, in order.
+	var unmarked := _temporary_path()
+	_write(unmarked,{"version":1,"settings":{"sound":false},"attempts":{},"completed":{},"room":{}})
+	var first := Storage.new(unmarked)
+	first.load_data()
+	_check(first.settle_settings() and not first.data.settings.assistance and is_equal_approx(float(first.data.settings.sound_volume),0.0),"An unmarked save gets the older change and the fold")
+	# A new install has no switches and nothing to fold.
+	var fresh := Storage.new(_temporary_path())
+	fresh.load_data()
+	_check(fresh.fresh and fresh.settle_settings() and is_equal_approx(float(fresh.data.settings.music_volume),1.0) and not fresh.data.settings.has("sound"),"A new install starts with full sliders and no old keys")
 
 func _test_failed_flush_leaves_no_tmp() -> void:
 	var path := _temporary_path()
 	var store := Storage.new(path)
 	store.load_data()
 	var quiet: Dictionary = store.data.settings.duplicate(true)
-	quiet.sound=false
+	quiet.photo_prompts=false
 	_check(store.update_values({"settings":quiet}),"The first generation saves")
 	var still: Dictionary = quiet.duplicate(true)
 	still.haptics=false
@@ -222,13 +258,13 @@ func _test_save_field_types() -> void:
 		_check(not Typed.valid_generation(value), "Not a save generation: %s" % [value])
 	var path := _temporary_path()
 	var store := Storage.new(path)
-	var good := {"version":1,"generation":3,"settings":{"sound":false},"attempts":{},"completed":{},"room":{}}
+	var good := {"version":1,"generation":3,"settings":{"photo_prompts":false},"attempts":{},"completed":{},"room":{}}
 	_write(path+".backup",good)
 	for odd: Dictionary in [{"version":1,"generation":[1]}, {"version":1,"generation":{}}, {"version":1,"generation":-1}, {"version":[2]}, {"version":{}}, {"version":true}]:
 		var bytes := JSON.stringify(odd)
 		_write(path,bytes)
 		store.load_data()
-		_check(store.loaded_from==path+".backup" and not store.data.settings.sound and not store.read_only,"A primary with odd version or generation types is skipped for the backup: %s" % [bytes])
+		_check(store.loaded_from==path+".backup" and not store.data.settings.photo_prompts and not store.read_only,"A primary with odd version or generation types is skipped for the backup: %s" % [bytes])
 		_check(FileAccess.get_file_as_string(path)==bytes,"Loading leaves the odd primary unchanged: %s" % [bytes])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path+".backup"))
 	_write(path,JSON.stringify({"version":1,"generation":[1]}))

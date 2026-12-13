@@ -90,7 +90,7 @@ func _screen(key: String, index: int, staged: bool, label: String) -> Node:
 	if not _check(opened, label + ": the synthetic room opens"): return null
 	var screen := Preview.new()
 	screen.online_session = session
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true}
 	screen.staged_room_open = staged
 	screen.set_meta("api", api)
 	return screen

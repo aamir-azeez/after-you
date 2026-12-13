@@ -15,7 +15,6 @@ func _run() -> void:
 	cleanup_paths.append(path)
 	var app := Main.new()
 	app.saves=Save.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	_check(app.saves.flush(),"Prepare isolated muted profile")
 	viewport.add_child(app)

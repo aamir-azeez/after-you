@@ -75,7 +75,6 @@ func _run() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Storage.new(directory + "/save.json")
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	viewport.add_child(app)
 	app.set_process(false)

@@ -21,6 +21,10 @@ const WORLD: Array[String] = [MUSIC, AMBIENCE, SFX]
 const PAN_PREFIX := "SfxPan"
 const FAR_PREFIX := "SfxFar"
 const SILENT_DB := -80.0
+## The three slider levels (Settings: Music volume, Sound volume, Background sounds).
+const MUSIC_LEVEL := "music"
+const SFX_LEVEL := "sound"
+const AMBIENCE_LEVEL := "ambience"
 
 ## () -> seconds: the clock eases run on. Tests set a fake one.
 static var clock: Callable
@@ -34,7 +38,7 @@ static var _doze := {"from": 0.0, "to": 0.0, "start": 0.0, "length": 0.0}
 static var _duck := {"from": 0.0, "start": -INF, "until": -INF}
 static var _hush := {"from": 0.0, "start": -INF, "until": -INF}
 ## Slider values, 0 to 1.
-static var _volumes := {"music": 1.0, "sound": 1.0, "ambience": 1.0}
+static var _volumes := {MUSIC_LEVEL: 1.0, SFX_LEVEL: 1.0, AMBIENCE_LEVEL: 1.0}
 static var _reverb := ""
 static var _driver: Node
 
@@ -184,8 +188,12 @@ static func _strike(dip: Dictionary, spec: Dictionary, hold: float) -> void:
 
 ## Slider values, 0 to 1 each (Settings: Music, Sound, Ambience).
 static func set_volumes(music: float, sound: float, ambience: float) -> void:
-	_volumes = {"music": clampf(music, 0.0, 1.0), "sound": clampf(sound, 0.0, 1.0), "ambience": clampf(ambience, 0.0, 1.0)}
+	_volumes = {MUSIC_LEVEL: clampf(music, 0.0, 1.0), SFX_LEVEL: clampf(sound, 0.0, 1.0), AMBIENCE_LEVEL: clampf(ambience, 0.0, 1.0)}
 	apply()
+
+## The level a Settings slider holds now (a *_LEVEL name), 0 to 1.
+static func volume(level: String) -> float:
+	return float(_volumes[level])
 
 ## A slider's 0 to 1 as dB: squared, so half is about -12 dB; 0 is silent.
 static func slider_db(value: float) -> float:
@@ -226,7 +234,7 @@ static func reset() -> void:
 		dip.from = 0.0
 		dip.start = -INF
 		dip.until = -INF
-	_volumes = {"music": 1.0, "sound": 1.0, "ambience": 1.0}
+	_volumes = {MUSIC_LEVEL: 1.0, SFX_LEVEL: 1.0, AMBIENCE_LEVEL: 1.0}
 	set_reverb("")
 	apply()
 
@@ -257,10 +265,10 @@ static func levels(now: float) -> Dictionary:
 	var hz := minf(_toward(open, float(mix.muffle.hz), muffle), _toward(open, float(mix.doze.hz), doze))
 	var dip := hushed * float(mix.hush.db)
 	return {
-		MUSIC: {"db": slider_db(_volumes.music) + dull + ducked * float(mix.duck.music_db) + dip, "hz": hz},
-		AMBIENCE: {"db": slider_db(_volumes.ambience) + dull + ducked * float(mix.duck.ambience_db) + dip, "hz": hz},
-		SFX: {"db": slider_db(_volumes.sound) + dull, "hz": hz},
-		UI: {"db": slider_db(_volumes.sound), "hz": open},
+		MUSIC: {"db": slider_db(_volumes[MUSIC_LEVEL]) + dull + ducked * float(mix.duck.music_db) + dip, "hz": hz},
+		AMBIENCE: {"db": slider_db(_volumes[AMBIENCE_LEVEL]) + dull + ducked * float(mix.duck.ambience_db) + dip, "hz": hz},
+		SFX: {"db": slider_db(_volumes[SFX_LEVEL]) + dull, "hz": hz},
+		UI: {"db": slider_db(_volumes[SFX_LEVEL]), "hz": open},
 	}
 
 ## A cutoff eased on a log scale (even to the ear) from `open` toward `to`.

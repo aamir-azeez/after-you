@@ -73,10 +73,10 @@ const CARD_DUCK: float = SoundCues.MIX.card
 ## How often a listened world is checked for being on screen and moving.
 const WORLD_CHECK_SECONDS := 0.25
 
-var sound_enabled := true
-## The Music setting. Music also follows sound_enabled and backgrounded, and
-## stays silent while a covering child plays music of its own (`music_covered`).
-var music_enabled := true
+## Music follows backgrounded, and stays silent while a covering child plays
+## music of its own (`music_covered`). The Settings sliders (AudioMix) set how
+## loud each bus is; a bus at 0 is muted and its sounds are not started at all
+## (`_sfx_on`, `_ambience_on`, `_music_on`).
 var haptics_enabled := true
 var backgrounded := false
 ## A full-screen child (a room, a shared replay, Photo transfer) covers this
@@ -254,8 +254,20 @@ func _ready() -> void:
 	_update_ambience()
 
 ## The Settings volume sliders (0 to 1) on the mix's buses; shared by every screen.
-static func apply_volumes(settings: Dictionary) -> void:
+## A bus brought to 0 stops what it was sounding (the music through `refresh_music`).
+func apply_volumes(settings: Dictionary) -> void:
 	AudioMix.set_volumes(float(settings.get("music_volume", 1.0)), float(settings.get("sound_volume", 1.0)), float(settings.get("ambience_volume", 1.0)))
+	if not _sfx_on(): _stop_effects()
+	_update_ambience()
+
+func _sfx_on() -> bool:
+	return AudioMix.volume(AudioMix.SFX_LEVEL) > 0.0
+
+func _ambience_on() -> bool:
+	return AudioMix.volume(AudioMix.AMBIENCE_LEVEL) > 0.0
+
+func _music_on() -> bool:
+	return AudioMix.volume(AudioMix.MUSIC_LEVEL) > 0.0
 
 ## A screen leaving takes its muffle and doze with it.
 func _exit_tree() -> void:
@@ -271,15 +283,10 @@ static func _looping(clip: AudioStreamWAV) -> AudioStreamWAV:
 	return looped
 
 func configure(settings: Dictionary) -> void:
-	sound_enabled = bool(settings.get("sound", true))
-	music_enabled = bool(settings.get("music", true))
 	record_home = bool(settings.get("record_home", true))
 	record_menus = bool(settings.get("record_menus", true))
 	haptics_enabled = bool(settings.get("haptics", true))
 	apply_volumes(settings)
-	if not sound_enabled:
-		_stop_effects()
-	_update_ambience()
 
 func set_backgrounded(value: bool) -> void:
 	backgrounded = value
@@ -325,7 +332,7 @@ func set_dozing(on: bool) -> void:
 ## Music (and Ambience a little) dips for `seconds` under a reward or UI moment,
 ## then comes back slowly (SoundCues.MIX.duck; its own hold when not given).
 func duck(seconds: float = -1.0) -> void:
-	if sound_enabled and not backgrounded: AudioMix.duck(seconds)
+	if _sfx_on() and not backgrounded: AudioMix.duck(seconds)
 
 ## The echo of the place on screen (SoundCues.REVERBS), set by the screen heard.
 func _sync_reverb() -> void:
@@ -475,7 +482,7 @@ func _plan_batch(events: Array) -> void:
 ## True when `count` cues would sound and this frame has some room, but not
 ## for them all. A full frame needs no plan: every cue is counted but silent.
 func _crowded(count: int) -> bool:
-	if count < 2 or max_cues_per_frame <= 0 or not sound_enabled or _hushed() or voices.is_empty(): return false
+	if count < 2 or max_cues_per_frame <= 0 or not _sfx_on() or _hushed() or voices.is_empty(): return false
 	_roll_frame()
 	var room := max_cues_per_frame - _frame_cues
 	return room > 0 and count > room
@@ -513,7 +520,7 @@ static func choose_cues(keys: Array, room: int) -> PackedByteArray:
 func _play_cue(key: String, step: float, gain: float, live_play: bool) -> void:
 	if _hushed():
 		return
-	if sound_enabled and not voices.is_empty() and _cue_allowed(): _voice_cue(key, step, gain, AudioMix.SFX)
+	if _sfx_on() and not voices.is_empty() and _cue_allowed(): _voice_cue(key, step, gain, AudioMix.SFX)
 	var haptic := int(SoundCues.CUES[key].get("haptic_ms", 0))
 	if live_play and haptics_enabled and haptic > 0: _emit_haptic(haptic)
 
@@ -643,7 +650,7 @@ func play_footstep(spirit: String = "", surface: String = "") -> void:
 	# Neighbouring steps of one spirit never share a pitch.
 	var detune := spread_pitch(SoundCues.FOOTSTEPS.detune, float(_step_detunes.get(spirit, NO_PITCH)), STEP_MIN_MOVE, identity_unit(id + ["pitch"]))
 	_step_detunes[spirit] = detune
-	if not sound_enabled or _hushed() or step_voices.is_empty():
+	if not _sfx_on() or _hushed() or step_voices.is_empty():
 		return
 	# Heard where the spirit is; the step's identity above never reads it.
 	var placed: Variant = _place("spirit:" + spirit) if not spirit.is_empty() else null
@@ -666,7 +673,7 @@ func play_hop(spirit: String, kind: String) -> void:
 	var id := [turn_chapter, turn_stage, spirit, "hop:" + kind, ordinal]
 	var detune := spread_pitch(look.detune, float(_step_detunes.get(spirit + "|hop", NO_PITCH)), float(look.min_move), identity_unit(id + ["pitch"]))
 	_step_detunes[spirit + "|hop"] = detune
-	if not sound_enabled or _hushed() or step_voices.is_empty(): return
+	if not _sfx_on() or _hushed() or step_voices.is_empty(): return
 	var placed: Variant = _place("spirit:" + spirit) if not spirit.is_empty() else null
 	var voice := _step_voice(placed)
 	var takes: Array = look.clips
@@ -704,7 +711,7 @@ func play_reunion() -> void:
 		pitch = spread_pitch(REUNION_RANGE, _turn_reunion, REUNION_MIN_MOVE, identity_unit(id + ["note"]))
 		_turn_reunion = pitch
 		gain = lerpf(SoundCues.REUNION.gain.x, SoundCues.REUNION.gain.y, identity_unit(id + ["gain"]))
-	if not sound_enabled or _hushed() or not is_instance_valid(reunion_voice): return
+	if not _sfx_on() or _hushed() or not is_instance_valid(reunion_voice): return
 	if pitch == NO_PITCH:
 		reunion_pitch = spread_pitch(REUNION_RANGE, reunion_pitch, REUNION_MIN_MOVE, variation.randf())
 		pitch = reunion_pitch
@@ -718,7 +725,7 @@ func play_reunion() -> void:
 ## sounds the same when picked, on the friend's card and in a rewatch. It never
 ## advances a turn's cue identities, so no other cue moves.
 func play_reaction(identity: Array) -> void:
-	if not sound_enabled or _hushed() or voices.is_empty() or not _frame_allows_cue(): return
+	if not _sfx_on() or _hushed() or voices.is_empty() or not _frame_allows_cue(): return
 	var voice := voices[next_voice]
 	next_voice = (next_voice + 1) % voices.size()
 	# A card's pop: a screen sound, clear of the world's muffle.
@@ -740,7 +747,7 @@ func play_reaction(identity: Array) -> void:
 ## semitones (the Throw's charge climbing with its power), a whole number so a
 ## repeat of the same step still merges.
 func play_fixed_cue(key: String, variant: int = 0, lift: int = 0) -> void:
-	if not CLIPS.has(key) or not sound_enabled or backgrounded or voices.is_empty(): return
+	if not CLIPS.has(key) or not _sfx_on() or backgrounded or voices.is_empty(): return
 	_roll_frame()
 	var heard := "%s|%d|%d" % [key, variant, lift]
 	if _frame_fixed.has(heard) or not _frame_allows_cue(): return
@@ -825,7 +832,7 @@ static func reaction_gain(identity: Array) -> float:
 ## reaction sounds the same live, as the friend's memory, on retry and in a replay.
 ## It never advances a turn's cue identities.
 func play_run_reaction(slot: String, track: Array, index: int) -> void:
-	if index < 0 or index >= track.size() or not sound_enabled or _hushed() or voices.is_empty() or not _frame_allows_cue(): return
+	if index < 0 or index >= track.size() or not _sfx_on() or _hushed() or voices.is_empty() or not _frame_allows_cue(): return
 	var voice := voices[next_voice]
 	next_voice = (next_voice + 1) % voices.size()
 	voice.bus = AudioMix.SFX
@@ -850,7 +857,7 @@ func stop_reunion() -> void:
 func _update_ambience() -> void:
 	if not is_instance_valid(ambience):
 		return
-	if not sound_enabled or _hushed():
+	if _hushed() or not _ambience_on():
 		ambience.stop()
 	elif not ambience.playing:
 		ambience.play()
@@ -885,8 +892,8 @@ func _record_for(track: String) -> String:
 	return chosen if (record_home if on_home else record_menus) else track
 
 ## Plays the record at `path` over whatever is current, from its start, until
-## stop_preview (the Wardrobe's listen before buying; a tap, so it plays with
-## the Music setting off, but never with Sound off or the app in the background).
+## stop_preview (the Wardrobe's listen before buying; never with Music at 0 or
+## the app in the background).
 ## False when the file is missing.
 func play_preview(path: String) -> bool:
 	if path.is_empty() or music_loader.call(path) == null: return false
@@ -918,7 +925,7 @@ func start_scene_music(chapter: String) -> void:
 		idle_place = chapter
 		_sync_loops()
 		_sync_reverb()
-	if sound_enabled and not backgrounded: AudioMix.hush()
+	if _sfx_on() and not backgrounded: AudioMix.hush()
 	_sync_music()
 	if music_path.is_empty() or _music_gap == null or _music_gap.is_stopped(): return
 	_music_gap.stop()
@@ -941,21 +948,19 @@ func _load_music(path: String) -> AudioStream:
 ## plays it again from the next section; crossfades when the track changes.
 ## It plays on every screen, menus, pause, waiting and screens with no world
 ## included (Home's track on Home and its menus, the level's through a level);
-## silence only when sound or music is off, the app is in the background, a
+## silence only when Music is at 0, the app is in the background, a
 ## child with its own music covers this screen or the file is missing.
 func _sync_music() -> void:
 	if music_voices.is_empty(): return
 	var path := ""
-	if sound_enabled and not _music_hushed():
-		# A record tried in the Wardrobe is the player's own tap, so it plays even with Music off.
-		if not preview_path.is_empty(): path = preview_path
-		elif music_enabled: path = music_track()
+	if _music_on() and not _music_hushed():
+		path = preview_path if not preview_path.is_empty() else music_track()
 	var stream: AudioStream = music_loader.call(path) if not path.is_empty() else null
 	if stream == null: path = ""
 	if path == music_path: return
-	var instant := path.is_empty() and (not sound_enabled or not music_enabled or _music_hushed())
+	var instant := path.is_empty() and (not _music_on() or _music_hushed())
 	if instant:
-		# Sound or music went off, or the app is hushed: a voice still fading out goes too.
+		# Music went to 0, or the app is hushed: a voice still fading out goes too.
 		for voice in music_voices: _fade_music(voice, SILENT_DB, true, true)
 	var old := _music_voice
 	music_path = path
@@ -1089,7 +1094,7 @@ func place() -> String:
 ## while the world is on screen; mechanism loops only while it also moves.
 func _sync_loops() -> void:
 	if loop_voices.is_empty(): return
-	var audible := sound_enabled and not _hushed() and is_instance_valid(_world) and _world.is_visible_in_tree()
+	var audible := (_sfx_on() or _ambience_on()) and not _hushed() and is_instance_valid(_world) and _world.is_visible_in_tree()
 	# A world whose frames do not run (paused or disabled) moves nothing.
 	var moving := audible and _world.is_processing() and _world.can_process()
 	var wanted := {}
@@ -1104,7 +1109,7 @@ func _sync_loops() -> void:
 			if motion_spent(_motions[id], now): continue
 			var motion: Dictionary = SoundCues.MOTION[_motions[id].kind]
 			wanted[id] = {"loop": motion.loop, "pitch": float(motion.pitch) + (float(motion.rise) if int(_motions[id].direction) > 0 else 0.0), "bed": false}
-	var instant := not sound_enabled or _hushed()
+	var instant := not (_sfx_on() or _ambience_on()) or _hushed()
 	_set_calls(calls, instant)
 	for id: String in _sounding.keys():
 		if not wanted.has(id): _release(_sounding[id], id, instant)
@@ -1147,7 +1152,7 @@ func _set_calls(key: String, instant: bool) -> void:
 
 ## Sings the next call and sets the timer for the one after it.
 func _on_call_due() -> void:
-	if calling.is_empty() or not sound_enabled or _hushed() or not is_instance_valid(call_voice): return
+	if calling.is_empty() or not _ambience_on() or _hushed() or not is_instance_valid(call_voice): return
 	if not is_instance_valid(_world) or not _world.is_visible_in_tree(): return
 	var spec: Dictionary = SoundCues.CALLS[calling]
 	var pick := next_call(spec, variation, _last_call, _call_pitch)

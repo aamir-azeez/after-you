@@ -120,7 +120,7 @@ func _tuned(seed_value: int) -> Tuned:
 	# These checks play hundreds of cues inside one frame.
 	probe.max_cues_per_frame = 0
 	root.add_child(probe)
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	return probe
 
 static func _semitones(pitch: float) -> float:
@@ -300,9 +300,9 @@ func _check_muted() -> void:
 	var probe := _tuned(41)
 	for setting: String in ["sound", "background"]:
 		if setting == "sound":
-			probe.configure({"sound": false, "haptics": false})
+			probe.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 		else:
-			probe.configure({"sound": true, "haptics": false})
+			probe.configure({"haptics": false})
 			probe.set_backgrounded(true)
 		var state := probe.variation.state
 		for i in range(5):
@@ -424,7 +424,7 @@ func _turn_trace(probe: Tuned, plan: Array, muted_until: int, chapter: String = 
 	var trace: Array = []
 	for index in range(plan.size()):
 		var item: Array = plan[index]
-		probe.configure({"sound": index > muted_until, "haptics": false})
+		probe.configure({"haptics": false} if index > muted_until else {"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 		if item[0] == "step":
 			probe.play_footstep(item[1])
 			if index > muted_until: trace.append(["step", item[1], _last_step(probe).pitch_scale, _last_step(probe).volume_db])
@@ -547,7 +547,7 @@ func _check_global_rng() -> void:
 	seed(4242)
 	var probe := Tuned.new()
 	root.add_child(probe)
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	var world := FakeWorld.new()
 	root.add_child(world)
 	probe.listen_to(world, "home")
@@ -650,11 +650,11 @@ func _check_calls() -> void:
 	probe._sync_loops()
 	_check(probe.calling == "birds" and not probe.call_voice.playing and probe._call_timer.time_left >= spec.first.x - 0.05, "Showing Home again waits before the first bird")
 	probe._on_call_due()
-	probe.configure({"sound": false, "haptics": false})
+	probe.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	_check(not probe.call_voice.playing and probe._call_timer.is_stopped() and probe.calling.is_empty(), "Sound off silences a bird at once")
 	probe._on_call_due()
 	_check(not probe.call_voice.playing, "No bird sings while sound is off")
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	_check(probe.calling == "birds" and not probe._call_timer.is_stopped(), "Sound back on lets the birds sing again")
 	probe._on_call_due()
 	probe.set_backgrounded(true)
@@ -848,9 +848,9 @@ func _check_loops() -> void:
 	_check(not AudioMix.muffled(), "Closing the card lets the world ring clear")
 	probe.muffle_under(null)
 	card.free()
-	probe.configure({"sound": false, "haptics": false})
+	probe.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	_check(_all_loops_silent(probe), "Sound off stops every loop and bed at once")
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	probe.set_backgrounded(true)
 	_check(_all_loops_silent(probe), "Backgrounding stops every loop and bed at once")
 	probe.queue_free()
@@ -917,9 +917,9 @@ func _check_fixed_cues() -> void:
 			heard[index].append(_voice_sound(_last_cue(probe)))
 	_check(heard[0] == heard[1], "Keepsake and screen cues never move a turn's pitches: %s" % [heard])
 	var played := busy.next_voice
-	busy.configure({"sound": false, "haptics": false})
+	busy.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	busy.play_fixed_cue("ui_bought")
-	busy.configure({"sound": true, "haptics": false})
+	busy.configure({"haptics": false})
 	busy.set_backgrounded(true)
 	busy.play_fixed_cue("ui_bought")
 	busy.set_backgrounded(false)
@@ -938,7 +938,7 @@ func _check_fixed_cues() -> void:
 	var owner := Tuned.new()
 	owner.max_cues_per_frame = 0
 	root.add_child(owner)
-	owner.configure({"sound": true, "haptics": false})
+	owner.configure({"haptics": false})
 	var main_like := SoundHost.new()
 	main_like.soundscape = owner
 	Soundscape.play_on(main_like, "ui_bought")
@@ -974,7 +974,7 @@ func _check_button_ticks() -> void:
 	var probe := TickProbe.new()
 	probe.max_cues_per_frame = 0
 	screen.add_child(probe)
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	screen.soundscape = probe
 	var box := VBoxContainer.new()
 	screen.add_child(box)
@@ -1010,7 +1010,7 @@ func _check_button_ticks() -> void:
 	var room_sound := TickProbe.new()
 	room_sound.max_cues_per_frame = 0
 	room.add_child(room_sound)
-	room_sound.configure({"sound": true, "haptics": false})
+	room_sound.configure({"haptics": false})
 	room.soundscape = room_sound
 	var leave := Button.new()
 	leave.pressed.connect(func() -> void: screen.remove_child(room))
@@ -1053,16 +1053,16 @@ func _check_button_ticks() -> void:
 	var inner_sound := TickProbe.new()
 	inner_sound.max_cues_per_frame = 0
 	inner.add_child(inner_sound)
-	inner_sound.configure({"sound": true, "haptics": false})
+	inner_sound.configure({"haptics": false})
 	inner.soundscape = inner_sound
 	var room_button := Button.new()
 	inner.add_child(room_button)
 	room_button.pressed.emit()
 	_check(inner_sound.ticks == 1 and probe.ticks == 6, "A button ticks on the nearest screen's soundscape only")
 	await process_frame
-	probe.configure({"sound": false, "haptics": false})
+	probe.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	button.pressed.emit()
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	probe.set_backgrounded(true)
 	button.pressed.emit()
 	probe.set_backgrounded(false)
@@ -1107,7 +1107,7 @@ func _check_button_ticks() -> void:
 	tile.button_pressed = true
 	tile.position = Vector2(10, 100)
 	tile.size = Vector2(120, 50)
-	tile.toggled.connect(func(on: bool) -> void: probe.configure({"sound": on, "haptics": false}))
+	tile.toggled.connect(func(on: bool) -> void: probe.configure({"haptics": false} if on else {"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false}))
 	panel.add_child(tile)
 	await process_frame
 	_click(view, Vector2(40, 30), true)
@@ -1203,7 +1203,7 @@ func _check_mix() -> void:
 	var probe := BusProbe.new()
 	probe.max_cues_per_frame = 0
 	root.add_child(probe)
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	var world := FakeWorld.new()
 	root.add_child(world)
 	probe.listen_to(world, "home")
@@ -1283,12 +1283,12 @@ func _check_mix() -> void:
 	probe.begin_turn("turn-of-the-tide@3", "set-the-tide")
 	_check(AudioMix.reverb() == "" and not AudioServer.is_bus_effect_enabled(sfx, room_slot), "A place with no echo set has none")
 	# The sliders: squared, so half is about -12 dB, and nothing at 0; saved with the settings.
-	probe.configure({"sound": true, "haptics": false, "music_volume": 0.5, "sound_volume": 0.0, "ambience_volume": 1.0})
+	probe.configure({"haptics": false, "music_volume": 0.5, "sound_volume": 0.0, "ambience_volume": 1.0})
 	var ui := AudioServer.get_bus_index(AudioMix.UI)
 	_check(is_equal_approx(db.call(AudioMix.MUSIC), linear_to_db(0.25)) and AudioServer.is_bus_mute(sfx) and AudioServer.is_bus_mute(ui) and is_equal_approx(db.call(AudioMix.AMBIENCE), 0.0), "The sliders set Music, Sound (Sfx and Ui) and Ambience")
 	var saved: Dictionary = LocalSave._with_defaults(JSON.parse_string(JSON.stringify({"settings": {"music_volume": 0.5, "sound_volume": 0.0}})))
 	_check(is_equal_approx(float(saved.settings.music_volume), 0.5) and is_equal_approx(float(saved.settings.sound_volume), 0.0) and is_equal_approx(float(saved.settings.ambience_volume), 1.0), "The slider levels come back from the save, full by default")
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	_check(not AudioServer.is_bus_mute(sfx) and is_equal_approx(db.call(AudioMix.MUSIC), 0.0), "Back to full")
 	# A screen leaving drops its requests.
 	probe.set_dozing(true)
@@ -1416,32 +1416,32 @@ func _check_records() -> void:
 	chosen[0] = rec
 	probe.refresh_music()
 	_check(probe.music_path == rec and probe.record_playing() == rec and changes[0] == 1, "A chosen record plays in place of Home's track on Home, and says so")
-	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": false})
+	probe.configure({"haptics": false, "record_home": false})
 	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "The Home switch off puts Home's own track back on Home")
 	on_home[0] = false
 	probe.refresh_music()
 	_check(probe.music_path == rec, "In menus the Menus switch (on) plays the record while Home's is off")
-	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": false})
+	probe.configure({"haptics": false, "record_home": true, "record_menus": false})
 	_check(probe.music_path == dir + "home.ogg", "The Menus switch off keeps Home's track in menus")
 	on_home[0] = true
 	probe.refresh_music()
 	_check(probe.music_path == rec, "Home's switch still plays it on Home with Menus off")
-	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": true})
+	probe.configure({"haptics": false, "record_home": true, "record_menus": true})
 	probe.set_covered(true, false)
 	probe.listen_to(null, "")
 	_check(probe.music_path == rec, "A cover with no music of its own over Home plays the record under the Menus switch")
-	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": false})
+	probe.configure({"haptics": false, "record_home": true, "record_menus": false})
 	_check(probe.music_path == dir + "home.ogg", "A cover over Home with Menus off keeps Home's track")
-	probe.configure({"sound": true, "music": true, "haptics": false, "record_home": true, "record_menus": true})
+	probe.configure({"haptics": false, "record_home": true, "record_menus": true})
 	probe.set_covered(false)
 	probe.listen_to(world, "home")
 	probe.begin_turn("a-walk@2", "s")
 	_check(probe.music_path == dir + "a-walk.ogg" and probe.record_playing().is_empty(), "A level keeps its own music with a record chosen")
 	probe.clear_turn()
 	_check(probe.music_path == rec, "Leaving the level brings the record back")
-	probe.configure({"sound": true, "music": false, "haptics": false})
+	probe.configure({"music_volume": 0.0, "haptics": false})
 	_check(probe.music_path.is_empty() and probe.record_playing().is_empty(), "The Music setting silences the record too")
-	probe.configure({"sound": true, "music": true, "haptics": false})
+	probe.configure({"haptics": false})
 	var shown := [0]
 	probe.preview_changed.connect(func() -> void: shown[0] += 1)
 	_check(not probe.play_preview(Soundscape.RECORDS_DIR + "missing.ogg") and probe.preview_path.is_empty(), "A record with no file does not preview")
@@ -1459,15 +1459,15 @@ func _check_records() -> void:
 	probe.play_preview(other)
 	probe._on_music_finished(probe._music_voice)
 	_check(probe.preview_path.is_empty() and probe.music_path == dir + "home.ogg", "A preview plays once, then the place's track comes back")
-	probe.configure({"sound": true, "music": false, "haptics": false})
-	_check(probe.play_preview(other) and probe.music_path == other, "A preview is a tap, so it plays with Music off")
+	probe.configure({"music_volume": 0.0, "haptics": false})
+	_check(probe.play_preview(other) and probe.music_path.is_empty(), "With Music at 0 a preview starts nothing")
 	probe.stop_preview()
-	_check(probe.music_path.is_empty(), "Stopped with Music off it is silent again")
-	probe.configure({"sound": false, "music": true, "haptics": false})
+	_check(probe.music_path.is_empty(), "Stopped with Music at 0 it stays silent")
+	probe.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	probe.play_preview(other)
 	_check(probe.music_path.is_empty(), "Sound off silences a preview")
 	probe.stop_preview()
-	probe.configure({"sound": true, "music": true, "haptics": false})
+	probe.configure({"haptics": false})
 	chosen[0] = rec
 	probe.refresh_music()
 	probe.play_preview(rec)
@@ -1507,13 +1507,13 @@ func _check_music() -> void:
 	_check(probe.music_path.is_empty() and probe._music_voice == null, "A level with no file leaves silence")
 	probe.begin_turn("a-walk@2", "s")
 	_check(not probe.music_path.is_empty(), "Back on a track")
-	probe.configure({"sound": true, "music": false, "haptics": false})
+	probe.configure({"music_volume": 0.0, "haptics": false})
 	_check(probe.music_path.is_empty() and not probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "The Music setting silences it at once")
-	probe.configure({"sound": true, "music": true, "haptics": false})
+	probe.configure({"haptics": false})
 	_check(not probe.music_path.is_empty(), "Music back on plays again")
-	probe.configure({"sound": false, "music": true, "haptics": false})
+	probe.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	_check(probe.music_path.is_empty() and not probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "Sound off silences music")
-	probe.configure({"sound": true, "haptics": false})
+	probe.configure({"haptics": false})
 	_check(not probe.music_path.is_empty(), "Music is on unless the save says otherwise")
 	probe.set_backgrounded(true)
 	_check(probe.music_path.is_empty() and not probe.music_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing), "Backgrounded silences music")
@@ -1540,9 +1540,9 @@ func _check_music() -> void:
 	probe.set_backgrounded(true)
 	_check(probe.music_path.is_empty(), "The background silences music with no world")
 	probe.set_backgrounded(false)
-	probe.configure({"sound": true, "music": false, "haptics": false})
+	probe.configure({"music_volume": 0.0, "haptics": false})
 	_check(probe.music_path.is_empty(), "Music off silences it with no world")
-	probe.configure({"sound": true, "music": true, "haptics": false})
+	probe.configure({"haptics": false})
 	world = FakeWorld.new()
 	root.add_child(world)
 	probe.listen_to(world, "home")
@@ -1594,8 +1594,8 @@ func _check_music_rests(probe: Soundscape, world: Node3D, have: Dictionary) -> v
 	_check(probe._music_gap.is_stopped(), "Hush stops the gap timer")
 	probe.set_backgrounded(false)
 	_check(probe._music_voice.playing and probe._music_section == 1 and is_equal_approx(probe._music_voice.volume_db, Soundscape.SILENT_DB), "The same track after a hush starts at its next section, fading in")
-	probe.configure({"sound": true, "music": false, "haptics": false})
-	probe.configure({"sound": true, "music": true, "haptics": false})
+	probe.configure({"music_volume": 0.0, "haptics": false})
+	probe.configure({"haptics": false})
 	_check(probe._music_section == 2, "Music off and on again also resumes at the next section")
 	_check_two_tracks(probe, have)
 	_check_scene_music(probe, world)
@@ -1653,7 +1653,7 @@ func _check_two_tracks(probe: Soundscape, have: Dictionary) -> void:
 
 func _run() -> void:
 	var sound := Probe.new()
-	sound.configure({"sound":false,"haptics":true})
+	sound.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics":true})
 	root.add_child(sound)
 	await process_frame
 	_check(not sound.ambience.playing,"Saved mute is respected before the audio node enters the tree")
@@ -1668,7 +1668,7 @@ func _run() -> void:
 	sound.consume_events(["seed_caught"],true)
 	_check(sound.next_voice==0 and sound.pulses==[35],"Haptic catch feedback works independently of sound mute")
 	sound.pulses.clear()
-	sound.configure({"sound":true,"haptics":false})
+	sound.configure({"haptics":false})
 	_check(sound.ambience.playing,"Enabling sound starts ambience")
 	sound.play_reunion()
 	_check(sound.reunion_voice.playing and sound.pulses.is_empty(),"Reunion plays independently without adding vibration")
@@ -1684,7 +1684,7 @@ func _run() -> void:
 	_check(sound.next_voice==2 and sound.pulses.is_empty(),"Disabling haptics leaves audible gameplay feedback enabled")
 	sound.haptic(22, 0.35)
 	_check(sound.pulses.is_empty(),"A big change never buzzes with Haptics off")
-	sound.configure({"sound":true,"haptics":true})
+	sound.configure({"haptics":true})
 	sound.haptic(22, 0.35)
 	_check(sound.pulses==[22],"A big change buzzes once with Haptics on")
 	sound.pulses.clear()
@@ -1713,7 +1713,7 @@ func _run() -> void:
 	sound.play_reunion()
 	sound.play_footstep()
 	_check(sound.next_step == 4, "Returning foreground permits a new contact immediately")
-	sound.configure({"sound":false,"haptics":false})
+	sound.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics":false})
 	_check(not sound.reunion_voice.playing,"Turning sound off stops an in-flight reunion")
 	sound.set_backgrounded(true)
 	sound.set_backgrounded(false)

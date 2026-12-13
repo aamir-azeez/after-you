@@ -10,6 +10,8 @@ extends RefCounted
 ## its wording. Row and tile text is drawn by labels inside the control, which
 ## ignore the mouse, so the whole row or tile is one touch target.
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const NUNITO := preload("res://assets/fonts/nunito.ttf")
 const FREDOKA := preload("res://assets/fonts/fredoka.ttf")
 const CHEVRON := preload("res://assets/ui/settings/chevron.svg")
@@ -49,6 +51,7 @@ const ROW_PAD := 12
 const ROW_GAP := 2
 
 static var _fonts: Dictionary = {}
+static var _knobs: Dictionary = {}
 static var _blank: Texture2D
 
 static func font(weight: int, title: bool = false) -> FontVariation:
@@ -361,12 +364,16 @@ static func choice_row(row: Dictionary, selected: String, stacked: bool) -> Cont
 	return holder
 
 ## A level from 0 to 1: its label and note, then a slider in the choice's
-## colours (a mint fill on the segment track, an ink knob), beside the text when
-## the panel is wide and under it when narrow. The slider is named by the row id.
+## colours (a mint fill on the segment track, an ink knob in a cream ring) and
+## its reading ("70%", "Off" at 0), beside the text when the panel is wide and
+## under it when narrow. The slider is named by the row id. The whole row is
+## the grab: a finger down anywhere on it moves the knob there at once and drags
+## it, so a thumb needs no aim (the slider itself is 64 px tall, its knob 44).
+## At 0 the fill goes, the knob greys and the reading says Off.
 static func slider_row(row: Dictionary, value: float, stacked: bool) -> Control:
 	var line := BoxContainer.new()
 	line.vertical = stacked
-	line.add_theme_constant_override("separation", 12 if stacked else 20)
+	line.add_theme_constant_override("separation", 4 if stacked else 20)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_texts(row))
 	var slider := HSlider.new()
@@ -374,41 +381,110 @@ static func slider_row(row: Dictionary, value: float, stacked: bool) -> Control:
 	slider.accessibility_name = str(row.label)
 	slider.min_value = 0.0
 	slider.max_value = 1.0
-	slider.step = 0.05
-	slider.value = value
-	slider.custom_minimum_size = Vector2(260, 48)
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL if stacked else Control.SIZE_FILL
+	slider.step = SLIDER_STEP
+	slider.custom_minimum_size = Vector2(0 if stacked else 300, SLIDER_HEIGHT)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.focus_mode = Control.FOCUS_ALL
-	var track := rounded(SEGMENTS, 8)
-	track.content_margin_top = 7
-	track.content_margin_bottom = 7
+	var track := rounded(SEGMENTS, 9)
+	track.content_margin_top = 8
+	track.content_margin_bottom = 8
 	slider.add_theme_stylebox_override("slider", track)
-	var fill := rounded(MINT, 8)
+	var fill := rounded(MINT, 9, TRACK_ON_EDGE)
 	slider.add_theme_stylebox_override("grabber_area", fill)
 	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	slider.add_theme_icon_override("grabber", _knob(INK))
-	slider.add_theme_icon_override("grabber_highlight", _knob(INK))
-	slider.add_theme_icon_override("grabber_disabled", _knob(DISABLED_INK))
-	slider.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 12, INK, 2))
-	line.add_child(slider)
-	var holder := pad(line, ROW_PAD, 20)
+	slider.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 14, INK, 2))
+	var reading := label("", 18, INK, 700)
+	reading.name = "Reading"
+	reading.custom_minimum_size = Vector2(52, 0)
+	reading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	reading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bar := _hbox(12)
+	bar.add_child(slider)
+	bar.add_child(reading)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL if stacked else Control.SIZE_SHRINK_END
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(bar)
+	set_level(slider, value)
+	slider.value_changed.connect(func(_level: float) -> void: _paint_level(slider))
+	var holder := pad(line, ROW_PAD, 8)
 	holder.name = str(row.id) + "Row"
+	# The row beyond the slider takes the touch too, and hands it on as a drag of the slider.
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	holder.set_meta(OWN_DRAG, true)
+	holder.gui_input.connect(_row_touch.bind(holder, slider))
 	return holder
 
-## A round slider knob, soft at its edge.
-static func _knob(color: Color) -> Texture2D:
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.86, 1.0])
-	gradient.colors = PackedColorArray([color, color, Color(color, 0.0)])
-	var knob := GradientTexture2D.new()
-	knob.gradient = gradient
-	knob.fill = GradientTexture2D.FILL_RADIAL
-	knob.fill_from = Vector2(0.5, 0.5)
-	knob.fill_to = Vector2(1.0, 0.5)
-	knob.width = 30
-	knob.height = 30
-	return knob
+const SLIDER_STEP := 0.05
+const SLIDER_HEIGHT := 64
+const KNOB_SIDE := 44
+## Meta on a row that keeps a finger's drag for itself, so the page does not scroll under it
+## (presentation/control_theme.gd).
+const OWN_DRAG := &"keeps_own_drag"
+## Set on a row's slider while a finger that began beside it drags it.
+const ROW_DRAG := &"row_drag"
+
+## Puts a slider at a level without a signal (a row refreshed from the save), and redraws it.
+static func set_level(slider: HSlider, value: float) -> void:
+	slider.set_value_no_signal(value)
+	_paint_level(slider)
+
+## The reading, and the muted look at 0 (no fill, a grey knob).
+static func _paint_level(slider: HSlider) -> void:
+	var off := slider.value <= 0.0
+	var reading := slider.get_parent().get_node("Reading") as Label
+	reading.text = PlayerCopy.SETTINGS_LEVEL_OFF if off else "%d%%" % roundi(slider.value * 100.0)
+	reading.add_theme_color_override("font_color", DISABLED_INK if off else INK)
+	var knob := _knob(DISABLED_INK if off else INK, KNOB_SIDE)
+	slider.add_theme_icon_override("grabber", knob)
+	slider.add_theme_icon_override("grabber_disabled", knob)
+	slider.add_theme_icon_override("grabber_highlight", _knob(DISABLED_INK if off else INK, KNOB_SIDE + 4))
+
+## A finger or the mouse on the row outside the slider: the knob goes to it and follows the
+## drag. The slider's own signals say when it starts and ends, as for a drag on the slider.
+static func _row_touch(event: InputEvent, row: Control, slider: HSlider) -> void:
+	if not slider.editable: return
+	var button := event as InputEventMouseButton
+	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
+		if button.pressed:
+			slider.set_meta(ROW_DRAG, true)
+			slider.drag_started.emit()
+			_follow(slider, row, button.position)
+		elif slider.has_meta(ROW_DRAG):
+			slider.remove_meta(ROW_DRAG)
+			slider.drag_ended.emit(true)
+		row.accept_event()
+	elif event is InputEventMouseMotion and slider.has_meta(ROW_DRAG):
+		_follow(slider, row, (event as InputEventMouseMotion).position)
+		row.accept_event()
+
+## The slider's value for a point in the row (row coordinates), across the knob's travel.
+static func _follow(slider: HSlider, row: Control, point: Vector2) -> void:
+	var local: Vector2 = slider.get_global_transform().affine_inverse() * (row.get_global_transform() * point)
+	slider.value = clampf((local.x - KNOB_SIDE * 0.5) / maxf(slider.size.x - KNOB_SIDE, 1.0), 0.0, 1.0)
+
+## A round slider knob: a solid disc in a cream ring, soft at its edge.
+static func _knob(color: Color, side: int) -> Texture2D:
+	var key := "%s|%d" % [color.to_html(), side]
+	if not _knobs.has(key):
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.64, 0.70, 0.88, 1.0])
+		gradient.colors = PackedColorArray([color, color, CREAM, CREAM, Color(CREAM, 0.0)])
+		var knob := GradientTexture2D.new()
+		knob.gradient = gradient
+		knob.fill = GradientTexture2D.FILL_RADIAL
+		knob.fill_from = Vector2(0.5, 0.5)
+		knob.fill_to = Vector2(1.0, 0.5)
+		knob.width = side
+		knob.height = side
+		_knobs[key] = knob
+		# GPU textures kept in a static: let them go before the renderer stops.
+		SessionRelease.on_exit(Callable(load("res://presentation/settings_kit.gd"), "release_cached"))
+	return _knobs[key]
+
+## Lets go of the kept knobs (SessionRelease calls this at shutdown).
+static func release_cached() -> void:
+	_knobs.clear()
 
 ## The option buttons of a choice row.
 static func options(choice: Control) -> Array[Button]:

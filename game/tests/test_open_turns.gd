@@ -426,7 +426,7 @@ func _hard_runs() -> void:
 func _hard_viewer(request: Dictionary) -> Node:
 	HardMode.hand_over(request)
 	var viewer: Node = load(Index.data(TIDE).scene).instantiate()
-	viewer.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	viewer.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(viewer)
 	viewer.set_physics_process(false)
 	viewer.set_process(false)
@@ -969,7 +969,7 @@ func _screen(sim: RefCounted, prior: Dictionary) -> Dictionary:
 	screen.chapter = Registry.descriptor(TIDE)
 	screen.definition = Registry.definition(TIDE)
 	screen.checkpoint = Registry.initial_checkpoint(TIDE).duplicate()
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": false, "skip_waits": false}
+	screen.settings = {"haptics": false, "reduced_motion": false, "skip_waits": false}
 	screen.controls = controls
 	screen.world = world
 	screen.stick = Joystick.new()

@@ -23,7 +23,7 @@ func _init(save_path: String = PATH) -> void:
 	path = save_path
 
 static func defaults() -> Dictionary:
-	return {"version": 1, "generation": 0, "settings": {"sound": true, "music": true, "haptics": true, "reduced_motion": false, "assistance": true, "left_handed": false, "photo_prompts": true, "turn_notifications": false, "turn_request_notifications": false, "share_online_status": true, "graphics_quality": GraphicsPolicy.DEFAULT_QUALITY, "unlimited_frame_rate": false, "frame_rate": GraphicsPolicy.DEFAULT_FRAME_RATE, "skip_waits": false, "race_ghost": true, "record_home": true, "record_menus": true, "music_volume": 1.0, "sound_volume": 1.0, "ambience_volume": 1.0}, "attempts": {}, "completed": {}, "replays": {}, "room": {}}
+	return {"version": 1, "generation": 0, "settings": {"haptics": true, "reduced_motion": false, "assistance": true, "left_handed": false, "photo_prompts": true, "turn_notifications": false, "turn_request_notifications": false, "share_online_status": true, "graphics_quality": GraphicsPolicy.DEFAULT_QUALITY, "unlimited_frame_rate": false, "frame_rate": GraphicsPolicy.DEFAULT_FRAME_RATE, "skip_waits": false, "race_ghost": true, "record_home": true, "record_menus": true, "music_volume": 1.0, "sound_volume": 1.0, "ambience_volume": 1.0}, "attempts": {}, "completed": {}, "replays": {}, "room": {}}
 
 ## Settings a brand new install starts with, over defaults(), applied by Main
 ## to the main save only when it was `fresh`. defaults() stays as it was,
@@ -36,8 +36,13 @@ const NEW_PLAYER_SETTINGS := {"assistance": false}
 ## bundle's settings stay as they were. Each change runs once, so a player who
 ## sets the value again afterwards keeps their choice.
 ## 1: Forgiving catches off for everyone (leaderboards only rank runs without it).
+## 2: The Sound and Music switches became the volume sliders: a switch that was
+## off sets its sliders to 0 and the old keys go (fold_mute_switches).
 const SETTINGS_MIGRATION_KEY := "settings_migration"
-const SETTINGS_MIGRATION := 1
+const SETTINGS_MIGRATION := 2
+## The old switches. Sound off muted all three levels, Music off only the music.
+const SWITCH_SOUND := "sound"
+const SWITCH_MUSIC := "music"
 
 ## After load_data and start_fresh_if_unreadable. A brand new save takes
 ## NEW_PLAYER_SETTINGS and counts as migrated, in memory only (the first
@@ -47,17 +52,29 @@ const SETTINGS_MIGRATION := 1
 func settle_settings() -> bool:
 	if read_only: return false
 	var done: Variant = data.get(SETTINGS_MIGRATION_KEY, 0)
-	if Typed.whole_number(done) and int(done) >= SETTINGS_MIGRATION: return false
+	var from := int(done) if Typed.whole_number(done) else 0
+	if from >= SETTINGS_MIGRATION: return false
 	if fresh:
 		data.settings.merge(NEW_PLAYER_SETTINGS, true)
 		data[SETTINGS_MIGRATION_KEY] = SETTINGS_MIGRATION
 		return true
-	data.settings.assistance = false
+	if from < 1: data.settings.assistance = false
+	fold_mute_switches(data.settings)
 	data[SETTINGS_MIGRATION_KEY] = SETTINGS_MIGRATION
 	# The write must not wipe the note load_data left for the player (a backup used, a fresh start).
 	var note := last_error
 	if flush(): last_error = note
 	return true
+
+## A saved "sound": false (everything muted) sets all three sliders to 0, a
+## saved "music": false only the music slider; then the two old keys are dropped.
+static func fold_mute_switches(settings: Dictionary) -> void:
+	if settings.get(SWITCH_SOUND, true) == false:
+		for key: String in ["music_volume", "sound_volume", "ambience_volume"]: settings[key] = 0.0
+	elif settings.get(SWITCH_MUSIC, true) == false:
+		settings.music_volume = 0.0
+	settings.erase(SWITCH_SOUND)
+	settings.erase(SWITCH_MUSIC)
 
 static func default_settings_envelope_valid(value: Variant) -> bool:
 	# Chapter journals do not own UI preferences. Older envelopes may omit
@@ -66,6 +83,8 @@ static func default_settings_envelope_valid(value: Variant) -> bool:
 		return false
 	var expected: Dictionary = defaults().settings
 	for key: Variant in value:
+		# An older journal carries the switches, both on (the defaults then).
+		if (key == SWITCH_SOUND or key == SWITCH_MUSIC) and value[key] is bool and value[key]: continue
 		if not expected.has(key) or typeof(value[key]) != typeof(expected[key]) or value[key] != expected[key]:
 			return false
 	return true

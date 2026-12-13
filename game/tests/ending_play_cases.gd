@@ -363,7 +363,7 @@ func _open_screen(chapter: String, journey: RefCounted, session: RefCounted, lab
 		screen.journey = journey
 		journey.load_data()
 	screen.turn_tries = TurnTries.new(directory.path_join("tries-%s.json" % label))
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false, "skip_waits": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false, "skip_waits": false}
 	var flow := CountingFlow.new(screen)
 	flow.seen = EndingSeen.new(directory.path_join("seen-%s.json" % label))
 	screen.ending_flow = flow

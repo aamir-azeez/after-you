@@ -26,7 +26,6 @@ func _run() -> void:
 	var app := Main.new()
 	var path := "user://layout-test-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	_check(app.saves.flush(),"Layout fixture persists muted settings before Main enters the tree")
 	viewport.add_child(app)

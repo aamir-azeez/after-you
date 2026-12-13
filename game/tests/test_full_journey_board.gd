@@ -84,7 +84,6 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	_ladder()
 	var storage := Storage.new(_path("fj-board-save"))
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	storage.data.settings.reduced_motion = false
 	_check(storage.flush(), "Use an isolated muted save")

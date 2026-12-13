@@ -58,7 +58,7 @@ func _run() -> void:
 	root.add_child(viewport)
 	var preview := Preview.new()
 	preview.journey = Journey.new(path, null, Registry.RELAY)
-	preview.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	preview.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(preview)
 	preview.set_physics_process(false)
 	preview.set_process(false)
@@ -110,7 +110,6 @@ func _leftover_context(context: Dictionary) -> void:
 	root.add_child(viewport)
 	var app: Node = Main.new()
 	app.saves = preload("res://services/local_save.gd").new(path + ".home.json")
-	app.saves.data.settings.sound = false
 	app.saves.flush()
 	viewport.add_child(app)
 	app.set_process(false)
@@ -127,7 +126,7 @@ func _open_relay() -> Node:
 	root.add_child(viewport)
 	var preview := Preview.new()
 	preview.journey = Journey.new(path, null, Registry.RELAY)
-	preview.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	preview.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(preview)
 	preview.set_physics_process(false)
 	preview.set_process(false)

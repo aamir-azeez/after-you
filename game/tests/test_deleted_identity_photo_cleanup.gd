@@ -213,7 +213,7 @@ func _test_main() -> void:
 	root.add_child(app)
 	app.set_process(false)
 	app.set_physics_process(false)
-	app.soundscape.configure({"sound": false, "haptics": false})
+	app.soundscape.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	app.config["revenuecat_public_key"] = ""
 	var api := DeferredApi.new()
 	app.add_child(api)

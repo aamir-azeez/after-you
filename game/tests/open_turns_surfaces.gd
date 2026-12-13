@@ -267,7 +267,7 @@ func _watch_screen(chapter: String, path: String, blooms: int, label: String) ->
 	var screen := Preview.new()
 	screen.chapter_key = chapter
 	screen.journey = Journey.new(path, null, chapter)
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(screen)
 	screen.set_physics_process(false)
 	screen.set_process(false)
@@ -548,7 +548,7 @@ func _open_screen(chapter: String, path: String, size: Vector2i = Vector2i(640, 
 	# Each screen counts its own tries, so every one is a turn's first.
 	_screens += 1
 	screen.turn_tries = TurnTries.new(directory.path_join("tries-%d.json" % _screens))
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(screen)
 	screen.set_physics_process(false)
 	for frame in range(3): await process_frame

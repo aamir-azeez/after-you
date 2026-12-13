@@ -161,7 +161,7 @@ func _run() -> void:
 	var room_before:=Canonical.digest(session.coordinator.snapshot())
 	screen=Preview.new()
 	screen.online_session=session
-	screen.settings={"sound":false,"haptics":false,"reduced_motion":true,"left_handed":false}
+	screen.settings={"haptics":false,"reduced_motion":true,"left_handed":false}
 	root.add_child(screen)
 	await process_frame
 	# The finished room's final scene is set up on a worker behind the wait card.

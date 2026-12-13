@@ -147,7 +147,6 @@ func _run() -> void:
 	Connectivity.shared().force(true)
 	app = Main.new()
 	app.saves = Save.new(_path("save"))
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.flush()
 	viewport.add_child(app)

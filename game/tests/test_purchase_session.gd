@@ -152,7 +152,6 @@ func _screen() -> Node:
 	var path := "user://purchase-session-%d.json" % Time.get_ticks_usec()
 	files.append(path)
 	screen.saves = Storage.new(path)
-	screen.saves.data.settings.sound = false
 	screen.saves.data.settings.haptics = false
 	screen.saves.flush()
 	root.add_child(screen)

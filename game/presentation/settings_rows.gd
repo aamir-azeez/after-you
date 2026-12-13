@@ -74,17 +74,11 @@ static func rows(host: Node) -> Array[Dictionary]:
 	var account: Node = host.account_flow
 	var games: Node = host.platform_games_flow
 	var state := func(names: Array) -> Callable: return func() -> bool: return account.panel_state() in names
-	# Sound is on (and `also`, a second switch, when named).
-	var heard := func(also: String) -> bool:
-		var saved: Dictionary = host.saves.data.settings
-		return bool(saved.get("sound", true)) and (also.is_empty() or bool(saved.get(also, true)))
 	return [
-		{"id": "sound", "icon": preload("res://assets/ui/settings/sound.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_SOUND, "note": PlayerCopy.SETTINGS_SOUND_NOTE, "key": "sound"},
-		{"id": "music", "icon": preload("res://assets/ui/settings/sound.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_MUSIC, "key": "music"},
-		# The levels under the Sound and Music switches, greyed while their switch is off.
-		{"id": "music_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_MUSIC_VOLUME, "key": "music_volume", "enabled_if": func() -> bool: return heard.call("music")},
-		{"id": "sound_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_SOUND_VOLUME, "note": PlayerCopy.SETTINGS_SOUND_VOLUME_NOTE, "key": "sound_volume", "enabled_if": func() -> bool: return heard.call("")},
-		{"id": "ambience_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_AMBIENCE_VOLUME, "note": PlayerCopy.SETTINGS_AMBIENCE_VOLUME_NOTE, "key": "ambience_volume", "enabled_if": func() -> bool: return heard.call("")},
+		# The three levels; 0 is silent. Saved when the finger lets go.
+		{"id": "music_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_MUSIC_VOLUME, "note": PlayerCopy.SETTINGS_MUSIC_VOLUME_NOTE, "key": "music_volume"},
+		{"id": "sound_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_SOUND_VOLUME, "note": PlayerCopy.SETTINGS_SOUND_VOLUME_NOTE, "key": "sound_volume"},
+		{"id": "ambience_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_AMBIENCE_VOLUME, "note": PlayerCopy.SETTINGS_AMBIENCE_VOLUME_NOTE, "key": "ambience_volume"},
 		{"id": "haptics", "icon": preload("res://assets/ui/settings/haptics.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_HAPTICS, "note": PlayerCopy.SETTINGS_HAPTICS_NOTE, "key": "haptics"},
 		{"id": "skip_waits", "icon": preload("res://assets/ui/settings/skip.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_SKIP_WAITS, "note": PlayerCopy.SETTINGS_SKIP_WAITS_NOTE, "key": "skip_waits"},
 		{"id": "reduced_motion", "icon": preload("res://assets/ui/settings/calm.svg"), "category": EVERYDAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_REDUCED_MOTION, "note": PlayerCopy.SETTINGS_REDUCED_MOTION_NOTE, "key": "reduced_motion"},

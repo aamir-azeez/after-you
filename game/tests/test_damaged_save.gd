@@ -61,7 +61,7 @@ func _aside(copy: String) -> String:
 func _good(generation: int, sound: bool) -> String:
 	var value := Storage.defaults()
 	value.generation = generation
-	value.settings.sound = sound
+	value.settings.photo_prompts = sound
 	return JSON.stringify(value)
 
 func _damaged_primary_only() -> void:
@@ -77,12 +77,12 @@ func _damaged_primary_only() -> void:
 	_check(store.last_error == PlayerCopy.LOCAL_SAVE_STARTED_FRESH, "The note for the player is set")
 	_check(_files(directory) == [aside.get_file()] and FileAccess.get_file_as_string(aside) == "{\"version\":1,\"gen", "The damaged file is kept byte for byte under its recovery name, and nothing is written yet")
 	var settings: Dictionary = store.data.settings.duplicate(true)
-	settings.sound = false
+	settings.photo_prompts = false
 	_check(store.update_values({"settings": settings}) and FileAccess.file_exists(path), "A setting saves on the fresh save")
 	var restarted := Storage.new(path)
 	restarted.load_data()
 	_check(not restarted.start_fresh_if_unreadable(), "A restart after the fix moves nothing")
-	_check(restarted.loaded_from == path and restarted.last_error.is_empty() and not restarted.read_only and not restarted.data.settings.sound, "A restart loads the fresh save with no note")
+	_check(restarted.loaded_from == path and restarted.last_error.is_empty() and not restarted.read_only and not restarted.data.settings.photo_prompts, "A restart loads the fresh save with no note")
 	_check(_files(directory) == ["journey.json", aside.get_file()], "A restart leaves exactly one recovery file")
 
 func _every_copy_damaged() -> void:
@@ -113,7 +113,7 @@ func _good_backup_recovers() -> void:
 	_write(path + ".backup", _good(4, false))
 	var store := Storage.new(path)
 	store.load_data()
-	_check(store.loaded_from == path + ".backup" and store.last_error == PlayerCopy.LOCAL_SAVE_27DCFA34F3AD and not store.read_only and not store.data.settings.sound, "A good backup recovers as before")
+	_check(store.loaded_from == path + ".backup" and store.last_error == PlayerCopy.LOCAL_SAVE_27DCFA34F3AD and not store.read_only and not store.data.settings.photo_prompts, "A good backup recovers as before")
 	_check(not store.start_fresh_if_unreadable() and store.last_error == PlayerCopy.LOCAL_SAVE_27DCFA34F3AD, "A good backup shows no note")
 	_check(_files(directory) == ["journey.json", "journey.json.backup"] and FileAccess.get_file_as_string(path) == "{ interrupted", "A good backup moves nothing aside")
 
@@ -171,7 +171,7 @@ func _locked_save_is_never_moved() -> void:
 	_check(_files(directory) == ["journey.json"] and FileAccess.get_file_as_string(path) == whole, "The released save is kept untouched")
 	var restarted := Storage.new(path)
 	restarted.load_data()
-	_check(restarted.loaded_from == path and restarted.data.generation == 7 and not restarted.data.settings.sound, "The next launch loads the released save")
+	_check(restarted.loaded_from == path and restarted.data.generation == 7 and not restarted.data.settings.photo_prompts, "The next launch loads the released save")
 	_write(path, "{ interrupted")
 	_write(path + ".backup", "[1, 2")
 	store.locked = [path + ".backup"]
@@ -237,7 +237,7 @@ func _main_shows_note_once() -> void:
 	var again := Main.new()
 	again.saves = Storage.new(path)
 	root.add_child(again)
-	_check(again.toast.text != PlayerCopy.LOCAL_SAVE_STARTED_FRESH and not again.saves.data.settings.sound, "The next launch keeps the toggle and shows no note")
+	_check(again.toast.text != PlayerCopy.LOCAL_SAVE_STARTED_FRESH and not again.saves.data.settings.photo_prompts, "The next launch keeps the toggle and shows no note")
 	_check(_files(directory).filter(func(name: String) -> bool: return name.contains(Storage.UNREADABLE)).size() == 1, "The next launch moves nothing more")
 	again.queue_free()
 	await process_frame
@@ -245,7 +245,7 @@ func _main_shows_note_once() -> void:
 
 func _flipped(settings: Dictionary) -> Dictionary:
 	var result := settings.duplicate(true)
-	result.sound = false
+	result.photo_prompts = false
 	return result
 
 func _remove_tree(directory: String) -> void:
