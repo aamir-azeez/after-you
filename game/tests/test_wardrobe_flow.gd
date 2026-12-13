@@ -62,6 +62,7 @@ const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Page = preload("res://presentation/wardrobe_page.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
+const EvenRow = preload("res://presentation/kit/even_row.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
@@ -1637,6 +1638,16 @@ func _tab_rows() -> void:
 	var ids := func(row: Node, prefix: String) -> Array:
 		return row.get_children().map(func(chip: Node) -> String: return chip.name.trim_prefix(prefix))
 	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The shop's tab row is the list: %s" % [ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_")])
+	var row: Control = overlay.find_child("WardrobeKinds", true, false)
+	var lines := {}
+	for chip: Control in row.get_children(): lines[snappedf(chip.position.y, 0.5)] = (lines.get(snappedf(chip.position.y, 0.5), []) as Array) + [chip]
+	var even := not lines.is_empty()
+	for line: Array in lines.values():
+		var wide := 0.0
+		for chip: Control in line: wide += chip.size.x
+		even = even and is_equal_approx(wide + 8.0 * (line.size() - 1), row.size.x) and line.all(func(chip: Control) -> bool: return is_equal_approx(chip.size.x, (line[0] as Control).size.x) and chip.size.x >= chip.get_combined_minimum_size().x)
+	_check(even, "The shop's tabs fill the row, equal widths on each line, no label cut: %s" % [row.get_children().map(func(chip: Control) -> Rect2: return Rect2(chip.position, chip.size))])
+	_check(EvenRow.plan(400.0, 76.0, 8.0, 8) == [4, 4] and EvenRow.plan(700.0, 76.0, 8.0, 7) == [7] and EvenRow.plan(400.0, 76.0, 8.0, 7) == [4, 3] and EvenRow.plan(50.0, 76.0, 8.0, 3) == [1, 1, 1], "Tabs go on the fewest even lines that keep every label")
 	t.flow.set_tab("orchard")
 	await _frames(3)
 	_check(ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_") == list, "The Orchard's tab row is the same list, Abilities included: %s" % [ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_")])
