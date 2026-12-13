@@ -1,6 +1,6 @@
 import { ApiError, ID_PATTERN, boundedJson, object, randomToken, text, unwrap } from "./protocol";
 import { bearerDigest } from "./http";
-import { FRIEND_REFRESH_SECONDS, sameFriendLink, validSharedFriendRoom, type FriendBlockMemo, type FriendEdge, type FriendLink, type SharedFriendRoom } from "./friends";
+import { FRIEND_REFRESH_SECONDS, friendCap, sameFriendLink, validSharedFriendRoom, type FriendBlockMemo, type FriendEdge, type FriendLink, type SharedFriendRoom } from "./friends";
 import { interactionBlocked } from "./safety";
 import { FRIEND_ALIAS_HEADER, aliasShaped, friendAliasFor, resolveFriendAlias } from "./friend-aliases";
 import { announceToFriends } from "./live";
@@ -107,7 +107,7 @@ const hiddenOutgoing = (link: { request_id: string; accepted: boolean; requested
  * peer must still hold. Answers the link as the owner sees it.
  */
 export async function requestFriend(env: Env, owner: string, hash: string, peer: string, requestId = randomToken(16), username?: string) {
-  const player = env.PLAYERS.getByName(owner);
+  const player = env.PLAYERS.getByName(owner), cap = friendCap(env);
   await allowed(env, owner, peer);
   // Reject nonexistent codes (and names their holder let go) before reserving the caller's limited slots.
   if (!await env.PLAYERS.getByName(peer).safetyIdentityActive(peer, username)) throw new ApiError(404, "friend_unavailable");
@@ -125,16 +125,16 @@ export async function requestFriend(env: Env, owner: string, hash: string, peer:
     // Both people explicitly chose Add. Finish delivery of their retained
     // proposal and apply this person's consent through the usual handshake.
     await authorized(env, owner, hash);
-    await clearEvicted(env, owner, unwrap(await player.friendReceive(owner, peer, remote.link.request_id, remote.link.created_at, true)).evicted);
+    await clearEvicted(env, owner, unwrap(await player.friendReceive(owner, peer, remote.link.request_id, remote.link.created_at, true, cap)).evicted);
     return accept(env, owner, hash, peer, remote.link.request_id);
   }
-  const { link: proposed, evicted: pushedOut } = unwrap(await player.friendPropose(owner, hash, peer, requestId));
+  const { link: proposed, evicted: pushedOut } = unwrap(await player.friendPropose(owner, hash, peer, requestId, cap));
   if (proposed.requested_by === peer) return accept(env, owner, hash, peer, proposed.request_id);
-  const received = await env.PLAYERS.getByName(peer).friendReceive(peer, owner, proposed.request_id, proposed.created_at, false);
+  const received = await env.PLAYERS.getByName(peer).friendReceive(peer, owner, proposed.request_id, proposed.created_at, false, cap);
   if (!received.ok) {
     await player.friendForget(owner, peer, proposed.request_id, hash);
     // The request this Add pushed out takes its place again, so a refused Add loses nobody's request.
-    if (pushedOut) await player.friendReceive(owner, pushedOut.player_id, pushedOut.request_id, pushedOut.created_at, false).catch(() => undefined);
+    if (pushedOut) await player.friendReceive(owner, pushedOut.player_id, pushedOut.request_id, pushedOut.created_at, false, cap).catch(() => undefined);
     return unwrap(received);
   }
   await clearEvicted(env, owner, pushedOut);

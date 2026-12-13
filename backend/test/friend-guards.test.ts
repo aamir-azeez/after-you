@@ -13,7 +13,7 @@ type List = { friends: Link[] };
 let address = 0;
 // Friend requests are in the costly class; these tests are about the lists, so its bucket always allows.
 const OPEN = openCostly(env);
-async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> = {}) {
+async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> | Record<string, string> = {}) {
   return worker.fetch(new Request("https://friend-guards.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.11." + (++address % 250), ...(a ? { "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...env, ...OPEN, ...overrides }));
@@ -52,6 +52,10 @@ describe("incoming requests never fill a list", () => {
     const stranger = await create(), refused = await request(stranger, owner);
     expect(refused.status).toBe(409);
     expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full");
+    // FRIEND_CAP_50 raises the cap to LARGE_FRIEND_CAP, on both sides of a request.
+    const on = { FRIEND_CAP_50: "true" };
+    expect((await call("/v1/friends/request", "POST", stranger, { schema_version: 1, friend_code: owner.player_id }, on)).status).toBe(200);
+    expect((await call("/v1/friends/request", "POST", owner, { schema_version: 1, friend_code: (await create()).player_id }, on)).status).toBe(200);
   });
 });
 
