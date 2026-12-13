@@ -12,7 +12,7 @@ let address = 0;
 async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> | Record<string, string> = {}) {
   return worker.fetch(new Request("https://budget.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.9." + (++address % 250), ...(a ? { "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...env, ...openCostly(env), ...overrides }));
+    body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...env, ...openCostly(env), FRIEND_CAP_50: "true", ...overrides }));
 }
 async function create(): Promise<Account> { const r = await call("/v1/identity", "POST", undefined, {}); expect(r.status).toBe(201); return r.json<Account>(); }
 async function befriend(owner: Account, count: number): Promise<Account[]> {
@@ -65,8 +65,8 @@ afterEach(async () => { vi.restoreAllMocks(); await reset(); });
 /**
  * DO requests a friends list read may cost: auth and the owner's two list calls, one edge read per friend, and the
  * block checks a new Player instance makes once (its own list plus one per friend). While the Player stays in memory
- * a repeat read costs 3 + N (8 and 23 for 5 and 20 friends); a Player that hibernated between 120 s polls
- * pays the first-read price 4 + 2N again (14 and 44). A friend sharing a room adds one Room DO request on top
+ * a repeat read costs 3 + N (8, 23 and 53 for 5, 20 and 50 friends); a Player that hibernated between 120 s polls
+ * pays the first-read price 4 + 2N again (14, 44 and 104). A friend sharing a room adds one Room DO request on top
  * of either. Before this budget every read cost 3 + 4N (two edge reads and two block reads per friend).
  */
 const READ_BUDGET = (friends: number) => 3 + friends;
@@ -74,7 +74,7 @@ const FIRST_READ_BUDGET = (friends: number) => 4 + 2 * friends;
 const OLD_READ_COST = (friends: number) => 3 + 4 * friends;
 
 describe("friends list request budget", () => {
-  for (const size of [5, 20]) {
+  for (const size of [5, 20, 50]) {
     it(`reads ${size} friends within the budget, first and again`, async () => {
       const owner = await create();
       await befriend(owner, size);
@@ -85,6 +85,9 @@ describe("friends list request budget", () => {
       expect(again.total).toBeLessThanOrEqual(READ_BUDGET(size));
       // Even the cold price (a hibernated Player) stays under what every read used to cost.
       expect(first.total).toBeLessThan(OLD_READ_COST(size));
+      // The list stays whole once FRIEND_CAP_50 is off again.
+      await openFloor(owner);
+      expect((await (await call("/v1/friends", "GET", owner, undefined, { FRIEND_CAP_50: "false" })).json<List>()).friends).toHaveLength(size);
     }, 120_000);
   }
 });

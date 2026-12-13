@@ -20,7 +20,7 @@ const LIVE_REFRESH_MS := 2 * LiveConnection.SAFETY_POLL_MS
 ## a little after the next timed read, but never longer than one poll after its
 ## own lease ends (a friend who just left goes dark soon); a lease alone shows 90 s at most.
 const LIVE_DOT_HOLD_MS := LIVE_REFRESH_MS + 15000
-## The most rows a list page may carry (the server's MAX_FRIENDS).
+## The most rows a list page may carry (the server's FRIEND_CAP_50 list).
 const MAX_FRIENDS := FriendRoster.MAX_FRIENDS
 const JOIN_COOLDOWN_MS := 3000
 ## A live hint's early read comes no sooner than this after the last read; the
