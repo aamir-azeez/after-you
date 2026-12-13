@@ -30,6 +30,8 @@ export const FLAG_VARS = Object.freeze({
   appStoreEntitlements: "APP_STORE_ENTITLEMENTS_ENABLED",
   /** The live socket (GET /v1/live), its capability and the hints room and friend changes send to it. */
   liveConnection: "LIVE_CONNECTION_ENABLED",
+  /** Friends lists of up to 50 (friends.ts friendCap) in place of 20. Off, no list grows past 20; one already longer keeps its links. Flip it only once every supported app reads a 50-row list (game/services/friends_client.gd MAX_FRIENDS); older apps refuse a page of more than 20. Turning it on makes this version a rollback floor: older servers reject stored lists over 20. Hosting alerts stay capped at 20 (MAX_FRIEND_SUBSCRIPTIONS in friend-room-event-storage.ts) until their own change. */
+  friendCap50: "FRIEND_CAP_50",
   /** Play Games sign-in as a way back to a friend identity (link, unlink, restore) and its capability. */
   playGames: "PLAY_GAMES_ENABLED",
   /** Game Center identity verification for the same link, unlink and restore routes. */

@@ -261,6 +261,25 @@ describe("room hints", () => {
 });
 
 describe("friend hints", () => {
+  it("tell both players' sockets that a block changed their list, with no early read", async () => {
+    const a = await account(), b = await account();
+    await befriend(a, b);
+    await objectFlags(env.PLAYERS.getByName(a.player_id)); await objectFlags(env.PLAYERS.getByName(b.player_id));
+    const sa = await connect(a), sb = await connect(b);
+    await block(a, b);
+    await until(() => requestEvents(sa).length >= 1 && requestEvents(sb).length >= 1);
+    await settle();
+    expect(requestEvents(sa)).toHaveLength(1); expect(requestEvents(sb)).toHaveLength(1);
+    expect(friendEvents(sa)).toHaveLength(0); expect(friendEvents(sb)).toHaveLength(0);
+    const c = await account(), d = await account();
+    await befriend(c, d);
+    await objectFlags(env.PLAYERS.getByName(c.player_id)); await objectFlags(env.PLAYERS.getByName(d.player_id));
+    const sc = await connect(c), sd = await connect(d);
+    await block(d, c);
+    await until(() => requestEvents(sc).length >= 1 && requestEvents(sd).length >= 1);
+    expect(requestEvents(sc)).toHaveLength(1); expect(requestEvents(sd)).toHaveLength(1);
+  });
+
   it("tell accepted friends of a hosted room within one read, and never a stranger, a pending friend or a blocked friend", async () => {
     const host = await account(), friend = await account(), stranger = await account(), pending = await account(), blocked = await account();
     await befriend(host, friend); await befriend(host, blocked);

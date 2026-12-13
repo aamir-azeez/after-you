@@ -132,6 +132,7 @@ follow_camera_3 2
 footing 1
 footprint_trail 1
 frame_policy 1
+friend_list_full 3
 friend_nicknames 3
 friend_play_icon 3
 friend_presence 1
