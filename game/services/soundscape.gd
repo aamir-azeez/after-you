@@ -701,6 +701,20 @@ func _stop_effects(keep_cues: bool = false) -> void:
 		voice.stop()
 	if is_instance_valid(call_voice): call_voice.stop()
 
+## The next meetup's pitch: spread_pitch, but over the notes of the music's key, so the slide stays
+## in range and at least REUNION_MIN_MOVE from `previous` after snapping (snapping afterwards could
+## land two draws on one note).
+func _reunion_step(previous: float, unit: float) -> float:
+	var pc := music_key()
+	if pc < 0: return spread_pitch(REUNION_RANGE, previous, REUNION_MIN_MOVE, unit)
+	var root: float = SoundCues.TONE_REUNION.root
+	var options: Array[float] = []
+	for note in range(int(ceil(root + REUNION_RANGE.x)), int(floor(root + REUNION_RANGE.y)) + 1):
+		var step := note - root
+		if posmod(note - pc, 12) in SoundCues.PENTATONIC and (previous == NO_PITCH or absf(step - previous) >= REUNION_MIN_MOVE): options.append(step)
+	if options.is_empty(): return snap_to_key(spread_pitch(REUNION_RANGE, previous, REUNION_MIN_MOVE, unit), SoundCues.TONE_REUNION, pc)
+	return options[mini(int(unit * options.size()), options.size() - 1)]
+
 ## In a turn the n-th meetup plays a fixed pitch; on Home it is random. Either
 ## way it slides at least REUNION_MIN_MOVE away from the last meetup.
 func play_reunion() -> void:
@@ -708,15 +722,15 @@ func play_reunion() -> void:
 	var gain := 0.0
 	if in_turn():
 		var id := [turn_chapter, turn_stage, "", "reunion", _next_ordinal("|reunion")]
-		pitch = spread_pitch(REUNION_RANGE, _turn_reunion, REUNION_MIN_MOVE, identity_unit(id + ["note"]))
+		pitch = _reunion_step(_turn_reunion, identity_unit(id + ["note"]))
 		_turn_reunion = pitch
 		gain = lerpf(SoundCues.REUNION.gain.x, SoundCues.REUNION.gain.y, identity_unit(id + ["gain"]))
 	if not _sfx_on() or _hushed() or not is_instance_valid(reunion_voice): return
 	if pitch == NO_PITCH:
-		reunion_pitch = spread_pitch(REUNION_RANGE, reunion_pitch, REUNION_MIN_MOVE, variation.randf())
+		reunion_pitch = _reunion_step(reunion_pitch, variation.randf())
 		pitch = reunion_pitch
 		gain = variation.randf_range(SoundCues.REUNION.gain.x, SoundCues.REUNION.gain.y)
-	reunion_voice.pitch_scale = semitones_to_pitch(snap_to_key(pitch, SoundCues.TONE_REUNION, music_key()))
+	reunion_voice.pitch_scale = semitones_to_pitch(pitch)
 	reunion_voice.volume_db = REUNION_DB + gain
 	reunion_voice.play()
 

@@ -351,13 +351,13 @@ func _test_ring_once_and_pitch() -> void:
 		var sounds := _sounds(state, plain_seen)
 		plain.consume_turn_events(sounds.cues, sounds.sources, true)
 	for cue: Dictionary in plain.played:
-		if cue.key == "island_bloomed": plain_bloom.append(cue)
+		if cue.key == "flourish_stage": plain_bloom.append(cue)
 	_check(plain_bloom.size() == 1, "Without a wait the bloom sounds once")
 	for way: String in ["normal", "fast_forward", "skip", "auto"]:
 		var run := _preview_to_ring(way == "auto")
 		var preview: Preview = run.preview
 		var sound: CueLog = run.sound
-		_check(_count(sound.played, "island_bloomed") == 0, "The bloom is silent while the pip waits: " + way)
+		_check(_count(sound.played, "flourish_stage") == 0, "The bloom is silent while the pip waits: " + way)
 		if way == "normal":
 			while preview.running: preview.advance_input(STILL)
 		elif way == "fast_forward":
@@ -366,18 +366,18 @@ func _test_ring_once_and_pitch() -> void:
 		else:
 			if way == "skip": preview._skip_memory_wait()
 			while preview.running: preview._physics_process(1.0 / 30.0)
-		_check(_count(sound.played, "island_bloomed") == 0 and preview.memory_wait.ring_pending(), "The friend arrives and the spirit wakes before the bloom: " + way)
+		_check(_count(sound.played, "flourish_stage") == 0 and preview.memory_wait.ring_pending(), "The friend arrives and the spirit wakes before the bloom: " + way)
 		var elapsed := 0.0
 		while preview.memory_wait.ring_pending() and elapsed < 2.0:
 			preview.memory_wait.advance(FRAME)
 			elapsed += FRAME
 		_check(absf(elapsed - preview.memory_wait.ring_at()) <= FRAME * 1.5, "The bloom sounds just after the startled wake: " + way)
-		_check(_count(sound.played, "island_bloomed") == 1, "The bloom sounds exactly once: " + way)
-		var bloom: Dictionary = _first(sound.played, "island_bloomed")
+		_check(_count(sound.played, "flourish_stage") == 1, "The bloom sounds exactly once: " + way)
+		var bloom: Dictionary = _first(sound.played, "flourish_stage")
 		_check(not bloom.is_empty() and bloom.step == plain_bloom[0].step and bloom.gain == plain_bloom[0].gain, "The held bloom keeps its pitch and gain: " + way)
-		_check(_count(sound.played, "island_bloomed") == _count(plain.played, "island_bloomed"), "No cue is lost or doubled: " + way)
+		_check(_count(sound.played, "flourish_stage") == _count(plain.played, "flourish_stage"), "No cue is lost or doubled: " + way)
 		for _frame in range(120): preview.memory_wait.advance(FRAME)
-		_check(_count(sound.played, "island_bloomed") == 1, "Nothing sounds again later: " + way)
+		_check(_count(sound.played, "flourish_stage") == 1, "Nothing sounds again later: " + way)
 		var last: Dictionary = run.world.presented[-1]
 		_check(bool(last.get("complete", false)) and not last.has("ring_held"), "After the ring the world sees the finished stage: " + way)
 		_free_preview(run)
@@ -403,7 +403,7 @@ func _test_draft_resume() -> void:
 		var state: Dictionary = sim.step(STILL)
 		wait.step(state, _sounds(state, seen), true)
 	for _frame in range(60): wait.advance(FRAME)
-	_check(_count(sound.played, "island_bloomed") == 1, "The resumed wait sounds the bloom once")
+	_check(_count(sound.played, "flourish_stage") == 1, "The resumed wait sounds the bloom once")
 	var reference := _receiver()
 	var plain := CueLog.new()
 	plain.begin_turn(KEY, STAGE)
@@ -412,7 +412,7 @@ func _test_draft_resume() -> void:
 		var state: Dictionary = reference.step(to_ring[int(reference.tick)] if int(reference.tick) < to_ring.size() else STILL)
 		var sounds := _sounds(state, plain_seen)
 		plain.consume_turn_events(sounds.cues, sounds.sources, true)
-	_check(_first(sound.played, "island_bloomed").get("step") == _first(plain.played, "island_bloomed").get("step"), "The resumed bloom keeps its pitch")
+	_check(_first(sound.played, "flourish_stage").get("step") == _first(plain.played, "flourish_stage").get("step"), "The resumed bloom keeps its pitch")
 	sound.free()
 	world.free()
 
@@ -481,7 +481,7 @@ func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: D
 			for child: Node in actor.get_children():
 				if str(child.name).begins_with("DozeZ") and child.visible: zs += 1
 			lit_early = lit_early or bool(world.get("_wake"))
-			held_quiet = held_quiet and _count(sound.played, "island_bloomed") == 0
+			held_quiet = held_quiet and _count(sound.played, "flourish_stage") == 0
 	_check(wait.waited, "The fixture turn waits for the memory" + label)
 	_check(dozed, "The waiting spirit dozes in the replay" + label)
 	_check(zs == 3, "Three z's float over the dozing spirit" + label)
@@ -505,7 +505,7 @@ func _world_replay(key: String, definition: Dictionary, stage: Dictionary, at: D
 	for cue: String in Soundscape.CLIPS:
 		if _count(sound.played, cue) != _count(plain.played, cue): same = false
 	_check(same, "Every cue sounds as often as with nothing held" + label)
-	_check(_first(sound.played, "island_bloomed").get("step") == _first(plain.played, "island_bloomed").get("step"), "A held bloom keeps its pitch" + label)
+	_check(_first(sound.played, "flourish_stage").get("step") == _first(plain.played, "flourish_stage").get("step"), "A held bloom keeps its pitch" + label)
 	_check(world.camera_focus.is_empty(), "After the ring the camera returns to its own framing" + label)
 	for child: Node in actor.get_children():
 		if str(child.name).begins_with("DozeZ"): _check(not child.visible, "The z's are gone once awake" + label)
@@ -897,7 +897,7 @@ func _test_auto_skip_resumed_draft() -> void:
 	_check(resumed.drafts == [int(draft.duration_ticks)], "The resumed skip saves the draft once, where it resumed")
 	_same_as_still(resumed, expected, "resumed draft, auto")
 	for _frame in range(60): resumed.memory_wait.advance(FRAME)
-	_check(_count(sound.played, "island_bloomed") == 1, "The resumed skip sounds the bloom once")
+	_check(_count(sound.played, "flourish_stage") == 1, "The resumed skip sounds the bloom once")
 	_free_preview({"preview": resumed, "controls": controls, "sound": sound, "world": world})
 
 ## Pause (the app goes to the background) in the middle of an automatic skip:
@@ -933,7 +933,7 @@ func _test_auto_skip_pause() -> void:
 	_check(preview.finishes == 1 and preview.drafts.size() == before + 2, "The resumed skip ends the turn once, with no further skip-start save")
 	_same_as_still(preview, expected, "paused auto skip")
 	for _frame in range(60): preview.memory_wait.advance(FRAME)
-	_check(_count(run.sound.played, "island_bloomed") == 1, "The paused skip still sounds the bloom once")
+	_check(_count(run.sound.played, "flourish_stage") == 1, "The paused skip still sounds the bloom once")
 	_free_preview(run)
 
 ## A friend's room: the automatic skip reaches the friend's arrival and the
