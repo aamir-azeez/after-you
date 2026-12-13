@@ -140,7 +140,7 @@ describe("the stats row", () => {
       storage.sql.exec("UPDATE player_stats SET data='{\"v\":2}'");
       expect(() => noteSolo(storage, { level_id: "rolling-home" }, NOW)).toThrow("unsupported_player_stats");
       expect(storage.sql.exec<{ data: string }>("SELECT data FROM player_stats").one().data).toBe('{"v":2}');
-      const row = { v: 1, xp: 0, xp_day: 0, time_ticks: 0, games: 0, solo_games: 0, duels: 0, duel_wins: 0, fj_since: 0, plays: {}, best: {}, seen: [] };
+      const row = { v: 1, xp: 0, xp_day: 0, stages: {}, time_ticks: 0, games: 0, solo_games: 0, duels: 0, duel_wins: 0, fj_since: 0, plays: {}, best: {}, seen: [] };
       expect(validStats(row)).toBe(true);
       for (const bad of [{ ...row, games: -1 }, { ...row, plays: { "Bad Id": 1 } }, { ...row, extra: 1 }, { ...row, seen: Array(17).fill("c:x") }, { ...row, best: Object.fromEntries(Array.from({ length: 65 }, (_, i) => ["l" + i, 1])) }])
         expect(validStats(bad)).toBe(false);
@@ -259,5 +259,29 @@ describe("stats through the credits that already run", () => {
     expect(on.calls).toEqual(off.calls);
     // The caller's own credit and the partner's clear each write the row once.
     expect(on.rows.map((rows, index) => rows - off.rows[index])).toEqual([1, 1]);
+  });
+  it("adds no row and no request for PLAYER_LEVELS XP on a stage-closing turn and on the chapter-finishing turn", async () => {
+    const host = await create(), guest = await create();
+    const LEVELS = { ...ON, features: [...ON.features, "PLAYER_LEVELS"] };
+    const closing = async (vars: { features: string[] }) => {
+      configure(vars);
+      const current = await room(host, guest);
+      const first = (await turn(current, host, firstA, undefined, vars)).room;
+      const metered = countingEnv(plain(env) as unknown as Env);
+      const sent = body(first, firstB, middle);
+      const { rows } = await meterRows({ player: env.PLAYERS.getByName(guest.player_id) }, async () => { expect((await call(`/v2/rooms/${first.room_id}/turns`, "POST", guest, sent, vars, metered.env)).status).toBe(200); });
+      return { rows: rows.player.written, calls: metered.calls };
+    };
+    const finishing = async (vars: { features: string[] }) => {
+      configure(vars);
+      const played = await almost(host, guest, vars), metered = countingEnv(plain(env) as unknown as Env);
+      const { rows } = await meterRows({ host: env.PLAYERS.getByName(host.player_id), guest: env.PLAYERS.getByName(guest.player_id) }, () => played.close(metered.env));
+      return { rows: [rows.host.written, rows.guest.written], calls: metered.calls.filter(name => name.startsWith("PLAYERS.credit")).sort() };
+    };
+    await closing(ON); await closing(LEVELS); await finishing(ON); await finishing(LEVELS);
+    const [off, on, fOff, fOn] = [await closing(ON), await closing(LEVELS), await finishing(ON), await finishing(LEVELS)];
+    console.log("player level rows", JSON.stringify({ stage_off: off, stage_on: on, finish_off: fOff, finish_on: fOn }));
+    expect(on.calls).toEqual(off.calls); expect(on.rows).toBe(off.rows);
+    expect(fOn.calls).toEqual(fOff.calls); expect(fOn.rows).toEqual(fOff.rows);
   });
 });
