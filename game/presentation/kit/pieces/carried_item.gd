@@ -46,8 +46,9 @@ const LENS_GLASS := Color("99dfd9")
 const LENS_RING := Color("d5b876")
 ## What each style covers lying on a floor (m): a rectangle's width (x) and
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
-## (socket.gd outline); a style missing here has no outline.
-const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72)}
+## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
+## its footprint is its ring's width and a thin depth.
+const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
 ## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
 ## camera looks straight down on: `tilt` stands the item up toward the viewer
 ## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about

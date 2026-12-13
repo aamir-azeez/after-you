@@ -6,7 +6,7 @@ type="PackedScene"
 
 [deps]
 
-source_file="res://assets/models/lighthouse_holders.glb"
+source_file="res://assets/models/lighthouse_stands.glb"
 
 [params]
 
