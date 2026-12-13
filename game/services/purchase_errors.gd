@@ -18,9 +18,9 @@ const KINDS := {
 	"PurchaseCancelledError": CANCELLED, "1": CANCELLED,
 	"PaymentPendingError": PENDING, "20": PENDING,
 	"ProductAlreadyPurchasedError": OWNED, "ReceiptAlreadyInUseError": OWNED, "6": OWNED, "7": OWNED,
-	"NetworkError": NETWORK, "OfflineConnectionError": NETWORK, "10": NETWORK,
+	"NetworkError": NETWORK, "OfflineConnectionError": NETWORK, "10": NETWORK, "35": NETWORK,
 	"StoreProblemError": STORE, "PurchaseNotAllowedError": STORE, "ProductNotAvailableForPurchaseError": STORE, "ConfigurationError": STORE,
-	"2": STORE, "3": STORE, "5": STORE,
+	"2": STORE, "3": STORE, "5": STORE, "23": STORE,
 }
 
 ## Which kind a native code is: OTHER for a code of ours or one the SDK adds later.

@@ -44,8 +44,8 @@ func _mapping() -> void:
 	var cases := {
 		"revenuecat_PaymentPendingError": PlayerCopy.PURCHASE_FAILED_PENDING, "revenuecat_20": PlayerCopy.PURCHASE_FAILED_PENDING,
 		"revenuecat_ProductAlreadyPurchasedError": PlayerCopy.PURCHASE_FAILED_OWNED, "revenuecat_6": PlayerCopy.PURCHASE_FAILED_OWNED,
-		"revenuecat_NetworkError": PlayerCopy.PURCHASE_FAILED_NETWORK, "revenuecat_10": PlayerCopy.PURCHASE_FAILED_NETWORK,
-		"revenuecat_StoreProblemError": PlayerCopy.PURCHASE_FAILED_STORE, "revenuecat_ProductNotAvailableForPurchaseError": PlayerCopy.PURCHASE_FAILED_STORE,
+		"revenuecat_NetworkError": PlayerCopy.PURCHASE_FAILED_NETWORK, "revenuecat_10": PlayerCopy.PURCHASE_FAILED_NETWORK, "revenuecat_35": PlayerCopy.PURCHASE_FAILED_NETWORK,
+		"revenuecat_StoreProblemError": PlayerCopy.PURCHASE_FAILED_STORE, "revenuecat_ProductNotAvailableForPurchaseError": PlayerCopy.PURCHASE_FAILED_STORE, "revenuecat_23": PlayerCopy.PURCHASE_FAILED_STORE,
 		"revenuecat_SomethingNew": PlayerCopy.PURCHASE_FAILED_OTHER,
 	}
 	for code: String in cases:
