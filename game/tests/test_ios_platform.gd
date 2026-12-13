@@ -164,7 +164,7 @@ func _store_rules() -> void:
 	PlatformSupport.override_platform = ""
 
 ## The App Privacy label lists purchase history only for a store build. Git keeps it
-## undeclared and CI (setup-godot-ios) turns it on with a store key; photos stay declared.
+## undeclared and CI (setup-godot-ios) turns it on with a store key; photos stay undeclared while they are off.
 func _privacy_manifest() -> void:
 	var presets := ConfigFile.new()
 	_check(presets.load("res://export_presets.cfg") == OK, "The export presets load")
@@ -174,7 +174,7 @@ func _privacy_manifest() -> void:
 	_check(not options.is_empty(), "The iOS preset exists")
 	for data: String in ["user_id", "device_id", "photos_or_videos", "gameplay_content", "other_user_content", "purchase_history"]:
 		var key := "privacy/collected_data/%s/" % data
-		_check(presets.get_value(options, key + "collected", null) == (data != "purchase_history"), "The iOS preset declares %s: %s" % [data, data != "purchase_history"])
+		_check(presets.get_value(options, key + "collected", null) == not (data in ["purchase_history", "photos_or_videos"]), "The iOS preset declares %s: %s" % [data, not (data in ["purchase_history", "photos_or_videos"])])
 		_check(presets.get_value(options, key + "linked_to_user", null) == true and presets.get_value(options, key + "used_for_tracking", null) == false and presets.get_value(options, key + "collection_purposes", null) == 2, "The iOS preset keeps %s linked, untracked and for app functionality" % data)
 
 func _licenses() -> void:

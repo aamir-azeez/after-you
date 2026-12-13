@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import worker from "../src/index";
 import { LEVEL_IDS, digest, type Outcome, type Recording, type RoomSnapshot } from "../src/protocol";
 import { TERMS_VERSION } from "../src/public-policy";
@@ -56,6 +57,7 @@ async function finishedRelay(createKey = key()) {
     room = await submit(room, stage.b.player_slot === "p0" ? host : guest, stage.b, stage.checkpoint);
   }
   expect(room.active_role).toBe("complete");
+  await allowPhotos(host.player_id, guest.player_id);
   return { host, guest, room, stub: env.ROOMS_V2.getByName(room.room_id) };
 }
 async function photo(stub: DurableObjectStub<import("../src/v2/room").RoomV2>, owner: Account, turn: string, recordingHash: string, shade: number) {

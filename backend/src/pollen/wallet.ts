@@ -350,10 +350,10 @@ export function fullJourneyUntil(storage: DurableObjectStorage): number {
 
 /**
  * Notes the Full Journey end RevenueCat reported. Writes only on a change, never makes a wallet just
- * to store 0, and never stops the identity check it rides on.
+ * to store 0, and never stops the identity check it rides on. Answers whether it wrote.
  */
-export function noteFullJourney(storage: DurableObjectStorage, until: number, now: number, rates: Rates = RATES): void {
-  if (!count(until, 0, MAX_TIME) || fullJourneyUntil(storage) === until || (until === 0 && !present(storage))) return;
+export function noteFullJourney(storage: DurableObjectStorage, until: number, now: number, rates: Rates = RATES): boolean {
+  if (!count(until, 0, MAX_TIME) || fullJourneyUntil(storage) === until || (until === 0 && !present(storage))) return false;
   try {
     storage.transactionSync(() => {
       ensureTables(storage);
@@ -361,7 +361,8 @@ export function noteFullJourney(storage: DurableObjectStorage, until: number, no
       wallet.fj_until = until;
       save(storage, wallet, now, rates);
     });
-  } catch { /* an unreadable wallet keeps its old value */ }
+    return true;
+  } catch { /* an unreadable wallet keeps its old value */ return false; }
 }
 
 /** GET /v1/pollen. Read only: a refill that is due shows without being written. */

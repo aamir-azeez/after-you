@@ -1,4 +1,5 @@
 import type { Outcome } from "./protocol";
+import { noteLimitHit } from "./balance-events";
 
 /** Rooms still in play that one player may be linked to. */
 export const MAX_ACTIVE_ROOM_LINKS = 20;
@@ -44,5 +45,8 @@ export async function reserveWithinRoomLimit<T>(env: Env, playerId: string, rese
   const first = await reserve([]);
   if (first.ok || first.code !== "room_limit_reached") return first;
   const settled = await settle(env, playerId);
-  return settled.length === 0 ? first : reserve(settled);
+  const final = settled.length === 0 ? first : await reserve(settled);
+  // Balance events: only a refusal that stands counts as a limit hit, and the player is asked for the paid tag only then.
+  if (!final.ok && final.code === "room_limit_reached") noteLimitHit(env, playerId, () => env.PLAYERS.getByName(playerId).balancePaid(), "open_games");
+  return final;
 }

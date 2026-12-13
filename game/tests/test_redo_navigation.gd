@@ -222,6 +222,7 @@ func _run() -> void:
 	for suffix: String in ["",".tmp",".backup"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
 	await _room_panel_clip_test()
+	await _room_panel_tightens_test()
 	print("REDO NAVIGATION: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)
 
@@ -248,6 +249,34 @@ func _room_panel_clip_test() -> void:
 	_check(room_panel!=null and viewport_rect.encloses(room_panel.get_global_rect()),"A long ordinary room menu keeps its panel inside a short viewport")
 	_check(scroll!=null and room_panel.get_global_rect().encloses(scroll.get_global_rect()) and scroll.size.y<actions.get_combined_minimum_size().y,"The ordinary room panel scrolls overflowing actions within its visible bounds")
 	small_viewport.queue_free()
+	await process_frame
+
+## A page a little too tall for the panel takes the short layout's gaps before
+## it scrolls (the chapter end with its Pollen rows); one that fits keeps its own.
+func _room_panel_tightens_test() -> void:
+	var viewport := SubViewport.new()
+	viewport.size=Vector2i(1600,720)
+	root.add_child(viewport)
+	var host := Control.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	viewport.add_child(host)
+	var panel := RoomReadyPanel.new()
+	host.add_child(panel)
+	var actions := panel.build("First Steps","","",ThemeDB.fallback_font,func(): pass)
+	var filler := Control.new()
+	actions.add_child(filler)
+	var button := Button.new()
+	button.custom_minimum_size.y=48
+	actions.add_child(button)
+	await process_frame
+	var row := 720.0-56.0-panel.header.get_combined_minimum_size().y-24.0
+	var scroll := panel.find_child("RoomActionsScroll",true,false) as ScrollContainer
+	for case: Array in [[row-200.0,16],[row-110.0,12]]:
+		filler.custom_minimum_size.y=case[0]
+		await process_frame
+		await process_frame
+		_check(actions.get_theme_constant("separation")==case[1] and scroll.size.y>=actions.get_combined_minimum_size().y,"A room page %d short of its row keeps gaps of %d and never scrolls: gap %d, scroll %d of %d"%[row-case[0],case[1],actions.get_theme_constant("separation"),scroll.size.y,actions.get_combined_minimum_size().y])
+	viewport.queue_free()
 	await process_frame
 
 func _snapshot(api: FakeApi, owner: String) -> Dictionary:

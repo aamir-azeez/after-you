@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import worker from "../src/index";
 import { digest, type Outcome } from "../src/protocol";
 import { MAX_ACTIVE_ROOM_LINKS, MAX_ROOM_LINKS } from "../src/room-limit";
@@ -50,6 +51,7 @@ async function finished(host: Account, guest: Account): Promise<RoomSnapshotV2> 
     state = value(await room.commit(stage.b.player_slot === "p0" ? host.player_id : guest.player_id, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording: stage.b, checkpoint: stage.checkpoint })).room;
   }
   expect(state.active_role).toBe("complete");
+  await allowPhotos(host.player_id, guest.player_id);
   return state;
 }
 async function photo(roomId: string, host: Account): Promise<string> {

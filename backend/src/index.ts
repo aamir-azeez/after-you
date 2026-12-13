@@ -9,6 +9,7 @@ import { requireHostAccess } from "./v2/host-access";
 import { routeTesterAccess } from "./tester-access";
 import { PRESENCE_SESSION, roomPresence } from "./presence";
 import { routeFriends } from "./friends-routes";
+import { routeProfile } from "./profile";
 import { USERNAME_PATH, routeUsername } from "./usernames";
 import { friendNotifications, publishSocialRoom, socialInbox } from "./social-routes";
 import { ROOM_INBOX_CLOSED_HEADER, ROOM_INBOX_LEAVE_HEADER, ROOM_INBOX_OPEN_TURNS_HEADER, ROOM_INBOX_REDO_HEADER, redoInboxVersion } from "./room-inbox";
@@ -173,6 +174,8 @@ export default {
       if (path === DISPLAY_NAME_PATH) return json(await routeDisplayName(request, playerId, env));
       if (path === "/v1/profile/photos") return json(await routePhotosSetting(request, playerId, env));
       if (path === USERNAME_PATH) return json(await routeUsername(request, playerId, env));
+      // Absent unless CONFIG lists PROFILES: the path then answers as before.
+      const profile = await routeProfile(request, path, playerId, env); if (profile) return profile;
       if (pollenRoute(path, env)) return json(await routePollen(request, path, playerId, env, pollenView));
       const leaderboards = await routeLeaderboards(request, path, playerId, env); if (leaderboards !== null) return json(leaderboards);
       const duels = await routeDuels(request, path, playerId, env, memberLook, safetyToken); if (duels !== null) return json(duels);
