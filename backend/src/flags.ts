@@ -44,6 +44,8 @@ export const FLAG_VARS = Object.freeze({
   playerStats: "PLAYER_STATS",
   /** Player levels (pollen/player-level.ts): XP counted in the stats row, `xp` on receipts, the rules on the wallet read, and the level gates on ability buys and level unlocks. Needs PLAYER_STATS (the XP lives in its row): off without it. Off, behaviour is as before. */
   playerLevels: "PLAYER_LEVELS",
+  /** Profiles (profile.ts): GET /v1/profile/<ref>, a player's stats, best times and look as the rules let the viewer see them. Off, the route answers 404. Reads the stats row, so it shows stats only while PLAYER_STATS is on. Set only through FEATURES. */
+  profiles: "PROFILES",
   /** Pollen earned from accepted turns and first clears, the wallet routes and the turn reply field (pollen/). */
   pollenEarn: "POLLEN_EARN",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */

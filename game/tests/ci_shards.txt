@@ -305,12 +305,14 @@ open_turns_turns_9 3
 opening_glance 1
 optional_photo_capture 1
 outfit 2
+outfit_picture 1
 owner_marks 3
 paid_level_thumbnails 1
 paid_replay_after_background 1
 pair_tag_heights 1
 pair_tags 1
 part_verify_worker 2
+people_strip 2
 periodic_room_save 3
 photo_date 3
 photo_delivery_client 1
@@ -351,6 +353,7 @@ pollen_surfaces 3
 pollen_wallet 3
 premium_open_cost 1
 preview_skip 2
+profile_page 2
 proof_warmup 2
 prop_variation 2
 public_duels 2

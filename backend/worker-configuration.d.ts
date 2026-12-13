@@ -10,6 +10,7 @@ interface __BaseEnv_Env {
 	PLAYER_LIMITER: RateLimit;
 	PHOTO_ACK_LIMITER: RateLimit;
 	PHOTO_TRANSFER_LIMITER: RateLimit;
+	ROOM_HOST_LIMITER: RateLimit;
 	SAFETY_PROFILES: DurableObjectNamespace<import("./src/index").SafetyProfile>;
 	SAFETY_INBOX: DurableObjectNamespace<import("./src/index").SafetyInbox>;
 	PLAYERS: DurableObjectNamespace<import("./src/index").Player>;

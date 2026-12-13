@@ -12,6 +12,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const Typed = preload("res://services/typed_values.gd")
 const CODES := "res://tests/fixtures/cosmetic_codes.json"
 ## Codes that have shipped, block by block, copied here when a block first
@@ -43,6 +44,7 @@ func _run() -> void:
 	_phase_one()
 	_codes()
 	_server_release()
+	_sort()
 	print("COSMETIC CATALOG: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -194,3 +196,13 @@ func _server_release() -> void:
 	Catalog.set_offered([])
 	_check(Catalog.released_ids().is_empty() and Outfit.of("tide").is_empty(), "With no server list, only items built as released show (none)")
 
+
+## The one shared sort (cosmetic_catalog.gd sorted_by_tier): by tier rank, commonest first,
+## stable within a tier, a new array; the ability rarities are on the price ladder.
+func _sort() -> void:
+	var rows := [{"n": "a", "t": "special"}, {"n": "b", "t": "common"}, {"n": "c", "t": "epic"}, {"n": "d", "t": "common"}, {"n": "e", "t": "special"}, {"n": "f", "t": "epic"}]
+	var sorted: Array = Catalog.sorted_by_tier(rows, func(row: Dictionary) -> String: return row.t)
+	var names: Array = sorted.map(func(row: Dictionary) -> String: return row.n)
+	_check(names == ["b", "d", "c", "f", "a", "e"], "Entries sort commonest tier first and keep their order within a tier: %s" % [names])
+	_check(rows[0].n == "a" and sorted != rows and Catalog.sorted_by_tier([], func(row: Dictionary) -> String: return row.t).is_empty(), "The sort returns a new array, leaves the input alone, and takes an empty list")
+	_check(Catalog.sorted_by_tier(AbilityCatalog.RARITIES, func(r: String) -> String: return r) == ["common", "epic", "special"], "The ability rarities run common, epic, special: the price ladder")

@@ -725,7 +725,7 @@ func abilities_visible() -> bool:
 	return shop() and not scope.is_empty() and _client().abilities.on(str(scope.server), str(scope.owner))
 
 ## The Abilities tab's model (presentation/wardrobe_abilities.gd): each ability the server
-## sells, in catalog order, with the level owned, whether it is worn, and its next step.
+## sells, commonest rarity first, with the level owned, whether it is worn, and its next step.
 func abilities_model() -> Dictionary:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return {}
@@ -734,7 +734,11 @@ func abilities_model() -> Dictionary:
 	var state: RefCounted = _client().abilities
 	var entries: Array = []
 	var rules: Dictionary = state.rules(server, owner)
-	for id: String in state.sold_ids(server, owner):
+	# Commonest first, rarest last, catalog order within a rarity: the shared sort (cosmetic_catalog.gd sorted_by_tier).
+	var rarity_of := func(id: String) -> String: return str(rules.abilities.get(id, AbilityCatalog.rarity(id)))
+	var sold: Array[String] = []
+	sold.assign(Catalog.sorted_by_tier(state.sold_ids(server, owner), rarity_of))
+	for id: String in sold:
 		var level: int = state.level(server, owner, id)
 		var step: Dictionary = state.next_step(server, owner, id)
 		entries.append({"id": id, "name": str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize())), "rarity": str(rules.abilities.get(id, AbilityCatalog.rarity(id))),
