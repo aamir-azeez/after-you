@@ -86,7 +86,7 @@ static func dropped_pip(item_id: String) -> Control:
 	# A result page's pip: a worn foot ring shows here.
 	pip.place = PipOutfit.STAGE
 	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pip.wear(Outfit.of(item_id, true))
+	pip.wear(OwnLook.with_pack(Outfit.of(item_id, true)))
 	return pip
 
 ## The line for one of the viewer's turns in a room, or null when there is
