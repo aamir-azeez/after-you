@@ -123,6 +123,8 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (path === "/v2/capabilities" && request.method === "GET") return json({ api_version: 2,
     mutations_enabled: true, recording_version: 2, simulation_version: 2,
     photo_uploads_enabled: flags.relayPhotos(env),
+    photos_setting_version: 1,
+    photo_transfer_enabled: flags.photoTransfer(env),
     preset_reactions_enabled: true,
     photo_delivery_enabled: true,
     replay_transfer_version: 1,
@@ -266,14 +268,14 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     await stageWithin(target, turnId, "not_found", 404);
     const context = await campaignRequestContext(request, roomId);
     await requireInteraction(env, playerId, "relay", roomId, context, safetyToken);
-    if (action === "delivery" && request.method === "GET") return json(unwrap(await target.photoDelivery(playerId, turnId, context)));
+    if (action === "delivery" && request.method === "GET") return json(unwrap(await target.photoDelivery(playerId, turnId, context, false, flags.relayPhotos(env))));
     if (action === "ack" && request.method === "POST") {
       await limitRoomTransfer(env, "photo", playerId, roomId);
       return json(unwrap(await target.acknowledgePhoto(playerId, turnId, await boundedJson(request, 4096), context)));
     }
     throw new ApiError(405, "method_not_allowed");
   }
-  const match = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})(?:\/(turns|fork|redo|collection|operations|pairs|photos|photo-operations|reactions|reaction-operations|leave|tries|end-reactions|hard-reset|hard)(?:\/([a-zA-Z0-9_-]{1,80}))?)?$/);
+  const match = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})(?:\/(turns|fork|redo|collection|operations|pairs|photos|photo-gate|photo-operations|reactions|reaction-operations|leave|tries|end-reactions|hard-reset|hard)(?:\/([a-zA-Z0-9_-]{1,80}))?)?$/);
   if (!match) throw new ApiError(404, "not_found");
   const [, id, operation, item] = match, room = env.ROOMS_V2.getByName(id);
   // Only the caller's own standalone link; Story rooms are version 3 links and are never removed here.
@@ -365,9 +367,11 @@ export async function routeV2(request: Request, path: string, playerId: string, 
       return json(unwrap(await room.react(playerId, pairId, await boundedJson(request, 4096), context)));
     }
   }
+  // While photos are switched off nothing is offered or shown: the gate says no and a received photo is refused (the owner's own read and delete still work).
+  if (operation === "photo-gate" && !item && request.method === "GET") return flags.relayPhotos(env) ? json(unwrap(await room.photoGate(playerId, context))) : json({ schema_version: 1, allowed: false });
   if (operation === "photos" && item) {
     const turnId = text(item, PHOTO_TURN_PATTERN, "invalid_photo_turn"); await stageWithin(room, turnId, "invalid_photo_turn");
-    if (request.method === "GET") return json(unwrap(await room.photo(playerId, turnId, context)));
+    if (request.method === "GET") return json(unwrap(await room.photo(playerId, turnId, context, flags.relayPhotos(env))));
     if (request.method === "POST" || request.method === "DELETE") {
       // Removing a photo remains possible while new gameplay/uploads are paused.
       if (request.method === "POST") {

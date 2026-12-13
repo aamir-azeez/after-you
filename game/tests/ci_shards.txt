@@ -315,6 +315,7 @@ periodic_room_save 3
 photo_date 3
 photo_delivery_client 1
 photo_fast_skip 1
+photo_gate 1
 photo_open_wait 2
 photo_preferences 1
 photo_resume_after_restart 3

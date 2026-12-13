@@ -86,7 +86,13 @@ static func rows(host: Node) -> Array[Dictionary]:
 		{"id": "assistance", "icon": preload("res://assets/ui/settings/catch.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_ASSISTANCE, "note": PlayerCopy.SETTINGS_ASSISTANCE_NOTE, "key": "assistance",
 			"confirm_on": {"title": PlayerCopy.SETTINGS_ASSISTANCE_CONFIRM_TITLE, "body": PlayerCopy.SETTINGS_ASSISTANCE_CONFIRM_BODY, "accept": PlayerCopy.SETTINGS_ASSISTANCE_CONFIRM_ACCEPT}},
 		{"id": "left_handed", "icon": preload("res://assets/ui/settings/swap.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.MAIN_A1E007823FF0, "note": PlayerCopy.SETTINGS_LEFT_HANDED_NOTE, "key": "left_handed"},
-		{"id": "photo_prompts", "icon": preload("res://assets/ui/settings/camera.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.MAIN_289D745F1246, "note": PlayerCopy.SETTINGS_PHOTO_PROMPTS_NOTE, "key": "photo_prompts"},
+		{"id": "photo_prompts", "icon": preload("res://assets/ui/settings/camera.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.MAIN_289D745F1246, "note": PlayerCopy.SETTINGS_PHOTO_PROMPTS_NOTE, "key": "photo_prompts",
+			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.photos_on()},
+		# Photos (backend src/v2/photo-gate.ts): off by default; a photo goes only between friends who both have it on. Shown while the server has photos on.
+		{"id": "photos", "online": true, "icon": preload("res://assets/ui/settings/camera.svg"), "category": FRIENDS, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_PHOTOS, "note": PlayerCopy.SETTINGS_PHOTOS_NOTE, "key": "photos",
+			"get": func() -> bool: return bool(host.saves.data.settings.get("photos", false)),
+			"set": func(on: bool) -> bool: return host.settings_flow.choose_photos(on),
+			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.photos_available() and host.relay_session.photos_setting_supported()},
 		# The race ghost (presentation/race_ghost_view.gd), on by default; shown while the server has it on.
 		{"id": "race_ghost", "icon": preload("res://assets/ui/settings/race-ghost.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_RACE_GHOST, "note": PlayerCopy.SETTINGS_RACE_GHOST_NOTE, "key": "race_ghost",
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.race_ghost_supported()},
@@ -152,7 +158,7 @@ static func rows(host: Node) -> Array[Dictionary]:
 		{"id": "full_journey", "category": ACCOUNT, "kind": LINK, "label": PlayerCopy.SETTINGS_FULL_JOURNEY, "note": PlayerCopy.SETTINGS_FULL_JOURNEY_NOTE,
 			"open": host.store_flow.show_store_from_settings, "visible_if": func() -> bool: return host._play_store_enabled() and not host._paid_content_hidden()},
 		{"id": "photo_transfer", "online": true, "category": ACCOUNT, "kind": LINK, "label": PlayerCopy.SETTINGS_PHOTO_TRANSFER, "note": PlayerCopy.SETTINGS_PHOTO_TRANSFER_NOTE,
-			"open": account.open_photo_transfer, "visible_if": state.call(["ready"])},
+			"open": account.open_photo_transfer, "visible_if": func() -> bool: return account.panel_state() == "ready" and host.relay_session != null and host.relay_session.photo_transfer_available()},
 		# Room history is never removed automatically, so show what it takes.
 		{"id": "room_history", "category": ACCOUNT, "kind": INFO, "note": "",
 			"label": func() -> String: return PlayerCopy.MAIN_ROOM_HISTORY_SPACE % HistoryStore.size_text(HistoryStore.new().usage_bytes()),

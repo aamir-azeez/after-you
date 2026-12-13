@@ -72,6 +72,10 @@ var last_error := ""
 ## The server's code for the last create or join it refused ("" otherwise), so a duel can join the room its partner made first.
 var last_lobby_code := ""
 var capabilities: Dictionary = {}
+## The player's own Photos switch (Main sets it from Settings); photos_on() needs it and the server's switch.
+var photos_setting: Callable
+var _photo_gate: Dictionary = {}
+var _photos_pushed := false
 var _supported_chapters: Array[Dictionary] = []
 var _room_chapters: Dictionary = {}
 var _room_summaries: Dictionary = {}
@@ -505,6 +509,7 @@ func _load_capabilities(still: Callable) -> bool:
 		last_error = checked.error
 		return false
 	capabilities = data.duplicate(true)
+	if photos_setting_supported() and not _photos_pushed: _push_photos_setting.call_deferred()
 	RoomsApi.compressed_supported = Typed.equal(capabilities.get("compressed_rooms_version"), 1.0)
 	RoomsApi.packed_supported = Typed.equal(capabilities.get("packed_recordings_version"), 1.0)
 	_supported_chapters.assign(checked.chapters)
@@ -1235,8 +1240,59 @@ func local_photo_key(room: String, turn: String, recording_hash: String) -> Stri
 	# caller-scoped gameplay receipt before granting photo mutation access.
 	return target.gameplay_key
 
+## Photos (backend src/v2/photo-gate.ts): the server has uploads on, which this phone must follow: with them off it
+## shows no photo button, no prompt, no received photo and no Photo transfer.
+func photos_available() -> bool:
+	return Typed.equal(capabilities.get("photo_uploads_enabled"), true)
+
+## Photos are on for this player here: the server has them on and the player's own Photos switch (Settings, off by default) is on.
+## A photo is sent and shown only when both players have it on; the server checks that on upload and on read.
+func photos_on() -> bool:
+	# Main always sets photos_setting (main.gd _new_relay_session); a session made without it is a bare one in a test.
+	return photos_available() and (not photos_setting.is_valid() or photos_setting.call() == true)
+
+## Photo transfer is offered once the server has answered, unless it says it is off (a server that never says keeps it, as before).
+func photo_transfer_available() -> bool:
+	return not capabilities.is_empty() and capabilities.get("photo_transfer_enabled") != false
+
+## The server's own Photos switch is there to set (capability photos_setting_version 1).
+func photos_setting_supported() -> bool:
+	return Typed.equal(capabilities.get("photos_setting_version"), 1.0)
+
+## Tells the server the player's Photos switch (PUT /v1/profile/photos). A refusal or no answer leaves the server's old value, so the
+## phone sends its own value again the next time the session loads (sync_photos_setting).
+func set_photos_setting(on: bool) -> bool:
+	if not photos_setting_supported(): return false
+	var response: Dictionary = await _call(HTTPClient.METHOD_PUT, "/v1/profile/photos", {"schema_version": 1, "on": on})
+	return response.get("ok", false)
+
+## Once a launch the phone's own Photos switch goes to the server, so a reinstall or a failed save never leaves the server's copy on
+## while Settings shows it off. It waits for the session's current request.
+func _push_photos_setting() -> void:
+	if _photos_pushed or not photos_setting.is_valid(): return
+	for _i in range(20):
+		if not _busy: break
+		await Engine.get_main_loop().create_timer(0.5).timeout
+	if await set_photos_setting(photos_setting.call() == true): _photos_pushed = true
+
+## Whether the room takes photos between its two members now (GET /v2/rooms/<id>/photo-gate): friends, both with Photos on, not a public
+## room. Asked only while this player's switch is on. A server without the route answers as before (allowed); no answer counts as no.
+func photo_gate_allowed(room_id: String) -> bool:
+	if not photos_on() or not Typed.valid_id(room_id): return false
+	if not photos_setting_supported(): return true
+	var response: Dictionary = await _call(HTTPClient.METHOD_GET, "/v2/rooms/" + room_id + "/photo-gate")
+	var allowed: bool = response.get("ok", false) and Typed.equal(response.get("data", {}).get("allowed"), true)
+	if int(response.get("status", 0)) == 404: allowed = true
+	if response.get("ok", false) or int(response.get("status", 0)) == 404: _photo_gate[room_id] = allowed
+	return allowed
+
+## The last gate answer for a room, for a row that is drawn without waiting (false until one came).
+func photo_gate_known(room_id: String) -> bool:
+	if not photos_setting_supported(): return photos_on()
+	return photos_on() and _photo_gate.get(room_id, false) == true
+
 func replay_photo_turns(index: int, pair: Dictionary) -> Array:
-	if not _ready() or coordinator == null:
+	if not _ready() or coordinator == null or not photos_on():
 		return []
 	var pairs: Array = chapter_pairs()
 	if index < 0 or index >= pairs.size() or not Typed.same(pair, pairs[index]):
@@ -1565,6 +1621,7 @@ func safety_context() -> Dictionary:
 
 func partner_photos_allowed(reference: Dictionary) -> bool:
 	if reference.get("own", false): return true
+	if Safety.Store.photo_hidden(str(reference.get("room_id", "")), str(reference.get("turn_id", ""))): return false
 	if not _ready(): return false
 	return Safety.Store.new().partner_allowed(_owner, "relay", str(reference.get("room_id", "")), str(reference.get("owner_player_id", "")))
 
