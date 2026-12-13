@@ -2873,7 +2873,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "724582128cac9f3d983c0b8ea29342ad1d3c083d5af74ad099866968ae41fd05",
+					"hash": "43107ad899995589c93cd3abbece1051b48106b0b1e7894b1c2d6285387800fb",
 					"nodes": 716,
 					"story_camera": {
 						"_follow_center": [
@@ -2897,7 +2897,7 @@
 						"@WorldEnvironment": "ee197262b5d1869c",
 						"ContactShadows": "f82b78efc35339ba",
 						"FootprintTrail": "33cdc74f0d763b57",
-						"WishingWell": "acc16aaf6d507345"
+						"WishingWell": "aa0462ffc97dc0d9"
 					}
 				},
 				"s1.b.end": {
@@ -2957,7 +2957,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "d6ead149d3fe15506f11ca7932bc9f9b7e1e6e957a65fc01bbd505d4a7932063",
+					"hash": "c8ad89bb9e289e76e2f8921acdd278e1c72b6ab3955e9174d0a2cb8e7bdcfb9a",
 					"nodes": 716,
 					"story_camera": {
 						"_follow_center": [
@@ -2981,7 +2981,7 @@
 						"@WorldEnvironment": "e199e03dfb8d484f",
 						"ContactShadows": "f82b78efc35339ba",
 						"FootprintTrail": "c99755879653d2c7",
-						"WishingWell": "6295a118a088361b"
+						"WishingWell": "92b7a7fbe8871077"
 					},
 					"tick": 158
 				},
@@ -5115,9 +5115,9 @@
 				"s0.d.end": "cd2fa2a0b26ad9470e04dda8942286e0fb5615cc1f715ae636a7fcc24ec63291",
 				"s0.d.mid": "fdbbdd72ef279800c6b258680bbc8de9024c8590e39c4e965fbeb8e54831b7a4",
 				"s0.start": "ce05456106a87ad0ef32294335ad90f5210fa555c18c9aec9ed72e1cc5ad340e",
-				"s1.a.end": "1ea3c6c64826afd8bb44d281091c12999112c2b1821747770d25af0ed6429ed1",
+				"s1.a.end": "3b5fa918a7bd5e6852165c3a58d4cd114ceb9316ad5560fd2f6aa692e1ea4ed7",
 				"s1.b.end": "eb28a08c274b126c6ae42572f4133a3c0322ff0101d6289fcde109eabd3002db",
-				"s1.b.mid": "fea3349c7943238c0170226e6d420bf9ddafdf19680fc89f72c0a972de52511a",
+				"s1.b.mid": "6c66ecc3cbc97e548c1e3a44efa111acd88a3631abc65ff61f21ca821f9ec14f",
 				"s1.c.below": "6a046c36d992aab2400cf3f2f01ca2331206823071b03078db6912248a2c8086",
 				"s1.c.end": "abb1dc034d0ba1fc072a57dea9366e0c4e588791d43e079ee29c1fe61e0c4a03",
 				"s1.c.mid": "34390b40db5fa11b10c7729a8df708c13b565f9050e3ece0e935d71505c4433b",

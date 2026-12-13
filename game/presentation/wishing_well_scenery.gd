@@ -92,7 +92,6 @@ var w: Node3D
 var _bucket: Node3D
 var _bucket_rest := Vector3.ZERO
 var _bucket_pad := ""
-var _bucket_surface := ""
 ## 0 hangs at the top, 1 rests on the floor.
 var _bucket_shown := 0.0
 var _bucket_down := false
@@ -102,8 +101,6 @@ var _bucket_rope_top := 0.0
 var _windlass: Node3D
 ## Routes the held rope opens; their stairs settle with the bucket.
 var _bucket_routes: Array[String] = []
-## Simulated height (m) of each spirit standing in the bucket.
-var _riders: Dictionary = {}
 var _folds: Dictionary = {}
 ## Each folding stair a "crank" pad lowers: {"bar" (the rope), "pad_piece" (its crank, whose drum it leaves), "local" (the eye, in the stair's space)}.
 var _stair_ropes: Dictionary = {}
@@ -151,9 +148,7 @@ func reset(stage: Dictionary) -> void:
 	_bucket_rope = null
 	_windlass = null
 	_bucket_pad = ""
-	_bucket_surface = ""
 	_bucket_routes.clear()
-	_riders.clear()
 	_bucket_shown = 0.0
 	_bucket_down = false
 	_bucket_fresh = true
@@ -405,7 +400,6 @@ func build_bucket(pad: Dictionary) -> void:
 	_bucket = bucket
 	_bucket_rest = at
 	_bucket_pad = str(pad.id)
-	_bucket_surface = str(pad.surface_id)
 	w.cylinder(BUCKET_RADIUS, BUCKET_FLOOR, TIMBER.darkened(0.15), Vector3(0, BUCKET_FLOOR * 0.5, 0), bucket)
 	var outline: MeshInstance3D = w.ring(BUCKET_RADIUS - BUCKET_RING, GOLD, Vector3(0, 0.06, 0), bucket)
 	w._physical_pads[pad.id] = outline
@@ -641,16 +635,10 @@ func present(state: Dictionary, immediate: bool) -> void:
 	if not state.has("players"): return
 	# The held rope pad is the bucket's weight: it lowers only while held.
 	_bucket_down = bool(state.get("hold_pads", {}).get(_bucket_pad, false))
-	_riders.clear()
-	for slot: String in w.actors:
-		var player: Dictionary = state.players.get(slot, {})
-		if not _bucket_surface.is_empty() and str(player.get("surface_id", "")) == _bucket_surface: _riders[slot] = float(player.get("height", 0)) / 100.0
 	# A new stage, a retry or a jump shows the end state with no movement.
 	if immediate or w.reduced_motion or _bucket_fresh: _bucket_shown = 1.0 if _bucket_down else 0.0
 	_bucket_fresh = false
 	_place_bucket()
-	if immediate:
-		for slot: String in _riders: w.actors[slot].position.y = w.actor_targets[slot].y
 	var routes: Dictionary = state.get("bridges", {})
 	for id: String in _folds:
 		_folds[id].target = 1.0 if bool(routes.get(id, false)) else 0.0
@@ -677,8 +665,9 @@ func advance(delta: float) -> void:
 	# The winch turns as long as the bridge it works is winding in or out.
 	_turn_winch()
 
-## The bucket, its rope and the drum at the shown height. A spirit standing in
-## the bucket is drawn on its floor; its simulated height never changes.
+## The bucket, its rope and the drum at the shown height. A spirit is always
+## drawn at its simulated height, on the floor: the bucket only comes down to the
+## well floor (and goes up empty), it never boards or lifts anyone.
 func _place_bucket() -> void:
 	if not is_instance_valid(_bucket): return
 	var eased := _bucket_shown * _bucket_shown * (3.0 - 2.0 * _bucket_shown)
@@ -689,8 +678,6 @@ func _place_bucket() -> void:
 		_bucket_rope.position.y = (_bucket_rope_top + bail) * 0.5
 		_bucket_rope.scale.y = maxf(_bucket_rope_top - bail, 0.001)
 	if is_instance_valid(_windlass): _windlass.rotation.x = -(BUCKET_RAISE - lift) / DRUM_RADIUS
-	for slot: String in _riders:
-		if w.actor_targets.has(slot): w.actor_targets[slot].y = float(_riders[slot]) + lift
 
 func _set_fold(id: String, amount: float) -> void:
 	var fold: Dictionary = _folds[id]
