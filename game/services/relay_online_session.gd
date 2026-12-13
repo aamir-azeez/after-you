@@ -71,7 +71,10 @@ var join_unlocks: Callable
 var last_error := ""
 ## The server's code for the last create or join it refused ("" otherwise), so a duel can join the room its partner made first.
 var last_lobby_code := ""
-var capabilities: Dictionary = {}
+var capabilities: Dictionary = {}:
+	set(value):
+		capabilities = value
+		publish_photo_words()
 ## The player's own Photos switch (Main sets it from Settings); photos_on() needs it and the server's switch.
 var photos_setting: Callable
 var _photo_gate: Dictionary = {}
@@ -1250,6 +1253,10 @@ func photos_available() -> bool:
 func photos_on() -> bool:
 	# Main always sets photos_setting (main.gd _new_relay_session); a session made without it is a bare one in a test.
 	return photos_available() and (not photos_setting.is_valid() or photos_setting.call() == true)
+
+## Tells PlayerCopy whether photo wording may show (the same photos_on() check as the photo controls).
+func publish_photo_words() -> void:
+	PlayerCopy.photos_shown = photos_on()
 
 ## Photo transfer is offered once the server has answered, unless it says it is off (a server that never says keeps it, as before).
 func photo_transfer_available() -> bool:

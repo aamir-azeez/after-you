@@ -131,7 +131,7 @@ func _render() -> void:
 	_label("Community & privacy", 32).add_theme_font_override("font", _heading_font)
 	if not _message.is_empty(): _label(_message)
 	if _busy:
-		_label(PlayerCopy.SAFETY_SCREEN_BF2F0442C98C)
+		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_BF2F0442C98C, PlayerCopy.SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS))
 		_button("Back", close)
 		return
 	if _page == "report":
@@ -142,7 +142,7 @@ func _render() -> void:
 		return
 	if _page == "block":
 		_label("Block this player?", 25)
-		_label(PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6)
+		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6, PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS))
 		_button("Block player", _block)
 		_button("Cancel", func(): _page = "home"; _render())
 		return
@@ -190,7 +190,7 @@ func _render() -> void:
 			var handle: String = item.handle
 			_button(PlayerCopy.PUBLIC_UNBLOCK % (item.label if not str(item.label).is_empty() else PlayerCopy.PUBLIC_BLOCKED_PLAYER), func(): _unblock_duel(handle))
 	if not _owner_context.is_empty(): _button("Check again", _load,true,"secondary")
-	_button("Back to your photo" if terms_only else "Back",close,true,"primary" if terms_only else "")
+	_button(PlayerCopy.photo_words("Back to your photo", "Back") if terms_only else "Back",close,true,"primary" if terms_only else "")
 
 ## The rules card: before Accept, Back to your photo and I accept; while it checks, the same card with both held
 ## (Checking…), never a red Back; after Accept, only a cream Back to your photo.
@@ -204,19 +204,19 @@ func _render_card() -> void:
 	var known: bool = not _owner_context.is_empty() and not client.config.is_empty()
 	if not _busy and known and client.terms_accepted:
 		_content.add_child(RulesCard.accepted(PlayerCopy.SAFETY_SCREEN_98CB7DC115E5 if _just_accepted else PlayerCopy.SAFETY_SCREEN_BC57296AFA63))
-		_content.add_child(RulesCard.actions([["Back to your photo", close, true, "RulesBack"]]))
+		_content.add_child(RulesCard.actions([[PlayerCopy.photo_words("Back to your photo", "Back"), close, true, "RulesBack"]]))
 		_card.refresh_focus_order()
 		return
-	var line: String = PlayerCopy.SAFETY_SCREEN_BF2F0442C98C if _busy else _message if not _message.is_empty() else PlayerCopy.SAFETY_SCREEN_CEE9D4103053 if _owner_context.is_empty() else PlayerCopy.SAFETY_SCREEN_14484BCCA0FD
+	var line: String = PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_BF2F0442C98C, PlayerCopy.SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS) if _busy else _message if not _message.is_empty() else PlayerCopy.SAFETY_SCREEN_CEE9D4103053 if _owner_context.is_empty() else PlayerCopy.SAFETY_SCREEN_14484BCCA0FD
 	var note := RulesCard.note(line)
 	_content.add_child(note)
 	RulesCard.keep_room(note)
 	if _owner_context.is_empty():
-		_content.add_child(RulesCard.actions([["Back to your photo", close, true, "RulesBack"]]))
+		_content.add_child(RulesCard.actions([[PlayerCopy.photo_words("Back to your photo", "Back"), close, true, "RulesBack"]]))
 	else:
 		# A check that could not finish leaves nothing to accept yet: Check again asks afresh.
 		var go: Array = ["I accept the community rules", _accept, true, "RulesAccept"] if known or _busy else ["Check again", _load, true, "RulesAccept"]
-		var row := RulesCard.actions([["Back to your photo", close, false, "RulesBack"], go])
+		var row := RulesCard.actions([[PlayerCopy.photo_words("Back to your photo", "Back"), close, false, "RulesBack"], go])
 		_content.add_child(row)
 		RulesCard.hold(row, _busy, "RulesAccept", go[0])
 	_card.refresh_focus_order()

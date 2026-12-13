@@ -708,7 +708,7 @@ func clear_deleted_identity() -> void:
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.MAIN_9C9B9DFD3CC2)
 		return
-	_show_deleted_identity_cleanup(PlayerCopy.MAIN_88E7AC6A1F3D,false)
+	_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_88E7AC6A1F3D, PlayerCopy.MAIN_88E7AC6A1F3D_NO_PHOTOS),false)
 	if not is_instance_valid(deletion_photo_cleanup):
 		deletion_photo_cleanup=DeletedPhotos.new()
 		if host.relay_session != null:
@@ -717,7 +717,7 @@ func clear_deleted_identity() -> void:
 	var photos: Dictionary=await deletion_photo_cleanup.clear_owner(owner)
 	if not photos.get("ok",false):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.MAIN_7EE42FB6B934)
+		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_7EE42FB6B934, PlayerCopy.MAIN_7EE42FB6B934_NO_PHOTOS))
 		return
 	if deletion_cache_cleanup == null: deletion_cache_cleanup = DeletedCaches.new()
 	var caches: Dictionary = deletion_cache_cleanup.erase_owner(owner)
@@ -729,7 +729,7 @@ func clear_deleted_identity() -> void:
 	await host.platform_games_flow.erase_backups(owner)
 	if not host.saves.update_values({"room":{}},["pending_turn","room_draft"]):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.MAIN_949AD8CB8BF2)
+		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_949AD8CB8BF2, PlayerCopy.MAIN_949AD8CB8BF2_NO_PHOTOS))
 		return
 	if host._tester_checks_enabled() and is_instance_valid(host.tester_access) and not str(host.identity_data.get("device_token", "")).is_empty():
 		var tester_removed: Dictionary = await host.tester_access.erase_binding(host.api.base_url, owner, str(host.identity_data.device_token))
@@ -744,13 +744,13 @@ func clear_deleted_identity() -> void:
 		return
 	if not host.hosting_notification_preferences.clear_owner(owner,host.api.base_url):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.MAIN_3820D398892A)
+		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS))
 		return
 	var result: Dictionary=await host._await_secret(host.secrets.remove_secret("player_identity"))
 	var removal: Variant=result.get("payload")
 	if not result.get("ok",false) or not removal is Dictionary or removal.size()!=1 or not removal.get("removed") is bool or not removal.removed:
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.MAIN_3820D398892A)
+		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS))
 		return
 	host.identity_data={}
 	await host.platform_games_flow.forget_identity()
@@ -766,7 +766,7 @@ func clear_deleted_identity() -> void:
 	host.purchases.customer_info={}
 	if not host.saves.update_values({},[DeletedPhotos.MARKER_KEY, DeletedAck.KEY]):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.MAIN_32A0D82E6871)
+		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_32A0D82E6871, PlayerCopy.MAIN_32A0D82E6871_NO_PHOTOS))
 		return
 	host.deleted_identity_owner=""
 	deletion_cleanup_busy=false
