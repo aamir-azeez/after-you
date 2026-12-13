@@ -39,6 +39,46 @@
 		"item_taken",
 		"item_put",
 		"item_placed",
+		"item_up_wood_1",
+		"item_up_wood_2",
+		"item_down_wood_1",
+		"item_down_wood_2",
+		"item_up_stone_1",
+		"item_up_stone_2",
+		"item_down_stone_1",
+		"item_down_stone_2",
+		"item_up_metal_1",
+		"item_up_metal_2",
+		"item_down_metal_1",
+		"item_down_metal_2",
+		"item_up_glass_1",
+		"item_up_glass_2",
+		"item_down_glass_1",
+		"item_down_glass_2",
+		"item_up_cloth_1",
+		"item_up_cloth_2",
+		"item_down_cloth_1",
+		"item_down_cloth_2",
+		"item_up_fruit_seed_1",
+		"item_up_fruit_seed_2",
+		"item_down_fruit_seed_1",
+		"item_down_fruit_seed_2",
+		"item_up_shell_1",
+		"item_up_shell_2",
+		"item_down_shell_1",
+		"item_down_shell_2",
+		"item_up_paper_1",
+		"item_up_paper_2",
+		"item_down_paper_1",
+		"item_down_paper_2",
+		"item_up_tech_1",
+		"item_up_tech_2",
+		"item_down_tech_1",
+		"item_down_tech_2",
+		"item_up_crystal_1",
+		"item_up_crystal_2",
+		"item_down_crystal_1",
+		"item_down_crystal_2",
 		"item_given",
 		"goal_lit",
 		"platform_rode",
@@ -838,7 +878,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -846,7 +886,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -854,7 +894,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -862,7 +902,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -870,7 +910,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -878,7 +918,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -886,7 +926,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -894,7 +934,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -1320,14 +1360,14 @@
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"item_thrown:handle",
 				"item_thrown:lens",
 				"item_thrown:probe-item",
@@ -2122,7 +2162,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -2130,7 +2170,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -2138,7 +2178,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -2146,7 +2186,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -2154,7 +2194,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -2162,7 +2202,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -2170,7 +2210,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -2178,7 +2218,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -2604,14 +2644,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -3406,7 +3446,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -3414,7 +3454,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -3422,7 +3462,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -3430,7 +3470,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_fruit_seed_1"
 					]
 				},
 				"item_taken:handle": {
@@ -3438,7 +3478,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -3446,7 +3486,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -3454,7 +3494,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -3462,7 +3502,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_fruit_seed_1"
 					]
 				},
 				"item_thrown:handle": {
@@ -3888,14 +3928,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_fruit_seed_2",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_fruit_seed_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -4690,7 +4730,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -4698,7 +4738,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -4706,7 +4746,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -4714,7 +4754,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -4722,7 +4762,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -4730,7 +4770,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -4738,7 +4778,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -4746,7 +4786,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -5172,14 +5212,14 @@
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"item_thrown:handle",
 				"item_thrown:lens",
 				"item_thrown:probe-item",
@@ -5974,7 +6014,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -5982,7 +6022,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -5990,7 +6030,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -5998,7 +6038,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -6006,7 +6046,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -6014,7 +6054,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -6022,7 +6062,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -6030,7 +6070,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -6456,14 +6496,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -7258,7 +7298,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -7266,7 +7306,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -7274,7 +7314,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -7282,7 +7322,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_fruit_seed_1"
 					]
 				},
 				"item_taken:handle": {
@@ -7290,7 +7330,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -7298,7 +7338,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -7306,7 +7346,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -7314,7 +7354,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_fruit_seed_1"
 					]
 				},
 				"item_thrown:handle": {
@@ -7740,14 +7780,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_fruit_seed_2",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_fruit_seed_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -8542,7 +8582,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -8550,7 +8590,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -8558,7 +8598,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -8566,7 +8606,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -8574,7 +8614,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -8582,7 +8622,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -8590,7 +8630,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -8598,7 +8638,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -9024,14 +9064,14 @@
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"item_thrown:handle",
 				"item_thrown:lens",
 				"item_thrown:probe-item",
@@ -9826,7 +9866,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -9834,7 +9874,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_glass_1"
 					]
 				},
 				"item_put:probe-item": {
@@ -9842,7 +9882,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:seed": {
@@ -9850,7 +9890,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -9858,7 +9898,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -9866,7 +9906,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_glass_1"
 					]
 				},
 				"item_taken:probe-item": {
@@ -9874,7 +9914,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:seed": {
@@ -9882,7 +9922,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_thrown:handle": {
@@ -10308,14 +10348,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_2",
+				"item_down_glass_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_2",
+				"item_up_glass_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -11110,7 +11150,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_metal_1"
 					]
 				},
 				"item_put:lens": {
@@ -11118,7 +11158,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:probe-item": {
@@ -11126,7 +11166,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:seed": {
@@ -11134,7 +11174,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -11142,7 +11182,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_metal_1"
 					]
 				},
 				"item_taken:lens": {
@@ -11150,7 +11190,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:probe-item": {
@@ -11158,7 +11198,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:seed": {
@@ -11166,7 +11206,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_thrown:handle": {
@@ -11592,14 +11632,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_metal_2",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_metal_2",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -12394,7 +12434,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:lens": {
@@ -12402,7 +12442,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -12410,7 +12450,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -12418,7 +12458,7 @@
 						true
 					],
 					"cues": [
-						"item_put"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -12426,7 +12466,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:lens": {
@@ -12434,7 +12474,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -12442,7 +12482,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -12450,7 +12490,7 @@
 						true
 					],
 					"cues": [
-						"item_taken"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -12876,14 +12916,14 @@
 				"seed_landed",
 				"seed_landed",
 				"item_lost",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_put",
-				"item_taken",
-				"item_taken",
-				"item_taken",
-				"item_taken",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",

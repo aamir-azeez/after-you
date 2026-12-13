@@ -22,6 +22,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 ## plays its style's cue.
 const SoundCues = preload("res://services/sound_cues.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
+const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
 ## Read for its walking step only: a tick walks at most MOVE_PER_TICK 1 cm
 ## steps, and the engine calls a fall of more than 2 cm in one step a drop.
@@ -50,10 +51,10 @@ const PHYSICAL := {
 const ITEM_THROWS := {"item_thrown": "seed_thrown", "item_caught": "seed_caught", "item_landed": "seed_landed"}
 ## Cues for the journey engine's world events, keyed by the event's name before
 ## its colon (core/journey/simulation.gd, core/physical/runtime.gd): an item
-## taken or handed over, a platform setting off with a rider, a stone going
+## handed over, a platform setting off with a rider, a stone going
 ## under, a swing's knock, a wheel car tipping and a pip stepped back from a
-## drop (the same reaction pop as a teeter). item_put is _put_cue's.
-const WORLD_EVENTS := {"item_taken": "item_taken", "item_given": "item_given", "rode": "platform_rode", "sank": "stone_sank",
+## drop (the same reaction pop as a teeter). item_taken and item_put are _item_cue's.
+const WORLD_EVENTS := {"item_given": "item_given", "rode": "platform_rode", "sank": "stone_sank",
 	"knocked": "spirit_knocked", "item_bonked": "spirit_knocked", "tipping": "spirit_teeter", "stepped_back": "spirit_teeter"}
 ## A goal's pedestal item spot is named "<goal id>-pedestal" (core/blocks/stage_blocks.gd).
 const PEDESTAL := "-pedestal"
@@ -136,7 +137,8 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event == "swapped": cue = "swap_sparkle"
 		elif event.begins_with("lifesaved:"): cue = "lifesaver_pop"
 		elif event.begins_with("item_lost:"): cue = "item_lost"
-		elif event.begins_with("item_put:"): cue = _put_cue(state, event.get_slice(":", 1))
+		elif event.begins_with("item_put:"): cue = _put_cue(chapter, dressing, seen, state, event.get_slice(":", 1))
+		elif event.begins_with("item_taken:"): cue = _item_cue(chapter, dressing, seen, event.get_slice(":", 1), true)
 		elif event.contains(":") and WORLD_EVENTS.has(event.get_slice(":", 0)): cue = WORLD_EVENTS[event.get_slice(":", 0)]
 		# A swing (core/physical/swings.gd) creaks on its rope as it draws back
 		# (the winch's pawl, low) and swishes across its lane (a throw's swish).
@@ -220,11 +222,24 @@ static func _add_slack(out: Dictionary, seen: Dictionary, chapter: Dictionary, d
 	_add(out, _bridge_cue(chapter, dressing, id, true), "bridge_opened:%s|bridge_closed" % id)
 
 ## The cue of item `id` put down: set on a goal's pedestal (the snapshot's item
-## now rests at a spot named for one) it is placed, anywhere else just put down.
-static func _put_cue(state: Dictionary, id: String) -> String:
+## now rests at a spot named for one) it is placed, anywhere else it sounds as what it is made of.
+static func _put_cue(chapter: Dictionary, dressing: Dictionary, seen: Dictionary, state: Dictionary, id: String) -> String:
 	var items: Variant = state.get("mechanisms", NO_TABLE).get("items")
 	var item: Variant = items.get(id) if items is Dictionary else null
-	return "item_placed" if item is Dictionary and str(item.get("spot", "")).contains(PEDESTAL) else "item_put"
+	if item is Dictionary and str(item.get("spot", "")).contains(PEDESTAL): return "item_placed"
+	return _item_cue(chapter, dressing, seen, id, false)
+
+## The cue of item `id` taken (`up`) or put down, by its style's material (prop_styles.gd "carried_item";
+## SoundCues.item_cue). Its takes rotate in the order the turn sounds them: the memory starts each turn
+## afresh, so a take is the same live, as the memory, on a retry and in a replay.
+static func _item_cue(chapter: Dictionary, dressing: Dictionary, seen: Dictionary, id: String, up: bool) -> String:
+	var spec := PropStyles.style("carried_item", PieceStyles.style("carried_item", id, chapter, dressing))
+	var sound := str(spec.get("sound", spec.get("material", "")))
+	var key := "%s:%s" % [sound, up]
+	var heard: Dictionary = seen.get_or_add("item_sounds", {})
+	var take := int(heard.get(key, 0))
+	heard[key] = take + 1
+	return SoundCues.item_cue(sound, up, take)
 
 ## Whether the goal lit since the last tick (the snapshot's objective_done turned
 ## on): once, so a pip leaving the goal and coming back stays quiet. The first
