@@ -75,10 +75,7 @@ func _timing() -> void:
 	var service: Node = c.service
 	var api: Api = c.api
 	var clock: Clock = c.clock
-	var started := [0]
-	service.lease_started.connect(func() -> void: started[0] += 1)
 	await service.service()
-	_check(started[0] == 1, "The first accepted heartbeat says the lease started, once")
 	_check(api.calls.size() == 1 and api.calls[0].path == "/v1/presence" and api.calls[0].body.online, "A ready foreground identity publishes one heartbeat")
 	var session: String = api.calls[0].body.session_id
 	_check(service.view("v2", ROOM).state == "checking", "An own heartbeat never claims the friend is online")
@@ -96,7 +93,6 @@ func _timing() -> void:
 	await service.service()
 	await service.service()
 	_check(api.calls.size() == 4 and api.calls[2].body.session_id == session, "Thirty-second refresh reuses the foreground lease and reads once")
-	_check(started[0] == 1, "Later heartbeats of the same lease say nothing more")
 	service._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	_check(api.calls.size() == 5 and not api.calls[4].body.online and api.calls[4].body.session_id == session, "Backgrounding sends best-effort offline for precisely the old lease")
 	clock.now += 120000

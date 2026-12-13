@@ -14,7 +14,7 @@ const MIN_REFRESH_MS := 30000
 ## While the live socket is healthy its friends hints bring every change to the
 ## list and its presence hints light a friend who comes online, so the timed read only
 ## renews the online dots, at this multiple of the socket's own safety poll (LiveConnection.interval_ms).
-const LIVE_REFRESH_MS := 5 * LiveConnection.SAFETY_POLL_MS
+const LIVE_REFRESH_MS := 2 * LiveConnection.SAFETY_POLL_MS
 ## An online dot from a read made while the socket was healthy stays lit until
 ## a little after the next timed read, but never longer than one poll after its
 ## own lease ends (a friend who just left goes dark soon); a lease alone shows 90 s at most.

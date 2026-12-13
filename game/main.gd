@@ -424,8 +424,6 @@ func _ready() -> void:
 	# Offline/headless builds create no singleton or network work.
 	if friend_presence == null and api.configured(): friend_presence = FriendPresence.shared(get_tree())
 	if is_instance_valid(friend_presence):
-		if not friend_presence.lease_started.is_connected(_lease_started):
-			friend_presence.lease_started.connect(_lease_started)
 		friend_presence.set_enabled(bool(saves.data.settings.get("share_online_status", true)))
 	purchases=Purchases.new()
 	add_child(purchases)
@@ -1892,13 +1890,6 @@ func _settle_room_flow() -> void:
 	if mode in [RoomHubFlow.MODE_ROOMS, RelayLobbyFlow.MODE_LOBBY] and not room_hub_flow.is_open(): _return_to_room_hub(toast.take_plain())
 
 ## The Friends client; made here on first use when create is set.
-## This player's presence lease just began: one friends list read, even with Friends closed. The server tells each friend
-## whose Friends page is open (their socket) that this player is online, so no friend waits for a poll to see the dot.
-## It is the usual read (the client's own floor and one-at-a-time rules apply), nothing when one is not due.
-func _lease_started() -> void:
-	var client: RefCounted = _friends_client(true)
-	if client != null: client.refresh()
-
 func _friends_client(create: bool) -> RefCounted:
 	if create and friends_client == null:
 		friends_client = FriendsClient.new(api,_relay_identity)
