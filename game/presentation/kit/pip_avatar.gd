@@ -27,6 +27,7 @@ var animate_moving := false
 var _live_still := false
 ## The snapshot key this pip shows or waits for (still mode).
 var _wanted := ""
+var _still_drawn := Vector2i.ZERO
 
 func _init(reduced: bool = false, color: Color = PEACH, size_at_least: Vector2 = MIN_SIZE, still_view: bool = false, own_pip: bool = false) -> void:
 	super(reduced, color, size_at_least)
@@ -44,6 +45,7 @@ func _ready() -> void:
 		super()
 		return
 	set_process(false)
+	resized.connect(_fit_view)
 	_show_still()
 
 ## Whether it draws a live view (live mode, or a still pip whose outfit moves).
@@ -76,9 +78,16 @@ func _process(delta: float) -> void:
 
 ## The size the still texture is drawn at, in pixels.
 func still_size() -> Vector2i:
-	return Vector2i(custom_minimum_size * RENDER_SCALE)
+	return view_size()
+
+func _fit_view() -> void:
+	if live():
+		super()
+	elif is_inside_tree() and still_size() != _still_drawn:
+		_show_still()
 
 func _show_still() -> void:
+	_still_drawn = still_size()
 	_wanted = Snapshots.key(_color, outfit, still_size(), rest_yaw, place)
 	var cached := Snapshots.request(_color, outfit, still_size(), rest_yaw, _on_still, place)
 	if cached != null: texture = cached

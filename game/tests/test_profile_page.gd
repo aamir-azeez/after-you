@@ -224,7 +224,7 @@ func _pages() -> void:
 	var shown_times: Array[String] = []
 	for row: Node in rows.get_children().slice(1): shown_times.append(_text(row, "Time"))
 	_check("1:42.3" in shown_times and "2:18.0" in shown_times and "–" in shown_times, "A time shows, and a level without one shows a dash: %s" % str(shown_times))
-	_check(page.find_child("ProfileRecordBadge", true, false).visible, "The record badge shows while a record is chosen")
+	_check(page.find_child("RecordPill", true, false) != null and page.find_child("ProfilePip", true, false).record_player_shown(), "The record pill and the record player show while a record is chosen")
 	_check(page.find_child("ProfilePip", true, false)._rest_face == &"rest_bean", "The big pip rests in the face it wears")
 	_check(page.find_child("ProfileChangeOutfit", true, false) == null and page.find_child("ProfileShare", true, false) != null, "Change outfit waits for the Outfit tab")
 	page.find_child("ProfileShare", true, false).pressed.emit()
