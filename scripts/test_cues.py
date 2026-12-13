@@ -34,6 +34,10 @@ def samples(data: bytes) -> tuple[int, list[float]]:
     return rate, [s / 32768.0 for s in struct.unpack(f"<{len(pcm)//2}h", pcm)]
 
 
+def ability_wav(name: str) -> bytes:
+    return rendered(name) if name in generate_cues.CUES else (generate_cues.OUT / f"{name}.wav").read_bytes()
+
+
 class CuesTest(unittest.TestCase):
     def test_every_cue_is_pinned_and_shipped(self) -> None:
         self.assertEqual(set(generate_cues.APPROVED), set(generate_cues.CUES))
@@ -69,20 +73,20 @@ class CuesTest(unittest.TestCase):
                 self.assertLess(abs(values[0]) + abs(values[-1]), 2e-4, "one-shot starts and ends at zero")
 
     def test_ability_cues_fit_their_moments(self) -> None:
-        # (shortest, longest) seconds, tight to how the game uses each: the
+        # Sleep, the throw aim and the wardrobe level cues are synthesised; the rest are ElevenLabs WAV files. (shortest, longest) seconds, tight to how the game uses each: the
         # rewards land at once and are quick, the throw ticks are tiny.
         bounds = {"ability-doze": (0.6, 0.9), "swap-sparkle": (0.5, 0.75), "throw-charge": (0.08, 0.18),
                   "throw-aim": (0.12, 0.25), "lifesaver-pop": (0.45, 0.65), "ability-equip": (0.35, 0.55),
                   "ability-up-2": (0.45, 0.65), "ability-up-3": (0.6, 0.85)}
         for name, (low, high) in bounds.items():
             with self.subTest(name=name):
-                rate, values = samples(rendered(name))
+                rate, values = samples(ability_wav(name))
                 self.assertGreaterEqual(len(values) / rate, low)
                 self.assertLessEqual(len(values) / rate, high)
         # Rewards start at once: the first 15 ms already carry sound.
         for name in ("lifesaver-pop", "ability-equip", "ability-up-2", "ability-up-3"):
             with self.subTest(name=name):
-                rate, values = samples(rendered(name))
+                rate, values = samples(ability_wav(name))
                 self.assertGreater(max(abs(v) for v in values[: int(0.015 * rate)]), 0.05, "no lead-in")
 
     def test_tone_never_cuts_a_ringing_note_or_folds_harmonics(self) -> None:

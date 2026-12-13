@@ -1,6 +1,6 @@
 """Generate After You's synthesised world cues: bell, pop, bird calls and the
 quiet UI confirmations (a toggle's tick, Pollen's sparkle, a purchase), the pad
-press and release and the placed click. The other sounds, including the hop landings, are ElevenLabs takes
+press and release and the placed click. The other sounds, including the hop landings and most ability sounds, are ElevenLabs takes
 shipped as WAV files (ASSETS-LICENSE.md).
 
 Run with Python 3.11+, standard library only. No recordings, samples or network:
@@ -342,7 +342,7 @@ def flourish_chapter() -> list[float]:
     return flourish_finish(out, 2.5)
 
 
-# ---- ability cues (Sleep, Swap, Throw, Lifesaver, wardrobe) --------------------
+# ---- ability cues (Sleep, Throw aim, wardrobe equip and levels) -------------------------
 def arp(freqs, gap: float, decay: float, tail: float, harm=(1.0, 0.12, 0.04), gains=None, cutoff: float = 5500.0) -> list[float]:
     """Soft notes one after another (gap seconds apart), each ringing for its decay; the last rings `tail` longer."""
     total = gap * (len(freqs) - 1) + decay * 4 + tail
@@ -358,21 +358,6 @@ def ability_doze() -> list[float]:
     return one_shot(arp((783.99, 659.25, 523.25), 0.16, 0.1, 0.08, (1.0, 0.1), (1.0, 0.85, 0.7), 4500.0))
 
 
-def swap_sparkle() -> list[float]:
-    """Swap: glints rising where the pip leaves, then a softer, falling answer where it arrives."""
-    out = silence(0.66)
-    for n, f in enumerate((1046.5, 1318.51, 1567.98)):
-        overlay(out, note(f, 0.07, 0.4, (1.0, 0.0, 0.12)), n * 0.045, 0.9 - 0.1 * n)
-    for n, f in enumerate((1567.98, 1318.51, 1046.5)):
-        overlay(out, note(f, 0.09, 0.45, (1.0, 0.0, 0.1)), 0.25 + n * 0.05, 0.7 - 0.08 * n)
-    return one_shot(mellow(fade_out(out, 0.15), 5500.0))
-
-
-def throw_charge() -> list[float]:
-    """Throw: one soft blip of the power's rise; the game plays it higher as the power climbs."""
-    return one_shot(mellow(note(587.33, 0.028, 0.14, (1.0, 0.15, 0.0)), 4500.0), 3.0)
-
-
 def throw_aim() -> list[float]:
     """Throw: a quiet airy swish as the aim marker turns round at the cone's edge."""
     src, bp, lp = noise(0.2, 913), Biquad("bp", 700, 1.2), Biquad("lp", 1800)
@@ -382,16 +367,6 @@ def throw_aim() -> list[float]:
         bp.set(600 + 700 * math.sin(math.pi * u))
         out.append(math.sin(math.pi * u) ** 2 * (bp(x) + 0.5 * lp(x)))
     return one_shot(out, 8.0)
-
-
-def lifesaver_pop() -> list[float]:
-    """Lifesaver: a bouncy boing up and a second, smaller one, then three glints: saved."""
-    out = silence(0.58)
-    overlay(out, droplet(330.0, 880.0, 0.11, 0.07, (1.0, 0.18)), 0.0, 1.0)
-    overlay(out, droplet(440.0, 1100.0, 0.09, 0.06, (1.0, 0.15)), 0.12, 0.75)
-    for n, f in enumerate((1046.5, 1318.51, 1567.98)):
-        overlay(out, note(f, 0.08, 0.4, (1.0, 0.0, 0.1)), 0.24 + n * 0.05, 0.6 - 0.08 * n)
-    return one_shot(mellow(fade_out(out, 0.2), 5500.0))
 
 
 def ability_equip() -> list[float]:
@@ -548,10 +523,7 @@ CUES = {
     "sparkle": sparkle,
     "purchase": lambda: louder(purchase(), G_PURCHASE),
     "ability-doze": ability_doze,
-    "swap-sparkle": swap_sparkle,
-    "throw-charge": throw_charge,
     "throw-aim": throw_aim,
-    "lifesaver-pop": lifesaver_pop,
     "ability-equip": ability_equip,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
@@ -574,10 +546,7 @@ APPROVED = {
     "sparkle": "b87bbf727ea49ea4b309b1f7ca0f01d8aff2edc2c52d4a8b5628c48d765b9b01",
     "purchase": "fb131c1e03d912550f731beb1173e4ce08b3a550385dffd2a73450a924cf654d",
     "ability-doze": "266daa6a0a258e97329f5adce067b780316bf5af3dcd3fb88b62c6b24b3afef0",
-    "swap-sparkle": "718a1bcf4d1043c8e63ccf34ed9e6634303462c1414d7f44bd0070593083cfb9",
-    "throw-charge": "af1f842e88ba44b6fb0a626c89c0b9e7ff67baa0fb88e906dae5c1f627db5289",
     "throw-aim": "96ea1cf7ed60a2fc38f98f2f8ea6c8d72374d7271b249909f96824ca8d0bc628",
-    "lifesaver-pop": "7b5dcabff57d1d0b1b244cc7e57f8cacf898cc0850359b5547f5dee448c4c5f1",
     "ability-equip": "2d5be209089088862b25830bb72a829fb6536f595a519af1eaebca1fefcfead4",
     "ability-up-2": "a2f8f8c6fe55591fd131232f318a60b5e753ef8b85d5c4dcc293cf92c48d96b6",
     "ability-up-3": "a1ac4a6220649978f9475ae45073d87923508856f26913ea487b6f008a3a3e47",
