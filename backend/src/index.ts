@@ -55,7 +55,7 @@ import { OPERATOR_PREFIX as LEADERBOARD_OPERATOR_PREFIX, routeLeaderboardOperato
 import { forgetLeaderboardPlayer, forgetLeaderboardPlayerIfKnown } from "./leaderboards/members";
 import { DUEL_INVITES_HEADER, inboxDuelInvites, routeDuels } from "./duels/routes";
 import { publicListRoute } from "./duels/public-routes";
-import { limitAuth, limitCostly, limitCostlyRoute, limitPlayer, limitPublic } from "./limits";
+import { limitAuth, limitCostly, limitCostlyRoute, limitPlayer, limitPublic, limitRoomHost } from "./limits";
 import { maskedResponse } from "./duels/public-mask";
 
 /**
@@ -246,6 +246,7 @@ export default {
         const page = await indexedLegacyRooms(playerId, env, pageOffset(request)); return withNext(json(page.body), page.next);
       }
       if (path === "/v1/rooms" && request.method === "POST") {
+        await limitRoomHost(env, playerId);
         const input = object(await boundedJson(request, 4096)); exactKeys(input, ["idempotency_key", "simulation_version"]);
         const key = text(input.idempotency_key, IDEMPOTENCY_PATTERN);
         const simulationVersion = legacySimulationVersion(input.simulation_version === undefined ? 1 : input.simulation_version);
