@@ -329,7 +329,6 @@ func _home() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Storage.new(path)
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.flush()
 	viewport.add_child(app)

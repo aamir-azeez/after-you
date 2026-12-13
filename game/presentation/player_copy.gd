@@ -1072,7 +1072,6 @@ const SETTINGS_ACCOUNT_SUMMARY := "Codes, purchases & storage"
 const SETTINGS_ACCOUNT_SUMMARY_FREE := "Codes & storage"
 const SETTINGS_ABOUT := "About"
 const SETTINGS_ABOUT_SUMMARY := "Privacy, updates & licenses"
-const SETTINGS_SOUND_NOTE := "Game audio"
 ## Was "Gentle haptics" before 2026-10-18 (owner's rename).
 const SETTINGS_HAPTICS := "Haptics"
 const SETTINGS_HAPTICS_NOTE := "Little buzzes as you play."
@@ -1104,10 +1103,11 @@ const SETTINGS_REPORTS_NOTE := "People you reported or blocked."
 const SETTINGS_RECOVER_NOTE := "Use recovery details from another phone."
 const SETTINGS_COMMUNITY_NOTE := "Community rules and privacy."
 # The rows' labels: the older Settings, Notifications and Account wording, unchanged.
-const SETTINGS_SOUND := "Sound"
-const SETTINGS_MUSIC := "Music"
-## The volume sliders under the Sound and Music tiles.
+## The three volume sliders (the Music bus plays Home, level and record songs).
 const SETTINGS_MUSIC_VOLUME := "Music volume"
+## What a slider reads at 0.
+const SETTINGS_LEVEL_OFF := "Off"
+const SETTINGS_MUSIC_VOLUME_NOTE := "Home and level songs, and records."
 const SETTINGS_SOUND_VOLUME := "Sound volume"
 const SETTINGS_SOUND_VOLUME_NOTE := "Steps, puzzles and buttons."
 const SETTINGS_AMBIENCE_VOLUME := "Background sounds"

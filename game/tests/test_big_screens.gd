@@ -71,7 +71,6 @@ func _run() -> void:
 	var path := "user://big-screens-test-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var app := Main.new()
 	app.saves = Storage.new(path)
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.flush()
 	root.add_child(app)

@@ -2,17 +2,14 @@ extends SceneTree
 
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
+const AudioMix = preload("res://services/audio_mix.gd")
 const ReunionAudio = preload("res://tests/reunion_audio_checks.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
 
 class SoundProbe:
 	extends "res://services/soundscape.gd"
 	var transitions: Array=[]
-	var startup_sound := true
 	var greetings := 0
-	func _ready() -> void:
-		startup_sound=sound_enabled
-		super._ready()
 	func set_backgrounded(value: bool) -> void:
 		transitions.append(value)
 		super.set_backgrounded(value)
@@ -32,7 +29,6 @@ func _run() -> void:
 	var path := "user://audio-integration-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	app=Main.new()
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=true
 	# A save from a launch after the one-time settings change (LocalSave.settle_settings), so startup writes nothing.
 	app.saves.data[Storage.SETTINGS_MIGRATION_KEY]=Storage.SETTINGS_MIGRATION
@@ -43,10 +39,12 @@ func _run() -> void:
 	app.set_process(false)
 	app.set_physics_process(false)
 	await process_frame
-	_check(not sound.startup_sound and not sound.ambience.playing,"Main applies saved mute before Soundscape enters the tree")
-	app.saves.data.settings.sound=true
+	app.saves.data.settings.ambience_volume=0.0
 	app._apply_settings()
-	_check(sound.sound_enabled and sound.ambience.playing,"Settings controls configure the installed sound service")
+	_check(not sound.ambience.playing and AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioMix.AMBIENCE)),"Settings sliders configure the installed sound service: a level of 0 stops and mutes its bus")
+	app.saves.data.settings.ambience_volume=1.0
+	app._apply_settings()
+	_check(sound.ambience.playing and not AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioMix.AMBIENCE)),"and raising it again starts it")
 	_test_home_reunion()
 	_test_background()
 	sound.set_backgrounded(true)
@@ -97,12 +95,11 @@ func _test_background() -> void:
 	app._notification(Main.NOTIFICATION_APPLICATION_RESUMED)
 	app._notification(Main.NOTIFICATION_APPLICATION_RESUMED)
 	_check(sound.transitions==[true,false] and sound.ambience.playing,"Resume restores ambience once")
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	app._apply_settings()
 	app._notification(Main.NOTIFICATION_APPLICATION_PAUSED)
 	app._notification(Main.NOTIFICATION_APPLICATION_RESUMED)
-	_check(not sound.sound_enabled and not sound.haptics_enabled and not sound.ambience.playing,"Main preserves mute and haptic preferences through background transitions")
+	_check(not sound.haptics_enabled and sound.ambience.playing,"Main preserves the haptic preference through background transitions")
 
 func _check(condition: bool, message: String) -> void:
 	checks+=1

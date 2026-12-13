@@ -242,7 +242,7 @@ func _check_look_identity() -> void:
 	for run in range(2):
 		var sound: Node = Soundscape.new()
 		root.add_child(sound)
-		sound.configure({"sound": true, "haptics": false})
+		sound.configure({"haptics": false})
 		sound.max_cues_per_frame = 0
 		sound.variation.seed = 1 + run * 99
 		sound.begin_turn("turn-of-the-tide@3", "slack-water")
@@ -284,7 +284,7 @@ func _chapter(key: String, events: Array) -> Dictionary:
 	preview.role = "a"
 	preview.mode = "play"
 	preview.running = true
-	preview.settings = {"sound": false, "haptics": false}
+	preview.settings = {"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false}
 	var result := _map(preview, parts, events, key)
 	_free(preview, parts)
 	return result

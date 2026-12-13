@@ -24,7 +24,7 @@ func _run() -> void:
 	_check(SoloReplayLaunch.write(context), "A replay hand-off is written")
 	Preview.staged_build_usec = 1500
 	var scene: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	scene.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	Preview.request_staged_build(scene.scene_file_path)
 	root.add_child(scene)
 	await process_frame

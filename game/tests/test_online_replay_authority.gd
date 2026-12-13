@@ -31,7 +31,7 @@ func _room_case(index: int) -> Dictionary:
 	_check(await session.load_lobby() and await session.open_room(ROOM),"The room opens")
 	var preview := Preview.new()
 	preview.online_session = session
-	preview.settings = {"sound":false,"haptics":false,"reduced_motion":true}
+	preview.settings = {"haptics":false,"reduced_motion":true}
 	root.add_child(preview)
 	preview.set_process(false)
 	preview.set_physics_process(false)

@@ -118,7 +118,7 @@ func _make(controls: Node) -> Dictionary:
 	preview.definition = Registry.definition(KEY)
 	preview._simulation = Simulation
 	preview.checkpoint = checkpoint.duplicate(true)
-	preview.settings = {"sound": true, "haptics": false, "reduced_motion": false, "skip_waits": true}
+	preview.settings = {"haptics": false, "reduced_motion": false, "skip_waits": true}
 	preview.controls = controls
 	preview.soundscape = sound
 	preview.world = world

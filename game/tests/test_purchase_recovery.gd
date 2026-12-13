@@ -34,7 +34,6 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var screen := Screen.new()
 	screen.saves = Storage.new(path)
-	screen.saves.data.settings.sound = false
 	screen.saves.data.settings.haptics = false
 	_check(screen.saves.flush(), "The isolated store fixture starts with audio muted")
 	root.add_child(screen)

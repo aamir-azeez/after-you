@@ -33,7 +33,7 @@ func _chapter(key: String) -> void:
 	journal.load_data()
 	_check(journal.accept_recording(first), "An authentic source recording prepares player-plus-ghost walking: " + key)
 	screen.journey = journal
-	screen.settings = {"sound": true, "haptics": false, "reduced_motion": false}
+	screen.settings = {"haptics": false, "reduced_motion": false}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	screen.world.set_process(false)
@@ -59,10 +59,10 @@ func _chapter(key: String) -> void:
 		varied = varied and not is_equal_approx(pitches[i], pitches[i - 1])
 	_check(varied, "Consecutive player and source contacts are pitched apart in the actual scene: " + key)
 	_check(Canonical.digest(screen.sim.snapshot()) == state_before and FileAccess.get_sha256(path) == save_before, "Visual walking and audio never mutate simulation or saved proof: " + key)
-	sound.configure({"sound": false, "haptics": false})
+	sound.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	_contacts(screen, false)
 	_check(sound.next_step == 4 and not sound.step_voices[0].playing, "Saved sound-off suppresses contacts in the actual scene: " + key)
-	sound.configure({"sound": true, "haptics": false})
+	sound.configure({"haptics": false})
 	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	_contacts(screen, false)
 	_check(sound.next_step == 4 and sound.backgrounded and not sound.step_voices[0].playing, "Backgrounding stops the footstep and scene emission path: " + key)
@@ -79,7 +79,7 @@ func _chapter(key: String) -> void:
 ## chapter's own sound wiring. The memory's bridge is part of every run.
 func _recorded_pitches(screen: Node, key: String) -> void:
 	var second: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/" + FIRST_TURNS[key] + "-b.json"))
-	screen.soundscape.configure({"sound": true, "haptics": false})
+	screen.soundscape.configure({"haptics": false})
 	# _drive steps a whole turn inside one frame, which play never does; lift
 	# the per-frame cue cap so every cue of it is heard.
 	screen.soundscape.max_cues_per_frame = 0

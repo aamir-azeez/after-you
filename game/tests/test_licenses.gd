@@ -183,7 +183,6 @@ func _run() -> void:
 			longest = entry
 	var path := "user://license-ui-test-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var saves := Storage.new(path)
-	saves.data.settings.sound = false
 	saves.data.settings.haptics = false
 	# A save from a launch after the one-time settings change (LocalSave.settle_settings), so startup writes nothing.
 	saves.data[Storage.SETTINGS_MIGRATION_KEY] = Storage.SETTINGS_MIGRATION

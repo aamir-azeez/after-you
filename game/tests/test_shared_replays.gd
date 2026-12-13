@@ -697,12 +697,10 @@ func _disk() -> void:
 func _home_entries() -> void:
 	var app := Main.new()
 	app.saves = Save.new("user://shared-menu-test-%d.json" % Time.get_ticks_usec())
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
-	_check(app.saves.flush(), "Prepare isolated muted shared-menu save")
+	_check(app.saves.flush(), "Prepare isolated shared-menu save")
 	root.add_child(app)
 	await process_frame
-	_check(not app.soundscape.sound_enabled and not app.soundscape.ambience.playing, "Shared-menu fixture starts with audio muted")
 	app._show_home()
 	var replays := _button(app.overlay, "Replays")
 	_check(replays != null and _button(app.overlay, "Your replays") == null and _button(app.overlay, "Shared replays") == null, "Actual home has one Replays entry instead of separate local and shared buttons")

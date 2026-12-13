@@ -300,7 +300,6 @@ func _replays(viewport_size: Vector2i) -> void:
 	var context := " at " + str(viewport_size)
 	var path := "user://empty-state-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	var viewport := SubViewport.new()
 	viewport.size = viewport_size
 	root.add_child(viewport)

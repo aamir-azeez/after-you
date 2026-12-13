@@ -68,7 +68,7 @@ func _screen_opens() -> void:
 		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
 	_write(path, "")
 	var scene: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
-	scene.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
+	scene.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	Preview.request_staged_build(scene.scene_file_path)
 	root.add_child(scene)
 	var deadline := Time.get_ticks_msec() + 60000

@@ -63,7 +63,7 @@ func _preview_flow() -> void:
 	var app := Preview.new()
 	app.chapter_key = Registry.FIRST_STEPS
 	app.journey = Journey.new(_path("preview"),null,Registry.FIRST_STEPS)
-	app.settings = {"sound":false,"haptics":false,"reduced_motion":true,"assistance":true,"left_handed":false}
+	app.settings = {"haptics":false,"reduced_motion":true,"assistance":true,"left_handed":false}
 	root.add_child(app)
 	app.set_process(false)
 	app.set_physics_process(false)
@@ -157,7 +157,6 @@ func _caps(first_steps: bool) -> Dictionary:
 func _hub_app(tag: String, viewport: SubViewport) -> Node:
 	var app := Main.new()
 	app.saves = Save.new(_path(tag))
-	app.saves.data.settings.sound=false
 	_check(app.saves.flush(),"The hub fixture persists mute before Main reloads its settings")
 	viewport.add_child(app)
 	app.set_process(false)
@@ -278,7 +277,6 @@ func _visible_join_routes() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Save.new(_path("visible-join"))
-	app.saves.data.settings.sound=false
 	_check(app.saves.flush(),"The join-route fixture persists mute before Main reloads its settings")
 	viewport.add_child(app)
 	app.set_process(false)

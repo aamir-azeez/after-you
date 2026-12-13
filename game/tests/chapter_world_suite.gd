@@ -51,7 +51,7 @@ func _turn(level: Dictionary, evidence: Dictionary, index: int, role: String) ->
 	if role == "b": _check(journal.accept_recording(evidence.pairs[index].a), "The source turn is accepted before its receiver: " + journal.last_error)
 	var screen: Node = load(Index.data(key).scene).instantiate()
 	screen.journey = journal
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	screen.set_process(false)

@@ -251,7 +251,6 @@ func _test_real_menu() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	app.saves.flush()
 	viewport.add_child(app)
@@ -469,7 +468,6 @@ func _test_real_own_pip_tap() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	app.saves.flush()
 	var sound := SoundProbe.new()
@@ -663,7 +661,6 @@ func _test_real_spirit_tap() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	app.saves.flush()
 	var sound := SoundProbe.new()
@@ -743,7 +740,6 @@ func _test_explore_zoom() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	app.saves.flush()
 	viewport.add_child(app)
@@ -1060,7 +1056,6 @@ func _test_own_look() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves=Storage.new(path)
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	app.saves.flush()
 	viewport.add_child(app)

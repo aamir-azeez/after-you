@@ -86,7 +86,7 @@ func _walk() -> void:
 	journal.load_data()
 	_check(journal.accept_recording(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-a-little-lift-a.json"))), "A source recording is accepted")
 	screen.journey = journal
-	screen.settings = {"sound": true, "haptics": false, "reduced_motion": false}
+	screen.settings = {"haptics": false, "reduced_motion": false}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	screen.world.set_process(false)

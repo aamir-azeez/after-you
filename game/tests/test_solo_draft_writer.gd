@@ -164,7 +164,7 @@ func _screen_uses_writer(chapter: String) -> void:
 	var screen := Preview.new()
 	screen.chapter_key = chapter
 	screen.journey = Journey.new(path, null, chapter)
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(screen)
 	screen.set_physics_process(false)
 	for frame in range(3): await process_frame

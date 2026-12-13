@@ -10,7 +10,7 @@ static func chapter(app: Node) -> Array[String]:
 	var count := func(): greetings[0]+=1
 	world.reunion.connect(count)
 	world.set_process(false)
-	sound.configure({"sound": true, "haptics": false})
+	sound.configure({"haptics": false})
 	world.reduced_motion=false
 	for actor: Node3D in world.actors.values(): actor.reset_motion()
 	approach(world)
@@ -31,10 +31,10 @@ static func chapter(app: Node) -> Array[String]:
 	if sound.reunion_voice.playing: errors.append("Paused chapter played a greeting")
 	app.mode="replay"
 	app.running=true
-	sound.configure({"sound": false, "haptics": false})
+	sound.configure({"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false})
 	approach(world)
 	if sound.reunion_voice.playing: errors.append("Muted chapter played a greeting")
-	sound.configure({"sound": true, "haptics": false})
+	sound.configure({"haptics": false})
 	sound.set_backgrounded(true)
 	approach(world)
 	if sound.reunion_voice.playing: errors.append("Background chapter played a greeting")

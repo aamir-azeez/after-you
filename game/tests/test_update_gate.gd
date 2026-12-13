@@ -275,7 +275,6 @@ func _targets() -> void:
 ## A Main in its own viewport, with a muted isolated save and a fake room API.
 func _app(path: String) -> Array:
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	storage.flush()
 	var viewport := SubViewport.new()

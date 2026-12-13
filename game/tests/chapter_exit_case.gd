@@ -67,7 +67,6 @@ func _open_case(key: String) -> Dictionary:
 	app.api = api
 	app.identity_read_state = Main.IdentityReadState.LOADED
 	app.identity_data = {"player_id": HOST, "device_token": api.device_token}
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.data.settings.reduced_motion = true
 	app.saves.data.settings.assistance = true

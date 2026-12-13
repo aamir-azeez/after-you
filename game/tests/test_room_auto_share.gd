@@ -17,7 +17,6 @@ func _run() -> void:
 	var path := "user://room-auto-share-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	cleanup_paths.append(path)
 	app.saves = Save.new(path)
-	app.saves.data.settings.sound = false
 	viewport.add_child(app)
 	app.set_process(false)
 	app.set_physics_process(false)

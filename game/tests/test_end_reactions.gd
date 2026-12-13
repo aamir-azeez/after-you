@@ -285,7 +285,6 @@ func _sound() -> void:
 	_check(pitches.size() > 4, "Different faces sound different")
 	var scape := Soundscape.new()
 	root.add_child(scape)
-	scape.sound_enabled = true
 	scape.begin_turn("relay-isles@3", "relay")
 	scape.play_reaction(identity)
 	_check(scape._ordinals.is_empty() and scape.last_steps.is_empty(), "A reaction never moves a turn's cue identities")

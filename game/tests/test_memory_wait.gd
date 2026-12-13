@@ -314,7 +314,7 @@ func _preview_to_ring(auto_skip: bool = false, preview: Preview = null) -> Dicti
 	preview.definition = Registry.definition(KEY)
 	preview.checkpoint = Registry.initial_checkpoint(KEY).duplicate()
 	preview.checkpoint["stage_index"] = 0
-	preview.settings = {"sound": true, "haptics": false, "reduced_motion": false, "skip_waits": auto_skip}
+	preview.settings = {"haptics": false, "reduced_motion": false, "skip_waits": auto_skip}
 	preview.controls = controls
 	preview.soundscape = sound
 	preview.world = world
@@ -715,7 +715,7 @@ func _test_watch_screen(way: String) -> void:
 	preview._simulation = Simulation
 	preview.checkpoint = Registry.initial_checkpoint(KEY).duplicate()
 	preview.checkpoint["stage_index"] = 0
-	preview.settings = {"sound": true, "haptics": false, "reduced_motion": false, "skip_waits": false}
+	preview.settings = {"haptics": false, "reduced_motion": false, "skip_waits": false}
 	preview.controls = controls
 	preview.soundscape = sound
 	preview.world = world
@@ -872,7 +872,7 @@ func _test_auto_skip_resumed_draft() -> void:
 	resumed.definition = Registry.definition(KEY)
 	resumed.checkpoint = Registry.initial_checkpoint(KEY).duplicate()
 	resumed.checkpoint["stage_index"] = 0
-	resumed.settings = {"sound": true, "haptics": false, "reduced_motion": false, "skip_waits": true}
+	resumed.settings = {"haptics": false, "reduced_motion": false, "skip_waits": true}
 	resumed.controls = controls
 	resumed.soundscape = sound
 	resumed.world = world

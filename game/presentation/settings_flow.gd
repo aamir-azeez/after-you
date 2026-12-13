@@ -472,7 +472,9 @@ const SLIDING := "settings_sliding"
 func _slide(row: Dictionary, value: float, dragging: bool) -> void:
 	var heard: Dictionary = host.saves.data.settings.duplicate()
 	heard[row.key] = value
-	if is_instance_valid(host.soundscape): host.soundscape.apply_volumes(heard)
+	if is_instance_valid(host.soundscape):
+		host.soundscape.apply_volumes(heard)
+		host.soundscape.refresh_music()
 	if not dragging: _change(row, value)
 
 ## A row's current value: its saved setting, or its own getter.
@@ -551,7 +553,7 @@ func refresh() -> void:
 					option.disabled = not on
 			Rows.SLIDER:
 				var slider := target as HSlider
-				if not slider.has_meta(SLIDING): slider.set_value_no_signal(float(_value(row)))
+				if not slider.has_meta(SLIDING): Kit.set_level(slider, float(_value(row)))
 				slider.editable = on
 			Rows.LINK, Rows.ACTION:
 				if target is BaseButton: OfflineHold.set_enabled(target as BaseButton, on)

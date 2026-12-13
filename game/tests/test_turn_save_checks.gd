@@ -150,7 +150,7 @@ func _visible_wait() -> void:
 	root.add_child(viewport)
 	var app := Preview.new()
 	app.journey = Journey.new(path)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(app)
 	app.set_physics_process(false)
 	await process_frame
@@ -245,7 +245,7 @@ func _prefetch_scene() -> void:
 	root.add_child(viewport)
 	var app := Preview.new()
 	app.journey = Journey.new(directory + "/prefetch-scene.json")
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(app)
 	app.set_physics_process(false)
 	await process_frame

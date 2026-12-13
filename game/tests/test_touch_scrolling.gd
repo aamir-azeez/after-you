@@ -453,7 +453,6 @@ func _panel_ancestor(node: Node) -> PanelContainer:
 func _app() -> void:
 	var path := "user://touch-scrolling-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	# A save from a launch after the one-time settings change (LocalSave.settle_settings), so startup writes nothing.
 	storage.data[Storage.SETTINGS_MIGRATION_KEY] = Storage.SETTINGS_MIGRATION
@@ -554,9 +553,9 @@ func _settings(app: Node, viewport: SubViewport) -> void:
 func _settings_tiles(app: Node, viewport: SubViewport) -> void:
 	app.settings_flow.show_settings("play")
 	await _settle()
-	var keys := ["sound", "haptics", "skip_waits", "reduced_motion", "assistance", "left_handed", "photo_prompts", "share_online_status"]
+	var keys := ["haptics", "skip_waits", "reduced_motion", "assistance", "left_handed", "photo_prompts", "share_online_status"]
 	for index: int in range(keys.size()):
-		app.settings_flow._rows.append({"id": "long_%d" % index, "category": "play", "kind": "toggle", "label": "Long page switch %d" % index, "note": "A switch on a long page", "key": keys[index], "icon": preload("res://assets/ui/settings/sound.svg")})
+		app.settings_flow._rows.append({"id": "long_%d" % index, "category": "play", "kind": "toggle", "label": "Long page switch %d" % index, "note": "A switch on a long page", "key": keys[index], "icon": preload("res://assets/ui/settings/haptics.svg")})
 	for index: int in range(3):
 		app.settings_flow._rows.append({"id": "long_row_%d" % index, "category": "play", "kind": "link", "label": "Long page row %d" % index, "open": func(): pass})
 	app.settings_flow._select("play")

@@ -25,28 +25,28 @@ func _save(settings: Dictionary, completed: Array, replays: Dictionary = {}) -> 
 	return {"settings": settings, "completed": marks, "replays": replays, "attempts": {}, "room": {}}
 
 func _run() -> void:
-	var phone := Bundle.collect(_save({"sound": false, "haptics": true, "graphics_quality": "high", "turn_notifications": true}, ["first-light"], {"first-light": {"a": {"x": 1}, "b": {}, "draft": {}}}), 100,
+	var phone := Bundle.collect(_save({"left_handed": false, "haptics": true, "graphics_quality": "high", "turn_notifications": true}, ["first-light"], {"first-light": {"a": {"x": 1}, "b": {}, "draft": {}}}), 100,
 		{"relay/one": {"solo": true, "friend": false}, "relay/two": {"solo": false, "friend": false}}, {"relay-journey-v2.json": _journal(2, "phone"), "first-steps-journey-v1.json": _journal(0)})
-	_check(phone.settings.values == {"sound": false, "haptics": true}, "Only device-neutral settings travel; graphics and notification switches stay on the phone")
+	_check(phone.settings.values == {"left_handed": false, "haptics": true}, "Only device-neutral settings travel; graphics and notification switches stay on the phone")
 	_check(phone.keepsakes.keys() == ["relay/one"], "Unearned keepsake marks are not carried")
 	_check(phone.journals.keys() == ["relay-journey-v2.json"], "A journal with no finished stage is not carried")
-	var cloud := Bundle.collect(_save({"sound": true, "haptics": false}, ["long-way-home"]), 50,
+	var cloud := Bundle.collect(_save({"left_handed": true, "haptics": false}, ["long-way-home"]), 50,
 		{"relay/one": {"solo": false, "friend": true}, "relay/three": {"solo": true, "friend": false}}, {"relay-journey-v2.json": _journal(3, "cloud"), "high-and-low-journey-v1.json": _journal(1)})
 	var merged := Bundle.merge(phone, cloud)
 	_check(merged.completed.keys().size() == 2 and merged.completed.has("first-light") and merged.completed.has("long-way-home"), "Completions are the union")
 	_check(merged.keepsakes["relay/one"] == {"solo": true, "friend": true} and merged.keepsakes.has("relay/three"), "Keepsake marks only add")
 	_check(int(merged.journals["relay-journey-v2.json"].stages) == 3 and merged.journals["relay-journey-v2.json"].envelope.relay.pairs[0].a.mark == "cloud", "The journal with more finished stages wins")
 	_check(merged.journals.has("high-and-low-journey-v1.json"), "A chapter only the cloud has is kept")
-	_check(merged.settings.values == {"sound": false, "haptics": true} and merged.settings.stamp == 100, "The settings changed last win")
+	_check(merged.settings.values == {"left_handed": false, "haptics": true} and merged.settings.stamp == 100, "The settings changed last win")
 	_check(Bundle.fingerprint(Bundle.merge(cloud, phone)) == Bundle.fingerprint(merged), "Merge is order independent apart from ties")
 	_check(Bundle.fingerprint(Bundle.merge(merged, merged)) == Bundle.fingerprint(merged), "Merging a copy with itself changes nothing")
 	_check(Bundle.fingerprint(Bundle.merge(merged, cloud)) == Bundle.fingerprint(merged), "Applying the same cloud copy twice changes nothing")
 	_check(not Bundle.adds_to(merged, merged) and Bundle.adds_to(merged, phone) and Bundle.adds_to(merged, cloud), "adds_to tells when one side lacks something")
 	# Never older over newer: an untouched phone (stamp 0) loses to any real settings change.
-	var fresh := Bundle.collect(_save({"sound": true, "haptics": true}, []), 0, {}, {})
+	var fresh := Bundle.collect(_save({"left_handed": true, "haptics": true}, []), 0, {}, {})
 	_check(Bundle.merge(fresh, cloud).settings.values == cloud.settings.values, "Defaults on a phone that never synced never overwrite chosen settings")
-	var tie := Bundle.merge(Bundle.collect(_save({"sound": true}, []), 7, {}, {"relay-journey-v2.json": _journal(2, "a")}), Bundle.collect(_save({"sound": false}, []), 7, {}, {"relay-journey-v2.json": _journal(2, "b")}))
-	_check(tie.settings.values.sound == true and tie.journals["relay-journey-v2.json"].envelope.relay.pairs[0].a.mark == "a", "Exact ties keep the first (this phone's) copy")
+	var tie := Bundle.merge(Bundle.collect(_save({"left_handed": true}, []), 7, {}, {"relay-journey-v2.json": _journal(2, "a")}), Bundle.collect(_save({"left_handed": false}, []), 7, {}, {"relay-journey-v2.json": _journal(2, "b")}))
+	_check(tie.settings.values.left_handed == true and tie.journals["relay-journey-v2.json"].envelope.relay.pairs[0].a.mark == "a", "Exact ties keep the first (this phone's) copy")
 
 	# A replay removed on one phone never comes back from another.
 	var kept_replay := {"a": {"x": 1}, "b": {"y": 2}, "draft": {}}
@@ -105,7 +105,7 @@ func _run() -> void:
 	_check(Bundle.validated(bad_hard).is_empty(), "A Hard mark of the wrong shape makes the copy unusable")
 
 	# Size: journals are dropped, fewest stages first, until the slot fits.
-	var big := Bundle.collect(_save({"sound": true}, ["first-light"]), 1, {"relay/one": {"solo": true, "friend": false}}, {})
+	var big := Bundle.collect(_save({"left_handed": true}, ["first-light"]), 1, {"relay/one": {"solo": true, "friend": false}}, {})
 	var noise := Crypto.new()
 	for index in range(4):
 		var envelope := _journal(index + 1)
@@ -114,7 +114,7 @@ func _run() -> void:
 	var packed := Bundle.encode(big)
 	var kept := Bundle.decode(packed)
 	_check(packed.size() <= Bundle.MAX_BYTES, "An oversized bundle is trimmed to fit a slot")
-	_check(kept.completed.has("first-light") and kept.keepsakes.has("relay/one") and kept.settings.values.sound == true, "Completions, keepsakes and settings always fit")
+	_check(kept.completed.has("first-light") and kept.keepsakes.has("relay/one") and kept.settings.values.left_handed == true, "Completions, keepsakes and settings always fit")
 	_check(kept.journals.has("chapter-3-journey-v1.json") and not kept.journals.has("chapter-0-journey-v1.json"), "The journals with the fewest stages go first")
 
 	print("PLATFORM GAMES BUNDLE: %d checks, %d failures" % [checks, failures])

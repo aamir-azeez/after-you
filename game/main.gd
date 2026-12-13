@@ -2852,6 +2852,8 @@ func _exit_tree() -> void:
 	replays_flow.release_workers()
 	platform_games_flow.detach()
 	home_keepsakes.deactivate()
+	# A static Callable that captures this node would outlive it, and the engine frees the script after the servers stop.
+	HomeKeepsakes.unlock_observer = Callable()
 	# A waiting invite link outlives a scene change (a solo chapter); it never reaches disk.
 	InviteLinkBridge.hold(invite_link_pending, invite_link_expires_ms)
 	# The wardrobe keeps whoever is signed in as Main leaves (services/wardrobe.gd
