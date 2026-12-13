@@ -116,6 +116,21 @@ export const DUEL_ROOM_TABLES: readonly LazyTable[] = Object.freeze([
 export const PUBLIC_ROOM_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "public_room", schema: "CREATE TABLE public_room (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
 ]);
+/**
+ * Which of the room's two lazy link tables exist (duel_link, public_room), read once from one sqlite_master query for both
+ * (duels/room-link.ts, v2/public-room.ts), so a room's wake pays for one lookup however many of them it asks about.
+ * Every write or drop of either forgets it.
+ */
+const lazyPresent = new WeakMap<DurableObjectStorage, ReadonlySet<string>>();
+export function linkTablePresent(storage: DurableObjectStorage, name: string): boolean {
+  let names = lazyPresent.get(storage);
+  if (!names) {
+    names = new Set(storage.sql.exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?)", DUEL_ROOM_TABLES[0].name, PUBLIC_ROOM_TABLES[0].name).toArray().map(row => row.name));
+    lazyPresent.set(storage, names);
+  }
+  return names.has(name);
+}
+export function forgetLinkTables(storage: DurableObjectStorage): void { lazyPresent.delete(storage); }
 /** The other pair's copy alone (duels/their-run.ts). */
 export const DUEL_RUN_TABLES: readonly LazyTable[] = Object.freeze([DUEL_ROOM_TABLES[1]]);
 /** Whether a sqlite_master row is one of `tables` in its exact form. */

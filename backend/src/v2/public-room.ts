@@ -1,5 +1,5 @@
 import { ID_PATTERN } from "../protocol";
-import { PUBLIC_ROOM_TABLES, isLazyTable } from "../storage-schema";
+import { PUBLIC_ROOM_TABLES, forgetLinkTables, isLazyTable, linkTablePresent } from "../storage-schema";
 import { duelLink, duelMasks } from "../duels/room-link";
 import type { DuelMasks } from "../duels/public-mask";
 
@@ -22,7 +22,7 @@ export function publicRoomMasks(storage: DurableObjectStorage): string[] | null 
   if (memo.has(storage)) return memo.get(storage)!;
   let masks: string[] | null = null;
   try {
-    if (storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", TABLE.name).toArray().length) {
+    if (linkTablePresent(storage, TABLE.name)) {
       const row = storage.sql.exec<{ data: string }>("SELECT data FROM public_room WHERE id=1").toArray()[0];
       const value: unknown = row ? JSON.parse(row.data) : null;
       masks = validMasks(value) ? value : null;
@@ -38,12 +38,14 @@ export function recordPublicRoom(storage: DurableObjectStorage, masks: string[])
   storage.sql.exec(TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   storage.sql.exec("INSERT OR REPLACE INTO public_room VALUES (1,?)", JSON.stringify(masks));
   memo.delete(storage);
+  forgetLinkTables(storage);
 }
 
 /** For the full room erase and a snapshot restore. */
 export function clearPublicRoom(storage: DurableObjectStorage): void {
   storage.sql.exec("DROP TABLE IF EXISTS public_room");
   memo.delete(storage);
+  forgetLinkTables(storage);
 }
 
 /** The table as sqlite_master lists it, so snapshot schema checks let it pass. */

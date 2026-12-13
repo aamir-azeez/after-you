@@ -20,7 +20,8 @@ import { duelsAt, party, recentStarts } from "../duels/routes";
 import { newPublicDuel } from "../duels/public";
 import { knownKey, type Duel } from "../duels/model";
 import { duelHintsOn } from "../duels/news";
-import { MAX_RECENT_DUELS } from "../duels/rules";
+import { MAX_MEMBER_DUELS, MAX_RECENT_DUELS } from "../duels/rules";
+import { LEVEL_PRICES } from "../pollen/level-unlocks";
 import { QUEUE_HEADER, QUEUE_MODES, QUEUE_RULES, queueName, type QueueMode } from "./rules";
 import type { JoinAnswer, QueueJoin, QueueProposal, QueueRefund, QueueSettle, QueueView, ReleaseNote } from "./match-queue";
 
@@ -34,7 +35,7 @@ import type { JoinAnswer, QueueJoin, QueueProposal, QueueRefund, QueueSettle, Qu
  * - DELETE /v1/queue/<mode>/<entry_id>: leave. Leaving twice, or an entry that is gone, answers the list.
  * Every one of them also does the queue's due work on the way (tend): refunds owed, matches past their window settled,
  * the caller's paused queues woken, and new matches made while some entry has not been looked at yet. So an idle read
- * is auth plus one queue request, and the hourly job (sweepQueues) takes up whatever no request did.
+ * is auth plus one queue request, and the queue sweep (sweepQueues, its own operator action) takes up whatever no request did.
  *
  * Requests (Cloudflare Free plan): a join is auth, joiners (Member and SafetyProfile per player), the spend (one Player
  * each) and the queue, plus a match when one is due: per claim the queue twice (claim, finish), a Member and SafetyProfile
@@ -103,6 +104,7 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
   const entryId = (await digest(`after-you queue v1\n${mode}\n${player}\n${key}`)).slice(0, 32);
   // A party queues duels together, as one entry counting against both; a friend room seats one player per entry.
   const team = await joiners(env, player, mode === "duel" ? "auto" : "alone", now);
+  await partnersMayQueue(env, team.players.filter(id => id !== player), rows as { adapter: ChapterAdapter }[], open !== undefined);
   const reach = clientReach(request), q = queueAt(env, mode);
   const asked: QueueJoin = { entry_id: entryId, players: team.players, levels: levels as string[], boards: (rows as { board: string }[]).map(row => row.board), fj,
     energy_key: `q${mode[0]}-${entryId}`, charged: energyOn(env, reach) };
@@ -117,9 +119,29 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
   } catch (error) { if (!(error instanceof NotNew)) throw error; answer = error.answer; }
   if (answer.kind === "limit") { queueEvent({ kind: "limit_hit", mode, players: team.players.length }); throw new ApiError(409, "queue_limit_reached", { limit: QUEUE_RULES.limit }); }
   if (answer.kind === "full") throw new ApiError(503, "queue_full");
+  // The key belongs to a join for other levels: not a retry, and nothing new was spent.
+  if (answer.kind === "reused") throw new ApiError(409, "idempotency_key_reused");
   if (answer.kind === "joined") queueEvent({ kind: "joined", mode, players: team.players.length });
   const tended = await tend(env, mode, player, answer.view, now);
   return reply(tended.view, tended.energy ?? energy, { entry_id: answer.entry_id });
+}
+
+/**
+ * A party's partner is held to what the caller is: a paid level needs their Full Journey, and a level opened with Fruits
+ * their Fruit unlock or Full Journey (their Player's own record, no provider call), the latter only from a phone that
+ * enforces unlocks (`unlocks`: it sent its open chapters). Their phone's own list is not known here. Costs no request for
+ * a join of levels everyone has.
+ */
+async function partnersMayQueue(env: Env, partners: readonly string[], rows: { adapter: ChapterAdapter }[], unlocks: boolean): Promise<void> {
+  const priced = (index: number) => unlocks && Object.hasOwn(LEVEL_PRICES, rows[index].adapter.key.level_id);
+  if (!partners.length || !rows.some((row, index) => paid(row.adapter) || priced(index))) return;
+  const access = await Promise.all(partners.map(id => env.PLAYERS.getByName(id).queueAccess(id)));
+  for (const held of access) {
+    rows.forEach((row, index) => {
+      if (paid(row.adapter) && !held?.fj) throw new ApiError(403, "full_journey_required");
+      if (priced(index) && !held?.fj && !held?.levels.includes(row.adapter.key.level_id)) throw new ApiError(403, CHAPTER_NOT_OPEN);
+    });
+  }
 }
 
 async function read(env: Env, mode: QueueMode, player: string, now: number): Promise<unknown> {
@@ -132,8 +154,10 @@ async function leave(env: Env, mode: QueueMode, player: string, entryId: string,
   if (answer.status === "unknown") throw new ApiError(404, "queue_entry_not_found");
   if (answer.status === "matching") throw new ApiError(409, "queue_matching");
   if (answer.status === "left") queueEvent({ kind: "left", mode, players: answer.refunds.length || 1 });
-  const energy = answer.refunds.length ? await payRefunds(env, mode, answer.refunds, player) : null;
-  return reply(answer, energy, { refunded: answer.refunded });
+  const paidBack = answer.refunds.length ? await payRefunds(env, mode, answer.refunds, player) : null;
+  // Refunded only once the sprout is back: a refund that did not land stays owed and the next read pays it.
+  const refunded = answer.refunds.some(refund => refund.player === player && paidBack?.landed.some(each => each.entry_id === refund.entry_id && each.player === player));
+  return reply(answer, paidBack?.energy ?? null, { refunded });
 }
 
 /**
@@ -145,7 +169,7 @@ async function tend(env: Env, mode: QueueMode, player: string, view: QueueView, 
   const q = queueAt(env, mode);
   let changed = false, energy: EnergyView | null = null;
   try {
-    if (view.refunds.length) { energy = await payRefunds(env, mode, view.refunds, player); changed = true; }
+    if (view.refunds.length) { energy = (await payRefunds(env, mode, view.refunds, player)).energy; changed = true; }
     for (const settle of view.settles) if (await q.settle(settle.match_id, await answered(env, settle), now)) changed = true;
     if (view.paused && await ready(env, mode, player, now) && await q.unpause(player) > 0) changed = true;
     if (view.dirty || changed) changed = await matchAll(env, mode, now) || changed;
@@ -156,8 +180,8 @@ async function tend(env: Env, mode: QueueMode, player: string, view: QueueView, 
   return { view: changed ? await q.view(player, now) as QueueView : view, energy };
 }
 
-/** Gives each sprout owed back (energy.ts refundEnergy never goes past the top, and a repeat gives nothing). Answers `player`'s meter when theirs was among them. */
-async function payRefunds(env: Env, mode: QueueMode, refunds: readonly QueueRefund[], player: string | null): Promise<EnergyView | null> {
+/** Gives each sprout owed back (energy.ts refundEnergy never goes past the top, and a repeat gives nothing). Answers `player`'s meter when theirs was among them, and the refunds that landed. */
+async function payRefunds(env: Env, mode: QueueMode, refunds: readonly QueueRefund[], player: string | null): Promise<{ energy: EnergyView | null; landed: { entry_id: string; player: string }[] }> {
   let mine: EnergyView | null = null;
   const landed = await pooled(refunds, 4, async refund => {
     try {
@@ -169,7 +193,7 @@ async function payRefunds(env: Env, mode: QueueMode, refunds: readonly QueueRefu
   });
   const done = landed.filter((each): each is { entry_id: string; player: string } => each !== null);
   if (done.length) { await queueAt(env, mode).refunded(done); queueEvent({ kind: "refunded", mode, players: done.length }); }
-  return mine;
+  return { energy: mine, landed: done };
 }
 
 /** Who played their part of a match: a room's host by starting it and its guest by taking a turn; a duel side by starting or finishing its run. */
@@ -186,11 +210,14 @@ async function answered(env: Env, settle: QueueSettle): Promise<string[]> {
     ? side.members.filter((id): id is string => typeof id === "string") : []);
 }
 
+/** A player at a duel cap: too many started lately (MAX_RECENT_DUELS) or too many held at all (MAX_MEMBER_DUELS, the lobby's own bound). */
+const duelsFull = (seated: Seated, now: number) => recentStarts(seated.party.duels, now) >= MAX_RECENT_DUELS || seated.party.duels.length >= MAX_MEMBER_DUELS;
+
 /** Whether `player` is under the cap that paused their queues: open to strangers again, and room for one more game. */
 async function ready(env: Env, mode: QueueMode, player: string, now: number): Promise<boolean> {
   const seated = await party(env, player).publicRead(now) as unknown as Seated;
   if (seated.member.erased || !publicOpenTo(seated.member)) return false;
-  if (mode === "duel") return recentStarts(seated.party.duels, now) < MAX_RECENT_DUELS;
+  if (mode === "duel") return !duelsFull(seated, now);
   const linked = (await env.PLAYERS.getByName(player).listRooms()).map(link => link.room_id);
   if (!roomLimitReached(linked)) return true;
   return !roomLimitReached(linked, await settleFromRoomIndex(env, player), MAX_INDEXED_ROOM_LINKS);
@@ -198,18 +225,24 @@ async function ready(env: Env, mode: QueueMode, player: string, now: number): Pr
 
 type Made = { kind: "made"; made: { room_id?: string; duel_id?: string }; at: number } | { kind: "release"; note: ReleaseNote } | { kind: "hold" };
 
-/** Up to QUEUE_RULES.tries groups claimed and made into games; a group that can't be made is let go and the next best tried. */
-async function matchAll(env: Env, mode: QueueMode, now: number): Promise<boolean> {
+/** Up to `attempts` groups claimed and made into games; a group that can't be made is let go and the next best tried. */
+async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number = QUEUE_RULES.tries): Promise<boolean> {
   const q = queueAt(env, mode);
   let changed = false;
-  for (let attempt = 0; attempt < QUEUE_RULES.tries; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const proposal = await q.claim(mode, now) as QueueProposal | null;
     if (!proposal) break;
     let made: Made;
-    try { made = await make(env, mode, proposal, now); } catch (error) { logWarning("queue_match_failed", { mode, code: errorCode(error) }); made = { kind: "hold" }; }
+    try { made = proposal.exhausted ? await existing(env, mode, proposal, now) : await make(env, mode, proposal, now); } catch (error) { logWarning("queue_match_failed", { mode, code: errorCode(error) }); made = { kind: "hold" }; }
     // Held: the lease runs out and a later request takes the same match up again, finding any game it made.
     if (made.kind === "hold") break;
-    if (made.kind === "release") { await q.release(proposal.match_id, made.note, now); changed = true; continue; }
+    if (made.kind === "release") {
+      await q.release(proposal.match_id, made.note, now);
+      changed = true;
+      // Queues paused at a games cap are the limit being hit.
+      if (made.note.pause?.length) queueEvent({ kind: "limit_hit", mode, players: made.note.pause.length });
+      continue;
+    }
     await q.finish(proposal.match_id, made.made, now);
     changed = true;
     queueEvent({ kind: "matched", mode, players: proposal.players.length });
@@ -219,6 +252,25 @@ async function matchAll(env: Env, mode: QueueMode, now: number): Promise<boolean
     }
   }
   return changed;
+}
+
+/**
+ * A claim that ran out of tries: its game may exist already (a finish that never landed), so it is looked for, never made
+ * again. Found: the match finishes with it. Not found: whatever a failed try left is cleaned away and the group is let go.
+ */
+async function existing(env: Env, mode: QueueMode, proposal: QueueProposal, now: number): Promise<Made> {
+  if (mode === "duel") {
+    const [duel] = await duelsAt(env, proposal.board).read([proposal.match_id]);
+    if (!duel) return { kind: "release", note: {} };
+    await addPublicRefs(env, proposal.players, { duel_id: proposal.match_id, board: proposal.board, at: now, public: true }, now);
+    return { kind: "made", made: { duel_id: proposal.match_id }, at: duel.updated_ms };
+  }
+  const [host, guest] = proposal.players, roomId = await inviteRoomId(proposal.invite, 2), room = env.ROOMS_V2.getByName(roomId);
+  const played = await room.queuePlayed();
+  if (played?.guest_id === guest) return { kind: "made", made: { room_id: roomId }, at: now };
+  if (played) await room.eraseForPlayer(host);
+  await Promise.all([env.PLAYERS.getByName(host).removeRoom(roomId, 2), env.PLAYERS.getByName(guest).removeRoom(roomId, 2)]);
+  return { kind: "release", note: {} };
 }
 
 /**
@@ -233,13 +285,19 @@ async function make(env: Env, mode: QueueMode, proposal: QueueProposal, now: num
     return { id, seated, blocked: new Set([...blocks.blocked_players, ...(seated.member.blocked_by ?? [])]) };
   });
   const drop = rows.filter(row => row.seated.member.erased).map(row => row.id);
-  const pause = rows.filter(row => !row.seated.member.erased && (!publicOpenTo(row.seated.member) || (mode === "duel" && recentStarts(row.seated.party.duels, now) >= MAX_RECENT_DUELS))).map(row => row.id);
+  const pause = rows.filter(row => !row.seated.member.erased && (!publicOpenTo(row.seated.member) || (mode === "duel" && duelsFull(row.seated, now)))).map(row => row.id);
   const entryOf = (id: string) => proposal.entries.find(entry => entry.players.includes(id))?.entry_id;
   const avoid: [string, string][] = [];
   for (const row of rows) for (const other of rows) if (row.id < other.id && entryOf(row.id) !== entryOf(other.id) && (row.blocked.has(other.id) || other.blocked.has(row.id))) avoid.push([row.id, other.id]);
   if (drop.length || pause.length || avoid.length) return { kind: "release", note: { drop, pause, avoid } };
   const adapter = boardChapter(proposal.board);
   if (!adapter) return { kind: "release", note: {} };
+  // Full Journey can lapse while a queue waits: a paid level needs every player to hold it now.
+  if (paid(adapter)) {
+    const access = await pooled(ids, 4, id => env.PLAYERS.getByName(id).queueAccess(id));
+    const lock = ids.filter((_, index) => !access[index]?.fj);
+    if (lock.length) return { kind: "release", note: { lock } };
+  }
   return mode === "duel" ? makeDuel(env, proposal, adapter, rows.map(row => row.seated), now) : makeRoom(env, proposal, adapter);
 }
 
@@ -250,7 +308,8 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
     looks: looksOn(env) ? seated.map(row => row.party.look) : undefined, known: proposal.entries.filter(entry => entry.players.length === 2).map(entry => knownKey(entry.players[0], entry.players[1])) }, now);
   // A retried claim finds the duel its first try made (the board answers the one it holds).
   const made = await duelsAt(env, proposal.board).create(duel);
-  if (!made) return { kind: "hold" };
+  // The board has no room for it (full of unsettled duels): let the group go for a while rather than hold it.
+  if (!made) return { kind: "release", note: {} };
   await addPublicRefs(env, ids, { duel_id: duelId, board: proposal.board, at: now, public: true }, now);
   return { kind: "made", made: { duel_id: duelId }, at: made.updated_ms };
 }
@@ -276,17 +335,23 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   return { kind: "made", made: { room_id: roomId }, at: Date.now() };
 }
 
-/** The hourly job's share (leaderboards/operator.ts): refunds, settles and matches no request took up, for each mode that is on. */
-export async function sweepQueues(env: Env, now: number): Promise<void> {
-  for (const mode of QUEUE_MODES) {
-    if (!queueOn(env, mode)) continue;
-    const due = await queueAt(env, mode).sweep(now);
-    if (due.refunds.length) await payRefunds(env, mode, due.refunds, null);
-    for (const settle of due.settles) {
-      const players = await answered(env, settle);
-      if (await queueAt(env, mode).settle(settle.match_id, players, now)) queueEvent({ kind: "expired", mode, players: settle.players.length - players.length });
-    }
-    // Claims whose lease ran out and entries nobody's request looked at yet.
-    if (due.dirty || due.settles.length) await matchAll(env, mode, now).catch(error => { logWarning("queue_match_failed", { mode, code: errorCode(error) }); });
+/**
+ * The queue sweep (its own operator action, leaderboards/operator.ts) for each mode named: refunds owed, settles and matches
+ * no request took up, in small batches that fit one Worker request. A mode whose flag is off still pays its refunds (an
+ * expiry or a leave owes the sprout whatever the flag says, and the energy ledger prunes its lines), but settles and matches nothing.
+ */
+export async function sweepQueues(env: Env, now: number, modes: readonly QueueMode[] = QUEUE_MODES): Promise<void> {
+  for (const mode of modes) {
+    try {
+      const due = await queueAt(env, mode).sweep(now);
+      if (due.refunds.length) await payRefunds(env, mode, due.refunds, null);
+      if (!queueOn(env, mode)) continue;
+      for (const settle of due.settles) {
+        const players = await answered(env, settle);
+        if (await queueAt(env, mode).settle(settle.match_id, players, now)) queueEvent({ kind: "expired", mode, players: settle.players.length - players.length });
+      }
+      // Claims whose lease ran out and entries nobody's request looked at yet.
+      if (due.dirty || due.settles.length) await matchAll(env, mode, now, 1);
+    } catch (error) { logWarning("queue_sweep_failed", { mode, code: errorCode(error) }); }
   }
 }

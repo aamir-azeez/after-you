@@ -1,10 +1,14 @@
 import { env } from "cloudflare:workers";
-import { reset, runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { CHAPTERS, paid } from "../src/v2/chapters";
 import { RELAY_FLAG, RELAY_KEY } from "./relay-chain";
-import { boardKeys } from "../src/leaderboards/boards";
+import { boardKey, boardKeys } from "../src/leaderboards/boards";
+import { deriveJobToken } from "../src/leaderboards/job-token";
+import { roomMasks } from "../src/v2/public-room";
+import { newPublicDuel } from "../src/duels/public";
+import { MAX_BOARD_PUBLIC, MAX_MEMBER_DUELS } from "../src/duels/rules";
 import { forgetViews } from "../src/leaderboards/view-cache";
 import { energyView } from "../src/pollen/energy";
 import { purse, setPurse } from "../src/pollen/currency";
@@ -12,8 +16,8 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
-import { sweepQueues } from "../src/queue/routes";
-import type { MatchQueue, QueueEntry } from "../src/queue/match-queue";
+import { queueListeners, sweepQueues, type QueueEvent } from "../src/queue/routes";
+import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
 import type { Duel } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson } from "./config";
 import { countAllRequests, meterAllRows } from "./meter";
@@ -89,6 +93,18 @@ async function rowsWrittenBy(stubs: DurableObjectStub<Rpc.DurableObjectBranded>[
 }
 const links = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) =>
   state.storage.sql.exec<{ room_id: string }>("SELECT room_id FROM rooms").toArray().map(row => row.room_id));
+
+type Inner = { matches: Map<string, QueueMatch>; entries: Map<string, QueueEntry>; putMatch(match: QueueMatch): void; change(entry: QueueEntry, update: Partial<QueueEntry>): void };
+/** As if the claim's finish never landed: the match is proposed again with its tries used up and its lease gone, though its game was made. */
+const rewind = (queue: MatchQueue, matchId: string) => {
+  const inner = queue as unknown as Inner, match = inner.matches.get(matchId)!;
+  inner.putMatch({ ...match, state: "proposed", tries: QUEUE_RULES.tries, lease_until: 0 });
+  for (const id of match.entries) inner.change(inner.entries.get(id)!, { state: "proposed", matched_at: null, charged: true });
+};
+const PAID_BOARD = boardKey(CHAPTERS.find(row => paid(row.adapter))!.adapter.key);
+const OPERATOR = "o".repeat(43);
+const NO_LEADERBOARDS = { ...vars(["POLLEN_EARN", "ENERGY"]), SAFETY_OPERATOR_TOKEN: OPERATOR };
+const avoidRows = () => runInDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")), async (_, state) => state.storage.sql.exec<{ until_ms: number }>("SELECT until_ms FROM queue_avoid").toArray().map(row => row.until_ms));
 
 const shared = env as unknown as Record<string, unknown>;
 beforeEach(async () => { shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); });
@@ -397,4 +413,188 @@ describe("the match queue", () => {
     expect(joinWarm.calls).toEqual(["LEADERBOARD_MEMBERS.publicRead", "MATCH_QUEUE.claim", "MATCH_QUEUE.enter", "PLAYERS.authorizeNamed", "PLAYERS.spendEnergy", "SAFETY_PROFILES.publicGate"]);
     expect(leaveOne.calls).toEqual(["MATCH_QUEUE.leave", "MATCH_QUEUE.refunded", "PLAYERS.authorize", "PLAYERS.refundEnergy"]);
   }, 60_000);
+
+  it("finds the game of a claim that ran out of tries, never refunding it to make another", async () => {
+    const [a, b, c, d, e, f] = [await player(), await player(), await player(), await player(), await player(), await player()];
+    await ok(join(a, "friend"));
+    const room = (await ok(join(b, "friend"))).entries[0].match!;
+    await inQueue("friend", queue => rewind(queue, room.match_id));
+    const again = (await ok(me(a, "friend"))).entries;
+    expect(again).toEqual([expect.objectContaining({ state: "matched" })]);
+    expect(again[0].match!.room_id).toBe(room.room_id);
+    expect(await links(a)).toEqual([room.room_id]);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([4, 4]);
+    // A duel too: the one it made is found, not made twice.
+    for (const account of [c, d, e]) await ok(join(account, "duel"));
+    const duel = (await ok(join(f, "duel"))).entries[0].match!;
+    await inQueue("duel", queue => rewind(queue, duel.match_id));
+    expect((await ok(me(c, "duel"))).entries).toEqual([expect.objectContaining({ state: "matched", match: expect.objectContaining({ duel_id: duel.duel_id }) })]);
+    expect(await energyOf(c)).toBe(4);
+  });
+
+  it("lets a claim that ran out of tries with no game go, its group sitting out a while", async () => {
+    const [a, b] = [await player(), await player()];
+    const joined = await ok(join(a, "friend"));
+    const own = await storedEntry("friend", joined.entry_id!);
+    const start = Date.now() - 10 * QUEUE_RULES.lease_ms;
+    await inQueue("friend", queue => {
+      queue.enter("friend", { entry_id: "late" + b.player_id, players: [b.player_id], levels: own.levels, boards: own.boards, fj: false, energy_key: "none", charged: false }, start);
+      for (let n = 0; n < QUEUE_RULES.tries; n++) expect(queue.claim("friend", start + 2 * n * QUEUE_RULES.lease_ms)).not.toBeNull();
+    });
+    expect((await ok(me(a, "friend"))).entries).toEqual([expect.objectContaining({ state: "waiting" })]);
+    expect(await links(a)).toEqual([]);
+    const until = await avoidRows();
+    expect(until).toHaveLength(1);
+    expect(until[0] - Date.now()).toBeGreaterThan(QUEUE_RULES.retry_avoid_ms - 60_000);
+    expect(until[0] - Date.now()).toBeLessThanOrEqual(QUEUE_RULES.retry_avoid_ms);
+  });
+
+  it("sets a short avoid on any release that names no cause, and never shortens a longer one", async () => {
+    const t0 = Date.now();
+    const joinOne = (id: string, players: string[], at: number) => inQueue("friend", queue => queue.enter("friend", { entry_id: id, players, levels: [RELAY], boards: [RELAY], fj: false, energy_key: "k" + id, charged: false }, at));
+    await joinOne("e1", ["p1"], t0);
+    await joinOne("e2", ["p2"], t0);
+    const first = (await inQueue("friend", queue => queue.claim("friend", t0 + 1)))!;
+    await inQueue("friend", queue => queue.release(first.match_id, {}, t0 + 2));
+    expect(await avoidRows()).toEqual([t0 + 2 + QUEUE_RULES.retry_avoid_ms]);
+    expect(await inQueue("friend", queue => queue.claim("friend", t0 + 3))).toBeNull();
+    // Past the avoid they group again.
+    expect((await inQueue("friend", queue => queue.claim("friend", t0 + 3 + QUEUE_RULES.retry_avoid_ms)))?.players.sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("makes a full duel on a board that already lists its public limit, which a full duel never joins", async () => {
+    const chapter = CHAPTERS.find(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}` === RELAY)!.adapter;
+    const board = env.LEADERBOARD_BOARDS.getByName(RELAY);
+    for (let n = 0; n < MAX_BOARD_PUBLIC; n++) {
+      const duel = newPublicDuel({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: { ...chapter.key }, steps: chapter.stages.length, players: ["P" + String(n).padStart(21, "0")], labels: [null], known: [] }, Date.now());
+      expect(await board.duelCreate(duel)).not.toBeNull();
+    }
+    const four = [await player(), await player(), await player(), await player()];
+    for (const account of four.slice(0, 3)) await ok(join(account, "duel"));
+    const made = (await ok(join(four[3], "duel"))).entries[0];
+    expect(made.state).toBe("matched");
+    expect(made.match!.duel_id).toMatch(/^[a-f0-9]{32}$/);
+  });
+
+  it("lets a group go when the board cannot take its duel, rather than holding its entries proposed", async () => {
+    const t0 = Date.now();
+    await inQueue("duel", queue => {
+      for (const id of ["p1", "p2", "p3", "p4"]) queue.enter("duel", { entry_id: "e" + id, players: [id], levels: [RELAY], boards: [RELAY], fj: false, energy_key: "k" + id, charged: false }, t0);
+    });
+    const proposal = (await inQueue("duel", queue => queue.claim("duel", t0 + 1)))!;
+    // The Worker's release with no cause (a board with no room): the entries wait again, the group apart for a while.
+    await inQueue("duel", queue => queue.release(proposal.match_id, {}, t0 + 2));
+    expect(await inQueue("duel", queue => queue.view("p1", t0 + 3).entries.map(entry => entry.state))).toEqual(["waiting"]);
+    expect(await inQueue("duel", queue => queue.claim("duel", t0 + 4))).toBeNull();
+  });
+
+  it("pays the refunds a mode owes even while its flag is off, and answers the queue sweep without leaderboards", async () => {
+    const a = await player();
+    const waiting = await ok(join(a, "friend"));
+    await sweep(Date.now() + QUEUE_RULES.waiting_ms + 1000, OFF);
+    expect(await energyOf(a)).toBe(5);
+    expect((await ok(me(a, "friend"))).entries).toEqual([expect.objectContaining({ entry_id: waiting.entry_id, state: "expired", refunded: true })]);
+    const job = { Authorization: "Bearer " + await deriveJobToken(OPERATOR) };
+    const queues = (body: unknown, headers: Record<string, string> = job) => call("/operator/leaderboards/queues", "POST", undefined, body, NO_LEADERBOARDS, headers);
+    expect(await ok<Any>(queues({ schema_version: 1 }))).toEqual({ schema_version: 1, done: true });
+    expect(await ok<Any>(queues({ schema_version: 1, mode: "duel" }))).toEqual({ schema_version: 1, done: true });
+    expect(await codeOf(queues({ schema_version: 1, mode: "other" }))).toBe("400 invalid_queue_request");
+    expect(await codeOf(queues({ schema_version: 1 }, {}))).toBe("401 invalid_operator_auth");
+    // The leaderboard routes stay off with leaderboards off.
+    expect(await codeOf(call("/operator/leaderboards/pending", "POST", undefined, { schema_version: 1 }, NO_LEADERBOARDS, job))).toBe("503 leaderboards_disabled");
+  });
+
+  it("forgets recent partners past their keep and reads only the newest rows at a wake", async () => {
+    const t0 = Date.now();
+    await inQueue("friend", queue => { (queue as unknown as { noteRecent(player: string, partners: string[], at: number): void }).noteRecent("old", ["x"], t0 - QUEUE_RULES.recent_ms - 1000); queue.view("nobody", t0); });
+    const rows = () => runInDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")), async (_, state) => state.storage.sql.exec<{ player: string }>("SELECT player FROM queue_recent").toArray().map(row => row.player));
+    expect(await rows()).toEqual([]);
+    await runInDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")), async (_, state) => {
+      for (let n = 0; n < QUEUE_RULES.max_recent + 5; n++) state.storage.sql.exec("INSERT INTO queue_recent VALUES (?,?,?)", "p" + n, JSON.stringify({ x: t0 - n }), t0 - n);
+    });
+    await evictDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")));
+    const held = await inQueue("friend", queue => (queue as unknown as { recent: Map<string, unknown> }).recent);
+    expect(held.size).toBe(QUEUE_RULES.max_recent);
+    expect(held.has("p0")).toBe(true);
+    expect(held.has("p" + (QUEUE_RULES.max_recent + 4))).toBe(false);
+    // The tidy trims the table itself to the same bound.
+    await inQueue("friend", queue => queue.view("nobody", t0 + QUEUE_RULES.recent_sweep_ms + 1));
+    expect((await rows()).length).toBe(QUEUE_RULES.max_recent);
+  });
+
+  it("holds a party's partner to the paid levels, and drops paid levels from a queue whose player lost Full Journey", async () => {
+    const [a, b] = [await player(), await player()];
+    await partner(a, b);
+    await fullJourney(a);
+    const full = await energyOf(a);
+    expect(await codeOf(join(a, "duel", [PAID[0]]))).toBe("403 full_journey_required");
+    expect((await ok(me(a, "duel"))).entries).toEqual([]);
+    expect(await energyOf(a)).toBe(full);
+    await fullJourney(b);
+    expect((await ok(join(a, "duel", [PAID[0]]))).entries).toHaveLength(1);
+    // A solo player queued for a paid level, whose Full Journey ended before the match, never reaches the room.
+    const [c, d] = [await player(), await player()];
+    await fullJourney(c);
+    await ok(join(c, "friend", [PAID[0]]));
+    await inQueue("friend", queue => queue.enter("friend", { entry_id: "lapsed" + d.player_id, players: [d.player_id], levels: [PAID[0]], boards: [PAID_BOARD], fj: false, energy_key: "none", charged: false }, Date.now()));
+    expect((await ok(me(c, "friend"))).entries).toEqual([expect.objectContaining({ state: "waiting" })]);
+    expect(await storedEntry("friend", "lapsed" + d.player_id)).toMatchObject({ state: "left" });
+    expect(await links(c)).toEqual([]);
+  });
+
+  it("answers the same key for other levels 409 idempotency_key_reused, spending nothing", async () => {
+    const a = await player(), key = crypto.randomUUID();
+    const first = await ok(join(a, "friend", [RELAY], key));
+    const other = FREE.find(level => level !== RELAY)!;
+    expect(await codeOf(join(a, "friend", [other], key))).toBe("409 idempotency_key_reused");
+    expect(await energyOf(a)).toBe(4);
+    expect((await ok(me(a, "friend"))).entries).toEqual([expect.objectContaining({ entry_id: first.entry_id, levels: [RELAY] })]);
+    expect((await ok(join(a, "friend", [RELAY], key))).entry_id).toBe(first.entry_id);
+  });
+
+  it("reports a leave refunded only once its sprout is back", async () => {
+    const t0 = Date.now();
+    await inQueue("friend", queue => queue.enter("friend", { entry_id: "e1", players: ["p1"], levels: [RELAY], boards: [RELAY], fj: false, energy_key: "k1", charged: true }, t0));
+    const left = await inQueue("friend", queue => queue.leave("p1", "e1", t0 + 1));
+    expect(left.refunds).toEqual([{ entry_id: "e1", player: "p1", energy_key: "k1" }]);
+    expect(await storedEntry("friend", "e1")).toMatchObject({ refunded: false, refund_due: ["p1"] });
+    await inQueue("friend", queue => queue.refunded([{ entry_id: "e1", player: "p1" }]));
+    expect(await storedEntry("friend", "e1")).toMatchObject({ refunded: true, refund_due: [] });
+  });
+
+  it("counts a paused queue as a limit hit, for the games cap and for a lobby already holding every duel it may", async () => {
+    const events: QueueEvent[] = [];
+    const listener = (event: QueueEvent) => { events.push(event); };
+    queueListeners.push(listener);
+    try {
+      const [a, b] = [await player(), await player()];
+      for (let n = 0; n < 20; n++) await ok(call("/v2/rooms", "POST", b, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY }));
+      await ok(join(a, "friend"));
+      expect((await ok(join(b, "friend"))).entries[0].state).toBe("paused");
+      expect(events.filter(event => event.kind === "limit_hit" && event.mode === "friend")).toEqual([{ kind: "limit_hit", mode: "friend", players: 1 }]);
+      // A lobby holding MAX_MEMBER_DUELS pointers (all old, so under the recent cap) pauses its player too.
+      const [c, d, e, f] = [await player(), await player(), await player(), await player()];
+      await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(f.player_id), async (_, state) => {
+        const refs = Array.from({ length: MAX_MEMBER_DUELS }, (_, n) => ({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, at: Date.now() - 30 * DAY }));
+        state.storage.sql.exec("CREATE TABLE IF NOT EXISTS duel_party (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)");
+        state.storage.sql.exec("INSERT OR REPLACE INTO duel_party VALUES (1,?)", JSON.stringify({ schema_version: 1, partner: null, since: 0, invites_in: [], invite_out: null, duels: refs, settled: [] }));
+      });
+      for (const account of [c, d, e]) await ok(join(account, "duel"));
+      expect((await ok(join(f, "duel"))).entries[0].state).toBe("paused");
+      expect(events.filter(event => event.kind === "limit_hit" && event.mode === "duel")).toHaveLength(1);
+    } finally { queueListeners.splice(queueListeners.indexOf(listener), 1); }
+  });
+
+  it("looks up a room's stand-ins with one table lookup for both of its link tables", async () => {
+    await runInDurableObject(env.ROOMS_V2.getByName("fresh" + crypto.randomUUID().replaceAll("-", "").slice(0, 17)), async (_, state) => {
+      const original = state.storage.sql.exec.bind(state.storage.sql);
+      let lookups = 0;
+      const spy = vi.spyOn(state.storage.sql, "exec").mockImplementation(((query: string, ...bindings: SqlStorageValue[]) => { if (query.includes("sqlite_master")) lookups++; return original(query, ...bindings); }) as SqlStorage["exec"]);
+      try {
+        expect(roomMasks(state.storage, { host_id: "h".repeat(22), guest_id: null })).toEqual({});
+        expect(roomMasks(state.storage, { host_id: "h".repeat(22), guest_id: null })).toEqual({});
+      } finally { spy.mockRestore(); }
+      expect(lookups).toBe(1);
+    });
+  });
 });

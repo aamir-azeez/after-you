@@ -1,5 +1,6 @@
 import { ApiError, boundedJson, isObject, text } from "../protocol";
 import { sweepQueues } from "../queue/routes";
+import { QUEUE_MODES, type QueueMode } from "../queue/rules";
 import { JSON_HEADERS, json } from "../http";
 import { flags } from "../flags";
 import { boardKeys, developerBest, knownBoard } from "./boards";
@@ -23,6 +24,9 @@ const MAX_COPY_SWEEPS = 48;
  *   is on it also delivers earned items to players whose board rewards changed
  *   (reward-delivery.ts);
  * - verdicts (job or operator): the replay results;
+ * - queues (job or operator): the match queues' refunds, settles and matches no request took up (queue/routes.ts
+ *   sweepQueues), one mode a call or both, in small batches. It is not part of the leaderboards, so it answers while
+ *   LEADERBOARDS is off, and pays refunds even for a mode whose flag is off;
  * - review-list and review (operator only): runs waiting for a person or
  *   reported, and a person's approve, reject or strike.
  * While LEADERBOARDS is off (not in CONFIG) every route answers 503 leaderboards_disabled,
@@ -40,6 +44,7 @@ const ENTRY = /^[a-f0-9]{32}$/, HASH = /^[a-f0-9]{64}$/;
 export async function routeLeaderboardOperator(request: Request, path: string, env: Env): Promise<Response> {
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const caller = await leaderboardCaller(request, env);
+  if (path.slice(OPERATOR_PREFIX.length) === "queues") return queueSweep(request, env);
   if (!flags.leaderboards(env)) throw new ApiError(503, "leaderboards_disabled");
   const input = await boundedJson(request, 256 * 1024);
   if (!isObject(input) || input.schema_version !== 1) throw new ApiError(400, "invalid_leaderboard_request");
@@ -50,6 +55,13 @@ export async function routeLeaderboardOperator(request: Request, path: string, e
   if (action === "review-list") return json({ schema_version: 1, boards: await reviewList(env) });
   if (action === "review") return json({ schema_version: 1, ...(await review(env, input)) });
   throw new ApiError(404, "not_found");
+}
+
+async function queueSweep(request: Request, env: Env): Promise<Response> {
+  const input = await boundedJson(request, 1024);
+  if (!isObject(input) || input.schema_version !== 1 || Object.keys(input).length > 2 || (input.mode !== undefined && !QUEUE_MODES.includes(input.mode as QueueMode))) throw new ApiError(400, "invalid_queue_request");
+  await sweepQueues(env, Date.now(), input.mode === undefined ? QUEUE_MODES : [input.mode as QueueMode]);
+  return json({ schema_version: 1, done: true });
 }
 
 /**
@@ -94,8 +106,6 @@ async function pending(env: Env): Promise<string[]> {
   }
   // One pass once every board's replay work is in hand: a delivery never costs the job its work.
   await deliverRewards(env, batches);
-  // The match queues' refunds and settles that no request took up (queue/routes.ts).
-  try { await sweepQueues(env, Date.now()); } catch (error) { logWarning("queue_sweep_failed", { code: errorCode(error) }); }
   return entries;
 }
 

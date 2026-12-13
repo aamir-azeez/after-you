@@ -93,6 +93,16 @@ describe("strict optional photo image profile", () => {
 });
 
 describe("optional photos in the actual RoomV2 runtime", () => {
+  it("takes no photos in a room the match queue made for two players who may be strangers", async () => {
+    await acceptTerms(HOST, GUEST);
+    const room = stub();
+    value(await room.initialize(ROOM, HOST, INVITE, RELAY_KEY, undefined, undefined, undefined, undefined, undefined, undefined, false, ["M".repeat(22), "N".repeat(22)]));
+    const state = value(await room.join(GUEST, INVITE, JOIN_VERSIONS));
+    value(await room.commit(HOST, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording: firstA }));
+    expect(await room.updatePhoto(HOST, "t0-0-a", await upload())).toMatchObject({ ok: false, status: 403, code: "public_duel_photos_off" });
+    expect(value(await room.photo(GUEST, "t0-0-a")).photo).toBeNull();
+  });
+
   it("requires an accepted owned immutable turn before decoding and limits read access to members", async () => {
     const { room } = await setup(), body = await upload();
     expect(await room.updatePhoto("X".repeat(22), "t0-0-a", body)).toMatchObject({ ok: false, code: "room_not_found" });

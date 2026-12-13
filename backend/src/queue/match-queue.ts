@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { boardChapter } from "../leaderboards/boards";
+import { paid } from "../v2/chapters";
 import { newInvite, randomToken } from "../protocol";
 import { QUEUE_RULES, seatsOf, type QueueMode } from "./rules";
 import { bestGroup, duelSeats, pickBoard, sharedBoards, type Candidate } from "./matching";
@@ -38,20 +39,22 @@ export type QueueMatch = {
   state: "proposed" | "matched"; matched_at?: number; room_id?: string; duel_id?: string;
 };
 export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean };
-export type JoinAnswer = { kind: "joined" | "held" | "merged" | "limit" | "full" | "ended"; entry_id: string; view: QueueView };
-export type QueueProposal = { match_id: string; board: string; level: string; entries: { entry_id: string; players: string[] }[]; players: string[]; invite: string; masks: string[]; tries: number };
+export type JoinAnswer = { kind: "joined" | "held" | "merged" | "limit" | "full" | "ended" | "reused"; entry_id: string; view: QueueView };
+/** `exhausted`: a claim that ran out of tries, handed back for the Worker to look for the game it may have made (finish) or let go (release), never made again. */
+export type QueueProposal = { match_id: string; board: string; level: string; entries: { entry_id: string; players: string[] }[]; players: string[]; invite: string; masks: string[]; tries: number; exhausted?: true };
 export type QueueRefund = { entry_id: string; player: string; energy_key: string };
 export type QueueSettle = { match_id: string; board: string; players: string[]; room_id?: string; duel_id?: string };
 export type ShownMatch = { match_id: string; level: string; board: string; room_id: string; duel_id: string; members: string[]; expires_in_ms: number };
 export type ShownEntry = { entry_id: string; state: "waiting" | "paused" | "matched" | "expired"; refunded: boolean; levels: string[]; shortest_wait_s: number; party: boolean; members: string[]; match?: ShownMatch };
 export type QueueView = { entries: ShownEntry[]; limit: number; paused: boolean; dirty: boolean; refunds: QueueRefund[]; settles: QueueSettle[] };
-export type LeaveAnswer = { status: "left" | "gone" | "matching" | "unknown"; refunds: QueueRefund[]; refunded: boolean; entries: ShownEntry[]; limit: number };
-export type ReleaseNote = { avoid?: [string, string][]; pause?: string[]; drop?: string[] };
+export type LeaveAnswer = { status: "left" | "gone" | "matching" | "unknown"; refunds: QueueRefund[]; entries: ShownEntry[]; limit: number };
+/** `lock`: players without Full Journey now, whose queues lose their paid levels (an entry with none left ends, its sprout owed back). No note at all: the group is let go and not grouped again for QUEUE_RULES.retry_avoid_ms. */
+export type ReleaseNote = { avoid?: [string, string][]; pause?: string[]; drop?: string[]; lock?: string[] };
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS queue_entries (entry_id TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS queue_matches (match_id TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS queue_recent (player TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS queue_recent (player TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS queue_waits (board TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS queue_avoid (pair TEXT PRIMARY KEY, until_ms INTEGER NOT NULL) WITHOUT ROWID"
 ];
@@ -77,6 +80,8 @@ export class MatchQueue extends DurableObject<Env> {
   private byBoard = new Map<string, Set<string>>();
   /** Waiting entries not yet looked at for a match since they began waiting (a join, a release, a requeue, a wake). */
   private fresh = new Set<string>();
+  /** When the recent partners were last swept (the first call after a wake sweeps). */
+  private recentSwept = -Infinity;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -91,7 +96,8 @@ export class MatchQueue extends DurableObject<Env> {
       if (entry.state === "waiting") { this.index(entry); this.fresh.add(entry.entry_id); }
     }
     for (const row of this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM queue_matches")) { const match = JSON.parse(row.data) as QueueMatch; this.matches.set(match.match_id, match); }
-    for (const row of this.ctx.storage.sql.exec<{ player: string; data: string }>("SELECT player, data FROM queue_recent")) this.recent.set(row.player, JSON.parse(row.data) as Record<string, number>);
+    // Only the newest rows, and none older than their keep (tidy deletes those): a wake's reads stay bounded.
+    for (const row of this.ctx.storage.sql.exec<{ player: string; data: string }>("SELECT player, data FROM queue_recent ORDER BY at DESC LIMIT ?", QUEUE_RULES.max_recent)) this.recent.set(row.player, JSON.parse(row.data) as Record<string, number>);
     for (const row of this.ctx.storage.sql.exec<{ board: string; data: string }>("SELECT board, data FROM queue_waits")) this.waits.set(row.board, JSON.parse(row.data) as number[]);
     for (const row of this.ctx.storage.sql.exec<{ pair: string; until_ms: number }>("SELECT pair, until_ms FROM queue_avoid")) this.avoided.set(row.pair, row.until_ms);
   }
@@ -143,7 +149,7 @@ export class MatchQueue extends DurableObject<Env> {
   private tidy(now: number): void {
     for (const entry of [...this.entries.values()]) {
       if ((entry.state === "waiting" || entry.state === "paused") && now - entry.waiting_since >= QUEUE_RULES.waiting_ms) {
-        this.change(entry, { state: "expired", ended_at: now, refund_due: entry.charged ? [...entry.players] : [], refunded: entry.charged });
+        this.change(entry, { state: "expired", ended_at: now, refund_due: entry.charged ? [...entry.players] : [], refunded: false });
       } else if (ENDED.includes(entry.state) && entry.ended_at !== null && now - entry.ended_at >= QUEUE_RULES.kept_ms && !entry.refund_due.length) {
         this.forget(entry.entry_id);
       }
@@ -152,7 +158,20 @@ export class MatchQueue extends DurableObject<Env> {
       const ended = [...this.entries.values()].filter(entry => ENDED.includes(entry.state) && !entry.refund_due.length).sort((a, b) => (a.ended_at ?? 0) - (b.ended_at ?? 0));
       for (const entry of ended.slice(0, this.entries.size - QUEUE_RULES.max_entries)) this.forget(entry.entry_id);
     }
-    for (const [pair, until] of this.avoided) if (until <= now) { this.avoided.delete(pair); this.ctx.storage.sql.exec("DELETE FROM queue_avoid WHERE pair=?", pair); }
+    // A pair let go is looked at again once its avoid is over: the waiting entries of its players are fresh again.
+    const freed = new Set<string>();
+    for (const [pair, until] of this.avoided) if (until <= now) { this.avoided.delete(pair); this.ctx.storage.sql.exec("DELETE FROM queue_avoid WHERE pair=?", pair); pair.split("|").forEach(id => freed.add(id)); }
+    if (freed.size) for (const entry of this.entries.values()) if (entry.state === "waiting" && entry.players.some(id => freed.has(id))) this.fresh.add(entry.entry_id);
+    this.sweepRecent(now);
+  }
+  /** Partners met longer ago than QUEUE_RULES.recent_ms count for nothing: their rows go, and the table keeps at most max_recent players. */
+  private sweepRecent(now: number): void {
+    if (now - this.recentSwept < QUEUE_RULES.recent_sweep_ms) return;
+    this.recentSwept = now;
+    this.ctx.storage.sql.exec("DELETE FROM queue_recent WHERE at <= ?", now - QUEUE_RULES.recent_ms);
+    this.ctx.storage.sql.exec("DELETE FROM queue_recent WHERE player IN (SELECT player FROM queue_recent ORDER BY at DESC LIMIT -1 OFFSET ?)", QUEUE_RULES.max_recent);
+    for (const [player, row] of this.recent) if (!Object.values(row).some(at => now - at < QUEUE_RULES.recent_ms)) this.recent.delete(player);
+    while (this.recent.size > QUEUE_RULES.max_recent) this.recent.delete(this.recent.keys().next().value!);
   }
   private forget(entryId: string): void {
     const entry = this.entries.get(entryId);
@@ -172,7 +191,11 @@ export class MatchQueue extends DurableObject<Env> {
     this.tidy(now);
     const answer = (kind: JoinAnswer["kind"], entryId: string): JoinAnswer => ({ kind, entry_id: entryId, view: this.view(join.players[0], now) });
     const held = this.entries.get(join.entry_id);
-    if (held) return answer(ENDED.includes(held.state) ? "ended" : "held", held.entry_id);
+    if (held) {
+      // The same key for other levels is a different request, not a retry.
+      if ([...held.levels].sort().join(",") !== [...join.levels].sort().join(",")) return answer("reused", held.entry_id);
+      return answer(ENDED.includes(held.state) ? "ended" : "held", held.entry_id);
+    }
     const players = [...join.players].sort().join(","), boards = [...join.boards].sort().join(",");
     for (const entry of this.entries.values()) {
       if (QUEUED.includes(entry.state) && [...entry.players].sort().join(",") === players && [...entry.boards].sort().join(",") === boards) return answer("merged", entry.entry_id);
@@ -200,7 +223,7 @@ export class MatchQueue extends DurableObject<Env> {
     return false;
   }
 
-  /** The hourly job's share (leaderboards/operator.ts): more refunds and settles than a request takes. */
+  /** The queue sweep's share (leaderboards/operator.ts): more refunds and settles than a request takes. */
   sweep(now: number): { refunds: QueueRefund[]; settles: QueueSettle[]; dirty: boolean } {
     this.tidy(now);
     return { refunds: this.refundsDue(null, QUEUE_RULES.sweep_refunds), settles: this.settlesDue(now, QUEUE_RULES.sweep_settles), dirty: this.dirty(now) };
@@ -209,37 +232,40 @@ export class MatchQueue extends DurableObject<Env> {
   /** A leave: a queued entry ends with its sprout owed back; a matched one is no longer listed; anything ended answers gone. */
   leave(player: string, entryId: string, now: number): LeaveAnswer {
     this.tidy(now);
-    const answer = (status: LeaveAnswer["status"], refunds: QueueRefund[] = [], refunded = false): LeaveAnswer =>
-      ({ status, refunds, refunded, entries: this.shown([...this.entries.values()].filter(entry => entry.players.includes(player)), player, now), limit: QUEUE_RULES.limit });
+    const answer = (status: LeaveAnswer["status"], refunds: QueueRefund[] = []): LeaveAnswer =>
+      ({ status, refunds, entries: this.shown([...this.entries.values()].filter(entry => entry.players.includes(player)), player, now), limit: QUEUE_RULES.limit });
     const entry = this.entries.get(entryId);
     if (!entry || !entry.players.includes(player)) return answer("unknown");
     if (entry.state === "proposed") return answer("matching");
     if (entry.state === "waiting" || entry.state === "paused") {
       const due = entry.charged ? [...entry.players] : [];
-      this.change(entry, { state: "left", ended_at: now, refund_due: due, refunded: entry.charged });
-      return answer("left", due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })), entry.charged);
+      this.change(entry, { state: "left", ended_at: now, refund_due: due, refunded: false });
+      return answer("left", due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
     }
     if (entry.state === "matched" && !entry.dismissed) this.change(entry, { dismissed: true });
     return answer("gone", entry.refund_due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
   }
 
-  /** Refunds that landed: each player comes off its entry's list. Repeats change nothing. */
+  /** Refunds that landed: each player comes off its entry's list, and the entry reads refunded once the last one is in. Repeats change nothing. */
   refunded(landed: { entry_id: string; player: string }[]): void {
     for (const { entry_id, player } of landed) {
       const entry = this.entries.get(entry_id);
-      if (entry?.refund_due.includes(player)) this.change(entry, { refund_due: entry.refund_due.filter(id => id !== player) });
+      if (!entry?.refund_due.includes(player)) continue;
+      const rest = entry.refund_due.filter(id => id !== player);
+      this.change(entry, { refund_due: rest, refunded: rest.length === 0 });
     }
   }
 
   /**
    * The best group for the freshest look, claimed under a lease, or null when nobody can meet. A claim whose lease ran
-   * out comes first, again with its own id (tries counted; past QUEUE_RULES.tries it is let go and its entries wait again).
+   * out comes first, again with its own id (tries counted; past QUEUE_RULES.tries it comes back `exhausted`).
    */
   claim(mode: QueueMode, now: number): QueueProposal | null {
     this.tidy(now);
     for (const match of this.matches.values()) {
       if (match.state !== "proposed" || match.lease_until > now) continue;
-      if (match.tries >= QUEUE_RULES.tries) { this.release(match.match_id, {}, now); continue; }
+      // Out of tries: the Worker looks for the game it may have made and finishes the match, or lets it go (never refunded and made again).
+      if (match.tries >= QUEUE_RULES.tries) return { ...this.proposal(match), exhausted: true };
       const resumed = { ...match, lease_until: now + QUEUE_RULES.lease_ms, tries: match.tries + 1 };
       this.putMatch(resumed);
       return this.proposal(resumed);
@@ -303,12 +329,18 @@ export class MatchQueue extends DurableObject<Env> {
   release(matchId: string, note: ReleaseNote, now: number): boolean {
     const match = this.matches.get(matchId);
     if (!match || match.state !== "proposed") return false;
-    const pause = new Set(note.pause ?? []), drop = new Set(note.drop ?? []);
+    const pause = new Set(note.pause ?? []), drop = new Set(note.drop ?? []), lock = new Set(note.lock ?? []);
+    const avoid: [string, string, number][] = (note.avoid ?? []).map(([a, b]) => [a, b, now + QUEUE_RULES.avoid_ms]);
+    // No cause named: the group's own pairs sit out a while, so the next request does not claim the same group again.
+    if (!avoid.length && !pause.size && !drop.size && !lock.size) {
+      const sides = match.entries.map(id => this.entries.get(id)?.players ?? []);
+      sides.forEach((one, index) => sides.slice(index + 1).forEach(other => one.forEach(a => other.forEach(b => avoid.push([a, b, now + QUEUE_RULES.retry_avoid_ms])))));
+    }
     this.ctx.storage.transactionSync(() => {
-      for (const [a, b] of note.avoid ?? []) {
-        const pair = pairOf(a, b), until = now + QUEUE_RULES.avoid_ms;
-        this.avoided.set(pair, until);
-        this.ctx.storage.sql.exec("INSERT OR REPLACE INTO queue_avoid VALUES (?,?)", pair, until);
+      for (const [a, b, until] of avoid) {
+        const pair = pairOf(a, b), kept = Math.max(until, this.avoided.get(pair) ?? 0);
+        this.avoided.set(pair, kept);
+        this.ctx.storage.sql.exec("INSERT OR REPLACE INTO queue_avoid VALUES (?,?)", pair, kept);
       }
       if (this.avoided.size > QUEUE_RULES.max_avoid) {
         const oldest = [...this.avoided].sort((a, b) => a[1] - b[1]).slice(0, this.avoided.size - QUEUE_RULES.max_avoid);
@@ -318,6 +350,7 @@ export class MatchQueue extends DurableObject<Env> {
         const entry = this.entries.get(id);
         if (!entry || entry.state !== "proposed") continue;
         if (entry.players.some(player => drop.has(player))) this.change(entry, { state: "left", match_id: null, ended_at: now, refund_due: [], refunded: false });
+        else if (entry.players.some(player => lock.has(player))) this.unlock(entry, now);
         else this.change(entry, { state: entry.players.some(player => pause.has(player)) ? "paused" : "waiting", match_id: null });
       }
       // A player at a cap: every other waiting queue of theirs in this mode waits paused too, keeping its place.
@@ -325,6 +358,13 @@ export class MatchQueue extends DurableObject<Env> {
       this.dropMatch(matchId);
     });
     return true;
+  }
+
+  /** An entry whose player lost Full Journey: its paid levels go; with none left it ends like a leave, its sprout owed back. */
+  private unlock(entry: QueueEntry, now: number): void {
+    const keep = entry.boards.map((_, index) => index).filter(index => { const adapter = boardChapter(entry.boards[index]); return !adapter || !paid(adapter); });
+    if (keep.length) this.change(entry, { state: "waiting", match_id: null, boards: keep.map(index => entry.boards[index]), levels: keep.map(index => entry.levels[index]) });
+    else this.change(entry, { state: "left", match_id: null, ended_at: now, refund_due: entry.charged ? [...entry.players] : [], refunded: false });
   }
 
   /** `player` is under the cap again: their paused queues wait again. */
@@ -421,7 +461,7 @@ export class MatchQueue extends DurableObject<Env> {
     const newest = Object.entries(kept).filter(([, at]) => now - at < QUEUE_RULES.recent_ms).sort((a, b) => b[1] - a[1]).slice(0, QUEUE_RULES.recent_keep);
     const row = Object.fromEntries(newest);
     this.recent.set(player, row);
-    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO queue_recent VALUES (?,?)", player, JSON.stringify(row));
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO queue_recent VALUES (?,?,?)", player, JSON.stringify(row), now);
   }
 
   private noteWait(board: string, waited: number): void {

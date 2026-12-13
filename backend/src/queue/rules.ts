@@ -7,7 +7,7 @@
 export type QueueMode = "duel" | "friend";
 export const QUEUE_MODES: readonly QueueMode[] = Object.freeze(["duel", "friend"]);
 
-const MINUTE = 60_000, DAY = 86_400_000;
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 86_400_000;
 export const QUEUE_RULES = Object.freeze({
   /** Queues one player holds in one mode; a party's entry counts against both. All levels picked in one join are one queue. */
   limit: 5,
@@ -27,10 +27,14 @@ export const QUEUE_RULES = Object.freeze({
   recent_keep: 20,
   /** Recent waits kept per level, for the shortest wait an entry shows. */
   waits_keep: 32,
+  /** Players whose recent partners are kept (the newest first; older rows go at the tidy and are not read at a wake). */
+  max_recent: 5_000,
+  /** The recent partners are swept (rows older than recent_ms deleted) at most this often. */
+  recent_sweep_ms: HOUR,
   /** An ended queue (expired) stays on its player's list this long, so the app hears its refund. */
   shown_ms: 7 * DAY,
-  /** Ended entries are kept this long, so a late retry of a join or leave answers as it did. */
-  kept_ms: 14 * DAY,
+  /** Ended entries are kept this long (past shown_ms), so a late retry of a join or leave answers as it did. */
+  kept_ms: 8 * DAY,
   /** Entries one reply lists (the app refuses a longer list). */
   max_shown: 12,
   /** Match attempts one request makes (a block swaps in the next best group). */
@@ -43,12 +47,14 @@ export const QUEUE_RULES = Object.freeze({
   scan: 50,
   /** A pair found blocked is not grouped again for this long. */
   avoid_ms: 30 * DAY,
+  /** A group let go with no cause named (a failed game, a full board) is not grouped again for this long, so one request after another does not claim it again. */
+  retry_avoid_ms: 10 * MINUTE,
   max_avoid: 5_000,
-  /** Settles and refunds one request carries out; the hourly job takes up to the sweep sizes. */
+  /** Settles and refunds one request carries out; the queue sweep (one mode a call, leaderboards/operator.ts) takes the sweep sizes, small enough for one Worker request's 50 subrequests. */
   settle_batch: 2,
   refund_batch: 8,
-  sweep_settles: 40,
-  sweep_refunds: 100,
+  sweep_settles: 3,
+  sweep_refunds: 10,
   /** Entries kept in all; past it the oldest ended ones go first. */
   max_entries: 10_000
 });

@@ -102,14 +102,15 @@ export class DuelStore {
 
   /**
    * Adds a new duel; the same id again answers the one already held. Null when the board is full of open duels, or,
-   * for a public duel, when the board already lists MAX_BOARD_PUBLIC.
+   * for a public duel posted with seats open, when the board already lists MAX_BOARD_PUBLIC. A duel made already full
+   * (the match queue's, `full_once`) is never on the list, so the list's cap does not apply to it.
    */
   create(duel: Duel, now: number): Duel | null {
     this.ensure();
     return this.tell(null, () => this.storage.transactionSync(() => {
       const held = this.duel(duel.duel_id);
       if (held) { if (settle(held, now)) this.save(held); return held; }
-      if (duel.public && this.listedCount(now) >= MAX_BOARD_PUBLIC) return null;
+      if (duel.public && !duel.public.full_once && this.listedCount(now) >= MAX_BOARD_PUBLIC) return null;
       if (!this.makeRoom(now)) return null;
       // A new duel is announced by its route once every pointer exists, so its save tells nobody; a public one goes on the list.
       this.loaded!.set(duel.duel_id, milestone(duel));

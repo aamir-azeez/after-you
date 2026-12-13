@@ -42,8 +42,9 @@ export type LiveHint =
  * request/cancel loop never drives extra list reads on the phone.
  * `duels_changed` (duels/news.ts): a duel this player is in reached a milestone (`duel`, changed at `at`),
  * or, with no `duel`, the party or the list of duels changed. Older apps ignore the type.
- * `queue_changed` (queue/routes.ts): one of this player's match queues in `mode` changed (a match was made, or a queue
- * ended), so the phone reads GET /v1/queue/<mode>/me. Older apps ignore the type.
+ * `queue_changed` (queue/routes.ts): a match was made for one of this player's queues in `mode`, so the phone reads
+ * GET /v1/queue/<mode>/me. A queue that ended, expired or paused sends none; the phone finds out at its next read.
+ * Older apps ignore the type.
  */
 export type LiveMessage = { type: "room_changed"; room: string; seq: number } | { type: "friends_changed" } | { type: "friend_requests_changed" }
   | { type: "duels_changed"; duel?: string; at: number } | { type: "queue_changed"; mode: "duel" | "friend"; at: number };
