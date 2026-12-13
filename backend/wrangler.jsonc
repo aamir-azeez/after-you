@@ -45,6 +45,9 @@
       { "name": "MATCH_QUEUE", "class_name": "MatchQueue" }
     ]
   },
+  "analytics_engine_datasets": [
+    { "binding": "BALANCE", "dataset": "after_you_balance" }
+  ],
   "migrations": [
     {
       "tag": "v1",
@@ -108,6 +111,14 @@
       "namespace_id": "583704",
       "simple": {
         "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "ROOM_HOST_LIMITER",
+      "namespace_id": "583708",
+      "simple": {
+        "limit": 30,
         "period": 60
       }
     }

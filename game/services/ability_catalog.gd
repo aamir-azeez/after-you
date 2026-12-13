@@ -21,7 +21,7 @@ extends RefCounted
 
 const MAX_LEVEL := 3
 const CODE_MAX := 255
-const RARITIES: Array[String] = ["common", "special", "epic"]
+const RARITIES: Array[String] = ["common", "epic", "special"]
 const UNIT_SECONDS := "seconds"
 const UNIT_TURNS := "turns"
 const UNITS: Array[String] = [UNIT_SECONDS, UNIT_TURNS]

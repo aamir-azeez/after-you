@@ -62,6 +62,7 @@ const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Page = preload("res://presentation/wardrobe_page.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
+const EvenRow = preload("res://presentation/kit/even_row.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
@@ -277,6 +278,12 @@ func _buying() -> void:
 	_check(model.featured.size() == 4 and model.featured[0] == "lighthouse_lamp", "Week 3's shelf: the Special in the top slot, first, then the Commons and the Uncommon")
 	_check(model.selected == "lighthouse_lamp", "With nothing picked, the shelf's top slot is on the big pip")
 	_check(t.host.overlay.find_child("WardrobeCard_daisy", true, false) != null and t.host.overlay.find_child("WardrobeShelfCard_lighthouse_lamp", true, false) != null, "The items and the shelf are drawn")
+	var item_ranks: Array = []
+	for card: Node in (t.host.overlay.find_child("WardrobeItems", true, false) as Control).get_children():
+		if card.has_meta("tier"): item_ranks.append(Catalog.tier_rank(str(card.get_meta("tier"))))
+	var item_order := true
+	for i in range(1, item_ranks.size()): item_order = item_order and int(item_ranks[i - 1]) <= int(item_ranks[i])
+	_check(item_ranks.size() == 6 and item_order, "The All items tab lists commonest first: %s" % str(item_ranks))
 	_check("24,000" in _texts(t.host.overlay.find_child("WardrobeBalance", true, false)), "The chip shows the balance grouped")
 	_check(not _plus_shown(t.host.overlay), "No + on the chip while bundles do not sell")
 	t.flow.set_kind("body")
@@ -1541,6 +1548,8 @@ func _abilities_tab() -> void:
 	var grid: TileGrid = overlay.find_child("AbilityCards", true, false)
 	var cards: Array = grid.get_children()
 	_check(cards.size() == 4 and grid.size.x > 0.0, "Every ability the server sells has a card")
+	var shown_ids: Array = cards.map(func(card: Node) -> String: return str(card.name).trim_prefix("AbilityCard_"))
+	_check(shown_ids == ["sleep", "swap", "lifesaver", "throw"], "Abilities come commonest first (Sleep, then the two Epics in catalog order, then Special): %s" % str(shown_ids))
 	var row: Array = cards.filter(func(card: Control) -> bool: return is_equal_approx(card.position.y, (cards[0] as Control).position.y))
 	var filled := 0.0
 	for card: Control in row: filled += card.size.x
@@ -1637,6 +1646,16 @@ func _tab_rows() -> void:
 	var ids := func(row: Node, prefix: String) -> Array:
 		return row.get_children().map(func(chip: Node) -> String: return chip.name.trim_prefix(prefix))
 	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The shop's tab row is the list: %s" % [ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_")])
+	var row: Control = overlay.find_child("WardrobeKinds", true, false)
+	var lines := {}
+	for chip: Control in row.get_children(): lines[snappedf(chip.position.y, 0.5)] = (lines.get(snappedf(chip.position.y, 0.5), []) as Array) + [chip]
+	var even := not lines.is_empty()
+	for line: Array in lines.values():
+		var wide := 0.0
+		for chip: Control in line: wide += chip.size.x
+		even = even and is_equal_approx(wide + 8.0 * (line.size() - 1), row.size.x) and line.all(func(chip: Control) -> bool: return is_equal_approx(chip.size.x, (line[0] as Control).size.x) and chip.size.x >= chip.get_combined_minimum_size().x)
+	_check(even, "The shop's tabs fill the row, equal widths on each line, no label cut: %s" % [row.get_children().map(func(chip: Control) -> Rect2: return Rect2(chip.position, chip.size))])
+	_check(EvenRow.plan(400.0, 76.0, 8.0, 8) == [4, 4] and EvenRow.plan(700.0, 76.0, 8.0, 7) == [7] and EvenRow.plan(400.0, 76.0, 8.0, 7) == [4, 3] and EvenRow.plan(50.0, 76.0, 8.0, 3) == [1, 1, 1], "Tabs go on the fewest even lines that keep every label")
 	t.flow.set_tab("orchard")
 	await _frames(3)
 	_check(ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_") == list, "The Orchard's tab row is the same list, Abilities included: %s" % [ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_")])

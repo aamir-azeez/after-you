@@ -82,8 +82,15 @@ export const POLLEN_BUNDLE_TABLES: readonly LazyTable[] = Object.freeze([
 export const POLLEN_PURSE_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "currency_purse", schema: "CREATE TABLE currency_purse (kind TEXT PRIMARY KEY, balance INTEGER NOT NULL, earned INTEGER NOT NULL) WITHOUT ROWID", maxRows: 16 }
 ]);
-/** Every Pollen table a Player may hold: account erasure drops them all, and snapshots refuse a Player that has any. */
-export const POLLEN_PLAYER_TABLES: readonly LazyTable[] = Object.freeze([...POLLEN_WALLET_TABLES, ...POLLEN_SHOP_TABLES, ...POLLEN_GRANT_TABLES, ...POLLEN_EARNED_TABLES, ...POLLEN_BUNDLE_TABLES, ...POLLEN_PURSE_TABLES]);
+/**
+ * Player: the player's stats (player-stats.ts), one row of JSON under 4 KB, written by the credits that already run (PLAYER_STATS).
+ * It repeats nothing the wallet or the purse hold (lifetime Pollen, Fruits and money spent are read from them).
+ */
+export const PLAYER_STATS_TABLES: readonly LazyTable[] = Object.freeze([
+  { name: "player_stats", schema: "CREATE TABLE player_stats (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
+]);
+/** Every Pollen table a Player may hold, and the stats row: account erasure drops them all, and snapshots refuse a Player that has any (the stats are the only copy). */
+export const POLLEN_PLAYER_TABLES: readonly LazyTable[] = Object.freeze([...POLLEN_WALLET_TABLES, ...POLLEN_SHOP_TABLES, ...POLLEN_GRANT_TABLES, ...POLLEN_EARNED_TABLES, ...POLLEN_BUNDLE_TABLES, ...POLLEN_PURSE_TABLES, ...PLAYER_STATS_TABLES]);
 /** RoomV2: frozen Pollen facts per accepted turn and each member's Full Journey end (pollen/turn-facts.ts). */
 export const POLLEN_ROOM_TABLES: readonly LazyTable[] = Object.freeze([
   // One row per accepted turn, as the turns table (MAX_TURNS); the oldest go first past it.
