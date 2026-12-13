@@ -1583,6 +1583,11 @@ func leaderboards_supported() -> bool:
 func leaderboards_platform_required() -> bool:
 	return leaderboards_supported() and Typed.equal(capabilities.get("leaderboards_platform_required"), 1.0)
 
+## The server has player profiles on for this build (backend src/profile.ts): the profile page and every way
+## into it show only then, and with it absent nothing anywhere changes.
+func profiles_supported() -> bool:
+	return Typed.equal(capabilities.get("profiles_version"), 1.0)
+
 ## The server has duels open for this build (backend src/duels/routes.ts). Every duel entry hides otherwise.
 func duels_supported() -> bool:
 	return Typed.equal(capabilities.get("duels_version"), 1.0)

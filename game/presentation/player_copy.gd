@@ -1500,9 +1500,11 @@ const PUBLIC_GONE := "That duel is no longer open."
 const PUBLIC_RULES_FIRST := "Accept the community rules first."
 const PUBLIC_RULES_READ := "Read the rules"
 const PUBLIC_ACCEPT_JOIN := "Accept and join"
-## The community rules card (presentation/kit/rules_card.gd): SAFETY_SCREEN_FC4E2885E0D5's two sentences, one per line.
-const RULES_SHARE := "Share only photos you have permission to share."
-const RULES_NOT_ALLOWED := "Sexual content, child exploitation, threats, harassment, hateful or illegal content and sharing someone else's private information without consent are not allowed."
+## The community rules card (presentation/kit/rules_card.gd): the four rules, one per line.
+const RULES_KIND := "Be kind. No rude, mean or scary names, and no bullying."
+const RULES_PRIVATE := "Keep private things private. Don't put anyone's real name, address or phone number in your name."
+const RULES_FACES := "In public duels, use the faces to cheer people on, never to pile on."
+const RULES_REPORT := "Only use Report when something is really wrong."
 const RULES_CHECKING := "Checking…"
 const PUBLIC_TURN_ON_FIRST := "Turn on public duels first."
 const PUBLIC_RESULT_NOBODY := "Nobody joined in time, so nobody lost."
@@ -2335,20 +2337,20 @@ const SAFETY_SCREEN_9922536928E7 := "Stop checking this saved report?"
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_EA0ECD988D13 := "This removes only its pending request from this phone. If a report has already been received by the developer, it is not withdrawn."
 # Community and privacy screen — Heading or explanatory text (render)
-const SAFETY_SCREEN_FC4E2885E0D5 := "Share only photos you have permission to share. Sexual content, child exploitation, threats, harassment, hateful or illegal content and sharing someone else's private information without consent are not allowed."
+const SAFETY_SCREEN_FC4E2885E0D5 := "Be kind. No rude, mean or scary names, and no bullying. Keep private things private. Don't put anyone's real name, address or phone number in your name."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_CEE9D4103053 := "Open your account before accepting rules or handling reports and blocks."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_BC57296AFA63 := "You have agreed to the community rules for this account."
 # Community and privacy screen — Heading or explanatory text (render)
-const SAFETY_SCREEN_14484BCCA0FD := "Accept the community rules (16 September 2026) before sharing a new photo. No photo is uploaded when you accept."
+const SAFETY_SCREEN_14484BCCA0FD := "Accept the community rules (16 September 2026) before playing a public duel."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_D83D834525F5 := "A report request is saved on this phone. Check its receipt or retry the same report before starting another."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_7C2E596D74AB := "If the other player has set a block, it will not be removed by removing the block you set."
 # Community and privacy screen — Status or error (wait api)
 # Community and privacy screen — Status or error (accept)
-const SAFETY_SCREEN_98CB7DC115E5 := "Rules accepted. When you're ready, go back to your photo and select Share."
+const SAFETY_SCREEN_98CB7DC115E5 := "Rules accepted."
 # Community and privacy screen — Status or error (report)
 const SAFETY_SCREEN_258F2B933FD3 := "Report received for review. You can also block this player. No guarantee of response time."
 # Community and privacy screen — Status or error (report request)
@@ -3841,3 +3843,50 @@ const SLEEPING_LIGHTHOUSE_CARRIED_HINT_B := "Taking the lens darkens its path. T
 const SLEEPING_LIGHTHOUSE_WELCOME_TITLE := "A Welcome, Left On"
 const SLEEPING_LIGHTHOUSE_WELCOME_HINT_A := "Stand on the bellows by the tower door to keep the lamp burning."
 const SLEEPING_LIGHTHOUSE_WELCOME_HINT_B := "Climb the ladder while the lamp burns, then turn the big lens until the beam lands on the harbour."
+
+## The player profile page (presentation/profile_page.gd).
+const PROFILE_BACK := "Back"
+const PROFILE_NAME_FALLBACK := "Player"
+const PROFILE_LEVEL := "Level %s"
+const PROFILE_ID := "ID %s"
+const PROFILE_RECORD_PLAYING := "Record playing"
+const PROFILE_TAB_GENERAL := "General"
+const PROFILE_TAB_OUTFIT := "Outfit"
+const PROFILE_CHANGE_OUTFIT := "Change outfit"
+const PROFILE_SHARE_ID := "Share my id"
+const PROFILE_ADD_FRIEND := "Add friend"
+const PROFILE_FRIENDS := "Friends"
+const PROFILE_BLOCK := "Block"
+const PROFILE_REPORT := "Report"
+const PROFILE_TIME_PLAYED := "Time played"
+const PROFILE_GAMES := "Games played"
+const PROFILE_DUELS := "Duels played"
+const PROFILE_SOLO := "Solo games"
+const PROFILE_DUELS_WON := "Duels won"
+const PROFILE_POLLEN := "Pollen, all time"
+const PROFILE_FRUITS := "Fruits, all time"
+const PROFILE_FULL_JOURNEY := "Full Journey"
+const PROFILE_SINCE := "since %s"
+const PROFILE_BEST_TIMES := "Best time per level"
+const PROFILE_HOURS_MINUTES := "%s h %s m"
+const PROFILE_MINUTES := "%s m"
+const PROFILE_LOADING := "Loading"
+const PROFILE_MISSING := "This profile isn't available right now."
+const PROFILE_FAILED := "The profile didn't load. Try again in a moment."
+const PROFILE_RETRY := "Try again"
+const PROFILE_NOTHING_WORN := "None"
+const PROFILE_BLOCK_TITLE := "Block %s?"
+const PROFILE_BLOCK_BODY := "You won't be put together again, and they come off your friends list."
+const PROFILE_BLOCK_KEEP := "Keep"
+const PROFILE_BLOCKED := "Blocked."
+const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
+const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
+
+## The people strip under the duel result and Turn saved (presentation/kit/people_strip.gd).
+const PEOPLE_ADD := "Add friend"
+const PEOPLE_FRIENDS := "Friends"
+const PEOPLE_SENT := "Sent"
+const PEOPLE_VIEW := "View"
+const PEOPLE_PARTNER := "Your partner"
+const PEOPLE_OTHER_PAIR := "Other pair"
+const PEOPLE_FAILED := "That didn't work. Try again in a moment."

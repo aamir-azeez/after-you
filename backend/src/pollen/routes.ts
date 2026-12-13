@@ -220,12 +220,12 @@ export async function creditCommitted(request: Request, env: Env, playerId: stri
   return pollen === undefined ? reply : { ...reply, pollen };
 }
 /** creditCommitted's credit from the frozen facts and the room's members alone (v2/routes.ts takes both from the room's turn hooks): the `pollen` field, or undefined with no facts or for a phone that did not ask. */
-export async function creditTurn(request: Request, env: Env, playerId: string, facts: TurnFacts | undefined, members: { host_id: string; guest_id: string | null }): Promise<PollenReply | undefined> {
+export async function creditTurn(request: Request, env: Env, playerId: string, facts: TurnFacts | undefined, members: { host_id: string; guest_id: string | null }, runTicks?: number): Promise<PollenReply | undefined> {
   if (!facts) return undefined;
   const partner = facts.complete && facts.together ? (facts.host ? members.guest_id : members.host_id) : null;
   const [own] = await Promise.all([
-    settle(() => env.PLAYERS.getByName(playerId).creditTurn(playerId, facts, pollenShopClient(request), clientReach(request))),
-    partner ? settle(() => env.PLAYERS.getByName(partner).creditTogetherClear(partner, facts.level_id, facts.hard, facts.boost_percent, facts.room_id)) : null
+    settle(() => env.PLAYERS.getByName(playerId).creditTurn(playerId, facts, pollenShopClient(request), clientReach(request), runTicks)),
+    partner ? settle(() => env.PLAYERS.getByName(partner).creditTogetherClear(partner, facts.level_id, facts.hard, facts.boost_percent, facts.room_id, null, runTicks)) : null
   ]);
   if (!pollenWanted(request)) return undefined;
   return own?.ok ? receiptFor(request, env, own.value) : { schema_version: 1, pending: true };
@@ -292,11 +292,11 @@ export async function routePollen(request: Request, path: string, playerId: stri
     }
   } else {
     const claims = claimsOf(await boundedJson(request, 4096), claim => only(claim, ["room_id"]) && typeof claim.room_id === "string" && ID_PATTERN.test(claim.room_id) ||
-      only(claim, ["level_id"]) && typeof claim.level_id === "string" && /^[a-z0-9-]{1,64}$/.test(claim.level_id));
+      Object.hasOwn(claim, "level_id") && Object.keys(claim).every(key => key === "level_id" || key === "ticks") && typeof claim.level_id === "string" && /^[a-z0-9-]{1,64}$/.test(claim.level_id) && (claim.ticks === undefined || typeof claim.ticks === "number"));
     for (const claim of claims) {
       if (typeof claim.level_id === "string") {
         const level = chapterLevel(claim.level_id);
-        results.push({ level_id: claim.level_id, ...(level === null ? { status: "refused" as const, code: "unsupported_chapter" } : claimResult(await settle(() => player.creditSoloClear(playerId, claim.level_id as string, level.premium)))) });
+        results.push({ level_id: claim.level_id, ...(level === null ? { status: "refused" as const, code: "unsupported_chapter" } : claimResult(await settle(() => player.creditSoloClear(playerId, claim.level_id as string, level.premium, claim.ticks as number | undefined)))) });
         continue;
       }
       const room_id = claim.room_id as string;

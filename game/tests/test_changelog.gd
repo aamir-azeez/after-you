@@ -126,7 +126,7 @@ func _highlights() -> void:
 	_check(sample[0].highlights == [{"icon": "spark", "text": "First line"}, {"icon": "leaf", "text": "Second line"}], "The loader hands over the highlights and their icons in order")
 	for name: String in Changelog.ICONS + ["gift"]:
 		_check(ResourceLoader.exists(WhatsNewKit.icon_path(name)) and WhatsNewKit.icon(name) != null, "The What's new icon ships: " + name)
-	_check(WhatsNewKit.icon(WhatsNewKit.LEADERBOARD_ICON) == preload("res://presentation/kit/icons.gd").LEADERBOARD, "A leaderboard highlight shows the shared trophy")
+	_check(WhatsNewKit.icon(WhatsNewKit.LEADERBOARD_ICON) == preload("res://presentation/kit/icons.gd").LEADERBOARD, "A leaderboard highlight shows the shared podium")
 
 ## Highlights show on every build, so they never name a store, a platform or a
 ## test build; the archived ones keep the same rules.

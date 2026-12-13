@@ -698,6 +698,32 @@ static func lobby_refresh_ms(lobby: Dictionary, hinted: bool = false) -> int:
 		if view.status == "running": running += 1
 	return RefreshClock.DUELS_LOBBY_BUSY_INTERVAL_MS if running >= RefreshClock.DUELS_BUSY_RUNNING else RefreshClock.DUELS_LOBBY_INTERVAL_MS
 
+## The result page's people strip: only while the server has profiles on. A friend this phone knows opens by id, anyone
+## else by their seat in the duel; Add friend goes by the stranger's seat on a public duel, else by the player's id.
+var _asked_ids: Dictionary = {}
+func _wire_people(page: ResultPage) -> void:
+	var friends: Variant = host.get("friends_flow")
+	page.people_on = friends != null and friends.profiles_on()
+	if not page.people_on: return
+	page.people_state = func(person: Dictionary) -> Dictionary:
+		var id := str(person.id)
+		var seat := int(person.side) * 2 + int(person.slot)
+		return {"friend": not id.is_empty() and friends.is_friend(id),
+			"sent": _asked_ids.has(id) if not id.is_empty() else public().friend_sent(page.view, seat)}
+	page.person_add = func(person: Dictionary) -> bool:
+		var id := str(person.id)
+		if not id.is_empty():
+			if OfflineHold.refuse(Callable(host, "_toast")): return false
+			var sent: bool = await friends.befriend(id)
+			if sent: _asked_ids[id] = true
+			host._toast(PlayerCopy.PUBLIC_FRIEND_SENT if sent else PlayerCopy.PEOPLE_FAILED)
+			return sent
+		return await public().befriend_seat(page.view, int(person.side) * 2 + int(person.slot))
+	page.person_view = func(person: Dictionary) -> void:
+		var id := str(person.id)
+		var opened: CanvasLayer = friends.show_profile_over(page, id if not id.is_empty() and friends.is_friend(id) else str(person.ref))
+		if opened != null: page.hold_back(opened)
+
 ## How often an open duel reads again: DUEL_BACKUP_MS while hints come (`hinted`, the check result is one),
 ## else DUEL_CHECK_INTERVAL_MS while your ghost race run waits for its check, else DUEL_INTERVAL_MS.
 static func refresh_ms(view: Dictionary, hinted: bool = false) -> int:
@@ -718,6 +744,7 @@ func _open_result(view: Dictionary) -> void:
 	page.watch_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next))
 	page.their_run_requested.connect(func(next: Dictionary, _control: Control) -> void: _watch_theirs(page, next))
 	page.stranger_requested.connect(func(next: Dictionary, index: int, slot: int) -> void: public().stranger(page, next, index, slot))
+	_wire_people(page)
 	screen.open_overlay(page)
 	var answer: Dictionary = await client().duel(view.board, view.duel_id)
 	if not is_instance_valid(page) or not answer.get("ok", false): return
