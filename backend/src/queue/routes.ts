@@ -2,6 +2,7 @@ import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, digest, inviteRoomId, isObj
 import { flags, type ServerVars } from "../flags";
 import { clientReach } from "../app-status";
 import { logWarning, errorCode } from "../log";
+import { makeMatchHint, notificationsConfigured } from "../notifications";
 import { pooled } from "../room-inbox";
 import { reserveWithinRoomLimit, roomLimitReached, MAX_INDEXED_ROOM_LINKS } from "../room-limit";
 import { settleFromRoomIndex } from "../room-index-lists";
@@ -245,7 +246,8 @@ async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number
       if (made.note.pause?.length) queueEvent({ kind: "limit_hit", mode, players: made.note.pause.length });
       continue;
     }
-    if (!await q.finish(proposal.match_id, made.made, now)) {
+    const finished = await q.finish(proposal.match_id, made.made, now);
+    if (!finished) {
       // The claim was let go while this try ran past its lease: its entries are free again, so the game just made is taken back (a room; a duel stays a lobby row) and nothing counts as matched.
       logWarning("queue_finish_lost", { mode });
       if (mode === "friend") await undoRoom(env, proposal).catch(() => undefined);
@@ -254,6 +256,12 @@ async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number
     }
     changed = true;
     queueEvent({ kind: "matched", mode, players: proposal.players.length });
+    // One "Match found!" push per matched player, only for a match finished just now (a repeat finish is "again").
+    const target = mode === "duel" ? made.made.duel_id : made.made.room_id;
+    if (finished === true && target && notificationsConfigured(env)) {
+      const push = makeMatchHint(proposal.match_id, mode, target);
+      await Promise.all(proposal.players.map(id => env.PLAYERS.getByName(id).deliverMatchNotification(id, push).catch(() => undefined)));
+    }
     if (flags.liveConnection(env)) {
       const hints: LiveHint[] = [...(made.made.duel_id && duelHintsOn(env) ? [{ kind: "duels", duel_id: made.made.duel_id, at: made.at } as LiveHint] : []), { kind: "queue", mode, at: now }];
       await Promise.all(proposal.players.map(id => env.PLAYERS.getByName(id).liveHints(id, hints).catch(() => false)));

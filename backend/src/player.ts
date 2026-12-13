@@ -18,7 +18,7 @@ import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
 import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
-import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validRoomHint, validNotificationToken, type IosRegistration, type RoomHint, type SendResult } from "./notifications";
+import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validMatchHint, validRoomHint, validNotificationToken, type IosRegistration, type MatchHint, type RoomHint, type SendResult } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
 import { clearRegistrations, initializeNotifications, pruneNotificationCategories, type DeliveryResult } from "./notification-storage";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
@@ -1106,6 +1106,20 @@ export class Player extends DurableObject<Env> {
       }
     });
     return { delivered: outcomes.every(value => value.status === "sent" || value.status === "invalid_token" || value.status === "rejected" || value.status === "cancelled"), retry_after_ms: Math.max(0, ...outcomes.map(value => value.retry_after_ms ?? 0)) };
+  }
+  /**
+   * Binding only (queue/routes.ts, once per matched player, right after the match finished): the "Match found!" push to this
+   * player's own phones of the current device, registered in the last REGISTRATION_TTL_MS. It rides the main notification
+   * setting like the turn push (an iOS row needs "turns"; the Android app checks its own switch). Best effort: one try
+   * per phone, no row written, never retried; a repeat of the same match is dropped by the finished-push memory.
+   */
+  async deliverMatchNotification(owner: string, hint: MatchHint): Promise<void> {
+    if (!validMatchHint(hint) || !notificationsConfigured(this.env)) return;
+    const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
+    const now = Date.now();
+    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
+    if (!phones?.length) return;
+    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "match", hint, authorized: hash => this.authorize(hash) });
   }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
     const identity = this.identity();

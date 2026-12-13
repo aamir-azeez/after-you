@@ -328,10 +328,11 @@ export class MatchQueue extends DurableObject<Env> {
   }
 
   /** The group's game is made: its entries are matched and their sprouts kept; partners and waits are noted. */
-  finish(matchId: string, made: { room_id?: string; duel_id?: string }, now: number): boolean {
+  finish(matchId: string, made: { room_id?: string; duel_id?: string }, now: number): boolean | "again" {
     const match = this.matches.get(matchId);
     if (!match) return false;
-    if (match.state === "matched") return true;
+    // A repeat for a match already finished (a retry taking up the same claim) is "again": true, but nothing new to tell the players.
+    if (match.state === "matched") return "again";
     const chosen = match.entries.map(id => this.entries.get(id)).filter((entry): entry is QueueEntry => !!entry);
     this.ctx.storage.transactionSync(() => {
       this.putMatch({ ...match, state: "matched", matched_at: now, ...made });
