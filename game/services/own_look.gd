@@ -27,7 +27,13 @@ static func wardrobe() -> Dictionary:
 ## one place. `kept` is the ability a level in play keeps (AbilityEquip.in_level), so its pips wear what its button
 ## and rules use; null reads what is worn now. Never stored or sent: use wardrobe() for that.
 static func outfit(kept: Variant = null) -> Dictionary:
-	var look := wardrobe()
+	return with_pack(wardrobe(), kept)
+
+## `look` (an item alone on a tile, a buy sheet's outfit, the Wardrobe's big pip) with the back item
+## of the ability the player wears, so every dressed view of the player's own pip carries the pack.
+## A BACK already in `look` (a previewed ability) is kept. `kept` is as in outfit().
+static func with_pack(look: Dictionary, kept: Variant = null) -> Dictionary:
+	var result := look.duplicate()
 	var worn: Dictionary = AbilityEquip.equipped() if kept == null else AbilityEquip.clean(kept)
-	if not worn.is_empty(): look[Outfit.BACK] = Outfit.back_of(str(worn.id), int(worn.level))
-	return look
+	if not worn.is_empty() and not result.has(Outfit.BACK): result[Outfit.BACK] = Outfit.back_of(str(worn.id), int(worn.level))
+	return result

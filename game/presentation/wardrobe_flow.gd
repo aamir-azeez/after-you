@@ -107,6 +107,7 @@ const Catalog = preload("res://services/cosmetic_catalog.gd")
 ## Its confirmations sound on the host's soundscape (play_on).
 const Soundscape = preload("res://services/soundscape.gd")
 const Outfit = preload("res://services/outfit.gd")
+const OwnLook = preload("res://services/own_look.gd")
 const Records = preload("res://services/records.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
@@ -698,7 +699,7 @@ func model() -> Dictionary:
 	if reacting: kind = REACTIONS
 	elif tab != "orchard": kind = _kind if _kind in kinds and _kind != REACTIONS else (picked_chip if not picked.is_empty() and picked_chip in kinds else (str(kinds[0]) if not kinds.is_empty() else ""))
 	var preview := Outfit.from(look)
-	if tab == "abilities": preview.merge(_ability_back(), true)
+	preview.merge(_ability_back() if tab == "abilities" else OwnLook.with_pack({}), true)
 	if not picked.is_empty() and bool(picked.get("set", false)): preview.merge(picked.outfit, true)
 	elif not picked.is_empty() and picked.get("classic", false): preview.erase("rest_face")
 	elif not picked.is_empty() and not bool(picked.worn) and picked.slot in Catalog.slots(): preview[str(picked.slot)] = str(picked.id)

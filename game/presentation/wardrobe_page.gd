@@ -72,6 +72,7 @@ const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const EmptyArt = preload("res://presentation/empty_state_art.gd")
 const Outfit = preload("res://services/outfit.gd")
+const OwnLook = preload("res://services/own_look.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -801,7 +802,7 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 		if str(entry.slot) == "trail": pip_size.x *= TRAIL_PIP_WIDTH
 		var pip := PipAvatar.new(_reduced, SpiritLook.PEACH, pip_size, true)
 		pip.place = PipOutfit.WARDROBE
-		pip.outfit = Outfit.of(str(entry.id))
+		pip.outfit = OwnLook.with_pack(Outfit.of(str(entry.id)))
 		pip.animate_moving = true
 		pip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		picture.add_child(pip)
