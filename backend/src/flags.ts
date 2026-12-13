@@ -118,6 +118,8 @@ export const FLAG_VARS = Object.freeze({
   relayIslesV3Chapter: "RELAY_ISLES_V3_CHAPTER_ENABLED",
   /** Creating Sleeping Lighthouse@3 rooms (sleeping-lighthouse@3, open turns with light pieces on the journey rules), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
   sleepingLighthouseV3Chapter: "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",
+  /** Internal balancing events (balance-events.ts): points written to the BALANCE Analytics Engine dataset, never read by the game. Off writes nothing. */
+  balanceEvents: "BALANCE_EVENTS",
 } as const);
 
 /**
