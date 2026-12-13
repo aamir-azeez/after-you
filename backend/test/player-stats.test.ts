@@ -140,7 +140,7 @@ describe("the stats row", () => {
       storage.sql.exec("UPDATE player_stats SET data='{\"v\":2}'");
       expect(() => noteSolo(storage, { level_id: "rolling-home" }, NOW)).toThrow("unsupported_player_stats");
       expect(storage.sql.exec<{ data: string }>("SELECT data FROM player_stats").one().data).toBe('{"v":2}');
-      const row = { v: 1, time_ticks: 0, games: 0, solo_games: 0, duels: 0, duel_wins: 0, fj_since: 0, plays: {}, best: {}, seen: [] };
+      const row = { v: 1, xp: 0, xp_day: 0, time_ticks: 0, games: 0, solo_games: 0, duels: 0, duel_wins: 0, fj_since: 0, plays: {}, best: {}, seen: [] };
       expect(validStats(row)).toBe(true);
       for (const bad of [{ ...row, games: -1 }, { ...row, plays: { "Bad Id": 1 } }, { ...row, extra: 1 }, { ...row, seen: Array(17).fill("c:x") }, { ...row, best: Object.fromEntries(Array.from({ length: 65 }, (_, i) => ["l" + i, 1])) }])
         expect(validStats(bad)).toBe(false);

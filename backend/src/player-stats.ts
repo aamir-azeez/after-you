@@ -1,6 +1,7 @@
 import { isObject } from "./protocol";
 import { PLAYER_STATS_TABLES } from "./storage-schema";
 import { fullJourneyUntil } from "./pollen/wallet";
+import { PLAYER_LEVEL_RULES, addXp, levelOf, utcDay, type XpReceipt } from "./pollen/player-level";
 
 /**
  * A player's stats (PLAYER_STATS): one lazy row in the Player's own storage, kept by the credits that already run,
@@ -14,12 +15,16 @@ import { fullJourneyUntil } from "./pollen/wallet";
  * - A duel adds `duels` and, for the winner, `duel_wins`, once per duel by `d:<duel>`.
  * - `fj_since` is the first moment a write here saw an active Full Journey end (pollen/wallet.ts fj_until).
  *
+ * - PLAYER_LEVELS adds XP in the same writes (pollen/player-level.ts): a chapter clear counted once by its `c:` or `s:` key gives +40 for a level
+ *   not played before, else +10, and the first one of each UTC day (`xp_day`) +30 more; a duel counted once by its `d:` key +25. A retried claim finds
+ *   its key and gives 0. Off, `xp` and `xp_day` stay 0.
+ *
  * `seen` keeps the last few keys so a retried claim counts once; a retry older than that counts again, which stays
  * a rare small drift, never a loss. Lifetime Pollen, Fruits and money spent are not here: they are read from the wallet
  * and the purse (Player.playerStats). Stats are the player's own record, never an authority: nothing pays from them.
  */
 export type StatsRow = {
-  v: 1; time_ticks: number; games: number; solo_games: number; duels: number; duel_wins: number; fj_since: number;
+  v: 1; xp: number; xp_day: number; time_ticks: number; games: number; solo_games: number; duels: number; duel_wins: number; fj_since: number;
   plays: Record<string, number>; best: Record<string, number>; seen: string[];
 };
 /** What the Player hands out (B3's profile read shows `favourite_level` to others): no keys, no counters of retries. */
@@ -29,7 +34,7 @@ export type StatsView = {
 };
 
 const TABLE = PLAYER_STATS_TABLES[0];
-const SEEN_KEPT = 16, MAX_LEVELS = 64, MAX_TICKS = 4_000_000_000, MAX_TIME = 8_640_000_000_000_000;
+const SEEN_KEPT = 16, MAX_LEVELS = 64, MAX_TICKS = 4_000_000_000, MAX_XP = 1_000_000, MAX_TIME = 8_640_000_000_000_000;
 const LEVEL = /^[a-z0-9-]{1,40}$/, KEY = /^[a-z]:[A-Za-z0-9_:-]{1,60}$/;
 const known = new WeakMap<DurableObjectStorage, boolean>();
 
@@ -38,11 +43,11 @@ const levelMap = (value: unknown): value is Record<string, number> => isObject(v
   Object.entries(value).every(([level, n]) => LEVEL.test(level) && count(n, MAX_TICKS));
 
 export function validStats(value: unknown): value is StatsRow {
-  return isObject(value) && Object.keys(value).length === 10 && value.v === 1 && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
+  return isObject(value) && Object.keys(value).length === 12 && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
     count(value.duels) && count(value.duel_wins) && count(value.fj_since, MAX_TIME) && levelMap(value.plays) && levelMap(value.best) &&
     Array.isArray(value.seen) && value.seen.length <= SEEN_KEPT && value.seen.every(key => typeof key === "string" && KEY.test(key));
 }
-const blank = (): StatsRow => ({ v: 1, time_ticks: 0, games: 0, solo_games: 0, duels: 0, duel_wins: 0, fj_since: 0, plays: {}, best: {}, seen: [] });
+const blank = (): StatsRow => ({ v: 1, xp: 0, xp_day: 0, time_ticks: 0, games: 0, solo_games: 0, duels: 0, duel_wins: 0, fj_since: 0, plays: {}, best: {}, seen: [] });
 
 function present(storage: DurableObjectStorage): boolean {
   let found = known.get(storage);
@@ -58,6 +63,8 @@ function read(storage: DurableObjectStorage): StatsRow {
   const row = storage.sql.exec<{ data: string }>("SELECT data FROM player_stats WHERE id=1").toArray()[0];
   if (!row) return blank();
   const value: unknown = JSON.parse(row.data);
+  // A row written before PLAYER_LEVELS has no xp keys: it reads as no XP.
+  if (isObject(value) && Object.keys(value).length === 10 && value.v === 1) Object.assign(value, { xp: 0, xp_day: 0 });
   if (!validStats(value)) throw new Error("unsupported_player_stats");
   return value;
 }
@@ -96,42 +103,68 @@ function addTurn(row: StatsRow, turn: { room_id: string; recording_hash: string;
   return true;
 }
 /** Adds a finished chapter: a game and a play once per room, and the best time when `run_ticks` beats it (also when the game was counted before). */
-function addClear(row: StatsRow, clear: { room_id: string; level_id: string; run_ticks?: number }): boolean {
+function addClear(row: StatsRow, clear: { room_id: string; level_id: string; run_ticks?: number }, paid?: (fresh: boolean) => void): boolean {
   if (!LEVEL.test(clear.level_id)) return false;
   const ticks = clear.run_ticks === undefined ? null : ticksOf(clear.run_ticks);
   let changed = false;
-  if (first(row, `c:${clear.room_id}`)) { row.games++; play(row, clear.level_id); changed = true; }
+  if (first(row, `c:${clear.room_id}`)) { paid?.(!(clear.level_id in row.plays)); row.games++; play(row, clear.level_id); changed = true; }
   if (ticks !== null && ticks > 0 && (row.best[clear.level_id] === undefined ? Object.keys(row.best).length < MAX_LEVELS : ticks < row.best[clear.level_id])) { row.best[clear.level_id] = ticks; changed = true; }
   return changed;
 }
+/** The XP of one counted event, added to the row: `stage` is a chapter clear (+40 new, +10 replay, +30 the first of a UTC day), else a duel. */
+function award(row: StatsRow, now: number, event: "new" | "replay" | "duel"): XpReceipt {
+  const xp = PLAYER_LEVEL_RULES.xp, before = row.xp;
+  let gain = event === "new" ? xp.new_stage : event === "replay" ? xp.replay : xp.duel;
+  if (event !== "duel" && row.xp_day !== utcDay(now)) { gain += xp.first_of_day; row.xp_day = utcDay(now); }
+  row.xp = addXp(row.xp, gain);
+  return { gain: row.xp - before, total: row.xp, level: levelOf(row.xp) };
+}
+const snapshot = (row: StatsRow): XpReceipt => ({ gain: 0, total: row.xp, level: levelOf(row.xp) });
+
 /**
  * A together turn: its ticks, once per turn. `clear`: the turn finished the chapter, so the game is noted in the same
  * write (`run_ticks`: the room's finished run, from the room's own timing).
  */
-export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string; recording_hash: string; ticks: number }, now: number, clear?: { level_id: string; run_ticks?: number }): void {
-  mutate(storage, now, row => { const added = addTurn(row, turn); return (clear ? addClear(row, { room_id: turn.room_id, ...clear }) : false) || added; });
+export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string; recording_hash: string; ticks: number }, now: number, clear?: { level_id: string; run_ticks?: number }, xpOn = false): XpReceipt | null {
+  const given: { xp: XpReceipt | null } = { xp: null };
+  mutate(storage, now, row => {
+    const added = addTurn(row, turn);
+    const counted = clear ? addClear(row, { room_id: turn.room_id, ...clear }, xpOn ? fresh => { given.xp = award(row, now, fresh ? "new" : "replay"); } : undefined) : false;
+    if (xpOn && clear && given.xp === null) given.xp = snapshot(row);
+    return counted || added || (given.xp !== null && given.xp.gain > 0);
+  });
+  return given.xp;
 }
 /** A chapter finished together that this player's own turn did not finish (the partner's clear, or a claim): see addClear. */
-export function noteClear(storage: DurableObjectStorage, clear: { room_id: string; level_id: string; run_ticks?: number }, now: number): void {
-  mutate(storage, now, row => addClear(row, clear));
+export function noteClear(storage: DurableObjectStorage, clear: { room_id: string; level_id: string; run_ticks?: number }, now: number, xpOn = false): XpReceipt | null {
+  const given: { xp: XpReceipt | null } = { xp: null };
+  mutate(storage, now, row => {
+    const counted = addClear(row, clear, xpOn ? fresh => { given.xp = award(row, now, fresh ? "new" : "replay"); } : undefined);
+    if (xpOn && given.xp === null) given.xp = snapshot(row);
+    return counted;
+  });
+  return given.xp;
 }
 /** A solo clear the phone claims: `ticks` is what it measured, bounded here. */
-export function noteSolo(storage: DurableObjectStorage, solo: { level_id: string; ticks?: number }, now: number): void {
-  if (!LEVEL.test(solo.level_id)) return;
+export function noteSolo(storage: DurableObjectStorage, solo: { level_id: string; ticks?: number }, now: number, xpOn = false): XpReceipt | null {
+  if (!LEVEL.test(solo.level_id)) return null;
   const ticks = solo.ticks === undefined ? 0 : ticksOf(solo.ticks) ?? 0;
+  const given: { xp: XpReceipt | null } = { xp: null };
   mutate(storage, now, row => {
-    if (!first(row, `s:${solo.level_id}-${ticks}`)) return false;
+    if (!first(row, `s:${solo.level_id}-${ticks}`)) { if (xpOn) given.xp = snapshot(row); return false; }
+    if (xpOn) given.xp = award(row, now, solo.level_id in row.plays ? "replay" : "new");
     row.solo_games++; row.time_ticks = Math.min(MAX_TIME, row.time_ticks + ticks); play(row, solo.level_id);
     return true;
   });
+  return given.xp;
 }
 /** An ended duel this player played in: one duel, and a win when they won it. A win noted after the duel counts the win only. */
-export function noteDuel(storage: DurableObjectStorage, duel: { duel_id: string; won: boolean }, now: number): void {
+export function noteDuel(storage: DurableObjectStorage, duel: { duel_id: string; won: boolean }, now: number, xpOn = false): void {
   const id = duel.duel_id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   if (id === "") return;
   mutate(storage, now, row => {
     const played = first(row, `d:${id}`), won = duel.won && first(row, `w:${id}`);
-    if (played) row.duels++;
+    if (played) { row.duels++; if (xpOn) award(row, now, "duel"); }
     if (won) row.duel_wins++;
     return played || won;
   });
@@ -140,6 +173,12 @@ export function noteDuel(storage: DurableObjectStorage, duel: { duel_id: string;
 /** Full Journey has just been noted active: starts `fj_since` when it is not started. */
 export function noteJourney(storage: DurableObjectStorage, now: number): void {
   mutate(storage, now, row => row.fj_since === 0 && fullJourneyUntil(storage) > now);
+}
+
+/** This player's XP and level, for the wallet read and the level gates. One read of the stats row; zeros for a player with none. */
+export function playerXp(storage: DurableObjectStorage): { xp: number; level: number } {
+  const { xp } = read(storage);
+  return { xp, level: levelOf(xp) };
 }
 
 /** The stats as the Player hands them out. Zeros for a player with none. */

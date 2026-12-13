@@ -42,6 +42,8 @@ export const FLAG_VARS = Object.freeze({
   usernames: "USERNAMES_ENABLED",
   /** Player stats (player-stats.ts): the Player's stats row, written by the turn, clear and duel credits that already run, with no extra Player request. Off, nothing is written or read. Set only through FEATURES. */
   playerStats: "PLAYER_STATS",
+  /** Player levels (pollen/player-level.ts): XP counted in the stats row, `xp` on receipts, the rules on the wallet read, and the level gates on ability buys and level unlocks. Needs PLAYER_STATS (the XP lives in its row): off without it. Off, behaviour is as before. */
+  playerLevels: "PLAYER_LEVELS",
   /** Pollen earned from accepted turns and first clears, the wallet routes and the turn reply field (pollen/). */
   pollenEarn: "POLLEN_EARN",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */
