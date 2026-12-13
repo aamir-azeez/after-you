@@ -385,6 +385,7 @@ func _ready() -> void:
 	# plays gameplay records, for a fresh view (services/tester_switches.gd).
 	TesterSwitches.shared().scope_source=_names_scope
 	HomeKeepsakes.award_observer=TesterSwitches.shared().note_award
+	HomeKeepsakes.unlock_observer=func(_ids: Array) -> void: soundscape.play_fixed_cue("flourish_keepsake")
 	HardMode.record_observer=TesterSwitches.shared().note_hard
 	# Home's Wardrobe row and Pollen chip follow the server's wardrobe capability and the player's look.
 	Wardrobe.shared().changed.connect(_refresh_home_wardrobe)

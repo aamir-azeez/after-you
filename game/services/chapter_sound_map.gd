@@ -36,7 +36,7 @@ const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 
 ## Cues for the physical and journey chapters' own events.
 const PHYSICAL := {
-	"stage_complete": "island_bloomed",
+	"stage_complete": "flourish_stage",
 	"lever": "lever_pulled",
 	# A drop through a hatch or a well mouth lands with the same soft thud.
 	"drop": "seed_landed",

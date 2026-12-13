@@ -78,7 +78,10 @@
 		"throw_aim",
 		"ui_ability_equip",
 		"ui_ability_up_2",
-		"ui_ability_up_3"
+		"ui_ability_up_3",
+		"flourish_stage",
+		"flourish_keepsake",
+		"flourish_chapter"
 	],
 	"chapters": {
 		"a-house-for-two@2": {
@@ -1160,7 +1163,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -1355,7 +1358,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -2444,7 +2447,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -2639,7 +2642,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -3728,7 +3731,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -3923,7 +3926,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -5012,7 +5015,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -5207,7 +5210,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -6296,7 +6299,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -6491,7 +6494,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -7580,7 +7583,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -7775,7 +7778,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -8864,7 +8867,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -9059,7 +9062,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -10148,7 +10151,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -10343,7 +10346,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -11432,7 +11435,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -11627,7 +11630,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",
@@ -12716,7 +12719,7 @@
 						true
 					],
 					"cues": [
-						"island_bloomed"
+						"flourish_stage"
 					]
 				},
 				"stepped_back:p0": {
@@ -12911,7 +12914,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"island_bloomed",
+				"flourish_stage",
 				"spirit_teeter",
 				"swap_sparkle",
 				"seed_thrown",

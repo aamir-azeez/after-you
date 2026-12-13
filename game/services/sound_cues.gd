@@ -125,6 +125,49 @@ const FUEL_PUFF := preload("res://assets/audio/fuel-puff.wav")
 const ABILITY_EQUIP := preload("res://assets/audio/ability-equip.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
+const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
+const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
+const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
+
+## The key of each music track, by the file's base name (a place's second track "-2"
+## shares it): the pitch class (0 C, 1 C sharp ... 11 B) of the tonic of the major
+## pentatonic its music sits in. A minor track names its relative major (Wishing Well
+## D minor is F, Lighthouse A minor is C, Fog Marsh E dorian is G), whose five notes are
+## the same. Cues read it through soundscape music_key(); agent-docs/AUDIO.md, Key.
+const MUSIC_KEYS := {
+	"home": 7, "first-steps": 7, "relay-isles": 5, "high-and-low": 9, "rolling-home": 0, "a-house-for-two": 3,
+	"conservatory": 4, "the-wishing-well": 5, "long-way-home": 10, "sleeping-lighthouse": 0, "turn-of-the-tide": 7,
+	"the-falls": 2, "fog-marsh": 7,
+	"autumn_leaves": 0, "firefly_garden": 4, "lantern_walk": 9, "little_boat": 2, "low_tide": 5, "morning_kettle": 7,
+	"night_porch": 3, "picnic_hill": 0, "rain_on_the_roof": 2, "sleepy_train": 5, "snow_day": 10, "stargazing": 1,
+}
+## Scale degrees (semitones above the key's tonic) a single chime may land on, and the
+## degrees a major-chord arpeggio may be rooted on (the key's I, IV and V).
+const PENTATONIC := [0, 2, 4, 7, 9]
+const CHORD_ROOTS := [0, 5, 7]
+## The pitched cues that snap to the key (soundscape _keyed). `root` is the clip's own
+## tonic as a MIDI note (measured; a fraction is the clip's tuning), `chord` is true for
+## a major arpeggio built on it. Footsteps, hops, thuds and noise cues are not here.
+const TONE_READY := {"root": 69.24}
+const TONE_CATCH := {"root": 64.86}
+const TONE_BLOOM := {"root": 60.0, "chord": true}
+const TONE_BELL := {"root": 72.0}
+const TONE_PICKUP := {"root": 83.0}
+const TONE_PLACED := {"root": 84.0}
+const TONE_GOAL := {"root": 89.14}
+const TONE_SPARKLE := {"root": 84.0, "chord": true}
+const TONE_WOOD := {"root": 80.36}
+const TONES := {
+	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
+	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
+	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
+	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
+}
+## The reunion slide (REUNION) is tonal too: its tonic as a MIDI note.
+const TONE_REUNION := {"root": 71.82}
+## The flourishes are written in C; a key plays them this many semitones up or down.
+static func flourish_shift(key_pc: int) -> float:
+	return float(posmod(key_pc + 6, 12) - 6)
 
 ## The level every cue plays at (dB), and how far its gain wanders unless its
 ## entry sets "gain".
@@ -280,6 +323,12 @@ const CUES := {
 	"ui_ability_equip": {"clip": ABILITY_EQUIP, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	"ui_ability_up_2": {"clip": ABILITY_UP_2, "range": Vector2(0.0, 0.0), "db": -5.0, "fixed": true},
 	"ui_ability_up_3": {"clip": ABILITY_UP_3, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
+	# The musical moments (scripts/generate_cues.py, agent-docs/AUDIO.md Motif): each opens
+	# with the After You motif and is played in the level's key (flourish). A stage finished
+	# is the engine's "stage_complete"; the keepsake and level finish are screen moments.
+	"flourish_stage": {"clip": FLOURISH_STAGE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "priority": 3, "flourish": true},
+	"flourish_keepsake": {"clip": FLOURISH_KEEPSAKE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "fixed": true, "flourish": true},
+	"flourish_chapter": {"clip": FLOURISH_CHAPTER, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "fixed": true, "flourish": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/

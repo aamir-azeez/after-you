@@ -3686,7 +3686,9 @@ func _show_completed() -> void:
 
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
-	if finished_now: _ring_bell_sound()
+	if finished_now:
+		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
+		_ring_bell_sound()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
