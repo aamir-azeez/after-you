@@ -162,7 +162,7 @@ export async function routeFriends(request: Request, path: string, owner: string
     const blocks = friendBlocks(env, owner, memo);
     const friends = (await Promise.all(social.links.map(async link => {
       if (blocks.hidden(link.player_id)) return null;
-      const other = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner, names, usernames);
+      const other = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner, names, usernames, true);
       // A request can be between its two durable writes. Reads must not remove
       // one side while delivery is still in flight; pending links expire.
       if (!other || !sameFriendLink(link, other.link, owner)) {
