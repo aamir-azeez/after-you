@@ -4,7 +4,9 @@ extends "res://tests/ability_witness.gd"
 ##   it, a filling ring (up to the recorded power) while it charges, then the recorded
 ##   aim, and none from the tick it is thrown;
 ## - the friend's pip beside a live turn (runtime friend_wind) shows exactly that, tick
-##   for tick, and the live aim (presentation/throw_aim.gd wind) has the same shape;
+##   for tick, and the live aim (presentation/throw_aim.gd wind) has the same shape; the
+##   aim's marker reads a lost landing, and the aim has no cancel: every aim throws; one
+##   phone touch is one tap, a pause freezes the aim, and Pause keeps its own taps;
 ## - the cue under a pip is a ring while it charges, the arrow pointing at the aim
 ##   (turned with the world), and nothing after release; Reduce motion swaps at once.
 const Spirit = preload("res://presentation/spirit_visual.gd")
@@ -83,8 +85,61 @@ func _live_aim() -> void:
 	aim._process(0.0)
 	var arrow: Dictionary = aim.wind()
 	_check(arrow.phase == "aim" and int(arrow.dir) == 90 - Abilities.THROW_CONE_DEG, "A tap locks the power and the ring becomes the arrow at the sweep (%s)" % str(arrow))
-	aim.cancel()
-	_check(aim.wind().is_empty(), "A cancel closes it")
+	# The marker reads the simulation's landing, lost or not (simulation.gd throw_landing),
+	# seen by the camera from 5 m back.
+	pip.position = Vector3(0, 0, -5)
+	aim.landing_of = func(_power: int, _dir: int) -> Dictionary: return {"dx": 300, "dz": 0, "dh": 0, "lost": true}
+	_check(bool(aim.landing(50, 90).lost), "A lost landing reaches the marker")
+	aim.landing_of = func(_power: int, _dir: int) -> Dictionary: return {"dx": 100, "dz": 0, "dh": 160}
+	_check(not bool(aim.landing(50, 90).lost), "A dry landing does not")
+	# No cancel: the second tap throws along the sweep, and closes the aim.
+	_check(not aim.has_method("cancel"), "The aim has no cancel")
+	var thrown: Array = []
+	aim.aimed.connect(func(power: int, dir: int) -> void: thrown.append([power, dir]))
+	var locked: int = aim._power
+	aim._gui_input(tap)
+	_check(aim.wind().is_empty() and thrown == [[locked, 90 - Abilities.THROW_CONE_DEG]], "The second tap throws along the aim and closes it (%s)" % str(thrown))
+	# The turn's last tick throws an aim still charging, toward where the pip faces.
+	aim.start(world, camera, pip, 30)
+	aim._clock = 0.3
+	aim._process(0.0)
+	var charged: int = aim._power
+	aim.release()
+	_check(aim.wind().is_empty() and thrown.back() == [charged, 30], "A release while charging throws at the sweep's power where the pip faces (%s)" % str(thrown))
+	# One finger on a phone arrives as a touch and the mouse press Godot makes from it: one
+	# tap, so it locks the power and the aim sweep shows; it never throws at once.
+	aim.start(world, camera, pip, 0)
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	var echo := InputEventMouseButton.new()
+	echo.button_index = MOUSE_BUTTON_LEFT
+	echo.pressed = true
+	echo.device = InputEvent.DEVICE_ID_EMULATION
+	var before := thrown.size()
+	aim._gui_input(touch)
+	aim._gui_input(echo)
+	_check(aim.aiming() and aim._phase == "aim" and thrown.size() == before, "One touch locks the power only; its mouse copy is not a second tap")
+	# A pause freezes the aim and gives the same one back.
+	aim._clock = 0.2
+	aim._process(0.0)
+	var offset: int = aim._offset
+	aim.hold(true)
+	aim._process(1.0)
+	aim._gui_input(touch)
+	_check(aim.aiming() and not aim.visible and aim._offset == offset and is_equal_approx(aim._clock, 0.2) and thrown.size() == before, "Paused, the aim stands still and takes no tap")
+	aim.hold(false)
+	_check(aim.visible and aim._phase == "aim" and aim._offset == offset, "Resumed, it is the same aim")
+	# The HUD's own buttons (Pause, the greyed Put down and Finish) keep their taps.
+	aim.size = Vector2(400, 400)
+	var pause := Button.new()
+	root.add_child(pause)
+	pause.global_position = aim.global_position + Vector2(10, 10)
+	pause.size = Vector2(50, 50)
+	aim.pass_through = [pause]
+	_check(not aim._has_point(Vector2(30, 30)) and aim._has_point(Vector2(300, 300)), "A tap on Pause is Pause's; anywhere else it is the aim's")
+	aim._gui_input(touch)
+	_check(thrown.size() == before + 1 and not aim.aiming(), "and the next tap throws")
+	pause.free()
 	for node: Node in [world, camera, pip, aim]: node.free()
 
 func _cue() -> void:

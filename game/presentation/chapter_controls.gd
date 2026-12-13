@@ -149,11 +149,11 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 
 ## Open turns: the live pip's worn ability (its entry in the snapshot's
 ## "abilities" view: id, resting) and whether a tap does something now
-## (`dozing`: a tap wakes a Sleep); {} hides the button and any aim.
+## (`dozing`: a tap wakes a Sleep); {} hides the button. An open throw aim is the
+## screen's to end (relay_preview _close_throw_aim): a started aim always throws.
 func show_ability(view: Dictionary, usable: bool, dozing: bool = false) -> void:
 	if view.is_empty():
 		ability_button.visible = false
-		if throw_aim.aiming(): throw_aim.cancel()
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing)
 
@@ -582,6 +582,9 @@ func _build_ui() -> void:
 		_anchor_rect(skip_wait_button, Control.PRESET_BOTTOM_LEFT, Rect2(28, -100, 210, 54))
 		_anchor_rect(ability_button, Control.PRESET_BOTTOM_LEFT, Rect2(28, -270, AbilityButton.SIDE, AbilityButton.SIDE))
 	throw_aim = ThrowAim.new()
+	# Over the whole HUD, but Pause still pauses (the aim waits for it), and the greyed Put
+	# down and Finish take their own taps, doing nothing, rather than locking the aim.
+	throw_aim.pass_through = [pause_button, action_button, finish_button]
 	hud.add_child(throw_aim)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
