@@ -49,9 +49,13 @@ describe("incoming requests never fill a list", () => {
   it("never pushes out a friend or an outgoing request: a list of those still answers friend_list_full", async () => {
     const owner = await create();
     for (let i = 0; i < MAX_FRIENDS; i++) expect((await request(owner, await create())).status).toBe(200);
+    // The other player's full list answers friend_list_full_peer; the sender's own full list answers friend_list_full.
     const stranger = await create(), refused = await request(stranger, owner);
     expect(refused.status).toBe(409);
-    expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full");
+    expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full_peer");
+    const own = await request(owner, stranger);
+    expect(own.status).toBe(409);
+    expect((await own.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full");
     // FRIEND_CAP_50 raises the cap to LARGE_FRIEND_CAP, on both sides of a request.
     const on = { FRIEND_CAP_50: "true" };
     expect((await call("/v1/friends/request", "POST", stranger, { schema_version: 1, friend_code: owner.player_id }, on)).status).toBe(200);

@@ -521,7 +521,9 @@ func _partner_friend(room: Dictionary) -> Dictionary:
 func _add_partner_friend(room: Dictionary, partner: String) -> void:
 	if _partner_friend(room).get("state") != PartnerFriends.ADDABLE: return
 	var line := PlayerCopy.add_friend_sent(host._friend_display_name(partner))
-	host._toast(line if await host.partner_friends.send(partner) else PlayerCopy.ROOM_ADD_FRIEND_FAILED)
+	var sent: bool = await host.partner_friends.send(partner)
+	var full := PlayerCopy.friend_full_line(host.partner_friends.last_code)
+	host._toast(line if sent else full if not full.is_empty() else PlayerCopy.ROOM_ADD_FRIEND_FAILED)
 
 ## A member's name on a room's card ("" for this player). In a public duel's room the partner
 ## is who the duel says (services/room_partner_names.gd), never "a friend" for a stand-in id.

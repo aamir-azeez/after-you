@@ -887,6 +887,13 @@ const HARD_ROOM_TAG := "Hard"
 # Typed share codes and invite links. FRIEND_CODE_INVALID is the existing add-friend error.
 const FRIEND_CODE_INVALID := "Invalid friend code"
 const FRIEND_CODE_OWN := "This is your own friend code."
+# The server's friend_list_full (your list) and friend_list_full_peer (theirs) answers to Add friend.
+const FRIEND_LIST_FULL := "Your friend list is full. Remove a friend to add someone new."
+const FRIEND_LIST_FULL_PEER := "Their friend list is full right now."
+
+## The line for a full friend list answer, "" for any other code.
+static func friend_full_line(code: String) -> String:
+	return FRIEND_LIST_FULL if code == "friend_list_full" else FRIEND_LIST_FULL_PEER if code == "friend_list_full_peer" else ""
 ## Under a short friend code such as friend-aamir: the long code it stands for.
 const FRIEND_CODE_FULL := "or %s"
 const FRIEND_ALREADY_ADDED := "You're already friends."

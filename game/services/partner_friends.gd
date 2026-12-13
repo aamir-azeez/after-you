@@ -54,8 +54,13 @@ func state(peer: String, family: String = "", room: String = "") -> String:
 	return ADDABLE
 
 ## Sends the friend request. True when the server took it.
+## The server's code for the last send that failed ("" after one that went), for the line the toast shows.
+var last_code := ""
+
 func send(peer: String) -> bool:
 	if state(peer) != ADDABLE: return false
 	var client: RefCounted = friends.call(true) if friends.is_valid() else null
 	if client == null: return false
-	return await client.add_friend(peer)
+	var sent: bool = await client.add_friend(peer)
+	last_code = client.last_code
+	return sent
