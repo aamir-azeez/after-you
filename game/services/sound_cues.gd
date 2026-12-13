@@ -355,16 +355,56 @@ const REUNION := {"clip": GREETING, "db": -8.0, "gain": Vector2(-0.75, 0.75), "r
 ## same reaction sounds the same picked, on the friend's card and in a rewatch.
 const REACTION := {"clip": POP, "db": -4.0, "gain": Vector2(-0.75, 0.75), "range": Vector2(-2.0, 5.0)}
 
-## Where a turn's cues and steps are heard (soundscape: one listener on the
-## camera's view). A sound pans by where it is on screen and fades by how far
-## it is from the view's centre, counted in half view heights: no fade within
-## `near`, falling to `fade_db` at `far` and no lower. The listener sits `back`
-## half view heights behind the focus, so pan grows with the distance on
-## screen instead of jumping to one side next to the centre. `level_db` lifts
-## a placed sound to an unplaced one's level: the 3D mix shares a centred
-## sound between the speakers at equal power, about 3 dB down. Ambience, beds,
-## calls, the meetup greeting and screen cues are never placed.
-const PLACE := {"near": 0.5, "far": 2.0, "fade_db": -6.0, "back": 1.0, "level_db": 3.0}
+## Where a turn's cues and steps are heard (soundscape _place, through the
+## listened world's camera). A sound pans by where it is on screen, from the
+## screen's left edge to its right: `pan` at either edge and no further, in
+## `pan_steps` even steps (services/audio_mix.gd gives each step a bus). It
+## fades by how far it is from the screen's middle, in half screens (1 is an
+## edge, more is off screen): no fade within `near`, falling to `fade_db` at
+## `far` and no lower. Off screen (past `dull_from`) it is also a touch duller,
+## low-passed at `dull_hz`. Ambience, beds, calls, the meetup greeting and
+## screen cues are never placed.
+const PLACE := {"pan": 0.6, "pan_steps": 5, "near": 0.6, "far": 1.6, "fade_db": -5.0, "dull_from": 1.0, "dull_hz": 4500.0}
+
+## The mix every sound plays through (services/audio_mix.gd). Times are seconds,
+## levels dB, cutoffs Hz.
+##   master:  a gentle compressor then a soft limiter, so stacked cues never
+##            clip on a phone speaker; one cue alone stays under `threshold_db`.
+##   muffle:  a card, menu or letter over a level: the world buses (Music,
+##            Ambience, Sfx) ease to a low-pass at `hz` and `db` down.
+##   doze:    the player's pip dozes (the wait with Skip and Fast-forward): a
+##            gentler low-pass and dip, in slowly, out fast on waking.
+##   duck:    Music (and Ambience by `ambience_db`) dips under a reward or UI
+##            moment, fast in, held `hold` (or the caller's seconds), slow out.
+##   hush:    the big finish starts (an ending scene): Music and Ambience dip
+##            for `hold`, then the ending swells back in over `release`.
+##   card:    how long a turn's end card, the chapter end card or the letter ducks.
+##   slider:  a volume slider's 0 to 1 is squared, so half is about -12 dB.
+const MIX := {
+	"master": {"threshold_db": -6.0, "ratio": 2.0, "attack_us": 20000.0, "release_ms": 250.0, "ceiling_db": -1.0},
+	"muffle": {"hz": 600.0, "db": -4.0, "in": 0.25, "out": 0.25},
+	"doze": {"hz": 1600.0, "db": -2.5, "in": 0.6, "out": 0.12},
+	"duck": {"music_db": -6.0, "ambience_db": -2.5, "attack": 0.06, "hold": 0.4, "release": 0.8},
+	"hush": {"db": -12.0, "attack": 0.15, "hold": 1.0, "release": 1.2},
+	"card": 0.6,
+	"open_hz": 20000.0,
+}
+
+## Screen cues that duck the music while they play (soundscape play_fixed_cue):
+## cue -> seconds held. Rankings hold as long as their celebration shows.
+const DUCKS := {
+	"ui_bought": 0.6, "ui_pollen": 0.5, "ui_worn": 0.3,
+	"ui_top_ten": 1.0, "ui_third": 1.6, "ui_second": 2.1, "ui_first": 2.8,
+	"ui_ability_equip": 0.4, "ui_ability_up_2": 0.6, "ui_ability_up_3": 0.8,
+}
+
+## A place's echo: a chapter descriptor's "reverb" names one (content/chapters/
+## index.gd), "" for none. A soft reverb on the Sfx bus (cues and steps only),
+## mostly dry: `wet` stays low so it reads as a room, never a hall.
+const REVERBS := {
+	"room": {"room_size": 0.3, "damping": 0.6, "spread": 0.6, "hipass": 0.25, "predelay_ms": 12.0, "wet": 0.07},
+	"well": {"room_size": 0.5, "damping": 0.45, "spread": 0.7, "hipass": 0.3, "predelay_ms": 25.0, "wet": 0.1},
+}
 
 ## Loops started and stopped by what the world shows. `db` is the player's
 ## own level (not relative), `pitch` a fixed shift; no loop varies its pitch.
@@ -512,7 +552,13 @@ static func problems() -> Array[String]:
 		if LOOPS.has(key): found.append("%s is both a loop and a set of calls" % key)
 	for place: String in BEDS:
 		for problem: String in bed_problems(BEDS[place]): found.append("Bed %s: %s" % [place, problem])
+	for key: String in DUCKS:
+		if not is_fixed(key) or not (DUCKS[key] is float) or DUCKS[key] <= 0.0: found.append("Duck %s needs a screen cue and its seconds" % key)
 	return found
+
+## The echo a place has (REVERBS name, "" for none): its chapter's "reverb".
+static func reverb(place: String) -> String:
+	return str(Index.data(place).get("reverb", ""))
 
 ## Problems with one place's bed list (BEDS or a chapter descriptor's "beds"):
 ## every name a loop or calls, and at most one set of calls for the one call voice.

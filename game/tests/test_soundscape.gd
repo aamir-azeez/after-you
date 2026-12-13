@@ -5,6 +5,8 @@ const SoundCues = preload("res://services/sound_cues.gd")
 const Celebration = preload("res://presentation/leaderboard_celebration.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
+const AudioMix = preload("res://services/audio_mix.gd")
+const LocalSave = preload("res://services/local_save.gd")
 
 class Probe:
 	extends "res://services/soundscape.gd"
@@ -49,18 +51,37 @@ class PlacedWorld:
 	func sound_point(anchor: String) -> Variant:
 		return points.get(anchor)
 
+## Level controls, as far as the muffle reads them: a card shows or goes.
+class FakeCover:
+	extends Object
+	signal cover_changed
+	var shown := false
+	func covering() -> bool:
+		return shown
+	func show_card(on: bool) -> void:
+		shown = on
+		cover_changed.emit()
+
 class Tuned:
 	extends Probe
 	var clock := 0
 	func _now_msec() -> int:
 		return clock
 
+## Notes the bus of the last cue it played.
+class BusProbe:
+	extends Tuned
+	var last_bus := ""
+	func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
+		super(key, step, gain, bus)
+		last_bus = bus
+
 ## Counts the button ticks it plays (the voice index wraps round its pool).
 class TickProbe:
 	extends Tuned
 	var ticks := 0
-	func _voice_cue(key: String, step: float, gain: float) -> void:
-		super(key, step, gain)
+	func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
+		super(key, step, gain, bus)
 		if key == ButtonTicks.CUE: ticks += 1
 
 var checks := 0
@@ -311,23 +332,25 @@ func _sequence(seed_value: int, stage: String) -> Array:
 	probe.queue_free()
 	return trace
 
-## Directional sound: one listener on the camera's view. A cue left of the
-## focus is heard on the left, a far one is quieter, and the same turn plays
-## the same cues at the same pitches and gains with or without a world to
-## place them (only pan and fade follow the camera).
+## Directional sound: where a cue shows on the listened camera's screen. A cue
+## left of the middle pans left, one off screen is quieter and a touch duller,
+## pan never passes PLACE.pan, and the same turn plays the same cues at the same
+## pitches and gains with or without a world to place them (only the bus and
+## the fade follow the camera).
 func _check_directional() -> void:
 	var world := PlacedWorld.new()
 	root.add_child(world)
 	var view := world.camera.global_basis.orthonormalized()
-	# The camera looks at the origin, on the ground: that is its focus.
-	world.points = {"spirit:a": -view.x * 3.0, "spirit:b": view.x * 20.0, "control:west": Vector3.ZERO}
+	# The camera looks at the origin, on the ground: the middle of the screen.
+	world.points = {"spirit:a": -view.x * 3.0, "spirit:b": view.x * 40.0, "control:west": Vector3.ZERO}
 	var placed := _tuned(4)
 	var plain := _tuned(4)
 	placed.listen_to(world)
 	await process_frame
-	var extent := world.camera.size * 0.5
-	var ear := placed.listener.global_transform
-	_check(ear.basis.is_equal_approx(view) and ear.origin.is_equal_approx(view.z * float(SoundCues.PLACE.back) * extent) and placed.listener.is_current(), "The one listener is turned with the camera, set back from its focus")
+	var size := world.camera.get_viewport().get_visible_rect().size
+	var expect := func(anchor: String) -> Dictionary:
+		var at := world.camera.unproject_position(world.points[anchor])
+		return Soundscape.placement(at.x / size.x * 2.0 - 1.0, at.y / size.y * 2.0 - 1.0)
 	var turn := [["seed_thrown", "a|seed_thrown"], ["seed_caught", "b|seed_caught"], ["lever_pulled", "lever:west|lever:west"], ["island_bloomed", ""]]
 	var heard := {}
 	for probe: Tuned in [placed, plain]:
@@ -335,35 +358,44 @@ func _check_directional() -> void:
 		var cues: Array = []
 		for event: Array in turn:
 			probe.consume_turn_events([event[0]], [event[1]], false)
-			var index := (probe.next_voice + probe.voices.size() - 1) % probe.voices.size()
-			var voice: Node = probe.cue_slots[index]
-			var side: float = placed.listener.to_local(voice.global_position).x if voice is Node3D else 0.0
-			cues.append([voice.stream, voice.pitch_scale, voice.volume_db, side, voice is AudioStreamPlayer3D])
+			var voice: AudioStreamPlayer = _last_cue(probe)
+			cues.append([voice.stream, voice.pitch_scale, voice.volume_db, str(voice.bus)])
 		probe.play_footstep("a")
-		var step: Node = probe.step_slots[(probe.next_step - 1) % 3]
-		cues.append([step.stream, step.pitch_scale, step.volume_db, placed.listener.to_local(step.global_position).x if step is Node3D else 0.0])
+		var step: AudioStreamPlayer = _last_step(probe)
+		cues.append([step.stream, step.pitch_scale, step.volume_db, str(step.bus)])
 		heard[probe] = cues
 	var near: Array = heard[placed]
 	var flat: Array = heard[plain]
 	var same := true
 	for index in range(near.size()): same = same and near[index][0] == flat[index][0] and near[index][0] != null and is_equal_approx(near[index][1], flat[index][1])
 	_check(same, "The same turn plays the same cues at the same pitches whether or not the camera places them")
-	var level := float(SoundCues.PLACE.level_db)
-	_check(near[0][3] < -0.5 and is_equal_approx(near[0][2], flat[0][2] + level), "A cue left of the camera's focus pans left, unfaded near the centre")
-	_check(near[1][3] > 0.5 and is_equal_approx(near[1][2], flat[1][2] + level + float(SoundCues.PLACE.fade_db)), "A cue far from the focus is quieter, by no more than the gentle fade")
-	_check(absf(near[2][3]) < 0.001 and is_equal_approx(near[2][2], flat[2][2] + level), "A lever at the focus is heard in the middle")
-	_check(near[0][4] and near[1][4] and near[2][4] and not near[3][4] and is_equal_approx(near[3][2], flat[3][2]), "A cue with no place plays on the plain voices as before")
-	_check(near[4][3] < -0.5 and is_equal_approx(near[4][2], flat[4][2] + level), "A pip's step is heard from where it walks")
-	# What following the camera costs: a moving camera, every frame.
+	var left: Dictionary = expect.call("spirit:a")
+	var far: Dictionary = expect.call("spirit:b")
+	var middle: Dictionary = expect.call("control:west")
+	var centre := AudioMix.bus_for(AudioMix.pan_step(0.0), false)
+	_check(AudioMix.pan_step(0.0) * 2 == int(SoundCues.PLACE.pan_steps) - 1 and AudioMix.pan_of(AudioMix.pan_step(0.0)) == 0.0, "The middle pan step is centred")
+	_check(near[0][3] == left.bus and AudioMix.pan_of(AudioMix.pan_step(-0.4)) < 0.0 and str(left.bus).begins_with(AudioMix.PAN_PREFIX) and str(left.bus) != centre and is_equal_approx(near[0][2], flat[0][2] + float(left.db)), "A cue left of the middle pans left, on screen and clear")
+	_check(near[1][3] == far.bus and str(far.bus) == AudioMix.bus_for(int(SoundCues.PLACE.pan_steps) - 1, true) and is_equal_approx(near[1][2], flat[1][2] + float(SoundCues.PLACE.fade_db)), "A cue far off screen to the right pans right, quieter by the gentle fade and duller")
+	_check(near[2][3] == centre and is_equal_approx(near[2][2], flat[2][2]) and is_equal_approx(float(middle.db), 0.0), "A lever in the middle of the screen is heard in the middle, unfaded")
+	_check(near[3][3] == AudioMix.SFX and flat[0][3] == AudioMix.SFX and is_equal_approx(near[3][2], flat[3][2]), "A cue with no place plays centred on the Sfx bus")
+	_check(near[4][3] == left.bus and is_equal_approx(near[4][2], flat[4][2] + float(left.db)), "A pip's step is heard from where it walks")
+	# Pan follows screen x within its limit, the same spot always the same.
+	var limit := float(SoundCues.PLACE.pan)
+	var pans: Array[float] = []
+	for x: float in [-3.0, -1.0, -0.5, 0.0, 0.5, 1.0, 3.0]: pans.append(AudioMix.pan_of(AudioMix.pan_step(x)))
+	var rising := true
+	for index in range(1, pans.size()): rising = rising and pans[index] >= pans[index - 1]
+	_check(rising and is_equal_approx(pans[0], -limit) and is_equal_approx(pans[-1], limit) and pans.all(func(pan: float) -> bool: return absf(pan) <= limit + 0.0001), "Pan rises with screen x and stops at +-%.1f" % limit)
+	_check(Soundscape.placement(0.3, -0.2) == Soundscape.placement(0.3, -0.2) and is_equal_approx(float(Soundscape.placement(0.3, 0.95).db), lerpf(0.0, float(SoundCues.PLACE.fade_db), (0.95 - float(SoundCues.PLACE.near)) / (float(SoundCues.PLACE.far) - float(SoundCues.PLACE.near)))), "A spot's fade is the same every time, growing from the middle out")
+	for step in range(int(SoundCues.PLACE.pan_steps)):
+		for dull: bool in [false, true]:
+			var index := AudioServer.get_bus_index(AudioMix.bus_for(step, dull))
+			var panner: AudioEffectPanner = AudioMix._effect(index, AudioEffectPanner) if index >= 0 else null
+			var low: AudioEffect = AudioMix._effect(index, AudioEffectLowPassFilter) if index >= 0 else null
+			_check(index >= 0 and AudioServer.get_bus_send(index) == AudioMix.SFX and panner != null and is_equal_approx(panner.pan, AudioMix.pan_of(step)) and (low != null) == dull, "Pan bus %s sends to Sfx with its pan%s" % [AudioMix.bus_for(step, dull), " and a duller top" if dull else ""])
 	var started := Time.get_ticks_usec()
-	for frame in range(1000):
-		world.camera.position.x += 0.001
-		placed.follow_camera()
-	var follow_usec := float(Time.get_ticks_usec() - started) / 1000.0
-	started = Time.get_ticks_usec()
 	for cue in range(1000): placed._place("spirit:a")
-	print("AFTER YOU SOUNDSCAPE: following the camera %.2f us a frame, placing a cue %.2f us" % [follow_usec, float(Time.get_ticks_usec() - started) / 1000.0])
-	_check(placed.listener.global_position.distance_to(ear.origin + Vector3(1.0, 0.0, 0.0)) < 0.01, "The listener follows the camera as it moves")
+	print("AFTER YOU SOUNDSCAPE: placing a cue %.2f us" % [float(Time.get_ticks_usec() - started) / 1000.0])
 	for node: Node in [placed, plain, world]: node.queue_free()
 	await process_frame
 
@@ -798,22 +830,18 @@ func _check_loops() -> void:
 	world.visible = true
 	await create_timer(Soundscape.WORLD_CHECK_SECONDS + 0.15).timeout
 	_check(_loop_playing(probe, "water_near") and _loop_voice(probe, "spout") != null, "Showing the world again brings back what still sounds")
-	# The pause card: the screen says paused, and the regular check hushes the water.
-	var paused := [false]
-	probe.quiet_while = func() -> bool: return paused[0]
+	# The pause card muffles the world instead of hushing it: the water and the shore play on, duller.
+	var card := FakeCover.new()
+	probe.muffle_under(card)
+	card.show_card(true)
 	probe._on_call_due()
-	_check(probe.call_voice.playing, "A shore wash plays when its call is due")
-	probe.call_voice.stop()
-	paused[0] = true
-	probe._on_call_due()
-	_check(not probe.call_voice.playing, "No shore wash starts once the screen is paused")
+	_check(AudioMix.muffled() and probe.call_voice.playing, "A shore wash still plays under a card, muffled")
 	await create_timer(Soundscape.WORLD_CHECK_SECONDS + 0.15).timeout
-	_check(not _loop_playing(probe, "water_near") and _loop_voice(probe, "spout") == null and probe.calling.is_empty() and probe._call_timer.is_stopped(), "A paused screen hushes its bed, its loops and its shore")
-	_check(not probe._world_check.is_stopped(), "and keeps checking, so it hears the pause end")
-	paused[0] = false
-	await create_timer(Soundscape.WORLD_CHECK_SECONDS + 0.15).timeout
-	_check(_loop_playing(probe, "water_near") and probe.calling == "shore" and not probe._call_timer.is_stopped(), "Leaving the pause brings the water and the shore back")
-	probe.quiet_while = Callable()
+	_check(_loop_playing(probe, "water_near") and probe.calling == "shore", "A card over the level keeps its bed and shore")
+	card.show_card(false)
+	_check(not AudioMix.muffled(), "Closing the card lets the world ring clear")
+	probe.muffle_under(null)
+	card.free()
 	probe.configure({"sound": false, "haptics": false})
 	_check(_all_loops_silent(probe), "Sound off stops every loop and bed at once")
 	probe.configure({"sound": true, "haptics": false})
@@ -948,11 +976,13 @@ func _check_button_ticks() -> void:
 	box.add_child(button)
 	button.mouse_entered.emit()
 	button.focus_entered.emit()
+	_check(probe.ticks == 0, "Hover and focus make no tick")
 	button.button_down.emit()
-	_check(probe.ticks == 0, "Hover, focus and a press going down make no tick")
-	button.pressed.emit()
 	var voice := probe.voices[0]
-	_check(probe.ticks == 1 and voice.stream == SoundCues.TICK and is_equal_approx(voice.volume_db, Soundscape.CUE_DB + float(tap.db)) and is_equal_approx(voice.pitch_scale, 1.0), "A confirmed press ticks on its screen's soundscape")
+	_check(probe.ticks == 1 and voice.stream == SoundCues.TICK and is_equal_approx(voice.volume_db, Soundscape.CUE_DB + float(tap.db)) and is_equal_approx(voice.pitch_scale, 1.0) and voice.bus == AudioMix.UI, "A press going down ticks at once on its screen's soundscape, at its one pitch, through the Ui bus")
+	button.button_up.emit()
+	button.pressed.emit()
+	_check(probe.ticks == 1, "Letting go of a press that ticked going down makes no second tick")
 	var toggle := CheckButton.new()
 	box.add_child(toggle)
 	toggle.pressed.emit()
@@ -1075,9 +1105,9 @@ func _check_button_ticks() -> void:
 	panel.add_child(tile)
 	await process_frame
 	_click(view, Vector2(40, 30), true)
-	_check(probe.ticks == 8, "Pressing down on a button makes no tick")
+	_check(probe.ticks == 9, "Pressing down on a button ticks at once")
 	_click(view, Vector2(40, 30), false)
-	_check(probe.ticks == 9, "Letting go over it ticks")
+	_check(probe.ticks == 9 and not plain.has_meta(ButtonTicks.DOWN), "Letting go over it makes no second tick")
 	await process_frame
 	_click(view, Vector2(40, 120), true)
 	_click(view, Vector2(40, 120), false)
@@ -1086,6 +1116,17 @@ func _check_button_ticks() -> void:
 	_click(view, Vector2(40, 120), true)
 	_click(view, Vector2(40, 120), false)
 	_check(tile.button_pressed and probe.ticks == 10, "Turning it back on ticks")
+	# In a scrolling list a press going down may start a drag: it ticks on the confirmed press only.
+	var list := ScrollContainer.new()
+	box.add_child(list)
+	var row := Button.new()
+	list.add_child(row)
+	await process_frame
+	row.button_down.emit()
+	_check(probe.ticks == 10, "A button in a scrolling list makes no tick going down")
+	row.button_up.emit()
+	row.pressed.emit()
+	_check(probe.ticks == 11, "and ticks once its press is confirmed")
 	current_scene = null
 	screen.queue_free()
 	for hook: Node in hooks: hook.queue_free()
@@ -1124,6 +1165,136 @@ func _check_covered() -> void:
 	_check(probe.ambience.playing and _loop_playing(probe, "water_near") and probe.calling == "shore", "Uncovering brings the ambience, bed and shore back")
 	probe.queue_free()
 	world.queue_free()
+
+## The mix (services/audio_mix.gd): every player on its bus, a limiter on
+## Master, and each ease (card muffle, duck, doze, hush, echo, sliders) landing
+## on its numbers at exact times of a fake clock, then clearing.
+func _check_mix() -> void:
+	var now := [0.0]
+	AudioMix.clock = func() -> float: return now[0]
+	AudioMix.reset()
+	var mix: Dictionary = SoundCues.MIX
+	var db := func(bus: String) -> float: return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus))
+	var cutoff := func(bus: String) -> float:
+		var index := AudioServer.get_bus_index(bus)
+		var slot := AudioMix._slot(index, AudioEffectLowPassFilter)
+		return (AudioServer.get_bus_effect(index, slot) as AudioEffectLowPassFilter).cutoff_hz if slot >= 0 and AudioServer.is_bus_effect_enabled(index, slot) else INF
+	var at := func(seconds: float) -> void:
+		now[0] = seconds
+		AudioMix.apply(seconds)
+	# The buses: Master <- Music, Ambience, Sfx, Ui; a soft limiter last on Master.
+	var sends := true
+	for bus: String in [AudioMix.MUSIC, AudioMix.AMBIENCE, AudioMix.SFX, AudioMix.UI]: sends = sends and AudioServer.get_bus_index(bus) > 0 and AudioServer.get_bus_send(AudioServer.get_bus_index(bus)) == "Master"
+	_check(sends, "Music, Ambience, Sfx and Ui each send to Master")
+	var last := AudioServer.get_bus_effect_count(0) - 1
+	var limiter: AudioEffect = AudioServer.get_bus_effect(0, last) if last >= 0 else null
+	var squeeze: AudioEffect = AudioMix._effect(0, AudioEffectCompressor)
+	_check(limiter is AudioEffectHardLimiter and is_equal_approx((limiter as AudioEffectHardLimiter).ceiling_db, float(mix.master.ceiling_db)) and squeeze is AudioEffectCompressor and (squeeze as AudioEffectCompressor).ratio <= 2.0, "Master has a gentle compressor, then a soft limiter at %.0f dB" % float(mix.master.ceiling_db))
+	var flat := true
+	for bus: String in [AudioMix.MUSIC, AudioMix.AMBIENCE, AudioMix.SFX, AudioMix.UI]: flat = flat and is_equal_approx(db.call(bus), 0.0) and cutoff.call(bus) == INF
+	_check(flat, "With nothing on, every bus is at full level and unfiltered")
+	# Every player on its bus.
+	var probe := BusProbe.new()
+	probe.max_cues_per_frame = 0
+	root.add_child(probe)
+	probe.configure({"sound": true, "haptics": false})
+	var world := FakeWorld.new()
+	root.add_child(world)
+	probe.listen_to(world, "home")
+	_check(probe.ambience.bus == AudioMix.AMBIENCE and probe.call_voice.bus == AudioMix.AMBIENCE and probe.bed_voices.all(func(voice: AudioStreamPlayer) -> bool: return voice.bus == AudioMix.AMBIENCE), "Ambience, beds and calls play on Ambience")
+	_check(probe.music_voices.all(func(voice: AudioStreamPlayer) -> bool: return voice.bus == AudioMix.MUSIC), "Music plays on Music")
+	_check(probe.reunion_voice.bus == AudioMix.SFX and probe.loop_voices.all(func(voice: AudioStreamPlayer) -> bool: return voice.bus == AudioMix.SFX) and probe.step_voices.all(func(voice: AudioStreamPlayer) -> bool: return voice.bus == AudioMix.SFX), "The meetup, mechanisms and steps play on Sfx")
+	probe._play_cue("ui_tap", 0.0, 0.0, false)
+	var turn_bus := probe.last_bus
+	probe.play_fixed_cue("ui_tap")
+	var screen_bus := probe.last_bus
+	probe.play_reaction(["run", "smile"])
+	var card_bus := str(probe.voices[(probe.next_voice + probe.voices.size() - 1) % probe.voices.size()].bus)
+	_check(turn_bus == AudioMix.SFX and screen_bus == AudioMix.UI and card_bus == AudioMix.UI, "A turn's cue plays on Sfx; a screen cue and a card's pop on Ui: %s %s %s" % [turn_bus, screen_bus, card_bus])
+	AudioMix.reset()
+	# A card over the level: the world eases dull and a little down, the screen's own sounds stay clear.
+	var card := FakeCover.new()
+	probe.muffle_under(card)
+	at.call(1.0)
+	card.show_card(true)
+	at.call(1.0 + float(mix.muffle["in"]) * 0.5)
+	var halfway: float = db.call(AudioMix.MUSIC)
+	at.call(1.0 + float(mix.muffle["in"]) + 0.01)
+	var muffled := true
+	for bus: String in AudioMix.WORLD: muffled = muffled and is_equal_approx(db.call(bus), float(mix.muffle.db)) and is_equal_approx(cutoff.call(bus), float(mix.muffle.hz))
+	_check(halfway < 0.0 and halfway > float(mix.muffle.db) and muffled, "A card eases Music, Ambience and Sfx to a %d Hz low-pass, %.0f dB down, over %.2f s" % [int(mix.muffle.hz), float(mix.muffle.db), float(mix.muffle["in"])])
+	_check(is_equal_approx(db.call(AudioMix.UI), 0.0) and cutoff.call(AudioMix.UI) == INF, "and the Ui bus stays clear")
+	at.call(2.0)
+	card.show_card(false)
+	at.call(2.0 + float(mix.muffle.out) + 0.01)
+	_check(is_equal_approx(db.call(AudioMix.MUSIC), 0.0) and cutoff.call(AudioMix.SFX) == INF and not AudioMix.muffled(), "Closing the card eases the world back clear")
+	probe.set_covered(true, false)
+	_check(AudioMix.muffled(), "A screen over this one that leaves its music on (Photo transfer) muffles it")
+	probe.set_covered(false)
+	_check(not AudioMix.muffled(), "and uncovering clears it")
+	probe.set_covered(true)
+	_check(not AudioMix.muffled(), "A room with its own music hushes this screen instead")
+	probe.set_covered(false)
+	# A duck: fast down, held, slow back.
+	at.call(10.0)
+	probe.duck(0.5)
+	at.call(10.0 + float(mix.duck.attack))
+	var ducked: float = db.call(AudioMix.MUSIC)
+	var ambience_ducked: float = db.call(AudioMix.AMBIENCE)
+	var sfx_ducked: float = db.call(AudioMix.SFX)
+	at.call(10.0 + float(mix.duck.attack) + 0.5 + float(mix.duck.release) * 0.5)
+	var recovering: float = db.call(AudioMix.MUSIC)
+	at.call(10.0 + float(mix.duck.attack) + 0.5 + float(mix.duck.release) + 0.01)
+	_check(is_equal_approx(ducked, float(mix.duck.music_db)) and is_equal_approx(ambience_ducked, float(mix.duck.ambience_db)) and is_equal_approx(sfx_ducked, 0.0), "A duck dips Music %.0f dB and Ambience %.1f dB within %.0f ms" % [float(mix.duck.music_db), float(mix.duck.ambience_db), float(mix.duck.attack) * 1000.0])
+	_check(is_equal_approx(recovering, float(mix.duck.music_db) * 0.5) and is_equal_approx(db.call(AudioMix.MUSIC), 0.0), "and comes back over %.1f s" % float(mix.duck.release))
+	at.call(20.0)
+	probe.play_fixed_cue("ui_bought")
+	at.call(20.0 + float(mix.duck.attack))
+	_check(is_equal_approx(db.call(AudioMix.MUSIC), float(mix.duck.music_db)), "A purchase's cue ducks the music")
+	at.call(30.0)
+	# Dozing: gently dull, in slowly, out fast on waking.
+	probe.set_dozing(true)
+	at.call(30.0 + float(mix.doze["in"]) + 0.01)
+	var dozed: float = db.call(AudioMix.SFX)
+	var dozed_hz: float = cutoff.call(AudioMix.MUSIC)
+	probe.set_dozing(false)
+	at.call(30.0 + float(mix.doze["in"]) + float(mix.doze.out) + 0.02)
+	_check(is_equal_approx(dozed, float(mix.doze.db)) and is_equal_approx(dozed_hz, float(mix.doze.hz)), "A dozing pip dulls the world to %d Hz, %.1f dB" % [int(mix.doze.hz), float(mix.doze.db)])
+	_check(is_equal_approx(db.call(AudioMix.SFX), 0.0) and cutoff.call(AudioMix.MUSIC) == INF, "Waking pops it back within %.2f s" % float(mix.doze.out))
+	# The big finish: music and ambience hush for a breath, then swell back.
+	at.call(40.0)
+	probe.start_scene_music("the-wishing-well@2")
+	at.call(40.0 + float(mix.hush.attack))
+	var hushed: float = db.call(AudioMix.MUSIC)
+	at.call(40.0 + float(mix.hush.attack) + float(mix.hush.hold) + float(mix.hush.release) + 0.01)
+	_check(is_equal_approx(hushed, float(mix.hush.db)) and is_equal_approx(db.call(AudioMix.AMBIENCE), 0.0) and not AudioMix.moving(now[0]), "An ending scene hushes the music %.0f dB, then it swells back in" % float(mix.hush.db))
+	# Echo by place, from chapter data.
+	probe.begin_turn("the-wishing-well@2", "go-on-ahead")
+	var sfx := AudioServer.get_bus_index(AudioMix.SFX)
+	var room_slot := AudioMix._slot(sfx, AudioEffectReverb)
+	var room: AudioEffectReverb = AudioServer.get_bus_effect(sfx, room_slot)
+	_check(SoundCues.reverb("the-wishing-well@2") == "well" and AudioMix.reverb() == "well" and AudioServer.is_bus_effect_enabled(sfx, room_slot) and is_equal_approx(room.wet, float(SoundCues.REVERBS.well.wet)) and is_equal_approx(room.dry, 1.0), "The well's chapter data gives the cues a soft echo")
+	probe.begin_turn("turn-of-the-tide@3", "set-the-tide")
+	_check(AudioMix.reverb() == "" and not AudioServer.is_bus_effect_enabled(sfx, room_slot), "A place with no echo set has none")
+	# The sliders: squared, so half is about -12 dB, and nothing at 0; saved with the settings.
+	probe.configure({"sound": true, "haptics": false, "music_volume": 0.5, "sound_volume": 0.0, "ambience_volume": 1.0})
+	var ui := AudioServer.get_bus_index(AudioMix.UI)
+	_check(is_equal_approx(db.call(AudioMix.MUSIC), linear_to_db(0.25)) and AudioServer.is_bus_mute(sfx) and AudioServer.is_bus_mute(ui) and is_equal_approx(db.call(AudioMix.AMBIENCE), 0.0), "The sliders set Music, Sound (Sfx and Ui) and Ambience")
+	var saved: Dictionary = LocalSave._with_defaults(JSON.parse_string(JSON.stringify({"settings": {"music_volume": 0.5, "sound_volume": 0.0}})))
+	_check(is_equal_approx(float(saved.settings.music_volume), 0.5) and is_equal_approx(float(saved.settings.sound_volume), 0.0) and is_equal_approx(float(saved.settings.ambience_volume), 1.0), "The slider levels come back from the save, full by default")
+	probe.configure({"sound": true, "haptics": false})
+	_check(not AudioServer.is_bus_mute(sfx) and is_equal_approx(db.call(AudioMix.MUSIC), 0.0), "Back to full")
+	# A screen leaving drops its requests.
+	probe.set_dozing(true)
+	probe.muffle_under(card)
+	card.show_card(true)
+	probe.queue_free()
+	world.queue_free()
+	await process_frame
+	_check(not AudioMix.muffled() and not AudioMix.dozing(), "A screen that leaves takes its muffle and doze with it")
+	card.free()
+	AudioMix.clock = Callable()
+	AudioMix.reset()
 
 static func _click(view: SubViewport, at: Vector2, down: bool) -> void:
 	var event := InputEventMouseButton.new()
@@ -1510,6 +1681,7 @@ func _run() -> void:
 	await _check_button_ticks()
 	await _check_covered()
 	await _check_directional()
+	await _check_mix()
 	_check_music()
 	_check_records()
 	sound.queue_free()

@@ -360,6 +360,56 @@ static func choice_row(row: Dictionary, selected: String, stacked: bool) -> Cont
 	holder.name = str(row.id) + "Row"
 	return holder
 
+## A level from 0 to 1: its label and note, then a slider in the choice's
+## colours (a mint fill on the segment track, an ink knob), beside the text when
+## the panel is wide and under it when narrow. The slider is named by the row id.
+static func slider_row(row: Dictionary, value: float, stacked: bool) -> Control:
+	var line := BoxContainer.new()
+	line.vertical = stacked
+	line.add_theme_constant_override("separation", 12 if stacked else 20)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(_texts(row))
+	var slider := HSlider.new()
+	slider.name = str(row.id)
+	slider.accessibility_name = str(row.label)
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = value
+	slider.custom_minimum_size = Vector2(260, 48)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL if stacked else Control.SIZE_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.focus_mode = Control.FOCUS_ALL
+	var track := rounded(SEGMENTS, 8)
+	track.content_margin_top = 7
+	track.content_margin_bottom = 7
+	slider.add_theme_stylebox_override("slider", track)
+	var fill := rounded(MINT, 8)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	slider.add_theme_icon_override("grabber", _knob(INK))
+	slider.add_theme_icon_override("grabber_highlight", _knob(INK))
+	slider.add_theme_icon_override("grabber_disabled", _knob(DISABLED_INK))
+	slider.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 12, INK, 2))
+	line.add_child(slider)
+	var holder := pad(line, ROW_PAD, 20)
+	holder.name = str(row.id) + "Row"
+	return holder
+
+## A round slider knob, soft at its edge.
+static func _knob(color: Color) -> Texture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.86, 1.0])
+	gradient.colors = PackedColorArray([color, color, Color(color, 0.0)])
+	var knob := GradientTexture2D.new()
+	knob.gradient = gradient
+	knob.fill = GradientTexture2D.FILL_RADIAL
+	knob.fill_from = Vector2(0.5, 0.5)
+	knob.fill_to = Vector2(1.0, 0.5)
+	knob.width = 30
+	knob.height = 30
+	return knob
+
 ## The option buttons of a choice row.
 static func options(choice: Control) -> Array[Button]:
 	var result: Array[Button] = []

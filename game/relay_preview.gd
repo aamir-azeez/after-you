@@ -403,8 +403,6 @@ func _ready() -> void:
 		if _journal_loader == null: journey.load_data()
 	soundscape = Soundscape.new()
 	soundscape.configure(settings)
-	# The pause card holds the world still: its water and calls hush meanwhile.
-	soundscape.quiet_while = func() -> bool: return mode == "paused"
 	add_child(soundscape)
 	world = Registry.world_script(chapter_key).new()
 	world.fold_over_frames = true
@@ -623,6 +621,8 @@ func _build_ui() -> void:
 	controls=Controls.new()
 	controls.settings=settings.duplicate(true)
 	add_child(controls)
+	# A card, menu or letter over the level muffles its world (sound included).
+	if soundscape != null: soundscape.muffle_under(controls)
 	ui=controls.ui
 	hud=controls.hud
 	overlay=controls.overlay
@@ -1428,6 +1428,7 @@ func _show_chapter_letter() -> void:
 	mode = "room_details"
 	controls.show_letter(str(chapter.title), chapter_key, back, _letter_names())
 	modal_shade = controls.modal_shade
+	soundscape.duck(Soundscape.CARD_DUCK)
 
 
 ## A friends room's letter is from the friend: the player's own and the
@@ -3313,6 +3314,7 @@ func _show_turn_saved() -> bool:
 	# A first turn leaves a path for the friend; a following one is played with them.
 	var card := _plain_card(PlayerCopy.POLLEN_TURN_SAVED, (PlayerCopy.POLLEN_TURN_SAVED_FOR if role == "a" else PlayerCopy.POLLEN_TURN_SAVED_WITH) % [str(chapter.title), int(receipt.get("stage_index", 0)) + 1, shown_partner])
 	card.add_child(line)
+	soundscape.duck(Soundscape.CARD_DUCK)
 	var actions := HBoxContainer.new()
 	actions.name = "TurnSavedActions"
 	actions.add_theme_constant_override("separation", 12)
@@ -3745,7 +3747,9 @@ func _show_completed() -> void:
 
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
-	if finished_now: _ring_bell_sound()
+	if finished_now:
+		_ring_bell_sound()
+		soundscape.duck(Soundscape.CARD_DUCK)
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
