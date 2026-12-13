@@ -107,8 +107,13 @@ export const MAX_BOARD_PUBLIC = 128;
 export const MAX_DIRECTORY_ROWS = 1536;
 /** Rows one list page shows. */
 export const PUBLIC_PAGE_ROWS = 20;
-/** Different reporters within PUBLIC_REPORT_WINDOW_MS that pause a player's public duels until an operator clears it. */
+/** Different reporters within PUBLIC_REPORT_WINDOW_MS that pause a player's public duels (for PUBLIC_PAUSE_LADDER_MS, unless an operator holds or clears it). */
 export const PUBLIC_REPORTS_TO_PAUSE = 3;
 export const PUBLIC_REPORT_WINDOW_MS = 7 * 86_400_000;
+/** What the 1st, 2nd, ... strike costs (owner, 2026-12-13): the first is a warning (0, no pause), then each repeat pauses longer; every strike past the last step lasts as long as the last. */
+export const PUBLIC_PAUSE_LADDER_MS = [0, 3, 7, 14, 30, 180, 365].map(days => days * 86_400_000);
+/** Clean time (no new strike, counted from the last warning or the end of the last pause) that drops the strike count by one, and that resets it to zero (owner, 2026-12-13). */
+export const PUBLIC_STRIKE_DROP_MS = 183 * 86_400_000;
+export const PUBLIC_STRIKE_RESET_MS = 365 * 86_400_000;
 /** Players who blocked a player, kept on that player's member row for the list (leaderboards/member.ts). As SafetyProfile's own cap. */
 export const MAX_BLOCKED_BY = 128;
