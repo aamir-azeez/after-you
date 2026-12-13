@@ -1,0 +1,390 @@
+extends Control
+## The queue's level pick, drawn by the world picker in its QUEUE mode (world_picker_config.gd),
+## so presentation/world_picker.gd stays the only chapter picker (guard r). Every level the
+## screen hands over is a tile: picked ones start picked, a tap drops or takes one, a locked one
+## is grey with the game's lock and cannot be picked. Pick all and Clear sit at the top; the big
+## Queue button at the bottom wears the sprout cost chip (kit/energy_chip.gd, charged by the
+## server when a match is made, never here) and is greyed with nothing picked.
+## As a sheet (Start a duel) it floats over the screen with a dim behind it, a tap on the dim or
+## Back closes it; inline (Play with a friend's Public side) it is the panel's own content.
+## Volumes: with one (Earth) the grid has no line and no name. With a second, each volume gets a
+## thin line, its name and its own Pick all and Clear, and the top pair goes away.
+## Taps run on the press, so a first tap registers; none of it redraws per frame.
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
+const SettingsKit = preload("res://presentation/settings_kit.gd")
+const SafeArea = preload("res://presentation/safe_area.gd")
+const ThemeRules = preload("res://presentation/control_theme.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
+const CHECK_ICON = preload("res://assets/ui/check.svg")
+const SHEET_FILL := Color("123532")
+const SHEET_EDGE := Color("2d5a53")
+const TILE_FILL := Color("1b4641")
+const TILE_EDGE := Color("2d5a53")
+const LOCKED_FILL := Color("143a36")
+const COLUMNS := 4
+
+signal closed
+
+var config: WorldPickerConfig
+## key -> true for the levels picked now.
+var picked: Dictionary = {}
+var queue_button: Button
+var tiles: Dictionary = {}
+var _keys: Array[String] = []
+var _locked: Dictionary = {}
+var _count: Label
+var _held_dots: Array[Panel] = []
+var _sheet: PanelContainer
+
+func _init(setup: WorldPickerConfig) -> void:
+	name = "QueuePick"
+	config = setup
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for item: Dictionary in config.entries:
+		var key := str(item.key)
+		_keys.append(key)
+		if item.get("locked", false): _locked[key] = true
+	for key: String in config.picked:
+		if _keys.has(key) and not _locked.has(key): picked[key] = true
+
+func _ready() -> void:
+	var holder: Control = self
+	if not config.inline:
+		var dim := ColorRect.new()
+		dim.name = "QueueDim"
+		dim.color = Color(0.02, 0.09, 0.08, 0.72)
+		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		SafeArea.bleed(dim)
+		_on_tap(dim, func() -> void: closed.emit())
+		add_child(dim)
+		var centre := CenterContainer.new()
+		centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(centre)
+		holder = centre
+	_sheet = PanelContainer.new()
+	_sheet.name = "QueueSheet"
+	var view := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	if not config.inline:
+		_sheet.custom_minimum_size.x = clampf(view.x - 96.0, 480.0, 880.0)
+		_sheet.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(SHEET_FILL, 22, SHEET_EDGE), 22.0, 18.0))
+	else:
+		_sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	holder.add_child(_sheet)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	_sheet.add_child(column)
+	_header(column)
+	if config.strip != null:
+		column.add_child(config.strip)
+		var line := _strip_line()
+		if line != null: line.add_child(_count_chip())
+	var grid_holder := VBoxContainer.new()
+	grid_holder.add_theme_constant_override("separation", 10)
+	if config.inline:
+		column.add_child(grid_holder)
+	else:
+		var scroll := ScrollContainer.new()
+		scroll.name = "QueueScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size.y = minf(300.0, maxf(150.0, view.y - 330.0))
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ThemeRules.touch_scroll(scroll)
+		scroll.add_child(grid_holder)
+		grid_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_child(scroll)
+	_groups(grid_holder)
+	if config.inline and not config.note.is_empty():
+		column.add_child(_label(config.note, 17, UiTokens.SOFT, false, true))
+	_footer(column)
+	_refresh()
+	if config.inline:
+		# Inside a screen's panel the picker has no size of its own: it asks for its content's height.
+		_sheet.minimum_size_changed.connect(_fit_inline)
+		_fit_inline.call_deferred()
+
+func _fit_inline() -> void:
+	var holder := get_parent() as Control
+	if holder != null: holder.custom_minimum_size.y = _sheet.get_combined_minimum_size().y
+
+## The levels picked now, in the screen's order.
+func picked_keys() -> Array[String]:
+	var result: Array[String] = []
+	for key: String in _keys:
+		if picked.has(key): result.append(key)
+	return result
+
+## Takes or drops a level; a locked or unknown one stays as it is.
+func toggle(key: String) -> void:
+	if not _keys.has(key) or _locked.has(key): return
+	if picked.has(key): picked.erase(key)
+	else: picked[key] = true
+	_refresh()
+
+## Picks every open level (of one volume, or of all).
+func pick_all(volume: int = -1) -> void:
+	for key: String in _volume_keys(volume):
+		if not _locked.has(key): picked[key] = true
+	_refresh()
+
+func clear_all(volume: int = -1) -> void:
+	for key: String in _volume_keys(volume): picked.erase(key)
+	_refresh()
+
+func _volume_keys(volume: int) -> Array[String]:
+	if volume < 0 or volume >= config.volumes.size(): return _keys
+	var keys: Array[String] = []
+	for key: Variant in config.volumes[volume].get("keys", []): keys.append(str(key))
+	return keys
+
+## Whether the second volume's line and names show.
+func volumes_shown() -> bool:
+	return config.volumes.size() > 1
+
+func _header(column: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 2)
+	row.add_child(words)
+	var title := _label(config.title, 32 if not config.inline else 26, UiTokens.CREAM, true)
+	title.name = "QueueTitle"
+	words.add_child(title)
+	if not config.inline and not config.note.is_empty(): words.add_child(_label(config.note, 17, UiTokens.SOFT, false, true))
+	if config.inline:
+		row.add_child(_count_chip())
+		return
+	if not volumes_shown():
+		row.add_child(_small("PickAll", PlayerCopy.QUEUE_PICK_ALL, func() -> void: pick_all()))
+		row.add_child(_small("PickNone", PlayerCopy.QUEUE_PICK_CLEAR, func() -> void: clear_all()))
+	if _strip_line() == null: row.add_child(_count_chip())
+
+## The row inside the party strip that takes the picked chip at its end, or null without a strip.
+func _strip_line() -> Control:
+	if config.strip == null: return null
+	return config.strip if config.strip is HBoxContainer else config.strip.find_child("StripLine", true, false)
+
+func _count_chip() -> Control:
+	var chip := PanelContainer.new()
+	chip.name = "PickedChip"
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(UiTokens.MINT, 10), 12.0, 3.0))
+	_count = _label("", 16, UiTokens.INK, true)
+	chip.add_child(_count)
+	return chip
+
+## The grid: one group, or one per volume with its line and name between.
+func _groups(into: VBoxContainer) -> void:
+	if not volumes_shown():
+		into.add_child(_grid(_keys))
+		return
+	for index in range(config.volumes.size()):
+		var volume: Dictionary = config.volumes[index]
+		if index > 0:
+			var line := ColorRect.new()
+			line.name = "VolumeLine"
+			line.color = SHEET_EDGE
+			line.custom_minimum_size.y = 2
+			into.add_child(line)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		into.add_child(head)
+		var name_label := _label(str(volume.get("title", "")).to_upper(), 15, UiTokens.MUTED, true)
+		name_label.name = "VolumeName%d" % index
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(name_label)
+		head.add_child(_small("PickAll%d" % index, PlayerCopy.QUEUE_PICK_ALL, func() -> void: pick_all(index)))
+		head.add_child(_small("PickNone%d" % index, PlayerCopy.QUEUE_PICK_CLEAR, func() -> void: clear_all(index)))
+		var keys: Array[String] = []
+		for key: Variant in volume.get("keys", []): keys.append(str(key))
+		into.add_child(_grid(keys))
+
+func _grid(keys: Array[String]) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for key: String in keys:
+		for item: Dictionary in config.entries:
+			if str(item.key) == key: grid.add_child(_tile(item))
+	return grid
+
+func _tile(item: Dictionary) -> Button:
+	var key := str(item.key)
+	var locked := _locked.has(key)
+	var tile := Button.new()
+	tile.name = "Level_" + key
+	tile.focus_mode = Control.FOCUS_ALL
+	tile.disabled = locked
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.custom_minimum_size = Vector2(0, 112 if not config.inline else 96)
+	tile.accessibility_name = str(item.get("title", key))
+	tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked else Control.CURSOR_POINTING_HAND
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.offset_left = 6
+	column.offset_top = 6
+	column.offset_right = -6
+	column.offset_bottom = -6
+	column.add_theme_constant_override("separation", 3)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(column)
+	var picture := ChapterArt.thumbnail(key, Vector2(0, 62 if not config.inline else 54), 8)
+	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(picture)
+	if locked:
+		(picture.get_child(0) as TextureRect).material = ChapterArt.locked_picture_material()
+		picture.modulate = Color(ChapterArt.LOCKED_PICTURE_TINT, 1.0)
+	var badge := Panel.new()
+	badge.name = "Badge"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.custom_minimum_size = Vector2(22, 22)
+	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	badge.offset_left = -28
+	badge.offset_top = 6
+	badge.offset_right = -6
+	badge.offset_bottom = 28
+	var icon := TextureRect.new()
+	icon.texture = LOCK_ICON if locked else CHECK_ICON
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.modulate = UiTokens.CREAM if locked else UiTokens.INK
+	badge.add_child(icon)
+	badge.add_theme_stylebox_override("panel", ThemeRules.rounded(UiTokens.INK if locked else UiTokens.MINT, 11, UiTokens.CREAM if locked else Color.TRANSPARENT))
+	picture.add_child(badge)
+	var title := _label(str(item.get("title", key)), 16, UiTokens.MUTED if locked else UiTokens.CREAM, not locked)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.clip_text = true
+	column.add_child(title)
+	if locked and not config.inline: column.add_child(_label(PlayerCopy.QUEUE_LOCKED, 13, UiTokens.MUTED))
+	if not locked: _on_tap(tile, func() -> void: toggle(key))
+	tiles[key] = tile
+	return tile
+
+func _footer(column: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	column.add_child(row)
+	var left := VBoxContainer.new()
+	left.name = "QueueFooterNote"
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_theme_constant_override("separation", 2)
+	if config.queues_held >= 0 and not config.inline:
+		var count := _label(PlayerCopy.QUEUE_COUNT % [config.queues_held, config.queues_limit], 16, UiTokens.CREAM, true)
+		count.name = "QueueCount"
+		left.add_child(count)
+		left.add_child(dots(config.queues_held, config.queues_limit))
+	if not config.footer_note.is_empty() and not config.inline: left.add_child(_label(config.footer_note, 15, UiTokens.SOFT, false, true))
+	if left.get_child_count() > 0 and not config.inline: row.add_child(left)
+	queue_button = Button.new()
+	queue_button.name = "QueueGo"
+	queue_button.custom_minimum_size = Vector2(0, 58)
+	queue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	queue_button.focus_mode = Control.FOCUS_ALL
+	queue_button.add_theme_font_override("font", SettingsKit.font(600, true))
+	queue_button.add_theme_font_size_override("font_size", 24)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var fill: Color = UiTokens.CREAM_HOVER if state.begins_with("hover") else UiTokens.DISABLED_FILL if state == "disabled" else UiTokens.CREAM
+		queue_button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 16), 20.0, 8.0))
+	for colour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		queue_button.add_theme_color_override(colour, UiTokens.INK)
+	queue_button.add_theme_color_override("font_disabled_color", UiTokens.DISABLED_TEXT)
+	if config.energy_cost: EnergyChip.on_button(queue_button, 22)
+	OfflineHold.hold_online(queue_button)
+	_on_tap(queue_button, _queue)
+	row.add_child(queue_button)
+
+## Dots: `held` filled of `limit`, as the Your duels chip draws them too.
+static func dots(held: int, limit: int, dot: float = 9.0) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.name = "QueueDots"
+	line.add_theme_constant_override("separation", 4)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for index in range(limit):
+		var one := Panel.new()
+		one.custom_minimum_size = Vector2(dot, dot)
+		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var on := index < held
+		one.add_theme_stylebox_override("panel", ThemeRules.rounded(UiTokens.MINT if on else Color.TRANSPARENT, int(dot / 2.0), UiTokens.MINT if on else UiTokens.MUTED))
+		line.add_child(one)
+	return line
+
+func _queue() -> void:
+	var keys := picked_keys()
+	if keys.is_empty() or OfflineHold.held(queue_button) or queue_button.disabled or not config.queue.is_valid(): return
+	config.queue.call(keys)
+
+func _refresh() -> void:
+	var held := picked_keys().size()
+	var open := _keys.size() - _locked.size()
+	if _count != null: _count.text = PlayerCopy.QUEUE_PICKED % [held, open]
+	for key: String in tiles:
+		_style(tiles[key], picked.has(key), _locked.has(key))
+		var badge := (tiles[key] as Button).find_child("Badge", true, false) as Control
+		if badge != null: badge.visible = _locked.has(key) or picked.has(key)
+	if queue_button != null:
+		OfflineHold.set_enabled(queue_button, held > 0)
+		queue_button.text = config.button_text_override if not config.button_text_override.is_empty() else PlayerCopy.QUEUE_BUTTON if config.inline else PlayerCopy.QUEUE_BUTTON_ONE if held == 1 else PlayerCopy.QUEUE_BUTTON_LEVELS % held
+		EnergyChip.fade(queue_button, queue_button.disabled)
+
+func _style(tile: Button, on: bool, locked: bool) -> void:
+	var fill := LOCKED_FILL if locked else TILE_FILL
+	var edge := UiTokens.MINT if on else Color("2a4b46") if locked else TILE_EDGE
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var style := ThemeRules.rounded(fill.lightened(0.05) if state.begins_with("hover") and not locked else fill, 12, edge)
+		style.set_border_width_all(2 if on else 1)
+		tile.add_theme_stylebox_override(state, style)
+
+func _small(node_name: String, text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 40)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_size_override("font_size", 17)
+	ThemeRules.secondary(button)
+	_on_tap(button, action)
+	return button
+
+func _label(text: String, size: int, ink: Color, heading: bool = false, wrap: bool = false) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", SettingsKit.font(600, heading))
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", ink)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
+
+## Runs `action` on the press, so a first tap registers, and on a pressed signal nothing pressed
+## (a key, Back), never twice for one tap (as the world picker's own taps).
+func _on_tap(control: Control, action: Callable) -> void:
+	if control is BaseButton:
+		var button := control as BaseButton
+		var down := [false]
+		button.button_down.connect(func() -> void:
+			down[0] = true
+			action.call())
+		button.pressed.connect(func() -> void:
+			if down[0]: down[0] = false
+			else: action.call())
+	else:
+		control.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: action.call())

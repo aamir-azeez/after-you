@@ -54,6 +54,11 @@ const CREAM := Color("eceddb")
 ## Main's mode while the hub (or its no-service card) is up.
 const MODE_ROOMS := "rooms"
 const RefreshClock = preload("res://services/refresh_schedule.gd")
+const QueueClient = preload("res://services/queue_client.gd")
+const QueueKit = preload("res://presentation/queue_kit.gd")
+const DuelEnergy = preload("res://services/duel_energy.gd")
+const DuelKit = preload("res://presentation/duels/duel_kit.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 ## The hub has no timer of its own: its hint-driven reads never come due by time.
 const LIVE_ONLY_INTERVAL_MS := 86400000
 
@@ -92,6 +97,9 @@ var _client_api: Node
 ## Hint-driven reads of the open hub's rooms (services/refresh_schedule.gd):
 ## one at a time, one more for hints that arrive while a read is out.
 var _live_reads := RefreshClock.new()
+## The queue's own read while Your rooms is up and a queue waits (REFRESH QUEUE_INTERVAL_MS), and a Match found card shown now.
+var _queue_reads := RefreshClock.new()
+var _match_card: Control
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -117,6 +125,13 @@ func _process(_delta: float) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	_live_reads.bind(str(screen.get_instance_id()), now, LIVE_ONLY_INTERVAL_MS)
+	var shown: bool = host.mode == MODE_ROOMS and not host.application_backgrounded
+	_queue_reads.bind("queue/%d" % screen.get_instance_id(), now, RefreshClock.QUEUE_INTERVAL_MS)
+	var queue_ticket: Dictionary = _queue_reads.begin_if_due(now, shown and queue_on() and queue().waiting("friend"), false)
+	if not queue_ticket.is_empty():
+		var asked := screen
+		await _read_queue(asked)
+		_queue_reads.complete(queue_ticket, Time.get_ticks_msec(), true)
 	var ticket: Dictionary = _live_reads.begin_if_due(now, host.mode == MODE_ROOMS and not screen.refreshing(), false)
 	if ticket.is_empty(): return
 	var hub := screen
@@ -206,10 +221,14 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.retry_requested.connect(_retry)
 	screen.room_remove_requested.connect(_remove_room)
 	screen.room_show_requested.connect(_show_room)
+	screen.queue_join_requested.connect(_queue_join)
+	screen.queue_levels_requested.connect(func(entry: Dictionary) -> void: if is_open(): screen.change_queue(entry))
+	screen.queue_leave_requested.connect(_queue_leave)
 	screen.set_held_request(_held_room_request())
 	screen.set_leave_finished(_leave_offered())
 	host.add_child(screen)
 	screen.show_notice(notice)
+	_show_queue(screen)
 	_offer_hard(screen)
 	_refresh_together_locks(screen)
 	if refresh: refresh_when_idle(screen)
@@ -303,6 +322,7 @@ func refresh_when_idle(hub: CanvasLayer) -> void:
 	if not is_instance_valid(hub) or hub != screen: return
 	await hub.refresh()
 	if is_instance_valid(hub) and hub == screen: hub.set_held_request(_held_room_request())
+	if queue_on(): await _read_queue(hub)
 	# One capabilities read per identity: for Leave room on a finished room,
 	# and for the Hard chip.
 	var identity: String = host._tester_context()
@@ -311,6 +331,7 @@ func refresh_when_idle(hub: CanvasLayer) -> void:
 	if is_instance_valid(hub) and hub == screen:
 		hub.set_leave_finished(_leave_offered())
 		_offer_hard(hub)
+		_show_queue(hub)
 
 ## Only a list with a confirmed finished server room needs to know about Leave room.
 func _lists_finished_room() -> bool:
@@ -595,6 +616,91 @@ func _open_room_now(room: Dictionary) -> void:
 			if client != null: client.confirm_room_rendered(2,room_id)
 	else:
 		host._return_to_room_hub("This room can't be opened on this version of After You.")
+
+# --- The match queue for public Play with a friend (services/queue_client.gd, capability queue_friends) ---
+
+## Whether the server has this queue open: without it the hub looks exactly as it always did.
+func queue_on() -> bool:
+	return host.relay_session != null and host.relay_session.has_method("queue_supported") and host.relay_session.queue_supported("friend")
+
+func queue() -> RefCounted:
+	return QueueClient.shared(host.api, str(host.api.player_id))
+
+## Hands the hub the queue's waiting entries, tells a refund, and shows Match found.
+func _show_queue(hub: CanvasLayer) -> void:
+	if not is_instance_valid(hub) or hub != screen: return
+	var on := queue_on()
+	var kept := queue()
+	var energy: bool = on and DuelEnergy.shared().enabled(str(host.api.base_url), str(host.api.player_id))
+	hub.set_queue(on, kept.queued("friend") if on else [], kept.limit("friend"), energy)
+	if on and kept.take_refunds("friend") > 0: host._toast(PlayerCopy.QUEUE_EXPIRED_REFUND)
+	if on: _announce(hub)
+
+func _read_queue(hub: CanvasLayer) -> void:
+	var answer: Dictionary = await queue().read("friend")
+	if answer.get("ok", false): _show_queue(hub)
+
+## The Match found card, once per match.
+func _announce(hub: CanvasLayer) -> void:
+	if DuelKit.showing(_match_card) or hub.room_menu() != null: return
+	var found: Dictionary = queue().announce("friend")
+	if found.is_empty(): return
+	queue().mark_shown(found)
+	var me := str(host.api.player_id)
+	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != me)
+	var other: Variant = others[0] if not others.is_empty() else null
+	var who := PlayerCopy.QUEUE_MATCH_WITH % (_member_name(str(other)) if other != null else PlayerCopy.DUEL_PARTNER)
+	_match_card = QueueKit.match_card(hub.page_root(), found, who, DuelKit.pips(Vector2(30, 40), [me, other], me, [{}, {}]), func() -> void: _play_match(hub, found), func() -> void: pass)
+
+## Play: the room the match made, from a fresh list when the kept one lacks it.
+func _play_match(hub: CanvasLayer, found: Dictionary) -> void:
+	var room_id := str(found.match.room_id)
+	var room := _room_named(room_id)
+	if room.is_empty() and is_instance_valid(hub) and hub == screen:
+		await hub.refresh()
+		room = _room_named(room_id)
+	if room.is_empty():
+		message(PlayerCopy.QUEUE_FAILED)
+		return
+	_open_room(room)
+
+func _room_named(room_id: String) -> Dictionary:
+	if inbox == null or room_id.is_empty(): return {}
+	for room: Variant in inbox.view().get("rooms", []):
+		if room is Dictionary and str(room.get("room_id", "")) == room_id: return room
+	return {}
+
+## Queue (or Save levels). The sprout is spent when the queue is joined: with none left nothing is sent
+## and the existing out-of-energy words show.
+func _queue_join(keys: Array, control: Control) -> void:
+	if not is_open() or host.mode != MODE_ROOMS or OfflineHold.refuse(Callable(self, "message")): return
+	var changing: Dictionary = screen._queue_changing
+	var server := str(host.api.base_url)
+	var me := str(host.api.player_id)
+	if changing.is_empty() and DuelEnergy.shared().empty_now(server, me):
+		message(PlayerCopy.QUEUE_ENERGY_OUT)
+		return
+	var hub := screen
+	await _tap(control, "...", Callable(), "", func() -> void:
+		var answer: Dictionary
+		if changing.is_empty(): answer = await queue().join("friend", keys)
+		else: answer = await queue().replace("friend", str(changing.entry_id), keys)
+		if not is_instance_valid(hub) or hub != screen: return
+		if answer.get("ok", false):
+			hub.finish_queue_change()
+			_show_queue(hub)
+		elif str(answer.get("code", "")) == "energy_empty": message(PlayerCopy.QUEUE_ENERGY_OUT)
+		else: message(PlayerCopy.QUEUE_FULL % queue().limit("friend") if str(answer.get("code", "")) == "queue_limit_reached" else PlayerCopy.QUEUE_FAILED))
+
+## The trash on a queue row, after its confirm: leave, and say the sprout is back.
+func _queue_leave(entry: Dictionary) -> void:
+	if not is_open() or host.mode != MODE_ROOMS or OfflineHold.refuse(Callable(self, "message")): return
+	var hub := screen
+	var answer: Dictionary = await queue().leave("friend", str(entry.entry_id))
+	if not is_instance_valid(hub) or hub != screen: return
+	_show_queue(hub)
+	if not answer.get("ok", false): message(PlayerCopy.QUEUE_FAILED)
+	elif answer.get("refunded", false): message(PlayerCopy.QUEUE_REFUND)
 
 func _host_room(chapter_key: String, visibility: String, source: Control = null) -> void:
 	if host.mode != MODE_ROOMS or not host._relay_identity().ready: return

@@ -88,6 +88,11 @@ const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
 const EnergyFlow = preload("res://presentation/duels/duel_energy_flow.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const Kit = preload("res://presentation/duels/duel_kit.gd")
+const QueueClient = preload("res://services/queue_client.gd")
+const QueueKit = preload("res://presentation/queue_kit.gd")
+const QueuePick = preload("res://presentation/queue_pick.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
 ## Main's mode while Duels is up.
 const MODE_DUELS := "duels"
 ## A room claimed a moment ago is joined up to JOIN_TRIES times, this far apart.
@@ -135,6 +140,9 @@ var _public: RefCounted
 var _energy: RefCounted
 ## Duels just opened: its first lobby read may ask for the community rules (public_duels_flow.gd ask_rules).
 var _rules_due := false
+## The queue's level pick while it is up, and a Match found card shown now.
+var _queue_picker: Control
+var _match_card: Control
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -295,7 +303,9 @@ func open() -> void:
 	screen.energy_meter = energy().meter()
 	screen.closed.connect(_left)
 	screen.notice.connect(func(text: String, _news: bool) -> void: host._toast(text))
-	screen.start_requested.connect(_open_challenge)
+	screen.start_requested.connect(_start)
+	screen.challenge_requested.connect(_open_challenge)
+	screen.queue_leave_requested.connect(_queue_leave)
 	screen.party_requested.connect(_open_party)
 	screen.ghosts_requested.connect(_open_ghosts)
 	screen.public_requested.connect(func() -> void: public().open_list())
@@ -305,6 +315,8 @@ func open() -> void:
 	var kept: Dictionary = client().last_lobby()
 	screen.public_shown = public().supported()
 	screen.public_on = public().switched_on()
+	screen.queue_on = queue_on()
+	if screen.queue_on: _show_queue()
 	if not kept.is_empty(): screen.show_lobby(kept)
 	_rules_due = true
 	set_process(true)
@@ -320,6 +332,8 @@ func close() -> void:
 
 func _left() -> void:
 	screen = null
+	_queue_picker = null
+	_match_card = null
 	_unanswered.clear()
 	if host.mode == MODE_DUELS:
 		host.ui.visible = true
@@ -347,6 +361,8 @@ func _read_lobby(ticket: Dictionary) -> void:
 	screen.public_shown = public().supported()
 	screen.public_on = public().switched_on()
 	screen.show_lobby(answer.get("lobby", {}), not answer.get("ok", false))
+	if queue_on(): await _read_queue()
+	if not is_open(): return
 	var ghosts := _race_ghost()
 	if ghosts != null and answer.get("ok", false): ghosts.release_ended(answer.lobby)
 	var overlay: CanvasLayer = screen.overlay()
@@ -428,6 +444,124 @@ func _party(page: CanvasLayer, action: String, friend: String) -> void:
 		# A party just made: the rules card before anything public, so the new partner never greys a party join.
 		if action == "accept": public().ask_rules(answer.lobby, true)
 	else: _toast_failure(answer)
+
+# --- The match queue (services/queue_client.gd, presentation/queue_pick.gd) ---
+
+## Whether the server has the Duels queue open (capability queue_duels): without it nothing below shows.
+func queue_on() -> bool:
+	return is_open() and host.relay_session != null and host.relay_session.has_method("queue_supported") and host.relay_session.queue_supported("duel")
+
+func queue() -> RefCounted:
+	return QueueClient.shared(host.api, str(host.api.player_id))
+
+## Start a duel: the level pick while the queue is open, else the friend page as it always was.
+func _start() -> void:
+	if queue_on(): _open_queue_pick()
+	else: _open_challenge()
+
+## Gives the screen the queue client's waiting entries, and says a refund or a match found.
+func _show_queue() -> void:
+	if not is_open(): return
+	var kept := queue()
+	screen.show_queue(kept.queued("duel"), kept.limit("duel"), kept.known("duel"))
+	if kept.take_refunds("duel") > 0: host._toast(PlayerCopy.QUEUE_EXPIRED_REFUND)
+	_announce()
+
+func _read_queue() -> void:
+	var answer: Dictionary = await queue().read("duel")
+	if not is_open(): return
+	if answer.get("ok", false): _show_queue()
+
+## The Match found card, once per match, when nothing else is over the lobby.
+func _announce() -> void:
+	if not is_open() or Kit.showing(_match_card) or _under_page(): return
+	var found: Dictionary = queue().announce("duel")
+	if found.is_empty(): return
+	queue().mark_shown(found)
+	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != str(host.api.player_id))
+	var who := PlayerCopy.QUEUE_MATCH_WITH % (_name_of(others[0]) if not others.is_empty() else PlayerCopy.DUEL_PARTNER)
+	var pips := Kit.pips(Vector2(30, 40), [str(host.api.player_id), others[0] if not others.is_empty() else null], str(host.api.player_id), [{}, {}])
+	_match_card = QueueKit.match_card(screen.root, found, who, pips, func() -> void: _play_match(found), func() -> void: pass)
+	screen.hold_modal(_match_card)
+
+## Play on Match found: the duel the match made, from a fresh lobby when the kept one lacks it.
+func _play_match(found: Dictionary) -> void:
+	var duel_id := str(found.match.duel_id)
+	var view := _kept_duel(duel_id)
+	if view.is_empty():
+		var answer: Dictionary = await client().lobby()
+		if not is_open(): return
+		if answer.get("ok", false): screen.show_lobby(answer.lobby)
+		view = _kept_duel(duel_id)
+	if view.is_empty():
+		host._toast(PlayerCopy.DUELS_ACTION_FAILED)
+		return
+	if view.status == "running": _play(view)
+	else: _open_duel(view)
+
+func _kept_duel(duel_id: String) -> Dictionary:
+	for view: Dictionary in client().last_lobby().get("duels", []):
+		if str(view.duel_id) == duel_id: return view
+	return {}
+
+## The level pick over the lobby. `changing`: a queue whose levels are being changed ({} for a new one).
+func _open_queue_pick(changing: Dictionary = {}) -> void:
+	if not is_open() or Kit.showing(_queue_picker): return
+	var offered: Array = []
+	for key: String in ChapterUnlocks.chain():
+		if Runs.board_key(key).is_empty(): continue
+		if host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)): continue
+		offered.append(key)
+	var open: Array = _open_chapters()
+	var items := QueuePick.entries(offered, open, func(key: String) -> String: return QueueKit.title_of(key))
+	var party: Dictionary = client().last_lobby().get("party", {})
+	var partner: Variant = party.get("partner") if party.get("intact", false) else null
+	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
+	setup.title = PlayerCopy.QUEUE_PICK_TITLE
+	setup.note = PlayerCopy.QUEUE_PICK_NOTE
+	setup.strip = QueuePick.party_strip(str(host.api.player_id), partner, _name_of, party.get("partner_look", {}))
+	var held := queue()
+	setup.queues_held = held.count("duel") if held.known("duel") else -1
+	setup.queues_limit = held.limit("duel")
+	setup.footer_note = PlayerCopy.QUEUE_LEAVE_PAGE
+	setup.button_text_override = PlayerCopy.QUEUE_SAVE if not changing.is_empty() else ""
+	setup.energy_cost = energy().shown()
+	_queue_picker = WorldPicker.new(setup)
+	screen.root.add_child(_queue_picker)
+	screen.hold_back(_queue_picker)
+
+func _close_queue_pick() -> void:
+	if not Kit.showing(_queue_picker): return
+	_queue_picker.get_parent().remove_child(_queue_picker)
+	_queue_picker.queue_free()
+	_queue_picker = null
+
+## Queue (or Save levels) with `keys`. The sprout goes when the queue is joined: a start with none
+## left opens the out-of-energy card at once and nothing is sent.
+func _queue_go(keys: Array, changing: Dictionary) -> void:
+	if _offline() or not Kit.showing(_queue_picker): return
+	var control: Control = _queue_picker.multi.queue_button
+	if changing.is_empty() and energy().blocks(screen, control): return
+	screen.tap(control, func() -> void:
+		var answer: Dictionary
+		if changing.is_empty(): answer = await queue().join("duel", keys)
+		else: answer = await queue().replace("duel", str(changing.entry_id), keys)
+		if not is_open(): return
+		if answer.get("ok", false):
+			_close_queue_pick()
+			_show_queue()
+			return
+		if not energy().refused(screen, answer, control, _partner_label()): host._toast(PlayerCopy.QUEUE_FULL % queue().limit("duel") if str(answer.get("code")) == "queue_limit_reached" else PlayerCopy.QUEUE_FAILED))
+
+## A queue card's Leave: the queue is gone at once, its sprout comes back (the server says so).
+func _queue_leave(entry: Dictionary, control: Control) -> void:
+	if _offline(): return
+	screen.tap(control, func() -> void:
+		var answer: Dictionary = await queue().leave("duel", str(entry.entry_id))
+		if not is_open(): return
+		_show_queue()
+		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_FAILED)
+		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND))
 
 func _open_challenge(anyone: bool = false) -> void:
 	if not is_open(): return

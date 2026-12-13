@@ -1,0 +1,260 @@
+extends RefCounted
+## The match queue's requests (server contract: backend MatchQueue, one instance per
+## mode) through the app's one request queue (services/rooms_api.gd request_json), and
+## what this phone keeps of them. Two modes, each with its own queues and its own limit:
+## "duel" (Duels) and "friend" (public Play with a friend). Hosting a room is not a queue.
+## - read(mode): GET /v1/queue/<mode>/me, this player's entries, each waiting, paused (a
+##   games cap holds it, it keeps its place) or matched (a duel or a room was made).
+## - join(mode, levels): POST /v1/queue/<mode> {levels, key}. One idempotency key is made
+##   for a level set and kept until the server answers, so a tap again, a retry after a lost
+##   reply and two taps at once all mean the same entry, never two. A set that is already
+##   queued merges into its entry on the server.
+## - leave(mode, entry_id): DELETE /v1/queue/<mode>/<entry>. Leaving twice, or leaving an
+##   entry that matched or expired meanwhile, ends the same: the entry is gone.
+## The energy sprout (owner, 2026-12-13): a public queue spends one when it is joined and gives it
+## back when the queue ends with no match (a leave, or the 2 days running out), never above the
+## sprout limit. The server holds the only meter and says it in the `energy` part of every join,
+## leave and read (services/wallet_reply.gd note_duel, the part with the newest server time
+## stands), so nothing here adds or takes a sprout: a refused join (energy_empty) marks the kept
+## meter empty, and the screens answer it with the existing out-of-energy words. A leave answer
+## says `refunded`; a queue that ran out says it as an "expired" entry with `refunded` in a read,
+## told once (take_refunds). Hosting a room spends nothing.
+## Answers come out of order: each request takes a number as it is asked, and only an answer
+## newer than the last one applied changes what is kept, so a read that was out when a leave
+## went never brings the entry back. A left entry stays hidden even from a later read until
+## the server stops listing it. Every answer is checked before use; one this build cannot
+## read is a failure, never a partial list. Nothing is kept on disk: Match found is shown
+## once per match in a session (announce, mark_shown).
+const Typed = preload("res://services/typed_values.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
+const WalletReply = preload("res://services/wallet_reply.gd")
+const DuelEnergy = preload("res://services/duel_energy.gd")
+const PREFIX := "/v1/queue/"
+const MODES := ["duel", "friend"]
+const STATES := ["waiting", "paused", "matched", "expired"]
+## The queues one player may hold in one mode (backend), when no read said another.
+const LIMIT := 5
+const MAX_ENTRIES := 12
+const MAX_LEVELS := 64
+## An unanswered match ends after this long (backend), the longest the card says.
+const MATCH_DAYS := 2
+
+var _api: Node
+var _owner: String
+## mode -> Array of entries as read.
+var _entries := {"duel": [], "friend": []}
+var _limits := {"duel": LIMIT, "friend": LIMIT}
+## mode -> whether a read ever answered.
+var _known := {"duel": false, "friend": false}
+## Request numbers: the last one asked, and the last one applied, per mode.
+var _asked := {"duel": 0, "friend": 0}
+var _applied := {"duel": 0, "friend": 0}
+## "mode|levels" -> the idempotency key of a join with no answer yet.
+var _keys: Dictionary = {}
+## Entries this phone left: hidden from reads until the server stops listing them.
+var _left: Dictionary = {}
+## Matches Match found was already shown for, and expired queues whose refund was told.
+var _shown: Dictionary = {}
+var _refunds := {"duel": 0, "friend": 0}
+static var _shared: RefCounted
+
+## One client per signed-in player, so the screens share it.
+static func shared(api: Node, owner: String) -> RefCounted:
+	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/queue_client.gd").new(api, owner)
+	return _shared
+
+func _init(api: Node, owner: String) -> void:
+	_api = api
+	_owner = owner
+
+## This player's entries in `mode`, as last read (and changed by joins and leaves since).
+func entries(mode: String) -> Array:
+	return _entries.get(mode, [])
+
+## Whether a read of `mode` ever answered: before that, "In N of 5 queues" has no number.
+func known(mode: String) -> bool:
+	return _known.get(mode, false)
+
+func limit(mode: String) -> int:
+	return int(_limits.get(mode, LIMIT))
+
+## The queues in `mode` that wait for a match: a matched entry is a game now, not a queue.
+func queued(mode: String) -> Array:
+	return entries(mode).filter(func(entry: Dictionary) -> bool: return entry.state in ["waiting", "paused"])
+
+func count(mode: String) -> int:
+	return queued(mode).size()
+
+## Whether any queue in `mode` is waiting for a match, so a screen may read again on its own.
+func waiting(mode: String) -> bool:
+	return entries(mode).any(func(entry: Dictionary) -> bool: return entry.state == "waiting")
+
+## The entry named `entry_id`, or {}.
+func entry(mode: String, entry_id: String) -> Dictionary:
+	for item: Dictionary in entries(mode):
+		if item.entry_id == entry_id: return item
+	return {}
+
+## The first matched entry whose Match found card was not shown yet, or {}.
+func announce(mode: String) -> Dictionary:
+	for item: Dictionary in entries(mode):
+		if item.state == "matched" and not _shown.has(_match_key(item)): return item
+	return {}
+
+func mark_shown(item: Dictionary) -> void:
+	_shown[_match_key(item)] = true
+
+## How many queues ended with no match since last asked, their sprout back: the screens say it once.
+func take_refunds(mode: String) -> int:
+	var count := int(_refunds.get(mode, 0))
+	_refunds[mode] = 0
+	return count
+
+static func _match_key(item: Dictionary) -> String:
+	return str(item.get("match", {}).get("match_id", item.entry_id))
+
+## {ok, entries} or {ok: false, code}.
+func read(mode: String) -> Dictionary:
+	if not mode in MODES: return {"ok": false, "code": "invalid_mode"}
+	var number := _ask(mode)
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_GET, PREFIX + mode + "/me")
+	return _settle(mode, number, response)
+
+## Joins the queue for `levels` (chapter keys, picked order kept for the card's pictures).
+## {ok, entries} or {ok: false, code, retryable}.
+func join(mode: String, levels: Array) -> Dictionary:
+	if not mode in MODES: return {"ok": false, "code": "invalid_mode"}
+	var picked: Array = []
+	for key: Variant in levels:
+		if key is String and not key.is_empty() and not picked.has(key): picked.append(key)
+	if picked.is_empty() or picked.size() > MAX_LEVELS: return {"ok": false, "code": "invalid_levels"}
+	var signature := mode + "|" + ",".join(_sorted(picked))
+	if not _keys.has(signature): _keys[signature] = RoomsApi.new_key()
+	var key: String = _keys[signature]
+	var number := _ask(mode)
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, PREFIX + mode, {"schema_version": 1, "idempotency_key": key, "levels": picked})
+	# A server's answer, a refusal included, settles the key: the next tap is a new join. A lost reply keeps it.
+	if response.get("ok", false) or (int(response.get("status", 0)) >= 400 and int(response.get("status", 0)) < 500 and not bool(response.get("retryable", false))): _keys.erase(signature)
+	return _settle(mode, number, response)
+
+## Leaves the queue `entry_id`. It is hidden at once; an entry the server no longer has counts as left.
+func leave(mode: String, entry_id: String) -> Dictionary:
+	if not mode in MODES or entry_id.is_empty(): return {"ok": false, "code": "invalid_mode"}
+	var before := entry(mode, entry_id)
+	_left[entry_id] = true
+	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
+	var number := _ask(mode)
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode())
+	if int(response.get("status", 0)) == 404:
+		_applied[mode] = maxi(int(_applied[mode]), number)
+		return {"ok": true, "entries": entries(mode)}
+	var settled := _settle(mode, number, response)
+	if not settled.ok:
+		# Still queued as far as this phone knows: it shows again, and a read says the rest.
+		_left.erase(entry_id)
+		if not before.is_empty() and entry(mode, entry_id).is_empty(): _entries[mode] = entries(mode) + [before]
+	return settled
+
+## Changes a queue's levels (the row's Levels button). The server has no edit: the old queue is left
+## (its sprout comes back) and the new set joined (it takes one), so the player keeps the same
+## sprout; the place in line starts over. A join that fails puts the old queue back.
+func replace(mode: String, old_id: String, levels: Array) -> Dictionary:
+	var old := entry(mode, old_id)
+	if not old.is_empty() and _sorted(old.levels) == _sorted(levels): return {"ok": true, "entries": entries(mode), "refunded": false}
+	var left := await leave(mode, old_id)
+	if not left.ok: return left
+	var joined := await join(mode, levels)
+	if not joined.ok and not old.is_empty(): await join(mode, old.levels)
+	return joined
+
+func _ask(mode: String) -> int:
+	_asked[mode] = int(_asked[mode]) + 1
+	return int(_asked[mode])
+
+func _settle(mode: String, number: int, response: Dictionary) -> Dictionary:
+	if not response.get("ok", false):
+		if str(response.get("code", "")) == "energy_empty": DuelEnergy.shared().note_empty(_server(), _owner)
+		return {"ok": false, "code": str(response.get("code", "")), "retryable": bool(response.get("retryable", true)), "status": int(response.get("status", 0))}
+	var data: Variant = response.get("data")
+	if not data is Dictionary or not _readable(data): return {"ok": false, "code": "invalid_queue", "retryable": true, "status": 0}
+	WalletReply.note_duel(_server(), _owner, data, DuelEnergy.shared())
+	_apply(mode, number, data)
+	return {"ok": true, "entries": entries(mode), "refunded": data.get("refunded") == true}
+
+func _server() -> String:
+	var base: Variant = _api.get("base_url") if is_instance_valid(_api) else null
+	return base if base is String else ""
+
+## Whether a reply's entries (the list, or a lone entry) all read.
+func _readable(data: Dictionary) -> bool:
+	if data.has("entries"):
+		if not data.entries is Array or (data.entries as Array).size() > MAX_ENTRIES: return false
+		for raw: Variant in data.entries:
+			if valid_entry(raw).is_empty(): return false
+	if data.has("entry") and valid_entry(data.entry).is_empty(): return false
+	return data.has("entries") or data.has("entry")
+
+## Keeps a reply's entries when it is newer than what was applied. A lone entry (a join's) joins the list.
+func _apply(mode: String, number: int, data: Dictionary) -> void:
+	if number <= int(_applied[mode]): return
+	_applied[mode] = number
+	if data.get("entries") is Array:
+		var listed: Array = []
+		var present := {}
+		for raw: Variant in data.entries:
+			var item := valid_entry(raw)
+			present[item.entry_id] = true
+			if item.state == "expired":
+				# Ended with no match: gone from the list, its refund told once.
+				if item.refunded and not _shown.has("x:" + item.entry_id) and not _left.has(item.entry_id): _refunds[mode] = int(_refunds[mode]) + 1
+				_shown["x:" + item.entry_id] = true
+			elif not _left.has(item.entry_id): listed.append(item)
+		# The server no longer lists an entry this phone left: nothing to hide any more.
+		for gone: Variant in _left.keys():
+			if not present.has(gone): _left.erase(gone)
+		_entries[mode] = listed
+		_known[mode] = true
+		_limits[mode] = clampi(Typed.as_int(data.get("limit"), int(_limits[mode])), 1, 20)
+	elif data.get("entry") != null:
+		var item := valid_entry(data.entry)
+		var kept: Array = entries(mode).filter(func(other: Dictionary) -> bool: return other.entry_id != item.entry_id)
+		kept.append(item)
+		_entries[mode] = kept
+		_left.erase(item.entry_id)
+		_known[mode] = true
+
+## An entry as the server sends it, checked, or {}:
+## {entry_id, state, refunded, levels, wait_s (the shortest wait in seconds, -1 none), party, members, match}
+## where match is {} until matched, else {match_id, level, room_id, duel_id, board, members, expires_ms}.
+static func valid_entry(raw: Variant) -> Dictionary:
+	if not raw is Dictionary: return {}
+	var entry_id: Variant = raw.get("entry_id")
+	if not entry_id is String or entry_id.is_empty() or entry_id.length() > 80: return {}
+	if not raw.get("state") in STATES: return {}
+	var levels: Variant = raw.get("levels")
+	if not levels is Array or (levels as Array).is_empty() or (levels as Array).size() > MAX_LEVELS: return {}
+	var keys: Array = []
+	for key: Variant in levels:
+		if not key is String or key.is_empty(): return {}
+		keys.append(key)
+	var members: Array = []
+	if raw.get("members") is Array:
+		for id: Variant in raw.members:
+			if id is String and not id.is_empty(): members.append(id)
+	var found := {}
+	if raw.state == "matched":
+		var made: Variant = raw.get("match")
+		if not made is Dictionary or not made.get("match_id") is String: return {}
+		var who: Array = []
+		if made.get("members") is Array:
+			for id: Variant in made.members:
+				if id is String and not id.is_empty(): who.append(id)
+		found = {"match_id": made.match_id, "level": str(made.get("level", "")), "room_id": str(made.get("room_id", "")), "duel_id": str(made.get("duel_id", "")),
+			"board": str(made.get("board", "")), "members": who, "expires_ms": Typed.as_int(made.get("expires_in_ms"), -1)}
+	return {"entry_id": entry_id, "state": raw.state, "refunded": raw.get("refunded") == true, "levels": keys, "wait_s": Typed.as_int(raw.get("shortest_wait_s"), -1),
+		"party": raw.get("party") == true, "members": members, "match": found}
+
+static func _sorted(values: Array) -> Array:
+	var copy := values.duplicate()
+	copy.sort()
+	return copy

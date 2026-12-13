@@ -17,6 +17,9 @@ const LOBBY_INTERVAL_MS := 10000
 const DUELS_LOBBY_INTERVAL_MS := 60000
 const DUELS_LOBBY_BUSY_INTERVAL_MS := 120000
 const DUELS_BUSY_RUNNING := 5
+## The match queue's own entries (services/queue_client.gd) while Duels or Your rooms is open and a queue waits:
+## one read a minute, a matched queue brings its card by the next read or the push.
+const QUEUE_INTERVAL_MS := DUELS_LOBBY_INTERVAL_MS
 ## A lobby read for a hint that changed the list (a new challenge, a party
 ## change, a duel that ended) comes at least this long after the last one
 ## began, so a burst of them reads once. Own actions and opening read at once.

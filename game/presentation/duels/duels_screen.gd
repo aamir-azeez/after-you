@@ -38,14 +38,19 @@ const OPEN_EMPTY_ART := "open_a"
 const Seats = preload("res://presentation/duels/public_seats.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
+const QueueKit = preload("res://presentation/queue_kit.gd")
 
 signal start_requested
+## Challenge a friend, kept beside Party while Start a duel opens the queue's level pick.
+signal challenge_requested
 signal party_requested
 signal ghosts_requested
 signal public_requested
 ## A tile's or challenge's button: "accept", "decline", "play", "open" or "result".
 signal duel_action(view: Dictionary, action: String, control: Control)
 signal refresh_requested
+## A queue card's Leave (services/queue_client.gd entry).
+signal queue_leave_requested(entry: Dictionary, control: Control)
 
 ## This player's id, and func(id) -> String naming a player ("You", a friend's name or "").
 var me := ""
@@ -79,6 +84,13 @@ var _public_row: Button
 var _public_note: Label
 ## The Your duels tab shown: "going" or "finished". A new lobby page opens on Going.
 var _tab := "going"
+## The match queue (queue_duels): the card in Your duels, the count chip and the pair line show only while
+## the server has it (the flow sets this). Without it the lobby is exactly as it was.
+var queue_on := false
+## This player's queues as the queue client last read them (waiting and paused), the most allowed, and whether a read answered.
+var queue_entries: Array = []
+var queue_limit := 5
+var queue_known := false
 var _tab_row: HBoxContainer
 
 func page_name() -> String: return "DuelsScreen"
@@ -124,7 +136,7 @@ func overlay() -> CanvasLayer:
 
 ## Whether anything on the lobby can change without this player: a running duel or a challenge. Only then does the lobby read again on its own.
 func wants_refresh() -> bool:
-	if _lobby.is_empty(): return true
+	if _lobby.is_empty() or (queue_on and not queue_entries.is_empty()): return true
 	if not _lobby.party.invites_in.is_empty() or _lobby.party.invite_out != null: return true
 	return _lobby.duels.any(func(view: Dictionary) -> bool: return view.status in ["running", "challenged"])
 
@@ -135,6 +147,13 @@ func show_lobby(lobby: Dictionary, failed: bool = false) -> void:
 		_state = "ready"
 	elif _lobby.is_empty():
 		_state = "failed" if failed else "loading"
+	if is_instance_valid(_tiles): _render()
+
+## The queue client's entries (waiting and paused ones, `limit` allowed); the cards and the count redraw.
+func show_queue(entries: Array, limit: int, known: bool = true) -> void:
+	queue_entries = entries
+	queue_limit = limit
+	queue_known = known
 	if is_instance_valid(_tiles): _render()
 
 ## Says `words` under the buttons of the challenge `duel_id` ("Maya is waiting for energy"), kept
@@ -204,7 +223,7 @@ func _render() -> void:
 	var sections := {"challenge": [], "going": [], "finished": [], "not_played": []}
 	if _state == "ready":
 		for view: Dictionary in _lobby.duels: sections[DuelModel.section(view)].append(view)
-	_render_tabs(sections.going.size(), sections.finished.size() + sections.not_played.size())
+	_render_tabs(sections.going.size() + _queue_cards(), sections.finished.size() + sections.not_played.size())
 	if _state != "ready":
 		_open_list.add_child(Kit.wrapped(PlayerCopy.DUELS_LOADING if _state == "loading" else PlayerCopy.DUELS_FAILED, 18))
 		return
@@ -214,19 +233,22 @@ func _render() -> void:
 	for view: Dictionary in open: _open_list.add_child(_challenge_card(view))
 	# No challenge: the column's own small empty art, above the Race a recorded run card and never over it.
 	if open.is_empty(): ThemeRules.empty_state(_open_list, OPEN_EMPTY_ART, "", PlayerCopy.DUELS_NO_OPEN)
-	if _lobby.duels.is_empty():
+	if _lobby.duels.is_empty() and _queue_cards() == 0:
 		# Nothing at all yet: the hand drawn empty art every list uses (presentation/empty_state.gd).
 		_tile_scroll.visible = false
 		_empty.visible = true
 		ThemeRules.empty_state(_empty, empty_art, PlayerCopy.DUELS_EMPTY_TITLE, PlayerCopy.DUELS_NO_DUELS)
 		return
 	var tiles: Array = sections.going if _tab == "going" else sections.finished
+	# A queue waits at the front of Going, before the duels it may turn into.
+	if _tab == "going" and queue_on:
+		for entry: Dictionary in queue_entries: _tiles.add_child(_queue_card(entry))
 	# Going: your move first, then the newest. Finished: the newest first.
 	var order := func(view: Dictionary) -> int: return 0 if DuelModel.action(view, me) == "play" else 1
 	tiles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return order.call(a) < order.call(b) or (order.call(a) == order.call(b) and a.updated_ms > b.updated_ms))
 	for view: Dictionary in tiles: _tiles.add_child(_tile(view))
 	if _tab == "finished" and not sections.not_played.is_empty(): _tiles.add_child(_not_played(sections.not_played))
-	elif tiles.is_empty():
+	elif tiles.is_empty() and not (_tab == "going" and _queue_cards() > 0):
 		var empty := Kit.wrapped(PlayerCopy.DUELS_NO_DUELS if _tab == "going" else PlayerCopy.DUELS_NO_FINISHED, 18)
 		empty.custom_minimum_size.x = 420
 		_tiles.add_child(empty)
@@ -244,6 +266,11 @@ func _render_tabs(going: int, finished: int) -> void:
 		else: ThemeRules.outlined_tab(button)
 		button.pressed.connect(func() -> void: show_tab(tab))
 		_tab_row.add_child(button)
+	if queue_on:
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_tab_row.add_child(spacer)
+		_tab_row.add_child(QueueKit.count_chip(queue_entries.size(), queue_limit, queue_known))
 
 ## Shows the Going or Finished tab, from its start.
 func show_tab(tab: String) -> void:
@@ -299,6 +326,16 @@ func _render_party() -> void:
 		boost.add_child(Kit.text(PlayerCopy.DUELS_BOOST % boost_percent, BOOST_FONT, UiTokens.CREAM, true))
 		middle.add_child(boost)
 		middle.add_child(Kit.text(PlayerCopy.DUELS_BOOST_NOTE, 18, UiTokens.SOFT))
+	if queue_on and partner != null:
+		var pair_line := Kit.pill(PlayerCopy.QUEUE_TOGETHER, false, 16)
+		pair_line.name = "QueueTogether"
+		pair_line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		middle.add_child(pair_line)
+	if queue_on:
+		var challenge := Kit.button(PlayerCopy.DUELS_CHALLENGE_FRIEND, func(): challenge_requested.emit(), false, 56)
+		challenge.name = "DuelsChallengeFriend"
+		OfflineHold.hold_online(challenge)
+		line.add_child(challenge)
 	var party_button := Kit.button(PlayerCopy.DUELS_PARTY, func(): party_requested.emit(), false, 56)
 	party_button.name = "DuelsPartyButton"
 	party_button.custom_minimum_size.x = 200
@@ -421,6 +458,65 @@ func _tile(view: Dictionary) -> Control:
 	go.name = "TileAction"
 	go.pressed.connect(func(): duel_action.emit(view, action, go))
 	column.add_child(go)
+	return card
+
+## The queues that show a card: the waiting and paused ones, only while the server has the queue.
+func _queue_cards() -> int:
+	return queue_entries.size() if queue_on else 0
+
+## A queue in Your duels, as big as a duel tile and with the same button place: the levels' collage,
+## "Waiting for a match", how many levels, your party and the shortest wait, and Leave.
+func _queue_card(entry: Dictionary) -> Control:
+	var card := Kit.panel("Queue_" + str(entry.entry_id).left(8), Kit.CARD_FILL, Kit.PANEL_EDGE, 16, 10.0)
+	card.custom_minimum_size.x = TILE_WIDTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	card.add_child(column)
+	var picture := QueueKit.collage(entry.levels, Vector2(TILE_WIDTH - 20.0, 106 if compact else 132))
+	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(picture)
+	var title := Kit.text(PlayerCopy.QUEUE_WAITING, 22, UiTokens.CREAM, true)
+	title.name = "QueueTitle"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	var chip := Kit.pill(QueueKit.levels_text(entry.levels.size()), true)
+	chip.name = "QueueLevels"
+	column.add_child(chip)
+	var lane := Kit.panel("Lanes", Kit.LANE_FILL, Kit.PANEL_EDGE, 12, 8.0)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 2)
+	lane.add_child(inside)
+	var who := HBoxContainer.new()
+	who.add_theme_constant_override("separation", 6)
+	var members: Array = entry.members if not entry.members.is_empty() else [me]
+	var names := PackedStringArray()
+	for id: Variant in members:
+		var named := str(name_of.call(id)) if name_of.is_valid() else ""
+		if not named.is_empty(): names.append(named)
+	var party_name := Kit.text(" + ".join(names), 15, UiTokens.CREAM)
+	party_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	party_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.add_child(party_name)
+	who.add_child(Kit.pips(Vector2(24, 32), members.slice(0, 2), me, []))
+	inside.add_child(who)
+	if entry.state == "paused":
+		var held := Kit.wrapped(PlayerCopy.QUEUE_PAUSED, 15, UiTokens.SOFT)
+		held.name = "QueueHold"
+		inside.add_child(held)
+	else:
+		inside.add_child(Kit.text(PlayerCopy.QUEUE_SHORTEST, 14, UiTokens.SOFT))
+		var wait := Kit.text(QueueKit.wait_text(int(entry.wait_s)), 24 if entry.wait_s >= 0 else 16, UiTokens.CREAM, true)
+		wait.name = "QueueWait"
+		inside.add_child(wait)
+	column.add_child(lane)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(spacer)
+	var leave := Kit.button(PlayerCopy.QUEUE_LEAVE, Callable(), false, 52)
+	leave.name = "QueueLeave"
+	leave.pressed.connect(func(): queue_leave_requested.emit(entry, leave))
+	OfflineHold.hold_online(leave)
+	column.add_child(leave)
 	return card
 
 func _lane(view: Dictionary, index: int) -> Control:
