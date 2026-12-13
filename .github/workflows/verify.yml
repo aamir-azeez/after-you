@@ -150,7 +150,7 @@ jobs:
               # Scaffolds chapters in a temporary copy of the imported game, then runs their suites there.
               python3 scripts/test_new_chapter.py --godot "$GODOT" --game "$RUNNER_TEMP/after-you-game" > "$log" 2>&1 || status=$?
             else
-              XDG_DATA_HOME="$RUNNER_TEMP/godot-state-$name" timeout 120s "$GODOT" --headless \
+              XDG_DATA_HOME="$RUNNER_TEMP/godot-state-$name" timeout 300s "$GODOT" --headless \
                 --path "$RUNNER_TEMP/after-you-game" --script "res://tests/test_$name.gd" > "$log" 2>&1 || status=$?
               # Godot can return zero after a dependent script failed to compile.
               # A worker destroyed while it runs can crash the exit; see worker_reaper.gd.
@@ -159,7 +159,7 @@ jobs:
             {
               flock 9
               echo "::group::$name"; cat "$log"; echo "::endgroup::"
-              # Wall time against the 120 s limit, so slow suites show before they fail.
+              # Wall time against the 300 s limit (a runner twice as slow as usual pushed 60 to 90 s suites past the old 120 s), so slow suites show before they fail.
               echo "SUITE TIME $name $((SECONDS - started)) s"
               if [ "$status" != 0 ]; then echo "::error::$name failed (exit $status)"; fi
             } 9>"$RUNNER_TEMP/suite-logs.lock"
