@@ -85,6 +85,21 @@ class CuesTest(unittest.TestCase):
                 rate, values = samples(rendered(name))
                 self.assertGreater(max(abs(v) for v in values[: int(0.015 * rate)]), 0.05, "no lead-in")
 
+    def test_tone_never_cuts_a_ringing_note_or_folds_harmonics(self) -> None:
+        # A long decay rendered short still ends below 1% of its peak (no click at the cut).
+        note = generate_cues.tone(lambda t: 440.0, 0.1, lambda t: math.exp(-t / 5.0))
+        self.assertLess(abs(note[-1]), 0.01 * max(abs(v) for v in note))
+        # A harmonic that would pass 0.45 * RATE is dropped: the note holds no energy above it.
+        rate, limit = generate_cues.RATE, 0.45 * generate_cues.RATE
+        freq = 3000.0                                    # the 4th harmonic, 12 kHz, would fold back
+        high = generate_cues.tone(lambda t: freq, 0.2, lambda t: 1.0, (1.0, 0.0, 0.0, 0.8))
+        power = lambda f: abs(sum(v * complex(math.cos(2 * math.pi * f * i / rate), -math.sin(2 * math.pi * f * i / rate))
+                                  for i, v in enumerate(high))) / len(high)
+        self.assertGreater(power(freq), 0.3)
+        for f in (4 * freq, rate - 4 * freq, 10000.0, 9000.0):
+            self.assertLess(power(f), 0.01, f"energy at {f} Hz")
+        self.assertGreater(limit, freq)
+
     def test_flourishes_are_short_and_start_on_the_motif(self) -> None:
         # 1 to 2.5 s; each begins with the motif's first note (G4, 392 Hz) inside its first 0.05 s.
         for name in ("flourish-stage", "flourish-keepsake", "flourish-chapter"):

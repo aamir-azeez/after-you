@@ -75,18 +75,42 @@ def noise(seconds: float, seed: int) -> list[float]:
     return [rng.uniform(-1.0, 1.0) for _ in range(int(seconds * RATE))]
 
 
+def release(samples: list[float], at: int, count: int) -> None:
+    """A cosine fade to zero over samples[at:at+count], in place."""
+    for j in range(count):
+        samples[at + j] *= 0.5 * (1.0 + math.cos(math.pi * (j + 1) / (count + 1)))
+
+
 def tone(freq_at, seconds: float, env, harmonics=(1.0,)) -> list[float]:
-    """Phase-integrated tone: freq_at(t) in Hz, env(t) amplitude."""
+    """Phase-integrated tone: freq_at(t) in Hz, env(t) amplitude. A harmonic that would pass
+    0.45 * RATE anywhere in the note is dropped for the whole note (it would fold back as buzz),
+    and a note still ringing at its end gets a short cosine release instead of a click."""
+    count = int(seconds * RATE)
+    freqs = [freq_at(i / RATE) for i in range(count)]
+    envs = [env(i / RATE) for i in range(count)]
+    top = max(freqs, default=0.0)
+    keep = [(k + 1, h) for k, h in enumerate(harmonics) if h and (k + 1) * top <= 0.45 * RATE]
     out, phase = [], 0.0
-    for i in range(int(seconds * RATE)):
-        t = i / RATE
-        phase += 2 * math.pi * freq_at(t) / RATE
-        out.append(env(t) * sum(h * math.sin((k + 1) * phase) for k, h in enumerate(harmonics) if h))
+    for i in range(count):
+        phase += 2 * math.pi * freqs[i] / RATE
+        out.append(envs[i] * sum(h * math.sin(n * phase) for n, h in keep))
+    if count:
+        peak = max(abs(e) for e in envs)
+        if abs(envs[-1]) > 0.01 * peak:
+            n = min(int(0.015 * RATE), count // 4)
+            release(out, count - n, n)
     return out
 
 
 def overlay(dest: list[float], src: list[float], at: float, gain: float = 1.0) -> None:
     start = int(at * RATE)
+    room = len(dest) - start
+    if 0 < room < len(src) and start >= 0:
+        peak = max((abs(x) for x in src), default=0.0)
+        if max((abs(x) for x in src[room:]), default=0.0) > 0.01 * peak:
+            src = list(src)
+            release(src, room - min(int(0.015 * RATE), room // 4), min(int(0.015 * RATE), room // 4))
+            src = src[:room]
     for i, s in enumerate(src):
         if 0 <= start + i < len(dest):
             dest[start + i] += gain * s
@@ -265,14 +289,12 @@ G_PURCHASE = 0.218323
 # two short notes then the held one. agent-docs/AUDIO.md, Motif.
 MOTIF = (392.00, 523.25, 659.25)
 MOTIF_GAP = 0.2
-G_FLOURISH = 0.78                                # RMS about that of bloom.wav, peak under purchase.wav
 
 
 def kalimba(f: float, decay: float, dur: float) -> list[float]:
-    """A soft kalimba or marimba note: a round body, a short woody partial, a slow-ish 5 ms onset."""
-    body = tone(lambda t: f, dur, lambda t: soft_onset(t, 0.005) * math.exp(-t / decay), (1.0, 0.0, 0.07))
-    wood = tone(lambda t: f * 4.0, dur, lambda t: soft_onset(t, 0.004) * math.exp(-t / 0.05), (0.09,))
-    return [a + b for a, b in zip(body, wood)]
+    """The motif voice: a pure note with a soft 12 ms onset, no overtones."""
+    dur = max(dur, 4.7 * decay)                  # rings under 1% inside its own buffer
+    return tone(lambda t: f, dur, lambda t: soft_onset(t, 0.012) * math.exp(-t / decay), (1.0,))
 
 
 def motif_notes(out: list[float], at: float = 0.0, gain: float = 1.0, last_decay: float = 0.55) -> None:
@@ -292,7 +314,7 @@ def flourish_stage() -> list[float]:
     motif_notes(out, last_decay=0.35)
     overlay(out, kalimba(783.99, 0.6, 1.4), 0.72, 0.8)
     overlay(out, kalimba(523.25, 0.7, 1.4), 0.72, 0.45)
-    return louder(flourish_finish(out, 1.9), G_FLOURISH * 1.12)
+    return flourish_finish(out, 1.9)
 
 
 def flourish_keepsake() -> list[float]:
@@ -304,7 +326,7 @@ def flourish_keepsake() -> list[float]:
     overlay(out, kalimba(1046.5, 0.7, 1.6), 1.12, 0.7)
     overlay(out, kalimba(783.99, 0.8, 1.6), 1.12, 0.5)
     overlay(out, kalimba(523.25, 0.9, 1.6), 1.12, 0.45)
-    return louder(flourish_finish(out, 2.4), G_FLOURISH)
+    return flourish_finish(out, 2.4)
 
 
 def flourish_chapter() -> list[float]:
@@ -317,7 +339,7 @@ def flourish_chapter() -> list[float]:
     overlay(out, kalimba(1318.5, 0.3, 1.0), 1.45, 0.4)
     overlay(out, kalimba(1046.5, 0.9, 1.4), 1.6, 0.55)
     overlay(out, kalimba(783.99, 1.0, 1.4), 1.6, 0.4)
-    return louder(flourish_finish(out, 2.5), G_FLOURISH * 1.3)
+    return flourish_finish(out, 2.5)
 
 
 # ---- ability cues (Sleep, Swap, Throw, Lifesaver, wardrobe) --------------------
@@ -512,7 +534,7 @@ def award_jingle() -> list[float]:
 
 
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
-MATCHED = ("purchase", "award-jingle", "flourish-stage", "flourish-keepsake", "flourish-chapter")
+MATCHED = ("purchase", "award-jingle")
 
 # File name (in game/assets/audio) -> recipe. Keep in step with sound_cues.gd.
 CUES = {
@@ -547,44 +569,44 @@ APPROVED = {
     "birds-1": "81d1f24f084dd1790968eed93f0abd911b8556d6427ec6c1f77b9dc9fde6d143",
     "birds-2": "5ef55ebcc385d8cd192de5ca1a96c31ac1f690300fbdf5575e629f23044ca512",
     "birds-3": "f274b882c39be16a966323a42cb34e13b233f23a74758af78ab2d50120208b8e",
-    "birds-far": "89632db35b3ff1dd685912bbd7c47ae8c8d39af44a3437abeef4ea1f1014f44b",
+    "birds-far": "73e5f7602c8d917bc9c06209c4796216a2979b7a676383158a20f2bba7cd442e",
     "tick": "349de2096de8ce965ac139effddc5e90430af17e51e017bc7b0fcb8686d7ffa1",
     "sparkle": "b87bbf727ea49ea4b309b1f7ca0f01d8aff2edc2c52d4a8b5628c48d765b9b01",
-    "purchase": "d8fd633c0c4a1146b025b3e8d2a143a1564c54ba3a052be908f6ddf87f62ef14",
-    "ability-doze": "8af905d4358997d2741ca85475c570c768d4202b64077e6051612d4feaa28ef3",
-    "swap-sparkle": "20905c39f4a30784b8e8adea4202a86648eec94c7b311847578f971b4c6a2726",
+    "purchase": "fb131c1e03d912550f731beb1173e4ce08b3a550385dffd2a73450a924cf654d",
+    "ability-doze": "266daa6a0a258e97329f5adce067b780316bf5af3dcd3fb88b62c6b24b3afef0",
+    "swap-sparkle": "718a1bcf4d1043c8e63ccf34ed9e6634303462c1414d7f44bd0070593083cfb9",
     "throw-charge": "af1f842e88ba44b6fb0a626c89c0b9e7ff67baa0fb88e906dae5c1f627db5289",
     "throw-aim": "96ea1cf7ed60a2fc38f98f2f8ea6c8d72374d7271b249909f96824ca8d0bc628",
-    "lifesaver-pop": "b6ecfc908e198ee1428501f04c13faecb777e8b92796468ad5c3a02beb7aeb8b",
-    "ability-equip": "39ff6cd79c1464531d38102df481db161a92deb91840654d0ebe4d41f9c04a5b",
-    "ability-up-2": "671b5b08aa8ef1af8bf9a269b47e0094feadcd41bfa227fe33c80506c60d2f99",
-    "ability-up-3": "5fda0c86214e9bf8949884f50418d1ea889ecfbc95a1d7ab1c5a78c77d5f228d",
-    "hop-grass-1": "caeedddc31dfa497d6c50d6f7d4a01220c46a3de85e7eaf56ff1bd6dede8e419",
-    "hop-grass-2": "a83a94b9ece5ab717272c7bc128a8d992f558fc15c71e587fab8d51466ad8f75",
-    "hop-sand-1": "f874e085e9f87280c7ec9aa4f2a80db5d96aaa9b033d6488bd8a3032b216fd5c",
-    "hop-sand-2": "f1abbffb172170eda2f02b884acf6674398bbc4cb6e7aaf7ed3ecbae1da5d0f3",
-    "flourish-stage": "023d123e377164f6dbe82eeaf0d41f8e01cf0c2f71439da51ab41f1586626f35",
-    "flourish-keepsake": "1005fef028b4540015839be1161849845c3fe51b62a1b99ebe8c361cce640b5b",
-    "flourish-chapter": "348527b8236f7a9d03592f68bfcea4cea58078a28a4738b9b2e4a57ad30695ca",
-    "fuel-glug": "ccd555f164ffccc1fcb43f49ec6be2c04d9be7addd7d1cef2e74a88d149b7a22",
-    "fuel-puff": "62003357de97f0c6d190bcd1ed61eb012b9bb7726c63bcd6f4b82bd4b88581b9",
-    "award-jingle": "115f1c0bc9358078e68b316fa4255a25caf57d00b3aeffac3378aa65d8372897",
-    "step-wood-1": "1e97cad1c749ec3e2f94db73f104636efe333c308ab8a3b291b79b22cc033a95",
-    "step-wood-2": "bf700146818ac38c9242433a3fd281064ab2487b4210ea1261d6d8c138df78a1",
-    "step-wood-3": "69dad873f43b62c20bee5df2149efb79c1406888ff65370a70285d0abbcaba9a",
-    "step-wood-4": "4114c658edcf7e99010273f7e37e89b3fb2afe7b4ddae371a311785a0f2e15cf",
-    "step-stone-1": "56cc373ffa3984e653240c53bb42ecc019e91406a77f3500b9469ad1bc2cc443",
-    "step-stone-2": "f4609fa5ff742bb2e55ccdd03682b1b2aef29ad15216d351c44a18167ff142bc",
-    "step-stone-3": "db9d6e830635a2411a9854725e90c9d38f8425b4b00176ce8c3e88d57c05751b",
-    "step-stone-4": "f29e8d79918100c9a978e7bf0a05689d780a6647fdcea965668dfa00fa6074b1",
-    "step-grass-1": "52ee90819da8dbfd751a5f8da08f626ee4529ca9435cf0e7af4fd6a5f5226109",
-    "step-grass-2": "3aa18175ebbf18839000f238cc59d8a884abe9c52a0c0f888fe33e91cd9d9084",
-    "step-grass-3": "81e2598ecf626340b32001bc009500c5688a9ea0e04ca331293aa6cce239b874",
-    "step-grass-4": "604381ba01f48e8751f8fa370e95a006a226efbbc819546b2a18d0b65b6ec29b",
-    "step-sand-1": "dc6ee00050bda16ef88c2564e76f121173598f2c43c600a1f272319972a7bf3a",
-    "step-sand-2": "0b1fc9b9eefd94f3d3b24642c1032bafcaba779e1a640f4f803c59617b99d8f8",
-    "step-sand-3": "10cb382a305c92cbdeb7f09962ac5b22ff36c86f501c86f31a038ba7d505e458",
-    "step-sand-4": "febb0619c9690081cc88b6f6b2bcd65eb2c9c4978748e3cb1f8a0c83ade69269",
+    "lifesaver-pop": "7b5dcabff57d1d0b1b244cc7e57f8cacf898cc0850359b5547f5dee448c4c5f1",
+    "ability-equip": "2d5be209089088862b25830bb72a829fb6536f595a519af1eaebca1fefcfead4",
+    "ability-up-2": "a2f8f8c6fe55591fd131232f318a60b5e753ef8b85d5c4dcc293cf92c48d96b6",
+    "ability-up-3": "a1ac4a6220649978f9475ae45073d87923508856f26913ea487b6f008a3a3e47",
+    "hop-grass-1": "41d8c94c078769845d6255fdeb9ab91d415d8735e9a52791b883c049924b6c6b",
+    "hop-grass-2": "8dba0839cfdbe5b1344ca26acff256a959ef97de5eb41584b655e673f011c2e9",
+    "hop-sand-1": "e72989ab335ef104baa0800100a47719358faba332b85e9d9049450c60c12b4c",
+    "hop-sand-2": "d2842ef3405c527321c35cc828fe46ca0a3f7e12a6d3ef42f8c2b78c1203c9de",
+    "flourish-stage": "14c780ea40300ddfd15794689c0dd948519eb8fa3fd23078ce9284988c4b50d2",
+    "flourish-keepsake": "7aed68902b42e5948633898be7bcf4e2aec2aaa7ad87a90bb351fdb9083d2882",
+    "flourish-chapter": "490356bc7e7e30d82db29aa443376d69cf7fcf0097abcf38321319d2cf402cf2",
+    "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
+    "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
+    "award-jingle": "0192f577a5e434f8784e4dfc0e5090ff682d8a98e411d0dc18b9da436bdbf5dd",
+    "step-wood-1": "c2fb00b9f8d222dddaa6722535deacdd634e04e1c9d56099b7def065783fb62d",
+    "step-wood-2": "225d6098b08aed89300e672f62d8ded108b86630e9e0685ce79094e347907da1",
+    "step-wood-3": "090a04d3fcc5c9dbf52548d2a0af1a121aca029962e78d1244b7acd6f801ebb3",
+    "step-wood-4": "ea49d10d81dd08b64efaaeca950d698b683f8a99d125d3b642faaaa603b55d63",
+    "step-stone-1": "0b11806820c44ae84e775f0cf7e8f48d451c737731f6a63e88fd0729f2e0f1c6",
+    "step-stone-2": "7654d74a0694254c42317fcd0c5f1a71d94f0c1c32bc90cf8d7a4c505c14ac59",
+    "step-stone-3": "bdeaf4e264b39d0e5f1a70d9e7fa05abe6faf8adef7ace8e4e6c5b69c94e7c9b",
+    "step-stone-4": "6c97b97a79528ff80fb836a7bfb65439d8f271603438a34245403fcabfd88331",
+    "step-grass-1": "bf0fef6e683c984aa6587fe7e44ef2cee72074ca0b72014645db115508daf966",
+    "step-grass-2": "2593e7ac80eda317a118be36f349ef69c7709b1d2e1e15f167ca8c1e7f4704f3",
+    "step-grass-3": "c0a9c4b9f8370af8170ca5f6cbf46fa703b2c6fc160b4dcb4f4d3f4286d64e67",
+    "step-grass-4": "33b86787ace725600f63b547884f2a9f8bf3aab8fce65835256b35c95d7f6037",
+    "step-sand-1": "19fb21f089070d20fa4525dcf12d2c9a95aec44867ac2fdb87bdbf851a2a47af",
+    "step-sand-2": "0c0ab70bd93dd3224d18094f12a0debf309f6c9c25b0adfe0915a07b56ba1235",
+    "step-sand-3": "efec774e6b13961a1a31df4f0d5a1db90dd5e9085e52f0a5787e285ee6c1fccb",
+    "step-sand-4": "07bf817646bc937ce94083a356661f4f7a0d2c26cef8213113bb0f7716754477",
 }
 
 
