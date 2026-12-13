@@ -279,6 +279,9 @@ func _check_isles() -> void:
 	_check(isles != null and not layer.is_ancestor_of(isles) and isles.get_script() == null, "The keepsake isles are plain Home terrain, folded with Home")
 	var built: Array = layer.island_ids().filter(func(id: String) -> bool: return Isles.is_isle(id))
 	_check(built.has("tide") and built.has("journey_left") and built.has("journey_right"), "Home stands the tide and journey isles: %s" % [built])
+	var heard: Array[String] = []
+	var home_cue: Callable = layer.cue
+	layer.cue = func(cue: String, _variant: int) -> void: heard.append(cue)
 	for id: String in built:
 		_check(isles.get_node_or_null("Isle_" + id) != null and layer.island_floor(id).has_area(), "Home stands the %s isle" % id)
 		var ends: Array = Isles.ISLES[id].bridge
@@ -297,6 +300,7 @@ func _check_isles() -> void:
 		var board: Vector3 = plate.root.global_position
 		layer.update_bridges(board)
 		_check(piece.is_open() and plate.held() and not world.crossing_pieces["home"].is_open(), "Walking onto the %s bridge's approach plate pulls only that bridge taut" % id)
+		_check(heard == ["pad_pressed"], "Stepping onto the %s plate plays the pad press: %s" % [id, heard])
 		var turned: Node3D = world.bridge_cranks[id].winch.moving_parts()[0]
 		layer.wind_cranks(0.0)
 		_check(turned.rotation.x < 0.01, "The %s winch has not turned before the ropes wind in" % id)
@@ -307,13 +311,17 @@ func _check_isles() -> void:
 		_check(absf(turned.rotation.x - 1.5 * TAU) < 0.01, "The %s winch has turned fully once the bridge is taut" % id)
 		layer.update_bridges(Vector3(middle.x, 0, middle.y))
 		_check(piece.is_open() and not plate.held(), "The %s bridge stays taut once the pip steps off its plate" % id)
+		_check(heard == ["pad_pressed", "pad_released"], "Stepping off the %s plate plays the pad release: %s" % [id, heard])
 		layer.shut_bridges(true)
 		_check(not piece.is_open() and turned.rotation.x < 0.01, "Shutting the bridges lets the %s bridge go slack and its winch back" % id)
 		layer.update_bridges(board)
 		_check(piece.is_open() and not piece.moving(), "A pip already on the %s plate when Explore starts finds the bridge taut, with no crank to play" % id)
+		_check(heard.size() == 2, "A pip already on the %s plate when Explore starts plays no pad press: %s" % [id, heard])
+		heard.clear()
 		layer.shut_bridges(true)
 		var center: Vector2 = Isles.ISLES[id].center
 		_check(layer.walkable(Vector3(center.x, 0, center.y)) or layer.blocks(Vector3(center.x, 0, center.y), Layer.WALK_CLEARANCE), "The %s isle is ground" % id)
+	layer.cue = home_cue
 	_check_real_reach(layer)
 	# The lighthouse jetty is ground past the isle's edge.
 	var jetty: Vector3 = layer.trigger_point("sleeping-lighthouse")

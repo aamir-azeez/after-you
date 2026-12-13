@@ -41,6 +41,7 @@ import type { PollenMember } from "../pollen/turn-facts";
 import type { Look } from "../pollen/catalog";
 import { looksCapability, looksShown } from "../pollen/looks-routes";
 import { leaderboardsCapability } from "../leaderboards/routes";
+import { profilesCapability } from "../profile";
 import { postFinishedRun, postPreparedRun } from "../leaderboards/submit";
 import { claimDuelRoom, duelsCapability, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
 import { duelsOn, noteDuelTurn, sendDuelNote } from "../duels/turn-hook";
@@ -152,6 +153,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...storeCapability(request, env),
     ...looksCapability(request, env),
     ...leaderboardsCapability(request, env),
+    ...profilesCapability(request, env),
     ...duelsCapability(request, env),
     ...compressedCapability(request, env),
     ...packedCapability(request, env),

@@ -5,8 +5,8 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 
 const ICON_DIR := "res://assets/ui/whats_new/"
-## The highlight icon that means the leaderboard: the shared trophy (presentation/kit/icons.gd), never a copy.
-const LEADERBOARD_ICON := "trophy"
+## The highlight icon that means the leaderboard: the shared podium (presentation/kit/icons.gd), never a copy.
+const LEADERBOARD_ICON := "podium"
 # One step lighter than the shared pop-up's panel, so the tiles read on it.
 const TILE := Color("2a5a50")
 const ICON_TINT := Color("9ed8c2")
@@ -18,7 +18,7 @@ const CREAM := Color("eceddb")
 static func icon(name: String) -> Texture2D:
 	return Icons.LEADERBOARD if name == LEADERBOARD_ICON else load(icon_path(name))
 
-## Where a highlight icon's file is: assets/ui/whats_new/<name>.svg, or the shared leaderboard trophy.
+## Where a highlight icon's file is: assets/ui/whats_new/<name>.svg, or the shared leaderboard podium.
 static func icon_path(name: String) -> String:
 	return Icons.LEADERBOARD.resource_path if name == LEADERBOARD_ICON else ICON_DIR + name + ".svg"
 

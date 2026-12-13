@@ -19,11 +19,11 @@ static func ids() -> Array[String]:
 static func shop_order() -> Array[String]:
 	if _shop_order.is_empty():
 		var listed := Index.ids()
-		var order: Array[String] = listed.duplicate()
-		var rank := func(id: String) -> int: return tier_rank(tier(id)) if currency(id) == "pollen" else Index.TIER_PRICES.size()
-		order.sort_custom(func(a: String, b: String) -> bool:
-			var ranks: Array = [rank.call(a), rank.call(b)]
-			return ranks[0] < ranks[1] if ranks[0] != ranks[1] else listed.find(a) < listed.find(b))
+		var pollen: Array = listed.filter(func(id: String) -> bool: return currency(id) == "pollen")
+		var fruit: Array = listed.filter(func(id: String) -> bool: return currency(id) != "pollen")
+		var order: Array[String] = []
+		order.assign(sorted_by_tier(pollen, func(id: String) -> String: return tier(id)))
+		order.append_array(fruit)
 		_shop_order = order
 	return _shop_order.duplicate()
 
@@ -33,6 +33,16 @@ static var _shop_order: Array[String] = []
 ## tier not on it (the reaction faces everyone has) comes before them all.
 static func tier_rank(name: String) -> int:
 	return Index.TIER_PRICES.keys().find(name)
+
+## The one sort for every shop and wardrobe list: the entries (any values) by
+## their tier's tier_rank, commonest first. `tier_of` reads an entry's tier
+## name. Entries of one tier keep their order (stable). Returns a new array.
+static func sorted_by_tier(entries: Array, tier_of: Callable) -> Array:
+	var ranked: Array = []
+	for i in entries.size():
+		ranked.append([tier_rank(str(tier_of.call(entries[i]))), i, entries[i]])
+	ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	return ranked.map(func(row: Array) -> Variant: return row[2])
 
 ## The slot ids, in order (content/cosmetics/index.gd SLOTS).
 static func slots() -> Array[String]:

@@ -105,3 +105,21 @@ describe("memory budgets", () => {
     expect(budget.take(60_500)).toBe(false);
   });
 });
+
+describe("room hosting", () => {
+  it("refuses a host past the room-host limit before any room work, and lets a normal host through", async () => {
+    const [over, normal] = [await create(), await create()];
+    const { keys, limiter } = recorder(key => key !== over.player_id), counted = countingEnv(withConfig({ ...env, ROOM_HOST_LIMITER: limiter }));
+    const host = (a: Account, target: Env) => worker.fetch(new Request("https://limits.test/v1/rooms", { method: "POST",
+      headers: { "Content-Type": "application/json", "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token, "CF-Connecting-IP": "203.0.113.42" },
+      body: JSON.stringify({ idempotency_key: crypto.randomUUID() }) }), target);
+    const refused = await host(over, counted.env);
+    expect(refused.status).toBe(429);
+    expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("rate_limited");
+    expect(keys).toEqual([over.player_id]);
+    // Only auth()'s own Player call was made before the refusal.
+    expect(counted.calls).toEqual(["PLAYERS.authorize"]);
+    expect((await host(normal, counted.env)).status).toBe(200);
+    expect(keys).toEqual([over.player_id, normal.player_id]);
+  });
+});
