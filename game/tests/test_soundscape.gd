@@ -12,11 +12,17 @@ class Probe:
 	extends "res://services/soundscape.gd"
 	var pulses: Array[int] = []
 	var last_key := ""
+	var played: Array[String] = []
+	## The pitch-pick checks read the raw identity pitches; only the music moments checks turn the key on.
+	var keyed := false
+	func music_key() -> int:
+		return super() if keyed else -1
 	func _emit_haptic(duration_ms: int, _amplitude: float = -1.0) -> void:
 		pulses.append(duration_ms)
 	func _play_cue(key: String, step: float, gain: float, live_play: bool) -> void:
 		super(key, step, gain, live_play)
 		last_key = key
+		played.append(key)
 
 ## A flow's host: Main, as far as play_on reads it.
 class SoundHost:
@@ -186,8 +192,8 @@ func _check_cues() -> void:
 	var probe := _tuned(23)
 	var keys: Array = Soundscape.CUE_RANGES.keys()
 	_check(keys.size() == Soundscape.CLIPS.size(), "Every gameplay cue has its own pitch range")
-	# A turn's cues; fixed cues have one pitch each (_check_fixed_cues).
-	keys = keys.filter(func(key: String) -> bool: return not SoundCues.is_fixed(key))
+	# A turn's cues; fixed cues and the flourishes have one pitch each (_check_fixed_cues, _check_music_moments).
+	keys = keys.filter(func(key: String) -> bool: return not SoundCues.is_fixed(key) and not SoundCues.CUES[key].get("flourish", false))
 	var order: Array = []
 	for i in range(160):
 		order.append(keys[i % keys.size()])
@@ -1334,6 +1340,52 @@ func _check_bridge_at_rest() -> void:
 	_check(heard.is_empty(), "A new level reports no moving bridge: %s" % [heard])
 	world.queue_free()
 
+## Music moments: every pitched chime lands on its level's scale after the identity pick, the same
+## event sounds the same twice, and each flourish plays once in the level's key.
+func _check_music_moments() -> void:
+	var on_scale := true
+	for key_pc: int in SoundCues.MUSIC_KEYS.values():
+		for cue: String in SoundCues.TONES:
+			var tone: Dictionary = SoundCues.TONES[cue]
+			var degrees: Array = SoundCues.CHORD_ROOTS if tone.get("chord", false) else SoundCues.PENTATONIC
+			var span: Vector2 = SoundCues.CUES[cue].range
+			for i in range(11):
+				var note := float(tone.root) + Soundscape.snap_to_key(lerpf(span.x, span.y, i / 10.0), tone, key_pc)
+				on_scale = on_scale and absf(note - roundf(note)) < 0.0001 and posmod(roundi(note) - key_pc, 12) in degrees
+	_check(on_scale, "Every tonal cue snaps onto a note of its key's scale for every key")
+	var keys_known := true
+	for place: String in ["home", "first-steps", "relay-isles", "high-and-low", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide", "the-falls", "fog-marsh"]:
+		keys_known = keys_known and SoundCues.MUSIC_KEYS.has(place) and FileAccess.file_exists("res://assets/audio/music/%s.ogg" % place)
+	_check(keys_known, "Every place's track has a key")
+	for chapter: String in ["first-steps@2", "relay-isles@3", "the-falls@1"]:
+		var pitches: Array = []
+		for run in range(2):
+			var probe := _tuned(60 + run)
+			probe.keyed = true
+			probe.begin_turn(chapter, "s1")
+			probe.consume_events(["island_bloomed", "seed_caught", "goal_lit", "item_taken"], true)
+			var run_pitches: Array = []
+			for voice in probe.voices: run_pitches.append(voice.pitch_scale)
+			pitches.append(run_pitches)
+			var pc := probe.music_key()
+			var heard := _semitones(probe.voices[0].pitch_scale) + float(SoundCues.TONE_BLOOM.root)
+			_check(pc >= 0 and absf(heard - roundf(heard)) < 0.0001 and posmod(roundi(heard) - pc, 12) in SoundCues.CHORD_ROOTS, "%s: the bloom sits in the level's key (%d)" % [chapter, pc])
+			probe.queue_free()
+		_check(pitches[0] == pitches[1], "%s: the same events sound at the same pitches twice" % chapter)
+	var once := _tuned(70)
+	once.keyed = true
+	once.begin_turn("relay-isles@3", "s1")
+	once.consume_events(["flourish_stage"], true)
+	_check(once.played == ["flourish_stage"] and once.long_voice.playing, "A stage finishing plays its flourish once")
+	_check(is_equal_approx(once.long_voice.pitch_scale, Soundscape.semitones_to_pitch(SoundCues.flourish_shift(5))), "The flourish plays in the level's key (Relay Isles, F)")
+	once.queue_free()
+	var fixed := _tuned(71)
+	fixed.keyed = true
+	fixed.music_path = "res://assets/audio/music/the-falls-2.ogg"
+	fixed.play_fixed_cue("flourish_chapter")
+	_check(fixed.long_voice.playing and is_equal_approx(fixed.long_voice.pitch_scale, Soundscape.semitones_to_pitch(2.0)), "A fixed flourish follows the playing track's key (second track shares it)")
+	fixed.queue_free()
+
 func _check(condition: bool, message: String) -> void:
 	checks+=1
 	if not condition:
@@ -1684,6 +1736,7 @@ func _run() -> void:
 	await _check_mix()
 	_check_music()
 	_check_records()
+	_check_music_moments()
 	sound.queue_free()
 	await process_frame
 	# Let the audio thread consume its queued stop commands before shutting down.

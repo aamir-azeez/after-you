@@ -585,7 +585,40 @@ func _cue_variation(key: String, source: String) -> Dictionary:
 	var step := spread_pitch(CUE_RANGES.get(key, Vector2.ZERO), float(last_steps.get(chain, NO_PITCH)), CUE_MIN_MOVE, identity_unit(id + ["step"]))
 	last_steps[chain] = step
 	var span: Vector2 = SoundCues.CUES[key].get("gain", SoundCues.CUE_GAIN)
-	return {"step": step, "gain": lerpf(span.x, span.y, identity_unit(id + ["gain"]))}
+	return {"step": _keyed(key, step), "gain": lerpf(span.x, span.y, identity_unit(id + ["gain"]))}
+
+## The key the music in this moment sits in (SoundCues.MUSIC_KEYS): in a turn its level's, so a
+## retry and a replay agree; otherwise the track playing (a Home record's own), else the last
+## place's. -1 when the track has no key.
+func music_key() -> int:
+	var track := track_of(turn_chapter, SoundCues.Index.data(turn_chapter)) if in_turn() else music_path
+	if track.is_empty(): track = track_of(_music_place, SoundCues.Index.data(_music_place))
+	return int(SoundCues.MUSIC_KEYS.get(track.get_file().get_basename().trim_suffix(SECOND_TRACK), -1))
+
+## A tonal cue's pitch in the music's key, applied after the identity pick (so the same event
+## keeps the same pitch): a flourish plays its fixed shift for the key, a chime snaps to the
+## key's scale, every other cue is left as it is.
+func _keyed(key: String, step: float) -> float:
+	var pc := music_key()
+	if pc < 0: return step
+	if SoundCues.CUES[key].get("flourish", false): return SoundCues.flourish_shift(pc)
+	return snap_to_key(step, SoundCues.TONES[key], pc) if SoundCues.TONES.has(key) else step
+
+## `step` semitones on a clip whose tonic is tone.root, moved to the nearest note of key
+## `key_pc`'s pentatonic (a chord clip: the nearest I, IV or V root). Ties go down.
+static func snap_to_key(step: float, tone: Dictionary, key_pc: int) -> float:
+	if key_pc < 0: return step
+	var degrees: Array = SoundCues.CHORD_ROOTS if tone.get("chord", false) else SoundCues.PENTATONIC
+	var root := float(tone.root)
+	var heard := root + step
+	var best := heard
+	var gap := INF
+	for note in range(int(floor(heard)) - 7, int(floor(heard)) + 9):
+		if not posmod(note - key_pc, 12) in degrees: continue
+		if absf(note - heard) < gap - 0.0001:
+			gap = absf(note - heard)
+			best = note
+	return best - root
 
 ## The light tick a tapped control gives (a Settings tile), when haptics are on.
 const TAP_HAPTIC_MS := 12
@@ -676,7 +709,7 @@ func play_reunion() -> void:
 		reunion_pitch = spread_pitch(REUNION_RANGE, reunion_pitch, REUNION_MIN_MOVE, variation.randf())
 		pitch = reunion_pitch
 		gain = variation.randf_range(SoundCues.REUNION.gain.x, SoundCues.REUNION.gain.y)
-	reunion_voice.pitch_scale = semitones_to_pitch(pitch)
+	reunion_voice.pitch_scale = semitones_to_pitch(snap_to_key(pitch, SoundCues.TONE_REUNION, music_key()))
 	reunion_voice.volume_db = REUNION_DB + gain
 	reunion_voice.play()
 
@@ -712,7 +745,7 @@ func play_fixed_cue(key: String, variant: int = 0, lift: int = 0) -> void:
 	var heard := "%s|%d|%d" % [key, variant, lift]
 	if _frame_fixed.has(heard) or not _frame_allows_cue(): return
 	_frame_fixed[heard] = true
-	_voice_cue(key, fixed_pitch(key, variant) + float(lift), 0.0, AudioMix.UI)
+	_voice_cue(key, _keyed(key, fixed_pitch(key, variant)) + float(lift), 0.0, AudioMix.UI)
 	if SoundCues.DUCKS.has(key): duck(float(SoundCues.DUCKS[key]))
 
 ## Plays `key` on `host`'s soundscape when it has one (a flow's host contract).

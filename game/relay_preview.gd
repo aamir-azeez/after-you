@@ -3748,6 +3748,7 @@ func _show_completed() -> void:
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
 	if finished_now:
+		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
 	if hard_flow.complete(): return

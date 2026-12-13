@@ -259,6 +259,67 @@ def bird_call(phrase: int) -> list[float]:
 G_AWARD = 1.265                                  # peak -8 dB, loudness of purchase.wav like the kalimba take picked
 G_PURCHASE = 0.218323
 
+# ---- musical moments: the After You motif and the flourishes built on it -------------
+# All three are written in C and the game transposes them to the level's key by pitch
+# (sound_cues.gd FLOURISH_KEY_SHIFT). The motif is G4 C5 E5: "af-ter you", sol do mi,
+# two short notes then the held one. agent-docs/AUDIO.md, Motif.
+MOTIF = (392.00, 523.25, 659.25)
+MOTIF_GAP = 0.2
+G_FLOURISH = 0.78                                # RMS about that of bloom.wav, peak under purchase.wav
+
+
+def kalimba(f: float, decay: float, dur: float) -> list[float]:
+    """A soft kalimba or marimba note: a round body, a short woody partial, a slow-ish 5 ms onset."""
+    body = tone(lambda t: f, dur, lambda t: soft_onset(t, 0.005) * math.exp(-t / decay), (1.0, 0.0, 0.07))
+    wood = tone(lambda t: f * 4.0, dur, lambda t: soft_onset(t, 0.004) * math.exp(-t / 0.05), (0.09,))
+    return [a + b for a, b in zip(body, wood)]
+
+
+def motif_notes(out: list[float], at: float = 0.0, gain: float = 1.0, last_decay: float = 0.55) -> None:
+    for n, f in enumerate(MOTIF):
+        last = n == len(MOTIF) - 1
+        overlay(out, kalimba(f, last_decay if last else 0.28, 1.6), at + n * MOTIF_GAP, gain * (0.9 + 0.1 * n))
+
+
+def flourish_finish(out: list[float], seconds: float) -> list[float]:
+    out = out[:int(seconds * RATE)]
+    return one_shot(mellow(fade_out(out, 0.35), 4800.0), 4.0)
+
+
+def flourish_stage() -> list[float]:
+    """A stage finished: the motif, then a high G with the C under it, settling."""
+    out = silence(2.0)
+    motif_notes(out, last_decay=0.35)
+    overlay(out, kalimba(783.99, 0.6, 1.4), 0.72, 0.8)
+    overlay(out, kalimba(523.25, 0.7, 1.4), 0.72, 0.45)
+    return louder(flourish_finish(out, 1.9), G_FLOURISH * 1.12)
+
+
+def flourish_keepsake() -> list[float]:
+    """A keepsake earned: the motif, a small twinkle climbing C major, then C and G ringing together."""
+    out = silence(2.6)
+    motif_notes(out, last_decay=0.3)
+    for n, f in enumerate((783.99, 880.0, 1046.5)):
+        overlay(out, kalimba(f, 0.22, 0.9), 0.7 + 0.13 * n, 0.62)
+    overlay(out, kalimba(1046.5, 0.7, 1.6), 1.12, 0.7)
+    overlay(out, kalimba(783.99, 0.8, 1.6), 1.12, 0.5)
+    overlay(out, kalimba(523.25, 0.9, 1.6), 1.12, 0.45)
+    return louder(flourish_finish(out, 2.4), G_FLOURISH)
+
+
+def flourish_chapter() -> list[float]:
+    """A level finished: the motif, a low C under a rolled C major chord, a last glint, then a long warm ring."""
+    out = silence(3.0)
+    motif_notes(out, last_decay=0.3)
+    overlay(out, kalimba(261.63, 1.1, 2.0), 0.7, 0.7)
+    for n, f in enumerate((523.25, 659.25, 783.99, 1046.5)):
+        overlay(out, kalimba(f, 0.9 if n < 3 else 1.1, 2.0), 0.7 + 0.07 * n, 0.55 + 0.05 * n)
+    overlay(out, kalimba(1318.5, 0.3, 1.0), 1.45, 0.4)
+    overlay(out, kalimba(1046.5, 0.9, 1.4), 1.6, 0.55)
+    overlay(out, kalimba(783.99, 1.0, 1.4), 1.6, 0.4)
+    return louder(flourish_finish(out, 2.5), G_FLOURISH * 1.3)
+
+
 # ---- ability cues (Sleep, Swap, Throw, Lifesaver, wardrobe) --------------------
 def arp(freqs, gap: float, decay: float, tail: float, harm=(1.0, 0.12, 0.04), gains=None, cutoff: float = 5500.0) -> list[float]:
     """Soft notes one after another (gap seconds apart), each ringing for its decay; the last rings `tail` longer."""
@@ -451,7 +512,7 @@ def award_jingle() -> list[float]:
 
 
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
-MATCHED = ("purchase", "award-jingle")
+MATCHED = ("purchase", "award-jingle", "flourish-stage", "flourish-keepsake", "flourish-chapter")
 
 # File name (in game/assets/audio) -> recipe. Keep in step with sound_cues.gd.
 CUES = {
@@ -472,6 +533,9 @@ CUES = {
     "ability-equip": ability_equip,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
+    "flourish-stage": flourish_stage,
+    "flourish-keepsake": flourish_keepsake,
+    "flourish-chapter": flourish_chapter,
     "fuel-glug": fuel_glug,
     "fuel-puff": fuel_puff,
     "award-jingle": award_jingle,
@@ -499,6 +563,9 @@ APPROVED = {
     "hop-grass-2": "a83a94b9ece5ab717272c7bc128a8d992f558fc15c71e587fab8d51466ad8f75",
     "hop-sand-1": "f874e085e9f87280c7ec9aa4f2a80db5d96aaa9b033d6488bd8a3032b216fd5c",
     "hop-sand-2": "f1abbffb172170eda2f02b884acf6674398bbc4cb6e7aaf7ed3ecbae1da5d0f3",
+    "flourish-stage": "023d123e377164f6dbe82eeaf0d41f8e01cf0c2f71439da51ab41f1586626f35",
+    "flourish-keepsake": "1005fef028b4540015839be1161849845c3fe51b62a1b99ebe8c361cce640b5b",
+    "flourish-chapter": "348527b8236f7a9d03592f68bfcea4cea58078a28a4738b9b2e4a57ad30695ca",
     "fuel-glug": "ccd555f164ffccc1fcb43f49ec6be2c04d9be7addd7d1cef2e74a88d149b7a22",
     "fuel-puff": "62003357de97f0c6d190bcd1ed61eb012b9bb7726c63bcd6f4b82bd4b88581b9",
     "award-jingle": "115f1c0bc9358078e68b316fa4255a25caf57d00b3aeffac3378aa65d8372897",
