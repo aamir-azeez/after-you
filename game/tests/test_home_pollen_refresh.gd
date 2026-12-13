@@ -99,7 +99,6 @@ func _run() -> void:
 func _cold_home(viewport: SubViewport) -> Node:
 	var app := Main.new()
 	app.saves = Storage.new(_path("saves"))
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	viewport.add_child(app)
 	app.set_process(false)

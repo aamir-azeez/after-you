@@ -11,7 +11,7 @@ const RelayPreview = preload("res://relay_preview.gd")
 const CoopPreview = preload("res://cooperative_preview.gd")
 const SharedReplayView = preload("res://presentation/shared_replay_view.gd")
 const IDLE := {"move_x": 0.0, "move_z": 0.0, "interact": false}
-const SETTINGS := {"sound": false, "haptics": false, "reduced_motion": false, "assistance": true, "left_handed": false, "graphics_quality": "low", "photo_prompts": false}
+const SETTINGS := {"haptics": false, "reduced_motion": false, "assistance": true, "left_handed": false, "graphics_quality": "low", "photo_prompts": false}
 ## 1560x720 and 1280x720 as laid out; 800x360 stretches to a 1600x720 layout.
 const LAYOUTS := [Vector2i(1560, 720), Vector2i(1280, 720), Vector2i(1600, 720)]
 var checks := 0

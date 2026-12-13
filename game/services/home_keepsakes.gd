@@ -34,6 +34,9 @@ static var _unclaimed: Dictionary = {}
 ## Hears every award gameplay records (ids, "solo" or "friend"), before the ledger takes it. Main
 ## sets it to TesterSwitches.note_award; it must not fail or write gameplay records.
 static var award_observer: Callable
+## Called once with the ids of keepsakes that were not earned before, after the ledger saved
+## them (Main plays the keepsake flourish). It must not fail or write gameplay records.
+static var unlock_observer: Callable
 var last_error := ""
 var read_only := false
 var _path := PATH
@@ -439,9 +442,13 @@ func _flush_pending() -> bool:
 	if JSON.stringify(value).to_utf8_buffer().size() > MAX_BYTES - 4096 or not _storage.update_values({"home_keepsakes": value}):
 		last_error = PlayerCopy.HOME_KEEPSAKES_RETRY
 		return false
+	var fresh: Array = []
+	for id: String in _pending_awards:
+		if not _earned.has(id): fresh.append(id)
 	_earned = marks
 	_pending_awards.clear()
 	last_error = ""
+	if not fresh.is_empty() and unlock_observer.is_valid(): unlock_observer.call(fresh)
 	return true
 
 func _merge_pending(values: Dictionary) -> void:

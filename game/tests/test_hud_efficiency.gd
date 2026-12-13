@@ -63,7 +63,7 @@ func _chapter_case(key: String, role: String) -> Dictionary:
 	preview.checkpoint=checkpoint
 	preview.role=role
 	preview.mode="play"
-	preview.settings={"sound":false,"haptics":false}
+	preview.settings={"haptics":false}
 	return {"id":key+"/"+role,"screen":preview,"states":states,"key":key,"role":role}
 
 func _recorded_states(sim: RefCounted, inputs: Array) -> Array:

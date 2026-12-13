@@ -33,7 +33,7 @@ func _run() -> void:
 	root.add_child(viewport)
 	var app := Preview.new()
 	app.journey = Journey.new(path)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	viewport.add_child(app)
 	app.set_physics_process(false)
 	app.set_process(false)
@@ -186,7 +186,7 @@ func _handed_controls() -> void:
 		root.add_child(viewport)
 		var app := Preview.new()
 		app.journey = Journey.new(_new_path("handed-controls"))
-		app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": left_handed}
+		app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": left_handed}
 		viewport.add_child(app)
 		app.set_physics_process(false)
 		app.set_process(false)

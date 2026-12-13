@@ -34,7 +34,7 @@ func _run() -> void:
 	store._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
 	var screen: Node = load(Registry.solo_scene(key)).instantiate()
 	screen.chapter_key = key
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true}
+	screen.settings = {"haptics": false, "reduced_motion": true}
 	screen.purchase_service_factory = func(): return store
 	root.add_child(screen)
 	screen.set_physics_process(false)

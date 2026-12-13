@@ -59,7 +59,6 @@ func _run() -> void:
 	_paid_lines()
 	var path := _path("ios-free")
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	_check(storage.flush(), "Use an isolated muted save")
 	var viewport := SubViewport.new()

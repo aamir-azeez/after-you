@@ -55,7 +55,6 @@ func _run() -> void:
 	var app := LinkMain.new()
 	app.invite_link_native = native
 	app.saves = Save.new(path)
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.flush()
 	viewport.add_child(app)

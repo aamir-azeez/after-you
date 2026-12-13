@@ -390,6 +390,7 @@ func _ready() -> void:
 	# plays gameplay records, for a fresh view (services/tester_switches.gd).
 	TesterSwitches.shared().scope_source=_names_scope
 	HomeKeepsakes.award_observer=TesterSwitches.shared().note_award
+	HomeKeepsakes.unlock_observer=func(_ids: Array) -> void: soundscape.play_fixed_cue("flourish_keepsake")
 	HardMode.record_observer=TesterSwitches.shared().note_hard
 	# Home's Wardrobe row and Pollen chip follow the server's wardrobe capability and the player's look.
 	Wardrobe.shared().changed.connect(_refresh_home_wardrobe)
@@ -2851,6 +2852,8 @@ func _exit_tree() -> void:
 	replays_flow.release_workers()
 	platform_games_flow.detach()
 	home_keepsakes.deactivate()
+	# A static Callable that captures this node would outlive it, and the engine frees the script after the servers stop.
+	HomeKeepsakes.unlock_observer = Callable()
 	# A waiting invite link outlives a scene change (a solo chapter); it never reaches disk.
 	InviteLinkBridge.hold(invite_link_pending, invite_link_expires_ms)
 	# The wardrobe keeps whoever is signed in as Main leaves (services/wardrobe.gd

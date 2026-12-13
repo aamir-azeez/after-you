@@ -10,7 +10,6 @@ func _run() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves=Save.new("user://replay-delete-ui-%d.json" % Time.get_ticks_usec())
-	app.saves.data.settings.sound=false
 	app.saves.data.settings.haptics=false
 	_check(app.saves.flush(),"Isolated UI save is ready")
 	viewport.add_child(app)

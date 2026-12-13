@@ -441,6 +441,7 @@ static func _keeps_own_drag(control: Control) -> bool:
 	# Text entry, sliders and views that scroll themselves keep the gesture.
 	var text := control as RichTextLabel
 	if text != null: return text.selection_enabled or (text.scroll_active and not text.fit_content)
+	if control.has_meta(&"keeps_own_drag"): return true
 	return control is LineEdit or control is TextEdit or control is Slider or control is ScrollBar or control is SpinBox or control is ItemList or control is Tree
 
 static func _fit_choice_popup(button: OptionButton) -> void:

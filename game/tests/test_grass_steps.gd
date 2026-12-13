@@ -39,10 +39,13 @@ func _heard(take_set: Dictionary, takes: int, label: String) -> void:
 		_check(level >= ORIGINAL_DB - SLACK_DB, "The %s is heard on a small speaker: %.1f dB above %d Hz, the old footstep %.0f" % [label, level, int(AUDIBLE_HZ), ORIGINAL_DB])
 
 ## The RMS (dB) of a clip's 16-bit samples after a one-pole high-pass at AUDIBLE_HZ.
+## Measures the source samples: the imported clip is QOA-compressed, so its `data` is an encoded
+## bitstream, not 16-bit PCM.
 func _audible_db(clip: AudioStreamWAV) -> float:
-	var data := clip.data
+	var source := AudioStreamWAV.load_from_file(clip.resource_path, {"compress/mode": 0})
+	var data := source.data
 	var rc := 1.0 / (TAU * AUDIBLE_HZ)
-	var dt := 1.0 / float(clip.mix_rate)
+	var dt := 1.0 / float(source.mix_rate)
 	var alpha := rc / (rc + dt)
 	var previous_in := 0.0
 	var previous_out := 0.0
@@ -86,7 +89,7 @@ func _walk() -> void:
 	journal.load_data()
 	_check(journal.accept_recording(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/first-steps-v2-a-little-lift-a.json"))), "A source recording is accepted")
 	screen.journey = journal
-	screen.settings = {"sound": true, "haptics": false, "reduced_motion": false}
+	screen.settings = {"haptics": false, "reduced_motion": false}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	screen.world.set_process(false)
@@ -101,7 +104,7 @@ func _walk() -> void:
 	for actor: Node3D in screen.world.actors.values():
 		if actor.visible: actor.advance_motion(Vector3(0.42, 0, 0), 0.175, false)
 	_check(heard == ["grass", "grass"], "Both pips on First Steps' meadow step on grass: %s" % [heard])
-	_check(sound.step_slots[0].playing and grass.has(sound.step_slots[0].stream) and grass.has(sound.step_slots[1].stream), "The soundscape plays grass takes for them")
+	_check(sound.step_voices[0].playing and grass.has(sound.step_voices[0].stream) and grass.has(sound.step_voices[1].stream), "The soundscape plays grass takes for them")
 	# A step on no registered ground (a bridge or planks) is a wood step, never the louder generic footstep.
 	heard.clear()
 	for actor: Node3D in screen.world.actors.values():
@@ -115,7 +118,7 @@ func _walk() -> void:
 		for actor: Node3D in screen.world.actors.values():
 			if actor.visible:
 				actor.hop_landed.emit(kind)
-				var slot: Node =sound.step_slots[(sound.next_step - 1) % sound.step_slots.size()]
+				var slot: Node =sound.step_voices[(sound.next_step - 1) % sound.step_voices.size()]
 				_check(slot.playing and SoundCues.HOPS[kind].clips.has(slot.stream), "A %s hop landing plays its own take" % kind)
 	_check(sound.next_step > before, "Hopping fires hop cues")
 	var wood := Node3D.new()

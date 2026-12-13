@@ -67,7 +67,7 @@ func _chapter(key: String) -> void:
 	viewport.size = Vector2i(640, 360)
 	root.add_child(viewport)
 	var screen: Node = load(Registry.solo_scene(key)).instantiate()
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	screen.journey = Journey.new(path, null, key)
 	var board_asks: Array = []
 	if "board_line" in screen:

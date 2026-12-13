@@ -194,6 +194,13 @@ func _run() -> void:
 	var kept := _keepsakes(prefix + "-retired.json")
 	kept.load_data()
 	_check(not kept.read_only and kept.earned_descriptors().size() == 1 and kept.earned_marks().has("earlier/first-light") and kept._award(["first-steps/a-little-lift"], "solo") and _keepsakes(prefix + "-retired.json").earned_marks().has("earlier/first-light"), "A ledger with an earlier island's place loads, shows only chapter places and keeps the old place on its next write")
+	# The unlock observer (the keepsake flourish) hears a place once, when it is first earned and saved.
+	var unlocked: Array = []
+	Keepsakes.unlock_observer = func(ids: Array) -> void: unlocked.append(ids)
+	var unlock := _keepsakes(prefix + "-unlock.json")
+	unlock.load_data()
+	_check(unlock._award(["first-steps/a-little-lift"], "solo") and unlock._award(["first-steps/a-little-lift"], "friend") and unlock._award(["first-steps/a-little-lift"], "solo") and unlocked == [["first-steps/a-little-lift"]], "A keepsake unlock is announced once, not for later marks of the same place: " + str(unlocked))
+	Keepsakes.unlock_observer = Callable()
 	var recovery_path := prefix + "-recover.json"
 	DirAccess.copy_absolute(prefix + ".json", recovery_path + ".backup")
 	_write(recovery_path, "{interrupted")

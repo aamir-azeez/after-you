@@ -3,9 +3,12 @@ extends Node
 ## screen wires its own. Main installs it once under the tree's root, where it
 ## outlives every scene change (chapters open with change_scene).
 ##
-## A button that enters the tree anywhere gets its confirmed press ("pressed":
-## a release over the button or an accepted key, never hover, focus or the
-## press going down) played as the fixed cue CUE on the soundscape of the
+## A button that enters the tree anywhere ticks the moment it is pressed down,
+## so the tap feels instant, and its release ("pressed") makes no second tick.
+## A toggle (a Settings tile) and a button in a scrolling list, where a press
+## going down may start a drag instead, tick on their confirmed press only
+## ("pressed": a release over the button or an accepted key); hover and focus
+## never tick. The tick is the fixed cue CUE on the soundscape of the
 ## nearest screen above it that is still in the tree, a node with a
 ## `soundscape` (Main, a chapter screen, a shared replay). A screen's own
 ## handler runs first, so a Back or Leave that took its screen away ticks on
@@ -25,6 +28,8 @@ const NODE_NAME := "ButtonTicks"
 const QUIET := "button_tick_quiet"
 ## Set once a button's press is hooked, so a button moved in the tree is hooked once.
 const HOOKED := "button_tick_hooked"
+## Set while a button that ticked going down is held, so its release stays quiet.
+const DOWN := "button_tick_down"
 
 ## Adds the hook under `tree`'s root once; later calls change nothing.
 static func install(tree: SceneTree) -> void:
@@ -70,8 +75,38 @@ func _exit_tree() -> void:
 func _hook(node: Node) -> void:
 	if not node is BaseButton or node.has_meta(HOOKED): return
 	node.set_meta(HOOKED, true)
-	(node as BaseButton).pressed.connect(_tick.bind(node))
+	var button := node as BaseButton
+	button.button_down.connect(_down.bind(button))
+	button.button_up.connect(_up.bind(button))
+	button.pressed.connect(_tick.bind(button))
 
-func _tick(button: Node) -> void:
+## True when `button`'s press going down ticks: not a toggle, not in a scrolling list.
+static func ticks_down(button: BaseButton) -> bool:
+	if button.toggle_mode: return false
+	var node := button.get_parent()
+	while node != null:
+		if node is ScrollContainer: return false
+		node = node.get_parent()
+	return true
+
+func _down(button: BaseButton) -> void:
+	if not ticks_down(button): return
+	var sound := soundscape_for(button)
+	if sound == null: return
+	button.set_meta(DOWN, true)
+	sound.play_fixed_cue(CUE)
+
+## Let go: the mark clears after this frame, so a release whose "pressed" comes
+## after "button_up" still finds it.
+func _up(button: BaseButton) -> void:
+	if button.has_meta(DOWN): _clear_down.call_deferred(button)
+
+static func _clear_down(button: Object) -> void:
+	if is_instance_valid(button) and button.has_meta(DOWN): button.remove_meta(DOWN)
+
+func _tick(button: BaseButton) -> void:
+	if button.has_meta(DOWN):
+		button.remove_meta(DOWN)
+		return
 	var sound := soundscape_for(button)
 	if sound != null: sound.play_fixed_cue(CUE)

@@ -44,7 +44,7 @@ class FakeSound extends RefCounted:
 	func set_covered(value: bool) -> void: covered = value
 
 class FakeSaves extends RefCounted:
-	var data := {"settings": {"sound": false, "haptics": false, "reduced_motion": true}}
+	var data := {"settings": {"haptics": false, "reduced_motion": true}}
 
 ## Friends' page, as far as its flow closes it.
 class FakeFriends extends CanvasLayer:

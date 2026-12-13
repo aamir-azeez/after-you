@@ -85,7 +85,6 @@ func _run() -> void:
 	root.add_child(viewport)
 	var app := Main.new()
 	app.saves = Storage.new(path)
-	app.saves.data.settings.sound = false
 	app.saves.data.settings.haptics = false
 	app.saves.flush()
 	viewport.add_child(app)
@@ -386,7 +385,6 @@ func _test_home_again() -> void:
 		root.add_child(viewport)
 		var app := Main.new()
 		app.saves = Storage.new(path)
-		app.saves.data.settings.sound = false
 		app.saves.data.settings.haptics = false
 		viewport.add_child(app)
 		app.set_process(false)

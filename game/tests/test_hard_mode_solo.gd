@@ -72,7 +72,7 @@ func _screen(provider: Callable = Callable()) -> Node3D:
 	var app := Preview.new()
 	app.hard = HardRun.solo(KEY, _marks)
 	app.turn_tries = TurnTries.new(_counts)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	HardModeView.ending_extras_provider = provider
 	root.add_child(app)
 	app.set_physics_process(false)
@@ -228,7 +228,7 @@ func _tide_screen(key: String) -> Node:
 	var app: Node = load(Index.data(key).scene).instantiate()
 	app.hard = HardRun.solo(key, _marks)
 	app.turn_tries = TurnTries.new(_counts)
-	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(app)
 	app.set_physics_process(false)
 	return app
@@ -378,7 +378,7 @@ func _watch_a_slip() -> void:
 	await _close(app)
 	HardMode.hand_over({"chapter_key": KEY, "kind": "watch", "run": run})
 	var viewer := Preview.new()
-	viewer.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	viewer.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(viewer)
 	viewer.set_physics_process(false)
 	viewer.set_process(false)
@@ -398,7 +398,7 @@ func _watch_a_slip() -> void:
 	await _watch_first_turn()
 	HardMode.hand_over({"chapter_key": KEY, "kind": "watch", "run": {"pairs": [], "slip": {}}})
 	viewer = Preview.new()
-	viewer.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	viewer.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(viewer)
 	await process_frame
 	_check(viewer.mode == "error", "A run with nothing to watch says so")
@@ -409,7 +409,7 @@ func _watch_a_slip() -> void:
 func _viewer(request: Dictionary) -> Node3D:
 	HardMode.hand_over(request)
 	var viewer := Preview.new()
-	viewer.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	viewer.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(viewer)
 	viewer.set_physics_process(false)
 	viewer.set_process(false)
@@ -527,7 +527,7 @@ func _drowning() -> void:
 	var screen: Node = load(Index.data(TIDE).scene).instantiate()
 	screen.hard = HardRun.solo(TIDE, _marks)
 	screen.turn_tries = TurnTries.new(_counts)
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	screen.set_process(false)

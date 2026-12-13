@@ -80,7 +80,7 @@ func _check(value: bool, message: String) -> void:
 func _bundle(completed: Array, keepsakes: Dictionary = {}, stamp: int = 0, sound: bool = true) -> Dictionary:
 	var marks := {}
 	for id: String in completed: marks[id] = true
-	return Bundle.collect({"settings": {"sound": sound}, "completed": marks, "replays": {}}, stamp, keepsakes, {})
+	return Bundle.collect({"settings": {"left_handed": sound}, "completed": marks, "replays": {}}, stamp, keepsakes, {})
 
 func _sync(slot: RefCounted, sources: RefCounted, state: RefCounted) -> RefCounted:
 	var sync: RefCounted = Sync.new(slot, sources, state)
@@ -220,7 +220,7 @@ func _run() -> void:
 	var cloud := Bundle.decode(slot2.data)
 	_check(resolved.ok and slot2.resolves == 1 and slot2.commits == 1, "A conflict is resolved, then the join is committed")
 	_check(cloud.completed.keys().size() == 3 and cloud.keepsakes.has("relay/y"), "The resolved copy keeps every copy's progress")
-	_check(cloud.settings.stamp == 20 and cloud.settings.values.sound == true, "The newest settings win the conflict")
+	_check(cloud.settings.stamp == 20 and cloud.settings.values.left_handed == true, "The newest settings win the conflict")
 	_check(sources2.bundle.completed.has("first-light") and sources2.bundle.completed.has("patient-garden"), "This phone gets the other copies' progress")
 	# A conflict that keeps coming back is given up, not looped.
 	var slot3 := Slot.new()
@@ -287,7 +287,7 @@ func _sources_apply(dir: String) -> void:
 	remote.completed = {"long-way-home": true, "not-a-level": true}
 	remote.replays = {"long-way-home": {"a": {"x": 1}, "b": {}, "draft": {}}}
 	remote.keepsakes = {place: {"solo": true, "friend": false}, "nowhere/at-all": {"solo": true, "friend": false}}
-	remote.settings = {"values": {"sound": false, "haptics": false}, "stamp": 50}
+	remote.settings = {"values": {"left_handed": false, "haptics": false}, "stamp": 50}
 	remote.hard = {Registry.FIRST_STEPS: {"solo": false, "together": true}, "turn-of-the-tide@1": {"solo": true, "together": false}, "earlier@1": {"solo": true, "together": true}}
 	var merged := Bundle.merge(local, remote)
 	host.mode = "play"
@@ -295,7 +295,7 @@ func _sources_apply(dir: String) -> void:
 	host.mode = "home"
 	_check(await sources.apply(merged), "At Home the merged copy applies")
 	_check(host.saves.data.completed == {"first-light": true} and host.saves.data.replays.is_empty(), "The earlier islands' progress from the cloud is not applied: they are no longer in the game")
-	_check(host.saves.data.settings.sound == false and host.applied_settings == 1, "Newer settings apply and take effect")
+	_check(host.saves.data.settings.haptics == false and host.applied_settings == 1, "Newer settings apply and take effect")
 	_check(host.saves.data.settings.graphics_quality == LocalSave.defaults().settings.graphics_quality, "Device settings are untouched")
 	_check(host.home_keepsakes.earned_marks().has(place) and not host.home_keepsakes.earned_marks().has("nowhere/at-all"), "Keepsakes go through the catalog")
 	var hard_now := HardMode.new(sources.hard_path).marks()
@@ -310,9 +310,9 @@ func _sources_apply(dir: String) -> void:
 	_check(again.settings.stamp == 50, "Applied settings keep the cloud's stamp, so they do not look new")
 	# Older settings never replace newer ones.
 	var older := merged.duplicate(true)
-	older.settings = {"values": {"sound": true}, "stamp": 10}
+	older.settings = {"values": {"haptics": true}, "stamp": 10}
 	await sources.apply(older)
-	_check(host.saves.data.settings.sound == false, "An older settings copy does not apply")
+	_check(host.saves.data.settings.haptics == false, "An older settings copy does not apply")
 	# A held save is never touched.
 	host.saves.read_only = true
 	_check(not sources.ready() and (await sources.collect()).is_empty() and not await sources.apply(merged), "A held save is neither read nor written")
@@ -361,8 +361,8 @@ func _sources_apply(dir: String) -> void:
 	_check(await sources.apply(Bundle.merge(await sources.collect(), cloud_copy)) and FileAccess.get_file_as_string(house_target) == stale_text, "A reconciled journal with local progress is never replaced")
 	var defaults_state: RefCounted = State.new(dir.path_join("never-synced-state.json"))
 	var restored_settings: RefCounted = Sources.new(host, defaults_state)
-	_check(restored_settings.settings_stamp({"sound": false, "haptics": false}) == 0, "Settings a phone backup restored, never synced here, have stamp 0, so a newer choice elsewhere wins")
-	_check(restored_settings.settings_stamp({"sound": true, "haptics": false}) > 0, "A change after that is stamped now")
+	_check(restored_settings.settings_stamp({"left_handed": false, "haptics": false}) == 0, "Settings a phone backup restored, never synced here, have stamp 0, so a newer choice elsewhere wins")
+	_check(restored_settings.settings_stamp({"left_handed": true, "haptics": false}) > 0, "A change after that is stamped now")
 	source = null
 	for folder: String in [dir.path_join("adopted")]:
 		for name: String in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(name))

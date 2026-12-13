@@ -37,7 +37,7 @@ func _run() -> void:
 	var app := App.new()
 	root.add_child(app)
 	for i in range(30): await process_frame
-	app.saves.data.settings.merge({"sound": false, "haptics": false, "reduced_motion": true, "graphics_quality": "high"}, true)
+	app.saves.data.settings.merge({"haptics": false, "reduced_motion": true, "graphics_quality": "high"}, true)
 	app._apply_settings()
 	app.identity_loading = false
 	app.home_keepsakes.cancel_backfill()

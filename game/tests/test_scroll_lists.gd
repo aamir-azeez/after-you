@@ -40,7 +40,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var path := "user://scroll-lists-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	# A save from a launch after the one-time settings change (LocalSave.settle_settings), so startup writes nothing.
 	storage.data[Storage.SETTINGS_MIGRATION_KEY] = Storage.SETTINGS_MIGRATION

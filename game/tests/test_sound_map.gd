@@ -13,6 +13,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const ReplayGolden = preload("res://tests/test_replay_golden.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
+const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const Index = preload("res://content/chapters/index.gd")
 const LeverPiece = preload("res://presentation/kit/pieces/lever.gd")
 const GOLDEN := "sound_map.json"
@@ -80,6 +81,7 @@ func _run() -> void:
 	_check_look_cues()
 	_check_look_identity()
 	_check_world_moments()
+	_check_item_foley()
 	_check_fixed_cues(events)
 	_check_water_beds()
 	var result := Golden.check(GOLDEN, {"events": events, "chapters": table, "audible_cues": Soundscape.CLIPS.keys()})
@@ -178,7 +180,7 @@ func _check_world_moments() -> void:
 	var rung := ChapterSoundMap.cues(key, {"role": "b", "objective_done": true, "events": ["bell"]}, ChapterSoundMap.remember({"role": "b", "objective_done": false, "events": []}))
 	_check(rung.cues == ["bell_rung"], "A bell rung on the tick the goal lights is the one sound: " + str(rung))
 	var items := {"key": {"holder": "", "spot": "", "x": 0, "z": 0, "height": 0, "surface_id": "shore"}}
-	var moments := {"item_taken:key": "item_taken", "item_put:key": "item_put", "item_given:key": "item_given", "rode:lift": "platform_rode", "sank:stone": "stone_sank",
+	var moments := {"item_given:key": "item_given", "rode:lift": "platform_rode", "sank:stone": "stone_sank",
 		"knocked:swing": "spirit_knocked", "tipping:wheel": "spirit_teeter", "stepped_back:p0": "spirit_teeter",
 		"ability:sleep:p0": "ability_sleep", "swapped": "swap_sparkle", "lifesaved:p0": "lifesaver_pop", "item_lost:key": "item_lost"}
 	for event: String in moments:
@@ -190,7 +192,7 @@ func _check_world_moments() -> void:
 	_check(placed.cues == ["item_placed"], "An item put on a goal's pedestal is placed: " + str(placed))
 	var quiet := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": []})
 	_check(quiet.cues.is_empty(), "A tick with no event and no change is silent")
-	for cue: String in ["pad_pressed", "pad_released", "item_taken", "item_put", "item_placed", "item_given", "goal_lit", "platform_rode", "stone_sank", "spirit_knocked"]:
+	for cue: String in ["pad_pressed", "pad_released", "item_placed", "item_given", "goal_lit", "platform_rode", "stone_sank", "spirit_knocked"]:
 		_check(int(SoundCues.CUES[cue].get("db", 0.0)) <= 0 and not SoundCues.is_fixed(cue), cue + " is no louder than the lever's click")
 	# The abilities' sounds are named by what moved, so live, replay and memory share one pitch.
 	for event: String in ["ability:sleep:p0", "swapped", "lifesaved:p0", "item_lost:key"]:
@@ -200,6 +202,34 @@ func _check_world_moments() -> void:
 	for cue: String in ["throw_charge", "throw_aim", "ui_ability_equip", "ui_ability_up_2", "ui_ability_up_3"]:
 		_check(SoundCues.is_fixed(cue) and SoundCues.CUES[cue].range.x == SoundCues.CUES[cue].range.y, cue + " is a fixed cue at one pitch")
 	_check(SoundCues.is_fixed("spirit_woke") and SoundCues.CUES.spirit_woke.db <= -8.0, "A pip's wake is a quiet fixed cue")
+
+## An item taken or put down sounds by its style's material: every style resolves to a pick-up and a
+## put-down cue that exists with a clip, an untagged one gets the default, the takes rotate in the order
+## heard and start over in a fresh memory (live, replay and retry agree), and a pedestal still places.
+func _check_item_foley() -> void:
+	for sound: String in SoundCues.ITEM_SOUNDS:
+		for up: bool in [true, false]:
+			for take in range(SoundCues.ITEM_TAKES):
+				var cue := SoundCues.item_cue(sound, up, take)
+				_check(SoundCues.CUES.has(cue) and Soundscape.CLIPS.has(cue), "%s is a cue with a clip" % cue)
+				_check(int(SoundCues.CUES[cue].get("db", 0.0)) <= 0, cue + " is no louder than the lever's click")
+	for style: String in PropStyles.SLOTS.carried_item:
+		var spec := PropStyles.style("carried_item", style)
+		var sound := str(spec.get("sound", spec.get("material", "")))
+		_check(sound.is_empty() or SoundCues.ITEM_SOUNDS.has(sound), "Item style %s names a known sound: %s" % [style, sound])
+		_check(SoundCues.CUES.has(SoundCues.item_cue(sound, true, 0)) and SoundCues.CUES.has(SoundCues.item_cue(sound, false, 0)), "Item style %s has a pick-up and a put-down cue" % style)
+	_check(SoundCues.item_cue("", true, 0) == SoundCues.item_cue(SoundCues.ITEM_DEFAULT_SOUND, true, 0), "An item with no material sounds as the default")
+	_check(SoundCues.item_cue("no-such-material", false, 1) == SoundCues.item_cue(SoundCues.ITEM_DEFAULT_SOUND, false, 1), "An unknown material sounds as the default")
+	var key := "turn-of-the-tide@3"
+	var items := {"key": {"holder": "", "spot": "", "x": 0, "z": 0, "height": 0, "surface_id": "shore"}}
+	var state := {"role": "a", "mechanisms": {"items": items}, "events": ["item_taken:key", "item_put:key", "item_taken:key"]}
+	var first := ChapterSoundMap.cues(key, state, {})
+	var again := ChapterSoundMap.cues(key, state, {})
+	_check(first.cues == ["item_up_paper_1", "item_down_paper_1", "item_up_paper_2"], "A parcel sounds as paper, its takes in turn: " + str(first.cues))
+	_check(again == first, "A fresh memory repeats the same takes")
+	items.key.spot = "bell-pedestal"
+	var placed := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": ["item_put:key"]}, {})
+	_check(placed.cues == ["item_placed"], "A pedestal still places: " + str(placed.cues))
 
 ## The same look cue under the same identity sounds the same stream, pitch and
 ## gain in two fresh soundscapes: live, as the memory, on a retry, in a replay.
@@ -212,7 +242,7 @@ func _check_look_identity() -> void:
 	for run in range(2):
 		var sound: Node = Soundscape.new()
 		root.add_child(sound)
-		sound.configure({"sound": true, "haptics": false})
+		sound.configure({"haptics": false})
 		sound.max_cues_per_frame = 0
 		sound.variation.seed = 1 + run * 99
 		sound.begin_turn("turn-of-the-tide@3", "slack-water")
@@ -254,7 +284,7 @@ func _chapter(key: String, events: Array) -> Dictionary:
 	preview.role = "a"
 	preview.mode = "play"
 	preview.running = true
-	preview.settings = {"sound": false, "haptics": false}
+	preview.settings = {"sound_volume": 0.0, "music_volume": 0.0, "ambience_volume": 0.0, "haptics": false}
 	var result := _map(preview, parts, events, key)
 	_free(preview, parts)
 	return result
@@ -287,8 +317,15 @@ func _map(preview: Node, parts: Dictionary, events: Array, label: String) -> Dic
 	_check(parts.controls.updates == events.size() + 1, "Every tick still reaches the HUD: " + label)
 	var expected_together: Array = []
 	for event: String in events: expected_together.append_array(single.get(event, {}).get("cues", []))
-	_check(together == expected_together, "A tick's events keep their order and map one by one: " + label)
+	# An item's takes rotate in the order heard, so two items of one material in a tick differ only by take.
+	_check(_untaken(together) == _untaken(expected_together), "A tick's events keep their order and map one by one: " + label)
 	return {"single": single, "together": together}
+
+## The cues with an item's take number cut off (item_up_paper_2 -> item_up_paper).
+func _untaken(cues: Array) -> Array:
+	var names: Array = []
+	for cue: String in cues: names.append(cue.rstrip("0123456789") if cue.begins_with("item_up_") or cue.begins_with("item_down_") else cue)
+	return names
 
 func _audible(cues: Array) -> Array:
 	var result: Array = []

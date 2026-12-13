@@ -87,6 +87,9 @@ const OPTIONAL := {
 	## Background layers (services/sound_cues.gd LOOPS or CALLS) under the shared ambience
 	## while this chapter's world is on screen.
 	"beds": [],
+	## The place's echo: a SoundCues.REVERBS name ("room", "well"), "" for none.
+	## Subtle, on the cues and steps only (services/audio_mix.gd).
+	"reverb": "",
 	## The music track: a res:// path to an Ogg Vorbis file. "": the chapter's
 	## own res://assets/audio/music/<key before the @>.ogg, and silence when
 	## that file does not exist (Soundscape.music_track).

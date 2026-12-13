@@ -172,13 +172,13 @@ func _settings() -> void:
 	var old := Storage.defaults()
 	old.settings.erase("graphics_quality")
 	old.completed = {"first-light": true}
-	old.settings.sound = false
+	old.settings.photo_prompts = false
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(old))
 	file.close()
 	var saved := Storage.new(path)
 	saved.load_data()
-	_check(saved.data.settings.graphics_quality == "balanced" and saved.data.completed == old.completed and not saved.data.settings.sound, "Old save keeps progress and preferences while adding Balanced")
+	_check(saved.data.settings.graphics_quality == "balanced" and saved.data.completed == old.completed and not saved.data.settings.photo_prompts, "Old save keeps progress and preferences while adding Balanced")
 	for quality: String in Policy.QUALITIES:
 		var settings: Dictionary = saved.data.settings.duplicate(true)
 		settings.graphics_quality = quality

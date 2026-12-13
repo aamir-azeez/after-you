@@ -11,7 +11,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
 const Chain = preload("res://tests/chapter_chain.gd")
-const SETTINGS := {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+const SETTINGS := {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 
 ## The owner's mapping for the wide panel (one state per column), and the
 ## card placements copied from the hand-built cards this table replaced.

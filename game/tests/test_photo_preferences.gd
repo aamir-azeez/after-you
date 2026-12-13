@@ -34,10 +34,10 @@ func _run() -> void:
 	var storage := Save.new(path)
 	# Existing saves without the setting opt into prompts, with all other data kept.
 	storage.data.settings.erase("photo_prompts")
-	storage.data.settings.sound = false
+	storage.data.settings.race_ghost = false
 	_check(storage.flush(), "Write an older settings envelope")
 	storage.load_data()
-	_check(storage.data.settings.photo_prompts == true and storage.data.settings.sound == false, "Old saves gain the prompt default without replacing other choices")
+	_check(storage.data.settings.photo_prompts == true and storage.data.settings.race_ghost == false, "Old saves gain the prompt default without replacing other choices")
 	var app := Main.new()
 	app.saves = storage
 	var preview := Preview.new()
@@ -64,7 +64,7 @@ func _run() -> void:
 	var reloaded := Save.new(path)
 	reloaded.load_data()
 	_check(not reloaded.data.settings.photo_prompts and not preview._photo_prompts_enabled(), "Don't ask again persists immediately and updates the active scene")
-	_check(not reloaded.data.settings.sound, "Saving camera preference preserves another setting")
+	_check(not reloaded.data.settings.race_ghost, "Saving camera preference preserves another setting")
 	flow._continue()
 	var remembered := session.remembered
 	var offered_generation := host.card.get_instance_id()

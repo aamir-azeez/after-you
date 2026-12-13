@@ -69,7 +69,6 @@ func _storage(saved: Variant = null) -> Storage:
 	var path := "user://whats-new-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	_paths.append(path)
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	if saved is Dictionary:
 		storage.data.merge(saved, true)

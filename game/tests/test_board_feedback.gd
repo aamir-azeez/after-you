@@ -824,11 +824,11 @@ func _settings_migration() -> void:
 	var path := _save_path("old")
 	var old := Storage.new(path)
 	old.load_data()
-	old.data.settings.sound = false
+	old.data.settings.photo_prompts = false
 	_check(old.data.settings.assistance == true and old.flush(), "an older install's save keeps Forgiving catches on")
 	var store := _open(path)
 	_check(store.settle_settings(), "the first start of this build switches it off")
-	_check(store.data.settings.assistance == false and store.data.settings.sound == false and store.data[Storage.SETTINGS_MIGRATION_KEY] == Storage.SETTINGS_MIGRATION, "only Forgiving catches changes, and the save is marked")
+	_check(store.data.settings.assistance == false and store.data.settings.photo_prompts == false and store.data[Storage.SETTINGS_MIGRATION_KEY] == Storage.SETTINGS_MIGRATION, "only Forgiving catches changes, and the save is marked")
 	var reread := _open(path)
 	_check(reread.data.settings.assistance == false and reread.data.get(Storage.SETTINGS_MIGRATION_KEY) == Storage.SETTINGS_MIGRATION, "the switch off is written at once")
 	_check(not reread.data.settings.has(Storage.SETTINGS_MIGRATION_KEY) and Storage.default_settings_envelope_valid(Storage.defaults().settings) and Storage.defaults().settings.assistance == true, "the mark sits outside settings; chapter envelopes and defaults() are unchanged")
@@ -878,11 +878,11 @@ func _settings_migration() -> void:
 	_remove_save(path)
 
 func _cloud_never_turns_it_on() -> void:
-	_check(Sources.cloud_values({"assistance": true, "sound": false}) == {"sound": false} and Sources.cloud_values({"assistance": false, "haptics": true}) == {"haptics": true}, "Forgiving catches never comes from the cloud, on or off; other settings still follow")
-	var bundle := Bundle.collect({"settings": {"assistance": true, "sound": false}}, 5, {}, {})
-	_check(not bundle.settings.values.has("assistance") and bundle.settings.values.sound == false, "this phone never sends it")
+	_check(Sources.cloud_values({"assistance": true, "photo_prompts": false}) == {"photo_prompts": false} and Sources.cloud_values({"assistance": false, "haptics": true}) == {"haptics": true}, "Forgiving catches never comes from the cloud, on or off; other settings still follow")
+	var bundle := Bundle.collect({"settings": {"assistance": true, "photo_prompts": false}}, 5, {}, {})
+	_check(not bundle.settings.values.has("assistance") and bundle.settings.values.photo_prompts == false, "this phone never sends it")
 	var older := Bundle.empty()
-	older.settings = {"values": {"assistance": true, "sound": true}, "stamp": 9}
+	older.settings = {"values": {"assistance": true, "photo_prompts": true}, "stamp": 9}
 	_check(not Bundle.validated(older).is_empty(), "a copy from an older build that holds it still reads")
 	var host := Node.new()
 	root.add_child(host)

@@ -260,7 +260,7 @@ func _same_world(key: String, stage_index: int) -> void:
 
 func _screen_for(key: String, path: String, saved: bool = false) -> Node:
 	var screen: Node = load(Registry.solo_scene(key)).instantiate()
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	var file := directory.path_join(path)
 	if saved and not FileAccess.file_exists(file):
 		# A journal on its second stage: its first stage kept.
@@ -359,7 +359,7 @@ func _finished_screen(key: String) -> void:
 		var view := _viewport()
 		if staged_open: Preview.request_staged_build(Registry.solo_scene(key))
 		var screen: Node = load(Registry.solo_scene(key)).instantiate()
-		screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+		screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 		screen.journey = Journey.new(file, null, key)
 		view.add_child(screen)
 		var guard := 0
@@ -395,7 +395,7 @@ func _replay_screen(key: String) -> void:
 	var view := _viewport()
 	Preview.request_staged_build(Registry.solo_scene(key))
 	var screen: Node = load(Registry.solo_scene(key)).instantiate()
-	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	view.add_child(screen)
 	_check(screen._solo_replay_only and screen.building(), label + ": the replay opens behind a staged build")
 	var guard := 0

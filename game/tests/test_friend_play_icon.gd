@@ -333,7 +333,6 @@ func _label_follows_text() -> void:
 func _home() -> void:
 	var path := "user://friend-icon-" + Crypto.new().generate_random_bytes(8).hex_encode() + ".json"
 	var storage := Storage.new(path)
-	storage.data.settings.sound = false
 	storage.data.settings.haptics = false
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1560, 720)

@@ -97,6 +97,48 @@ const PAD_UP := preload("res://assets/audio/pad-up.wav")
 const PICKUP := preload("res://assets/audio/pickup.wav")
 const PUTDOWN := preload("res://assets/audio/putdown.wav")
 const PLACED := preload("res://assets/audio/placed.wav")
+# Item pick-up and put-down foley (ElevenLabs, 2026-12-12): two takes a material and direction (item_up_<material>_<n>,
+# item_down_<material>_<n>), chosen by chapter_sound_map.gd from the item's material (prop_styles.gd).
+const ITEM_UP_WOOD_1 := preload("res://assets/audio/item-up-wood-1.wav")
+const ITEM_UP_WOOD_2 := preload("res://assets/audio/item-up-wood-2.wav")
+const ITEM_DOWN_WOOD_1 := preload("res://assets/audio/item-down-wood-1.wav")
+const ITEM_DOWN_WOOD_2 := preload("res://assets/audio/item-down-wood-2.wav")
+const ITEM_UP_STONE_1 := preload("res://assets/audio/item-up-stone-1.wav")
+const ITEM_UP_STONE_2 := preload("res://assets/audio/item-up-stone-2.wav")
+const ITEM_DOWN_STONE_1 := preload("res://assets/audio/item-down-stone-1.wav")
+const ITEM_DOWN_STONE_2 := preload("res://assets/audio/item-down-stone-2.wav")
+const ITEM_UP_METAL_1 := preload("res://assets/audio/item-up-metal-1.wav")
+const ITEM_UP_METAL_2 := preload("res://assets/audio/item-up-metal-2.wav")
+const ITEM_DOWN_METAL_1 := preload("res://assets/audio/item-down-metal-1.wav")
+const ITEM_DOWN_METAL_2 := preload("res://assets/audio/item-down-metal-2.wav")
+const ITEM_UP_GLASS_1 := preload("res://assets/audio/item-up-glass-1.wav")
+const ITEM_UP_GLASS_2 := preload("res://assets/audio/item-up-glass-2.wav")
+const ITEM_DOWN_GLASS_1 := preload("res://assets/audio/item-down-glass-1.wav")
+const ITEM_DOWN_GLASS_2 := preload("res://assets/audio/item-down-glass-2.wav")
+const ITEM_UP_CLOTH_1 := preload("res://assets/audio/item-up-cloth-1.wav")
+const ITEM_UP_CLOTH_2 := preload("res://assets/audio/item-up-cloth-2.wav")
+const ITEM_DOWN_CLOTH_1 := preload("res://assets/audio/item-down-cloth-1.wav")
+const ITEM_DOWN_CLOTH_2 := preload("res://assets/audio/item-down-cloth-2.wav")
+const ITEM_UP_FRUIT_SEED_1 := preload("res://assets/audio/item-up-fruit-seed-1.wav")
+const ITEM_UP_FRUIT_SEED_2 := preload("res://assets/audio/item-up-fruit-seed-2.wav")
+const ITEM_DOWN_FRUIT_SEED_1 := preload("res://assets/audio/item-down-fruit-seed-1.wav")
+const ITEM_DOWN_FRUIT_SEED_2 := preload("res://assets/audio/item-down-fruit-seed-2.wav")
+const ITEM_UP_SHELL_1 := preload("res://assets/audio/item-up-shell-1.wav")
+const ITEM_UP_SHELL_2 := preload("res://assets/audio/item-up-shell-2.wav")
+const ITEM_DOWN_SHELL_1 := preload("res://assets/audio/item-down-shell-1.wav")
+const ITEM_DOWN_SHELL_2 := preload("res://assets/audio/item-down-shell-2.wav")
+const ITEM_UP_PAPER_1 := preload("res://assets/audio/item-up-paper-1.wav")
+const ITEM_UP_PAPER_2 := preload("res://assets/audio/item-up-paper-2.wav")
+const ITEM_DOWN_PAPER_1 := preload("res://assets/audio/item-down-paper-1.wav")
+const ITEM_DOWN_PAPER_2 := preload("res://assets/audio/item-down-paper-2.wav")
+const ITEM_UP_TECH_1 := preload("res://assets/audio/item-up-tech-1.wav")
+const ITEM_UP_TECH_2 := preload("res://assets/audio/item-up-tech-2.wav")
+const ITEM_DOWN_TECH_1 := preload("res://assets/audio/item-down-tech-1.wav")
+const ITEM_DOWN_TECH_2 := preload("res://assets/audio/item-down-tech-2.wav")
+const ITEM_UP_CRYSTAL_1 := preload("res://assets/audio/item-up-crystal-1.wav")
+const ITEM_UP_CRYSTAL_2 := preload("res://assets/audio/item-up-crystal-2.wav")
+const ITEM_DOWN_CRYSTAL_1 := preload("res://assets/audio/item-down-crystal-1.wav")
+const ITEM_DOWN_CRYSTAL_2 := preload("res://assets/audio/item-down-crystal-2.wav")
 const GOAL_LIT := preload("res://assets/audio/goal-lit.wav")
 const LIFT := preload("res://assets/audio/lift.wav")
 const SINK := preload("res://assets/audio/sink.wav")
@@ -123,8 +165,58 @@ const LIFESAVER_POP := preload("res://assets/audio/lifesaver-pop.wav")
 const FUEL_GLUG := preload("res://assets/audio/fuel-glug.wav")
 const FUEL_PUFF := preload("res://assets/audio/fuel-puff.wav")
 const ABILITY_EQUIP := preload("res://assets/audio/ability-equip.wav")
+## The chapter letter opening (presentation/letter/letter_view.gd): ElevenLabs sound effects, each as long as its tween step.
+const ENVELOPE_FLIP := preload("res://assets/audio/envelope-flip.wav")
+const ENVELOPE_SEAL := preload("res://assets/audio/envelope-seal.wav")
+const ENVELOPE_FLAP := preload("res://assets/audio/envelope-flap.wav")
+const ENVELOPE_SLIDE := preload("res://assets/audio/envelope-slide.wav")
+const ENVELOPE_UNFOLD := preload("res://assets/audio/envelope-unfold.wav")
+const AWARD_JINGLE := preload("res://assets/audio/award-jingle.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
+const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
+const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
+const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
+
+## The key of each music track, by the file's base name (a place's second track "-2"
+## shares it): the pitch class (0 C, 1 C sharp ... 11 B) of the tonic of the major
+## pentatonic its music sits in. A minor track names its relative major (Wishing Well
+## D minor is F, Lighthouse A minor is C, Fog Marsh E dorian is G), whose five notes are
+## the same. Cues read it through soundscape music_key(); agent-docs/AUDIO.md, Key.
+const MUSIC_KEYS := {
+	"home": 7, "first-steps": 7, "relay-isles": 5, "high-and-low": 9, "rolling-home": 0, "a-house-for-two": 3,
+	"conservatory": 4, "the-wishing-well": 5, "long-way-home": 10, "sleeping-lighthouse": 0, "turn-of-the-tide": 7,
+	"the-falls": 2, "fog-marsh": 7,
+	"autumn_leaves": 0, "firefly_garden": 4, "lantern_walk": 9, "little_boat": 2, "low_tide": 5, "morning_kettle": 7,
+	"night_porch": 3, "picnic_hill": 0, "rain_on_the_roof": 2, "sleepy_train": 5, "snow_day": 10, "stargazing": 1,
+}
+## Scale degrees (semitones above the key's tonic) a single chime may land on, and the
+## degrees a major-chord arpeggio may be rooted on (the key's I, IV and V).
+const PENTATONIC := [0, 2, 4, 7, 9]
+const CHORD_ROOTS := [0, 5, 7]
+## The pitched cues that snap to the key (soundscape _keyed). `root` is the clip's own
+## tonic as a MIDI note (measured; a fraction is the clip's tuning), `chord` is true for
+## a major arpeggio built on it. Footsteps, hops, thuds and noise cues are not here.
+const TONE_READY := {"root": 69.24}
+const TONE_CATCH := {"root": 64.86}
+const TONE_BLOOM := {"root": 60.0, "chord": true}
+const TONE_BELL := {"root": 72.0}
+const TONE_PICKUP := {"root": 83.0}
+const TONE_PLACED := {"root": 84.0}
+const TONE_GOAL := {"root": 89.14}
+const TONE_SPARKLE := {"root": 84.0, "chord": true}
+const TONE_WOOD := {"root": 80.36}
+const TONES := {
+	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
+	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
+	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
+	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
+}
+## The reunion slide (REUNION) is tonal too: its tonic as a MIDI note.
+const TONE_REUNION := {"root": 71.82}
+## The flourishes are written in C; a key plays them this many semitones up or down.
+static func flourish_shift(key_pc: int) -> float:
+	return float(posmod(key_pc + 6, 12) - 6)
 
 ## The level every cue plays at (dB), and how far its gain wanders unless its
 ## entry sets "gain".
@@ -209,6 +301,47 @@ const CUES := {
 	"item_taken": {"clip": PICKUP, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
 	"item_put": {"clip": PUTDOWN, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_placed": {"clip": PLACED, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 2},
+	# An item taken or put down sounds by what it is made of (ITEM_SOUNDS, item_cue): two takes each, one pitch range.
+	"item_up_wood_1": {"clip": ITEM_UP_WOOD_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_wood_2": {"clip": ITEM_UP_WOOD_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_wood_1": {"clip": ITEM_DOWN_WOOD_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_wood_2": {"clip": ITEM_DOWN_WOOD_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_stone_1": {"clip": ITEM_UP_STONE_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_stone_2": {"clip": ITEM_UP_STONE_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_stone_1": {"clip": ITEM_DOWN_STONE_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_stone_2": {"clip": ITEM_DOWN_STONE_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_metal_1": {"clip": ITEM_UP_METAL_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_metal_2": {"clip": ITEM_UP_METAL_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_metal_1": {"clip": ITEM_DOWN_METAL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_metal_2": {"clip": ITEM_DOWN_METAL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_glass_1": {"clip": ITEM_UP_GLASS_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_glass_2": {"clip": ITEM_UP_GLASS_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_glass_1": {"clip": ITEM_DOWN_GLASS_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_glass_2": {"clip": ITEM_DOWN_GLASS_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_cloth_1": {"clip": ITEM_UP_CLOTH_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_cloth_2": {"clip": ITEM_UP_CLOTH_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_cloth_1": {"clip": ITEM_DOWN_CLOTH_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_cloth_2": {"clip": ITEM_DOWN_CLOTH_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_fruit_seed_1": {"clip": ITEM_UP_FRUIT_SEED_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_fruit_seed_2": {"clip": ITEM_UP_FRUIT_SEED_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_fruit_seed_1": {"clip": ITEM_DOWN_FRUIT_SEED_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_fruit_seed_2": {"clip": ITEM_DOWN_FRUIT_SEED_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_shell_1": {"clip": ITEM_UP_SHELL_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_shell_2": {"clip": ITEM_UP_SHELL_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_shell_1": {"clip": ITEM_DOWN_SHELL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_shell_2": {"clip": ITEM_DOWN_SHELL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_paper_1": {"clip": ITEM_UP_PAPER_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_paper_2": {"clip": ITEM_UP_PAPER_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_paper_1": {"clip": ITEM_DOWN_PAPER_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_paper_2": {"clip": ITEM_DOWN_PAPER_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_tech_1": {"clip": ITEM_UP_TECH_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_tech_2": {"clip": ITEM_UP_TECH_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_tech_1": {"clip": ITEM_DOWN_TECH_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_tech_2": {"clip": ITEM_DOWN_TECH_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_up_crystal_1": {"clip": ITEM_UP_CRYSTAL_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_up_crystal_2": {"clip": ITEM_UP_CRYSTAL_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
+	"item_down_crystal_1": {"clip": ITEM_DOWN_CRYSTAL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	"item_down_crystal_2": {"clip": ITEM_DOWN_CRYSTAL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
 	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3},
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
@@ -280,6 +413,20 @@ const CUES := {
 	"ui_ability_equip": {"clip": ABILITY_EQUIP, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	"ui_ability_up_2": {"clip": ABILITY_UP_2, "range": Vector2(0.0, 0.0), "db": -5.0, "fixed": true},
 	"ui_ability_up_3": {"clip": ABILITY_UP_3, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
+	# The chapter letter opening, one fixed pitch each, timed to its tween step: turned over, the seal pops,
+	# the flap lifts, the letter slides out; one soft unfold when reduced motion shows it at once.
+	"ui_letter_flip": {"clip": ENVELOPE_FLIP, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
+	"ui_letter_seal": {"clip": ENVELOPE_SEAL, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	"ui_letter_flap": {"clip": ENVELOPE_FLAP, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
+	"ui_letter_slide": {"clip": ENVELOPE_SLIDE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
+	"ui_letter_unfold": {"clip": ENVELOPE_UNFOLD, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
+	"ui_award": {"clip": AWARD_JINGLE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	# The musical moments (scripts/generate_cues.py, agent-docs/AUDIO.md Motif): each opens
+	# with the After You motif and is played in the level's key (flourish). A stage finished
+	# is the engine's "stage_complete"; the keepsake and level finish are screen moments.
+	"flourish_stage": {"clip": FLOURISH_STAGE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "priority": 3, "flourish": true},
+	"flourish_keepsake": {"clip": FLOURISH_KEEPSAKE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "fixed": true, "flourish": true},
+	"flourish_chapter": {"clip": FLOURISH_CHAPTER, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "fixed": true, "flourish": true},
 }
 
 ## A lever or selector style that is a machine (presentation/kit/pieces/
@@ -340,16 +487,56 @@ const REUNION := {"clip": GREETING, "db": -8.0, "gain": Vector2(-0.75, 0.75), "r
 ## same reaction sounds the same picked, on the friend's card and in a rewatch.
 const REACTION := {"clip": POP, "db": -4.0, "gain": Vector2(-0.75, 0.75), "range": Vector2(-2.0, 5.0)}
 
-## Where a turn's cues and steps are heard (soundscape: one listener on the
-## camera's view). A sound pans by where it is on screen and fades by how far
-## it is from the view's centre, counted in half view heights: no fade within
-## `near`, falling to `fade_db` at `far` and no lower. The listener sits `back`
-## half view heights behind the focus, so pan grows with the distance on
-## screen instead of jumping to one side next to the centre. `level_db` lifts
-## a placed sound to an unplaced one's level: the 3D mix shares a centred
-## sound between the speakers at equal power, about 3 dB down. Ambience, beds,
-## calls, the meetup greeting and screen cues are never placed.
-const PLACE := {"near": 0.5, "far": 2.0, "fade_db": -6.0, "back": 1.0, "level_db": 3.0}
+## Where a turn's cues and steps are heard (soundscape _place, through the
+## listened world's camera). A sound pans by where it is on screen, from the
+## screen's left edge to its right: `pan` at either edge and no further, in
+## `pan_steps` even steps (services/audio_mix.gd gives each step a bus). It
+## fades by how far it is from the screen's middle, in half screens (1 is an
+## edge, more is off screen): no fade within `near`, falling to `fade_db` at
+## `far` and no lower. Off screen (past `dull_from`) it is also a touch duller,
+## low-passed at `dull_hz`. Ambience, beds, calls, the meetup greeting and
+## screen cues are never placed.
+const PLACE := {"pan": 0.6, "pan_steps": 5, "near": 0.6, "far": 1.6, "fade_db": -5.0, "dull_from": 1.0, "dull_hz": 4500.0}
+
+## The mix every sound plays through (services/audio_mix.gd). Times are seconds,
+## levels dB, cutoffs Hz.
+##   master:  a gentle compressor then a soft limiter, so stacked cues never
+##            clip on a phone speaker; one cue alone stays under `threshold_db`.
+##   muffle:  a card, menu or letter over a level: the world buses (Music,
+##            Ambience, Sfx) ease to a low-pass at `hz` and `db` down.
+##   doze:    the player's pip dozes (the wait with Skip and Fast-forward): a
+##            gentler low-pass and dip, in slowly, out fast on waking.
+##   duck:    Music (and Ambience by `ambience_db`) dips under a reward or UI
+##            moment, fast in, held `hold` (or the caller's seconds), slow out.
+##   hush:    the big finish starts (an ending scene): Music and Ambience dip
+##            for `hold`, then the ending swells back in over `release`.
+##   card:    how long a turn's end card, the chapter end card or the letter ducks.
+##   slider:  a volume slider's 0 to 1 is squared, so half is about -12 dB.
+const MIX := {
+	"master": {"threshold_db": -6.0, "ratio": 2.0, "attack_us": 20000.0, "release_ms": 250.0, "ceiling_db": -1.0},
+	"muffle": {"hz": 600.0, "db": -4.0, "in": 0.25, "out": 0.25},
+	"doze": {"hz": 1600.0, "db": -2.5, "in": 0.6, "out": 0.12},
+	"duck": {"music_db": -6.0, "ambience_db": -2.5, "attack": 0.06, "hold": 0.4, "release": 0.8},
+	"hush": {"db": -12.0, "attack": 0.15, "hold": 1.0, "release": 1.2},
+	"card": 0.6,
+	"open_hz": 20000.0,
+}
+
+## Screen cues that duck the music while they play (soundscape play_fixed_cue):
+## cue -> seconds held. Rankings hold as long as their celebration shows.
+const DUCKS := {
+	"ui_bought": 0.6, "ui_pollen": 0.5, "ui_worn": 0.3,
+	"ui_top_ten": 1.0, "ui_third": 1.6, "ui_second": 2.1, "ui_first": 2.8,
+	"ui_ability_equip": 0.4, "ui_ability_up_2": 0.6, "ui_ability_up_3": 0.8,
+}
+
+## A place's echo: a chapter descriptor's "reverb" names one (content/chapters/
+## index.gd), "" for none. A soft reverb on the Sfx bus (cues and steps only),
+## mostly dry: `wet` stays low so it reads as a room, never a hall.
+const REVERBS := {
+	"room": {"room_size": 0.3, "damping": 0.6, "spread": 0.6, "hipass": 0.25, "predelay_ms": 12.0, "wet": 0.07},
+	"well": {"room_size": 0.5, "damping": 0.45, "spread": 0.7, "hipass": 0.3, "predelay_ms": 25.0, "wet": 0.1},
+}
 
 ## Loops started and stopped by what the world shows. `db` is the player's
 ## own level (not relative), `pitch` a fixed shift; no loop varies its pitch.
@@ -456,6 +643,18 @@ static func look_cue(look: String, fallback: String, released: bool = false) -> 
 	if not LOOK_CUES.has(look): return fallback
 	return str(LOOK_CUES[look][1 if released else 0])
 
+## The materials an item sounds as (item_cue): each has two takes of a pick-up and of a put-down. A
+## style's "material" (content/dressing/prop_styles.gd) picks one; "sound" overrides it with another set
+## named here. ITEM_DEFAULT_SOUND plays for a style with neither.
+const ITEM_SOUNDS := ["wood", "stone", "metal", "glass", "cloth", "fruit_seed", "shell", "paper", "tech", "crystal"]
+const ITEM_TAKES := 2
+const ITEM_DEFAULT_SOUND := "wood"
+
+## The cue of an item sounding as `sound` taken (`up`) or put down; `take` rotates through its takes.
+static func item_cue(sound: String, up: bool, take: int) -> String:
+	if not ITEM_SOUNDS.has(sound): sound = ITEM_DEFAULT_SOUND
+	return "item_%s_%s_%d" % ["up" if up else "down", sound, 1 + posmod(take, ITEM_TAKES)]
+
 ## The cue of a crossing of sound set `set` (BRIDGE_CUES); `slack`: let go.
 static func bridge_cue(set: String, slack: bool = false) -> String:
 	return str(BRIDGE_CUES.get(set, BRIDGE_CUES.rope)[1 if slack else 0])
@@ -497,7 +696,13 @@ static func problems() -> Array[String]:
 		if LOOPS.has(key): found.append("%s is both a loop and a set of calls" % key)
 	for place: String in BEDS:
 		for problem: String in bed_problems(BEDS[place]): found.append("Bed %s: %s" % [place, problem])
+	for key: String in DUCKS:
+		if not is_fixed(key) or not (DUCKS[key] is float) or DUCKS[key] <= 0.0: found.append("Duck %s needs a screen cue and its seconds" % key)
 	return found
+
+## The echo a place has (REVERBS name, "" for none): its chapter's "reverb".
+static func reverb(place: String) -> String:
+	return str(Index.data(place).get("reverb", ""))
 
 ## Problems with one place's bed list (BEDS or a chapter descriptor's "beds"):
 ## every name a loop or calls, and at most one set of calls for the one call voice.

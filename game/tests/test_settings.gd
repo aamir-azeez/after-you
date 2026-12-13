@@ -30,11 +30,12 @@ const Flow=preload("res://presentation/settings_flow.gd")
 const PlayerCopy=preload("res://presentation/player_copy.gd")
 const FakeApi=preload("res://tests/fake_rooms_api.gd")
 const RoomsApi=preload("res://services/rooms_api.gd")
-const SAVED_SWITCHES := ["assistance","reduced_motion","left_handed","sound","music","haptics","photo_prompts","share_online_status","skip_waits"]
+const SAVED_SWITCHES := ["assistance","reduced_motion","left_handed","haptics","photo_prompts","share_online_status","skip_waits"]
 var checks := 0
 var failures := 0
 
 const Kit=preload("res://presentation/settings_kit.gd")
+const AudioMix=preload("res://services/audio_mix.gd")
 const PollenPlayFlow=preload("res://presentation/pollen_play_flow.gd")
 
 ## Stands in for Main's pollen_play_flow (presentation/pollen_play_flow.gd).
@@ -162,6 +163,7 @@ func _run() -> void:
 	_rows_table(app)
 	await _fake_row(app)
 	await _tiles(app)
+	await _sliders(app,path)
 	await _spirit_turn(app)
 	await _long_page(app)
 	await _summaries(app)
@@ -181,6 +183,60 @@ func _run() -> void:
 	_remove(path)
 	print("AFTER YOU SETTINGS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures>0 else 0)
+
+## The three volume sliders replace the Sound and Music switches: their words, a big target the whole
+## row takes, the first touch moving the knob, Off at 0, and a level saved when the finger lets go.
+func _sliders(app: Node, path: String) -> void:
+	app.settings_flow.show_settings(Flow.EVERYDAY)
+	await _settle()
+	_check(_control(app,"sound") == null and _control(app,"music") == null,"The Sound and Music switches are gone")
+	var words: Array = _texts(app.overlay)
+	for line: String in ["Music volume","Home and level songs, and records.","Sound volume","Steps, puzzles and buttons.","Background sounds","Water, wind and birds."]:
+		_check(words.has(line),"The sliders say: "+line)
+	for id: String in ["music_volume","sound_volume","ambience_volume"]:
+		var one := _control(app,id) as HSlider
+		_check(one != null and one.size.y >= 56.0 and one.get_theme_icon("grabber").get_width() >= 40,"A slider is a generous target: "+id)
+	var slider := _control(app,"music_volume") as HSlider
+	var row := _control(app,"music_volumeRow")
+	await _reveal(row)
+	var reading := row.find_child("Reading",true,false) as Label
+	_check(reading.text == "100%" and is_equal_approx(slider.value,1.0),"A full slider reads 100%")
+	# A finger down on the row's text, far left of the slider, moves the knob at once (first touch).
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(4.0,row.size.y * 0.5)
+	row.gui_input.emit(press)
+	_check(is_zero_approx(slider.value) and reading.text == "Off","The first touch beside the slider moves it to the finger, and 0 reads Off")
+	_check(not is_equal_approx(float(app.saves.data.settings.music_volume),0.0) and AudioMix.volume(AudioMix.MUSIC_LEVEL) == 0.0,"It is heard at once and not saved while the finger is down")
+	# Dragging along the row follows it, left to right and past either end.
+	var drag := InputEventMouseMotion.new()
+	drag.position = row.get_global_transform().affine_inverse() * slider.get_global_rect().get_center()
+	row.gui_input.emit(drag)
+	_check(slider.value > 0.3 and slider.value < 0.7 and reading.text.ends_with("%"),"Dragging across the row follows the finger")
+	drag.position = Vector2(row.size.x + 80.0,200.0)
+	row.gui_input.emit(drag)
+	_check(is_equal_approx(slider.value,1.0),"Past the right end it stops at full")
+	drag.position = Vector2(-40.0,0.0)
+	row.gui_input.emit(drag)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	row.gui_input.emit(release)
+	_check(is_zero_approx(float(app.saves.data.settings.music_volume)),"Lifting the finger saves the level")
+	var loaded := Storage.new(path)
+	loaded.load_data()
+	_check(is_zero_approx(float(loaded.data.settings.music_volume)),"and it survives a fresh file read")
+	# A slider that is not editable ignores the row.
+	slider.editable = false
+	row.gui_input.emit(press)
+	_check(not slider.has_meta(Kit.ROW_DRAG),"A disabled slider takes no touch")
+	slider.editable = true
+	# Back to full for the rest of the page.
+	press.position = Vector2(row.size.x,row.size.y * 0.5)
+	row.gui_input.emit(press)
+	row.gui_input.emit(release)
+	_check(is_equal_approx(float(app.saves.data.settings.music_volume),1.0) and reading.text == "100%","Full again reads 100%")
 
 ## A save that fails puts the switch back and says so.
 ## Turning Forgiving catches on asks first (settings_rows.gd confirm_on): the
@@ -242,11 +298,11 @@ func _texts(node: Node) -> Array:
 func _failed_save(app: Node) -> void:
 	app.settings_flow.show_settings(Flow.EVERYDAY)
 	await _settle()
-	var toggle := _control(app,"sound") as CheckButton
+	var toggle := _control(app,"haptics") as CheckButton
 	var before := toggle.button_pressed
 	app.saves.read_only=true
 	await _click(app,toggle)
-	_check(toggle.button_pressed==before and app.saves.data.settings.sound==before,"A failed save puts the switch back as saved")
+	_check(toggle.button_pressed==before and app.saves.data.settings.haptics==before,"A failed save puts the switch back as saved")
 	_check(app.toast.visible and app.toast.text==PlayerCopy.MAIN_34B82590B663,"A failed save says the setting could not be saved")
 	app.saves.read_only=false
 
@@ -259,10 +315,10 @@ func _rows_table(app: Node) -> void:
 		_check(not ids.has(row.id),"Row ids are unique: "+str(row.id))
 		ids[row.id]=true
 		_check(row.category in category_ids,"Each row's category is in the rail: "+str(row.id))
-		_check(row.kind in [Rows.TOGGLE,Rows.CHOICE,Rows.LINK,Rows.ACTION,Rows.INFO],"Each row has a known kind: "+str(row.id))
+		_check(row.kind in [Rows.TOGGLE,Rows.CHOICE,Rows.SLIDER,Rows.LINK,Rows.ACTION,Rows.INFO],"Each row has a known kind: "+str(row.id))
 		_check(row.has("label"),"Each row has a label: "+str(row.id))
 		match str(row.kind):
-			Rows.TOGGLE, Rows.CHOICE: _check(row.has("key") or (row.has("get") and row.has("set")),"A setting row saves somewhere: "+str(row.id))
+			Rows.TOGGLE, Rows.CHOICE, Rows.SLIDER: _check(row.has("key") or (row.has("get") and row.has("set")),"A setting row saves somewhere: "+str(row.id))
 			Rows.LINK: _check(row.get("open") is Callable,"A link opens something: "+str(row.id))
 			Rows.ACTION: _check(row.get("run") is Callable or row.get("inline") is Callable,"An action does something: "+str(row.id))
 		if row.kind == Rows.TOGGLE: _check(row.get("icon") is Texture2D,"Each on/off setting has its tile icon: "+str(row.id))
@@ -277,18 +333,18 @@ func _rows_table(app: Node) -> void:
 func _fake_row(app: Node) -> void:
 	app.settings_flow.show_settings(Flow.PLAY)
 	await _settle()
-	app.settings_flow._rows.append({"id":"fake_new_setting","category":Flow.PLAY,"kind":Rows.TOGGLE,"label":"A new setting","note":"Drawn from one row","key":"sound","icon":preload("res://assets/ui/settings/sound.svg")})
+	app.settings_flow._rows.append({"id":"fake_new_setting","category":Flow.PLAY,"kind":Rows.TOGGLE,"label":"A new setting","note":"Drawn from one row","key":"haptics","icon":preload("res://assets/ui/settings/haptics.svg")})
 	app.settings_flow._select(Flow.PLAY)
 	await _settle()
 	var toggle := _control(app,"fake_new_setting") as CheckButton
 	_check(toggle != null and toggle.accessibility_name=="A new setting","A new row in the table appears in its category")
 	if toggle == null: return
 	await _reveal(toggle)
-	var before: bool=app.saves.data.settings.sound
+	var before: bool=app.saves.data.settings.haptics
 	await _click(app,toggle)
-	_check(app.saves.data.settings.sound!=before,"The new row saves through the shared path")
+	_check(app.saves.data.settings.haptics!=before,"The new row saves through the shared path")
 	await _click(app,toggle)
-	_check(app.saves.data.settings.sound==before,"and back again")
+	_check(app.saves.data.settings.haptics==before,"and back again")
 	app.settings_flow._select(Flow.EVERYDAY)
 	await _settle()
 	_check(_control(app,"fake_new_setting")==null,"Another category does not draw it")
@@ -384,9 +440,9 @@ func _spirit_turn(app: Node) -> void:
 func _long_page(app: Node) -> void:
 	app.settings_flow.show_settings(Flow.PLAY)
 	await _settle()
-	var keys := ["sound","haptics","skip_waits","reduced_motion","assistance","left_handed","photo_prompts","share_online_status"]
+	var keys := ["haptics","skip_waits","reduced_motion","assistance","left_handed","photo_prompts","share_online_status"]
 	for index: int in range(keys.size()):
-		app.settings_flow._rows.append({"id":"long_%d" % index,"category":Flow.PLAY,"kind":Rows.TOGGLE,"label":"Long page switch %d" % index,"note":"A switch on a long page","key":keys[index],"icon":preload("res://assets/ui/settings/sound.svg")})
+		app.settings_flow._rows.append({"id":"long_%d" % index,"category":Flow.PLAY,"kind":Rows.TOGGLE,"label":"Long page switch %d" % index,"note":"A switch on a long page","key":keys[index],"icon":preload("res://assets/ui/settings/haptics.svg")})
 	for index: int in range(3):
 		app.settings_flow._rows.append({"id":"long_row_%d" % index,"category":Flow.PLAY,"kind":Rows.LINK,"label":"Long page row %d" % index,"note":"A row below the tiles","open":func(): pass})
 	app.settings_flow._select(Flow.PLAY)
@@ -750,7 +806,7 @@ func _categories_fit(size: Vector2i) -> void:
 func _damaged_setting_types() -> void:
 	var path := _path("types")
 	var damaged := Storage.defaults()
-	damaged.settings = {"sound":"yes","haptics":1,"reduced_motion":null,"left_handed":"no","assistance":0.5,"photo_prompts":[],"share_online_status":{},"graphics_quality":42,"unlimited_frame_rate":"x","frame_rate":60,"skip_waits":"yes","left_over":"kept"}
+	damaged.settings = {"haptics":1,"reduced_motion":null,"left_handed":"no","assistance":0.5,"photo_prompts":[],"share_online_status":{},"graphics_quality":42,"unlimited_frame_rate":"x","frame_rate":60,"skip_waits":"yes","left_over":"kept"}
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(damaged))
 	file.close()
@@ -785,5 +841,5 @@ func _skip_waits_default() -> void:
 	var loaded := Storage.new(path)
 	loaded.load_data()
 	_check(loaded.data.settings.get("skip_waits")==false,"A save from before the setting loads it off")
-	_check(Storage.default_settings_envelope_valid({"sound":true}) and Storage.default_settings_envelope_valid({"skip_waits":false}) and not Storage.default_settings_envelope_valid({"skip_waits":true}),"Chapter envelopes may omit Always skip waits or hold its default only")
+	_check(Storage.default_settings_envelope_valid({"haptics":true}) and Storage.default_settings_envelope_valid({"skip_waits":false}) and not Storage.default_settings_envelope_valid({"skip_waits":true}),"Chapter envelopes may omit Always skip waits or hold its default only")
 	_remove(path)

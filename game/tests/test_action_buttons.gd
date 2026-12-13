@@ -230,7 +230,7 @@ func _fixture(name: String) -> Dictionary:
 
 
 func _settings() -> Dictionary:
-	return {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	return {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 
 
 func _new_path(label: String) -> String:
