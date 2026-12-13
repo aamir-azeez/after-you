@@ -245,18 +245,21 @@ static func hands_routes(level: Dictionary) -> Dictionary:
 		if bool(route.get("hands", false)) or route.has("hop"): found[str(route.id)] = true
 	return found
 
-## Where an item dropped by `player` on "hands" crossing `route_id` lands:
-## loose (no holder, no spot) at the crossing's end nearest the pip, on floor
-## `from` (the floor the pip stepped on from; the crossing's from_surface when
-## "") at that end's height.
+## Where an item dropped by `player` on crossing `route_id` lands: loose (no
+## holder, no spot) at one of the crossing's ends, on that end's floor at that
+## end's height, so it can always be picked up again (can_pick). The end is the
+## one on floor `from` (the floor the pip stepped on from) when that is one of
+## the crossing's two floors, else the end nearest the pip.
 static func dropped_at(level: Dictionary, route_id: String, player: Dictionary, from: String) -> Dictionary:
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		if str(route.id) != route_id: continue
 		var ends := route_ends(route)
+		var floors := [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]
 		var at := Vector2i(int(player.x), int(player.z))
-		var end: Dictionary = ends[0] if at.distance_squared_to(Vector2i(int(ends[0].x), int(ends[0].z))) <= at.distance_squared_to(Vector2i(int(ends[1].x), int(ends[1].z))) else ends[1]
-		if from.is_empty() or from == route_id: from = str(route.get("from_surface", ""))
-		return {"holder": "", "spot": "", "x": int(end.x), "z": int(end.z), "height": int(end.height), "surface_id": from}
+		var side := 0 if at.distance_squared_to(Vector2i(int(ends[0].x), int(ends[0].z))) <= at.distance_squared_to(Vector2i(int(ends[1].x), int(ends[1].z))) else 1
+		if not from.is_empty() and from != floors[side] and from == floors[1 - side]: side = 1 - side
+		var end: Dictionary = ends[side]
+		return {"holder": "", "spot": "", "x": int(end.x), "z": int(end.z), "height": int(end.height), "surface_id": floors[side]}
 	return {"holder": "", "spot": "", "x": int(player.x), "z": int(player.z), "height": int(player.get("height", 0)), "surface_id": str(player.surface_id)}
 
 ## A crossing's two ends as [{"x", "z", "height"}]: a stair's foot and head

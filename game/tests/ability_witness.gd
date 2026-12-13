@@ -32,6 +32,9 @@ const Fx = preload("res://presentation/kit/ability_fx.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const FirstSteps = preload("res://core/journey/first_steps_v2_catalog.gd")
 const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
+const WishingWell = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
+const ThrowAim = preload("res://presentation/throw_aim.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
 const RULES := OpenControls.PIECES_RULES_VERSION
 const STAGE := "hand-up"
 const POST := [-350, 60]
@@ -388,6 +391,11 @@ func _throw() -> void:
 	_check(table, "The whole-number sine table matches sin to a thousandth")
 	_throw_on_crossings()
 	_throw_blocked()
+	_throw_from_the_well()
+	_throw_onto_crossing_ends()
+	_throw_round_obstacles()
+	_throw_rest_holds()
+	_throw_aim_screen()
 
 ## A throw that comes down on a crossing rests on it only while it stands open now: the witness
 ## ferry gated open lands it, shut it is lost, and open water beside it is lost too; First Steps'
@@ -420,6 +428,14 @@ func _throw_on_crossings() -> void:
 	lift._players[lift.active_slot].x = -300
 	lift._players[lift.active_slot].z = 0
 	lift._mechanisms.items.seed = CarriedItems.held(str(lift.active_slot))
+	# While the deck is still on its way down, the lowered stop is open air: the marker says lost.
+	var platform: Array = lift._platforms[int(lift._stops["lift-low"])]
+	var high: Dictionary = (platform[1] as Array).filter(func(each: Dictionary) -> bool: return str(each.id) == "lift-high")[0]
+	lift._decks[str(platform[0].id)] = {"from": lift._corner(high), "done": 0, "ticks": 30}
+	var on_way: Dictionary = lift.throw_landing(str(lift.active_slot), 50, 0)
+	lift._decks.erase(str(platform[0].id))
+	var arrived: Dictionary = lift.throw_landing(str(lift.active_slot), 50, 0)
+	_check(bool(on_way.lost) and not bool(arrived.lost) and int(arrived.height) == 0, "A lift stop holds a throw only once its deck is there (%s, %s)" % [str(on_way), str(arrived)])
 	_use(lift, [50, 0])
 	_still(lift, Abilities.throw_ticks(50) + 2)
 	var seed_rest: Dictionary = lift._mechanisms.items.seed
@@ -607,3 +623,194 @@ func _record() -> void:
 	var Endings: GDScript = load("res://presentation/turn_endings.gd")
 	var ending: Dictionary = Endings.of({"drowned": {"slot": "p0", "route": "", "tick": 4, "thrown": "pipsport"}, "active_slot": "p0"}, false)
 	_check(ending.kind == "thrown" and str(ending.line).contains("lost") and ending.rows == [["try_again"], ["preview", "redo"]], "A lost throw shows its own retry card (%s)" % str(ending))
+
+
+## Go On Ahead (the-wishing-well@2, stage 1), as the owner's test build showed it: the pip on the
+## well floor at the foot of the rope bridge out of the well, holding the handle, throws up and
+## back over the well wall and the long stair. The aim's marker (throw_landing) and the landing
+## are one calculation (simulation.gd _throw_outcome): over the terrace by the bell it rests on
+## the dry cliff top where the marker was; past the terrace's back edge the marker says lost
+## (drawn on the water's face, in the lost look, not over the terrace) and only then is it lost.
+## Across the whole cone and every power, the marker and the landing never disagree.
+func _throw_from_the_well() -> void:
+	var well := WishingWell.definition()
+	var at_ladder := func() -> RefCounted:
+		var sim := Simulation.new()
+		sim.simulation_version = int(well.simulation_version)
+		sim.packed_recordings = true
+		sim._reset_trusted(well, "go-on-ahead", JourneyCatalog.initial_checkpoint(well), {}, "a", [])
+		_wear(sim, Catalog.THROW, 1)
+		var slot := str(sim.active_slot)
+		var player: Dictionary = sim._players[slot]
+		player.x = 1195
+		player.z = 8
+		player.surface_id = "well-floor"
+		player.height = 0
+		sim._mechanisms.items.handle = CarriedItems.held(slot)
+		# A still tick, so the world (the rope the pip stands in holds the long stair) is the one it aims in.
+		sim.step({})
+		return sim
+	var landed := func(sim: RefCounted, power: int, dir: int) -> Dictionary:
+		_use(sim, [power, dir])
+		_still(sim, Abilities.throw_ticks(power) + 2)
+		return sim._mechanisms.items.handle
+	# Toward the lookout bell, 217 degrees from the ladder's foot.
+	var terrace: RefCounted = at_ladder.call()
+	var marker: Dictionary = terrace.throw_landing(str(terrace.active_slot), 29, 217)
+	var rest: Dictionary = landed.call(terrace, 29, 217)
+	_check(not bool(marker.lost) and int(marker.height) == WishingWell.CLIFF and Vector3i(int(marker.x), int(marker.height), int(marker.z)) == Vector3i(int(rest.x), int(rest.height), int(rest.z)), "From the well, the marker on the terrace by the bell is where it lands (%s, %s)" % [str(marker), str(rest)])
+	_check(str(rest.surface_id) == "cliff" and not terrace.finished, "It rests on the dry terrace and the turn plays on (%s)" % str(rest))
+	# Further, past the terrace's back edge: the marker says lost before the tap, on the water's face.
+	var past: RefCounted = at_ladder.call()
+	var lost: Dictionary = past.throw_landing(str(past.active_slot), 75, 217)
+	# The screen hands the aim that same landing, lost and all (the aim draws it in its lost look).
+	var app := Preview.new()
+	app.sim = past
+	var offset: Dictionary = app._throw_landing_offset(75, 217, str(past.active_slot))
+	app.free()
+	_check(bool(offset.get("lost", false)) and int(offset.dh) == 0, "The aim is told the throw is lost (%s)" % str(offset))
+	landed.call(past, 75, 217)
+	_check(bool(lost.lost) and int(lost.height) == 0 and int(lost.z) < -208, "Past the terrace the marker shows a lost throw on the water (%s)" % str(lost))
+	_check(past.finished and past.snapshot().drowned.get("thrown") == "handle", "and only that throw is lost, with the retry card")
+	# The whole cone round the bell, every power: the marker and the landing are the same.
+	var differ: Array = []
+	for dir in range(182, 253, 10):
+		for power in range(0, 101, 10):
+			var sim: RefCounted = at_ladder.call()
+			var shown: Dictionary = sim.throw_landing(str(sim.active_slot), power, dir)
+			var item: Dictionary = landed.call(sim, power, dir)
+			var dry: bool = not sim.finished and not str(item.surface_id).is_empty()
+			var same: bool = bool(shown.lost) != dry and (bool(shown.lost) or Vector3i(int(shown.x), int(shown.height), int(shown.z)) == Vector3i(int(item.x), int(item.height), int(item.z)))
+			if not same: differ.append([power, dir, shown, item])
+	_check(differ.is_empty(), "From the well the marker is the landing for every power and aim (%s)" % str(differ))
+
+## Go On Ahead with the live pip, holding the handle, put at (`x`, `z`) on `surface` at
+## `height`, after one still tick; `other` puts the friend's pip there too ([x, z]).
+func _well_at(x: int, z: int, surface: String, height: int, other: Array = []) -> RefCounted:
+	var well := WishingWell.definition()
+	var sim := Simulation.new()
+	sim.simulation_version = int(well.simulation_version)
+	sim.packed_recordings = true
+	sim._reset_trusted(well, "go-on-ahead", JourneyCatalog.initial_checkpoint(well), {}, "a", [])
+	_wear(sim, Catalog.THROW, 1)
+	var slot := str(sim.active_slot)
+	var player: Dictionary = sim._players[slot]
+	player.merge({"x": x, "z": z, "surface_id": surface, "height": height}, true)
+	if not other.is_empty(): (sim._players["p1" if slot == "p0" else "p0"] as Dictionary).merge({"x": int(other[0]), "z": int(other[1])}, true)
+	sim._mechanisms.items.handle = CarriedItems.held(slot)
+	sim.step({})
+	return sim
+
+## A throw that comes down on a crossing rests at its nearer end, tagged with that end's
+## own floor at that floor's height (CarriedItems.dropped_at), so it is drawn where it
+## lies and a pip there picks it up. The owner's Go On Ahead throw from the foot of the
+## rope bridge out of the well came down on the bridge's tower end tagged as the well
+## floor: drawn 1.6 m down in the gap under the bridge, and nobody could pick it up.
+## From each crossing's foot, every aim and power: each dry landing lies on a floor at
+## that floor's height, and is the marker.
+func _throw_onto_crossing_ends() -> void:
+	var ladder := _well_at(1190, 16, "well-floor", 0)
+	var marker: Dictionary = ladder.throw_landing(str(ladder.active_slot), 70, 0)
+	_use(ladder, [70, 0])
+	_still(ladder, Abilities.throw_ticks(70) + 2)
+	var rest: Dictionary = ladder._mechanisms.items.handle
+	var taker := {"surface_id": "tower", "x": int(rest.x) + 20, "z": int(rest.z), "height": WishingWell.CLIFF}
+	_check(str(rest.surface_id) == "tower" and int(rest.height) == WishingWell.CLIFF and int(rest.x) == 1664 and not ladder.finished, "Thrown up the rope bridge out of the well, it rests at the tower end, on the tower (%s)" % str(rest))
+	_check(CarriedItems.can_pick(taker, rest, ladder.level) and Vector3i(int(marker.x), int(marker.height), int(marker.z)) == Vector3i(int(rest.x), int(rest.height), int(rest.z)), "where the marker was, and a pip on the tower picks it up (%s)" % str(marker))
+	var floors: Dictionary = {}
+	for island: Dictionary in ladder.level.islands: floors[str(island.id)] = island
+	var wrong: Array = []
+	for foot: Array in [[1190, 16, "well-floor", 0], [1032, 170, "garden-east", 0], [-496, 170, "garden", 0], [-496, -40, "cliff", WishingWell.CLIFF]]:
+		for dir in range(0, 360, 30):
+			for power in range(0, 101, 25):
+				var sim := _well_at(int(foot[0]), int(foot[1]), str(foot[2]), int(foot[3]), [-320, 190])
+				var shown: Dictionary = sim.throw_landing(str(sim.active_slot), power, dir)
+				_use(sim, [power, dir])
+				_still(sim, Abilities.throw_ticks(power) + 2)
+				var item: Dictionary = sim._mechanisms.items.handle
+				if bool(shown.lost):
+					if not sim.finished: wrong.append([foot, power, dir, "lost marker, kept", item])
+					continue
+				var under: Dictionary = floors.get(str(item.surface_id), {})
+				var lies: bool = not under.is_empty() and int(under.height_cm) == int(item.height) and Navigation.inside(Vector2i(int(item.x), int(item.z)), under.rect_cm)
+				if not lies or Vector3i(int(shown.x), int(shown.height), int(shown.z)) != Vector3i(int(item.x), int(item.height), int(item.z)): wrong.append([foot, power, dir, shown, item])
+	_check(wrong.is_empty(), "From every crossing's foot, each landing lies on its floor at its height, as the marker shows (%s)" % str(wrong.slice(0, 4)))
+
+## A throw never rests inside a level obstacle (the rocks and the rope drum pips walk
+## round) nor hangs over an open hole: at the rope drum and the standing stone it settles
+## short of them on the line back, within a pip's reach; on the well's mouth it falls
+## through to the well floor, as a pip would. The marker shows each of them.
+func _throw_round_obstacles() -> void:
+	for case: Array in [[2048, 0, "tower", 14, 270, "rope-drum-1"], [736, -40, "cliff", 8, 270, "standing-stone-4"]]:
+		var sim := _well_at(int(case[0]), int(case[1]), str(case[2]), WishingWell.CLIFF)
+		var shown: Dictionary = sim.throw_landing(str(sim.active_slot), int(case[3]), int(case[4]))
+		_use(sim, [int(case[3]), int(case[4])])
+		_still(sim, Abilities.throw_ticks(int(case[3])) + 2)
+		var item: Dictionary = sim._mechanisms.items.handle
+		var block: Array = sim.level.obstacles.filter(func(each: Dictionary) -> bool: return str(each.id) == str(case[5]))[0].rect_cm
+		var at := Vector2i(int(item.x), int(item.z))
+		var near := Vector2i(clampi(at.x, int(block[0]), int(block[2])), clampi(at.y, int(block[1]), int(block[3])))
+		_check(str(item.surface_id) == str(case[2]) and not Navigation.inside(at, block) and at.distance_to(near) <= CarriedItems.PICK_REACH_CM and Vector2i(int(shown.x), int(shown.z)) == at, "Thrown at the %s, it rests beside it within reach, where the marker was (%s, %s)" % [str(case[5]), str(item), str(shown)])
+	var mouth := _well_at(1160, -150, "cliff", WishingWell.CLIFF)
+	var marker: Dictionary = mouth.throw_landing(str(mouth.active_slot), 10, 90)
+	_use(mouth, [10, 90])
+	_still(mouth, Abilities.throw_ticks(10) + 2)
+	var fell: Dictionary = mouth._mechanisms.items.handle
+	_check(str(fell.surface_id) == "well-floor" and int(fell.height) == 0 and int(marker.height) == 0 and not bool(marker.lost) and not mouth.finished, "Thrown onto the well's mouth, it falls through to the well floor, as the marker shows (%s, %s)" % [str(fell), str(marker)])
+
+## Where a throw rests is fixed as it is thrown, so the arc and the marker are where it
+## lands: aimed at the cliff steps' foot while the friend holds the crank, it still lands
+## there when the friend lets go mid-flight (the steps' end is on the lawn); never lost.
+func _throw_rest_holds() -> void:
+	var sim := _well_at(-496, 200, "garden", 0, [-320, 190])
+	var slot := str(sim.active_slot)
+	var other := "p1" if slot == "p0" else "p0"
+	_check(bool(sim._routes.get("cliff-steps", false)), "The friend on the crank holds the cliff steps open")
+	var shown: Dictionary = sim.throw_landing(slot, 0, 270)
+	_use(sim, [0, 270])
+	(sim._players[other] as Dictionary).merge({"x": -200, "z": 250}, true)
+	_still(sim, Abilities.throw_ticks(0) + 2)
+	var item: Dictionary = sim._mechanisms.items.handle
+	_check(not bool(sim._routes.get("cliff-steps", false)) and not sim.finished and not bool(shown.lost) and Vector3i(int(shown.x), int(shown.height), int(shown.z)) == Vector3i(int(item.x), int(item.height), int(item.z)) and str(item.surface_id) == "garden", "Let go mid-flight, it lands where the marker was, at the steps' foot on the lawn (%s, %s)" % [str(shown), str(item)])
+
+## The screen while a throw is aimed (relay_preview.gd): the action button (Put down) and Finish
+## are greyed through their shared state and Put down's press does nothing, for the whole aim; the aim has no cancel,
+## and its release queues the throw, after which the button comes back.
+func _throw_aim_screen() -> void:
+	var sim := _sim(level)
+	_wear(sim, Catalog.THROW, 1)
+	_fetch(sim)
+	var stub := GDScript.new()
+	stub.source_code = "extends CanvasLayer\nvar throw_aim: Control\n"
+	stub.reload()
+	var app := Preview.new()
+	app.sim = sim
+	app.running = true
+	app.mode = "play"
+	app.controls = stub.new()
+	var aim := ThrowAim.new()
+	var world := Node3D.new()
+	var camera := Camera3D.new()
+	var pip := Node3D.new()
+	for node: Node in [world, camera, pip, aim]: root.add_child(node)
+	app.controls.throw_aim = aim
+	aim.aimed.connect(app._throw_aimed)
+	var shown := {"context_action": {"label": "Put down", "enabled": true}, "can_end_early": true}
+	_check(sim.context_action().get("enabled", false) and app._hold_action_while_aiming(shown).context_action.enabled, "Holding the item, Put down is live before the aim")
+	aim.start(world, camera, pip, 0)
+	var held: Dictionary = app._hold_action_while_aiming(shown)
+	_check(not held.context_action.enabled and not held.can_end_early and shown.context_action.enabled, "While aiming Put down and Finish are greyed (the shared state, the snapshot untouched)")
+	app._request_action()
+	_check(not app.action_pressed, "and its press does nothing")
+	_check(not aim.has_method("cancel"), "The aim has no cancel")
+	aim._clock = 0.55
+	aim._process(0.0)
+	var power: int = aim._power
+	aim.release()
+	_check(not aim.aiming() and app._ability_press == [power, 0], "Its release throws along the aim as it stands (%s)" % str(app._ability_press))
+	_check(app._hold_action_while_aiming(shown).context_action.enabled and app._hold_action_while_aiming(shown).can_end_early, "Put down and Finish come back once it is thrown")
+	app._request_action()
+	_check(app.action_pressed, "and presses again")
+	for node: Node in [world, camera, pip, aim]: node.free()
+	app.controls.free()
+	app.free()
