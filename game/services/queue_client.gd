@@ -56,6 +56,8 @@ var _left: Dictionary = {}
 ## Matches Match found was already shown for, and expired queues whose refund was told.
 var _shown: Dictionary = {}
 var _refunds := {"duel": 0, "friend": 0}
+## Rooms a match made, kept for the session even after the entry leaves the list: a stranger's room (stranger_room).
+var _matched_rooms: Dictionary = {}
 static var _shared: RefCounted
 
 ## One client per signed-in player, so the screens share it.
@@ -100,6 +102,12 @@ func announce(mode: String) -> Dictionary:
 	for item: Dictionary in entries(mode):
 		if item.state == "matched" and not _shown.has(_match_key(item)): return item
 	return {}
+
+## Whether `room_id` is a room this player's queue match made: its partner is a stranger, so Report is offered.
+func stranger_room(mode: String, room_id: String) -> bool:
+	if room_id.is_empty(): return false
+	if _matched_rooms.has(mode + "|" + room_id): return true
+	return entries(mode).any(func(item: Dictionary) -> bool: return item.state == "matched" and item.match.room_id == room_id)
 
 func mark_shown(item: Dictionary) -> void:
 	_shown[_match_key(item)] = true
@@ -213,6 +221,7 @@ func _apply(mode: String, number: int, data: Dictionary) -> void:
 		for gone: Variant in _left.keys():
 			if not present.has(gone): _left.erase(gone)
 		_entries[mode] = listed
+		_note_rooms(mode, listed)
 		_known[mode] = true
 		_limits[mode] = clampi(Typed.as_int(data.get("limit"), int(_limits[mode])), 1, 20)
 	elif data.get("entry") != null:
@@ -220,8 +229,13 @@ func _apply(mode: String, number: int, data: Dictionary) -> void:
 		var kept: Array = entries(mode).filter(func(other: Dictionary) -> bool: return other.entry_id != item.entry_id)
 		kept.append(item)
 		_entries[mode] = kept
+		_note_rooms(mode, [item])
 		_left.erase(item.entry_id)
 		_known[mode] = true
+
+func _note_rooms(mode: String, items: Array) -> void:
+	for item: Dictionary in items:
+		if item.state == "matched" and not item.match.room_id.is_empty(): _matched_rooms[mode + "|" + item.match.room_id] = true
 
 ## An entry as the server sends it, checked, or {}:
 ## {entry_id, state, refunded, levels, wait_s (the shortest wait in seconds, -1 none), party, members, match}

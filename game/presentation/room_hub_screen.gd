@@ -21,6 +21,7 @@ const MENU_ICON = preload("res://assets/ui/room/dots.svg")
 const HIDE_ICON = preload("res://assets/ui/room/eye-off.svg")
 const LEAVE_ICON = preload("res://assets/ui/room/door-exit.svg")
 const ADD_FRIEND_ICON = preload("res://assets/ui/social/plus.svg")
+const REPORT_ICON = preload("res://assets/ui/room/flag.svg")
 const REQUESTED_ICON = preload("res://assets/ui/check.svg")
 const PHONE_ICON = preload("res://assets/ui/room/phone.svg")
 const FOLD_CLOSED_ICON = preload("res://assets/ui/social/chevron-right.svg")
@@ -63,6 +64,7 @@ signal room_remove_requested(room: Dictionary, action: String)
 signal room_show_requested(room: Dictionary)
 ## "Add friend" picked on a finished room's menu: the room and its partner's id.
 signal add_friend_requested(room: Dictionary, partner: String)
+signal report_requested(room: Dictionary)
 ## The room cards were rebuilt (a refresh landed); a tap still waiting moves its
 ## label onto the new copy of its control (room_action).
 signal cards_redrawn
@@ -81,6 +83,8 @@ var duel_kind: Callable
 ## (room: Dictionary) -> {"state": PartnerFriends state, "partner": id}: whether
 ## a finished room's menu offers to add its partner as a friend.
 var partner_friend: Callable
+## room -> whether a queue match made it (its partner is a stranger, so its menu offers Report).
+var stranger_room: Callable
 var thumbnail_for: Callable
 ## ChapterCompletion.chapters() for the friend marks on the chapter picker.
 var completion_marks: Dictionary = {}
@@ -1113,6 +1117,7 @@ func _menu_rows(room: Dictionary) -> Array[Dictionary]:
 	match str(partner.get("state", "")):
 		"addable": rows.insert(0, {"id": "add_friend", "title": PlayerCopy.ROOM_ADD_FRIEND, "detail": PlayerCopy.ROOM_ADD_FRIEND_DETAIL % _friend(room), "icon": ADD_FRIEND_ICON})
 		"requested": rows.insert(0, {"id": "friend_requested", "title": PlayerCopy.ROOM_FRIEND_REQUESTED, "detail": PlayerCopy.ROOM_FRIEND_REQUESTED_DETAIL % _friend(room), "icon": REQUESTED_ICON, "tone": "muted"})
+	if stranger_room.is_valid() and stranger_room.call(room): rows.append({"id": "report", "title": PlayerCopy.REPORT_OR_BLOCK, "icon": REPORT_ICON, "tone": "danger"})
 	return rows
 
 func _menu_ids(room: Dictionary) -> Array:
@@ -1153,6 +1158,7 @@ func open_room_menu(room: Dictionary, button: Control, keyboard: bool = false) -
 	_menu.chosen.connect(func(id: String):
 		if id == "hide": room_remove_requested.emit(room,"hide")
 		elif id == "leave_finished": _ask_leave(room,button)
+		elif id == "report": report_requested.emit(room)
 		elif id == "add_friend": add_friend_requested.emit(room, str((partner_friend.call(room) if partner_friend.is_valid() else {}).get("partner", ""))))
 
 ## The screen's root control, which in-game pop-ups cover.

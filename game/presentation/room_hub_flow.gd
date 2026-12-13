@@ -55,6 +55,8 @@ const CREAM := Color("eceddb")
 const MODE_ROOMS := "rooms"
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const QueueClient = preload("res://services/queue_client.gd")
+const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const Safety = preload("res://services/safety_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
@@ -100,6 +102,7 @@ var _live_reads := RefreshClock.new()
 ## The queue's own read while Your rooms is up and a queue waits (REFRESH QUEUE_INTERVAL_MS), and a Match found card shown now.
 var _queue_reads := RefreshClock.new()
 var _match_card: Control
+var _safety_page: CanvasLayer
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -207,6 +210,8 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.duel_kind = host.duels_flow.room_kind if "duels_flow" in host and host.duels_flow != null else Callable()
 	screen.partner_friend = _partner_friend
 	screen.add_friend_requested.connect(_add_partner_friend)
+	screen.stranger_room = _stranger_room
+	screen.report_requested.connect(_report_partner)
 	screen.thumbnail_for = func(key: String) -> String: return ChapterThumbnailCatalog.path(key)
 	screen.closed.connect(close)
 	screen.friends_requested.connect(_open_friends)
@@ -544,6 +549,23 @@ func _add_partner_friend(room: Dictionary, partner: String) -> void:
 	var line := PlayerCopy.add_friend_sent(host._friend_display_name(partner))
 	host._toast(line if await host.partner_friends.send(partner) else PlayerCopy.ROOM_ADD_FRIEND_FAILED)
 
+## Whether a queue match made this room: its partner is a stranger, so its menu offers Report (friend rooms never do).
+func _stranger_room(room: Dictionary) -> bool:
+	return queue_on() and queue().stranger_room("friend", str(room.get("room_id", "")))
+
+## Report or block from a stranger-matched room's menu: the one safety page, with the room named, as a relay room opens it.
+func _report_partner(room: Dictionary) -> void:
+	var hub := screen
+	if not is_open() or is_instance_valid(_safety_page) or not _stranger_room(room): return
+	var partner: String = _partner_friend(room).partner
+	if partner.is_empty(): return
+	var context := {"room_family": "relay", "room_id": str(room.get("room_id", "")), "peer_id": partner, "photos": []}
+	var done := func() -> void:
+		_safety_page = null
+		if is_instance_valid(hub): hub.refresh()
+	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity, null, Callable(), host._room_context_factory()), context, done, done)
+	hub.add_child(_safety_page)
+
 ## A member's name on a room's card ("" for this player). In a public duel's room the partner
 ## is who the duel says (services/room_partner_names.gd), never "a friend" for a stand-in id.
 func _member_name(member: String, room: Dictionary = {}) -> String:
@@ -694,7 +716,7 @@ func _queue_join(keys: Array, control: Control) -> void:
 			hub.finish_queue_change()
 			_show_queue(hub)
 		elif str(answer.get("code", "")) == "energy_empty": message(PlayerCopy.QUEUE_ENERGY_OUT)
-		else: message(PlayerCopy.QUEUE_FULL % queue().limit("friend") if str(answer.get("code", "")) == "queue_limit_reached" else PlayerCopy.QUEUE_FAILED))
+		else: message(QueueKit.join_refusal(str(answer.get("code", "")), queue().limit("friend"))))
 
 ## The trash on a queue row, after its confirm: leave, and say the sprout is back.
 func _queue_leave(entry: Dictionary) -> void:
