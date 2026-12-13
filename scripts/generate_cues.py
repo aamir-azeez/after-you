@@ -296,6 +296,7 @@ def bird_call(phrase: int) -> list[float]:
 
 
 # Loudness match to the clip each one replaced, fitted to the chosen prepped renders.
+G_AWARD = 1.265                                  # peak -8 dB, loudness of purchase.wav like the kalimba take picked
 G_PAD_DOWN, G_PAD_UP, G_PURCHASE, G_PLACED = 0.867976, 0.416726, 0.218323, 0.245039
 
 # ---- ability cues (Sleep, Swap, Throw, Lifesaver, wardrobe) --------------------
@@ -475,8 +476,22 @@ def fuel_puff() -> list[float]:
     return soft_finish(out, 1800.0)
 
 
+def award_jingle() -> list[float]:
+    """The award letter's jingle: a quick kalimba run on the After You motif (sol do mi) up to a
+    held high do, a soft high mi over it, then a small rising sparkle. Pure notes, no top overtone."""
+    run, times, decays = (392.0, 523.25, 659.25, 1046.5), (0.0, 0.10, 0.20, 0.36), (0.3, 0.3, 0.4, 0.9)
+    out = silence(2.4)
+    for f, at, decay in zip(run, times, decays):
+        overlay(out, note(f, decay, 2.4, (1.0,)), at, 0.9)
+    overlay(out, note(1318.51, 0.7, 2.4 - times[-1], (1.0,)), times[-1], 0.45)
+    for k, f in enumerate((1567.98, 2093.0, 1760.0, 2349.3)):
+        overlay(out, note(f, 0.18, 0.8, (1.0,)), 0.74 + k * 0.17, 0.15 - 0.03 * k)
+    out = fade_out(mellow(fade_out(out, 0.3), 4500.0)[:int(2.38 * RATE)], 0.12)
+    return louder(one_shot(out), G_AWARD)
+
+
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
-MATCHED = ("pad-down", "pad-up", "purchase", "placed")
+MATCHED = ("pad-down", "pad-up", "purchase", "placed", "award-jingle")
 
 # File name (in game/assets/audio) -> recipe. Keep in step with sound_cues.gd.
 CUES = {
@@ -503,6 +518,7 @@ CUES = {
     "ability-up-3": ability_up_3,
     "fuel-glug": fuel_glug,
     "fuel-puff": fuel_puff,
+    "award-jingle": award_jingle,
     **surface_cues(),
 }
 APPROVED = {
@@ -533,6 +549,7 @@ APPROVED = {
     "hop-sand-2": "f1abbffb172170eda2f02b884acf6674398bbc4cb6e7aaf7ed3ecbae1da5d0f3",
     "fuel-glug": "ccd555f164ffccc1fcb43f49ec6be2c04d9be7addd7d1cef2e74a88d149b7a22",
     "fuel-puff": "62003357de97f0c6d190bcd1ed61eb012b9bb7726c63bcd6f4b82bd4b88581b9",
+    "award-jingle": "115f1c0bc9358078e68b316fa4255a25caf57d00b3aeffac3378aa65d8372897",
     "step-wood-1": "1e97cad1c749ec3e2f94db73f104636efe333c308ab8a3b291b79b22cc033a95",
     "step-wood-2": "bf700146818ac38c9242433a3fd281064ab2487b4210ea1261d6d8c138df78a1",
     "step-wood-3": "69dad873f43b62c20bee5df2149efb79c1406888ff65370a70285d0abbcaba9a",

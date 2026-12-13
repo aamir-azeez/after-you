@@ -115,8 +115,8 @@ class CuesTest(unittest.TestCase):
         # The one-time award letter's jingle (content/award_letter.gd "cue", played by letter_view.gd when the paper is out).
         rate, values = samples((generate_cues.OUT / "award-jingle.wav").read_bytes())
         self.assertEqual(rate, generate_cues.RATE)
-        self.assertGreaterEqual(len(values) / rate, 1.5)
-        self.assertLessEqual(len(values) / rate, 1.75)
+        self.assertGreaterEqual(len(values) / rate, 2.35)
+        self.assertLessEqual(len(values) / rate, 2.41)
         self.assertLessEqual(20 * math.log10(max(abs(v) for v in values)), -3.0, "leaves headroom")
         self.assertLess(abs(values[0]) + abs(values[-1]), 2e-3, "starts and ends at zero")
 
