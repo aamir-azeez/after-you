@@ -14,6 +14,7 @@ const ProfileClient = preload("res://services/profile_client.gd")
 const ProfilePage = preload("res://presentation/profile_page.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Catalog = preload("res://services/cosmetic_catalog.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
 
@@ -82,7 +83,7 @@ static func _best() -> Dictionary:
 static func _profile(own: bool, extra: Dictionary = {}) -> Dictionary:
 	var value := {"schema_version": 1, "own": own, "display_name": "Robin" if own else "Finn", "username": null, "level": 14, "time_ticks": 30 * 60 * (48 * 60 + 12), "duels": 63, "win_percent": 58,
 		"full_journey_since": "2026-03", "best": _best(), "favourite_level": "relay",
-		"outfit": {"h": "0a1b2c3d", "ids": {"hat": "daisy", "body": "tide", "leaf": "bud", "trail": "leaves", "rest_face": "bean", "back": "sleep:1"}}, "record": "rain_on_the_roof"}
+		"outfit": {"h": "0a1b2c3d", "ids": {"hat": "daisy", "body": "tide", "leaf": "bud", "trail": "leaves", "rest_face": "rest_bean", "back": "sleep:1"}}, "record": "rain_on_the_roof"}
 	if own: value.merge({"games": 214, "solo_games": 131, "xp_into_level": 40, "pollen_earned": 12480, "fruits_earned": 36})
 	value.merge(extra, true)
 	return value
@@ -93,6 +94,7 @@ func _run() -> void:
 	_cleaning()
 	await _reads()
 	await _pages()
+	Catalog.set_offered([])
 	_capability()
 	api.queue_free()
 	print("PROFILE PAGE: %d checks, %d failures" % [checks, failures])
@@ -199,13 +201,14 @@ func _text(node: Node, name: String) -> String:
 func _pages() -> void:
 	var keys: Array[String] = []
 	keys.assign(Registry.offered_keys())
+	Catalog.set_offered(["daisy", "tide", "bud", "leaves", "rest_bean", "rain_on_the_roof"])
 	replies = {"/v1/profile/me": {"ok": true, "data": _profile(true)}, "/v1/profile/" + FRIEND: {"ok": true, "data": _profile(false)}}
 	var client := _client()
 	# Your own page.
 	var shared := [0]
 	var changes := [0]
 	var page := _page(client, "me", keys, func(made: CanvasLayer) -> void:
-		made.own_outfit = func() -> Dictionary: return {"hat": "daisy", "body": "tide", "leaf": "bud", "trail": "leaves", "rest_face": "bean", "record": "rain_on_the_roof", "back": "sleep:1"}
+		made.own_outfit = func() -> Dictionary: return {"hat": "daisy", "body": "tide", "leaf": "bud", "trail": "leaves", "rest_face": "rest_bean", "record": "rain_on_the_roof", "back": "sleep:1"}
 		made.id_text = "friend-" + ME
 		made.share_id = func() -> void: shared[0] += 1
 		made.change_outfit = func() -> void: changes[0] += 1)
@@ -222,21 +225,23 @@ func _pages() -> void:
 	for row: Node in rows.get_children().slice(1): shown_times.append(_text(row, "Time"))
 	_check("1:42.3" in shown_times and "2:18.0" in shown_times and "–" in shown_times, "A time shows, and a level without one shows a dash: %s" % str(shown_times))
 	_check(page.find_child("ProfileRecordBadge", true, false).visible, "The record badge shows while a record is chosen")
+	_check(page.find_child("ProfilePip", true, false)._rest_face == &"rest_bean", "The big pip rests in the face it wears")
 	_check(page.find_child("ProfileChangeOutfit", true, false) == null and page.find_child("ProfileShare", true, false) != null, "Change outfit waits for the Outfit tab")
 	page.find_child("ProfileShare", true, false).pressed.emit()
 	_check(shared[0] == 1, "Share my id calls the flow")
 	page.find_child("ProfileTab_outfit", true, false).pressed.emit()
 	await _settle()
-	for slot: String in ["hat", "body", "leaf", "trail", "rest_face", "record", "back"]:
-		_check(page.find_child("ProfileCard_" + slot, true, false) != null, "The Outfit tab has the %s card" % slot)
-	_check(page.find_child("ProfileOutfit", true, false).get_child_count() == 2 and page.find_child("ProfileCard_extras", true, false) == null, "Seven cards in two rows, and no Extras while the wardrobe holds them back")
+	for id: String in ["daisy", "tide", "bud", "leaves", "rest_bean", "rain_on_the_roof", "pack_sleep"]:
+		_check(page.find_child("WardrobeCard_" + id, true, false) != null, "It is the Wardrobe's own card for %s, not an empty place" % id)
+	_check(page.find_child("CardAction", true, false) == null, "A card on someone's profile has no Wear button")
+	_check(page.find_child("ProfileOutfit", true, false).get_child_count() == 2 and page.find_child("ProfileEmpty_extras", true, false) == null, "Seven cards in two rows, and no Extras while the wardrobe holds them back")
 	_check(page.find_child("ProfileChangeOutfit", true, false) != null, "Change outfit shows on the Outfit tab")
 	page.find_child("ProfileChangeOutfit", true, false).pressed.emit()
 	_check(changes[0] == 1, "Change outfit calls the flow")
 	page.own_outfit = func() -> Dictionary: return {"hat": "daisy"}
 	page._render()
 	await _settle()
-	_check(page.find_child("ProfileCard_body", true, false) != null and page.find_child("ProfileCard_body", true, false).get_child_count() >= 0, "A slot with nothing worn still has its place")
+	_check(page.find_child("ProfileEmpty_body", true, false) != null and page.find_child("WardrobeCard_daisy", true, false) != null and page.find_child("WardrobeCard_tide", true, false) == null, "A slot with nothing worn still has its place")
 	var closed := [0]
 	page.closed.connect(func() -> void: closed[0] += 1)
 	page.go_back()

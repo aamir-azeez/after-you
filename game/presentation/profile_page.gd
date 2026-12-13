@@ -283,7 +283,6 @@ func _render_meta(_own: bool) -> void:
 		tag.text = PlayerCopy.PROFILE_ID % id_text
 		tag.icon = COPY_ICON
 		tag.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		tag.expand_icon = true
 		tag.add_theme_constant_override("icon_max_width", 18)
 		tag.add_theme_font_size_override("font_size", 17)
 		tag.focus_mode = Control.FOCUS_NONE
@@ -336,7 +335,6 @@ func _action(words: String, icon: Texture2D, primary: bool, node_name: String, p
 	button.name = node_name
 	button.text = words
 	button.icon = icon
-	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width", 22)
 	button.add_theme_constant_override("h_separation", 10)
 	button.custom_minimum_size = Vector2(0, 52)
@@ -354,7 +352,6 @@ func _quiet(words: String, icon: Texture2D, node_name: String, pressed: Callable
 	button.text = words
 	button.icon = icon
 	button.flat = true
-	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width", 16)
 	button.add_theme_font_size_override("font_size", 16)
 	button.custom_minimum_size = Vector2(0, 44)
@@ -615,6 +612,8 @@ func _outfit(_own: bool) -> Control:
 	var worn := _worn()
 	var clean := Outfit.from(worn)
 	var art := clampf((_panel.size.y - 40.0 - 2.0 * WardrobePage.CARD_SIZE.y) / (2.0 * WardrobePage.CARD_PICTURE) + 1.0, 1.0, 1.8) if _panel.size.y > 0.0 else 1.4
+	# The first row's four cards share the panel's width, less its padding and the gaps.
+	var card_width := (_panel.size.x - 28.0 - 3.0 * 12.0) / 4.0 if _panel.size.x > 0.0 else 190.0
 	for slots: Array in OUTFIT_ROWS:
 		var line := HBoxContainer.new()
 		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -622,8 +621,8 @@ func _outfit(_own: bool) -> Control:
 		grid.add_child(line)
 		for slot: String in slots:
 			var entry := _entry(slot, clean, worn)
-			var card: Control = WardrobePage.card_for(entry, false, false, reduced_motion, false, false, Callable(), Callable(), PlayerCopy.PROFILE_SLOT_WORDS[slot], art) if not entry.is_empty() else _empty_card(slot, art)
-			card.name = "ProfileCard_" + slot
+			var card: Control = WardrobePage.card_for(entry, false, false, reduced_motion, false, false, Callable(), Callable(), PlayerCopy.PROFILE_SLOT_WORDS[slot], art, card_width) if not entry.is_empty() else _empty_card(slot, art)
+			if entry.is_empty(): card.name = "ProfileEmpty_" + slot
 			card.custom_minimum_size.x = 0
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			card.size_flags_stretch_ratio = 1.0 if slots.size() == 4 else 4.0 / 3.0

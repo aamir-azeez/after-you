@@ -751,8 +751,8 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 
 ## The same card for any page (the Wardrobe's, and a player's profile outfit grid,
 ## presentation/profile_page.gd). `chip` ("" for the Wardrobe's own tag, price and button):
-## a slot word in a small pill where they go, with no button. `art_scale` grows the picture (the profile fills its tile).
-static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, act: Callable, chip: String = "", art_scale: float = 1.0) -> Control:
+## a slot word in a small pill where they go, with no button. `art_scale` grows the picture (the profile fills its tile); `card_width` (0: the Wardrobe's) is the width a narrower card has.
+static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, act: Callable, chip: String = "", art_scale: float = 1.0, card_width: float = 0.0) -> Control:
 	var card := Button.new()
 	card.name = ("WardrobeShelfCard_" if small else "WardrobeCard_") + str(entry.id)
 	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_SIZE + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
@@ -809,7 +809,10 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		picture.add_child(head)
 	else:
 		var pip_size: Vector2 = SHELF_PIP if small else CARD_PIP * art_scale
-		if str(entry.slot) == "trail": pip_size.x = (SHELF_PIP if small else CARD_PIP).x * TRAIL_PIP_WIDTH
+		if str(entry.slot) == "trail":
+			pip_size.x = (SHELF_PIP if small else CARD_PIP).x * TRAIL_PIP_WIDTH
+			# A card narrower than the Wardrobe's (the profile's grid) keeps the trail inside its picture.
+			if card_width > 0.0: pip_size.x = minf(pip_size.x, card_width - 2.0 * CARD_PAD - 12.0)
 		var pip := PipAvatar.new(reduced, SpiritLook.PEACH, pip_size, true)
 		pip.place = PipOutfit.WARDROBE
 		# An entry may bring its own look (another player's pack item); the Wardrobe's own pip wears the player's pack too.
