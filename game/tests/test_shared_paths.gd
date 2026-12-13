@@ -185,6 +185,7 @@ const PIP_MAKERS := {
 	"res://presentation/display_name_prompt.gd": ["own", "the name prompt's pip"],
 	"res://presentation/home_menu.gd": ["own", "the Wardrobe row's pip"],
 	"res://presentation/home_avatar.gd": ["own", "the Home avatar beside the title"],
+	"res://presentation/profile_page.gd": ["dressed", "the big pip wears the look the profile read sent (your own wardrobe on your page)"],
 	"res://presentation/pollen_play_spare.gd": ["own", "the Pollen from play page's pip"],
 	"res://presentation/leaderboard_rows.gd": ["dressed", "the player's own pip and the partner's look from the run"],
 	"res://presentation/leaderboard_celebration.gd": ["dressed", "OwnLook beside the partner's TurnLooks"],

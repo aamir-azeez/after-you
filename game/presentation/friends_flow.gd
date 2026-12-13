@@ -37,6 +37,13 @@ const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Safety = preload("res://services/safety_client.gd")
+const Usernames = preload("res://services/usernames.gd")
+const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const ProfilePage = preload("res://presentation/profile_page.gd")
+const ProfileClient = preload("res://services/profile_client.gd")
+const ShareCodes = preload("res://services/share_codes.gd")
+const InviteShare = preload("res://services/invite_share.gd")
+const OwnLook = preload("res://services/own_look.gd")
 ## A leaderboard celebration sounds on the host's soundscape (play_on).
 const Soundscape = preload("res://services/soundscape.gd")
 ## Main's mode while Friends is up.
@@ -53,6 +60,10 @@ var screen: CanvasLayer
 var _replay: Node3D
 ## Back from Friends goes Home when Friends opened from Home, else to the hub.
 var _return_home := false
+## The profile page up now, the kept profile reads (services/profile_client.gd) and the safety page a Report opened.
+var _profile_page: CanvasLayer
+var _profile_client: RefCounted
+var _safety_page: CanvasLayer
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -95,6 +106,8 @@ func open(from_home: bool) -> void:
 	screen.open_requested.connect(_return_to_room)
 	screen.join_requested.connect(_join)
 	screen.block_player = _block_friend
+	screen.view_profile = func(peer: Dictionary) -> void: open_profile(str(peer.player_id), false, peer)
+	screen.profiles_on = profiles_on
 	host.add_child(screen)
 	_offer_leaderboards(screen)
 
@@ -115,6 +128,8 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 	if not is_instance_valid(page) or page != screen: return
 	# The name choice as the server keeps it, so Settings shows it right after a reinstall.
 	if session.leaderboards_supported(): LeaderboardClient.shared(host.api, str(host.api.player_id)).sync()
+	# Profiles come on with the same answer: the rows draw again, so each friend's picture can open theirs.
+	if session.profiles_supported(): screen._render_when_free()
 
 ## Leaderboards over Friends, open on `chapter_key` ("" for the first chapter):
 ## Home's podium (`from_home`: Back from the board goes straight Home), or a
@@ -141,6 +156,58 @@ func _chapter_locked(key: String) -> bool:
 	item.locked = item.premium and not host._full_journey_access()
 	ChapterUnlocks.lock_entry(item, host._chapter_unlocks())
 	return bool(item.locked)
+
+## Whether the server has player profiles on for this session (relay_online_session.gd profiles_supported).
+func profiles_on() -> bool:
+	return host.relay_session != null and host.relay_session.profiles_supported()
+
+## A profile page over Friends: `ref` is "me" (Home's avatar: `from_home` sends Back straight Home), a friend's
+## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Nothing
+## opens unless the server has profiles on, and a second tap on the page already up changes nothing.
+func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> void:
+	if not is_open() or host.application_backgrounded or not profiles_on() or not ProfileClient.valid_ref(ref): return
+	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return
+	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
+	var page := ProfilePage.new()
+	page.client = _profile_client
+	page.ref = ref
+	page.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
+	page.chapter_keys.assign(Registry.offered_keys().filter(func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))))
+	if ref == ProfileClient.ME:
+		var own: RefCounted = host._friends_client(true)
+		page.own_outfit = OwnLook.outfit
+		page.id_text = ShareCodes.display(ShareCodes.FRIEND, own.share_id())
+		page.share_id = _share_my_id
+		page.change_outfit = host._change_outfit_from_profile
+	elif not row.is_empty():
+		var friend := str(row.player_id)
+		page.is_friend = row.get("status") == "accepted"
+		var base := str(host.api.base_url)
+		var me := str(host.api.player_id)
+		page.name_for = func(given: String) -> String: return host.friend_nicknames.display_name(base, me, friend, given)
+		var username := str(row.get("username", ""))
+		page.id_text = ShareCodes.display(ShareCodes.FRIEND, Usernames.key(username) if Usernames.valid_remote(row.get("username")) else friend)
+		page.block_player = func() -> String: return await _block_friend(row)
+		page.report_player = func() -> void: _report_player(page)
+	page.notice.connect(host.notification_flow.friends_notice)
+	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
+	_profile_page = page
+	screen.open_overlay(page)
+
+## Your own friend code, shared as Home's invite does (the share sheet, else copied).
+func _share_my_id() -> void:
+	var client: RefCounted = host._friends_client(false)
+	var alias: String = client.friend_alias() if client != null else ""
+	InviteShare.share(alias if not alias.is_empty() else str(host.api.player_id), host.invite_share_text, host.invite_clipboard_copy)
+
+## Report from a friend's profile: the safety page, where reports are made and kept; the profile waits behind it.
+func _report_player(page: CanvasLayer) -> void:
+	if not is_open() or is_instance_valid(_safety_page): return
+	page.visible = false
+	var back := func() -> void:
+		if is_instance_valid(page): page.visible = true
+	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity), {}, back, back)
+	screen.add_child(_safety_page)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
 ## plays one (presentation/shared_replay_launch.gd). Friends and the board hide

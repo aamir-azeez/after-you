@@ -746,11 +746,17 @@ func _abilities_chip(chosen: bool = false) -> Button:
 
 ## One item card in its tier frame. `small` is a shelf card.
 func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
+	var picked := str(_model.get("selected", "")) == str(entry.id)
+	return card_for(entry, small, shop, _reduced, _view == "friend", picked, func(id: String) -> void: item_chosen.emit(id), func(id: String) -> void: action_pressed.emit(id))
+
+## The same card for any page (the Wardrobe's, and a player's profile outfit grid,
+## presentation/profile_page.gd). `chip` ("" for the Wardrobe's own tag, price and button):
+## a slot word in a small pill where they go, with no button. `art_scale` grows the picture (the profile fills its tile).
+static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, act: Callable, chip: String = "", art_scale: float = 1.0) -> Control:
 	var card := Button.new()
 	card.name = ("WardrobeShelfCard_" if small else "WardrobeCard_") + str(entry.id)
-	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_SIZE
+	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_SIZE + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
 	card.toggle_mode = true
-	var picked := str(_model.get("selected", "")) == str(entry.id)
 	card.set_pressed_no_signal(picked)
 	card.accessibility_name = str(entry.name)
 	var tier := str(entry.tier)
@@ -778,7 +784,7 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	var picture := PanelContainer.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.add_theme_stylebox_override("panel", ThemeRules.rounded(PICTURE, 12))
-	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE
+	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE * art_scale
 	column.add_child(picture)
 	var record: bool = entry.slot == Records.SLOT
 	if record:
@@ -796,17 +802,18 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 		# A resting face: the head front on, as faces board 4 crops it, so Button, Bean and Round read apart.
 		# Drawn flat on a shelf card too: no still pip to wait for, so it never sits blank.
 		var head := RestFace.new()
-		head.color = "mint" if _view == "friend" else "peach"
+		head.color = "mint" if friend else "peach"
 		head.expression = "normal" if bool(entry.get("classic", false)) else str(entry.id)
-		head.custom_minimum_size = Vector2.ONE * (ShopKit.tile(64.0) if small else CARD_PICTURE)
+		head.custom_minimum_size = Vector2.ONE * (ShopKit.tile(64.0) if small else CARD_PICTURE * art_scale)
 		head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		picture.add_child(head)
 	else:
-		var pip_size: Vector2 = SHELF_PIP if small else CARD_PIP
-		if str(entry.slot) == "trail": pip_size.x *= TRAIL_PIP_WIDTH
-		var pip := PipAvatar.new(_reduced, SpiritLook.PEACH, pip_size, true)
+		var pip_size: Vector2 = SHELF_PIP if small else CARD_PIP * art_scale
+		if str(entry.slot) == "trail": pip_size.x = (SHELF_PIP if small else CARD_PIP).x * TRAIL_PIP_WIDTH
+		var pip := PipAvatar.new(reduced, SpiritLook.PEACH, pip_size, true)
 		pip.place = PipOutfit.WARDROBE
-		pip.outfit = OwnLook.with_pack(Outfit.of(str(entry.id)))
+		# An entry may bring its own look (another player's pack item); the Wardrobe's own pip wears the player's pack too.
+		pip.outfit = (entry.look as Dictionary).duplicate() if entry.get("look") is Dictionary else OwnLook.with_pack(Outfit.of(str(entry.id)))
 		pip.animate_moving = true
 		pip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		picture.add_child(pip)
@@ -826,6 +833,9 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_theme_constant_override("separation", 6)
 	column.add_child(bottom)
+	if not chip.is_empty():
+		bottom.add_child(_tag(chip))
+		return card
 	if tier == "earned" and shop and not small: bottom.add_child(_lock_chip())
 	if bool(entry.worn) or bool(entry.owned):
 		var spacer := Control.new()
@@ -840,7 +850,7 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 		bottom.add_child(_tag(PlayerCopy.RECORD_PLAYING))
 	elif bool(entry.sold) and shop:
 		bottom.add_child(ShopKit.amount(int(entry.price), ShopKit.tile_text(13 if small else 15), INK, "", "", str(entry.get("currency", ""))))
-	var action := CardAction.make(entry, small, func(id: String) -> void: item_chosen.emit(id), func(id: String) -> void: action_pressed.emit(id))
+	var action := CardAction.make(entry, small, chosen, act)
 	if action != null: column.add_child(action)
 	return card
 
@@ -866,11 +876,11 @@ func _more_card(kind: String) -> Button:
 	return card
 
 ## Yours or Wearing, in a small mint pill.
-func _tag(text: String) -> Control:
+static func _tag(text: String) -> Control:
 	return ShopKit.tag(text)
 
 ## The Earned items' "Not for sale" chip with its lock.
-func _lock_chip() -> Control:
+static func _lock_chip() -> Control:
 	var pill := PanelContainer.new()
 	pill.name = "WardrobeNotForSale"
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
