@@ -39,10 +39,13 @@ func _heard(take_set: Dictionary, takes: int, label: String) -> void:
 		_check(level >= ORIGINAL_DB - SLACK_DB, "The %s is heard on a small speaker: %.1f dB above %d Hz, the old footstep %.0f" % [label, level, int(AUDIBLE_HZ), ORIGINAL_DB])
 
 ## The RMS (dB) of a clip's 16-bit samples after a one-pole high-pass at AUDIBLE_HZ.
+## Measures the source samples: the imported clip is QOA-compressed, so its `data` is an encoded
+## bitstream, not 16-bit PCM.
 func _audible_db(clip: AudioStreamWAV) -> float:
-	var data := clip.data
+	var source := AudioStreamWAV.load_from_file(clip.resource_path, {"compress/mode": 0})
+	var data := source.data
 	var rc := 1.0 / (TAU * AUDIBLE_HZ)
-	var dt := 1.0 / float(clip.mix_rate)
+	var dt := 1.0 / float(source.mix_rate)
 	var alpha := rc / (rc + dt)
 	var previous_in := 0.0
 	var previous_out := 0.0
