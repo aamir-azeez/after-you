@@ -189,14 +189,21 @@ export class MatchQueue extends DurableObject<Env> {
   view(player: string, now: number, refunds: number = QUEUE_RULES.refund_batch, settles: number = QUEUE_RULES.settle_batch): QueueView {
     this.tidy(now);
     const mine = [...this.entries.values()].filter(entry => entry.players.includes(player));
-    return { entries: this.shown(mine, player, now), limit: QUEUE_RULES.limit, paused: mine.some(entry => entry.state === "paused"), dirty: this.fresh.size > 0,
+    return { entries: this.shown(mine, player, now), limit: QUEUE_RULES.limit, paused: mine.some(entry => entry.state === "paused"), dirty: this.dirty(now),
       refunds: this.refundsDue(player, refunds), settles: this.settlesDue(now, settles) };
   }
 
+  /** Something to claim: an entry not looked at yet, or a claim whose lease ran out (its entries can't be left until it is taken up). */
+  private dirty(now: number): boolean {
+    if (this.fresh.size > 0) return true;
+    for (const match of this.matches.values()) if (match.state === "proposed" && match.lease_until <= now) return true;
+    return false;
+  }
+
   /** The hourly job's share (leaderboards/operator.ts): more refunds and settles than a request takes. */
-  sweep(now: number): { refunds: QueueRefund[]; settles: QueueSettle[] } {
+  sweep(now: number): { refunds: QueueRefund[]; settles: QueueSettle[]; dirty: boolean } {
     this.tidy(now);
-    return { refunds: this.refundsDue(null, QUEUE_RULES.sweep_refunds), settles: this.settlesDue(now, QUEUE_RULES.sweep_settles) };
+    return { refunds: this.refundsDue(null, QUEUE_RULES.sweep_refunds), settles: this.settlesDue(now, QUEUE_RULES.sweep_settles), dirty: this.dirty(now) };
   }
 
   /** A leave: a queued entry ends with its sprout owed back; a matched one is no longer listed; anything ended answers gone. */

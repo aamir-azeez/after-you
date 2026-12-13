@@ -327,6 +327,27 @@ describe("the match queue", () => {
     }
   });
 
+  it("takes up a claim whose lease ran out, on the next read or the hourly sweep, so its entries never stick", async () => {
+    // A claim made a while ago whose request died before the game was made: its lease is long gone.
+    const stale = async (): Promise<[Account, Account]> => {
+      const [a, b] = [await player(), await player()];
+      const joined = await ok(join(a, "friend"));
+      const own = await storedEntry("friend", joined.entry_id!);
+      const before = Date.now() - 2 * QUEUE_RULES.lease_ms;
+      await inQueue("friend", queue => {
+        queue.enter("friend", { entry_id: "stale" + b.player_id, players: [b.player_id], levels: own.levels, boards: own.boards, fj: false, energy_key: "none", charged: false }, before);
+        expect(queue.claim("friend", before)?.players.sort()).toEqual([a.player_id, b.player_id].sort());
+      });
+      expect(await codeOf(leave(a, "friend", joined.entry_id!))).toBe("409 queue_matching");
+      return [a, b];
+    };
+    const [a] = await stale();
+    expect((await ok(me(a, "friend"))).entries).toEqual([expect.objectContaining({ state: "matched" })]);
+    const [c, d] = await stale();
+    await sweep(Date.now());
+    for (const account of [c, d]) expect((await ok(me(account, "friend"))).entries).toEqual([expect.objectContaining({ state: "matched" })]);
+  });
+
   it("tells both players over the live socket when a match is found", async () => {
     const [a, b] = [await player(), await player()];
     for (const account of [a, b]) await runInDurableObject(env.PLAYERS.getByName(account.player_id), instance => { (Reflect.get(instance, "env") as Record<string, unknown>).CONFIG = LIVE.CONFIG; });

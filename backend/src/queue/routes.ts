@@ -83,7 +83,7 @@ export async function routeQueue(request: Request, path: string, player: string,
 const reply = (view: { entries: unknown[]; limit: number }, energy: EnergyView | null, extra: Record<string, unknown> = {}) =>
   ({ schema_version: 1, entries: view.entries, limit: view.limit, ...extra, ...(energy ? { energy } : {}) });
 
-/** A join the queue did not take as new (a retry, the same queue again, a refusal): carried out of withEnergy, which gives back any fresh spend. */
+/** A join the queue did not take (the same queue under another key, an ended one, a refusal): carried out of withEnergy, which gives back any fresh spend. */
 class NotNew extends Error { constructor(readonly answer: JoinAnswer) { super(answer.kind); } }
 
 async function enter(request: Request, env: Env, mode: QueueMode, player: string, now: number, pollen?: PollenMember): Promise<unknown> {
@@ -110,7 +110,8 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
   try {
     ({ value: answer, energy } = await withEnergy(env, reach, player, team.players, asked.energy_key, async () => {
       const answer = await q.enter(mode, asked, now) as JoinAnswer;
-      if (answer.kind !== "joined") throw new NotNew(answer);
+      // Held: this key's own entry, which keeps the spend made under the same key (a retry spends nothing new).
+      if (answer.kind !== "joined" && answer.kind !== "held") throw new NotNew(answer);
       return answer;
     }));
   } catch (error) { if (!(error instanceof NotNew)) throw error; answer = error.answer; }
@@ -275,7 +276,7 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   return { kind: "made", made: { room_id: roomId }, at: Date.now() };
 }
 
-/** The hourly job's share (leaderboards/operator.ts): refunds and settles no request took up, for each mode that is on. */
+/** The hourly job's share (leaderboards/operator.ts): refunds, settles and matches no request took up, for each mode that is on. */
 export async function sweepQueues(env: Env, now: number): Promise<void> {
   for (const mode of QUEUE_MODES) {
     if (!queueOn(env, mode)) continue;
@@ -285,5 +286,7 @@ export async function sweepQueues(env: Env, now: number): Promise<void> {
       const players = await answered(env, settle);
       if (await queueAt(env, mode).settle(settle.match_id, players, now)) queueEvent({ kind: "expired", mode, players: settle.players.length - players.length });
     }
+    // Claims whose lease ran out and entries nobody's request looked at yet.
+    if (due.dirty || due.settles.length) await matchAll(env, mode, now).catch(error => { logWarning("queue_match_failed", { mode, code: errorCode(error) }); });
   }
 }
