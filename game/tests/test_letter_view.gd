@@ -12,6 +12,7 @@ const Actions = preload("res://presentation/action_buttons.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
 const SCREENS := {"phone": Vector2(1600, 720), "duo outer": Vector2(1280, 880)}
 ## The Windows window where High and Low's letter hung the game (2026-12-04).
 const WINDOW := Vector2(1280, 720)
@@ -19,6 +20,12 @@ const WINDOW := Vector2(1280, 720)
 ## long letter is that one written out three times.
 const ITALIC_KEY := "long-way-home@3"
 const SHORT_KEY := "turn-of-the-tide@3"
+## A screen with a soundscape that only writes down the fixed cues it is asked for.
+class Hall extends Control:
+	var soundscape: Node
+class Sound extends Node:
+	var cues: Array = []
+	func play_fixed_cue(key: String, _variant: int = 0, _lift: int = 0) -> void: cues.append(key)
 var checks := 0
 var failures := 0
 var _backs := 0
@@ -38,6 +45,7 @@ func _run() -> void:
 		await _closed_then_open(screen, SCREENS[screen])
 	await _reduced_motion()
 	await _names()
+	await _opening_sounds()
 	_pen_has_every_letter()
 	_every_stamp_draws()
 	await _every_letter_opens()
@@ -86,6 +94,60 @@ func _closed_then_open(screen: String, area: Vector2) -> void:
 	var short := await _view(Registry.letter(SHORT_KEY), area, true)
 	_check(not short.scroll.get_v_scroll_bar().visible and short.scroll.get_v_scroll_bar().max_value <= short.scroll.size.y, "A letter that fits shows no scroll bar (%s)" % screen)
 	short.get_parent().queue_free()
+	await process_frame
+
+## The opening's cues fire from its tween steps, in order and once each; shown at once (a tap with `instant`, or reduced motion) it is one unfold; a locked envelope's tap is the locked cue.
+func _opening_sounds() -> void:
+	var hall := Hall.new()
+	hall.size = SCREENS.phone
+	var sound := Sound.new()
+	hall.soundscape = sound
+	hall.add_child(sound)
+	root.add_child(hall)
+	var view := LetterView.new()
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hall.add_child(view)
+	view.configure("Chapter", Registry.letter(SHORT_KEY), ThemeDB.fallback_font, false, Actions.create("back", func() -> void: pass))
+	await process_frame
+	await process_frame
+	_check(sound.cues.is_empty(), "A closed letter is silent: " + str(sound.cues))
+	view.envelope.pressed.emit()
+	var guard := 0
+	while not view.back_button.visible and guard < 600:
+		await process_frame
+		guard += 1
+	_check(sound.cues == ["ui_letter_flip", "ui_letter_seal", "ui_letter_flap", "ui_letter_slide"], "The opening plays flip, seal, flap, slide once each in order: " + str(sound.cues))
+	view.queue_free()
+	await process_frame
+	sound.cues.clear()
+	var instant := LetterView.new()
+	instant.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hall.add_child(instant)
+	instant.configure("Chapter", Registry.letter(SHORT_KEY), ThemeDB.fallback_font, false, Actions.create("back", func() -> void: pass))
+	await process_frame
+	instant.open(true)
+	await process_frame
+	_check(sound.cues == ["ui_letter_unfold"], "An instant open is one unfold: " + str(sound.cues))
+	instant.queue_free()
+	await process_frame
+	sound.cues.clear()
+	var reduced := LetterView.new()
+	reduced.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hall.add_child(reduced)
+	reduced.configure("Chapter", Registry.letter(SHORT_KEY), ThemeDB.fallback_font, true, Actions.create("back", func() -> void: pass))
+	await process_frame
+	_check(sound.cues == ["ui_letter_unfold"], "Reduced motion shows the letter with one unfold: " + str(sound.cues))
+	sound.cues.clear()
+	var locked := Button.new()
+	hall.add_child(locked)
+	locked.disabled = true
+	ChapterArt.fade_locked(locked)
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	locked.gui_input.emit(tap)
+	_check(sound.cues == ["control_locked"], "A locked envelope's tap plays the locked cue: " + str(sound.cues))
+	hall.queue_free()
 	await process_frame
 
 func _reduced_motion() -> void:

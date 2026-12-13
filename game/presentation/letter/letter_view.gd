@@ -10,6 +10,7 @@ const Emphasis = preload("res://presentation/emphasis.gd")
 const LetterText = preload("res://presentation/letter/letter_text.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PEN = preload("res://assets/fonts/pen-date.ttf")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
@@ -127,7 +128,9 @@ func configure(title: String, letter: Dictionary, title_font: Font, reduced_moti
 	back_button.visible = false
 	_stage.add_child(back_button)
 	_layout()
-	if _reduced_motion: _show_open()
+	if _reduced_motion:
+		_show_open()
+		_cue("ui_letter_unfold")
 
 ## Opens the envelope: turned over, the seal pops, the flap lifts and the
 ## letter slides out. Instant with reduced motion (or `instant`).
@@ -137,19 +140,29 @@ func open(instant: bool = false) -> void:
 	envelope.disabled = true
 	if instant or _reduced_motion:
 		_show_open()
+		_cue("ui_letter_unfold")
 		return
 	if _tween != null: _tween.kill()
 	_tween = create_tween()
+	_tween.tween_callback(_cue.bind("ui_letter_flip"))
 	_tween.tween_property(envelope, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func() -> void: envelope.side_back = true)
 	_tween.tween_property(envelope, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_callback(_cue.bind("ui_letter_seal"))
 	_tween.tween_property(envelope, "seal", 1.25, 0.08)
 	_tween.tween_property(envelope, "seal", 0.0, 0.1)
+	_tween.tween_callback(_cue.bind("ui_letter_flap"))
 	_tween.tween_property(envelope, "flap", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
 	_tween.tween_callback(_start_slide)
 	_tween.tween_interval(0.0)
 
+## One of the opening's fixed cues (sound_cues.gd ui_letter_*) on the nearest screen's soundscape; silent when none has sound.
+func _cue(key: String) -> void:
+	var sound := ButtonTicks.soundscape_for(self)
+	if sound != null: sound.play_fixed_cue(key)
+
 func _start_slide() -> void:
+	_cue("ui_letter_slide")
 	# The envelope drops to its pocket place while the letter rises out of it.
 	envelope.front_flaps = false
 	pocket.visible = true

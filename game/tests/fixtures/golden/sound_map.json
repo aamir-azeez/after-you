@@ -78,7 +78,12 @@
 		"throw_aim",
 		"ui_ability_equip",
 		"ui_ability_up_2",
-		"ui_ability_up_3"
+		"ui_ability_up_3",
+		"ui_letter_flip",
+		"ui_letter_seal",
+		"ui_letter_flap",
+		"ui_letter_slide",
+		"ui_letter_unfold"
 	],
 	"chapters": {
 		"a-house-for-two@2": {
