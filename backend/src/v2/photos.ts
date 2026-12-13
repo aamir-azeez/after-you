@@ -1,14 +1,16 @@
 import { canonicalJson, digest, equalHash, fail, HASH_PATTERN, IDEMPOTENCY_PATTERN, integer, object, ok, text, type Outcome } from "../protocol";
 import { exact } from "./protocol";
-import { duelLink } from "../duels/room-link";
+import { PHOTOS_OFF, roomClosed } from "./photo-gate";
 import { checkPhoto, type CheckedPhoto } from "./photo-image";
 import { parseRow, type RowData } from "./row-codec";
 
 export const MAX_PHOTOS = 32, MAX_PHOTO_OPERATIONS = 256;
 export const PHOTO_TURN_PATTERN = /^t(?:[0-9]|[12][0-9]|3[01])-[0-7]-[ab]$/;
 type Room = { room_id: string; host_id: string; guest_id: string | null };
-export type PhotoState = { schema_version: 1; turn_id: string; owner_player_id: string; recording_hash: string; photo_revision: number; sha256: string | null; width: number | null; height: number | null; byte_length: number; jpeg_base64: string | null; updated_at: string };
-export type PhotoMetadata = Omit<PhotoState, "jpeg_base64">;
+export type PhotoState = { schema_version: 1; turn_id: string; owner_player_id: string; recording_hash: string; photo_revision: number; sha256: string | null; width: number | null; height: number | null; byte_length: number; jpeg_base64: string | null; updated_at: string;
+  /** Players who reported this photo: it is hidden from them at once (safety-routes.ts). A new upload replaces the row, so it starts empty. */
+  hidden_for?: string[] };
+export type PhotoMetadata = Omit<PhotoState, "jpeg_base64" | "hidden_for">;
 export type PhotoReceipt = { schema_version: 1; room_id: string; idempotency_key: string; request_hash: string; operation: "photo_upload" | "photo_delete"; turn_id: string; recording_hash: string; photo_revision: number; photo_hash: string | null };
 export type PhotoMutation = { receipt: PhotoReceipt; photo: PhotoMetadata | null };
 export type ParsedPhotoMutation = { operation: "photo_upload" | "photo_delete"; turn_id: string; key: string; recording_hash: string; expected_revision: number; expected_hash: string | null; request_hash: string; image: CheckedPhoto | null };
@@ -18,7 +20,7 @@ export function readPhoto(storage: DurableObjectStorage, turnId: string): PhotoS
   const row = storage.sql.exec<{ data: string }>("SELECT data FROM photos WHERE turn_id=?", turnId).toArray()[0];
   return row ? JSON.parse(row.data) as PhotoState : null;
 }
-export function photoMetadata(state: PhotoState | null): PhotoMetadata | null { if (!state) return null; const { jpeg_base64: _bytes, ...safe } = state; return safe; }
+export function photoMetadata(state: PhotoState | null): PhotoMetadata | null { if (!state) return null; const { jpeg_base64: _bytes, hidden_for: _hidden, ...safe } = state; return safe; }
 
 export async function parsePhotoMutation(turnId: string, value: unknown, remove: boolean): Promise<ParsedPhotoMutation> {
   text(turnId, PHOTO_TURN_PATTERN, "invalid_photo_turn");
@@ -49,10 +51,10 @@ export function getPhotoOperation(storage: DurableObjectStorage, room: Room | nu
 }
 
 /** Caller wraps this synchronous function in transactionSync after image validation. */
-export function mutatePhoto(storage: DurableObjectStorage, room: Room | null, player: string, input: ParsedPhotoMutation): Outcome<PhotoMutation> {
+/** `between`: the two members are friends now and both have Photos on (photo-gate.ts photosBetween, asked by the caller before the transaction). An upload needs it and an open room; a delete never does. */
+export function mutatePhoto(storage: DurableObjectStorage, room: Room | null, player: string, input: ParsedPhotoMutation, between: boolean): Outcome<PhotoMutation> {
   if (!member(room)) return fail(404, "room_not_found");
-  // Players in a public duel may not know each other: its rooms take no photos (duels/public.ts).
-  if (duelLink(storage)?.public) return fail(403, "public_duel_photos_off");
+  if (input.image && (!between || roomClosed(storage))) return fail(403, PHOTOS_OFF);
   const turn = storage.sql.exec<{ player_id: string; data: RowData }>("SELECT player_id,data FROM turns WHERE turn_id=?", input.turn_id).toArray()[0];
   if (!turn || turn.player_id !== player) return fail(404, "turn_not_found");
   if (parseRow<{ recording_hash: string }>(turn.data).recording_hash !== input.recording_hash) return fail(409, "photo_recording_mismatch");

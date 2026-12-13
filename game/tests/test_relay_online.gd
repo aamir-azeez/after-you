@@ -542,7 +542,7 @@ func _real_ui_flow() -> void:
 	await _check_waiting_layout(preview,viewport,"host waiting before the friend joins")
 	var creams: Array = _visible_buttons(preview).filter(_is_cream).map(func(button: Button): return button.text)
 	_check(creams == ["Share current room"],"Before the friend joins, Share holds the waiting panel's one cream action %s" % [str(creams)])
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns", "Photo for your last contribution", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify and the one option left (Photo) as their own buttons, Your rooms, with no Room options sheet %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify as their own buttons (no Photo row while photos are off), Your rooms, with no Room options sheet %s" % [str(_panel_texts(preview))])
 	var waiting_copy: Label = preview.overlay.find_child("RelayCopyStatus",true,false)
 	preview.clipboard_copy = func(_text: String): return true
 	if waiting_copy != null: preview._copy_invitation(waiting_copy)
@@ -670,22 +670,7 @@ func _play(preview, name: String) -> void:
 	_check(preview.mode=="review","Actual input-driven contribution reaches review: "+name)
 	await preview._accept()
 	if preview.journey.pending().is_empty():
-		_check(preview.mode=="photo","Acknowledged turn enters the enabled optional photo offer: "+name)
-	if preview.mode=="photo":
-		var accepted: Dictionary = preview.journey.last_receipt()
-		var saved_room: Dictionary = preview.journey.snapshot()
-		var saved_pending: Dictionary = preview.journey.pending()
-		var skip: Button = _button_named(preview,"Skip")
-		if skip==null:
-			skip = _button_named(preview,"Keep playing")
-		if skip==null:
-			skip = _button_named(preview,"PhotoSkip")
-		_check(not accepted.is_empty() and accepted.recording_hash==fixtures[name].recording_hash and saved_pending.is_empty(),"Optional photo offer follows the acknowledged gameplay receipt: "+name)
-		_check(skip!=null and preview.reaction_photos.active,"Acknowledged contribution exposes an explicit photo Skip action: "+name)
-		if skip!=null:
-			skip.pressed.emit()
-		_check(Canonical.same(preview.journey.last_receipt(),accepted) and Canonical.same(preview.journey.snapshot(),saved_room) and preview.journey.pending().is_empty(),"Skipping optional photo preserves the exact accepted receipt and gameplay state: "+name)
-		_check(preview.mode!="photo" and not preview.reaction_photos.active,"Skip returns to the normal checkpoint or waiting flow: "+name)
+		_check(preview.mode!="photo" and not preview.reaction_photos.active,"Photos are off by default: an acknowledged turn offers no photo card: "+name)
 
 ## The same phone signed in as `player`, opening the room through its own owner-scoped session.
 func _open_as(app: Node, api: FakeApi, store: MemoryStore, player: String) -> Node:

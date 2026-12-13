@@ -1,3 +1,4 @@
+import { routePhotosSetting } from "./photos-setting";
 import { routePhotoTransfer } from "./photo-transfer-routes";
 import { JSON_HEADERS, errorResponse, json, result, bearerDigest } from "./http";
 import { flags } from "./flags";
@@ -171,6 +172,7 @@ export default {
         return await maskedResponse(withNext(json({ ...page.body, ...waiting }), page.next), playerId);
       }
       if (path === DISPLAY_NAME_PATH) return json(await routeDisplayName(request, playerId, env));
+      if (path === "/v1/profile/photos") return json(await routePhotosSetting(request, playerId, env));
       if (path === USERNAME_PATH) return json(await routeUsername(request, playerId, env));
       // Absent unless CONFIG lists PROFILES: the path then answers as before.
       const profile = await routeProfile(request, path, playerId, env); if (profile) return profile;

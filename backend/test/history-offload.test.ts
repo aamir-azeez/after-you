@@ -1,6 +1,7 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import { canonicalJson } from "../src/protocol";
 import { fingerprint } from "../src/v2/open-turns";
 import type { HistoryView } from "../src/v2/history-room";
@@ -31,6 +32,7 @@ async function photo(room: Room, turnId: string, recording: Record<string, any>)
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
   const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
   await acceptTerms(owner(recording));
+  await allowPhotos(HOST, GUEST);
   return value(await room.updatePhoto(owner(recording), turnId, { idempotency_key: crypto.randomUUID(), recording_hash: recording.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64: btoa(String.fromCharCode(...bytes)), sha256 }));
 }
 /** `attempts` finished attempts, each played through and forked back to `forkTo`, offloading each when asked. */
