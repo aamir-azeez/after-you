@@ -523,6 +523,10 @@ func _hub() -> void:
 		hub.change_queue(_entry("q1", [keys[0]]))
 		await _frames(2)
 		_check(hub.queue_picker().picked_keys() == [str(keys[0])] and hub.queue_picker().multi.queue_button.text == PlayerCopy.QUEUE_SAVE, "Levels reopens the pick with that queue's levels and Save levels")
+		(hub.find_child("Switch_Host", true, false) as Button).pressed.emit()
+		(hub.find_child("Switch_Public", true, false) as Button).pressed.emit()
+		await _frames(2)
+		_check(hub.queue_picker().multi.queue_button.text != PlayerCopy.QUEUE_SAVE, "Host then Public starts a normal new queue, not Save levels")
 		hub.queue_free()
 	await _frames(1)
 
