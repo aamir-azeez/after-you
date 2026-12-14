@@ -122,8 +122,6 @@ var _backdrop_clock := 0.0
 ## What the backdrop's layout was last read from: Home's owner and the loaded
 ## level (by reference), so the key is worked out only when one changes.
 var _backdrop_from: Array = []
-## A mechanism within this many metres (or of its travel) of its goal is still.
-const MOTION_SETTLED := 0.02
 var home_view := true
 var home_presentation_owner := 0
 var _reunion_pending := false

@@ -20,8 +20,3 @@ static func count(level: Dictionary) -> int:
 ## True for an integral stage index of this chapter (0 .. count - 1).
 static func within(value: Variant, level: Dictionary) -> bool:
 	return (value is int or (value is float and is_finite(value) and value == floor(value))) and value >= 0 and value < count(level)
-
-## The stage digit of a turn or pair id, or -1.
-static func of_id(id: String) -> int:
-	var digit := id.get_slice("-", 1)
-	return int(digit) if digit.length() == 1 and digit.is_valid_int() else -1

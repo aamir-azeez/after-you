@@ -17,7 +17,6 @@ const MAX_BYTES := 160 * 1024
 const MAX_STATE := 256 * 1024
 const META_KEYS := ["schema_version", "turn_id", "owner_player_id", "recording_hash", "photo_revision", "sha256", "width", "height", "byte_length", "updated_at"]
 const RECEIPT_KEYS := ["schema_version", "room_id", "idempotency_key", "request_hash", "operation", "turn_id", "recording_hash", "photo_revision", "photo_hash"]
-const TARGET_KEYS := ["room_id", "turn_id", "recording_hash", "owner_player_id", "branch", "stage_index", "stage_id", "role", "gameplay_key"]
 const STATE_KEYS := ["schema_version", "target", "selection", "pending", "cleanup", "last_receipt"]
 var last_code := ""
 var last_error := ""

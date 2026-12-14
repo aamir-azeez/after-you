@@ -234,9 +234,6 @@ func face_version() -> int:
 	var version: Variant = capabilities.get("face_packs_version")
 	return 2 if Typed.equal(version, 2.0) else 1 if Typed.equal(version, 1.0) else 0
 
-func face_packs_supported() -> bool:
-	return face_version() >= 1
-
 ## The server hosts hard rooms (services/hard_mode.gd).
 func hard_mode_supported() -> bool:
 	return Typed.equal(capabilities.get("hard_mode_version"), 1.0)
@@ -612,9 +609,6 @@ func _simulation_versions() -> Dictionary:
 	for item: Dictionary in _supported_chapters:
 		result[item.key] = item.simulation_version
 	return result
-
-func supported_chapters() -> Array[Dictionary]:
-	return _supported_chapters.duplicate(true) if _ready() else []
 
 func supports_creation(chapter: String) -> bool:
 	if not mutations_enabled(): return false

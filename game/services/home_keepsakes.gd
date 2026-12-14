@@ -368,10 +368,6 @@ static func record_solo_prefix(chapter: String, accepted_stage_count: int) -> vo
 static func record_friend_prefix(chapter: String, accepted_stage_count: int) -> void:
 	_dispatch(_prefix_places(chapter, accepted_stage_count), "friend")
 
-static func record_friend_place(chapter: String, stage_index: int) -> void:
-	var places := Catalog.chapter_places(chapter)
-	if stage_index >= 0 and stage_index < places.size(): _dispatch([places[stage_index]], "friend")
-
 static func _dispatch(ids: Array, variant: String) -> void:
 	if award_observer.is_valid() and not ids.is_empty(): award_observer.call(ids, variant)
 	var target: RefCounted = _active.get_ref() if _active != null else null

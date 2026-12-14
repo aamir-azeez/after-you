@@ -575,10 +575,6 @@ func _layout_safe_area() -> void:
 	var tall := 12 if picking else SafeArea.centred(safe.size.y,SafeArea.PAGE_HEIGHT,12)
 	SafeArea.pad(_margin,rect,safe,side,tall,side,tall)
 
-func set_client(value: RefCounted) -> void:
-	client = value
-	_render()
-
 func set_chapters(value: Array[Dictionary]) -> void:
 	chapters = value.duplicate(true)
 	# Keep the current choice while it is still offered and open; otherwise

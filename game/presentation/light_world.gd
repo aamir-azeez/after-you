@@ -4,7 +4,6 @@ extends "res://presentation/island_world.gd"
 
 const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
-const SLEEP_COLOR := Color("536979")
 ## What holds a mirror up, by style (kit/pieces/mirror.gd).
 const MirrorKit = preload("res://presentation/kit/pieces/mirror.gd")
 var _tower_lamp: MeshInstance3D

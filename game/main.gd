@@ -230,7 +230,6 @@ var recovery_read_failed := false
 var capture_path := ""
 var capture_frames := 0
 var ui_theme: Theme
-var frame_times: Array[float]=[]
 var identity_loading := false
 var identity_read_state := IdentityReadState.UNCHECKED
 var identity_busy := false
@@ -627,10 +626,6 @@ func _close_top_modal() -> bool:
 	if modal == null: return false
 	modal.go_back()
 	return true
-
-## The redo alerts question, once (notification_flow.gd), over the page shown now.
-func offer_redo_alerts_here() -> void:
-	notification_flow.offer_redo_alerts(ui)
 
 ## The topmost card open over the screen (InGameModal, or a leaderboard
 ## celebration), or null.

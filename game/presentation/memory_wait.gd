@@ -27,8 +27,6 @@ const SEED_EVENTS := ["garden_bloomed", "relay_filled"]
 ## Outcome flags that mean the second spirit's part is done, for engines whose
 ## snapshot has no objective_done (the relay and First Steps).
 const OBJECTIVE_OUTCOMES := ["placed_relay", "planted_seed", "reached_loft"]
-## How close (metres) a dozing spirit must be to its goal to lean on it.
-const LEAN_REACH := 1.6
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 ## The live pip's own presses buzz the phone lightly (control_feels.gd).
 const ControlFeels = preload("res://presentation/control_feels.gd")
@@ -397,10 +395,6 @@ func advance(delta: float) -> void:
 	if not _arrived or not _holding: return
 	_arrival_age += maxf(0.0, delta)
 	if _arrival_age >= ring_at(): _ring()
-
-## Rings at once if the ring is still waiting (a screen that stops the world).
-func ring_now() -> void:
-	if _holding: _ring()
 
 ## Seconds from the friend's arrival to the ring.
 func ring_at() -> float:

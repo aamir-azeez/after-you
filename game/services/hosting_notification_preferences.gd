@@ -29,7 +29,7 @@ func save(value: Dictionary) -> bool:
 
 func clear_owner(owner: String, server: String = "") -> bool:
 	var next := read()
-	for scope: String in next:
+	for scope: String in next.keys():
 		var suffix := ":" + owner + ":"
 		if suffix in scope and (server.is_empty() or scope.begins_with(server.trim_suffix("/") + suffix)): next.erase(scope)
 	return save(next)
