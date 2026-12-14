@@ -17,8 +17,8 @@ extends RefCounted
 ## leave and read (services/wallet_reply.gd note_duel, the part with the newest server time
 ## stands), so nothing here adds or takes a sprout: a refused join (energy_empty) marks the kept
 ## meter empty, and the screens answer it with the existing out-of-energy words. A leave answer
-## says `refunded`; a queue that ran out says it as an "expired" entry with `refunded` in a read,
-## told once (take_refunds). Hosting a room spends nothing.
+## says `refunded`; a queue that ran out (or a match nobody played) says it as an "expired" entry with
+## `refunded` in a read, told once by the expired game card (services/expired_games.gd). Hosting a room spends nothing.
 ## Answers come out of order: each request takes a number as it is asked, and only an answer
 ## newer than the last one applied changes what is kept, so a read that was out when a leave
 ## went never brings the entry back. A left entry stays hidden even from a later read until
@@ -29,6 +29,7 @@ const Typed = preload("res://services/typed_values.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 const PREFIX := "/v1/queue/"
 const MODES := ["duel", "friend"]
 const STATES := ["waiting", "paused", "matched", "expired"]
@@ -53,9 +54,8 @@ var _applied := {"duel": 0, "friend": 0}
 var _keys: Dictionary = {}
 ## Entries this phone left: hidden from reads until the server stops listing them.
 var _left: Dictionary = {}
-## Matches Match found was already shown for, and expired queues whose refund was told.
+## Matches Match found was already shown for, and expired queues that were told.
 var _shown: Dictionary = {}
-var _refunds := {"duel": 0, "friend": 0}
 ## Rooms a match made, kept for the session even after the entry leaves the list: a stranger's room (stranger_room).
 var _matched_rooms: Dictionary = {}
 static var _shared: RefCounted
@@ -111,12 +111,6 @@ func stranger_room(mode: String, room_id: String) -> bool:
 
 func mark_shown(item: Dictionary) -> void:
 	_shown[_match_key(item)] = true
-
-## How many queues ended with no match since last asked, their sprout back: the screens say it once.
-func take_refunds(mode: String) -> int:
-	var count := int(_refunds.get(mode, 0))
-	_refunds[mode] = 0
-	return count
 
 static func _match_key(item: Dictionary) -> String:
 	return str(item.get("match", {}).get("match_id", item.entry_id))
@@ -213,8 +207,9 @@ func _apply(mode: String, number: int, data: Dictionary) -> void:
 			var item := valid_entry(raw)
 			present[item.entry_id] = true
 			if item.state == "expired":
-				# Ended with no match: gone from the list, its refund told once.
-				if item.refunded and not _shown.has("x:" + item.entry_id) and not _left.has(item.entry_id): _refunds[mode] = int(_refunds[mode]) + 1
+				# Ended with no game: gone from the list, told once as an expired game.
+				if not _shown.has("x:" + item.entry_id) and not _left.has(item.entry_id):
+					ExpiredGames.note(_owner, ExpiredGames.QUEUE_DUEL if mode == "duel" else ExpiredGames.QUEUE_FRIEND, item.entry_id, {"refunded": item.refunded})
 				_shown["x:" + item.entry_id] = true
 			elif not _left.has(item.entry_id): listed.append(item)
 		# The server no longer lists an entry this phone left: nothing to hide any more.

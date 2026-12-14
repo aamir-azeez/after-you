@@ -26,6 +26,7 @@ extends Node
 ## RoomHubFlow and FriendsFlow call open_lobby(), lobby_action() and join_room().
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 const CREAM := Color("eceddb")
 ## Main's mode while the progress card is up.
 const MODE_LOBBY := "relay_rooms"
@@ -139,7 +140,9 @@ func lobby_action(action: String, value: String = "", hard: bool = false, duel: 
 	if not await _step_current(generation, context):
 		return
 	if room_id.is_empty():
-		host._return_to_room_hub(host.relay_session.last_error)
+		# An invitation that ran out is told by the expired game card (once per code); a code tried again gets the small line.
+		var told: bool = action == "join" and host.relay_session.last_lobby_code == "invite_expired" and ExpiredGames.note(str(host.api.player_id), ExpiredGames.INVITE, value)
+		host._return_to_room_hub("" if told else host.relay_session.last_error)
 		return
 	var hosted := {"api_version":2,"room_id":room_id}
 	var sharing: bool = bool(host.saves.data.settings.get("share_online_status", true))
