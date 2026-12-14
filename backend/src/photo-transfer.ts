@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { ApiError, type Outcome, canonicalJson, digest, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, integer, object, text } from "./protocol";
+import { flags } from "./flags";
 import { exact } from "./v2/protocol";
 import { checkPhoto } from "./v2/photo-image";
 import { STAGE_TURN_PATTERN, roomStages, stageDigit } from "./v2/room-stage";
@@ -49,6 +50,25 @@ export class PhotoTransferBudget extends DurableObject<Env> {
       const next = this.ctx.storage.sql.exec<{ n: number | null }>("SELECT MIN(check_at) AS n FROM reservations").one().n;
       if (next === null) await this.ctx.storage.deleteAlarm(); else await this.ctx.storage.setAlarm(next);
     });
+  }
+  /** Binding-only, read-only: how many owners hold a reservation, and what `limit` of them (from `offset`, in owner order) hold. Owner ids never leave. */
+  async census(offset: number, limit: number) {
+    this.fixed();
+    const total = this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM reservations").one().n;
+    const owners = this.ctx.storage.sql.exec<{ owner: string }>("SELECT owner FROM reservations ORDER BY owner LIMIT ? OFFSET ?", limit, offset).toArray();
+    const transfers = [];
+    for (const { owner } of owners) { try { transfers.push(await this.env.PHOTO_TRANSFERS.getByName(owner).census(owner)); } catch { transfers.push(null); } }
+    return { reservations: total, transfers };
+  }
+  /** Binding-only: purges up to `limit` reserved transfers. Each purge releases its reservation, so a repeat finds the rest; none left means done. */
+  async purge(limit: number) {
+    this.fixed();
+    const rows = this.ctx.storage.sql.exec<{ owner: string; token: string }>("SELECT owner,token FROM reservations ORDER BY owner LIMIT ?", limit).toArray();
+    let purged = 0, entries = 0, bytes = 0, failed = 0;
+    for (const { owner, token } of rows) {
+      try { const gone = await this.env.PHOTO_TRANSFERS.getByName(owner).purgeTransfer(owner, token); purged++; entries += gone.entries; bytes += gone.bytes; } catch { failed++; }
+    }
+    return { purged, entries, bytes, failed, remaining: this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM reservations").one().n };
   }
   async alarm(): Promise<void> {
     this.fixed();
@@ -101,6 +121,8 @@ export class PhotoTransfer extends DurableObject<Env> {
   }
   private prune(): void {
     const now = Date.now();
+    // Retired photos (PHOTO_PURGE_ENABLED): an entry reads as an expired one does, gone.
+    if (flags.photoPurge(this.env)) this.ctx.storage.sql.exec("DELETE FROM transfer_entries");
     this.ctx.storage.sql.exec("DELETE FROM transfer_entries WHERE json_extract(data,'$.expires_at')<=?", iso(now));
     this.ctx.storage.sql.exec("DELETE FROM transfer_operations WHERE expires_at<=?", now);
   }
@@ -255,6 +277,25 @@ export class PhotoTransfer extends DurableObject<Env> {
       current.deleted = true; current.session = null; current.session_history = []; this.save(current);
       if (token) await this.env.PHOTO_TRANSFER_BUDGET.getByName("photo-transfer-budget-v1").release(owner, token);
       await this.ctx.storage.deleteAll();
+    });
+  }
+  /** Binding-only, read-only: what this owner's transfer holds (photo-purge-routes.ts). */
+  census(owner: string): { entries: number; bytes: number; operations: number } {
+    this.fixed(owner);
+    if (!this.ctx.storage.sql.exec("SELECT name FROM sqlite_master WHERE name='transfer_entries'").toArray().length) return { entries: 0, bytes: 0, operations: 0 };
+    return { entries: this.count(), bytes: this.bytes(), operations: this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM transfer_operations").one().n };
+  }
+  /**
+   * Binding-only, called by the budget object for a reservation it holds. Drops every entry and receipt the way expiry
+   * does (deleteAll frees the pages) and returns the reservation, so the owner's slot is free again.
+   */
+  async purgeTransfer(owner: string, token: string): Promise<{ entries: number; bytes: number }> {
+    this.fixed(owner);
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const before = this.census(owner);
+      await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
+      await this.env.PHOTO_TRANSFER_BUDGET.getByName("photo-transfer-budget-v1").release(owner, token);
+      return { entries: before.entries, bytes: before.bytes };
     });
   }
   async expireReservation(owner: string, token: string): Promise<boolean> {

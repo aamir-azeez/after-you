@@ -903,6 +903,7 @@ func _session_references() -> void:
 	session.photo_store = photo_store
 	# Establish the existing lobby identity without any network request.
 	_check(session.photo_identity().player_id == OWNER and session._ready(), "session photo identity uses existing owner readiness")
+	session.capabilities = {"photo_uploads_enabled": true} # after the bind, which clears capabilities
 	var coordinator := PairCoordinator.new()
 	var a: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-a.json"))
 	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/v2/relay-b.json"))
