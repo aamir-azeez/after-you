@@ -1047,7 +1047,7 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	if is_instance_valid(friend_presence): friend_presence.monitor_room("", "")
 	if not replay_context.is_empty() and not _write_solo_replay_context(replay_context):
 		opening.cancel()
-		_toast("Replay could not be opened. Please try again.")
+		_toast(PlayerCopy.REPLAY_COULD_NOT_OPEN)
 		return
 	RelayPreview.request_staged_build(scene)
 	RelayPreview.request_letter_unlocks(_chapter_unlocks)

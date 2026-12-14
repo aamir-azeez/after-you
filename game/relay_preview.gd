@@ -3257,6 +3257,8 @@ func _show_review() -> void:
 	card.add_child(save)
 	if online_session != null and not online_session.mutations_enabled():
 		card.add_child(_label(PlayerCopy.RELAY_PREVIEW_FAF7DFD92132,17))
+	elif online_session != null and online_session.busy():
+		card.add_child(_label(PlayerCopy.SEND_ROOM_BUSY,17))
 	_add_redo_action(card)
 	_card_home()
 
@@ -3354,6 +3356,10 @@ func _retry_review(paused_over: String = "") -> void:
 
 func _accept() -> void:
 	if online_session != null:
+		# The room got busy after this card was drawn: redraw it, Save turn disabled and the line under it.
+		if online_session.busy() and online_session.mutations_enabled() and journey.pending().is_empty():
+			_show_review()
+			return
 		if online_session.busy() or not online_session.mutations_enabled() or not journey.pending().is_empty():
 			_show_online_waiting()
 			return

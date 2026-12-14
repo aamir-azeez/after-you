@@ -323,7 +323,7 @@ class TestPreview:
 		return button
 	func _after_accept() -> void:
 		continued += 1
-	func _show_online_waiting() -> void:
+	func _show_online_waiting(_send_tapped: bool = false) -> void:
 		waiting += 1
 	func _clear_reaction_view() -> void:
 		photo_clears += 1

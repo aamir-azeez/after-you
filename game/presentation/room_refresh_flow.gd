@@ -121,6 +121,12 @@ func add_sync_status(card: VBoxContainer, only_when_delayed: bool = false) -> vo
 	card.add_child(host.online_sync_status)
 	update_sync_status(Time.get_ticks_msec())
 
+## A room read that failed. A friend's turn this phone cannot read is not a connection problem
+## (its own line explains it), so it never shows the retry line.
+func _connection_delayed() -> bool:
+	if host.journey.last_error.is_empty(): return false
+	return host.online_session == null or host.online_session.coordinator.last_code != "invalid_snapshot"
+
 func update_sync_status(now: int) -> void:
 	if not is_instance_valid(host.online_sync_status): return
 	var status: Label = host.online_sync_status
@@ -130,13 +136,13 @@ func update_sync_status(now: int) -> void:
 		text = PlayerCopy.RELAY_PREVIEW_9D001B9A783F
 	elif host.refresh_schedule.busy():
 		text = PlayerCopy.RELAY_PREVIEW_8E35E137EA15
-	elif not host.journey.last_error.is_empty():
+	elif _connection_delayed():
 		text = PlayerCopy.RELAY_PREVIEW_EF61644814DA % maxi(1, ceili(float(host.refresh_schedule.next_due_ms() - now) / 1000.0))
 	elif host.online_last_checked_ms >= 0:
 		text = PlayerCopy.RELAY_PREVIEW_F85672E29DEB
 	status.text = text
 	if status.has_meta("only_when_delayed"):
-		status.visible = terminal or not host.journey.last_error.is_empty()
+		status.visible = terminal or _connection_delayed()
 
 ## The scheduled poll, once per screen frame.
 func service() -> void:

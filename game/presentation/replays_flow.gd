@@ -999,7 +999,7 @@ func _show_solo_replay_attempt() -> void:
 		inset.add_child(tries)
 		part_box.add_child(inset)
 		list.add_child(part_box)
-	if rows.is_empty(): list.add_child(host._paragraph("This replay can't be found anymore.",600))
+	if rows.is_empty(): list.add_child(host._paragraph(PlayerCopy.REPLAY_NOT_FOUND,600))
 	var export := _solo_export_button(_selected_solo_attempt)
 	if export != null: list.add_child(export)
 	card.add_child(host._back_button("Back to Solo replays",show_collection,false))
@@ -1027,13 +1027,20 @@ func _part_title(row: Dictionary) -> String:
 ## `start`: the part playback starts from (>= 0), playing on to `selected`;
 ## otherwise `selected` alone.
 func _launch_modern_solo_replay(selected: Dictionary, start: int = -1) -> void:
-	if host.mode not in [MODE_COLLECTION,MODE_SOLO_REPLAY_ATTEMPT] or _selected_solo_attempt.get("family")!="chapter" or _selected_solo_attempt.get("checking",false) or not selected.has("pair"): return
+	if host.mode not in [MODE_COLLECTION,MODE_SOLO_REPLAY_ATTEMPT] or _selected_solo_attempt.get("family")!="chapter": return
+	if _selected_solo_attempt.get("checking",false) or not selected.has("pair"):
+		host._toast(PlayerCopy.REPLAY_CANT_PLAY_NOW)
+		return
 	var chapter_key := str(selected.get("chapter_key",""))
 	var context := _solo_replay_context_from_rows(chapter_key,_selected_solo_attempt.get("playback_rows",[]),selected)
-	if context.is_empty(): return
+	if context.is_empty():
+		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
+		return
 	if start >= 0 and start <= int(context.selected_stage_index): context["start_stage_index"] = start
 	var scene: String = ChapterRegistry.solo_scene(chapter_key)
-	if scene.is_empty(): return
+	if scene.is_empty():
+		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
+		return
 	if ChapterRegistry.descriptor(chapter_key).premium:
 		await host._open_premium_chapter(scene,context)
 	else:
@@ -1771,18 +1778,26 @@ func _save_shared_memory(key: String, row: Dictionary) -> void:
 	context.key = key
 	var entry: Dictionary=await host.shared_replays.open_memory(key,str(row.id),row)
 	if not _shared_room_current(context): return
-	if entry.is_empty(): host._toast(host.shared_replays.last_error); return
+	if entry.is_empty(): _toast_open_failed(); return
 	await _redraw_shared_room(context)
 	_shared_photo_checked.erase(key)
 	_fetch_missing_shared_photos(key)
 
+## A part that did not open says why when the collection knows, and never nothing.
+func _toast_open_failed() -> void:
+	var line: String = host.shared_replays.last_error
+	host._toast(line if not line.is_empty() else PlayerCopy.REPLAY_COULD_NOT_OPEN)
+
 func _open_shared_memory(key: String, row: Dictionary) -> void:
-	if host.shared_replays==null or (host.shared_replays.busy() and not row.get("cached",false)) or not host._relay_identity().ready or is_instance_valid(host.shared_replay_child) or not _replay_key_allowed(key): return
+	if host.shared_replays==null or is_instance_valid(host.shared_replay_child) or not _replay_key_allowed(key): return
+	if (host.shared_replays.busy() and not row.get("cached",false)) or not host._relay_identity().ready:
+		host._toast(PlayerCopy.REPLAY_CANT_PLAY_NOW)
+		return
 	var view: int = host.store_view_generation
 	var owner: Dictionary = host._relay_identity()
 	var entry: Dictionary=await host.shared_replays.open_memory(key,str(row.id),row)
 	if host.mode!=MODE_SHARED_MEMORIES or view!=host.store_view_generation or owner!=host._relay_identity() or key!=shared_replay_room or not _replay_key_allowed(key): return
-	if entry.is_empty(): host._toast(host.shared_replays.last_error); return
+	if entry.is_empty(): _toast_open_failed(); return
 	_play_shared_entries([entry])
 	if not row.get("cached",false):
 		# A part saved just now may bring the friend's photos; they appear as they arrive.

@@ -884,6 +884,7 @@ const HARD_WATCH_SLIP := "Watch the slip"
 const HARD_START_AGAIN := "Start again"
 const HARD_RESTART_STUCK := "Couldn't clear this run yet. Tap Start again to try once more."
 const HARD_RESET_SENDING := "Letting your friend know…"
+const HARD_RESET_REFUSED := "The room has moved on, so this restart was not sent. Tap Start again to see where it is."
 const HARD_RESET_WAITING := "Couldn't reach your friend just now. Tap Start again once you're back online."
 const HARD_READ_FAILED := "Couldn't fetch your friend's slip, so it won't be in Replays this time."
 ## Export this run in Replays (the owner only: services/run_export.gd), and its note when no file could be offered.
@@ -1880,9 +1881,9 @@ const MAIN_6A7ECC3FD1B9 := "Catch something your friend\nthrew yesterday."
 # Home menu — heading / label
 const MAIN_73EBEC98C7F5 := "Made for people who live apart but love close together in heart."
 # Lighthouse preview — toast / status or error
-const MAIN_FCB8424B7F88 := "Complete loading/recovering of your account before opening Full Journey."
+const MAIN_FCB8424B7F88 := "Getting your account ready. Try again in a moment."
 # Chapter preview — toast / status or error
-const MAIN_A776CD47C8D9 := "Do not start another rehearsal until the current online action has concluded."
+const MAIN_A776CD47C8D9 := "Finishing something in your room first. Try again in a moment."
 # Chapter preview — toast / status or error
 const MAIN_EB8856600899 := "The chapter could not be opened. Your saved journey is kept."
 # Shared replays — body text
@@ -1959,7 +1960,7 @@ const MAIN_5BC549F4B951 := "Close and reopen After You to finish changing your i
 # Ensure identity — toast / status or error
 const MAIN_29B12DE56EEF := "Your saved identity is still loading. Please try again shortly."
 # Ensure identity — toast / status or error
-const MAIN_21155817127A := "Please wait until your identity is prepared."
+const MAIN_21155817127A := "Getting your account ready. Try again in a moment."
 # Ensure identity — toast / status or error
 const MAIN_3E8E7DA4CEE6 := "Online identity storage requires the Android app."
 # Ensure identity — toast / status or error
@@ -2121,14 +2122,14 @@ const RELAY_PREVIEW_DC436BB6F967 := "\n\nSolo chapter preview · progress is sav
 # Relay chapter — show online waiting
 const RELAY_PREVIEW_06FE980C1040 := "Your friend's turn is next. Come back when you are ready."
 # Relay chapter — show online waiting
-const RELAY_PREVIEW_53416F9C53E3 := "Your exact contribution is saved on this device. Check its receipt before recording another turn."
+const RELAY_PREVIEW_53416F9C53E3 := "Your turn is saved on this phone. We're making sure it reached your friend. Tap Check again."
 # Relay chapter — show online waiting
 const RELAY_PREVIEW_17179ABFBE5C := "The room could not be loaded. Your local rehearsal is retained."
 # Relay chapter — show online waiting
-const RELAY_PREVIEW_F8EBEB9FEF49 := "\n\nNew submissions are currently suspended, but existing receipts can be checked."
+const RELAY_PREVIEW_F8EBEB9FEF49 := "\n\nSending turns is paused for now. Your turn is kept. Try again later."
 # Relay chapter — show online waiting; Button label
 const RELAY_PREVIEW_D4FF2D8D4CDF := "Keep rehearsal"
-const SHARED_TURN_HELD_HINT := "This turn was not accepted by the room. This recording is still on this phone. You can leave it as a rehearsal and recheck the room."
+const SHARED_TURN_HELD_HINT := "The room didn't take this turn. It's still on your phone. Tap Check again."
 const SHARED_HOST_CREATE_ACCESS := "Full Journey is needed to host this chapter. It is still possible to join a friend's room."
 # Relay chapter — copy invitation
 const RELAY_PREVIEW_6D5192F38DBE := "Could not copy. Use the invitation shown above, or refresh the room."
@@ -2137,7 +2138,7 @@ const RELAY_PREVIEW_87AB91E6F763 := "Invitation code copied. Send it to your fri
 # Relay chapter — online refresh
 const RELAY_PREVIEW_E274B279C9CF := "Checking your shared place…"
 # Relay chapter — online refresh
-const RELAY_PREVIEW_AE8554BD7C76 := "Your turn is saved safely while its receipt is checked."
+const RELAY_PREVIEW_AE8554BD7C76 := "Your turn is saved safely while we check it reached your friend."
 # Relay chapter — add online sync status
 const RELAY_PREVIEW_7A4E91C6BB33 := "Automatically checking for your friend's turn…"
 # Relay chapter — update online sync status
@@ -2162,7 +2163,7 @@ const RELAY_PREVIEW_93772D9A4DA5 := "This is the time to save."
 # Relay chapter — show review
 const RELAY_PREVIEW_FAF7DFD92132 := "Online submissions are suspended. This device will keep your rehearsal."
 # Relay chapter — accept
-const RELAY_PREVIEW_D30D1660A268 := "The request is saved on this device before being sent. Your friend can return once the room confirms it."
+const RELAY_PREVIEW_D30D1660A268 := "Your turn is saved on this phone first. Your friend can play once the room has it."
 # Relay chapter — play collection pair
 const RELAY_PREVIEW_3DB2A54BEB93 := "The saved stage is not available. Your recordings are kept."
 # Relay chapter — play collection pair
@@ -2516,15 +2517,15 @@ const RELAY_ONLINE_SESSION_58EDF3D26999 := "The room list could not be verified.
 # Online chapter room status and errors — Status or error (load lobby)
 const RELAY_ONLINE_SESSION_EDC8E84089EF := "Unsupported data is present in the room list. Saved rooms are kept."
 # Online chapter room status and errors — Status or error (can leave the room)
-const RELAY_ONLINE_SESSION_78B4A09B905D := "Wait until the current chapter request has finished."
+const RELAY_ONLINE_SESSION_78B4A09B905D := "Finishing something in your room first. Try again in a moment."
 # Online chapter room status and errors — Status or error (can leave the room)
-const RELAY_ONLINE_SESSION_800EE194F524 := "Check the saved request to create or join a chapter before continuing."
+const RELAY_ONLINE_SESSION_800EE194F524 := "Finishing your last room tap first. Try again in a moment."
 # Online chapter room status and errors — Status or error (can leave the room)
-const RELAY_ONLINE_SESSION_1BE2F671819A := "Check the current chapter's saved submission before continuing."
+const RELAY_ONLINE_SESSION_1BE2F671819A := "Your last turn is still being checked. Try again in a moment."
 # Online chapter room status and errors — Status or error (create room)
 const RELAY_ONLINE_SESSION_7805B3DE8AEB := "This chapter is not enabled by the service. Existing rooms and local practice are kept."
 # Online chapter room status and errors — Status or error (create room)
-const RELAY_ONLINE_SESSION_8C3AC7311985 := "Complete the pending create or join request."
+const RELAY_ONLINE_SESSION_8C3AC7311985 := "Finishing your last room tap first. Try again in a moment."
 # Online chapter room status and errors — Status or error (join room)
 const RELAY_ONLINE_SESSION_DA1FB43C8998 := "Verify the invitation code, or complete the saved create/join request first."
 # Online chapter room status and errors — Status or error (retry lobby)
@@ -2554,9 +2555,9 @@ const RELAY_ONLINE_SESSION_93A87697D639 := "The current room's save could not be
 # Online chapter room status and errors — Status or error (can lobby mutate)
 const RELAY_ONLINE_SESSION_D442C4316FCF := "Look at the status of the current room's saved submission first."
 # Online chapter room status and errors — Status or error (write index)
-const RELAY_ONLINE_SESSION_E491F4F0F93A := "The room request failed to be saved on this device. Requests that have already been saved are preserved."
+const RELAY_ONLINE_SESSION_E491F4F0F93A := "Couldn't save this room on your phone. Free up some space and try again."
 # Online chapter room status and errors — Status or error (failure)
-const RELAY_ONLINE_SESSION_9C59ACB8FC3A := "The connection was broken. Retry the saved request; no recording was discarded."
+const RELAY_ONLINE_SESSION_9C59ACB8FC3A := "Couldn't reach the server. Your turn is kept. Try again."
 # Shared chapter rehearsal, room and save errors — Status or error (invalidate identity)
 const RELAY_ROOM_COORDINATOR_D83FB37B5CFC := "Complete loading/recovery of identity prior to opening room."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
@@ -2620,21 +2621,21 @@ const RELAY_ROOM_COORDINATOR_44F9E57FF773 := "The returned room is older than th
 # Shared chapter rehearsal, room and save errors — Status or error (accept receipt)
 const RELAY_ROOM_COORDINATOR_666CD1F2C6F9 := "Two different states used the same room revision."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
-const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "The room has an unsupported format or failed native replay verification."
+const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "This turn can't be shown on this phone yet. Update After You, then tap Refresh."
 ## Open turns: this phone lost earlier turns of the room and gets them back from the friend's phone.
 const OPEN_TURNS_MISSING := "Getting your earlier turns back from your friend's phone."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
 const RELAY_ROOM_COORDINATOR_FE7E854E465F := "An older room response was rejected."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
-const RELAY_ROOM_COORDINATOR_98C0DD025DA0 := "The request was not completed. Your actual submission and rehearsal are saved."
+const RELAY_ROOM_COORDINATOR_98C0DD025DA0 := "That turn couldn't be sent. It's still on your phone."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
-const RELAY_ROOM_COORDINATOR_F33051125010 := "Recover or reload your identity before re-checking this room."
+const RELAY_ROOM_COORDINATOR_F33051125010 := "Your account needs signing in again. Open Account and recovery."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
-const RELAY_ROOM_COORDINATOR_6B85BEE93D9C := "Submitting new chapter turns is paused. You can still check existing receipts."
+const RELAY_ROOM_COORDINATOR_6B85BEE93D9C := "Sending turns is paused for now. Your turn is kept. Try again later."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
-const RELAY_ROOM_COORDINATOR_073A691CD782 := "The room has been modified or the request has been conflicting. Review held rehearsal after checking receipt."
+const RELAY_ROOM_COORDINATOR_073A691CD782 := "Your friend's turn changed before yours was sent. Open the room again. Your turn is kept."
 # Shared chapter rehearsal, room and save errors — Status or error (network error)
-const RELAY_ROOM_COORDINATOR_DEB2573FA986 := "This room or receipt is not available. The local rehearsal has been kept."
+const RELAY_ROOM_COORDINATOR_DEB2573FA986 := "This room isn't there any more. Your turn is kept as a rehearsal."
 # Shared chapter rehearsal, room and save errors — Status or error (persist)
 const RELAY_ROOM_COORDINATOR_66CFB3646B2C := "The local room state is not safe for writing."
 # Shared chapter rehearsal, room and save errors — Status or error (persist)
@@ -2718,6 +2719,13 @@ const SAFETY_CLIENT_7B9885626C58 := "This safety response could not be verified.
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_C000D9B0CCAE := "The service was not reached by safety controls. Try again later; nothing has been silently accepted."
 
+# Watching a replay that cannot open: each refusal says why.
+const SEND_ROOM_BUSY := "Still checking the room. Your turn is kept. Try Save turn again in a moment."
+const REPLAY_CANT_PLAY_NOW := "This replay can't be played right now. Try again in a moment."
+const REPLAY_OLD_VERSION := "This replay is from an older version of the level, so it can't be played."
+const REPLAY_COULD_NOT_OPEN := "This replay couldn't be opened. Try again."
+const REPLAY_NOT_FOUND := "This replay can't be found anymore."
+
 # Server refusals, one map for every screen (RoomsApi.error_message reads it). A line that ends
 # with ROOM_TURN_KEPT is for a turn being sent, whose rehearsal stays on the phone.
 const ERR_UNREACHED := "Couldn't reach the server. Check your connection and try again."
@@ -2741,6 +2749,12 @@ const ERR_WAIT_PREFIX := {
 	"display_name_limited": "You've changed your name a few times lately.",
 	"report_rate_limited": "You've sent as many reports as we can take today. That one wasn't sent.",
 }
+## This phone is too old for the room (the ERR_LINES entries); a send says so and keeps the rehearsal
+## (TURN_PHONE_NEEDS_UPDATE, by the room coordinator). A room on a level the server dropped
+## (unsupported_chapter) is retired: updating cannot help, so it says to host a new room (ROOM_BEFORE_UPDATE).
+const JOIN_NEEDS_UPDATE := "This phone needs a newer After You for this room. Update, then try again."
+const TURN_PHONE_NEEDS_UPDATE := "This phone needs a newer After You to send this turn. Update, then try again. " + ROOM_TURN_KEPT
+const ERR_NEEDS_UPDATE := ["unsupported_simulation_version", "unsupported_catalog", "unsupported_recording_version"]
 const ERR_LINES := {
 	"friend_list_full": FRIEND_LIST_FULL,
 	"friend_list_full_peer": FRIEND_LIST_FULL_PEER,
@@ -2752,6 +2766,16 @@ const ERR_LINES := {
 	"friend_room_unavailable": "That friend's room isn't open right now.",
 	"friend_not_joinable": "That room isn't open any more. Ask your friend to share it again.",
 	"room_member_left": "Your friend left this room, so this turn can't be sent. " + ROOM_TURN_KEPT,
+	"unsupported_chapter": ROOM_BEFORE_UPDATE,
+	"unsupported_simulation_version": JOIN_NEEDS_UPDATE,
+	"unsupported_catalog": JOIN_NEEDS_UPDATE,
+	"unsupported_recording_version": JOIN_NEEDS_UPDATE,
+	"hard_run_complete": HARD_RESET_REFUSED,
+	"hard_not_your_turn": HARD_RESET_REFUSED,
+	"hard_run_retry": "Hard runs have one try, so this turn can't be sent again. " + ROOM_TURN_KEPT,
+	"recording_context_mismatch": "Your friend's turn changed before yours was sent. Open the room again. " + ROOM_TURN_KEPT,
+	"turn_must_finish": "This last turn has to finish the stage. Play it through to the goal. " + ROOM_TURN_KEPT,
+	"turn_already_seen": "Your friend already saw that turn, so it can't be played again. " + ROOM_TURN_KEPT,
 	"hard_run_over": "This run is over, so this turn can't be sent. " + ROOM_TURN_KEPT,
 	"history_offload_active": "This room is tidying up its memories. Try again in a minute. " + ROOM_TURN_KEPT,
 	"open_turns_only": "This room plays with open turns. Update the game, then try again. " + ROOM_TURN_KEPT,
@@ -3552,10 +3576,7 @@ const TEXT := {
 	"rooms_api.eb1d2050f3fd": ROOMS_API_EB1D2050F3FD,
 	"rooms_api.e8b889fd37a2": ROOMS_API_E8B889FD37A2,
 	"rooms_api.6b7e9bf8bfeb": ROOMS_API_6B7E9BF8BFEB,
-	"rooms_api.1afc0fa5d7e2": ROOMS_API_1AFC0FA5D7E2,
 	"rooms_api.b22d5d3f4aa1": ROOMS_API_B22D5D3F4AA1,
-	"rooms_api.c4c651453ba5": ROOMS_API_C4C651453BA5,
-	"rooms_api.1e1e03a869b2": ROOMS_API_1E1E03A869B2,
 	"rooms_api.238b348b3278": ROOMS_API_238B348B3278,
 	"rooms_api.c3ba080a81ff": ROOMS_API_C3BA080A81FF,
 	"rooms_api.c35f1bdb3cb6": ROOMS_API_C35F1BDB3CB6,
