@@ -18,6 +18,11 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const MODAL := "QueueMatchModal"
 
 ## "about 3 min", "under a minute", or the line for no wait known yet.
+## The words for a refused join (the energy words are the flows' own): a pause, a full list, or the plain failure.
+static func join_refusal(code: String, limit: int) -> String:
+	if code == "public_paused": return PlayerCopy.PUBLIC_PAUSED
+	return PlayerCopy.QUEUE_FULL % limit if code == "queue_limit_reached" else PlayerCopy.QUEUE_FAILED
+
 static func wait_text(wait_s: int) -> String:
 	if wait_s < 0: return PlayerCopy.QUEUE_WAIT_NONE
 	if wait_s < 60: return PlayerCopy.QUEUE_WAIT_SHORT

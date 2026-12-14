@@ -41,6 +41,9 @@ static NSString *const AYCopyPollenTitle = @"Your monthly Pollen is here";
 // %@ is the amount, grouped by AYPolicy groupedAmount.
 static NSString *const AYCopyPollenBody = @"+%@ Pollen from Full Journey";
 // The server's APNs alert uses the same group, so a local and a server alert stack together.
+static NSString *const AYCopyMatchTitle = @"Match found!";
+static NSString *const AYCopyMatchDuelBody = @"Your duel is ready.";
+static NSString *const AYCopyMatchRoomBody = @"Your room is ready.";
 static NSString *const AYPollenThread = @"after_you_pollen";
 
 static int64_t AYNowMs(void) {
@@ -269,6 +272,9 @@ static NSString *AYJson(NSDictionary *value) {
 	if (pollen) {
 		content.title = AYCopyPollenTitle;
 		content.body = [NSString stringWithFormat:AYCopyPollenBody, [AYPolicy groupedAmount:event[@"amount"]]];
+	} else if ([kind isEqualToString:AYMatchKind]) {
+		content.title = AYCopyMatchTitle;
+		content.body = [event[@"mode"] isEqualToString:@"duel"] ? AYCopyMatchDuelBody : AYCopyMatchRoomBody;
 	} else {
 		content.title = [kind isEqualToString:@"friend_room_available"] ? AYCopyHostingTitle : ([kind isEqualToString:@"redo_requested"] ? AYCopyRedoTitle : AYCopyTurnTitle);
 		content.body = AYCopyBody;
@@ -277,7 +283,8 @@ static NSString *AYJson(NSDictionary *value) {
 	content.userInfo = @{ AYEventKey : event[@"event_id"] };
 	// One visible notification per room and kind, and one for monthly Pollen (the server's
 	// apns-collapse-id): a newer hint replaces the older one.
-	NSString *key = pollen ? kind : [NSString stringWithFormat:@"%@:%@:%@", event[@"room_family"], event[@"room_id"], kind];
+	BOOL match = [kind isEqualToString:AYMatchKind];
+	NSString *key = pollen ? kind : (match ? event[@"event_id"] : [NSString stringWithFormat:@"%@:%@:%@", event[@"room_family"], event[@"room_id"], kind]);
 	NSString *tag = [AYTagPrefix stringByAppendingString:[AYNotificationStore sha256:key]];
 	content.threadIdentifier = pollen ? AYPollenThread : tag;
 	UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:tag content:content trigger:nil];

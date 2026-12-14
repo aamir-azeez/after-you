@@ -109,6 +109,30 @@ int main(void) {
 		NSMutableDictionary *pollenShapedTurn = [pollen mutableCopy];
 		pollenShapedTurn[@"kind"] = @"turn_ready";
 		check([AYPolicy notificationFromPayload:pollenShapedTurn] == nil, @"A room kind in the Pollen shape is rejected");
+		// A found match: its own exact six keys, a mode and the duel or room made.
+		NSString *matchId = [@"match_" stringByAppendingString:repeat(@"0a", 16)];
+		NSDictionary *duelMatch = @{ @"schema_version" : @"1", @"event_id" : matchId, @"kind" : @"match_found", @"mode" : @"duel", @"target_id" : repeat(@"b1", 16), @"binding_epoch" : epoch };
+		NSMutableDictionary *roomMatch = [duelMatch mutableCopy];
+		roomMatch[@"mode"] = @"friend";
+		roomMatch[@"target_id"] = room;
+		check([[AYPolicy notificationFromPayload:duelMatch] isEqualToDictionary:duelMatch] && [[AYPolicy notificationFromPayload:roomMatch] isEqualToDictionary:roomMatch], @"A found duel or room match is accepted with its six fields");
+		for (NSString *key in duelMatch) {
+			NSMutableDictionary *missing = [duelMatch mutableCopy];
+			[missing removeObjectForKey:key];
+			check([AYPolicy notificationFromPayload:missing] == nil, [@"A match hint missing a key is rejected: " stringByAppendingString:key]);
+		}
+		NSMutableDictionary *crossed = [duelMatch mutableCopy];
+		crossed[@"target_id"] = room;
+		check([AYPolicy notificationFromPayload:crossed] == nil, @"A duel match naming a room id is rejected");
+		crossed = [roomMatch mutableCopy];
+		crossed[@"target_id"] = repeat(@"b1", 16);
+		check([AYPolicy notificationFromPayload:crossed] == nil, @"A room match naming a duel id is rejected");
+		crossed = [duelMatch mutableCopy];
+		crossed[@"mode"] = @"solo";
+		check([AYPolicy notificationFromPayload:crossed] == nil, @"An unknown match mode is rejected");
+		crossed = [duelMatch mutableCopy];
+		crossed[@"url"] = @"x";
+		check([AYPolicy notificationFromPayload:crossed] == nil, @"A match hint with an extra key is rejected");
 		NSDictionary *grouping = @{ @"1" : @"1", @"999" : @"999", @"1000" : @"1,000", @"4500" : @"4,500", @"576000" : @"576,000", @"1234567" : @"1,234,567" };
 		for (NSString *digits in grouping) {
 			check([[AYPolicy groupedAmount:digits] isEqualToString:grouping[digits]], [@"Pollen amounts are grouped with commas: " stringByAppendingString:digits]);

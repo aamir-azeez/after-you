@@ -116,6 +116,31 @@ class PollenMain extends RouteMain:
 	var homes := 0
 	func _show_home() -> void: homes += 1; mode = "home"
 
+const DuelsFlow = preload("res://presentation/duels/duels_flow.gd")
+const RoomHubFlow = preload("res://presentation/room_hub_flow.gd")
+
+## Records the Play the tapped Match found alert asks for, instead of opening a screen.
+class DuelsStub extends DuelsFlow:
+	var up := false
+	var played: Array[String] = []
+	func is_open() -> bool: return up
+	func play_match(duel_id: String) -> void: played.append(duel_id)
+
+class HubStub extends RoomHubFlow:
+	var up := false
+	var opened := 0
+	var played: Array[String] = []
+	func is_open() -> bool: return up
+	func open_hub(_notice: String = "", _refresh: bool = true) -> void: opened += 1; up = true
+	func play_match(room_id: String) -> void: played.append(room_id)
+
+class MatchMain extends PollenMain:
+	var duel_opens := 0
+	func _show_duels(_report: Callable = Callable()) -> void:
+		duel_opens += 1
+		mode = "duels"
+		duels_flow.up = true
+
 class RoomStub extends Node3D:
 	var notes: Array[String] = []
 	func notification_deferred(message: String) -> void: notes.append(message)
@@ -183,6 +208,8 @@ func _run() -> void:
 	await _test_ios_registration_headers()
 	_test_pollen_shapes()
 	await _test_pollen_route()
+	_test_match_shapes()
+	await _test_match_route()
 	for name: String in DirAccess.get_files_at(categories_dir): DirAccess.remove_absolute(categories_dir.path_join(name))
 	DirAccess.remove_absolute(categories_dir)
 	print("TURN NOTIFICATIONS: %d checks, %d failures" % [checks, failures])
@@ -693,5 +720,66 @@ func _test_pollen_route() -> void:
 	screen.free()
 	for suffix: String in ["", ".tmp", ".backup"]:
 		var path := "user://notification-pollen-test.json" + suffix
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	_drop(f)
+
+func _match_route(mode: String = "duel", epoch: String = EPOCH) -> Dictionary:
+	return {"schema_version": "1", "event_id": "match_" + "0a".repeat(16), "kind": "match_found", "mode": mode, "target_id": "b1".repeat(16) if mode == "duel" else ROOM, "binding_epoch": epoch}
+
+## The found-match alert has its own exact six keys: a mode and the duel or room it made.
+func _test_match_shapes() -> void:
+	for mode: String in ["duel", "friend"]:
+		_check(Notifications.valid_route(_match_route(mode)), "The exact %s match hint is accepted" % mode)
+	for field: String in _match_route().keys():
+		var missing := _match_route(); missing.erase(field)
+		_check(not Notifications.valid_route(missing), "A match hint missing a field is refused: " + field)
+		var typed := _match_route(); typed[field] = 7
+		_check(not Notifications.valid_route(typed), "A match hint with a wrongly typed field is refused: " + field)
+	var crossed := _match_route("duel"); crossed.target_id = ROOM
+	_check(not Notifications.valid_route(crossed), "A duel match naming a room id is refused")
+	crossed = _match_route("friend"); crossed.target_id = "b1".repeat(16)
+	_check(not Notifications.valid_route(crossed), "A room match naming a duel id is refused")
+	for update: Dictionary in [{"mode": "solo"}, {"schema_version": "2"}, {"binding_epoch": "short"}, {"event_id": "match_" + "0A".repeat(16)}, {"event_id": "match_" + "0a".repeat(16) + "\n"}, {"event_id": "pollen_" + "0a".repeat(16)}, {"room_id": ROOM}, {"revision": "1"}, {"url": "x"}]:
+		var invalid := _match_route(); invalid.merge(update, true)
+		_check(not Notifications.valid_route(invalid), "A malformed or widened match hint is refused: " + JSON.stringify(update))
+	var turn_shaped := _route(); turn_shaped.kind = "match_found"
+	_check(not Notifications.valid_route(turn_shaped), "A match kind in a room hint's shape is refused")
+
+## A tapped Match found alert rides the main option, waits while leaving is unsafe, then
+## opens the matched duel or room through the queue's own Play, once, and is used up.
+func _test_match_route() -> void:
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH; f.native.route = _match_route()
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(f.service.accepts(_match_route()) and f.service.pending_route() == _match_route(), "With notifications on, a tapped match alert under the current binding is the pending route")
+	_check(not f.service.accepts(_match_route("duel", "D".repeat(22))), "A match alert for another binding is refused")
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	screen.identity_read_state = screen.IdentityReadState.LOADED
+	screen.saves.path = "user://notification-match-test.json"
+	var duels := DuelsStub.new(screen); var hub := HubStub.new(screen)
+	screen.duels_flow = duels; screen.room_hub_flow = hub
+	root.add_child(screen)
+	screen.toast = Toast.new()
+	screen.add_child(screen.toast)
+	screen.mode = "play"
+	await screen.notification_flow.service_route()
+	_check(screen.duel_opens == 0 and duels.played.is_empty() and screen.mode == "play" and not f.service.pending_route().is_empty(), "A match tap never pulls the player out of a level; it waits")
+	screen.mode = "journey"
+	await screen.notification_flow.service_route()
+	_check(screen.duel_opens == 1 and duels.played == [str("b1".repeat(16))] and f.service.pending_route().is_empty() and f.native.route.is_empty(), "A duel match tap opens Duels and plays the matched duel, once")
+	f.native.route = _match_route("friend"); f.native.route.event_id = "match_" + "1b".repeat(16)
+	await f.service.refresh_pending_route()
+	screen.mode = "home"
+	await screen.notification_flow.service_route()
+	_check(hub.opened == 1 and hub.played == [ROOM] and f.native.route.is_empty(), "A room match tap opens the room list and plays the matched room, once")
+	_check(screen.duel_opens == 1 and duels.played.size() == 1, "A room match never opens Duels")
+	screen.notification_flow.foreground_hint(_match_route())
+	_check(not screen.toast.showing() and screen.duel_opens == 1, "A match alert while the app is open adds nothing of its own")
+	f.state.desired = false
+	_check(not f.service.accepts(_match_route()), "With notifications off, a match alert is refused")
+	screen.free()
+	for suffix: String in ["", ".tmp", ".backup"]:
+		var path := "user://notification-match-test.json" + suffix
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	_drop(f)

@@ -42,6 +42,14 @@ internal object PlayerCopy {
     const val NOTIFICATIONDELIVERY_POLLEN_CHANNEL = "Monthly Pollen"
     // notificationdelivery.pollen_channel_description
     const val NOTIFICATIONDELIVERY_POLLEN_CHANNEL_DESCRIPTION = "When your monthly Full Journey Pollen arrives."
+    // notificationdelivery.match_title (the approved words: title, then body)
+    const val NOTIFICATIONDELIVERY_MATCH_TITLE = "Match found!"
+    // notificationdelivery.match_duel_body
+    const val NOTIFICATIONDELIVERY_MATCH_DUEL_BODY = "Your duel is ready."
+    // notificationdelivery.match_room_body
+    const val NOTIFICATIONDELIVERY_MATCH_ROOM_BODY = "Your room is ready."
+
+    fun matchBody(mode: String): String = if (mode == "duel") NOTIFICATIONDELIVERY_MATCH_DUEL_BODY else NOTIFICATIONDELIVERY_MATCH_ROOM_BODY
 
     fun pollenBody(amount: Long): String = NOTIFICATIONDELIVERY_POLLEN_BODY.replace("%s", pollenAmount(amount))
 
