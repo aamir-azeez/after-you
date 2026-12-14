@@ -321,6 +321,8 @@ func _chapter_card(key: String) -> Button:
 	label.max_lines_visible = 2
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.add_child(label)
+	var base_size := 18 if _compact else 21
+	label.resized.connect(func(): _fit_chapter_name(label, base_size))
 	if locked:
 		var lock := TextureRect.new()
 		lock.name = "ChapterLock"
@@ -334,6 +336,24 @@ func _chapter_card(key: String) -> Button:
 		line.add_child(lock)
 		ChapterArt.fade_locked(button)
 	return button
+
+## Steps the name's font down until its longest word fits the label, so no word splits mid-letter.
+func _fit_chapter_name(label: Label, base_size: int) -> void:
+	if label.size.x <= 0.0:
+		return
+	var font := label.get_theme_font("font")
+	var chosen := base_size
+	for size: int in [base_size, 18, 16, 14]:
+		if size > base_size:
+			continue
+		chosen = size
+		var widest := 0.0
+		for word in label.text.split(" ", false):
+			widest = maxf(widest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+		if widest <= label.size.x:
+			break
+	if label.get_theme_font_size("font_size") != chosen:
+		label.add_theme_font_size_override("font_size", chosen)
 
 ## Restyles the cards for the chosen chapter, in place: no picture loads again.
 func _mark_chapters() -> void:

@@ -261,6 +261,12 @@ func _locked_chapters() -> void:
 	_check(not open_card.disabled and open_card.modulate == Color.WHITE and open_card.find_child("ChapterLock", true, false) == null, "an unlocked chapter draws as before")
 	_check(locked_card.disabled and locked_card.modulate.a < 1.0 and locked_card.find_child("ChapterLock", true, false) != null, "a locked chapter is dimmed, with a lock")
 	_check(screen._selected == Registry.RELAY, "a locked chapter is never the one the board opens on")
+	for card: Button in [open_card, locked_card]:
+		var name_label := card.find_child("ChapterName", true, false) as Label
+		var font := name_label.get_theme_font("font")
+		var size := name_label.get_theme_font_size("font_size")
+		for word in name_label.text.split(" ", false):
+			_check(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= name_label.size.x + 0.5 or size <= 14, "a chapter name's words never split: %s at %d in %.0f" % [word, size, name_label.size.x])
 	locked_card.pressed.emit()
 	_check(screen._selected == Registry.RELAY, "a tap on a locked chapter changes nothing")
 	screen._choose(Registry.LIGHTHOUSE)
