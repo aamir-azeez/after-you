@@ -68,6 +68,7 @@ func _run() -> void:
 	await _check_play()
 	await _check_explore()
 	await _check_base_walk()
+	await _check_lighthouse_walk()
 	_check_ride_route()
 	await _check_explore_rides()
 	await _check_rail_dip()
@@ -964,6 +965,45 @@ func _check_base_walk() -> void:
 				if Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), outline): inside = "%s stopped at %s inside its base %s" % [id, at, _polygon_rect(outline)]
 		_check(inside.is_empty(), "A pip walking at %s's middle stops outside its model's base: %s" % [id, inside])
 	await _close(home)
+
+## A pip walking at the lighthouse from every side (24 spokes at its middle, and
+## its door, steps and porch corners from the front and along the porch) stops
+## outside the keep as drawn (the triangles of its stone and door meshes lower
+## than 0.7 m: foot, porch, steps), at rest and on Hard's plinth; and the jetty's
+## end, where the lamp wakes, is still reached.
+func _check_lighthouse_walk() -> void:
+	var id := "sleeping-lighthouse"
+	var walks: Array = []
+	for angle in range(24): walks.append([Vector2.ZERO, Vector2.from_angle(angle * TAU / 24.0)])
+	for aim: Vector2 in [Vector2(0, 0.88), Vector2(0.42, 1.0), Vector2(-0.42, 1.0), Vector2(0.65, 0.9), Vector2(-0.65, 0.9), Vector2(0.6, 0.6), Vector2(-0.6, 0.6)]:
+		walks.append([aim, Vector2(0, -1)])
+	for aim: Vector2 in [Vector2(0.69, 0.5), Vector2(-0.69, 0.5), Vector2(0.45, 1.0), Vector2(-0.45, 1.0)]:
+		walks.append([aim, Vector2(-signf(aim.x), 0)])
+	for variant: Array in [["rest", {}], ["hard", _all_hard()]]:
+		var home := await _home(Vector2i(1560, 720), _everything(), variant[1])
+		var layer: Node3D = home.layer
+		await _settle(layer)
+		var builder: RefCounted = layer._builders[id]
+		var placed: Transform3D = layer.slot_transform(id)
+		var drawn: Array[PackedVector2Array] = Reach.low_triangles(layer, builder, layer.current_props()[id].state, ["keep", "door"], 0.7)
+		_check(not drawn.is_empty(), "The lighthouse keep's drawn base is measured (%s)" % variant[0])
+		var inside := ""
+		for walk: Array in walks:
+			var aim: Vector2 = walk[0]
+			var way: Vector2 = walk[1]
+			var start := aim - way * 2.0
+			var at := placed * Vector3(start.x, 0, start.y)
+			var step := (placed * Vector3(way.x, 0, way.y) - placed * Vector3.ZERO).normalized() * 0.02
+			for tick in range(600):
+				if layer.blocks_step(at, at + step, Layer.WALK_CLEARANCE): break
+				at += step
+			var local := placed.affine_inverse() * at
+			for tri: PackedVector2Array in drawn:
+				if Geometry2D.point_is_inside_triangle(Vector2(local.x, local.z), tri[0], tri[1], tri[2]): inside = "from %s along %s stopped at %s, inside the drawn keep" % [aim, way, Vector2(local.x, local.z)]
+		_check(inside.is_empty(), "A pip walking at the lighthouse (%s) stops outside the keep as drawn: %s" % [variant[0], inside])
+		var jetty: Vector3 = layer.trigger_point(id)
+		_check(layer.walkable(jetty) and not layer.blocks(jetty, Layer.WALK_CLEARANCE), "The lighthouse jetty's end stays reachable (%s)" % variant[0])
+		await _close(home)
 
 ## The rides that carry the pip, and how each is checked: its Explore action,
 ## how high the ride takes the pip, and its far side in its own frame, where the
