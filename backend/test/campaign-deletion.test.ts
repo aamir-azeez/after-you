@@ -9,6 +9,7 @@ import { evictDurableObject, reset } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import { canonicalJson, digest, fail, ok, type Outcome } from "../src/protocol";
 import { withConfig } from "./config";
 import { isAlarmMetadataTable, notificationAlarmOwned, queueTurnHint, scheduleNotifications } from "../src/notification-storage";
@@ -51,7 +52,7 @@ async function branch(phase:"prepared"|"published",metadata=false,named=false){
   for(const [owner,recording,checkpoint] of highTurns(H, G))s=value(await root.commit(owner,{base_revision:s.revision,branch:s.branch,idempotency_key:crypto.randomUUID(),recording,...(checkpoint?{checkpoint}:{})})).room;
   if(metadata){
     const bytes=new Uint8Array(encode({data:new Uint8Array(8*8*4).fill(127),width:8,height:8},45).data),sha256=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(v=>v.toString(16).padStart(2,"0")).join("");
-    await acceptTerms(H);value(await root.updatePhoto(H,"t0-0-a",{idempotency_key:crypto.randomUUID(),recording_hash:highA.recording_hash,expected_photo_revision:0,expected_photo_hash:null,jpeg_base64:btoa(String.fromCharCode(...bytes)),sha256}));
+    await acceptTerms(H);await allowPhotos(H, G);value(await root.updatePhoto(H,"t0-0-a",{idempotency_key:crypto.randomUUID(),recording_hash:highA.recording_hash,expected_photo_revision:0,expected_photo_hash:null,jpeg_base64:btoa(String.fromCharCode(...bytes)),sha256}));
     value(await root.react(G,"p0-0",{idempotency_key:crypto.randomUUID(),a_hash:highA.recording_hash,b_hash:highB.recording_hash,expected_reaction_revision:0,reaction:"love"}));
     value(await root.acknowledgePhoto(G,"t0-0-a",{recording_hash:highA.recording_hash,photo_revision:1,sha256}));
   }

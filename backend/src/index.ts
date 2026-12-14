@@ -1,4 +1,6 @@
+import { routePhotosSetting } from "./photos-setting";
 import { routePhotoTransfer } from "./photo-transfer-routes";
+import { PHOTO_PURGE_PREFIX, routePhotoPurge } from "./photo-purge-routes";
 import { JSON_HEADERS, errorResponse, json, result, bearerDigest } from "./http";
 import { flags } from "./flags";
 import { APP } from "./config";
@@ -125,6 +127,8 @@ export default {
       const board = await routeLeaderboardRead(request, path, env); if (board) return board;
       // Absent unless CONFIG lists STORY_DRAIN_ENABLED: the path then falls through to auth() as before.
       if (path.startsWith(DRAIN_PREFIX) && flags.storyDrain(env)) { await limitPublic(request, env); return json(await routeCampaignDrain(request, path, env)); }
+      // Absent unless CONFIG lists PHOTO_PURGE_ENABLED: the path then falls through to auth() as before.
+      if (path.startsWith(PHOTO_PURGE_PREFIX) && flags.photoPurge(env)) { await limitPublic(request, env); return json(await routePhotoPurge(request, path, env)); }
       // Absent unless CONFIG lists IOS_WAITLIST_ENABLED: the path then falls through as before (OPTIONS 405, others to auth()).
       const waitlist = await routeWaitlist(request, path, env); if (waitlist) return waitlist;
       if (request.method === "OPTIONS") return new Response(null, { status: 405, headers: JSON_HEADERS });
@@ -175,6 +179,7 @@ export default {
         return await maskedResponse(withNext(json({ ...page.body, ...waiting }), page.next), playerId);
       }
       if (path === DISPLAY_NAME_PATH) return json(await routeDisplayName(request, playerId, env));
+      if (path === "/v1/profile/photos") return json(await routePhotosSetting(request, playerId, env));
       if (path === USERNAME_PATH) return json(await routeUsername(request, playerId, env));
       // Absent unless CONFIG lists PROFILES: the path then answers as before.
       const profile = await routeProfile(request, path, playerId, env); if (profile) return profile;
