@@ -31,6 +31,7 @@ class Server:
 	var corrupt := false
 	var wrong_peer := false
 	var limit_reports := false
+	var refuse_friend := false
 	var hold_path := ""
 	var waiting := false
 	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
@@ -61,6 +62,9 @@ class Server:
 		elif path == "/v1/safety/report" and limit_reports:
 			busy = false
 			return {"ok": false, "status": 429, "code": "report_rate_limited"}
+		elif path == "/v1/safety/report" and refuse_friend:
+			busy = false
+			return {"ok": false, "status": 403, "code": "friend_required"}
 		elif path == "/v1/safety/report":
 			var material := body.duplicate(true)
 			material.merge({"operation": "safety_report", "reporter_id": player_id})
@@ -133,6 +137,20 @@ func _run() -> void:
 	server.limit_reports = true
 	check(not await client.report(TARGET, "harassment") and client.last_code == "report_rate_limited" and client.pending_report().is_empty(), "a daily limit clears the saved report")
 	server.limit_reports = false
+	# A report on a friend outside a room: the same saved body, key, receipt check and retry as a room report.
+	check(not await client.report_friend("short", "harassment") and client.last_code == "invalid_safety_target" and client.pending_report().is_empty(), "a malformed friend id is refused before any request")
+	check(not await client.report_friend(OWNER, "harassment") and client.last_code == "invalid_safety_target", "reporting yourself is refused")
+	server.drop = true
+	check(not await client.report_friend(PEER, "privacy") and client.last_code == "connection_interrupted", "a lost friend report reply stays unresolved")
+	var friend_pending: Dictionary = client.pending_report()
+	check(friend_pending.room_family == "friend" and friend_pending.room_id == PEER and friend_pending.photo == null and Store.valid_report(friend_pending), "the friend report is saved with the player id and no photo")
+	check(not await client.report_friend(PEER, "privacy") and client.last_code == "pending_report", "a second report waits for the saved one")
+	server.drop = false
+	check(await client.retry_report() and client.pending_report().is_empty(), "retry sends the same friend report and settles it")
+	check(Canonical.same(server.calls[-1].body, friend_pending) and server.calls[-1].path == "/v1/safety/report", "retry keeps the exact key and body")
+	server.refuse_friend = true
+	check(not await client.report_friend(PEER, "harassment") and client.last_code == "friend_required" and client.pending_report().is_empty(), "a player who is no longer a friend clears the saved report")
+	server.refuse_friend = false
 	var photo := {"turn_id": "t0-1-b", "photo_revision": 2, "sha256": "photo".sha256_text()}
 	server.drop = true
 	check(not await client.report(TARGET, "privacy", photo), "lost report reply remains unresolved")

@@ -236,6 +236,8 @@ export async function routeFriends(request: Request, path: string, owner: string
       const theirs = unwrap(await env.PLAYERS.getByName(peer).friendForget(peer, owner, requestId));
       // Removing a pending request from the peer is a decline (friend-declines.ts).
       if (mine.declined) await env.FRIEND_ROOM_EVENTS.getByName(owner).noteDecline(peer);
+      // A friendship that ended stays reportable for 30 days (friend-former.ts), for both people.
+      if (mine.accepted || theirs.accepted) await Promise.all([env.FRIEND_ROOM_EVENTS.getByName(owner).noteFormer(peer), env.FRIEND_ROOM_EVENTS.getByName(peer).noteFormer(owner)].map(promise => promise.catch(() => undefined)));
       if (mine.changed || theirs.changed) await Promise.all([env.FRIEND_ROOM_EVENTS.getByName(owner).revoke(peer), env.FRIEND_ROOM_EVENTS.getByName(peer).revoke(owner)].map(promise => promise.catch(() => undefined)));
       return { schema_version: 1, removed: true };
     }

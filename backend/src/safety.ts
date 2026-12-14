@@ -47,8 +47,9 @@ type Profile = { schema_version: 1; owner: string; accepted_at: string | null; t
 /**
  * `room_family` "duel": a report on a player in a public duel's seat (duels/public-routes.ts), made only by that
  * route; `room_id` is the duel id's first 22 characters and `duel` names the duel and the seat, with no photo.
+ * `room_family` "friend": a report on a friend (or one of the last 30 days) made outside a room; `room_id` is that player's id, no photo.
  */
-export type ReportBody = { schema_version: 1; idempotency_key: string; room_family: "legacy" | "relay" | "duel"; room_id: string; reason: typeof SAFETY_REPORT_REASONS[number]; photo: { turn_id: string; photo_revision: number; sha256: string } | null;
+export type ReportBody = { schema_version: 1; idempotency_key: string; room_family: "legacy" | "relay" | "duel" | "friend"; room_id: string; reason: typeof SAFETY_REPORT_REASONS[number]; photo: { turn_id: string; photo_revision: number; sha256: string } | null;
   duel?: { board: string; duel_id: string; seat: number } };
 export type SafetyReport = ReportBody & { reporter_id: string; target_id: string; request_hash: string; report_id: string; created_at: number; resolved_at: number | null };
 export type ReportReceipt = { schema_version: 1; report_id: string; request_hash: string; received: true };
@@ -58,7 +59,7 @@ const iso = (v: unknown) => typeof v === "string" && Number.isFinite(Date.parse(
 export function parseReport(input: unknown, stages = LEGACY_STAGE_COUNT): ReportBody {
   const v = object(input), duel = v.room_family === "duel";
   exact(v, ["schema_version", "idempotency_key", "room_family", "room_id", "reason", "photo", ...(duel ? ["duel"] : [])]);
-  if (v.schema_version !== 1 || !["legacy", "relay", "duel"].includes(String(v.room_family)) || !SAFETY_REPORT_REASONS.includes(v.reason as ReportBody["reason"])) throw new ApiError(400, "invalid_safety_request");
+  if (v.schema_version !== 1 || !["legacy", "relay", "duel", "friend"].includes(String(v.room_family)) || !SAFETY_REPORT_REASONS.includes(v.reason as ReportBody["reason"])) throw new ApiError(400, "invalid_safety_request");
   text(v.idempotency_key, IDEMPOTENCY_PATTERN); text(v.room_id, ID_PATTERN);
   if (duel) {
     const target = object(v.duel); exact(target, ["board", "duel_id", "seat"]);

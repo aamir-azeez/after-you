@@ -298,6 +298,20 @@ func report(room: Dictionary, reason: String, photo: Variant = null) -> bool:
 	if not _persist(next): return _finish(ticket, false)
 	return await _send_report(ticket, body)
 
+## Reports a friend (or one removed in the last 30 days) from outside a room, with the same reasons, key, saved
+## report and retries as a room report; no photo. Needs the server's `friend_report_version` 1 (profiles page).
+func report_friend(peer_id: String, reason: String) -> bool:
+	if not Store.id(peer_id) or peer_id == _owner: return _fail("invalid_safety_target")
+	var ticket := _begin()
+	if ticket < 0: return false
+	if not _state.pending.is_empty(): return _finish(ticket, _fail("pending_report"))
+	var body := {"schema_version": 1, "idempotency_key": RoomsApi.new_key(), "room_family": "friend", "room_id": peer_id, "reason": reason, "photo": null}
+	if not Store.valid_report(body): return _finish(ticket, _fail("invalid_safety_target"))
+	var next := _state.duplicate(true)
+	next.pending = body
+	if not _persist(next): return _finish(ticket, false)
+	return await _send_report(ticket, body)
+
 func retry_report() -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false
@@ -310,7 +324,8 @@ func _send_report(ticket: int, body: Dictionary) -> bool:
 	if not response.get("ok", false):
 		# The daily limits (per reporter, per player, per room) are final for today: the saved report goes, so Report
 		# is open again later. A full inbox keeps it saved to send again.
-		if last_code == "report_rate_limited" and Typed.same(_state.pending, body):
+		# So is a friend report the server refuses as no longer a friend (friend_required).
+		if last_code in ["report_rate_limited", "friend_required"] and Typed.same(_state.pending, body):
 			var next := _state.duplicate(true)
 			next.pending = {}
 			_persist(next)
