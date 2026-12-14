@@ -578,6 +578,7 @@ func _initialize() -> void:
 	_taps()
 	_recovery()
 	_leaderboard_icon()
+	_close_x()
 	_duel_times()
 	_cosmetic_prices()
 	_fruits()
@@ -627,6 +628,15 @@ func _self_checks() -> void:
 	_check(_found(RAW_PAIR_TURNS["a pair's shape checked by its size"], "if pair.size() != 2: return\n") == 1 and _found(RAW_PAIR_TURNS["its closing turn played over its first turn alone"], "var prior := pair.a if role == \"b\" else {}\n") == 1 and _found(RAW_PAIR_TURNS["only its first and closing turns read"], "for role: String in [\"a\", \"b\"]:\n\tvar r: Dictionary = entry.pair[role]\n") == 1, "Raw two-turn pair readings are found")
 	_check(_found(RAW_PAIR_TURNS["a pair's shape checked by its size"], "if names.size() == 2: pass\n") == 0 and _found(PAIR_TURN_READ, "var turn: Dictionary = pair.b\n") == 1 and _found(PAIR_TURN_READ, "var t := OpenTurns.pair_turns(pair)\n") == 0, "A size that is no pair is no reading; a pair's closing turn read by name is")
 	_check(_writers("var c := ConfigFile.new()\nc.save(PATH)\n") == [2] and _writers("var c := ConfigFile.new()\nAtomicFile.write_text(PATH, c.encode_to_text())\n").is_empty(), "A ConfigFile saved by itself is a write; one through AtomicFile is not")
+
+## Every card the player can dismiss wears the one shared top-right X (kit/close_x.gd): the modal builds it
+## in, and the cards built another way pin it. No other script draws its own ModalClose.
+func _close_x() -> void:
+	for path: String in ["res://presentation/in_game_modal.gd", "res://main.gd", "res://presentation/leaderboard_celebration.gd", "res://presentation/letter/letter_view.gd"]:
+		_check(str(_sources.get(path, "")).contains("CloseX."), "%s gets its X from the shared CloseX" % path)
+	for path: String in _sources:
+		if path != "res://presentation/kit/close_x.gd" and str(_sources[path]).contains("name = \"ModalClose\""):
+			_check(false, "%s draws its own ModalClose: use CloseX.make or CloseX.pin" % path)
 
 # (a) Pips -------------------------------------------------------------------
 

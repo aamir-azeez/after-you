@@ -106,6 +106,7 @@ const InviteShare = preload("res://services/invite_share.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const AppStatus = preload("res://services/app_status.gd")
 const ClientIdentity = preload("res://services/client_identity.gd")
+const CloseX = preload("res://presentation/kit/close_x.gd")
 const UpdateGate = preload("res://presentation/update_gate_screen.gd")
 ## An invite link waits at most this long for a safe moment and a ready identity.
 const INVITE_LINK_TTL_MS := 600000
@@ -670,7 +671,8 @@ func _clear_overlay() -> void:
 		child.queue_free()
 	overlay.visible=true
 
-func _card(width: float=560.0, bounded: bool=false) -> VBoxContainer:
+## `dismiss`: what the card's own way out does (Play Solo, Later). A valid one gives the card the shared top-right X (kit/close_x.gd).
+func _card(width: float=560.0, bounded: bool=false, dismiss: Callable=Callable()) -> VBoxContainer:
 	_clear_overlay()
 	var shade := ColorRect.new()
 	shade.color=Color(0.025,0.10,0.10,0.68)
@@ -709,6 +711,8 @@ func _card(width: float=560.0, bounded: bool=false) -> VBoxContainer:
 		_layout_bounded_card.call_deferred()
 	else:
 		margin.add_child(stack)
+	# Last, so the X sits above the card's own rows and takes the tap.
+	if dismiss.is_valid(): CloseX.pin(panel,dismiss)
 	return stack
 
 func _layout_bounded_card() -> void:
@@ -2385,7 +2389,7 @@ func _show_update_gate() -> void:
 	friends_flow.close()
 	ui.visible=true
 	var view := UpdateGate.view(str(app_status.result.get("min_version","")))
-	var card := _card(600)
+	var card := _card(600,false,_play_solo_from_update_gate)
 	card.add_child(_label(view.title,34,CREAM,true))
 	card.add_child(_paragraph(view.body,560))
 	var update := _button(view.update,_open_update_target)

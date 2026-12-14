@@ -28,6 +28,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const CloseX = preload("res://presentation/kit/close_x.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const Stage = preload("res://presentation/kit/pip_stage.gd")
 const Preview = preload("res://presentation/kit/spirit_preview.gd")
@@ -102,6 +103,7 @@ var _time := 0.0
 var _closing := false
 var _done := false
 var _content: Control
+var _corner: Control
 var _stage: Control
 var _back: Control
 var _front: Control
@@ -240,6 +242,14 @@ func _ready() -> void:
 	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_content)
 	_content.add_child(_build_column())
+	if _spec.frame != "card":
+		# A scene with no card: the shared X sits in the screen's own top-right corner.
+		_corner = Control.new()
+		_corner.name = "CelebrationCorner"
+		_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_corner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(_corner)
+		CloseX.pin(_corner, close, 16.0)
 	_build_pair()
 	SafeArea.watch(self, _layout)
 	_layout()
@@ -253,6 +263,7 @@ func _ready() -> void:
 func _layout() -> void:
 	if not is_instance_valid(_content): return
 	SafeArea.inset(_content, SafeArea.rect(get_viewport()))
+	if is_instance_valid(_corner): SafeArea.inset(_corner, SafeArea.rect(get_viewport()))
 
 func _input(event: InputEvent) -> void:
 	if not _closing and event.is_action_pressed("ui_cancel"):
@@ -370,6 +381,7 @@ func _build_column() -> Control:
 	ThemeRules.padded(style, 32.0, 22.0)
 	card.add_theme_stylebox_override("panel", style)
 	card.add_child(column)
+	CloseX.pin(card, close, 12.0)
 	return card
 
 func _view_board() -> void:

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The required-update screen's words and where its Update button goes. Main draws it
-## as a card with no Close and no Back (mode "update_gate"), so the player either
+## as a card with no Back (mode "update_gate"); its top-right X is Play Solo, so the player either
 ## updates or plays solo. Online features show it again while this build is too old;
 ## solo play, saves, replays already on the phone, Settings, purchase restore and
 ## identity deletion keep working.

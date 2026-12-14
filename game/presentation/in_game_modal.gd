@@ -8,7 +8,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
-const CLOSE_ICON = preload("res://assets/ui/social/x.svg")
+const CloseX = preload("res://presentation/kit/close_x.gd")
 const CREAM := Color("eceddb")
 const MUTED := Color("afc6be")
 
@@ -86,24 +86,7 @@ func _build(heading: String, subtitle: String) -> void:
 	if not subtitle.is_empty():
 		subtitle_label = label(subtitle,17,titles)
 		subtitle_label.add_theme_color_override("font_color",MUTED)
-	var close_button := Button.new()
-	close_button.name = "ModalClose"
-	close_button.icon = CLOSE_ICON
-	close_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	close_button.expand_icon = true
-	close_button.add_theme_constant_override("icon_max_width",18)
-	close_button.tooltip_text = "Close"
-	close_button.accessibility_name = "Close"
-	close_button.custom_minimum_size = Vector2(48,48)
-	close_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	# A quiet chip keeps Close visible without competing with the main action.
-	for state: String in ["normal","hover","pressed","hover_pressed","focus"]:
-		var chip := ThemeRules.rounded(Color("2a5952") if state == "normal" else Color("356a62"),12)
-		if state == "focus": chip = ThemeRules.rounded(Color.TRANSPARENT,12,CREAM)
-		close_button.add_theme_stylebox_override(state,chip)
-	for state: String in ["normal","hover","pressed","hover_pressed","focus"]:
-		close_button.add_theme_color_override("icon_"+state+"_color",CREAM)
-	close_button.pressed.connect(func(): close())
+	var close_button := CloseX.make(func(): close())
 	header.add_child(close_button)
 
 ## The heading as one line: `icon` before the title and `line` after it, in
