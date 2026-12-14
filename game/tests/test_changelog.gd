@@ -68,7 +68,7 @@ func _text_rules() -> void:
 					_check(not mark in text, "Notes stay plain, without '%s': %s" % [mark, where])
 				_check(not text.begins_with("#") and not text.begins_with("- "), "Notes are paragraphs, not headings or lists: " + where)
 				_check(url.search(text) == null, "Notes carry no links: " + where)
-				_check(text.is_empty() or text.ends_with(".") or text.ends_with("?"), "Each paragraph ends a sentence: " + where)
+				_check(text.is_empty() or text.ends_with(".") or text.ends_with("?") or text.ends_with("!"), "Each paragraph ends a sentence: " + where)
 
 func _channels() -> void:
 	var raw := Changelog.parse(FileAccess.get_file_as_string(Changelog.PATH))
