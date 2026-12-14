@@ -21,11 +21,13 @@ extends Node
 ## It reads its store flow at call time: host (purchases, _read_store_support,
 ## store_flow, _ensure_identity), store_ready, available() and _claims().
 ## Whoever starts a purchase hears how it ended, and no one else:
-## {outcome: "credited" | "on_its_way" | "cancelled" | "failed", bought, message}.
+## {outcome: "credited" | "on_its_way" | "claim_failed" | "cancelled" | "failed", bought, message}.
 const Bundles = preload("res://services/pollen_bundles.gd")
 const BundleClaims = preload("res://services/bundle_claims.gd")
 const StoreSupport = preload("res://services/store_support.gd")
 const Connectivity = preload("res://services/connectivity.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const PurchaseErrors = preload("res://services/purchase_errors.gd")
 
 ## How long a price read waits for RevenueCat to be set up for this player.
 const SETUP_WAIT_MS := 15000
@@ -69,6 +71,15 @@ func _host() -> Node:
 
 func _claims() -> RefCounted:
 	return flow._claims()
+
+## What to tell a player whose buy did not start: `refused` is what buy() returned ("" for a tap
+## that timed out waiting). Busy, prices not loaded and unreachable each have their own line.
+func refusal_line(refused: String = "") -> String:
+	if refused == "offline": return PlayerCopy.POLLEN_STORE_OFFLINE
+	if not buying.is_empty() or _claims().sending(): return PlayerCopy.POLLEN_STORE_BUSY
+	# A read still out is "not loaded yet"; one that ended with no prices is the store not reachable.
+	if not priced(): return PlayerCopy.POLLEN_STORE_PRICES if loading() else PlayerCopy.POLLEN_STORE_OFFLINE
+	return PlayerCopy.POLLEN_STORE_OFFLINE
 
 ## Whether the store priced the bundles for the signed-in player.
 func priced() -> bool:
@@ -172,7 +183,7 @@ func _on_completed(id: String, operation: String, payload: Dictionary) -> void:
 		var outcome := await _claim_after_purchase(bought, known)
 		if done.is_valid(): done.call({"outcome": outcome, "bought": bought, "message": ""})
 
-func _on_failed(id: String, operation: String, _code: String, message: String, cancelled: bool) -> void:
+func _on_failed(id: String, operation: String, code: String, message: String, cancelled: bool) -> void:
 	if operation == "get_offerings" and id == request:
 		request = ""
 		_priced({})
@@ -182,7 +193,7 @@ func _on_failed(id: String, operation: String, _code: String, message: String, c
 		# Only a cancelled sheet surely took no payment; any other failure may settle later, so its mark stays.
 		if cancelled and _marked: _claims().drop_mark()
 		_clear_purchase()
-		if done.is_valid(): done.call({"outcome": "cancelled" if cancelled else "failed", "bought": bought, "message": message})
+		if done.is_valid(): done.call({"outcome": "cancelled" if cancelled else "failed", "bought": bought, "message": PurchaseErrors.line(code, operation, cancelled, message)})
 
 func _clear_purchase() -> void:
 	buying = ""
@@ -191,7 +202,8 @@ func _clear_purchase() -> void:
 	_known_at_buy = []
 	_marked = false
 
-## After the store took the payment: "credited" once the server claimed it, or
+## After the store took the payment: "credited" once the server claimed it,
+## "claim_failed" when the claim gave up (services/bundle_claims.gd failure_code), or
 ## "on_its_way" when the claim is left waiting for the next flush.
 ## `bought` and `known` are this purchase's own (_bought and _known_at_buy at its buy).
 func _claim_after_purchase(bought: Dictionary, known: Array) -> String:
@@ -203,8 +215,11 @@ func _claim_after_purchase(bought: Dictionary, known: Array) -> String:
 		await _claims().claim()
 		# Credited by this claim, or by a flush (the app's return from the store's sheet) before it.
 		if credited_since(known, bundle): return "credited"
+		# The server refused it, or found nothing for too long: that is told, never left silent.
+		if not _claims().failure_code().is_empty(): return "claim_failed"
 		if not is_inside_tree(): return "on_its_way"
-	return "credited" if credited_since(known, bundle) else "on_its_way"
+	if credited_since(known, bundle): return "credited"
+	return "claim_failed" if not _claims().failure_code().is_empty() else "on_its_way"
 
 ## The receipts already shown or taken and those still unseen, Pollen and Fruits.
 func receipts_known() -> Array:

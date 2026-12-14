@@ -7,6 +7,8 @@ const BACK_ICON = preload("res://assets/ui/back.svg")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Modal = preload("res://presentation/in_game_modal.gd")
 const RulesCard = preload("res://presentation/kit/rules_card.gd")
+const ContactButton = preload("res://presentation/kit/contact_button.gd")
+const ContactUs = preload("res://services/contact_us.gd")
 const REASONS := [["Sexual content", "sexual_content"], ["Child safety", "child_safety"], ["Threats or harassment", "harassment"], ["Hateful content", "hate"], ["Someone's private information", "privacy"], ["Other inappropriate content", "other"]]
 var client: RefCounted
 var context: Dictionary = {}
@@ -158,6 +160,7 @@ func _render() -> void:
 	_label(PlayerCopy.SAFETY_SCREEN_FC4E2885E0D5)
 	_button("Read community rules", func(): _open_link("/community-rules"),true,"secondary")
 	_button("Privacy policy", func(): _open_link("/privacy"),true,"secondary")
+	_content.add_child(ContactButton.new(ContactUs.ref_for("settings", str(_owner_context.get("player_id", "")))))
 	_button("Account deletion information", func(): _open_link("/account-deletion"),true,"secondary")
 	if _owner_context.is_empty():
 		_label(PlayerCopy.SAFETY_SCREEN_CEE9D4103053)

@@ -108,7 +108,7 @@ func _run() -> void:
 		_check(seen == baseline, "%s with %s shows what it showed before: %s" % [case[0], case[1].purchase_mode, _differences(seen, baseline)])
 	PlatformSupport.override_platform = PlatformSupport.ANDROID
 	app.config.merge(TESTER_ONLY, true)
-	_check(await _store_reply(app) == ["store_disabled", "Google Play"], "Android without a store keeps its store message")
+	_check(await _store_reply(app) == ["store_disabled", PlayerCopy.PURCHASE_STORE_OFF], "Android without a store keeps its store message")
 	app.config.merge({"purchase_mode": "google_play", "entitlement_id": "full_journey_play", "revenuecat_public_key": ""}, true)
 	_check(await _paywall_says(app, PlayerCopy.MAIN_FC1F8BAE026C), "Android's store card without a key keeps its text")
 	PlatformSupport.override_platform = ""

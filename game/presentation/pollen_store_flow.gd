@@ -52,6 +52,7 @@ const Sheets = preload("res://presentation/pollen_store_sheets.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
 const BundleClaims = preload("res://services/bundle_claims.gd")
+const ContactUs = preload("res://services/contact_us.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -157,7 +158,7 @@ func show_store(from: String = "wardrobe", tab_name: String = Bundles.POLLEN) ->
 	_page.earn_pressed.connect(show_earning)
 	_page.pollen_pressed.connect(show_earning)
 	_page.purchases_pressed.connect(show_purchases)
-	_page.retry_pressed.connect(load_store)
+	_page.retry_pressed.connect(retry)
 	_page.tab_pressed.connect(set_tab)
 	_page.fruits_pressed.connect(show_fruits)
 	_page.together_pressed.connect(show_fruits)
@@ -215,6 +216,24 @@ func load_store() -> void:
 	_redraw()
 	purchase.load_prices()
 
+## The page's Try again: a claim that gave up asks the server once more, else the prices are read again.
+func retry() -> void:
+	if not is_open(): return
+	if _claims().failure_code().is_empty():
+		load_store()
+		return
+	await _claims().retry()
+	if not is_open(): return
+	if not (_claims().unseen() as Array).is_empty() or not (_claims().unseen_fruits() as Array).is_empty(): _show_unseen()
+	else: _redraw()
+
+func _claim_failed_line(currency: String) -> String:
+	return PlayerCopy.FRUIT_CLAIM_FAILED if currency == Bundles.FRUITS else PlayerCopy.POLLEN_CLAIM_FAILED
+
+func _player_id() -> String:
+	var api: Variant = host.get("api") if host != null else null
+	return str(api.player_id) if api != null else ""
+
 func _on_prices(loaded: bool) -> void:
 	if not is_open(): return
 	_status = "" if loaded else PlayerCopy.POLLEN_STORE_OFFLINE
@@ -227,7 +246,10 @@ func tap_bundle(id: String) -> void:
 	var button: Button = _page.button(id)
 	if button == null: return
 	_gate.tap(button, "", purchase.ready_to_buy, func() -> void: confirm(id), func() -> bool: return is_open(),
-		func() -> void: _toast(PlayerCopy.POLLEN_STORE_OFFLINE))
+		func() -> void:
+			var line: String = purchase.refusal_line()
+			purchase.ensure_prices()
+			_toast(line))
 
 ## The confirm card for `id` (after a tap; tests call it directly).
 func confirm(id: String) -> void:
@@ -247,7 +269,10 @@ func buy(id: String) -> void:
 	if not is_open() or (Bundles.currency_of(id) == Bundles.FRUITS and not fruit_packs_sell()): return
 	var refused: String = purchase.buy(id, _purchase_ended)
 	# Refused with no purchase out: this run's store answer, or prices a new read took away.
-	if not refused.is_empty() and purchase.buying.is_empty(): _toast(PlayerCopy.POLLEN_STORE_OFFLINE)
+	if not refused.is_empty() and purchase.buying.is_empty():
+		var line: String = purchase.refusal_line(refused)
+		if refused == "busy" and not purchase.priced(): purchase.ensure_prices()
+		_toast(line)
 
 ## How a purchase from this page ended: the receipt, or why there is none.
 func _purchase_ended(ended: Dictionary) -> void:
@@ -256,6 +281,10 @@ func _purchase_ended(ended: Dictionary) -> void:
 		"on_its_way":
 			# The purchase stands; the claim stays waiting and goes again on the next flush.
 			_toast(PlayerCopy.FRUIT_STORE_ON_ITS_WAY if Bundles.currency_of(str(ended.bought.get("bundle", ""))) == Bundles.FRUITS else PlayerCopy.POLLEN_STORE_ON_ITS_WAY)
+			_redraw()
+		"claim_failed":
+			# Paid, but the server gave up adding it: the page keeps the Try again and Contact us card.
+			_toast(_claim_failed_line(Bundles.currency_of(str(ended.bought.get("bundle", "")))))
 			_redraw()
 		_:
 			_toast(PlayerCopy.MAIN_B621C76A2638 if ended.outcome == "cancelled" else str(ended.message))
@@ -339,7 +368,18 @@ func model() -> Dictionary:
 			"amount": Bundles.amount(pictured), "gift": Bundles.gift(pictured, percent)}
 	var together := fruit and host != null and host.has_method("open_fruits_page") and host.has_method("show_fruits_page")
 	var convert := fruit and host != null and host.has_method("open_fruit_convert") and host.has_method("show_fruit_convert")
-	return {"balance": _balance(), "balance_known": _balance_known(), "fruits": PollenChip.fruits_for(_scope(), _surfaces(), _fruits()), "status": _status, "retry": _retry,
+	# Something that needs help gets Try again and Contact us: a paid claim that gave up, or prices that won't load.
+	var status := _status
+	var retry := _retry
+	var failure := ""
+	var claim_code: String = _claims().failure_code() if _status.is_empty() else ""
+	if not claim_code.is_empty():
+		status = _claim_failed_line(tab)
+		retry = true
+		failure = claim_code
+	elif _retry: failure = "store_prices"
+	var contact := ContactUs.ref_for(failure, _player_id()) if not failure.is_empty() else ""
+	return {"balance": _balance(), "balance_known": _balance_known(), "fruits": PollenChip.fruits_for(_scope(), _surfaces(), _fruits()), "status": status, "retry": retry, "contact": contact,
 		"tabs": fruits_shown(), "tab": tab, "first": first, "bundles": bundles, "together": together, "convert": convert, "gift_percent": percent}
 
 ## Gives the priced pack with the most for one unit of the store's currency

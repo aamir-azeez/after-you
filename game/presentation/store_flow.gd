@@ -38,6 +38,9 @@ const TesterSwitches = preload("res://services/tester_switches.gd")
 const BenefitPanel = preload("res://presentation/kit/benefit_panel.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const PurchaseErrors = preload("res://services/purchase_errors.gd")
+const ContactUs = preload("res://services/contact_us.gd")
+const ContactButton = preload("res://presentation/kit/contact_button.gd")
 ## The save's mark for a friend code that came back (Play Games / Game Center or recovery) whose
 ## purchases are read again once the store is set up for it: its player id.
 const RESTORE_SYNC_KEY := "restore_purchase_sync"
@@ -78,6 +81,8 @@ var store_configure_request := ""
 var store_read_request := ""
 var store_read_views: Dictionary = {}
 var store_owner := ""
+## The code of the last failed store request, for the reference a Contact us draft carries.
+var store_failure_code := ""
 var store_restore_view := -1
 ## The quiet purchase read after a restore ("" for none).
 var restore_sync_request := ""
@@ -442,6 +447,7 @@ func _show_store_status(message: String) -> void:
 	card.add_child(host._paragraph(message,600))
 	card.add_child(host._button("Retry store",func(): _load_store(true),false))
 	card.add_child(host._button("Restore purchases",restore_purchases,false))
+	card.add_child(ContactButton.new(ContactUs.ref_for(store_failure_code,str(host.api.player_id))))
 	_add_store_back(card)
 
 func _show_store_problem(message: String) -> void:
@@ -538,7 +544,7 @@ func purchase_completed(id: String, operation: String, payload: Dictionary) -> v
 		store_action_request=""
 		store_action_pending=false
 		if not identity_ready(): return
-		host._toast("Full Journey unlocked." if host.purchases.has_entitlement() else PlayerCopy.MAIN_FF5EB2A130CC)
+		host._toast("Full Journey unlocked." if host.purchases.has_entitlement() else PurchaseErrors.not_found_line(operation))
 		# The monthly Pollen starts with the wallet read this sends (services/pollen_client.gd), not on the next launch.
 		var pollen: Variant = host.get("pollen_client")
 		if host.purchases.has_entitlement() and pollen is RefCounted: pollen.note_full_journey_bought()
@@ -549,7 +555,7 @@ func purchase_completed(id: String, operation: String, payload: Dictionary) -> v
 		# The player's own Restore did what the quiet read after a restore would.
 		if operation == "restore_purchases" and _restore_sync_due(): _finish_restore_sync(true)
 
-func purchase_failed(id: String,operation: String,_code: String,message: String,cancelled: bool) -> void:
+func purchase_failed(id: String,operation: String,code: String,message: String,cancelled: bool) -> void:
 	# The quiet read stays quiet; its mark asks again on the next launch.
 	if not id.is_empty() and id == restore_sync_request:
 		_finish_restore_sync(false)
@@ -567,11 +573,14 @@ func purchase_failed(id: String,operation: String,_code: String,message: String,
 		if id!=store_action_request or id.is_empty(): return
 		store_action_request=""
 		store_action_pending=false
+	# The native code decides the line (services/purchase_errors.gd); a cancel is only a quiet toast.
+	var line := PurchaseErrors.line(code, operation, cancelled, message)
+	if not cancelled: store_failure_code = code
 	if operation in ["purchase_package","restore_purchases","configure"]:
 		if host.mode==MODE_PAYWALL and not purchase_offer.is_empty() and identity_ready(): _show_store_offer()
 	if host.mode == MODE_PAYWALL and not store_action_pending and (operation in ["configure","get_customer_info","get_offerings"] or purchase_offer.is_empty()):
-		_show_store_problem(PlayerCopy.MAIN_B621C76A2638 if cancelled else message)
-	host._toast(PlayerCopy.MAIN_B621C76A2638 if cancelled else message)
+		_show_store_problem(line)
+	host._toast(line)
 
 func configure_purchases(manual_store: bool = false) -> void:
 	if host.purchases is Purchases and host._purchase_session_identity():
@@ -682,6 +691,8 @@ func _request_tester_access(code: String, restoring: bool) -> void:
 		_show_tester_active()
 	elif result.get("ok",false) and not result.get("granted",false):
 		_tester_form(PlayerCopy.MAIN_B7C7E85171CD)
+	elif str(result.get("code", "")) in ["tester_rate_limited", "rate_limited"]:
+		_tester_form(PlayerCopy.TESTER_RATE_LIMITED)
 	else:
 		_tester_form(PlayerCopy.MAIN_85B232C00485)
 

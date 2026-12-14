@@ -920,7 +920,7 @@ func _short_card_buys() -> void:
 	await _frames(2)
 
 func _short_card_outcomes() -> void:
-	for row: Array in [["cancel", PlayerCopy.MAIN_B621C76A2638], ["fail", "The store had a problem."]]:
+	for row: Array in [["cancel", PlayerCopy.MAIN_B621C76A2638], ["fail", PlayerCopy.PURCHASE_FAILED_OTHER]]:
 		var t := _setup()
 		t.purchases.outcome = row[0]
 		await _wardrobe_on(t, 500)
