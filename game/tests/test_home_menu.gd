@@ -328,7 +328,12 @@ func _test_wardrobe_row(app: Node) -> void:
 	app.relay_session = null
 	app.toast.text = ""
 	await app._open_profile_from_home()
+	_check(app.toast.text.is_empty(), "The Home avatar with no account ready yet stays quiet: " + app.toast.text)
+	# The server never answered (offline, even with a session): the avatar says it needs a connection.
+	app.capabilities_refresh._ready_to_read = true
+	await app._open_profile_from_home()
 	_check(app.toast.text == PlayerCopy.OFFLINE_NEEDS_CONNECTION, "The Home avatar offline says it needs a connection: " + app.toast.text)
+	app.capabilities_refresh._ready_to_read = false
 	app.relay_session = session_was
 	stub.on = true
 	# Every size, cutout and tip again with the row showing: it fits, stays in the panel and the safe area.

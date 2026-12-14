@@ -398,8 +398,9 @@ func _save(choice: String, name: String) -> Dictionary:
 		var refusal := {"closed": false, "code": refusal_code(str(answer.get("code", "")))}
 		if not str(answer.get("text", "")).is_empty(): refusal["text"] = answer.text
 		return refusal
-	# Still waiting to send: kept on this phone, so say the friends will see it later.
-	if not answer.get("done", false) and host != null and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE)
+	# Kept on this phone after a send that did not go through: say the friends will see it later.
+	# A send still out (a slow server) says nothing here; a refusal that comes later is said by _settled.
+	if not answer.get("done", false) and not _client().sending() and not _client().scope().is_empty() and host != null and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE)
 	return {"closed": true}
 
 ## The server's code as the player hears it: a price refusal on a build that

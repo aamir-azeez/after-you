@@ -1543,7 +1543,8 @@ func _purchase_session_identity() -> bool:
 var _full_journey_was_owned := false
 
 func _customer_info_changed(_payload: Dictionary) -> void:
-	var owned := _full_journey_access()
+	# The store's own word: a Tester switching Full Journey off is not the store ending it.
+	var owned: bool = purchases.has_entitlement()
 	if _full_journey_was_owned and not owned: _toast(PlayerCopy.FULL_JOURNEY_ENDED)
 	_full_journey_was_owned = owned
 	# The store often reports Full Journey after launch's first flush: the grant's wallet read then goes now, not on the next resume.
@@ -2362,14 +2363,13 @@ func _open_leaderboard_from_home() -> void:
 ## Home's avatar: your profile over Friends, Back going straight Home. Nothing happens unless the server has profiles on.
 func _open_profile_from_home() -> void:
 	if mode != "home" or application_backgrounded: return
-	# Offline or before the server answered the avatar says why; a server with profiles off stays quiet.
-	if relay_session == null:
-		_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
-		return
-	if relay_session.capabilities.is_empty() and not await until_capabilities_read():
-		_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
-		return
-	if relay_session == null or not relay_session.profiles_supported(): return
+	# Like the Wardrobe row: waits for the first answer, says the phone is offline if none comes, stays quiet when profiles are off.
+	await open_when_answered(func() -> bool:
+		if relay_session == null or not relay_session.profiles_supported(): return false
+		_open_own_profile()
+		return true)
+
+func _open_own_profile() -> void:
 	await _show_friends()
 	if friends_flow.is_open(): friends_flow.open_profile("me", true)
 
