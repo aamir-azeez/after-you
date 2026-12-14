@@ -33,7 +33,9 @@ func _run() -> void:
 			["room_member_left", 409], ["hard_run_over", 409], ["history_offload_active", 409], ["incomplete_first_turn", 422],
 			["opponent_busy", 409], ["block_list_full", 409], ["party_friends_only", 403], ["duels_disabled", 503],
 			["provider_deletion_pending", 503], ["deletion_in_progress", 503], ["deletion_not_ready", 409],
-			["room_partner_required", 409], ["invalid_safety_request", 400], ["usernames_disabled", 503], ["room_finished", 409]]:
+			["room_partner_required", 409], ["invalid_safety_request", 400], ["usernames_disabled", 503], ["room_finished", 409],
+			["hard_run_complete", 409], ["hard_not_your_turn", 409], ["hard_run_retry", 409], ["recording_context_mismatch", 409],
+			["turn_must_finish", 409], ["turn_already_seen", 409], ["unsupported_chapter", 422], ["unsupported_catalog", 422]]:
 		var answer: Dictionary = await _ask(api, _answer(pair[1], pair[0]))
 		_check(answer.error == str(PlayerCopy.ERR_LINES[pair[0]]) and answer.error != PlayerCopy.ERR_UNKNOWN, "%s says its own line" % pair[0])
 	# A 429 says how long to wait: the Retry-After header, or the body's own seconds.
@@ -56,6 +58,17 @@ func _run() -> void:
 	_check(none.error == PlayerCopy.ERR_UNREACHED, "no answer says it did not reach the server")
 	var odd: Dictionary = await _ask(api, _answer(500, "something_new"))
 	_check(odd.error == PlayerCopy.ERR_UNKNOWN, "an unknown code gets the general line")
+	# A room this build cannot join says to update, and asking again never helps; a refused send keeps the rehearsal.
+	for code: String in PlayerCopy.ERR_NEEDS_UPDATE:
+		_check(RoomsApi.error_message(code, HTTPClient.METHOD_POST, "/v2/rooms/join", 422) == PlayerCopy.JOIN_NEEDS_UPDATE and not RoomsApi.retry_helps(code, 422), "%s tells the joiner to update" % code)
+	for code: String in ["hard_run_complete", "hard_not_your_turn", "hard_run_retry", "recording_context_mismatch", "turn_must_finish", "turn_already_seen"]:
+		_check(PlayerCopy.ERR_LINES[code].ends_with(PlayerCopy.ROOM_TURN_KEPT) and not RoomsApi.retry_helps(code, 409), "%s keeps the rehearsal and is not retried" % code)
+	_check(PlayerCopy.TURN_FRIEND_NEEDS_UPDATE.ends_with(PlayerCopy.ROOM_TURN_KEPT), "a sender whose friend is older keeps the rehearsal")
+	# The turn sending lines say what happened in plain words.
+	for line: String in [PlayerCopy.RELAY_PREVIEW_53416F9C53E3, PlayerCopy.SHARED_TURN_HELD_HINT, PlayerCopy.RELAY_ROOM_COORDINATOR_98C0DD025DA0, PlayerCopy.RELAY_ROOM_COORDINATOR_F33051125010,
+			PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0, PlayerCopy.RELAY_ROOM_COORDINATOR_073A691CD782, PlayerCopy.MAIN_A776CD47C8D9, PlayerCopy.MAIN_21155817127A]:
+		_check(not line.to_lower().contains("receipt") and not line.to_lower().contains("submission") and not line.to_lower().contains("identity") and not line.to_lower().contains("verification"), "no jargon in: " + line)
+	_check(not PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0.contains("newer"), "an unreadable turn does not claim a newer version")
 	# Whether trying again can help.
 	_check(not RoomsApi.retry_helps("friend_list_full", 409) and not RoomsApi.retry_helps("room_member_left", 409), "a refusal is not offered a retry")
 	_check(not RoomsApi.retry_helps("usernames_disabled", 503), "a switched-off feature is not offered a retry")

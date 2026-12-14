@@ -1477,7 +1477,8 @@ func _show_room_gone() -> void:
 	rooms.name = "YourRooms"
 	card.add_child(rooms)
 
-func _show_online_waiting() -> void:
+## `send_tapped`: Send was tapped while the room was busy, so nothing was sent; say so.
+func _show_online_waiting(send_tapped: bool = false) -> void:
 	if _room_gone():
 		_show_room_gone()
 		return
@@ -1501,6 +1502,7 @@ func _show_online_waiting() -> void:
 		notices.append(PlayerCopy.SHARED_TURN_HELD_HINT if pending.get("held", false) else PlayerCopy.RELAY_PREVIEW_53416F9C53E3)
 	elif room.is_empty():
 		notices.append(PlayerCopy.RELAY_PREVIEW_17179ABFBE5C)
+	if send_tapped and pending.is_empty() and online_session.busy(): notices.append(PlayerCopy.SEND_ROOM_BUSY)
 	if not journey.last_error.is_empty(): notices.append(journey.last_error)
 	if not online_session.mutations_enabled(): notices.append(PlayerCopy.RELAY_PREVIEW_F8EBEB9FEF49.strip_edges())
 	# Concept 06: what happened, whose turn is next, then the one thing to do.
@@ -3338,7 +3340,7 @@ func _retry_review(paused_over: String = "") -> void:
 func _accept() -> void:
 	if online_session != null:
 		if online_session.busy() or not online_session.mutations_enabled() or not journey.pending().is_empty():
-			_show_online_waiting()
+			_show_online_waiting(true)
 			return
 		mode = "online_request"
 		online_request_generation += 1

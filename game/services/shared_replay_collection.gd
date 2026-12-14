@@ -659,6 +659,7 @@ func listed(room_key: String) -> Array:
 	return rows
 
 func open_memory(room_key: String, memory_id: String, expected: Dictionary = {}) -> Dictionary:
+	last_error = ""
 	if not _ready_owner() or not _rooms.has(room_key) or not _load_memories(room_key): return {}
 	if _memories[room_key].has(memory_id):
 		var cached: Dictionary = _memories[room_key][memory_id]

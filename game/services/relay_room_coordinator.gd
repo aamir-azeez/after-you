@@ -1356,6 +1356,8 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 		message = PlayerCopy.ROOMS_API_5E389F16D75A
 	elif status == 429:
 		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
+	elif code in PlayerCopy.ERR_NEEDS_UPDATE:
+		message = PlayerCopy.TURN_FRIEND_NEEDS_UPDATE
 	elif status in [409, 422] and RoomsApi.error_message(code) != PlayerCopy.ERR_UNKNOWN:
 		# The server's own reason: a full room history, a friend who left, a finished run, an unfinished turn.
 		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status)
