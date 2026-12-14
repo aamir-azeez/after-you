@@ -15,8 +15,8 @@ import { flagOn, FLAG_VARS, type ServerVars } from "./flags";
 export type BalanceEnv = ServerVars & { BALANCE?: { writeDataPoint(point: { indexes?: string[]; blobs?: string[]; doubles?: number[] }): void } };
 
 export type BalanceKind = "earn" | "spend" | "purchase" | "limit_hit" | "turn_gap" | "room_dead" | "stage_try";
-/** The limits a `limit_hit` names: the duels queue and friends queue caps (the queue branch calls these), the friend cap and the open games cap. */
-export type LimitMode = "duel_queue" | "friend_queue" | "friends" | "open_games";
+/** The limits a `limit_hit` names: the friend cap and the open games cap. */
+export type LimitMode = "friends" | "open_games";
 
 export function balanceOn(env: ServerVars): boolean { return flagOn(env, FLAG_VARS.balanceEvents); }
 
