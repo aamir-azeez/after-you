@@ -10,6 +10,8 @@ const Emphasis = preload("res://presentation/emphasis.gd")
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const LetterText = preload("res://presentation/letter/letter_text.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const ControlTheme = preload("res://presentation/control_theme.gd")
 const LetterPaper = preload("res://presentation/letter/letter_paper.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const BadgeArt = preload("res://presentation/letter/badge_art.gd")
@@ -33,11 +35,10 @@ const SEAL_LEAF := Color("3a6b5f")
 const TAPE := Color(0.98, 0.96, 0.87, 0.72)
 ## Sizes in canvas units (the 1280 x 720 design). The letter's words are big
 ## enough to read on a 6-inch phone and the Duo's outer screen.
-const TITLE_SIZE := 34
+const TITLE_SIZE := UiTokens.CARD_TITLE_SIZE
 const GREETING_SIZE := 44
 const BODY_SIZE := 38
 const ADDRESS_SIZE := 40
-const MARGIN := 22.0
 const ENVELOPE_TILT := -2.0
 const PAPER_TILT := 1.2
 const TAG_TILT := -4.0
@@ -79,7 +80,7 @@ func configure(title: String, letter: Dictionary, title_font: Font, reduced_moti
 	_panel.add_theme_stylebox_override("panel", _card_style())
 	add_child(_panel)
 	var margin := MarginContainer.new()
-	for edge: String in ["left", "top", "right", "bottom"]: margin.add_theme_constant_override("margin_" + edge, int(MARGIN))
+	for edge: String in ["left", "top", "right", "bottom"]: margin.add_theme_constant_override("margin_" + edge, UiTokens.CARD_PAD_X if edge in ["left", "right"] else UiTokens.CARD_PAD_Y)
 	_panel.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
@@ -311,12 +312,7 @@ func _wear_tag(button: Button) -> void:
 	button.add_child(tape)
 
 func _card_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("163c36")
-	style.set_corner_radius_all(16)
-	style.set_border_width_all(1)
-	style.border_color = Color("54766a")
-	return style
+	return ControlTheme.card_surface(false)
 
 ## The envelope: its front (stamp, postmark, address) until it turns over,
 ## then its back (flap, seal), the flap opening as `flap` goes from 0 to 1.

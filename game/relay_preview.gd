@@ -49,6 +49,7 @@ const WaitFraming = preload("res://presentation/wait_framing.gd")
 ## Seconds the room panel's camera takes to ease into a new framing.
 const FRAMING_EASE := 0.6
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -3246,8 +3247,7 @@ func _show_review() -> void:
 
 ## A turn ending's card (turn_endings.gd) in place of the usual review: its
 ## line is the title in a teal band beside its badge, then its rows of buttons.
-## Nothing on it saves the turn. It slides up into place, at once under
-## Reduce motion. `actions` (button id: callback) replace the turn's own Try again and
+## Nothing on it saves the turn. It rises in with every card (InGameModal.rise_in). `actions` (button id: callback) replace the turn's own Try again and
 ## Preview, for a card with no turn behind it (an ending scene's fall, show_ending_fall).
 func _show_ending_card(ending: Dictionary, actions: Dictionary = {}) -> void:
 	var of_turn := actions.is_empty()
@@ -3268,7 +3268,7 @@ func _show_ending_card(ending: Dictionary, actions: Dictionary = {}) -> void:
 	var badge := EndingBadge.new()
 	badge.setup(ending, 118.0)
 	row.add_child(badge)
-	var title: Label = controls._label(str(ending.line), 32)
+	var title: Label = controls._label(str(ending.line), UiTokens.CARD_TITLE_SIZE)
 	title.name = "EndingTitle"
 	title.add_theme_font_override("font", controls.title_font)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3291,14 +3291,6 @@ func _show_ending_card(ending: Dictionary, actions: Dictionary = {}) -> void:
 		for button: Node in line.get_children():
 			if button is Control: (button as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if line.get_child_count() == 0: line.queue_free()
-	var slide: Node = card.get_parent().get_parent().get_parent().get_parent()
-	if slide is CenterContainer and not bool(settings.get("reduced_motion", false)):
-		var holder := slide as CenterContainer
-		holder.position.y = 80.0
-		holder.modulate.a = 0.0
-		var tween := create_tween().set_parallel(true)
-		tween.tween_property(holder, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(holder, "modulate:a", 1.0, 0.2)
 
 ## A missed jump in an ending scene (presentation/ending_flow.gd): the fell-in-the-water card (turn_endings.gd) over the world;
 ## Try again calls `again`, which plays the ending over from its start. Nothing of it is saved or sent.

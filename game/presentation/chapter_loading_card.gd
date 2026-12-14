@@ -16,6 +16,8 @@ extends CanvasLayer
 ## node work that must stay on the main thread) still holds one frame, with
 ## the bar parked near the end.
 const SafeArea = preload("res://presentation/safe_area.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const ControlTheme = preload("res://presentation/control_theme.gd")
 const ReplayLoadingBar = preload("res://presentation/replay_loading_bar.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
@@ -358,7 +360,7 @@ func _build(reduced_motion: bool) -> void:
 	# The same dimming as a chapter card; it also keeps taps off the screen
 	# underneath while the chapter opens.
 	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.10, 0.10, 0.73)
+	shade.color = UiTokens.CARD_DIM
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(shade)
@@ -371,16 +373,11 @@ func _build(reduced_motion: bool) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "OpeningCard"
 	panel.custom_minimum_size.x = 380
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("163c36")
-	style.set_corner_radius_all(16)
-	style.set_border_width_all(1)
-	style.border_color = Color("54766a")
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", ControlTheme.card_surface(false))
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge: String in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 22)
+		margin.add_theme_constant_override("margin_" + edge, UiTokens.CARD_PAD_X if edge in ["left", "right"] else UiTokens.CARD_PAD_Y)
 	panel.add_child(margin)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 6)
@@ -392,7 +389,7 @@ func _build(reduced_motion: bool) -> void:
 	heading.base_font = preload("res://assets/fonts/fredoka.ttf")
 	heading.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
 	title.add_theme_font_override("font", heading)
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", UiTokens.CARD_TITLE_SIZE)
 	stack.add_child(title)
 	var bar := ReplayLoadingBar.new()
 	bar.name = "OpeningProgress"

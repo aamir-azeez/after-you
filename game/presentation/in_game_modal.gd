@@ -1,18 +1,38 @@
 extends Control
 ## Shared in-game pop-up used across After You: a dimmed backdrop that blocks
 ## the page behind it, a teal panel with a heading and a quiet Close button,
-## optional body text or fields, and a coral Cancel beside a cream main action.
+## optional body text or fields, and a quiet teal Cancel beside a cream main action.
 ## An action that can't be undone swaps them (add_actions destructive): Cancel
-## is the cream button and the action itself is coral.
+## is the cream button and the action itself is coral; coral is for that alone.
+## The frame values are UiTokens CARD_*; the card rises in and fades out
+## (rise_in), at once under Reduce motion.
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const CREAM := Color("eceddb")
 const MUTED := Color("afc6be")
 
 signal closed
+
+## Whether Reduce motion is on; Main sets it. Unset (a test, a tool) means no motion.
+static var reduced_motion: Callable
+
+## True when cards move: a Reduce motion answer exists and says off.
+static func motion_on() -> bool:
+	return reduced_motion.is_valid() and not bool(reduced_motion.call())
+
+## The one card entrance (every card, this one and the chapter cards): `holder`
+## rises UiTokens.CARD_RISE while it fades in. Nothing under Reduce motion.
+static func rise_in(holder: Control) -> void:
+	if not motion_on() or not holder.is_inside_tree(): return
+	holder.position.y = UiTokens.CARD_RISE
+	holder.modulate.a = 0.0
+	var tween := holder.create_tween().set_parallel(true)
+	tween.tween_property(holder,"position:y",0.0,UiTokens.CARD_IN_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(holder,"modulate:a",1.0,UiTokens.CARD_IN_FADE)
 
 var content: VBoxContainer
 ## The heading row (titles, then Close), its title, and its subtitle (null when
@@ -28,6 +48,7 @@ var _panel: PanelContainer
 var _center: CenterContainer
 var _opener: Control
 var _closing := false
+var _lifted := 0.0
 
 static func open(parent: Control, node_name: String, heading: String, subtitle: String = "", opener: Control = null) -> Control:
 	var modal: Control = load("res://presentation/in_game_modal.gd").new()
@@ -52,7 +73,7 @@ func _build(heading: String, subtitle: String) -> void:
 	heading_font.base_font = preload("res://assets/fonts/fredoka.ttf")
 	heading_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):600.0}
 	var shade := ColorRect.new()
-	shade.color = Color(0.02,0.08,0.08,0.74)
+	shade.color = UiTokens.CARD_DIM
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	# The dim reaches every screen edge, under a camera cutout too, even when the
@@ -66,9 +87,7 @@ func _build(heading: String, subtitle: String) -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "ModalPanel"
 	_panel.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 48.0,280.0,500.0)
-	var surface := ThemeRules.rounded(Color("1d4a44"),22,Color("3f6b61"))
-	ThemeRules.padded(surface,26.0,22.0)
-	_panel.add_theme_stylebox_override("panel",surface)
+	_panel.add_theme_stylebox_override("panel",ThemeRules.card_surface())
 	_center.add_child(_panel)
 	content = VBoxContainer.new()
 	content.add_theme_constant_override("separation",10)
@@ -80,7 +99,7 @@ func _build(heading: String, subtitle: String) -> void:
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_theme_constant_override("separation",2)
 	header.add_child(titles)
-	title_label = label(heading,26,titles)
+	title_label = label(heading,UiTokens.CARD_TITLE_SIZE,titles)
 	title_label.add_theme_font_override("font",heading_font)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	if not subtitle.is_empty():
@@ -88,6 +107,7 @@ func _build(heading: String, subtitle: String) -> void:
 		subtitle_label.add_theme_color_override("font_color",MUTED)
 	var close_button := CloseX.make(func(): close())
 	header.add_child(close_button)
+	rise_in(_center)
 
 ## The heading as one line: `icon` before the title and `line` after it, in
 ## place of the subtitle under it (a sheet whose rows need the height). Returns the line's label.
@@ -145,15 +165,16 @@ func add_actions(primary_label: String, primary: Callable, cancel_label: String 
 		var cancel := Button.new()
 		cancel.name = "ModalCancel"
 		cancel.text = cancel_label
-		cancel.custom_minimum_size.y = 54
+		cancel.custom_minimum_size.y = UiTokens.CARD_BUTTON_HEIGHT
 		cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cancel.pressed.connect(func(): close())
-		if not destructive: ThemeRules.danger(cancel)
+		# Quiet teal when nothing is lost; a destructive card keeps Cancel cream beside its coral action.
+		if not destructive: ThemeRules.secondary(cancel)
 		footer.add_child(cancel)
 	var confirm := Button.new()
 	confirm.name = "ModalConfirm"
 	confirm.text = primary_label
-	confirm.custom_minimum_size.y = 54
+	confirm.custom_minimum_size.y = UiTokens.CARD_BUTTON_HEIGHT
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.pressed.connect(primary)
 	if destructive: ThemeRules.danger(confirm)
@@ -205,4 +226,6 @@ func _process(_delta: float) -> void:
 	var lift := -KeyboardLift.cover(get_viewport())
 	# Tapping Save takes focus from the field and closes the keyboard; the
 	# panel holds still until the finger lifts, or the release would miss.
-	if lift != _center.offset_bottom and not TouchInput.press_held(self): _center.offset_bottom = lift
+	if lift != _lifted and not TouchInput.press_held(self):
+		_lifted = lift
+		_center.offset_bottom = lift

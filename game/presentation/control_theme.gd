@@ -133,6 +133,14 @@ static func rounded(color: Color, radius: int=16, border: Color=Color.TRANSPAREN
 	style.border_color=border
 	return style
 
+## The shared card frame's surface (UiTokens CARD_*): rounded, filled and edged.
+## `padding` adds the frame's padding as content margins; a card that pads with
+## its own container passes false.
+static func card_surface(padding: bool = true) -> StyleBoxFlat:
+	var surface := rounded(UiTokens.CARD_FILL,UiTokens.CARD_RADIUS,UiTokens.CARD_BORDER)
+	if padding: padded(surface,UiTokens.CARD_PAD_X,UiTokens.CARD_PAD_Y)
+	return surface
+
 static func padded(style: StyleBox, horizontal: float = 18.0, vertical: float = 10.0) -> StyleBox:
 	## Text and icons need breathing room from the rounded border on every state.
 	style.content_margin_left = horizontal

@@ -595,7 +595,7 @@ func _confirm_reset() -> void:
 	var modal := InGameModal.open(host.ui, "ResetConfirm", str(reset.confirm), "", _reset) as InGameModal
 	modal.add_actions(PlayerCopy.SETTINGS_RESET, func():
 		modal.close(false)
-		_reset_rows(reset.rows), PlayerCopy.SETTINGS_CANCEL)
+		_reset_rows(reset.rows), PlayerCopy.SETTINGS_CANCEL, true)
 
 ## Puts rows back to their defaults in one save.
 func _reset_rows(ids: Array) -> void:
