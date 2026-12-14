@@ -3,7 +3,7 @@ import { flags } from "./flags";
 import { ID_PATTERN, isObject, fail, ok, type Outcome } from "./protocol";
 import { validSharedFriendRoom, type SharedFriendRoom } from "./friends";
 import { clearDecline, declined, dropDeclines, noteDecline } from "./friend-declines";
-import { dropFormer, noteFormer, wasFriend } from "./friend-former";
+import { dropFormer, noteFormer, notePartners, reportable } from "./friend-former";
 
 /** Sent by clients (0.6.1+) that read hosting events correctly. Clients up to 0.6.0
  * parse an event's numbers as floats and reject the whole inbox, so a tapped
@@ -103,8 +103,10 @@ export class FriendRoomEvents extends DurableObject<Env> {
   noteDecline(peer: string): void { if (ID_PATTERN.test(peer)) noteDecline(this.ctx.storage, peer, Date.now()); }
   /** Binding only: this player chose Add for `peer`. Writes only when a decline was held. */
   clearDecline(peer: string): void { if (ID_PATTERN.test(peer)) clearDecline(this.ctx.storage, peer); }
-  /** Binding only (friend-former.ts): whether `peer` was this player's accepted friend in the last 30 days. Reads only. */
-  wasFriend(peer: string): boolean { return ID_PATTERN.test(peer) && wasFriend(this.ctx.storage, peer, Date.now()); }
+  /** Binding only (friend-former.ts): whether `peer` was this player's accepted friend or match partner in the last 30 days. Reads only. */
+  reportable(peer: string): boolean { return ID_PATTERN.test(peer) && reportable(this.ctx.storage, peer, Date.now()); }
+  /** Binding only: this player played a match with `peers` (one request for all of them). */
+  notePartners(peers: string[]): void { notePartners(this.ctx.storage, peers.filter(peer => ID_PATTERN.test(peer)), Date.now()); }
   /** Binding only: an accepted friendship with `peer` ended (DELETE /v1/friends/<id>). */
   noteFormer(peer: string): void { if (ID_PATTERN.test(peer)) noteFormer(this.ctx.storage, peer, Date.now()); }
   /** Binding-only. Enqueue is idempotent by host and exact server epoch. */

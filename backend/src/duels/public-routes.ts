@@ -18,6 +18,7 @@ import { DUEL_REQUEST_PREFIX, requestFriend } from "../friends-routes";
 import { isFinal, knownKey, viewFor, type Duel } from "./model";
 import { lastingAnswer, type ShownHeld } from "./payout-receipt";
 import { finishedPublic, heldState, holder, listingOf, newPublicDuel, publicKnown, seatOf, seated, type JoinAs } from "./public";
+import { noteMatch } from "../match-partners";
 import { boardOf, chapterRow, duelsAt, duelsOf, fields, openDuels, party, recentStarts } from "./routes";
 import { duelsOn } from "./turn-hook";
 import { announceLobby } from "./news";
@@ -196,6 +197,7 @@ async function join(env: Env, reach: Reach, player: string, board: string, duelI
   }
   const duel = answer.value.duel;
   await addPublicRefs(env, team.players, { duel_id: duelId, board, at: now, public: true }, now);
+  await noteMatch(env, team.players, seated(duel));
   forgetListings();
   // "A partner joined": every player already in the duel hears of it, besides the board's own news of the change.
   await announceLobby(env, seated(duel).filter(id => !team.players.includes(id) && id !== player), duel.updated_ms, duelId);

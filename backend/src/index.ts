@@ -31,6 +31,7 @@ import { publicPolicy } from "./public-policy";
 import { appStatus, clientReach } from "./app-status";
 import { routeWaitlist } from "./waitlist";
 import { requireInteraction, routeSafety } from "./safety-routes";
+import { noteMatch } from "./match-partners";
 import { routeSafetyOperator } from "./safety-operator";
 export { SafetyProfile, SafetyInbox } from "./safety";
 import { deleteLinkedIdentity, roomDeletionDispatcher, roomLinkVersion, type RoomLink } from "./room-links";
@@ -279,6 +280,7 @@ export default {
         if (!await player.authorize(await bearerDigest(request))) {
           await env.ROOMS.getByName(roomId).eraseForPlayer(playerId); throw new ApiError(401, "identity_unavailable");
         }
+        await noteMatch(env, [playerId], [joined.value.host_id]);
         return result(joined);
       }
       const match = path.match(/^\/v1\/rooms\/([a-zA-Z0-9_-]{22})(?:\/(turns|fork|advance|collection|reactions|redo|leave))?$/);

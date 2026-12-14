@@ -23,6 +23,7 @@ func _initialize() -> void:
 	var card := ReportWarningCard.show_over(root, "p1", 1000, PATH)
 	_check(ReportWarningCard.show_over(root, "p1", 1000, PATH) == card and root.get_child_count() == 1, "It never stacks twice")
 	_check(_texts(card).has(PlayerCopy.REPORT_WARNING_BODY) and _texts(card).has("OK"), "The card carries the approved text and an OK button")
+	_check(PlayerCopy.REPORT_WARNING_BODY.count("public games") == 2 and not PlayerCopy.REPORT_WARNING_BODY.contains("duels"), "The warning says public games in both places, as the pause covers co-op too")
 	var close := card.find_child("ModalClose", true, false) as Control
 	_check(close != null and not close.visible, "OK is the only button")
 	card.find_child("ModalConfirm", true, false).emit_signal("pressed")

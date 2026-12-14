@@ -6,6 +6,7 @@ import { makeMatchHint, notificationsConfigured } from "../notifications";
 import { pooled } from "../room-inbox";
 import { reserveWithinRoomLimit, roomLimitReached, MAX_INDEXED_ROOM_LINKS } from "../room-limit";
 import { settleFromRoomIndex } from "../room-index-lists";
+import { noteMatch } from "../match-partners";
 import { CHAPTERS, creatable, paid } from "../v2/chapters";
 import { CHAPTER_NOT_OPEN, chapterOpen, openChapters } from "../v2/chapter-unlocks";
 import { boardChapter, boardKey } from "../leaderboards/boards";
@@ -333,6 +334,7 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   // The board has no room for it (full of unsettled duels): let the group go for a while rather than hold it.
   if (!made) return { kind: "release", note: {} };
   await addPublicRefs(env, ids, { duel_id: duelId, board: proposal.board, at: now, public: true }, now);
+  await noteMatch(env, ids);
   return { kind: "made", made: { duel_id: duelId }, at: made.updated_ms };
 }
 
@@ -354,6 +356,7 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
     await Promise.all([hostPlayer.removeRoom(roomId, 2), guestPlayer.removeRoom(roomId, 2)]);
     return { kind: "release", note: { avoid: [[host, guest]] } };
   }
+  await noteMatch(env, [host, guest]);
   return { kind: "made", made: { room_id: roomId }, at: Date.now() };
 }
 

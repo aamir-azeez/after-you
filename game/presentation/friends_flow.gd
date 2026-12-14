@@ -29,6 +29,7 @@ extends Node
 ## refresh() and confirm_invite_link(). refresh() calls the screen's private
 ## _refresh, as Main's alert routing did.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Typed = preload("res://services/typed_values.gd")
 const FriendsScreen = preload("res://presentation/friends_screen.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
@@ -171,7 +172,7 @@ func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) ->
 
 ## The profile page for `ref`, ready to add, or null while nothing may open: Friends is not needed, but the server
 ## must have profiles on, and a second ask for the page already up changes nothing.
-func _profile_for(ref: String, from_home: bool, row: Dictionary) -> CanvasLayer:
+func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: String = "") -> CanvasLayer:
 	if host.application_backgrounded or not profiles_on() or not ProfileClient.valid_ref(ref): return null
 	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return null
 	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
@@ -197,6 +198,8 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary) -> CanvasLayer:
 		page.id_text = ShareCodes.display(ShareCodes.FRIEND, Usernames.key(username) if Usernames.valid_remote(row.get("username")) else friend)
 		page.block_player = func() -> String: return await _block_friend(row)
 		if can_report_friend(row): page.report_player = func() -> void: _report_friend(page, friend)
+	elif can_report_player(report_id):
+		page.report_player = func() -> void: _report_friend(page, report_id)
 	page.notice.connect(host.notification_flow.friends_notice)
 	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	_profile_page = page
@@ -204,8 +207,10 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary) -> CanvasLayer:
 
 ## A profile page over an end page (a duel's result, Turn saved) that is not Friends: `ref` is a friend's id or a
 ## seat ref, `over` the page it covers, and `layer_above` the layer it draws on. Nothing opens without profiles on.
-func show_profile_over(over: Node, ref: String, layer_above: int = 70) -> CanvasLayer:
-	var page := _profile_for(ref, false, {})
+## `report_id` is the player's id when this phone knows it and played a match with them (a stranger's id stays hidden,
+## so a seat ref has none): the page then has Report, which the server takes for 30 days after a match.
+func show_profile_over(over: Node, ref: String, layer_above: int = 70, report_id: String = "") -> CanvasLayer:
+	var page := _profile_for(ref, false, {}, report_id)
 	if page == null: return null
 	over.add_child(page)
 	page.layer = layer_above
@@ -236,9 +241,13 @@ func _share_my_id() -> void:
 	var alias: String = client.friend_alias() if client != null else ""
 	InviteShare.share(alias if not alias.is_empty() else str(host.api.player_id), host.invite_share_text, host.invite_clipboard_copy)
 
-## Whether Report shows on the profile of this Friends row: an accepted friend, and the server takes friend reports.
+## Whether Report shows on the profile of this Friends row: an accepted friend, and the server takes by-id reports.
 func can_report_friend(row: Dictionary) -> bool:
-	return row.get("status") == "accepted" and host.relay_session != null and host.relay_session.friend_report_supported()
+	return row.get("status") == "accepted" and can_report_player(str(row.get("player_id", "")))
+
+## Whether Report shows for a player met in a match, by id: the server takes by-id reports, and the id is known.
+func can_report_player(id: String) -> bool:
+	return Typed.valid_id(id) and host.relay_session != null and host.relay_session.friend_report_supported()
 
 ## Report from a friend's profile: the safety page opens on the reasons, then confirms or says why not; the profile
 ## waits behind it and Report stays usable after a failed send.

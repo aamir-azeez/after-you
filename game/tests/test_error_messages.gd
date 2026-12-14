@@ -74,6 +74,7 @@ func _round_two(api: ScriptedApi) -> void:
 	var gone: Dictionary = await _ask(api, _answer(404, "entry_not_found"))
 	_check(gone.error == PlayerCopy.ERR_LINES.entry_not_found and not gone.error.contains("Try again") and not gone.retry_helps, "a removed entry says it is gone")
 	_check((await _ask(api, _answer(403, "public_paused"))).error == PlayerCopy.PUBLIC_PAUSED, "a paused player gets the PUBLIC_PAUSED line from the shared map")
+	_check(PlayerCopy.PUBLIC_PAUSED == "You're paused from public games for now. Games with friends still work.", "The paused line says games with friends still work")
 	_check(RoomsApi.error_message("friend_unavailable", HTTPClient.METHOD_POST, "/v1/friends/request") == PlayerCopy.FRIEND_CODE_UNKNOWN, "an unknown friend code says to check the code")
 	_check(RoomsApi.error_message("friend_unavailable", HTTPClient.METHOD_POST, "/v1/friends/accept") == PlayerCopy.ERR_LINES.friend_unavailable, "a friend gone elsewhere keeps its own line")
 	_check(PlayerCopy.ERR_LINES.friend_not_joinable.contains("isn't open any more"), "an unjoinable room says it is not open")

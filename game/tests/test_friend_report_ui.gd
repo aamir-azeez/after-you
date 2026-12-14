@@ -42,7 +42,7 @@ func _transport(_method: int, path: String, body: Dictionary) -> Dictionary:
 		data = {"schema_version": 1, "blocked_players": []}
 	elif path == "/v1/safety/report":
 		posts.append(body.duplicate(true))
-		if refuse: return {"ok": false, "status": 403, "code": "friend_required"}
+		if refuse: return {"ok": false, "status": 403, "code": "report_needs_match"}
 		var material := body.duplicate(true)
 		material.merge({"operation": "safety_report", "reporter_id": OWNER})
 		data = {"schema_version": 1, "received": true, "report_id": (OWNER + ":" + str(body.idempotency_key)).sha256_text(), "request_hash": Canonical.digest(material)}
@@ -82,7 +82,12 @@ func _run() -> void:
 		session.capabilities = item[0]
 		_check(flow.can_report_friend(friend) == item[1], "Capability %s: Report %s" % [item[0], item[1]])
 	session.capabilities = {"friend_report_version": 1.0}
-	_check(not flow.can_report_friend({"player_id": PEER, "status": "pending"}) and not flow.can_report_friend({}), "Not for anyone who is not a friend")
+	_check(not flow.can_report_friend({"player_id": PEER, "status": "pending"}) and not flow.can_report_friend({}), "Not for a pending request or no row")
+	# Anyone met in a match with a known id has it too (the server takes them for 30 days); a seat ref or empty id does not.
+	_check(flow.can_report_player(PEER) and not flow.can_report_player("") and not flow.can_report_player("room:abc:guest"), "Report shows for a played-with player's id only")
+	session.capabilities = {}
+	_check(not flow.can_report_player(PEER), "Not without the server capability")
+	session.capabilities = {"friend_report_version": 1.0}
 	flow.host.free()
 	flow.free()
 
@@ -96,12 +101,12 @@ func _run() -> void:
 	_check(posts.size() == 1 and posts[0].room_family == "friend" and posts[0].room_id == PEER and posts[0].reason == "harassment", "The reason goes as a friend report")
 	_check(_text(screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3) and client.pending_report().is_empty(), "It says the report was received")
 	screen.close()
-	# Failure: no longer friends says so, nothing stays saved, and Report can be used again.
+	# Failure: no recent match says so, nothing stays saved, and Report can be used again.
 	refuse = true
 	screen = await _screen(client)
 	_button(screen, "Other inappropriate content").pressed.emit()
 	await _settle(screen)
-	_check(_text(screen).contains(PlayerCopy.PROFILE_REPORT_NOT_FRIENDS) and client.pending_report().is_empty(), "No longer friends is said, and nothing stays saved")
+	_check(_text(screen).contains(PlayerCopy.PROFILE_REPORT_NEEDS_MATCH) and client.pending_report().is_empty(), "No recent match is said, and nothing stays saved")
 	screen.close()
 	refuse = false
 	screen = await _screen(client)

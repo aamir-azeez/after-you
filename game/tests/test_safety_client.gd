@@ -64,7 +64,7 @@ class Server:
 			return {"ok": false, "status": 429, "code": "report_rate_limited"}
 		elif path == "/v1/safety/report" and refuse_friend:
 			busy = false
-			return {"ok": false, "status": 403, "code": "friend_required"}
+			return {"ok": false, "status": 403, "code": "report_needs_match"}
 		elif path == "/v1/safety/report":
 			var material := body.duplicate(true)
 			material.merge({"operation": "safety_report", "reporter_id": player_id})
@@ -150,7 +150,7 @@ func _run() -> void:
 	check(await client.retry_report() and client.pending_report().is_empty(), "retry sends the same friend report and settles it")
 	check(Canonical.same(server.calls[-1].body, friend_pending) and server.calls[-1].path == "/v1/safety/report", "retry keeps the exact key and body")
 	server.refuse_friend = true
-	check(not await client.report_friend(PEER, "harassment") and client.last_code == "friend_required" and client.pending_report().is_empty(), "a player who is no longer a friend clears the saved report")
+	check(not await client.report_friend(PEER, "harassment") and client.last_code == "report_needs_match" and client.pending_report().is_empty(), "a player who is no longer a friend clears the saved report")
 	server.refuse_friend = false
 	var photo := {"turn_id": "t0-1-b", "photo_revision": 2, "sha256": "photo".sha256_text()}
 	server.drop = true

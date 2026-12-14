@@ -45,12 +45,16 @@ async function blockFriend(env: Env, owner: string, deviceHash: string, peer: st
   await env.PLAYERS.getByName(peer).friendForget(peer, owner, requestId).catch(() => undefined);
   return blocked;
 }
-/** A friend report's gate: the player is on the reporter's Friends list as an accepted friend, or was within 30 days (one read of each, the second only for a former friend). */
-async function requireFriend(env: Env, owner: string, peer: string): Promise<void> {
+/**
+ * A by-id report's gate (room_family "friend"): the player is an accepted friend, or was one, or played a match with the
+ * reporter (friend-former.ts, match-partners.ts), the last two within 30 days. One Player read, then one read of the
+ * reporter's FriendRoomEvents for both of those, the second only when the first finds no friend.
+ */
+async function requireMatch(env: Env, owner: string, peer: string): Promise<void> {
   if (peer === owner) throw new ApiError(400, "invalid_safety_request");
   const edge = await env.PLAYERS.getByName(owner).friendEdge(owner, peer);
   if (edge?.link.accepted) return;
-  if (!await env.FRIEND_ROOM_EVENTS.getByName(owner).wasFriend(peer)) throw new ApiError(403, "friend_required");
+  if (!await env.FRIEND_ROOM_EVENTS.getByName(owner).reportable(peer)) throw new ApiError(403, "report_needs_match");
 }
 export async function routeSafety(request: Request, path: string, owner: string, env: Env): Promise<unknown> {
   const profile = env.SAFETY_PROFILES.getByName(owner), inbox = env.SAFETY_INBOX.getByName("moderation-v1");
@@ -118,17 +122,19 @@ export async function routeSafety(request: Request, path: string, owner: string,
       if (context && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
       return previous.value;
     }
-    // A friend report names the player by id in room_id: an accepted friend, or one removed in the last 30 days (friend-former.ts).
+    // A by-id report names the player in room_id: a friend, a former friend or a match partner of the last 30 days (requireMatch).
     const friend = body.room_family === "friend";
     const members = friend ? null : await safetyMembers(env, owner, body.room_family, body.room_id, context);
     const target = friend ? body.room_id : members!.host_id === owner ? members!.guest_id : members!.host_id;
-    if (friend) await requireFriend(env, owner, body.room_id);
+    if (friend) await requireMatch(env, owner, body.room_id);
     if (!target) throw new ApiError(409, "room_partner_required");
     if (body.photo) {
       const delivery = unwrap(await env.ROOMS_V2.getByName(body.room_id).photoDelivery(owner, body.photo.turn_id, context, true));
       if (!delivery.photo || delivery.photo.owner_player_id !== target || delivery.photo.photo_revision !== body.photo.photo_revision || delivery.photo.sha256 !== body.photo.sha256) throw new ApiError(409, "reported_photo_changed");
     }
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
+    // The router (index.ts auth) already checked this bearer against the Player for every /v1 call, so the by-id report, which names no room,
+    // needs no second check; a room report repeats it here, after its room reads, as a guard against a deletion in between.
     if (!friend && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
     if (context) await safetyMembers(env, owner, body.room_family, body.room_id, context);
     const receipt = unwrap(await inbox.submit(report, deviceHash));
