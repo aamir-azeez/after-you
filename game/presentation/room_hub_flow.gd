@@ -389,7 +389,7 @@ func _remove_room(room: Dictionary, action: String) -> void:
 	hub.set_removing(false)
 	if response.get("ok",false): hub.show_notice("")
 	else:
-		hub.show_notice(str(response.get("error",PlayerCopy.ROOMS_API_1C556A121773)))
+		hub.show_notice(str(response.get("error",PlayerCopy.ERR_UNKNOWN)))
 		refresh_when_idle(hub)
 
 ## Show again on a hidden room: it returns to the list on this device.
@@ -547,7 +547,9 @@ func _partner_friend(room: Dictionary) -> Dictionary:
 func _add_partner_friend(room: Dictionary, partner: String) -> void:
 	if _partner_friend(room).get("state") != PartnerFriends.ADDABLE: return
 	var line := PlayerCopy.add_friend_sent(host._friend_display_name(partner))
-	host._toast(line if await host.partner_friends.send(partner) else PlayerCopy.ROOM_ADD_FRIEND_FAILED)
+	var sent: bool = await host.partner_friends.send(partner)
+	var full := PlayerCopy.friend_full_line(host.partner_friends.last_code)
+	host._toast(line if sent else full if not full.is_empty() else PlayerCopy.ROOM_ADD_FRIEND_FAILED)
 
 ## Whether a queue match made this room: its partner is a stranger, so its menu offers Report (friend rooms never do).
 func _stranger_room(room: Dictionary) -> bool:

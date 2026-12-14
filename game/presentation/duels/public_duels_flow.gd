@@ -505,14 +505,14 @@ func _failure_text(answer: Dictionary) -> String:
 		"public_duels_off": return PlayerCopy.PUBLIC_TURN_ON_FIRST
 		"partner_public_off": return PlayerCopy.PUBLIC_PARTNER_OFF % partner
 		"partner_rules_required": return PlayerCopy.PUBLIC_PARTNER_RULES % partner
-		"public_paused": return PlayerCopy.PUBLIC_PAUSED
 		"public_list_full": return PlayerCopy.PUBLIC_LIST_FULL
 		"terms_acceptance_required": return PlayerCopy.PUBLIC_RULES_FIRST
 		"duel_limit_reached": return PlayerCopy.DUELS_LIMIT % flow.client().limit()
 		"party_required": return PlayerCopy.DUELS_NO_PARTY
 		"chapter_creation_disabled": return PlayerCopy.DUELS_CHAPTER_CLOSED
 		"duel_not_found", "duel_not_running": return PlayerCopy.PUBLIC_GONE
-	return PlayerCopy.DUELS_ACTION_FAILED
+	# Everything else says its own reason (full block list, a report limit and its wait, an outage).
+	return RoomsApi.error_message(str(answer.get("code", "")), HTTPClient.METHOD_GET, "", int(answer.get("status", 0)), int(answer.get("retry_after_ms", 0)))
 
 func _say(text: String) -> bool:
 	host()._toast(text)

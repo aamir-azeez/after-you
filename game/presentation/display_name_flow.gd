@@ -38,6 +38,7 @@ const DisplayNameClient = preload("res://services/display_name_client.gd")
 const Prompt = preload("res://presentation/display_name_prompt.gd")
 const Chip = preload("res://presentation/display_name_chip.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
 const PlatformGames = preload("res://services/platform_games/platform_games.gd")
 const GamesProvider = preload("res://services/platform_games/games_provider.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -158,7 +159,12 @@ func _read_username(modal: Control, editing: bool) -> void:
 	var current := scope()
 	var response: Dictionary = await _username_request(HTTPClient.METHOD_GET, {})
 	var data: Variant = response.get("data")
-	if scope() != current or not response.get("ok", false) or not data is Dictionary: return
+	if scope() != current: return
+	if not response.get("ok", false) or not data is Dictionary:
+		# The card stays open and says why the held name and price did not load.
+		var failed: Node = modal.find_child("DisplayNamePrompt", true, false) if is_instance_valid(modal) and not modal.is_queued_for_deletion() else null
+		if failed != null and failed.has_method("say"): failed.say(RoomsApi.result_line(response, HTTPClient.METHOD_GET, Usernames.PATH) if not response.is_empty() else PlayerCopy.ERR_UNREACHED)
+		return
 	var held: Variant = data.get("username")
 	if held is String and Usernames.valid_remote(held): _keep_username(current, held)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false) if is_instance_valid(modal) and not modal.is_queued_for_deletion() else null
@@ -191,12 +197,19 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 		_refresh_wardrobe(true)
 		return {"closed": true}
 	var code := str(response.get("code", ""))
-	if not PlayerCopy.USERNAME_ERRORS.has(code): code = "network"
+	# A code with no line of its own here (a wait, a busy tap, usernames off, an outage) says its reason
+	# in the shared server-code words, the wait included (RoomsApi.error_message).
+	var said := ""
+	if not PlayerCopy.USERNAME_ERRORS.has(code) or code == "username_limited":
+		said = RoomsApi.error_message(code, HTTPClient.METHOD_PUT, Usernames.PATH, int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))
+		code = "network"
 	_refresh_wardrobe(code in ["pollen_short", "name_change_price"])
 	# The price shown was out of date (or never read): the open card reads it again.
 	var open: Variant = _prompt.get_ref() if _prompt != null else null
 	if code == "name_change_price" and open is Control and is_instance_valid(open): _read_username(open, true)
-	return {"closed": false, "code": refusal_code(code)}
+	var refusal := {"closed": false, "code": refusal_code(code)}
+	if not said.is_empty(): refusal["text"] = said
+	return refusal
 
 ## A username the server confirmed: kept, the chips redraw and Friends shows the new code.
 func _keep_username(current: Dictionary, name: String) -> void:
@@ -381,7 +394,10 @@ func _save(choice: String, name: String) -> Dictionary:
 	_refresh_chips()
 	var answer: Dictionary = await _client().send(DisplayNameClient.SAVE_WAIT_MS)
 	_refresh_chips()
-	if answer.get("done", false) and not answer.get("ok", false): return {"closed": false, "code": refusal_code(str(answer.get("code", "")))}
+	if answer.get("done", false) and not answer.get("ok", false):
+		var refusal := {"closed": false, "code": refusal_code(str(answer.get("code", "")))}
+		if not str(answer.get("text", "")).is_empty(): refusal["text"] = answer.text
+		return refusal
 	return {"closed": true}
 
 ## The server's code as the player hears it: a price refusal on a build that
@@ -397,7 +413,7 @@ func _settled(answer: Dictionary) -> void:
 	var wardrobe: Variant = host.get("wardrobe_flow") if host != null else null
 	if (answer.get("ok", false) or str(answer.get("code", "")) in ["pollen_short", "name_change_price"]) and wardrobe is Object and is_instance_valid(wardrobe) and wardrobe.has_method("refresh"): wardrobe.refresh()
 	if answer.get("ok", false) or prompt_open(): return
-	var line := str(PlayerCopy.DISPLAY_NAME_ERRORS.get(refusal_code(str(answer.get("code", ""))), ""))
+	var line := str(answer.get("text", "")) if not str(answer.get("text", "")).is_empty() else str(PlayerCopy.DISPLAY_NAME_ERRORS.get(refusal_code(str(answer.get("code", ""))), ""))
 	if not line.is_empty() and host.has_method("_toast"): host._toast(line)
 
 ## Sends a choice still waiting (after a friends read).

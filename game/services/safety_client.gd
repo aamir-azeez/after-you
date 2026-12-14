@@ -14,6 +14,8 @@ const PATHS := ["/privacy", "/account-deletion", "/community-rules"]
 var busy := false
 var last_error := ""
 var last_code := ""
+## Whether sending again can help after the last failure (false for a refusal that stays a refusal).
+var retry_helps := true
 var terms_accepted := false
 var config: Dictionary = {}
 ## Strangers this player blocked from public duels: [{handle, label}], never an id (the server keeps those).
@@ -74,10 +76,11 @@ func _begin() -> int:
 	busy = true
 	last_error = ""
 	last_code = ""
+	retry_helps = true
 	return _generation
 
 func _finish(generation: int, result: bool) -> bool:
-	if not _same(generation): return false
+	if not _same(generation): return _fail("identity_changed")
 	busy = false
 	return result
 
@@ -110,7 +113,7 @@ func _net(generation: int, method: int, path: String, body: Dictionary = {}) -> 
 	if not response is Dictionary: _fail("unsupported_safety_response"); return {}
 	if response.get("ignored", false): return _context_hold()
 	if response.get("ok", false) != true:
-		_fail(str(response.get("code", "safety_unavailable")))
+		_fail(str(response.get("code", "safety_unavailable")), response)
 	return response
 
 func _context_hold() -> Dictionary:
@@ -142,12 +145,12 @@ func check_terms() -> bool:
 	terms_accepted = false
 	config = {}
 	var response := await _net(ticket, HTTPClient.METHOD_GET, "/v1/safety/config")
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	if not valid_config(response.get("data")): return _finish(ticket, _fail("unsupported_safety_response"))
 	config = response.data.duplicate(true)
 	response = await _net(ticket, HTTPClient.METHOD_GET, "/v1/safety/terms")
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	if not valid_terms(response.get("data"), config.terms_version): return _finish(ticket, _fail("unsupported_safety_response"))
 	terms_accepted = response.data.accepted
@@ -161,7 +164,7 @@ func accept_rules() -> bool:
 	if ticket < 0: return false
 	if not valid_config(config): return _finish(ticket, _fail("safety_unavailable"))
 	var response := await _net(ticket, HTTPClient.METHOD_POST, "/v1/safety/terms", {"schema_version": 1, "terms_version": config.terms_version})
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	if not valid_terms(response.get("data"), config.terms_version) or not response.data.accepted: return _finish(ticket, _fail("unsupported_safety_response"))
 	terms_accepted = true
@@ -183,7 +186,7 @@ func refresh_blocks() -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false
 	var response := await _net(ticket, HTTPClient.METHOD_GET, "/v1/safety/blocks")
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	var value: Variant = response.get("data")
 	if not value is Dictionary or value.size() != (3 if value.has("duel_blocks") else 2) or not Typed.equal(value.get("schema_version"), 1) or not value.get("blocked_players") is Array or value.blocked_players.size() > 128: return _finish(ticket, _fail("unsupported_safety_response"))
@@ -207,7 +210,7 @@ func block(room: Dictionary) -> bool:
 	if ticket < 0: return false
 	if room.peer_id == _owner: return _finish(ticket, _fail("invalid_safety_target"))
 	var response := await _net(ticket, HTTPClient.METHOD_POST, "/v1/safety/block", {"schema_version": 1, "room_family": room.room_family, "room_id": room.room_id})
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	var value: Variant = response.get("data")
 	if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("blocked"), true) or not Typed.equal(value.get("player_id"), room.peer_id): return _finish(ticket, _fail("unsupported_safety_response"))
@@ -228,7 +231,7 @@ func block_friend(row: Dictionary) -> bool:
 	if ticket < 0: return false
 	if peer == _owner: return _finish(ticket, _fail("invalid_safety_target"))
 	var response := await _net(ticket, HTTPClient.METHOD_POST, "/v1/safety/blocks/" + str(peer), {"schema_version": 1, "request_id": row.request_id})
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	var value: Variant = response.get("data")
 	if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("blocked"), true) or not Typed.equal(value.get("player_id"), peer): return _finish(ticket, _fail("unsupported_safety_response"))
@@ -243,7 +246,7 @@ func unblock(player: String) -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false
 	var response := await _net(ticket, HTTPClient.METHOD_DELETE, "/v1/safety/blocks/" + player)
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	var value: Variant = response.get("data")
 	if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("blocked"), false) or not Typed.equal(value.get("player_id"), player): return _finish(ticket, _fail("unsupported_safety_response"))
@@ -265,7 +268,7 @@ func unblock_duel(handle: String) -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false
 	var response := await _net(ticket, HTTPClient.METHOD_DELETE, "/v1/safety/blocks/duel/" + handle)
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	var value: Variant = response.get("data")
 	if not value is Dictionary or not Typed.equal(value.get("blocked"), false): return _finish(ticket, _fail("unsupported_safety_response"))
@@ -320,7 +323,7 @@ func retry_report() -> bool:
 
 func _send_report(ticket: int, body: Dictionary) -> bool:
 	var response := await _net(ticket, HTTPClient.METHOD_POST, "/v1/safety/report", body)
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false):
 		# The daily limits (per reporter, per player, per room) are final for today: the saved report goes, so Report
 		# is open again later. A full inbox keeps it saved to send again.
@@ -338,7 +341,7 @@ func check_report() -> bool:
 	if _state.pending.is_empty(): return _finish(ticket, _fail("no_pending_report"))
 	var body: Dictionary = _state.pending.duplicate(true)
 	var response := await _net(ticket, HTTPClient.METHOD_GET, "/v1/safety/reports/" + str(body.idempotency_key))
-	if not _same(ticket): return false
+	if not _same(ticket): return _fail("identity_changed")
 	if not response.get("ok", false): return _finish(ticket, false)
 	return _finish(ticket, _accept_receipt(response.get("data"), body))
 
@@ -352,13 +355,19 @@ func _accept_receipt(value: Variant, body: Dictionary) -> bool:
 	return _persist(next)
 
 func clear_pending_report() -> bool:
-	if busy or not _bound(): return false
+	if busy: return _fail("request_busy")
+	if not _bound(): return _fail("identity_changed")
 	var next := _state.duplicate(true)
 	next.pending = {}
 	return _persist(next) # Explicit local discard; does not retract a sent report.
 
-func _fail(code: String) -> bool:
+## Says why a request failed. Codes only this phone makes keep their own line; every server code
+## (and an outage or no answer) gets the shared line (RoomsApi.error_message), wait included.
+func _fail(code: String, response: Dictionary = {}) -> bool:
 	last_code = code
-	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "request_busy": PlayerCopy.SAFETY_CLIENT_D4DB530907F7, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, "rate_limited": PlayerCopy.SAFETY_CLIENT_2C00A599AC6E, "report_rate_limited": PlayerCopy.SAFETY_CLIENT_106225E15EA5, "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "friend_required": PlayerCopy.PROFILE_REPORT_NOT_FRIENDS, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
-	last_error = str(messages.get(code, PlayerCopy.SAFETY_CLIENT_C000D9B0CCAE))
+	retry_helps = RoomsApi.result_retry_helps(response) if not response.is_empty() else true
+	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
+	if messages.has(code): last_error = str(messages[code])
+	elif response.is_empty(): last_error = PlayerCopy.SAFETY_CLIENT_C000D9B0CCAE if code == "safety_unavailable" else RoomsApi.error_message(code)
+	else: last_error = RoomsApi.error_message(code, HTTPClient.METHOD_GET, "", int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))
 	return false

@@ -138,7 +138,7 @@ static func _read_key(method: int, path: String, headers: PackedStringArray, kin
 
 static func _refused(code: String, method: int = HTTPClient.METHOD_GET, path: String = "") -> Dictionary:
 	var full := code == RequestQueue.FULL
-	return {"ok":false,"status":0,"code":code,"cancelled":code == RequestQueue.CANCELLED,"retryable":true,"retry_after_ms":0,
+	return {"ok":false,"status":0,"code":code,"cancelled":code == RequestQueue.CANCELLED,"retryable":true,"retry_helps":true,"retry_after_ms":0,
 		"error":PlayerCopy.ROOMS_API_DA75E6F7A674 if full else for_route(PlayerCopy.ROOMS_API_7795AD99E31E,method,path)}
 
 func _raw_result(method: int, path: String, response: Array) -> Dictionary:
@@ -166,7 +166,10 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	# A route refusing this build as too old: the app asks /v1/app-status again.
 	if status==426 and code=="client_update_required": update_required.emit()
 	if status==403 and code=="platform_required": platform_required.emit()
-	var result := {"ok":response[0]==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 and parsed is Dictionary,"status":status,"data":payload,"error":error_message(code,method,path),"code":code,"retry_after_ms":retry_after_ms(response[2]),"retryable":bool(server_error.get("retryable",true)) if server_error is Dictionary else true}
+	var wait_ms := retry_after_ms(response[2])
+	var body_seconds: Variant = server_error.get("retry_after_seconds") if server_error is Dictionary else null
+	if (body_seconds is int or body_seconds is float) and body_seconds > 0: wait_ms = clampi(int(body_seconds),1,86400)*1000
+	var result := {"ok":response[0]==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 and parsed is Dictionary,"status":status,"data":payload,"error":error_message(code,method,path,status,wait_ms),"code":code,"retry_after_ms":wait_ms,"retry_helps":retry_helps(code,status),"retryable":bool(server_error.get("retryable",true)) if server_error is Dictionary else true}
 	# A room's end reactions ride beside its read or turn reply. They leave the
 	# reply here, so the room that is checked and kept is exactly what it was.
 	if payload.has("end_reactions"):
@@ -400,9 +403,14 @@ static func retry_after_ms(headers: PackedStringArray) -> int:
 			if value.is_valid_int(): return clampi(int(value),0,86400)*1000
 	return 0
 
-## The player's line for a refused or failed request. A server code with its
-## own line keeps it; any other failure gets the general line for its route.
-static func error_message(code: String, method: int = HTTPClient.METHOD_GET, path: String = "") -> String:
+## The player's line for a refused or failed request: the one code-to-text map for every screen
+## (PlayerCopy.ERR_LINES, with the older room lines below). `status` is the HTTP status when it is
+## known (0: the request never got an answer) and `wait_ms` the server's wait for a 429. A code
+## without a line gets the line for its status class: busy for a 429 or an outage page, the
+## general line for the rest.
+static func error_message(code: String, method: int = HTTPClient.METHOD_GET, path: String = "", status: int = -1, wait_ms: int = 0) -> String:
+	if PlayerCopy.ERR_WAIT_PREFIX.has(code) or code.ends_with("_rate_limited"):
+		return str(PlayerCopy.ERR_WAIT_PREFIX.get(code, PlayerCopy.ERR_SLOW_DOWN)) + " " + PlayerCopy.wait_line(wait_ms)
 	var messages := {
 		"stale_revision":PlayerCopy.ROOMS_API_D48EF12F6094,
 		"wrong_turn":PlayerCopy.ROOMS_API_C28981B82853,
@@ -415,7 +423,6 @@ static func error_message(code: String, method: int = HTTPClient.METHOD_GET, pat
 		"invalid_invite":PlayerCopy.ROOMS_API_57B8AA801916,
 		"room_not_found":PlayerCopy.ROOMS_API_A7ACF38988EE,
 		"room_deleted":PlayerCopy.ROOMS_API_1E67482A5FA2,
-		"rate_limited":PlayerCopy.ROOMS_API_5743C6A33E2A,
 		"host_unlock_required":PlayerCopy.ROOMS_API_93CCDC2D04DB,
 		"entitlement_unavailable":PlayerCopy.ROOMS_API_5E389F16D75A,
 		"partner_required":PlayerCopy.ROOMS_API_0D1594F23669,
@@ -430,12 +437,37 @@ static func error_message(code: String, method: int = HTTPClient.METHOD_GET, pat
 		"room_history_full":PlayerCopy.ROOMS_API_C3BA080A81FF,
 		"identity_unavailable":PlayerCopy.ROOMS_API_C35F1BDB3CB6,
 		"not_found":PlayerCopy.ROOMS_API_B0F756999849,
-		"room_finished":"This room has just finished, so it was kept.",
 		"client_update_required":PlayerCopy.UPDATE_REQUIRED_ERROR,
 		# The GitHub APK cannot sign in to Play Games; store builds sign in from the next tap's ask.
 		"platform_required":PlayerCopy.PLATFORM_GAMES_STORE_ONLINE if ClientIdentity.channel()==ClientIdentity.GITHUB else PlayerCopy.for_platform(PlayerCopy.PLATFORM_GAMES_REQUIRED,PlayerCopy.PLATFORM_GAMES_REQUIRED_IOS),
 	}
-	return str(messages[code]) if messages.has(code) else for_route(PlayerCopy.ROOMS_API_1C556A121773,method,path)
+	messages.merge(PlayerCopy.ERR_LINES)
+	# Adding a friend by code: an unavailable answer means that code matches no one.
+	if code == "friend_unavailable" and method == HTTPClient.METHOD_POST and path == "/v1/friends/request": return PlayerCopy.FRIEND_CODE_UNKNOWN
+	if messages.has(code): return str(messages[code])
+	if status == 429: return PlayerCopy.ERR_SLOW_DOWN + " " + PlayerCopy.wait_line(wait_ms)
+	# No code at all: an outage page (non-JSON 5xx) is busy, no answer is unreached.
+	if code == "connection_interrupted" and status >= 500: return for_route(PlayerCopy.ERR_SERVER_BUSY,method,path)
+	if code == "connection_interrupted" and status <= 0: return for_route(PlayerCopy.ERR_UNREACHED,method,path)
+	return for_route(PlayerCopy.ERR_UNKNOWN,method,path)
+
+## Whether asking again can help: no answer, a wait, an outage, or a code that says so. A refusal
+## (a full list, a gone room) and a switched-off feature never get better by retrying.
+static func retry_helps(code: String, status: int) -> bool:
+	if code in PlayerCopy.ERR_RETRY_HELPS: return true
+	if code.ends_with("_disabled") or code == "public_list_full": return false
+	return status <= 0 or status == 408 or status == 429 or status >= 500
+
+## The line and the retry flag of a failed result. A result from RoomsApi already carries both; a
+## result a transport or test built from a bare code gets them made here.
+static func result_line(result: Dictionary, method: int = HTTPClient.METHOD_GET, path: String = "") -> String:
+	var line := str(result.get("error", ""))
+	if not line.is_empty(): return line
+	return error_message(str(result.get("code", "connection_interrupted")), method, path, int(result.get("status", 0)), int(result.get("retry_after_ms", 0)))
+
+static func result_retry_helps(result: Dictionary) -> bool:
+	if result.has("retry_helps"): return bool(result.retry_helps)
+	return retry_helps(str(result.get("code", "")), int(result.get("status", 0)))
 
 ## Only a turn being sent has a rehearsal on this phone, so only its failures
 ## say the rehearsal is kept. Hub, lobby and other routes get the line alone.

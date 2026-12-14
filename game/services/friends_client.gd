@@ -9,8 +9,19 @@ const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const OutfitPicture = preload("res://presentation/kit/outfit_picture.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
+const LiveConnection = preload("res://services/live_connection.gd")
 const REFRESH_MS := 60000
 const MIN_REFRESH_MS := 30000
+## While the live socket is healthy its friends hints bring every change to the
+## list, so the timed read only renews the online dots, at this multiple of the
+## socket's own safety poll (LiveConnection.interval_ms).
+const LIVE_REFRESH_MS := 2 * LiveConnection.SAFETY_POLL_MS
+## An online dot from a read made while the socket was healthy stays lit until
+## a little after the next timed read, but never longer than one poll after its
+## own lease ends (a friend who just left goes dark soon); a lease alone shows 90 s at most.
+const LIVE_DOT_HOLD_MS := LIVE_REFRESH_MS + 15000
+## The most rows a list page may carry (the server's FRIEND_CAP_50 list).
+const MAX_FRIENDS := FriendRoster.MAX_FRIENDS
 const JOIN_COOLDOWN_MS := 3000
 ## A live hint's early read comes no sooner than this after the last read; the
 ## server grants the same early read when it sends the hint.
@@ -30,7 +41,12 @@ var _binding: Dictionary = {}
 var _generation := 0
 var _page: Dictionary = {}
 var _observed_at := 0
+## When the last list read started.
+var _polled_at := 0
 var _next_refresh := 0
+## Whether the live socket is healthy now (live_health), and has been ever since the kept page was read.
+var _live_healthy := false
+var _dots_held := false
 var _next_manual_refresh := 0
 var _refresh_floor_ms := MIN_REFRESH_MS
 var _retry_until := 0
@@ -59,6 +75,8 @@ func invalidate() -> void:
 	_generation += 1
 	_binding = {}
 	_page = {}
+	_polled_at = 0
+	_dots_held = false
 	_next_refresh = 0
 	_next_manual_refresh = 0
 	_refresh_floor_ms = MIN_REFRESH_MS
@@ -74,7 +92,9 @@ func view() -> Dictionary:
 	if context().is_empty() or context() != _binding: return {}
 	var result := _page.duplicate(true)
 	for row: Dictionary in result.get("friends",[]):
-		if int(clock_ms.call()) >= _observed_at + int(row.expires_after_seconds) * 1000:
+		var until := _observed_at + int(row.expires_after_seconds) * 1000
+		if _dots_held and row.online == true: until = maxi(until, mini(_observed_at + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
+		if int(clock_ms.call()) >= until:
 			row.online = false
 			row.expires_after_seconds = 0
 	return result
@@ -114,8 +134,9 @@ func refresh(manual: bool = false) -> bool:
 	if not _bind() or busy: return false
 	if not refresh_due(manual): return not _page.is_empty()
 	var started := int(clock_ms.call())
+	_polled_at = started
 	_hinted_mid_read = false
-	_next_refresh = started + maxi(REFRESH_MS,_refresh_floor_ms)
+	_next_refresh = started + maxi(_poll_ms(),_refresh_floor_ms)
 	_next_manual_refresh = started + _refresh_floor_ms
 	var response := await _request(HTTPClient.METHOD_GET,"/v1/friends")
 	if not response.get("ok",false):
@@ -133,7 +154,8 @@ func refresh(manual: bool = false) -> bool:
 	_observed_at = started
 	_refresh_floor_ms = int(data.refresh_after_seconds) * 1000
 	_next_manual_refresh = started + _refresh_floor_ms
-	_next_refresh = started + maxi(REFRESH_MS,_refresh_floor_ms)
+	_next_refresh = started + maxi(_poll_ms(),_refresh_floor_ms)
+	_dots_held = _live_healthy
 	_last_read_at = int(clock_ms.call())
 	if _hinted_mid_read:
 		_hinted_mid_read = false
@@ -173,6 +195,18 @@ static func change_notice(before: Dictionary, after: Dictionary) -> String:
 		if peer.join_available and (not old.get("join_available",false) or old.get("request_id") != peer.request_id): room = true
 	if request and room: return "New friend request · Room available"
 	return "New friend request" if request else "Room available" if room else ""
+
+## The live socket became healthy or stopped being so (live_connection.gd
+## health_changed). Without it the timed read comes every REFRESH_MS again,
+## counted from the last one, and dots last only as long as their leases.
+func live_health(healthy: bool) -> void:
+	_live_healthy = healthy
+	if healthy: return
+	_dots_held = false
+	_next_refresh = mini(_next_refresh, _polled_at + maxi(REFRESH_MS,_refresh_floor_ms))
+
+func _poll_ms() -> int:
+	return LiveConnection.interval_ms(_live_healthy, REFRESH_MS, LIVE_REFRESH_MS)
 
 ## The live socket says the list changed. `granted` (a friends hint) makes the
 ## next read due now, at least LIVE_FLOOR_MS after the last; otherwise (the
@@ -223,7 +257,12 @@ func share_room(room: Variant) -> bool:
 	return true
 
 func join_friend(row: Dictionary) -> Dictionary:
-	if not _row(row) or not _bind() or busy or join_wait_ms() > 0: return {}
+	if not _row(row) or not _bind() or busy: return {}
+	if join_wait_ms() > 0:
+		# A tap in the cooldown says so instead of doing nothing.
+		last_code = "join_cooldown"
+		last_error = PlayerCopy.FRIEND_JOIN_WAIT
+		return {}
 	_next_join = int(clock_ms.call()) + JOIN_COOLDOWN_MS
 	var response := await _request(HTTPClient.METHOD_POST,"/v1/friends/"+str(row.player_id)+"/join",{"schema_version":1,"request_id":row.request_id})
 	if not response.get("ok",false):
@@ -272,7 +311,7 @@ func _mutation(method: int, path: String, body: Dictionary) -> bool:
 			# Its accepted row can immediately resolve a room via Check room.
 			var row := {"player_id":data.player_id,"request_id":data.request_id,"status":data.status,"online":false,"expires_after_seconds":0,"join_available":false}
 			if index >= 0: _page.friends[index] = row
-			elif _page.friends.size() < 20: _page.friends.append(row)
+			elif _page.friends.size() < MAX_FRIENDS: _page.friends.append(row)
 			else: _page = {}
 		if path == "/v1/friends/request": FriendRoster.shared().note_request(str(_binding.get("base_url","")),str(_binding.get("player_id","")),str(data.player_id))
 	if not _page.is_empty(): FriendRoster.shared().take_page(str(_binding.get("base_url","")),str(_binding.get("player_id","")),_page)
@@ -312,7 +351,8 @@ func _request(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 		if retry > 0 and not list_floor and not own_tap: _retry_until = maxi(_retry_until,int(clock_ms.call()) + retry)
 		if method == HTTPClient.METHOD_GET and path == "/v1/friends" and not list_floor:
 			_next_refresh = maxi(_next_refresh,int(clock_ms.call()) + REFRESH_MS)
-		last_error = "Friend unavailable" if code in ["friend_unavailable","friend_not_found","player_blocked"] else "Room unavailable" if code in ["friend_room_unavailable","friend_not_joinable","room_full"] else PlayerCopy.ROOMS_API_5743C6A33E2A if own_tap else "Friends unavailable"
+		# The one shared map (RoomsApi.error_message) says why: full list, wait, gone room, outage.
+		last_error = Api.error_message(code,method,path,int(response.get("status",0)),int(response.get("retry_after_ms",0)))
 	return response
 
 ## A display name as the wire carries it: null or a short string.
@@ -343,7 +383,7 @@ static func valid_page(value: Variant, owner: String) -> bool:
 	if value is Dictionary and value.has("friend_alias") and not ShareCodes.is_alias(value.friend_alias): return false
 	if value is Dictionary and value.has("display_name") and not _name_shape(value.display_name): return false
 	if value is Dictionary and value.has("username") and not _name_shape(value.username): return false
-	if not value is Dictionary or value.size() != 5 + int(value.has("friend_alias")) + int(value.has("display_name")) + int(value.has("username")) or not value.has("shared_room") or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("friend_code"), owner) or not value.get("friends") is Array or value.friends.size() > 20: return false
+	if not value is Dictionary or value.size() != 5 + int(value.has("friend_alias")) + int(value.has("display_name")) + int(value.has("username")) or not value.has("shared_room") or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("friend_code"), owner) or not value.get("friends") is Array or value.friends.size() > MAX_FRIENDS: return false
 	var refresh: Variant = value.get("refresh_after_seconds")
 	if not (refresh is int or refresh is float) or not is_finite(refresh) or refresh < 30 or refresh > 3600 or refresh != floor(refresh): return false
 	if value.get("shared_room") != null and not _room(value.shared_room): return false

@@ -1478,7 +1478,7 @@ func _failure(response: Dictionary, fallback: String = "") -> bool:
 	elif fallback.is_empty() and response.get("code") == "entitlement_unavailable":
 		last_error = PlayerCopy.ROOMS_API_5E389F16D75A
 	else:
-		last_error = fallback if fallback != "" else str(response.get("error", PlayerCopy.RELAY_ONLINE_SESSION_9C59ACB8FC3A))
+		last_error = fallback if fallback != "" else RoomsApi.result_line(response) if response.has("error") or response.has("code") else PlayerCopy.RELAY_ONLINE_SESSION_9C59ACB8FC3A
 	return false
 
 static func _id(value: Variant) -> bool:

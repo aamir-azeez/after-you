@@ -136,6 +136,7 @@ func _run() -> void:
 	# A daily report limit is final for today: the saved report goes, so Report opens again later.
 	server.limit_reports = true
 	check(not await client.report(TARGET, "harassment") and client.last_code == "report_rate_limited" and client.pending_report().is_empty(), "a daily limit clears the saved report")
+	check(client.last_error.contains("wasn't sent") and client.retry_helps, "a daily limit says the report was not sent and that waiting helps")
 	server.limit_reports = false
 	# A report on a friend outside a room: the same saved body, key, receipt check and retry as a room report.
 	check(not await client.report_friend("short", "harassment") and client.last_code == "invalid_safety_target" and client.pending_report().is_empty(), "a malformed friend id is refused before any request")

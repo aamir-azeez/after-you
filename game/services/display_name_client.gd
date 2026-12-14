@@ -4,6 +4,7 @@ extends RefCounted
 ## while one is out goes as soon as it returns. A send that fails for the
 ## network or a server pause stays pending and goes again on flush().
 const DisplayNames = preload("res://services/display_names.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
 const Presence = preload("res://services/friend_presence.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -24,6 +25,8 @@ var _api: Node
 var _scope: Callable
 var _transport: Callable
 var _sending := false
+## The wait line of the last refusal that had one ("" otherwise), for a card that closed.
+var last_line := ""
 ## The name change price the prompt showed for a choice, by its revision. A send carries the price
 ## shown for its own choice, or 0, so it never pays a price the player did not see.
 var _shown := {}
@@ -59,7 +62,7 @@ func send(wait_ms: int = SAVE_WAIT_MS) -> Dictionary:
 	while _sending and tree != null and Time.get_ticks_msec() < deadline: await tree.process_frame
 	var now: Dictionary = names.own(context.server, context.owner)
 	if int(now.revision) != int(mine.revision) or now.state == DisplayNames.PENDING: return {"done": false}
-	return {"done": true, "ok": now.state == DisplayNames.SYNCED, "code": str(now.code)}
+	return {"done": true, "ok": now.state == DisplayNames.SYNCED, "code": str(now.code), "text": last_line if now.state == DisplayNames.REFUSED else ""}
 
 ## The price the prompt showed beside Save for the choice at `revision`.
 func note_shown_price(revision: int, price: int) -> void:
@@ -89,9 +92,17 @@ func _start(context: Dictionary) -> void:
 		answer = {"ok": true, "display_name": data.get("display_name")}
 	elif not response.get("ok", false) and code in REFUSALS:
 		answer = {"ok": false, "code": code}
+	elif not response.get("ok", false) and (code.ends_with("rate_limited") or int(response.get("status", 0)) == 429):
+		# A rate limit ends the send: the choice is not saved, so the chip says so instead of "Not sent yet".
+		answer = {"ok": false, "code": "rate_limited"}
 	if not answer.is_empty():
 		names.settle(context.server, context.owner, revision, answer)
-		settled.emit({"ok": answer.ok, "code": code if not answer.ok else ""})
+		var line := ""
+		# A wait says how long, in the shared words (the server's own wait for the name changes).
+		if not answer.ok and answer.code in ["rate_limited", "display_name_limited"]:
+			line = RoomsApi.error_message(code if not code.is_empty() else "rate_limited", HTTPClient.METHOD_PUT, PATH, int(response.get("status", 429)), int(response.get("retry_after_ms", 0)))
+		last_line = line
+		settled.emit({"ok": answer.ok, "code": answer.code if not answer.ok else "", "text": line})
 	# A newer choice made while this one was out goes now.
 	var latest: Dictionary = names.own(context.server, context.owner)
 	if latest.state == DisplayNames.PENDING and int(latest.revision) != revision: _start(context)

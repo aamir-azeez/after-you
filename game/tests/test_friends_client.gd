@@ -1,5 +1,6 @@
 extends SceneTree
 const Client = preload("res://services/friends_client.gd")
+const Roster = preload("res://services/friend_roster.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 var failures := 0
@@ -80,12 +81,13 @@ func _run() -> void:
 	check(not (await client.join_friend(page().friends[0])).is_empty(),"verified chapter invitation allowed")
 	var count := calls.size()
 	check((await client.join_friend(page().friends[0])).is_empty() and calls.size() == count,"Repeated Join is held by a short local cooldown without HTTP")
+	check(client.last_error == PlayerCopy.FRIEND_JOIN_WAIT,"A Join tap in the cooldown says to give it a moment")
 	now += Client.JOIN_COOLDOWN_MS
 	response.data.room_id = "dddddddddddddddddddddd"
 	check((await client.join_friend(page().friends[0])).is_empty() and calls.size() == count + 1,"mismatched room invitation rejected after an actual descriptor reply")
 	now += Client.JOIN_COOLDOWN_MS
 	response = {"ok":false,"code":"friend_not_joinable"}
-	check((await client.join_friend(page().friends[0])).is_empty() and client.last_error == "Room unavailable","A no-longer-shared room gets a useful error")
+	check((await client.join_friend(page().friends[0])).is_empty() and client.last_error == PlayerCopy.ERR_LINES.friend_not_joinable,"A no-longer-shared room gets a useful error")
 	check(not client.view().friends[0].join_available,"Unavailable descriptor retires a stale cached Join affordance")
 	now += Client.JOIN_COOLDOWN_MS
 	var offline := client.view().friends[0] as Dictionary
@@ -113,7 +115,7 @@ func _run() -> void:
 	now += 120001
 	# A busy tap (the server limits each kind of tap on its own) holds only itself, never the list or Join.
 	response = {"ok":false,"code":"rate_limited","retry_after_ms":60000}
-	check(not await client.accept_friend({"player_id":PEER,"request_id":REQUEST}) and client.last_error == PlayerCopy.ROOMS_API_5743C6A33E2A,"A busy tap says requests are capped for now")
+	check(not await client.accept_friend({"player_id":PEER,"request_id":REQUEST}) and client.last_error == PlayerCopy.ERR_SLOW_DOWN + " " + PlayerCopy.wait_line(60000),"A busy tap says how long to wait")
 	check(client.join_wait_ms() == 0,"A busy tap never holds Join or the list")
 	response = {"ok":true,"data":page()}
 	hold = true
@@ -169,6 +171,7 @@ func _run() -> void:
 	check(not client.refresh_due(true),"Friend mutations preserve the server refresh floor")
 	await _short_names()
 	await _live_hints()
+	await _live_schedule()
 	await _accept_opens_named_read()
 	ready = false
 	check(client.view().is_empty(),"unavailable identity sees no friends")
@@ -240,6 +243,68 @@ func _live_hints() -> void:
 	var wait: int = client.refresh_wait_ms()
 	check(wait >= 2 * Client.LIVE_FLOOR_MS and wait <= 30000,"A refused early read waits for the server's floor, not a minute (%d)" % wait)
 	response = {"ok":true,"data":page()}
+
+## While the socket is healthy its hints carry the list's changes, so the timed
+## read comes every LIVE_REFRESH_MS and keeps online dots lit until just after
+## the next one; without it the minute poll and the leases are back at once.
+func _live_schedule() -> void:
+	client.invalidate()
+	client.live_health(true)
+	response = {"ok":true,"data":page()}
+	check(await client.refresh() and client.refresh_wait_ms() == Client.LIVE_REFRESH_MS,"A healthy socket reads the list every LIVE_REFRESH_MS (%d)" % client.refresh_wait_ms())
+	check(client.refresh_wait_ms(true) == 30000,"A manual refresh keeps the server's own floor")
+	var read_at := now
+	now = read_at + 91000
+	check(client.view().friends[0].online,"A dot read under a healthy socket outlives its 90 s lease until the next read")
+	now = read_at + Client.LIVE_DOT_HOLD_MS
+	check(not client.view().friends[0].online,"It goes out a little after the next timed read was due")
+	var short := page()
+	short.friends[0].expires_after_seconds = 5
+	response = {"ok":true,"data":short}
+	now += 200000
+	check(await client.refresh(true),"short-lease read")
+	read_at = now
+	now = read_at + 4000
+	check(client.view().friends[0].online,"A short lease still shows its dot")
+	now = read_at + 5000 + Client.LIVE_REFRESH_MS
+	check(not client.view().friends[0].online,"A held dot ends one poll after its own lease, not at the flat hold")
+	response = {"ok":true,"data":page()}
+	now = read_at + 91000
+	client.hint(true)
+	check(client.refresh_due(),"A friends hint still reads at once")
+	check(await client.refresh(),"hinted read")
+	read_at = now
+	now += 20000
+	client.live_health(false)
+	check(client.refresh_wait_ms() == 40000,"A socket that drops brings back the minute poll from the last read (%d)" % client.refresh_wait_ms())
+	now = read_at + 91000
+	check(not client.view().friends[0].online,"and the dots last only as long as their leases")
+	client.live_health(true)
+	check(not client.view().friends[0].online,"A page whose socket dropped holds no dot when it comes back")
+	client.live_health(false)
+	var many := page()
+	many.friends = []
+	for i: int in Client.MAX_FRIENDS:
+		var row: Dictionary = page().friends[0].duplicate()
+		row.player_id = "%022d" % i
+		row.request_id = "r%021d" % i
+		many.friends.append(row)
+	check(Client.valid_page(many,OWNER),"A page of MAX_FRIENDS rows is read")
+	var extra: Dictionary = page().friends[0].duplicate()
+	extra.player_id = "x".repeat(22)
+	extra.request_id = "y".repeat(22)
+	many.friends.append(extra)
+	check(not Client.valid_page(many,OWNER),"A longer page is refused")
+	many.friends.pop_back()
+	var roster_path := "user://test_friend_roster_50.json"
+	var roster := Roster.new(roster_path)
+	roster.take_page("srv",OWNER,many)
+	var reloaded := Roster.new(roster_path)
+	var kept := 0
+	for row: Dictionary in many.friends:
+		if reloaded.status("srv",OWNER,row.player_id) == "accepted": kept += 1
+	check(kept == Client.MAX_FRIENDS and Roster.MAX_ENTRIES > Client.MAX_FRIENDS,"The roster keeps every row of a full friends list (%d)" % kept)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(roster_path))
 
 ## Accepting a request makes due the list read that names the new friend, a
 ## few seconds after the last read; an outgoing request or a friend who was

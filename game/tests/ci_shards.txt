@@ -106,6 +106,7 @@ ending_play_3 3
 ending_play_4 3
 ending_reach 2
 ending_scenes 3
+error_messages 1
 explore_room 1
 face_packs 3
 face_recipes 2
@@ -131,6 +132,7 @@ follow_camera_3 2
 footing 1
 footprint_trail 1
 frame_policy 1
+friend_list_full 3
 friend_nicknames 3
 friend_play_icon 3
 friend_presence 1

@@ -171,7 +171,8 @@ func _render() -> void:
 		if not pending.is_empty():
 			_label(PlayerCopy.SAFETY_SCREEN_D83D834525F5)
 			_button("Check saved report", func(): _report_request(false))
-			_button("Retry same report", func(): _report_request(true))
+			# Hidden while the last refusal is one that sending again cannot change.
+			if client.retry_helps: _button("Retry same report", func(): _report_request(true))
 			_button("Clear local report request…", func(): _page = "clear_report"; _render())
 		if Client.valid_room(context):
 			_button("Report this player", func(): _photo = null; _page = "report"; _render(), pending.is_empty())

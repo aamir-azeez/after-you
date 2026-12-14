@@ -33,7 +33,7 @@ extends Node
 ##   platform_account (Callable () -> String, optional): the signed-in account's
 ##     key, "" for none; asked when a name is read and on every platform_changed;
 ##   read_platform (Callable () -> {"ok", "name"}): awaited when that row is picked;
-##   save (Callable (choice, name) -> {"closed": bool, "code": String}): awaited on Save;
+##   save (Callable (choice, name) -> {"closed": bool, "code": String, optional "text": String}): awaited on Save;
 ##   reduced_motion (bool), haptic (Callable, optional): the pip's grab tick;
 ##   dismissed (Callable, optional): called when the card closes with nothing saved;
 ##   price (Dictionary, optional): {price, balance, shown, next} while the shop is
@@ -528,8 +528,14 @@ func _typed_name() -> String:
 
 ## The words for a refusal code in this mode.
 func _error_words(code: String) -> String:
-	if _username_mode(): return str(PlayerCopy.USERNAME_ERRORS.get(code, PlayerCopy.USERNAME_ERRORS.invalid_username))
-	return str(PlayerCopy.DISPLAY_NAME_ERRORS.get(code, PlayerCopy.DISPLAY_NAME_ERRORS.characters))
+	# A code with no line of its own (an outage) is never said as a bad name; the flow brings the shared server line as its own text.
+	var lines: Dictionary = PlayerCopy.USERNAME_ERRORS if _username_mode() else PlayerCopy.DISPLAY_NAME_ERRORS
+	if lines.has(code): return str(lines[code])
+	return PlayerCopy.ERR_UNKNOWN if not code.is_empty() else str(lines.get("invalid_username" if _username_mode() else "characters"))
+
+## Puts a line under the field (a read that failed while the card is open).
+func say(text: String) -> void:
+	_set_error(text)
 
 ## Whether a save is out.
 func busy() -> bool:
@@ -716,7 +722,8 @@ func _save() -> void:
 	_busy = false
 	_show_price()
 	if answer is Dictionary and not answer.get("closed", true):
-		_error.text = _error_words(str(answer.get("code", "")))
+		# A refusal can bring its own line (a wait, an outage): the shared server-code words.
+		_error.text = str(answer.text) if answer.has("text") else _error_words(str(answer.get("code", "")))
 		_show()
 		return
 	_saved = true

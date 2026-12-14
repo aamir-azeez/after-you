@@ -80,6 +80,7 @@ const Runs = preload("res://services/leaderboard_runs.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
@@ -408,7 +409,10 @@ func _toast_failure(answer: Dictionary) -> void:
 	if code == "duel_limit_reached":
 		host._toast(PlayerCopy.DUELS_LIMIT % client().limit())
 		return
-	host._toast(PlayerCopy.DUELS_FRIEND_NO_PARTNER if code == "opponent_party_required" else PlayerCopy.DUELS_NO_PARTY if code == "party_required" else PlayerCopy.DUELS_ACTION_FAILED)
+	if code == "opponent_party_required": host._toast(PlayerCopy.DUELS_FRIEND_NO_PARTNER)
+	elif code == "party_required": host._toast(PlayerCopy.DUELS_NO_PARTY)
+	elif code == "chapter_creation_disabled": host._toast(PlayerCopy.DUELS_CHAPTER_CLOSED)
+	else: host._toast(RoomsApi.error_message(code, HTTPClient.METHOD_GET, "", int(answer.get("status", 0)), int(answer.get("retry_after_ms", 0))))
 
 ## The Party page over the open lobby (Home's invite card), unless it is already up.
 func open_party() -> void:
@@ -854,7 +858,7 @@ func _wire_people(page: ResultPage) -> void:
 			if OfflineHold.refuse(Callable(host, "_toast")): return false
 			var sent: bool = await friends.befriend(id)
 			if sent: _asked_ids[id] = true
-			host._toast(PlayerCopy.PUBLIC_FRIEND_SENT if sent else PlayerCopy.PEOPLE_FAILED)
+			host._toast(PlayerCopy.PUBLIC_FRIEND_SENT if sent else friends.befriend_failure())
 			return sent
 		return await public().befriend_seat(page.view, int(person.side) * 2 + int(person.slot))
 	page.person_view = func(person: Dictionary) -> void:

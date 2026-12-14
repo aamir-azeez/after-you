@@ -1339,7 +1339,7 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 	# POST was accepted. Only a definitive mutation rejection permits archival.
 	# Restoring the host's access can admit this same exact request later.
 	# Keep its durable key and rehearsal available for normal reconciliation.
-	if definitive_rejection and status >= 400 and status < 500 and status not in [401, 408, 429] and code != "host_unlock_required" and not next.pending.is_empty():
+	if definitive_rejection and status >= 400 and status < 500 and status not in [401, 408, 429] and code != "host_unlock_required" and code not in PlayerCopy.ERR_RETRY_HELPS and not next.pending.is_empty():
 		next.pending.held = true
 		next.pending.error_code = code
 		changed = true
@@ -1354,8 +1354,15 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 		message = PlayerCopy.ROOMS_API_93CCDC2D04DB
 	elif code == "entitlement_unavailable":
 		message = PlayerCopy.ROOMS_API_5E389F16D75A
+	elif status == 429:
+		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
+	elif status in [409, 422] and RoomsApi.error_message(code) != PlayerCopy.ERR_UNKNOWN:
+		# The server's own reason: a full room history, a friend who left, a finished run, an unfinished turn.
+		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status)
 	elif status == 409:
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_073A691CD782
+	elif status >= 500 or (status == 0 and code == "connection_interrupted"):
+		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
 	elif status in [404, 410]:
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_DEB2573FA986
 	return _error(code, message)

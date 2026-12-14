@@ -16,6 +16,7 @@ extends RefCounted
 ## - replay(): GET .../replay/<entry>, a top 10 run's replay for the viewer
 ##   (services/leaderboard_replay.gd), checked on a worker. Never kept: each
 ##   Watch asks once, and the server answers from its cache.
+const RoomsApi = preload("res://services/rooms_api.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const LeaderboardReplay = preload("res://services/leaderboard_replay.gd")
@@ -37,10 +38,15 @@ const MAX_CHECKING := 64
 ## after the name choice changes (services/platform_games/platform_games.gd posts chapter times
 ## then). The engine's own group call, so this client needs nothing from them.
 const LISTENERS := "leaderboard_listeners"
+## A name choice the server did not take and this client stopped sending: the player's line.
+signal sync_gave_up(line: String)
+## How many times a rate limited choice is sent again before the client says so.
+const MAX_RESENDS := 3
 
 var _api: Node
 var _syncing := false
 var _sync_again := false
+var _resends := 0
 var _owner: String
 var _choice_path := CHOICE_PATH
 var _views: Dictionary = {}
@@ -65,7 +71,7 @@ func board(key: String, fresh: bool = false) -> Dictionary:
 	var kept: Dictionary = _views.get(key, {})
 	if not fresh and not kept.is_empty() and Time.get_ticks_msec() - int(kept.at) < VIEW_KEEP_MS: return {"ok": true, "view": kept.view}
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_GET, PREFIX + key)
-	if not response.get("ok", false): return {"ok": false, "code": str(response.get("code", ""))}
+	if not response.get("ok", false): return {"ok": false, "code": str(response.get("code", "")), "error": RoomsApi.result_line(response, HTTPClient.METHOD_GET, PREFIX + key), "retry_helps": RoomsApi.result_retry_helps(response)}
 	var view := valid_view(response.get("data"), key)
 	if view.is_empty(): return {"ok": false, "code": "invalid_board"}
 	_views[key] = {"at": Time.get_ticks_msec(), "unix": Time.get_unix_time_from_system(), "view": view}
@@ -140,10 +146,16 @@ func _sync_once() -> void:
 	elif not sending.get("synced", false): response = await _api.request_json(HTTPClient.METHOD_GET, ME)
 	else: return
 	var data: Variant = response.get("data")
+	var pending: bool = sending.get("pending", false)
 	# A choice the server takes only a few of an hour stays pending and goes again after its wait.
-	if response.get("code") == "rate_limited" and sending.get("pending", false) and is_instance_valid(_api) and _api.is_inside_tree():
+	if response.get("code") == "rate_limited" and pending and _resends < MAX_RESENDS and is_instance_valid(_api) and _api.is_inside_tree():
+		_resends += 1
 		_resend_after(maxi(1000, int(response.get("retry_after_ms", 60000))))
+	elif pending and not response.get("ok", false):
+		_resends = 0
+		sync_gave_up.emit(RoomsApi.result_line(response, HTTPClient.METHOD_PUT, ME))
 	if not response.get("ok", false) or not data is Dictionary or not data.get("show_name") is bool: return
+	_resends = 0
 	# A newer choice made while this one was out stays pending.
 	if _choice.get("pending", false) and _choice.show != sending.get("show"): return
 	_choice = {"show": data.show_name, "pending": false, "synced": true}
@@ -156,7 +168,8 @@ func _resend_after(wait_ms: int) -> void:
 ## {ok} for a report of a ranked run.
 func report(key: String, entry_id: String) -> Dictionary:
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "%s%s/entries/%s/report" % [PREFIX, key, entry_id], {"schema_version": 1})
-	return {"ok": bool(response.get("ok", false)), "code": str(response.get("code", ""))}
+	var ok := bool(response.get("ok", false))
+	return {"ok": ok, "code": str(response.get("code", "")), "error": "" if ok else RoomsApi.result_line(response, HTTPClient.METHOD_POST, PREFIX), "retry_helps": not ok and RoomsApi.result_retry_helps(response)}
 
 ## Posts the run of a finished together room again, while the server needs
 ## platform accounts for posts (POST /v1/leaderboards/post, backend

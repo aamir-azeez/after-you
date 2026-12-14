@@ -95,6 +95,8 @@ var _keys: Array[String] = []
 var _selected := ""
 var _view: Dictionary = {}
 var _state := "loading"
+## What a board that did not load says: the board is refused for good, or the soft try-again line.
+var _failed_line := PlayerCopy.LEADERBOARD_FAILED
 var _compact := false
 var _stacked := false
 var _alive := true
@@ -159,7 +161,9 @@ func _ready() -> void:
 	layout.add_child(_body)
 	SafeArea.watch(self, _layout)
 	_layout()
-	if client != null: client.sync()
+	if client != null:
+		client.sync_gave_up.connect(func(line: String) -> void: notice.emit(line, false))
+		client.sync()
 	_load(false)
 
 func close() -> void:
@@ -374,11 +378,14 @@ func _load(fresh: bool) -> void:
 	if answer.get("ok", false):
 		_view = answer.view
 		_state = "ready"
-	elif not keep:
-		_view = {}
-		_state = "failed"
 	else:
-		notice.emit(PlayerCopy.LEADERBOARD_FAILED, false)
+		var failed_line: String = PlayerCopy.LEADERBOARD_FAILED if answer.get("retry_helps", true) else str(answer.get("error", PlayerCopy.LEADERBOARD_FAILED))
+		if not keep:
+			_view = {}
+			_state = "failed"
+			_failed_line = failed_line
+		else:
+			notice.emit(failed_line, false)
 	_render_board()
 	_celebrate()
 
@@ -391,7 +398,7 @@ func _render_board() -> void:
 	_platform_board.show_for(Runs.board_key(_selected) if not _selected.is_empty() else "")
 	_checking_card.visible = false
 	if _state != "ready":
-		_board.add_child(_note(PlayerCopy.LEADERBOARD_LOADING if _state == "loading" else PlayerCopy.LEADERBOARD_FAILED))
+		_board.add_child(_note(PlayerCopy.LEADERBOARD_LOADING if _state == "loading" else _failed_line))
 		return
 	var board := Runs.board_key(_selected)
 	var checking: Array = _view.get("checking", [])
@@ -517,7 +524,8 @@ func _ask_report(board: String, entry_id: String) -> void:
 func _report(board: String, entry_id: String) -> void:
 	var answer: Dictionary = await client.report(board, entry_id)
 	if not _alive: return
-	notice.emit(PlayerCopy.LEADERBOARD_REPORTED if answer.get("ok", false) else PlayerCopy.LEADERBOARD_REPORT_FAILED, false)
+	var line: String = str(answer.get("error", ""))
+	notice.emit(PlayerCopy.LEADERBOARD_REPORTED if answer.get("ok", false) else (line if not line.is_empty() else PlayerCopy.LEADERBOARD_REPORT_FAILED), false)
 
 ## Takes the children out at once, so the new ones keep their names.
 static func _clear(holder: Node) -> void:

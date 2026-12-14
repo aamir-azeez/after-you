@@ -84,6 +84,8 @@ const ERASE_WAIT_MS := 60000
 const NEW_IDENTITY_WAIT_MS := 12000
 ## Check failures that only mean "not reachable now": no new friend code is made on them.
 const WAIT_CODES := ["offline", "timeout", "rate_limited", "busy"]
+## Link answers that trying again cannot change: the server did not accept the sign in or the recovery code.
+const REFUSED_CODES := ["invalid_recovery", "platform_credential_invalid"]
 ## How long the service waits for Main to finish loading an identity before giving up for now.
 const ACCOUNT_WAIT_MS := 60000
 ## A player who asked for the gamer name waits this long for a quiet check already under way
@@ -462,6 +464,9 @@ func status_line() -> String:
 		SignIn.SIGNED_OUT:
 			if sign_in_code == "offline": return PlayerCopy.PLATFORM_GAMES_OFFLINE
 			if sign_in_code in ["unavailable", "not_configured"]: return PlayerCopy.PLATFORM_GAMES_UNAVAILABLE
+			# A sheet the player closed (or a plain signed out check) is just "Not signed in"; a try that went wrong says so.
+			if sign_in_code == "timeout": return PlayerCopy.PLATFORM_GAMES_SIGN_IN_TIMEOUT
+			if sign_in_code == "failed": return PlayerCopy.PLATFORM_GAMES_SIGN_IN_FAILED
 			return PlayerCopy.PLATFORM_GAMES_SIGNED_OUT
 	match link_state:
 		LINK_LINKED: return PlayerCopy.PLATFORM_GAMES_LINKED
@@ -469,8 +474,14 @@ func status_line() -> String:
 		LINK_OTHER: return PlayerCopy.PLATFORM_GAMES_OTHER_ACCOUNT
 		LINK_OFFER: return PlayerCopy.PLATFORM_GAMES_OFFER_NOTE
 		LINK_CHECKING, LINK_RESTORING: return PlayerCopy.PLATFORM_GAMES_CHECKING
-		LINK_ERROR: return PlayerCopy.PLATFORM_GAMES_OFFLINE if link_code == "offline" else PlayerCopy.PLATFORM_GAMES_TRY_LATER
+		LINK_ERROR:
+			if link_code == "offline": return PlayerCopy.PLATFORM_GAMES_OFFLINE
+			return PlayerCopy.PLATFORM_GAMES_LINK_REFUSED if link_refused() else PlayerCopy.PLATFORM_GAMES_TRY_LATER
 	return PlayerCopy.PLATFORM_GAMES_SIGNED_IN
+
+## Whether the last link failed for good, so the screen offers no Try again.
+func link_refused() -> bool:
+	return link_state == LINK_ERROR and link_code in REFUSED_CODES
 
 # ---- Offer -----------------------------------------------------------------------------------
 

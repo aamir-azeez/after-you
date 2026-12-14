@@ -106,6 +106,7 @@ describe("retired flags", () => {
       "FACE_SINGLES",
       "FIRST_STEPS_V2_CHAPTER_ENABLED",
       "FOG_MARSH_CHAPTER_ENABLED",
+      "FRIEND_CAP_50",
       "FRUITS",
       "GAME_CENTER_ENABLED",
       "HIGH_AND_LOW_V2_CHAPTER_ENABLED",
@@ -139,7 +140,7 @@ describe("retired flags", () => {
       "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
       "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",
       "USERNAMES_ENABLED",
-    ].sort());
+].sort());
   });
   it("gates every kept chapter behind its own creation flag", () => {
     const FLAGS = [

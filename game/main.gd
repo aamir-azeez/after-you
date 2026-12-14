@@ -1898,7 +1898,9 @@ func _settle_room_flow() -> void:
 
 ## The Friends client; made here on first use when create is set.
 func _friends_client(create: bool) -> RefCounted:
-	if create and friends_client == null: friends_client = FriendsClient.new(api,_relay_identity)
+	if create and friends_client == null:
+		friends_client = FriendsClient.new(api,_relay_identity)
+		friends_client.live_health(live_connection.healthy())
 	return friends_client
 
 func _friend_events() -> FriendRoomEventsClient:
@@ -2257,6 +2259,7 @@ func _connectivity_changed(online: bool) -> void:
 
 func _live_health_changed(healthy: bool) -> void:
 	if healthy: Connectivity.shared().note_reached()
+	if friends_client != null: friends_client.live_health(healthy)
 
 ## True while online play needs a newer build and there is a store page to get it from.
 func _update_gate_active() -> bool:

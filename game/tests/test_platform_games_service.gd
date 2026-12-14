@@ -318,7 +318,7 @@ func _run() -> void:
 
 	# Sign-in outcomes.
 	var cases := [[{"ok": true, "signed_in": false}, PlayerCopy.PLATFORM_GAMES_SIGNED_OUT], [{"ok": false, "code": "cancelled"}, PlayerCopy.PLATFORM_GAMES_SIGNED_OUT],
-		[{"ok": false, "code": "offline"}, PlayerCopy.PLATFORM_GAMES_OFFLINE], [{"ok": false, "code": "unavailable"}, PlayerCopy.PLATFORM_GAMES_UNAVAILABLE], [{"ok": false, "code": "timeout"}, PlayerCopy.PLATFORM_GAMES_SIGNED_OUT]]
+		[{"ok": false, "code": "offline"}, PlayerCopy.PLATFORM_GAMES_OFFLINE], [{"ok": false, "code": "unavailable"}, PlayerCopy.PLATFORM_GAMES_UNAVAILABLE], [{"ok": false, "code": "timeout"}, PlayerCopy.PLATFORM_GAMES_SIGN_IN_TIMEOUT], [{"ok": false, "code": "failed"}, PlayerCopy.PLATFORM_GAMES_SIGN_IN_FAILED]]
 	for row: Array in cases:
 		api.calls.clear()
 		api.answers = {"/v2/capabilities": [_ok(CAPABILITY)]}
