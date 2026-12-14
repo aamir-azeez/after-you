@@ -42,12 +42,14 @@ class FakePlatform extends Node:
 	signal changed
 	var provider := FakeProvider.new()
 	var required := false
+	var has_provider_ := true
 	var link := false
 	var sign_ins := 0
 	var refused := 0
 	var sign_in_code := ""
 	func platform_required() -> bool: return required
 	func linked() -> bool: return link
+	func has_provider() -> bool: return has_provider_
 	func signed_in() -> bool: return link
 	func waiting_for_choice() -> bool: return false
 	func display_name() -> String: return "Play Games"
@@ -176,6 +178,27 @@ func _run() -> void:
 		store.find_child("ModalConfirm", true, false).pressed.emit()
 		for _frame in range(5): await process_frame
 	_check(_grey(apk), "and the buttons stay greyed")
+
+	# A desktop or test build with no platform provider, on a server that requires one: the same
+	# look and card as the APK, never a sign-in (it could not succeed here).
+	gate.channel = func() -> String: return "dev"
+	platform.has_provider_ = false
+	platform.required = true
+	platform.changed.emit()
+	# A tap gap separates two taps on one button (OfflineHold), so the second one waits it out.
+	await create_timer(OfflineHold.TAP_GAP_MS / 1000.0 + 0.1).timeout
+	signins_before = platform.sign_ins
+	_check(gate.reason() == Gate.STORE and _grey(apk), "A build with no platform provider is greyed when the server requires one")
+	await _tap(apk)
+	_check(_modal(host, "PlatformStoreModal") != null and platform.sign_ins == signins_before and _modal(host, "PlatformSignInModal") == null, "Its tap says to get the app from a store, with no sign-in")
+	var desk := _modal(host, "PlatformStoreModal")
+	if desk != null:
+		desk.find_child("ModalConfirm", true, false).pressed.emit()
+		for _frame in range(5): await process_frame
+	# With the provider back, the same build signs in as before.
+	platform.has_provider_ = true
+	platform.changed.emit()
+	_check(gate.reason() == Gate.SIGN_IN, "With a platform provider the rule asks to sign in, as before")
 
 	# Exempt (a tester, the reviewer): the rule never applies, so nothing greys.
 	gate.channel = func() -> String: return "play"

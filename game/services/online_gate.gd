@@ -6,7 +6,8 @@ extends RefCounted
 ## Reasons, first match wins:
 ## - OFFLINE: the phone does not reach the server (services/connectivity.gd).
 ## - STORE: the server wants a Play Games or Game Center account (REQUIRE_PLATFORM, backend
-##   platform-gate.ts), this player is not exempt, and this build cannot sign in (the GitHub APK).
+##   platform-gate.ts), this player is not exempt, and this build cannot sign in (the GitHub APK,
+##   or a desktop or test build with no platform provider).
 ## - SIGN_IN: the same rule, and a sign-in on this phone can fix it. Signing in and linking
 ##   (platform_games.gd changed) opens the gate again by itself, with no restart.
 ## Testers and the reviewer are exempt (platform_exempt), so the rule never shows for them.
@@ -54,8 +55,14 @@ func unbind() -> void:
 	present = Callable()
 	_was_open = true
 
-## This build cannot sign in to a platform account (the GitHub APK: its key is not one Play Games knows).
+## This build cannot sign in to a platform account: the GitHub APK (its key is not one Play Games
+## knows), or a build with no platform provider (desktop, test builds).
 func store_only() -> bool:
+	if github_build(): return true
+	return _platform != null and is_instance_valid(_platform) and not _platform.has_provider()
+
+## This build is the GitHub APK.
+func github_build() -> bool:
 	return str(channel.call()) == ClientIdentity.GITHUB
 
 ## The reason a button for online play is greyed now, OPEN when it is not. `offline`: whether

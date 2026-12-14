@@ -294,7 +294,8 @@ func show_card(reason: String) -> void:
 func _store_card() -> void:
 	if is_instance_valid(_store_modal) and not _store_modal.is_queued_for_deletion(): return
 	_store_modal = InGameModal.open(host.ui, "PlatformStoreModal", PlayerCopy.PLATFORM_GAMES_STORE_TITLE)
-	_store_modal.label(PlayerCopy.PLATFORM_GAMES_STORE_ONLINE)
+	# A desktop or test build has no platform at all, so the card names both stores, not just Play.
+	_store_modal.label(PlayerCopy.PLATFORM_GAMES_STORE_ONLINE if OnlineGate.shared().github_build() else PlayerCopy.PLATFORM_GAMES_STORE_ONLINE_ANY)
 	var modal := _store_modal
 	_store_modal.add_actions(PlayerCopy.PLATFORM_GAMES_STORE_OK, func() -> void: modal.close(), "")
 

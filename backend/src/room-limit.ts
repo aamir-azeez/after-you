@@ -39,14 +39,19 @@ export function roomLimitReached(linkedRoomIds: readonly string[], settled: read
  * room_limit_reached refusal reads this player's rooms through `settle`, and
  * the reservation then runs once more with the ones no longer in play left out
  * of the count. The router passes `settle`: room-index-lists.ts settleFromRoomIndex, a
- * bounded read through the room index.
+ * bounded read through the room index. `waitUntil` is the request's ExecutionContext.waitUntil,
+ * so the balance paid-tag read outlives the response without delaying it.
  */
-export async function reserveWithinRoomLimit<T>(env: Env, playerId: string, reserve: (settled: string[]) => Promise<Outcome<T>>, settle: (env: Env, playerId: string) => Promise<string[]>): Promise<Outcome<T>> {
+export async function reserveWithinRoomLimit<T>(env: Env, playerId: string, reserve: (settled: string[]) => Promise<Outcome<T>>, settle: (env: Env, playerId: string) => Promise<string[]>, waitUntil?: (work: Promise<unknown>) => void): Promise<Outcome<T>> {
   const first = await reserve([]);
   if (first.ok || first.code !== "room_limit_reached") return first;
   const settled = await settle(env, playerId);
   const final = settled.length === 0 ? first : await reserve(settled);
   // Balance events: only a refusal that stands counts as a limit hit, and the player is asked for the paid tag only then.
-  if (!final.ok && final.code === "room_limit_reached") noteLimitHit(env, playerId, () => env.PLAYERS.getByName(playerId).balancePaid(), "open_games");
+  if (!final.ok && final.code === "room_limit_reached") {
+    const asked: Promise<boolean>[] = [];
+    noteLimitHit(env, playerId, () => { const paid = Promise.resolve(env.PLAYERS.getByName(playerId).balancePaid()); asked.push(paid); return paid; }, "open_games");
+    for (const work of asked) waitUntil?.(work.catch(() => false));
+  }
   return final;
 }
