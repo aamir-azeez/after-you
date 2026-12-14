@@ -2911,7 +2911,7 @@ const SHARED_REPLAY_COLLECTION_790E8697F4D2 := "Connection unavailable. Replays 
 const SHARED_REPLAY_ON_FRIENDS_PHONE := "This part is saved on your friend's phone. It will be back here once they open this room again."
 const MAIN_ROOM_HISTORY_SPACE := "Shared room replays kept on this phone: %s"
 # Turn notification settings and status — Status or error
-const TURN_NOTIFICATIONS_1875CCB77FB2 := "Turn notifications are off. Continue to play."
+const TURN_NOTIFICATIONS_1875CCB77FB2 := "Notifications are off."
 # Turn notification settings and status — Status or error (set enabled)
 const TURN_NOTIFICATIONS_6B57E7FA9822 := "Checking Android notification permission…"
 # Turn notification settings and status — Status or error (service)
