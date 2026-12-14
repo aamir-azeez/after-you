@@ -21,6 +21,10 @@ var level := 0
 var progress := 0.0
 var _pip: PipAvatar
 var _clip: Control
+var _store: RefCounted = null
+var _server := ""
+var _owner := ""
+var _live := false
 
 func _init() -> void:
 	name = "HomeAvatar"
@@ -46,6 +50,27 @@ func set_level(new_level: int, new_progress: float = 0.0) -> void:
 	level = maxi(new_level, 0)
 	progress = clampf(new_progress, 0.0, 1.0)
 	queue_redraw()
+
+## The level the shared store (services/player_level.gd) keeps for this player, and it follows that store's changes
+## until the avatar is freed. The ring stays hidden offline (`live` false), while the server counts no levels for
+## them, and at level 0.
+func show_from(store: RefCounted, server: String, owner: String, live: bool) -> void:
+	if _store != store:
+		if _store != null and _store.changed.is_connected(_on_store_changed): _store.changed.disconnect(_on_store_changed)
+		_store = store
+		if not _store.changed.is_connected(_on_store_changed): _store.changed.connect(_on_store_changed)
+	_server = server
+	_owner = owner
+	_live = live
+	var told: Dictionary = store.progress(server, owner) if live else {}
+	if told.is_empty() or int(told.level) < 1:
+		set_level(0)
+		return
+	var need := int(told.need)
+	set_level(int(told.level), float(told.have) / float(need) if need > 0 else 1.0)
+
+func _on_store_changed(server: String, owner: String) -> void:
+	if server == _server and owner == _owner: show_from(_store, _server, _owner, _live)
 
 ## Whether the ring and number show.
 func ring_visible() -> bool:

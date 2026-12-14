@@ -268,6 +268,10 @@ func show_wardrobe(available: bool) -> void:
 	_density = ""
 	if is_inside_tree(): _fit()
 
+## The avatar's level ring follows the player's level (presentation/home_avatar.gd show_from).
+func show_level(store: RefCounted, server: String, owner: String, live: bool) -> void:
+	if is_instance_valid(home_avatar): home_avatar.show_from(store, server, owner, live)
+
 ## The row's pip follows what the player wears (services/own_look.gd).
 func refresh_wardrobe_look() -> void:
 	if is_instance_valid(home_avatar): home_avatar.refresh()
