@@ -158,6 +158,7 @@ func _run() -> void:
 	await _expiry_and_match()
 	await _pick()
 	await _duels_screen()
+	await _chip_dots()
 	await _hub()
 	await _match_card()
 	DuelEnergy.use_shared(null)
@@ -408,6 +409,22 @@ func _text_of(node: Node) -> String:
 	for label: Node in node.find_children("*", "Label", true, false):
 		found.append((label as Label).text)
 	return "\n".join(found)
+
+## The chip's dots stay round at any count: a dot per queue used, never stretched to the chip's height.
+func _chip_dots() -> void:
+	for used: int in [0, 2, 5]:
+		var chip := QueueKit.count_chip(used, 5)
+		root.add_child(chip)
+		await _frames(2)
+		var dots := chip.find_child("QueueDots", true, false)
+		var square := dots != null and dots.get_child_count() == 5
+		var filled := 0
+		if dots != null:
+			for dot: Control in dots.get_children():
+				square = square and dot.size.x == dot.size.y and dot.size.x > 0.0
+				if ((dot as Panel).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a > 0.0: filled += 1
+		_check(square and filled == used, "Queue chip dots are round with %d used (filled %d)" % [used, filled])
+		chip.queue_free()
 
 func _duels_screen() -> void:
 	var keys: Array = Registry.keys()

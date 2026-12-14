@@ -35,6 +35,8 @@ const TILE_WIDTH := 268.0
 const EMPTY_ART := "duels_f"
 ## The empty Open duels column's art (presentation/empty_state.gd SPOTS), the owner's pick.
 const OPEN_EMPTY_ART := "open_a"
+## The empty Finished tab (empty_state.gd SPOTS).
+const FINISHED_EMPTY_ART := "rooms_completed"
 const Seats = preload("res://presentation/duels/public_seats.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
@@ -249,9 +251,11 @@ func _render() -> void:
 	for view: Dictionary in tiles: _tiles.add_child(_tile(view))
 	if _tab == "finished" and not sections.not_played.is_empty(): _tiles.add_child(_not_played(sections.not_played))
 	elif tiles.is_empty() and not (_tab == "going" and _queue_cards() > 0):
-		var empty := Kit.wrapped(PlayerCopy.DUELS_NO_DUELS if _tab == "going" else PlayerCopy.DUELS_NO_FINISHED, 18)
-		empty.custom_minimum_size.x = 420
-		_tiles.add_child(empty)
+		# An empty tab gets its own art and title, with the line under them.
+		var going := _tab == "going"
+		var tab_empty := ThemeRules.empty_state(_tiles, EMPTY_ART if going else FINISHED_EMPTY_ART, PlayerCopy.DUELS_NO_GOING_TITLE if going else PlayerCopy.DUELS_NO_FINISHED_TITLE, PlayerCopy.DUELS_NO_DUELS if going else PlayerCopy.DUELS_NO_FINISHED)
+		tab_empty.name = "DuelsTabEmpty"
+		tab_empty.custom_minimum_size.x = 420
 
 ## The Going and Finished tabs, the game's own (ThemeRules selected_tab, outlined_tab), each with its count.
 func _render_tabs(going: int, finished: int) -> void:

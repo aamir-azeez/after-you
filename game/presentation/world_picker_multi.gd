@@ -314,6 +314,9 @@ static func dots(held: int, limit: int, dot: float = 9.0) -> HBoxContainer:
 	for index in range(limit):
 		var one := Panel.new()
 		one.custom_minimum_size = Vector2(dot, dot)
+		# Round dots: never stretch to the row's height.
+		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		one.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var on := index < held
 		one.add_theme_stylebox_override("panel", ThemeRules.rounded(UiTokens.MINT if on else Color.TRANSPARENT, int(dot / 2.0), UiTokens.MINT if on else UiTokens.MUTED))
