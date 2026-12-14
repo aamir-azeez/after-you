@@ -442,6 +442,8 @@ static func error_message(code: String, method: int = HTTPClient.METHOD_GET, pat
 		"platform_required":PlayerCopy.PLATFORM_GAMES_STORE_ONLINE if ClientIdentity.channel()==ClientIdentity.GITHUB else PlayerCopy.for_platform(PlayerCopy.PLATFORM_GAMES_REQUIRED,PlayerCopy.PLATFORM_GAMES_REQUIRED_IOS),
 	}
 	messages.merge(PlayerCopy.ERR_LINES)
+	# Adding a friend by code: an unavailable answer means that code matches no one.
+	if code == "friend_unavailable" and method == HTTPClient.METHOD_POST and path == "/v1/friends/request": return PlayerCopy.FRIEND_CODE_UNKNOWN
 	if messages.has(code): return str(messages[code])
 	if status == 429: return PlayerCopy.ERR_SLOW_DOWN + " " + PlayerCopy.wait_line(wait_ms)
 	# No code at all: an outage page (non-JSON 5xx) is busy, no answer is unreached.

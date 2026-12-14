@@ -2,6 +2,9 @@ extends SceneTree
 ## One shared map turns a server refusal into the player's line, with the wait for a 429 and a flag
 ## for whether trying again can help (RoomsApi.error_message, retry_helps, PlayerCopy.ERR_LINES).
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const LeaderboardClient = preload("res://services/leaderboard_client.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+const DisplayNameClient = preload("res://services/display_name_client.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 var checks := 0
 var failures := 0
@@ -61,9 +64,44 @@ func _run() -> void:
 	_check(waited.retry_helps and not (await _ask(api, _answer(409, "friend_list_full"))).retry_helps, "the flag rides on the result")
 	# A result built from a bare code (a transport or fake) gets its line and flag made here.
 	_check(RoomsApi.result_line({"code": "friend_list_full"}) == PlayerCopy.ERR_LINES.friend_list_full and not RoomsApi.result_retry_helps({"code": "friend_list_full", "status": 409}), "a bare code result is mapped")
+	await _round_two(api)
 	api.queue_free()
 	print("Error messages: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## Leaderboard report and sync, public pause, display name limits, unknown friend code, join cooldown and sign in lines.
+func _round_two(api: ScriptedApi) -> void:
+	var gone: Dictionary = await _ask(api, _answer(404, "entry_not_found"))
+	_check(gone.error == PlayerCopy.ERR_LINES.entry_not_found and not gone.error.contains("Try again") and not gone.retry_helps, "a removed entry says it is gone")
+	_check((await _ask(api, _answer(403, "public_paused"))).error == PlayerCopy.PUBLIC_PAUSED, "a paused player gets the PUBLIC_PAUSED line from the shared map")
+	_check(RoomsApi.error_message("friend_unavailable", HTTPClient.METHOD_POST, "/v1/friends/request") == PlayerCopy.FRIEND_CODE_UNKNOWN, "an unknown friend code says to check the code")
+	_check(RoomsApi.error_message("friend_unavailable", HTTPClient.METHOD_POST, "/v1/friends/accept") == PlayerCopy.ERR_LINES.friend_unavailable, "a friend gone elsewhere keeps its own line")
+	_check(PlayerCopy.ERR_LINES.friend_not_joinable.contains("isn't open any more"), "an unjoinable room says it is not open")
+	_check(RoomsApi.error_message("display_name_limited", HTTPClient.METHOD_PUT, "/v1/profile/name", 429, 7200000).ends_with(PlayerCopy.ERR_WAIT_HOURS % 2) and not PlayerCopy.DISPLAY_NAME_ERRORS.display_name_limited.contains("tomorrow"), "a name limit uses the wait, not tomorrow")
+	# The leaderboard client: a refused report carries its line, and a name choice it gives up on says why.
+	var board := LeaderboardClient.new(api, "owner-1", "user://test-error-choice.json")
+	var report: Dictionary = {}
+	api.reply = _answer(404, "entry_not_found")
+	report = await board.report("fastest@1", "a".repeat(32))
+	_check(not report.ok and report.error == PlayerCopy.ERR_LINES.entry_not_found and not report.retry_helps, "a report on a removed entry carries the gone line")
+	api.reply = _answer(500, "boom")
+	_check((await board.report("fastest@1", "a".repeat(32))).retry_helps, "an outage on a report may be retried")
+	var lines: Array = []
+	board.sync_gave_up.connect(func(line: String) -> void: lines.append(line))
+	board._choice = {"show": true, "pending": true, "synced": false}
+	api.reply = _answer(429, "rate_limited", PackedStringArray(["Retry-After: 1"]))
+	for _i in range(LeaderboardClient.MAX_RESENDS + 1):
+		await board._sync_once()
+	_check(lines.size() == 1 and lines[0].begins_with(PlayerCopy.ERR_SLOW_DOWN), "a name choice that stays rate limited says so after its resends")
+	# The display name client: a rate limit ends the send as not saved, with the wait line.
+	var names := DisplayNames.new("user://test-error-names.json")
+	var transport := func(_method: int, _path: String, _body: Dictionary) -> Dictionary:
+		return {"ok": false, "status": 429, "code": "rate_limited", "retry_after_ms": 120000}
+	var name_client := DisplayNameClient.new(api, func() -> Dictionary: return {"server": "srv", "owner": "abcdefghij0123456789AB"}, transport, names)
+	names.set_enabled("srv", "abcdefghij0123456789AB", true)
+	names.choose("srv", "abcdefghij0123456789AB", "typed", "Robin")
+	var sent: Dictionary = await name_client.send(1000)
+	_check(sent.get("done", false) and not sent.ok and names.own("srv", "abcdefghij0123456789AB").state == DisplayNames.REFUSED and str(sent.get("text", "")).ends_with(PlayerCopy.ERR_WAIT_MINUTES % 2), "a rate limited name is not left as Not sent yet")
 
 func _ask(api: ScriptedApi, reply: Array) -> Dictionary:
 	api.reply = reply

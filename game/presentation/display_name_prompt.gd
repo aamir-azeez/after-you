@@ -528,8 +528,14 @@ func _typed_name() -> String:
 
 ## The words for a refusal code in this mode.
 func _error_words(code: String) -> String:
-	if _username_mode(): return str(PlayerCopy.USERNAME_ERRORS.get(code, PlayerCopy.USERNAME_ERRORS.invalid_username))
-	return str(PlayerCopy.DISPLAY_NAME_ERRORS.get(code, PlayerCopy.DISPLAY_NAME_ERRORS.characters))
+	# A code with no line of its own (an outage) is never said as a bad name; the flow brings the shared server line as its own text.
+	var lines: Dictionary = PlayerCopy.USERNAME_ERRORS if _username_mode() else PlayerCopy.DISPLAY_NAME_ERRORS
+	if lines.has(code): return str(lines[code])
+	return PlayerCopy.ERR_UNKNOWN if not code.is_empty() else str(lines.get("invalid_username" if _username_mode() else "characters"))
+
+## Puts a line under the field (a read that failed while the card is open).
+func say(text: String) -> void:
+	_set_error(text)
 
 ## Whether a save is out.
 func busy() -> bool:

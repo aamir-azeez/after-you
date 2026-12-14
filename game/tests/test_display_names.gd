@@ -52,6 +52,7 @@ class Api extends Node:
 class FakeFriends extends RefCounted:
 	var sent: Array = []
 	var answer := true
+	var last_code := ""
 	func add_friend(code: String) -> bool:
 		sent.append(code)
 		return answer

@@ -296,7 +296,12 @@ func share_room(room: Variant) -> bool:
 	return true
 
 func join_friend(row: Dictionary) -> Dictionary:
-	if not _row(row) or not _bind() or busy or join_wait_ms() > 0: return {}
+	if not _row(row) or not _bind() or busy: return {}
+	if join_wait_ms() > 0:
+		# A tap in the cooldown says so instead of doing nothing.
+		last_code = "join_cooldown"
+		last_error = PlayerCopy.FRIEND_JOIN_WAIT
+		return {}
 	_next_join = int(clock_ms.call()) + JOIN_COOLDOWN_MS
 	var response := await _request(HTTPClient.METHOD_POST,"/v1/friends/"+str(row.player_id)+"/join",{"schema_version":1,"request_id":row.request_id})
 	if not response.get("ok",false):
