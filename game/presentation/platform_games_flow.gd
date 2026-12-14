@@ -329,6 +329,8 @@ func require_platform(report: Callable = Callable()) -> bool:
 	if platform.waiting_for_choice(): host._report(report, PlayerCopy.PLATFORM_GAMES_CONFLICT_NOTICE % platform.display_name())
 	elif platform.sign_in_code == "offline": host._report(report, PlayerCopy.PLATFORM_GAMES_OFFLINE)
 	elif platform.signed_in(): host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
+	# A try that timed out, failed or has no platform says so; a sheet the player closed stays quiet.
+	elif platform.sign_in_code in ["timeout", "failed", "unavailable", "not_configured"]: host._report(report, platform.status_line())
 	return false
 
 signal _sign_in_answered(accepted: bool)

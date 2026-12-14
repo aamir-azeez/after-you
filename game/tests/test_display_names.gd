@@ -28,6 +28,15 @@ const SafetyStore = preload("res://services/safety_store.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomInbox = preload("res://services/room_inbox_client.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
+
+class NameHost extends Node:
+	var said: Array = []
+	var scope_value: Dictionary = {}
+	var api: Node
+	func _names_scope() -> Dictionary: return scope_value
+	func _toast(text: String) -> void: said.append(text)
+
 const LogWatch = preload("res://tests/log_watch.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 
@@ -374,6 +383,21 @@ func _client() -> void:
 	replies.append({"ok": true, "data": {"schema_version": 1, "display_name": "Second", "revision": newest.revision}})
 	for i in range(8): await process_frame
 	_check(sent.size() == newer_sent + 2 and sent.back().body.display_name == "Second" and store.own(api.base_url, ME).state == DisplayNames.SYNCED, "The newer choice is sent after the one that was out")
+	# The card's Save closes at once when the server is slow, and says the name is only on this phone.
+	var spoken: Array = []
+	var host := NameHost.new()
+	host.said = spoken
+	host.scope_value = scope.call()
+	host.api = api
+	DisplayNames.use_shared(store)
+	var flow: Node = DisplayNameFlow.new(host)
+	flow.client = client
+	replies.append({"ok": false, "code": "connection_interrupted"})
+	var closed: Dictionary = await flow._save("typed", "Quiet")
+	_check(closed.closed and spoken == [PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE], "A save the server has not answered closes and says it is only on this phone")
+	DisplayNames.use_shared(null)
+	flow.free()
+	host.free()
 	api.queue_free()
 
 func _partners() -> void:

@@ -272,6 +272,33 @@ func _platform_rule() -> void:
 			await process_frame
 		_check(result == [true] and provider.auth_calls == [false, true] and service.linked(), "Sign in shows the sheet, links, and the tap goes on")
 	service.queue_free()
+	# A sign in that times out says so; a sheet the player closed stays quiet.
+	for attempt: Array in [["timeout", PlayerCopy.PLATFORM_GAMES_SIGN_IN_TIMEOUT], ["failed", PlayerCopy.PLATFORM_GAMES_SIGN_IN_FAILED], ["cancelled", ""]]:
+		var bad_host := FakeHost.new()
+		root.add_child(bad_host)
+		var bad_flow: Node = Flow.new(bad_host)
+		bad_host.add_child(bad_flow)
+		var bad_provider := FakeProvider.new()
+		bad_provider.auth = {"ok": true, "signed_in": false}
+		var bad_service := _service(bad_provider, api, _account(api), "rule-bad-" + attempt[0])
+		bad_flow.service = bad_service
+		api.answers = {"/v2/capabilities": [_ok(required)]}
+		await bad_service.start()
+		var bad_result: Array = []
+		var bad_tap := func() -> void: bad_result.append(await bad_flow.require_platform())
+		bad_tap.call()
+		for _frame in range(5): await process_frame
+		var bad_modal: Node = bad_host.ui.get_node_or_null("PlatformSignInModal")
+		if bad_modal != null:
+			bad_provider.auth = {"ok": false, "code": attempt[0]}
+			bad_modal.find_child("ModalConfirm", true, false).pressed.emit()
+			for _frame in range(40):
+				if not bad_result.is_empty(): break
+				await process_frame
+		var told: Array = [] if attempt[1].is_empty() else [attempt[1]]
+		_check(bad_result == [false] and bad_host.toasts == told, "A %s sign in says %s" % [attempt[0], "nothing" if told.is_empty() else "why"])
+		bad_service.queue_free()
+		bad_host.queue_free()
 	api.queue_free()
 	host.queue_free()
 	await process_frame
