@@ -152,7 +152,12 @@ func healthy() -> bool:
 
 ## The interval a poller with this base interval uses now.
 func poll_interval_ms(base_ms: int) -> int:
-	return maxi(base_ms, SAFETY_POLL_MS) if _healthy else base_ms
+	return interval_ms(_healthy, base_ms)
+
+## The one rule behind it: a healthy socket stretches a poll to `live_ms` (the
+## safety poll unless a caller needs a longer one), an unhealthy one keeps `base_ms`.
+static func interval_ms(healthy: bool, base_ms: int, live_ms: int = SAFETY_POLL_MS) -> int:
+	return maxi(base_ms, live_ms) if healthy else base_ms
 
 func service() -> void:
 	var now := _now()
