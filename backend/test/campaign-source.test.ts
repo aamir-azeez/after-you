@@ -9,6 +9,7 @@ import { evictDurableObject, reset } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { withConfig } from "./config";
 import { campaignBoundaryGuard, campaignSource, type SourceRequest } from "../src/v2/campaign-source";
@@ -54,7 +55,7 @@ async function prepared(uploadPhoto = false) {
     const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
     const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
     upload = { idempotency_key: key(), recording_hash: highA.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64: btoa(String.fromCharCode(...bytes)), sha256 };
-    await acceptTerms(H); value(await stub.updatePhoto(H, "t0-0-a", upload, false, REQUEST_CONTEXT));
+    await acceptTerms(H); await allowPhotos(H, G); value(await stub.updatePhoto(H, "t0-0-a", upload, false, REQUEST_CONTEXT));
   }
   const current = await state(stub), targetInvite = "EF".repeat(10), targetId = (await digest("v2:" + targetInvite)).slice(0, 22);
   const control = structuredClone(fixture.pending_result.campaign) as CampaignView; control.invite_expires_at = current.invite_expires_at;

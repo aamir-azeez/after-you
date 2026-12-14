@@ -11,6 +11,7 @@ import { TERMS_VERSION } from "../src/public-policy";
 import { cancelCampaignJoinRoot } from "../src/v2/campaign-root";
 import { initializeCampaignTarget, type TargetInitializeRequest } from "../src/v2/campaign-target";
 import { initializeCampaignStorageSchema } from "../src/v2/storage-schema";
+import { allowPhotos } from "./photo-consent";
 import { MAX_ERASE_PLAYERS, MAX_SCAN_PLAYERS } from "../src/v2/campaign-drain";
 import type { StoredCampaignAnchorV2, StoredCampaignMemberV2 } from "../src/v2/campaign-storage";
 import type { CampaignDefinition, CampaignJoin, CampaignKey, CampaignView } from "../src/v2/campaign-types";
@@ -132,6 +133,8 @@ async function world() {
   const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
   // Shared photos always need the safety terms accepted.
   value(await env.SAFETY_PROFILES.getByName(H).accept(H, await digest(TOKENS[H]), TERMS_VERSION));
+  // Photos only go between friends who both switched Photos on.
+  await allowPhotos(H, G);
   value(await root.updatePhoto(H, "t0-0-a", { idempotency_key: crypto.randomUUID(), recording_hash: highA.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64: btoa(String.fromCharCode(...bytes)), sha256 }));
   value(await root.react(G, "p0-0", { idempotency_key: crypto.randomUUID(), a_hash: highA.recording_hash, b_hash: highB.recording_hash, expected_reaction_revision: 0, reaction: "love" }));
   const origin = { expected_revision: 1, from_index: 0, source: { room_id: R, revision: s.revision, branch: s.branch, checkpoint_hash: s.checkpoint.checkpoint_hash } };

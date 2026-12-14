@@ -76,6 +76,10 @@ func _ready() -> void:
 ## so a photo the player took is offered again even when prompts are off.
 func offer(receipt: Dictionary, continuation: Callable, automatic: bool = false, resume_entry: Dictionary = {}) -> void:
 	receipt = receipt.duplicate(true)
+	# No card at all while photos are off for this player, or the room does not take them between these two (friends who both have Photos on).
+	if _session.has_method("photos_on") and (not _session.photos_on() or not await _session.photo_gate_allowed(str(receipt.get("room_id", "")))):
+		if continuation.is_valid(): continuation.call()
+		return
 	if automatic and resume_entry.is_empty() and prompts_enabled.is_valid() and prompts_enabled.call() == false:
 		invalidate()
 		# Preserve later manual editing even when the player disables prompts.

@@ -9,6 +9,7 @@ import { evictDurableObject, reset } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { isAlarmMetadataTable } from "../src/notification-storage";
 import { initializeCampaignTarget, activateCampaignTarget, campaignTargetInitialization, campaignTargetActivation, campaignTargetInitialized, campaignTargetActivated, type TargetInitializeRequest, type TargetActivateRequest } from "../src/v2/campaign-target";
@@ -80,6 +81,7 @@ async function advancedFixture(request: TargetInitializeRequest) {
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
   const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(n => n.toString(16).padStart(2, "0")).join("");
   await acceptTerms(H);
+  await allowPhotos(H, G);
   value(await stub.updatePhoto(H, "t0-0-a", { idempotency_key: operation(), recording_hash: highA.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64: btoa(String.fromCharCode(...bytes)), sha256 }));
   value(await stub.react(G, "p0-0", { idempotency_key: operation(), a_hash: highA.recording_hash, b_hash: highB.recording_hash, expected_reaction_revision: 0, reaction: "love" }));
   value(await stub.acknowledgePhoto(G, "t0-0-a", { recording_hash: highA.recording_hash, photo_revision: 1, sha256 }));
