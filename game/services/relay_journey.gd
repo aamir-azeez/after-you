@@ -11,6 +11,7 @@ const Archive = preload("res://services/attempt_archive.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
+const SoloTally = preload("res://services/solo_tally.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
@@ -585,6 +586,8 @@ func accept_recording(recording: Dictionary) -> bool:
 		_replace = {}
 		_live_simulation = null
 		_draft_replay_verified = true
+		# The phone's own solo count (services/solo_tally.gd): this turn's ticks, and the game when it closed the chapter.
+		SoloTally.shared().record(_chapter_key.get_slice("@", 0), int(recording.get("duration_ticks", 0)), chapter_complete())
 	return saved
 
 

@@ -22,6 +22,8 @@ const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const AbilityState = preload("res://services/ability_state.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
+const Typed = preload("res://services/typed_values.gd")
+const SoloTally = preload("res://services/solo_tally.gd")
 const Presence = preload("res://services/friend_presence.gd")
 const CLAIMS_PATH := "/v1/pollen/turn-claims"
 const CLEARS_PATH := "/v1/pollen/clear-claims"
@@ -83,6 +85,8 @@ var _scope: Callable
 var _transport: Callable
 ## () -> Array of level ids this player finished solo (Main: HomeKeepsakes.solo_finished_levels).
 var solo_levels: Callable
+## This phone's solo play count; it rides on the clear-claims request (services/solo_tally.gd).
+var solo_tally: RefCounted = null
 var _sending := false
 var _again := false
 
@@ -98,6 +102,7 @@ func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), 
 	energy = DuelEnergy.shared()
 	abilities = AbilityState.shared()
 	levels = PlayerLevel.shared()
+	solo_tally = SoloTally.shared()
 
 ## {server, owner} while the server has said Pollen earning is on, else {}.
 func scope() -> Dictionary:
@@ -133,10 +138,20 @@ func _run() -> void:
 			continue
 		_queue_solo(context)
 		var clears: Array = wallet.clear_claims(context.server, context.owner, PER_REQUEST)
-		if not clears.is_empty():
+		# The solo tally goes with a clear claim that goes anyway, or alone when it is due (services/solo_tally.gd).
+		var tally: Dictionary = solo_tally.take(int(Time.get_unix_time_from_system()), not clears.is_empty(), func(level: String) -> bool: return not wallet.cleared(context.server, context.owner, "level:" + level))
+		if not clears.is_empty() or not tally.is_empty():
 			requests += 1
-			var answer: Dictionary = await _request(HTTPClient.METHOD_POST, CLEARS_PATH, {"schema_version": 1, "claims": clears.map(func(entry: Dictionary) -> Dictionary: return entry.claim)})
-			if scope() != context or not _settle_clears(context, clears, answer): break
+			var body := {"schema_version": 1, "claims": clears.map(func(entry: Dictionary) -> Dictionary: return entry.claim)}
+			if not tally.is_empty(): body["tally"] = tally
+			var answer: Dictionary = await _request(HTTPClient.METHOD_POST, CLEARS_PATH, body)
+			if scope() != context: break
+			var counted: Variant = Typed.as_dict(answer.get("data")).get("tally")
+			if not tally.is_empty() and answer.get("ok", false) and counted is Dictionary: solo_tally.confirm(counted.get("seq"), int(Time.get_unix_time_from_system()))
+			if clears.is_empty():
+				if not answer.get("ok", false) or counted == null: break
+				continue
+			if not _settle_clears(context, clears, answer): break
 			continue
 		# A phone with no wallet (a new install, or a file that could not be read) asks for it,
 		# and so does one whose wardrobe is missing or older than the server's offered items

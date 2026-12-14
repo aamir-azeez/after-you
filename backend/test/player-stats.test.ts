@@ -5,7 +5,7 @@ import worker from "../src/index";
 import { POLLEN_CLIENT, withConfig } from "./config";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES, unassistedRelay } from "./relay-chain";
 import { POLLEN_HEADER } from "../src/pollen/routes";
-import { noteClear, noteDuel, noteJourney, noteSolo, noteTurn, statsView, validStats } from "../src/player-stats";
+import { noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, statsView, validStats } from "../src/player-stats";
 import { noteFullJourney, walletView } from "../src/pollen/wallet";
 import { POLLEN_PLAYER_TABLES } from "../src/storage-schema";
 import { countingEnv, meterRows } from "./meter";
@@ -283,5 +283,42 @@ describe("stats through the credits that already run", () => {
     console.log("player level rows", JSON.stringify({ stage_off: off, stage_on: on, finish_off: fOff, finish_on: fOn }));
     expect(on.calls).toEqual(off.calls); expect(on.rows).toBe(off.rows);
     expect(fOn.calls).toEqual(fOff.calls); expect(fOn.rows).toEqual(fOff.rows);
+  });
+});
+
+describe("the solo tally", () => {
+  const tally = (seq: number, ticks: number, plays: Record<string, number>) => ({ seq, ticks, plays });
+  it("counts once per seq, bounds ticks by the real time since the last tally, and pays nothing", async () => {
+    const player = await create();
+    await inPlayer(player, storage => {
+      noteTally(storage, tally(1, 4_000_000_000, { "first-steps": 3 }), NOW);
+      // A first tally is held to a week of play; a retry of the same seq changes nothing.
+      expect(statsView(storage)).toMatchObject({ time_ticks: 7 * DAY / 1000 * 30, solo_games: 3 });
+      noteTally(storage, tally(1, 500, { "first-steps": 3 }), NOW + 5000);
+      expect(statsView(storage)).toMatchObject({ time_ticks: 7 * DAY / 1000 * 30, solo_games: 3 });
+      // A minute later the next tally may add at most a minute of ticks.
+      noteTally(storage, tally(2, 99_999, { "first-steps": 1, "Bad Id": 5, "rolling-home": 2 }), NOW + 60_000);
+      const row = JSON.parse(storage.sql.exec<{ data: string }>("SELECT data FROM player_stats").one().data);
+      expect(row).toMatchObject({ time_ticks: 7 * DAY / 1000 * 30 + 1800, solo_games: 6, plays: { "first-steps": 4, "rolling-home": 2 }, xp: 0, stages: {}, best: {}, games: 0, tally_at: NOW + 60_000 });
+      expect(validStats(row)).toBe(true);
+    });
+  });
+  it("rides on clear-claims with or without claims, keeps only chapters, and is ignored by an old client or while stats are off", async () => {
+    const player = await create();
+    const send = (extra: Record<string, unknown>, claims: unknown[] = [], vars: Record<string, unknown> = ON) => call("/v1/pollen/clear-claims", "POST", player, { schema_version: 1, claims, ...extra }, vars);
+    const answer = await (await send({ tally: tally(7, 900, { "first-steps": 2, "not-a-chapter": 4 }) })).json<{ tally?: { seq: number }; results: unknown[] }>();
+    expect(answer).toMatchObject({ tally: { seq: 7 }, results: [] });
+    expect((await send({ tally: tally(7, 900, { "first-steps": 2 }) })).status).toBe(200);
+    expect(await statsOf(player)).toMatchObject({ solo_games: 2, time_ticks: 900 });
+    // A damaged tally is refused whole; a request without one is as before, with no claims still refused.
+    expect((await send({ tally: { seq: 8, ticks: -1, plays: {} } })).status).toBe(400);
+    expect((await send({})).status).toBe(400);
+    expect((await send({}, [{ level_id: "first-steps", ticks: 60 }])).status).toBe(200);
+    // Off, the tally is ignored and nothing is written.
+    configure(NO_STATS);
+    const off = await (await send({ tally: tally(9, 10, { "first-steps": 1 }) }, [], NO_STATS)).json<{ tally?: unknown }>();
+    expect(off.tally).toBeUndefined();
+    configure(ON);
+    expect(await statsOf(player)).toMatchObject({ solo_games: 3, time_ticks: 960 });
   });
 });

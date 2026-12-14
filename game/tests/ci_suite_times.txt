@@ -458,6 +458,7 @@ solo_replay_launch 16.3
 solo_replay_remove_part 11.3
 solo_replay_scene_context 9.7
 solo_replay_visibility 0.7
+solo_tally 2.0
 sound_map 11.7
 sound_trace 28.7
 sound_trace_journey 22
