@@ -78,6 +78,7 @@ const FriendRoomEventsClient = preload("res://services/friend_room_events_client
 const RoomSharing = preload("res://services/room_sharing.gd")
 const LiveConnection = preload("res://services/live_connection.gd")
 const Connectivity = preload("res://services/connectivity.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
 const ConnectivityProbe = preload("res://services/connectivity_probe.gd")
 const AbilityState = preload("res://services/ability_state.gd")
 const CapabilitiesRefresh = preload("res://services/capabilities_refresh.gd")
@@ -861,6 +862,9 @@ func _refresh_home_pollen() -> void:
 	# A row shown before the server's first answer greys with Play and Duels once reads keep failing.
 	if home_menu_view.wardrobe_button.visible and not wardrobe_flow.available(): OfflineHold.hold(home_menu_view.wardrobe_button)
 	_refresh_pollen_chip()
+	# The avatar's level ring: the signed-in player's level from the shared store, hidden offline or with none.
+	var scope := _names_scope()
+	home_menu_view.show_level(PlayerLevel.shared(), str(scope.get("server", "")), str(scope.get("owner", "")), Connectivity.shared().online())
 
 ## A public switch changed (services/server_switches.gd): Home's Duels row follows at once.
 func _refresh_home_switches() -> void:
