@@ -75,6 +75,7 @@ func _run() -> void:
 	_check(JSON.stringify(app.saves.data)==saved_before and JSON.stringify(app.identity_data)==identity_before,"Copy does not alter identity, recovery or saved progress")
 	for outcome: String in ["error","not_copied"]:
 		native.outcome=outcome
+		app.toast.dismiss()
 		await app.account_flow.copy_recovery_details(player,code)
 		_check(app.toast.text==PlayerCopy.MAIN_A77FFD68F5E6 and not app.account_flow.recovery_copy_busy,"Native failure never claims clipboard success")
 	var count := native.calls.size()
@@ -90,6 +91,7 @@ func _run() -> void:
 	_check(native.calls.size()==count,"Matching proposed credentials alone do not imply server acceptance")
 	app.account_flow.recovery_acknowledged=true
 	native.outcome="success"
+	app.toast.dismiss()
 	await app.account_flow.copy_recovery_details(player,code)
 	_check(native.calls.size()==count+1 and app.toast.text.begins_with("Recovery details copied"),"Server-confirmed new details remain copyable when secure finalization is pending")
 	count=native.calls.size()

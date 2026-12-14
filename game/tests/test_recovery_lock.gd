@@ -201,12 +201,14 @@ func _run() -> void:
 	guard.lock()
 	var copies: int=probe.copies.size()
 	probe.before_reply=func(): app.identity_data.recovery_code="N".repeat(43)
+	app.toast.dismiss()
 	await app.account_flow.copy_recovery_details(player,code)
 	probe.before_reply=Callable()
 	_check(probe.copies.size()==copies and app.toast.text==PlayerCopy.MAIN_6F5191162022,"Details that changed during the screen lock are not copied")
 	app.identity_data.recovery_code=code
 	guard.lock()
 	probe.outcome="cancel"
+	app.toast.dismiss()
 	await app.account_flow.copy_recovery_details(player,code)
 	_check(probe.copies.size()==copies and app.toast.text==PlayerCopy.RECOVERY_LOCKED,"A cancelled screen lock copies nothing")
 	probe.outcome="timeout"
@@ -216,6 +218,7 @@ func _run() -> void:
 	# The Play Games choice copies through the same guard.
 	guard.lock()
 	probe.outcome="cancel"
+	app.toast.dismiss()
 	await app.platform_games_flow._copy_recovery()
 	_check(probe.copies.size()==copies and app.toast.text==PlayerCopy.RECOVERY_LOCKED and not app.platform_games_flow.recovery_copied(),"Play Games' copy asks for the screen lock too")
 	probe.outcome="confirm"
