@@ -5,6 +5,7 @@ const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Proof = preload("res://core/physical/two_pair_proof.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const LightPieces = preload("res://core/physical/light_pieces.gd")
+const BeamField = preload("res://core/beam_field.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Swings = preload("res://core/physical/swings.gd")
@@ -63,6 +64,9 @@ var _flights: Dictionary = {}
 var _hoists: Dictionary = {}
 var _hoist_ticks: Dictionary = {}
 var _optics: Dictionary = {"segments":[],"signals":{}}
+## The overrides _optics was traced with (null: none yet); BeamField is pure, so
+## the beams are only traced again when they change.
+var _optics_overrides: Variant = null
 ## Fixed once a reset sets the level and stage (_reset_mechanics): every
 ## bridge and stair in order, and each gate's route with its condition (null
 ## when it has none, which always holds). _refresh_routes runs three times a
@@ -161,6 +165,7 @@ func _reset_mechanics() -> void:
 	_high = {}
 	_ready_branch = ""
 	_optics = {"segments":[],"signals":{}}
+	_optics_overrides = null
 	_platforms = []
 	_stops = {}
 	_decks = {}
@@ -515,7 +520,10 @@ func _refresh_optics() -> void:
 		return
 	# Light pieces (core/physical/light_pieces.gd): mirrors, selectors that
 	# steer light and lamps lit only while their lit_when holds.
-	_optics=LightPieces.optics(stage,_players,_mechanisms,_open_controls())
+	var overrides := LightPieces.overrides(stage,_players,_mechanisms,_open_controls())
+	if _optics_overrides == null or not _optics_overrides == overrides:
+		_optics=BeamField.evaluate(stage.optical_field,overrides)
+		_optics_overrides=overrides
 	if not _optics.valid: error=str(_optics.error)
 
 ## `slot`: the pip that walked; open turns latch for either pip in every turn.

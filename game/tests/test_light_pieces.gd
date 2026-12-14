@@ -88,7 +88,15 @@ func _pad() -> void:
 	_check(not _shines(sim, "harbour-lamp") and bool(sim._routes.span) and sim._closing.has("span"), "Off the pad the lamp goes dark and the span starts to close")
 	_idle(sim, int(level.closing_ticks))
 	_check(not bool(sim._routes.span), "Then it is shut")
+	# Unchanged overrides keep the traced beams (same object); a change traces anew.
+	var traced: Dictionary = sim._optics
+	sim._refresh_optics()
+	_check(is_same(sim._optics, traced), "Unchanged inputs reuse the traced beams")
 	var away := _sim("pad", {"p0": _at(60, 340)})
+	_walk(away, [200, 340])
+	var dark_trace: Dictionary = away._optics
+	_check(not _shines(away, "harbour-lamp") and not is_same(dark_trace, traced), "Stepping off the pad traces the beams anew")
+	away = _sim("pad", {"p0": _at(60, 340)})
 	_check(_shines(away, "harbour-lamp") and not bool(away._routes.span), "Turned away, the mirror sends the light nowhere near the receiver")
 
 func _cradle() -> void:
