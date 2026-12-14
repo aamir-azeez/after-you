@@ -153,6 +153,10 @@ func _check_layout(app: Node, screen: Rect2, safe: Rect2, unseen: bool, context:
 	if menu.wardrobe_button.visible:
 		order.insert(4, menu.wardrobe_button)
 		names.insert(4, "HomeWardrobe")
+	# The Duels row joins under Friends while the server has duels on.
+	if menu.duels_button.visible:
+		order.insert(3, menu.duels_button)
+		names.insert(3, "HomeDuels")
 	for index in range(order.size()):
 		_check(order[index] != null and order[index].name == names[index] and order[index].is_visible_in_tree(), "Home shows %s: %s" % [names[index], context])
 	_check(menu.play_button.text == "Play with your friend" and menu.solo_button.text == "Play Solo" and menu.friends_button.text == "Friends" and menu.replays_button.text == "Replays" and menu.invite_button.text == PlayerCopy.HOME_INVITE and menu.whats_new_button.text == PlayerCopy.WHATS_NEW, "Labels are the existing words: " + context)
@@ -187,6 +191,11 @@ func _check_layout(app: Node, screen: Rect2, safe: Rect2, unseen: bool, context:
 	if wordmark != null and subtitle != null:
 		_check(safe.encloses(wordmark.get_global_rect()) and (wordmark.get_parent() as Control).get_global_rect().end.y <= subtitle.get_global_rect().position.y + 1.0 and subtitle.get_global_rect().end.y <= menu.play_button.get_global_rect().position.y, "Wordmark, line, then Play, top to bottom: " + context)
 		_check(subtitle.get_line_count() == 2 and subtitle.get_visible_line_count() == 2, "The line reads as two lines: " + context)
+		# Spare height goes mostly below the column: the room above the title never exceeds the room above the bottom row.
+		var margin := menu.find_child("HomeMenuMargin", true, false) as MarginContainer
+		var above: float = (wordmark.get_parent() as Control).get_global_rect().position.y - safe.position.y - margin.get_theme_constant("margin_top")
+		var below: float = menu.whats_new_button.get_global_rect().position.y - menu.invite_button.get_global_rect().end.y
+		_check(above <= below + 1.0, "The title sits near the top, no gap above it (%s above, %s below): %s" % [above, below, context])
 	for label: Label in app.overlay.find_children("*", "Label", true, false):
 		_check(not label.text.contains("TWO DIFFERENT TIMES"), "The eyebrow is gone: " + context)
 	# The panel colours the screen from its left edge, under a cutout too.
@@ -327,7 +336,11 @@ func _test_wardrobe_row(app: Node) -> void:
 				app._show_home()
 				await _frames()
 				_check(_menu(app).wardrobe_button.visible, "The Wardrobe row shows at %s insets %s" % [size, insets])
-				_check_layout(app, screen, safe, unseen, "with the Wardrobe row, %s insets %s tip %s" % [size, insets, unseen])
+				# Every optional row on at once (Duels too): the whole column still fits at every size.
+				_menu(app).show_duels(true)
+				await _frames()
+				_check(_menu(app).duels_button.visible, "The Duels row shows at %s insets %s" % [size, insets])
+				_check_layout(app, screen, safe, unseen, "with every row, %s insets %s tip %s" % [size, insets, unseen])
 		app._apply_safe_area(screen)
 	viewport.size = first
 	app._whats_new_unseen = false

@@ -42,6 +42,10 @@ const PLAY_ICON_GAP := 12.0
 const PLAY_ICON_FOLLOW := "attach_to"
 ## The Play label's inset when the slot is empty.
 const PLAY_TEXT_INSET := 24.0
+## Spare height splits 1 : 2 above and below the column, so the title stays near the top and a short window
+## gives the room back at the bottom instead of opening a gap above the title.
+const SPARE_ABOVE := 1.0
+const SPARE_BELOW := 2.0
 ## Room above What's new for its tip while the notes are unseen.
 const TIP_ROOM := 50.0
 const CHEVRON := preload("res://assets/ui/settings/chevron.svg")
@@ -114,8 +118,10 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	_margin.add_theme_constant_override("margin_right", int(RIGHT))
 	add_child(_margin)
 	var stack := _vbox(_margin)
-	# The column sits centred in the room above the bottom row.
-	stack.add_child(_spacer())
+	# The column sits in the room above the bottom row, nearer the top (SPARE_ABOVE : SPARE_BELOW).
+	var above := _spacer()
+	above.size_flags_stretch_ratio = SPARE_ABOVE
+	stack.add_child(above)
 	var indent := MarginContainer.new()
 	indent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	indent.add_theme_constant_override("margin_left", int(COLUMN_INDENT))
@@ -169,7 +175,9 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	invite_button = _row(column, PlayerCopy.HOME_INVITE, preload("res://assets/ui/social/share-network.svg"), actions.invite, "HomeInvite")
 	invite_button.tooltip_text = PlayerCopy.INVITE_LINK_SHARE
 	_outline(invite_button, 18, 22.0)
-	stack.add_child(_spacer())
+	var below := _spacer()
+	below.size_flags_stretch_ratio = SPARE_BELOW
+	stack.add_child(below)
 	_tip_room = Control.new()
 	_tip_room.name = "HomeTipRoom"
 	_tip_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
