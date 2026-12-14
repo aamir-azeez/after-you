@@ -28,13 +28,20 @@ function indexOf(env: ServerVars, player: string): string {
 /** How a caller says whether the player is paid: a value, or a function (read only when the events are on) that may answer later. */
 export type PaidTag = boolean | (() => boolean | Promise<boolean>);
 
+/** Analytics Engine takes 20 blobs and 20 doubles, 16 KB of blobs a point: every point is cut to fit, so no caller can make a write fail. */
+const MAX_FIELDS = 20, MAX_BLOB = 128;
+const fit = (blobs: readonly string[], doubles: readonly number[]) => ({
+  blobs: blobs.slice(0, MAX_FIELDS - 2).map(blob => String(blob).slice(0, MAX_BLOB)),
+  doubles: doubles.slice(0, MAX_FIELDS).map(value => (Number.isFinite(value) ? value : 0)),
+});
+
 /** The one writer. A paid tag that is still being worked out is waited for off the request: nothing here is ever awaited by a caller. */
 export function note(env: BalanceEnv, kind: BalanceKind, player: string, paid: PaidTag, blobs: readonly string[] = [], doubles: readonly number[] = []): void {
   try {
     const dataset = env.BALANCE;
     if (!dataset || !balanceOn(env)) return;
     const index = indexOf(env, player);
-    const write = (isPaid: boolean) => { try { dataset.writeDataPoint({ indexes: [index], blobs: [kind, isPaid ? "paid" : "free", ...blobs], doubles: [...doubles] }); } catch { /* never worth a failed request */ } };
+    const write = (isPaid: boolean) => { try { const fitted = fit(blobs, doubles); dataset.writeDataPoint({ indexes: [index], blobs: [kind, isPaid ? "paid" : "free", ...fitted.blobs], doubles: fitted.doubles }); } catch { /* never worth a failed request */ } };
     const tag = typeof paid === "function" ? paid() : paid;
     if (typeof tag === "boolean") write(tag); else tag.then(write, () => write(false));
   } catch { /* never worth a failed request */ }

@@ -41,6 +41,17 @@ describe("the writer", () => {
     expect(() => note(withOn({ writeDataPoint: 7 }), "earn", "p-1", () => Promise.reject(new Error("rpc down")))).not.toThrow();
   });
 
+  it("cuts every point to the dataset's field limits and writes exactly one point per call", () => {
+    const { points, dataset } = fake();
+    note(withOn(dataset), "earn", "p-1", true, Array.from({ length: 40 }, () => "x".repeat(5000)), [...Array.from({ length: 30 }, () => 1), NaN]);
+    expect(points).toHaveLength(1);
+    expect(points[0]!.blobs).toHaveLength(20);
+    expect(points[0]!.blobs!.every(blob => blob.length <= 128)).toBe(true);
+    expect(points[0]!.doubles).toHaveLength(20);
+    note(withOn(dataset), "earn", "p-1", true, [], [Infinity, NaN]);
+    expect(points[1]!.doubles).toEqual([0, 0]);
+  });
+
   it("indexes by a salted hash, never the id, and tags each point paid or free", () => {
     const { points, dataset } = fake(), vars = { ...withOn(dataset), POLLEN_SECRET: SECRET } as BalanceEnv;
     noteEarn(vars, "synthetic-player-1", true, "pollen", "turn", 30);
