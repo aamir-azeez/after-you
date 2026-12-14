@@ -2224,6 +2224,8 @@ func _offline_blocked(report: Callable = Callable()) -> bool:
 func _connectivity_changed(online: bool) -> void:
 	wardrobe_flow.connectivity_changed(online)
 	_refresh_home_pollen()
+	# A bundle claim that failed offline is resent now, not at the next resume.
+	if online and pollen_client != null: pollen_client.flush()
 
 func _live_health_changed(healthy: bool) -> void:
 	if healthy: Connectivity.shared().note_reached()

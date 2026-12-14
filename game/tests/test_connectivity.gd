@@ -22,6 +22,12 @@ const Probe = preload("res://services/connectivity_probe.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Main = preload("res://main.gd")
+
+class PollenFlushCounter extends RefCounted:
+	var count: Array
+	func _init(counter: Array) -> void: count = counter
+	func flush() -> void: count[0] += 1
+	func claim_once() -> void: pass
 const Storage = preload("res://services/local_save.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const SettingsRows = preload("res://presentation/settings_rows.gd")
@@ -362,6 +368,16 @@ func _home() -> void:
 	stub.on = true
 	state.note_reached()
 	_check(stub.told == [false, true] and app.home_menu_view.wardrobe_button.visible, "Online again the Wardrobe hears it and the row comes back")
+	# Back online also resends a waiting Pollen claim, not only at the next resume.
+	var real_claims: RefCounted = app.pollen_client.bundle_claims
+	var flushes: Array = [0]
+	app.pollen_client.bundle_claims = PollenFlushCounter.new(flushes)
+	state.force(false)
+	_check(flushes[0] == 0, "Going offline flushes nothing")
+	state.note_reached()
+	_check(flushes[0] == 1, "Back online flushes the Pollen claims once")
+	app.pollen_client.bundle_claims = real_claims
+	stub.synced = 0
 	app._follow_identity()
 	_check(stub.synced == 1, "The identity read sends a look put on offline")
 	app.pollen_client.settled.emit()
