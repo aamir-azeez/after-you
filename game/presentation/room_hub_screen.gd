@@ -484,7 +484,6 @@ func _fill_public() -> void:
 	var items := QueuePick.entries(offered,open,func(key: String) -> String: return str(chapters[_chapter_index(key)].get("title",key)))
 	var setup := QueuePick.config(items,QueuePick.start_picked(offered,open,_queue_changing.get("levels",[])),func(keys: Array) -> void: queue_join_requested.emit(keys,_queue_picker.multi.queue_button),func() -> void: pass)
 	setup.title = PlayerCopy.QUEUE_PICK_FRIEND_TITLE
-	setup.note = PlayerCopy.QUEUE_PICK_FRIEND_NOTE
 	setup.inline = true
 	setup.android_back = false
 	setup.energy_cost = queue_energy

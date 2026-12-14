@@ -357,6 +357,17 @@ func _pick() -> void:
 	_check(multi.queue_button.find_child(EnergyChip.NAME, true, false) != null, "The Queue button wears the sprout chip")
 	multi.toggle(items[0].key)
 	_check(picker.picked_keys().size() == 4 and multi.queue_button.text == "Queue for 4 levels", "A tap drops a level")
+	var on_tile: Button = multi.tiles[items[1].key]
+	var veil := on_tile.find_child("PickedDim", true, false) as ColorRect
+	var badge := on_tile.find_child("Badge", true, false) as Control
+	_check(veil != null and veil.visible and veil.color.a < 0.8 and veil.color.a > 0.0, "A picked tile veils its picture with a translucent dark overlay, not an opaque block")
+	_check(badge != null and badge.visible and not (badge is Panel) and not (badge is TextureRect) and badge.get_child_count() == 0, "The tick is drawn as vectors (a draw Control), never a texture scaled up")
+	var shown_picture := false
+	for node in on_tile.find_children("*", "TextureRect", true, false): shown_picture = shown_picture or (node as TextureRect).texture != null
+	_check(shown_picture, "A picked tile still holds its level picture")
+	multi.toggle(items[1].key)
+	_check(not veil.visible and not badge.visible, "A dropped level is the plain picture")
+	multi.toggle(items[1].key)
 	multi.clear_all()
 	_check(picker.picked_keys().is_empty() and multi.queue_button.disabled, "Clear leaves nothing and greys the button")
 	multi.pick_all()
