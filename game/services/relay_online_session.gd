@@ -1610,6 +1610,14 @@ func race_ghost() -> RefCounted:
 func public_duels_supported() -> bool:
 	return duels_supported() and Typed.equal(capabilities.get("public_duels_version"), 1.0)
 
+## The server has the match queue open for `mode` ("duel" or "friend"; backend MATCH_QUEUE_DUELS,
+## MATCH_QUEUE_FRIENDS): Duels' queue card and level pick, or Play with a friend's Public switch and
+## queue rows. Without it both screens look as they always did.
+func queue_supported(mode: String) -> bool:
+	var value: Variant = capabilities.get("queue_duels" if mode == "duel" else "queue_friends")
+	if mode == "duel" and not duels_supported(): return false
+	return value == true or Typed.equal(value, 1.0)
+
 func nickname_scope() -> Dictionary:
 	## Server and owner that key this device's local friend nicknames and the
 	## display names it keeps; {} without a server address (a test's API).

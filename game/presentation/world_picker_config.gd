@@ -9,12 +9,15 @@ extends RefCounted
 const SOLO := "solo"
 const FRIEND := "friend"
 const DUEL := "duel"
+## The queue's level pick (presentation/world_picker_multi.gd): many levels picked at once.
+const QUEUE := "queue"
 ## Per mode: the completion mark its ticks read (ChapterCompletion keys), the
 ## word on the opened chapter's button and the word read after the name.
 const MODES := {
 	SOLO: {"variant": "solo", "button": "Play", "action": "Solo"},
 	FRIEND: {"variant": "friend", "button": "Host", "action": "Host a room"},
 	DUEL: {"variant": "solo", "button": "Pick", "action": "Pick"},
+	QUEUE: {"variant": "solo", "button": "Queue", "action": "Queue"},
 }
 
 var mode := SOLO
@@ -51,6 +54,28 @@ var android_back := true
 var reduced_motion := false
 ## A picker laid inside another screen's margin draws none of its own.
 var embedded := false
+
+## QUEUE mode. `entries` are the levels (a "locked" one is grey and cannot be picked); `picked` the
+## keys that start picked; `queue` is called with the picked keys when the big button is pressed.
+var picked: Array[String] = []
+var queue: Callable
+var title := ""
+var note := ""
+## A line above the grid with the party's pips (a Control the screen made), or null.
+var strip: Control = null
+## The line left of the big button (In 2 of 5 queues) and what it counts: queues held and allowed.
+var queues_held := -1
+var queues_limit := 5
+var footer_note := ""
+## The big button's words: "" counts the picked levels ("Queue for 5 levels"), else this one.
+var button_text_override := ""
+## Whether the big button wears the energy cost chip (kit/energy_chip.gd).
+var energy_cost := false
+## The grid sits inside a screen's panel (Play with a friend's Public side) instead of over it as a sheet.
+var inline := false
+## Volumes: [{title, keys}]. With one (Earth) the grid has no line and no name; with more, a thin
+## line and the volume's name sit between the groups and each picks together.
+var volumes: Array = []
 
 func variant() -> String:
 	return str(MODES[mode].variant)

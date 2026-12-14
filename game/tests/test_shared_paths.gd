@@ -156,7 +156,6 @@ extends SceneTree
 const KNOWN_FAILURES := {
 	"capabilities:res://presentation/reaction_photo_flow.gd": "unowned (shared-paths audit): photo_uploads_enabled is read raw; give it an accessor",
 	"capabilities:res://presentation/replays_flow.gd": "unowned (shared-paths audit): replay_transfer_version is read raw; give it an accessor",
-	"offline:res://presentation/room_hub_flow.gd": "unowned (shared-paths audit): room hub actions (leave, close, invite lookup) never grey offline",
 	"offline:res://presentation/room_hub_screen.gd": "unowned (shared-paths audit): greys from its own list state, a second offline system",
 	"offline:res://presentation/photo_transfer_screen.gd": "unowned (shared-paths audit): the transfer screen's buttons stay live offline",
 	"offline:res://presentation/platform_games_flow.gd": "unowned (shared-paths audit): the Settings row and its link and restore buttons never grey",
@@ -215,7 +214,7 @@ const WALLET_REPLY := "res://services/wallet_reply.gd"
 const SWITCH_READER := "res://services/relay_online_session.gd"
 
 ## (d) Online clients: a screen that preloads one reaches the server.
-const ONLINE_CLIENTS := ["duels_client", "public_duels_client", "friends_client", "leaderboard_client", "wardrobe_client", "pollen_client", "safety_client", "display_name_client", "bundle_claims", "redo_client", "hard_room_client", "photo_transfer_client", "tester_access", "platform_link_client", "friend_room_events_client", "replay_transfer", "history_sync", "turn_photo_controller", "rooms_api", "relay_online_session", "room_inbox_client"]
+const ONLINE_CLIENTS := ["duels_client", "queue_client", "public_duels_client", "friends_client", "leaderboard_client", "wardrobe_client", "pollen_client", "safety_client", "display_name_client", "bundle_claims", "redo_client", "hard_room_client", "photo_transfer_client", "tester_access", "platform_link_client", "friend_room_events_client", "replay_transfer", "history_sync", "turn_photo_controller", "rooms_api", "relay_online_session", "room_inbox_client"]
 ## Screens that reach the server without holding a button, and why that is fine.
 const OFFLINE_EXEMPT := {
 	"res://presentation/board_feedback_flow.gd": "no button: Home's background board watch",
@@ -262,6 +261,7 @@ const WRITES := {
 	"res://services/bundle_claims.gd": [1, "unkeyed: claims every purchase the store reports; each purchase token pays once"],
 	"res://services/deleted_identity_ack.gd": [1, "unkeyed: an acknowledgement"],
 	"res://services/display_name_client.gd": [2, "unkeyed: PUT sets the whole name"],
+	"res://services/queue_client.gd": [2, "keyed: a join carries its level set's idempotency key until the server answers; a leave names its queue and ends the same when repeated"],
 	"res://services/duels_client.gd": [6, "keyed: challenge and ghost race, one key per tap; answers, acks and party moves name what they change; give up and keep playing name the ask they answer"],
 	"res://services/public_duels_client.gd": [4, "keyed: a public post, join and report each carry their attempt's key; the switch sets a state; block and Add friend name a seat and end the same when repeated"],
 	"res://services/friend_presence.gd": [2, "unkeyed: sets online or offline"],
@@ -368,6 +368,7 @@ const ENERGY_CHIP_SURFACES := {
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's Race and Our run",
 	"res://presentation/duels/public_list_page.gd": "each row's Join and Post a duel",
 	"res://presentation/duels/public_sheets.gd": "Join and play on the join card",
+	"res://presentation/world_picker_multi.gd": "the queue's level pick: the Queue button (the sprout is spent when a queue is joined)",
 }
 const ENERGY_METER := "res://presentation/duels/energy_meter.gd"
 const ENERGY_METER_SURFACES := {
@@ -380,6 +381,7 @@ const CHAPTER_PICKER_SURFACES := {
 	"res://presentation/journey_flow.gd": "Play Solo's chapters, Hard chip included",
 	"res://presentation/room_hub_screen.gd": "Play with a friend's Start another journey",
 	"res://presentation/duels/duel_challenge_page.gd": "Start a duel's Pick a chapter, no Hard",
+	"res://presentation/duels/duels_flow.gd": "Start a duel's level pick while the queue is open (QUEUE mode: many levels, no Hard)",
 }
 ## Names only a second chapter picker would use.
 const SECOND_PICKER_MARKERS := ["res://presentation/chapter_picker.gd", "JourneyChapters", "FreeChapter_", "ChapterOpen"]

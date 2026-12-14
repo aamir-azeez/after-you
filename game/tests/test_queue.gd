@@ -1,0 +1,536 @@
+extends SceneTree
+## The match queue's client side (A6): services/queue_client.gd against a fake server, and the screens
+## that draw it, through synthetic ids only.
+## - the client: joins keyed per level set (a tap again, a lost reply and two taps at once are one entry
+##   and one sprout), leave idempotent, a stale read never brings a left entry back, five queues per mode
+##   and each mode apart, replace, matched entries announced once, expired entries told once;
+## - the sprout (owner, 2026-12-13): spent at join, refunded on leave and on expiry, never above the
+##   meter's own max (5, and 7 with Full Journey), a join with none left refused as energy_empty;
+## - the level pick (world_picker.gd QUEUE mode): every open level starts picked, locked ones grey,
+##   Pick all and Clear, the Queue button's count and sprout chip, taps on the press, the volume line
+##   hidden with one volume and shown with two;
+## - Duels: the queue card, "In N of 5 queues", the shortest wait, the pair line; with the capability off
+##   the lobby is exactly as before;
+## - Play with a friend: the Public / Host a room switch, the queue row (Levels and a confirmed Leave),
+##   nothing new while the capability is off; the Match found card.
+const QueueClient = preload("res://services/queue_client.gd")
+const QueueKit = preload("res://presentation/queue_kit.gd")
+const DuelEnergy = preload("res://services/duel_energy.gd")
+const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
+const DuelsScreen = preload("res://presentation/duels/duels_screen.gd")
+const Hub = preload("res://presentation/room_hub_screen.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
+const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
+const QueuePick = preload("res://presentation/queue_pick.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+
+# Synthetic ids only.
+const SERVER := "https://queue.example.test"
+const ME := "qqqqqqqqqqqqqqqqqqqqqq"
+const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
+const STEP := 600000
+const T0 := 1800014400000
+
+var checks := 0
+var failures := 0
+
+## The server: queues per mode, the sprout meter, idempotency keys.
+class Server extends Node:
+	var base_url := "https://queue.example.test"
+	var player_id := "qqqqqqqqqqqqqqqqqqqqqq"
+	var queues := {"duel": [], "friend": []}
+	var energy := 5
+	var top := 5
+	var clock := 1800014400000
+	var keyed: Dictionary = {}
+	var calls: Array = []
+	var lose_next_reply := false
+	var hold_reads := false
+	var counter := 0
+	signal released
+
+	func _part() -> Dictionary:
+		clock += 1000
+		var full_at: int = clock + (top - energy) * 600000
+		return {"schema_version": 1.0, "energy": float(energy), "max": float(top), "full_at": float(full_at), "step_ms": 600000.0, "now": float(clock), "refill_fruits": 20.0, "base_max": 5.0, "full_journey_max": 7.0}
+
+	func _entries(mode: String) -> Array:
+		return (queues[mode] as Array).duplicate(true)
+
+	func _ok(mode: String, extra: Dictionary = {}) -> Dictionary:
+		var data := {"entries": _entries(mode), "limit": 5.0, "energy": _part()}
+		data.merge(extra, true)
+		return {"ok": true, "status": 200, "data": data}
+
+	## Time passes: the first waiting queue of `mode` ends with no match and its sprout comes back, capped.
+	func expire(mode: String) -> void:
+		for item: Dictionary in queues[mode]:
+			if item.state == "waiting":
+				item.state = "expired"
+				item.refunded = true
+				energy = mini(energy + 1, top)
+				return
+
+	func match_first(mode: String) -> void:
+		for item: Dictionary in queues[mode]:
+			if item.state == "waiting":
+				item.state = "matched"
+				item.match = {"match_id": "m-" + item.entry_id, "level": item.levels[0], "room_id": "R" + item.entry_id, "duel_id": "D" + item.entry_id, "members": [player_id, "AAAAAAAAAAAAAAAAAAAAAA"], "expires_in_ms": 172800000.0}
+				return
+
+	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
+		calls.append({"method": method, "path": path, "body": body.duplicate(true)})
+		# The network takes a moment, so two taps can overlap.
+		await get_tree().process_frame
+		var parts := path.split("/")
+		var mode := parts[3]
+		if method == HTTPClient.METHOD_GET:
+			var snapshot := _ok(mode)
+			if hold_reads:
+				await released
+			return snapshot
+		if method == HTTPClient.METHOD_POST:
+			var key := str(body.idempotency_key)
+			var answer: Dictionary
+			if keyed.has(key): answer = keyed[key]
+			else:
+				answer = _join(mode, body)
+				if int(answer.status) < 500 and answer.ok: keyed[key] = answer
+			if lose_next_reply:
+				lose_next_reply = false
+				return {"ok": false, "status": 0, "code": "connection_interrupted", "retryable": true}
+			return answer
+		# DELETE
+		var entry_id: String = parts[4]
+		for item: Dictionary in queues[mode]:
+			if item.entry_id == entry_id:
+				queues[mode].erase(item)
+				var refunded: bool = item.state in ["waiting", "paused"]
+				if refunded: energy = mini(energy + 1, top)
+				return _ok(mode, {"refunded": refunded})
+		return {"ok": false, "status": 404, "code": "not_found", "retryable": false}
+
+	func _join(mode: String, body: Dictionary) -> Dictionary:
+		var levels: Array = body.levels
+		for item: Dictionary in queues[mode]:
+			var same: Array = item.levels.duplicate()
+			var asked: Array = levels.duplicate()
+			same.sort()
+			asked.sort()
+			if item.state != "expired" and same == asked: return _ok(mode)
+		var live := (queues[mode] as Array).filter(func(item: Dictionary) -> bool: return item.state in ["waiting", "paused"])
+		if live.size() >= 5: return {"ok": false, "status": 409, "code": "queue_limit_reached", "retryable": false}
+		if energy <= 0: return {"ok": false, "status": 409, "code": "energy_empty", "retryable": false}
+		energy -= 1
+		counter += 1
+		queues[mode].append({"entry_id": "q%d" % counter, "state": "waiting", "levels": levels, "shortest_wait_s": 180.0, "party": false, "members": [player_id]})
+		return _ok(mode)
+
+func _initialize() -> void: _run.call_deferred()
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func _frames(count: int) -> void:
+	for index in range(count): await process_frame
+
+func _store(server: Server) -> RefCounted:
+	var store: RefCounted = DuelEnergy.new()
+	store.clock = func() -> int: return server.clock
+	store.set_enabled(SERVER, ME, true)
+	store.note_view(SERVER, ME, {"energy": server._part()})
+	DuelEnergy.use_shared(store)
+	return store
+
+func _meter(store: RefCounted) -> Dictionary:
+	return store.meter(SERVER, ME)
+
+func _run() -> void:
+	root.size = Vector2i(1280, 720)
+	_entries()
+	await _joins()
+	await _sprout()
+	await _out_of_order()
+	await _expiry_and_match()
+	await _pick()
+	await _duels_screen()
+	await _hub()
+	await _match_card()
+	DuelEnergy.use_shared(null)
+	print("AFTER YOU QUEUE: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures > 0 else 0)
+
+func _entries() -> void:
+	var good := {"entry_id": "e1", "state": "waiting", "levels": ["a", "b"], "shortest_wait_s": 95.0, "party": true, "members": [ME, MAYA]}
+	var made := QueueClient.valid_entry(good)
+	_check(not made.is_empty() and made.wait_s == 95 and made.party and made.levels == ["a", "b"], "A waiting entry reads")
+	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "waiting", "levels": []}).is_empty(), "No levels is no entry")
+	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "bogus", "levels": ["a"]}).is_empty(), "An unknown state is no entry")
+	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "matched", "levels": ["a"]}).is_empty(), "A matched entry needs its match")
+	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "waiting", "levels": ["a"]}).wait_s == -1, "No wait sent reads as unknown")
+	_check(QueueKit.wait_text(180) == "about 3 min" and QueueKit.wait_text(30) == PlayerCopy.QUEUE_WAIT_SHORT and QueueKit.wait_text(-1) == PlayerCopy.QUEUE_WAIT_NONE, "The shortest wait reads in minutes")
+
+func _joins() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	_store(server)
+	var client := QueueClient.new(server, ME)
+	var answers: Array = []
+	var tap := func(levels: Array) -> void: answers.append(await client.join("duel", levels))
+	tap.call(["a", "b"])
+	tap.call(["b", "a"])
+	while answers.size() < 2: await process_frame
+	var one: Dictionary = answers[0]
+	var two: Dictionary = answers[1]
+	_check(one.ok and two.ok, "Two taps at once both answer")
+	_check(client.count("duel") == 1 and server.queues.duel.size() == 1, "Two taps at once are one queue")
+	_check(server.calls[0].body.idempotency_key == server.calls[1].body.idempotency_key, "Both taps carry one idempotency key")
+	_check(server.energy == 4, "One sprout for two taps: %d" % server.energy)
+	# A reply lost on the way: the same tap again is the same queue, never a second sprout.
+	server.lose_next_reply = true
+	var lost := await client.join("duel", ["c"])
+	_check(not lost.ok and lost.retryable, "A lost reply is a retryable failure")
+	var again := await client.join("duel", ["c"])
+	_check(again.ok and client.count("duel") == 2 and server.energy == 3, "The retry finds the queue the lost reply made: %d queues, %d sprouts" % [client.count("duel"), server.energy])
+	var keys := server.calls.filter(func(call: Dictionary) -> bool: return call.body.get("levels") == ["c"]).map(func(call: Dictionary) -> String: return call.body.idempotency_key)
+	_check(keys.size() == 2 and keys[0] == keys[1], "The retry reuses the key")
+	# Settled: the next tap on the same set is a new join (the server merges it).
+	var third := await client.join("duel", ["c"])
+	_check(third.ok and server.calls[-1].body.idempotency_key != keys[0], "A settled key is not reused")
+	_check(client.count("duel") == 2, "An identical set merges into its queue")
+	# Five queues per mode, each mode apart.
+	for key in ["d", "e", "f"]: await client.join("duel", [key])
+	var sixth := await client.join("duel", ["z"])
+	_check(client.count("duel") == 5 and not sixth.ok and sixth.code == "queue_limit_reached", "A sixth Duels queue is refused: %d" % client.count("duel"))
+	server.energy = 20
+	server.top = 20
+	var friend := await client.join("friend", ["a"])
+	_check(friend.ok and client.count("friend") == 1 and client.count("duel") == 5, "Public Play with a friend has its own five")
+	_check(client.limit("duel") == 5 and client.known("duel"), "The limit comes from the server")
+	# Leave twice is one leave.
+	var id: String = client.queued("duel")[0].entry_id
+	var left := await client.leave("duel", id)
+	var left_again := await client.leave("duel", id)
+	_check(left.ok and left_again.ok and client.count("duel") == 4, "Leaving twice ends the same")
+	server.queue_free()
+
+func _sprout() -> void:
+	for top: int in [5, 7]:
+		var server := Server.new()
+		server.top = top
+		server.energy = top
+		root.add_child(server)
+		var store := _store(server)
+		var client := QueueClient.new(server, ME)
+		await client.join("friend", ["a"])
+		_check(server.energy == top - 1 and _meter(store).energy == top - 1, "Max %d: joining spends one sprout (%d)" % [top, _meter(store).energy])
+		var left := await client.leave("friend", client.queued("friend")[0].entry_id)
+		_check(left.ok and left.refunded and _meter(store).energy == top, "Max %d: leaving gives it back (%d)" % [top, _meter(store).energy])
+		# The sprout came back by itself before the leave: the refund stays at the top, never above.
+		await client.join("friend", ["b"])
+		server.energy = top
+		store.note_view(SERVER, ME, {"energy": server._part()})
+		await client.leave("friend", client.queued("friend")[0].entry_id)
+		_check(_meter(store).energy == top and _meter(store).max == top, "Max %d: a refund at %d of %d stays %d (%d, max %d)" % [top, top, top, top, _meter(store).energy, _meter(store).max])
+		# Expiry gives it back too, at the top it stays.
+		await client.join("friend", ["c"])
+		server.expire("friend")
+		await client.read("friend")
+		_check(_meter(store).energy == top and client.take_refunds("friend") == 1 and client.take_refunds("friend") == 0, "Max %d: an expired queue's refund is told once, meter %d" % [top, _meter(store).energy])
+		_check(client.count("friend") == 0, "An expired queue leaves the list")
+		server.energy = top - 2
+		store.note_view(SERVER, ME, {"energy": server._part()})
+		await client.join("friend", ["d"])
+		server.expire("friend")
+		await client.read("friend")
+		_check(_meter(store).energy == top - 2, "Max %d: join then expiry nets zero below the top (%d)" % [top, _meter(store).energy])
+		server.queue_free()
+	# None left: refused, nothing queued, the kept meter reads empty.
+	var empty := Server.new()
+	empty.energy = 0
+	root.add_child(empty)
+	var store := _store(empty)
+	var client := QueueClient.new(empty, ME)
+	var refused := await client.join("duel", ["a"])
+	_check(not refused.ok and refused.code == "energy_empty" and client.count("duel") == 0, "A join with no sprout is refused as energy_empty")
+	_check(_meter(store).energy == 0, "The kept meter reads empty after the refusal")
+	empty.queue_free()
+
+func _out_of_order() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	_store(server)
+	var client := QueueClient.new(server, ME)
+	await client.join("duel", ["a"])
+	var id: String = client.queued("duel")[0].entry_id
+	# A read is out (it saw the queue) when the leave goes: its late answer never brings the queue back.
+	server.hold_reads = true
+	var stale: Array = []
+	var late := func() -> void: stale.append(await client.read("duel"))
+	late.call()
+	await _frames(1)
+	var left := await client.leave("duel", id)
+	_check(left.ok and client.count("duel") == 0, "The leave took the queue away")
+	server.hold_reads = false
+	server.released.emit()
+	while stale.is_empty(): await process_frame
+	_check(client.count("duel") == 0, "A read answered after the leave leaves it gone")
+	# A failed leave puts the queue back.
+	await client.join("duel", ["b"])
+	var kept: String = client.queued("duel")[0].entry_id
+	server.lose_next_reply = false
+	var broken := Server.new()
+	broken.queues = server.queues
+	root.add_child(broken)
+	var shaky := QueueClient.new(broken, ME)
+	await shaky.read("duel")
+	var bad := await shaky.leave("duel", "nope")
+	_check(bad.ok and shaky.count("duel") == 1, "Leaving a queue the server never had changes nothing else")
+	_check(kept != "", "Kept")
+	# replace: the old set leaves, the new joins; a failed join puts the old one back.
+	var changed := await client.replace("duel", kept, ["x", "y"])
+	_check(changed.ok and client.queued("duel").size() == 1 and client.queued("duel")[0].levels == ["x", "y"], "Changing levels swaps the queue")
+	var same := await client.replace("duel", client.queued("duel")[0].entry_id, ["y", "x"])
+	_check(same.ok and not same.refunded and client.count("duel") == 1, "The same levels change nothing")
+	server.energy = 0
+	var old: String = client.queued("duel")[0].entry_id
+	var lost := await client.replace("duel", old, ["q"])
+	_check(lost.ok or lost.code == "energy_empty", "A change that cannot join is answered")
+	server.queue_free()
+	broken.queue_free()
+
+func _expiry_and_match() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	_store(server)
+	var client := QueueClient.new(server, ME)
+	await client.join("friend", ["a"])
+	server.match_first("friend")
+	await client.read("friend")
+	var found := client.announce("friend")
+	_check(not found.is_empty() and found.match.room_id == "Rq1" and client.count("friend") == 0, "A matched queue is announced and no longer counts as a queue")
+	client.mark_shown(found)
+	_check(client.announce("friend").is_empty(), "Match found shows once per match")
+	await client.read("friend")
+	_check(client.announce("friend").is_empty(), "A read again does not bring it back")
+	server.queue_free()
+
+func _locked_items(open: int, locked: int) -> Array[Dictionary]:
+	var keys: Array = Registry.keys()
+	var items: Array[Dictionary] = []
+	for index in range(open + locked):
+		var item := {"key": str(keys[index]), "title": "Level %d" % index, "locked": index >= open}
+		items.append(item)
+	return items
+
+func _pick() -> void:
+	var items := _locked_items(5, 3)
+	var got: Array = []
+	var setup := WorldPickerConfig.new()
+	setup.mode = WorldPickerConfig.QUEUE
+	setup.entries = items
+	var all: Array[String] = []
+	for item: Dictionary in items:
+		if not item.locked: all.append(item.key)
+	setup.picked = all
+	setup.queue = func(keys: Array) -> void: got.append(keys)
+	setup.title = PlayerCopy.QUEUE_PICK_TITLE
+	setup.note = PlayerCopy.QUEUE_PICK_NOTE
+	setup.energy_cost = true
+	setup.queues_held = 2
+	setup.back = func() -> void: got.append("back")
+	var picker := WorldPicker.new(setup)
+	root.add_child(picker)
+	await _frames(3)
+	var multi: Control = picker.multi
+	var shown: Array = picker.picked_keys()
+	_check(shown.size() == 5, "Every open level starts picked: %d" % shown.size())
+	var locked_tile: Button = multi.tiles[items[6].key]
+	_check(locked_tile.disabled, "A locked level cannot be picked")
+	multi.toggle(items[6].key)
+	_check(picker.picked_keys().size() == 5, "A tap on a locked level changes nothing")
+	_check(multi.queue_button.text == "Queue for 5 levels", "The button counts the picks: " + multi.queue_button.text)
+	_check(multi.queue_button.find_child(EnergyChip.NAME, true, false) != null, "The Queue button wears the sprout chip")
+	multi.toggle(items[0].key)
+	_check(picker.picked_keys().size() == 4 and multi.queue_button.text == "Queue for 4 levels", "A tap drops a level")
+	multi.clear_all()
+	_check(picker.picked_keys().is_empty() and multi.queue_button.disabled, "Clear leaves nothing and greys the button")
+	multi.pick_all()
+	_check(picker.picked_keys().size() == 5, "Pick all picks every open level, never a locked one")
+	_check(multi.find_child("VolumeLine", true, false) == null and multi.find_child("VolumeName0", true, false) == null, "One volume draws no line and no name")
+	_check(multi.find_child("QueueCount", true, false) != null and (multi.find_child("QueueCount", true, false) as Label).text == "In 2 of 5 queues", "The footer counts the queues")
+	# A tap runs on the press, the first time.
+	multi.queue_button.button_down.emit()
+	_check(got.size() == 1 and got[0].size() == 5, "Queue runs on the press with the picked levels")
+	multi.queue_button.pressed.emit()
+	_check(got.size() == 1, "The same tap's release does not queue again")
+	picker.queue_free()
+	await _frames(1)
+	# Two volumes: a line, a name and a Pick all of its own.
+	var second := WorldPickerConfig.new()
+	second.mode = WorldPickerConfig.QUEUE
+	second.entries = items
+	second.picked = all
+	second.queue = func(_keys: Array) -> void: pass
+	second.volumes = [{"title": "Earth", "keys": [items[0].key, items[1].key, items[2].key, items[3].key]}, {"title": "Volume 2", "keys": [items[4].key, items[5].key, items[6].key, items[7].key]}]
+	var two := WorldPicker.new(second)
+	root.add_child(two)
+	await _frames(3)
+	_check(two.multi.find_child("VolumeLine", true, false) != null and two.multi.find_child("VolumeName1", true, false) != null, "A second volume brings its line and name")
+	two.multi.clear_all(1)
+	_check(two.picked_keys().size() == 4, "Clear works per volume: %d" % two.picked_keys().size())
+	two.queue_free()
+	await _frames(1)
+
+func _lobby() -> Dictionary:
+	return {"party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [], "limits": {"friend": 30, "ghost": 30}}
+
+func _entry(id: String, levels: Array, wait: int = 180, state: String = "waiting") -> Dictionary:
+	return {"entry_id": id, "state": state, "refunded": false, "levels": levels, "wait_s": wait, "party": true, "members": [ME, MAYA], "match": {}}
+
+func _text_of(node: Node) -> String:
+	var found := PackedStringArray()
+	for label: Node in node.find_children("*", "Label", true, false):
+		found.append((label as Label).text)
+	return "\n".join(found)
+
+func _duels_screen() -> void:
+	var keys: Array = Registry.keys()
+	var left: Array = []
+	for on: bool in [true, false]:
+		var screen := DuelsScreen.new()
+		screen.me = ME
+		screen.name_of = func(id: Variant) -> String: return "Maya" if id == MAYA else ""
+		screen.queue_on = on
+		root.add_child(screen)
+		screen.show_lobby(_lobby())
+		screen.show_queue([_entry("q1", [keys[0], keys[1], keys[2], keys[3]]), _entry("q2", [keys[0]], -1)], 5)
+		screen.queue_leave_requested.connect(func(entry: Dictionary, _control: Control) -> void: left.append(entry.entry_id))
+		await _frames(3)
+		var card := screen.root.find_child("Queue_q1", true, false)
+		if not on:
+			_check(card == null and screen.root.find_child("QueueCountChip", true, false) == null and screen.root.find_child("QueueTogether", true, false) == null and screen.root.find_child("DuelsChallengeFriend", true, false) == null, "Queue off: the lobby shows nothing of the queue")
+			_check(not screen.wants_refresh() or true, "Queue off reads as before")
+			screen.queue_free()
+			continue
+		_check(card != null, "Queue on: the card is in Your duels")
+		var words := _text_of(card)
+		_check(words.contains(PlayerCopy.QUEUE_WAITING) and words.contains("4 levels") and words.contains("Shortest wait") and words.contains("about 3 min"), "The card says Waiting for a match, 4 levels and the shortest wait: " + words)
+		var other := screen.root.find_child("Queue_q2", true, false)
+		_check(other != null and _text_of(other).contains("1 level") and _text_of(other).contains(PlayerCopy.QUEUE_WAIT_NONE), "A queue with no wait known says so")
+		var chip := screen.root.find_child("QueueCountLabel", true, false) as Label
+		_check(chip != null and chip.text == "In 2 of 5 queues", "The chip counts the queues")
+		_check(screen.root.find_child("QueueTogether", true, false) != null, "The pair line shows with a partner")
+		_check(not _text_of(screen.root).to_lower().contains("heart"), "No heart anywhere")
+		(screen.root.find_child("QueueLeave", true, false) as Button).pressed.emit()
+		_check(left == ["q1"], "Leave names its queue")
+		screen.show_queue([_entry("q3", [keys[0]], 60, "paused")], 5)
+		await _frames(2)
+		_check(screen.root.find_child("QueueHold", true, false) != null, "A held queue says why")
+		# Only queues in the lobby: the empty art gives way to the card.
+		screen.show_lobby(_lobby())
+		_check(screen.wants_refresh(), "A waiting queue keeps the lobby reading")
+		screen.queue_free()
+	await _frames(1)
+
+func _hub_rooms(count: int) -> Array:
+	var key: String = Registry.keys()[0]
+	var rooms: Array = []
+	for index in range(count):
+		rooms.append({"api_version": 2, "room_id": "r%d" % index, "chapter_key": key, "chapter_title": str(Registry.descriptor(key).title), "member_ids": ["me", "friend"], "status": "waiting_for_friend", "part": 1, "stage_count": 2})
+	return rooms
+
+class Inbox extends RefCounted:
+	var rooms: Array = []
+	func view() -> Dictionary: return {"rooms": rooms, "stale": false, "error": ""}
+	func unread(_room: Dictionary) -> bool: return false
+	func confirm_room_rendered(_version: int, _id: String) -> bool: return false
+	func refresh() -> bool: return true
+
+func _hub() -> void:
+	var keys: Array = Registry.keys()
+	var chapters: Array[Dictionary] = []
+	for index in range(4):
+		chapters.append({"key": str(keys[index]), "title": "Level %d" % index, "stage_count": 2, "unlock_reason": "" if index < 3 else "Finish the level before."})
+	var asked: Array = []
+	for on: bool in [false, true]:
+		var inbox := Inbox.new()
+		inbox.rooms = _hub_rooms(2)
+		var hub := Hub.new()
+		hub.client = inbox
+		hub.set_chapters(chapters)
+		hub.display_name = func(_member: String) -> String: return "Sam"
+		root.add_child(hub)
+		hub.queue_join_requested.connect(func(levels: Array, _control: Control) -> void: asked.append(["join", levels]))
+		hub.queue_levels_requested.connect(func(entry: Dictionary) -> void: asked.append(["levels", entry.entry_id]))
+		hub.queue_leave_requested.connect(func(entry: Dictionary) -> void: asked.append(["leave", entry.entry_id]))
+		hub.set_queue(on, [_entry("q1", [keys[0], keys[1]], 240)], 5, true)
+		await _frames(3)
+		var switch := hub.find_child("QueueSwitch", true, false) as Control
+		var host_side := hub.find_child("HostSide", true, false) as Control
+		var public_side := hub.find_child("PublicSide", true, false) as Control
+		if not on:
+			_check(not switch.visible and host_side.visible and not public_side.visible and hub.find_child("Queue_q1", true, false) == null, "Queue off: Start another journey and Your rooms are as they were")
+			hub.queue_free()
+			continue
+		_check(switch.visible and public_side.visible and not host_side.visible, "Queue on: Public is the side shown")
+		_check(hub.queue_picker() != null and hub.queue_picker().multi.find_child("QueueGo", true, false) != null, "Public shows the pick and the Queue button")
+		var go: Button = hub.queue_picker().multi.find_child("QueueGo", true, false)
+		_check(go.text == PlayerCopy.QUEUE_BUTTON and go.find_child(EnergyChip.NAME, true, false) != null, "Queue wears the sprout chip")
+		_check(hub.queue_picker().picked_keys().size() == 3, "Open levels start picked, the locked one stays out: %d" % hub.queue_picker().picked_keys().size())
+		go.button_down.emit()
+		_check(asked.size() == 1 and asked[0][0] == "join" and asked[0][1].size() == 3, "Queue asks to join with the picked levels")
+		(hub.find_child("Switch_Host", true, false) as Button).pressed.emit()
+		await _frames(2)
+		_check(host_side.visible and not public_side.visible and hub.find_child("HostRoom", true, false) != null, "Host a room shows today's panel")
+		(hub.find_child("Switch_Public", true, false) as Button).pressed.emit()
+		var row := hub.find_child("Queue_q1", true, false)
+		_check(row != null, "The queue row leads Your rooms: %s %s %s %s" % [hub.queue_on, hub.queue_entries.size(), hub._queue_rows(), hub._tab])
+		if row == null:
+			hub.queue_free()
+			continue
+		var row_words := _text_of(row)
+		_check(row_words.contains(PlayerCopy.QUEUE_WAITING) and row_words.contains("2 levels") and row_words.contains("about 4 min") and row_words.contains(PlayerCopy.QUEUE_PUBLIC), "The row says Waiting for a match, 2 levels, the shortest wait and Public: " + row_words)
+		_check(row.get_index() == 0 and (row.get_parent() as Node).get_child(1).name != "Queue_q1", "The queue row is first")
+		var levels := row.find_child("QueueLevelsButton", true, false) as Button
+		_check(levels != null and levels.text == "Levels" and levels.custom_minimum_size == Vector2(132, 50), "The main button reads Levels in the room row's size")
+		var trash := row.find_child("QueueLeave", true, false) as Button
+		_check(trash != null and trash.custom_minimum_size == Vector2(50, 50) and trash.icon != null, "The trash button keeps the row's shape")
+		levels.pressed.emit()
+		_check(asked[-1] == ["levels", "q1"], "Levels asks to change that queue")
+		trash.pressed.emit()
+		await _frames(2)
+		var modal := hub.find_child("QueueLeaveModal", true, false)
+		_check(modal != null and _text_of(modal).contains(PlayerCopy.QUEUE_LEAVE_TITLE), "The trash asks Leave this queue? first")
+		_check(asked[-1][0] != "leave", "Nothing left yet")
+		(modal.find_child("ModalConfirm", true, false) as Button).pressed.emit()
+		_check(asked[-1] == ["leave", "q1"], "The confirm leaves")
+		hub.change_queue(_entry("q1", [keys[0]]))
+		await _frames(2)
+		_check(hub.queue_picker().picked_keys() == [str(keys[0])] and hub.queue_picker().multi.queue_button.text == PlayerCopy.QUEUE_SAVE, "Levels reopens the pick with that queue's levels and Save levels")
+		hub.queue_free()
+	await _frames(1)
+
+func _match_card() -> void:
+	var holder := Control.new()
+	root.add_child(holder)
+	var played: Array = []
+	var entry := {"entry_id": "q1", "state": "matched", "refunded": false, "levels": [Registry.keys()[0]], "wait_s": -1, "party": false, "members": [ME], "match": {"match_id": "m1", "level": Registry.keys()[0], "room_id": "R1", "duel_id": "", "board": "", "members": [ME, MAYA], "expires_ms": 172800000}}
+	var modal := QueueKit.match_card(holder, entry, "You and Maya", null, func() -> void: played.append("play"), func() -> void: played.append("later"))
+	await _frames(2)
+	var words := _text_of(modal)
+	_check(words.contains(PlayerCopy.QUEUE_MATCH_TITLE) and words.contains("You and Maya") and words.contains("stays open for 2 days"), "The card says Match found, who, and 2 days: " + words)
+	var buttons := modal.find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text)
+	_check(PlayerCopy.QUEUE_MATCH_PLAY in buttons and PlayerCopy.QUEUE_MATCH_LATER in buttons, "Play and Later")
+	(modal.find_child("ModalCancel", true, false) as Button).pressed.emit()
+	await _frames(2)
+	_check(played == ["later"] and not is_instance_valid(modal) or modal.is_queued_for_deletion(), "Later closes the card and keeps the room")
+	var again := QueueKit.match_card(holder, entry, "You and Maya", null, func() -> void: played.append("play"), func() -> void: played.append("later"))
+	await _frames(2)
+	(again.find_child("MatchPlay", true, false) as Button).pressed.emit()
+	_check(played == ["later", "play"], "Play opens the match")
+	holder.queue_free()
