@@ -381,7 +381,7 @@ func _build_column() -> Control:
 	ThemeRules.padded(style, 32.0, 22.0)
 	card.add_theme_stylebox_override("panel", style)
 	card.add_child(column)
-	CloseX.pin(card, close, 12.0)
+	CloseX.pin(card, close, -14.0)
 	return card
 
 func _view_board() -> void:
