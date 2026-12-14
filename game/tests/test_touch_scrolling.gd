@@ -30,6 +30,8 @@ class Inbox extends RefCounted:
 	func refresh() -> bool: return true
 
 class FriendsStub extends RefCounted:
+	var last_code := ""
+	func hint(_granted: bool) -> void: pass
 	var busy := false
 	var last_error := ""
 	var page: Dictionary = {}
