@@ -118,6 +118,7 @@ describe("retired flags", () => {
       "PACKED_RECORDINGS",
       "PHOTO_PURGE_ENABLED",
       "PLATFORM_BOARDS",
+      "PLAYER_LEVELS",
       "PLAYER_STATS",
       "POLLEN_BUNDLES",
       "POLLEN_BUNDLES_APP_STORE",

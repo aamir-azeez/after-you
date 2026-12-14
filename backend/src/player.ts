@@ -35,7 +35,8 @@ import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTE
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
-import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTurn, statsView, type StatsView } from "./player-stats";
+import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTurn, playerXp, statsView, type StatsView } from "./player-stats";
+import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
@@ -330,7 +331,7 @@ export class Player extends DurableObject<Env> {
     // The Fruits part reads in one transaction: its first read may pay what the player's records already earned (achievements.ts).
     const fruitPart = fruits ? this.fruitsPart(now, withLevels) : undefined;
     return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
-      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage) } : {}) } : { ...read, wardrobe } };
+      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? this.playerLevelView() : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
   private refundRetired(): void {
@@ -483,9 +484,11 @@ export class Player extends DurableObject<Env> {
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
     const now = Date.now();
     // A level unlock (pollen/level-unlocks.ts) is free with Full Journey, as a room counts it (a tester's switch included).
-    const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now } : null;
+    // PLAYER_LEVELS: the player's level for the gates; a tester (CONFIG list or a redeemed grant) is never blocked, so they carry none.
+    const gate = (request.kind === "ability" || request.kind === "level") && this.levelsOn() && !isTester(this.env, owner) && identity.tester_grant === undefined ? { player_level: this.playerLevelView().level } : {};
+    const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now, ...gate } : null;
     const done = this.markBalance(owner, request.kind, { kind: request.kind, id: request.id });
-    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? {} : null);
+    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? gate : null);
     done();
     return outcome;
   }
@@ -537,9 +540,19 @@ export class Player extends DurableObject<Env> {
     return () => { const identity = this.identity(); return identity?.state === "active" && identity.player_id === owner; };
   }
   /** Runs a stats note while PLAYER_STATS is on. A failure is logged and never stops the credit or read it rides on. */
-  private stats(note: (now: number) => void): void {
-    if (!flags.playerStats(this.env)) return;
-    try { note(Date.now()); } catch (error) { logWarning("player_stats_failed", { reason: errorCode(error) }); }
+  private stats<T = void>(note: (now: number) => T): T | null {
+    if (!flags.playerStats(this.env)) return null;
+    try { return note(Date.now()); } catch (error) { logWarning("player_stats_failed", { reason: errorCode(error) }); return null; }
+  }
+  /** PLAYER_LEVELS with the stats row its XP lives in. */
+  private levelsOn(): boolean { return flags.playerStats(this.env) && flags.playerLevels(this.env); }
+  /** The receipt with the XP the credit gave (PLAYER_LEVELS), or as it was. */
+  private withXp(credited: Outcome<PollenReceipt>, xp: XpReceipt | null): Outcome<PollenReceipt> {
+    return credited.ok && xp ? ok({ ...credited.value, xp }) : credited;
+  }
+  /** The wallet read's player level part: the rules and this player's XP and level. A row that cannot be read reads as no XP. */
+  private playerLevelView(): PlayerLevelView {
+    try { return { rules: PLAYER_LEVEL_RULES, ...playerXp(this.ctx.storage) }; } catch (error) { logWarning("player_stats_failed", { reason: errorCode(error) }); return { rules: PLAYER_LEVEL_RULES, xp: 0, level: 1 }; }
   }
   /**
    * Binding only: this player's stats with the lifetime figures the wallet and the purse already hold (Pollen and Fruits earned,
@@ -563,8 +576,8 @@ export class Player extends DurableObject<Env> {
       itemDropsOn(this.env, drops) ? { owned: ownedItemIds, give: addDroppedItem, catalog: catalogFor(this.env, reach) } : undefined, this.fruitHooks(reach)).finally(done);
     // A credit that answered ok had valid facts (wallet.ts validTurnFacts); a turn made alone counts for nothing here.
     const turn = facts as TurnFacts;
-    if (credited.ok && turn.together) this.stats(now => noteTurn(this.ctx.storage, turn, now, turn.complete ? { level_id: turn.level_id, ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) } : undefined));
-    return credited;
+    const xp = credited.ok && turn.together ? this.stats(now => noteTurn(this.ctx.storage, turn, now, turn.complete ? { level_id: turn.level_id, ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) } : undefined, this.levelsOn())) : null;
+    return this.withXp(credited, xp);
   }
   /**
    * Binding only: a first clear made together, from the facts of the turn that finished the chapter.
@@ -575,8 +588,8 @@ export class Player extends DurableObject<Env> {
     const done = this.markBalance(owner, "clear", null);
     const credited = creditClear(this.ctx.storage, { level_id: levelId, hard, boost_percent: boost, ...(roomId ? { room_id: roomId } : {}), together: true }, Date.now(), this.pollenActive(owner), RATES, this.fruitHooks(reach));
     done();
-    if (credited.ok && roomId) this.stats(now => noteClear(this.ctx.storage, { room_id: roomId, level_id: levelId, ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) }, now));
-    return credited;
+    const xp = credited.ok && roomId ? this.stats(now => noteClear(this.ctx.storage, { room_id: roomId, level_id: levelId, ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) }, now, this.levelsOn())) : null;
+    return this.withXp(credited, xp);
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
@@ -586,15 +599,15 @@ export class Player extends DurableObject<Env> {
     const done = this.markBalance(owner, "solo_clear", null);
     const credited = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
     done();
-    if (credited.ok) this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}) }, now));
-    return credited;
+    const xp = credited.ok ? this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}) }, now, this.levelsOn())) : null;
+    return this.withXp(credited, xp);
   }
   /** Binding only: a friend duel's win bonus, once per duel (pollen/duel-pay.ts). */
   creditDuelWin(owner: string, win: DuelWin): Outcome<DuelWinAnswer> {
     const done = this.markBalance(owner, "duel_win", null);
     const credited = creditDuelWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, this.fruitMoment({ duel_win: true }));
     done();
-    if (credited.ok) this.stats(now => noteDuel(this.ctx.storage, { duel_id: win.duel_id, won: true }, now));
+    if (credited.ok) this.stats(now => noteDuel(this.ctx.storage, { duel_id: win.duel_id, won: true }, now, this.levelsOn()));
     return credited;
   }
   /** Binding only: the first win over Our run on a board, once per board (pollen/duel-pay.ts). */
@@ -606,7 +619,7 @@ export class Player extends DurableObject<Env> {
   /** Binding only: what the player's turns in a duel's room paid, for its result card. Reads only. */
   duelRoomPay(roomId: string, ended?: { duel_id: string; won: boolean }): DuelRoomPay {
     // `ended`: the duel is over and this player's side had a room, so it counts in their stats (once per duel); the read itself writes nothing.
-    if (ended && this.identity()?.state === "active") this.stats(now => noteDuel(this.ctx.storage, ended, now));
+    if (ended && this.identity()?.state === "active") this.stats(now => noteDuel(this.ctx.storage, ended, now, this.levelsOn()));
     return duelRoomPay(this.ctx.storage, roomId);
   }
   /**
@@ -616,7 +629,7 @@ export class Player extends DurableObject<Env> {
   settlePublicDuel(owner: string, extra: DuelExtra, win?: DuelWin): { extra: Outcome<DuelExtraAnswer>; win?: Outcome<DuelWinAnswer> } {
     const active = this.pollenActive(owner), now = Date.now(), done = this.markBalance(owner, "public_duel", null);
     // A public duel's end counts for a player whose side played in a room; `win` is given only for a win on time.
-    if (extra.room_id !== null && active()) this.stats(at => noteDuel(this.ctx.storage, { duel_id: extra.duel_id, won: win !== undefined }, at));
+    if (extra.room_id !== null && active()) this.stats(at => noteDuel(this.ctx.storage, { duel_id: extra.duel_id, won: win !== undefined }, at, this.levelsOn()));
     // A public duel's win never counts as a friend duel win: it counts toward the public wins, and finishing one is its own goal.
     const answer = { extra: creditDuelExtra(this.ctx.storage, extra, now, active, RATES, this.fruitMoment({ public_duel: true })),
       ...(win ? { win: creditDuelWin(this.ctx.storage, win, now, active, RATES, { ...this.fruitMoment({ public_win: true }), public: true, trusted: isTester(this.env, owner) }) } : {}) };
