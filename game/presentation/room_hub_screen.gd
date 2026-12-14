@@ -65,6 +65,7 @@ signal add_friend_requested(room: Dictionary, partner: String)
 signal report_requested(room: Dictionary)
 ## The room cards were rebuilt (a refresh landed); a tap still waiting moves its
 ## label onto the new copy of its control (room_action).
+signal _read_done(ok: bool)
 signal cards_redrawn
 ## The match queue (public Play with a friend, services/queue_client.gd): Queue with the picked levels,
 ## a queue row's Levels (to change its levels) and its confirmed Leave.
@@ -675,12 +676,16 @@ func _chapter_index(key: String) -> int:
 func refreshing() -> bool:
 	return _busy
 
-func refresh() -> void:
-	if client == null or _busy: return
+## Reads the rooms and says whether it worked; a read already out is awaited, not skipped.
+func refresh() -> bool:
+	if client == null: return false
+	if _busy: return await _read_done
 	_busy = true
-	await client.refresh()
+	var ok: bool = await client.refresh()
 	_busy = false
 	_render()
+	_read_done.emit(ok)
+	return ok
 
 ## Caller invokes this after the selected room reports successful render.
 func confirm_room_rendered(api_version: int, room_id: String) -> bool:

@@ -683,11 +683,12 @@ func _announce(hub: CanvasLayer) -> void:
 func _play_match(hub: CanvasLayer, found: Dictionary) -> void:
 	var room_id := str(found.match.room_id)
 	var room := _room_named(room_id)
+	var read_ok := false
 	if room.is_empty() and is_instance_valid(hub) and hub == screen:
-		await hub.refresh()
+		read_ok = await hub.refresh()
 		room = _room_named(room_id)
 	if room.is_empty():
-		message(PlayerCopy.QUEUE_MATCH_GONE if inbox != null and inbox.last_error.is_empty() else PlayerCopy.QUEUE_FAILED)
+		message(PlayerCopy.QUEUE_MATCH_GONE if read_ok else PlayerCopy.QUEUE_FAILED)
 		return
 	_open_room(room)
 

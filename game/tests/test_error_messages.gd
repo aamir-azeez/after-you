@@ -34,7 +34,7 @@ func _run() -> void:
 			["opponent_busy", 409], ["block_list_full", 409], ["party_friends_only", 403], ["duels_disabled", 503],
 			["provider_deletion_pending", 503], ["deletion_in_progress", 503], ["deletion_not_ready", 409],
 			["room_partner_required", 409], ["invalid_safety_request", 400], ["usernames_disabled", 503], ["room_finished", 409],
-			["challenge_withdrawn", 409], ["challenge_declined", 409], ["challenge_expired", 409], ["challenge_pair_gone", 409],
+			["challenge_withdrawn", 409], ["challenge_declined", 409], ["challenge_decided", 409], ["challenge_unfinished", 409], ["challenge_running", 409], ["challenge_expired", 409], ["challenge_pair_gone", 409],
 			["party_invite_gone", 409], ["duel_not_yours", 403], ["energy_unavailable", 503], ["duels_busy", 503]]:
 		var answer: Dictionary = await _ask(api, _answer(pair[1], pair[0]))
 		_check(answer.error == str(PlayerCopy.ERR_LINES[pair[0]]) and answer.error != PlayerCopy.ERR_UNKNOWN, "%s says its own line" % pair[0])
