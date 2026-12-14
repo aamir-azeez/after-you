@@ -2882,6 +2882,8 @@ func _sync_presence() -> void:
 		friend_presence.monitor_room(family,room)
 
 func _exit_tree() -> void:
+	# The warning listener is a static that captures this node.
+	ReportWarning.listener = Callable()
 	# The next scene draws 3D in this same root viewport.
 	if is_instance_valid(_backdrop_view): _backdrop_view.queue_free()
 	if _world_covered:

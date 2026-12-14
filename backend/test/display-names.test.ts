@@ -367,6 +367,9 @@ describe("the friends page", () => {
   it("costs no extra Durable Object call", async () => {
     const a = await named("Maya"), b = await named("Kai"), c = await named("Robin");
     await befriend(a, b); await request(a, c);
+    // A first read pays the block checks once and the owner's Player keeps them, so both measured reads start warm.
+    advance((FRIEND_REFRESH_SECONDS + 1) * 1000);
+    expect((await friends(a, {})).friends).toHaveLength(2);
     advance((FRIEND_REFRESH_SECONDS + 1) * 1000);
     const without = await counted("/v1/friends", "GET", a, undefined, ON, {});
     advance((FRIEND_REFRESH_SECONDS + 1) * 1000);
