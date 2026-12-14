@@ -34,6 +34,8 @@ const PANEL_WIDTH := UiTokens.HOME_PANEL_WIDTH
 ## starts 12 further left, so its icons line up with the rows' icons.
 const BOTTOM_LEFT := 52.0
 const COLUMN_INDENT := 12.0
+## Avatar size per wordmark size (96 at the regular 88, as on the board).
+const AVATAR_PER_WORDMARK := 1.09
 const RIGHT := 32.0
 const PLAY_ICON_SIZE := Vector2(72, 58)
 const PLAY_ICON_LEFT := 10.0
@@ -142,10 +144,8 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	home_avatar = HomeAvatar.new()
 	home_avatar.anchor_left = 1.0
 	home_avatar.anchor_right = 1.0
-	home_avatar.offset_left = -HomeAvatar.DIAMETER
-	home_avatar.offset_top = 4.0
-	home_avatar.offset_right = 0.0
-	home_avatar.offset_bottom = 4.0 + HomeAvatar.DIAMETER
+	home_avatar.font = heading_font
+	_place_avatar(HomeAvatar.DIAMETER)
 	_wordmark_box.add_child(home_avatar)
 	if actions.get("profile", Callable()).is_valid(): home_avatar.pressed.connect(actions.profile)
 	_gaps.append(_gap(column))
@@ -405,6 +405,14 @@ func _fit() -> void:
 	# A margin grown for the taller sizes keeps that height; fit it to the menu again.
 	_margin.set_deferred("size", Vector2(PANEL_WIDTH, maxf(size.y, _margin.get_combined_minimum_size().y)))
 
+## The avatar's top right corner stays put; `diameter` is its size.
+func _place_avatar(diameter: float) -> void:
+	home_avatar.offset_left = -diameter
+	home_avatar.offset_top = 4.0
+	home_avatar.offset_right = 0.0
+	home_avatar.offset_bottom = 4.0 + diameter
+	home_avatar.set_diameter(diameter)
+
 func _apply(density_name: String) -> void:
 	if _density == density_name: return
 	_density = density_name
@@ -419,6 +427,8 @@ func _apply(density_name: String) -> void:
 	_wordmark_box.custom_minimum_size.y = line * 2.0
 	_wordmark.position = Vector2(0, roundf((line - height) * 0.5))
 	_wordmark.size = _wordmark.get_combined_minimum_size()
+	# As on the board: the avatar is a little taller than the title's two lines' height.
+	_place_avatar(roundf(mark * AVATAR_PER_WORDMARK))
 	_subtitle.add_theme_font_size_override("font_size", int(density.subtitle))
 	# The line already breaks after "friend"; its two lines sit 1.4 of the size apart.
 	var body := _subtitle.get_theme_font("font")

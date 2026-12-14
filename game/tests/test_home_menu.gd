@@ -145,6 +145,8 @@ func _check_layout(app: Node, screen: Rect2, safe: Rect2, unseen: bool, context:
 	_check(menu != null and menu.get_script() == HomeMenu and menu.get_parent() == app.overlay, "Home's menu is one component in the overlay: " + context)
 	if menu == null: return
 	_check(app.overlay.get_child(0) == app.home_stage_view, "The island stage stays under the menu: " + context)
+	var avatar: Control = menu.home_avatar
+	_check(is_equal_approx(avatar.diameter(), roundf(float(HomeMenu.DENSITIES[menu._density].wordmark) * HomeMenu.AVATAR_PER_WORDMARK)) and avatar.size.x == avatar.diameter(), "The Home avatar takes its size from the density step: " + context)
 	var offer: Button = app.overlay.get_node_or_null("HomeFullJourney")
 	_check(offer != null and offer == menu.journey_offer, "Full Journey stays a direct child of the overlay: " + context)
 	var order: Array[Button] = [menu.play_button, menu.solo_button, menu.friends_button, menu.replays_button, menu.invite_button, menu.whats_new_button]
