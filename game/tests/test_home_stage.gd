@@ -55,6 +55,8 @@ func _run() -> void:
 	await _test_own_look()
 	Stage._retained_view.clear()
 	await _test_rapid_reactions()
+	Stage._retained_view.clear()
+	await _test_exit_releases_bridge_reel()
 	print("AFTER YOU HOME STAGE: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 
@@ -917,6 +919,26 @@ func _test_explore_zoom() -> void:
 ## A 4:3 tablet keeps the base width and grows taller: Home grows its camera so
 ## the stage shows the island as wide as at 16:9, centred on the same stage, and
 ## the 16:9 and phone frames keep zoom_size itself.
+## Leaving Home while the bridge winds lets its reel go at once: nothing
+## reports the bridge after the stage is gone.
+func _test_exit_releases_bridge_reel() -> void:
+	var viewport := SubViewport.new()
+	root.add_child(viewport)
+	var world := World.new()
+	viewport.add_child(world)
+	world.set_process(false)
+	world.load_level(HomeLayout.LEVEL)
+	var stage := Stage.new()
+	stage.configure(world,func() -> bool: return true)
+	viewport.add_child(stage)
+	stage.set_process(false)
+	world.note_motion("drawbridge","drawbridge",1)
+	_check(world._mechanism_motion.has("drawbridge"),"The bridge reports winding while Home shows")
+	viewport.remove_child(stage)
+	stage.free()
+	_check(not world._mechanism_motion.has("drawbridge"),"Leaving Home releases the bridge reel at once")
+	viewport.free()
+
 func _test_tall_screen() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280,720)
