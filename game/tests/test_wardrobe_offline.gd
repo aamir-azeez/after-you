@@ -375,7 +375,7 @@ func _page() -> void:
 	t.flow.select("daisy")
 	await t.flow.act("daisy")
 	_check(t.fake.sent.is_empty() and t.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.worn).map(func(entry: Dictionary) -> String: return entry.id).has("daisy"), "Owned: Wear works offline and shows as worn")
-	_check(_texts(page.find_child("WardrobeCard_" + str(t.flow.model().selected), true, false).find_child("CardAction", true, false)) == [PlayerCopy.WARDROBE_TAKE_OFF], "The worn item offers Take off")
+	_check(_texts(page.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_TAKE_OFF], "The worn item offers Take off")
 	t.flow.select("tide")
 	await t.flow.act("tide")
 	_check(not t.flow.model().items.any(func(entry: Dictionary) -> bool: return entry.id == "tide" and entry.worn), "Take off works offline too")

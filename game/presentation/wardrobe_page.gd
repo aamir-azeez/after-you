@@ -72,7 +72,6 @@ const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const EmptyArt = preload("res://presentation/empty_state_art.gd")
 const Outfit = preload("res://services/outfit.gd")
-const CardAction = preload("res://presentation/wardrobe_card_action.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
@@ -85,6 +84,9 @@ const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const Abilities = preload("res://presentation/wardrobe_abilities.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const Records = preload("res://services/records.gd")
+## The category tabs' side padding and text size: small enough that all eight share one line (kit/even_row.gd).
+const TAB_PAD := 8
+const TAB_FONT := 14
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const EvenRow = preload("res://presentation/kit/even_row.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
@@ -224,7 +226,6 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	_orchard.reduced = _reduced
 	_orchard.visible = false
 	_orchard.item_chosen.connect(func(id: String) -> void: item_chosen.emit(id))
-	_orchard.action_pressed.connect(func(id: String) -> void: action_pressed.emit(id))
 	_orchard.kind_chosen.connect(func(kind: String) -> void: kind_chosen.emit(kind))
 	_orchard.tab_chosen.connect(func(tab: String) -> void: tab_chosen.emit(tab))
 	body.add_child(_orchard)
@@ -624,9 +625,8 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 		action_button.visible = false
 		return
 	if bool(entry.owned):
-		# Wear, Take off and Choose are on the card (wardrobe_card_action.gd).
-		action_button.visible = false
-		return
+		label = PlayerCopy.WARDROBE_TAKE_OFF if bool(entry.worn) else PlayerCopy.WARDROBE_WEAR
+		if record: label = PlayerCopy.RECORD_PUT_AWAY if bool(entry.worn) else PlayerCopy.RECORD_CHOOSE
 	elif not bool(entry.sold) or not shop:
 		action_button.visible = false
 		if entry.tier == "earned" and not str(entry.get("earn", "")).is_empty(): _set_note(str(entry.earn))
@@ -705,12 +705,12 @@ func _kind_button(kind: Variant, picked: String) -> Button:
 	var button := Button.new()
 	button.name = "WardrobeKind_" + str(kind)
 	button.text = str(PlayerCopy.WARDROBE_SLOTS.get(kind, kind))
-	button.custom_minimum_size = Vector2(76, 40)
-	button.add_theme_font_size_override("font_size", 15)
+	button.custom_minimum_size = Vector2(0, 40)
+	button.add_theme_font_size_override("font_size", TAB_FONT)
 	var chosen: bool = kind == picked
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var fill := INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
-		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), 14, 6))
+		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
 		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
 	button.pressed.connect(func() -> void: kind_chosen.emit(str(kind)))
 	return button
@@ -718,15 +718,15 @@ func _kind_button(kind: Variant, picked: String) -> Button:
 ## The slot chips' last one while Fruits show: the Fruit and "Orchard", opening the Orchard.
 func _orchard_chip() -> Button:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	row.add_child(CurrencyMark.beside("fruits", 15))
-	row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, 15, INK))
+	row.add_theme_constant_override("separation", 5)
+	row.add_child(CurrencyMark.beside("fruits", TAB_FONT))
+	row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, TAB_FONT, INK))
 	var button := ShopKit.content_button(row, 40)
 	button.name = "WardrobeKind_orchard"
 	button.accessibility_name = PlayerCopy.ORCHARD_TAB
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var fill := CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06)
-		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), 14, 6))
+		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
 	button.pressed.connect(func() -> void: tab_chosen.emit("orchard"))
 	return button
 
@@ -735,11 +735,11 @@ func _abilities_chip(chosen: bool = false) -> Button:
 	var button := Button.new()
 	button.name = "WardrobeKind_abilities"
 	button.text = PlayerCopy.ABILITIES_TAB
-	button.custom_minimum_size = Vector2(76, 40)
-	button.add_theme_font_size_override("font_size", 15)
+	button.custom_minimum_size = Vector2(0, 40)
+	button.add_theme_font_size_override("font_size", TAB_FONT)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var fill := INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
-		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), 14, 6))
+		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
 		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
 	button.pressed.connect(func() -> void: tab_chosen.emit("abilities"))
 	return button
@@ -747,12 +747,12 @@ func _abilities_chip(chosen: bool = false) -> Button:
 ## One item card in its tier frame. `small` is a shelf card.
 func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	var picked := str(_model.get("selected", "")) == str(entry.id)
-	return card_for(entry, small, shop, _reduced, _view == "friend", picked, func(id: String) -> void: item_chosen.emit(id), func(id: String) -> void: action_pressed.emit(id))
+	return card_for(entry, small, shop, _reduced, _view == "friend", picked, func(id: String) -> void: item_chosen.emit(id))
 
 ## The same card for any page (the Wardrobe's, and a player's profile outfit grid,
 ## presentation/profile_page.gd). `chip` ("" for the Wardrobe's own tag, price and button):
 ## a slot word in a small pill where they go, with no button. `art_scale` grows the picture (the profile fills its tile); `card_width` (0: the Wardrobe's) is the width a narrower card has.
-static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, act: Callable, chip: String = "", art_scale: float = 1.0, card_width: float = 0.0) -> Control:
+static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, chip: String = "", art_scale: float = 1.0, card_width: float = 0.0) -> Control:
 	var card := Button.new()
 	card.name = ("WardrobeShelfCard_" if small else "WardrobeCard_") + str(entry.id)
 	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_SIZE + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
@@ -764,8 +764,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	card.set_meta("tier", tier)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, picked or state in ["pressed", "hover_pressed"]))
-	# Only the card's button takes a tap (wardrobe_card_action.gd); the card is a frame.
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.pressed.connect(func() -> void: if chosen.is_valid(): chosen.call(str(entry.id)))
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 8 if small else CARD_PAD)
@@ -853,8 +852,6 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		bottom.add_child(_tag(PlayerCopy.RECORD_PLAYING))
 	elif bool(entry.sold) and shop:
 		bottom.add_child(ShopKit.amount(int(entry.price), ShopKit.tile_text(13 if small else 15), INK, "", "", str(entry.get("currency", ""))))
-	var action := CardAction.make(entry, small, chosen, act)
-	if action != null: column.add_child(action)
 	return card
 
 ## The Owned tab's Get more card for slot `kind`: an item card's size, the

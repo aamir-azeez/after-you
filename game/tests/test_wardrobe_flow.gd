@@ -305,7 +305,7 @@ func _buying() -> void:
 	await t.flow.confirm_buy("tide", 20000)
 	_check(t.fake.sent.size() == 2 and t.fake.sent[1].path == "/v1/pollen/spend" and t.fake.sent[1].body.expected_cost == 20000 and t.fake.sent[1].body.id == "tide", "Its Buy sends the purchase at the cost the card showed")
 	_check("tide" in t.store.view(SERVER, ME).items and t.flow.model().balance == 4000 and PlayerCopy.WARDROBE_BOUGHT % "Tide" in t.host.toasts, "Then it is owned, the balance follows, and the player is told")
-	_check(_texts(_card_button(t.host.overlay, t.flow.model().selected)) == [PlayerCopy.WARDROBE_WEAR], "The bought item now offers Wear")
+	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "The bought item now offers Wear")
 	var lamp: Dictionary = t.flow._entry("lighthouse_lamp")
 	_check(lamp.locked and str(lamp.unlock_name) != "sleeping-lighthouse", "A Special waits for its chapter, named by title")
 	t.flow.select("lighthouse_lamp")
@@ -532,24 +532,15 @@ func _wearing() -> void:
 	t.flow.show_wardrobe()
 	await _frames()
 	t.flow.select("daisy")
-	_check(_texts(_card_button(t.host.overlay, t.flow.model().selected)) == [PlayerCopy.WARDROBE_WEAR], "An owned item offers Wear")
+	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "An owned item offers Wear")
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"hat": "daisy"}, "revision": 9.0e12}}]
 	await t.flow.act("daisy")
 	_check(t.fake.sent[-1].path == "/v1/pollen/equip" and t.fake.sent[-1].body.look == {"hat": "daisy"}, "Wear sends the whole look")
 	_check(t.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.worn).map(func(entry: Dictionary) -> String: return entry.id) == ["daisy"], "Then it shows as worn")
-	_check(_texts(_card_button(t.host.overlay, t.flow.model().selected)) == [PlayerCopy.WARDROBE_TAKE_OFF], "A worn item offers Take off")
+	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_TAKE_OFF], "A worn item offers Take off")
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {}, "revision": 9.0e12 + 1}}]
 	await t.flow.act("daisy")
 	_check(t.fake.sent[-1].body.look == {} and t.store.view(SERVER, ME).look.is_empty(), "Take off sends the look without it")
-	# One tap on a card's Wear, on an item that is not the picked one, equips it: the card takes no tap, only its button does.
-	var sends: int = t.fake.sent.size()
-	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"body": "tide"}, "revision": 9.0e12 + 2}}]
-	t.flow.set_kind(Catalog.chip(str(t.flow._entry("tide").slot)))
-	var tide: Button = _card_button(t.host.overlay, "tide")
-	_check(t.host.overlay.find_child("WardrobeCard_tide", true, false).mouse_filter == Control.MOUSE_FILTER_IGNORE and tide != null and tide.text == PlayerCopy.WARDROBE_WEAR and t.flow.model().selected != "tide", "A card is only a frame: its Wear is a button, and tide is not the picked item")
-	tide.pressed.emit()
-	await _frames(6)
-	_check(t.fake.sent.size() == sends + 1 and t.fake.sent[-1].path == "/v1/pollen/equip" and t.fake.sent[-1].body.look.has(str(t.flow._entry("tide").slot)), "One tap on Wear equips")
 	t.flow.set_tab("owned")
 	_check(t.host.overlay.find_child("WardrobeCard_lantern", true, false) == null and t.host.overlay.find_child("WardrobeCard_daisy", true, false) != null, "Owned lists only what the player has")
 	t.host.queue_free()
@@ -588,7 +579,7 @@ func _owned_only() -> void:
 			_check(t.fake.sent.size() == sent and t.host.ui.get_child_count() == 0, "Selling nothing: an item on sale is never bought and no card opens")
 			_check(["not_owned", "pollen_short", "pollen_price_changed"].all(func(code: String) -> bool: return t.flow._error_line(code) == PlayerCopy.WARDROBE_ERROR) and t.flow._error_line("busy") == PlayerCopy.WARDROBE_ERRORS.busy, "Selling nothing: a refusal never says buy or price")
 			t.flow.select("daisy")
-			_check(_texts(_card_button(page, t.flow.model().selected)) == [PlayerCopy.WARDROBE_WEAR], "Selling nothing: an owned item offers Wear")
+			_check(_texts(page.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "Selling nothing: an owned item offers Wear")
 			t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"hat": "daisy"}, "revision": 9.0e12}}]
 			await t.flow.act("daisy")
 			_check(t.fake.sent[-1].path == "/v1/pollen/equip" and t.fake.sent[-1].body.look == {"hat": "daisy"}, "Selling nothing: Wear sends the look")
@@ -637,7 +628,7 @@ func _server_shop_off() -> void:
 		_check(t.fake.sent.size() == sent and t.host.ui.get_child_count() == 0, label + ": nothing is bought and no card opens")
 		_check(t.flow._error_line("not_owned") == PlayerCopy.WARDROBE_ERROR, label + ": a refusal never says buy")
 		t.flow.select("gold_leaf")
-		_check(_texts(_card_button(page, t.flow.model().selected)) == [PlayerCopy.WARDROBE_WEAR], label + ": an earned item offers Wear")
+		_check(_texts(page.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], label + ": an earned item offers Wear")
 		t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"leaf": "gold_leaf"}, "revision": 9.0e12}}]
 		await t.flow.act("gold_leaf")
 		_check(t.fake.sent[-1].path == "/v1/pollen/equip" and t.fake.sent[-1].body.look == {"leaf": "gold_leaf"}, label + ": Wear sends the look")
@@ -773,13 +764,6 @@ func _gets_fit() -> void:
 	await _frames(2)
 
 ## Every visible word under `node`.
-## The card button (wardrobe_card_action.gd) of item `id`'s card on the page, or null.
-static func _card_button(page: Node, id: String) -> Node:
-	for prefix: String in ["WardrobeCard_", "WardrobeShelfCard_", "OrchardCard_"]:
-		var card := page.find_child(prefix + id, true, false)
-		if card != null and card.find_child("CardAction", true, false) != null: return card.find_child("CardAction", true, false)
-	return null
-
 static func _texts(node: Node) -> Array:
 	var out: Array = []
 	if node == null: return out
@@ -843,7 +827,7 @@ func _earned_in_shop() -> void:
 	var mine: Button = page.find_child("WardrobeCard_gold_leaf", true, false)
 	_check(mine != null and PlayerCopy.WARDROBE_OWNED_TAG in _texts(mine) and mine.find_child("WardrobeNotForSale", true, false) != null, "Earned in the shop: an owned one still says Yours: %s" % [_texts(mine)])
 	t.flow.select("gold_leaf")
-	_check(_texts(_card_button(page, t.flow.model().selected)) == [PlayerCopy.WARDROBE_WEAR] and not (page.find_child("WardrobeItemNote", true, false) as Control).visible, "Earned in the shop: an owned one offers Wear")
+	_check(_texts(page.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR] and not (page.find_child("WardrobeItemNote", true, false) as Control).visible, "Earned in the shop: an owned one offers Wear")
 	t.host.queue_free()
 	await _frames(2)
 
@@ -1063,21 +1047,21 @@ func _orchard_tab() -> void:
 	var cards: Array = orchard.find_child("OrchardItems", true, false).get_children().map(func(card: Node) -> String: return card.name)
 	_check(cards == ["OrchardCard_apple_hood", "OrchardCard_blueberry_hood", "OrchardCard_blossom_crown", "OrchardCard_orchard_skin", "OrchardCard_apple_leaf"], "Five Orchard cards in order: " + str(cards))
 	var cap: Node = orchard.find_child("OrchardCard_apple_hood", true, false)
-	_check(_texts(cap) == ["Apple hood", "HAT", "100", PlayerCopy.WARDROBE_PREVIEW] and cap.find_child("FruitMark", true, false) != null and cap.find_child("PollenMark", true, false) == null and cap.find_child("PipAvatar", true, false) != null, "A card: the pip wearing it, the name, its tag and the Fruit price: " + str(_texts(cap)))
+	_check(_texts(cap) == ["Apple hood", "HAT", "100"] and cap.find_child("FruitMark", true, false) != null and cap.find_child("PollenMark", true, false) == null and cap.find_child("PipAvatar", true, false) != null, "A card: the pip wearing it, the name, its tag and the Fruit price: " + str(_texts(cap)))
 	_check(_texts(orchard.find_child("OrchardCard_apple_leaf", true, false)).has("SMALL") and _texts(orchard.find_child("OrchardCard_orchard_skin", true, false)).has("BODY"), "Tags: SMALL and BODY")
 	var skin_pip: Node = orchard.find_child("OrchardCard_orchard_skin", true, false).find_child("PipAvatar", true, false)
 	_check(skin_pip.live() and not cap.find_child("PipAvatar", true, false).live(), "The Orchard skin's card shows its petals falling; the other cards stay still pictures")
 	var sprigs: Array = orchard.find_child("OrchardSprigTiles", true, false).get_children().map(func(tile: Node) -> String: return tile.name)
 	_check(sprigs == ["OrchardSprig_sprig_coral", "OrchardSprig_sprig_plum", "OrchardSprig_sprig_sun", "OrchardSprig_sprig_sky"] and (orchard.find_child("OrchardSprigsEach", true, false) as Label).text == PlayerCopy.ORCHARD_EACH % "20", "Four sprig tiles under Sprigs · 20 each: " + str(sprigs))
 	var set_card: Node = orchard.find_child("OrchardSet_orchard", true, false)
-	_check(set_card != null and _texts(set_card) == [PlayerCopy.WARDROBE_SET % "Orchard", PlayerCopy.ORCHARD_SET_PIECES % "Apple hood, Apple leaf and Orchard skin", "350", "295", PlayerCopy.WARDROBE_PREVIEW], "The Orchard set: its pieces, 350 struck and 295: " + str(_texts(set_card)))
+	_check(set_card != null and _texts(set_card) == [PlayerCopy.WARDROBE_SET % "Orchard", PlayerCopy.ORCHARD_SET_PIECES % "Apple hood, Apple leaf and Orchard skin", "350", "295"], "The Orchard set: its pieces, 350 struck and 295: " + str(_texts(set_card)))
 	_check(model.selected == "apple_hood" and (cap as Button).button_pressed and (cap.find_child("OrchardRing", true, false) as Control).visible, "With nothing picked the Apple hood is picked and ringed")
 	_check(model.preview == {"hat": "apple_hood"} and (page.find_child("WardrobeDragHint", true, false) as Label).text == PlayerCopy.ORCHARD_HINT % "hat", "The big pip wears it, under it Orchard hat")
 	var action: Button = page.find_child("WardrobeAction", true, false)
 	_check(_texts(action) == [PlayerCopy.WARDROBE_BUY_FOR, "100"] and action.find_child("FruitMark", true, false) != null and action.find_child("PollenMark", true, false) == null, "Its button: Buy for [Fruit] 100: " + str(_texts(action)))
-	(orchard.find_child("OrchardSprig_sprig_sun", true, false).find_child("CardAction", true, false) as Button).pressed.emit()
+	(orchard.find_child("OrchardSprig_sprig_sun", true, false) as Button).pressed.emit()
 	_check(t.flow.model().selected == "sprig_sun" and t.flow.model().preview == {"leaf": "sprig_sun"} and not (cap.find_child("OrchardRing", true, false) as Control).visible, "A sprig tile picks the sprig; the ring moves")
-	(orchard.find_child("OrchardSet_orchard", true, false).find_child("CardAction", true, false) as Button).pressed.emit()
+	(orchard.find_child("OrchardSet_orchard", true, false) as Button).pressed.emit()
 	_check(t.flow.model().preview == {"hat": "apple_hood", "body": "orchard_skin", "leaf": "apple_leaf"} and _texts(action) == [PlayerCopy.WARDROBE_BUY_FOR, "295"], "The set card puts every piece on the big pip and Buy says 295")
 	await t.flow.act("orchard")
 	var sheet: Node = t.host.ui.find_child("WardrobeConfirm", true, false)
@@ -1102,7 +1086,7 @@ func _orchard_tab() -> void:
 		var s := await _orchard_setup(row[0], 101)
 		s.flow.set_tab("orchard")
 		var card: Node = s.host.overlay.find_child("OrchardSet_orchard", true, false)
-		var words := _texts(card).filter(func(word: String) -> bool: return word != PlayerCopy.WARDROBE_PREVIEW)
+		var words := _texts(card)
 		var full: Node = card.find_child("OrchardSetFull", true, false)
 		_check(words.back() == row[2] and (full != null) == not (row[1] as Array).is_empty() and (full == null or full.text == row[1][1]), "Owning %s the set costs %s: %s" % [row[0], row[2], words])
 		s.host.queue_free()
@@ -1331,7 +1315,7 @@ func _orchard_scrolls() -> void:
 	var peeking := cards.filter(func(card: Control) -> bool: return card.get_global_rect().position.x < view.end.x and card.get_global_rect().end.x > view.end.x)
 	var shown := (view.end.x - (peeking[0] as Control).get_global_rect().position.x) / width if peeking.size() == 1 else 0.0
 	_check(peeking.size() == 1 and shown > 0.3 and shown < 0.6, "and the next card peeks in at the right edge, about half of it: %.2f of %s" % [shown, peeking.map(func(card: Control) -> String: return card.name)])
-	var tap_at := (cards[1].find_child("CardAction", true, false) as Control).get_global_rect().get_center()
+	var tap_at := (cards[1] as Control).get_global_rect().get_center()
 	for pressed: bool in [true, false]:
 		var tap := InputEventMouseButton.new()
 		tap.position = tap_at
@@ -1381,7 +1365,7 @@ func _orchard_confirm() -> void:
 	_check(t.fake.sent.size() == sends + 2 and spend.path == "/v1/pollen/spend" and spend.body.kind == "item" and spend.body.id == "apple_hood" and spend.body.expected_cost == 100 and str(spend.body.idempotency_key).length() == 32, "Its Buy sends the hood at 100 with its own key")
 	_check(t.fake.sent.back().path == "/v1/pollen" and t.flow.model().sets.size() == 1 and t.flow.model().sets[0].price == 210 and t.flow.model().sets[0].full == 250, "Then one read brings the set's new cost from the server: 210 for the two left")
 	_check("apple_hood" in t.store.view(SERVER, ME).items and t.fruits.balance(SERVER, ME) == 51 and t.flow.model().balance == 24000 and PlayerCopy.WARDROBE_BOUGHT % "Apple hood" in t.host.toasts, "Owned, 51 Fruits left, the Pollen untouched, and the player is told")
-	_check(_texts(_card_button(t.host.overlay, t.flow.model().selected)) == [PlayerCopy.WARDROBE_WEAR], "The Apple hood now offers Wear")
+	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "The Apple hood now offers Wear")
 	t.host.queue_free()
 	await _frames(2)
 
@@ -1760,13 +1744,13 @@ func _records_choose() -> void:
 	await _frames()
 	t.sound.stop_preview()
 	await _frames()
-	_check(_texts(_card_button(overlay, t.flow.model().selected)) == [PlayerCopy.RECORD_CHOOSE], "An owned record offers Choose")
+	_check(_texts(overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.RECORD_CHOOSE], "An owned record offers Choose")
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"record": "low_tide"}, "revision": 9.0e12}}]
 	var before: int = t.fake.sent.size()
 	await t.flow.act("low_tide")
 	_check(t.fake.sent.size() == before + 1 and t.fake.sent[-1].path == "/v1/pollen/equip" and t.fake.sent[-1].body.look == {"record": "low_tide"}, "Choose equips it in the record slot through the usual equip")
 	_check(t.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.worn).map(func(entry: Dictionary) -> String: return entry.id) == ["low_tide"], "It shows as chosen")
-	_check(_texts(_card_button(overlay, t.flow.model().selected)) == [PlayerCopy.RECORD_PUT_AWAY] and PlayerCopy.RECORD_ON in _texts(overlay.find_child("WardrobeCard_low_tide", true, false)), "The chosen record says On and offers Put away")
+	_check(_texts(overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.RECORD_PUT_AWAY] and PlayerCopy.RECORD_ON in _texts(overlay.find_child("WardrobeCard_low_tide", true, false)), "The chosen record says On and offers Put away")
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {}, "revision": 9.0e12 + 1}}]
 	await t.flow.act("low_tide")
 	_check(t.fake.sent[-1].body.look == {} and t.flow.model().items.all(func(entry: Dictionary) -> bool: return not entry.worn), "Put away sends the look without it")
