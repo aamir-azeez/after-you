@@ -59,15 +59,17 @@ var _headless := DisplayServer.get_name() == "headless"
 ## an item it can't wear never makes a second picture), pixel size, facing and
 ## the place it is drawn for (pip_outfit.gd PLACES: some items show only in
 ## some places).
-static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, place: StringName = PipOutfit.STUDIO) -> String:
+static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE) -> String:
 	var worn := Outfit.from(outfit)
 	# Only an item that shows in some places makes the place matter (one picture otherwise).
-	return "%s|%s|%dx%d|%.4f|%s" % [color.to_html(), Outfit.digest(worn), size.x, size.y, yaw, place if Outfit.place_bound(worn) else PipOutfit.STUDIO]
+	var base := "%s|%s|%dx%d|%.4f|%s" % [color.to_html(), Outfit.digest(worn), size.x, size.y, yaw, place if Outfit.place_bound(worn) else PipOutfit.STUDIO]
+	# A resting face keeps the key it always had; another face is its own picture.
+	return base if face == Stage.REST_FACE else "%s|%s" % [base, face]
 
 ## The pip's texture now if it is drawn, else null, and `done(key, texture)`
 ## is called once it is.
-static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, done: Callable, place: StringName = PipOutfit.STUDIO) -> Texture2D:
-	var id := key(color, outfit, size, yaw, place)
+static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, done: Callable, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE) -> Texture2D:
+	var id := key(color, outfit, size, yaw, place, face)
 	var found: Texture2D = _cache.get(id)
 	if found != null:
 		# Most recently used goes last.
@@ -76,7 +78,7 @@ static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float
 		return found
 	if not _waiters.has(id):
 		_waiters[id] = []
-		_specs[id] = {"key": id, "color": color, "outfit": Outfit.from(outfit), "size": size, "yaw": yaw, "place": place}
+		_specs[id] = {"key": id, "color": color, "outfit": Outfit.from(outfit), "size": size, "yaw": yaw, "place": place, "face": face}
 		_queue.append(id)
 	_waiters[id].append(done)
 	_renderer()
@@ -153,7 +155,7 @@ func _start(spec: Dictionary) -> void:
 	var size: Vector2i = spec.size
 	_view.size = size
 	if is_instance_valid(_pip): _pip.free()
-	_pip = Stage.pip(spec.color, spec.outfit, spec.get("place", PipOutfit.STUDIO))
+	_pip = Stage.pip(spec.color, spec.outfit, spec.get("place", PipOutfit.STUDIO), spec.get("face", Stage.REST_FACE))
 	_pip.facing_target = spec.yaw
 	_pip.facing.rotation.y = spec.yaw
 	_view.add_child(_pip)

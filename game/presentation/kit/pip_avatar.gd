@@ -20,6 +20,8 @@ const Outfit = preload("res://services/outfit.gd")
 var still := false
 ## The player's own pip (services/own_look.gd).
 var own := false
+## The face it rests in (Stage.CELEBRATE for a win); set before it enters the tree.
+var face: StringName = Stage.REST_FACE
 ## A still pip wearing an item that moves on its own is drawn live (set before
 ## it enters the tree).
 var animate_moving := false
@@ -40,6 +42,7 @@ func _ready() -> void:
 	if own:
 		_color = OwnLook.color()
 		outfit = OwnLook.outfit()
+	if face != Stage.REST_FACE: show_face(face)
 	_live_still = still and animate_moving and not _reduced and Outfit.moving(Outfit.from(outfit))
 	if not still or _live_still:
 		super()
@@ -88,8 +91,8 @@ func _fit_view() -> void:
 
 func _show_still() -> void:
 	_still_drawn = still_size()
-	_wanted = Snapshots.key(_color, outfit, still_size(), rest_yaw, place)
-	var cached := Snapshots.request(_color, outfit, still_size(), rest_yaw, _on_still, place)
+	_wanted = Snapshots.key(_color, outfit, still_size(), rest_yaw, place, face)
+	var cached := Snapshots.request(_color, outfit, still_size(), rest_yaw, _on_still, place, face)
 	if cached != null: texture = cached
 
 func _on_still(key: String, drawn_texture: Texture2D) -> void:

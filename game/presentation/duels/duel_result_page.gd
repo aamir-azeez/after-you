@@ -193,7 +193,7 @@ func _card(index: int, won: bool) -> Control:
 	column.add_child(head)
 	var middle := HBoxContainer.new()
 	middle.add_theme_constant_override("separation", 14)
-	var pips: Control = Kit.pips(Vector2(84, 100) if not compact else Vector2(70, 84), DuelModel.members(view, index), me, DuelModel.looks(view, index), 4, Kit.PipOutfit.STAGE) if not DuelModel.is_public(view) else _public_pips(index)
+	var pips: Control = Kit.pips(Vector2(84, 100) if not compact else Vector2(70, 84), DuelModel.members(view, index), me, DuelModel.looks(view, index), 4, Kit.PipOutfit.STAGE, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE) if not DuelModel.is_public(view) else _public_pips(index, won)
 	if index == 1 and view.kind == "ghost": pips.modulate = Color(1, 1, 1, 0.55)
 	middle.add_child(pips)
 	# An ended duel's lanes show whole times (DuelModel.lane compares only while it runs).
@@ -220,13 +220,13 @@ func _card(index: int, won: bool) -> Control:
 	return card
 
 ## A public side's pips (public_seats.gd), a stranger's tappable for their card.
-func _public_pips(index: int) -> Control:
+func _public_pips(index: int, won: bool) -> Control:
 	var seats := Seats.view_seats(view, index, me, name_of)
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 4)
 	for slot in range(2):
 		var tap := func() -> void: stranger_requested.emit(view, index, slot)
-		var made := Seats.seat(seats[slot], slot, 84.0 if not compact else 70.0, false, tap if DuelModel.seat_stranger(view, index, slot) else Callable(), 15)
+		var made := Seats.seat(seats[slot], slot, 84.0 if not compact else 70.0, false, tap if DuelModel.seat_stranger(view, index, slot) else Callable(), 15, true, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE)
 		made.name = "ResultSeat%d_%d" % [index, slot]
 		pair.add_child(made)
 	return pair
