@@ -6,8 +6,6 @@ const Kit = preload("res://presentation/duels/duel_kit.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const CAMERA = preload("res://assets/ui/room/camera.svg")
-const NOPE = preload("res://assets/ui/social/minus-circle.svg")
 const INFO = preload("res://assets/ui/social/info.svg")
 const WIDTH := 940.0
 const RULE_SIZE := 26
@@ -26,11 +24,11 @@ static func pips(header: HBoxContainer, look: Variant = {}) -> void:
 	header.add_child(pair)
 	header.move_child(pair, 0)
 
-## The two rules, each whole with its icon.
+## The four rules, each whole with its icon.
 static func rules(content: VBoxContainer) -> void:
 	content.add_theme_constant_override("separation", 14)
-	content.add_child(row(CAMERA, PlayerCopy.RULES_SHARE, RULE_SIZE, UiTokens.MINT))
-	content.add_child(row(NOPE, PlayerCopy.RULES_NOT_ALLOWED, RULE_SIZE, UiTokens.SOLO))
+	for words in [PlayerCopy.RULES_KIND, PlayerCopy.RULES_PRIVATE, PlayerCopy.RULES_FACES, PlayerCopy.RULES_REPORT]:
+		content.add_child(row(INFO, words, RULE_SIZE, UiTokens.MINT))
 
 static func row(icon: Texture2D, words: String, size: int, tint: Color) -> HBoxContainer:
 	var line := HBoxContainer.new()

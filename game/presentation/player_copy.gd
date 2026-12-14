@@ -1500,9 +1500,11 @@ const PUBLIC_GONE := "That duel is no longer open."
 const PUBLIC_RULES_FIRST := "Accept the community rules first."
 const PUBLIC_RULES_READ := "Read the rules"
 const PUBLIC_ACCEPT_JOIN := "Accept and join"
-## The community rules card (presentation/kit/rules_card.gd): SAFETY_SCREEN_FC4E2885E0D5's two sentences, one per line.
-const RULES_SHARE := "Share only photos you have permission to share."
-const RULES_NOT_ALLOWED := "Sexual content, child exploitation, threats, harassment, hateful or illegal content and sharing someone else's private information without consent are not allowed."
+## The community rules card (presentation/kit/rules_card.gd): the four rules, one per line.
+const RULES_KIND := "Be kind. No rude, mean or scary names, and no bullying."
+const RULES_PRIVATE := "Keep private things private. Don't put anyone's real name, address or phone number in your name."
+const RULES_FACES := "In public duels, use the faces to cheer people on, never to pile on."
+const RULES_REPORT := "Only use Report when something is really wrong."
 const RULES_CHECKING := "Checking…"
 const PUBLIC_TURN_ON_FIRST := "Turn on public duels first."
 const PUBLIC_RESULT_NOBODY := "Nobody joined in time, so nobody lost."
@@ -1527,6 +1529,10 @@ const SETTINGS_RESTORE := "Restore purchases"
 const SETTINGS_TESTER := "Tester code"
 const SETTINGS_FULL_JOURNEY := "Full Journey"
 const SETTINGS_PHOTO_TRANSFER := "Photo transfer"
+## Photos switch and the Report tag on a friend's photo. Draft player text: the owner approves it before photos come back on.
+const SETTINGS_PHOTOS := "Photos"
+const SETTINGS_PHOTOS_NOTE := "Share photos with friends. Off until you turn it on, and you both need it on."
+const PHOTO_REPORT_TAG := "Report"
 const SETTINGS_REPORTS := "Reports & blocked players"
 const SETTINGS_RECOVER := "Recover a previous identity"
 const SETTINGS_DELETE_IDENTITY := "Delete online identity…"
@@ -2331,20 +2337,20 @@ const SAFETY_SCREEN_9922536928E7 := "Stop checking this saved report?"
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_EA0ECD988D13 := "This removes only its pending request from this phone. If a report has already been received by the developer, it is not withdrawn."
 # Community and privacy screen — Heading or explanatory text (render)
-const SAFETY_SCREEN_FC4E2885E0D5 := "Share only photos you have permission to share. Sexual content, child exploitation, threats, harassment, hateful or illegal content and sharing someone else's private information without consent are not allowed."
+const SAFETY_SCREEN_FC4E2885E0D5 := "Be kind. No rude, mean or scary names, and no bullying. Keep private things private. Don't put anyone's real name, address or phone number in your name."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_CEE9D4103053 := "Open your account before accepting rules or handling reports and blocks."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_BC57296AFA63 := "You have agreed to the community rules for this account."
 # Community and privacy screen — Heading or explanatory text (render)
-const SAFETY_SCREEN_14484BCCA0FD := "Accept the community rules (16 September 2026) before sharing a new photo. No photo is uploaded when you accept."
+const SAFETY_SCREEN_14484BCCA0FD := "Accept the community rules (16 September 2026) before playing a public duel."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_D83D834525F5 := "A report request is saved on this phone. Check its receipt or retry the same report before starting another."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_7C2E596D74AB := "If the other player has set a block, it will not be removed by removing the block you set."
 # Community and privacy screen — Status or error (wait api)
 # Community and privacy screen — Status or error (accept)
-const SAFETY_SCREEN_98CB7DC115E5 := "Rules accepted. When you're ready, go back to your photo and select Share."
+const SAFETY_SCREEN_98CB7DC115E5 := "Rules accepted."
 # Community and privacy screen — Status or error (report)
 const SAFETY_SCREEN_258F2B933FD3 := "Report received for review. You can also block this player. No guarantee of response time."
 # Community and privacy screen — Status or error (report request)

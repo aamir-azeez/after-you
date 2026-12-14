@@ -161,13 +161,13 @@ describe("public duels", () => {
     const page = async (path: string, vars: Record<string, unknown>) => (await call(path, "GET", undefined, undefined, vars)).text();
     for (const path of ["/privacy", "/community-rules"]) expect(await page(path, OFF), path).not.toMatch(/public duel/i);
     const rules = await page("/community-rules", ON), privacy = await page("/privacy", ON);
-    expect(rules).toContain(`Version ${PUBLIC_TERMS_VERSION}. After You connects two invited players, and in public duels it connects players who don't know each other.`);
-    expect(rules).toContain("before uploading shared photos or playing a public duel.");
+    expect(rules).toContain(`Version ${PUBLIC_TERMS_VERSION}. After You is for playing with friends. In public duels you can also play people you don't know yet.`);
+    expect(rules).toContain("You agree to these rules before your first public duel.");
     expect(rules).toContain("Public duels are on unless you turn them off in Settings, for example on a child's phone.");
     expect(rules).not.toMatch(/turn them on|turning on public duels/);
     expect(privacy).toContain("Public duels let you duel players you don't know. They are on unless you turn them off in Settings, for example on a child's phone.");
     expect(privacy).toContain("In a public duel, players you don't know see your name only if you turn on Show my name");
-    expect(privacy).toContain("room/photo-reference metadata (for a public duel, the duel and seat)");
+    expect(privacy).toContain("room reference metadata (for a public duel, the duel and seat)");
     // Today's page otherwise: everything else on it is unchanged.
     expect(privacy.replace(/<p>Public duels let you[^]*?<\/p>| In a public duel, players[^"<]*?there\.| \(for a public duel, the duel and seat\)/g, "")).toBe(await page("/privacy", OFF));
   });

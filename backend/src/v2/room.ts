@@ -33,7 +33,9 @@ import { clearRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack
 import { HardMemo, clearHard, failuresView, initializeHard, parseReset, priorReset, recordFailure, type Failure, type HardFailures, type HardRun, type Slip } from "./hard-mode";
 import { exportRoomV2, restoreRoomV2 } from "./snapshot";
 import { snapshotResult } from "../snapshot";
-import { erasePlayerPhotos, getPhoto, getPhotoOperation, mutatePhoto, parsePhotoMutation, PHOTO_TURN_PATTERN, type PhotoMutation } from "./photos";
+import { hasLivePhotos, noPhotos, photoCensus, retirePhotos } from "./photo-purge";
+import { PHOTOS_OFF, photosBetween, roomClosed } from "./photo-gate";
+import { erasePlayerPhotos, getPhoto, readPhoto, getPhotoOperation, mutatePhoto, parsePhotoMutation, PHOTO_TURN_PATTERN, type PhotoMutation } from "./photos";
 import { clearPairReactions, erasePlayerReactions, getPairReactions, getReactionOperation, mutateReaction, parseReaction, type ReactionMutation } from "./reactions";
 import { campaignBoundaryGuard, campaignSource } from "./campaign-source";
 import { campaignRoomAuthority, campaignRoomNegotiation, prepareCampaignHttpAccess, campaignHttpAccessGuard, type CampaignRoomContext } from "./campaign-room-access";
@@ -197,6 +199,19 @@ export class RoomV2 extends DurableObject<Env> {
   observeCampaignSource(value: unknown) { return campaignSource(this.ctx.storage, value, false); }
   campaignTerminalFact(rootId: string) { return readCampaignRootTerminal(this.ctx.storage, rootId); }
   /** Read-only operator Story drain census (campaign-drain.ts). */
+  /** Binding-only, read-only: this room's photo rows and bytes (photo-purge.ts). */
+  photoPurgeCensus() { return photoCensus(this.ctx.storage); }
+  /** Binding-only: retires every live photo as its owner's own removal. Safe to repeat. */
+  async photoPurge() { return this.retireLivePhotos(); }
+  private async retireLivePhotos() {
+    if (!hasLivePhotos(this.ctx.storage)) return { retired: 0, failed: 0, failures: [] as string[] };
+    const raw = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM room WHERE id=1").toArray()[0];
+    if (!raw) return { retired: 0, failed: 1, failures: ["room_missing"] };
+    const room = JSON.parse(raw.data) as { room_id: string; host_id: string; guest_id: string | null };
+    return retirePhotos(this.ctx.storage, { room_id: room.room_id, host_id: room.host_id, guest_id: room.guest_id });
+  }
+  /** While photos are retired (PHOTO_PURGE_ENABLED) a room retires its own on its next photo read, so a read never shows a photo. */
+  private async retireIfPurging() { if (flags.photoPurge(this.env)) await this.retireLivePhotos(); }
   campaignDrainCensus(roomId: string) { return campaignRoomCensus(this.ctx.storage, roomId); }
   campaignHttpRead(owner: string, context: unknown, operation?: string) { return campaignBindingRead(this.ctx.storage, this.env, owner, context, operation); }
   campaignHttpSettlement(owner: string, context: unknown) { return campaignBindingRead(this.ctx.storage, this.env, owner, context, undefined, true); }
@@ -1639,12 +1654,38 @@ export class RoomV2 extends DurableObject<Env> {
       return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? mutateReaction(this.ctx.storage, this.memberView(player), player, input));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); return fail(500, "reaction_storage_error"); }
   }
-  photoDelivery(player: string, turn: string, context?: CampaignRoomContext) { return this.project(player, context, () => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
+  /**
+   * Why a member may not read this turn's photo now, or null (photo-gate.ts): only a photo that exists is checked, and
+   * never for its owner. `on`: photos are switched on by the server (the router passes it). `report`: a report on the photo looks at it whatever the rules now say.
+   */
+  private async photoReadBlock(player: string, turn: string, report: boolean, on = true): Promise<Outcome<never> | null> {
+    const room = this.memberView(player), state = room ? readPhoto(this.ctx.storage, turn) : null;
+    if (!room || !state?.sha256 || state.owner_player_id === player || report) return null;
+    if (state.hidden_for?.includes(player)) return fail(403, "photo_hidden");
+    if (!on || roomClosed(this.ctx.storage) || !await photosBetween(this.env, room.host_id, room.guest_id)) return fail(403, PHOTOS_OFF);
+    return null;
+  }
+  /** GET /v2/rooms/<id>/photo-gate: whether this room takes photos between its two members now, for the phone's button and prompt. */
+  async photoGate(player: string, context?: CampaignRoomContext): Promise<Outcome<{ schema_version: 1; allowed: boolean }>> {
+    const room = this.memberView(player);
+    const allowed = room !== null && !roomClosed(this.ctx.storage) && await photosBetween(this.env, room.host_id, room.guest_id);
+    return this.project(player, context, () => ok({ schema_version: 1 as const, allowed }));
+  }
+  /** After a report on this photo: it is hidden from the reporter from now on (safety-routes.ts). */
+  hidePhoto(player: string, turn: string, revision: number, hash: string): Outcome<{ hidden: boolean }> {
+    if (!this.memberView(player)) return fail(404, "room_not_found");
+    const state = readPhoto(this.ctx.storage, turn);
+    if (!state || state.owner_player_id === player || state.photo_revision !== revision || state.sha256 !== hash) return ok({ hidden: false });
+    if (!state.hidden_for?.includes(player)) this.ctx.storage.sql.exec("UPDATE photos SET data=? WHERE turn_id=?", JSON.stringify({ ...state, hidden_for: [...(state.hidden_for ?? []), player] }), turn);
+    return ok({ hidden: true });
+  }
+  async photoDelivery(player: string, turn: string, context?: CampaignRoomContext, report = false, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(player, context, () => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
   async acknowledgePhoto(player: string, turn: string, value: unknown, context?: CampaignRoomContext) {
+    await this.retireIfPurging();
     try { const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context); return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? acknowledgePhoto(this.ctx.storage, this.memberView(player), player, turn, value)); }
     catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
-  photo(player: string, turnId: string, context?: CampaignRoomContext) { return this.project(player, context, () => getPhoto(this.ctx.storage, this.memberView(player), player, turnId)); }
+  async photo(player: string, turnId: string, context?: CampaignRoomContext, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turnId, false, on) ?? this.project(player, context, () => getPhoto(this.ctx.storage, this.memberView(player), player, turnId)); }
   photoOperation(player: string, key: string, context?: CampaignRoomContext) { return this.project(player, context, () => getPhotoOperation(this.ctx.storage, this.memberView(player), player, key)); }
   async updatePhoto(player: string, turnId: string, value: unknown, remove = false, context?: CampaignRoomContext): Promise<Outcome<PhotoMutation>> {
     try {
@@ -1661,7 +1702,9 @@ export class RoomV2 extends DurableObject<Env> {
         if (!(await this.env.SAFETY_PROFILES.getByName(player).terms(player)).accepted) return fail(403, "terms_acceptance_required");
       }
       const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
-      return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? mutatePhoto(this.ctx.storage, this.memberView(player), player, input));
+      // Friends now with Photos on both sides: asked before the transaction, only for an upload into an open room.
+      const between = !remove && !roomClosed(this.ctx.storage) && await photosBetween(this.env, observed.host_id, observed.guest_id);
+      return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? mutatePhoto(this.ctx.storage, this.memberView(player), player, input, between));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); return fail(500, "photo_storage_error"); }
   }
   /**
@@ -1810,11 +1853,12 @@ answerWhileBlank(RoomV2, {
   stageCount: () => 2, campaignRoomNegotiation: () => ok(true), friendInvite: roomNotFound, inboxProjection: roomNotFound, indexEntry: () => observeRoom(roomNotFound),
   safetyMembers: async () => roomNotFound(), snapshot: async () => roomNotFound(), snapshotIfChanged: async () => roomNotFound(), lobbySnapshot: async () => roomNotFound(),
   operation: async () => roomNotFound(), collection: async () => roomNotFound(), pairRecording: async () => roomNotFound(), reactions: async () => roomNotFound(),
-  reactionOperation: async () => roomNotFound(), photo: async () => roomNotFound(), photoOperation: async () => roomNotFound(), photoDelivery: async () => roomNotFound(),
+  reactionOperation: async () => roomNotFound(), photo: async () => roomNotFound(), photoGate: async () => roomNotFound(), hidePhoto: () => roomNotFound(), photoOperation: async () => roomNotFound(), photoDelivery: async () => roomNotFound(),
   redo: async () => roomNotFound(), redoGated: async () => roomNotFound(), history: async () => roomNotFound(), tries: async () => roomNotFound(), endReactions: async () => roomNotFound(), interactionAllowed: async () => roomNotFound(), partnerPresence: async () => roomNotFound(),
   hardReset: async () => roomNotFound(), hardFailures: async () => roomNotFound(), clearMemberName: () => false, duelLinkOf: () => null,
   // As a room with no duel answers them (duels/their-run.ts), without making tables first.
   theirRun: async () => fail(410, "their_run_gone"), acknowledgeTheirRun: () => fail(404, "their_run_not_found"), dropTheirRun: () => false,
   pollenTurnFacts: () => fail(404, "pollen_turn_not_found"), pollenClearFacts: () => fail(404, "pollen_clear_not_found"),
-  campaignDrainCensus: () => absentCensus()
+  campaignDrainCensus: () => absentCensus(),
+  photoPurgeCensus: () => noPhotos(), photoPurge: async () => ({ retired: 0, failed: 0, failures: [] })
 });

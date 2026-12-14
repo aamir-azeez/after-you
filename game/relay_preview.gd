@@ -1690,6 +1690,8 @@ func _recent_photo_receipt() -> Dictionary:
 	var receipt: Dictionary = journey.last_receipt()
 	# A public duel's room takes no photos (the server refuses them): its partner is someone you don't know.
 	if DuelsClient.public_room(str(receipt.get("room_id", ""))): return {}
+	# Only where the server last said this room takes photos between its two players (their friendship and both Photos switches).
+	if online_session == null or (online_session.has_method("photo_gate_known") and not online_session.photo_gate_known(str(receipt.get("room_id", "")))): return {}
 	return receipt if Typed.equal(receipt.get("operation"), "turns") else {}
 
 func _ordinary_redo_available() -> bool:

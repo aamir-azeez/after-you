@@ -1,5 +1,6 @@
 extends Control
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const SafetyStore = preload("res://services/safety_store.gd")
 ## Optional replay memories follow verified physical player slots. One read batch
 ## owns transport; navigation coalesces to the newest request until it drains.
 signal edit_requested(reference: Dictionary)
@@ -34,6 +35,8 @@ func _ready() -> void:
 
 func show_turns(references: Array) -> void:
 	clear()
+	# No received photos while photos are off, server side or the player's own switch.
+	if _session.has_method("photos_on") and not _session.photos_on(): return
 	_identity = _session.photo_identity()
 	if not _identity.get("ready", false) or references.is_empty() or references.size() > 2:
 		return
@@ -144,8 +147,21 @@ func _add_bubble(reference: Dictionary, value: Dictionary) -> void:
 		report.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var target := reference.duplicate(true)
 		target["photo"] = bubble.get_meta("report_photo").duplicate(true)
-		report.pressed.connect(func(): report_requested.emit(target.duplicate(true)))
+		# Reporting hides the photo at once, before the report screen opens (safety_store.gd hidden_photos; the server hides it too).
+		report.pressed.connect(func():
+			SafetyStore.hide_photo(str(reference.get("room_id", "")), str(reference.turn_id))
+			hide_turn(str(reference.turn_id))
+			report_requested.emit(target.duplicate(true)))
 		bubble.add_child(report)
+		var tag := Label.new()
+		tag.name = "ReportTag"
+		tag.text = PlayerCopy.PHOTO_REPORT_TAG
+		tag.add_theme_font_size_override("font_size", 12)
+		tag.add_theme_color_override("font_color", Color("f1c48a"))
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		tag.position -= Vector2(4, 2)
+		bubble.add_child(tag)
 	add_child(bubble)
 	_bubbles.append(bubble)
 	bubble.hide() # Only a valid projected position makes it visible.
@@ -245,7 +261,16 @@ func clear() -> void:
 func _exit_tree() -> void:
 	clear()
 
+## A reported photo leaves the screen now.
+func hide_turn(turn_id: String) -> void:
+	for bubble: Control in _bubbles.duplicate():
+		if bubble.has_meta("report_photo") and bubble.get_meta("report_photo").get("turn_id") == turn_id:
+			_bubbles.erase(bubble)
+			bubble.queue_free()
+
 func _allowed(reference: Dictionary) -> bool:
+	if SafetyStore.photo_hidden(str(reference.get("room_id", "")), str(reference.get("turn_id", ""))): return false
+	if _session.has_method("photos_on") and not _session.photos_on(): return false
 	return not _session.has_method("partner_photos_allowed") or _session.partner_photos_allowed(reference)
 
 func report_targets() -> Array:
