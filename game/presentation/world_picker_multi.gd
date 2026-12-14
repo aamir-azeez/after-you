@@ -20,7 +20,6 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
-const CHECK_ICON = preload("res://assets/ui/check.svg")
 const SHEET_FILL := Color("123532")
 const SHEET_EDGE := Color("2d5a53")
 const TILE_FILL := Color("1b4641")
@@ -75,7 +74,9 @@ func _ready() -> void:
 		_sheet.custom_minimum_size.x = clampf(view.x - 96.0, 480.0, 880.0)
 		_sheet.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(SHEET_FILL, 22, SHEET_EDGE), 22.0, 18.0))
 	else:
-		_sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# The sheet's parent is this plain Control, so it takes the panel's whole width by anchors.
+		_sheet.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_sheet.grow_vertical = Control.GROW_DIRECTION_END
 		_sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	holder.add_child(_sheet)
 	var column := VBoxContainer.new()
@@ -101,8 +102,6 @@ func _ready() -> void:
 		grid_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.add_child(scroll)
 	_groups(grid_holder)
-	if config.inline and not config.note.is_empty():
-		column.add_child(_label(config.note, 17, UiTokens.SOFT, false, true))
 	_footer(column)
 	_refresh()
 	if config.inline:
@@ -227,7 +226,7 @@ func _tile(item: Dictionary) -> Button:
 	tile.focus_mode = Control.FOCUS_ALL
 	tile.disabled = locked
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.custom_minimum_size = Vector2(0, 112 if not config.inline else 96)
+	tile.custom_minimum_size = Vector2(0, 140 if not config.inline else 120)
 	tile.accessibility_name = str(item.get("title", key))
 	tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked else Control.CURSOR_POINTING_HAND
 	var column := VBoxContainer.new()
@@ -246,28 +245,26 @@ func _tile(item: Dictionary) -> Button:
 	if locked:
 		(picture.get_child(0) as TextureRect).material = ChapterArt.locked_picture_material()
 		picture.modulate = Color(ChapterArt.LOCKED_PICTURE_TINT, 1.0)
-	var badge := Panel.new()
+	# Both overlays are children of the picture frame, which stretches them over the picture
+	# (clipped to its rounded corners): a dark veil on picked levels so the picture still shows,
+	# and the badge, drawn as vectors so it is crisp at any size.
+	var dim := ColorRect.new()
+	dim.name = "PickedDim"
+	dim.color = Color(0.02, 0.09, 0.08, 0.55)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.visible = false
+	picture.add_child(dim)
+	var badge := Control.new()
 	badge.name = "Badge"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.custom_minimum_size = Vector2(22, 22)
-	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	badge.offset_left = -28
-	badge.offset_top = 6
-	badge.offset_right = -6
-	badge.offset_bottom = 28
-	var icon := TextureRect.new()
-	icon.texture = LOCK_ICON if locked else CHECK_ICON
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.modulate = UiTokens.CREAM if locked else UiTokens.INK
-	badge.add_child(icon)
-	badge.add_theme_stylebox_override("panel", ThemeRules.rounded(UiTokens.INK if locked else UiTokens.MINT, 11, UiTokens.CREAM if locked else Color.TRANSPARENT))
+	badge.draw.connect(_draw_badge.bind(badge, locked))
+	badge.resized.connect(badge.queue_redraw)
 	picture.add_child(badge)
 	var title := _label(str(item.get("title", key)), 16, UiTokens.MUTED if locked else UiTokens.CREAM, not locked)
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.clip_text = true
+	# The full level name, wrapping to a second line, never cut.
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.custom_minimum_size.y = 40
 	column.add_child(title)
 	if locked and not config.inline: column.add_child(_label(PlayerCopy.QUEUE_LOCKED, 13, UiTokens.MUTED))
 	if not locked: _on_tap(tile, func() -> void: toggle(key))
@@ -336,10 +333,30 @@ func _refresh() -> void:
 		_style(tiles[key], picked.has(key), _locked.has(key))
 		var badge := (tiles[key] as Button).find_child("Badge", true, false) as Control
 		if badge != null: badge.visible = _locked.has(key) or picked.has(key)
+		var dim := (tiles[key] as Button).find_child("PickedDim", true, false) as Control
+		if dim != null: dim.visible = picked.has(key) and not _locked.has(key)
 	if queue_button != null:
 		OfflineHold.set_enabled(queue_button, held > 0)
 		queue_button.text = config.button_text_override if not config.button_text_override.is_empty() else PlayerCopy.QUEUE_BUTTON if config.inline else PlayerCopy.QUEUE_BUTTON_ONE if held == 1 else PlayerCopy.QUEUE_BUTTON_LEVELS % held
 		EnergyChip.fade(queue_button, queue_button.disabled)
+
+## The tile's badge: a lock on an ink disc for a locked level, else a mint disc with a crisp
+## ink tick and a soft shadow, so it reads on any picture. Pure vector draw calls.
+func _draw_badge(badge: Control, locked: bool) -> void:
+	var center := badge.size * 0.5
+	var radius := clampf(minf(badge.size.x, badge.size.y) * 0.3, 9.0, 17.0)
+	if locked:
+		var at := Vector2(badge.size.x - radius - 6.0, radius + 6.0)
+		badge.draw_circle(at, radius, UiTokens.INK)
+		badge.draw_arc(at, radius - 0.5, 0.0, TAU, 32, UiTokens.CREAM, 1.5, true)
+		var spot := at - Vector2.ONE * radius * 0.6
+		badge.draw_texture_rect(LOCK_ICON, Rect2(spot, Vector2.ONE * radius * 1.2), false, UiTokens.CREAM)
+		return
+	badge.draw_circle(center + Vector2(0, 1.5), radius + 1.5, Color(0, 0, 0, 0.35))
+	badge.draw_circle(center, radius, UiTokens.MINT)
+	var u := radius / 12.0
+	var tick := PackedVector2Array([center + Vector2(-5.5, 0.5) * u, center + Vector2(-1.5, 4.5) * u, center + Vector2(6, -4.5) * u])
+	badge.draw_polyline(tick, UiTokens.INK, maxf(2.0, 2.6 * u), true)
 
 func _style(tile: Button, on: bool, locked: bool) -> void:
 	var fill := LOCKED_FILL if locked else TILE_FILL
