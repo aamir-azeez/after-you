@@ -335,7 +335,7 @@ func _screen() -> void:
 	var solo := _button(app, Copy.UPDATE_GATE_SOLO)
 	var texts: Array = app.overlay.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	_check(texts.has(Copy.UPDATE_GATE_TITLE) and texts.has(Copy.UPDATE_GATE_BODY % "0.6.2"), "It says Time to update and names version 0.6.2")
-	_check(update != null and solo != null and _button(app, "Back") == null and _button(app, "Close") == null, "It offers Update and Play Solo, with no Back or Close")
+	_check(update != null and solo != null and _button(app, "Back") == null and _button(app, "Close") != null, "It offers Update and Play Solo, with the X and no Back")
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _settle()
 	_check(app.mode == "update_gate", "Android Back does nothing on the update screen")
@@ -348,9 +348,10 @@ func _screen() -> void:
 	if update != null:
 		await _tap(viewport, update.get_global_rect().get_center())
 		_check(opened == [UpdateGate.PLAY_LISTING_URL], "A tap on Update opens the Play listing once")
-	if solo != null:
-		await _tap(viewport, solo.get_global_rect().get_center())
-		_check(app.mode == "journey", "Play Solo opens the solo chapters")
+	var close := _button(app, "Close")
+	if close != null:
+		await _tap(viewport, close.get_global_rect().get_center())
+		_check(app.mode == "journey", "The X does what Play Solo does: opens the solo chapters")
 	# Solo play while gated.
 	app.journey_flow.show_journey()
 	await _settle()
