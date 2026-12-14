@@ -1083,6 +1083,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			elif mode == RelayLobbyFlow.MODE_LOBBY: _return_to_room_hub()
 			elif mode == RoomHubFlow.MODE_ROOMS and room_hub_flow.is_open(): room_hub_flow.go_back()
+			elif friends_flow.is_open() or duels_flow.is_open(): return
 			else: _show_home()
 
 func _replay_preview_thumb(key: String, min_size: Vector2, radius: int) -> Control:

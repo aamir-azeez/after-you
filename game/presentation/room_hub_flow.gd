@@ -673,7 +673,7 @@ func _announce(hub: CanvasLayer) -> void:
 	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != me)
 	var other: Variant = others[0] if not others.is_empty() else null
 	var who := PlayerCopy.QUEUE_MATCH_WITH % (_member_name(str(other)) if other != null else PlayerCopy.DUEL_PARTNER)
-	var pips := DuelKit.pips(Vector2(30, 40), [me, other], me, [{}, {}])
+	var pips: Control = DuelKit.pips(Vector2(30, 40), [me, other], me, [{}, {}])
 	# The room the match made, once the hub holds it: the partner's overview opens from the pips (a stranger by their role in it).
 	var made := _room_named(str(found.match.get("room_id", "")))
 	if not made.is_empty() and _partner_profile(made, false): pips = ProfileTap.over(pips, "MatchPlayer", func() -> void: _partner_profile(made, true))
