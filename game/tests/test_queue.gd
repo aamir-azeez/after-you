@@ -416,14 +416,10 @@ func _chip_dots() -> void:
 		var chip := QueueKit.count_chip(used, 5)
 		root.add_child(chip)
 		await _frames(2)
-		var dots := chip.find_child("QueueDots", true, false)
-		var square := dots != null and dots.get_child_count() == 5
-		var filled := 0
-		if dots != null:
-			for dot: Control in dots.get_children():
-				square = square and dot.size.x == dot.size.y and dot.size.x > 0.0
-				if ((dot as Panel).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a > 0.0: filled += 1
-		_check(square and filled == used, "Queue chip dots are round with %d used (filled %d)" % [used, filled])
+		var dots := chip.find_child("QueueDots", true, false) as Control
+		var round_dots: bool = dots != null and dots.get("total") == 5 and dots.size.y == dots.custom_minimum_size.y
+		var filled: int = int(dots.get("counted")) if dots != null else -1
+		_check(round_dots and filled == used, "Queue chip dots are round with %d used (filled %d)" % [used, filled])
 		chip.queue_free()
 
 func _duels_screen() -> void:
