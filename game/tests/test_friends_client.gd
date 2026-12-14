@@ -161,6 +161,15 @@ func _run() -> void:
 	check(calls.size() == count and client.view().shared_room != null,"Closing another room leaves the shared room alone")
 	await client.unshare_closed(2,PEER)
 	check(calls.size() == count + 1 and client.view().shared_room == null and client.shared_room() == null,"Closing the shared room clears it on the card and tells the server")
+	# A cold client told of a closed room: the next read that still shows it shared drops it and tells the server.
+	var cold := Client.new(api,identity,request)
+	cold.clock_ms = func(): return now
+	cold.unshare_closed(2,PEER)
+	var stale_page := page()
+	stale_page.shared_room = {"api_version":2,"room_id":PEER}
+	response = {"ok":true,"data":stale_page}
+	count = calls.size()
+	check(await cold.refresh() and cold.shared_room() == null and cold.view().shared_room == null and calls.size() == count + 2 and calls[calls.size() - 1].body.room == null,"A read that shows a room closed this session drops it and unshares it")
 	var row := page().friends[0] as Dictionary
 	response = {"ok":true,"data":{"schema_version":1,"player_id":PEER,"request_id":REQUEST,"status":"accepted"}}
 	check(await client.accept_friend(row) and client.view().friends[0].status == "accepted" and not client.view().friends[0].join_available,"Accepted link acknowledgement immediately offers Check room without inventing room availability")
