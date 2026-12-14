@@ -2,6 +2,11 @@
   "schema_version": 1,
   "entries": [
     {
+      "version": "0.7.2",
+      "date": "2026-10-28",
+      "highlights": [{"icon": "star", "text": "Chapters open one by one as you finish them"}, {"icon": "home", "text": "One keepsake for each chapter on Home, with upgrades"}, {"icon": "people", "text": "Fastest pair leaderboards for every chapter"}, {"icon": "play", "text": "Watch any top 10 run from the boards"}, {"icon": "leaf", "text": "Earn Pollen when you play turns with a friend"}, {"icon": "tap", "text": "Wear the looks you earn from the Wardrobe"}, {"icon": "spark", "text": "Sleeping Lighthouse has a Solo card and Hard mode", "paid": true}, {"icon": "sun", "text": "Turn of the Tide has valves, winches and bolts", "paid": true}]
+    },
+    {
       "version": "0.7.1",
       "date": "2026-10-22",
       "highlights": [{"icon": "people", "text": "React during your turn, and your friend sees it"}, {"icon": "picture", "text": "Play on a tablet, either side up in landscape"}, {"icon": "tap", "text": "What you type shows large above the keyboard"}, {"icon": "leaf", "text": "Chapter pictures load smoothly in rooms and Replays"}, {"icon": "star", "text": "Earlier versions lists every release"}, {"icon": "key", "text": "A stricter filter for names and nicknames"}]
