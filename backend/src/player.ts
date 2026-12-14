@@ -756,6 +756,7 @@ export class Player extends DurableObject<Env> {
     const storage = this.ctx.storage, safe = <T>(read: () => T, none: T): T => { try { return read(); } catch { return none; } };
     return { display_name: identity.display_name ?? null, username: identity.username ?? null, look: wornLook(storage),
       stats: flags.playerStats(this.env) ? safe(() => statsView(storage), null) : null,
+      ...(this.levelsOn() ? { xp: safe(() => playerXp(storage).xp, 0) } : {}),
       ...(own ? { pollen_earned: safe(() => walletView(storage, Date.now()).earned, 0), fruits_earned: safe(() => purse(storage, "fruits").earned, 0) } : {}) };
   }
   /**

@@ -123,7 +123,7 @@ export default {
       // Public: whether this client must update before playing online (app-status.ts).
       if (path === "/v1/app-status" && request.method === "GET") { await limitPublic(request, env); return json(appStatus(request, env)); }
       if (path.startsWith("/operator/safety/")) { await limitPublic(request, env); return json(await routeSafetyOperator(request, path, env)); }
-      if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env); }
+      if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env, work => ctx?.waitUntil(work)); }
       // Absent unless CONFIG lists LEADERBOARDS: a board read is public and cached, so it needs no Player request.
       const board = await routeLeaderboardRead(request, path, env); if (board) return board;
       // Absent unless CONFIG lists STORY_DRAIN_ENABLED: the path then falls through to auth() as before.
@@ -187,7 +187,7 @@ export default {
       if (pollenRoute(path, env)) return json(await routePollen(request, path, playerId, env, pollenView));
       const leaderboards = await routeLeaderboards(request, path, playerId, env); if (leaderboards !== null) return json(leaderboards);
       const duels = await routeDuels(request, path, playerId, env, memberLook, safetyToken); if (duels !== null) return json(duels);
-      const queue = await routeQueue(request, path, playerId, env, Date.now(), pollen); if (queue !== null) return json(queue);
+      const queue = await routeQueue(request, path, playerId, env, Date.now(), pollen, work => ctx?.waitUntil(work)); if (queue !== null) return json(queue);
       if (path === "/v1/invitations/resolve") return json(await resolveInvitation(request, env));
       if (path === "/v1/social/inbox") {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");

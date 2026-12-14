@@ -1,4 +1,5 @@
 import { ApiError, boundedJson, isObject, text } from "../protocol";
+import type { WaitUntil } from "../room-limit";
 import { sweepQueues } from "../queue/routes";
 import { QUEUE_MODES, type QueueMode } from "../queue/rules";
 import { JSON_HEADERS, json } from "../http";
@@ -41,10 +42,10 @@ const MAX_STANDINGS = 16;
 const STANDING_CONCURRENCY = 4;
 const ENTRY = /^[a-f0-9]{32}$/, HASH = /^[a-f0-9]{64}$/;
 
-export async function routeLeaderboardOperator(request: Request, path: string, env: Env): Promise<Response> {
+export async function routeLeaderboardOperator(request: Request, path: string, env: Env, waitUntil?: WaitUntil): Promise<Response> {
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const caller = await leaderboardCaller(request, env);
-  if (path.slice(OPERATOR_PREFIX.length) === "queues") return queueSweep(request, env);
+  if (path.slice(OPERATOR_PREFIX.length) === "queues") return queueSweep(request, env, waitUntil);
   if (!flags.leaderboards(env)) throw new ApiError(503, "leaderboards_disabled");
   const input = await boundedJson(request, 256 * 1024);
   if (!isObject(input) || input.schema_version !== 1) throw new ApiError(400, "invalid_leaderboard_request");
@@ -57,10 +58,10 @@ export async function routeLeaderboardOperator(request: Request, path: string, e
   throw new ApiError(404, "not_found");
 }
 
-async function queueSweep(request: Request, env: Env): Promise<Response> {
+async function queueSweep(request: Request, env: Env, waitUntil?: WaitUntil): Promise<Response> {
   const input = await boundedJson(request, 1024);
   if (!isObject(input) || input.schema_version !== 1 || Object.keys(input).length > 2 || (input.mode !== undefined && !QUEUE_MODES.includes(input.mode as QueueMode))) throw new ApiError(400, "invalid_queue_request");
-  await sweepQueues(env, Date.now(), input.mode === undefined ? QUEUE_MODES : [input.mode as QueueMode]);
+  await sweepQueues(env, Date.now(), input.mode === undefined ? QUEUE_MODES : [input.mode as QueueMode], waitUntil);
   return json({ schema_version: 1, done: true });
 }
 

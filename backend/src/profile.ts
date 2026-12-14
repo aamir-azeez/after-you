@@ -10,6 +10,7 @@ import { fruitsFor } from "./pollen/routes";
 import { duelsAt } from "./duels/routes";
 import { holder, seatOf } from "./duels/public";
 import type { StatsView } from "./player-stats";
+import { levelOf, xpForLevel } from "./pollen/player-level";
 
 /**
  * GET /v1/profile/<ref> (PROFILES): one player's profile as the viewer may see it.
@@ -28,18 +29,22 @@ import type { StatsView } from "./player-stats";
  */
 export const PROFILE_PREFIX = "/v1/profile/";
 export type ProfileSource = {
-  display_name: string | null; username: string | null; look: Look; stats: StatsView | null;
+  display_name: string | null; username: string | null; look: Look; stats: StatsView | null; /** The XP of the stats row, only while PLAYER_LEVELS is on (else absent). */ xp?: number;
   pollen_earned?: number; fruits_earned?: number;
 };
 
-/** B2 (player levels) fills these from the XP the stats row will hold; until then both read null. */
-function levelFields(_stats: StatsView | null): { level: number | null; xp_into_level: number | null } { return { level: null, xp_into_level: null }; }
+/** PLAYER_LEVELS: the level and the XP into it from the stats row's XP; both null while the flag is off (no `xp`). */
+function levelFields(xp: number | undefined): { level: number | null; xp_into_level: number | null } {
+  if (xp === undefined) return { level: null, xp_into_level: null };
+  const level = levelOf(xp);
+  return { level, xp_into_level: xp - xpForLevel(level) };
+}
 
 const month = (ms: number | null): string | null => ms === null ? null : new Date(ms).toISOString().slice(0, 7);
 
 /** What `source` shows to a viewer; `own` adds the figures only the player sees, `fruits` whether Fruits show to the viewer's app. */
 export async function profileView(source: ProfileSource, own: boolean, fruits: boolean, names: { names: boolean; usernames: boolean }): Promise<Record<string, unknown>> {
-  const stats = source.stats, { level, xp_into_level } = levelFields(stats);
+  const stats = source.stats, { level, xp_into_level } = levelFields(source.xp);
   return {
     schema_version: 1, own,
     display_name: names.names ? shownName(source.display_name) : null, username: names.usernames ? shownUsername(source.username) : null,

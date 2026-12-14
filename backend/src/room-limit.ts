@@ -33,6 +33,9 @@ export function roomLimitReached(linkedRoomIds: readonly string[], settled: read
   return linkedRoomIds.filter(id => !done.has(id)).length >= MAX_ACTIVE_ROOM_LINKS;
 }
 
+/** The request's ExecutionContext.waitUntil, as the router passes it. */
+export type WaitUntil = (work: Promise<unknown>) => void;
+
 /**
  * Runs a Player room reservation under the cap. The first attempt counts every
  * link, exactly as before, so below the cap no room is read. Only a
@@ -42,7 +45,7 @@ export function roomLimitReached(linkedRoomIds: readonly string[], settled: read
  * bounded read through the room index. `waitUntil` is the request's ExecutionContext.waitUntil,
  * so the balance paid-tag read outlives the response without delaying it.
  */
-export async function reserveWithinRoomLimit<T>(env: Env, playerId: string, reserve: (settled: string[]) => Promise<Outcome<T>>, settle: (env: Env, playerId: string) => Promise<string[]>, waitUntil?: (work: Promise<unknown>) => void): Promise<Outcome<T>> {
+export async function reserveWithinRoomLimit<T>(env: Env, playerId: string, reserve: (settled: string[]) => Promise<Outcome<T>>, settle: (env: Env, playerId: string) => Promise<string[]>, waitUntil?: WaitUntil): Promise<Outcome<T>> {
   const first = await reserve([]);
   if (first.ok || first.code !== "room_limit_reached") return first;
   const settled = await settle(env, playerId);

@@ -3,7 +3,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { ENERGY_RULES, energyAt, energyView, refillEnergy, refundEnergy, spendEnergy } from "../src/pollen/energy";
-import { withEnergy } from "../src/duels/energy-charge";
+import { SpendKept, withEnergy } from "../src/duels/energy-charge";
 import { applyLedger, historyView, ledgerLines, noteFullJourney } from "../src/pollen/wallet";
 import { purse } from "../src/pollen/currency";
 import { energyOn } from "../src/pollen/features";
@@ -99,6 +99,16 @@ describe("a duel start or join", () => {
     // The starter's own spend went back; the board was never asked.
     expect(await spends(a)).toBe(0);
     await expect(withEnergy(ON, null, b.player_id, [b.player_id], "duel-self", async () => "made")).rejects.toMatchObject({ code: "energy_empty" });
+  });
+});
+
+describe("a start whose entry may be stored", () => {
+  it("keeps the spend when the start cannot tell, and gives it back on a plain failure", async () => {
+    const a = await create();
+    await expect(withEnergy(ON, null, a.player_id, [a.player_id], "duel-doubt", async () => { throw new SpendKept(new ApiError(503, "down")); })).rejects.toMatchObject({ code: "down" });
+    expect(await spends(a)).toBe(1);
+    await expect(withEnergy(ON, null, a.player_id, [a.player_id], "duel-plain", async () => { throw new ApiError(503, "down"); })).rejects.toMatchObject({ code: "down" });
+    expect(await spends(a)).toBe(1);
   });
 });
 
