@@ -6,6 +6,10 @@ const QueueKit = preload("res://presentation/queue_kit.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
+const QueuePick = preload("res://presentation/queue_pick.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 
 const ME := "qqqqqqqqqqqqqqqqqqqqqq"
 const STRANGER := "AAAAAAAAAAAAAAAAAAAAAA"
@@ -78,5 +82,24 @@ func _run() -> void:
 
 	_check(QueueKit.join_refusal("public_paused", 5) == PlayerCopy.PUBLIC_PAUSED, "A paused join says the public-games line")
 	_check(QueueKit.join_refusal("queue_limit_reached", 5) == PlayerCopy.QUEUE_FULL % 5 and QueueKit.join_refusal("x", 5) == PlayerCopy.QUEUE_FAILED, "Other refusals keep their words")
+	# Every queue refusal the server gives with a known code has its own words, never the vague retry line.
+	var words := {"terms_acceptance_required": PlayerCopy.PUBLIC_RULES_FIRST, "full_journey_required": PlayerCopy.QUEUE_FULL_JOURNEY, "chapter_not_open": PlayerCopy.QUEUE_NOT_OPEN,
+		"public_duels_off": PlayerCopy.PUBLIC_TURN_ON_FIRST, "chapter_creation_disabled": PlayerCopy.DUELS_CHAPTER_CLOSED}
+	for code: String in words:
+		_check(QueueKit.join_refusal(code, 5) == words[code] and words[code] != PlayerCopy.QUEUE_FAILED, "The %s refusal says its own words" % code)
+	# The rules refusal opens the rules card (public_duels_flow rules_stopped) and nothing else does.
+	_check(PublicFlow.rules_stop("terms_acceptance_required") and not PublicFlow.rules_stop("full_journey_required"), "Only the rules refusal opens the rules card")
+	# Paid levels are not offered to a player without Full Journey: locked in the pick, and left out of Pick all.
+	var chain: Array = ChapterUnlocks.chain()
+	var offered: Array = chain.filter(func(key: String) -> bool: return not Runs.board_key(key).is_empty())
+	var all_done := ChapterUnlocks.progress(chain, {}, {}, false)
+	var open_without: Array = offered.filter(func(key: String) -> bool: return ChapterUnlocks.open(key, all_done))
+	var paid_keys: Array = offered.filter(func(key: String) -> bool: return bool(Registry.descriptor(key).get("premium", false)))
+	_check(not paid_keys.is_empty() and paid_keys.all(func(key: String) -> bool: return not open_without.has(key)), "Without Full Journey every paid level is closed, even after finishing the chain")
+	var picked := QueuePick.start_picked(offered, open_without)
+	_check(not picked.is_empty() and paid_keys.all(func(key: String) -> bool: return not picked.has(key)), "Pick all leaves the paid levels out without Full Journey")
+	var locked: Array = QueuePick.entries(offered, open_without, func(key: String) -> String: return key).filter(func(item: Dictionary) -> bool: return item.locked)
+	var locked_keys: Array = locked.map(func(item: Dictionary) -> String: return str(item.key))
+	_check(paid_keys.all(func(key: String) -> bool: return locked_keys.has(key)), "The paid levels show locked in the pick")
 	print("QUEUE REPORT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

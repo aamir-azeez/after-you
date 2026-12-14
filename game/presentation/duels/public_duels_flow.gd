@@ -174,6 +174,12 @@ func _rules_first(answer: Dictionary, retried: bool, again: Callable) -> bool:
 static func rules_stop(code: String) -> bool:
 	return code in ["terms_acceptance_required", "unsupported_safety_response"]
 
+## A queue join the server refused for the rules: the rules card, then `again` once accepted. False for any other answer.
+func rules_stopped(answer: Dictionary, again: Callable) -> bool:
+	if answer.get("ok", false) or not rules_stop(str(answer.get("code", ""))): return false
+	_rules_retry(again)
+	return true
+
 ## The rules card again for a second refusal, then `again` once accepted. Each try takes a tap, so it never loops.
 func _rules_retry(again: Callable) -> void:
 	var safety := _safety()
