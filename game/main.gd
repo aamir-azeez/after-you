@@ -40,7 +40,6 @@ const SettingsFlow = preload("res://presentation/settings_flow.gd")
 const ReportWarning = preload("res://services/report_warning.gd")
 const ReportWarningCard = preload("res://presentation/report_warning_card.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
-const ExpiredGameCard = preload("res://presentation/expired_game_card.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
@@ -1735,25 +1734,15 @@ func _show_duels(report: Callable = Callable()) -> void:
 	room_hub_flow.drop()
 	duels_flow.open()
 
-## A game ran out of time (services/expired_games.gd): the big card over whatever shows, its main button going to
+## A game ran out of time (services/expired_games.gd): the shared toast with its case line and one button going to
 ## where the player starts the next one, Duels for a duel, the rooms page for a friend queue or a room invite.
+## Several at once wait their turn in the toast's queue. The button runs once nothing is playing (Toast.when_free).
 func _show_expired_game(kind: String, extra: Dictionary) -> void:
 	var to_rooms: bool = kind in [ExpiredGames.QUEUE_FRIEND, ExpiredGames.INVITE]
-	# Duels and the rooms page hide `ui` while open, so the card has its own layer above every screen.
-	var layer := get_node_or_null("ExpiredGameLayer") as CanvasLayer
-	if layer == null:
-		layer = CanvasLayer.new()
-		layer.name = "ExpiredGameLayer"
-		layer.layer = 90
-		add_child(layer)
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(root)
-	var card := ExpiredGameCard.show_over(root, kind, extra, func() -> void:
+	var words := ExpiredGames.words(kind, extra)
+	toast.post(words.line, Toast.CLOCK_ICON, words.go, func() -> void:
 		if to_rooms: room_hub_flow.show_rooms()
-		else: _show_duels())
-	card.tree_exited.connect(root.queue_free)
+		else: _show_duels(), func() -> bool: return not in_play() and not identity_busy and _top_modal() == null)
 
 func _show_friends(report: Callable = Callable()) -> void:
 	if _online_gated(): return

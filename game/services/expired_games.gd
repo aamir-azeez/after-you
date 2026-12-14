@@ -3,12 +3,13 @@ extends RefCounted
 ## invite, a duel challenge nobody answered, a running duel nobody played in time, a public duel nobody
 ## joined, a queue or a match found that ended with no game. Each reader (services/duels_client.gd,
 ## services/queue_client.gd, presentation/relay_lobby_flow.gd) calls `note` with what it saw; the first
-## time for one game it keeps the game as seen and calls `listener` (main.gd opens
-## presentation/expired_game_card.gd), never again for the same game. The seen set is per player id, in
+## time for one game it keeps the game as seen and calls `listener` (main.gd posts
+## the shared toast with `words`), never again for the same game. The seen set is per player id, in
 ## its own file through atomic_file, capped. The server says all of this already (duel status "expired",
 ## a result reason "stalled" or "nobody_joined", a queue entry state "expired", the join code
 ## "invite_expired"), so nothing here needs the server to change.
 const AtomicFile = preload("res://services/atomic_file.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const PATH := "user://expired-games.json"
 const MAX_PLAYERS := 8
@@ -52,8 +53,20 @@ static func seen(owner: String, kind: String, id: String, path: String = PATH) -
 static func fresh(updated_ms: int) -> bool:
 	return updated_ms <= 0 or Time.get_unix_time_from_system() * 1000.0 - updated_ms < FRESH_MS
 
-## A game `id` of case `kind` ran out. Returns whether the card was asked for (false: seen before, no
-## listener, or not a known case). `extra` is for the card's words ({refunded: true} for a queue).
+## {line, go}: the toast's one short line for a case (a refunded queue adds the sprout line) and the label of its button.
+static func words(kind: String, extra: Dictionary = {}) -> Dictionary:
+	var out := {"line": PlayerCopy.EXPIRED_QUEUE, "go": PlayerCopy.EXPIRED_GO_QUEUE}
+	match kind:
+		CHALLENGE_MINE: out = {"line": PlayerCopy.EXPIRED_CHALLENGE_MINE, "go": PlayerCopy.EXPIRED_GO_CHALLENGE}
+		CHALLENGE_THEIRS: out = {"line": PlayerCopy.EXPIRED_CHALLENGE_THEIRS, "go": PlayerCopy.EXPIRED_GO_DUEL}
+		DUEL_STALLED: out = {"line": PlayerCopy.EXPIRED_DUEL_STALLED, "go": PlayerCopy.EXPIRED_GO_DUEL}
+		DUEL_NOBODY: out = {"line": PlayerCopy.EXPIRED_DUEL_NOBODY, "go": PlayerCopy.EXPIRED_GO_QUEUE}
+		INVITE: out = {"line": PlayerCopy.EXPIRED_INVITE, "go": PlayerCopy.EXPIRED_GO_INVITE}
+	if kind in [QUEUE_DUEL, QUEUE_FRIEND] and extra.get("refunded", false): out.line += " " + PlayerCopy.QUEUE_REFUND
+	return out
+
+## A game `id` of case `kind` ran out. Returns whether the toast was asked for (false: seen before, no
+## listener, or not a known case). `extra` is for the toast's words ({refunded: true} for a queue).
 static func note(owner: String, kind: String, id: String, extra: Dictionary = {}, path: String = PATH) -> bool:
 	if owner.is_empty() or id.is_empty() or not kind in KINDS or not listener.is_valid() or seen(owner, kind, id, path): return false
 	var held := _read(path)

@@ -184,8 +184,11 @@ func foreground_hint(route: Dictionary) -> void:
 	# (services/pollen_client.gd); a read just for this alert is not made.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return
 	# A found match with the app open: the queue screens read their own entries and
-	# show the Match found card (queue_client.gd announce), so there is nothing to add.
-	if route.get("kind") == TurnNotifications.MATCH_KIND: return
+	# show the Match found card (queue_client.gd announce). In a room the card would
+	# block play, so it is the shared toast with Play instead (_match_toast).
+	if route.get("kind") == TurnNotifications.MATCH_KIND:
+		if is_instance_valid(host.relay_child): _match_toast(route)
+		return
 	if route.get("kind") == "friend_room_available":
 		# Android shows no banner while the app is open, so say it here: the pop-up
 		# offers View, in a room too.
@@ -344,6 +347,24 @@ func _service_pollen(route: Dictionary) -> void:
 		if host.mode != "home": host._show_home()
 	elif now < _pollen_until_ms: return
 	host.turn_notifications.acknowledge_route(str(route.event_id))
+
+## Match found while a room is open: Play leaves the room as its Home button does (relay_preview.gd leave:
+## the room and an unsent turn stay as they are, the same path as Back), then opens the match like a tapped
+## alert. Ignoring the toast leaves the match in the queue list, where its card shows at the next read.
+func _match_toast(route: Dictionary) -> void:
+	if not is_instance_valid(host.toast): return
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route))
+
+func _play_match_from_room(route: Dictionary) -> void:
+	if _route_busy or not is_instance_valid(host.relay_child): return
+	if not host.relay_child.leave():
+		# A load, a world build or an unsaved turn keeps the player here: the match waits.
+		host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
+	_route_busy = true
+	await host.get_tree().process_frame
+	await _open_match(route)
+	_route_busy = false
 
 ## A tapped Match found alert opens the duel or the room the match made, from the
 ## queue's own matched path (duels_flow.play_match, room_hub_flow.play_match).

@@ -8,6 +8,7 @@ const Session = preload("res://services/relay_online_session.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const Toast = preload("res://presentation/toast.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OWNER := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "BBBBBBBBBBBBBBBBBBBBBB"
 const EPOCH := "CCCCCCCCCCCCCCCCCCCCCC"
@@ -140,6 +141,14 @@ class MatchMain extends PollenMain:
 		duel_opens += 1
 		mode = "duels"
 		duels_flow.up = true
+
+## An open room: leave() counts the exit and clears it, like RelayPreview.leave through Main's closed handler.
+class RoomStub extends Node3D:
+	var left := 0
+	func leave() -> bool:
+		left += 1
+		(get_parent() as Main).relay_child = null
+		return true
 
 class MemoryStore extends RefCounted:
 	var values: Dictionary = {}
@@ -772,6 +781,20 @@ func _test_match_route() -> void:
 	_check(screen.duel_opens == 1 and duels.played.size() == 1, "A room match never opens Duels")
 	screen.notification_flow.foreground_hint(_match_route())
 	_check(not screen.toast.showing() and screen.duel_opens == 1, "A match alert while the app is open adds nothing of its own")
+	# In a room the card would block play: a toast with Play, not a modal. Play leaves the room by its own
+	# leave() (Back's path) and then opens the match; ignoring it opens nothing.
+	var room := RoomStub.new()
+	screen.add_child(room)
+	screen.relay_child = room
+	screen.notification_flow.foreground_hint(_match_route())
+	_check(screen.toast.showing() and screen.toast.text == PlayerCopy.QUEUE_MATCH_TITLE and screen.toast._action.text == PlayerCopy.QUEUE_MATCH_PLAY, "In a room a match shows the Match found toast with Play, no card")
+	_check(room.left == 0 and screen.duel_opens == 1, "Ignoring the toast leaves the room and opens nothing")
+	screen.toast._action.emit_signal("pressed")
+	await screen.get_tree().process_frame
+	await screen.get_tree().process_frame
+	_check(room.left == 1 and screen.duel_opens == 2 and duels.played.back() == str("b1".repeat(16)), "Play leaves the room through its leave(), then opens the matched duel")
+	screen.relay_child = null
+	room.free()
 	f.state.desired = false
 	_check(not f.service.accepts(_match_route()), "With notifications off, a match alert is refused")
 	screen.free()
