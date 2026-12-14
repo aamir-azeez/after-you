@@ -1,3 +1,4 @@
+import { routeTesterSwitch } from "./tester-switches";
 import { routePhotosSetting } from "./photos-setting";
 import { routePhotoTransfer } from "./photo-transfer-routes";
 import { PHOTO_PURGE_PREFIX, routePhotoPurge } from "./photo-purge-routes";
@@ -199,6 +200,7 @@ export default {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
         return json(await roomPresence(env, playerId, await bearerDigest(request), presenceMatch[1] === "1" ? "legacy" : "relay", presenceMatch[2], safetyToken));
       }
+      if (path === "/v1/tester/full-journey-off") return json(await routeTesterSwitch(request, playerId, env));
       if (path.startsWith("/v1/safety/")) return json(await routeSafety(request, path, playerId, env));
       if (path === "/v1/photo-transfer" || path.startsWith("/v1/photo-transfer/")) return await routePhotoTransfer(request, path, playerId, env);
       if (path === "/v1/notifications/registration" && (request.method === "POST" || request.method === "DELETE")) {

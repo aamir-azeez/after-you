@@ -5,9 +5,10 @@ import { appStoreReady, storeEntitlement } from "./store-entitlement";
 import { clientHeader } from "./app-status";
 import { HOST_ACCESS_FRESH_MS } from "./v2/host-access";
 
-export type Entitlement = { full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; environment: string; checked_at: string; reason?: string; access_source?: "review_grant" | "play_purchase" | "play_subscription" | "app_store_subscription" | "tester_grant"; entitlement?: "full_journey_play" | "full_journey"; player_id?: string };
+export type Entitlement = { full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; environment: string; checked_at: string; reason?: string; access_source?: "review_grant" | "play_purchase" | "play_subscription" | "app_store_subscription" | "tester_grant" | "tester_switched_off"; entitlement?: "full_journey_play" | "full_journey"; player_id?: string };
 /**
- * The Full Journey check: a stored tester grant, else RevenueCat's record of a real store purchase (Play, plus the
+ * The Full Journey check: a tester's switch (tester-switches.ts) answers "verified, not entitled" with no provider call
+ * while it is on, whatever they own; else a stored tester grant, else RevenueCat's record of a real store purchase (Play, plus the
  * App Store while APP_STORE_ENTITLEMENTS_ENABLED is on). Without REVENUECAT_SECRET_KEY and CONFIG's RevenueCat ids
  * the answer is "unconfigured", which holds hosting (503) rather than refusing it.
  *
@@ -21,7 +22,8 @@ export async function entitlement(playerId: string, env: ServerVars & { PLAYERS?
   // A tester is checked every time.
   const memoized = env.PLAYERS !== undefined && !isTester(env, playerId);
   if (env.PLAYERS) {
-    const { grant, memo } = await env.PLAYERS.getByName(playerId).storedAccess(playerId);
+    const { grant, full_journey_off, memo } = await env.PLAYERS.getByName(playerId).storedAccess(playerId);
+    if (full_journey_off && isTester(env, playerId)) return { ...base, status: "verified", access_source: "tester_switched_off", player_id: playerId };
     if (grant) return { ...base, full_journey: true, status: "verified", access_source: "tester_grant", entitlement: "full_journey", player_id: playerId };
     if (memo && memoized) {
       if (memo.until !== undefined) onGrant?.(memo.until);

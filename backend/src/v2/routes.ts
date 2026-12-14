@@ -21,6 +21,7 @@ import { HISTORY_HEADER, historySupport } from "./history";
 import { MAX_ATTEMPT_BYTES } from "./history-blob";
 import { parsePosition } from "./history-room";
 import { requireHostAccess, requireRoomHostAccess } from "./host-access";
+import { testerCapability } from "../tester-switches";
 import { liveCapability } from "../live";
 import { triesWanted } from "./turn-tries";
 import { endReactionsWanted, facePacksWanted } from "./end-reactions";
@@ -151,6 +152,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...compressedCapability(request, env),
     ...packedCapability(request, env),
     ...runExportCapability(request, playerId, env),
+    ...await testerCapability(playerId, env),
     validation: "structural_client_replay_required" });
   if (path === "/v2/rooms" && request.method === "GET") {
     const page = await indexedRelayRooms(playerId, env, pageOffset(request)); return withNext(json(page.body), page.next);
