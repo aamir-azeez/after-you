@@ -9,6 +9,7 @@ const Client = preload("res://services/leaderboard_client.gd")
 const Screen = preload("res://presentation/leaderboard_screen.gd")
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const CONSERVATORY := "conservatory@2"
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const Placings = preload("res://services/leaderboard_placings.gd")
@@ -248,8 +249,8 @@ func _locked_chapters() -> void:
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER, CHOICE_PATH)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, Registry.LIGHTHOUSE]
-	screen.chapter_locked = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, Registry.LIGHTHOUSE, CONSERVATORY]
+	screen.chapter_locked = func(key: String) -> bool: return key != Registry.RELAY
 	root.add_child(screen)
 	for frame in range(6): await process_frame
 	var open_card: Button = screen.find_child("Chapter_" + Runs.board_key(Registry.RELAY).replace("@", "_"), true, false)
@@ -261,12 +262,15 @@ func _locked_chapters() -> void:
 	_check(not open_card.disabled and open_card.modulate == Color.WHITE and open_card.find_child("ChapterLock", true, false) == null, "an unlocked chapter draws as before")
 	_check(locked_card.disabled and locked_card.modulate.a < 1.0 and locked_card.find_child("ChapterLock", true, false) != null, "a locked chapter is dimmed, with a lock")
 	_check(screen._selected == Registry.RELAY, "a locked chapter is never the one the board opens on")
-	for card: Button in [open_card, locked_card]:
+	var long_card: Button = screen.find_child("Chapter_" + Runs.board_key(CONSERVATORY).replace("@", "_"), true, false)
+	_check(long_card != null, "the long-named chapter is listed")
+	for card: Button in [open_card, locked_card, long_card]:
+		if card == null: continue
 		var name_label := card.find_child("ChapterName", true, false) as Label
 		var font := name_label.get_theme_font("font")
 		var size := name_label.get_theme_font_size("font_size")
 		for word in name_label.text.split(" ", false):
-			_check(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= name_label.size.x + 0.5 or size <= 14, "a chapter name's words never split: %s at %d in %.0f" % [word, size, name_label.size.x])
+			_check(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= name_label.size.x + 0.5, "a chapter name's words never split: %s at %d in %.0f" % [word, size, name_label.size.x])
 	locked_card.pressed.emit()
 	_check(screen._selected == Registry.RELAY, "a tap on a locked chapter changes nothing")
 	screen._choose(Registry.LIGHTHOUSE)
