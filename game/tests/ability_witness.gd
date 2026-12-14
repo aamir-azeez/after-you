@@ -400,6 +400,7 @@ func _throw() -> void:
 	_throws_land_where_they_come_down()
 	_mark_throws_land()
 	_throw_aim_screen()
+	_throw_cancel()
 
 ## A throw that comes down on a crossing rests on it only while it stands open now: the witness
 ## ferry gated open lands it, shut it is lost, and open water beside it is lost too; First Steps'
@@ -909,9 +910,55 @@ func _throw_rest_holds() -> void:
 	var item: Dictionary = sim._mechanisms.items.handle
 	_check(not bool(sim._routes.get("cliff-steps", false)) and not sim.finished and not bool(shown.lost) and Vector3i(int(shown.x), int(shown.height), int(shown.z)) == Vector3i(int(item.x), int(item.height), int(item.z)) and str(item.surface_id) == "garden", "Let go mid-flight, it lands where the marker was, at the steps' foot on the lawn (%s, %s)" % [str(shown), str(item)])
 
+## A Throw's aim backed out of (a use with no numbers): the item stays held, the rest is a
+## throw's, a second use inside it is refused, and the record replays to the same world.
+func _throw_cancel() -> void:
+	var thrown := _sim(level)
+	_wear(thrown, Catalog.THROW, 2)
+	_fetch(thrown)
+	var cancelled := _sim(level)
+	_wear(cancelled, Catalog.THROW, 2)
+	_fetch(cancelled)
+	_check(_use(thrown, [50, 0]) and _use(cancelled, []), "A throw and a cancel are both taken")
+	_check(cancelled.snapshot().players.p0.carrying == "pipsport" and not cancelled._flights.has("pipsport") and "ability:throw_cancel:p0" in cancelled.snapshot().events, "The cancel keeps the item in hand and flies nothing")
+	_check(int(cancelled._abilities.p0.cool) == int(thrown._abilities.p0.cool) and int(cancelled._abilities.p0.cool) > 0 and not cancelled.ability_ready(), "Its rest is the throw's (%d ticks)" % int(cancelled._abilities.p0.cool))
+	_check(not _use(cancelled, [50, 0]) and not _use(cancelled, []), "A second use inside the rest is refused, thrown or cancelled")
+	var record := _export(cancelled)
+	_check(str(record.ability.uses).is_valid_int() and Abilities.header_error(record.ability, int(record.duration_ticks)).is_empty(), "The use is recorded as its tick alone (%s)" % str(record.ability.uses))
+	_still(cancelled, 5)
+	var replayed := _replays(_export(cancelled))
+	_check(replayed.get("snapshot", {}).get("players", {}) == cancelled.snapshot().players, "A recording with a cancel replays to the same pips and item")
+	var screen := _sim(level)
+	_wear(screen, Catalog.THROW, 1)
+	_fetch(screen)
+	var app := Preview.new()
+	app.sim = screen
+	app.running = true
+	app.mode = "play"
+	var stub := GDScript.new()
+	stub.source_code = "extends CanvasLayer\nvar throw_aim: Control\n"
+	stub.reload()
+	app.controls = stub.new()
+	var aim := ThrowAim.new()
+	var world := Node3D.new()
+	var camera := Camera3D.new()
+	var pip := Node3D.new()
+	for node: Node in [world, camera, pip, aim]: root.add_child(node)
+	app.controls.throw_aim = aim
+	aim.cancelled.connect(app._throw_cancelled)
+	for phase: String in ["power", "aim"]:
+		app._ability_press = null
+		aim.start(world, camera, pip, 0)
+		aim._phase = phase
+		aim.cancel()
+		_check(not aim.aiming() and aim.wind().is_empty() and app._ability_press == [], "Cancelled in the %s stage the aim closes and queues the bare use" % phase)
+	_check(app._ability_press == [] and _use(screen, app._ability_press) and screen.snapshot().players.p0.carrying == "pipsport", "The queued cancel is taken and the pip still holds the item")
+	for node: Node in [world, camera, pip, aim]: node.free()
+	app.controls.free()
+	app.free()
+
 ## The screen while a throw is aimed (relay_preview.gd): the action button (Put down) and Finish
-## are greyed through their shared state and Put down's press does nothing, for the whole aim; the aim has no cancel,
-## and its release queues the throw, after which the button comes back.
+## are greyed through their shared state and Put down's press does nothing, for the whole aim; its release queues the throw, after which the button comes back.
 func _throw_aim_screen() -> void:
 	var sim := _sim(level)
 	_wear(sim, Catalog.THROW, 1)
@@ -938,7 +985,6 @@ func _throw_aim_screen() -> void:
 	_check(not held.context_action.enabled and not held.can_end_early and shown.context_action.enabled, "While aiming Put down and Finish are greyed (the shared state, the snapshot untouched)")
 	app._request_action()
 	_check(not app.action_pressed, "and its press does nothing")
-	_check(not aim.has_method("cancel"), "The aim has no cancel")
 	aim._clock = 0.55
 	aim._process(0.0)
 	var power: int = aim._power

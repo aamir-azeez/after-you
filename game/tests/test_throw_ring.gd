@@ -5,7 +5,7 @@ extends "res://tests/ability_witness.gd"
 ##   aim, and none from the tick it is thrown;
 ## - the friend's pip beside a live turn (runtime friend_wind) shows exactly that, tick
 ##   for tick, and the live aim (presentation/throw_aim.gd wind) has the same shape; the
-##   aim's marker reads a lost landing, the cone, bands and marker stay on the world while the camera moves, and the aim has no cancel: every aim throws; one
+##   aim's marker reads a lost landing, the cone, bands and marker stay on the world while the camera moves, and cancel() closes the aim with no throw; one
 ##   phone touch is one tap, a pause freezes the aim, and Pause keeps its own taps;
 ## - the cue under a pip is a ring while it charges, the arrow pointing at the aim
 ##   (turned with the world), and nothing after release; Reduce motion swaps at once.
@@ -106,13 +106,23 @@ func _live_aim() -> void:
 	var mark_end := camera.unproject_position(pip.global_position + Vector3(1.0, 1.6, 0.0) + lift)
 	_check(far_before[0].distance_to(far_after[0]) > 20.0 and far_after[0].distance_to(far_end) < 0.5, "Moved mid-aim, the camera sees the cone's far band where it lies in the world (%s, wanted %s)" % [str(far_after[0]), str(far_end)])
 	_check(mark_before.distance_to(mark_after) > 20.0 and mark_after.distance_to(mark_end) < 0.5 and aim._seen(Vector3.ZERO).distance_to(camera.unproject_position(pip.global_position + lift)) < 0.5, "and the arc still runs from the pip to the landing (%s, wanted %s)" % [str(mark_after), str(mark_end)])
-	# No cancel: the second tap throws along the sweep, and closes the aim.
-	_check(not aim.has_method("cancel"), "The aim has no cancel")
+	# The second tap throws along the sweep, and closes the aim.
 	var thrown: Array = []
 	aim.aimed.connect(func(power: int, dir: int) -> void: thrown.append([power, dir]))
 	var locked: int = aim._power
 	aim._gui_input(tap)
 	_check(aim.wind().is_empty() and thrown == [[locked, 90 - Abilities.THROW_CONE_DEG]], "The second tap throws along the aim and closes it (%s)" % str(thrown))
+	# Cancel closes the aim in either stage with no throw (the ring fades: wind is {}).
+	var cancels := [0]
+	aim.cancelled.connect(func() -> void: cancels[0] += 1)
+	var sent := thrown.size()
+	for phase: String in ["power", "aim"]:
+		aim.start(world, camera, pip, 0)
+		aim._phase = phase
+		aim.cancel()
+		_check(not aim.aiming() and aim.wind().is_empty() and thrown.size() == sent, "Cancel in the %s stage closes the aim with no throw" % phase)
+	aim.cancel()
+	_check(cancels[0] == 2, "and tells the screen once each, never when no aim is open")
 	# The turn's last tick throws an aim still charging, toward where the pip faces.
 	aim.start(world, camera, pip, 30)
 	aim._clock = 0.3

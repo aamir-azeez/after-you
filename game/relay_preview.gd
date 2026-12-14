@@ -648,6 +648,7 @@ func _build_ui() -> void:
 	controls.skip_wait_requested.connect(_skip_memory_wait)
 	controls.ability_requested.connect(_request_ability)
 	controls.throw_aim.aimed.connect(_throw_aimed)
+	controls.throw_aim.cancelled.connect(_throw_cancelled)
 	controls.throw_aim.sounded.connect(_throw_aim_sounded)
 	run_reactions = RunReactions.new()
 	run_reactions.settings = settings
@@ -2768,7 +2769,10 @@ func _request_ability() -> void:
 		memory_wait.wake_up()
 		_update_hud(sim.snapshot())
 		return
-	if memory_wait.waiting() or _ability_press != null or _throw_aiming() or not sim.has_method("ability_ready") or not sim.ability_ready(): return
+	if _throw_aiming():
+		controls.throw_aim.cancel()
+		return
+	if memory_wait.waiting() or _ability_press != null or not sim.has_method("ability_ready") or not sim.ability_ready(): return
 	if _refuse_without_item(): return
 	var slot := str(sim.get("active_slot"))
 	match str(sim.ability_view().get(slot, {}).get("id", "")):
@@ -2819,6 +2823,11 @@ func _drop_throw_press() -> void:
 
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
+
+## A cancelled aim is the Throw's use with no numbers: the item stays in hand and the
+## rest starts as for a throw (core/physical/abilities.gd).
+func _throw_cancelled() -> void:
+	if running and mode == "play" and _ability_press == null: _ability_press = []
 
 ## Where each pip stands now ({slot: position}), only while the rules wear abilities.
 func _actor_spots() -> Dictionary:
@@ -2929,8 +2938,9 @@ func _show_ability(state: Dictionary) -> void:
 		return
 	var dozing: bool = memory_wait.sleeping()
 	var id := str(view.get("id", ""))
-	var usable: bool = dozing or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER)
-	controls.show_ability(view, usable, dozing)
+	var cancel := _throw_aiming()
+	var usable: bool = dozing or cancel or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER)
+	controls.show_ability(view, usable, dozing, cancel)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
