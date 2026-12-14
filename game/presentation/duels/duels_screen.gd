@@ -31,12 +31,17 @@ const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 ## The party boost line's font size; its Pollen mark is sized from it.
 const BOOST_FONT := 26
 const TILE_WIDTH := 268.0
+## A tile's picture height, wide and compact.
+const TILE_PICTURE := 132.0
+const TILE_PICTURE_COMPACT := 106.0
 ## The empty lobby's art (presentation/empty_state.gd SPOTS), the owner's pick.
 const EMPTY_ART := "duels_f"
 ## The empty Open duels column's art (presentation/empty_state.gd SPOTS), the owner's pick.
 const OPEN_EMPTY_ART := "open_a"
 ## The empty Finished tab (empty_state.gd SPOTS).
 const FINISHED_EMPTY_ART := "rooms_completed"
+## Gap between tiles; an empty tab's ghost tiles use it too.
+const TILE_GAP := 12
 const Seats = preload("res://presentation/duels/public_seats.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
@@ -210,7 +215,7 @@ func _build() -> void:
 	_tiles = HBoxContainer.new()
 	_tiles.name = "DuelsTiles"
 	_tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tiles.add_theme_constant_override("separation", 12)
+	_tiles.add_theme_constant_override("separation", TILE_GAP)
 	tile_scroll.add_child(_tiles)
 	_render()
 
@@ -251,11 +256,12 @@ func _render() -> void:
 	for view: Dictionary in tiles: _tiles.add_child(_tile(view))
 	if _tab == "finished" and not sections.not_played.is_empty(): _tiles.add_child(_not_played(sections.not_played))
 	elif tiles.is_empty() and not (_tab == "going" and _queue_cards() > 0):
-		# An empty tab gets its own art and title, with the line under them.
+		# An empty tab: ghost tiles the real tiles' size, over its title and line, across the whole panel.
 		var going := _tab == "going"
-		var tab_empty := ThemeRules.empty_state(_tiles, EMPTY_ART if going else FINISHED_EMPTY_ART, PlayerCopy.DUELS_NO_GOING_TITLE if going else PlayerCopy.DUELS_NO_FINISHED_TITLE, PlayerCopy.DUELS_NO_DUELS if going else PlayerCopy.DUELS_NO_FINISHED)
+		_tile_scroll.visible = false
+		_empty.visible = true
+		var tab_empty := ThemeRules.empty_state(_empty, EMPTY_ART if going else FINISHED_EMPTY_ART, PlayerCopy.DUELS_NO_GOING_TITLE if going else PlayerCopy.DUELS_NO_FINISHED_TITLE, PlayerCopy.DUELS_NO_DUELS if going else PlayerCopy.DUELS_NO_FINISHED, null, false, Vector3(TILE_WIDTH, TILE_PICTURE_COMPACT if compact else TILE_PICTURE, TILE_GAP))
 		tab_empty.name = "DuelsTabEmpty"
-		tab_empty.custom_minimum_size.x = 420
 
 ## The Going and Finished tabs, the game's own (ThemeRules selected_tab, outlined_tab), each with its count.
 func _render_tabs(going: int, finished: int) -> void:
@@ -429,7 +435,7 @@ func _tile(view: Dictionary) -> Control:
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
 	# Sized so a lobby with an invite and a result tile fits a phone without scrolling (tests/test_duel_page_layout.gd).
-	var picture := Kit.picture(view.chapter, Vector2(TILE_WIDTH - 20.0, 106 if compact else 132))
+	var picture := Kit.picture(view.chapter, Vector2(TILE_WIDTH - 20.0, TILE_PICTURE_COMPACT if compact else TILE_PICTURE))
 	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(picture)
 	# The time left tag, then a public duel's small tag (board 5C), along the picture's top.
@@ -476,7 +482,7 @@ func _queue_card(entry: Dictionary) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)
-	var picture := QueueKit.collage(entry.levels, Vector2(TILE_WIDTH - 20.0, 106 if compact else 132))
+	var picture := QueueKit.collage(entry.levels, Vector2(TILE_WIDTH - 20.0, TILE_PICTURE_COMPACT if compact else TILE_PICTURE))
 	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(picture)
 	var title := Kit.text(PlayerCopy.QUEUE_WAITING, 22, UiTokens.CREAM, true)

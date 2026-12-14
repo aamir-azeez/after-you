@@ -554,6 +554,10 @@ func _pages() -> void:
 	await process_frame
 	var going_empty: Node = lobby.find_child("DuelsTabEmpty", true, false)
 	_check(going_empty != null and going_empty.art == Lobby.EMPTY_ART and _has_text(going_empty, PlayerCopy.DUELS_NO_GOING_TITLE) and _has_text(going_empty, PlayerCopy.DUELS_NO_DUELS), "an empty Going tab shows its art, title and line")
+	var ghost_tiles: Array = going_empty._layout().cards if going_empty != null else []
+	var ghost_widths_ok := not ghost_tiles.is_empty()
+	for ghost: Rect2 in ghost_tiles: ghost_widths_ok = ghost_widths_ok and is_equal_approx(ghost.size.x, Lobby.TILE_WIDTH) and ghost.size.y > Lobby.TILE_PICTURE_COMPACT
+	_check(ghost_widths_ok and going_empty.tile.x == Lobby.TILE_WIDTH and going_empty.tile.z == Lobby.TILE_GAP, "the empty Going tab's ghost tiles are the real tiles' width")
 	lobby.show_lobby(lobby_data)
 	await process_frame
 	lobby.show_tab("finished")

@@ -114,13 +114,14 @@ static func hint_bounds(ui_width: float, left_handed: bool, docked: float = 0.0)
 	var width := minf(680.0, maxf(120.0, right - left))
 	return Rect2((left + right - width) / 2.0, -94, width, 78)
 
-static func empty_state(parent: Control, art: String, title: String, text: String, below: Control = null, wide: bool = false) -> Control:
+static func empty_state(parent: Control, art: String, title: String, text: String, below: Control = null, wide: bool = false, tile: Vector3 = Vector3.ZERO) -> Control:
 	## An empty list's placeholder (presentation/empty_state.gd), with an
 	## optional control of the screen's own under its text. wide is the
-	## screen's own wide layout (Replays' split). It fills its list, so the
+	## screen's own wide layout (Replays' split). tile (width, picture height,
+	## gap) makes it a row of ghost tiles of that real size. It fills its list, so the
 	## list should expand within its scroller.
 	var empty := EmptyState.new()
-	empty.setup(art, title, text, below, wide)
+	empty.setup(art, title, text, below, wide, tile)
 	parent.add_child(empty)
 	return empty
 

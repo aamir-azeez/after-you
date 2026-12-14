@@ -366,6 +366,25 @@ static func ghost_card(ci: CanvasItem, spec: Dictionary, rect: Rect2, fade: floa
 			fill(ci, Transform2D.IDENTITY, round_rect(bar, line.y * 0.5), Color(tone, 0.07 * fade))
 	return parts
 
+## A ghost of a tall tile (a picture over a title, a pill, a lanes box and a
+## button, Duels' tiles): the dashed edge, a dashed picture block `picture_height`
+## tall at the top and faint bars and outlines below, with the real tile's 10 px
+## padding, 6 px gaps and 52 px button.
+static func ghost_tile(ci: CanvasItem, rect: Rect2, picture_height: float, fade: float) -> void:
+	var inner := rect.grow(-10.0)
+	var picture := Rect2(inner.position, Vector2(inner.size.x, picture_height))
+	ghost_outline(ci, rect, 16.0, picture, 12.0, LINE, fade)
+	var y := picture.end.y + 6.0
+	var center := inner.get_center().x
+	for bar: Vector3 in [Vector3(0.6, 20, 0), Vector3(0.4, 26, 0)]:
+		var width := inner.size.x * bar.x
+		fill(ci, Transform2D.IDENTITY, round_rect(Rect2(center - width * 0.5, y + 4.0, width, bar.y - 8.0 if bar.y < 26 else bar.y), 8.0), Color(LINE, 0.07 * fade))
+		y += bar.y + 6.0
+	var button := Rect2(inner.position.x, inner.end.y - 52.0, inner.size.x, 52.0)
+	var lanes := Rect2(inner.position.x, y, inner.size.x, maxf(0.0, button.position.y - 6.0 - y))
+	if lanes.size.y > 24.0: dashed(ci, round_rect(lanes, 12.0), Color(LINE, 0.18 * fade), 1.5, 5.0, 5.0)
+	dashed(ci, round_rect(button, 14.0), Color(LINE, 0.18 * fade), 1.5, 5.0, 5.0)
+
 ## A ghost card's dashed edge and, when `picture` has an area, its dashed
 ## picture slot (ghost_card's lines; the Wardrobe's Get more card draws them too).
 static func ghost_outline(ci: CanvasItem, rect: Rect2, radius: float, picture: Rect2, picture_radius: float, tone: Color, fade: float = 1.0) -> void:
