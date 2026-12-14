@@ -346,7 +346,7 @@ func _request(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 		if retry > 0 and not list_floor and not own_tap: _retry_until = maxi(_retry_until,int(clock_ms.call()) + retry)
 		if method == HTTPClient.METHOD_GET and path == "/v1/friends" and not list_floor:
 			_next_refresh = maxi(_next_refresh,int(clock_ms.call()) + REFRESH_MS)
-		last_error = "Friend unavailable" if code in ["friend_unavailable","friend_not_found","player_blocked"] else "Room unavailable" if code in ["friend_room_unavailable","friend_not_joinable","room_full"] else PlayerCopy.ROOMS_API_5743C6A33E2A if own_tap else "Friends unavailable"
+		last_error = PlayerCopy.friend_full_line(code) if not PlayerCopy.friend_full_line(code).is_empty() else "Friend unavailable" if code in ["friend_unavailable","friend_not_found","player_blocked"] else "Room unavailable" if code in ["friend_room_unavailable","friend_not_joinable","room_full"] else PlayerCopy.ROOMS_API_5743C6A33E2A if own_tap else "Friends unavailable"
 	return response
 
 ## A display name as the wire carries it: null or a short string.

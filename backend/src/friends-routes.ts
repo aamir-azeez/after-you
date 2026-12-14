@@ -135,6 +135,8 @@ export async function requestFriend(env: Env, owner: string, hash: string, peer:
     await player.friendForget(owner, peer, proposed.request_id, hash);
     // The request this Add pushed out takes its place again, so a refused Add loses nobody's request.
     if (pushedOut) await player.friendReceive(owner, pushedOut.player_id, pushedOut.request_id, pushedOut.created_at, false, cap).catch(() => undefined);
+    // The peer's full list is told apart from the sender's own (friendPropose answers friend_list_full for that).
+    if (received.code === "friend_list_full") throw new ApiError(409, "friend_list_full_peer");
     return unwrap(received);
   }
   await clearEvicted(env, owner, pushedOut);
