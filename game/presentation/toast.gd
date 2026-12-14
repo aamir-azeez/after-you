@@ -6,10 +6,11 @@ const Typed = preload("res://services/typed_values.gd")
 ## - It draws above every screen (Friends is layer 50, the room hub 60) and below
 ##   the version badge (100). Only its action button takes input, so the page
 ##   or chapter under it keeps every tap and drag.
-## - post() shows a line at once, replacing the one showing. A line with an
-##   action (a "View") is the one worth keeping: a plain line that replaces it
-##   holds it, and it comes back for at least HELD_MIN_SEC once that line goes.
-##   A newer action line drops the held one. Nothing else queues.
+## - post() shows a line at once when nothing is up. While one is up (or fading
+##   out) a new line waits in a short queue and shows PAUSE_SEC after the one
+##   before has gone, in the order it came. The same line twice waits once, and
+##   at most QUEUE_MAX wait (the oldest extra is dropped). A line that is the one
+##   showing only starts its time over. A waiting line keeps its View.
 ## - A line with an icon gets it in a disc at its left and a bar that drains
 ##   while it shows: friend news its picture, and a currency line (a Fruit goal)
 ##   its currency's own mark (kit/currency_mark.gd), the same mark the chips
@@ -34,7 +35,10 @@ const INK := Color("193d39")
 const BAR := Color("86c2ac")
 const ICON_DISC := Color("d2e4da")
 const SHOW_SEC := 6.0
-const HELD_MIN_SEC := 3.0
+## The gap between one line going and the next one showing.
+const PAUSE_SEC := 0.45
+## Lines that may wait behind the one showing.
+const QUEUE_MAX := 3
 const FADE_SEC := 0.18
 const FONT_SIZE := 18
 ## Width and distance from the top of the safe area, in the default spot and in a header row.
@@ -76,7 +80,10 @@ var _bar: ColorRect
 var _mark: Control
 ## {text, icon, action_text, action, ready, left, total}; empty while nothing shows.
 var _current: Dictionary = {}
-var _held: Dictionary = {}
+## Entries waiting their turn, oldest first.
+var _queue: Array[Dictionary] = []
+## Seconds left of the pause before the next waiting line shows.
+var _gap := 0.0
 ## {action, ready}: a View tapped while it could not run, kept until it can.
 var _wanted: Dictionary = {}
 var _header := false
@@ -163,33 +170,37 @@ func _ready() -> void:
 func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable()) -> void:
 	if line.is_empty(): return
 	var entry := {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "left": SHOW_SEC, "total": SHOW_SEC}
-	if not entry.action_text.is_empty(): _held = {}
-	elif _showing() and not _current.action_text.is_empty() and _current.text != line:
-		_held = _current.duplicate()
-		_held.left = maxf(_held.left, HELD_MIN_SEC)
-	_show(entry)
+	if not showing() and _queue.is_empty():
+		_show(entry)
+		return
+	if _showing() and _current.text == line:
+		_show(entry)
+		return
+	for waiting_entry: Dictionary in _queue:
+		if waiting_entry.text == line: return
+	_queue.append(entry)
+	if _queue.size() > QUEUE_MAX: _queue.remove_at(0)
 
-## Closes the pop-up at once and forgets any held line.
+## Closes the pop-up at once and forgets every waiting line.
 func dismiss() -> void:
-	_held = {}
+	_queue.clear()
+	_close()
+
+## Hands over the plain line showing now and stops showing it; the next waiting
+## line shows after the pause. "" when the line showing has an action or none shows.
+func take_plain() -> String:
+	if not _showing() or not _current.action_text.is_empty(): return ""
+	var line: String = _current.text
+	_close()
+	return line
+
+## Hides the line showing and starts the pause before the next waiting one.
+func _close() -> void:
 	_current = {}
 	_fade = 0
 	_root.modulate.a = 1.0
 	visible = false
-
-## Hands over the plain line showing now and stops showing it; a held View
-## line comes back. "" when the line showing has an action or none shows.
-func take_plain() -> String:
-	if not _showing() or not _current.action_text.is_empty(): return ""
-	var line: String = _current.text
-	_current = {}
-	if _held.is_empty():
-		dismiss()
-	else:
-		var held := _held
-		_held = {}
-		_show(held)
-	return line
+	_gap = PAUSE_SEC
 
 ## Runs `action` now when `ready` says it may (or says nothing), else keeps it
 ## and runs it on the first frame it may, in place of any kept before.
@@ -205,12 +216,12 @@ func when_free(action: Callable, ready: Callable = Callable()) -> void:
 func waiting() -> bool:
 	return not _wanted.is_empty()
 
-## Drops every line with an action (shown or held) and a kept View, as when
+## Drops every line with an action (showing or waiting) and a kept View, as when
 ## the player who got them is no longer the one signed in. Plain lines stay.
 func drop_actions() -> void:
-	_held = {}
 	_wanted = {}
-	if showing() and not _current.action_text.is_empty(): dismiss()
+	_queue = _queue.filter(func(entry: Dictionary) -> bool: return entry.action_text.is_empty())
+	if showing() and not _current.action_text.is_empty(): _close()
 
 ## True while a line shows (or fades out).
 func showing() -> bool:
@@ -252,7 +263,7 @@ func _act() -> void:
 	if not _showing(): return
 	var action: Callable = _current.action
 	var ready: Callable = _current.ready
-	dismiss()
+	_close()
 	when_free(action, ready)
 
 func _run_wanted() -> void:
@@ -310,7 +321,12 @@ func _draw_bar() -> void:
 
 func _process(delta: float) -> void:
 	_run_wanted()
-	if not visible or _current.is_empty(): return
+	if _current.is_empty():
+		if not _queue.is_empty():
+			_gap -= delta
+			if _gap <= 0.0: _show(_queue.pop_front())
+		return
+	if not visible: return
 	if _fade != 0:
 		if _reduced():
 			_root.modulate.a = 1.0 if _fade > 0 else 0.0
@@ -318,18 +334,14 @@ func _process(delta: float) -> void:
 			_root.modulate.a = clampf(_root.modulate.a + float(_fade) * delta / FADE_SEC, 0.0, 1.0)
 		if _fade > 0 and _root.modulate.a >= 1.0: _fade = 0
 		elif _fade < 0 and _root.modulate.a <= 0.0:
-			dismiss()
+			_close()
 			return
 	if _fade < 0: return
 	_current.left -= delta
 	if _header != (in_header.is_valid() and Typed.equal(in_header.call(), true)): _place()
 	_draw_bar()
 	if _current.left > 0.0: return
-	if not _held.is_empty():
-		var held := _held
-		_held = {}
-		_show(held)
-	elif _reduced():
-		dismiss()
+	if _reduced():
+		_close()
 	else:
 		_fade = -1

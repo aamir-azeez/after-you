@@ -187,11 +187,10 @@ func foreground_hint(route: Dictionary) -> void:
 	# show the Match found card (queue_client.gd announce), so there is nothing to add.
 	if route.get("kind") == TurnNotifications.MATCH_KIND: return
 	if route.get("kind") == "friend_room_available":
-		# Android shows no banner while the app is open, so say it here. A room
-		# keeps its own notes on its card; elsewhere the pop-up offers View.
+		# Android shows no banner while the app is open, so say it here: the pop-up
+		# offers View, in a room too.
 		var message: String = FriendNicknames.sentence_start(host._friend_display_name(str(route.host_id))) + " has a room ready"
 		if host.friends_flow.is_open(): host.friends_flow.hosting_hint()
-		elif is_instance_valid(host.relay_child): host.relay_child.notification_deferred(message)
 		else: _friends_news(message)
 		return
 	if is_instance_valid(host.relay_child):
@@ -230,12 +229,11 @@ func _can_leave(friends_ok: bool) -> bool:
 func friends_notice(text: String, news: bool) -> void:
 	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON if news else null)
 
-## Friends news that arrived on another screen: the pop-up offers View. An
-## open room keeps its own notes on its card instead.
+## Friends news that arrived on another screen, a room included: the pop-up
+## offers View (it waits its turn behind any line showing, presentation/toast.gd).
 func _friends_news(text: String) -> void:
 	if text.is_empty(): return
-	if is_instance_valid(host.relay_child): host.relay_child.notification_deferred(text)
-	elif is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_friends.bind(_identity_key()), friends_ready)
+	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_friends.bind(_identity_key()), friends_ready)
 
 ## The signed-in player changed: their friends news and a waiting View go
 ## (every pop-up's kept View with them, presentation/toast.gd drop_actions).
