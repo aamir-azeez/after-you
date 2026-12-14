@@ -1193,6 +1193,9 @@ func _exit_tree() -> void:
 		_keepsake_layer.end_explore()
 		_keepsake_layer.stop_play()
 		_keepsake_layer.queue_free()
+	# Nothing reports the bridge after this stage is gone, so its reel is
+	# released here instead of running on to the motion cap.
+	if is_instance_valid(_world): _world.note_motion("drawbridge", "drawbridge", 0)
 	if not is_instance_valid(_world) or _world.home_presentation_owner!=get_instance_id(): return
 	for saved_prop: Dictionary in _hidden_props:
 		if is_instance_valid(saved_prop.node): saved_prop.node.visible = saved_prop.visible
