@@ -20,6 +20,8 @@ func frames() -> void:
 	for _i in range(4): await process_frame
 
 func _run() -> void:
+	# The rules card over a photo only opens with photos on.
+	PlayerCopy.photos_shown = true
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(960, 540)
 	viewport.handle_input_locally = true

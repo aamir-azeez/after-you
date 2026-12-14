@@ -199,6 +199,7 @@ const ROOM_ADD_FRIEND_FAILED := "Couldn't send the request. Try again in a momen
 const HOME_KEEPSAKES_LOAD_ERROR := "Your keepsakes may not have been loaded. The saved file is unchanged."
 const HOME_KEEPSAKES_RETRY := "Your progress is saved. Home keepsakes will be rechecked next time."
 const SHARED_REPLAY_DELETE_CONFIRM := "Delete this replay from Shared Replays on this phone? Your friend's copy will not be removed. Your room progress and saved photos will remain."
+const SHARED_REPLAY_DELETE_CONFIRM_NO_PHOTOS := "Delete this replay from Shared Replays on this phone? Your friend's copy will not be removed. Your room progress will remain."
 
 # Try counts (services/turn_tries.gd, presentation/try_pill.gd): the pill in
 # play from the second try on, and one turn's count on a Replays row.
@@ -946,10 +947,12 @@ const ROOM_HIDE := "Hide from my list"
 const ROOM_HIDE_DETAIL := "Only on this phone. Show it again any time."
 const ROOM_LEAVE := "Leave room"
 const ROOM_LEAVE_DETAIL := "Deletes your photos and reactions here."
+const ROOM_LEAVE_DETAIL_NO_PHOTOS := "Deletes your reactions here."
 const ROOM_FRIEND := "Your friend"
 const ROOM_LEAVE_TITLE := "Leave this room?"
 const ROOM_LEAVE_SUBTITLE := "%s · %s"
 const ROOM_LEAVE_BODY := "This deletes your photos and reactions in this room and takes it off your list for good. %s keeps the room and its replay, including your turns."
+const ROOM_LEAVE_BODY_NO_PHOTOS := "This deletes your reactions in this room and takes it off your list for good. %s keeps the room and its replay, including your turns."
 const ROOM_LEAVE_BODY_LAST := "%s has already left, so this deletes the room for good."
 const ROOM_LEAVE_PHONE := "The replay saved on this phone stays."
 const ROOM_HIDDEN_FOLD := "Hidden rooms · %d"
@@ -1064,6 +1067,7 @@ const SETTINGS_EVERYDAY := "Everyday"
 const SETTINGS_EVERYDAY_SUMMARY := "Sound, feel & pacing"
 const SETTINGS_PLAY := "Play"
 const SETTINGS_PLAY_SUMMARY := "Catches, controls & photos"
+const SETTINGS_PLAY_SUMMARY_NO_PHOTOS := "Catches & controls"
 const SETTINGS_GRAPHICS := "Graphics"
 const SETTINGS_FRIENDS := "Friends & notifications"
 const SETTINGS_NOTIFICATIONS := "Notifications"
@@ -2080,20 +2084,25 @@ const MAIN_6D018CBB9D68 := "Couldn't read the saved deletion confirmation. Do no
 const MAIN_9C9B9DFD3CC2 := "The server deletion completed, but its cleanup request could not be saved on this device. Retry device cleanup."
 # Clear deleted identity — message
 const MAIN_88E7AC6A1F3D := "Removing this identity’s local photos and encrypted credentials…"
+const MAIN_88E7AC6A1F3D_NO_PHOTOS := "Removing this identity’s local data and encrypted credentials…"
 # Clear deleted identity — message
 const MAIN_7EE42FB6B934 := "Deletion on the server is complete. Local photo cleanup is unfinished. Your saved identity is kept so you can try again."
+const MAIN_7EE42FB6B934_NO_PHOTOS := "Deletion on the server is complete. Local cleanup is unfinished. Your saved identity is kept so you can try again."
 # Clear deleted identity — message
 const MAIN_35527882CDA5 := "Local shared replays and safety settings still need to be cleaned up. Do not remove this identity until you have retried."
 # Clear deleted identity — message
 const MAIN_949AD8CB8BF2 := "Photos have been cleared, but this device still has to clear its saved online room state."
+const MAIN_949AD8CB8BF2_NO_PHOTOS := "Local data has been cleared, but this device still has to clear its saved online room state."
 # Clear deleted identity — message
 const MAIN_B71C70F56731 := "Secure cleanup of tester access is not finished. Before removing this identity, try again."
 # Clear deleted identity — message
 const MAIN_BCC9D85CF2C1 := "Local cleanup finished. Reconnect and re-try to complete server cleanup before this device forgets your old credentials."
 # Clear deleted identity — message
 const MAIN_3820D398892A := "The server deletion and photo cleanup completed. This device still has to remove the old encrypted credentials."
+const MAIN_3820D398892A_NO_PHOTOS := "The server deletion and local cleanup completed. This device still has to remove the old encrypted credentials."
 # Clear deleted identity — message
 const MAIN_32A0D82E6871 := "Photos and encrypted credentials were cleared. Attempt to save the cleanup result again."
+const MAIN_32A0D82E6871_NO_PHOTOS := "Local data and encrypted credentials were cleared. Attempt to save the cleanup result again."
 # Clear deleted identity — heading / label
 const MAIN_5367370EB8BE := "Your online identity is deleted."
 # Clear deleted identity — body text
@@ -2328,10 +2337,12 @@ const REACTION_PHOTO_STRIP_12957D25E292 := "Your photo. Tap to edit."
 const REACTION_PHOTO_STRIP_BEA648A9F221 := "Report photo or block player"
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_BF2F0442C98C := "Checking with the service, please hold on… Your game and kept photos are unchanged."
+const SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS := "Checking with the service, please hold on… Your game is unchanged."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_25F225BDB8EB := "Choose the reason for your report. This will send the room and photo reference to the developer for review, but will not upload another copy of the photo. Do not give out personal details in subsequent evidence."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_2FEE2DCBAAB6 := "This prevents new shared-room interaction and photo delivery between you in both directions. Their pictures will be concealed in common replays. Images that are already in your personal library remain in your personal library. Copies cannot be recalled from another person's device. Your recorded contributions are kept."
+const SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS := "This prevents new shared-room interaction between you in both directions. Copies cannot be recalled from another person's device. Your recorded contributions are kept."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_9922536928E7 := "Stop checking this saved report?"
 # Community and privacy screen — Heading or explanatory text (render)
@@ -2739,10 +2750,12 @@ const SAFETY_CLIENT_AA344A075EF9 := "Before sending another report, verify the s
 const SAFETY_CLIENT_A6DED400422A := "No saved report to view."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_C1E9BD8057C5 := "Open this action from the current shared room or photo."
+const SAFETY_CLIENT_C1E9BD8057C5_NO_PHOTOS := "Open this action from the current shared room."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_1F309E690A7E := "You are not allowed to interact with this player. Your saved progress is kept."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_8C5AB045FF64 := "Before posting a new photo, read and agree to the community rules."
+const SAFETY_CLIENT_8C5AB045FF64_NO_PHOTOS := "Before posting, read and agree to the community rules."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_2C00A599AC6E := "Wait a bit before sending another request."
 # Community, report and block errors — Status or error (fail)
@@ -3714,6 +3727,12 @@ const CANONICAL_KEYS := {
 
 ## The one switch for player text that names a platform or its store: the iOS wording on
 ## iOS, the original (Android) wording everywhere else.
+## True while photos are on for this player (RelayOnlineSession.publish_photo_words: the server switch and the player's Photos switch).
+## Every line that mentions photos has a _NO_PHOTOS twin, picked with photo_words(), so nothing says "photo" while they are off.
+static var photos_shown := false
+static func photo_words(with_photos: String, without_photos: String) -> String:
+	return with_photos if photos_shown else without_photos
+
 static func for_platform(android_text: String, ios_text: String) -> String:
 	return ios_text if PlatformSupport.is_ios() else android_text
 

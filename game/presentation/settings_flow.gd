@@ -619,6 +619,7 @@ func save_setting(key: String, value: Variant) -> bool:
 	next[key] = value
 	if not host.saves.update_values({"settings": next}): return false
 	host._apply_settings()
+	if key == "photos" and host.relay_session != null: host.relay_session.publish_photo_words()
 	return true
 
 ## The Photos switch (Settings > Friends): off by default; the server keeps it too, and a photo goes only between two players who both have it on.

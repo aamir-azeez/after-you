@@ -1108,7 +1108,7 @@ func _removal_label(removal: String) -> String:
 func _menu_rows(room: Dictionary) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = [{"id": "hide", "title": PlayerCopy.ROOM_HIDE, "detail": PlayerCopy.ROOM_HIDE_DETAIL, "icon": HIDE_ICON}]
 	if _leave_finished and int(room.get("api_version",0)) == 2 and client != null and client.has_method("confirmed") and client.confirmed(room):
-		rows.append({"id": "leave_finished", "title": PlayerCopy.ROOM_LEAVE, "detail": PlayerCopy.ROOM_LEAVE_DETAIL, "icon": LEAVE_ICON, "tone": "danger"})
+		rows.append({"id": "leave_finished", "title": PlayerCopy.ROOM_LEAVE, "detail": PlayerCopy.photo_words(PlayerCopy.ROOM_LEAVE_DETAIL, PlayerCopy.ROOM_LEAVE_DETAIL_NO_PHOTOS), "icon": LEAVE_ICON, "tone": "danger"})
 	var partner: Dictionary = partner_friend.call(room) if partner_friend.is_valid() else {}
 	match str(partner.get("state", "")):
 		"addable": rows.insert(0, {"id": "add_friend", "title": PlayerCopy.ROOM_ADD_FRIEND, "detail": PlayerCopy.ROOM_ADD_FRIEND_DETAIL % _friend(room), "icon": ADD_FRIEND_ICON})
@@ -1185,7 +1185,7 @@ func _ask_leave(room: Dictionary, opener: Control) -> void:
 	if _removing or is_instance_valid(_modal): return
 	var friend := _friend(room)
 	_modal = InGameModal.open(_root,"RoomLeaveModal",PlayerCopy.ROOM_LEAVE_TITLE,PlayerCopy.ROOM_LEAVE_SUBTITLE % [str(room.get("chapter_title","")),friend],opener)
-	_modal.label(PlayerCopy.ROOM_LEAVE_BODY_LAST % friend if room.get("partner_left") == true else PlayerCopy.ROOM_LEAVE_BODY % friend)
+	_modal.label(PlayerCopy.ROOM_LEAVE_BODY_LAST % friend if room.get("partner_left") == true else PlayerCopy.photo_words(PlayerCopy.ROOM_LEAVE_BODY, PlayerCopy.ROOM_LEAVE_BODY_NO_PHOTOS) % friend)
 	var phone := HBoxContainer.new()
 	phone.name = "LeavePhoneLine"
 	phone.add_theme_constant_override("separation",10)

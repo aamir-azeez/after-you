@@ -1567,16 +1567,19 @@ func _open_shared_options() -> void:
 	var rooms: Button = host._button("Find more rooms",func(): modal.close(); _refresh_shared_replay_rooms(),false)
 	rooms.disabled=busy
 	modal.content.add_child(rooms)
-	var photos: Button = host._button("Sync photos",func(): modal.close(); _sync_shared_photos(),false)
-	photos.disabled=busy or host.shared_replays.local_entries(shared_replay_room).is_empty()
-	modal.content.add_child(photos)
+	var photos: Button = null
+	if PlayerCopy.photos_shown:
+		photos = host._button("Sync photos",func(): modal.close(); _sync_shared_photos(),false)
+		photos.disabled=busy or host.shared_replays.local_entries(shared_replay_room).is_empty()
+		modal.content.add_child(photos)
 	if shared_replay_room.begins_with("chapter:"):
 		var offline: Button = host._button("Save all replays offline",func(): modal.close(); _sync_shared_archive(),false)
 		offline.disabled=busy or (host.relay_session!=null and host.relay_session.busy())
 		modal.content.add_child(offline)
 		OfflineHold.hold(offline)
 	# Each asks the server: greyed while offline (presentation/offline_hold.gd).
-	for button: Button in [refresh, rooms, photos]: OfflineHold.hold(button)
+	for button: Button in [refresh, rooms, photos]:
+		if button != null: OfflineHold.hold(button)
 
 func _add_replay_library_tabs(parent: VBoxContainer, selected: String) -> void:
 	var row := HBoxContainer.new()
@@ -1607,7 +1610,7 @@ func _confirm_delete_shared_memory(key: String, row: Dictionary) -> void:
 	var card: VBoxContainer = host._card(700)
 	card.add_child(host._label("Delete replay?",32,CREAM,true))
 	card.add_child(host._paragraph(str(row.title),590))
-	card.add_child(host._paragraph(PlayerCopy.SHARED_REPLAY_DELETE_CONFIRM,590))
+	card.add_child(host._paragraph(PlayerCopy.photo_words(PlayerCopy.SHARED_REPLAY_DELETE_CONFIRM, PlayerCopy.SHARED_REPLAY_DELETE_CONFIRM_NO_PHOTOS),590))
 	var card_reference: WeakRef = weakref(card)
 	var current := func() -> bool:
 		var current_card: Variant = card_reference.get_ref()

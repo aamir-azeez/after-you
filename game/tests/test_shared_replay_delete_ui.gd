@@ -50,7 +50,7 @@ func _run() -> void:
 	_check(remove.text.is_empty() and remove.icon != null and remove.custom_minimum_size.x >= 48 and remove.custom_minimum_size.y >= 48 and remove.accessibility_name == remove.tooltip_text,"Saved replay deletion uses an accessible trash icon with a 48px target")
 	_check(remove.get_global_rect().end.x <= viewport.get_visible_rect().end.x,"Delete control fits the narrow viewport")
 	remove.pressed.emit()
-	_check(app.mode == "confirm_delete_replay" and _has_text(app.overlay,Main.PlayerCopy.SHARED_REPLAY_DELETE_CONFIRM),"Confirmation explicitly says this phone only and the friend's copy remains")
+	_check(app.mode == "confirm_delete_replay" and _has_text(app.overlay,Main.PlayerCopy.photo_words(Main.PlayerCopy.SHARED_REPLAY_DELETE_CONFIRM,Main.PlayerCopy.SHARED_REPLAY_DELETE_CONFIRM_NO_PHOTOS)),"Confirmation explicitly says this phone only and the friend's copy remains")
 	_check(Canonical.digest(cache.values) == before,"Opening confirmation does not delete anything")
 	_button(app.overlay,"Cancel").pressed.emit()
 	_check(app.mode == "shared_memories" and Canonical.digest(cache.values) == before,"Cancel returns without modifying local replays")

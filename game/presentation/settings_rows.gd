@@ -59,7 +59,7 @@ const SLIDER := "slider"
 static func categories(host: Node) -> Array[Dictionary]:
 	return [
 		{"id": EVERYDAY, "title": PlayerCopy.SETTINGS_EVERYDAY, "icon": preload("res://assets/ui/whats_new/leaf.svg"), "summary": PlayerCopy.SETTINGS_EVERYDAY_SUMMARY},
-		{"id": PLAY, "title": PlayerCopy.SETTINGS_PLAY, "icon": preload("res://assets/ui/settings/play.svg"), "summary": PlayerCopy.SETTINGS_PLAY_SUMMARY},
+		{"id": PLAY, "title": PlayerCopy.SETTINGS_PLAY, "icon": preload("res://assets/ui/settings/play.svg"), "summary": PlayerCopy.photo_words(PlayerCopy.SETTINGS_PLAY_SUMMARY, PlayerCopy.SETTINGS_PLAY_SUMMARY_NO_PHOTOS)},
 		{"id": GRAPHICS, "title": PlayerCopy.SETTINGS_GRAPHICS, "icon": preload("res://assets/ui/settings/monitor.svg"), "summary_rows": ["graphics_quality", "frame_rate"],
 			"reset": {"rows": ["graphics_quality", "frame_rate"], "label": PlayerCopy.SETTINGS_RESET_GRAPHICS, "confirm": PlayerCopy.SETTINGS_RESET_GRAPHICS_CONFIRM}},
 		{"id": FRIENDS, "title": PlayerCopy.SETTINGS_FRIENDS, "icon": preload("res://assets/ui/whats_new/people.svg"), "summary_rows": ["turn_notifications"],

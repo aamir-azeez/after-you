@@ -1,4 +1,5 @@
 extends SceneTree
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Photos = preload("res://tests/test_reaction_photos.gd")
 const Safety = preload("res://tests/test_safety_client.gd")
 const Flow = preload("res://presentation/reaction_photo_flow.gd")
@@ -21,6 +22,8 @@ func button(screen: Node, text: String) -> Button:
 		if value.text == text: return value
 	return null
 func _run() -> void:
+	# The rules card over a photo only opens with photos on.
+	PlayerCopy.photos_shown = true
 	var host := Photos.Host.new()
 	root.add_child(host)
 	var identity := Safety.Identity.new()
