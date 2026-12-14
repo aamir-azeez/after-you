@@ -485,8 +485,15 @@ func _back_pulls_back() -> void:
 	var packed := Camera3D.new()
 	Stage.frame(packed, Outfit.from({Outfit.BACK: Outfit.back_of("swap", 3)}, true))
 	_check(packed.position.distance_to(Stage.LOOK_AT) > plain.position.distance_to(Stage.LOOK_AT), "a worn back ability pulls the view back")
+	# The feet (world y 0 at the pip's origin) keep their place in the picture, so the floor under the pip still meets them.
+	_check(absf(_feet_y(packed) - _feet_y(plain)) < 0.02, "a worn back ability keeps the feet where they were")
 	plain.free()
 	packed.free()
+
+## Where the feet (the origin) land on screen, -1 top to 1 bottom, for `camera`.
+func _feet_y(camera: Camera3D) -> float:
+	var local := camera.global_transform.affine_inverse() * Vector3.ZERO if camera.is_inside_tree() else camera.transform.affine_inverse() * Vector3.ZERO
+	return local.y / -local.z / tan(deg_to_rad(camera.fov) * 0.5)
 
 ## A body item may change the body's shape: the same pose, carry point and
 ## steps as a plain pip, and the head never replaced.

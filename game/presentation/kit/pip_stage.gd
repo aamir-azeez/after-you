@@ -30,10 +30,10 @@ const WIDE_PAN := 0.05
 const LOW_PULL := 1.35
 const LOW_DROP := 0.12
 ## With a worn back ability (pillow, stones, slingshot, ring: they hang low
-## and spread past both sides): how much farther the camera stands, and how
-## much lower it looks.
+## and spread past both sides): how much farther the camera stands. The look
+## point rises with it so the feet stay where they were, on the floor drawn
+## under the pip.
 const BACK_PULL := 1.75
-const BACK_DROP := 0.08
 ## With a hat that raises the leaf (kit/wear_fit.gd lift_for, metres): the camera
 ## stands this much farther per metre raised and looks up half of it, so the
 ## raised leaf's top stays in frame and the feet stay where they were.
@@ -103,11 +103,12 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 		target.x += PLAYER_PAN
 		pull = maxf(pull, PLAYER_PULL)
 	if packed:
-		target.y -= BACK_DROP
 		pull = maxf(pull, BACK_PULL)
 	target.y += rise * RISE_LIFT
 	pull += rise * RISE_PULL
 	if low:
 		target.y -= LOW_DROP
 		pull = maxf(pull, LOW_PULL)
+	if packed:
+		target.y = LOOK_AT.y * pull
 	camera.look_at_from_position(target + (CAMERA_AT - LOOK_AT) * pull, target)
