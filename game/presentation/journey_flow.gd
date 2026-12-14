@@ -7,7 +7,7 @@ extends Node
 ## Main hosts it as a child. The flow keeps only the page it has open (the
 ## picker, the Hard chip's state and the Full Journey access the page was drawn
 ## with). Opening a chapter stays with Main, which the Replays flow, the room
-## hub and tester access share. The flow reads Main only through this host
+## hub share. The flow reads Main only through this host
 ## contract (read at call time, so Main or a test can swap a service or
 ## override an entry point):
 ## - services: title_font, hard_states, _chapter_marks,

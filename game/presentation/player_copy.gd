@@ -520,7 +520,6 @@ const PURCHASE_FAILED_OTHER := "That didn't go through. If you were charged, tap
 const PURCHASE_READ_FAILED := "The store didn't answer. Try again in a moment."
 const PURCHASE_PAID_NOT_UNLOCKED := "Your payment went through, but Full Journey isn't unlocked yet. Tap Restore purchases in a minute, or contact us."
 const PURCHASE_STORE_OFF := "Purchases aren't turned on in this version of the game."
-const TESTER_RATE_LIMITED := "That's a lot of tries. Wait a few minutes, then try again."
 ## The confirm card ("Buy a Pouch?") with its plain sums.
 const POLLEN_STORE_CONFIRM_TITLE := "Buy a %s?"
 const POLLEN_STORE_CONFIRM_NOTE := "Charged by Google Play. Pollen arrives right after."
@@ -1141,7 +1140,7 @@ const SETTINGS_RECOVERY_DETAILS_NOTE := "Your identity and recovery code."
 const SETTINGS_RECOVERY_DETAILS_HIDE := "Hide my recovery details"
 const SETTINGS_HOSTING_ACCESS_NOTE := "Ask the server what you can host."
 const SETTINGS_RESTORE_NOTE := "Bring back what you bought before."
-const SETTINGS_TESTER_NOTE := "Unlock chapters with a tester code."
+const SETTINGS_TESTER_NOTE := "Keepsakes and Full Journey, for testing."
 const SETTINGS_FULL_JOURNEY_NOTE := "The paid chapters and your subscription."
 const SETTINGS_PHOTO_TRANSFER_NOTE := "Move your photos to another phone."
 const SETTINGS_REPORTS_NOTE := "People you reported or blocked."
@@ -1573,7 +1572,7 @@ const SETTINGS_RECOVERY_DETAILS := "Show my recovery details"
 const SETTINGS_HOSTING_ACCESS := "Check hosting access"
 const SETTINGS_HOSTING_CHECKING := "Checking hosting access…"
 const SETTINGS_RESTORE := "Restore purchases"
-const SETTINGS_TESTER := "Tester code"
+const SETTINGS_TESTER := "Tester switches"
 const SETTINGS_FULL_JOURNEY := "Full Journey"
 const SETTINGS_PHOTO_TRANSFER := "Photo transfer"
 ## Photos switch and the Report tag on a friend's photo. Draft player text: the owner approves it before photos come back on.
@@ -1986,8 +1985,6 @@ const MAIN_0A022EF54291 := "Open-source tools and typefaces to help make After Y
 const MAIN_FC1F8BAE026C := "This build does not allow for purchases. First Steps and Relay Isles are still free."
 # Full Journey store — body text
 const MAIN_DD823B20A782 := "Loading the current offer in the store…"
-# Full Journey offer — body text
-const MAIN_FAD34E850ED9 := "Solo play is unlocked through test purchases. To host premium islands for a friend, redeem your tester access code in Settings."
 # Full Journey purchase offer — body text
 const MAIN_38EAC523F08C := "RevenueCat Test Store · Test checkout; no real money is charged."
 # Buy full journey — toast / status or error
@@ -2115,9 +2112,7 @@ const MAIN_2B7F40AEE179 := "The server has recovered your identity, but this dev
 # Finish identity change — heading / label
 const MAIN_983DDFD98433 := "Your identity is recovered."
 # Finish identity change — body text
-const MAIN_C93C27D9AB17 := "Close and reopen After You to use your recovered identity. This device securely stores your new recovery information. To restore tester access, go to Settings → Tester code → Restore tester access."
-# The same message where Tester code is not offered (iOS App Store builds).
-const MAIN_C93C27D9AB17_NO_TESTER := "Close and reopen After You to use your recovered identity. This device securely stores your new recovery information."
+const MAIN_C93C27D9AB17 := "Close and reopen After You to use your recovered identity. This device securely stores your new recovery information."
 # Confirm delete identity — heading / label
 const MAIN_4335B260B3E1 := "Delete your online identity?"
 # Confirm delete identity — body text
@@ -2141,8 +2136,6 @@ const MAIN_35527882CDA5 := "Local shared replays and safety settings still need 
 # Clear deleted identity — message
 const MAIN_949AD8CB8BF2 := "Photos have been cleared, but this device still has to clear its saved online room state."
 const MAIN_949AD8CB8BF2_NO_PHOTOS := "Local data has been cleared, but this device still has to clear its saved online room state."
-# Clear deleted identity — message
-const MAIN_B71C70F56731 := "Secure cleanup of tester access is not finished. Before removing this identity, try again."
 # Clear deleted identity — message
 const MAIN_BCC9D85CF2C1 := "Local cleanup finished. Reconnect and re-try to complete server cleanup before this device forgets your old credentials."
 # Clear deleted identity — message
@@ -2175,30 +2168,15 @@ const MAIN_571E92F64ED1 := "The chapter service could not be checked. Your saved
 const MAIN_BE8E691311EE := "Couldn't open this chapter shared with your friend. Your saved turn is kept."
 # Safety — toast / status or error
 const MAIN_8D6F750820DC := "Wait for the current request before opening community controls."
-# Tester access — body text
-const MAIN_BA73581A5C04 := "Checking this device’s saved identity…"
-# Tester access — message
-const MAIN_B39BBA0B04B0 := "You must have an Android identity. Your existing saved data is kept."
-# Tester access form — body text
-const MAIN_A44444872701 := "Redeem a tester code once to unlock Full Journey. This identity can then use its securely saved tester access offline. Tester access is separate from a store purchase."
-# Tester access form — body text
-const MAIN_2E2A18416368 := "Recovered your identity or changed devices? Restore its existing tester access once while online."
-# Request tester access — body text
-const MAIN_C7E8A28B2803 := "An internet connection is needed for this check. Your purchase records and saved journeys stay unchanged."
-# Request tester access — message
-const MAIN_B7C7E85171CD := "There is no tester access saved for this identity at this time."
-# A tester's own test codes (services/tester_switches.gd), seen only by players on the server's
-# tester list, on the tester code screen.
-const TESTER_KEEPSAKES_ALL := "Every keepsake and upgrade now shows on this phone. Type the same code again to see your own progress."
-const TESTER_KEEPSAKES_FRESH := "Home now starts fresh on this phone. Only what you play from now on shows. Type the same code again to see your own progress."
+# A tester's switches (services/tester_switches.gd), seen only by players on the server's tester list.
+const TESTER_KEEPSAKES_ALL := "Every keepsake and upgrade now shows on this phone. Press it again to see your own progress."
+const TESTER_KEEPSAKES_FRESH := "Home now starts fresh on this phone. Only what you play from now on shows. Press it again to see your own progress."
 const TESTER_KEEPSAKES_REAL := "Home shows your own progress again."
-const TESTER_JOURNEY_OFF := "Full Journey is off for this account while you test. Your purchase is kept. Type the same code again to turn it back on."
+const TESTER_JOURNEY_OFF := "Full Journey is off for this account while you test. Your purchase is kept. Press Full Journey on to turn it back on."
 const TESTER_JOURNEY_ON := "Full Journey is back on for this account."
-const TESTER_SWITCH_NOT_SAVED := "The code worked, but this phone couldn't keep the change. Type it again."
-const TESTER_JOURNEY_NOT_SAVED := "The code worked, but this phone couldn't keep the change yet. It catches up the next time it reaches the server."
-const TESTER_JOURNEY_BUY_HELD := "Full Journey is off for testing. Type your test code again to turn it back on."
-# Request tester access — message
-const MAIN_85B232C00485 := "Couldn't save or confirm tester access. Check your code and connection. Use Restore tester access to check a previous redemption."
+const TESTER_SWITCH_NOT_SAVED := "This phone couldn't keep the change. Try again."
+const TESTER_SWITCH_FAILED := "Couldn't reach the server. Try again."
+const TESTER_JOURNEY_BUY_HELD := "Full Journey is off for testing. Turn it back on in Tester switches."
 # Relay chapter — ready
 const RELAY_PREVIEW_7D6EECC5B2C3 := "This is a chapter that requires a compatible app. Its recordings have been kept."
 # Relay chapter — show ready
@@ -3121,13 +3099,10 @@ const MAIN_3E8E7DA4CEE6_IOS := "This build has no secure storage for an online i
 const MAIN_F890477C65DE_IOS := "Your identity isn't linked to your name or email. iOS keeps device credentials in its encrypted Keychain. Your recovery code gives access to your online identity; keep it private."
 const MAIN_570EC629872D_IOS := "Creating or recovering an online identity requires two things: secure storage on this device and a connection to the service."
 const MAIN_EF43E19393E4_IOS := "Decide if you want to receive notifications when your friend leaves a turn. Tap on a notification to go back to your shared room. Your current turn will not be interrupted."
-const MAIN_B39BBA0B04B0_IOS := "You need an online identity first. Your existing saved data is kept."
 const PURCHASES_49387E2DE82E_IOS := "Purchases aren't available in this version of the game."
 const TURN_NOTIFICATIONS_6B57E7FA9822_IOS := "Checking notification permission…"
 const TURN_NOTIFICATIONS_5015371169FE_IOS := "Notifications are off for After You. Turn them on in Settings, then try again here. Gameplay is unaffected."
 const TURN_NOTIFICATIONS_3B300B883B57_IOS := "Notifications couldn't be set up. Trying again… You can keep playing."
-# GitHub Test Store build: a purchase opens paid chapters for solo, hosting needs a tester code.
-const HOSTING_NEEDS_TESTER_CODE := "Hosting needs a tester code on this build"
 const COOPERATIVE_UPPER_PATH_A := "Assist your friend to the loft."
 const COOPERATIVE_UPPER_PATH_B := "Climb up to the bell above."
 const COOPERATIVE_DOWN_AND_AROUND_A := "Open a way through the lower islands."
@@ -3208,7 +3183,6 @@ const TEXT := {
 	"subscription.active": SUBSCRIPTION_ACTIVE,
 	"subscription.manage": SUBSCRIPTION_MANAGE,
 	"subscription.privacy": SUBSCRIPTION_PRIVACY,
-	"subscription.hosting_needs_tester_code": HOSTING_NEEDS_TESTER_CODE,
 	"cooperative.upper_path_a": COOPERATIVE_UPPER_PATH_A,
 	"cooperative.upper_path_b": COOPERATIVE_UPPER_PATH_B,
 	"cooperative.down_and_around_a": COOPERATIVE_DOWN_AND_AROUND_A,
@@ -3276,7 +3250,6 @@ const TEXT := {
 	"main.0a022ef54291": MAIN_0A022EF54291,
 	"main.fc1f8bae026c": MAIN_FC1F8BAE026C,
 	"main.dd823b20a782": MAIN_DD823B20A782,
-	"main.fad34e850ed9": MAIN_FAD34E850ED9,
 	"main.38eac523f08c": MAIN_38EAC523F08C,
 	"main.5fe98b59e6ba": MAIN_5FE98B59E6BA,
 	"main.8a2ff5596f1c": MAIN_8A2FF5596F1C,
@@ -3342,7 +3315,6 @@ const TEXT := {
 	"main.7ee42fb6b934": MAIN_7EE42FB6B934,
 	"main.35527882cda5": MAIN_35527882CDA5,
 	"main.949ad8cb8bf2": MAIN_949AD8CB8BF2,
-	"main.b71c70f56731": MAIN_B71C70F56731,
 	"main.bcc9d85cf2c1": MAIN_BCC9D85CF2C1,
 	"main.3820d398892a": MAIN_3820D398892A,
 	"main.32a0d82e6871": MAIN_32A0D82E6871,
@@ -3358,13 +3330,6 @@ const TEXT := {
 	"main.571e92f64ed1": MAIN_571E92F64ED1,
 	"main.be8e691311ee": MAIN_BE8E691311EE,
 	"main.8d6f750820dc": MAIN_8D6F750820DC,
-	"main.ba73581a5c04": MAIN_BA73581A5C04,
-	"main.b39bba0b04b0": MAIN_B39BBA0B04B0,
-	"main.a44444872701": MAIN_A44444872701,
-	"main.2e2a18416368": MAIN_2E2A18416368,
-	"main.c7e8a28b2803": MAIN_C7E8A28B2803,
-	"main.b7c7e85171cd": MAIN_B7C7E85171CD,
-	"main.85b232c00485": MAIN_85B232C00485,
 	"relay_preview.7d6eecc5b2c3": RELAY_PREVIEW_7D6EECC5B2C3,
 	"relay_preview.441e8d9c7d61": RELAY_PREVIEW_441E8D9C7D61,
 	"relay_preview.dc436bb6f967": RELAY_PREVIEW_DC436BB6F967,

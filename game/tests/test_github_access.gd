@@ -22,7 +22,6 @@ class Probe extends Purchases:
 
 class Screen extends Main:
 	var play_links := 0
-	func _tester_checks_enabled() -> bool: return false
 	func _open_google_play() -> void: play_links += 1
 
 class TestScreen extends Screen:
@@ -106,11 +105,10 @@ func _menu_boundary() -> void:
 	var before := screen.saves.data.duplicate(true)
 	screen.store_flow.show_paywall()
 	_check(screen.mode == "paywall", "A retained Test Store buyer reaches the paywall")
-	_check(_button(screen.overlay,"Get it on Google Play") != null and _button(screen.overlay,"Tester code") != null, "Restricted paywall offers the store download and tester code")
+	_check(_button(screen.overlay,"Get it on Google Play") != null and _button(screen.overlay,"Tester code") == null, "Restricted paywall offers the store download and no code")
 	_check(_button(screen.overlay,"Restore purchases") == null and _button(screen.overlay,"Retry store") == null, "Restricted paywall offers no retired free store actions")
 	_button(screen.overlay,"Get it on Google Play").pressed.emit()
-	_button(screen.overlay,"Tester code").pressed.emit()
-	_check(screen.play_links == 1 and screen.mode == "tester_access", "Both visible access actions invoke their real controller routes")
+	_check(screen.play_links == 1, "The visible access action invokes its real controller route")
 	var old_package := {"offering_id":"old","id":"old","price":"Free","period":"month"}
 	screen.store_flow.purchase_offer = {"offering_id":"old","packages":[old_package]}
 	screen.store_flow._buy_full_journey(old_package)
@@ -178,7 +176,7 @@ func _test_store_menu() -> void:
 	native.answer(_test_payload(true, Purchases.TEST_SUBSCRIPTIONS[0]))
 	for frame in range(3): await process_frame
 	_check(service.has_entitlement() and not screen.store_flow.store_action_pending and screen._full_journey_access(), "Only the provider purchase callback unlocks the Test Store journey")
-	_check(not screen._hosting_entitled(), "A Test Store subscription unlocks solo play only, never hosting")
+	_check(screen._hosting_entitled(), "A Test Store subscription unlocks hosting too")
 	screen.store_flow.restore_purchases()
 	_check(native.calls[-1].operation == "restore_purchases", "GitHub restore invokes the native provider")
 	native.answer(_test_payload())

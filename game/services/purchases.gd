@@ -183,16 +183,10 @@ static func admitted_product(product_id: Variant, configuration: Dictionary) -> 
 	if Typed.equal(configuration.get("purchase_mode"), "app_store"): return product in APP_STORE_SUBSCRIPTIONS
 	return product == (TEST_PRODUCT if Typed.equal(configuration.get("purchase_mode"), "test_store") else PLAY_PRODUCT) or product in subscription_products(configuration)
 
-## Why hosting a Full Journey chapter is locked: "" when it is open,
-## HOSTING_NEEDS_TESTER_CODE when this GitHub Test Store build's purchase unlocked
-## solo only, otherwise HOSTING_NEEDS_FULL_JOURNEY. An accepted tester code opens
-## hosting in every build. The one rule every hosting lock and its message read.
-const HOSTING_NEEDS_TESTER_CODE := "tester_code"
+## Why hosting a Full Journey chapter is locked: "" when it is open, otherwise
+## HOSTING_NEEDS_FULL_JOURNEY. The one rule every hosting lock and its message read.
 const HOSTING_NEEDS_FULL_JOURNEY := "full_journey"
-static func hosting_lock_reason(configuration: Dictionary, owned: bool, tester_active: bool) -> String:
-	if tester_active: return ""
-	if Typed.equal(configuration.get("purchase_mode"), "test_store"):
-		return HOSTING_NEEDS_TESTER_CODE if owned else HOSTING_NEEDS_FULL_JOURNEY
+static func hosting_lock_reason(owned: bool) -> String:
 	return "" if owned else HOSTING_NEEDS_FULL_JOURNEY
 
 ## True when the owned Full Journey is a subscription, so the player can manage it.

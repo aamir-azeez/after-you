@@ -45,10 +45,8 @@ class FakeStore extends Purchases:
 	func has_entitlement(_entitlement_id: String = "") -> bool: return false
 	func has_subscription() -> bool: return false
 
-## Main with no tester code, no purchase and a ready identity.
+## Main with no purchase and a ready identity.
 class App extends Main:
-	func _tester_checks_enabled() -> bool: return false
-	func _tester_active() -> bool: return false
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
 
 func _initialize() -> void: _run.call_deferred()
@@ -185,7 +183,6 @@ func _run() -> void:
 	hub.free()
 
 	PlatformSupport.override_platform = ""
-	PlatformSupport.override_release = false
 	viewport.queue_free()
 	await process_frame
 	await process_frame
@@ -304,7 +301,6 @@ func _ids(items: Array) -> Array[String]:
 ## What every paid surface shows on `platform` with `config`.
 func _surfaces(app: Node, platform: String, config: Dictionary) -> Dictionary:
 	PlatformSupport.override_platform = platform
-	PlatformSupport.override_release = true
 	for key: String in ["purchase_mode", "entitlement_id", "revenuecat_public_key"]: app.config.erase(key)
 	app.config.merge(config, true)
 	var grant_card: bool = app._grant_card_allowed()
@@ -356,7 +352,6 @@ func _surfaces(app: Node, platform: String, config: Dictionary) -> Dictionary:
 	app.api.player_id = ""
 	app._show_home()
 	await _settle()
-	PlatformSupport.override_release = false
 	return seen
 
 ## The error code and message a store request gets in this build.

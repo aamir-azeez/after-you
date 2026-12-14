@@ -63,7 +63,7 @@ class ReadApi extends Node:
 		return {"ok":true,"status":200,"data":{"full_journey":true,"status":"verified","access_source":"review_grant","entitlement":"full_journey_play","player_id":OWNER}}
 
 class Screen extends Main:
-	func _tester_checks_enabled() -> bool: return false
+	pass
 
 func _initialize() -> void: _run.call_deferred()
 

@@ -184,7 +184,7 @@ func _first_layer() -> void:
 	_check(shade != null and shade.get_node_or_null(NodePath(FullBleed.NAME)) != null and shade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Its dim reaches every screen edge (SafeArea.bleed) and only draws")
 	field.release_focus()
 	await _clear_page()
-	var other := _field("Tester code")
+	var other := _field("Friend code")
 	other.grab_focus()
 	await _frames(2)
 	_check(KeyboardLift.layer_of(viewport) == layer and layer.showing(), "The next field uses the same layer")
@@ -258,7 +258,7 @@ func _follows_field() -> void:
 	await _clear_page()
 
 func _submit_and_close() -> void:
-	var field := _field("Tester code")
+	var field := _field("Friend code")
 	var submitted: Array = []
 	field.text_submitted.connect(func(text: String) -> void: submitted.append(text))
 	field.grab_focus()

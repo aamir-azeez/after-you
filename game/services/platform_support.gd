@@ -25,21 +25,10 @@ static func is_ios() -> bool:
 static func is_phone() -> bool:
 	return platform() in [ANDROID, IOS]
 
-## Paid chapters wait for a tester grant or a store purchase on a phone, even when no
+## Paid chapters wait for a store purchase on a phone, even when no
 ## store is configured. Only desktop development builds open them directly.
 static func store_gated() -> bool:
 	return is_phone()
-
-## A shared code that unlocks paid content is not allowed in an App Store build
-## (guideline 3.1.1). iOS debug builds keep it for testing; every other build is unchanged.
-static func tester_code_offered() -> bool:
-	return tester_code_offered_for(OS.is_debug_build() and not override_release)
-
-## Tests set this to check what a release build shows while running a debug build.
-static var override_release := false
-
-static func tester_code_offered_for(debug_build: bool) -> bool:
-	return not is_ios() or debug_build
 
 ## The "Get it on Google Play" link only makes sense outside iOS.
 static func play_listing_offered() -> bool:

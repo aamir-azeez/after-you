@@ -11,7 +11,6 @@ const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
-const Purchases = preload("res://services/purchases.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -50,8 +49,6 @@ signal visibility_picked(visibility: String)
 signal hard_picked(on: bool)
 signal join_code_requested(code: String, source: Control)
 signal friends_requested(source: Control)
-## A chapter locked until this build accepts a tester code was chosen or hosted.
-signal tester_code_requested
 ## "lobby" retries a held create or join request, "redo" reopens the room with
 ## an unfinished redo request.
 signal retry_requested(kind: String)
@@ -102,7 +99,6 @@ var _notice: Label
 var _footer: Label
 var _heading_font: FontVariation
 var _chapter_choice: Button
-var _host_note: Label
 ## Hard rooms: shown once the server says it hosts them, for a chapter whose
 ## hard play is open.
 var _hard_available := false
@@ -373,13 +369,6 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	_hard_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hard_note.add_theme_color_override("font_color",MUTED)
 	hard_row.add_child(_hard_note)
-	# Why the chosen chapter cannot be hosted yet, when a tester code would open it.
-	_host_note = Label.new()
-	_host_note.name = "HostLockNote"
-	_host_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_host_note.add_theme_color_override("font_color",MUTED)
-	_host_note.visible = false
-	box.add_child(_host_note)
 	_host = Button.new()
 	_host.name = "HostRoom"
 	_host.text = "Host a room"
@@ -662,10 +651,6 @@ func _choose_chapter(key: String) -> void:
 		close_chapter_picker()
 		show_notice(_unlock_reason(key))
 		return
-	if _needs_tester_code(key):
-		close_chapter_picker()
-		tester_code_requested.emit()
-		return
 	_selected_key = key
 	_update_hero()
 	chapter_picked.emit(key)
@@ -675,11 +660,6 @@ func _choose_chapter(key: String) -> void:
 func _unlock_reason(key: String) -> String:
 	var index := _chapter_index(key)
 	return str(chapters[index].get("unlock_reason","")) if index >= 0 else ""
-
-## True when hosting `key` waits only for a tester code on this build.
-func _needs_tester_code(key: String) -> bool:
-	var index := _chapter_index(key)
-	return index >= 0 and chapters[index].get("lock_reason","") == Purchases.HOSTING_NEEDS_TESTER_CODE
 
 func _chapter_index(key: String) -> int:
 	for index in range(chapters.size()):
@@ -738,13 +718,7 @@ func _update_hero() -> void:
 	_chapter_choice.text = _hero_title.text
 	_show_hero_picture(_thumbnail(str(chapter.get("key",""))))
 	if is_instance_valid(_host):
-		var needs_code := _needs_tester_code(str(chapter.get("key","")))
-		_host_note.text = str(chapter.get("note","")) if needs_code else ""
-		_host_note.visible = needs_code and not _host_note.text.is_empty()
-		_host.text = "Tester code" if needs_code else "Host a room"
 		_update_hard()
-		# The note changes the column height, so the picture is fitted again.
-		_fit_hero.call_deferred()
 
 ## available: the server hosts hard rooms; states: HardMode.states(); on:
 ## the chip as last chosen.
@@ -1396,8 +1370,7 @@ func _room_picture(chapter_key: String, min_size: Vector2) -> Control:
 	return frame
 
 func _request_host() -> void:
-	if _needs_tester_code(_selected_key): tester_code_requested.emit()
-	elif _chapter_index(_selected_key) >= 0: host_requested.emit(_selected_key,_visibility,_host)
+	if _chapter_index(_selected_key) >= 0: host_requested.emit(_selected_key,_visibility,_host)
 
 func _set_visibility(value: String) -> void:
 	_visibility = "invitation_only" if value == "Invitation only" else "friends"

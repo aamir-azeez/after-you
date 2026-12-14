@@ -104,7 +104,7 @@ func _gallery(app: Node, viewport: SubViewport, large: bool) -> void:
 	card.add_child(app._label("Full Journey",32))
 	var gallery := Thumbnails.gallery(minf(248,float(viewport.size.y)-360))
 	card.add_child(gallery)
-	for label: String in ["Get it on Google Play","Tester code","Back to chapters"]:
+	for label: String in ["Get it on Google Play","Restore purchases","Back to chapters"]:
 		card.add_child(app._button(label,func(): pass,false))
 	if large:
 		for label: Label in gallery.find_children("*","Label",true,false):

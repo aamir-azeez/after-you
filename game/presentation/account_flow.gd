@@ -7,16 +7,16 @@ extends Node
 ## Main hosts it as a child and keeps the identity itself. The flow reads and
 ## writes Main's identity state and services through this host contract (read
 ## at call time, so Main or a test can swap a service):
-## - services: api, secrets, saves, purchases, tester_access, relay_session,
+## - services: api, secrets, saves, purchases, relay_session,
 ##   hosting_notification_preferences, friend_nicknames, config, store_flow
-##   (restore_purchases, show_tester_access, add_store_elsewhere with
+##   (restore_purchases, add_store_elsewhere with
 ##   Settings' button)
 ## - identity: IdentityReadState, identity_read_state, identity_data,
 ##   identity_loading, identity_busy, identity_restart_required,
 ##   pending_recovery, pending_recovery_unusable, recovery_read_failed,
 ##   deleted_identity_owner, _ensure_identity,
 ##   _load_saved_identity, _invalidate_relay_identity, _await_secret,
-##   _tester_checks_enabled, _play_store_enabled
+##   _play_store_enabled
 ## - screen: mode
 ## - settings_flow (flow to flow): view_token, view_current, refresh. Its rows
 ##   table (presentation/settings_rows.gd) calls this flow's panel_state and
@@ -190,10 +190,7 @@ func show_hosting_access(detail: VBoxContainer, response: Dictionary) -> void:
 		items.append(SettingsKit.detail_text(PlayerCopy.MAIN_632FFB4BA5D4))
 	elif verified:
 		items.append(SettingsKit.detail_text("Introductory hosting",true))
-		if Typed.equal(host.config.get("purchase_mode"), "test_store"):
-			items.append(SettingsKit.detail_text(PlayerCopy.MAIN_FAD34E850ED9))
-			if PlatformSupport.tester_code_offered(): items.append(SettingsKit.detail_button("Tester code",host.store_flow.show_tester_access))
-		elif host._play_store_enabled():
+		if host._play_store_enabled():
 			items.append(SettingsKit.detail_text(PlayerCopy.MAIN_5DCCD071AE03))
 		else:
 			elsewhere = true
@@ -600,12 +597,6 @@ func _show_discard_failure() -> void:
 func persist_recovered_identity() -> void:
 	# The server has acknowledged recovery. Remove only the old local binding,
 	# before replacing its encrypted identity; a retry still has its exact key.
-	if host._tester_checks_enabled() and is_instance_valid(host.tester_access) and not host.api.player_id.is_empty() and not host.api.device_token.is_empty():
-		var removed_tester: Dictionary = await host.tester_access.erase_binding(host.api.base_url, host.api.player_id, host.api.device_token)
-		if not removed_tester.get("ok", false):
-			host.identity_busy = false
-			_show_recovery_storage_failure()
-			return
 	var persisted: Dictionary=await host._await_secret(host.secrets.put_secret("player_identity",JSON.stringify(host.identity_data)))
 	if not persisted.ok or not Typed.equal(persisted.get("payload",{}).get("stored"), true):
 		host.identity_busy=false
@@ -644,7 +635,7 @@ func _finish_identity_change() -> void:
 	host.saves.update_values({"room":{}})
 	var card: VBoxContainer = host._card()
 	card.add_child(host._label(PlayerCopy.MAIN_983DDFD98433,32,CREAM,true))
-	card.add_child(host._paragraph(PlayerCopy.MAIN_C93C27D9AB17 if PlatformSupport.tester_code_offered() else PlayerCopy.MAIN_C93C27D9AB17_NO_TESTER))
+	card.add_child(host._paragraph(PlayerCopy.MAIN_C93C27D9AB17))
 	card.add_child(host._button("Show new recovery details",show_recovery_details,false))
 	card.add_child(host._button("Close After You",func(): host.get_tree().quit()))
 
@@ -731,12 +722,6 @@ func clear_deleted_identity() -> void:
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_949AD8CB8BF2, PlayerCopy.MAIN_949AD8CB8BF2_NO_PHOTOS))
 		return
-	if host._tester_checks_enabled() and is_instance_valid(host.tester_access) and not str(host.identity_data.get("device_token", "")).is_empty():
-		var tester_removed: Dictionary = await host.tester_access.erase_binding(host.api.base_url, owner, str(host.identity_data.device_token))
-		if not tester_removed.get("ok", false):
-			deletion_cleanup_busy=false
-			_show_deleted_identity_cleanup(PlayerCopy.MAIN_B71C70F56731)
-			return
 	var acknowledged: Dictionary = await DeletedAck.finish(host.api, host.saves, owner)
 	if not acknowledged.get("ok", false):
 		deletion_cleanup_busy=false

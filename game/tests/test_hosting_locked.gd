@@ -1,9 +1,6 @@
 extends SceneTree
-## Locked hosting page and the host entitlement split between the GitHub Test
-## Store build (solo purchase only; hosting needs a tester code) and a Google
-## Play build (a purchase grants solo and cooperative hosting). In the Test Store
-## build a player who owns Full Journey without a code is told a tester code is
-## what hosting needs, and the card or host button opens the Tester code screen.
+## Locked hosting page and the host entitlement: in the Test Store build and in a
+## Google Play build alike, a purchase grants solo and cooperative hosting.
 
 const Driver = preload("res://tests/world_picker_driver.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -29,10 +26,8 @@ class FakeStore extends Purchases:
 	func is_available() -> bool: return available
 	func has_entitlement(_entitlement_id: String = "") -> bool: return entitled
 
-## Main with the accepted tester code and account readiness set by the test.
+## Main with account readiness set by the test.
 class App extends Main:
-	var tester := false
-	func _tester_active() -> bool: return tester
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
 
 func _initialize() -> void: _run.call_deferred()
@@ -64,9 +59,9 @@ func _run() -> void:
 	scene.config.purchase_mode = "test_store"
 	scene.config.entitlement_id = "full_journey"
 	store.entitled = false
-	_check(not scene._hosting_entitled(), "No purchase and no tester code cannot host in the Test Store build")
+	_check(not scene._hosting_entitled(), "No purchase cannot host in the Test Store build")
 	store.entitled = true
-	_check(not scene._hosting_entitled(), "A Test Store purchase unlocks solo only and still cannot host")
+	_check(scene._hosting_entitled(), "A Test Store purchase grants cooperative hosting")
 	scene.config.purchase_mode = "google_play"
 	scene.config.entitlement_id = "full_journey_play"
 	scene.config.revenuecat_public_key = "goog_synthetic"
@@ -88,7 +83,6 @@ func _run() -> void:
 	_check(_find(scene, "HostingLockedUnlock") == null and _text(scene, PlayerCopy.SUBSCRIPTION_TERMS_PLAY), "Locked hosting offers the subscriptions directly with their renewal terms")
 	_check(_text(scene, PlayerCopy.COOPERATIVE_HOST_ACCESS), "Locked hosting says only the host needs Full Journey and a friend joins free")
 	_check(_button(scene, "Restore purchases") != null, "Google Play locked hosting offers Restore purchases")
-	_check(_find(scene, "HostingLockedTester") == null, "Google Play locked hosting does not route to a tester code")
 	_check(_hero(scene) != null, "Locked hosting shows the selected chapter artwork")
 	_check(_button(scene, "Back") != null, "Locked hosting keeps a Back control")
 	_check(_text(scene, "Host a room") and _text(scene, PlayerCopy.SUBSCRIPTION_PURPOSE) and not _text(scene, "One-time purchase"), "Google Play locked hosting is titled Host a room and names the subscription and what it pays for")
@@ -140,22 +134,6 @@ func _run() -> void:
 	var plain := _find(scene, "HostingLockedUnlock") as Button
 	_check(plain != null and not ("$" in plain.text), "No price is shown until the store provides one")
 
-	# --- Test Store locked page -------------------------------------------
-	scene.config.purchase_mode = "test_store"
-	scene.config.entitlement_id = "full_journey"
-	store.entitled = true
-	scene.store_flow.show_hosting_locked(premium)
-	await process_frame
-	await process_frame
-	_check(_find(scene, "HostingLockedTester") != null, "Test Store locked hosting offers tester code access")
-	_check(_text(scene, PlayerCopy.HOSTING_NEEDS_TESTER_CODE) and not _text(scene, PlayerCopy.MAIN_FAD34E850ED9), "Owning Full Journey through the Test Store, locked hosting says a tester code is what is missing")
-	_check(_find(scene, "HostingLockedUnlock") == null, "Test Store locked hosting hides a purchase that would not unlock hosting")
-	_check(not _text(scene, PlayerCopy.SUBSCRIPTION_PURPOSE) and _find(scene, "Subscribe_month") == null, "Test Store locked hosting names no purchase it cannot offer")
-	store.entitled = false
-	scene.store_flow.show_hosting_locked(premium)
-	await process_frame
-	_check(_text(scene, PlayerCopy.MAIN_FAD34E850ED9) and not _text(scene, PlayerCopy.HOSTING_NEEDS_TESTER_CODE) and _find(scene, "HostingLockedTester") != null, "Without a Test Store purchase locked hosting keeps the earlier text")
-
 	await _together(scene, store, premium)
 	await _chain(scene, store)
 
@@ -168,92 +146,52 @@ func _run() -> void:
 	print("HOSTING LOCKED: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## The shared lock rule across build mode, ownership and an accepted tester code.
+## The shared lock rule: hosting is open exactly when Full Journey is owned.
 func _rule() -> void:
-	var disabled := {}
-	for build: Array in [["Test Store", TEST_STORE], ["Google Play", GOOGLE_PLAY], ["store off", disabled]]:
-		var configuration: Dictionary = build[1]
-		for owned: bool in [false, true]:
-			for tester: bool in [false, true]:
-				var expected := ""
-				if tester: expected = ""
-				elif configuration == TEST_STORE: expected = Purchases.HOSTING_NEEDS_TESTER_CODE if owned else Purchases.HOSTING_NEEDS_FULL_JOURNEY
-				elif not owned: expected = Purchases.HOSTING_NEEDS_FULL_JOURNEY
-				var actual := Purchases.hosting_lock_reason(configuration, owned, tester)
-				_check(actual == expected, "Hosting lock for %s, owned %s, tester code %s: %s (got %s)" % [build[0], owned, tester, expected, actual])
-	_check(Purchases.HOSTING_NEEDS_TESTER_CODE != Purchases.HOSTING_NEEDS_FULL_JOURNEY and not Purchases.HOSTING_NEEDS_TESTER_CODE.is_empty(), "The two lock reasons are distinct and non-empty")
+	_check(Purchases.hosting_lock_reason(true).is_empty(), "An owned Full Journey leaves hosting open")
+	_check(Purchases.hosting_lock_reason(false) == Purchases.HOSTING_NEEDS_FULL_JOURNEY, "Without it hosting needs Full Journey")
 
 ## Play with a friend: the card text, the tap and the host button for each state.
 func _together(scene: App, store: FakeStore, premium: String) -> void:
-	for state: Array in [["test_store", true, false, true], ["test_store", false, false, false], ["test_store", true, true, false], ["google_play", false, false, false], ["google_play", true, false, false]]:
-		var label := "%s, owned %s, tester code %s" % state.slice(0, 3)
+	for state: Array in [["test_store", true], ["test_store", false], ["google_play", false], ["google_play", true]]:
+		var label := "%s, owned %s" % state
 		scene.config.merge(TEST_STORE if state[0] == "test_store" else GOOGLE_PLAY, true)
 		store.entitled = state[1]
-		scene.tester = state[2]
-		var hint: bool = state[3]
 		var open_to_host: bool = scene._hosting_entitled()
 		_check(open_to_host == (scene._hosting_lock_reason() == ""), "Hosting access follows the shared lock reason: " + label)
 		var item := {}
 		for entry: Dictionary in scene.room_hub_flow.together_chapters():
 			if entry.key == premium: item = entry
 		_check(item.get("locked", false) == (not open_to_host), "Paid card lock follows hosting access: " + label)
-		_check((item.get("note", "") == PlayerCopy.HOSTING_NEEDS_TESTER_CODE) == hint, "The tester code line shows only when owned through the Test Store without a code: " + label)
 		scene._show_home()
 		scene.room_hub_flow.open_hub("", false)
 		var hub: Hub = scene.room_hub_flow.screen
 		for i in range(2): await process_frame
-		_check(hub != null and hub.tester_code_requested.is_connected(scene.room_hub_flow._open_tester_code), "The room hub routes tester code requests to its flow: " + label)
+		_check(hub != null, "The room hub opens: " + label)
 		if hub == null: continue
 		hub.open_chapter_picker()
 		await process_frame
 		var card: Control = hub._picker.row_for(premium)
 		var open := Driver.button(hub._picker, premium) if card != null else null
 		var access := card.find_child("Caption", true, false) as Label if card != null else null
-		if hint:
-			_check(access != null and access.text.begins_with(PlayerCopy.HOSTING_NEEDS_TESTER_CODE) and access.autowrap_mode != TextServer.AUTOWRAP_OFF and access.get_theme_color("font_color") == ChapterArt.GOLD, "The paid card says hosting needs a tester code, wrapped in the locked gold")
-			_check(open != null and card.find_child("RowLock", true, false) != null and PlayerCopy.HOSTING_NEEDS_TESTER_CODE in str(open.accessibility_name), "The card stays locked and its button names the reason")
-			# Host button with the paid chapter selected: the note and a Tester code button.
-			hub._selected_key = premium
-			hub._update_hero()
-			var note := hub.find_child("HostLockNote", true, false) as Label
-			var host := hub.find_child("HostRoom", true, false) as Button
-			_check(note != null and note.visible and note.text == PlayerCopy.HOSTING_NEEDS_TESTER_CODE and host != null and host.text == "Tester code", "The host panel says why and offers the Tester code button")
-			host.pressed.emit()
-			await process_frame
-			_check(scene.mode == "tester_access" and not is_instance_valid(scene.room_hub_flow.screen) and scene.ui.visible, "The host button goes straight to the Tester code screen")
-			await process_frame
-			scene._show_home()
-			scene.room_hub_flow.open_hub("", false)
-			hub = scene.room_hub_flow.screen
-			await process_frame
-			hub.open_chapter_picker()
-			await process_frame
-			open = Driver.button(hub._picker, premium)
+		_check(access != null and access.text.begins_with("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
+		_check(open != null and (card.find_child("RowLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
+		hub._selected_key = premium
+		hub._update_hero()
+		var host := hub.find_child("HostRoom", true, false) as Button
+		_check(host != null and host.text == "Host a room", "The host button stays Host a room: " + label)
+		if not open_to_host:
 			open.pressed.emit()
 			await process_frame
-			_check(scene.mode == "tester_access" and not is_instance_valid(scene.room_hub_flow.screen), "Tapping the card goes straight to the Tester code screen")
+			_check(hub.selected_key() == premium and not hub._picker_page.visible and is_instance_valid(scene.room_hub_flow.screen), "A locked card is still chosen as before: " + label)
+			host.pressed.emit()
+			await process_frame
+			_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null and not is_instance_valid(scene.room_hub_flow.screen), "Host a room opens the locked hosting page as before: " + label)
 			await process_frame
 		else:
-			_check(access != null and access.text.begins_with("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
-			_check(open != null and (card.find_child("RowLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
-			hub._selected_key = premium
-			hub._update_hero()
-			var note := hub.find_child("HostLockNote", true, false) as Label
-			var host := hub.find_child("HostRoom", true, false) as Button
-			_check(note != null and not note.visible and host != null and host.text == "Host a room", "The host button stays Host a room: " + label)
-			if not open_to_host:
-				open.pressed.emit()
-				await process_frame
-				_check(hub.selected_key() == premium and not hub._picker_page.visible and is_instance_valid(scene.room_hub_flow.screen), "A locked card is still chosen as before: " + label)
-				host.pressed.emit()
-				await process_frame
-				_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null and not is_instance_valid(scene.room_hub_flow.screen), "Host a room opens the locked hosting page as before: " + label)
-				await process_frame
-			else:
-				hub.queue_free()
-				scene.room_hub_flow.screen = null
-				await process_frame
-	scene.tester = false
+			hub.queue_free()
+			scene.room_hub_flow.screen = null
+			await process_frame
 
 ## Play with a friend for a new player: First Steps alone is open to host; a
 ## later chapter's card shows its lock and reason, is never chosen, and

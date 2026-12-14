@@ -1,7 +1,7 @@
 extends RefCounted
-## What a tester's own test codes switched on this phone (backend src/test-codes.ts). The server
-## only says yes to a code typed in the tester code field and names the action; this keeps it, per
-## server and player (a scope), so a restart keeps it too. Nothing here is a gameplay record:
+## What a tester switched on this phone (backend src/tester-switches.ts). A player the server lists
+## as a tester (the capabilities read: tester) sees the switches in Settings; this keeps what they
+## chose, per server and player (a scope), so a restart keeps it too. Nothing here is a gameplay record:
 ## the keepsake ledger, the Hard marks, the chapter journals, cloud save and Pollen claims are
 ## never written, so a switch can always be undone and a real clear is never lost.
 ##
@@ -14,11 +14,11 @@ extends RefCounted
 ## - "fresh" (reset_keepsakes): a new player's Home. Only what this phone's play records from
 ##   then on shows (a stage kept, a room's turn saved, a Hard play finished: note_award and
 ##   note_hard), and the chapters already played no longer stay open on their own.
-## The same code again goes back to the real marks; the other code switches straight over.
+## The same switch again goes back to the real marks; the other switch goes straight over.
 ##
-## Full Journey: while the server has this player's switch on (the code's answer, then every
+## Full Journey: while the server has this player's switch on (its answer, then every
 ## capabilities read: full_journey_off), Main treats them as without Full Journey. Their store
-## purchase and tester grant are untouched.
+## purchase is untouched.
 ##
 ## Export this run: while the last capabilities read said this player may export runs
 ## (run_export_version, the owner only), Replays offers it. Kept so a launch knows it at once.
@@ -33,7 +33,7 @@ const VERSION := 1
 const ALL := "all"
 const FRESH := "fresh"
 const MODES := [ALL, FRESH]
-## The actions the server may name (tester_access.gd checks replies against these).
+## The switches apply() takes. The Full Journey pair is applied only after the server has set it.
 const ACTIONS := ["grant_keepsakes", "reset_keepsakes", "full_journey_off", "full_journey_on"]
 ## Scopes kept; more than this keeps the newest.
 const MAX_SCOPES := 8
@@ -49,7 +49,7 @@ var scope_source: Callable
 var _last_key := ""
 ## Moves on with every change, so a view built from these switches knows to build again.
 var generation := 0
-## scope -> {"keepsakes": "" | ALL | FRESH, "earned": {place: {solo, friend}}, "hard": {key: {solo, together}}, "full_journey_off": bool, "run_export": bool}
+## scope -> {"keepsakes": "" | ALL | FRESH, "earned": {place: {solo, friend}}, "hard": {key: {solo, together}}, "full_journey_off": bool, "run_export": bool, "tester": bool}
 var _scopes: Dictionary = {}
 
 static func shared() -> RefCounted:
@@ -86,6 +86,10 @@ func keepsakes() -> String:
 ## Whether the signed-in player is to be treated as without Full Journey.
 func full_journey_off() -> bool:
 	return _entry(_current_key()).get("full_journey_off", false) == true
+
+## Whether the server lists the signed-in player as a tester: Settings shows the switches only then.
+func tester() -> bool:
+	return _entry(_current_key()).get("tester", false) == true
 
 ## Whether the signed-in player may export a run from Replays (services/run_export.gd).
 func run_export() -> bool:
@@ -158,6 +162,16 @@ func note_full_journey(server: String, owner: String, off: bool) -> void:
 	if (entry.get("full_journey_off", false) == true) == off: return
 	if off: entry.full_journey_off = true
 	else: entry.erase("full_journey_off")
+	_put(key, entry)
+
+## A capabilities read for a scope: whether the server lists this player as a tester.
+func note_tester(server: String, owner: String, listed: bool) -> void:
+	if owner.is_empty() or server.strip_edges().is_empty(): return
+	var key := scope_key(server, owner)
+	var entry := _entry(key).duplicate(true)
+	if (entry.get("tester", false) == true) == listed: return
+	if listed: entry.tester = true
+	else: entry.erase("tester")
 	_put(key, entry)
 
 ## A capabilities read for a scope: whether the server lets this player export runs.
@@ -242,10 +256,11 @@ func _load() -> void:
 ## Anything unexpected drops the whole entry: the player then sees their real progress.
 static func _valid_entry(entry: Dictionary) -> bool:
 	for name: Variant in entry:
-		if not name in ["keepsakes", "earned", "hard", "full_journey_off", "run_export"]: return false
+		if not name in ["keepsakes", "earned", "hard", "full_journey_off", "run_export", "tester"]: return false
 	if entry.has("keepsakes") and not (entry.keepsakes is String and entry.keepsakes in MODES): return false
 	if entry.has("full_journey_off") and not Typed.equal(entry.full_journey_off, true): return false
 	if entry.has("run_export") and not Typed.equal(entry.run_export, true): return false
+	if entry.has("tester") and not Typed.equal(entry.tester, true): return false
 	for name: String in ["earned", "hard"]:
 		if not entry.has(name): continue
 		if not Typed.equal(entry.get("keepsakes"), FRESH) or not entry[name] is Dictionary or entry[name].size() > Catalog.ROWS.size() + Catalog.RETIRED_PLACES: return false

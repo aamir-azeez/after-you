@@ -19,23 +19,11 @@ class Store extends Purchases:
 	func revoke() -> void:
 		customer_info_changed.emit({"schema_version": 1, "entitlements": {}})
 
-class Tester extends Node:
-	signal released
-	var delayed := false
-	var calls := 0
-	var invalidations := 0
-	var result := {"ok": true, "granted": false, "durable": true}
-	func load_cached(_url: String) -> Dictionary:
-		calls += 1
-		if delayed: await released
-		return result.duplicate(true)
-	func invalidate() -> void: invalidations += 1
-
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	await _purchase_lifecycle()
-	await _tester_lifecycle()
+	await _background_lifecycle()
 	await _direct_desktop_fails_closed()
 	print("CHAPTER ACCESS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -96,39 +84,23 @@ func _purchase_lifecycle() -> void:
 	gate.queue_free()
 	await process_frame
 
-func _tester_lifecycle() -> void:
+func _background_lifecycle() -> void:
 	var store := Store.new()
 	store._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
-	var tester := Tester.new()
-	tester.result = {"ok": true, "granted": true, "durable": true}
 	var gate := Access.new()
 	gate.purchase_service_factory = func(): return store
-	gate.tester_access_factory = func(): return tester
 	gate.api_base_url = "https://example.invalid"
 	root.add_child(gate)
 	gate.check_access()
-	_check(gate.is_granted() and gate.reason == "tester" and store.requests.is_empty(), "Durable cached tester access admits without creating a store request")
+	var first: String = store.requests[-1]
 	gate.set_backgrounded(true)
-	tester.delayed = true
+	store.answer(first, true)
+	_check(not gate.is_granted() and gate.reason == "backgrounded", "A stale answer cannot unlock a backgrounded scene")
 	gate.set_backgrounded(false)
-	_check(not gate.is_granted() and tester.calls == 2, "Foreground revalidates the cached tester binding before admission")
-	gate.set_backgrounded(true)
-	tester.released.emit()
-	_check(not gate.is_granted() and gate.reason == "backgrounded", "Stale asynchronous tester success cannot unlock a backgrounded scene")
-	tester.delayed = false
-	tester.result.durable = false
-	gate.set_backgrounded(false)
-	_check(not gate.is_granted() and store.requests.size() == 1, "An unpersisted tester grant cannot bypass fresh provider admission")
-	store.answer(store.requests[-1], true)
-	_check(gate.is_granted() and gate.reason == "purchase", "A buyer can recover after an unusable local tester receipt")
-	gate.set_backgrounded(true)
-	tester.delayed = true
-	gate.set_backgrounded(false)
+	_check(gate.state == "checking" and store.requests.size() == 2, "Foreground asks for fresh provider information again")
 	gate._deadline = Time.get_ticks_msec() - 1
 	gate._process(0.0)
-	tester.result.durable = true
-	tester.released.emit()
-	_check(not gate.is_granted() and gate.reason == "timeout", "A timed-out tester response also fails closed")
+	_check(not gate.is_granted() and gate.reason == "timeout", "A timed-out provider answer fails closed")
 	gate.queue_free()
 	await process_frame
 

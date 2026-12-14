@@ -633,7 +633,7 @@ func _identity_arrives(app: Node) -> void:
 	_check(state in ["unread","offline"],"Before the read finishes Account & recovery has no identity (%s)" % state)
 	var waiting_row := "unread_note" if state == "unread" else "offline_note"
 	_check(_control(app,waiting_row) != null and _control(app,"hosting_access") == null,"It shows the waiting rows, not the identity's")
-	var kept_id := "tester_code" if _control(app,"tester_code") != null else ""
+	var kept_id := "pollen" if _control(app,"pollen") != null else ""
 	if not kept_id.is_empty(): (_control(app,kept_id) as Control).grab_focus()
 	var before := _control(app,waiting_row)
 	app.settings_flow.refresh()
@@ -741,9 +741,9 @@ func _callers(app: Node) -> void:
 	app._show_home()
 	app._leave_photo_transfer()
 	_check(app.settings_flow.showing(Flow.ACCOUNT),"Leaving Photo transfer lands on Account & recovery")
-	app.mode="tester_access"
+	app.mode="tester_switches"
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	_check(app.settings_flow.showing(Flow.ACCOUNT),"Android Back from Tester code lands on Account & recovery")
+	_check(app.settings_flow.showing(Flow.ACCOUNT),"Android Back from Tester switches lands on Account & recovery")
 	app.settings_flow.show_settings(Flow.ABOUT)
 	await _settle()
 	var last: String = Rows.license_id(Rows.license_rows(app).size()-1)

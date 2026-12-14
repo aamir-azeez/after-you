@@ -1,24 +1,23 @@
 extends Node
-## The Full Journey store, paywall, purchase, restore and tester-code flow.
+## The Full Journey store, paywall, purchase and restore flow, and a tester's switches.
 ##
 ## Main hosts it as a child. The flow keeps its own state and screens, asks Main
 ## to navigate through the signals below, and reads Main only through this host
 ## contract (read at call time, so Main or a test can swap a service):
-## - services: purchases, tester_access, config, api, saves (the restore purchase
+## - services: purchases, config, api, saves (the restore purchase
 ##   mark), pollen_client
 ## - screen: mode, store_view_generation, application_backgrounded,
 ##   identity_restart_required, overlay
 ## - card kit: _card, _label, _paragraph, _button, _style, _screen_shell,
 ##   _replay_preview_thumb, _toast
-## - identity and access rules: _ensure_identity, _relay_identity, _tester_context,
-##   _tester_checks_enabled, _tester_active, _tester_owned, _store_owned,
-##   _switched_off, _load_cached_tester,
+## - identity and access rules: _ensure_identity, _relay_identity, _identity_context,
+##   _store_owned, _switched_off,
 ##   _hosting_lock_reason, _store_identity_settled, _purchase_session_identity,
 ##   _chapter_unlocks
 ##
 ## Cancel rule: every host._card() and host._screen_shell() clears the overlay,
 ## which bumps host.store_view_generation. Each await here keeps the generation
-## it started with and stops if it changed, so a late store or tester answer
+## it started with and stops if it changed, so a late store answer
 ## never draws over a screen the player has since opened.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -28,7 +27,7 @@ const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const Purchases = preload("res://services/purchases.gd")
 const Typed = preload("res://services/typed_values.gd")
-const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Benefits = preload("res://presentation/full_journey_benefits.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenGrant = preload("res://services/pollen_grant.gd")
@@ -57,7 +56,8 @@ const TERMS_SIZE := 14
 const DETAILS_MARGIN := 60.0
 ## Main's mode while a store card is up, including the locked-hosting page.
 const MODE_PAYWALL := "paywall"
-const MODE_TESTER_ACCESS := "tester_access"
+## Main's mode while a tester's switches are up.
+const MODE_TESTER_SWITCHES := "tester_switches"
 
 signal settings_requested
 signal chapters_requested
@@ -72,7 +72,8 @@ var purchase_offer: Dictionary={}
 ## Store screens opened from Settings return there.
 var store_from_settings := false
 var tester_action_pending := false
-var tester_store_manual := false
+## The last paywall was opened from Settings' store row.
+var store_manual := false
 var store_configured := false
 var restore_requested := false
 var store_action_pending := false
@@ -92,18 +93,8 @@ func _init(main: Node = null) -> void:
 
 func show_paywall(manual_store: bool = false) -> void:
 	host.mode=MODE_PAYWALL
-	tester_store_manual = manual_store
+	store_manual = manual_store
 	if not manual_store: store_from_settings = false
-	if host._tester_checks_enabled():
-		var loading: VBoxContainer = host._card(680)
-		loading.add_child(host._label("Checking saved access…",30,CREAM,true))
-		_add_store_back(loading)
-		var view: int = host.store_view_generation
-		await host._load_cached_tester()
-		if host.mode != MODE_PAYWALL or view != host.store_view_generation: return
-	if host._tester_owned() and not manual_store:
-		_show_tester_active()
-		return
 	var card := _full_journey_card()
 	if not _play_store_enabled():
 		add_store_elsewhere(card)
@@ -136,15 +127,14 @@ func leave_store() -> void:
 func _play_store_enabled() -> bool:
 	return Purchases.store_enabled(host.config)
 
-## A build without a store points to the Google Play listing and to tester access. An iOS
-## App Store build shows neither: no other store, and no code that unlocks paid content.
+## A build without a store points to the Google Play listing. An iOS App Store build shows none:
+## no other store.
 ## make_button(text, callback, primary) -> Button builds each button, so a
 ## caller on another surface (Settings' cream panel) keeps its own look; Main's
 ## card kit by default.
 func add_store_elsewhere(card: VBoxContainer, make_button: Callable = Callable()) -> void:
 	var make: Callable = make_button if make_button.is_valid() else host._button
 	if PlatformSupport.play_listing_offered(): card.add_child(make.call("Get it on Google Play",func(): google_play_requested.emit(),true))
-	if PlatformSupport.tester_code_offered(): card.add_child(make.call("Tester code",show_tester_access,false))
 
 ## Every store state shares this card: the paid chapters on the left, and on
 ## the right the title and what the subscription pays for. Callers add the
@@ -279,7 +269,6 @@ func show_store_from_settings() -> void:
 func show_hosting_locked(chapter_key: String) -> void:
 	host.mode = MODE_PAYWALL
 	var descriptor := ChapterRegistry.descriptor(chapter_key)
-	var test_store := str(host.config.get("purchase_mode","")) == "test_store"
 	var shell: Dictionary = host._screen_shell("Host a room",func(): rooms_requested.emit())
 	var body := HBoxContainer.new()
 	body.name = "HostingLocked"
@@ -321,20 +310,10 @@ func show_hosting_locked(chapter_key: String) -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
 	card.add_child(host._label("Full Journey",22,GOLD))
-	# A Test Store build offers no purchase here, so it names none.
-	if not test_store: card.add_child(host._paragraph(PlayerCopy.SUBSCRIPTION_PURPOSE,0))
+	card.add_child(host._paragraph(PlayerCopy.SUBSCRIPTION_PURPOSE,0))
 	# "Full Journey is only required for the host. A friend may join by invitation."
 	card.add_child(host._paragraph(PlayerCopy.COOPERATIVE_HOST_ACCESS,0))
-	if test_store:
-		# This build's purchase cannot unlock hosting, so point to tester access
-		# instead of offering a checkout that would not grant it.
-		var owned: bool = host._hosting_lock_reason() == Purchases.HOSTING_NEEDS_TESTER_CODE
-		card.add_child(host._paragraph(PlayerCopy.HOSTING_NEEDS_TESTER_CODE if owned else PlayerCopy.MAIN_FAD34E850ED9,0))
-		if PlatformSupport.tester_code_offered():
-			var code: Button = host._button("Tester code",show_tester_access)
-			code.name = "HostingLockedTester"
-			card.add_child(code)
-	elif _play_store_enabled() and host.purchases.is_available() and not purchase_offer.is_empty():
+	if _play_store_enabled() and host.purchases.is_available() and not purchase_offer.is_empty():
 		# Show the real store prices only when the store actually provided them.
 		_add_subscription_choices(card)
 	else:
@@ -345,10 +324,7 @@ func show_hosting_locked(chapter_key: String) -> void:
 
 func _show_store_offer() -> void:
 	if not _play_store_enabled():
-		show_paywall(tester_store_manual)
-		return
-	if host._tester_owned() and not tester_store_manual:
-		_show_tester_active()
+		show_paywall(store_manual)
 		return
 	if host._store_owned():
 		_show_full_journey_unlocked()
@@ -359,13 +335,11 @@ func _show_store_offer() -> void:
 
 func _show_full_journey_unlocked() -> void:
 	if not _play_store_enabled():
-		show_paywall(tester_store_manual)
+		show_paywall(store_manual)
 		return
 	var card: VBoxContainer = host._card(680)
 	card.add_child(host._label("Full Journey unlocked.",34,CREAM,true))
-	if Typed.equal(host.config.get("purchase_mode"), "test_store"):
-		card.add_child(host._paragraph(PlayerCopy.MAIN_FAD34E850ED9,620))
-	elif _manage_subscription_available():
+	if _manage_subscription_available():
 		card.add_child(host._paragraph(PlayerCopy.for_platform(PlayerCopy.SUBSCRIPTION_ACTIVE,PlayerCopy.SUBSCRIPTION_ACTIVE_IOS),620))
 	# The Lighthouse leads the Full Journey part of the chapter chain: until the
 	# player reaches it, the card says what opens it and leads to their chapters.
@@ -427,7 +401,7 @@ func _load_store(force_refresh: bool = false) -> void:
 			_track_store_read(host.purchases.refresh_customer_info_fresh() if force_refresh else host.purchases.refresh_customer_info())
 		else: _show_store_problem(PlayerCopy.MAIN_5FE98B59E6BA)
 	else:
-		configure_purchases(tester_store_manual)
+		configure_purchases(store_manual)
 
 func _track_store_read(id: String) -> void:
 	store_read_request=id
@@ -551,7 +525,7 @@ func purchase_completed(id: String, operation: String, payload: Dictionary) -> v
 		if host.mode==MODE_PAYWALL:
 			if host._store_owned(): _show_full_journey_unlocked()
 			elif not purchase_offer.is_empty(): _show_store_offer()
-			else: show_paywall(tester_store_manual)
+			else: show_paywall(store_manual)
 		# The player's own Restore did what the quiet read after a restore would.
 		if operation == "restore_purchases" and _restore_sync_due(): _finish_restore_sync(true)
 
@@ -585,11 +559,6 @@ func purchase_failed(id: String,operation: String,code: String,message: String,c
 func configure_purchases(manual_store: bool = false) -> void:
 	if host.purchases is Purchases and host._purchase_session_identity():
 		host.purchases.bind_session(host.api.player_id, host.api.device_token)
-	if host._tester_checks_enabled():
-		var context: String = host._tester_context()
-		await host._load_cached_tester()
-		if context.is_empty() or context != host._tester_context() or _tester_cache_checking(): return
-		if host._tester_owned() and not manual_store: return
 	if not _play_store_enabled() or host.identity_restart_required or not store_configure_request.is_empty():
 		return
 	var key := str(host.config.get("revenuecat_public_key",""))
@@ -597,111 +566,47 @@ func configure_purchases(manual_store: bool = false) -> void:
 		store_owner=host.api.player_id
 		store_configure_request=host.purchases.configure_store(key,host.api.player_id,str(host.config.get("purchase_mode","")))
 
-func _tester_cache_checking() -> bool:
-	return is_instance_valid(host.tester_access) and host.tester_access.cache_checking
-
-func show_tester_access() -> void:
-	host.mode = MODE_TESTER_ACCESS
+## A tester's own switches (services/tester_switches.gd), for a player the server lists as a tester.
+func show_tester_switches(message: String = "") -> void:
+	host.mode = MODE_TESTER_SWITCHES
+	var switches := TesterSwitches.shared()
 	var card: VBoxContainer = host._card(700)
-	card.add_child(host._label("Tester access",32,CREAM,true))
-	card.add_child(host._paragraph(PlayerCopy.MAIN_BA73581A5C04,620))
-	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
-	var view: int = host.store_view_generation
-	if not await host._ensure_identity(Callable(), false):
-		if host.mode == MODE_TESTER_ACCESS and view == host.store_view_generation: _tester_form(PlayerCopy.for_platform(PlayerCopy.MAIN_B39BBA0B04B0,PlayerCopy.MAIN_B39BBA0B04B0_IOS))
-		return
-	await host._load_cached_tester()
-	if host.mode != MODE_TESTER_ACCESS or view != host.store_view_generation: return
-	if host._tester_active(): _show_tester_active()
-	else: _tester_form()
-
-func _tester_form(message: String = "") -> void:
-	host.mode = MODE_TESTER_ACCESS
-	var card: VBoxContainer = host._card(700)
-	card.add_child(host._label("Tester code",32,CREAM,true))
-	card.add_child(host._paragraph(PlayerCopy.MAIN_A44444872701,620))
+	card.add_child(host._label("Tester switches",32,CREAM,true))
+	var keepsakes := "all earned" if switches.keepsakes() == TesterSwitches.ALL else "fresh" if switches.keepsakes() == TesterSwitches.FRESH else "your own"
+	card.add_child(host._paragraph("Keepsakes: %s. Full Journey: %s." % [keepsakes, "off" if switches.full_journey_off() else "on"],620))
 	if not message.is_empty(): card.add_child(host._paragraph(message,620))
-	_add_code_field(card, "Redeem tester code")
-	var restore: Button = host._button("Restore tester access",_restore_tester_access,false)
-	restore.disabled = not host._relay_identity().ready or tester_action_pending
-	card.add_child(restore)
-	card.add_child(host._paragraph(PlayerCopy.MAIN_2E2A18416368,620))
+	card.add_child(host._button("All keepsakes",func(): _tester_switch("grant_keepsakes"),false))
+	card.add_child(host._button("Fresh Home",func(): _tester_switch("reset_keepsakes"),false))
+	var journey: Button = host._button("Full Journey on" if switches.full_journey_off() else "Full Journey off",func(): _tester_switch("full_journey_on" if switches.full_journey_off() else "full_journey_off"),false)
+	journey.disabled = not host._relay_identity().ready
+	OfflineHold.hold(journey)
+	card.add_child(journey)
 	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
 
-## The tester code field and its button. Masked; the code is cleared from the field on submit.
-func _add_code_field(card: VBoxContainer, label: String) -> void:
-	var field := LineEdit.new()
-	field.name = "TesterCode"
-	field.placeholder_text = "Tester code"
-	field.secret = true
-	field.max_length = 128
-	field.custom_minimum_size.y = 52
-	KeyboardLift.attach(field)
-	card.add_child(field)
-	var submit: Button = host._button(label,func(): _submit_tester_code(field))
-	submit.disabled = not host._relay_identity().ready or tester_action_pending
-	card.add_child(submit)
+## Sets a switch on this phone and says what changed. Full Journey is set on the server first (the
+## same answer again is harmless); Home, the chapters and the store read the switches when they next draw.
+func _tester_switch(action: String) -> void:
+	if tester_action_pending: return
+	if action.begins_with("full_journey"):
+		if not host._relay_identity().ready: return
+		tester_action_pending = true
+		var context: String = host._identity_context()
+		var answer: Dictionary = await host.api.request_json(HTTPClient.METHOD_PUT, "/v1/tester/full-journey-off", {"schema_version": 1, "off": action == "full_journey_off"})
+		tester_action_pending = false
+		if context != host._identity_context(): return
+		var data: Variant = answer.get("data")
+		if answer.get("ok", false) != true or not data is Dictionary or not data.get("full_journey_off") is bool:
+			if not host.application_backgrounded and host.mode == MODE_TESTER_SWITCHES: show_tester_switches(PlayerCopy.TESTER_SWITCH_FAILED)
+			return
+		action = "full_journey_off" if data.full_journey_off else "full_journey_on"
+		if host.purchases is Purchases: host.purchases.invalidate_session_reads()
+	var message := _apply_test_action(action)
+	if not host.application_backgrounded and host.mode == MODE_TESTER_SWITCHES: show_tester_switches(message)
 
-func _show_tester_active(message: String = "") -> void:
-	host.mode = MODE_TESTER_ACCESS
-	var card: VBoxContainer = host._card(700)
-	card.add_child(host._label("Tester access active",32,CREAM,true))
-	if not message.is_empty(): card.add_child(host._paragraph(message,620))
-	card.add_child(host._back_button("Back to chapters",func(): chapters_requested.emit()))
-	# A tester's own test codes are typed here too (services/tester_switches.gd), where a code may be offered.
-	if PlatformSupport.tester_code_offered(): _add_code_field(card, "Use code")
-	if _play_store_enabled(): card.add_child(host._button("Store purchases",show_store_from_settings,false))
-	elif PlatformSupport.play_listing_offered(): card.add_child(host._button("Get it on Google Play",func(): google_play_requested.emit(),false))
-	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
-
-func _submit_tester_code(field: LineEdit) -> void:
-	if tester_action_pending or not is_instance_valid(field) or not host._relay_identity().ready: return
-	var code := field.text
-	field.clear()
-	await _request_tester_access(code, false)
-
-func _restore_tester_access() -> void:
-	await _request_tester_access("", true)
-
-func _request_tester_access(code: String, restoring: bool) -> void:
-	if tester_action_pending or not host._relay_identity().ready: return
-	tester_action_pending = true
-	var context: String = host._tester_context()
-	var card: VBoxContainer = host._card(700)
-	card.add_child(host._label("Restoring tester access…" if restoring else "Checking tester code…",30,CREAM,true))
-	card.add_child(host._paragraph(PlayerCopy.MAIN_C7E8A28B2803,620))
-	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
-	var view: int = host.store_view_generation
-	var result: Dictionary = await host.tester_access.restore(host.api.base_url, host.api.player_id) if restoring else await host.tester_access.redeem(host.api.base_url, host.api.player_id, code)
-	code = ""
-	tester_action_pending = false
-	if context != host._tester_context(): return
-	# A test code is carried out even when its screen has gone: the server has said yes.
-	var test_message := _apply_test_action(str(result.test_action)) if result.get("ok",false) and result.has("test_action") else ""
-	if result.get("ok", false) and host.purchases is Purchases: host.purchases.invalidate_session_reads()
-	host.tester_access.note_cache_checked(context, host.api.base_url, host.api.player_id, host.api.device_token)
-	if host.application_backgrounded or host.mode != MODE_TESTER_ACCESS: return
-	if view != host.store_view_generation:
-		_refresh_tester_screen_if_idle()
-		return
-	if not test_message.is_empty():
-		if host._tester_active(): _show_tester_active(test_message)
-		else: _tester_form(test_message)
-	elif result.get("ok",false) and result.get("granted",false) and result.get("durable",false) and host._tester_active():
-		_show_tester_active()
-	elif result.get("ok",false) and not result.get("granted",false):
-		_tester_form(PlayerCopy.MAIN_B7C7E85171CD)
-	elif str(result.get("code", "")) in ["tester_rate_limited", "rate_limited"]:
-		_tester_form(PlayerCopy.TESTER_RATE_LIMITED)
-	else:
-		_tester_form(PlayerCopy.MAIN_85B232C00485)
-
-## Keeps a test code's action on this phone and says what changed. Home, the chapters and the
-## store read the switches when they next draw.
+## Keeps a switch on this phone and says what changed.
 func _apply_test_action(action: String) -> String:
 	var applied: Dictionary = TesterSwitches.shared().apply(action)
-	# The server has already flipped a Full Journey switch, so typing that code again would flip it back.
-	if not applied.get("ok", false): return PlayerCopy.TESTER_JOURNEY_NOT_SAVED if action.begins_with("full_journey") else PlayerCopy.TESTER_SWITCH_NOT_SAVED
+	if not applied.get("ok", false): return PlayerCopy.TESTER_SWITCH_NOT_SAVED
 	match str(applied.get("state", "")):
 		"all": return PlayerCopy.TESTER_KEEPSAKES_ALL
 		"fresh": return PlayerCopy.TESTER_KEEPSAKES_FRESH
@@ -710,18 +615,10 @@ func _apply_test_action(action: String) -> String:
 	return PlayerCopy.TESTER_JOURNEY_ON
 
 func resume_purchase_access() -> void:
-	if host._tester_checks_enabled(): await host._load_cached_tester()
-	if host.application_backgrounded or _tester_cache_checking(): return
-	_refresh_tester_screen_if_idle()
-	if host._tester_owned(): return
+	if host.application_backgrounded: return
 	if not store_configured:
 		if host._relay_identity().ready and not store_action_pending:
 			configure_purchases()
 		return
 	if host.purchases is Purchases and host.purchases.needs_review_verification() and identity_ready():
 		host.purchases.refresh_customer_info()
-
-func _refresh_tester_screen_if_idle() -> void:
-	if host.mode != MODE_TESTER_ACCESS or tester_action_pending or host.application_backgrounded: return
-	if host._tester_active(): _show_tester_active()
-	else: _tester_form()

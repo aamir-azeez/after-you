@@ -24,10 +24,10 @@ extends Node
 ##   (reconcile, status_line, turn_notifications_on, set_turn_notifications,
 ##   turn_requests_on, set_turn_requests, turn_off), account_flow (panel_state,
 ##   identity_unread and the Account & recovery actions), store_flow
-##   (restore_purchases, show_tester_access, show_store_from_settings),
+##   (restore_purchases, show_tester_switches, show_store_from_settings),
 ##   _open_safety, _open_whats_new_card
 ## Main opens it through show_settings(category) (the Home cog, Safety's return,
-## Photo transfer's return, Android Back from a licence or Tester code, and the
+## Photo transfer's return, Android Back from a licence or Tester switches, and the
 ## settings_requested signals of StoreFlow and AccountFlow, which land on
 ## Account & recovery). show_graphics_settings() and show_licenses() open their
 ## categories. NotificationFlow calls refresh() when the service changes, and
